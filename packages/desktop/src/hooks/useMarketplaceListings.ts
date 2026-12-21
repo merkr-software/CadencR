@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { buildListings } from "@/lib/marketplace-listings";
 import { isStandalone } from "@/lib/marketplace-plugin-listings";
+import { lspCatalogQuery, lspInventoryQuery } from "./useLspMarketplace";
 import { providerCatalogQuery, providerInventoryQuery } from "./useMarketplace";
 import { tabCatalogQuery, tabInventoryQuery } from "./useTabMarketplace";
 import { themeCatalogQuery } from "./useThemeMarketplace";
@@ -37,6 +38,13 @@ export function useMarketplaceUpdateCount(): number {
   const themeInventory = useManagedThemes().data;
   const tabCatalog = useQuery({ ...tabCatalogQuery, ...badge }).data;
   const tabInventory = useQuery({ ...tabInventoryQuery, ...badge }).data;
+  const lspCatalog = useQuery({ ...lspCatalogQuery, ...badge }).data;
+  // Listing language servers runs each one found on PATH, and any settings
+  // change invalidates it: read it once, then follow whoever else refreshes it.
+  const lspInventory = useQuery({
+    ...lspInventoryQuery,
+    enabled: (query) => enabled && query.state.data === undefined,
+  }).data;
   return useMemo(
     () =>
       buildListings({
@@ -46,8 +54,19 @@ export function useMarketplaceUpdateCount(): number {
         themeInventory,
         tabCatalog,
         tabInventory,
+        lspCatalog,
+        lspInventory,
         // A plugin's members update with it: its one update is the one counted.
       }).filter((listing) => listing.update && isStandalone(listing)).length,
-    [providerCatalog, providerInventory, themeCatalog, themeInventory, tabCatalog, tabInventory],
+    [
+      providerCatalog,
+      providerInventory,
+      themeCatalog,
+      themeInventory,
+      tabCatalog,
+      tabInventory,
+      lspCatalog,
+      lspInventory,
+    ],
   );
 }

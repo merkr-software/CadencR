@@ -80,6 +80,20 @@ impl ManagedProviderState {
         });
         self.active = active;
     }
+
+    /// Whether `revision` was activated here and the provider not removed
+    /// since. Removal ends every earlier revision: what is installed after it
+    /// may come from another publisher.
+    pub fn was_active_since_removal(&self, revision: &ManagedRevision) -> bool {
+        self.history
+            .iter()
+            .rev()
+            .take_while(|entry| entry.action != ManagedHistoryAction::Removed)
+            .any(|entry| {
+                entry.version.as_deref() == Some(revision.version.as_str())
+                    && entry.digest.as_deref() == Some(revision.digest.as_str())
+            })
+    }
 }
 
 pub fn read_state(path: &Path, provider_id: &str) -> Result<ManagedProviderState, AppError> {

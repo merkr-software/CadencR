@@ -27,7 +27,9 @@ mod storage;
 mod verification;
 use descriptor_sync::{apply_descriptor_sync, prepare_descriptor_sync};
 pub use guard::is_managed_executable;
-pub(crate) use guard::{is_managed_executable_in, verify_managed_launch_in};
+pub(crate) use guard::{
+    is_managed_executable_in, verify_managed_launch_in, ManagedLaunchGuardCode,
+};
 use storage::create_secure_dir;
 pub use storage::ManagedStorage;
 use verification::{

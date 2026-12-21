@@ -99,7 +99,7 @@ export interface InstalledState {
   error?: string | null;
   /** Custom tab: on Cadencr's revocation list, with its reason. */
   blocked?: string | null;
-  /** Language server: only managed installations can be removed here. */
+  /** Language server: only managed installations can be updated or removed here. */
   managed?: boolean;
   installedAt?: string;
   updatedAt?: string;
@@ -170,7 +170,10 @@ export function baseListing(
     versions: sortVersions(versions),
     recommended,
     installed,
-    update: newerVersion(recommended, installed?.version),
+    // Cadencr does not update what it did not install: adopting the managed
+    // version is an explicit choice on the listing's page.
+    update:
+      installed?.managed === false ? undefined : newerVersion(recommended, installed?.version),
     inCatalog: versions.length > 0,
     availableHere: versions.length === 0 || versions.some((entry) => !versionProblem(entry)),
   };

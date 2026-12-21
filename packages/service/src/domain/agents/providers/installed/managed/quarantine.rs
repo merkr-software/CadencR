@@ -1,11 +1,12 @@
 //! Durable redacted evidence for managed-package refusal and quarantine.
 
+use std::collections::HashSet;
 use std::path::Path;
 use std::sync::Mutex;
 
 use serde::{Deserialize, Serialize};
 
-use super::installer::ManagedStorage;
+use super::installer::{ManagedLaunchGuardCode, ManagedStorage};
 use crate::error::AppError;
 use crate::shared::atomic_file;
 
@@ -79,6 +80,7 @@ pub fn append(
         occurred_at: chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Millis, true),
     };
     ledger.records.push(record.clone());
+    ledger.records = compact(ledger.records);
     let mut json = serde_json::to_string_pretty(&ledger)
         .map_err(|error| AppError::internal(format!("serialize quarantine ledger: {error}")))?;
     json.push('\n');
@@ -90,7 +92,8 @@ pub fn records(
     storage: &ManagedStorage,
     provider_id: &str,
 ) -> Result<Vec<ManagedQuarantineRecord>, AppError> {
-    Ok(read_ledger(&quarantine_path(storage, provider_id)?, provider_id)?.records)
+    let ledger = read_ledger(&quarantine_path(storage, provider_id)?, provider_id)?;
+    Ok(compact(ledger.records))
 }
 
 fn read_ledger(path: &Path, provider_id: &str) -> Result<ManagedQuarantineLedger, AppError> {
@@ -121,6 +124,28 @@ fn read_ledger(path: &Path, provider_id: &str) -> Result<ManagedQuarantineLedger
             path.display()
         ))),
     }
+}
+
+/// Launches are retried for as long as the app reads the provider's catalog,
+/// so a refused one keeps its latest record only. Earlier builds also recorded
+/// the refusals a user asked for; those are dropped.
+fn compact(records: Vec<ManagedQuarantineRecord>) -> Vec<ManagedQuarantineRecord> {
+    let mut seen = HashSet::new();
+    let mut kept: Vec<_> = records
+        .into_iter()
+        .rev()
+        .filter(|record| {
+            record.stage != ManagedFailureStage::Launch
+                || (!ManagedLaunchGuardCode::is_user_refusal(&record.code)
+                    && seen.insert((
+                        record.version.clone(),
+                        record.digest.clone(),
+                        record.code.clone(),
+                    )))
+        })
+        .collect();
+    kept.reverse();
+    kept
 }
 
 fn quarantine_path(
@@ -177,6 +202,61 @@ mod tests {
                 .collect::<std::collections::HashSet<_>>()
                 .len(),
             16
+        );
+    }
+
+    /// A ledger as earlier builds left it: one record per refused launch of
+    /// the superseded version, until the restart.
+    #[test]
+    fn launch_noise_from_earlier_builds_is_dropped() {
+        let directory = tempfile::tempdir().unwrap();
+        let storage = ManagedStorage::new(directory.path().into());
+        let record = |sequence: u64, stage, code: &str| ManagedQuarantineRecord {
+            sequence,
+            provider_id: "acme-agent".into(),
+            version: "1.0.0".into(),
+            digest: None,
+            stage,
+            code: code.into(),
+            message: safe_message(stage, code),
+            occurred_at: "2026-12-20T15:42:01.965Z".into(),
+        };
+        let launch = ManagedFailureStage::Launch;
+        let ledger = ManagedQuarantineLedger {
+            schema_version: SCHEMA_VERSION,
+            provider_id: "acme-agent".into(),
+            records: vec![
+                record(1, ManagedFailureStage::Download, "ARTIFACT_HASH_MISMATCH"),
+                record(2, launch, "MANAGED_REVISION_INACTIVE"),
+                record(3, launch, "MANAGED_PAYLOAD_TAMPERED"),
+                record(4, launch, "MANAGED_REVISION_INACTIVE"),
+                record(5, launch, "MANAGED_PAYLOAD_TAMPERED"),
+                record(6, ManagedFailureStage::Download, "ARTIFACT_HASH_MISMATCH"),
+                record(7, launch, "MANAGED_REVISION_INACTIVE"),
+            ],
+        };
+        let path = quarantine_path(&storage, "acme-agent").unwrap();
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(&path, serde_json::to_string(&ledger).unwrap()).unwrap();
+
+        let sequences = || -> Vec<u64> {
+            let records = records(&storage, "acme-agent").unwrap();
+            records.iter().map(|record| record.sequence).collect()
+        };
+        assert_eq!(sequences(), [1, 5, 6]);
+        append(
+            &storage,
+            "acme-agent",
+            "1.0.0",
+            None,
+            launch,
+            "MANAGED_PAYLOAD_TAMPERED",
+        )
+        .unwrap();
+        assert_eq!(
+            sequences(),
+            [1, 6, 8],
+            "a dropped record's number is not reused"
         );
     }
 

@@ -48,6 +48,8 @@ export function displayVersion(listing: MarketplaceListing): string | undefined 
 
 /** The version a detail page offers first: a pending update wins over what is installed. */
 export function offeredVersion(listing: MarketplaceListing): string {
+  // Adopting an external installation starts from the recommendation.
+  if (listing.installed?.managed === false && listing.recommended) return listing.recommended;
   return listing.update ?? listing.installed?.version ?? listing.recommended ?? "";
 }
 
