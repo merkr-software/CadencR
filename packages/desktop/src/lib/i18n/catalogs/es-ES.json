@@ -3497,7 +3497,8 @@
           "removed": "Eliminado",
           "rolled_back": "Regreso.",
           "title": "Historia",
-          "updated": "Actualizado"
+          "updated": "Actualizado",
+          "description": "Instalaciones, actualizaciones y eliminaciones en este equipo, y cualquier versión que Cadencr se haya negado a ejecutar."
         },
         "identifier": "Identificador",
         "installed": "Instalado",
@@ -7505,9 +7506,9 @@
       },
       "marketplaceSidebarLink": {
         "marketplace": "Mercado",
-        "updatesAvailable_many": "{{count}} actualizaciones disponibles",
-        "updatesAvailable_one": "Actualización {{count}} disponible",
-        "updatesAvailable_other": "{{count}} actualizaciones disponibles"
+        "showUpdates_one": "{{count}} actualización disponible. Ver actualización",
+        "showUpdates_many": "{{count}} actualizaciones disponibles. Ver actualizaciones",
+        "showUpdates_other": "{{count}} actualizaciones disponibles. Ver actualizaciones"
       },
       "nextAction": {
         "addressReview": "Examen de la cuestión",

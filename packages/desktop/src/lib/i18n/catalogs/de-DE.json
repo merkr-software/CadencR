@@ -3425,7 +3425,8 @@
           "removed": "Abgenommen",
           "rolled_back": "Zurückgerollt",
           "title": "Geschichte",
-          "updated": "Aktualisiert"
+          "updated": "Aktualisiert",
+          "description": "Installationen, Updates und Entfernungen auf diesem Gerät sowie jede Version, deren Ausführung Cadencr verweigert hat."
         },
         "identifier": "Kennung",
         "installed": "Installiert",
@@ -7378,8 +7379,8 @@
       },
       "marketplaceSidebarLink": {
         "marketplace": "Marktplatz",
-        "updatesAvailable_one": "{{count}} Update verfügbar",
-        "updatesAvailable_other": "{{count}} Updates verfügbar"
+        "showUpdates_one": "{{count}} Update verfügbar. Update anzeigen",
+        "showUpdates_other": "{{count}} Updates verfügbar. Updates anzeigen"
       },
       "nextAction": {
         "addressReview": "Adressüberprüfung",

@@ -3353,7 +3353,8 @@
           "removed": "削除",
           "rolled_back": "ロールバック",
           "title": "履歴",
-          "updated": "更新情報"
+          "updated": "更新情報",
+          "description": "このマシンでのインストール、更新、削除と、Cadencr が実行を拒否したバージョンの記録です。"
         },
         "identifier": "識別子",
         "installed": "インストール済み",
@@ -7251,7 +7252,7 @@
       },
       "marketplaceSidebarLink": {
         "marketplace": "マーケットプレイス",
-        "updatesAvailable_other": "アップデート {{count}} 件"
+        "showUpdates_other": "アップデート {{count}} 件。アップデートを表示"
       },
       "nextAction": {
         "addressReview": "アドレスレビュー",

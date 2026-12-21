@@ -3497,7 +3497,8 @@
           "removed": "Removed",
           "rolled_back": "Rolled back",
           "title": "History",
-          "updated": "Updated"
+          "updated": "Updated",
+          "description": "Installs, updates and removals on this machine, and any version Cadencr refused to run."
         },
         "identifier": "Identifier",
         "installed": "Installed",
@@ -7378,8 +7379,8 @@
       },
       "marketplaceSidebarLink": {
         "marketplace": "Marketplace",
-        "updatesAvailable_one": "{{count}} update available",
-        "updatesAvailable_other": "{{count}} updates available"
+        "showUpdates_one": "{{count}} update available. Show update",
+        "showUpdates_other": "{{count}} updates available. Show updates"
       },
       "nextAction": {
         "addressReview": "Address review",

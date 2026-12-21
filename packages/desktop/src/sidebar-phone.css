@@ -10,6 +10,10 @@
 [data-shell="phone"] [data-sidebar-nav-links] [data-nav-item] {
   min-height: max(44px, 2.75rem);
 }
+/* The Marketplace row's updates button: a square target, like the rows. */
+[data-shell="phone"] [data-sidebar-nav-links] button[data-nav-item] {
+  min-width: max(44px, 2.75rem);
+}
 
 /* A phone on its side (the tab bar's 499px step): 44px rows leave the list
  * almost no room between the drawer's fixed top and bottom, so those fold.

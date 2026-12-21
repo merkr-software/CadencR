@@ -104,17 +104,25 @@ function useRootEnvironment(isMobile: boolean) {
 
 /**
  * Navigating closes the mobile drawer. A leaf of its own: it follows the
- * pathname, which the root layout itself never needs to render for.
+ * location, which the root layout itself never needs to render for.
  */
 export const MobileDrawerRouteCloser = memo(function MobileDrawerRouteCloser({
   close,
 }: {
   close: () => void;
 }): null {
-  const pathname = useRouterState({ select: (state) => state.location.pathname });
+  // The marketplace's views share one pathname and the drawer links to two of
+  // them, so its view counts. No other search param is a navigation: they
+  // follow tab focus, or a search still being typed.
+  const destination = useRouterState({
+    select: ({ location }) =>
+      location.pathname === "/marketplace"
+        ? `${location.pathname}#${location.search.view ?? ""}`
+        : location.pathname,
+  });
   useEffect(() => {
     close();
-  }, [close, pathname]);
+  }, [close, destination]);
   return null;
 });
 
