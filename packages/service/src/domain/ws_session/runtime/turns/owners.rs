@@ -16,7 +16,7 @@ impl ActiveTurnRegistry {
             .lock()
             .await
             .values()
-            .filter(|turn| !turn.ended && turn.owner.strong_count() > 0)
+            .filter(|turn| !turn.state.ended() && turn.owner.strong_count() > 0)
             .count()
     }
 

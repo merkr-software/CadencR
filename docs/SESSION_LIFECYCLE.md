@@ -19,6 +19,15 @@ finds or creates the session and binds the viewer to the service's
 distinguishes `Pending` (configuration for launch) from `Active` (a runtime handle).
 Neither tells the UI whether the agent is working.
 
+The [service assembly](../packages/service/src/assembly.rs) connects the host
+to the [turn engine](../packages/turn-engine/src/lib.rs) through the internal
+[turn contracts](../packages/turn-api/src/lib.rs). Each registry entry owns its
+generation and interruption markers. Each reader owns its stream state and
+shares its hold with the prompt and Stop paths. The engine makes synchronous
+decisions against those states and synchronizes follow-up reservations.
+The host serializes generation and hold changes and owns runtime handles,
+durable writes, recovery, message UUIDs and WebSocket delivery.
+
 ## Live status
 
 [`SessionStatusBroadcaster`](../packages/service/src/domain/session_status/broadcaster.rs)
@@ -64,8 +73,9 @@ the loaded conversation's presentation. Apply confirmed events as described in
    [undoes only that request's record](../packages/service/src/domain/ws_session/handler/session_control/interrupt/owed_resume.rs).
    Wait for the reader to confirm the end. The [watchdog](../packages/service/src/domain/ws_session/handler/session_control/interrupt/watchdog.rs)
    can terminate an unresponsive runtime if that generation is still working.
-2. The reader [classifies results](../packages/service/src/domain/ws_session/runtime/prompt/stream_reader_task_event_phases.rs)
-   under the generation lock. If A was stopped and B started before A's result,
+2. The [reader](../packages/service/src/domain/ws_session/runtime/prompt/stream_reader_task_event_phases.rs)
+   [classifies results](../packages/turn-engine/src/reader.rs) under the generation lock.
+   If A was stopped and B started before A's result,
    A's result is `Superseded`. It cannot acknowledge B's prompt or end B.
    A replacement runtime cannot consume A's interruption either.
 3. A matching interrupted result or stream close settles the Stop once.
@@ -82,7 +92,7 @@ can flag failure on the idle event. A diagnostic alone does not end a turn.
   can keep the session visibly working past the foreground result. The reader
   withholds the terminal event and records `ended_at` even while the row says `running`.
 - A command, monitor or scheduled wake-up can keep an **idle** runtime alive.
-  [`RuntimeHold`](../packages/service/src/domain/ws_session/runtime/prompt/runtime_hold.rs)
+  [`RuntimeHold`](../packages/turn-engine/src/runtime_hold.rs)
   protects it. The reader [records the expected follow-up](../packages/service/src/domain/ws_session/runtime/prompt/stream_reader_background_work.rs)
   in `agent_background_work` so a restart can find it between turns. While
   a parent waits for the agent's reply, the record stays until that reply is
@@ -149,7 +159,7 @@ If it cannot answer, main requests resume, subject to the same eligibility check
 | Event                             | Process handling                                                                                                                                                                                                 | At the next service start                                              |
 | --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
 | Live Quit, resume selected        | [`stop_active_work`](../packages/service/src/domain/restart_continuations/dev_quit.rs) blocks launches, saves the decision, closes runtimes and verifies shutdown.                                               | Every working agent is a candidate, background work included.          |
-| Live Quit, stop selected          | Same shutdown checks. A [failed preparation](../packages/desktop/electron/main/shutdown-intent.ts) leaves the app open for retry.                                                                                | Both kinds stay stopped.                                               |
+| Live Quit, stop selected          | Same shutdown checks. A [failed preparation](../packages/desktop/electron/main/shutdown-intent.ts) leaves the app open for retry.                                                                                | Neither interrupted turns nor background work resumes after a restart. |
 | Quit after packaged service death | [Electron records the quit](../packages/desktop/electron/main/sidecar-quit-cleanup.ts) for that service epoch and runs [cleanup without starting the server](../packages/service/tests/desktop_quit_cleanup.rs). | A confirmed quit vetoes pending resumes for both kinds.                |
 | Update, dev rebuild or crash      | [`begin_shutdown`](../packages/service/src/domain/restart_continuations/capture.rs) captures work before teardown. Startup captures leftovers after a crash.                                                     | Both kinds can qualify unless a recorded stop applies.                 |
 

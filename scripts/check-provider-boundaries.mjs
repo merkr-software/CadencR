@@ -5,7 +5,13 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { PROVIDER_ASSEMBLY, readProviderManifest } from "./provider-boundary-manifest.mjs";
 
 const ROOT = resolve(fileURLToPath(new URL("..", import.meta.url)));
-const SCAN_ROOTS = ["packages/service/src", "packages/agent-api/src", "packages/desktop/src"];
+const SCAN_ROOTS = [
+  "packages/service/src",
+  "packages/agent-api/src",
+  "packages/turn-api/src",
+  "packages/turn-engine/src",
+  "packages/desktop/src",
+];
 
 const STATIC_ALLOWED_PREFIXES = [
   PROVIDER_ASSEMBLY,
@@ -235,7 +241,7 @@ export function scanProviderBoundaries(root = ROOT) {
   const host = ["cadencr_service", "cadencr_host"];
   const rules = SCAN_ROOTS.map((src) => ({
     src,
-    forbidden: src === "packages/agent-api/src" ? [...named, ...host] : named,
+    forbidden: src === "packages/service/src" ? named : [...named, ...host],
   }));
   for (const adapter of manifest.adapters) {
     rules.push({ ...adapter, forbidden: host });

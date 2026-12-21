@@ -6,7 +6,6 @@ use crate::domain::ws_session::persistence::WsSessionPersistence;
 use crate::domain::ws_session::runtime::helpers::{report_if_unsaved, AGENT_STOP_ESCALATED};
 
 use super::super::QueryState;
-use super::stream_reader_background_agents::track_background_agents;
 use super::stream_reader_task::{StreamReaderState, StreamReaderTask};
 
 impl StreamReaderTask {
@@ -219,11 +218,10 @@ impl StreamReaderTask {
         event: &RuntimeEvent,
     ) {
         // The older work finished even though a newer prompt owns the turn.
-        if matches!(
-            event.background_agent_signal(),
-            Some(BackgroundAgentSignal::Finished { .. })
-        ) {
-            track_background_agents(&mut state.live_background_agents, event);
+        if let Some(signal @ BackgroundAgentSignal::Finished { .. }) =
+            event.background_agent_signal()
+        {
+            state.turn_state.track_background_agent(signal);
         }
         let _ = self.take_background_stop(state).await;
     }

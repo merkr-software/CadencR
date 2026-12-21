@@ -17,7 +17,6 @@ pub(crate) mod control_policy;
 pub(crate) mod desktop_quit;
 pub(crate) mod detached_closes;
 pub(crate) mod detached_runtime;
-pub(crate) mod followup_stops;
 pub(crate) mod helpers;
 pub(crate) mod post_plan_mode;
 pub(crate) mod session_init_resume;

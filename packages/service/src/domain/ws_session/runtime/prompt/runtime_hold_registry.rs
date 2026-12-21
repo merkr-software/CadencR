@@ -14,15 +14,49 @@ use std::sync::{Arc, LazyLock, Mutex, MutexGuard};
 use crate::domain::agents::adapter::{
     RuntimeEvent, RuntimeSessionHandle, RuntimeSessionWeakHandle,
 };
+use crate::domain::mcp::control::reply_wait::TurnReplies;
+use cadencr_turn_api::{engine, RuntimeHold};
+use tokio::time::Instant;
 
-use super::runtime_hold::RuntimeHold;
+#[derive(Debug)]
+pub(super) struct DeferredReply {
+    pub(super) replies: TurnReplies,
+    pub(super) generation: Option<u64>,
+    pub(super) deadline: Instant,
+}
+
+/// Keep the reply and the engine's hold under the same lock. Stopping clears
+/// both atomically without exposing delivery or persistence to the engine.
+#[derive(Debug)]
+pub(super) struct HeldRuntime {
+    pub(super) work: Box<dyn RuntimeHold>,
+    pub(super) deferred_reply: Option<DeferredReply>,
+    /// Freeze writes and reply timeouts while a durable Stop can be refused.
+    pub(super) stop_pending: bool,
+}
+
+impl Default for HeldRuntime {
+    fn default() -> Self {
+        Self {
+            work: engine().runtime_hold(),
+            deferred_reply: None,
+            stop_pending: false,
+        }
+    }
+}
+
+impl HeldRuntime {
+    fn owes_resume(&self) -> bool {
+        self.work.owes_resume(self.deferred_reply.is_some())
+    }
+}
 
 /// A [`RuntimeHold`] shared between a stream reader and the prompt path.
 #[derive(Clone, Debug, Default)]
-pub(in crate::domain::ws_session) struct SharedRuntimeHold(Arc<Mutex<RuntimeHold>>);
+pub(in crate::domain::ws_session) struct SharedRuntimeHold(Arc<Mutex<HeldRuntime>>);
 
 impl SharedRuntimeHold {
-    pub(super) fn lock(&self) -> MutexGuard<'_, RuntimeHold> {
+    pub(super) fn lock(&self) -> MutexGuard<'_, HeldRuntime> {
         self.0
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner())
@@ -33,11 +67,12 @@ impl SharedRuntimeHold {
         event: &RuntimeEvent,
         turn_in_progress: bool,
     ) -> bool {
-        self.lock().observe(event, turn_in_progress)
+        self.lock().work.observe(event, turn_in_progress)
     }
 
     pub(in crate::domain::ws_session) fn holds_runtime(&self) -> bool {
-        self.lock().holds_runtime()
+        let hold = self.lock();
+        hold.work.holds_runtime(hold.deferred_reply.is_some())
     }
 
     pub(in crate::domain::ws_session) fn owes_resume(&self) -> bool {
@@ -54,10 +89,10 @@ impl SharedRuntimeHold {
         recorded: Option<&[String]>,
     ) -> Option<Option<Vec<String>>> {
         let hold = self.lock();
-        if hold.stop_pending() {
+        if hold.stop_pending {
             return None;
         }
-        let owed = hold.owes_resume().then(|| hold.live_task_labels());
+        let owed = hold.owes_resume().then(|| hold.work.live_task_labels());
         (owed != recorded).then(|| owed.map(<[String]>::to_vec))
     }
 }
@@ -138,7 +173,10 @@ pub(in crate::domain::ws_session) fn stop_by_user(
     runtime: &RuntimeSessionHandle,
 ) {
     if let Some(hold) = hold_of(db_session_id, runtime) {
-        hold.lock().stop_by_user();
+        let mut held = hold.lock();
+        held.work.stop_by_user();
+        held.stop_pending = false;
+        held.deferred_reply = None;
     }
 }
 
@@ -149,7 +187,7 @@ pub(in crate::domain::ws_session) fn hold_pending_stop(
     runtime: &RuntimeSessionHandle,
 ) -> Option<PendingStopHold> {
     let hold = hold_of(db_session_id, runtime)?;
-    hold.lock().set_stop_pending(true);
+    hold.lock().stop_pending = true;
     Some(PendingStopHold(hold))
 }
 
@@ -157,7 +195,7 @@ pub(in crate::domain::ws_session) struct PendingStopHold(SharedRuntimeHold);
 
 impl Drop for PendingStopHold {
     fn drop(&mut self) {
-        self.0.lock().set_stop_pending(false);
+        self.0.lock().stop_pending = false;
     }
 }
 
@@ -173,7 +211,6 @@ pub(crate) fn sessions_holding_background_work() -> Vec<i64> {
 mod tests {
     use super::super::super::QueryState;
     use super::*;
-    use crate::domain::agents::adapter::{RuntimeEventKind, RuntimeEventMetadata};
     use crate::domain::ws_session::handler::tests::support::make_active_handle;
 
     fn runtime() -> RuntimeSessionHandle {
@@ -185,11 +222,7 @@ mod tests {
 
     fn busy_hold() -> SharedRuntimeHold {
         let hold = SharedRuntimeHold::default();
-        hold.observe(
-            &RuntimeEvent::new(RuntimeEventMetadata::default(), RuntimeEventKind::Other)
-                .with_background_task_count(Some(1)),
-            false,
-        );
+        hold.observe(&RuntimeEvent::background_work_signal(1), false);
         hold
     }
 
@@ -205,6 +238,23 @@ mod tests {
         assert!(!runtime_is_held(9102, &live));
         drop(registration);
         assert!(!runtime_is_held(9101, &live));
+    }
+
+    #[test]
+    fn pending_stop_freezes_writes_until_refusal_or_acceptance() {
+        let runtime = runtime();
+        let hold = busy_hold();
+        let _registration = register(9104, &Arc::downgrade(&runtime), &hold);
+
+        let pending = hold_pending_stop(9104, &runtime).unwrap();
+        assert_eq!(hold.background_work_change(None), None);
+        drop(pending);
+        assert_eq!(hold.background_work_change(None), Some(Some(Vec::new())));
+
+        let _pending = hold_pending_stop(9104, &runtime).unwrap();
+        stop_by_user(9104, &runtime);
+        assert_eq!(hold.background_work_change(Some(&[])), Some(None));
+        assert!(hold.holds_runtime(), "the task can still be running");
     }
 
     #[test]

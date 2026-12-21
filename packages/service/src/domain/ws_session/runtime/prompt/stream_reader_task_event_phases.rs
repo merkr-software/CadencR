@@ -1,13 +1,12 @@
 //! The phases [`StreamReaderTask::handle_runtime_event`] runs an event
 //! through before it is persisted and forwarded.
 
-use super::stream_reader_background_agents::track_background_agents;
 use super::stream_reader_forward::{forward_immediate_event, ForwardOutcome};
 use super::stream_reader_task::{StreamReaderState, StreamReaderTask};
-use super::stream_reader_turn_state::{Activity, TurnEnd, TurnResult};
 use crate::domain::agents::adapter::{AgentRuntimeAdapter, RuntimeEvent};
 use crate::domain::session_status::event_starts_fresh_turn;
 use crate::domain::ws_session::persistence::WsSessionPersistence;
+use cadencr_turn_api::{Activity, TurnEnd, TurnResult};
 
 /// Whether an event still has to be forwarded once the reader observed it.
 pub(super) enum EventObservation {
@@ -49,7 +48,11 @@ impl StreamReaderTask {
                 self.discard_stale_result(state, runtime_event).await;
                 return EventObservation::Consumed;
             }
-            let end = TurnEnd::classify(runtime_event, generation, self.take_interruption().await);
+            let end = state.turn_state.classify_result(
+                runtime_event,
+                generation,
+                self.take_interruption().await,
+            );
             if end == TurnEnd::Superseded {
                 self.settle_followups(true, true).await;
                 // When the reader already saw the newer start, even its
@@ -58,8 +61,6 @@ impl StreamReaderTask {
                     self.discard_stale_result(state, runtime_event).await;
                     return EventObservation::Consumed;
                 }
-            } else if !runtime_event.is_detached_reply_end() {
-                state.turn_state.record_prompt_result(generation);
             }
             Some(end)
         } else {
@@ -82,22 +83,12 @@ impl StreamReaderTask {
         }
         self.reflect_reported_status(runtime_event);
         self.observe_reported_model(state, runtime_event).await;
-        let had_background_agents = !state.live_background_agents.is_empty();
-        track_background_agents(&mut state.live_background_agents, runtime_event);
-        if had_background_agents
-            && state.live_background_agents.is_empty()
-            && !runtime_event.is_result()
-        {
-            self.end_background_only_stop(state).await;
+        if let Some(signal) = runtime_event.background_agent_signal() {
+            if state.turn_state.track_background_agent(signal) && !runtime_event.is_result() {
+                self.end_background_only_stop(state).await;
+            }
         }
-        let result = end.map(|end| {
-            TurnResult::from_event(
-                runtime_event,
-                end,
-                resume_support,
-                !state.live_background_agents.is_empty(),
-            )
-        });
+        let result = end.map(|end| state.turn_state.result(runtime_event, end, resume_support));
         self.track_subagents(state, runtime_event, end).await;
         if runtime_event.is_subagent_signal_only() {
             return EventObservation::Consumed;

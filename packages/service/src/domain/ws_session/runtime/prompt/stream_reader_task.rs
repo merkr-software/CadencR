@@ -1,5 +1,4 @@
 use crate::shared::discard::IgnoreClosed;
-use std::collections::HashSet;
 
 use axum::extract::ws::Message;
 use tokio::time::Instant;
@@ -24,8 +23,7 @@ use super::stream_reader_idle::{
     reconcile_provider_completion, should_reconcile_provider, ReaderClock,
 };
 use super::stream_reader_live_resume::{prune_then_resume, LiveResumeLaunch};
-use super::stream_reader_stop;
-use super::stream_reader_turn_state::StreamTurnState;
+use cadencr_turn_api::ReaderTurn;
 
 pub(super) struct StreamReaderTask {
     pub db_session_id: i64,
@@ -75,25 +73,9 @@ pub(super) struct StreamReaderState {
     pub(super) canonical_projection: crate::domain::agents::canonical::CanonicalSessionProjection,
     pub(super) last_runtime_activity: Instant,
     pub(super) last_provider_reconcile: Instant,
-    pub(super) turn_state: StreamTurnState,
-    /// Opaque handles of background (run-in-background) agents that have
-    /// started but not yet finished. Non-empty means the session is still
-    /// working even though the launching turn's `Result` has arrived, so the
-    /// turn-complete path must keep it `running` instead of going idle (issue
-    /// #58). Keyed by [`BackgroundAgentSignal`](crate::domain::agents::adapter::BackgroundAgentSignal)'s `agent_id`.
-    ///
-    /// Entries are released on the agent's terminal `task_notification` (the
-    /// "came to rest" signal), matched permissively by `is_terminal_task_status`
-    /// so an unforeseen terminal label still drains the set. If that signal is
-    /// ever missed entirely, the stale entry keeps the session "working" only
-    /// until this reader's stream closes, which drops the whole state — it never
-    /// pins across reconnects. We accept that bounded risk rather than add a
-    /// timer/TTL: over-holding the spinner for one stream is recoverable, and a
-    /// premature eviction (e.g. on a nested-agent `MessageStart`) would wrongly
-    /// drop it mid-run.
-    pub(super) live_background_agents: HashSet<String>,
+    pub(super) turn_state: Box<dyn ReaderTurn>,
     /// Work the runtime still owes the agent a resume for (see
-    /// [`super::runtime_hold`]). Unlike `live_background_agents` it doesn't
+    /// [`super::runtime_hold_registry`]). Unlike a live agent it does not
     /// keep the session `running`.
     pub(super) runtime_hold: runtime_hold_registry::SharedRuntimeHold,
     /// The conversation is recorded as owed a resume for background work,
@@ -300,10 +282,9 @@ impl StreamReaderTask {
         ReaderAction::Continue
     }
 
-    /// A clean stream close (no SDK error) is *unexpected* when the DB still
-    /// says a turn is running and no live background agent is still expected
-    /// to emit follow-up events. That covers both mid-turn EOF and the #78
-    /// shape where the CLI exits before emitting even its first runtime event.
+    /// An unexplained EOF may cut off a running turn even before its first
+    /// event (#78). If the status read fails, report the stop as well.
+    /// The reader filters root errors and live agents between turns first.
     ///
     /// Intentional teardowns (destroy/clear/suspend) move DB status off
     /// `running` first, so stopping a conversation on purpose never raises a
@@ -311,20 +292,10 @@ impl StreamReaderTask {
     /// Mirrors the `turn_running` guard in
     /// [`super::stream_reader_idle::should_close_orphaned`].
     pub(super) async fn stream_close_was_unexpected(&self, state: &StreamReaderState) -> bool {
-        if !stream_reader_stop::stream_close_needs_running_status(
-            state.turn_state.is_between_turns(),
-            !state.live_background_agents.is_empty(),
-            state.turn_state.has_error_surfaced_this_turn(),
-        ) {
+        if !state.turn_state.close_needs_running_status() {
             return false;
         }
-
-        let session_running = match WsSessionPersistence::get_session_row(
-            &self.write_pool,
-            self.db_session_id,
-        )
-        .await
-        {
+        match WsSessionPersistence::get_session_row(&self.write_pool, self.db_session_id).await {
             Ok(row) => row.is_some_and(|row| row.status == "running"),
             // An unknown status is no proof the close was intentional:
             // report the stop instead of ending the turn as finished.
@@ -332,12 +303,25 @@ impl StreamReaderTask {
                 warn!(self.db_session_id, %error, "could not read session status at stream close");
                 true
             }
-        };
-        stream_reader_stop::stream_close_was_unexpected(
-            state.turn_state.is_between_turns(),
-            !state.live_background_agents.is_empty(),
-            state.turn_state.has_error_surfaced_this_turn(),
-            session_running,
-        )
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::stream_reader_idle::tests::{idle_task, reader_state};
+
+    #[tokio::test]
+    async fn unexplained_eof_reports_running_or_unreadable_status_once() {
+        let (task, _runtime, _) = idle_task().await;
+        let mut state = reader_state();
+        state.turn_state.start_activity(None);
+        assert!(!task.stream_close_was_unexpected(&state).await);
+        task.record_running().await;
+        assert!(task.stream_close_was_unexpected(&state).await);
+        task.write_pool.close().await;
+        assert!(task.stream_close_was_unexpected(&state).await);
+        state.turn_state.mark_error_surfaced(None);
+        assert!(!task.stream_close_was_unexpected(&state).await);
     }
 }

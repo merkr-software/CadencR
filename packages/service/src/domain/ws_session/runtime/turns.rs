@@ -8,8 +8,8 @@ use tokio::sync::{Mutex, OwnedMutexGuard};
 use crate::domain::agents::adapter::{RuntimeSessionHandle, RuntimeSessionWeakHandle};
 use crate::shared::keyed_locks::KeyedLocks;
 
-use super::followup_stops::FollowupStops;
 use super::state::{SdkHandle, SdkSessions};
+use cadencr_turn_api::{engine, FollowupStops, LogicalTurn};
 
 mod owners;
 
@@ -21,40 +21,33 @@ struct ActiveTurn {
     /// Weak handle to the service registry's canonical runtime cell.
     /// Releasing an idle cell makes its logical-turn entry inert.
     owner: Weak<SdkSessionsInner>,
-    /// Monotonic logical-turn generation. A stop can race with a new prompt;
-    /// the generation lets the old turn finish without marking the newer turn
-    /// idle.
-    generation: u64,
-    /// One Stop per pending generation. Results from the same runtime arrive
-    /// in stream order, even when two Stops preceded the first result.
-    interruptions: Vec<InterruptedTurn>,
-    /// Whether this generation's turn already ended (its stream reader wrote
-    /// the end, and saw no turn start since). A stop mark of an ended turn is
-    /// never carried into the next one: no result would answer it there.
-    ended: bool,
-    /// Generation whose stop should let the queue go on once it ends: a gate
-    /// closed with "Reject & Stop" ends the turn the gate held, and the next
-    /// queued prompt runs, as after a turn that ended by itself.
-    queue_after_stop: Option<u64>,
-}
-
-struct InterruptedTurn {
-    generation: u64,
-    runtime: RuntimeSessionWeakHandle,
+    state: Box<dyn LogicalTurn>,
 }
 
 type StopWatchKey = (i64, Option<u64>);
 type StopWatchSet = Arc<StdMutex<HashSet<StopWatchKey>>>;
 
 /// Maps `agent_sessions.id` to its canonical runtime cell and logical turn.
-#[derive(Default)]
 pub struct ActiveTurnRegistry {
     turns: Mutex<HashMap<i64, ActiveTurn>>,
     generation_changes: KeyedLocks<i64>,
     followup_delivery: KeyedLocks<i64>,
     prompt_queue_drain: KeyedLocks<i64>,
     stop_watches: StopWatchSet,
-    followups: FollowupStops,
+    followups: Box<dyn FollowupStops>,
+}
+
+impl Default for ActiveTurnRegistry {
+    fn default() -> Self {
+        Self {
+            turns: Default::default(),
+            generation_changes: Default::default(),
+            followup_delivery: Default::default(),
+            prompt_queue_drain: Default::default(),
+            stop_watches: Default::default(),
+            followups: engine().followups(),
+        }
+    }
 }
 
 /// Drop guard that releases an active stop-watchdog slot for `(session_id, generation)`.
@@ -96,8 +89,8 @@ impl ActiveTurnRegistry {
     }
 
     /// Which follow-ups a user Stop cancels (see [`FollowupStops`]).
-    pub(crate) fn followups(&self) -> &FollowupStops {
-        &self.followups
+    pub(crate) fn followups(&self) -> &dyn FollowupStops {
+        self.followups.as_ref()
     }
 
     /// Serialize queued-prompt drain passes for the same session so two
@@ -133,30 +126,16 @@ impl ActiveTurnRegistry {
     pub(crate) async fn begin_turn(&self, db_session_id: i64, owner: &SdkSessions) {
         let _generation = self.lock_turn_generation(db_session_id).await;
         let mut turns = self.turns.lock().await;
-        // A stop of a turn still ending is carried, so that turn's late result
-        // is not taken for this one's; the mark of a turn that already ended
-        // would only swallow this turn's result.
-        let (generation, interruptions) = turns
-            .remove(&db_session_id)
-            .map(|turn| {
-                let carried = if turn.ended {
-                    Vec::new()
-                } else {
-                    turn.interruptions
-                };
-                (turn.generation.saturating_add(1), carried)
+        turns
+            .entry(db_session_id)
+            .and_modify(|turn| {
+                turn.owner = Arc::downgrade(owner);
+                turn.state.advance();
             })
-            .unwrap_or((1, Vec::new()));
-        turns.insert(
-            db_session_id,
-            ActiveTurn {
+            .or_insert_with(|| ActiveTurn {
                 owner: Arc::downgrade(owner),
-                generation,
-                interruptions,
-                ended: false,
-                queue_after_stop: None,
-            },
-        );
+                state: engine().logical_turn(),
+            });
     }
 
     /// Keep the generation stable across a completion's status and
@@ -176,9 +155,7 @@ impl ActiveTurnRegistry {
     /// mark of it left now came after its end: no result will consume it.
     pub(crate) async fn end_turn(&self, db_session_id: i64) {
         if let Some(turn) = self.turns.lock().await.get_mut(&db_session_id) {
-            turn.ended = true;
-            turn.interruptions
-                .retain(|mark| mark.generation != turn.generation);
+            turn.state.end();
         }
     }
 
@@ -186,7 +163,7 @@ impl ActiveTurnRegistry {
     /// stopped again.
     pub(crate) async fn resume_turn(&self, db_session_id: i64) {
         if let Some(turn) = self.turns.lock().await.get_mut(&db_session_id) {
-            turn.ended = false;
+            turn.state.resume();
         }
     }
 
@@ -198,38 +175,28 @@ impl ActiveTurnRegistry {
         db_session_id: i64,
         runtime: &RuntimeSessionHandle,
     ) -> Option<u64> {
-        let mut turns = self.turns.lock().await;
-        let turn = turns.get_mut(&db_session_id)?;
-        turn.interruptions
-            .retain(|mark| mark.generation != turn.generation && mark.runtime.strong_count() > 0);
-        turn.interruptions.push(InterruptedTurn {
-            generation: turn.generation,
-            runtime: Arc::downgrade(runtime),
-        });
-        Some(turn.generation)
+        self.turns
+            .lock()
+            .await
+            .get_mut(&db_session_id)
+            .map(|turn| turn.state.request_interruption(Arc::downgrade(runtime)))
     }
 
     /// Once the stopped turn `generation` ends, its stream reader delivers the
     /// next queued prompt (see [`Self::take_queue_after_stop`]).
     pub(crate) async fn queue_after_stop(&self, db_session_id: i64, generation: u64) {
         if let Some(turn) = self.turns.lock().await.get_mut(&db_session_id) {
-            if turn.generation == generation {
-                turn.queue_after_stop = Some(generation);
-            }
+            turn.state.queue_after_stop(generation);
         }
     }
 
     /// Whether the stop that ended `generation` asked for the queue to go on.
     pub(crate) async fn take_queue_after_stop(&self, db_session_id: i64, generation: u64) -> bool {
-        let mut turns = self.turns.lock().await;
-        let Some(turn) = turns.get_mut(&db_session_id) else {
-            return false;
-        };
-        if turn.queue_after_stop != Some(generation) {
-            return false;
-        }
-        turn.queue_after_stop = None;
-        true
+        self.turns
+            .lock()
+            .await
+            .get_mut(&db_session_id)
+            .is_some_and(|turn| turn.state.take_queue_after_stop(generation))
     }
 
     /// Consume the one-shot interruption marker only from the stream reader
@@ -240,13 +207,12 @@ impl ActiveTurnRegistry {
         db_session_id: i64,
         runtime: &RuntimeSessionWeakHandle,
     ) -> Option<u64> {
-        let mut turns = self.turns.lock().await;
-        let turn = turns.get_mut(&db_session_id)?;
-        let index = turn
-            .interruptions
-            .iter()
-            .position(|mark| Weak::ptr_eq(&mark.runtime, runtime))?;
-        Some(turn.interruptions.remove(index).generation)
+        self.turns
+            .lock()
+            .await
+            .get_mut(&db_session_id)?
+            .state
+            .take_interruption(runtime)
     }
 
     /// A closed stream answers all outstanding Stops on this runtime.
@@ -255,17 +221,12 @@ impl ActiveTurnRegistry {
         id: i64,
         runtime: &RuntimeSessionWeakHandle,
     ) -> Option<u64> {
-        let mut turns = self.turns.lock().await;
-        let turn = turns.get_mut(&id)?;
-        let mut last = None;
-        turn.interruptions.retain(|mark| {
-            let matches = Weak::ptr_eq(&mark.runtime, runtime);
-            if matches {
-                last = Some(mark.generation);
-            }
-            !matches
-        });
-        last
+        self.turns
+            .lock()
+            .await
+            .get_mut(&id)?
+            .state
+            .finish_interruptions(runtime)
     }
 
     /// Clear a marker only when it still belongs to the failed control request.
@@ -275,15 +236,14 @@ impl ActiveTurnRegistry {
         generation: u64,
         runtime: &RuntimeSessionHandle,
     ) -> bool {
-        let mut turns = self.turns.lock().await;
-        let Some(turn) = turns.get_mut(&db_session_id) else {
-            return false;
-        };
-        let runtime = Arc::downgrade(runtime);
-        let before = turn.interruptions.len();
-        turn.interruptions
-            .retain(|mark| mark.generation != generation || !Weak::ptr_eq(&mark.runtime, &runtime));
-        turn.interruptions.len() != before
+        self.turns
+            .lock()
+            .await
+            .get_mut(&db_session_id)
+            .is_some_and(|turn| {
+                turn.state
+                    .clear_interruption(generation, &Arc::downgrade(runtime))
+            })
     }
 
     /// The newest logical turn's generation for a session.
@@ -292,16 +252,12 @@ impl ActiveTurnRegistry {
             .lock()
             .await
             .get(&db_session_id)
-            .map(|turn| turn.generation)
+            .map(|turn| turn.state.generation())
     }
 
     /// Whether `generation` still identifies the newest prompt for a session.
     pub(crate) async fn is_current_generation(&self, db_session_id: i64, generation: u64) -> bool {
-        self.turns
-            .lock()
-            .await
-            .get(&db_session_id)
-            .is_some_and(|turn| turn.generation == generation)
+        self.current_generation(db_session_id).await == Some(generation)
     }
 
     /// Whether `generation` is still the current turn and has not ended yet.
@@ -310,7 +266,7 @@ impl ActiveTurnRegistry {
             .lock()
             .await
             .get(&db_session_id)
-            .is_some_and(|turn| turn.generation == generation && !turn.ended)
+            .is_some_and(|turn| turn.state.generation() == generation && !turn.state.ended())
     }
 }
 

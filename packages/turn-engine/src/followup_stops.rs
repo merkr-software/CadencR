@@ -24,6 +24,7 @@
 //! (a follow-up handed over, a new runtime), it no longer means that nothing
 //! runs, and a Stop interrupts the runtime as for any running turn.
 
+use cadencr_turn_api::{AcceptedFollowup, HandOff, IdleArrival, RecordedStop, ReservedStart};
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Mutex;
@@ -43,9 +44,16 @@ struct SessionFollowups {
     pending_start: Option<PendingStart>,
 }
 
+impl SessionFollowups {
+    fn stopped_turn_ended(&mut self) -> Vec<String> {
+        self.stopped_turn_open = false;
+        std::mem::take(&mut self.awaiting_stop)
+    }
+}
+
 #[derive(Clone, Copy)]
 struct PendingStart {
-    id: u64,
+    id: ReservedStart,
     /// The logical turn its reservation began, once known.
     generation: Option<u64>,
 }
@@ -57,50 +65,10 @@ impl PendingStart {
     }
 }
 
-/// Where a follow-up handed to the runtime stands.
-#[derive(Debug, PartialEq, Eq)]
-pub(crate) enum HandOff {
-    /// No Stop since its acceptance: the next Stop withdraws it.
-    Listed,
-    /// A Stop came while it was on its way (no turn barrier, as on Codex):
-    /// the stopped turn's end settles it.
-    AwaitsStoppedTurn,
-    /// That stopped turn already ended: settle it now. Its receipt, if any,
-    /// came before the turn's result.
-    SettleNow,
-}
-
 #[derive(Default)]
 pub(crate) struct FollowupStops {
     sessions: Mutex<HashMap<i64, SessionFollowups>>,
     next_start: AtomicU64,
-}
-
-/// The Stop count a follow-up was accepted under.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct AcceptedFollowup(u64);
-
-/// A prompt sent while idle that reserved its turn before reaching the runtime.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct ReservedStart(u64);
-
-/// How a prompt that found the session idle when it arrived goes on.
-#[derive(Debug, PartialEq, Eq)]
-pub(crate) enum IdleArrival {
-    /// A turn started meanwhile: the prompt follows it, as a follow-up.
-    Follows(AcceptedFollowup),
-    /// The prompt starts the turn, reserved now.
-    Starts(ReservedStart),
-}
-
-/// What a user Stop found.
-#[derive(Debug, Default, PartialEq, Eq)]
-pub(crate) struct RecordedStop {
-    /// Follow-ups already handed to the runtime, to withdraw.
-    pub(crate) handed_off: Vec<String>,
-    /// A reserved start was cancelled before it reached the runtime: no turn
-    /// runs, and the Stop ends the one reserved.
-    pub(crate) cancelled_start: bool,
 }
 
 impl FollowupStops {
@@ -108,64 +76,58 @@ impl FollowupStops {
         let mut sessions = self.sessions.lock().expect("FollowupStops poisoned");
         f(sessions.entry(session_id).or_default())
     }
+}
 
+impl cadencr_turn_api::FollowupStops for FollowupStops {
     /// Note a follow-up accepted while a turn runs.
-    pub(crate) fn accept(&self, session_id: i64) -> AcceptedFollowup {
+    fn accept(&self, session_id: i64) -> AcceptedFollowup {
         self.with(session_id, |session| AcceptedFollowup(session.stops))
     }
 
     /// A prompt that found the session idle, once persisted. `busy`: whether a
     /// turn runs now. One that started meanwhile, or a start still reserved,
     /// makes it a follow-up of that turn; otherwise it reserves its own start.
-    pub(crate) fn arrive_idle(&self, session_id: i64, busy: bool) -> IdleArrival {
+    fn arrive_idle(&self, session_id: i64, busy: bool) -> IdleArrival {
         self.with(session_id, |session| {
             if busy || session.pending_start.is_some() {
                 return IdleArrival::Follows(AcceptedFollowup(session.stops));
             }
-            let id = self.next_start.fetch_add(1, Ordering::Relaxed);
+            let id = ReservedStart(self.next_start.fetch_add(1, Ordering::Relaxed));
             session.pending_start = Some(PendingStart {
                 id,
                 generation: None,
             });
-            IdleArrival::Starts(ReservedStart(id))
+            IdleArrival::Starts(id)
         })
     }
 
     /// The logical turn `start`'s reservation began.
-    pub(crate) fn set_start_generation(
-        &self,
-        session_id: i64,
-        start: ReservedStart,
-        generation: Option<u64>,
-    ) {
+    fn set_start_generation(&self, session_id: i64, start: ReservedStart, generation: Option<u64>) {
         self.with(session_id, |session| {
-            if let Some(pending) = session.pending_start.as_mut().filter(|p| p.id == start.0) {
+            if let Some(pending) = session.pending_start.as_mut().filter(|p| p.id == start) {
                 pending.generation = generation;
             }
         })
     }
 
     /// Whether `start` still waits to reach the runtime (no Stop cancelled it).
-    pub(crate) fn start_pending(&self, session_id: i64, start: ReservedStart) -> bool {
+    fn start_pending(&self, session_id: i64, start: ReservedStart) -> bool {
         self.with(session_id, |session| {
             session
                 .pending_start
-                .is_some_and(|pending| pending.id == start.0)
+                .is_some_and(|pending| pending.id == start)
         })
     }
 
     /// Take `start` back from the reserved ones: `true` while it was still
     /// reserved, so its prompt alone settles the turn. `false` once a Stop or a
     /// sleep pause cancelled it and ended that turn.
-    pub(crate) fn take_start(&self, session_id: i64, start: ReservedStart) -> bool {
+    fn take_start(&self, session_id: i64, start: ReservedStart) -> bool {
         self.with(session_id, |session| {
-            let taken = session
+            session
                 .pending_start
-                .is_some_and(|pending| pending.id == start.0);
-            if taken {
-                session.pending_start = None;
-            }
-            taken
+                .take_if(|pending| pending.id == start)
+                .is_some()
         })
     }
 
@@ -173,11 +135,7 @@ impl FollowupStops {
     /// with the follow-ups waiting behind it. Returns whether it was the
     /// current turn's (nothing runs then); a stale one leaves a running turn
     /// to interrupt.
-    pub(crate) fn cancel_pending_start(
-        &self,
-        session_id: i64,
-        current_generation: Option<u64>,
-    ) -> bool {
+    fn cancel_pending_start(&self, session_id: i64, current_generation: Option<u64>) -> bool {
         self.with(session_id, |session| {
             let Some(pending) = session.pending_start.take() else {
                 return false;
@@ -188,12 +146,12 @@ impl FollowupStops {
     }
 
     /// Whether a user Stop came after `followup` was accepted.
-    pub(crate) fn stopped_since(&self, session_id: i64, followup: AcceptedFollowup) -> bool {
+    fn stopped_since(&self, session_id: i64, followup: AcceptedFollowup) -> bool {
         self.with(session_id, |session| session.stops > followup.0)
     }
 
     /// `client_message_id`, accepted as `followup`, reached the runtime.
-    pub(crate) fn handed_off(
+    fn handed_off(
         &self,
         session_id: i64,
         followup: AcceptedFollowup,
@@ -216,11 +174,7 @@ impl FollowupStops {
     /// so is a reserved start. One reserved for the current turn
     /// (`current_generation`) leaves no turn running, so no stopped turn will
     /// end.
-    pub(crate) fn record_stop(
-        &self,
-        session_id: i64,
-        current_generation: Option<u64>,
-    ) -> RecordedStop {
+    fn record_stop(&self, session_id: i64, current_generation: Option<u64>) -> RecordedStop {
         self.with(session_id, |session| {
             session.stops += 1;
             let cancelled_start = session
@@ -239,7 +193,7 @@ impl FollowupStops {
 
     /// Follow-ups a Stop could not withdraw: the stopped turn's end settles
     /// them.
-    pub(crate) fn await_stopped_turn(&self, session_id: i64, client_message_ids: Vec<String>) {
+    fn await_stopped_turn(&self, session_id: i64, client_message_ids: Vec<String>) {
         self.with(session_id, |session| {
             session.awaiting_stop.extend(client_message_ids)
         });
@@ -247,21 +201,17 @@ impl FollowupStops {
 
     /// A stopped turn ended after a newer turn began: settle what its Stop
     /// could not withdraw, leaving the newer turn's follow-ups listed.
-    pub(crate) fn stopped_turn_ended(&self, session_id: i64) -> Vec<String> {
-        self.with(session_id, |session| {
-            session.stopped_turn_open = false;
-            std::mem::take(&mut session.awaiting_stop)
-        })
+    fn stopped_turn_ended(&self, session_id: i64) -> Vec<String> {
+        self.with(session_id, SessionFollowups::stopped_turn_ended)
     }
 
     /// The turn ended: what it was handed was taken in by it or by the turn
     /// the runtime starts for it, which a later Stop stops. Returns the
     /// follow-ups a Stop could not withdraw, for a stopped turn to settle.
-    pub(crate) fn turn_ended(&self, session_id: i64) -> Vec<String> {
+    fn turn_ended(&self, session_id: i64) -> Vec<String> {
         self.with(session_id, |session| {
             session.handed_off.clear();
-            session.stopped_turn_open = false;
-            std::mem::take(&mut session.awaiting_stop)
+            session.stopped_turn_ended()
         })
     }
 }
@@ -269,6 +219,7 @@ impl FollowupStops {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use cadencr_turn_api::FollowupStops as _;
 
     #[test]
     fn a_follow_up_is_stopped_only_by_a_later_stop() {

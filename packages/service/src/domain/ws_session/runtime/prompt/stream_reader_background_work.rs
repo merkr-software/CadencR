@@ -2,7 +2,7 @@
 //!
 //! Between turns the session is not `running`, yet the runtime may still run
 //! background work and start the next turn on its own once it settles (see
-//! [`super::runtime_hold`]). A restart kills that work with the runtime, so
+//! [`super::runtime_hold_registry`]). A restart kills that work with the runtime, so
 //! the reader records the conversation for the restart capture
 //! ([`crate::domain::restart_continuations`]) for as long as the hold owes
 //! that resume: until the resume turn starts (it is then the turn a restart
@@ -273,7 +273,7 @@ mod tests {
             },
         );
         state.runtime_hold.observe(&turn_started, false);
-        state.turn_state.mark_fresh_turn_started();
+        state.turn_state.start_activity(None);
         task.sync_background_work(&mut state).await;
         assert!(recorded(&task).await, "the session is not `running` yet");
 
@@ -321,7 +321,7 @@ mod tests {
         WsSessionPersistence::mark_running_static(pool, id)
             .await
             .unwrap();
-        state.turn_state.mark_fresh_turn_started();
+        state.turn_state.start_activity(None);
         // What the ACP runtime emits for a result whose `_meta` reports
         // `backgroundWorkPending: true`.
         let result = RuntimeEvent::new(RuntimeEventMetadata::default(), RuntimeEventKind::Result)
