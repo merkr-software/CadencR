@@ -69,16 +69,7 @@ impl std::str::FromStr for AgentType {
     }
 }
 
-/// Names of tools that the agent must expose for the MCP server to be
-/// considered healthy. Check the orchestration-critical tools so a client
-/// cannot report a partially loaded server as connected.
-pub fn cadencr_mcp_required_tools(server_name: &str) -> &'static [&'static str] {
-    match server_name {
-        "cadencr-project" => &["project_spawn_session", "project_link_sessions"],
-        "cadencr-workspace" => &["workspace_list_projects", "workspace_send_session_message"],
-        _ => &[],
-    }
-}
+pub use crate::domain::agents::adapter::cadencr_mcp_required_tools;
 
 /// How long an agent CLI should let one call to the named server's tools run,
 /// for a CLI that bounds MCP calls by default; `None` keeps its default.

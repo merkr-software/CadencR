@@ -43,7 +43,7 @@ pub(crate) fn owns(pid: u32) -> bool {
     }
 }
 
-pub(crate) fn new() -> Option<cli_discovery::ChildSession> {
+pub fn new() -> Option<cli_discovery::ChildSession> {
     #[cfg(any(target_os = "macos", target_os = "linux"))]
     {
         owned::new_session()

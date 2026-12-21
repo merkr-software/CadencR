@@ -17,7 +17,7 @@ pub(crate) async fn seed_applied_migrations_before(pool: &SqlitePool, version: i
     .await
     .unwrap();
 
-    let migrator = sqlx::migrate!("./migrations");
+    let migrator = super::MIGRATOR;
     for migration in migrator
         .iter()
         .filter(|migration| migration.version < version)

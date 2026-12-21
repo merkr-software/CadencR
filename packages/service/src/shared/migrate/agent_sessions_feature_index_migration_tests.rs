@@ -53,7 +53,7 @@ async fn upgrade_indexes_sessions_by_feature_and_drops_the_redundant_message_ind
 
     // The migrator alone: `run_migrations` ends with the startup repair, which
     // would create the same index and hide a broken migration file.
-    sqlx::migrate!("./migrations").run(&pool).await.unwrap();
+    super::MIGRATOR.run(&pool).await.unwrap();
 
     let applied: bool =
         sqlx::query_scalar("SELECT success FROM _sqlx_migrations WHERE version = ?")

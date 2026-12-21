@@ -31,7 +31,7 @@ pub(super) use crate::domain::agents::adapter::{
     RuntimeSessionWeakHandle,
 };
 pub(super) use crate::domain::agents::claude_code::ClaudeCodeSession;
-pub(super) use claude_agent_sdk_rs::{Query, SdkError};
+pub(super) use claude_agent_sdk_rs::Query;
 pub(super) use serde_json::Value;
 
 // Re-exported so the `use super::support::*` glob keeps reaching it; the body
@@ -238,11 +238,11 @@ pub(crate) async fn make_test_app_state() -> AppState {
     for migration in [
         include_str!(concat!(
             env!("CARGO_MANIFEST_DIR"),
-            "/migrations/20261024210000_session_prompt_queue.sql"
+            "/../service/migrations/20261024210000_session_prompt_queue.sql"
         )),
         include_str!(concat!(
             env!("CARGO_MANIFEST_DIR"),
-            "/migrations/20261026210000_prompt_queue_message_identity.sql"
+            "/../service/migrations/20261026210000_prompt_queue_message_identity.sql"
         )),
         // The queue it merges, empty, so the merge itself can run.
         "CREATE TABLE agent_session_message_queue (id INTEGER PRIMARY KEY, target_session_id INTEGER, content TEXT,
@@ -288,7 +288,7 @@ pub(crate) async fn make_test_app_state() -> AppState {
         );",
         include_str!(concat!(
             env!("CARGO_MANIFEST_DIR"),
-            "/migrations/20261122010000_unified_session_queue.sql"
+            "/../service/migrations/20261122010000_unified_session_queue.sql"
         ))
     ))
     .execute(&pool)
@@ -297,7 +297,7 @@ pub(crate) async fn make_test_app_state() -> AppState {
     // The sub-agent registry the reader writes.
     sqlx::raw_sql(include_str!(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/migrations/20261030120000_subagent_runs.sql"
+        "/../service/migrations/20261030120000_subagent_runs.sql"
     )))
     .execute(&pool)
     .await

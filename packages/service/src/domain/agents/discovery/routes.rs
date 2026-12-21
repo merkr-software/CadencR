@@ -183,7 +183,7 @@ mod tests {
 
     #[test]
     fn provider_discovery_can_render_codex_spec() {
-        let spec = codex_app_server_sdk_rs::codex_discovery_spec();
+        let spec = cadencr_codex::codex_discovery_spec();
         let result = build_provider_discovery(&spec, Vec::new(), None);
         assert_eq!(result.bin_name, "codex");
         assert!(result.candidates.is_empty());

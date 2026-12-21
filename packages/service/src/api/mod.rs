@@ -6,7 +6,7 @@ pub mod openapi;
 
 use crate::app_state::{AppState, BrowserBridgeConfig};
 use crate::domain::agents::claude_code::routes::claude_code_router;
-use crate::domain::agents::codex::routes::codex_router;
+use crate::domain::agents::codex_profiles::routes::codex_router;
 use crate::domain::agents::discovery::routes::discovery_router;
 use crate::domain::agents::providers::development::routes::provider_development_router;
 use crate::domain::agents::providers::installed::managed::routes::{
@@ -146,7 +146,7 @@ pub async fn get_agent_profiles(
     let catalog = adapter
         .profile_catalog(query.cwd.as_deref())
         .await
-        .map_err(|error| error.into_profile_error())?
+        .map_err(AppError::from_profile)?
         .ok_or_else(|| {
             AppError::NotFound(format!(
                 "provider '{}' does not expose profiles",

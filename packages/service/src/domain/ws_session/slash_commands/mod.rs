@@ -117,9 +117,7 @@ fn builtin_commands(provider: &str) -> Vec<SlashCommand> {
     if adapter.supports_builtin_compact_command() {
         commands.push(compact_command());
     }
-    if provider == crate::domain::agents::codex::PROVIDER_ID {
-        commands.extend(codex_app_builtin_commands());
-    }
+    commands.extend(to_slash_commands(adapter.builtin_slash_commands()));
     commands
 }
 
@@ -131,36 +129,6 @@ fn compact_command() -> SlashCommand {
         ),
         kind: SlashCommandKind::Command,
     }
-}
-
-/// Hand-maintained: Codex's app-server protocol has no `commands/list` RPC
-/// (verified via `codex app-server generate-json-schema`), so we can't
-/// discover these the way we do Claude Code's built-ins.
-fn codex_app_builtin_commands() -> Vec<SlashCommand> {
-    [
-        (
-            "feedback",
-            "Open a form to send feedback about the current Codex session",
-        ),
-        ("goal", "set or view the goal for a long-running task"),
-        (
-            "mcp",
-            "Show configured Model Context Protocol servers and tools",
-        ),
-        (
-            "plan-mode",
-            "Ask Codex to plan first and wait for approval before editing",
-        ),
-        ("review", "Review the current code changes"),
-        ("status", "Show Codex session and environment status"),
-    ]
-    .into_iter()
-    .map(|(name, description)| SlashCommand {
-        name: name.to_string(),
-        description: Some(description.to_string()),
-        kind: SlashCommandKind::Command,
-    })
-    .collect()
 }
 
 /// Cadencr's virtual `/cadencr:*` orchestration skills as menu entries. Sourced
@@ -176,21 +144,18 @@ fn orchestration_skill_commands() -> Vec<SlashCommand> {
         .collect()
 }
 
-fn to_slash_commands(commands: Vec<RuntimeSlashCommand>) -> Vec<SlashCommand> {
-    commands
-        .into_iter()
-        .map(|command| SlashCommand {
-            name: command.name,
-            description: command.description,
-            kind: command.kind.into(),
-        })
-        .collect()
+fn to_slash_commands(commands: Vec<RuntimeSlashCommand>) -> impl Iterator<Item = SlashCommand> {
+    commands.into_iter().map(|command| SlashCommand {
+        name: command.name,
+        description: command.description,
+        kind: command.kind.into(),
+    })
 }
 
 fn merge_commands(
     resolved: &mut Vec<SlashCommand>,
     seen: &mut HashSet<String>,
-    candidates: Vec<SlashCommand>,
+    candidates: impl IntoIterator<Item = SlashCommand>,
 ) {
     for command in candidates {
         if seen.insert(command.name.clone()) {
@@ -210,7 +175,7 @@ mod tests {
     fn builtin_commands_injects_compact_for_supported_providers() {
         for provider in [
             crate::domain::agents::opencode::PROVIDER_ID,
-            crate::domain::agents::codex::PROVIDER_ID,
+            crate::domain::agents::providers::CODEX_PROVIDER_ID,
         ] {
             let commands = builtin_commands(provider);
             assert!(commands.iter().any(|command| command.name == "compact"));
@@ -224,7 +189,7 @@ mod tests {
 
     #[test]
     fn builtin_commands_injects_codex_app_commands() {
-        let commands = builtin_commands(crate::domain::agents::codex::PROVIDER_ID);
+        let commands = builtin_commands(crate::domain::agents::providers::CODEX_PROVIDER_ID);
         let names = commands
             .iter()
             .map(|command| command.name.as_str())
@@ -242,6 +207,32 @@ mod tests {
                 "status"
             ]
         );
+    }
+
+    #[tokio::test]
+    async fn failed_profile_discovery_keeps_the_builtin_menu_and_reports_the_error() {
+        let commands = super::resolve_commands_for_profile(
+            "/repo",
+            crate::domain::agents::providers::CODEX_PROVIDER_ID,
+            Some("missing-profile"),
+        )
+        .await;
+
+        assert!(commands.error.unwrap().contains("missing-profile"));
+        let review = commands
+            .commands
+            .iter()
+            .find(|command| command.name == "review")
+            .unwrap();
+        assert_eq!(
+            review.description.as_deref(),
+            Some("Review the current code changes")
+        );
+        assert_eq!(review.kind, SlashCommandKind::Command);
+        assert!(commands
+            .commands
+            .iter()
+            .any(|command| command.name == "cadencr:review"));
     }
 
     #[tokio::test]
@@ -271,7 +262,7 @@ mod tests {
 
         let commands = super::resolve_commands(
             temp.path().to_str().unwrap(),
-            crate::domain::agents::codex::PROVIDER_ID,
+            crate::domain::agents::providers::CODEX_PROVIDER_ID,
         )
         .await
         .commands;
@@ -302,7 +293,7 @@ mod tests {
         let temp = tempfile::TempDir::new().unwrap();
         let commands = super::resolve_commands(
             temp.path().to_str().unwrap(),
-            crate::domain::agents::codex::PROVIDER_ID,
+            crate::domain::agents::providers::CODEX_PROVIDER_ID,
         )
         .await
         .commands;

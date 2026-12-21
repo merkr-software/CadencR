@@ -10,8 +10,8 @@ use std::path::Path;
 
 use crate::app_state::AppState;
 use crate::domain::agents::providers::{
-    canonical_provider_or_error, default_provider_id, resolve_effective_provider,
-    resolve_requested_model_entry_or_provider_default, runtime_adapter,
+    canonical_provider_or_error, configured_access_mode, default_provider_id,
+    resolve_effective_provider, resolve_requested_model_entry_or_provider_default, runtime_adapter,
 };
 use crate::domain::agents::runtime::runtime_setting_key;
 use crate::domain::agents::{resolve_selection, ResolvedSelection, SelectionOrigin};
@@ -51,7 +51,7 @@ pub async fn resolve(
             Path::new(project_path),
         )
         .await
-        .map_err(|error| error.into_profile_error())?
+        .map_err(AppError::from_profile)?
         .map(|resolved| resolved.identity);
     let (model, pinned_model) = resolve_model(
         state,
@@ -68,7 +68,7 @@ pub async fn resolve(
         .map_err(|error| AppError::BadRequest(error.to_string()))?;
     let permission_mode =
         permission_mode_for(&provider, &capabilities, target.permission_mode.as_deref())?;
-    let codex_permission_mode = access_mode(state, &*adapter, &capabilities, target).await?;
+    let codex_permission_mode = access_mode(&*adapter, &capabilities, target)?;
     Ok(ScheduleRuntime {
         provider,
         model,
@@ -204,8 +204,7 @@ async fn resolve_provider(
 /// would start the run in the CLI's own default rather than the one the user
 /// chose in settings. Providers without an access axis resolve to `None` and
 /// the column keeps its `'default'` literal.
-async fn access_mode(
-    state: &AppState,
+fn access_mode(
     adapter: &dyn crate::domain::agents::adapter::AgentRuntimeAdapter,
     capabilities: &crate::domain::agents::adapter::RuntimeCapabilities,
     target: &ScheduleTarget,
@@ -217,10 +216,7 @@ async fn access_mode(
         return Ok(None);
     }
     Ok(capabilities
-        .access_mode(
-            None,
-            adapter.configured_access_mode(&state.read_pool).await?,
-        )
+        .access_mode(None, configured_access_mode(adapter)?)
         .map(|mode| crate::domain::agents::adapter::access_mode_wire(&mode).to_string()))
 }
 

@@ -12,7 +12,7 @@
 //! and grace-period shutdown are step 5; this module deliberately knows
 //! nothing about either, which keeps the wire-protocol logic isolated.
 
-use crate::shared::discard::{cleanup, IgnoreClosed};
+use crate::shared::discard::{cleanup, IgnoreClosed, IgnoreSocketClosed};
 use std::sync::Arc;
 use std::time::Instant;
 

@@ -1,7 +1,7 @@
 use serde_json::Value;
 
 use crate::domain::agents::adapter::RuntimeToolPermissionResult;
-use crate::domain::ws_session::question_answers::{extract_answer_lists, extract_question_labels};
+use crate::domain::agents::question_answers::{decode_answer_lists, extract_question_labels};
 
 pub(crate) fn normalize_result(result: RuntimeToolPermissionResult) -> RuntimeToolPermissionResult {
     match result {
@@ -23,7 +23,10 @@ pub(crate) fn normalize_result(result: RuntimeToolPermissionResult) -> RuntimeTo
 /// control API and normalize them in their own adapters.
 pub(super) fn normalize_for_claude(mut input: Value) -> Value {
     let labels = extract_question_labels(&input);
-    let Some(answers) = extract_answer_lists(&input) else {
+    let Some(answers) = input
+        .get("answers")
+        .and_then(|raw| decode_answer_lists(raw, &labels))
+    else {
         return input;
     };
     if labels.len() != answers.len() {
@@ -32,7 +35,7 @@ pub(super) fn normalize_for_claude(mut input: Value) -> Value {
     let normalized = labels
         .into_iter()
         .zip(answers)
-        .map(|(question, selected)| (question, Value::String(selected.join(", "))))
+        .map(|(question, selected)| (question.to_owned(), Value::String(selected.join(", "))))
         .collect();
     if let Some(object) = input.as_object_mut() {
         object.insert("answers".into(), Value::Object(normalized));

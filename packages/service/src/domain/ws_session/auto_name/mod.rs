@@ -292,7 +292,9 @@ fn selection_failure(error: SelectionError) -> AppError {
 fn runtime_failure(error: RuntimeError, code: &'static str, message: &'static str) -> AppError {
     // Provider stderr and RPC errors can echo configuration or credentials.
     match error {
-        RuntimeError::Profile(error) => settings_failure(error, NamingSetting::ActiveProfile),
+        error @ RuntimeError::Profile(_) => {
+            settings_failure(AppError::from_profile(error), NamingSetting::ActiveProfile)
+        }
         RuntimeError::CliNotFound { .. } => AppError::coded(
             StatusCode::SERVICE_UNAVAILABLE,
             "AUTO_NAME_CLI_NOT_FOUND",
@@ -319,8 +321,7 @@ async fn build_spawn_config(
     let env = resolved_profile
         .as_ref()
         .map(|profile| profile.env.clone())
-        .filter(|env| !env.is_empty())
-        .or_else(|| adapter.environment_for_new_session());
+        .filter(|env| !env.is_empty());
     // Extended thinking can exhaust the title deadline before producing text.
     // Disable it for the short naming run regardless of the model preference.
     Ok(RuntimeSpawnConfig {
@@ -340,8 +341,7 @@ async fn build_spawn_config(
         env,
         profile: resolved_profile
             .as_ref()
-            .map(|profile| profile.identity.clone())
-            .or_else(|| adapter.profile_name_for_new_session()),
+            .map(|profile| profile.identity.clone()),
         env_unset: resolved_profile
             .as_ref()
             .map(|profile| profile.env_unset.clone())
@@ -386,11 +386,11 @@ mod tests {
             _cwd: &Path,
         ) -> Result<Option<ResolvedRuntimeProfile>, RuntimeError> {
             match self {
-                Self::Profile => Err(RuntimeError::Profile(AppError::coded(
-                    StatusCode::UNPROCESSABLE_ENTITY,
-                    SETTINGS_READ_FAILED,
-                    "profile read failed: synthetic-private-value",
-                ))),
+                Self::Profile => Err(RuntimeError::Profile(
+                    crate::domain::agents::adapter::RuntimeProfileError::SettingsReadFailed(
+                        "profile read failed: synthetic-private-value".into(),
+                    ),
+                )),
                 Self::Spawn => Ok(None),
             }
         }

@@ -5,7 +5,7 @@ use utoipa::OpenApi;
 
 use crate::app_state::AppState;
 use crate::domain::agents::claude_code::routes as claude_code_routes;
-use crate::domain::agents::codex::routes as codex_routes;
+use crate::domain::agents::codex_profiles::{self, routes as codex_routes};
 use crate::domain::agents::discovery::routes as discovery_routes;
 use crate::domain::agents::extensions as agent_extensions;
 use crate::domain::agents::extensions::routes as agent_extension_routes;
@@ -485,10 +485,10 @@ use crate::domain::ws_session::routes as ws_routes;
         crate::domain::agents::runtime::ProviderProfilesResponse,
         crate::domain::agents::adapter::RuntimeConfigOverrides,
         crate::domain::agents::adapter::RuntimeEffectiveConfig,
-        crate::domain::agents::codex::profiles::CodexProfileView,
-        crate::domain::agents::codex::profiles::ProfileDraft,
-        crate::domain::agents::codex::profiles::ProfileUpdate,
-        crate::domain::agents::codex::profiles::ValidationResult,
+        codex_profiles::CodexProfileView,
+        codex_profiles::ProfileDraft,
+        codex_profiles::ProfileUpdate,
+        codex_profiles::ValidationResult,
         codex_routes::ProfilesResponse,
         codex_routes::SetActiveProfileRequest,
         codex_routes::SuccessResponse,

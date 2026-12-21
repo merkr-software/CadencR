@@ -9,20 +9,20 @@ use agent_client_protocol::schema::v1::{CancelNotification, CloseSessionRequest}
 use super::super::permissions::reject_all_pending;
 use super::implementation::AcpRuntimeSession;
 use crate::domain::agents::adapter::RuntimeError;
+use crate::domain::agents::RUNTIME_SHUTDOWN_TIMEOUT;
 
-// Must stay below the process-wide stream-reader shutdown deadline (2s): a
-// peer that advertises `session/close` but never replies must still leave time
-// to close the local runtime channel before the reader is joined.
+// Even if the peer ignores `session/close`, leave time to close the local
+// channel before the host starts draining the stream.
 const SESSION_CLOSE_TIMEOUT: Duration = Duration::from_secs(1);
+const _: () = assert!(
+    SESSION_CLOSE_TIMEOUT.as_nanos() < RUNTIME_SHUTDOWN_TIMEOUT.as_nanos(),
+    "an agent's session/close must leave time for the local teardown"
+);
+
 /// How long a close waits for the agent to remove a session never prompted.
 /// Above a provider's own request timeout (OpenCode's is 3 s), so its error,
 /// not this bound, is what gets reported.
 const DISCARD_TIMEOUT: Duration = Duration::from_secs(4);
-const _: () = assert!(
-    SESSION_CLOSE_TIMEOUT.as_millis()
-        < crate::domain::ws_session::stream_readers::READER_SHUTDOWN_TIMEOUT.as_millis(),
-    "an agent's session/close must leave time for the local teardown"
-);
 
 pub(super) async fn close_session(session: &mut AcpRuntimeSession) -> Result<(), RuntimeError> {
     // Only the first close tells the agent. A later one (an idle reader

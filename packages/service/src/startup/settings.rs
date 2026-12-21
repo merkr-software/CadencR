@@ -27,10 +27,8 @@ pub(super) async fn prepare(
     domain::telemetry::initialize(config.app_version.as_deref());
     domain::agents::providers::installed::managed::trust::initialize_pinned_registry_trust()
         .await?;
-    // Bind the provider registry to that settings dir immediately: it
-    // scans `<settings-dir>/providers` exactly once, and a lazy first
-    // lookup before this point would cache an empty scan of the
-    // uninitialized fallback path for the life of the process.
+    // Load descriptors once at HTTP startup. Short-lived MCP processes only
+    // need them when they actually request the provider registry.
     domain::agents::providers::provider_registry();
     domain::settings_store::migrate::migrate_from_sqlite(&pools.read, &settings_dir).await;
     // Claude Code profiles moved out of SQLite into the nested `profiles`

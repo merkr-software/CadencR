@@ -15,13 +15,12 @@ use tokio::task::JoinHandle;
 use tokio_util::sync::{CancellationToken, WaitForCancellationFuture};
 
 use crate::domain::agents::adapter::RuntimeSessionWeakHandle;
+use crate::domain::agents::RUNTIME_SHUTDOWN_TIMEOUT;
 use crate::domain::usage_stats::health;
 
 mod signals;
 pub(crate) use signals::{ReaderSignals, TRANSCRIPT_SETTLE_TIMEOUT};
 
-#[allow(dead_code)] // Called by the service binary's shutdown module.
-pub(crate) const READER_SHUTDOWN_TIMEOUT: Duration = Duration::from_secs(2);
 /// Cancelled once shutdown starts closing the runtimes.
 static CLOSING: LazyLock<CancellationToken> = LazyLock::new(CancellationToken::new);
 static READERS: LazyLock<Mutex<HashMap<uuid::Uuid, RegisteredReader>>> =
@@ -177,7 +176,7 @@ pub(crate) async fn shutdown(pool: &sqlx::SqlitePool) {
     close_runtimes(&entries, pool).await;
     let aborted = join_within(
         entries.into_iter().map(|entry| entry.task).collect(),
-        READER_SHUTDOWN_TIMEOUT,
+        RUNTIME_SHUTDOWN_TIMEOUT,
     )
     .await;
     if aborted == 0 {
@@ -210,7 +209,7 @@ async fn close_runtimes(entries: &[RegisteredReader], pool: &sqlx::SqlitePool) {
         ))
         .await;
     };
-    if tokio::time::timeout(READER_SHUTDOWN_TIMEOUT, close_all)
+    if tokio::time::timeout(RUNTIME_SHUTDOWN_TIMEOUT, close_all)
         .await
         .is_err()
     {

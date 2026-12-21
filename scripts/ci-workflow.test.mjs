@@ -165,7 +165,7 @@ test("Electron exercises both PR platforms and checks the macOS-only process tes
   assert.equal(job.strategy["fail-fast"], false);
   assert.equal(job.if, undefined);
   const mac = job.steps.find((step) => step.if === "runner.os == 'macOS'");
-  assert.match(mac.run, /--lib shared::process_table::tests/);
+  assert.match(mac.run, /-p cadencr-host --lib shared::process_table::tests/);
   assert.match(
     mac.run,
     /grep -F 'a_failed_group_listing_is_an_error_not_an_empty_group \.\.\. ok'/,

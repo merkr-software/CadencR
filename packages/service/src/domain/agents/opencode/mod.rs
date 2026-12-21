@@ -6,7 +6,7 @@ pub(in crate::domain::agents::opencode) mod commands;
 pub(crate) mod permissions;
 mod prompt_attachments;
 mod questions;
-mod runtime_error;
+pub(in crate::domain::agents) mod runtime_error;
 mod stream_synthesizer;
 mod tool_names;
 pub mod updates;
@@ -110,7 +110,6 @@ impl AgentRuntimeAdapter for OpenCodeAdapter {
     /// Status and models need no project agent list (`opencode agent list`).
     async fn model_snapshot(
         &self,
-        _read_pool: &sqlx::SqlitePool,
         _cwd: Option<&std::path::Path>,
         _profile: Option<&str>,
     ) -> Result<crate::domain::agents::adapter::CatalogSnapshot, RuntimeError> {
@@ -134,8 +133,8 @@ impl AgentRuntimeAdapter for OpenCodeAdapter {
         Some(super::providers::opencode::supports_effort_level_for_model_ref(model_id, effort))
     }
 
-    async fn default_model_id(&self) -> Option<String> {
-        super::providers::opencode::default_model_id().await
+    async fn default_model_id(&self) -> Result<Option<String>, RuntimeError> {
+        Ok(super::providers::opencode::default_model_id().await)
     }
 
     fn spawn_startup_warmup(&self) {

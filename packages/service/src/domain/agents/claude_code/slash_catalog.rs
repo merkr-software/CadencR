@@ -4,6 +4,7 @@ use claude_agent_sdk_rs::commands::{synced_skill_names, CatalogCommand, CatalogC
 
 use crate::domain::agents::adapter::{RuntimeError, RuntimeSlashCommand, RuntimeSlashCommandKind};
 
+use super::runtime_error::map_sdk_error;
 use super::ClaudeCodeAdapter;
 
 impl ClaudeCodeAdapter {
@@ -24,7 +25,7 @@ impl ClaudeCodeAdapter {
             self.load_builtin_slash_commands(),
         );
         mark_synced_skills(&config_dir, &mut cli)?;
-        Ok(merge_catalog(filesystem.map_err(RuntimeError::from)?, cli))
+        Ok(merge_catalog(filesystem.map_err(map_sdk_error)?, cli))
     }
 
     pub(super) fn slash_commands_cell(&self) -> &std::sync::RwLock<Vec<RuntimeSlashCommand>> {
@@ -68,7 +69,7 @@ fn mark_synced_skills(
     cli: &mut [RuntimeSlashCommand],
 ) -> Result<(), RuntimeError> {
     let listed = cli.iter().map(|command| command.name.as_str()).collect();
-    let synced = synced_skill_names(config_dir, &listed).map_err(RuntimeError::from)?;
+    let synced = synced_skill_names(config_dir, &listed).map_err(map_sdk_error)?;
     for command in cli {
         if synced.contains(&command.name) {
             command.kind = RuntimeSlashCommandKind::Skill;

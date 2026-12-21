@@ -12,6 +12,7 @@ use cadencr_service::domain::settings_store;
 #[path = "../support/mod.rs"]
 mod support;
 
+mod codex_profiles;
 mod mcp_control;
 mod spawn_settings;
 mod workspace_mcp_activity;

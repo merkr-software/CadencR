@@ -73,6 +73,8 @@ use crate::shared::startup_progress::{emit_phase, run_phase, StartupStep};
 pub(crate) use backup_rotation::naming::source_database_file_name as backup_source_database_file_name;
 pub(crate) use support::table_exists;
 use support::{backup_database, has_pending_migrations};
+/// Production and unit tests share the migrations shipped by the service.
+pub(crate) const MIGRATOR: sqlx::migrate::Migrator = sqlx::migrate!("../service/migrations");
 const NARROW_AGENT_MESSAGES_FTS_VERSION: i64 = 20260803122000;
 /// Inputs for a single startup migration pass.
 pub struct MigrationContext<'a> {
@@ -102,7 +104,7 @@ impl<'a> MigrationContext<'a> {
 ///
 /// Returns an error if any migration fails — the caller must abort startup.
 pub async fn run_migrations(ctx: &MigrationContext<'_>) -> anyhow::Result<()> {
-    let migrator = sqlx::migrate!("./migrations");
+    let migrator = MIGRATOR;
     if table_exists(ctx.pool, "migrations").await? {
         seed::seed_sqlx_migrations(ctx.pool, &migrator).await?;
     }

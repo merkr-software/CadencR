@@ -179,7 +179,8 @@ per-worktree policy.
 Use the wrapper for targeted Cargo commands:
 
 ```bash
-pnpm rust -- test -p cadencr-service shared::migrate
+pnpm rust -- test -p cadencr-host shared::migrate
+pnpm rust -- test -p cadencr-service --test installed_acp_provider_test
 pnpm rust -- check -p opencode-sdk-rs
 ```
 
@@ -190,7 +191,7 @@ artifacts. Omitting debug information does not disable application logs. For a
 debugger-oriented test run with line tables, use:
 
 ```bash
-pnpm rust -- test --profile test-debug -p cadencr-service <test-name>
+pnpm rust -- test --profile test-debug -p cadencr-host <test-name>
 ```
 
 Precompile the Rust targets used by `pnpm dev` without starting the app:
@@ -475,7 +476,7 @@ output and stopping at the first failure with the exact command to rerun:
 | desktop `vitest.config.*`, `src/test-setup*`, `src/test/**`, `package.json`                                                                                           | the full desktop suite                                                                   |
 | desktop `src/lib/shortcuts/**`, `src/shared/**`                                                                                                                       | landing checks too (it imports the shortcut registry)                                    |
 | `packages/brand/src/**`                                                                                                                                               | desktop and landing checks too, tracing desktop tests that import the brand file         |
-| `packages/service/src`, `packages/desktop/src`                                                                                                                        | provider-boundary scan                                                                   |
+| Sources and manifests for `service`, `host`, `agent-api`, `codex`, `*-sdk-rs` and desktop sources                                                                     | provider-boundary scan                                                                   |
 | measured `.ts`, `.tsx`, `.rs` sources under `packages/*/{src,electron}`, `plugins/providers/*/src`                                                                    | staged complexity check (`scripts/check-complexity.mjs --staged --base HEAD --quiet`)    |
 | `scripts/complexity/**` (non-docs), `scripts/check-complexity.mjs`, `scripts/complexity-*.mjs`                                                                        | complexity analyzer tests and staged complexity check (`--with-tests`)                   |
 | Rust: any Cargo workspace member (`members` in the root `Cargo.toml`), `Cargo.toml`/`Cargo.lock`, `rust-toolchain.toml`                                               | `@cadencr/service` `format:check`, `lint` (clippy), `test` for the whole Cargo workspace |

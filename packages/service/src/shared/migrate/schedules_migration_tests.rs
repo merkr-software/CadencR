@@ -69,7 +69,7 @@ async fn seed_migrations_before_target(pool: &SqlitePool) {
     .execute(pool)
     .await
     .unwrap();
-    let migrator = sqlx::migrate!("./migrations");
+    let migrator = super::MIGRATOR;
     for migration in migrator
         .iter()
         .filter(|migration| migration.version < TARGET_VERSION)

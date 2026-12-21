@@ -2,10 +2,13 @@ use crate::app_state::AppState;
 use crate::domain::agents::adapter::{
     access_mode_wire, AgentRuntimeAdapter, PromptReceipts, RuntimeSpawnConfig,
 };
-use crate::domain::agents::permission_modes::permission_mode_wire;
-use crate::domain::agents::providers::{complete_live_entry, requested_or_default};
+use crate::domain::agents::permission_modes::{permission_mode_wire, resolve_permission_mode};
+use crate::domain::agents::providers::{
+    complete_live_entry, configured_access_mode, requested_or_default, RegisteredProvider,
+};
 use crate::domain::settings::target_thinking_effort;
 use crate::domain::ws_session::protocol::{ProviderSetOkPayload, ProviderSetPayload};
+use crate::error::AppError;
 
 use super::switch::{ProviderSetError, SwitchSnapshot};
 
@@ -44,10 +47,11 @@ pub(super) fn reply(
 
 pub(super) async fn resolve(
     state: &AppState,
-    adapter: &dyn AgentRuntimeAdapter,
+    registered: &RegisteredProvider,
     payload: &ProviderSetPayload,
     snapshot: SwitchSnapshot,
 ) -> Result<SwitchSelection, ProviderSetError> {
+    let adapter = registered.adapter().as_adapter();
     let provider_changed = snapshot.provider != payload.provider;
     let previous_model = snapshot.model.clone();
     let mut runtime = snapshot.into_runtime();
@@ -55,14 +59,10 @@ pub(super) async fn resolve(
         reset_provider(adapter, &mut runtime).await?;
     }
     let snapshot = adapter
-        .model_snapshot(
-            &state.read_pool,
-            Some(&runtime.cwd),
-            runtime.profile.as_deref(),
-        )
+        .model_snapshot(Some(&runtime.cwd), runtime.profile.as_deref())
         .await
         .map_err(|error| {
-            let error = error.into_profile_error();
+            let error = AppError::from_profile(error);
             ProviderSetError::new(error.code(), error.to_string())
         })?;
     let capabilities = snapshot.capabilities.ok_or_else(|| {
@@ -76,13 +76,11 @@ pub(super) async fn resolve(
         )
     })?;
     if provider_changed {
-        runtime.permission_mode = capabilities.permission_mode(None);
+        runtime.permission_mode = resolve_permission_mode(&capabilities, None);
         runtime.access_mode = if capabilities.access.is_some() {
             capabilities.access_mode(
                 None,
-                adapter
-                    .configured_access_mode(&state.read_pool)
-                    .await
+                configured_access_mode(adapter)
                     .map_err(|error| ProviderSetError::new(error.code(), error.to_string()))?,
             )
         } else {
@@ -94,7 +92,7 @@ pub(super) async fn resolve(
             .then_some(runtime.model.as_deref())
             .flatten()
     });
-    let catalog = complete_live_entry(&state.read_pool, adapter, snapshot.entry).await;
+    let catalog = complete_live_entry(&state.read_pool, registered, snapshot.entry).await;
     let entry = requested_or_default(adapter, &catalog, requested_model);
     runtime.model = entry.as_ref().map(|entry| entry.id.clone());
     if provider_changed || runtime.model != previous_model {
@@ -151,7 +149,7 @@ async fn reset_provider(
         .resolve_profile_for_selection(None, &runtime.cwd)
         .await
         .map_err(|error| {
-            let error = error.into_profile_error();
+            let error = AppError::from_profile(error);
             ProviderSetError::new(error.coded_error_or("PROFILE_ERROR"), error.to_string())
         })?;
     runtime.profile = profile.as_ref().map(|profile| profile.identity.clone());

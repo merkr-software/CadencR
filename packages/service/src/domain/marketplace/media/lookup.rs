@@ -326,7 +326,7 @@ mod tests {
         let legacy = SignedProviderCatalog::Legacy(
             serde_json::from_str(include_str!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/tests/fixtures/managed_provider_index/v1/valid.json"
+                "/../service/tests/fixtures/managed_provider_index/v1/valid.json"
             )))
             .unwrap(),
         );

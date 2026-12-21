@@ -83,7 +83,7 @@ pub async fn get_model_settings(pool: &SqlitePool) -> Result<ModelSettings, AppE
             continue;
         }
         if !defaults_by_provider.contains_key(provider_id) {
-            let default = provider_default_model(pool, provider_id).await?;
+            let default = provider_default_model(provider_id).await?;
             defaults_by_provider.insert(provider_id, default);
         }
         if let Some(model) = defaults_by_provider[provider_id].as_ref() {

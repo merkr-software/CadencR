@@ -4,7 +4,9 @@ use crate::app_state::AppState;
 use crate::domain::agents::adapter::{
     AgentRuntimeAdapter, RuntimeCapabilities, RuntimeError, RuntimePermissionMode,
 };
-use crate::domain::agents::permission_modes::{parse_permission_mode_wire, permission_mode_wire};
+use crate::domain::agents::permission_modes::{
+    initial_permission_mode, parse_permission_mode_wire, permission_mode_wire,
+};
 use crate::domain::ws_session::persistence::SessionRow;
 use crate::domain::ws_session::runtime::helpers::send_warning;
 
@@ -64,7 +66,7 @@ pub(super) async fn prepare(
         }
     };
     Some(Prepared {
-        mode: capabilities.initial_permission_mode(requested.or(saved)),
+        mode: initial_permission_mode(&capabilities, requested.or(saved)),
         capabilities,
         offline: None,
     })
@@ -257,11 +259,11 @@ mod tests {
             assert!(row.permission_mode.is_none(), "{provider}");
             let requested_mode = row.permission_mode.as_deref();
             let adapter = runtime_adapter(provider).unwrap();
-            let mode = adapter
+            let capabilities = adapter
                 .workspace_capabilities(&std::env::temp_dir())
                 .await
-                .unwrap()
-                .initial_permission_mode(requested_mode);
+                .unwrap();
+            let mode = initial_permission_mode(&capabilities, requested_mode);
             let (wire, persist, warning) = finalize(None, requested_mode, false, mode.as_ref());
             assert!(warning.is_none());
             super::super::writes::InitWrites {

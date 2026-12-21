@@ -3,8 +3,10 @@ use std::path::{Path, PathBuf};
 
 use serde_json::Value;
 
+use super::models::PROVIDER_CODEX_CLI;
 use super::types::{truncate_title, ImportedConversation, ImportedMessage};
-use crate::domain::agents::codex::function_tool_name as codex_function_tool_name;
+use crate::domain::agents::adapter::AgentRuntimeAdapter;
+use crate::domain::agents::providers::{runtime_adapter, ProviderAdapterHandle};
 use crate::domain::ws_session::auto_name::AUTO_NAME_USER_PROMPT_PREFIX;
 
 pub(crate) fn codex_sessions_dir() -> Option<PathBuf> {
@@ -29,6 +31,11 @@ pub(crate) fn list_rollout_files(root: &Path) -> std::io::Result<Vec<PathBuf>> {
     Ok(out)
 }
 
+fn import_adapter() -> std::io::Result<ProviderAdapterHandle> {
+    runtime_adapter(PROVIDER_CODEX_CLI)
+        .ok_or_else(|| std::io::Error::other("Codex import provider is unavailable"))
+}
+
 pub fn list_project_conversations(
     project_path: &str,
 ) -> std::io::Result<Vec<ImportedConversation>> {
@@ -36,9 +43,10 @@ pub fn list_project_conversations(
         return Ok(Vec::new());
     };
     let files = list_rollout_files(&root)?;
+    let adapter = import_adapter()?;
     let mut out = Vec::new();
     for file in files {
-        match parse_codex_rollout_file(&file, project_path) {
+        match parse_codex_rollout_file(&file, project_path, &*adapter) {
             Ok(Some(conv)) => out.push(conv),
             Ok(None) => {}
             Err(err) => tracing::warn!(
@@ -59,8 +67,9 @@ pub fn load_project_conversation_by_id(
     let Some(root) = codex_sessions_dir() else {
         return Ok(None);
     };
+    let adapter = import_adapter()?;
     for file in list_rollout_files(&root)? {
-        let Some(conv) = parse_codex_rollout_file(&file, project_path)? else {
+        let Some(conv) = parse_codex_rollout_file(&file, project_path, &*adapter)? else {
             continue;
         };
         if conv.source_session_id == source_session_id {
@@ -70,9 +79,10 @@ pub fn load_project_conversation_by_id(
     Ok(None)
 }
 
-pub fn parse_codex_rollout_file(
+fn parse_codex_rollout_file(
     path: &Path,
     project_path: &str,
+    adapter: &dyn AgentRuntimeAdapter,
 ) -> std::io::Result<Option<ImportedConversation>> {
     let raw = std::fs::read_to_string(path)?;
     let mut source_session_id: Option<String> = None;
@@ -120,6 +130,7 @@ pub fn parse_codex_rollout_file(
         }
 
         parse_rollout_payload(
+            adapter,
             rollout_item_payload(payload),
             ts.as_deref(),
             &mut messages,
@@ -183,6 +194,7 @@ fn collect_rollouts(dir: &Path, out: &mut Vec<PathBuf>) -> std::io::Result<()> {
 }
 
 fn parse_rollout_payload(
+    adapter: &dyn AgentRuntimeAdapter,
     payload: &Value,
     timestamp: Option<&str>,
     messages: &mut Vec<ImportedMessage>,
@@ -191,7 +203,7 @@ fn parse_rollout_payload(
     match item_type(payload) {
         Some("message") => parse_message_item(payload, timestamp, messages, first_user_text),
         Some("reasoning") => parse_reasoning_item(payload, timestamp, messages),
-        Some("function_call") => parse_function_call(payload, timestamp, messages),
+        Some("function_call") => parse_function_call(adapter, payload, timestamp, messages),
         Some("function_call_output") => parse_function_output(payload, timestamp, messages),
         _ => {}
     }
@@ -283,13 +295,20 @@ fn parse_reasoning_item(
     });
 }
 
-fn parse_function_call(item: &Value, timestamp: Option<&str>, messages: &mut Vec<ImportedMessage>) {
+fn parse_function_call(
+    adapter: &dyn AgentRuntimeAdapter,
+    item: &Value,
+    timestamp: Option<&str>,
+    messages: &mut Vec<ImportedMessage>,
+) {
     let tool_use_id = string_field(item, &["call_id", "callId", "id"]);
     let tool_name = item
         .get("name")
         .and_then(Value::as_str)
         .filter(|name| !name.is_empty())
-        .map(|_| codex_function_tool_name(item));
+        .map(|name| {
+            adapter.imported_tool_name(name, item.get("namespace").and_then(Value::as_str))
+        });
     let content = item
         .get("arguments")
         .and_then(Value::as_str)
@@ -369,9 +388,8 @@ mod tests {
         file
     }
 
-    fn import(file: &tempfile::NamedTempFile) -> ImportedConversation {
-        let parsed = parse_codex_rollout_file(file.path(), "/repo").unwrap();
-        parsed.unwrap()
+    fn parse(file: &tempfile::NamedTempFile) -> Option<ImportedConversation> {
+        parse_codex_rollout_file(file.path(), "/repo", &*import_adapter().unwrap()).unwrap()
     }
 
     #[test]
@@ -385,7 +403,7 @@ mod tests {
             r#"{"timestamp":"2026-05-27T12:00:04.000Z","type":"response_item","payload":{"type":"function_call","call_id":"call-1","name":"shell","arguments":"{\"cmd\":\"ls\"}"}}"#,
             r#"{"timestamp":"2026-05-27T12:00:05.000Z","type":"response_item","payload":{"type":"function_call_output","call_id":"call-1","output":"ok"}}"#,
         ]);
-        let conv = import(&file);
+        let conv = parse(&file).unwrap();
         assert_eq!(conv.source_session_id, "codex-1");
         assert_eq!(conv.title, "Build import");
         assert_eq!(conv.model.as_deref(), Some("gpt-5.5"));
@@ -395,13 +413,39 @@ mod tests {
     }
 
     #[test]
+    fn import_keeps_namespaces_and_agent_calls_aligned_with_the_live_transcript() {
+        let file = write_rollout(&[
+            r#"{"type":"session_meta","payload":{"id":"tools","cwd":"/repo"}}"#,
+            r#"{"type":"response_item","payload":{"type":"function_call","namespace":"mcp__cadencr_project__","name":"project_read_session"}}"#,
+            r#"{"type":"response_item","payload":{"type":"function_call","namespace":"multi_agent","name":"spawn_agent"}}"#,
+            r#"{"type":"response_item","payload":{"type":"function_call","namespace":"external","name":"inspect"}}"#,
+            r#"{"type":"response_item","payload":{"type":"function_call","name":""}}"#,
+        ]);
+        let conv = parse(&file).unwrap();
+        let names: Vec<_> = conv
+            .messages
+            .iter()
+            .map(|message| message.tool_name.as_deref())
+            .collect();
+        assert_eq!(
+            names,
+            [
+                Some("mcp__cadencr-project__project_read_session"),
+                Some("Agent"),
+                Some("external__inspect"),
+                None,
+            ]
+        );
+    }
+
+    #[test]
     fn parse_codex_rollout_titles_from_first_real_user_prompt() {
         let file = write_rollout(&[
             r#"{"timestamp":"2026-05-27T12:00:00.000Z","type":"session_meta","payload":{"id":"codex-3","cwd":"/repo"}}"#,
             r##"{"timestamp":"2026-05-27T12:00:01.000Z","type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"# AGENTS.md instructions for /repo\n\n<INSTRUCTIONS>Rules</INSTRUCTIONS>"},{"type":"input_text","text":"<environment_context>\n  <cwd>/repo</cwd>\n</environment_context>"}]}}"##,
             r#"{"timestamp":"2026-05-27T12:00:02.000Z","type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"Fix permission prompts"}]}}"#,
         ]);
-        let conv = import(&file);
+        let conv = parse(&file).unwrap();
         assert_eq!(conv.title, "Fix permission prompts");
         assert_eq!(conv.messages.len(), 1);
         assert_eq!(conv.messages[0].content, "Fix permission prompts");
@@ -414,9 +458,7 @@ mod tests {
             r#"{"timestamp":"2026-05-27T12:00:01.000Z","type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"Now name this session. User's first message: \"Fix permission prompts\"."}]}}"#,
             r#"{"timestamp":"2026-05-27T12:00:02.000Z","type":"response_item","payload":{"type":"message","role":"assistant","content":[{"type":"output_text","text":"__FEATURE_NAME_START__Corriger les permissions__FEATURE_NAME_END__"}]}}"#,
         ]);
-        assert!(parse_codex_rollout_file(file.path(), "/repo")
-            .unwrap()
-            .is_none());
+        assert!(parse(&file).is_none());
     }
 
     #[test]
@@ -425,8 +467,6 @@ mod tests {
             r#"{"timestamp":"2026-05-27T12:00:00.000Z","type":"session_meta","payload":{"id":"codex-4","cwd":"/repo","base_instructions":{"text":"You are a feature naming assistant."}}}"#,
             r#"{"timestamp":"2026-05-27T12:00:01.000Z","type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"Now name this session. User's first message: \"Fix permission prompts\"."}]}}"#,
         ]);
-        assert!(parse_codex_rollout_file(file.path(), "/repo")
-            .unwrap()
-            .is_none());
+        assert!(parse(&file).is_none());
     }
 }

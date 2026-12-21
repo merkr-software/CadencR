@@ -8,6 +8,7 @@ use crate::domain::settings;
 use crate::domain::ws_session::handler::session_runtime_config;
 use crate::domain::ws_session::persistence::SessionRow;
 use crate::domain::ws_session::runtime::session_runtime_config::RuntimeSettingsContext;
+use crate::error::AppError;
 
 pub(super) struct ResolvedProfileConfig {
     pub effective_profile: Option<String>,
@@ -115,7 +116,7 @@ pub(super) async fn resolve(
             )
             .await
             .map_err(|error| {
-                let error = error.into_profile_error();
+                let error = AppError::from_profile(error);
                 (
                     error.coded_error_or("PROFILE_CONFIG_ERROR"),
                     error.to_string(),

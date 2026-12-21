@@ -13,6 +13,7 @@ use std::time::{Duration, Instant};
 use claude_agent_sdk_rs::InterruptTimeouts;
 use tokio::sync::mpsc::WeakSender;
 
+use super::runtime_error::map_sdk_error;
 use crate::domain::agents::adapter::{RuntimeError, RuntimeEvent};
 
 pub(super) type RuntimeEventSender = WeakSender<Result<RuntimeEvent, RuntimeError>>;
@@ -38,7 +39,7 @@ pub(super) async fn interrupt_or_terminate(
             terminate_ignored_stop(query, started.elapsed(), events).await;
             Ok(())
         }
-        result => result.map_err(RuntimeError::from),
+        result => result.map_err(map_sdk_error),
     }
 }
 

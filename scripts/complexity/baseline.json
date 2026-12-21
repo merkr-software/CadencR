@@ -56,7 +56,6 @@
       "packages/registry-publisher/src/pipeline/request.rs::prepare": 29,
       "packages/registry-publisher/src/pipeline/state.rs::preflight": 34,
       "packages/registry-publisher/src/promote.rs::promote_locked": 31,
-      "packages/service/src/domain/agents/codex/event_loop.rs::EventLoop.notification": 21,
       "packages/service/src/domain/agents/providers/development/workspace.rs::create_with_roots": 26,
       "packages/service/src/domain/agents/providers/installed/managed/catalog/cache.rs::persist": 22,
       "packages/service/src/domain/git/forge/gitlab/merge.rs::readiness": 21,

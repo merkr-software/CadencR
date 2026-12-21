@@ -13,5 +13,5 @@ Read the applicable sources below before editing, unless already loaded in this 
 | [frontend-performance](../../../.claude/rules/frontend-performance.md) | `packages/desktop/src/**` |
 | [keyboard-shortcuts](../../../.claude/rules/keyboard-shortcuts.md) | `**/*.tsx` |
 | [no-optimistic-updates](../../../.claude/rules/no-optimistic-updates.md) | `packages/desktop/src/**` |
-| [provider-boundaries](../../../.claude/rules/provider-boundaries.md) | `packages/service/src/**`, `packages/desktop/src/**`, `packages/*-sdk-rs/src/**` |
+| [provider-boundaries](../../../.claude/rules/provider-boundaries.md) | `packages/agent-api/src/**`, `packages/codex/src/**`, `packages/service/src/**`, `packages/desktop/src/**`, `packages/*-sdk-rs/src/**` |
 | [strict-typing](../../../.claude/rules/strict-typing.md) | `**/*.ts`, `**/*.tsx` |

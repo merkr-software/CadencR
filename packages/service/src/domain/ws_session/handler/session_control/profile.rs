@@ -7,6 +7,7 @@ use super::super::session_profile::{
 };
 use super::super::types::{SdkSessions, WsSender};
 use crate::app_state::AppState;
+use crate::error::AppError;
 
 pub(crate) async fn handle_profile_set(
     envelope: WsEnvelope,
@@ -75,7 +76,7 @@ pub(crate) async fn handle_profile_set(
         {
             Ok(effective) => Some(effective),
             Err(error) => {
-                let error = error.into_profile_error();
+                let error = AppError::from_profile(error);
                 send_error(
                     sender,
                     &envelope.id,

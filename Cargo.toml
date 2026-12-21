@@ -1,13 +1,16 @@
 [workspace]
 members = [
+    "packages/agent-api",
     "packages/app-paths-rs",
     "packages/cli",
+    "packages/host",
     "packages/plugin-core",
     "packages/registry-core",
     "packages/registry-publisher",
     "packages/service",
     "packages/claude-agent-sdk-rs",
     "packages/cli-discovery",
+    "packages/codex",
     "packages/codex-app-server-sdk-rs",
     "packages/opencode-sdk-rs",
     "packages/provider-plugin-sdk-rs",
@@ -22,6 +25,7 @@ license = "Apache-2.0"
 
 [workspace.dependencies]
 bon = "3.9"
+linkme = "0.3.40"
 
 [workspace.lints.rust]
 dead_code = "deny"

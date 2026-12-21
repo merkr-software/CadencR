@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import test from "node:test";
@@ -8,9 +8,9 @@ import {
   RUN_ARGS,
   buildWatchCommand,
   buildWatchPaths,
-  collectPathDependencyDirs,
+  collectPathDependencies,
   executableOnPath,
-  parsePathDependencies,
+  parseCratePaths,
   pickWatcher,
 } from "./service-dev-watch.mjs";
 
@@ -38,12 +38,29 @@ test-helper = { path = "../test-helper" }
 `;
 
 test("parses path dependencies from every non-dev dependency table", () => {
-  assert.deepEqual(parsePathDependencies(SERVICE_MANIFEST), [
+  assert.deepEqual(parseCratePaths(SERVICE_MANIFEST).paths, [
     "../claude-agent-sdk-rs",
     "vendor/portable-pty",
     "../opencode-sdk-rs",
     "../win-only",
   ]);
+});
+
+test("resolves dotted keys, quoted paths and target build dependencies", () => {
+  const cargo = `
+lib.path = '../service/src/host#entry.rs'
+dependencies.cadencr-codex.path = "../codex"
+[build-dependencies]
+builder = { path = "../O'Brien#1" }
+[target.'cfg(unix)'.build-dependencies]
+platform.path = "../platform"
+[target.'cfg(unix)'.dev-dependencies]
+unused.path = "../unused"
+`;
+  assert.deepEqual(parseCratePaths(cargo), {
+    lib: "../service/src/host#entry.rs",
+    paths: ["../codex", "../O'Brien#1", "../platform"],
+  });
 });
 
 test("collects transitive path dependencies once each", () => {
@@ -54,7 +71,9 @@ test("collects transitive path dependencies once each", () => {
     "/repo/packages/b/Cargo.toml": '[dependencies]\nshared = { path = "../shared" }\n',
     "/repo/packages/shared/Cargo.toml": '[dependencies]\nserde = "1"\n',
   };
-  const dirs = collectPathDependencyDirs("/repo/packages/service", (path) => manifests[path]);
+  const dirs = collectPathDependencies("/repo/packages/service", (path) => manifests[path]).map(
+    ({ dir }) => dir,
+  );
 
   assert.deepEqual(dirs, ["/repo/packages/a", "/repo/packages/b", "/repo/packages/shared"]);
 });
@@ -63,7 +82,9 @@ test("watches the service, its migrations, the workspace manifests and every dep
   const paths = buildWatchPaths({
     repoRoot: "/repo",
     serviceDir: join("/repo", "packages", "service"),
-    dependencyDirs: ["/repo/packages/claude-agent-sdk-rs", "/repo/packages/service/vendor/pty"],
+    dependencies: ["/repo/packages/claude-agent-sdk-rs", "/repo/packages/service/vendor/pty"].map(
+      (dir) => ({ dir, src: join(dir, "src") }),
+    ),
   });
 
   assert.deepEqual(paths, [
@@ -78,6 +99,35 @@ test("watches the service, its migrations, the workspace manifests and every dep
     join("vendor", "pty", "src"),
     join("vendor", "pty", "Cargo.toml"),
   ]);
+});
+
+test("the real watcher covers the host, agent contracts, Codex and its transport", () => {
+  const repoRoot = join(import.meta.dirname, "..");
+  const serviceDir = join(repoRoot, "packages", "service");
+  const dependencies = collectPathDependencies(serviceDir, (path) => readFileSync(path, "utf8"));
+  const paths = buildWatchPaths({ repoRoot, serviceDir, dependencies });
+  assert.equal(
+    dependencies.find(({ dir }) => dir === join(repoRoot, "packages/host")).src,
+    join(serviceDir, "src"),
+  );
+  assert.equal(paths.filter((path) => path === "src").length, 1);
+  assert.ok(!paths.includes(join("..", "host", "src")));
+  for (const tool of ["watchexec", "cargo-watch"]) {
+    const { args } = buildWatchCommand(tool, paths);
+    assert.ok(args.includes(join("..", "host", "Cargo.toml")));
+    assert.ok(args.includes(join("..", "host", "build.rs")));
+    assert.ok(args.includes("src"));
+    assert.ok(args.includes("migrations"));
+  }
+  for (const dependency of ["agent-api", "codex", "codex-app-server-sdk-rs"]) {
+    for (const entry of ["src", "Cargo.toml"]) {
+      const path = join("..", dependency, entry);
+      assert.ok(paths.includes(path), path);
+      for (const tool of ["watchexec", "cargo-watch"]) {
+        assert.ok(buildWatchCommand(tool, paths).args.includes(path), `${tool} must watch ${path}`);
+      }
+    }
+  }
 });
 
 test("builds a restarting watchexec invocation", () => {

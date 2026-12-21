@@ -322,7 +322,7 @@ mod tests {
         });
         value["signed_index"] = serde_json::from_str(include_str!(concat!(
             env!("CARGO_MANIFEST_DIR"),
-            "/tests/fixtures/managed_provider_index/v1/valid.json"
+            "/../service/tests/fixtures/managed_provider_index/v1/valid.json"
         )))
         .unwrap();
         let receipt: ManagedPackageReceipt = serde_json::from_value(value).unwrap();

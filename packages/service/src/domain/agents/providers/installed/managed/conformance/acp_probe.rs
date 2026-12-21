@@ -286,8 +286,8 @@ mod tests {
     fn wrapped_fixture(directory: &std::path::Path) -> (PathBuf, BTreeMap<String, String>) {
         use std::os::unix::fs::PermissionsExt as _;
 
-        let fixture =
-            PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/fake_acp_agent.py");
+        let fixture = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../service/tests/fixtures/fake_acp_agent.py");
         let wrapper = directory.join("managed-fixture");
         std::fs::write(
             &wrapper,
@@ -345,7 +345,7 @@ mod tests {
     async fn resume_uses_a_fresh_process_after_closing_the_active_session() {
         let cwd = tempfile::tempdir().unwrap();
         let executable = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-            .join("tests/fixtures/managed_reject_active_resume_agent.py");
+            .join("../service/tests/fixtures/managed_reject_active_resume_agent.py");
         let state = cwd.path().join("state.json");
         let forbidden = cwd.path().join("forbidden-method");
         let args = vec![

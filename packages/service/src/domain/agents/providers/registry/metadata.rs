@@ -5,11 +5,17 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use cli_discovery::DiscoverySpec;
+use futures::future::BoxFuture;
+use sqlx::SqlitePool;
 
 use crate::domain::agents::auth_probe::ProviderAuthProbe;
 use crate::domain::agents::extensions::ExtensionCli;
 use crate::domain::agents::relocation::ProviderRelocator;
+use crate::domain::agents::runtime::ModelCatalogEntry;
 use crate::domain::agents::updates::ProviderUpdater;
+use crate::error::AppError;
+
+type ExtraModels = fn(&SqlitePool) -> BoxFuture<'_, Result<Vec<ModelCatalogEntry>, AppError>>;
 
 /// Optional host discovery metadata owned by one provider registration.
 #[derive(Clone, Debug)]
@@ -46,6 +52,8 @@ pub struct ProviderRegistrationMetadata {
     /// A cheap catalog model for short side tasks such as naming a session,
     /// used when the user picked no model for them.
     pub(super) light_model: Option<Cow<'static, str>>,
+    /// Host storage for user-defined models, independent of runtime discovery.
+    pub(in crate::domain::agents::providers) extra_models: Option<ExtraModels>,
     pub(super) discovery: Option<ProviderDiscoveryMetadata>,
     /// Version detection and self-update, when the provider manages it.
     pub(super) updater: Option<Arc<dyn ProviderUpdater>>,

@@ -6,11 +6,12 @@ use cli_discovery::DiscoverySpec;
 
 use super::{ProviderDiscoveryMetadata, ProviderRegistrationMetadata};
 use crate::domain::agents::auth_probe::ProviderAuthProbe;
+pub(crate) use crate::domain::agents::codex::PROVIDER_ID as CODEX_PROVIDER_ID;
 use crate::domain::agents::extensions::ExtensionCli;
 use crate::domain::agents::relocation::ProviderRelocator;
 use crate::domain::agents::updates::native_cli::{LatestVersionSource, NativeCliUpdater};
 
-pub(super) fn claude_metadata() -> ProviderRegistrationMetadata {
+pub fn claude_metadata() -> ProviderRegistrationMetadata {
     ProviderRegistrationMetadata {
         aliases: aliases(&["claude", "claude-code", "Claude Code", "anthropic"]),
         model_guidance: Some(Cow::Borrowed(
@@ -18,6 +19,9 @@ pub(super) fn claude_metadata() -> ProviderRegistrationMetadata {
         )),
         // Checked at each release, like every light naming model.
         light_model: Some(Cow::Borrowed("haiku")),
+        extra_models: Some(|pool| {
+            Box::pin(crate::domain::agents::claude_code::custom_models::list_custom_models(pool))
+        }),
         ..with_native_updates(
             discovery(
                 "claude",
@@ -40,7 +44,10 @@ pub(super) fn claude_metadata() -> ProviderRegistrationMetadata {
     ))
 }
 
-pub(super) fn codex_metadata() -> ProviderRegistrationMetadata {
+pub fn codex_metadata(
+    spec: DiscoverySpec,
+    apply_override: fn(Option<PathBuf>),
+) -> ProviderRegistrationMetadata {
     ProviderRegistrationMetadata {
         aliases: aliases(&["codex", "codex-cli", "Codex CLI", "openai"]),
         model_guidance: Some(Cow::Borrowed(
@@ -51,12 +58,7 @@ pub(super) fn codex_metadata() -> ProviderRegistrationMetadata {
         // model whenever the live catalog stops listing it.
         light_model: Some(Cow::Borrowed("gpt-6-luna")),
         ..with_native_updates(
-            discovery(
-                "codex",
-                "codex_cli_path",
-                codex_app_server_sdk_rs::codex_discovery_spec(),
-                codex_app_server_sdk_rs::set_binary_override,
-            ),
+            discovery("codex", "codex_cli_path", spec, apply_override),
             crate::domain::agents::codex::updates::latest_version,
             &["update"],
         )
@@ -70,7 +72,7 @@ pub(super) fn codex_metadata() -> ProviderRegistrationMetadata {
     ))
 }
 
-pub(super) fn opencode_metadata() -> ProviderRegistrationMetadata {
+pub fn opencode_metadata() -> ProviderRegistrationMetadata {
     ProviderRegistrationMetadata {
         aliases: aliases(&["open-code", "OpenCode", "open"]),
         model_guidance: Some(Cow::Borrowed(

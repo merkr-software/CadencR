@@ -95,7 +95,7 @@ This index is generated from `.claude/rules/*.md`; edit those sources and run `p
 | [no-optimistic-updates](.claude/rules/no-optimistic-updates.md) | `packages/desktop/src/**` |
 | [no-session-docs](.claude/rules/no-session-docs.md) | Every task |
 | [platform-support](.claude/rules/platform-support.md) | Every task |
-| [provider-boundaries](.claude/rules/provider-boundaries.md) | `packages/service/src/**`, `packages/desktop/src/**`, `packages/*-sdk-rs/src/**` |
+| [provider-boundaries](.claude/rules/provider-boundaries.md) | `packages/agent-api/src/**`, `packages/codex/src/**`, `packages/service/src/**`, `packages/desktop/src/**`, `packages/*-sdk-rs/src/**` |
 | [routes](.claude/rules/routes.md) | `packages/desktop/src/routes/**` |
 | [strict-typing](.claude/rules/strict-typing.md) | `**/*.ts`, `**/*.tsx` |
 

@@ -9,6 +9,7 @@ use serde_json::Value;
 use super::cli_model::CliModelResolver;
 use super::cli_processes::CliProcesses;
 use super::prompt_receipts::ClaudePromptReceipts;
+use super::runtime_error::map_sdk_error;
 use super::session::{map_permission_mode, ClaudeCanUseToolAdapter, ClaudeCodeSession};
 use super::ClaudeCodeAdapter;
 use crate::domain::agents::adapter::{
@@ -46,7 +47,7 @@ impl ClaudeCodeAdapter {
             Some(content) => claude_agent_sdk_rs::query(content, options).await,
             None => claude_agent_sdk_rs::query_idle(options).await,
         }
-        .map_err(RuntimeError::from)?;
+        .map_err(map_sdk_error)?;
         let processes = if owns_session {
             CliProcesses::untracked()
         } else {
@@ -70,10 +71,12 @@ impl ClaudeCodeAdapter {
 
 /// Holds the CLI's tools on the session's barrier through Claude Code's
 /// `PreToolUse` hook.
+struct ClaudeToolBarrier(Arc<RuntimeToolBarrier>);
+
 #[async_trait::async_trait]
-impl claude_agent_sdk_rs::PreToolUse for RuntimeToolBarrier {
+impl claude_agent_sdk_rs::PreToolUse for ClaudeToolBarrier {
     async fn before_tool(&self) {
-        self.wait_open().await;
+        self.0.wait_open().await;
     }
 }
 
@@ -164,11 +167,10 @@ fn spawn_options(config: RuntimeSpawnConfig, cli_models: &CliModelResolver) -> S
         .no_session_persistence(naming)
         .own_process_group(true)
         .maybe_child_session(child_session)
-        .maybe_pre_tool_use(
-            tool_barrier
-                .as_ref()
-                .map(|barrier| Arc::clone(barrier) as Arc<dyn claude_agent_sdk_rs::PreToolUse>),
-        )
+        .maybe_pre_tool_use(tool_barrier.as_ref().map(|barrier| {
+            Arc::new(ClaudeToolBarrier(Arc::clone(barrier)))
+                as Arc<dyn claude_agent_sdk_rs::PreToolUse>
+        }))
         .build();
     SpawnOptions {
         options,
@@ -225,6 +227,35 @@ mod tests {
     use crate::domain::agents::claude_code::cli_model::CliModelResolver;
     use crate::domain::agents::claude_code::test_support::new_test_adapter;
     use crate::domain::agents::response_style::RICH_MARKDOWN_INSTRUCTION;
+
+    #[tokio::test]
+    async fn sdk_hook_waits_on_the_interactive_sessions_own_barrier() {
+        use crate::domain::agents::adapter::{
+            RuntimeToolPermissionHandler, RuntimeToolPermissionRequest, RuntimeToolPermissionResult,
+        };
+        struct NoTools;
+        #[async_trait::async_trait]
+        impl RuntimeToolPermissionHandler for NoTools {
+            async fn can_use_tool(
+                &self,
+                _: RuntimeToolPermissionRequest,
+            ) -> RuntimeToolPermissionResult {
+                panic!("the pre-tool hook must not request permission")
+            }
+        }
+
+        let config = RuntimeSpawnConfig {
+            permission_handler: Some(std::sync::Arc::new(NoTools)),
+            ..Default::default()
+        };
+        let spawn = spawn_options(config, &CliModelResolver::default());
+        let hold = spawn.tool_barrier.unwrap().hold();
+        let hook = spawn.options.pre_tool_use.unwrap();
+        let mut waiting = hook.before_tool();
+        assert!(futures::poll!(&mut waiting).is_pending());
+        drop(hold);
+        assert!(futures::poll!(&mut waiting).is_ready());
+    }
 
     /// Rows as the CLI's `initialize` reports them (CLI 2.1.322).
     fn cli_models() -> Vec<claude_agent_sdk_rs::ModelInfo> {

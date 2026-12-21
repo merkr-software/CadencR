@@ -217,7 +217,7 @@ mod tests {
     fn old_catalog(now: chrono::DateTime<chrono::Utc>) -> SignedManagedProviderIndex {
         let mut value: SignedManagedProviderIndex = serde_json::from_str(include_str!(concat!(
             env!("CARGO_MANIFEST_DIR"),
-            "/tests/fixtures/managed_provider_index/v1/valid.json"
+            "/../service/tests/fixtures/managed_provider_index/v1/valid.json"
         )))
         .unwrap();
         value.signed.generated_at = now - Duration::minutes(2);

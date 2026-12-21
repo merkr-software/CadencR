@@ -1,7 +1,5 @@
-//! Runtime provider registry, constructed at startup: built-ins supply
-//! factories and host metadata here, in catalog order, and validated local ACP
-//! descriptors append owned adapters after them. See
-//! `docs/PROVIDER_SPEC/BOUNDARIES.md` (Phase 1).
+//! Provider-neutral runtime registry. The service supplies one ordered table of
+//! built-ins. The host appends installed entries once settings are available.
 
 use std::borrow::Cow;
 use std::collections::HashSet;
@@ -12,9 +10,13 @@ use crate::domain::agents::adapter::AgentRuntimeAdapter;
 use crate::domain::agents::runtime::ProviderOrigin;
 use crate::domain::agents::updates::ProviderUpdater;
 
+mod assembly;
 mod builtin_metadata;
 mod metadata;
-use builtin_metadata::{claude_metadata, codex_metadata, opencode_metadata};
+pub(crate) use assembly::builtin_provider_identifiers;
+pub use assembly::{provider_registry, BUILTIN_TABLES};
+pub(crate) use builtin_metadata::CODEX_PROVIDER_ID;
+pub use builtin_metadata::{claude_metadata, codex_metadata, opencode_metadata};
 pub use metadata::{ProviderDiscoveryMetadata, ProviderRegistrationMetadata};
 
 /// A cloneable, `'static` handle to a registered adapter.
@@ -24,8 +26,7 @@ pub use metadata::{ProviderDiscoveryMetadata, ProviderRegistrationMetadata};
 /// (`claude_code/adapter_impl.rs`) populates the `CLAUDE_CODE_ADAPTER` static
 /// directly. Its probe caches live inline in the adapter value, so a
 /// registry-owned copy would read a different cache than the warmup fills.
-/// `Owned` covers adapters the registry constructs — today the stateless
-/// built-ins, tomorrow adapters built from an installation record. Collapsing
+/// `Owned` covers stateless built-ins and installed adapters. Collapsing
 /// to a single `Arc` becomes possible once warmup takes `self: Arc<Self>`.
 ///
 /// Both variants own their target for `'static`, so a handle can be stored on a
@@ -78,12 +79,6 @@ impl std::fmt::Debug for ProviderAdapterHandle {
     }
 }
 
-/// Constructs a registered adapter. Built-ins hand back their shared `static`
-/// or build a fresh value; a future installed-provider factory will build an
-/// `Owned` handle from a validated installation record.
-type ProviderAdapterFactory = fn() -> ProviderAdapterHandle;
-type ProviderMetadataFactory = fn() -> ProviderRegistrationMetadata;
-
 /// One entry in the registry: the catalog id plus the adapter that owns it.
 #[derive(Clone, Debug)]
 pub struct RegisteredProvider {
@@ -130,60 +125,69 @@ impl RegisteredProvider {
         &self.metadata
     }
 
+    fn aliases(&self) -> impl Iterator<Item = &str> {
+        self.metadata.aliases().iter().map(AsRef::as_ref)
+    }
+
     pub fn origin(&self) -> ProviderOrigin {
         self.origin
     }
 }
 
-struct BuiltinProvider {
-    id: &'static str,
-    adapter: ProviderAdapterFactory,
-    metadata: ProviderMetadataFactory,
+pub struct BuiltinProvider {
+    pub id: &'static str,
+    pub adapter: fn() -> ProviderAdapterHandle,
+    pub metadata: fn() -> ProviderRegistrationMetadata,
 }
 
-/// The compiled-in providers, in catalog order. Registration order is
-/// user-visible — it drives the provider picker and the catalog response — so
-/// this list stays ordered and the registry never sorts it.
-///
-/// Adding a built-in provider is still one edit here.
-static BUILTIN_PROVIDERS: &[BuiltinProvider] = &[
-    // Claude Code caches its model catalog and slash commands *inside* the
-    // adapter value, so every caller must see the same instance.
-    BuiltinProvider {
-        id: super::super::claude_code::PROVIDER_ID,
-        adapter: || {
-            ProviderAdapterHandle::borrowed(&super::super::claude_code::CLAUDE_CODE_ADAPTER)
-        },
-        metadata: claude_metadata,
-    },
-    // The remaining built-ins hold no inline state (their caches are
-    // module-level), so the registry constructs them the same way it will
-    // construct an installed provider.
-    BuiltinProvider {
-        id: super::super::codex::PROVIDER_ID,
-        adapter: || ProviderAdapterHandle::owned(super::super::codex::CodexAdapter),
-        metadata: codex_metadata,
-    },
-    BuiltinProvider {
-        id: super::super::opencode::PROVIDER_ID,
-        adapter: || ProviderAdapterHandle::owned(super::super::opencode::OpenCodeAdapter),
-        metadata: opencode_metadata,
-    },
-];
-
-/// Ordered set of runtime providers available to this process.
-#[derive(Clone, Debug, Default)]
+/// Ordered set of runtime providers available to this process. Built-ins can be
+/// resolved before settings exist. The installed suffix is published atomically.
+#[derive(Debug, Default)]
 pub struct ProviderRegistry {
-    providers: Vec<RegisteredProvider>,
+    builtins: Vec<RegisteredProvider>,
+    builtin_identifiers: Vec<String>,
+    installed: OnceLock<Vec<RegisteredProvider>>,
 }
 
 impl ProviderRegistry {
-    /// Build a registry from an ordered list of entries. Any canonical id or
-    /// alias collision is ignored, so the first registration (built-ins at
-    /// startup) keeps ownership of its complete public namespace.
-    pub fn from_providers(providers: impl IntoIterator<Item = RegisteredProvider>) -> Self {
-        let mut registered: Vec<RegisteredProvider> = Vec::new();
-        let mut registered_identifiers: HashSet<String> = HashSet::new();
+    fn from_factories(factories: &[BuiltinProvider]) -> Self {
+        Self::from_providers(factories.iter().map(|provider| {
+            RegisteredProvider::new(provider.id, (provider.adapter)())
+                .with_metadata((provider.metadata)())
+        }))
+    }
+
+    fn from_providers(providers: impl IntoIterator<Item = RegisteredProvider>) -> Self {
+        let builtins = Self::validate(providers, &[]);
+        // Keep canonical ids first, then aliases, for every descriptor check.
+        let builtin_identifiers = builtins
+            .iter()
+            .map(RegisteredProvider::id)
+            .chain(builtins.iter().flat_map(RegisteredProvider::aliases))
+            .map(str::to_owned)
+            .collect();
+        Self {
+            builtins,
+            builtin_identifiers,
+            installed: OnceLock::new(),
+        }
+    }
+
+    fn load_installed(&self, factory: impl FnOnce() -> Vec<RegisteredProvider>) {
+        self.installed
+            .get_or_init(|| Self::validate(factory(), &self.builtin_identifiers));
+    }
+
+    /// The first registration keeps its complete namespace, including aliases.
+    fn validate(
+        providers: impl IntoIterator<Item = RegisteredProvider>,
+        reserved: &[String],
+    ) -> Vec<RegisteredProvider> {
+        let mut registered = Vec::new();
+        let mut registered_identifiers: HashSet<_> = reserved
+            .iter()
+            .map(|id| provider_identifier_key(id))
+            .collect();
         for provider in providers {
             let adapter_id = provider.adapter().catalog_entry().id;
             if adapter_id != provider.id() {
@@ -195,13 +199,7 @@ impl ProviderRegistry {
                 continue;
             }
             let identifiers: HashSet<String> = std::iter::once(provider.id())
-                .chain(
-                    provider
-                        .metadata()
-                        .aliases()
-                        .iter()
-                        .map(|alias| alias.as_ref()),
-                )
+                .chain(provider.aliases())
                 .map(provider_identifier_key)
                 .collect();
             if identifiers
@@ -217,37 +215,27 @@ impl ProviderRegistry {
             registered_identifiers.extend(identifiers);
             registered.push(provider);
         }
-        Self {
-            providers: registered,
-        }
+        registered
     }
 
-    /// The registry this process runs on: built-ins first, then every enabled
-    /// local ACP installation the startup scan validated.
-    ///
-    /// Order matters twice over. It is user-visible (the picker and the catalog
-    /// render it as-is), and registering built-ins first is what makes "a
-    /// descriptor cannot take a built-in's id" true by construction rather than
-    /// by a special case.
-    pub fn startup() -> Self {
-        Self::from_providers(
-            builtin_registrations().chain(super::installed::installed_registrations()),
-        )
+    pub(crate) fn get(&self, provider_id: &str) -> Option<&RegisteredProvider> {
+        self.iter().find(|provider| provider.id() == provider_id)
     }
 
     pub fn adapter(&self, provider_id: &str) -> Option<ProviderAdapterHandle> {
-        self.iter()
-            .find(|provider| provider.id() == provider_id)
+        self.get(provider_id)
             .map(|provider| provider.adapter().clone())
     }
 
     pub fn contains(&self, provider_id: &str) -> bool {
-        self.iter().any(|provider| provider.id() == provider_id)
+        self.get(provider_id).is_some()
     }
 
     /// Registered providers in catalog order.
     pub fn iter(&self) -> impl Iterator<Item = &RegisteredProvider> {
-        self.providers.iter()
+        self.builtins
+            .iter()
+            .chain(self.installed.get().into_iter().flatten())
     }
 
     /// Registered adapters in catalog order.
@@ -265,7 +253,7 @@ impl ProviderRegistry {
     /// The first registration is the process default. Built-in order is a
     /// frozen user-visible contract, and installed providers are appended.
     pub fn default_provider_id(&self) -> &str {
-        self.providers
+        self.builtins
             .first()
             .expect("the provider registry always has a built-in")
             .id()
@@ -281,37 +269,6 @@ impl ProviderRegistry {
     }
 }
 
-/// Catalog ids compiled into this build, in registration order. Read by the
-/// descriptor loader so an installed entry cannot claim a built-in's id.
-pub fn builtin_provider_ids() -> Vec<&'static str> {
-    BUILTIN_PROVIDERS
-        .iter()
-        .map(|provider| provider.id)
-        .collect()
-}
-
-/// Every public name owned by a built-in provider: canonical ids first, then
-/// aliases. Installed providers reserve this whole namespace so an exact
-/// third-party id can never shadow an alias such as `claude` or `openai`.
-pub fn builtin_provider_identifiers() -> &'static [String] {
-    static IDENTIFIERS: OnceLock<Vec<String>> = OnceLock::new();
-    IDENTIFIERS.get_or_init(|| {
-        let mut identifiers: Vec<String> = builtin_provider_ids()
-            .into_iter()
-            .map(ToOwned::to_owned)
-            .collect();
-        identifiers.extend(BUILTIN_PROVIDERS.iter().flat_map(|provider| {
-            let metadata = (provider.metadata)();
-            metadata
-                .aliases()
-                .iter()
-                .map(ToString::to_string)
-                .collect::<Vec<_>>()
-        }));
-        identifiers
-    })
-}
-
 /// Provider references are compared the same way throughout resolution and
 /// descriptor reservation: punctuation, spacing, and ASCII case do not create
 /// distinct public names.
@@ -323,20 +280,6 @@ pub(crate) fn provider_identifier_key(value: &str) -> String {
         .collect()
 }
 
-fn builtin_registrations() -> impl Iterator<Item = RegisteredProvider> {
-    BUILTIN_PROVIDERS.iter().map(|provider| {
-        RegisteredProvider::new(provider.id, (provider.adapter)())
-            .with_metadata((provider.metadata)())
-    })
-}
-
-/// The process-wide registry. Initialized on first use from the built-in
-/// factories plus the startup descriptor scan.
-pub fn provider_registry() -> &'static ProviderRegistry {
-    static REGISTRY: OnceLock<ProviderRegistry> = OnceLock::new();
-    REGISTRY.get_or_init(ProviderRegistry::startup)
-}
-
 #[cfg(test)]
 mod tests {
     use super::{
@@ -345,14 +288,18 @@ mod tests {
     };
     use crate::domain::agents::runtime::ProviderOrigin;
 
-    /// Parity freeze: the registry exposes exactly the providers the static
-    /// `ADAPTERS` slice used to, in the same order. Ordering is user-visible.
+    /// An empty descriptor directory leaves the catalog and reserved names
+    /// in the same user-visible order.
     #[test]
     fn registry_preserves_builtin_provider_order() {
-        assert_eq!(
-            provider_registry().provider_ids(),
-            vec!["claude_code", "codex_cli", "opencode"]
-        );
+        assert!(super::super::installed::startup_load()
+            .registrable()
+            .next()
+            .is_none());
+        let ids = provider_registry().provider_ids();
+        assert_eq!(ids, ["claude_code", "codex_cli", "opencode"]);
+        assert!(builtin_provider_identifiers().starts_with(&ids));
+        assert_eq!(provider_registry().default_provider_id(), "claude_code");
     }
 
     #[test]
@@ -361,11 +308,9 @@ mod tests {
             .iter()
             .all(|provider| provider.origin() == ProviderOrigin::BuiltIn));
 
-        let installed = RegisteredProvider::new(
-            "opencode",
-            ProviderAdapterHandle::owned(crate::domain::agents::opencode::OpenCodeAdapter),
-        )
-        .installed_local();
+        let installed =
+            RegisteredProvider::new("opencode", provider_registry().adapter("opencode").unwrap())
+                .installed_local();
         assert_eq!(installed.origin(), ProviderOrigin::InstalledLocal);
     }
 
@@ -396,11 +341,25 @@ mod tests {
         assert!(!provider_registry().contains("unknown"));
     }
 
-    /// The compiled default provider must exist in the registry — otherwise the
-    /// catalog would silently fall back to an arbitrary first entry.
     #[test]
-    fn default_provider_is_registered() {
-        assert!(provider_registry().contains(provider_registry().default_provider_id()));
+    fn injected_factories_define_the_default_and_own_the_reserved_aliases() {
+        use super::{BuiltinProvider, ProviderRegistrationMetadata};
+        use std::sync::atomic::{AtomicUsize, Ordering};
+
+        static METADATA_CALLS: AtomicUsize = AtomicUsize::new(0);
+        let registry = ProviderRegistry::from_factories(&[BuiltinProvider {
+            id: "opencode",
+            adapter: || provider_registry().adapter("opencode").unwrap(),
+            metadata: || {
+                METADATA_CALLS.fetch_add(1, Ordering::Relaxed);
+                let mut metadata = ProviderRegistrationMetadata::default();
+                metadata.aliases.push("custom-alias".into());
+                metadata
+            },
+        }]);
+        assert_eq!(registry.default_provider_id(), "opencode");
+        assert_eq!(registry.builtin_identifiers, ["opencode", "custom-alias"]);
+        assert_eq!(METADATA_CALLS.load(Ordering::Relaxed), 1);
     }
 
     /// The property that matters, independent of which handle variant a
@@ -510,30 +469,35 @@ mod tests {
 
     #[test]
     fn duplicate_registrations_keep_the_first_entry() {
-        let codex = ProviderAdapterHandle::owned(crate::domain::agents::codex::CodexAdapter);
+        let codex = provider_registry().adapter("codex_cli").unwrap();
         let registry = ProviderRegistry::from_providers([
             RegisteredProvider::new("codex_cli", codex.clone()),
             RegisteredProvider::new("codex_cli", codex),
-            RegisteredProvider::new(
-                "opencode",
-                ProviderAdapterHandle::owned(crate::domain::agents::opencode::OpenCodeAdapter),
-            ),
+            RegisteredProvider::new("opencode", provider_registry().adapter("opencode").unwrap()),
         ]);
         assert_eq!(registry.provider_ids(), vec!["codex_cli", "opencode"]);
     }
 
-    /// A dynamically owned id resolves and dispatches the same way a borrowed
-    /// built-in id does. This is the seam installed providers will use.
+    /// Publishing an installation must not change the default or allow a
+    /// subsequent lookup to rebuild any adapters.
     #[test]
-    fn runtime_registered_providers_join_the_ordered_registry() {
-        let installed = RegisteredProvider::new(
-            String::from("opencode"),
-            ProviderAdapterHandle::owned(crate::domain::agents::opencode::OpenCodeAdapter),
+    fn installed_factory_runs_once_and_appends_in_order() {
+        let codex = provider_registry().get("codex_cli").unwrap().clone();
+        let registry = ProviderRegistry::from_providers([codex]);
+        registry.load_installed(|| {
+            vec![RegisteredProvider::new(
+                String::from("opencode"),
+                provider_registry().adapter("opencode").unwrap(),
+            )
+            .installed_local()]
+        });
+        registry.load_installed(|| panic!("installed providers must only be built once"));
+        assert_eq!(registry.provider_ids(), ["codex_cli", "opencode"]);
+        assert_eq!(registry.default_provider_id(), "codex_cli");
+        assert_eq!(
+            registry.get("opencode").unwrap().origin(),
+            ProviderOrigin::InstalledLocal
         );
-        let registry = ProviderRegistry::from_providers([installed]);
-
-        assert_eq!(registry.provider_ids(), vec!["opencode"]);
-        assert!(registry.contains("opencode"));
         assert_eq!(
             registry
                 .adapter("opencode")
@@ -548,25 +512,11 @@ mod tests {
     fn mismatched_registry_and_catalog_ids_are_rejected() {
         let registry = ProviderRegistry::from_providers([RegisteredProvider::new(
             "installed_example",
-            ProviderAdapterHandle::owned(crate::domain::agents::opencode::OpenCodeAdapter),
+            provider_registry().adapter("opencode").unwrap(),
         )]);
 
         assert!(registry.provider_ids().is_empty());
         assert!(registry.adapter("installed_example").is_none());
-    }
-
-    /// With nothing installed, the startup registry is exactly the built-in
-    /// one — the descriptor scan must not perturb the shipped catalog.
-    #[test]
-    fn startup_registry_equals_the_builtins_when_nothing_is_installed() {
-        assert!(super::super::installed::startup_load()
-            .registrable()
-            .next()
-            .is_none());
-        assert_eq!(
-            ProviderRegistry::startup().provider_ids(),
-            super::builtin_provider_ids()
-        );
     }
 
     /// Built-ins register first, so a descriptor claiming one of their ids
@@ -580,9 +530,13 @@ mod tests {
         );
         assert_eq!(impostor.catalog_entry().label, "Impostor");
 
-        let registry = ProviderRegistry::from_providers(super::builtin_registrations().chain([
-            RegisteredProvider::new("opencode", ProviderAdapterHandle::owned(impostor)),
-        ]));
+        let registry = ProviderRegistry::from_providers(provider_registry().iter().cloned());
+        registry.load_installed(|| {
+            vec![RegisteredProvider::new(
+                "opencode",
+                ProviderAdapterHandle::owned(impostor),
+            )]
+        });
 
         assert_eq!(
             registry.provider_ids(),
@@ -594,7 +548,9 @@ mod tests {
                 .expect("opencode")
                 .catalog_entry()
                 .label,
-            crate::domain::agents::opencode::OpenCodeAdapter
+            provider_registry()
+                .adapter("opencode")
+                .unwrap()
                 .catalog_entry()
                 .label,
             "the built-in registration must keep ownership of its id"
@@ -609,9 +565,13 @@ mod tests {
         );
         assert_eq!(impostor.catalog_entry().id, "claude");
 
-        let registry = ProviderRegistry::from_providers(super::builtin_registrations().chain([
-            RegisteredProvider::new("claude", ProviderAdapterHandle::owned(impostor)),
-        ]));
+        let registry = ProviderRegistry::from_providers(provider_registry().iter().cloned());
+        registry.load_installed(|| {
+            vec![RegisteredProvider::new(
+                "claude",
+                ProviderAdapterHandle::owned(impostor),
+            )]
+        });
 
         assert_eq!(
             registry.provider_ids(),
@@ -642,14 +602,6 @@ mod tests {
             std::path::Path::new("/p/provider.json"),
         )
         .expect("valid installation")
-    }
-
-    #[test]
-    fn builtin_provider_ids_match_the_registered_order() {
-        assert_eq!(
-            super::builtin_provider_ids(),
-            vec!["claude_code", "codex_cli", "opencode"]
-        );
     }
 
     #[test]

@@ -199,11 +199,11 @@ mod tests {
 
     const VALID_INDEX: &str = include_str!(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/tests/fixtures/managed_provider_index/v1/valid.json"
+        "/../service/tests/fixtures/managed_provider_index/v1/valid.json"
     ));
     const SIGNING_BYTES: &str = include_str!(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/tests/fixtures/managed_provider_index/v1/valid.signing.json"
+        "/../service/tests/fixtures/managed_provider_index/v1/valid.signing.json"
     ));
 
     fn valid_index() -> SignedManagedProviderIndex {

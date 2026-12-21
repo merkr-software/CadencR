@@ -5,6 +5,7 @@
 use opencode_sdk_rs::{ConfigProvidersResponse, OpenCodeGeneration, SdkError};
 
 use crate::domain::agents::adapter::RuntimeError;
+use crate::domain::agents::opencode::runtime_error::map_sdk_error;
 use crate::shared::cli_stderr;
 
 const PROBE_LOG_PREFIX: &str = "opencode models probe";
@@ -42,7 +43,7 @@ fn probe_error(error: SdkError) -> RuntimeError {
             &cli_stderr::secret_values([]),
         ));
     }
-    match RuntimeError::from(error) {
+    match map_sdk_error(error) {
         RuntimeError::Generic(message) => {
             RuntimeError::new(format!("{PROBE_LOG_PREFIX}: {message}"))
         }
@@ -56,7 +57,7 @@ mod tests {
     //! `opencode` binary. The latter is ignored by default — it requires
     //! `opencode` on PATH (or the SDK binary override pointed at a working
     //! install with a readable model cache). Run manually with
-    //! `cargo test -p cadencr-service probe_end_to_end -- --ignored`.
+    //! `pnpm rust -- test -p cadencr-host probe_end_to_end -- --ignored`.
 
     use super::{probe_error, run};
     use opencode_sdk_rs::{CommandStderr, SdkError};

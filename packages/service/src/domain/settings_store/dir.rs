@@ -25,6 +25,12 @@ pub fn init(dir: PathBuf) {
     SETTINGS_DIR.keep_first(dir);
 }
 
+/// Whether process-wide consumers can safely cache settings-dependent data.
+/// Unit tests always have their own directory, even without calling `init`.
+pub(crate) fn is_initialized() -> bool {
+    cfg!(test) || SETTINGS_DIR.get().is_some()
+}
+
 /// The active settings directory. In production this is always initialized by
 /// `main`. The fallback is a non-existent temp path (never the real user
 /// settings dir) so that test code which forgot to initialize reads as empty

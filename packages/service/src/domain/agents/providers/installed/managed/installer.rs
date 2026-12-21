@@ -368,7 +368,7 @@ pub(crate) mod tests {
         }
         let mut index: SignedManagedProviderIndex = serde_json::from_str(include_str!(concat!(
             env!("CARGO_MANIFEST_DIR"),
-            "/tests/fixtures/managed_provider_index/v1/valid.json"
+            "/../service/tests/fixtures/managed_provider_index/v1/valid.json"
         )))
         .unwrap();
         index.signed.packages[0].host.compatibility.max_app_version =

@@ -264,7 +264,7 @@ mod tests {
     }
 
     fn current_remove_ws_feature_checksum() -> Vec<u8> {
-        let migrator = sqlx::migrate!("./migrations");
+        let migrator = crate::shared::migrate::MIGRATOR;
         current_migration_checksum(&migrator, REMOVE_WS_FEATURE_VERSION)
             .expect("remove ws-feature migration must exist")
     }

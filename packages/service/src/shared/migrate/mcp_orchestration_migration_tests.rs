@@ -221,7 +221,7 @@ async fn seed_applied_migrations_before(pool: &SqlitePool) {
     .await
     .unwrap();
 
-    let migrator = sqlx::migrate!("./migrations");
+    let migrator = super::MIGRATOR;
     for migration in migrator
         .iter()
         .filter(|migration| migration.version < MCP_ORCHESTRATION_SCHEMA_VERSION)

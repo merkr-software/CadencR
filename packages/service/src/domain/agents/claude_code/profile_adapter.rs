@@ -1,12 +1,13 @@
 use std::path::Path;
 
 use crate::domain::agents::adapter::{ResolvedRuntimeProfile, RuntimeError};
+use crate::domain::agents::profile_read_error;
 use crate::domain::agents::runtime::{ProviderProfileEntry, ProviderProfilesResponse};
 
 pub(super) fn catalog() -> Result<ProviderProfilesResponse, RuntimeError> {
     let default_profile = super::profiles::DEFAULT_PROFILE_NAME.to_string();
     let (stored, active_profile) =
-        super::profiles::list_with_active().map_err(RuntimeError::Profile)?;
+        super::profiles::list_with_active().map_err(profile_read_error)?;
     let mut profiles = vec![ProviderProfileEntry {
         id: default_profile.clone(),
         label: "Default".to_string(),
@@ -32,7 +33,7 @@ pub(super) fn resolve(
     _cwd: &Path,
 ) -> Result<ResolvedRuntimeProfile, RuntimeError> {
     let (identity, env) =
-        super::profiles::resolve_profile_env_by_name(selection).map_err(RuntimeError::Profile)?;
+        super::profiles::resolve_profile_env_by_name(selection).map_err(profile_read_error)?;
     let env = env.unwrap_or_default();
     let mut revision_parts = env.iter().collect::<Vec<_>>();
     revision_parts.sort_unstable_by_key(|(left, _)| *left);

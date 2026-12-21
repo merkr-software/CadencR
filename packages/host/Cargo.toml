@@ -1,0 +1,140 @@
+[package]
+name = "cadencr-host"
+version = "0.17.2"
+edition = "2021"
+license.workspace = true
+publish = false
+
+# Keep the host modules alongside the service's migrations, fixtures and tools.
+[lib]
+path = "../service/src/host.rs"
+
+[dependencies]
+axum = { version = "0.8", features = ["ws"] }
+bon.workspace = true
+cadencr-agent-api = { path = "../agent-api" }
+cadencr-app-paths = { path = "../app-paths-rs" }
+cadencr-plugin-core = { path = "../plugin-core" }
+cadencr-registry-core = { path = "../registry-core" }
+cadencr-registry-publisher = { path = "../registry-publisher" }
+# The stdio protocol's reference types and limits (transport only).
+cadencr-tab-backend = { path = "../tab-backend-sdk-rs" }
+claude-agent-sdk-rs = { path = "../claude-agent-sdk-rs" }
+cli-discovery = { path = "../cli-discovery" }
+linkme.workspace = true
+opencode-sdk-rs = { path = "../opencode-sdk-rs" }
+tokio = { version = "1", features = ["full"] }
+tokio-util = { version = "0.7", features = ["compat", "io"] }
+sqlx = { version = "0.9.1", default-features = false, features = ["sqlite", "runtime-tokio", "migrate", "macros", "chrono", "uuid", "json"] }
+serde = { version = "1", features = ["derive"] }
+toml = "0.8"
+toml_edit = "0.22"
+serde_json = { version = "1", features = ["raw_value"] }
+semver = "1"
+utoipa = { version = "5", features = ["axum_extras"] }
+utoipa-axum = "0.2"
+tower-http = { version = "0.7", features = ["cors", "compression-gzip", "compression-br", "fs"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+clap = { version = "4", features = ["derive", "env"] }
+anyhow = "1"
+thiserror = "2"
+agent-client-protocol = "3.4.0"
+regex-lite = "0.1"
+dirs = "6"
+rand = "0.10"
+futures = "0.3"
+uuid = { version = "1", features = ["v4", "v5"] }
+async-trait = "0.1"
+base64 = "0.23"
+bzip2 = "0.6.1"
+chrono = { version = "0.4", features = ["serde"] }
+# `rustls-tls-manual-roots-no-provider`: mesh calls between machines pin the
+# peer's self-signed certificate through a rustls verifier (`domain::mesh::client`);
+# every other client keeps the default native-tls backend.
+reqwest = { version = "0.12", features = ["json", "stream", "rustls-tls-manual-roots-no-provider"] }
+rmcp = { version = "3.11", features = ["server", "transport-streamable-http-server", "transport-io", "elicitation"] }
+dashmap = "6"
+libc = "0.2"
+portable-pty = { path = "../service/vendor/portable-pty" }
+percent-encoding = "2"
+ignore = "0.4"
+globset = "0.4.18"
+nucleo-matcher = "0.3"
+notify-debouncer-mini = "0.7"
+dotenvy = "0.15"
+tempfile = "3"
+trash = "5"
+flate2 = "1"
+sha2 = "0.11"
+hmac = "0.13"
+tar = "0.4.46"
+zip = { version = "9.0.5", default-features = false, features = ["deflate", "bzip2"] }
+# Document preview: recalculates workbooks saved without formula results
+# (openpyxl / xlsxwriter output). Pinned: the engine is 0.x and its results are
+# written into users' previews.
+ironcalc = "=0.9.1"
+roxmltree = "0.19"
+ed25519-dalek = "3.0.0"
+# `web-push` depends on `ece -> openssl`. In release builds that previously
+# linked the sidecar against Homebrew's `/opt/homebrew/opt/openssl@3` dylibs,
+# which are not present on user machines. Enable OpenSSL's vendored build so
+# the packaged service is self-contained.
+openssl = { version = "0.10", features = ["vendored"] }
+# Remote access: self-signed TLS listener + device-token auth.
+rcgen = "0.14"
+axum-server = { version = "0.8", features = ["tls-rustls"] }
+# Pin the `ring` crypto provider explicitly (installed at remote startup) so TLS
+# is deterministic regardless of what else pulls rustls into the tree.
+rustls = { version = "0.23.46", default-features = false, features = ["ring", "std", "tls12", "logging"] }
+# AEAD for mesh credentials stored on disk (`domain/mesh/seal.rs`); the same
+# ring rustls already uses.
+ring = "0.17"
+# X25519 for the mesh machine key (`domain/mesh/machine_key.rs`): credentials
+# sealed to a machine. Already in the tree through ed25519-dalek.
+curve25519-dalek = "5.0.0"
+subtle = "2.6"
+zeroize = "1.8"
+if-addrs = "0.15"
+# Web Push (PWA/remote background notifications): VAPID signing + RFC 8291
+# payload encryption. `hyper-client` avoids the default isahc/libcurl backend;
+# hyper-tls uses native-tls, already pulled in by reqwest. `jwt-simple`
+# (pure-rust, the same crate web-push uses for ES256) generates the VAPID keypair.
+web-push = { version = "0.11", default-features = false, features = ["hyper-client"] }
+jwt-simple = { version = "0.12", default-features = false, features = ["pure-rust"] }
+chrono-tz = { version = "0.10.4", features = ["serde"] }
+nvim-rs = { version = "0.10", features = ["use_tokio"] }
+rmpv = "1"
+
+[target.'cfg(any(target_os = "linux", target_os = "macos"))'.dependencies]
+# Directory-anchored file operations (`openat`, `renameat` without replace)
+# for clones placed under a root that must not be escaped, and editor saves.
+rustix = { version = "1", features = ["fs"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_Storage_FileSystem",
+    "Win32_System_JobObjects",
+    "Win32_System_Threading",
+] }
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+# Unit tests link the same assembly as the service. No adapter edge in production.
+cadencr-codex = { path = "../codex" }
+cadencr-agent-api = { path = "../agent-api", features = ["test-support"] }
+cadencr-plugin-core = { path = "../plugin-core", features = ["test-support"] }
+tower = { version = "0.5", features = ["util"] }
+# `rustls-tls` (with webpki roots) is dev-only: the remote-listener test needs
+# a rustls client to talk to our rustls server (macOS Secure Transport
+# mis-negotiates against it). Shipped clients default to native-tls.
+reqwest = { version = "0.12", features = ["rustls-tls"] }
+tokio-tungstenite = "0.30"
+# Paused-clock tests (`start_paused`, `time::advance`) for timer-driven code
+# such as the streaming delta flush window and background git read deadlines.
+# Dev-only, like the feature above.
+tokio = { version = "1", features = ["full", "test-util"] }

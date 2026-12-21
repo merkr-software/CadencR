@@ -53,7 +53,7 @@ The strategic model is **Raycast/Figma/Zed (control by construction), not VS Cod
 
 ## 3. Step 2 — Bring your own agent (ACP)
 
-ACP is the interoperability standard selected for Cadencr's third-party agent boundary. Cadencr already uses the `agent-client-protocol` crate (`packages/service/Cargo.toml`), and `acp/mod.rs` says the client is "intended to be reused by future ACP-based providers." OpenCode (built-in) and the external Cursor and Pi connectors prove the shared path, but marketplace conformance still needs the generic fixtures and boundary cleanup defined in `docs/PROVIDER_SPEC/BOUNDARIES.md`.
+ACP is the interoperability standard selected for Cadencr's third-party agent boundary. Cadencr already uses the `agent-client-protocol` crate (`packages/host/Cargo.toml`), and `acp/mod.rs` says the client is "intended to be reused by future ACP-based providers." OpenCode (built-in) and the external Cursor and Pi connectors prove the shared path, but marketplace conformance still needs the generic fixtures and boundary cleanup defined in `docs/PROVIDER_SPEC/BOUNDARIES.md`.
 
 **What exists:** generic subprocess client (`acp/client.rs`, `client_spawn.rs`), session/permission/tool-call/terminal/fs machinery (`acp/runtime/`), capability probing, and a 33-method `AcpProviderHooks` trait with 4 required methods and 29 defaults as reviewed on 2026-08-02. The process boundary is useful, but it is **not an OS sandbox**: `permission_bridge`, `gate_registry`, and `terminal_sandbox` mediate Cadencr protocol operations; they do not stop the child executable from using its ambient filesystem or environment access.
 

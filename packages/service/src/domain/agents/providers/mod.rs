@@ -4,6 +4,7 @@ mod model_validation;
 pub(crate) mod opencode;
 mod ownership;
 mod registry;
+mod settings;
 
 use sqlx::SqlitePool;
 use std::path::Path;
@@ -14,6 +15,7 @@ use super::runtime::{
     AgentCatalogResponse, ModelCatalogEntry, ProviderCatalogEntry, ProviderCatalogResponseEntry,
     ProviderStatus,
 };
+use crate::error::AppError;
 
 const LEGACY_OWNERSHIP_TIMEOUT: Duration = Duration::from_secs(5);
 
@@ -23,10 +25,14 @@ pub use model_validation::{
     provider_model_catalog_entry, resolve_model_or_error_for_profile, valid_provider_ids,
     validate_thinking_level_or_error,
 };
-pub(crate) use registry::{builtin_provider_identifiers, provider_identifier_key};
-pub use registry::{
-    provider_registry, ProviderAdapterHandle, ProviderDiscoveryMetadata, RegisteredProvider,
+pub(crate) use registry::{
+    builtin_provider_identifiers, provider_identifier_key, CODEX_PROVIDER_ID,
 };
+pub use registry::{
+    claude_metadata, codex_metadata, opencode_metadata, provider_registry, BuiltinProvider,
+    ProviderAdapterHandle, ProviderDiscoveryMetadata, RegisteredProvider, BUILTIN_TABLES,
+};
+pub(crate) use settings::{bypass_permission_opt_in, configured_access_mode};
 
 /// Resolve a provider id to its registered adapter.
 ///
@@ -61,8 +67,9 @@ pub async fn resolve_effective_provider(
     let Some(model) = model else {
         return provider_id;
     };
-    if let Some(adapter) = runtime_adapter(&provider_id) {
-        if adapter
+    if let Some(registered) = provider_registry().get(&provider_id) {
+        if registered
+            .adapter()
             .catalog_entry()
             .models
             .iter()
@@ -70,8 +77,7 @@ pub async fn resolve_effective_provider(
         {
             return provider_id;
         }
-        if adapter
-            .extra_models(read_pool)
+        if settings::extra_models(read_pool, registered)
             .await
             .iter()
             .any(|entry| entry.id == model)
@@ -174,13 +180,11 @@ async fn provider_catalog_entries_with_origin_live_for_cwd(
 ) -> Vec<ProviderCatalogResponseEntry> {
     futures::future::join_all(provider_registry().iter().map(|registered| async move {
         let adapter = registered.adapter();
-        let selected_profile = profile.filter(|_| {
-            profile_provider.is_some_and(|provider_id| provider_id == adapter.catalog_entry().id)
-        });
-        let snapshot = adapter.catalog_snapshot(read_pool, cwd, selected_profile).await;
+        let selected_profile = profile.filter(|_| profile_provider == Some(registered.id()));
+        let snapshot = adapter.catalog_snapshot(cwd, selected_profile).await;
         let (provider, steering_acknowledged, prompt_capabilities) = match snapshot {
             Ok(snapshot) => (
-                complete_live_entry(read_pool, adapter.as_adapter(), snapshot.entry).await,
+                complete_live_entry(read_pool, registered, snapshot.entry).await,
                 snapshot.capabilities.is_some_and(|caps| caps.receipts.supported()),
                 snapshot.prompt_capabilities,
             ),
@@ -220,18 +224,22 @@ pub(super) async fn provider_catalog_entry_live_for_models(
     read_pool: &SqlitePool,
     cwd: Option<&Path>,
     profile: Option<&str>,
-    adapter: &dyn AgentRuntimeAdapter,
+    registered: &RegisteredProvider,
 ) -> Result<ProviderCatalogEntry, RuntimeError> {
-    let entry = adapter.model_snapshot(read_pool, cwd, profile).await?.entry;
-    Ok(complete_live_entry(read_pool, adapter, entry).await)
+    let entry = registered
+        .adapter()
+        .model_snapshot(cwd, profile)
+        .await?
+        .entry;
+    Ok(complete_live_entry(read_pool, registered, entry).await)
 }
 
 pub(crate) async fn complete_live_entry(
     read_pool: &SqlitePool,
-    adapter: &dyn AgentRuntimeAdapter,
+    registered: &RegisteredProvider,
     mut entry: ProviderCatalogEntry,
 ) -> ProviderCatalogEntry {
-    let extra = adapter.extra_models(read_pool).await;
+    let extra = settings::extra_models(read_pool, registered).await;
     if !extra.is_empty() {
         entry.models = merge_extra_models(entry.models, extra);
     }
@@ -257,15 +265,14 @@ fn enforce_available_catalog_invariant(entry: &mut super::runtime::ProviderCatal
     );
 }
 
-pub async fn provider_default_model(
-    read_pool: &SqlitePool,
-    provider_id: &str,
-) -> Result<Option<String>, crate::error::AppError> {
-    if let Some(adapter) = runtime_adapter(provider_id) {
-        return adapter.default_model_id_for_settings(read_pool).await;
-    }
-
-    Ok(None)
+pub async fn provider_default_model(provider_id: &str) -> Result<Option<String>, AppError> {
+    let Some(adapter) = runtime_adapter(provider_id) else {
+        return Ok(None);
+    };
+    adapter
+        .default_model_id()
+        .await
+        .map_err(AppError::from_profile)
 }
 
 /// Resolve the requested model or its default from the same snapshot as the controls.
@@ -291,16 +298,15 @@ pub async fn resolve_requested_model_entry_or_provider_default(
     provider_id: &str,
     requested_model: Option<&str>,
     profile: Option<&str>,
-) -> Result<Option<ModelCatalogEntry>, crate::error::AppError> {
-    let Some(adapter) = runtime_adapter(provider_id) else {
+) -> Result<Option<ModelCatalogEntry>, AppError> {
+    let Some(registered) = provider_registry().get(provider_id) else {
         return Ok(None);
     };
-    let catalog =
-        provider_catalog_entry_live_for_models(read_pool, cwd, profile, adapter.as_adapter())
-            .await
-            .map_err(|error| error.into_profile_error())?;
+    let catalog = provider_catalog_entry_live_for_models(read_pool, cwd, profile, registered)
+        .await
+        .map_err(AppError::from_profile)?;
     Ok(requested_or_default(
-        adapter.as_adapter(),
+        registered.adapter().as_adapter(),
         &catalog,
         requested_model,
     ))

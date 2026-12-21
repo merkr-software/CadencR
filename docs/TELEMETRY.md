@@ -210,9 +210,9 @@ keeps none.
 
 ### What the file can contain
 
-The console's information, warning and error lines (the service's own by
-default, `cadencr_service=info`; `RUST_LOG` can add other crates' or remove
-some, never anything more verbose than information): error text (database,
+The file keeps information, warning and error lines from the console. The
+default filter is `cadencr_service=info,cadencr_host=info,cadencr_agent_api=info,cadencr_codex=info`.
+`RUST_LOG` can add or remove crates. Lines can include error text (database,
 Git, agent CLI and LSP server errors, which can quote paths, command output, an
 agent CLI's stderr when it exits abnormally and an LSP server's error lines),
 project, worktree and file paths, command names, provider, model and MCP server

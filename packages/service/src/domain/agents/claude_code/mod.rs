@@ -3,7 +3,6 @@ pub(crate) mod auth_status;
 mod auto_mode;
 mod background_agents;
 mod branching;
-mod bypass_permissions;
 mod catalog;
 mod cli_model;
 mod cli_processes;

@@ -11,6 +11,105 @@ use crate::support::mcp_control::{
 use crate::{isolated_settings, SUITE_ROOT};
 
 #[tokio::test]
+async fn spawn_validates_the_codex_default_before_the_requested_mode_and_before_creation() {
+    let _settings = isolated_settings().await;
+    let pool = seeded_control_pool().await;
+    let _project = temp_project_path(&pool).await;
+    let app = control_router().with_state(AppState::with_pool(pool.clone()));
+    let baseline = spawn_rows(&pool).await;
+    let spawn = |access: Option<&str>| {
+        app.clone().oneshot(spawn_request_from_body(json!({
+            "source_feature_id": 42,
+            "source_session_id": 777,
+            "provider": "codex_cli",
+            "profile": "default",
+            "codex_permission_mode": access,
+        })))
+    };
+    for (configured, input, invalid) in [
+        ("default", Some("  bad  "), "bad"),
+        ("unknown", Some("  bad  "), "unknown"),
+        ("unknown", Some(" "), "unknown"),
+    ] {
+        settings_store::global_write_content(
+            &json!({"codex_permission_mode": configured}).to_string(),
+        )
+        .await
+        .unwrap();
+        let response = spawn(input).await.unwrap();
+        assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+        let bytes = to_bytes(response.into_body(), usize::MAX).await.unwrap();
+        let error: Value = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(error["code"], "BAD_REQUEST");
+        assert_eq!(
+            error["error"],
+            format!("Bad request: unsupported Codex access mode '{invalid}'")
+        );
+        assert_eq!(spawn_rows(&pool).await, baseline);
+    }
+
+    settings_store::global_write_content(r#"{"codex_permission_mode":[]}"#)
+        .await
+        .unwrap();
+    for input in [None, Some(" autoReview ")] {
+        let invalid = spawn(input).await.unwrap();
+        assert_eq!(invalid.status(), StatusCode::BAD_REQUEST);
+        let bytes = to_bytes(invalid.into_body(), usize::MAX).await.unwrap();
+        assert_eq!(
+            serde_json::from_slice::<Value>(&bytes).unwrap()["code"],
+            "SETTINGS_INVALID"
+        );
+        assert_eq!(spawn_rows(&pool).await, baseline);
+    }
+    settings_store::global_write_content(r#"{"codex_permission_mode":"default"}"#)
+        .await
+        .unwrap();
+    assert_eq!(
+        spawn(Some(" autoReview ")).await.unwrap().status(),
+        StatusCode::OK
+    );
+    assert_eq!(
+        crate::support::mcp_control::latest_codex_permission_mode(&pool).await,
+        "autoReview"
+    );
+}
+
+#[tokio::test]
+async fn inherited_codex_access_wins_only_for_the_same_provider() {
+    let _settings = isolated_settings().await;
+    let pool = seeded_control_pool().await;
+    let _project = temp_project_path(&pool).await;
+    let app = control_router().with_state(AppState::with_pool(pool.clone()));
+    sqlx::query("UPDATE agent_sessions SET runtime_provider = 'codex_cli', codex_permission_mode = 'autoReview' WHERE id = 777")
+        .execute(&pool)
+        .await
+        .unwrap();
+    for (provider, expected) in [("codex_cli", "autoReview"), ("claude_code", "default")] {
+        let response = app
+            .clone()
+            .oneshot(spawn_request_from_body(json!({
+                "source_feature_id": 42,
+                "source_session_id": 777,
+                "provider": provider,
+                "permission_mode": "inherit",
+                "codex_permission_mode": "fullAccess",
+            })))
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        let bytes = to_bytes(response.into_body(), usize::MAX).await.unwrap();
+        let result: Value = serde_json::from_slice(&bytes).unwrap();
+        let mode: String =
+            sqlx::query_scalar("SELECT codex_permission_mode FROM agent_sessions WHERE id = ?")
+                .bind(result["sessionId"].as_i64().unwrap())
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+        assert_eq!(mode, expected, "{provider}");
+    }
+}
+
+#[tokio::test]
 async fn spawn_refuses_required_global_settings_before_creation_even_with_explicit_controls() {
     let _settings = isolated_settings().await;
     let pool = seeded_control_pool().await;

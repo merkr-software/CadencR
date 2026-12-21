@@ -133,7 +133,7 @@ mod tests {
             .connect("sqlite::memory:")
             .await
             .unwrap();
-        sqlx::migrate!("./migrations").run(&pool).await.unwrap();
+        crate::shared::migrate::MIGRATOR.run(&pool).await.unwrap();
         pool
     }
 

@@ -1,6 +1,4 @@
-//! Thin binary entry point. Every module lives in the `cadencr_service` lib so
-//! the crate compiles (and its unit tests run) once; declaring them again here
-//! with `mod` would build a second full copy of the service.
+//! Thin binary entry point for the service assembled by `cadencr_service`.
 #![deny(clippy::let_underscore_must_use, clippy::unused_result_ok)] // as in lib.rs
 
 use std::path::Path;
@@ -70,6 +68,9 @@ async fn serve(config: Config, dotenv_path: Option<std::path::PathBuf>) -> anyho
     // `/dev/null`, so children never inherit the shell's open pipe.
     let parent_watch = (!is_mcp && config.exit_with_parent).then(shutdown::watch_parent);
 
+    // Install the same built-ins for the server and every subcommand. Only
+    // settings-aware modes will activate the installed adapters later.
+    domain::agents::providers::provider_registry();
     match &config.command {
         Some(Command::McpServe {
             agent_type,
@@ -99,7 +100,7 @@ async fn serve(config: Config, dotenv_path: Option<std::path::PathBuf>) -> anyho
 /// (`shared::service_log`), which startup opens once it knows where.
 fn init_tracing(to_stderr: bool) {
     let filter = tracing_subscriber::EnvFilter::try_from_default_env()
-        .unwrap_or_else(|_| "cadencr_service=info".into());
+        .unwrap_or_else(|_| shared::service_log::DEFAULT_FILTER.into());
 
     if to_stderr {
         tracing_subscriber::fmt()

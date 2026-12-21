@@ -43,7 +43,7 @@ test("the repository has no unreviewed provider ids or dependencies", () => {
   assert.deepEqual(scanProviderBoundaries(), []);
 });
 
-test("new registry entries extend id and grouped-import enforcement automatically", (context) => {
+function registryFixture(context) {
   const root = mkdtempSync(join(tmpdir(), "cadencr-provider-boundaries-"));
   context.after(() => rmSync(root, { force: true, recursive: true }));
   const write = (path, source) => {
@@ -52,12 +52,25 @@ test("new registry entries extend id and grouped-import enforcement automaticall
     writeFileSync(absolute, source);
   };
   write(
+    "packages/service/src/assembly.rs",
+    "static BUILTIN_PROVIDERS: &[BuiltinProvider] = &[BuiltinProvider { id: cadencr_acme::PROVIDER_ID }];",
+  );
+  write(
     "packages/service/src/domain/agents/providers/registry.rs",
-    "static BUILTIN_PROVIDERS: &[BuiltinProvider] = &[BuiltinProvider { id: super::super::acme::PROVIDER_ID }];",
+    "use crate::domain::agents::acme::Adapter;",
   );
   write(
     "packages/service/src/domain/agents/acme/mod.rs",
     'pub const PROVIDER_ID: &str = "acme_cli";',
+  );
+  write("packages/acme/Cargo.toml", '[package]\nname = "cadencr-acme"');
+  write(
+    "packages/acme/src/lib.rs",
+    'pub const PROVIDER_ID: &str = "acme_cli";\nuse acme_sdk_rs::Client;\nuse cadencr_service::AppState;',
+  );
+  write(
+    "packages/acme-sdk-rs/src/lib.rs",
+    "use cadencr_acme::Adapter;\nuse cadencr_agent_api::adapter::RuntimeEvent;",
   );
   write(
     "packages/service/src/shared/leak.rs",
@@ -67,6 +80,7 @@ test("new registry entries extend id and grouped-import enforcement automaticall
       "    adapter::RuntimeError,",
       "};",
       "fn direct() { let _ = acme_sdk_rs::Client; }",
+      'const LOG: &str = "cadencr_acme=info"; use cadencr_acme::Adapter;',
     ].join("\n"),
   );
   write(
@@ -75,19 +89,61 @@ test("new registry entries extend id and grouped-import enforcement automaticall
   );
   write("packages/desktop/src/leak.ts", 'export const provider = "acme_cli";');
   write(
+    "packages/agent-api/src/adapter.rs",
+    'use acme_sdk_rs::Client;\nconst PROVIDER: &str = "acme_cli";',
+  );
+  write(
     "packages/acme-sdk-rs/Cargo.toml",
-    '[package]\nname = "acme-sdk-rs"\n[dependencies]\ncadencr-service = { path = "../service" }\n',
+    '[package]\nname = "acme-sdk-rs"\n[dependencies]\ncadencr-service = { path = "../service" }\nrenamed = { package = "cadencr-acme", path = "../acme" }\n',
   );
 
+  return root;
+}
+
+test("new registry entries extend id and grouped-import enforcement automatically", (context) => {
+  const root = registryFixture(context);
   assert.deepEqual(providerBoundaryManifest(root).modules, ["acme"]);
   assert.deepEqual(providerBoundaryManifest(root).ids, ["acme_cli"]);
   const violations = scanProviderBoundaries(root);
+  const dependencies = (file) =>
+    violations
+      .filter(({ path, kind }) => path === file && kind === "dependency")
+      .map(({ providerId }) => providerId)
+      .sort();
+  assert.deepEqual(
+    dependencies("packages/acme-sdk-rs/src/lib.rs"),
+    ["cadencr_acme", "cadencr_agent_api"],
+    "the transport must reject imports of adapter behavior and runtime contracts",
+  );
+  assert.deepEqual(
+    dependencies("packages/acme-sdk-rs/Cargo.toml"),
+    ["cadencr-acme", "cadencr-service"],
+    "renaming a dependency cannot put adapter behavior in the SDK",
+  );
+  assert.deepEqual(
+    dependencies("packages/acme/src/lib.rs"),
+    ["cadencr_service"],
+    "the adapter can import its transport and cannot import the service",
+  );
+  assert.deepEqual(
+    dependencies("packages/service/src/shared/leak.rs"),
+    ["acme", "acme_sdk_rs", "cadencr_acme"],
+    "a direct adapter crate import may not bypass the service boundary",
+  );
+  assert.deepEqual(
+    violations
+      .filter(({ path }) => path === "packages/agent-api/src/adapter.rs")
+      .map(({ providerId }) => providerId)
+      .sort(),
+    ["acme_cli", "acme_sdk_rs"],
+    "the agent contracts reject provider ids and SDK imports",
+  );
   assert.ok(
     violations.some(
       ({ path, providerId, kind }) =>
-        path.endsWith("shared/leak.rs") && providerId === "acme" && kind === "dependency",
+        path.endsWith("providers/registry.rs") && providerId === "acme" && kind === "dependency",
     ),
-    "grouped provider-module imports must be rejected",
+    "only the assembly may import concrete adapters into the registry",
   );
   assert.ok(
     violations.some(
@@ -101,25 +157,9 @@ test("new registry entries extend id and grouped-import enforcement automaticall
   assert.ok(
     violations.some(
       ({ path, providerId, kind }) =>
-        path.endsWith("shared/leak.rs") && providerId === "acme_sdk_rs" && kind === "dependency",
-    ),
-    "new SDK crate names must be rejected outside provider boundaries",
-  );
-  assert.ok(
-    violations.some(
-      ({ path, providerId, kind }) =>
         path.endsWith("desktop/src/leak.ts") && providerId === "acme_cli" && kind === undefined,
     ),
     "new provider ids must be rejected outside approved boundaries",
-  );
-  assert.ok(
-    violations.some(
-      ({ path, providerId, kind }) =>
-        path.endsWith("acme-sdk-rs/Cargo.toml") &&
-        providerId === "cadencr-service" &&
-        kind === "dependency",
-    ),
-    "new SDK manifests must not depend on the service",
   );
 });
 
