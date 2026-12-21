@@ -102,7 +102,7 @@ async fn serve(config: Config, dotenv_path: Option<std::path::PathBuf>) -> anyho
 /// (`shared::service_log`), which startup opens once it knows where.
 fn init_tracing(to_stderr: bool) {
     let filter = tracing_subscriber::EnvFilter::try_from_default_env()
-        .unwrap_or_else(|_| "cadencr_service=info".into());
+        .unwrap_or_else(|_| shared::service_log::DEFAULT_FILTER.into());
 
     if to_stderr {
         tracing_subscriber::fmt()

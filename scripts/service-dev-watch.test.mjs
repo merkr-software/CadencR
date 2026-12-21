@@ -80,15 +80,21 @@ test("watches the service, its migrations, the workspace manifests and every dep
   ]);
 });
 
-test("the real service dependency graph watches agent contracts and their manifest", () => {
+test("the real service dependency graph watches agent contracts, Codex and its transport", () => {
   const repoRoot = join(import.meta.dirname, "..");
   const serviceDir = join(repoRoot, "packages", "service");
   const dependencyDirs = collectPathDependencyDirs(serviceDir, (path) =>
     readFileSync(path, "utf8"),
   );
   const paths = buildWatchPaths({ repoRoot, serviceDir, dependencyDirs });
-  for (const entry of ["src", "Cargo.toml"]) {
-    assert.ok(paths.includes(join("..", "agent-api", entry)), entry);
+  for (const dependency of ["agent-api", "codex", "codex-app-server-sdk-rs"]) {
+    for (const entry of ["src", "Cargo.toml"]) {
+      const path = join("..", dependency, entry);
+      assert.ok(paths.includes(path), path);
+      for (const tool of ["watchexec", "cargo-watch"]) {
+        assert.ok(buildWatchCommand(tool, paths).args.includes(path), `${tool} must watch ${path}`);
+      }
+    }
   }
 });
 

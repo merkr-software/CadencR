@@ -6,7 +6,7 @@ reference providers first:
 
 - `claude_code_catalog.json` pins Claude Code's synchronous fallback identity,
   model aliases, ordering, and default;
-- `codex_catalog.json` pins Codex identity, model capability projection, effort
+- [`codex_catalog.json`](../../../../../codex/tests/fixtures/provider_parity/v1/codex_catalog.json) pins Codex identity, model capability projection, effort
   ordering/deduplication, fast-tier detection, access modes, and default selection.
 
 The fixtures are asserted by inline unit tests in the owning adapters. Codex uses

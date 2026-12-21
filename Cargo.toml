@@ -9,6 +9,7 @@ members = [
     "packages/service",
     "packages/claude-agent-sdk-rs",
     "packages/cli-discovery",
+    "packages/codex",
     "packages/codex-app-server-sdk-rs",
     "packages/opencode-sdk-rs",
     "packages/provider-plugin-sdk-rs",

@@ -9,6 +9,7 @@ axum = { version = "0.8", features = ["ws"] }
 bon.workspace = true
 cadencr-agent-api = { path = "../agent-api" }
 cadencr-app-paths = { path = "../app-paths-rs" }
+cadencr-codex = { path = "../codex" }
 cadencr-plugin-core = { path = "../plugin-core" }
 cadencr-registry-core = { path = "../registry-core" }
 cadencr-registry-publisher = { path = "../registry-publisher" }
@@ -16,7 +17,6 @@ cadencr-registry-publisher = { path = "../registry-publisher" }
 cadencr-tab-backend = { path = "../tab-backend-sdk-rs" }
 claude-agent-sdk-rs = { path = "../claude-agent-sdk-rs" }
 cli-discovery = { path = "../cli-discovery" }
-codex-app-server-sdk-rs = { path = "../codex-app-server-sdk-rs" }
 opencode-sdk-rs = { path = "../opencode-sdk-rs" }
 tokio = { version = "1", features = ["full"] }
 tokio-util = { version = "0.7", features = ["compat", "io"] }
@@ -132,6 +132,7 @@ test = false
 workspace = true
 
 [dev-dependencies]
+codex-app-server-sdk-rs = { path = "../codex-app-server-sdk-rs" }
 assert-json-diff = "2"
 cadencr-agent-api = { path = "../agent-api", features = ["test-support"] }
 cadencr-plugin-core = { path = "../plugin-core", features = ["test-support"] }

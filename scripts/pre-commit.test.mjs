@@ -179,15 +179,27 @@ test("Rust fmt runs before slow web checks; clippy and tests run last", () => {
   assert.equal(result.at(-1), RUST[2]);
 });
 
-test("agent contracts trigger both provider boundaries and workspace Rust checks", () => {
-  const result = commands(plan(["packages/agent-api/src/lib.rs"]));
-  assert.deepEqual(result, [
-    AGENTS,
-    "pnpm run check:provider-boundaries",
-    COMPLEXITY,
-    ROOT_TESTS,
-    ...RUST,
-  ]);
+test("agent contracts, Codex and provider SDKs trigger boundaries and Rust checks", () => {
+  for (const path of [
+    "packages/agent-api/src/lib.rs",
+    "packages/codex/src/event_loop.rs",
+    "packages/codex/Cargo.toml",
+    "packages/codex-app-server-sdk-rs/src/lib.rs",
+    "packages/codex-app-server-sdk-rs/Cargo.toml",
+  ]) {
+    const result = commands(plan([path]));
+    assert.deepEqual(
+      result,
+      [
+        AGENTS,
+        "pnpm run check:provider-boundaries",
+        ...(path.endsWith(".rs") ? [COMPLEXITY] : []),
+        ROOT_TESTS,
+        ...RUST,
+      ],
+      path,
+    );
+  }
 });
 
 test("scripts and workflow changes run the root tests; release inputs add release tests", () => {

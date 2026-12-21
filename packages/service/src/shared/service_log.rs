@@ -40,6 +40,9 @@ use rotating::{FileError, Retention, RotatingFile};
 use sink::ServiceLog;
 pub use status::{ServiceLogOffReason, ServiceLogStatus};
 
+/// Include runtime diagnostics that used to originate in the service crate.
+pub const DEFAULT_FILTER: &str = "cadencr_service=info,cadencr_agent_api=info,cadencr_codex=info";
+
 /// Up to 10 MiB in `service.log` plus four previous files: about 50 MiB.
 const RETENTION: Retention = Retention::new(10 * 1024 * 1024, 4);
 /// How long startup waits for the log's lock: the service that held the
@@ -216,7 +219,7 @@ mod tests {
         let root = tempfile::tempdir().unwrap();
         let (log, path) = attached(root.path());
         let subscriber = tracing_subscriber::registry()
-            .with(tracing_subscriber::EnvFilter::new("cadencr_service=info"))
+            .with(tracing_subscriber::EnvFilter::new(DEFAULT_FILTER))
             .with(
                 tracing_subscriber::fmt::layer()
                     .with_ansi(true)
@@ -233,10 +236,16 @@ mod tests {
                 "request rejected"
             );
             tracing::debug!("filtered out like on the console");
+            tracing::info!(target: "cadencr_codex::events", "provider retry");
+            tracing::warn!(target: "cadencr_agent_api::catalog_cache", "catalog unavailable");
+            tracing::warn!(target: "codex_app_server_sdk_rs", "raw transport");
         });
 
         let written = std::fs::read_to_string(path).unwrap();
-        assert_eq!(written.lines().count(), 1, "{written}");
+        assert_eq!(written.lines().count(), 3, "{written}");
+        assert!(written.contains("provider retry"), "{written}");
+        assert!(written.contains("catalog unavailable"), "{written}");
+        assert!(!written.contains("raw transport"), "{written}");
         assert!(!written.contains('\u{1b}'), "{written:?}");
         assert!(
             written.contains(" WARN request{path=\"/api/x\"}: "),

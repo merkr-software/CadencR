@@ -6,17 +6,21 @@
 ![Current provider settings](../../packages/landing/src/assets/docs/v0.13.0/provider-codex.png)
 
 The Phase 0 catalog contract is pinned by
-[`codex_catalog.json`](../../packages/service/tests/fixtures/provider_parity/v1/codex_catalog.json)
+[`codex_catalog.json`](../../packages/codex/tests/fixtures/provider_parity/v1/codex_catalog.json)
 and asserted by an inline adapter test. It covers identity, model capability
 projection, access modes, and default selection using deterministic synthetic
 app-server models rather than a local CLI probe.
 
 Status of the Codex adapter against [`FEATURES.md`](./FEATURES.md).
 
-The adapter lives in `packages/service/src/domain/agents/codex/` and
-speaks to the `codex` app server via the
-`packages/codex-app-server-sdk-rs/` SDK. The wire protocol is JSON-RPC
-2.0 over stdio: requests / responses for control calls
+The [Codex adapter](../../packages/codex/src/lib.rs) implements the agent API
+and speaks to the `codex` app server through the
+[transport SDK](../../packages/codex-app-server-sdk-rs/). The
+[service integration](../../packages/service/src/domain/agents/codex/mod.rs)
+supplies local profiles, process tracking, private temporary storage, SSH
+socket access and MCP approval policy. It also owns extensions, CLI updates
+and project relocation. The wire protocol uses JSON-RPC 2.0 over stdio with
+requests and responses for control calls
 (`thread/start`, `turn/start`, `thread/compact/start`, …) plus
 unidirectional notifications for streaming events
 (`item/started`, `item/agentMessage/delta`, `turn/plan/updated`, …).
@@ -51,8 +55,8 @@ Legend: ✅ implemented · 🟡 partial · ❌ missing.
 ### 1. Modes: plan / build / accept-edits
 
 Codex has no native `plan` flag, so the mapping is split across three
-fields in `turn/start.params` (`codex/turn_start.rs`,
-`codex/model.rs`):
+fields in `turn/start.params` (`packages/codex/src/turn_start.rs`,
+`packages/codex/src/model.rs`):
 
 | Cadencr mode | `approvalPolicy` | `sandboxPolicy.type` | `collaborationMode.mode` |
 |---|---|---|---|
@@ -85,7 +89,7 @@ restarting the thread.
 ### 2. Thinking
 
 Reasoning streams via two notifications, both routed through
-`reasoning_delta_event` (`codex/event_items.rs`):
+`reasoning_delta_event` (`packages/codex/src/event_reasoning.rs`):
 
 - `item/reasoning/textDelta` — raw reasoning text.
 - `item/reasoning/summaryTextDelta` — summarized form (preferred when
@@ -351,7 +355,7 @@ right block in the UI.
 
 ## Conversation branching
 
-`codex/branching.rs` resolves the selected profile, reads the source thread, forks
+`packages/codex/src/branching.rs` resolves the selected profile, reads the source thread, forks
 it, then rolls the new thread back to the turn before the cut.
 
 The cut must be the first user message in its native turn. A cut inside a turn
@@ -364,7 +368,7 @@ Codex keeps rollouts globally by thread id, and `thread/resume` takes the
 current cwd, so a conversation resumes in a renamed or moved project folder by
 itself. The folder's trust level lives under `[projects."<path>"]` in
 `config.toml`; left behind, Codex treats the moved folder as untrusted. When a
-project folder is renamed or moved, `CodexRelocator` (`codex/relocation.rs`,
+project folder is renamed or moved, `CodexRelocator` (`packages/service/src/domain/agents/codex/relocation.rs`,
 registered as the provider's relocator) re-keys the entries of the folder and
 its subfolders in the default `config.toml` and every profile's, editing the
 document in place (`toml_edit`) so comments and layout survive. Entries the new

@@ -6,5 +6,10 @@
 )]
 
 pub mod adapter;
+pub mod catalog_cache;
+pub mod cli_stderr;
 pub mod config_migration;
+pub mod discard;
+pub mod keyed_locks;
 pub mod question_answers;
+pub mod response_style;

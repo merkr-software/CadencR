@@ -11,7 +11,7 @@ use tracing::{error, info};
 use crate::domain::terminal::input::InputPump;
 use crate::domain::terminal::protocol::{ClientMessage, ServerMessage};
 use crate::domain::terminal::service::{PtyHandle, PtyManager};
-use crate::shared::discard::IgnoreClosed;
+use crate::shared::discard::IgnoreSocketClosed;
 
 pub(super) type WsSink = futures::stream::SplitSink<WebSocket, Message>;
 type WsStream = futures::stream::SplitStream<WebSocket>;

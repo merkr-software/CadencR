@@ -13,6 +13,7 @@ mod parse;
 mod protocol;
 pub mod types;
 
+pub use cli_discovery::ChildSession;
 pub use client::{AppServerSpawnOptions, CodexAppServerClient};
 pub use discovery::{codex_discovery_spec, set_binary_override};
 pub use error::{RpcErrorKind, SdkError};

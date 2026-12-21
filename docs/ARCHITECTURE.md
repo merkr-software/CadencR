@@ -92,11 +92,15 @@ The [CLI](../packages/cli/Cargo.toml) shares Rust libraries with the service.
 - **Paths.** The CLI and service use [app-paths-rs](../packages/app-paths-rs/)
   for macOS and Linux locations. Keep [Electron's path resolver](../packages/desktop/electron/main/app-paths.ts) in sync.
 - **Agent contracts.** [cadencr-agent-api](../packages/agent-api/src/lib.rs) defines runtime
-  events, capabilities and sessions, decodes question answers and copies missing worktree
+  events, capabilities and sessions, shares catalog caching and CLI error handling,
+  decodes question answers and copies missing worktree
   configuration. The service re-exports these modules under `domain::agents`.
 - **Built-in providers.** The service resolves [`AgentRuntimeAdapter`](../packages/agent-api/src/adapter/adapter_trait.rs)
   through the [provider registry](../packages/service/src/domain/agents/providers/registry.rs).
-  Keep provider-specific behavior in the [adapters](../packages/service/src/domain/agents/).
+  The [Codex runtime](../packages/codex/src/lib.rs) depends on the agent API and
+  its transport SDK. The [service](../packages/service/src/domain/agents/codex/mod.rs)
+  supplies host callbacks and stored profiles. The other built-in adapters live
+  in [domain/agents](../packages/service/src/domain/agents/).
   The [Claude](../packages/claude-agent-sdk-rs/), [Codex](../packages/codex-app-server-sdk-rs/)
   and [OpenCode](../packages/opencode-sdk-rs/) SDKs handle protocol details
   and share [cli-discovery](../packages/cli-discovery/) to locate executables.

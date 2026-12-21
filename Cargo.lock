@@ -805,11 +805,13 @@ dependencies = [
  "base64 0.23.1",
  "bon",
  "chrono",
+ "futures",
  "serde",
  "serde_json",
  "tempfile",
  "thiserror 2.0.18",
  "tokio",
+ "tracing",
  "utoipa",
 ]
 
@@ -843,6 +845,25 @@ dependencies = [
  "tar",
  "tempfile",
  "tokio",
+]
+
+[[package]]
+name = "cadencr-codex"
+version = "0.17.2"
+dependencies = [
+ "async-trait",
+ "base64 0.23.1",
+ "bon",
+ "cadencr-agent-api",
+ "codex-app-server-sdk-rs",
+ "futures",
+ "hex",
+ "serde",
+ "serde_json",
+ "sha2 0.11.0",
+ "tempfile",
+ "tokio",
+ "tracing",
 ]
 
 [[package]]
@@ -966,6 +987,7 @@ dependencies = [
  "bzip2",
  "cadencr-agent-api",
  "cadencr-app-paths",
+ "cadencr-codex",
  "cadencr-plugin-core",
  "cadencr-registry-core",
  "cadencr-registry-publisher",

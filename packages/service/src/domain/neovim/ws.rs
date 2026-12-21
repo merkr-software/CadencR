@@ -4,7 +4,7 @@
 //! continuous stream of raw terminal bytes, which does not fit that JSON
 //! envelope. `/api/terminal/ws` sets the same precedent for the same reason.
 
-use crate::shared::discard::IgnoreClosed;
+use crate::shared::discard::IgnoreSocketClosed;
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
 use axum::extract::{Query, State};
 use axum::http::HeaderMap;

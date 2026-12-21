@@ -6,7 +6,6 @@ use std::sync::LazyLock;
 use super::builtin_metadata::{claude_metadata, codex_metadata, opencode_metadata};
 use super::{BuiltinProvider, ProviderAdapterHandle, ProviderRegistry};
 pub(crate) use crate::domain::agents::codex::PROVIDER_ID as CODEX_PROVIDER_ID;
-use crate::domain::agents::codex_profiles::CodexProfiles;
 use crate::domain::agents::providers::installed;
 use crate::domain::settings_store;
 
@@ -25,11 +24,7 @@ static BUILTIN_PROVIDERS: &[BuiltinProvider] = &[
     },
     BuiltinProvider {
         id: crate::domain::agents::codex::PROVIDER_ID,
-        adapter: || {
-            ProviderAdapterHandle::owned(crate::domain::agents::codex::CodexAdapter::new(
-                &CodexProfiles,
-            ))
-        },
+        adapter: || ProviderAdapterHandle::owned(crate::domain::agents::codex::adapter()),
         metadata: codex_metadata,
     },
     BuiltinProvider {

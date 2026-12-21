@@ -158,3 +158,25 @@ impl RuntimeError {
         }
     }
 }
+
+/// User-facing message for `RuntimeError::CliNotFound`, surfaced via the WS
+/// error envelope when an agent fails to spawn. Returns `None` for any other
+/// error variant.
+pub fn cli_not_found_message(error: &RuntimeError) -> Option<String> {
+    let RuntimeError::CliNotFound { provider, searched } = error else {
+        return None;
+    };
+    let dirs = searched
+        .iter()
+        .map(|p| p.display().to_string())
+        .collect::<Vec<_>>()
+        .join(", ");
+    let suffix = if dirs.is_empty() {
+        String::new()
+    } else {
+        format!("\nSearched: {dirs}")
+    };
+    Some(format!(
+        "Could not find the `{provider}` CLI binary. Open Settings → Binary Path to point Cadencr at your install.{suffix}"
+    ))
+}

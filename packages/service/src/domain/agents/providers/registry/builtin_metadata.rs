@@ -57,8 +57,8 @@ pub(super) fn codex_metadata() -> ProviderRegistrationMetadata {
             discovery(
                 "codex",
                 "codex_cli_path",
-                codex_app_server_sdk_rs::codex_discovery_spec(),
-                codex_app_server_sdk_rs::set_binary_override,
+                crate::domain::agents::codex::codex_discovery_spec(),
+                crate::domain::agents::codex::set_binary_override,
             ),
             crate::domain::agents::codex::updates::latest_version,
             &["update"],

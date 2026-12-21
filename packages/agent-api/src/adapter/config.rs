@@ -352,3 +352,14 @@ impl Default for RuntimeSpawnConfig {
         }
     }
 }
+
+/// Names of tools that the agent must expose for the MCP server to be
+/// considered healthy. Check the orchestration-critical tools so a client
+/// cannot report a partially loaded server as connected.
+pub fn cadencr_mcp_required_tools(server_name: &str) -> &'static [&'static str] {
+    match server_name {
+        "cadencr-project" => &["project_spawn_session", "project_link_sessions"],
+        "cadencr-workspace" => &["workspace_list_projects", "workspace_send_session_message"],
+        _ => &[],
+    }
+}

@@ -1,6 +1,7 @@
 ---
 paths:
   - "packages/agent-api/src/**"
+  - "packages/codex/src/**"
   - "packages/service/src/**"
   - "packages/desktop/src/**"
   - "packages/*-sdk-rs/src/**"
@@ -10,7 +11,7 @@ Cadencr is provider-neutral by design — don't scatter provider-specific logic 
 
 - `packages/agent-api/` holds runtime contracts and shared defaults. Keep the service, database, HTTP errors and provider SDKs out of its dependencies. Translate SDK errors in the owning adapter.
 - `packages/*-sdk-rs/` crates carry transport and protocol details only.
-- Provider-specific business logic belongs in that provider's backend adapter directory (`packages/service/src/domain/agents/<provider>/`, e.g. `claude_code/`, `codex/`, `opencode/`). `packages/service/src/domain/agents/providers/` holds the shared registry and provider-neutral resolution, not per-provider behavior.
+- Codex runtime behavior belongs in `packages/codex/`, which depends on the agent API and its transport SDK. Keep profile storage, process ownership, MCP trust checks, extensions, updates and relocation in the service. Other built-in adapters live in `packages/service/src/domain/agents/<provider>/`. `packages/service/src/domain/agents/providers/` holds the shared registry and provider-neutral resolution, not per-provider behavior.
 - Shared backend runtime, workflow, and API code consumes the unified adapter interface and provider-neutral types.
 - Shared frontend components, hooks, and stores consume provider-neutral catalog/config data — no hardcoded provider branches.
 - Built-in providers are registered at runtime through `providers/registry.rs`; shared code resolves adapters via `provider_registry()` / `runtime_adapter()` and must not re-derive a provider list.

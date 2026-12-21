@@ -25,12 +25,12 @@ resolver = "2"
 test("the repository's own members are explicit paths", () => {
   const members = workspaceMembers(new URL("..", import.meta.url).pathname);
   assert.ok(members.includes("packages/agent-api"));
+  assert.ok(members.includes("packages/codex"));
   assert.ok(members.includes("packages/service"));
   assert.ok(members.includes("packages/registry-publisher"));
 });
 
-test("the locked agent API graph excludes the service, server, SQL and provider SDKs", () => {
-  const sdkCrates = new Set(providerBoundaryManifest().sdk.map(({ crate }) => crate));
+function lockedPackages() {
   const lock = parseToml(readFileSync(new URL("../Cargo.lock", import.meta.url), "utf8"));
   const packages = new Map();
   for (const pkg of lock.package) {
@@ -38,15 +38,43 @@ test("the locked agent API graph excludes the service, server, SQL and provider 
     packages.set(pkg.name, pkg);
     packages.set(`${pkg.name} ${pkg.version}`, pkg);
   }
-  const pending = new Set(["cadencr-agent-api"]);
+  return packages;
+}
+
+function lockedDependencies(packages, root) {
+  const pending = new Set([root]);
+  const names = new Set();
   for (const id of pending) {
     const pkg = packages.get(id);
     assert.ok(pkg, `missing locked package ${id}`);
-    assert.ok(!sdkCrates.has(pkg.name.replaceAll("-", "_")), `agent API depends on ${id}`);
-    assert.doesNotMatch(
-      pkg.name,
-      /^(cadencr-service|axum|sqlx|rusqlite|agent-client-protocol)(-|$)/,
-    );
+    names.add(pkg.name);
     for (const dep of pkg.dependencies ?? []) pending.add(dep);
+  }
+  return names;
+}
+
+test("agent contracts and the standalone Codex adapter stay independent of the host", () => {
+  const { sdk, adapters } = providerBoundaryManifest();
+  const crates = [...sdk, ...adapters];
+  const packages = lockedPackages();
+  const api = lockedDependencies(packages, "cadencr-agent-api");
+  const codex = lockedDependencies(packages, "cadencr-codex");
+  for (const name of new Set([...api, ...codex])) {
+    assert.doesNotMatch(
+      name,
+      /^(cadencr-service|cadencr-host|axum|sqlx|rusqlite|agent-client-protocol)(-|$)/,
+    );
+  }
+  const providerCrates = (graph) =>
+    crates
+      .map(({ name }) => name)
+      .filter((name) => graph.has(name))
+      .sort();
+  assert.deepEqual(providerCrates(api), []);
+  assert.ok(codex.has("cadencr-agent-api"));
+  assert.deepEqual(providerCrates(codex), ["cadencr-codex", "codex-app-server-sdk-rs"]);
+  const transport = lockedDependencies(packages, "codex-app-server-sdk-rs");
+  for (const name of ["cadencr-codex", "cadencr-agent-api", "cadencr-service", "cadencr-host"]) {
+    assert.ok(!transport.has(name), `Codex transport depends on ${name}`);
   }
 });

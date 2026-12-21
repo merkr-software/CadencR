@@ -11,6 +11,8 @@ mod event_mode;
 mod event_prompt;
 mod event_types;
 mod permission;
+mod permission_preview;
+pub use permission_preview::extract_permission_preview;
 mod profiles;
 mod prompt_attachments;
 mod session;
@@ -26,12 +28,13 @@ pub use capabilities::{
     AccessModes, CatalogSnapshot, PermissionModes, PromptReceipts, RuntimeCapabilities,
 };
 pub use config::{
-    access_mode_wire, parse_access_mode_wire, static_config_paths, LegacyAccessMode,
-    ResolvedRuntimeProfile, RuntimeAccessMode, RuntimeAccessModeChange, RuntimeConfigOverrides,
-    RuntimeEffectiveConfig, RuntimeMcpServerConfig, RuntimeMcpServerStatus, RuntimePermissionMode,
-    RuntimePurpose, RuntimeSpawnConfig, RuntimeTokenUsage, RuntimeTokenUsageEntry, RuntimeUsage,
+    access_mode_wire, cadencr_mcp_required_tools, parse_access_mode_wire, static_config_paths,
+    LegacyAccessMode, ResolvedRuntimeProfile, RuntimeAccessMode, RuntimeAccessModeChange,
+    RuntimeConfigOverrides, RuntimeEffectiveConfig, RuntimeMcpServerConfig, RuntimeMcpServerStatus,
+    RuntimePermissionMode, RuntimePurpose, RuntimeSpawnConfig, RuntimeTokenUsage,
+    RuntimeTokenUsageEntry, RuntimeUsage,
 };
-pub use error::{RuntimeError, RuntimeProfileError};
+pub use error::{cli_not_found_message, RuntimeError, RuntimeProfileError};
 pub use event::RuntimeStreamScope;
 pub use event_types::{
     BackgroundAgentSignal, RuntimeAssistantMessage, RuntimeCompactMetadata, RuntimeContentBlock,
