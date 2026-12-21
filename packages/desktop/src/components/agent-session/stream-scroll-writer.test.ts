@@ -99,6 +99,26 @@ describe("StreamScrollWriter", () => {
     expect(virtuoso.scrollToIndex).toHaveBeenCalledWith({ index: 3, align: "start" });
   });
 
+  it("hands back what a reveal suspended, for a row about to change height", () => {
+    const { scroller } = scrollerWith({ scrollTop: 1600 });
+    const { writer, owner } = ownedWriter(true);
+    const release = vi.fn();
+    owner.prepareJump.mockImplementation(() => release);
+    writer.attach(scroller);
+
+    const holdRows = writer.revealBeforeResize(-300);
+    expect(scroller.scrollTop).toBe(1300);
+    expect(release).not.toHaveBeenCalled();
+    holdRows?.();
+    expect(release).toHaveBeenCalledTimes(1);
+
+    // Not following: the anchor guard is at work already, nothing to release.
+    owner.following = false;
+    expect(writer.revealBeforeResize(-300)).not.toBeNull();
+    expect(owner.prepareJump).toHaveBeenCalledTimes(1);
+    expect(writer.revealBeforeResize(0)).toBeNull();
+  });
+
   it("keeps anchor compensation from touching bottom-stick", () => {
     const { scroller, writes } = scrollerWith({ scrollTop: 500 });
     const { writer, owner } = ownedWriter(true);

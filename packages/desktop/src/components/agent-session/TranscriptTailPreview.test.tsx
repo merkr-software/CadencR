@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { useRef } from "react";
 import { act, render, renderHook, screen } from "@/test-utils";
+import type { AgentBlockData } from "@/types/agent-block";
 import type { DisplayItem } from "@/types/agent-stream";
 import { TranscriptTailPreview, selectTailItems, useListSettled } from "./TranscriptTailPreview";
 
@@ -51,6 +52,20 @@ describe("selectTailItems", () => {
       items.slice(0, -1).map((item) => [`tu-${item.key.slice(4)}`, "superseded" as const]),
     );
     expect(selectTailItems(items, 600, folded)).toBe(7);
+  });
+
+  it("counts a long reply relayed from another conversation as folded", () => {
+    const items = Array.from({ length: 10 }, (_, index): DisplayItem => {
+      const block: AgentBlockData = {
+        id: `b-${index}`,
+        type: "user_message",
+        content: "x".repeat(5000),
+        origin: { originKind: "session_generated" },
+      };
+      return { kind: "block", key: `row-${index}`, block };
+    });
+    // 260px each, not 900px: three would leave a 1,000px viewport partly empty.
+    expect(selectTailItems(items, 1000)).toBe(4);
   });
 
   it("takes more rows when they are short, up to its cap", () => {

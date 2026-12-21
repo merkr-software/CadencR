@@ -1,5 +1,12 @@
 import { memo, useEffect, type RefObject } from "react";
 import type { VirtuosoHandle } from "react-virtuoso";
+import { isAgentSentMessage } from "@/lib/agent-message-origin";
+import type { ConversationMatch } from "@/lib/conversation-search/matches";
+import { useMachineScope } from "@/lib/mesh/machine-scope";
+import {
+  sessionReplyKey,
+  useSessionReplyExpansionStore,
+} from "@/stores/session-reply-expansion-store";
 import type { AgentBlockData } from "@/types/agent-block";
 import type { DisplayItem } from "@/types/agent-stream";
 import { useScopedGlobalShortcutById } from "@/hooks/useShortcut";
@@ -40,7 +47,8 @@ export const ConversationSearch = memo(function ConversationSearch({
 }: ConversationSearchProps) {
   const search = useConversationSearch({ items, toolResultMap, virtuosoRef, scrollerRef });
   useTakeFindRequest(search.openSearch, search.setQuery);
-  const { activeBlockId } = search;
+  const activeBlockId = search.activeMatch?.blockId ?? null;
+  useOpenRepliesOnHit(items, search.activeMatch, search.matchedQuery);
   useEffect(() => {
     onActiveBlockChange?.(activeBlockId);
     return () => onActiveBlockChange?.(null);
@@ -72,6 +80,27 @@ export const ConversationSearch = memo(function ConversationSearch({
     />
   );
 });
+
+/**
+ * Opens the folded reply a hit is in. Once per hit, and in the store its row
+ * reads: the reader can fold the reply again, and it stays so until they step
+ * to another hit, even if the row remounts.
+ */
+function useOpenRepliesOnHit(
+  items: readonly DisplayItem[],
+  match: ConversationMatch | null,
+  query: string,
+): void {
+  const machine = useMachineScope();
+  const item = match ? items[match.rowIndex] : undefined;
+  const block = item?.kind === "block" && isAgentSentMessage(item.block) ? item.block : null;
+  const replyKey = block && sessionReplyKey(machine, block);
+  const occurrence = match?.occurrenceInBlock;
+  useEffect(() => {
+    if (replyKey === null || occurrence === undefined) return;
+    useSessionReplyExpansionStore.getState().setExpanded(replyKey, true);
+  }, [replyKey, occurrence, query]);
+}
 
 /**
  * Opens the find bar on a query the command palette asked for (a message hit

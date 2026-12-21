@@ -29,8 +29,10 @@ export interface ConversationSearchState {
   activeNumber: number;
   /** Bumped on every (re)open so the input can refocus + select. */
   focusNonce: number;
-  /** Block holding the active match while the bar is open, so a folded row can unfold. */
-  activeBlockId: string | null;
+  /** The match the reader is on while the bar is open, so folded content can unfold. */
+  activeMatch: ConversationMatch | null;
+  /** The query `activeMatch` answers: `query` once typing pauses. */
+  matchedQuery: string;
   setQuery: (next: string) => void;
   openSearch: () => void;
   closeSearch: () => void;
@@ -157,6 +159,18 @@ function usePaintConversationMatches({
   useEffect(() => () => clearConversationHighlights(), []);
 }
 
+/** The same object while the match is the same: every streamed chunk rebuilds the snapshot's. */
+function useShownMatch(match: ConversationMatch | null): ConversationMatch | null {
+  const { blockId, rowIndex, occurrenceInBlock } = match ?? {};
+  return useMemo(
+    () =>
+      blockId === undefined || rowIndex === undefined || occurrenceInBlock === undefined
+        ? null
+        : { blockId, rowIndex, occurrenceInBlock },
+    [blockId, rowIndex, occurrenceInBlock],
+  );
+}
+
 /**
  * Drives the in-conversation find bar. Matches are computed from the in-memory
  * transcript (so off-screen rows count and navigate), while highlighting is
@@ -211,7 +225,7 @@ export function useConversationSearch({
     clearConversationHighlights();
   }, [reset, searchIndex]);
 
-  const activeBlockId = isOpen ? (activeMatch?.blockId ?? null) : null;
+  const shownMatch = useShownMatch(isOpen ? activeMatch : null);
   return useMemo(
     () => ({
       isOpen,
@@ -219,7 +233,8 @@ export function useConversationSearch({
       matchCount: snapshot.matchCount,
       activeNumber,
       focusNonce,
-      activeBlockId,
+      activeMatch: shownMatch,
+      matchedQuery: debouncedQuery,
       setQuery,
       openSearch,
       closeSearch,
@@ -232,7 +247,8 @@ export function useConversationSearch({
       snapshot.matchCount,
       activeNumber,
       focusNonce,
-      activeBlockId,
+      shownMatch,
+      debouncedQuery,
       openSearch,
       closeSearch,
       next,
