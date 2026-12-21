@@ -1,6 +1,7 @@
-import { describe, it, expect } from "vitest";
+// @vitest-environment jsdom
+import { afterEach, describe, it, expect, vi } from "vitest";
 import { QueryClient, type Query } from "@tanstack/react-query";
-import { invalidateByUrlPrefix, urlPrefixPredicate } from "./queryClient";
+import { invalidateByUrlPrefix, persister, urlPrefixPredicate } from "./queryClient";
 
 /**
  * Regression test for the stale-query-key bug: invalidations were keyed under
@@ -123,5 +124,33 @@ describe("revalidateRestoredQueries", () => {
       value: "old",
     });
     queryClient.clear();
+  });
+});
+
+describe("persister", () => {
+  const saved = {
+    buster: "",
+    timestamp: 1,
+    clientState: { mutations: [], queries: [] },
+  };
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    localStorage.clear();
+  });
+
+  it("restores what it saved, until it is removed", async () => {
+    expect(await persister.restoreClient()).toBeUndefined();
+    await persister.persistClient(saved);
+    expect(await persister.restoreClient()).toEqual(saved);
+    await persister.removeClient();
+    expect(await persister.restoreClient()).toBeUndefined();
+  });
+
+  it("reports a write the browser refuses", () => {
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("full", "QuotaExceededError");
+    });
+    expect(() => persister.persistClient(saved)).toThrow("full");
   });
 });

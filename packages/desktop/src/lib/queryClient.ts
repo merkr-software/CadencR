@@ -1,5 +1,5 @@
 import { QueryClient, type InvalidateOptions, type Query } from "@tanstack/react-query";
-import { createSyncStoragePersister } from "@tanstack/query-sync-storage-persister";
+import type { PersistedClient, Persister } from "@tanstack/react-query-persist-client";
 import { CACHE_VERSION } from "./persistedQueries";
 
 export const queryClient = new QueryClient({
@@ -79,19 +79,24 @@ export function revalidateRestoredQueries(): Promise<void> {
   return queryClient.invalidateQueries();
 }
 
+const PERSIST_KEY = `cadencr-rq-cache-${CACHE_VERSION}`;
+
 /**
- * localStorage persister used by `PersistQueryClientProvider` in `App.tsx`.
+ * localStorage persister used by `PersistedQueryClientProvider` in `App.tsx`.
  *
  * Only queries that pass `shouldDehydrateQuery` (see `persistedQueries.ts`)
  * are written; the safelist keeps total bytes well under the 5 MB browser
  * quota. The cache key embeds {@link CACHE_VERSION} so a shape change can
  * be rolled out by bumping the version.
  *
- * `throttleTime: 1000` coalesces bursts of cache writes (e.g. typing a
- * settings field) into one localStorage write per second.
+ * It writes at once: `subscribePersistedQueries` picks the moment, and a write
+ * the browser refuses (quota) reaches it as an error.
  */
-export const persister = createSyncStoragePersister({
-  storage: typeof window !== "undefined" ? window.localStorage : undefined,
-  key: `cadencr-rq-cache-${CACHE_VERSION}`,
-  throttleTime: 1000,
-});
+export const persister: Persister = {
+  persistClient: (client) => localStorage.setItem(PERSIST_KEY, JSON.stringify(client)),
+  restoreClient: () => {
+    const saved = localStorage.getItem(PERSIST_KEY);
+    return saved === null ? undefined : (JSON.parse(saved) as PersistedClient);
+  },
+  removeClient: () => localStorage.removeItem(PERSIST_KEY),
+};

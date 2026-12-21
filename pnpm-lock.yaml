@@ -244,9 +244,6 @@ importers:
       '@tanstack/hotkeys':
         specifier: 0.33.0
         version: 0.33.0
-      '@tanstack/query-sync-storage-persister':
-        specifier: ^5.108.1
-        version: 5.108.2
       '@tanstack/react-hotkeys':
         specifier: 0.27.1
         version: 0.27.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -4610,9 +4607,6 @@ packages:
 
   '@tanstack/query-persist-client-core@5.108.2':
     resolution: {integrity: sha512-IMl2Cmu6aau4mTuHXROVYuDmSAXEdwAjVG3Hsb6KkcW/praiTCSRdBOzoVvBridhrIHkFX3VUSYSVu5xEKap8A==}
-
-  '@tanstack/query-sync-storage-persister@5.108.2':
-    resolution: {integrity: sha512-L0ksVsT12M/PRx4ei1VSkshH1lK4sC9n3EEG0UG4KbGPsHeL4vYCarIgAFYw35HOooBn8YRsaJI6IUkPf7mtVQ==}
 
   '@tanstack/react-hotkeys@0.27.1':
     resolution: {integrity: sha512-HFs7zakSgaO3FqOPp2HHJpeixKdWL+LLG0l2oMloyY24xbVfsOKD/8YN8QCD4sseujG0/muXVrB8v5io3f0tDw==}
@@ -12787,11 +12781,6 @@ snapshots:
   '@tanstack/query-persist-client-core@5.108.2':
     dependencies:
       '@tanstack/query-core': 5.108.2
-
-  '@tanstack/query-sync-storage-persister@5.108.2':
-    dependencies:
-      '@tanstack/query-core': 5.108.2
-      '@tanstack/query-persist-client-core': 5.108.2
 
   '@tanstack/react-hotkeys@0.27.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
