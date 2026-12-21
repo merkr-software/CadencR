@@ -25,32 +25,34 @@
 }
 
 /*
- * In the CadencR pair, the root pane paints the page under the strip in one
- * opaque color, `--background`. There a veil of that color over the strip
- * renders the same pixels as the mask, and spares the GPU the mask's offscreen
- * surface: over the composited transcript scroller, a mask renders the whole
- * stream area offscreen, and the GPU process kept four 1920×1216 copies of it
- * at 1200×800 (36 MB).
+ * In the CadencR pair, a root pane that is the page's ground (its frame is
+ * `data-pane-frame="root"`) paints what is under the strip in one opaque color,
+ * `--background`. There a veil of that color over the strip renders the same
+ * pixels as the mask, and spares the GPU the mask's offscreen surface: over the
+ * composited transcript scroller, a mask renders the whole stream area
+ * offscreen, and the GPU process kept four 1920×1216 copies of it at 1200×800
+ * (36 MB).
  *
- * Only the root pane: a split pane is a card painted `--pane-bg`, where a veil
- * of `--background` would show as a band, so an agent dragged there keeps the
- * mask. The root pane's lamplight (theme-chrome.css) fades out at 38.5% of the
- * pane's height; only in a root pane short enough to bring the strip inside it
- * does the veil differ from the mask, by a few levels of that 4–7% tint.
+ * Only there: a card is painted `--pane-bg`, where a veil of `--background`
+ * would show as a band, so an agent in one keeps the mask, be it dragged to a
+ * split pane or in a root pane drawn as a card (`layout_root_pane_card`). The
+ * root pane's lamplight (theme-chrome.css) fades out at 38.5% of the pane's
+ * height; only in a root pane short enough to bring the strip inside it does
+ * the veil differ from the mask, by a few levels of that 4–7% tint.
  *
  * The wrapper becomes the veil's stacking context and the veil sits on top of
  * it, so it covers whatever the mask covered (everything in the wrapper, raised
  * layers included) and nothing else; it never takes the pointer.
  */
 :root:is(:not([data-theme]), [data-theme="cadencr-dark"], [data-theme="cadencr-light"])
-  [data-pane-root]
+  [data-pane-frame="root"]
   [data-stream-dissolve] {
   mask-image: none;
   position: relative;
   z-index: 0;
 }
 :root:is(:not([data-theme]), [data-theme="cadencr-dark"], [data-theme="cadencr-light"])
-  [data-pane-root]
+  [data-pane-frame="root"]
   [data-stream-dissolve]::after {
   content: "";
   position: absolute;
@@ -64,7 +66,7 @@
 }
 /* The top fade's veil: the same, at the top, as tall as the fade. */
 :root:is(:not([data-theme]), [data-theme="cadencr-dark"], [data-theme="cadencr-light"])
-  [data-pane-root]
+  [data-pane-frame="root"]
   [data-stream-dissolve]::before {
   content: "";
   position: absolute;

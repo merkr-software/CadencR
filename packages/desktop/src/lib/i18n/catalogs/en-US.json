@@ -390,6 +390,10 @@
         "fullscreenKeep": {
           "label": "Keep fullscreen across conversations",
           "description": "Fullscreen ({{shortcut}}) folds the sidebar and shows only the current tab. When off, opening another conversation leaves fullscreen."
+        },
+        "rootPaneCard": {
+          "label": "Show the main pane as a card in splits",
+          "description": "Gives the main pane the same frame as the split panes beside it. When off, only the split panes are framed."
         }
       }
     },
@@ -5415,6 +5419,10 @@
             "fullscreen": {
               "label": "Keep fullscreen across conversations",
               "keywords": "fullscreen, zen, focus, sidebar, layout"
+            },
+            "root-pane-card": {
+              "label": "Show the main pane as a card in splits",
+              "keywords": "split, pane, card, frame, border, layout"
             }
           },
           "label": "Appearance"

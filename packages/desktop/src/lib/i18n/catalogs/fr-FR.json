@@ -334,6 +334,10 @@
         "fullscreenKeep": {
           "label": "Garder le plein écran entre les conversations",
           "description": "Le plein écran ({{shortcut}}) replie la barre latérale et n’affiche que l’onglet courant. Désactivé, ouvrir une autre conversation quitte le plein écran."
+        },
+        "rootPaneCard": {
+          "label": "Afficher le volet principal comme une carte dans les vues divisées",
+          "description": "Donne au volet principal le même cadre qu’aux volets affichés à côté. Désactivé, seuls ces derniers sont encadrés."
         }
       }
     },
@@ -5449,6 +5453,10 @@
             "fullscreen": {
               "label": "Garder le plein écran entre les conversations",
               "keywords": "plein écran, zen, focus, barre latérale, disposition"
+            },
+            "root-pane-card": {
+              "label": "Afficher le volet principal comme une carte dans les vues divisées",
+              "keywords": "division, volet, carte, cadre, bordure, disposition"
             }
           },
           "label": "Apparence"

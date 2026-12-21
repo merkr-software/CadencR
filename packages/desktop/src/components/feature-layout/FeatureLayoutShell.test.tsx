@@ -14,6 +14,7 @@ import {
   ROOT_LEAF_ID,
   flatLayoutState,
   type FeatureLayoutState,
+  type LayoutNode,
 } from "@/stores/feature-layout-schema";
 import { useFeatureLayoutStore, useLayoutFullscreenStore } from "@/stores/feature-layout-store";
 
@@ -21,6 +22,16 @@ import { FeatureLayoutShell } from "./FeatureLayoutShell";
 import type { FeatureTabs } from "./types";
 
 const seenLayoutStates: Array<FeatureLayoutState | undefined> = [];
+const setting = vi.hoisted(() => ({ value: null as string | null }));
+const settingReads = vi.hoisted((): Array<{ key: string; enabled: boolean }> => []);
+const splitTreeProps = vi.hoisted(() => ({ rootPaneCard: undefined as boolean | undefined }));
+
+vi.mock("@/hooks/useSetting", () => ({
+  useSetting: (key: string, { enabled = true }: { enabled?: boolean } = {}) => {
+    settingReads.push({ key, enabled });
+    return { value: enabled ? setting.value : null };
+  },
+}));
 
 vi.mock("./TabContentRegistry", () => ({
   TabContentRegistry: ({ layoutState }: { layoutState?: FeatureLayoutState }): null => {
@@ -28,7 +39,12 @@ vi.mock("./TabContentRegistry", () => ({
     return null;
   },
 }));
-vi.mock("./SplitTreeRenderer", () => ({ SplitTreeRenderer: (): null => null }));
+vi.mock("./SplitTreeRenderer", () => ({
+  SplitTreeRenderer: ({ rootPaneCard }: { rootPaneCard?: boolean }): null => {
+    splitTreeProps.rootPaneCard = rootPaneCard;
+    return null;
+  },
+}));
 vi.mock("./LayoutShortcutBindings", () => ({ LayoutShortcutBindings: (): null => null }));
 vi.mock("@/hooks/useFeatureLayoutHydration", () => ({ useFeatureLayoutHydration: (): void => {} }));
 vi.mock("@/hooks/useFeatureLayoutPersistence", () => ({
@@ -51,6 +67,8 @@ const tabs: FeatureTabs = {
 describe("FeatureLayoutShell", () => {
   beforeEach(() => {
     seenLayoutStates.length = 0;
+    settingReads.length = 0;
+    setting.value = null;
     useLayoutFullscreenStore.setState({ active: false });
     useFeatureLayoutStore.setState({ features: { [FEATURE_ID]: flatLayoutState() } });
   });
@@ -152,6 +170,70 @@ describe("FeatureLayoutShell", () => {
     expect(corner()).toBe("true");
     useFeatureLayoutStore.setState({ features: { [FEATURE_ID]: split(false) } });
     expect(corner()).toBeNull();
+  });
+
+  it("marks the shell whose ground root pane shares its row with a card", () => {
+    const leaf = (id: string, tab: "agent" | "git" | "terminal" | "plugin:graph") => ({
+      type: "leaf" as const,
+      id,
+      tabIds: [tab],
+      activeTabId: tab,
+    });
+    const root = leaf(ROOT_LEAF_ID, "agent");
+    const besideCard = (
+      orientation: "horizontal" | "vertical",
+      children: [LayoutNode, LayoutNode],
+    ): string | null => {
+      useFeatureLayoutStore.setState({
+        features: {
+          [FEATURE_ID]: {
+            ...flatLayoutState(),
+            splitRoot: { type: "split", orientation, children },
+          },
+        },
+      });
+      const view = render(<FeatureLayoutShell featureId={FEATURE_ID} tabs={tabs} />);
+      const value = view.container
+        .querySelector("[data-feature-layout-shell]")
+        ?.getAttribute("data-root-beside-card");
+      view.unmount();
+      return value ?? null;
+    };
+
+    expect(besideCard("horizontal", [root, leaf("git", "git")])).toBe("true");
+    expect(besideCard("horizontal", [leaf("git", "git"), root])).toBe("true");
+    expect(besideCard("vertical", [root, leaf("term", "terminal")])).toBeNull();
+    expect(besideCard("vertical", [leaf("term", "terminal"), root])).toBeNull();
+    // A row below another pane lines its strips up too.
+    const row: LayoutNode = {
+      type: "split",
+      orientation: "horizontal",
+      children: [root, leaf("git", "git")],
+    };
+    expect(besideCard("vertical", [leaf("term", "terminal"), row])).toBe("true");
+    // A pane whose only tab is unavailable is hidden: no card beside the root.
+    expect(besideCard("horizontal", [root, leaf("graph", "plugin:graph")])).toBeNull();
+    expect(splitTreeProps.rootPaneCard).toBe(false);
+
+    // Drawn as a card, the root pane's strip sits in its own card: nothing to lower.
+    setting.value = "true";
+    expect(besideCard("horizontal", [root, leaf("git", "git")])).toBeNull();
+    expect(splitTreeProps.rootPaneCard).toBe(true);
+  });
+
+  it("reads the root pane card setting only where a split can show", () => {
+    setting.value = "true";
+    const shell = (splitsEnabled: boolean): ReactElement => (
+      <FeatureLayoutShell featureId={FEATURE_ID} tabs={tabs} splitsEnabled={splitsEnabled} />
+    );
+    render(shell(true)).unmount();
+    expect(settingReads.at(-1)).toEqual({ key: "layout_root_pane_card", enabled: true });
+    render(shell(false)).unmount();
+    expect(settingReads.at(-1)).toEqual({ key: "layout_root_pane_card", enabled: false });
+    useLayoutFullscreenStore.setState({ active: true });
+    render(shell(true)).unmount();
+    expect(settingReads.at(-1)).toEqual({ key: "layout_root_pane_card", enabled: false });
+    expect(splitTreeProps.rootPaneCard).toBe(false);
   });
 
   it("shows only the focused tab in fullscreen and leaves the stored split untouched", () => {

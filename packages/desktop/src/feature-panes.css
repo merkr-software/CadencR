@@ -3,27 +3,92 @@
  * (`FeatureLayoutShell`, `PaneChrome`, `pop-pane.tsx`).
  * ------------------------------------------------------------------------- */
 
-/* Split gutters. Every pane of a split, the root pane's included, is a floating
- * card in a frame padded by a gutter (6px, `p-1.5` in `PaneChrome`), so two
- * panes stand a gutter + the resize handle (1px, `ResizableHandle`) + a gutter
- * apart, side by side or stacked. The grid's outer edges have no handle and no
- * neighbour: the shell gives its sides and bottom the handle and the missing
- * gutter, so a card stands as far from the sidebar and the window as from the
- * pane beside it. These are layout, not material: every theme gets them,
- * whatever its id (a theme duplicated from the CadencR pair used to lose
- * them). */
+/* Split gutters. Every floating card sits in a frame padded by a gutter (6px,
+ * `p-1.5` in `PaneChrome`), so two panes stand a gutter + the resize handle
+ * (1px, `ResizableHandle`) + a gutter apart, side by side or stacked. The
+ * grid's outer edges have no handle and no neighbour: the shell gives its
+ * sides and bottom the handle and the missing gutter, so a card (or the
+ * composer) stands as far from the sidebar and the window as from the pane
+ * beside it. These are layout, not material: every theme gets them, whatever
+ * its id (a theme duplicated from the CadencR pair used to lose them). */
 [data-feature-layout-shell][data-has-floating-pane="true"] {
   padding: 0 calc(0.375rem + 1px) calc(0.375rem + 1px);
 }
 
-/* The top stays flush on the shell: a card along the top edge takes the handle
- * and the missing gutter in its own frame instead, so it stands as far below
- * the page's top edge as from the window's side and bottom. The root pane's
- * card takes it too — it is one of the cards now, which is what lines its tab
- * strip up with the strip beside it. */
+/* The top stays flush for the root pane, whose tab strip continues the page
+ * header. A card along the top edge (the root pane's too, when it is drawn as
+ * one) takes the handle and the missing gutter in its own frame instead, so it
+ * stands as far below the page's top edge as from the window's side and
+ * bottom. */
 [data-feature-layout-shell][data-has-floating-pane="true"]
   [data-pane-frame="floating"][data-grid-top] {
   padding-top: calc(0.75rem + 1px);
+}
+
+/* A root pane that draws no card (`data-pane-frame="root"`, the default) keeps
+ * its frame's sides and top at 0 (its ground fills its column) and only takes
+ * the bottom gutter, so it bottoms out with the cards beside it. Drawn as a
+ * card (`layout_root_pane_card`), it is a floating frame like any other, and
+ * none of the rules down to the composer's apply. */
+[data-feature-layout-shell][data-has-floating-pane="true"] [data-pane-frame="root"] {
+  padding: 0 0 0.375rem;
+}
+
+/* A card in the root pane's row: the root's tab strip drops by the card's top
+ * gutter and border, so the two strips are the same strip with and without a
+ * card around it. Their tabs and bottom hairlines line up. The gutter is the
+ * frame's own, or the wider one along the grid's top edge (above). A segmented
+ * strip keeps its own 4px top padding (theme-chrome.css) on top of the drop:
+ * change one, change the other. A block strip paints its track on the whole
+ * strip (theme-terminal.css), so it clips the track and the drag wash to its
+ * content box: the band above its tabs shows the page, like the gutter above
+ * the card. Pad the top only, or the clip leaves a gap. */
+[data-feature-layout-shell][data-root-beside-card] [data-pane-frame="root"] {
+  --root-strip-drop: calc(0.375rem + 1px);
+}
+[data-feature-layout-shell][data-root-beside-card] [data-pane-frame="root"][data-grid-top] {
+  --root-strip-drop: calc(0.75rem + 2px);
+}
+[data-feature-layout-shell][data-root-beside-card]
+  [data-pane-frame="root"]
+  > [data-pane-root]
+  > [data-pane-tab-strip] {
+  padding-top: var(--root-strip-drop);
+}
+:root[data-tabs="segmented"]
+  [data-feature-layout-shell][data-root-beside-card]
+  [data-pane-frame="root"]
+  > [data-pane-root]
+  > [data-pane-tab-strip] {
+  padding-top: calc(var(--root-strip-drop) + 4px);
+}
+:root[data-tabs="block"]
+  [data-feature-layout-shell][data-root-beside-card]
+  [data-pane-frame="root"]
+  > [data-pane-root]
+  > [data-pane-tab-strip] {
+  background-clip: content-box;
+}
+/* The segmented track starts a gutter into the root pane, where the composer
+ * and a card above or beside it start, instead of the strip's own 8px. (With
+ * every pop pane folded the composer takes the agent-solo margins below.) */
+:root[data-tabs="segmented"]
+  [data-feature-layout-shell][data-has-floating-pane="true"]
+  [data-pane-frame="root"]
+  > [data-pane-root]
+  > [data-pane-tab-strip] {
+  padding-left: 0.375rem;
+}
+
+/* The composer of a root pane that draws no card continues the floating cards'
+ * edges: it takes the cards' gutter on its sides instead of its own 12px, and
+ * no bottom inset of its own (the root frame has it). Its card then lines up
+ * with a pane below it and bottoms out with a pane beside it. */
+[data-feature-layout-shell][data-has-floating-pane="true"]
+  [data-pane-frame="root"]
+  [data-agent-prompt-bar] {
+  padding-inline: 0.375rem;
+  padding-bottom: 0;
 }
 
 /* A folded top or bottom pop pane shows only its tab strip inside the pane's

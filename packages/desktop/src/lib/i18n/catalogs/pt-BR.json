@@ -334,6 +334,10 @@
         "fullscreenKeep": {
           "label": "Manter a tela cheia entre conversas",
           "description": "A tela cheia ({{shortcut}}) recolhe a barra lateral e mostra só a aba atual. Desativado, abrir outra conversa sai da tela cheia."
+        },
+        "rootPaneCard": {
+          "label": "Mostrar o painel principal como um cartão nas visualizações divididas",
+          "description": "Dá ao painel principal a mesma moldura dos painéis ao lado. Desativado, só estes últimos têm moldura."
         }
       }
     },
@@ -5449,6 +5453,10 @@
             "fullscreen": {
               "label": "Manter a tela cheia entre conversas",
               "keywords": "tela cheia, zen, foco, barra lateral, layout"
+            },
+            "root-pane-card": {
+              "label": "Mostrar o painel principal como um cartão nas visualizações divididas",
+              "keywords": "divisão, painel, cartão, moldura, borda, layout"
             }
           },
           "label": "Aparência"

@@ -579,10 +579,10 @@
  *     background entirely, so the conversation column floats directly on the
  *     frosted, grainy field. No backdrop-filter here on purpose — this is the
  *     hottest streaming surface, and a blur would repaint on every token.
- *   - SPLIT panes (terminal / editor / git, and the root pane once it shares
- *     the page) ALSO drop their `bg-background` tint so they sit on the exact
- *     same field as the main tab — they no longer paint a surface of their
- *     own. What lifts them off it is purely the glass: a backdrop blur
+ *   - SPLIT panes (terminal / editor / git, and the root pane when the user
+ *     draws it as a card) ALSO drop their `bg-background` tint so they sit on
+ *     the exact same field as the main tab — they no longer paint a surface of
+ *     their own. What lifts them off it is purely the glass: a backdrop blur
  *     frosting the field behind the card, plus the glassy inset rim and a soft
  *     *colourless* drop shadow (`--glass-shadow-pane` — no azure glow). The
  *     result is a frosted-glass card floating above the same field as the
@@ -601,7 +601,7 @@
    * card is edged by the glassy white inset rim above, not a dark outline. */
   border-color: transparent;
 }
-/* The root pane is a card beside a sibling, but stays the one surface that
+/* Drawn as a card beside a sibling, the root pane stays the one surface that
  * streams: it takes the rim and the cast without the frost, which would
  * repaint the field behind it on every token. */
 :root[data-theme="frost-dark"] [data-pane-frame="floating"] > [data-pane-id][data-pane-root],

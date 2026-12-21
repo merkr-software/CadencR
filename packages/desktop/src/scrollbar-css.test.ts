@@ -65,9 +65,8 @@ describe("scrollbar CSS", () => {
     expect(panesCss).toContain('[data-has-floating-pane="true"]');
     expect(panesCss).toContain('[data-pane-frame="floating"]');
     expect(panesCss).toContain("[data-grid-top]");
-    // The root pane of a split is one of the cards, so no rule of its own is
-    // left to compensate for a ground pane beside a card.
-    expect(panesCss).not.toContain('[data-pane-frame="root"]');
+    // The root pane draws no card by default: its strip lines up with a card's.
+    expect(panesCss).toContain("[data-root-beside-card]");
     expect(panesCss.replace(/\/\*[\s\S]*?\*\//g, "")).not.toMatch(/\[data-theme=/);
     expect(cadencrMaterialCss).not.toContain("[data-has-floating-pane");
   });

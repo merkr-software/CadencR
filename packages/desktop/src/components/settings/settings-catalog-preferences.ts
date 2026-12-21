@@ -163,6 +163,40 @@ function agentTranscriptEntries(t: SettingsTranslator): SettingsPageMeta["entrie
   ];
 }
 
+/** Appearance → Layout: desktop only, as phones have neither sidebar nor splits. */
+function layoutEntries(t: SettingsTranslator): SettingsPageMeta["entries"] {
+  return [
+    {
+      ...settingsLabel(
+        t,
+        "settings.nav.appearance.entries.fullscreen.label",
+        "Keep fullscreen across conversations",
+      ),
+      anchor: A.layout,
+      keywords: settingsKeywords(
+        t,
+        "settings.nav.appearance.entries.fullscreen.keywords",
+        "fullscreen, zen, focus, sidebar, layout",
+      ),
+      requires: "wide-screen",
+    },
+    {
+      ...settingsLabel(
+        t,
+        "settings.nav.appearance.entries.root-pane-card.label",
+        "Show the main pane as a card in splits",
+      ),
+      anchor: A.layout,
+      keywords: settingsKeywords(
+        t,
+        "settings.nav.appearance.entries.root-pane-card.keywords",
+        "split, pane, card, frame, border, layout",
+      ),
+      requires: "wide-screen",
+    },
+  ];
+}
+
 function appearancePage(t: SettingsTranslator): SettingsPageMeta {
   return {
     id: "appearance",
@@ -201,20 +235,7 @@ function appearancePage(t: SettingsTranslator): SettingsPageMeta {
           "snow, christmas, holiday, winter, garland, lights",
         ),
       },
-      {
-        ...settingsLabel(
-          t,
-          "settings.nav.appearance.entries.fullscreen.label",
-          "Keep fullscreen across conversations",
-        ),
-        anchor: A.layout,
-        keywords: settingsKeywords(
-          t,
-          "settings.nav.appearance.entries.fullscreen.keywords",
-          "fullscreen, zen, focus, sidebar, layout",
-        ),
-        requires: "wide-screen",
-      },
+      ...layoutEntries(t),
       {
         ...settingsLabel(
           t,

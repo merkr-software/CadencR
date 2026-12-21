@@ -29,6 +29,11 @@ export interface PaneChromeProps {
   isRoot: boolean;
   isFocused: boolean;
   splitsEnabled: boolean;
+  /**
+   * Root pane only: once it shares the page, draw it as a card like the panes
+   * beside it instead of the page's ground (`useRootPaneCard`, off by default).
+   */
+  rootPaneCard?: boolean;
   /** Root pane only: extra controls trailing the strip, before AutoLayoutToggle. */
   stripActions?: ReactNode;
   /** Where the pane sits in its parent split; absent for a lone root pane. */
@@ -60,6 +65,7 @@ export function PaneChrome(props: PaneChromeProps): ReactNode {
     isRoot,
     isFocused,
     splitsEnabled,
+    rootPaneCard = false,
     slot,
     tabPlacement = "top",
     containerRef,
@@ -69,11 +75,10 @@ export function PaneChrome(props: PaneChromeProps): ReactNode {
     onCloseTab,
   } = props;
   const popCollapsed = slot?.popCollapsed ?? false;
-  // A pane in a split is a floating card. The root pane draws the page's ground
-  // only when it stands alone: beside another pane it becomes one of the cards,
-  // so the main column and its neighbours share a frame, a radius and a cast
-  // (see feature-panes.css). `slot` is set for exactly the panes of a split.
-  const floating = !isRoot || slot !== undefined;
+  // Every pane but the root is a floating card. The root draws the page's
+  // ground, unless the user wants it to be one of the cards in a split (see
+  // feature-panes.css). `slot` is set for exactly the panes of a split.
+  const floating = !isRoot || (rootPaneCard && slot !== undefined);
   const bottomBar = isRoot && tabPlacement === "bottom";
   const frameRef = useReportFoldedSize(slot);
   const autoRevealed = useAutoLayoutStore((s) =>
