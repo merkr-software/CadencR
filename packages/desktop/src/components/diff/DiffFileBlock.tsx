@@ -29,9 +29,9 @@ export interface DiffFileBlockProps {
   commitSha?: string | null;
   file: ChangedFile;
   /**
-   * Whether the row is on (or near) screen. All rows mount — the outer list
-   * isn't component-virtualized — so this gates the per-file diff fetch to the
-   * files actually in view instead of firing one request per changed file.
+   * Whether the row is on (or near) screen. A block stays mounted once it has
+   * been there (`DiffRow`), so this gates the per-file diff fetch to the files
+   * in view instead of refreshing every one the user scrolled past.
    */
   isVisible: boolean;
   diffMode: "unified" | "split";

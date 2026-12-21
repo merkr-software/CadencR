@@ -360,9 +360,11 @@ async fn collect_feature_blob_shas(
     let base_branch =
         crate::domain::git::workflow_service::resolve_target_branch(state, feature_id, git_path)
             .await?;
-    let map = commands::get_file_blob_shas(git_path, &base_branch).await?;
-    Ok(map
-        .into_iter()
+    let blobs = commands::get_file_blob_shas(git_path, &base_branch).await?;
+    let files = blobs.shas.into_iter().map(|(path, sha)| (path, Some(sha)));
+    let folders = blobs.unhashed_folders.into_iter().map(|path| (path, None));
+    Ok(files
+        .chain(folders)
         .map(|(file_path, sha)| FileBlobSha { file_path, sha })
         .collect())
 }

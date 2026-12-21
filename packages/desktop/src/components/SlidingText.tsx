@@ -36,7 +36,9 @@ export function SlidingText({
       const diff = inner.scrollWidth - outer.clientWidth;
       setOverflow(diff > 1 ? diff : 0);
     };
-    measure();
+    // The observer reports once as soon as it starts, after the frame's own
+    // layout. Measuring here as well would force that layout early: once per
+    // label, in the middle of the commit that opens a conversation.
     const ro = new ResizeObserver(measure);
     ro.observe(outer);
     return () => ro.disconnect();

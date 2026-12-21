@@ -7,6 +7,7 @@ import { useSetting } from "@/hooks/useSetting";
 import { useTheme } from "@/hooks/useTheme";
 import { GIT_DIFF_VIEW_MODE_KEY, parseGitDiffViewMode } from "@/lib/git-diff-view-mode";
 import { DiffLayout } from "./DiffLayout";
+import { FoldedFoldersNotice } from "./FoldedFoldersNotice";
 import { GitDiffToolbar } from "./GitDiffToolbar";
 import { GitDiffFileTree } from "./GitDiffFileTree";
 import { useDiffData, type DiffMode } from "./useDiffData";
@@ -18,6 +19,7 @@ import { useDiffViewerComments } from "./useDiffViewerComments";
 import { useDiffViewerNavigation } from "./useDiffViewerNavigation";
 import type { GitNavigationAdapterRegistrar } from "./gitNavigation";
 import { useReviewThreadJump } from "./useReviewThreadJump";
+import { PhoneCommitBar } from "./PhoneCommitBar";
 import { PhoneDiffViewer } from "./PhoneDiffViewer";
 import { gitTargetLabel } from "./gitViews";
 import {
@@ -193,6 +195,32 @@ function LoadedDiffViewer(props: LoadedDiffViewerProps) {
   return <DiffViewerLayout data={data} fileList={fileList} tree={tree} content={content} />;
 }
 
+/** No file has a diff: nothing changed, or only `folded` folders did. */
+function NoFileToShow({
+  featureId,
+  phone,
+  folded,
+}: {
+  featureId: number;
+  phone: boolean;
+  folded: boolean;
+}) {
+  const { t } = useUiTranslation();
+  if (!folded) {
+    return (
+      <DiffViewerMessage>
+        {t("workspace.git.diffViewer.noChangesDetected", "No changes detected")}
+      </DiffViewerMessage>
+    );
+  }
+  if (!phone) return null;
+  return (
+    <div className="flex h-full flex-col justify-end">
+      <PhoneCommitBar featureId={featureId} />
+    </div>
+  );
+}
+
 /** What the phone layout's list is called, on its Back button. */
 function diffListLabel(
   mode: DiffMode,
@@ -269,9 +297,7 @@ function DiffViewerImpl({
     content = <DiffViewerMessage error>{data.errorMessage}</DiffViewerMessage>;
   } else if (data.changedFiles.length === 0) {
     content = (
-      <DiffViewerMessage>
-        {t("workspace.git.diffViewer.noChangesDetected", "No changes detected")}
-      </DiffViewerMessage>
+      <NoFileToShow featureId={featureId} phone={phone} folded={data.foldedFolders.length > 0} />
     );
   } else {
     content = (
@@ -315,6 +341,7 @@ function DiffViewerImpl({
           {data.commentChecksNotice}
         </p>
       )}
+      <FoldedFoldersNotice folders={data.foldedFolders} />
       <div className="min-h-0 flex-1 overflow-hidden">{content}</div>
     </div>
   );

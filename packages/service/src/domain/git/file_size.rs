@@ -107,6 +107,8 @@ fn inline_bytes(side: BatchSide) -> Vec<u8> {
     }
 }
 
+/// git's binary heuristic: a NUL byte within the first 8 KB. A non-UTF-8 file
+/// with none is still "text" to git — rendered and counted lossily, not skipped.
 pub(crate) fn bytes_have_binary_marker(bytes: &[u8]) -> bool {
     bytes.iter().take(BINARY_SNIFF_BYTES).any(|&b| b == 0)
 }

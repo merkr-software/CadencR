@@ -123,7 +123,7 @@ function useWorktreePreference(projectId: number): WorktreePreferenceControls {
         setWorktreeModeState(next);
         return;
       }
-      // The picker shows its saving state meanwhile (`useIsMutating` on the key).
+      // The picker shows its saving state meanwhile (`useMutationPending` on the key).
       if (setProjectSetting.isPending) return;
       setProjectSetting.mutate(
         { id: projectId, data: { key: DEFAULT_WORKTREE_MODE_KEY, value: nextDefault } },

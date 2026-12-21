@@ -5925,10 +5925,6 @@
       "navigation": {
         "closeMenu": "メニューを閉じる"
       },
-      "operations": {
-        "loading": "{{name}} を読み込み中",
-        "more_other": "ほか {{count}} 件…"
-      },
       "power": {
         "sleeping": "システムのスリープに伴いエージェントを一時停止しました。スリープ解除後に再接続します。"
       },
@@ -9575,6 +9571,14 @@
         },
         "runInBackgroundFooter": {
           "runInBackground": "バックグラウンドで実行"
+        },
+        "foldedFolders": {
+          "notListed_other": "追跡対象外の大きなフォルダー内の{{count, number}}件のファイルは一覧に表示されていません。",
+          "ignoreHint": "生成されたデータの場合は、フォルダーを.gitignoreに追加してください。",
+          "moreFolders_other": "ほか{{count, number}}個のフォルダー"
+        },
+        "uncommittedFileRow": {
+          "folderFiles_other": "{{count, number}}件のファイル"
         }
       },
       "links": {

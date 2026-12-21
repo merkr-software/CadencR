@@ -56,11 +56,6 @@
       "navigation": {
         "closeMenu": "Close menu"
       },
-      "operations": {
-        "loading": "Loading {{name}}",
-        "more_one": "and {{count}} more...",
-        "more_other": "and {{count}} more..."
-      },
       "power": {
         "sleeping": "System sleeping — agents paused. They’ll reconnect when you wake the machine."
       },
@@ -9789,6 +9784,17 @@
         },
         "runInBackgroundFooter": {
           "runInBackground": "Run in background"
+        },
+        "foldedFolders": {
+          "notListed_one": "{{count, number}} file in large untracked folders is not listed.",
+          "notListed_other": "{{count, number}} files in large untracked folders are not listed.",
+          "ignoreHint": "If they are generated data, add the folders to .gitignore.",
+          "moreFolders_one": "and {{count, number}} more folder",
+          "moreFolders_other": "and {{count, number}} more folders"
+        },
+        "uncommittedFileRow": {
+          "folderFiles_one": "{{count, number}} file",
+          "folderFiles_other": "{{count, number}} files"
         }
       },
       "links": {

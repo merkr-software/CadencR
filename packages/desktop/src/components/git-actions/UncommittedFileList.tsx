@@ -9,7 +9,7 @@ import { memo, type ReactElement } from "react";
 import { BookmarkCheck } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import type { UncommittedFile } from "@/api/generated";
-import { groupUncommittedFiles } from "./uncommittedFileGroups";
+import { countFiles, groupUncommittedFiles } from "./uncommittedFileGroups";
 import { UncommittedFileRow } from "./UncommittedFileRow";
 
 interface UncommittedFileListProps {
@@ -42,7 +42,7 @@ export const UncommittedFileList = memo(function UncommittedFileList({
           <div className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground mb-1.5 uppercase tracking-wide">
             {group.key === "staged" && <BookmarkCheck className="size-3" />}
             <span>
-              {group.label} ({group.files.length})
+              {group.label} ({countFiles(group.files)})
             </span>
           </div>
           <ul className="space-y-1">

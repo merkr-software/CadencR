@@ -12,7 +12,8 @@ use crate::shared::git_cli::run_git_background;
 use crate::shared::git_z;
 
 use super::stash::commit_diff;
-use super::untracked::count_untracked_lines;
+use super::untracked_folders::fold_large_untracked_folders;
+use super::untracked_lines::{count_untracked_lines, UntrackedLines};
 use super::util::{branch_read_error, FirstParentDiff};
 
 /// Get list of changed files with per-file stats.
@@ -118,6 +119,8 @@ async fn diff_tree_changed_files(
 }
 
 /// Combine staged, unstaged and untracked into a single list of `ChangedFile`.
+/// Past a couple of thousand untracked files, the largest untracked folders are
+/// one row each (`folded_files`).
 async fn get_uncommitted_changed_files(worktree_path: &Path) -> Result<Vec<ChangedFile>, AppError> {
     Ok(get_uncommitted_entries(worktree_path)
         .await?
@@ -129,11 +132,21 @@ async fn get_uncommitted_changed_files(worktree_path: &Path) -> Result<Vec<Chang
             additions: entry.additions,
             deletions: entry.deletions,
             line_count_unavailable: entry.line_count_unavailable,
+            folded_files: entry.folded_files,
             is_staged: entry.stage_state.is_staged(),
             stage_state: entry.stage_state,
             conflict_kind: entry.conflict_kind,
         })
         .collect())
+}
+
+fn is_untracked(entry: &PorcelainFileEntry) -> bool {
+    entry.stage_state == FileStageState::Untracked
+}
+
+fn untracked_paths(entries: &[PorcelainFileEntry]) -> Vec<&str> {
+    let untracked = entries.iter().filter(|entry| is_untracked(entry));
+    untracked.map(|entry| entry.path.as_str()).collect()
 }
 
 pub(crate) async fn get_uncommitted_entries(
@@ -154,20 +167,32 @@ pub(crate) async fn get_uncommitted_entries(
         .into_iter()
         .map(|entry| attach_stats(entry, &staged_stats, &unstaged_stats))
         .collect();
-    // Same sequential count as `get_stats` — `git diff --numstat` skips these.
-    for entry in entries
+    let folded = fold_large_untracked_folders(worktree_path, untracked_paths(&entries)).await?;
+    entries.retain(|entry| !is_untracked(entry) || !folded.cover(&entry.path));
+    // Same count as `get_stats` — `git diff --numstat` skips these.
+    let mut untracked: Vec<_> = entries
         .iter_mut()
-        .filter(|e| e.stage_state == FileStageState::Untracked)
-    {
-        match count_untracked_lines(&worktree_path.join(&entry.path)).await {
-            Ok(Some(lines)) => entry.additions = lines as i32,
-            Ok(None) => {}
-            Err(error) => {
-                tracing::warn!(%error, "untracked file line count unavailable");
-                entry.line_count_unavailable = true;
-            }
+        .filter(|entry| is_untracked(entry))
+        .collect();
+    let paths = untracked.iter().map(|entry| entry.path.clone()).collect();
+    let counts = count_untracked_lines(worktree_path, paths).await?;
+    for (entry, lines) in untracked.iter_mut().zip(counts) {
+        match lines {
+            UntrackedLines::Counted(lines) => entry.additions = lines as i32,
+            UntrackedLines::Skipped => {}
+            UntrackedLines::Unavailable => entry.line_count_unavailable = true,
         }
     }
+    // Folders before the other untracked files: the commit dialog selects every
+    // row, and one worth thousands of files must not hide under a long list.
+    let first_untracked = entries.iter().position(is_untracked);
+    let at = first_untracked.unwrap_or(entries.len());
+    entries.splice(
+        at..at,
+        folded
+            .iter()
+            .map(|folder| PorcelainFileEntry::untracked_folder(&folder.path, folder.files)),
+    );
     Ok(entries)
 }
 
@@ -196,6 +221,7 @@ fn changed_files_with_stats(
                 additions,
                 deletions,
                 line_count_unavailable: false,
+                folded_files: None,
                 is_staged: stage_state.is_staged(),
                 stage_state,
                 conflict_kind: None,

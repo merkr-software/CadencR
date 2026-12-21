@@ -18,10 +18,10 @@ export function useRevealActiveTab(
     if (!list || !target) return;
     // Tab widths settle after fonts and badges load (any tab before it can
     // push it out), so follow every tab's size while this one is active.
-    const reveal = (): void => revealInStrip(list, target);
-    reveal();
-    if (typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(reveal);
+    // The observer reports each one as soon as it starts, after the frame's own
+    // layout: revealing here as well would force that layout in the middle of
+    // the commit that opens a conversation.
+    const observer = new ResizeObserver(() => revealInStrip(list, target));
     for (const child of Array.from(list.children)) observer.observe(child);
     return () => observer.disconnect();
   }, [activeTabId, listRef, tabCount]);

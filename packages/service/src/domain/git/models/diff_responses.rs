@@ -19,7 +19,8 @@ pub struct GitStats {
     pub files_changed: i32,
     pub insertions: i32,
     pub deletions: i32,
-    /// Number of untracked files whose line counts could not be read.
+    /// Number of untracked files whose line counts could not be read, or were
+    /// not because there are too many of them.
     /// When nonzero, insertions is the subtotal for files that could be read.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub unavailable_line_counts: u32,
@@ -45,9 +46,13 @@ pub struct ChangedFile {
     pub old_file: Option<String>,
     pub additions: i32,
     pub deletions: i32,
-    /// The untracked file could not be read and its additions are unknown.
+    /// The untracked file was not read and its additions are unknown.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub line_count_unavailable: bool,
+    /// Set on a row that stands for a whole untracked folder (`file` ends with
+    /// `/`) too large to list: how many files it holds.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub folded_files: Option<u32>,
     /// `true` when the file has staged changes (i.e. shows up in
     /// `git diff --cached`). Always `false` in branch-comparison mode.
     /// The frontend uses this to render a "staged" badge next to the file.
@@ -155,6 +160,7 @@ mod tests {
             additions: 5,
             deletions: 3,
             line_count_unavailable: false,
+            folded_files: None,
             is_staged: false,
             stage_state: FileStageState::NotApplicable,
             conflict_kind: None,
@@ -170,6 +176,7 @@ mod tests {
             additions: 0,
             deletions: 0,
             line_count_unavailable: false,
+            folded_files: None,
             is_staged: true,
             stage_state: FileStageState::Staged,
             conflict_kind: None,

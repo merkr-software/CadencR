@@ -14,6 +14,7 @@ use crate::shared::git_cli::{
 };
 use crate::shared::git_z;
 
+use super::untracked_folders::fold_large_untracked_folders;
 use super::util::missing_target_branch_message;
 
 const MISSING_TARGET_BRANCH: &str = "MISSING_TARGET_BRANCH";
@@ -74,6 +75,15 @@ async fn branch_changed_files(
     ))
 }
 
+/// What the diff viewer compares its comments and viewed marks with.
+#[derive(Debug, Default)]
+pub struct BlobShas {
+    pub shas: HashMap<String, String>,
+    /// Untracked folders too large to hash at every refresh (each ends with
+    /// `/`): their files are missing from `shas`, though they still exist.
+    pub unhashed_folders: Vec<String>,
+}
+
 /// Get blob SHAs for all changed files (worktree + branch changes).
 ///
 /// Listing failures are errors, never an empty map: the diff viewer treats a
@@ -83,7 +93,7 @@ async fn branch_changed_files(
 pub async fn get_file_blob_shas(
     feature_path: &Path,
     base_branch: &str,
-) -> Result<HashMap<String, String>, AppError> {
+) -> Result<BlobShas, AppError> {
     // Paths are keyed relative to the repository root, like the changed-file
     // list review comments are anchored to. A monorepo project's feature path
     // is a subdirectory, where `ls-files` and `hash-object` would otherwise
@@ -108,7 +118,11 @@ pub async fn get_file_blob_shas(
         branch_changed_files(worktree_path, base_branch, has_head),
     )?;
     all_paths.extend(git_z::paths(&changed_out));
-    all_paths.extend(git_z::paths(&untracked_out));
+    let mut untracked = git_z::paths(&untracked_out);
+    let paths = untracked.iter().map(String::as_str).collect();
+    let folded = fold_large_untracked_folders(worktree_path, paths).await?;
+    untracked.retain(|path| !folded.cover(path));
+    all_paths.extend(untracked);
 
     let candidates: Vec<String> = all_paths
         .into_iter()
@@ -127,13 +141,16 @@ pub async fn get_file_blob_shas(
     let vanished = [files.vanished, links.vanished, relinked.vanished].concat();
     let vanished_shas = head::lookup_head_blobs(worktree_path, vanished, has_head).await?;
 
-    let mut result = HashMap::with_capacity(files.shas.len() + head_shas.len());
-    result.extend(files.shas);
-    result.extend(links.shas);
-    result.extend(relinked.shas);
-    result.extend(head_shas);
-    result.extend(vanished_shas);
-    Ok(result)
+    let mut shas = HashMap::with_capacity(files.shas.len() + head_shas.len());
+    shas.extend(files.shas);
+    shas.extend(links.shas);
+    shas.extend(relinked.shas);
+    shas.extend(head_shas);
+    shas.extend(vanished_shas);
+    Ok(BlobShas {
+        shas,
+        unhashed_folders: folded.iter().map(|folder| folder.path.clone()).collect(),
+    })
 }
 
 /// Changed paths by what the working tree holds at each.
@@ -224,7 +241,10 @@ mod tests {
         // A file the agent committed leaves `git diff HEAD`; only the branch
         // diff keeps it in the map, so its review comments are not retired.
         let repo = repo_on_develop().await;
-        let shas = get_file_blob_shas(repo.path(), "develop").await.unwrap();
+        let shas = get_file_blob_shas(repo.path(), "develop")
+            .await
+            .unwrap()
+            .shas;
         assert!(shas.contains_key("feature.txt"), "{shas:?}");
         assert!(!shas.contains_key("base.txt"));
     }
@@ -250,7 +270,7 @@ mod tests {
         std::fs::write(app.join("new.ts"), "untracked").unwrap();
         std::fs::write(repo.path().join("feature.txt"), "edited").unwrap();
 
-        let shas = get_file_blob_shas(&app, "develop").await.unwrap();
+        let shas = get_file_blob_shas(&app, "develop").await.unwrap().shas;
 
         assert!(shas.contains_key("packages/app/new.ts"), "{shas:?}");
         let edited = run_git(&["hash-object", "feature.txt"], repo.path())
@@ -275,7 +295,10 @@ mod tests {
         std::fs::write(repo.path().join("base.txt"), "edited").unwrap();
         git(&["mv", "base.txt", names[2]], repo.path()).await;
 
-        let shas = get_file_blob_shas(repo.path(), "develop").await.unwrap();
+        let shas = get_file_blob_shas(repo.path(), "develop")
+            .await
+            .unwrap()
+            .shas;
 
         for name in names {
             assert!(shas.contains_key(name), "{name:?} missing from {shas:?}");
@@ -301,7 +324,7 @@ mod tests {
         let repo = repo_on_develop().await;
         let path = repo.path();
         std::fs::remove_file(path.join("base.txt")).unwrap();
-        let shas = get_file_blob_shas(path, "develop").await.unwrap();
+        let shas = get_file_blob_shas(path, "develop").await.unwrap().shas;
         assert!(shas.contains_key("base.txt"), "{shas:?}");
 
         let feature = path.join("feature.txt");
@@ -325,7 +348,7 @@ mod tests {
         std::fs::remove_dir_all(path.join("folder")).unwrap();
         std::fs::write(path.join("folder"), "now a file").unwrap();
 
-        let shas = get_file_blob_shas(path, "develop").await.unwrap();
+        let shas = get_file_blob_shas(path, "develop").await.unwrap().shas;
         assert!(shas.contains_key("folder/nested.txt"), "{shas:?}");
     }
 
@@ -374,7 +397,7 @@ mod tests {
             std::fs::write(path.join(name), format!("special-{name}")).unwrap();
         }
 
-        let shas = get_file_blob_shas(path, "develop").await.unwrap();
+        let shas = get_file_blob_shas(path, "develop").await.unwrap().shas;
 
         // All 60 tracked (modified, deleted -> HEAD blob, or committed on branch),
         // all 15 untracked, all 5 special names, and feature.txt must be present.
@@ -438,7 +461,7 @@ mod tests {
         for i in 0..=BATCH_CHUNK_SIZE {
             std::fs::write(path.join(format!("u{i:03}.txt")), format!("{i}\n")).unwrap();
         }
-        let shas = get_file_blob_shas(path, "develop").await.unwrap();
+        let shas = get_file_blob_shas(path, "develop").await.unwrap().shas;
         for i in [0, BATCH_CHUNK_SIZE - 1, BATCH_CHUNK_SIZE] {
             let name = format!("u{i:03}.txt");
             let expected = run_git(&["hash-object", "--", &name], path).await.unwrap();
@@ -464,7 +487,7 @@ mod tests {
         std::os::unix::fs::symlink("feature.txt", path.join("link")).unwrap();
         std::os::unix::fs::symlink("nowhere", path.join("dangling")).unwrap();
 
-        let shas = get_file_blob_shas(path, "develop").await.unwrap();
+        let shas = get_file_blob_shas(path, "develop").await.unwrap().shas;
 
         git(&["add", "link", "dangling"], path).await;
         for name in ["link", "dangling"] {
@@ -492,7 +515,7 @@ mod tests {
         std::fs::create_dir(path.join("sub")).unwrap();
         git(&["rm", "-q", "--cached", "sub"], path).await;
 
-        let shas = get_file_blob_shas(path, "develop").await.unwrap();
+        let shas = get_file_blob_shas(path, "develop").await.unwrap().shas;
         assert_eq!(
             shas.get("sub").map(String::as_str),
             Some(commit.trim()),
@@ -529,5 +552,24 @@ mod tests {
         vanished.sort();
         assert_eq!(vanished, ["\"quoted gone.txt", "feature.txt"]);
         assert_eq!(hashed.relinked, ["now_a_link"]);
+    }
+
+    /// A folder too large to list is not read at every refresh, and is named so
+    /// that comments on its files are not taken for comments on deleted ones.
+    #[tokio::test]
+    async fn a_large_untracked_folder_is_named_instead_of_hashed() {
+        let repo = repo_on_develop().await;
+        std::fs::create_dir(repo.path().join("exports")).unwrap();
+        for index in 0..=2_000 {
+            std::fs::write(repo.path().join(format!("exports/{index}.csv")), "a\n").unwrap();
+        }
+        std::fs::write(repo.path().join("new.rs"), "new\n").unwrap();
+
+        let result = get_file_blob_shas(repo.path(), "develop").await.unwrap();
+
+        assert_eq!(result.unhashed_folders, ["exports/"]);
+        let mut hashed: Vec<_> = result.shas.keys().collect();
+        hashed.sort();
+        assert_eq!(hashed, ["feature.txt", "new.rs"]);
     }
 }

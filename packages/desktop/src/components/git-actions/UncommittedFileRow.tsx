@@ -2,7 +2,7 @@ import { memo, type ReactElement, type ReactNode } from "react";
 
 import type { UncommittedFile } from "@/api/generated";
 import { NumStat } from "@/components/NumStat";
-import { useUiTranslation } from "@/lib/i18n/ui";
+import { useUiTranslation, type UiTranslator } from "@/lib/i18n/ui";
 import { cn } from "@/lib/utils";
 
 interface UncommittedFileRowProps {
@@ -10,6 +10,18 @@ interface UncommittedFileRowProps {
   control?: ReactNode;
   labelFor?: string;
   muted?: boolean;
+}
+
+function rowNotice(file: UncommittedFile, t: UiTranslator): string | undefined {
+  if (file.folded_files != null) {
+    return t("workspace.git.uncommittedFileRow.folderFiles", "{{count, number}} files", {
+      count: file.folded_files,
+      defaultValue_one: "{{count, number}} file",
+    });
+  }
+  return file.line_count_unavailable
+    ? t("workspace.git.diff.lineCountUnavailable", "Line count unavailable")
+    : undefined;
 }
 
 /** Shared path and numstat row used by commit and stash previews. */
@@ -49,11 +61,7 @@ export const UncommittedFileRow = memo(function UncommittedFileRow({
       <NumStat
         additions={file.additions}
         deletions={file.deletions}
-        notice={
-          file.line_count_unavailable
-            ? t("workspace.git.diff.lineCountUnavailable", "Line count unavailable")
-            : undefined
-        }
+        notice={rowNotice(file, t)}
         className="shrink-0 text-xs"
       />
     </div>

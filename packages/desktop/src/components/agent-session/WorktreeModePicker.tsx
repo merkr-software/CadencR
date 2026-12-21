@@ -6,7 +6,6 @@ import { useUiTranslation, type UiTranslator } from "@/lib/i18n/ui";
  * boolean "Use worktree" toggle.
  */
 import { memo, useCallback, useState, type ReactElement } from "react";
-import { useIsMutating } from "@tanstack/react-query";
 import { CheckIcon, ChevronDownIcon, GitBranchIcon, LoaderCircle } from "lucide-react";
 
 import { cn } from "@/lib/utils";
@@ -16,6 +15,7 @@ import {
   AdaptivePopoverContent,
   AdaptivePopoverTrigger,
 } from "@/components/PhoneSheetMenu";
+import { useMutationPending } from "@/hooks/query-activity";
 import { useScopedShortcut } from "@/hooks/useShortcut";
 import { KBD_HINT_PROPS, ResolvedShortcutHint } from "@/components/KbdShortcut";
 import { focusInSkillWizard } from "@/components/composer/skill-wizard-focus";
@@ -70,7 +70,7 @@ export const WorktreeModePicker = memo(function WorktreeModePicker({
   projectId,
 }: WorktreeModePickerProps): ReactElement {
   const { t } = useUiTranslation();
-  const saving = useIsMutating({ mutationKey: defaultWorktreeModeMutationKey(projectId) }) > 0;
+  const saving = useMutationPending({ mutationKey: defaultWorktreeModeMutationKey(projectId) });
   const [open, setOpen] = useState(false);
   const active = modeUsesWorktree(mode);
   const label =
