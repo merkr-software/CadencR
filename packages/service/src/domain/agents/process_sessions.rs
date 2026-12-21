@@ -54,7 +54,7 @@ pub fn new() -> Option<cli_discovery::ChildSession> {
     }
 }
 
-pub(crate) fn for_runtime(
+pub fn for_runtime(
     config: &super::adapter::RuntimeSpawnConfig,
 ) -> Option<cli_discovery::ChildSession> {
     config.purpose.is_none().then(new).flatten()

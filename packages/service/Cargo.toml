@@ -6,11 +6,13 @@ license.workspace = true
 
 [dependencies]
 anyhow = "1"
+async-trait = "0.1"
 bon.workspace = true
 cadencr-acp-runtime = { path = "../acp-runtime" }
 cadencr-claude-code = { path = "../claude-code" }
 cadencr-codex = { path = "../codex" }
 cadencr-host = { path = "../host" }
+cadencr-opencode = { path = "../opencode" }
 cadencr-session-transport = { path = "../session-transport" }
 cadencr-session-transport-api = { path = "../session-transport-api" }
 cadencr-turn-api = { path = "../turn-api" }

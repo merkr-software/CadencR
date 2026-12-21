@@ -96,7 +96,7 @@ The [CLI](../packages/cli/Cargo.toml) shares Rust libraries with the service.
   [host](../packages/host/Cargo.toml) and links the [ordered provider table](../packages/service/src/assembly.rs).
   The host compiles HTTP, WebSocket routes, state, persistence and domains from
   [host.rs](../packages/service/src/host.rs). The host, [session transport](../packages/session-transport/src/lib.rs),
-  [turn engine](../packages/turn-engine/src/lib.rs), ACP runtime, Claude Code and Codex
+  [turn engine](../packages/turn-engine/src/lib.rs), ACP runtime, Claude Code, Codex and OpenCode
   are independent production dependencies of the service. Host unit tests link the
   same assembly through development dependencies. Library clients use `cadencr_service` so
   the table is available even before settings initialization.
@@ -110,8 +110,11 @@ The [CLI](../packages/cli/Cargo.toml) shares Rust libraries with the service.
   runtimes depend on the agent API and their respective transport SDKs.
   The service supplies host callbacks and stored profiles to
   [Claude Code](../packages/service/src/domain/agents/claude_code/adapter.rs) and
-  [Codex](../packages/service/src/domain/agents/codex/adapter.rs). Other adapters live
-  in [domain/agents](../packages/service/src/domain/agents/).
+  [Codex](../packages/service/src/domain/agents/codex/adapter.rs).
+  The [OpenCode adapter](../packages/opencode/src/lib.rs) uses the agent API,
+  the shared ACP boundary and its transport SDK. Its
+  [service bindings](../packages/service/src/domain/agents/opencode/adapter.rs)
+  supply process ownership, folder comparison, read-only session storage and MCP checks.
   The [Claude](../packages/claude-agent-sdk-rs/), [Codex](../packages/codex-app-server-sdk-rs/)
   and [OpenCode](../packages/opencode-sdk-rs/) SDKs handle protocol details
   and share [cli-discovery](../packages/cli-discovery/) to locate executables.

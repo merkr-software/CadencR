@@ -3,17 +3,7 @@ use serde::{Deserialize, Serialize};
 /// Maximum number of characters we keep in a derived provider-import title.
 pub const DERIVED_TITLE_MAX_CHARS: usize = 80;
 
-/// A neutralized message ready to be inserted into `agent_messages`.
-#[derive(Debug, Clone, PartialEq)]
-pub struct ImportedMessage {
-    pub role: String,
-    pub content: String,
-    pub message_type: String,
-    pub tool_name: Option<String>,
-    pub tool_use_id: Option<String>,
-    pub model: Option<String>,
-    pub created_at: Option<String>,
-}
+pub use cadencr_agent_api::history::ImportedMessage;
 
 /// A whole imported conversation. Provider-specific parsers produce this
 /// shape; shared persistence turns it into Cadencr rows.

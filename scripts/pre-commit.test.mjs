@@ -189,6 +189,7 @@ test("agent contracts, adapters and provider SDKs trigger boundaries and Rust ch
     "packages/claude-code/src/session.rs",
     ...providerBoundaryManifest().adapters.map(({ manifest }) => manifest),
     "packages/codex/src/event_loop.rs",
+    "packages/opencode/src/questions.rs",
     "packages/host/Cargo.toml",
     "packages/session-transport-api/Cargo.toml",
     "packages/session-transport/src/inbound_lanes.rs",

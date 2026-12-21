@@ -7,6 +7,7 @@ paths:
   - "packages/process/src/**"
   - "packages/claude-code/src/**"
   - "packages/codex/src/**"
+  - "packages/opencode/src/**"
   - "packages/service/src/**"
   - "packages/desktop/src/**"
   - "packages/*-sdk-rs/src/**"
@@ -18,8 +19,7 @@ Cadencr is provider-neutral. When a provider needs special handling, put it in t
 | --- | --- |
 | `packages/agent-api/` | Runtime contracts and shared defaults. It does not depend on the service, the database, HTTP errors or a provider SDK: the owning adapter translates SDK errors |
 | `packages/*-sdk-rs/` | Transport and protocol details only |
-| `packages/claude-code/`, `packages/codex/` | Each adapter implements runtime behavior using the agent API and its own transport SDK |
-| `packages/service/src/domain/agents/opencode/` | OpenCode runtime behavior |
+| `packages/claude-code/`, `packages/codex/`, `packages/opencode/` | Each adapter implements runtime behavior using the agent API and its own transport SDK |
 | `packages/acp/` | Shared ACP client and adapter hooks, independent of the host and provider SDKs |
 | `packages/acp-runtime/` | ACP sessions and lifecycle, independent of the host and provider SDKs. Only the service façade links this crate in production. Without host authorization the runtime must request permission. |
 | `packages/process/` | Shared process observation and process group shutdown |

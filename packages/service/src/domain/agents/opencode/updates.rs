@@ -9,17 +9,7 @@ use crate::domain::agents::updates::npm::npm_dist_tag_version;
 
 pub(crate) fn latest_version(http: &reqwest::Client) -> LatestVersionFuture<'_> {
     Box::pin(async move {
-        // The installed version check reports a CLI that cannot be resolved;
-        // the release line then defaults to 1.x.
-        let generation = opencode_sdk_rs::resolve_installation()
-            .await
-            .map_or(opencode_sdk_rs::OpenCodeGeneration::V1, |installation| {
-                installation.generation
-            });
-        let package = match generation {
-            opencode_sdk_rs::OpenCodeGeneration::V2 => "@opencode/cli",
-            opencode_sdk_rs::OpenCodeGeneration::V1 => "opencode-ai",
-        };
+        let package = (super::bindings().update_package)().await;
         npm_dist_tag_version(http, package, "latest").await
     })
 }

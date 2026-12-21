@@ -18,7 +18,6 @@ const SCAN_ROOTS = [
 const STATIC_ALLOWED_PREFIXES = [
   PROVIDER_ASSEMBLY,
   "packages/service/src/domain/agents/providers/registry/builtin_metadata.rs",
-  "packages/service/src/domain/agents/providers/opencode/",
   // Import adapters translate provider-owned history into neutral records.
   "packages/service/src/domain/imports/",
   "packages/service/src/domain/usage_stats/history_import/",
@@ -250,7 +249,8 @@ export function scanProviderBoundaries(root = ROOT) {
     rules.push({ ...shared, checkIds: true, forbidden: [...host, ...named] });
   }
   for (const adapter of manifest.adapters) {
-    rules.push({ ...adapter, forbidden: [...host, "cadencr_acp_runtime"] });
+    const forbiddenAcp = adapter.crate === "cadencr_opencode" ? ["cadencr_acp_runtime"] : acp;
+    rules.push({ ...adapter, forbidden: [...host, ...forbiddenAcp] });
   }
   for (const sdk of manifest.sdk) {
     rules.push({ ...sdk, forbidden: [...host, ...adapters, "cadencr_agent_api", ...acp] });

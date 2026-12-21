@@ -60,8 +60,8 @@ static BUILTIN_PROVIDERS: &'static [BuiltinProvider] = &[
         },
     },
     BuiltinProvider {
-        id: crate::domain::agents::opencode::PROVIDER_ID,
-        adapter: || ProviderAdapterHandle::owned(crate::domain::agents::opencode::OpenCodeAdapter),
+        id: cadencr_opencode::PROVIDER_ID,
+        adapter: || ProviderAdapterHandle::owned(cadencr_opencode::OpenCodeAdapter),
         metadata: opencode_metadata,
     },
 ];

@@ -71,6 +71,7 @@ pub fn codex_metadata(
 }
 
 pub fn opencode_metadata() -> ProviderRegistrationMetadata {
+    let bindings = crate::domain::agents::opencode::bindings();
     ProviderRegistrationMetadata {
         aliases: aliases(&["open-code", "OpenCode", "open"]),
         model_guidance: Some(Cow::Borrowed(
@@ -80,8 +81,8 @@ pub fn opencode_metadata() -> ProviderRegistrationMetadata {
             discovery(
                 "opencode",
                 "opencode_cli_path",
-                opencode_sdk_rs::opencode_discovery_spec(),
-                opencode_sdk_rs::set_binary_override,
+                (bindings.discovery)(),
+                bindings.set_binary_override,
             ),
             crate::domain::agents::opencode::updates::latest_version,
             &["upgrade"],

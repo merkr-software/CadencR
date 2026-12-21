@@ -6,10 +6,13 @@
 
 ![Current OpenCode settings](../../packages/landing/src/assets/docs/v0.13.0/provider-opencode.png)
 
-The adapter lives in `packages/service/src/domain/agents/opencode/`. It launches
-`opencode acp` and uses the shared `cadencr-acp` client and `cadencr-acp-runtime` engine for line-delimited
-JSON-RPC over stdio. OpenCode-specific hooks stay in `opencode/acp/`.
-The transport SDK lives in `packages/opencode-sdk-rs/`.
+The [OpenCode adapter](../../packages/opencode/src/lib.rs) uses the shared
+`cadencr-acp` client and hooks to launch `opencode acp` over stdio. The service
+façade links the `cadencr-acp-runtime` engine and connects the adapter to
+[host integrations](../../packages/service/src/domain/agents/opencode/adapter.rs).
+The host owns subprocess tracking, MCP trust decisions, CLI updates and the
+read-only session database queries. The transport SDK lives in
+`packages/opencode-sdk-rs/`.
 
 Two CLI lines are supported. Both install an `opencode` binary and share the
 data directory and `opencode.db`; the discovery probe's `--version` picks the
@@ -19,7 +22,7 @@ protocol (`opencode_sdk_rs::OpenCodeGeneration`, a version it cannot read keeps
 - **1.x** (npm `opencode-ai`): `opencode acp --cwd --hostname --port` also
   serves an HTTP backend. Adapter-owned HTTP side channels handle OpenCode
   questions, child-session events/permissions, native shell work, and
-  point-in-time branching (`opencode/acp/upstream_workaround/`).
+  point-in-time branching (`packages/opencode/src/acp/upstream_workaround/`).
 - **2.x** (npm `@opencode/cli`): see [OpenCode 2.x](#opencode-2x). Its
   `opencode acp` speaks stdio only and keeps its server private.
 
@@ -52,7 +55,7 @@ See [FEATURES.md](./FEATURES.md) for the cross-provider ledger and
 
 ## Mode, model, and effort reconciliation
 
-`opencode/acp/adapter.rs` maps Plan to `plan`, a selected custom agent to its
+`packages/opencode/src/acp/adapter.rs` maps Plan to `plan`, a selected custom agent to its
 advertised name, and ordinary supported operation to `build`. The provider
 catalog determines which controls the user can select; shared permission modes
 are not a claim that every CLI has the same native permission policy.
@@ -100,12 +103,11 @@ The shared ACP handshake carries configured MCP servers in `session/new`, stable
 path never loads MCP servers because it skips a worktree `opencode.json` writer
 no longer describes the implementation.
 
-`OpenCodeAcpAdapter::available_mcp_servers` probes native CLI status through
-`opencode_sdk_rs::list_mcp_servers_from_cli`, merges observed entries with the
-configured server list, and remembers names for canonical tool normalization.
-An unavailable/empty probe leaves configured status intact; it does not mark an
-unobserved server connected. Unknown status is therefore a useful limitation,
-not proof that a server was omitted from session setup.
+`OpenCodeAcpAdapter::available_mcp_servers` shares a `ResolvedMcpConfig` read
+with the host's browser trust check. The SDK reads the CLI's resolved server
+list. The adapter merges it with the configured servers and remembers names
+for canonical tool normalization. Unknown connection status stays unknown.
+An unreadable inventory prevents automatic browser approval.
 
 Cadencr runtime credentials remain session-scoped. User/project OpenCode
 configuration is separate from that injected session configuration.
@@ -138,15 +140,15 @@ it.
 
 The live compaction path sends `/compact` and records a manual compact boundary.
 ACP `available_commands_update` pushes refresh per-directory command snapshots.
-Cold command discovery uses a short-lived ACP probe rather than an unrelated
-long-lived `opencode serve` process. The probe's `session/new` leaves an empty
-session in OpenCode's history and starts the user's MCP servers, so it runs only
-when the directory's snapshot is stale: no live session in that directory feeds
-it, and 3 minutes have passed since it was recorded or since the last live
-session there ended (`commands/freshness.rs`).
+Cold command discovery starts a short-lived ACP probe. It creates a session
+and starts the user's MCP servers. The probe removes its session on 1.x.
+On 2.x the empty session stays in the history. Concurrent requests for one
+directory share the probe. A nonempty snapshot stays current while a live
+session feeds it and for three minutes after the last update or session end
+(`commands/snapshots.rs`).
 
 Availability and model validation read the cached model catalog only
-(`catalog_entry_live_for_models`). The project's agents (`agent list`) feed the
+(`OpenCodeAdapter::model_snapshot`). The project's agents (`agent list`) feed the
 per-directory mode list alone; they are cached 3 minutes, then served stale
 while one background listing refreshes them.
 
@@ -167,7 +169,7 @@ OpenCode runtime IDs are opaque nonempty IDs, not Claude UUIDs.
 OpenCode 1.x records the directory a session was created in and boots the
 session from it, so a session whose folder was renamed or moved opens but fails
 every prompt (`OpenCode service failure`, ENOENT on the old folder). Before
-restoring, `before_session_resume` (`opencode/acp/session_location.rs`) reads
+restoring, `before_session_resume` (`packages/opencode/src/acp/session_location.rs`) reads
 the session over the subprocess's HTTP server and, when its directory differs
 from the conversation's, moves it there
 (`POST /experimental/control-plane/move-session`), keeping its id and history.
@@ -179,7 +181,7 @@ differently; see [OpenCode 2.x](#opencode-2x).
 
 ## OpenCode 2.x
 
-`opencode/acp/v2/` owns the 2.x path. Nothing in it reaches an HTTP side
+`packages/opencode/src/acp/v2/` owns the 2.x path. Nothing in it reaches an HTTP side
 channel: 2.x `opencode acp` starts a private server on a random port with a
 random password.
 
@@ -238,7 +240,7 @@ history counts `assistant` and `compaction` rows. A 1.x CLI refuses a database
 the idle poll reads that file as the service's environment resolves it.
 
 **Resume.** 2.x refuses `session/resume` from any folder but the session's
-recorded one. `v2/session_location.rs` first reads `session_v2.directory`
+recorded one. `v2/session_location.rs` first asks the host for `session_v2.directory`
 (read-only, from the same database file): a session already in the
 conversation's folder resumes without an `opencode api` call, which would boot
 OpenCode on the database. Otherwise it moves the session through the API;
@@ -248,9 +250,9 @@ case fails with an explanation.
 
 ## Rewind and Fork
 
-`opencode/branching.rs` implements `SessionBranching`. An adapter-owned headless
-ACP/HTTP path forks the native session before a selected provider message ID,
-falling back to the real user-prompt ordinal when necessary.
+`packages/opencode/src/branching.rs` implements `SessionBranching`. The adapter forks before a selected provider message using a headless ACP
+session and its HTTP side channel on 1.x, or `api --standalone` on 2.x.
+It can also locate the cut by the ordinal of the real user prompt.
 
 [Rewind & Fork](../REWIND_AND_FORK.md) handles shared interruption, code checkpoints,
 conversation state, and draft restoration. A fork opens a new conversation with
@@ -260,8 +262,8 @@ is replaced with an untrimmed native history.
 
 ## Evidence and remaining limitations
 
-- Source anchors: `opencode/mod.rs`, `opencode/acp/{mod,adapter}.rs`,
-  `opencode/branching.rs`, and `packages/acp-runtime/src/runtime/lifecycle.rs`.
+- Source anchors: `packages/opencode/src/lib.rs`, `packages/opencode/src/acp/{mod,adapter}.rs`,
+  `packages/opencode/src/branching.rs`, and `packages/acp-runtime/src/runtime/lifecycle.rs`.
 - Older CLI builds can omit optional config, restore, or close methods. Advertised
   live capabilities and acknowledgments are authoritative.
 - The dedicated plan-approval handoff remains absent; use explicit mode switching.

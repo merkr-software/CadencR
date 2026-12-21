@@ -128,6 +128,8 @@ test("the real watcher covers the host, session transport, turns, agent contract
     "claude-agent-sdk-rs",
     "codex",
     "codex-app-server-sdk-rs",
+    "opencode",
+    "opencode-sdk-rs",
     "session-transport",
     "session-transport-api",
     "turn-api",

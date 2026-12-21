@@ -40,6 +40,7 @@ packages/process/Cargo.toml
 packages/agent-api/Cargo.toml
 packages/claude-code/Cargo.toml
 packages/codex/Cargo.toml
+packages/opencode/Cargo.toml
 packages/host/Cargo.toml
 packages/session-transport-api/Cargo.toml
 packages/session-transport/Cargo.toml

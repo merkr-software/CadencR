@@ -38,6 +38,13 @@ pub mod domain {
             pub use cadencr_host::domain::agents::claude_code::*;
         }
 
+        pub mod opencode {
+            mod adapter;
+            pub use adapter::{model_refs, OpenCodeAdapter};
+            pub use cadencr_host::domain::agents::opencode::*;
+        }
+        pub use opencode::model_refs;
+
         pub mod codex {
             mod adapter;
             pub(crate) use adapter::adapter;

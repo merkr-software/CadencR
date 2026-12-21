@@ -937,6 +937,7 @@ dependencies = [
  "cadencr-app-paths",
  "cadencr-claude-code",
  "cadencr-codex",
+ "cadencr-opencode",
  "cadencr-plugin-core",
  "cadencr-process",
  "cadencr-registry-core",
@@ -969,7 +970,6 @@ dependencies = [
  "notify-debouncer-mini",
  "nucleo-matcher",
  "nvim-rs",
- "opencode-sdk-rs",
  "openssl",
  "percent-encoding",
  "portable-pty",
@@ -1009,6 +1009,27 @@ dependencies = [
  "windows-sys 0.61.2",
  "zeroize",
  "zip",
+]
+
+[[package]]
+name = "cadencr-opencode"
+version = "0.17.3"
+dependencies = [
+ "async-trait",
+ "axum",
+ "bon",
+ "cadencr-acp",
+ "cadencr-agent-api",
+ "cadencr-process",
+ "cli-discovery",
+ "futures",
+ "linkme",
+ "opencode-sdk-rs",
+ "reqwest",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "tracing",
 ]
 
 [[package]]
@@ -1139,12 +1160,14 @@ name = "cadencr-service"
 version = "0.17.3"
 dependencies = [
  "anyhow",
+ "async-trait",
  "axum",
  "bon",
  "cadencr-acp-runtime",
  "cadencr-claude-code",
  "cadencr-codex",
  "cadencr-host",
+ "cadencr-opencode",
  "cadencr-registry-core",
  "cadencr-session-transport",
  "cadencr-session-transport-api",

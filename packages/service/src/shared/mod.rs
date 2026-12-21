@@ -79,7 +79,7 @@ pub mod quarantine;
 pub mod security;
 pub mod service_log;
 pub mod setup_log;
-pub mod singleflight;
+pub use cadencr_agent_api::singleflight;
 pub mod slug;
 pub mod ssh_env;
 pub mod startup_progress;

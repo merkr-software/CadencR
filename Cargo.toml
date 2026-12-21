@@ -20,6 +20,7 @@ members = [
     "packages/cli-discovery",
     "packages/codex",
     "packages/codex-app-server-sdk-rs",
+    "packages/opencode",
     "packages/opencode-sdk-rs",
     "packages/provider-plugin-sdk-rs",
     "packages/tab-backend-sdk-rs",
