@@ -14,7 +14,7 @@ import { useSessionStatusStore } from "@/stores/session-status-store";
 import { getCompareUrl, getGetGitStatusQueryKey, type GitStatusSnapshot } from "@/api/generated";
 import { toastError, WORKTREE_UNAVAILABLE, worktreeUnavailableMessage } from "@/lib/api-errors";
 import { openExternalUrl } from "@/lib/open-external";
-import { useIsQueryFetching } from "@/hooks/useIsQueryFetching";
+import { useIsQueryFetching } from "@/hooks/query-activity";
 import { isActivityAction, type GitActivities } from "./gitActivity";
 import {
   revalidatingGitAction,

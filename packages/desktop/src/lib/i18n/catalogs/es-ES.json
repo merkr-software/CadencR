@@ -6145,12 +6145,6 @@
       "navigation": {
         "closeMenu": "Cerrar el menú"
       },
-      "operations": {
-        "loading": "Cargando {{name}}",
-        "more_many": "y {{count}} más…",
-        "more_one": "y {{count}} más…",
-        "more_other": "y {{count}} más…"
-      },
       "power": {
         "sleeping": "El sistema está en reposo y los agentes están en pausa. Se volverán a conectar cuando reactives el ordenador."
       },

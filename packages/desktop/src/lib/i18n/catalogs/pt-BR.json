@@ -6145,12 +6145,6 @@
       "navigation": {
         "closeMenu": "Fechar menu"
       },
-      "operations": {
-        "loading": "Carregando {{name}}",
-        "more_many": "e mais {{count}}…",
-        "more_one": "e mais {{count}}…",
-        "more_other": "e mais {{count}}…"
-      },
       "power": {
         "sleeping": "O sistema está suspenso e os agentes foram pausados. Eles se reconectarão quando você reativar o computador."
       },

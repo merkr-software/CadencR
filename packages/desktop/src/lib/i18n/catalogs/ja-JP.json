@@ -5925,10 +5925,6 @@
       "navigation": {
         "closeMenu": "メニューを閉じる"
       },
-      "operations": {
-        "loading": "{{name}} を読み込み中",
-        "more_other": "ほか {{count}} 件…"
-      },
       "power": {
         "sleeping": "システムのスリープに伴いエージェントを一時停止しました。スリープ解除後に再接続します。"
       },

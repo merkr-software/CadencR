@@ -6145,12 +6145,6 @@
       "navigation": {
         "closeMenu": "Fermer le menu"
       },
-      "operations": {
-        "loading": "Chargement de {{name}}",
-        "more_many": "et {{count}} plus…",
-        "more_one": "et {{count}} plus…",
-        "more_other": "et {{count}} plus…"
-      },
       "power": {
         "sleeping": "Système de sommeil — les agents se sont arrêtés. Ils se reconnecteront lorsque vous réveillerez la machine."
       },

@@ -164,10 +164,16 @@ vi.mock("@/hooks/useInViewport", () => ({
 }));
 
 vi.mock("@tanstack/react-query", async () => {
-  const actual = await vi.importActual("@tanstack/react-query");
+  const actual =
+    await vi.importActual<typeof import("@tanstack/react-query")>("@tanstack/react-query");
+  const mutationCache = new actual.MutationCache();
   return {
     ...actual,
-    useQueryClient: vi.fn(() => ({ setQueryData: vi.fn(), invalidateQueries: vi.fn() })),
+    useQueryClient: vi.fn(() => ({
+      setQueryData: vi.fn(),
+      invalidateQueries: vi.fn(),
+      getMutationCache: () => mutationCache,
+    })),
   };
 });
 

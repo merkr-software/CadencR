@@ -6035,11 +6035,6 @@
       "navigation": {
         "closeMenu": "Schließen des Menüs"
       },
-      "operations": {
-        "loading": "Beladung {{name}}",
-        "more_one": "und {{count}} mehr...",
-        "more_other": "und {{count}} mehr..."
-      },
       "power": {
         "sleeping": "System im Ruhezustand. Agenten pausieren. Sie verbinden sich erneut, sobald du den Computer aufweckst."
       },

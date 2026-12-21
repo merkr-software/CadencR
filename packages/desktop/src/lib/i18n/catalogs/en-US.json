@@ -56,11 +56,6 @@
       "navigation": {
         "closeMenu": "Close menu"
       },
-      "operations": {
-        "loading": "Loading {{name}}",
-        "more_one": "and {{count}} more...",
-        "more_other": "and {{count}} more..."
-      },
       "power": {
         "sleeping": "System sleeping — agents paused. They’ll reconnect when you wake the machine."
       },

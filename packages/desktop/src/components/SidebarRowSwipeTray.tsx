@@ -1,6 +1,6 @@
 import { useEffect, useState, type FocusEvent, type ReactElement } from "react";
-import { useIsMutating } from "@tanstack/react-query";
 import { LoaderCircle, type LucideIcon } from "lucide-react";
+import { useMutationPending } from "@/hooks/query-activity";
 import type { RowSwipe } from "@/hooks/useRowSwipe";
 import { cn } from "@/lib/utils";
 
@@ -146,12 +146,12 @@ function MutationSettleWatcher({
   featureId: number;
   onSettled: () => void;
 }): null {
-  const inFlight = useIsMutating({
+  const pending = useMutationPending({
     mutationKey,
     predicate: (mutation) => hasFeatureId(mutation.state.variables, featureId),
   });
   useEffect(() => {
-    if (inFlight === 0) onSettled();
-  }, [inFlight, onSettled]);
+    if (!pending) onSettled();
+  }, [onSettled, pending]);
   return null;
 }
