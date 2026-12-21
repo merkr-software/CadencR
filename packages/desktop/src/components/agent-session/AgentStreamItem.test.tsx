@@ -4,7 +4,11 @@ import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AgentBlockData } from "@/types/agent-block";
 import { AGENT_AUTO_COLLAPSE_DELAY_MS } from "@/lib/agent-verbosity";
+import { SessionReplyBody } from "@/components/SessionReplyBody";
 import { AgentStreamItem } from "./AgentStreamItem";
+
+/** Long enough to fold at any width, where its row lets it. */
+const LONG_REPLY = "word ".repeat(600);
 
 const blockRenders = vi.hoisted(() => [] as Array<{ id: string; collapsed: boolean }>);
 
@@ -13,10 +17,11 @@ vi.mock("../AgentBlock", () => ({
     block,
     isCollapsedByPolicy,
   }: {
-    block: { id: string };
+    block: { id: string; content: string };
     isCollapsedByPolicy?: boolean;
   }) => {
     blockRenders.push({ id: block.id, collapsed: isCollapsedByPolicy === true });
+    if (block.content === LONG_REPLY) return <SessionReplyBody body={LONG_REPLY} />;
     return <div>Rendered reply</div>;
   },
 }));
@@ -63,6 +68,21 @@ describe("AgentStreamItem", () => {
     const menu = screen.getByTestId("stream-context-menu");
     expect(menu).toHaveAttribute("data-copy-content", "Visible reply body");
     expect(menu).toHaveAttribute("data-branching-enabled", "false");
+  });
+
+  it("lets a relayed reply fold, but not one already cut to a preview", () => {
+    const block: AgentBlockData = {
+      id: "msg-7",
+      type: "user_message",
+      content: LONG_REPLY,
+      origin: { originKind: "session_generated" },
+    };
+    const { rerender } = render(<AgentStreamItem block={block} toolResultMap={new Map()} />);
+    expect(screen.getByRole("button", { name: "Show all" })).toBeInTheDocument();
+    rerender(
+      <AgentStreamItem block={{ ...block, truncatedContent: true }} toolResultMap={new Map()} />,
+    );
+    expect(screen.queryByRole("button", { name: "Show all" })).toBeNull();
   });
 
   it("is not a season-mode snow surface itself — only boxes inside it are", () => {

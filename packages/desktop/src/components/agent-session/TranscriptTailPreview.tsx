@@ -10,6 +10,7 @@ import {
   type RefObject,
 } from "react";
 import type { DisplayItem } from "@/types/agent-stream";
+import { isAgentSentMessage } from "@/lib/agent-message-origin";
 import { STREAM_TOP_GAP_PX } from "@/lib/stream-rhythm";
 import {
   drawsVisualInFull,
@@ -54,13 +55,18 @@ const PREVIEW_SCROLLER_CLASS =
 /** A visual drawn in full, which the preview must not render more of than it needs. */
 const VISUAL_ROW_ESTIMATE_PX = 400;
 
+/** A long reply relayed from another conversation, folded (`SessionReplyBody`). */
+const FOLDED_REPLY_ESTIMATE_PX = 260;
+
 /** A rough row height, only to decide how many rows fill a viewport. */
 function estimateRowHeight(item: DisplayItem, visuals: VisualCarrierIndex): number {
   if (item.kind === "flow") return 32;
   if (item.kind === "gap") return 24;
   const { type, content } = item.block;
   if (type === "text" || type === "user_message" || type === "tool_result") {
-    return Math.min(900, 48 + Math.ceil(content.length / 90) * 22);
+    const folds = isAgentSentMessage(item.block) && item.block.truncatedContent !== true;
+    const tallest = folds ? FOLDED_REPLY_ESTIMATE_PX : 900;
+    return Math.min(tallest, 48 + Math.ceil(content.length / 90) * 22);
   }
   // An older version folds to one line, like a call that made none.
   return drawsVisualInFull(item.block, visuals) ? VISUAL_ROW_ESTIMATE_PX : 36;

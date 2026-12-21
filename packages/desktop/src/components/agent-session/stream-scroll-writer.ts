@@ -12,7 +12,7 @@ import { StreamFollowGlide } from "./stream-follow-glide";
  * - `keep-anchor`: absorb height drift above the reader, so what they read
  *   stays put (`ScrollAnchorGuard`). The view does not visibly move.
  * - `jump`: bring a message to the top (prompt rail, composer's agent list).
- * - `reveal`: bring a search match into view.
+ * - `reveal`: bring a search match, or the top of a reply just folded, into view.
  * - `resize-anchor`: put the reader's row back where it was once a viewport
  *   resize (rotation, fold) settled (`observeResizeSettle`).
  * - `wheel`: the reader's own wheel, turned over the prompt rail beside the
@@ -62,14 +62,20 @@ interface StreamScrollOwner {
    * asked for, and is pinned in place.
    */
   isLiveOutput: () => boolean;
-  /** Releases bottom-stick and the anchor guard before a jump or reveal moves the view. */
-  prepareJump: () => void;
+  /**
+   * Releases bottom-stick and the anchor guard before a jump or reveal moves
+   * the view. The returned release puts the guard back before the reader's
+   * next input.
+   */
+  prepareJump: () => () => void;
 }
+
+const NOTHING_HELD = (): void => {};
 
 const DETACHED_OWNER: StreamScrollOwner = {
   isFollowing: () => false,
   isLiveOutput: () => false,
-  prepareJump: () => {},
+  prepareJump: () => NOTHING_HELD,
 };
 
 const writers = new WeakMap<HTMLElement, StreamScrollWriter>();
@@ -228,6 +234,21 @@ export class StreamScrollWriter {
     return true;
   }
 
+  /**
+   * Brings a row into view that is about to change height. Returns null when
+   * nothing may move, else what to call on the next frame, right before that
+   * change: the anchor guard then holds the rows the reveal put on screen,
+   * whether or not the view was following the bottom.
+   */
+  revealBeforeResize(delta: number): (() => void) | null {
+    const scroller = this.scroller;
+    if (!scroller || delta === 0 || !this.canWrite("reveal")) return null;
+    const holdRows = this.takeViewport("reveal");
+    scroller.scrollTop += delta;
+    this.noteWrite(scroller);
+    return holdRows;
+  }
+
   /** Glides to `top` (a nearby jump target). Returns whether it started. */
   glideTo(top: number): boolean {
     const scroller = this.scroller;
@@ -293,11 +314,14 @@ export class StreamScrollWriter {
     return this.lastJumpAt >= since;
   }
 
-  /** A jump or reveal moves the view away from the bottom: follow lets go first. */
-  private takeViewport(intent: StreamScrollIntent): void {
-    if (intent !== "jump" && intent !== "reveal") return;
+  /**
+   * A jump or reveal moves the view away from the bottom: follow lets go first.
+   * Returns the release of what that suspended.
+   */
+  private takeViewport(intent: StreamScrollIntent): () => void {
+    if (intent !== "jump" && intent !== "reveal") return NOTHING_HELD;
     this.lastJumpAt = performance.now();
-    if (this.owner.isFollowing()) this.owner.prepareJump();
+    return this.owner.isFollowing() ? this.owner.prepareJump() : NOTHING_HELD;
   }
 
   private virtuosoScrollBy(scroller: HTMLElement, args: unknown[]): void {

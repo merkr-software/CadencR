@@ -261,10 +261,9 @@ export function useAgentSessionScroll(
       new StreamScrollWriter({
         isFollowing: () => state.stickRef.current,
         isLiveOutput: () => liveOutputRef.current,
-        // A write the writer moves on its own (a reveal) holds until input.
-        prepareJump: () => {
-          prepareJumpRef.current();
-        },
+        // A write the writer moves on its own (a reveal) holds until input,
+        // unless its caller releases it.
+        prepareJump: () => prepareJumpRef.current(),
       }),
   );
   const [anchorGuard] = useState(() => new ScrollAnchorGuard(() => state.stickRef.current));

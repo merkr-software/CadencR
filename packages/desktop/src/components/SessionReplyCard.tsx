@@ -1,12 +1,12 @@
 import { CircleAlertIcon, CircleCheckIcon, ClockIcon, MessageSquareReplyIcon } from "lucide-react";
 import { memo, type ReactElement, type ReactNode } from "react";
-import { Markdown } from "@/components/Markdown";
+import { SessionReplyBody } from "@/components/SessionReplyBody";
 import { useUiTranslation } from "@/lib/i18n/ui";
 import { cn } from "@/lib/utils";
 
 /**
  * A turn end relayed to the conversation that waited for it: a divider
- * naming who answered and how, then the answer.
+ * naming who answered and how, then the answer, folded when it is long.
  */
 export const SessionReplyCard = memo(function SessionReplyCard({
   subject,
@@ -57,9 +57,7 @@ export const SessionReplyCard = memo(function SessionReplyCard({
         </div>
         <span className="h-px flex-1 bg-border/70" aria-hidden="true" />
       </div>
-      <div className="w-full rounded-md border border-border/60 bg-muted/20 px-3 py-2 text-xs text-muted-foreground shadow-sm">
-        <Markdown content={body} className="session-reply-markdown" />
-      </div>
+      <SessionReplyBody body={body} />
     </div>
   );
 });

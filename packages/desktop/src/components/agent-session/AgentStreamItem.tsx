@@ -2,7 +2,8 @@ import { useUiTranslation } from "@/lib/i18n/ui";
 import { memo, useMemo } from "react";
 import { AgentBlock } from "../AgentBlock";
 import type { AgentBlockData } from "@/types/agent-block";
-import { hasSenderTab } from "@/lib/agent-message-origin";
+import { hasSenderTab, isAgentSentMessage } from "@/lib/agent-message-origin";
+import { SessionReplyFoldProvider } from "@/components/SessionReplyBody";
 import { rendersResultAsProse } from "@/lib/agent-block-content";
 import { formatStreamTimestamp } from "@/lib/date-utils";
 import AgentStreamContextMenu from "./AgentStreamContextMenu";
@@ -77,6 +78,22 @@ export const AgentStreamItem = memo(function AgentStreamItem({
   const isSessionReply = sessionReply !== null;
   const showHeader = !isSessionReply && block.type === "user_message" && !hasSenderTab(block);
 
+  const agentBlock = (
+    <AgentBlock
+      block={block}
+      isStreaming={isStreaming}
+      revealFirstChunk={revealFirstChunk}
+      basePath={basePath}
+      toolResultMap={toolResultMap}
+      verbosityMode={verbosityMode}
+      isCollapsedByPolicy={collapsedByPolicy}
+      onExpandedChange={handleExpandedChange}
+      sessionReply={sessionReply}
+    />
+  );
+  // Truncated content already sits behind a "Show all" of its own.
+  const foldable = isAgentSentMessage(block) && block.truncatedContent !== true;
+
   const item = (
     <div
       className={spaceBelow === undefined ? nestedRowClass(block) : undefined}
@@ -88,18 +105,10 @@ export const AgentStreamItem = memo(function AgentStreamItem({
         <TurnSummaryDivider content={block.content} />
       ) : block.type === "model_switch" ? (
         <ModelSwitchDivider content={block.content} />
+      ) : foldable ? (
+        <SessionReplyFoldProvider block={block}>{agentBlock}</SessionReplyFoldProvider>
       ) : (
-        <AgentBlock
-          block={block}
-          isStreaming={isStreaming}
-          revealFirstChunk={revealFirstChunk}
-          basePath={basePath}
-          toolResultMap={toolResultMap}
-          verbosityMode={verbosityMode}
-          isCollapsedByPolicy={collapsedByPolicy}
-          onExpandedChange={handleExpandedChange}
-          sessionReply={sessionReply}
-        />
+        agentBlock
       )}
     </div>
   );

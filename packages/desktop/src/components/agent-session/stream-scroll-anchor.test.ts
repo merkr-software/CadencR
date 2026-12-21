@@ -165,7 +165,7 @@ function guarded(stream: ReturnType<typeof createStream>) {
   const writer = new StreamScrollWriter({
     isFollowing: () => engaged.current,
     isLiveOutput: () => false,
-    prepareJump: () => {},
+    prepareJump: () => () => {},
   });
   writer.attach(stream.scroller);
   guard.attach(stream.scroller, writer);

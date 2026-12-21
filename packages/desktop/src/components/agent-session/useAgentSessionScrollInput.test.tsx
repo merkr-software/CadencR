@@ -27,7 +27,7 @@ const params = {
   writer: new StreamScrollWriter({
     isFollowing: () => stickRef.current,
     isLiveOutput: () => false,
-    prepareJump: noop,
+    prepareJump: () => noop,
   }),
   // The guard is unit-tested on its own (stream-scroll-anchor.test.ts).
   anchorGuard: { attach: vi.fn(), detach: vi.fn() },
