@@ -153,6 +153,7 @@ pub fn workspace_spec(key: &str) -> Option<SettingSpec> {
         | "codex_full_access_enabled"
         | "onboarding_intro_shown"
         | "layout_fullscreen_keep_on_switch"
+        | "layout_root_pane_card"
         | "ui_language_initialized" => SettingSpec::new(BOOL, Some("false")),
         // These default on.
         "editor_auto_save"
@@ -299,6 +300,12 @@ mod tests {
     #[test]
     fn fullscreen_ends_on_conversation_switch_by_default() {
         let spec = workspace_spec("layout_fullscreen_keep_on_switch").unwrap();
+        assert_eq!(spec.default, Some("false"));
+    }
+
+    #[test]
+    fn root_pane_of_a_split_is_not_a_card_by_default() {
+        let spec = workspace_spec("layout_root_pane_card").unwrap();
         assert_eq!(spec.default, Some("false"));
     }
 

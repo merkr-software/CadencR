@@ -388,6 +388,35 @@ describe("DiffViewer", () => {
     expect(mocks.useTreeDisplaySettingMock).not.toHaveBeenCalled();
   });
 
+  it("names the untracked folders too large to list and leaves them out of the diff", () => {
+    const folder = (file: string, folded_files: number) => ({
+      ...fooFile,
+      file,
+      status: "?",
+      stage_state: "untracked" as const,
+      folded_files,
+    });
+    mocks.useGetChangedFilesMock.mockReturnValue({
+      data: [fooFile, folder("cache/", 2_500), folder("exports/", 100_000)],
+      isLoading: false,
+    });
+    const view = render(<DiffViewer featureId={1} mode="uncommitted" />);
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "102,500 files in large untracked folders are not listed.",
+    );
+    expect(screen.getByText("exports/, cache/")).toBeInTheDocument();
+    expect(view.container.querySelectorAll("[data-file]")).toHaveLength(1);
+
+    // Nothing else changed: still not "No changes detected".
+    mocks.useGetChangedFilesMock.mockReturnValue({
+      data: [folder("exports/", 100_000)],
+      isLoading: false,
+    });
+    view.rerender(<DiffViewer featureId={1} mode="worktree" />);
+    expect(screen.queryByText("No changes detected")).not.toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("100,000 files");
+  });
+
   it("retains the changed-files query error instead of rendering an empty state", () => {
     mocks.useGetChangedFilesMock.mockReturnValue({
       data: [],

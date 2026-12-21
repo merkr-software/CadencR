@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { QueryClientProvider, type QueryClient, type QueryKey } from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { createTestQueryClient } from "@/test-utils";
-import { useIsQueryFetching } from "./useIsQueryFetching";
+import { useIsQueryFetching } from "./query-activity";
 
 const KEY: QueryKey = ["/api/git/status", { feature_id: 42 }];
 

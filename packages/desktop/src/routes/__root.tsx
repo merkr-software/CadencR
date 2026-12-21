@@ -8,7 +8,6 @@ import { RoutedStage } from "@/components/app-stage/RoutedStage";
 import { CliRequestBridge } from "@/components/cli/CliRequestBridge";
 import { CustomActionEditorHost } from "@/components/custom-actions/CustomActionEditorDialog";
 import { RunVariablesDialogHost } from "@/components/custom-actions/RunVariablesDialog";
-import { GlobalOperationToasts } from "@/components/GlobalOperationToasts";
 import { NotchChannelBridge } from "@/components/notch/NotchChannelBridge";
 import { RootOverlays } from "@/components/RootOverlays";
 import { useUiTranslation } from "@/lib/i18n/ui";
@@ -49,7 +48,6 @@ const RootHosts = memo(function RootHosts() {
   return (
     <>
       <SuspendedBanner />
-      <GlobalOperationToasts />
       <ManagedThemeRegistry />
       <NavigationHistoryTracker />
       <LastScreenTracker />

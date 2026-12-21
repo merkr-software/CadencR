@@ -10,6 +10,7 @@ import { DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { apiErrorMessage } from "@/lib/api-errors";
 import { StashFileList } from "./StashFileList";
+import { countFiles } from "./uncommittedFileGroups";
 
 const ESC_KEYS = ["esc"];
 const SUBMIT_KEYS = ["cmd", "enter"];
@@ -45,10 +46,8 @@ export function StashChangesDialogBody({
 }: StashChangesDialogBodyProps): ReactElement {
   const includedFileCount = useMemo(
     () =>
-      files.reduce(
-        (count, file) =>
-          count + (file.status !== "untracked" || submission.includeUntracked ? 1 : 0),
-        0,
+      countFiles(
+        submission.includeUntracked ? files : files.filter((file) => file.status !== "untracked"),
       ),
     [files, submission.includeUntracked],
   );
@@ -178,7 +177,7 @@ function StashFiles({
       : t(
           "workspace.git.stashChangesDialogBody.includedCount",
           "{{includedFileCount}} of {{totalFileCount}} included",
-          { includedFileCount, totalFileCount: files.length },
+          { includedFileCount, totalFileCount: countFiles(files) },
         );
   return (
     <section className="min-h-0 overflow-hidden rounded-lg border border-border bg-card shadow-xs">

@@ -1,5 +1,5 @@
 import { useUiTranslation, translateUi } from "@/lib/i18n/ui";
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactElement } from "react";
 import { Loader2 } from "lucide-react";
 import {
   Dialog,
@@ -17,6 +17,7 @@ import { commitOutput } from "@/stores/useCommitOutputStore";
 import { GitRunOutputPane } from "./GitRunOutputPane";
 import { RunInBackgroundFooter } from "./RunInBackgroundFooter";
 import { UncommittedFileList } from "./UncommittedFileList";
+import { useCommitSelection } from "./useCommitSelection";
 import { apiErrorMessage } from "@/lib/api-errors";
 import { useDialogSubmitShortcut } from "./useDialogSubmitShortcut";
 import type { CommitSubmissionController } from "./useCommitSubmission";
@@ -81,55 +82,6 @@ function CommitFields({
   );
 }
 
-function useCommitSelection(
-  open: boolean,
-  files: UncommittedFile[],
-  loading: boolean,
-): [Set<string>, (path: string) => void] {
-  const [selected, setSelected] = useState<Set<string>>(new Set());
-  const firstLoadDoneRef = useRef(false);
-  const seenPathsRef = useRef<Set<string>>(new Set());
-
-  useEffect(() => {
-    if (!open) {
-      setSelected((previous) => (previous.size === 0 ? previous : new Set()));
-      firstLoadDoneRef.current = false;
-      seenPathsRef.current = new Set();
-      return;
-    }
-    if (loading) return;
-    const paths = new Set(files.map((file) => file.path));
-    if (!firstLoadDoneRef.current) {
-      firstLoadDoneRef.current = true;
-      seenPathsRef.current = new Set(paths);
-      setSelected(paths);
-      return;
-    }
-    const seen = seenPathsRef.current;
-    setSelected((previous) => {
-      const next = new Set<string>();
-      for (const path of previous) if (paths.has(path)) next.add(path);
-      for (const path of paths) if (!seen.has(path)) next.add(path);
-      if (next.size === previous.size && [...next].every((path) => previous.has(path))) {
-        return previous;
-      }
-      return next;
-    });
-    for (const path of paths) seen.add(path);
-  }, [files, loading, open]);
-
-  const toggle = useCallback((path: string): void => {
-    setSelected((previous) => {
-      const next = new Set(previous);
-      if (next.has(path)) next.delete(path);
-      else next.add(path);
-      return next;
-    });
-  }, []);
-
-  return useMemo(() => [selected, toggle], [selected, toggle]);
-}
-
 export default function CommitDialog({
   featureId,
   open,
@@ -143,7 +95,7 @@ export default function CommitDialog({
     { query: { enabled: open && !submitting } },
   );
   const files = useMemo(() => filesQuery.data ?? [], [filesQuery.data]);
-  const [selected, toggle] = useCommitSelection(open && !submitting, files, filesQuery.isLoading);
+  const [selected, toggle] = useCommitSelection(open, files);
   const failed = outcome === "error";
   const canSubmit =
     message.trim().length > 0 && selected.size > 0 && !submitting && !filesQuery.isLoading;

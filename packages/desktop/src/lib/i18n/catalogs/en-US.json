@@ -56,11 +56,6 @@
       "navigation": {
         "closeMenu": "Close menu"
       },
-      "operations": {
-        "loading": "Loading {{name}}",
-        "more_one": "and {{count}} more...",
-        "more_other": "and {{count}} more..."
-      },
       "power": {
         "sleeping": "System sleeping — agents paused. They’ll reconnect when you wake the machine."
       },
@@ -395,6 +390,10 @@
         "fullscreenKeep": {
           "label": "Keep fullscreen across conversations",
           "description": "Fullscreen ({{shortcut}}) folds the sidebar and shows only the current tab. When off, opening another conversation leaves fullscreen."
+        },
+        "rootPaneCard": {
+          "label": "Show the main pane as a card in splits",
+          "description": "Gives the main pane the same frame as the split panes beside it. When off, only the split panes are framed."
         }
       }
     },
@@ -5559,6 +5558,10 @@
             "fullscreen": {
               "label": "Keep fullscreen across conversations",
               "keywords": "fullscreen, zen, focus, sidebar, layout"
+            },
+            "root-pane-card": {
+              "label": "Show the main pane as a card in splits",
+              "keywords": "split, pane, card, frame, border, layout"
             }
           },
           "label": "Appearance"
@@ -10197,6 +10200,17 @@
         },
         "runInBackgroundFooter": {
           "runInBackground": "Run in background"
+        },
+        "foldedFolders": {
+          "notListed_one": "{{count, number}} file in large untracked folders is not listed.",
+          "notListed_other": "{{count, number}} files in large untracked folders are not listed.",
+          "ignoreHint": "If they are generated data, add the folders to .gitignore.",
+          "moreFolders_one": "and {{count, number}} more folder",
+          "moreFolders_other": "and {{count, number}} more folders"
+        },
+        "uncommittedFileRow": {
+          "folderFiles_one": "{{count, number}} file",
+          "folderFiles_other": "{{count, number}} files"
         }
       },
       "links": {

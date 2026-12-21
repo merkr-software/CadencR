@@ -1,10 +1,10 @@
 import { http, HttpResponse } from "msw";
 import { dehydrate } from "@tanstack/react-query";
-import { PersistQueryClientProvider } from "@tanstack/react-query-persist-client";
 import { afterEach, expect, it, vi } from "vitest";
 import { getGetWorkspaceSettingQueryKey } from "@/api/generated";
 import { LanguageProvider, useLanguageSettingState } from "@/lib/i18n/LanguageProvider";
 import { uiI18n } from "@/lib/i18n/ui";
+import { PersistedQueryClientProvider } from "@/components/PersistedQueryClientProvider";
 import { API_BASE_URL, server } from "@/test/msw-server";
 import { createTestQueryClient, render, screen, waitFor } from "@/test-utils";
 import { LanguageUpgradeSuggestion } from "./LanguageUpgradeSuggestion";
@@ -49,20 +49,20 @@ it("revalidates a cached invitation before showing it", async () => {
     }),
   );
   render(
-    <PersistQueryClientProvider
+    <PersistedQueryClientProvider
       client={client}
-      persistOptions={{
-        persister: {
-          restoreClient: async () => persisted,
-          persistClient: vi.fn(),
-          removeClient: vi.fn(),
-        },
+      persister={{
+        restoreClient: async () => persisted,
+        persistClient: vi.fn(),
+        removeClient: vi.fn(),
       }}
+      maxAge={60_000}
+      onRestored={() => client.invalidateQueries()}
     >
       <LanguageProvider>
         <LanguageUpgradeSuggestion />
       </LanguageProvider>
-    </PersistQueryClientProvider>,
+    </PersistedQueryClientProvider>,
   );
   await waitFor(() => expect(started).toHaveBeenCalled());
   expect(screen.queryByRole("dialog")).toBeNull();

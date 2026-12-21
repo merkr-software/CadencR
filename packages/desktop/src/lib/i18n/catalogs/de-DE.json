@@ -325,6 +325,10 @@
         "fullscreenKeep": {
           "label": "Vollbild über Unterhaltungen hinweg beibehalten",
           "description": "Vollbild ({{shortcut}}) klappt die Seitenleiste ein und zeigt nur den aktuellen Tab. Wenn aus, beendet das Öffnen einer anderen Unterhaltung das Vollbild."
+        },
+        "rootPaneCard": {
+          "label": "Hauptbereich in geteilten Ansichten als Karte anzeigen",
+          "description": "Gibt dem Hauptbereich denselben Rahmen wie den Bereichen daneben. Wenn aus, sind nur diese eingerahmt."
         }
       }
     },
@@ -5482,6 +5486,10 @@
             "fullscreen": {
               "label": "Vollbild über Unterhaltungen hinweg beibehalten",
               "keywords": "vollbild, zen, fokus, seitenleiste, layout"
+            },
+            "root-pane-card": {
+              "label": "Hauptbereich in geteilten Ansichten als Karte anzeigen",
+              "keywords": "teilen, bereich, karte, rahmen, rand, layout"
             }
           },
           "label": "Darstellung"
@@ -6405,11 +6413,6 @@
       },
       "navigation": {
         "closeMenu": "Schließen des Menüs"
-      },
-      "operations": {
-        "loading": "Beladung {{name}}",
-        "more_one": "und {{count}} mehr...",
-        "more_other": "und {{count}} mehr..."
       },
       "power": {
         "sleeping": "System im Ruhezustand. Agenten pausieren. Sie verbinden sich erneut, sobald du den Computer aufweckst."
@@ -10197,6 +10200,17 @@
         },
         "runInBackgroundFooter": {
           "runInBackground": "Im Hintergrund fortsetzen"
+        },
+        "foldedFolders": {
+          "notListed_one": "{{count, number}} Datei in großen, nicht verfolgten Ordnern wird nicht aufgelistet.",
+          "notListed_other": "{{count, number}} Dateien in großen, nicht verfolgten Ordnern werden nicht aufgelistet.",
+          "ignoreHint": "Wenn es generierte Daten sind, füge die Ordner zu .gitignore hinzu.",
+          "moreFolders_one": "und {{count, number}} weiterer Ordner",
+          "moreFolders_other": "und {{count, number}} weitere Ordner"
+        },
+        "uncommittedFileRow": {
+          "folderFiles_one": "{{count, number}} Datei",
+          "folderFiles_other": "{{count, number}} Dateien"
         }
       },
       "links": {

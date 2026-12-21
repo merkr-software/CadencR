@@ -1,3 +1,5 @@
+use std::future::Future;
+
 use axum::extract::{Json, State};
 
 use crate::app_state::AppState;
@@ -143,7 +145,19 @@ pub async fn commit_handler(
     State(state): State<AppState>,
     Json(body): Json<crate::domain::git::models::CommitBody>,
 ) -> Result<Json<SuccessResponse>, AppError> {
-    Ok(Json(workflow_service::commit(&state, body).await?))
+    detached(async move { workflow_service::commit(&state, body).await }).await
+}
+
+/// Run `operation` in a task of its own: a client that reloads or loses its
+/// connection drops only its wait for the answer, never an operation midway. A
+/// commit whose hooks refuse it still has to put the index back.
+pub(super) async fn detached(
+    operation: impl Future<Output = Result<SuccessResponse, AppError>> + Send + 'static,
+) -> Result<Json<SuccessResponse>, AppError> {
+    tokio::spawn(operation)
+        .await
+        .map_err(|error| AppError::internal(format!("The Git operation stopped: {error}")))?
+        .map(Json)
 }
 
 #[utoipa::path(
@@ -179,6 +193,24 @@ mod tests {
     use tower::ServiceExt;
 
     use super::*;
+
+    #[tokio::test]
+    async fn an_operation_outlives_the_request_that_started_it() {
+        let (started, has_started) = tokio::sync::oneshot::channel();
+        let (resume, resumed) = tokio::sync::oneshot::channel::<()>();
+        let (finished, has_finished) = tokio::sync::oneshot::channel();
+        let request = tokio::spawn(detached(async move {
+            started.send(()).unwrap();
+            resumed.await.unwrap();
+            finished.send(()).unwrap();
+            Err(AppError::internal("nobody reads this"))
+        }));
+        has_started.await.unwrap();
+        request.abort();
+        assert!(request.await.unwrap_err().is_cancelled());
+        resume.send(()).unwrap();
+        has_finished.await.unwrap();
+    }
 
     #[tokio::test]
     async fn mutation_routes_are_registered_as_post_endpoints() {

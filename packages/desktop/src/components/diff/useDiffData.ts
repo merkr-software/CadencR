@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import {
   useGetChangedFiles,
   getGetFileContentQueryKey,
+  type ChangedFile,
   type FileContent,
   type FileContentBatchItem,
   type GetFileContentBatchBody,
@@ -109,6 +110,22 @@ export function changedFilesErrorMessage(
     : null;
 }
 
+const NO_FILES: ChangedFile[] = [];
+
+/** Rows that stand for a whole untracked folder have no diff, no index action. */
+function splitFoldedFolders(rows: ChangedFile[] | undefined): {
+  changedFiles: ChangedFile[];
+  foldedFolders: ChangedFile[];
+} {
+  if (!rows?.some((row) => row.folded_files != null)) {
+    return { changedFiles: rows ?? NO_FILES, foldedFolders: NO_FILES };
+  }
+  return {
+    changedFiles: rows.filter((row) => row.folded_files == null),
+    foldedFolders: rows.filter((row) => row.folded_files != null),
+  };
+}
+
 function useChangedFiles(
   featureId: number,
   mode: DiffMode,
@@ -130,15 +147,15 @@ function useChangedFiles(
   );
   const unavailable = checkoutError || apiErrorCode(query.error) === WORKTREE_UNAVAILABLE;
   const data = unavailable || checkingCheckout ? undefined : query.data;
-  const changedFiles = useMemo(() => data ?? [], [data]);
+  const { changedFiles, foldedFolders } = useMemo(() => splitFoldedFolders(data), [data]);
   const fileNames = useMemo(() => changedFiles.map((file) => file.file), [changedFiles]);
   const errorMessage = checkoutError
     ? worktreeUnavailableMessage(t)
     : changedFilesErrorMessage(query.isError, query.error, t);
   const isLoading = !unavailable && (checkingCheckout || query.isLoading || !diffParamsReady);
   return useMemo(
-    () => ({ changedFiles, fileNames, errorMessage, isLoading }),
-    [changedFiles, errorMessage, fileNames, isLoading],
+    () => ({ changedFiles, foldedFolders, fileNames, errorMessage, isLoading }),
+    [changedFiles, errorMessage, fileNames, foldedFolders, isLoading],
   );
 }
 
@@ -163,13 +180,15 @@ function staleCommentCheckReady(
 interface StaleCommentInputs {
   comments: ReturnType<typeof useCommentActions>["actions"]["comments"];
   blobShas: Record<string, string>;
+  /** Folders whose files have no entry in `blobShas` though they exist. */
+  unhashedFolders: readonly string[];
   /** See {@link staleCommentCheckReady}. */
   ready: boolean;
 }
 
 function useStaleCommentInvalidation(
   featureId: number,
-  { comments, blobShas, ready }: StaleCommentInputs,
+  { comments, blobShas, unhashedFolders, ready }: StaleCommentInputs,
   deleteComment: ReturnType<typeof useCommentActions>["actions"]["deleteComment"],
 ): void {
   const deleteCommentMutate = deleteComment.mutate;
@@ -182,7 +201,7 @@ function useStaleCommentInvalidation(
       selectGitWorktreeError(featureId)(git)
     )
       return;
-    const staleIds = findStalePendingCommentIds(comments, blobShas).filter(
+    const staleIds = findStalePendingCommentIds(comments, blobShas, unhashedFolders).filter(
       (id) => !inFlightStaleDeleteIds.has(id),
     );
     if (staleIds.length === 0) return;
@@ -222,7 +241,7 @@ function useStaleCommentInvalidation(
         },
       );
     }
-  }, [blobShas, comments, deleteCommentMutate, featureId, ready]);
+  }, [blobShas, comments, deleteCommentMutate, featureId, ready, unhashedFolders]);
 }
 
 export function useDiffData(
@@ -260,6 +279,7 @@ export function useDiffData(
     {
       comments: commentActions.comments,
       blobShas: viewed.blobShas,
+      unhashedFolders: viewed.unhashedFolders,
       ready: staleCommentCheckReady(blobShasUpdatedAt, commentsUpdatedAt),
     },
     commentActions.deleteComment,
@@ -270,6 +290,7 @@ export function useDiffData(
       isLoading: changed.isLoading,
       errorMessage: changed.errorMessage,
       changedFiles: changed.changedFiles,
+      foldedFolders: changed.foldedFolders,
       fileNames: changed.fileNames,
       selectedCommit,
       blobShas: viewed.blobShas,

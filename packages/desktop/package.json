@@ -1,6 +1,6 @@
 {
   "name": "@cadencr/desktop",
-  "version": "0.17.2",
+  "version": "0.17.3",
   "private": true,
   "description": "Cadencr desktop shell — Electron app with a React frontend for driving local AI coding agents.",
   "homepage": "https://cadencr.com",
@@ -90,7 +90,6 @@
     "@silurus/ooxml": "^0.90.1",
     "@tailwindcss/vite": "^4.3.5",
     "@tanstack/hotkeys": "0.33.0",
-    "@tanstack/query-sync-storage-persister": "^5.108.1",
     "@tanstack/react-hotkeys": "0.27.1",
     "@tanstack/react-query": "^5.108.1",
     "@tanstack/react-query-persist-client": "^5.108.1",

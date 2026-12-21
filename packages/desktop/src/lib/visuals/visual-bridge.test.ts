@@ -72,15 +72,15 @@ describe("icons", () => {
 
   it("reports each unknown icon name once", async () => {
     const post = vi.spyOn(window, "postMessage");
-    boot('<i data-icon="alert-triangle"></i><i data-icon="alert-triangle"></i><i id="h"></i>');
+    boot('<i data-icon="unicorn"></i><i data-icon="unicorn"></i><i id="h"></i>');
     const host = document.querySelector("#h")!;
-    host.innerHTML = '<i data-icon="alert-triangle"></i><i data-icon="Check"></i>';
+    host.innerHTML = '<i data-icon="unicorn"></i><i data-icon="Check"></i>';
     await new Promise((resolve) => setTimeout(resolve, 0));
     const errors = post.mock.calls
       .map(([message]) => message as { type: string; message?: string })
       .filter((message) => message.type === "cadencr-visual:error")
       .map((message) => message.message);
-    expect(errors).toEqual(['Unknown icon "alert-triangle"', 'Unknown icon "Check"']);
+    expect(errors).toEqual(['Unknown icon "unicorn"', 'Unknown icon "Check"']);
   });
 
   it("draws icons added after boot", async () => {

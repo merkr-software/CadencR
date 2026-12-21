@@ -4,7 +4,7 @@ import { memo, useCallback, useMemo, type CSSProperties, type ReactElement } fro
 import { Virtuoso } from "react-virtuoso";
 
 import type { UncommittedFile } from "@/api/generated";
-import { groupStashFiles, type UncommittedFileBucket } from "./uncommittedFileGroups";
+import { countFiles, groupStashFiles, type UncommittedFileBucket } from "./uncommittedFileGroups";
 import { UncommittedFileRow } from "./UncommittedFileRow";
 
 interface StashFileListProps {
@@ -36,7 +36,7 @@ function buildStashListItems(
         key: `group-${group.key}`,
         bucket: group.key,
         label: group.label,
-        count: group.files.length,
+        count: countFiles(group.files),
         excluded,
       },
       ...group.files.map((file): StashListItem => ({

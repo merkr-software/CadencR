@@ -1,6 +1,6 @@
 {
   "name": "@cadencr/claude-agent-sdk-rs",
-  "version": "0.17.2",
+  "version": "0.17.3",
   "private": true,
   "description": "Rust SDK wrapping the Claude Code CLI — used by Cadencr to stream and control Claude sessions.",
   "license": "Apache-2.0"

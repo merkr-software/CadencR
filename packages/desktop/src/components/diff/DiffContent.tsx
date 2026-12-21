@@ -2,10 +2,9 @@ import { useUiTranslation } from "@/lib/i18n/ui";
 import { memo, useMemo, type RefObject } from "react";
 import type { ThemeAppearance, ThemeId } from "@/lib/themes";
 import type { ChangedFile } from "@/api/generated";
-import { useInViewport } from "@/hooks/useInViewport";
 import type { PrThreadLine } from "@/lib/pr-review-threads";
 import type { DiffMode } from "./useDiffData";
-import { DiffFileBlock, type DiffFileBlockProps } from "./DiffFileBlock";
+import { DiffRow } from "./DiffRow";
 import { DiffVirtualizer } from "./DiffVirtualizer";
 import type { CommentSide } from "./PatchDiffView";
 import type { ActiveWidget, CommentCallbacks, CommentLineData } from "./diff-comment-decorations";
@@ -18,27 +17,6 @@ interface ActiveCommentWidget {
   lineNumber: number;
   side: CommentSide;
 }
-
-/**
- * One file row. Tracks its own viewport visibility so `DiffFileBlock` only
- * fetches this file's diff when it's on (or near) screen — the outer list
- * mounts every row, so without this a 400-file diff would fire 400 requests.
- */
-const DiffRow = memo(function DiffRow({
-  scrollRef,
-  ...blockProps
-}: { scrollRef: RefObject<HTMLDivElement | null> } & Omit<DiffFileBlockProps, "isVisible">) {
-  const { setRef, inView } = useInViewport(scrollRef);
-  return (
-    <div
-      ref={setRef}
-      data-file={blockProps.file.file}
-      className="relative isolate border-b border-border"
-    >
-      <DiffFileBlock {...blockProps} isVisible={inView} />
-    </div>
-  );
-});
 
 interface DiffContentProps {
   diffAreaRef: RefObject<HTMLDivElement | null>;

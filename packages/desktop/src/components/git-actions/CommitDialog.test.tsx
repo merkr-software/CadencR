@@ -78,7 +78,7 @@ function TestCommitDialog({ featureId, open, onOpenChange }: TestCommitDialogPro
 beforeEach(() => {
   mocks.mutateAsyncMock.mockReset();
   mocks.useCommitMock.mockClear();
-  mocks.useGetUncommittedFilesMock.mockClear();
+  mocks.useGetUncommittedFilesMock.mockReset();
   mocks.toastSuccessMock.mockReset();
   mocks.toastErrorMock.mockReset();
   useCommitOutputStore.setState({ byFeature: {} });
@@ -110,6 +110,37 @@ describe("CommitDialog", () => {
       expect(onOpenChange).toHaveBeenCalledWith(false);
     });
     expect(mocks.toastSuccessMock).toHaveBeenCalledWith("Committed");
+  });
+
+  it("lists a large untracked folder as one row with its file count, and commits it whole", async () => {
+    const result = {
+      data: [
+        {
+          path: "exports/",
+          status: "untracked",
+          change_kind: "untracked",
+          additions: 0,
+          deletions: 0,
+          line_count_unavailable: true,
+          folded_files: 50_000,
+        },
+      ],
+      isLoading: false,
+      isError: false,
+      error: null,
+    } as unknown as ReturnType<typeof mocks.useGetUncommittedFilesMock>;
+    mocks.useGetUncommittedFilesMock.mockReturnValue(result);
+    mocks.mutateAsyncMock.mockResolvedValueOnce({ success: true });
+    const { user } = render(<TestCommitDialog featureId={7} open onOpenChange={vi.fn()} />);
+    expect(screen.getByText("50,000 files")).toBeInTheDocument();
+    expect(screen.queryByText("Line count unavailable")).not.toBeInTheDocument();
+    await user.type(screen.getByPlaceholderText("Commit message"), "add exports");
+    await user.click(screen.getByRole("button", { name: /^Commit/ }));
+    await waitFor(() =>
+      expect(mocks.mutateAsyncMock).toHaveBeenCalledWith({
+        data: { feature_id: 7, message: "add exports", file_paths: ["exports/"] },
+      }),
+    );
   });
 
   it("shows inline stderr and stays open when the backend reports success=false", async () => {
@@ -385,5 +416,83 @@ describe("CommitDialog file-selection persistence across refetch", () => {
     await user.click(screen.getByRole("button", { name: "Commit" }));
     const call = mocks.mutateAsyncMock.mock.calls[0][0];
     expect(call.data.file_paths.sort()).toEqual(["src/a.ts", "src/c.ts", "src/d.ts"]);
+  });
+
+  /** A large untracked folder is one row, `cache/`, until few files are left. */
+  const folderRow = { ...makeFile("cache/"), status: "untracked", folded_files: 3_000 };
+  const cacheFiles = [makeFile("cache/data.csv"), makeFile("cache/secret.env")];
+
+  it.each([
+    { from: "files", to: "folder", before: cacheFiles, after: [folderRow], unticked: /secret/ },
+    { from: "folder", to: "files", before: [folderRow], after: cacheFiles, unticked: /cache/ },
+  ])(
+    "keeps what the user left out when a refetch turns the $from into the $to",
+    async ({ before, after, unticked }) => {
+      mocks.mutateAsyncMock.mockResolvedValueOnce({ success: true, error: null });
+      setFiles([makeFile("src/a.ts"), ...before]);
+      const { user, rerender } = render(
+        <TestCommitDialog featureId={1} open={true} onOpenChange={vi.fn()} />,
+      );
+      await user.click(await screen.findByLabelText(unticked));
+
+      setFiles([makeFile("src/a.ts"), ...after]);
+      rerender(<TestCommitDialog featureId={1} open={true} onOpenChange={vi.fn()} />);
+      for (const box of screen.getAllByLabelText(/cache/)) expect(box).not.toBeChecked();
+
+      await user.type(screen.getByPlaceholderText("Commit message"), "msg");
+      await user.click(screen.getByRole("button", { name: "Commit" }));
+      expect(mocks.mutateAsyncMock.mock.calls[0][0].data.file_paths).toEqual(["src/a.ts"]);
+    },
+  );
+
+  it("takes a file the user ticks inside a folder they left out", async () => {
+    setFiles([folderRow]);
+    const { user, rerender } = render(
+      <TestCommitDialog featureId={1} open={true} onOpenChange={vi.fn()} />,
+    );
+    await user.click(await screen.findByLabelText(/cache/));
+    setFiles(cacheFiles);
+    rerender(<TestCommitDialog featureId={1} open={true} onOpenChange={vi.fn()} />);
+
+    await user.click(screen.getByLabelText(/data\.csv/));
+    expect(screen.getByLabelText(/data\.csv/)).toBeChecked();
+    expect(screen.getByLabelText(/secret\.env/)).not.toBeChecked();
+  });
+
+  it.each([
+    { last: "a file", clicks: [/cache/, /cache/, /secret/] },
+    { last: "the folder", clicks: [/secret/, /secret/, /cache/] },
+  ])("follows the last choice, made on $last, over older ones", async ({ clicks }) => {
+    const dialog = () => <TestCommitDialog featureId={1} open={true} onOpenChange={vi.fn()} />;
+    const { user, rerender } = render(dialog());
+    const show = (files: Parameters<typeof setFiles>[0]): void => {
+      setFiles(files);
+      rerender(dialog());
+    };
+    for (const label of clicks) {
+      show(label.source === "secret" ? cacheFiles : [folderRow]);
+      await user.click(screen.getByLabelText(label));
+    }
+    show(cacheFiles);
+    expect(screen.getByLabelText(/secret/)).not.toBeChecked();
+    show([folderRow]);
+    expect(screen.getByLabelText(/cache/)).not.toBeChecked();
+
+    // Ticking the folder takes all it holds, the file left out included.
+    await user.click(screen.getByLabelText(/cache/));
+    show(cacheFiles);
+    for (const box of screen.getAllByLabelText(/cache/)) expect(box).toBeChecked();
+  });
+
+  it("keeps what the user left out after a refused commit", async () => {
+    mocks.mutateAsyncMock.mockResolvedValue({ success: false, error: "refused by the hook" });
+    setFiles([makeFile("src/a.ts"), makeFile("src/b.ts")]);
+    const { user } = render(<TestCommitDialog featureId={1} open={true} onOpenChange={vi.fn()} />);
+    await user.click(await screen.findByLabelText(/src\/b\.ts/));
+    await user.type(screen.getByPlaceholderText("Commit message"), "msg");
+    await user.click(screen.getByRole("button", { name: "Commit" }));
+
+    expect(await screen.findByLabelText(/src\/b\.ts/)).not.toBeChecked();
+    expect(screen.getByLabelText(/src\/a\.ts/)).toBeChecked();
   });
 });

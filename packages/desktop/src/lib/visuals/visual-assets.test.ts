@@ -7,7 +7,12 @@ const iconData = vi.hoisted(() =>
   vi.fn(() => ({ VISUAL_ICON_TABLE: { check: CHECK, database: CHECK, rocket: CHECK } })),
 );
 
+const lucide = vi.hoisted(() =>
+  vi.fn(() => ({ default: { check: CHECK, layout: CHECK, radio: CHECK } })),
+);
+
 vi.mock("./visual-icon-data", () => iconData());
+vi.mock("visual-lib:lucide", () => lucide());
 vi.mock("visual-lib:d3", () => ({ default: "window.d3 = {};" }));
 vi.mock("visual-lib:chart.js", () => ({ default: "window.Chart = {};" }));
 vi.mock("visual-lib:diagram", () => ({ default: "window.dagre = {};" }));
@@ -37,5 +42,12 @@ describe("loadVisualAssets", () => {
       icons: { database: CHECK },
     });
     expect(iconData).toHaveBeenCalledTimes(2);
+    expect(lucide).not.toHaveBeenCalled();
+  });
+
+  it("falls back to all of Lucide for a name outside the list, leaving out unknown ones", async () => {
+    const assets = await loadVisualAssets([], ["check", "layout", "unicorn"]);
+    expect(assets.icons).toEqual({ check: CHECK, layout: CHECK });
+    expect(lucide).toHaveBeenCalledTimes(1);
   });
 });

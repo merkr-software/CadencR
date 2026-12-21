@@ -2,14 +2,14 @@
 //! minutes: each runs in a task of its own, so a client that reloads or loses
 //! its connection drops only its wait for the answer, never a script midway.
 
-use std::future::Future;
-
 use axum::extract::{Json, Query, State};
 
 use crate::app_state::AppState;
 use crate::domain::git::models::*;
 use crate::domain::git::service;
 use crate::error::AppError;
+
+use super::mutations::detached;
 
 /// Remove the conversation's worktree whatever its changes. The project's
 /// destroy commands still run first; when they fail the worktree is kept, and
@@ -36,13 +36,4 @@ pub async fn remove_orphan_worktree_handler(
     Json(body): Json<RemoveOrphanWorktreeBody>,
 ) -> Result<Json<SuccessResponse>, AppError> {
     detached(async move { service::remove_orphan_worktree(&state, body).await }).await
-}
-
-async fn detached(
-    removal: impl Future<Output = Result<SuccessResponse, AppError>> + Send + 'static,
-) -> Result<Json<SuccessResponse>, AppError> {
-    tokio::spawn(removal)
-        .await
-        .map_err(|error| AppError::internal(format!("The worktree removal stopped: {error}")))?
-        .map(Json)
 }

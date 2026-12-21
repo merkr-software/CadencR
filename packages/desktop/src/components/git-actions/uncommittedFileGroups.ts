@@ -9,6 +9,11 @@ export interface UncommittedFileGroup {
   files: UncommittedFile[];
 }
 
+/** How many files `rows` stand for: a large untracked folder is one row. */
+export function countFiles(rows: readonly UncommittedFile[]): number {
+  return rows.reduce((total, row) => total + (row.folded_files ?? 1), 0);
+}
+
 export function groupUncommittedFiles(
   files: UncommittedFile[],
   t: UiTranslator = translateUi,

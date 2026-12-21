@@ -164,10 +164,16 @@ vi.mock("@/hooks/useInViewport", () => ({
 }));
 
 vi.mock("@tanstack/react-query", async () => {
-  const actual = await vi.importActual("@tanstack/react-query");
+  const actual =
+    await vi.importActual<typeof import("@tanstack/react-query")>("@tanstack/react-query");
+  const mutationCache = new actual.MutationCache();
   return {
     ...actual,
-    useQueryClient: vi.fn(() => ({ setQueryData: vi.fn(), invalidateQueries: vi.fn() })),
+    useQueryClient: vi.fn(() => ({
+      setQueryData: vi.fn(),
+      invalidateQueries: vi.fn(),
+      getMutationCache: () => mutationCache,
+    })),
   };
 });
 
@@ -441,6 +447,14 @@ describe("DiffViewer on the phone layout", () => {
     expect(screen.queryByRole("button", { name: "Commit" })).not.toBeInTheDocument();
     rerender(<DiffViewer featureId={9} mode="branch" targetBranch="main" />);
     expect(screen.queryByRole("button", { name: "Commit" })).not.toBeInTheDocument();
+  });
+
+  it("shows the Commit bar when a folder too large to list is the only change", () => {
+    withFiles([{ ...fooFile, file: "exports/", stage_state: "untracked", folded_files: 100_000 }]);
+    render(<DiffViewer featureId={9} mode="uncommitted" />);
+    act(() => setUncommitted(9, 100_000));
+    expect(screen.getByRole("status")).toHaveTextContent("100,000 files");
+    expect(screen.getByRole("button", { name: "Commit" })).toBeInTheDocument();
   });
 
   it("returns to the list when the open file leaves it", async () => {

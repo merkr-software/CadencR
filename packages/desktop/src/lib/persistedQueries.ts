@@ -1,4 +1,4 @@
-import type { Query } from "@tanstack/react-query";
+import type { Query, QueryKey } from "@tanstack/react-query";
 
 /**
  * Bump when the shape of any persisted query response changes.
@@ -53,18 +53,19 @@ function isPersistedRoute(url: string): boolean {
 }
 
 /**
- * Predicate for `PersistQueryClientProvider` — return `true` only when the
- * query succeeded AND its URL key is one of {@link PERSISTED_ROUTES}.
- *
- * Orval keys URL strings as `queryKey[0]`, so a string prefix check is all
- * we need.
+ * Whether `queryKey` names one of {@link PERSISTED_ROUTES}. Orval keys URL
+ * strings as `queryKey[0]`, so a string check is all we need.
  */
+export function isPersistedQueryKey(queryKey: QueryKey): boolean {
+  const head = queryKey[0];
+  return typeof head === "string" && isPersistedRoute(head);
+}
+
+/** What a saved cache keeps: the persisted routes' queries that succeeded. */
 export function shouldDehydrateQuery(query: Query): boolean {
   if (query.state.status !== "success") return false;
   // Bytes serialize to `{}`: a restored image query would hand `{}` to
   // `URL.createObjectURL` and throw on the next launch.
   if (query.state.data instanceof Blob) return false;
-  const head = query.queryKey[0];
-  if (typeof head !== "string") return false;
-  return isPersistedRoute(head);
+  return isPersistedQueryKey(query.queryKey);
 }

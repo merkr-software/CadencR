@@ -1,9 +1,8 @@
-import { PersistQueryClientProvider } from "@tanstack/react-query-persist-client";
 import { LanguageProvider } from "./lib/i18n/LanguageProvider";
 import { RouterProvider } from "@tanstack/react-router";
 import { router } from "./router";
 import { persister, queryClient, revalidateRestoredQueries } from "./lib/queryClient";
-import { shouldDehydrateQuery } from "./lib/persistedQueries";
+import { PersistedQueryClientProvider } from "./components/PersistedQueryClientProvider";
 import { OnboardingGate } from "./components/onboarding/OnboardingGate";
 import { LanguageUpgradeSuggestion } from "./components/onboarding/LanguageUpgradeSuggestion";
 import { RemotePairingGate } from "./components/remote/RemotePairingGate";
@@ -22,14 +21,11 @@ export default function App() {
   useConversationPreloadIntent();
   useKeyboardSurfacePrefetch();
   return (
-    <PersistQueryClientProvider
+    <PersistedQueryClientProvider
       client={queryClient}
-      persistOptions={{
-        persister,
-        maxAge: PERSIST_MAX_AGE_MS,
-        dehydrateOptions: { shouldDehydrateQuery },
-      }}
-      onSuccess={revalidateRestoredQueries}
+      persister={persister}
+      maxAge={PERSIST_MAX_AGE_MS}
+      onRestored={revalidateRestoredQueries}
     >
       <AnimationsProvider>
         <MonoFontProvider>
@@ -47,6 +43,6 @@ export default function App() {
           </RemotePairingGate>
         </MonoFontProvider>
       </AnimationsProvider>
-    </PersistQueryClientProvider>
+    </PersistedQueryClientProvider>
   );
 }

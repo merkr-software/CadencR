@@ -334,6 +334,10 @@
         "fullscreenKeep": {
           "label": "Manter a tela cheia entre conversas",
           "description": "A tela cheia ({{shortcut}}) recolhe a barra lateral e mostra só a aba atual. Desativado, abrir outra conversa sai da tela cheia."
+        },
+        "rootPaneCard": {
+          "label": "Mostrar o painel principal como um cartão nas visualizações divididas",
+          "description": "Dá ao painel principal a mesma moldura dos painéis ao lado. Desativado, só estes últimos têm moldura."
         }
       }
     },
@@ -5588,6 +5592,10 @@
             "fullscreen": {
               "label": "Manter a tela cheia entre conversas",
               "keywords": "tela cheia, zen, foco, barra lateral, layout"
+            },
+            "root-pane-card": {
+              "label": "Mostrar o painel principal como um cartão nas visualizações divididas",
+              "keywords": "divisão, painel, cartão, moldura, borda, layout"
             }
           },
           "label": "Aparência"
@@ -6520,12 +6528,6 @@
       },
       "navigation": {
         "closeMenu": "Fechar menu"
-      },
-      "operations": {
-        "loading": "Carregando {{name}}",
-        "more_many": "e mais {{count}}…",
-        "more_one": "e mais {{count}}…",
-        "more_other": "e mais {{count}}…"
       },
       "power": {
         "sleeping": "O sistema está suspenso e os agentes foram pausados. Eles se reconectarão quando você reativar o computador."
@@ -10416,6 +10418,20 @@
         },
         "runInBackgroundFooter": {
           "runInBackground": "Executar em segundo plano"
+        },
+        "foldedFolders": {
+          "notListed_one": "{{count, number}} arquivo em pastas grandes não rastreadas não aparece na lista.",
+          "notListed_many": "{{count, number}} arquivos em pastas grandes não rastreadas não aparecem na lista.",
+          "notListed_other": "{{count, number}} arquivos em pastas grandes não rastreadas não aparecem na lista.",
+          "ignoreHint": "Se forem dados gerados, adicione as pastas ao .gitignore.",
+          "moreFolders_one": "e mais {{count, number}} pasta",
+          "moreFolders_many": "e mais {{count, number}} pastas",
+          "moreFolders_other": "e mais {{count, number}} pastas"
+        },
+        "uncommittedFileRow": {
+          "folderFiles_one": "{{count, number}} arquivo",
+          "folderFiles_many": "{{count, number}} arquivos",
+          "folderFiles_other": "{{count, number}} arquivos"
         }
       },
       "links": {

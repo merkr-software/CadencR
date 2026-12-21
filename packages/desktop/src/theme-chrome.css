@@ -231,8 +231,8 @@
 }
 /* Reserve end space for the absolute dock-close control on the panes that own
    one (every pane but the root), and for the close control of a closable
-   (custom) tab in any pane. The root pane is a card too once it shares the
-   page, so this keys on the pane rather than on its frame. */
+   (custom) tab in any pane. The root pane can be drawn as a card too, so
+   this keys on the pane rather than on its frame. */
 :root[data-tabs="segmented"]
   [data-pane-id]:not([data-pane-root])
   [data-pane-tab-strip]

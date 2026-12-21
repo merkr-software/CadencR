@@ -383,6 +383,49 @@ mod tests {
         }
     }
 
+    /// A large untracked folder is listed as one row, `folder/`: committing the
+    /// row adds what it holds, and nothing outside it.
+    #[tokio::test]
+    async fn commit_adds_a_listed_folder_whole() {
+        let fixture = Fixture::new(Layout::Root).await;
+        let nested = fixture.checkout.join("dump/day");
+        std::fs::create_dir_all(&nested).unwrap();
+        std::fs::write(nested.join("a.csv"), "a\n").unwrap();
+        std::fs::write(fixture.checkout.join("dump/b.csv"), "b\n").unwrap();
+        let body = |path: &str| CommitBody {
+            feature_id: FEATURE,
+            message: "add dump".into(),
+            file_paths: vec![path.into()],
+        };
+
+        for unsafe_path in ["/", "dump//", "../dump/"] {
+            assert!(
+                workflow_service::commit(&fixture.state, body(unsafe_path))
+                    .await
+                    .is_err(),
+                "{unsafe_path:?}"
+            );
+        }
+        // Git lists a repository nested in the checkout as `nested/` too, and
+        // would commit a bare link to it.
+        git(&["init", "-q", "nested"], &fixture.checkout).await;
+        let error = workflow_service::commit(&fixture.state, body("nested/"))
+            .await
+            .unwrap_err();
+        assert!(error.to_string().contains("Git repository"), "{error}");
+        let response = workflow_service::commit(&fixture.state, body("dump/"))
+            .await
+            .unwrap();
+
+        assert!(response.success, "{:?}", response.error);
+        let committed = git(
+            &["show", "--name-only", "--format=", "HEAD"],
+            &fixture.checkout,
+        )
+        .await;
+        assert_eq!(committed.trim(), "dump/b.csv\ndump/day/a.csv");
+    }
+
     #[tokio::test]
     async fn file_content_reads_the_listed_path() {
         for layout in LAYOUTS {

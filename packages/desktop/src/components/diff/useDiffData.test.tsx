@@ -320,6 +320,14 @@ describe("useDiffData stale comment invalidation", () => {
     expect(mocks.deleteMutate).not.toHaveBeenCalled();
   });
 
+  it("keeps a comment on a file whose folder is too large to hash", () => {
+    mocks.blobShas.mockReturnValue(settled([{ file_path: "src/" }]));
+
+    renderDiffData();
+
+    expect(mocks.deleteMutate).not.toHaveBeenCalled();
+  });
+
   it("removes a comment once a settled response shows its file changed", () => {
     mocks.blobShas.mockReturnValue(settled([{ file_path: "src/foo.ts", sha: "new-sha" }]));
 

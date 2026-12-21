@@ -154,8 +154,9 @@ export function PhoneDiffFileStep({
         <FileActionsMenu file={file} actions={actions} />
       </div>
       {/* The single-file diff hides its own header row (copy path, editor,
-          stage, viewed: all in "…"); its stage error and conflict banner stay. */}
-      <div className="min-h-0 flex-1 overflow-hidden [&_[data-diff-file-header]]:hidden">
+          stage, viewed: all in "…"), and the path that stands for it before it
+          mounts; its stage error and conflict banner stay. */}
+      <div className="min-h-0 flex-1 overflow-hidden [&_[data-diff-file-header]]:hidden [&_[data-diff-row-path]]:hidden">
         {children}
       </div>
     </div>

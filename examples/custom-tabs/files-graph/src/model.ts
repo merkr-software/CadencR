@@ -86,7 +86,8 @@ export function classify(file: ChangedFile): FileKind {
 }
 
 export function toFileNode(file: ChangedFile): FileNode {
-  const slash = file.file.lastIndexOf("/");
+  // The last `/` belongs to the name of a folder listed as one row (`exports/`).
+  const slash = file.file.lastIndexOf("/", file.file.length - 2);
   return {
     path: file.file,
     oldPath: file.old_file ?? null,

@@ -10,6 +10,7 @@ import { AgentVerbositySettings } from "./AgentVerbositySettings";
 import { AnimationsToggle } from "./AnimationsToggle";
 import { FontSelector } from "./FontSelector";
 import { FullscreenKeepSetting } from "./FullscreenKeepSetting";
+import { RootPaneCardSetting } from "./RootPaneCardSetting";
 import { SeasonModeToggle } from "./SeasonModeToggle";
 import { SettingsGroup } from "./SettingsGroup";
 import { SettingsPageSection } from "./SettingsPageSection";
@@ -35,10 +36,11 @@ export function AppearancePage(): React.JSX.Element {
         <AnimationsToggle divided />
         <SeasonModeToggle divided />
       </SettingsGroup>
-      {/* Fullscreen folds the desktop sidebar and splits: phones have neither. */}
+      {/* Both rows are about the desktop sidebar and splits: phones have neither. */}
       {!isMobile ? (
         <SettingsGroup id={SETTINGS_ANCHORS.layout} title={t("appearance.layout.title", "Layout")}>
           <FullscreenKeepSetting />
+          <RootPaneCardSetting divided />
         </SettingsGroup>
       ) : null}
       <SettingsGroup

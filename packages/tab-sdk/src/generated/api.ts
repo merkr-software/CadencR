@@ -139,12 +139,19 @@ export interface ChangedFile {
   deletions: number;
   file: string;
   /**
+   * Set on a row that stands for a whole untracked folder (`file` ends with
+   * `/`) too large to list: how many files it holds.
+   * @minimum 0
+   * @nullable
+   */
+  folded_files?: number | null;
+  /**
    * `true` when the file has staged changes (i.e. shows up in
    * `git diff --cached`). Always `false` in branch-comparison mode.
    * The frontend uses this to render a "staged" badge next to the file.
    */
   is_staged?: boolean;
-  /** The untracked file could not be read and its additions are unknown. */
+  /** The untracked file was not read and its additions are unknown. */
   line_count_unavailable?: boolean;
   /** @nullable */
   old_file?: string | null;
@@ -631,7 +638,8 @@ export interface GitStats {
   files_changed: number;
   insertions: number;
   /**
-   * Number of untracked files whose line counts could not be read.
+   * Number of untracked files whose line counts could not be read, or were
+   * not because there are too many of them.
    * When nonzero, insertions is the subtotal for files that could be read.
    * @minimum 0
    */
@@ -1157,7 +1165,14 @@ export interface UncommittedFile {
   change_kind: string;
   conflict_kind?: null | ConflictKind;
   deletions?: number;
-  /** The untracked file could not be read and its additions are unknown. */
+  /**
+   * Set on a row that stands for a whole untracked folder (`path` ends with
+   * `/`) too large to list: how many files it holds.
+   * @minimum 0
+   * @nullable
+   */
+  folded_files?: number | null;
+  /** The untracked file was not read and its additions are unknown. */
   line_count_unavailable?: boolean;
   path: string;
   /** Typed equivalent of `status`; new consumers should prefer this field. */

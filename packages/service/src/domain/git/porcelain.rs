@@ -30,9 +30,13 @@ pub struct UncommittedFile {
     pub additions: i32,
     #[serde(default)]
     pub deletions: i32,
-    /// The untracked file could not be read and its additions are unknown.
+    /// The untracked file was not read and its additions are unknown.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub line_count_unavailable: bool,
+    /// Set on a row that stands for a whole untracked folder (`path` ends with
+    /// `/`) too large to list: how many files it holds.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub folded_files: Option<u32>,
     /// Typed equivalent of `status`; new consumers should prefer this field.
     #[serde(default)]
     pub stage_state: FileStageState,
@@ -58,9 +62,19 @@ pub(crate) struct PorcelainFileEntry {
     pub(crate) additions: i32,
     pub(crate) deletions: i32,
     pub(crate) line_count_unavailable: bool,
+    pub(crate) folded_files: Option<u32>,
 }
 
 impl PorcelainFileEntry {
+    /// The row of a whole untracked folder (`path` ends with `/`).
+    pub(crate) fn untracked_folder(path: &str, files: usize) -> Self {
+        Self {
+            line_count_unavailable: true,
+            folded_files: Some(u32::try_from(files).unwrap_or(u32::MAX)),
+            ..PorcelainFileEntryRef::untracked(path).into()
+        }
+    }
+
     pub(crate) fn into_uncommitted(self) -> UncommittedFile {
         UncommittedFile {
             path: self.path,
@@ -69,6 +83,7 @@ impl PorcelainFileEntry {
             additions: self.additions,
             deletions: self.deletions,
             line_count_unavailable: self.line_count_unavailable,
+            folded_files: self.folded_files,
             stage_state: self.stage_state,
             conflict_kind: self.conflict_kind,
         }
@@ -85,6 +100,19 @@ pub(crate) struct PorcelainFileEntryRef<'a> {
     pub(crate) conflict_kind: Option<ConflictKind>,
 }
 
+impl<'a> PorcelainFileEntryRef<'a> {
+    fn untracked(path: &'a str) -> Self {
+        Self {
+            path,
+            old_path: None,
+            status_code: "A",
+            change_kind: "untracked",
+            stage_state: FileStageState::Untracked,
+            conflict_kind: None,
+        }
+    }
+}
+
 impl From<PorcelainFileEntryRef<'_>> for PorcelainFileEntry {
     fn from(entry: PorcelainFileEntryRef<'_>) -> Self {
         Self {
@@ -97,6 +125,7 @@ impl From<PorcelainFileEntryRef<'_>> for PorcelainFileEntry {
             additions: 0,
             deletions: 0,
             line_count_unavailable: false,
+            folded_files: None,
         }
     }
 }
@@ -142,14 +171,7 @@ pub(crate) fn decode_porcelain_v2_record<'a>(
     nul_old_path: Option<&'a str>,
 ) -> Option<PorcelainFileEntryRef<'a>> {
     if let Some(path) = record.strip_prefix("? ") {
-        return Some(PorcelainFileEntryRef {
-            path,
-            old_path: None,
-            status_code: "A",
-            change_kind: "untracked",
-            stage_state: FileStageState::Untracked,
-            conflict_kind: None,
-        });
+        return Some(PorcelainFileEntryRef::untracked(path));
     }
     if let Some(rest) = record.strip_prefix("1 ") {
         return decode_changed_entry(rest, false, None);

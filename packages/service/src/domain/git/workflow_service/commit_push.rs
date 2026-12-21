@@ -33,9 +33,16 @@ pub async fn commit(state: &AppState, body: CommitBody) -> Result<SuccessRespons
             "at least one file path is required".into(),
         ));
     }
-    for p in &file_paths {
-        validate_file_mutation_path(p)?;
+    // A trailing `/` is an untracked folder listed as one row: `git add` takes
+    // it whole, once checked below.
+    for path in &file_paths {
+        validate_file_mutation_path(path.strip_suffix('/').unwrap_or(path))?;
     }
+    let folders: Vec<&str> = file_paths
+        .iter()
+        .map(String::as_str)
+        .filter(|path| path.ends_with('/'))
+        .collect();
 
     let dir = resolve_feature_git_dir(state, feature_id)
         .await?
@@ -46,6 +53,8 @@ pub async fn commit(state: &AppState, body: CommitBody) -> Result<SuccessRespons
         .map_err(|error| mutation_guard_error(error))?;
     // The paths come from the changed-files list, relative to the checkout
     // root, so `git add` runs there.
+    dir.run(commands::ensure_untracked_folders(&dir.root, &folders))
+        .await?;
 
     // Streaming setup is shared with `push` — see [`super::streaming`].
     // The synthetic `$ git add …` header gives the dialog a first line to

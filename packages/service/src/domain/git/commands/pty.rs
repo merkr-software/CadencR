@@ -15,6 +15,7 @@ use crate::domain::git::models::PushForceMode;
 use crate::error::AppError;
 use crate::shared::git_cli::run_git_capture;
 
+use super::index::unstage_folders;
 use super::pty_spawn::spawn_pty_git;
 use super::SensitiveInput;
 
@@ -46,14 +47,27 @@ pub async fn commit_streaming(
     // through the same stream channel so the dialog's terminal frame
     // displays them — never via a separate UI surface.
     let path_refs: Vec<&str> = paths.iter().map(String::as_str).collect();
-    if let Err(e) = run_git_capture(&["add"], &[], &path_refs, repo).await {
-        tx.send(("stderr".into(), format!("{e}\n"))).ignore_closed();
-        return Err(e);
+    let add = ["--literal-pathspecs", "add"];
+    let committed = match run_git_capture(&add, &[], &path_refs, repo).await {
+        // Commits don't need user-typed input on the PTY (gpg-agent + pinentry
+        // handle signing prompts out-of-band). Pass `None` so no writer task
+        // is spawned.
+        Ok(_) => spawn_pty_git(&["commit", "-m", message], repo, tx.clone(), None).await,
+        // One path refused (now ignored, say) does not keep `git add` from
+        // staging the others.
+        Err(e) => {
+            tx.send(("stderr".into(), format!("{e}\n"))).ignore_closed();
+            Err(e)
+        }
+    };
+    let folders: Vec<&str> = path_refs.into_iter().filter(|p| p.ends_with('/')).collect();
+    if committed.is_err() && !folders.is_empty() {
+        // Left staged, an untracked folder would come back as one row per file.
+        if let Err(e) = unstage_folders(repo, &folders).await {
+            tx.send(("stderr".into(), format!("{e}\n"))).ignore_closed();
+        }
     }
-    // Commits don't need user-typed input on the PTY (gpg-agent + pinentry
-    // handle signing prompts out-of-band). Pass `None` so no writer task
-    // is spawned.
-    spawn_pty_git(&["commit", "-m", message], repo, tx, None).await
+    committed
 }
 
 /// Run `git push -u origin HEAD` through a PTY so ssh sees a controlling
@@ -151,6 +165,96 @@ mod tests {
             msg.contains("does-not-exist.txt") || msg.to_lowercase().contains("pathspec"),
             "expected raw stderr, got: {msg}"
         );
+    }
+
+    /// `app/[id].ts` names one file, not every file the pattern matches.
+    #[tokio::test]
+    async fn commit_takes_paths_literally() {
+        let dir = init_test_repo().await;
+        let path = dir.path();
+        std::fs::write(path.join("[id].ts"), "selected\n").unwrap();
+        std::fs::write(path.join("i.ts"), "not selected\n").unwrap();
+        let (tx, _rx) = tokio::sync::mpsc::unbounded_channel();
+        commit_streaming(path, "one file", &["[id].ts".to_string()], tx)
+            .await
+            .unwrap();
+        let committed = run_git(&["show", "--name-only", "--format=", "HEAD"], path)
+            .await
+            .unwrap();
+        assert_eq!(committed.trim(), "[id].ts");
+    }
+
+    /// A refused commit leaves its files staged, except a whole folder: staged,
+    /// it would be listed file by file.
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_refused_commit_leaves_a_folder_untracked() {
+        use std::os::unix::fs::PermissionsExt;
+        let born = init_test_repo().await;
+        let unborn = tempfile::tempdir().unwrap();
+        run_git(&["init", "-q"], unborn.path()).await.unwrap();
+        // Without an identity, Git refuses the commit before it runs the hook.
+        for (key, value) in [("user.email", "test@example.com"), ("user.name", "Test")] {
+            run_git(&["config", key, value], unborn.path())
+                .await
+                .unwrap();
+        }
+        for path in [born.path(), unborn.path()] {
+            let hook = path.join(".git/hooks/pre-commit");
+            std::fs::create_dir_all(hook.parent().unwrap()).unwrap();
+            std::fs::write(&hook, "#!/bin/sh\necho refused by the hook\nexit 1\n").unwrap();
+            std::fs::set_permissions(&hook, std::fs::Permissions::from_mode(0o755)).unwrap();
+            std::fs::create_dir_all(path.join("dump/day")).unwrap();
+            std::fs::write(path.join("dump/day/a.csv"), "a\n").unwrap();
+            std::fs::write(path.join("new.txt"), "new\n").unwrap();
+
+            let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
+            let paths = ["dump/".to_string(), "new.txt".to_string()];
+            commit_streaming(path, "refused", &paths, tx)
+                .await
+                .unwrap_err();
+
+            let status = run_git(&["status", "--porcelain"], path).await.unwrap();
+            assert_eq!(status, "A  new.txt\n?? dump/\n");
+            let mut output = String::new();
+            while let Ok((_, chunk)) = rx.try_recv() {
+                output.push_str(&chunk);
+            }
+            assert!(output.contains("refused by the hook"), "{output}");
+            assert!(!output.contains("fatal"), "{output}");
+        }
+    }
+
+    /// `git add` stages the other paths when it refuses one, and the removal the
+    /// user had staged under the folder is still theirs.
+    #[tokio::test]
+    async fn a_refused_add_puts_a_folder_back_as_it_was() {
+        let dir = init_test_repo().await;
+        let path = dir.path();
+        std::fs::create_dir(path.join("dump")).unwrap();
+        for file in ["dump/old.csv", ".env"] {
+            std::fs::write(path.join(file), "old\n").unwrap();
+        }
+        run_git(&["add", "."], path).await.unwrap();
+        run_git(&["commit", "-qm", "both tracked"], path)
+            .await
+            .unwrap();
+        run_git(&["rm", "-rq", "--cached", "dump", ".env"], path)
+            .await
+            .unwrap();
+        std::fs::write(path.join(".gitignore"), ".env\n").unwrap();
+        let status = || run_git(&["status", "--porcelain", "dump"], path);
+        let before = status().await.unwrap();
+        assert_eq!(before, "D  dump/old.csv\n?? dump/\n");
+
+        let (tx, _rx) = tokio::sync::mpsc::unbounded_channel();
+        let paths = [".env", "dump/"].map(str::to_string);
+        let error = commit_streaming(path, "refused", &paths, tx)
+            .await
+            .unwrap_err();
+
+        assert!(error.to_string().contains("ignored"), "{error}");
+        assert_eq!(status().await.unwrap(), before);
     }
 
     #[tokio::test]

@@ -222,6 +222,16 @@ export function getTopEdgeLeafIds(node: LayoutNode): string[] {
     .flatMap((index) => getTopEdgeLeafIds(node.children[index]));
 }
 
+/**
+ * The leaves whose top edges line up with `leafId`'s, itself included, left to
+ * right: the top edge of the largest subtree that has it on its own top edge.
+ */
+export function getRowLeafIds(node: LayoutNode, leafId: string): string[] {
+  const topEdge = getTopEdgeLeafIds(node);
+  if (topEdge.includes(leafId)) return topEdge;
+  return node.type === "leaf" ? [] : node.children.flatMap((child) => getRowLeafIds(child, leafId));
+}
+
 /** Plugin tabs placed anywhere in the tree, in tree order. */
 export function getPluginTabs(node: LayoutNode): PluginTabKind[] {
   return getLeaves(node).flatMap((leaf) => leaf.tabIds.filter(isPluginTabKind));

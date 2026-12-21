@@ -463,6 +463,8 @@ mod tests {
         assert!(!is_feature_key_allowed("layout_shortcuts"));
         assert!(is_workspace_key_allowed("layout_fullscreen_keep_on_switch"));
         assert!(!is_feature_key_allowed("layout_fullscreen_keep_on_switch"));
+        assert!(is_workspace_key_allowed("layout_root_pane_card"));
+        assert!(!is_feature_key_allowed("layout_root_pane_card"));
     }
 
     #[test]
