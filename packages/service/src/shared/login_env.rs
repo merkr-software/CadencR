@@ -225,17 +225,25 @@ fn login_env_capture_script() -> String {
 
 /// Cut everything the shell printed before the environment payload.
 ///
-/// The split runs on the *last* marker: a login shell may echo the command it
-/// runs (dash does when it starts interactive on a runner without a tty), and
-/// that echo carries the marker too. The payload always follows the marker the
-/// shell actually printed, which is the last one.
+/// The sentinel can appear more than once before the payload. A login shell
+/// may echo the command it runs (dash does when it starts interactive on a
+/// runner without a tty), and that echo carries the marker. Shells like dash
+/// also set `$_` to printf's last argument when `_` is already exported, so
+/// `env -0` can echo the marker again as a variable value. The real marker is
+/// the one directly followed by the first env record, so we match the first
+/// occurrence whose next byte can start an env name.
 fn strip_shell_startup_noise(mut raw: String) -> Result<String, String> {
-    // Match the first sentinel: shells like dash set `$_` to printf's last
-    // argument when `_` is already exported, so `env -0` can echo it again.
-    let index = raw
-        .rfind(LOGIN_ENV_SENTINEL)
-        .ok_or_else(|| "shell env sentinel missing".to_string())?;
-    Ok(raw.split_off(index + LOGIN_ENV_SENTINEL.len()))
+    let mut search_from = 0;
+    while let Some(found) = raw[search_from..].find(LOGIN_ENV_SENTINEL) {
+        let index = search_from + found;
+        let after = index + LOGIN_ENV_SENTINEL.len();
+        let next = raw[after..].chars().next();
+        if next.is_some_and(|c| c.is_ascii_alphabetic() || c == '_') {
+            return Ok(raw.split_off(after));
+        }
+        search_from = after;
+    }
+    Err("shell env sentinel missing".to_string())
 }
 
 /// Parse the NUL-terminated `KEY=VALUE` records produced by `env -0`.
@@ -374,8 +382,9 @@ mod tests {
     #[test]
     fn strips_shell_startup_noise_before_env_payload() {
         // Shells like dash leave `_=LOGIN_ENV_SENTINEL` in the `env -0` dump
-        // when `_` is exported; splitting on the first occurrence keeps every
-        // variable before `_`, and `is_blocked("_")` skips it on apply.
+        // when `_` is exported. The real marker is the one followed by an env
+        // name, so the `_` copy (followed by a NUL) is left inside the payload
+        // and `is_blocked("_")` skips it on apply.
         let raw = format!(
             "hello from rc\n{LOGIN_ENV_SENTINEL}PATH=/real/bin\0_={LOGIN_ENV_SENTINEL}\0NEXT=ok\0"
         );
