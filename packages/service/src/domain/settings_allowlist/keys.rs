@@ -206,6 +206,9 @@ pub const WORKSPACE_ALLOWED_KEYS: &[&str] = &[
     // switch to another conversation. "true" / "false"; unset means off: the
     // switch leaves fullscreen.
     "layout_fullscreen_keep_on_switch",
+    // Whether the root pane of a split is drawn as a card like the panes beside
+    // it. "true" / "false"; unset means off: it stays the page's ground.
+    "layout_root_pane_card",
     // Custom tabs shown in place of built-in feature-page tabs, as a JSON
     // object `{"git":"my-vcs"}` (docs/CUSTOM_TABS.md §10). Unset: every
     // built-in shows. See packages/desktop/src/lib/plugin-tabs/tab-replacements.ts.

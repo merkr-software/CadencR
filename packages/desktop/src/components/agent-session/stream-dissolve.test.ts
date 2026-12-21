@@ -8,7 +8,7 @@ import { STREAM_DISSOLVE_PROPS, STREAM_FADE_PX } from "./stream-fade";
  * Neither happy-dom nor jsdom paints, so this pins what makes the veil render
  * the same pixels as the mask: the same stops, complemented, over the same
  * strip, and only where the page under the strip is one opaque color: the root
- * pane of the CadencR pair.
+ * pane of the CadencR pair, when it is not drawn as a card.
  */
 function custom(name: string): string {
   const value = (STREAM_DISSOLVE_PROPS.style as Record<string, unknown>)[name];
@@ -43,16 +43,16 @@ describe("stream dissolve", () => {
     expect(custom("--stream-dissolve-height")).toBe(`${STREAM_FADE_PX}px`);
   });
 
-  it("masks by default and veils only the CadencR pair's root pane", () => {
+  it("masks by default and veils only the CadencR pair's ground root pane", () => {
     expect(STREAM_DISSOLVE_PROPS).toHaveProperty("data-stream-dissolve");
     const rules = readCssRules(new URL("./stream-dissolve.css", import.meta.url));
     expect(rules[0].selector).toBe("[data-stream-dissolve]");
     expect(rules[0].body).toContain(
       "mask-image: var(--stream-dissolve-mask), linear-gradient(#000, #000);",
     );
-    // A split pane is painted `--pane-bg`, not `--background`: it keeps the mask.
+    // A card, the root pane's included, is painted `--pane-bg`: it keeps the mask.
     const scope =
-      ':root:is(:not([data-theme]), [data-theme="cadencr-dark"], [data-theme="cadencr-light"]) [data-pane-root] [data-stream-dissolve]';
+      ':root:is(:not([data-theme]), [data-theme="cadencr-dark"], [data-theme="cadencr-light"]) [data-pane-frame="root"] [data-stream-dissolve]';
     const veiled = rules.slice(1);
     expect(veiled.map(({ selector }) => selector)).toEqual([
       scope,

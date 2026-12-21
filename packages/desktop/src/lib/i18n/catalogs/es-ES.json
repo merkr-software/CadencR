@@ -334,6 +334,10 @@
         "fullscreenKeep": {
           "label": "Mantener la pantalla completa entre conversaciones",
           "description": "La pantalla completa ({{shortcut}}) pliega la barra lateral y muestra solo la pestaña actual. Desactivado, abrir otra conversación sale de la pantalla completa."
+        },
+        "rootPaneCard": {
+          "label": "Mostrar el panel principal como una tarjeta en las vistas divididas",
+          "description": "Da al panel principal el mismo marco que a los paneles que tiene al lado. Desactivado, solo estos últimos llevan marco."
         }
       }
     },
@@ -5449,6 +5453,10 @@
             "fullscreen": {
               "label": "Mantener la pantalla completa entre conversaciones",
               "keywords": "pantalla completa, zen, enfoque, barra lateral, diseño"
+            },
+            "root-pane-card": {
+              "label": "Mostrar el panel principal como una tarjeta en las vistas divididas",
+              "keywords": "división, panel, tarjeta, marco, borde, diseño"
             }
           },
           "label": "Apariencia"

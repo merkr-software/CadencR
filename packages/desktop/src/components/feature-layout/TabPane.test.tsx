@@ -459,14 +459,22 @@ describe("TabPane", () => {
     });
   });
 
-  it("draws the root pane as a card once it shares the page", () => {
-    // Alone, the root pane is the page's ground: no frame gutter, no radius, no
-    // cast. Beside another pane it is one of the split's cards, so the main
-    // column and its neighbours share one frame (feature-panes.css).
-    const rootPane = (slot?: PaneSlot): { frame: Element | null; card: Element | null } => {
+  it("draws the root pane as a card only in a split, and only when asked to", () => {
+    // The root pane is the page's ground: no frame gutter, no radius, no cast.
+    // `rootPaneCard` makes it one of a split's cards, never a lone one.
+    const rootPane = (
+      rootPaneCard: boolean | undefined,
+      slot?: PaneSlot,
+    ): { frame: Element | null; card: Element | null } => {
       const view = render(
         <DndContext>
-          <TabPane featureId={FEATURE_ID} leaf={leaf} tabs={tabs} slot={slot} />
+          <TabPane
+            featureId={FEATURE_ID}
+            leaf={leaf}
+            tabs={tabs}
+            rootPaneCard={rootPaneCard}
+            slot={slot}
+          />
         </DndContext>,
       );
       const result = {
@@ -476,7 +484,7 @@ describe("TabPane", () => {
       view.unmount();
       return result;
     };
-    const beside = rootPane({
+    const slot: PaneSlot = {
       orientation: "horizontal",
       index: 0,
       pops: false,
@@ -484,12 +492,15 @@ describe("TabPane", () => {
       slidingPx: null,
       onFoldedSize: vi.fn(),
       gridTop: true,
-    });
-    const alone = rootPane();
+    };
 
-    expect(alone.frame?.getAttribute("data-pane-frame")).toBe("root");
-    expect(alone.frame).toHaveClass("pt-px");
-    expect(alone.card).not.toHaveClass("rounded-lg");
+    for (const ground of [rootPane(undefined, slot), rootPane(false, slot), rootPane(true)]) {
+      expect(ground.frame?.getAttribute("data-pane-frame")).toBe("root");
+      expect(ground.frame).toHaveClass("pt-px");
+      expect(ground.card).not.toHaveClass("rounded-lg");
+      expect(ground.card).not.toHaveClass("border");
+    }
+    const beside = rootPane(true, slot);
     expect(beside.frame?.getAttribute("data-pane-frame")).toBe("floating");
     expect(beside.frame).toHaveClass("p-1.5");
     expect(beside.card).toHaveClass("rounded-lg");

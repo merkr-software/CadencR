@@ -107,9 +107,10 @@ const TOP_FADE_VEIL = `linear-gradient(to bottom, ${TOP_FADE_STOPS.map(
  *
  * The mask has a cost: over the composited transcript scroller it makes
  * Chromium render the whole stream area into an offscreen surface, which the
- * GPU process keeps in several copies. In the CadencR pair, the root pane takes
- * the veil instead (stream-dissolve.css): its page is the opaque `--background`,
- * so the two paint the same pixels, and the veil needs no surface.
+ * GPU process keeps in several copies. In the CadencR pair, a root pane that
+ * draws no card takes the veil instead (stream-dissolve.css): its page is the
+ * opaque `--background`, so the two paint the same pixels, and the veil needs no
+ * surface.
  */
 export const STREAM_DISSOLVE_PROPS = {
   "data-stream-dissolve": "",

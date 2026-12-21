@@ -4,6 +4,7 @@ import { DndContext, DragOverlay } from "@dnd-kit/core";
 import { useFeatureLayoutHotkeys } from "@/hooks/useFeatureLayoutHotkeys";
 import { useFeatureLayoutHydration } from "@/hooks/useFeatureLayoutHydration";
 import { useFeatureLayoutPersistence } from "@/hooks/useFeatureLayoutPersistence";
+import { useRootPaneCard } from "@/hooks/useRootPaneCard";
 import { useAgentBrowserActivityListener } from "@/lib/auto-layout/agent-browser-activity";
 import { useAutoLayoutTarget } from "@/lib/auto-layout/useAutoLayoutTarget";
 import {
@@ -16,6 +17,7 @@ import {
 import { ROOT_LEAF_ID, flatLayoutState } from "@/stores/feature-layout-schema";
 import {
   getPluginTabs,
+  getRowLeafIds,
   getTopEdgeLeafIds,
   restrictLayoutToTabs,
 } from "@/stores/feature-layout-tree";
@@ -113,12 +115,16 @@ export function FeatureLayoutShell({
   // The agent alone on screen, its pop panes folded: it gets margins (see
   // `[data-agent-solo]` in feature-panes.css). Any open split keeps every pixel.
   const agentSolo = isAgentAlone(visibleLayout);
-  const topEdge = getTopEdgeLeafIds(splitRoot);
-  // The root pane sits in the page's top-left corner and, alone on the page,
-  // paints it itself, so the rail chassis need not clip the page to its rounded
-  // corner (see rail-page-corner.css). Beside another pane it is a card inset
-  // from the corner instead, and the shell's own background paints the arc.
-  const rootPaneInCorner = topEdge[0] === ROOT_LEAF_ID;
+  // The root pane sits in the page's top-left corner and paints it itself, so
+  // the rail chassis need not clip the page to its rounded corner (see
+  // rail-page-corner.css). Drawn as a card in a split, it is inset from the
+  // corner instead, and the shell's own background paints the arc.
+  const rootPaneInCorner = getTopEdgeLeafIds(splitRoot)[0] === ROOT_LEAF_ID;
+  const rootPaneCard = useRootPaneCard(viewSplits);
+  // A floating card sits in the row of a root pane that is not one: the root's
+  // tab strip lines up with the card's, under the card's top gutter
+  // (feature-panes.css).
+  const rootBesideCard = !rootPaneCard && getRowLeafIds(splitRoot, ROOT_LEAF_ID).length > 1;
 
   const [activeSource, setActiveSource] = useState<DragSource | null>(null);
   const dnd = useFeatureDnd({
@@ -148,6 +154,7 @@ export function FeatureLayoutShell({
         data-agent-solo={agentSolo || undefined}
         data-layout-fullscreen={fullscreen || undefined}
         data-root-pane-corner={rootPaneInCorner || undefined}
+        data-root-beside-card={rootBesideCard || undefined}
         className="relative h-full min-h-0 flex-1 overflow-hidden"
       >
         <SplitTreeRenderer
@@ -158,6 +165,7 @@ export function FeatureLayoutShell({
           onTerminalActivate={onTerminalActivate}
           onEditorActivate={onEditorActivate}
           splitsEnabled={viewSplits}
+          rootPaneCard={rootPaneCard}
           rootStripActions={
             splitsEnabled ? withFullscreenToggle(rootStripActions, fullscreen) : rootStripActions
           }

@@ -23,6 +23,8 @@ interface SplitTreeRendererProps extends FeatureTabActivationHandlers {
   path: SplitPath;
   tabs: FeatureTabs;
   splitsEnabled?: boolean;
+  /** Draw the root pane of a split as a card (see `PaneChrome`). */
+  rootPaneCard?: boolean;
   /** Trailing controls for the root pane's strip (see `FeatureLayoutShell`). */
   rootStripActions?: ReactNode;
   /** Where the root pane's tabs sit (see `PaneChrome`). */
@@ -56,6 +58,7 @@ export function SplitTreeRenderer(props: SplitTreeRendererProps): ReactNode {
       onTerminalActivate={props.onTerminalActivate}
       onEditorActivate={props.onEditorActivate}
       splitsEnabled={props.splitsEnabled ?? true}
+      rootPaneCard={props.rootPaneCard}
       rootStripActions={props.rootStripActions}
       tabPlacement={props.tabPlacement}
       slot={props.slot}

@@ -21,9 +21,8 @@
  * ------------------------------------------------------------------------- */
 
 /* A lone root pane: its strip meets the page hairline directly, without the
- * default 1px frame inset (`pt-px`). Beside another pane it is a floating card
- * like its neighbours, so this rule stops at the solo page. In a split the
- * gutters are layout, shared by every theme: feature-panes.css. */
+ * default 1px frame inset (`pt-px`). In a split the gutters are layout,
+ * shared by every theme: feature-panes.css. */
 :root:is(:not([data-theme]), [data-theme="cadencr-dark"], [data-theme="cadencr-light"])
   [data-pane-frame="root"] {
   padding-top: 0;
@@ -31,10 +30,10 @@
 
 /* ── Pane elevation ──────────────────────────────────────────────────────
  * Every pane of a split (terminal / git / editor / browser, and the root pane
- * once it shares the page) is a raised instrument card: card surface, quiet
- * hairline, machined top edge + soft drop. The focused pane's hairline picks up
- * a whisper of emerald so "where will my keystrokes go" is answerable at a
- * glance. */
+ * when the user draws it as a card) is a raised instrument card: card surface,
+ * quiet hairline, machined top edge + soft drop. The focused pane's hairline
+ * picks up a whisper of emerald so "where will my keystrokes go" is answerable
+ * at a glance. */
 :root:is(:not([data-theme]), [data-theme="cadencr-dark"], [data-theme="cadencr-light"])
   [data-pane-frame="floating"]
   > [data-pane-id] {

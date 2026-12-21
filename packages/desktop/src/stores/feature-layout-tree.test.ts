@@ -10,6 +10,7 @@ import {
 } from "./feature-layout-schema";
 import {
   getPluginTabs,
+  getRowLeafIds,
   getTopEdgeLeafIds,
   restrictLayoutToTabs,
   storedSplitPath,
@@ -102,7 +103,7 @@ describe("restrictLayoutToTabs", () => {
   });
 });
 
-describe("getTopEdgeLeafIds", () => {
+describe("grid edges and rows", () => {
   const leaf = (id: string): LayoutLeaf => ({
     type: "leaf",
     id,
@@ -132,5 +133,16 @@ describe("getTopEdgeLeafIds", () => {
       split("horizontal", leaf("b"), split("vertical", leaf("c"), leaf("d"))),
     );
     expect(getTopEdgeLeafIds(tree)).toEqual(["root", "b", "c"]);
+  });
+
+  it("finds the panes that line up with a pane, in any row of the grid", () => {
+    const beside = split("horizontal", leaf("root"), leaf("a"));
+    expect(getRowLeafIds(leaf("root"), "root")).toEqual(["root"]);
+    expect(getRowLeafIds(beside, "root")).toEqual(["root", "a"]);
+    expect(getRowLeafIds(split("vertical", leaf("b"), beside), "root")).toEqual(["root", "a"]);
+    // Under another pane of its column, it lines up with nothing beside it.
+    const under = split("vertical", leaf("b"), leaf("root"));
+    expect(getRowLeafIds(under, "root")).toEqual(["root"]);
+    expect(getRowLeafIds(split("horizontal", leaf("a"), under), "root")).toEqual(["root"]);
   });
 });

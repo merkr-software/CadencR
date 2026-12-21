@@ -325,6 +325,10 @@
         "fullscreenKeep": {
           "label": "Vollbild über Unterhaltungen hinweg beibehalten",
           "description": "Vollbild ({{shortcut}}) klappt die Seitenleiste ein und zeigt nur den aktuellen Tab. Wenn aus, beendet das Öffnen einer anderen Unterhaltung das Vollbild."
+        },
+        "rootPaneCard": {
+          "label": "Hauptbereich in geteilten Ansichten als Karte anzeigen",
+          "description": "Gibt dem Hauptbereich denselben Rahmen wie den Bereichen daneben. Wenn aus, sind nur diese eingerahmt."
         }
       }
     },
@@ -5343,6 +5347,10 @@
             "fullscreen": {
               "label": "Vollbild über Unterhaltungen hinweg beibehalten",
               "keywords": "vollbild, zen, fokus, seitenleiste, layout"
+            },
+            "root-pane-card": {
+              "label": "Hauptbereich in geteilten Ansichten als Karte anzeigen",
+              "keywords": "teilen, bereich, karte, rahmen, rand, layout"
             }
           },
           "label": "Darstellung"
