@@ -1,6 +1,6 @@
 [package]
 name = "cadencr-plugin-provider-antigravity"
-version = "0.1.3"
+version = "0.1.4"
 edition = "2021"
 license.workspace = true
 description = "Cadencr provider connector for the Google Antigravity CLI"

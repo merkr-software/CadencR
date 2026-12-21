@@ -210,28 +210,20 @@ unchanged. A provider without a `MEDIA` entry prepares the same bytes as before.
 
 #### Activating listing media
 
-No policy entry or `MEDIA` entry declares media yet. The released CLIs pinned for
-preparation predate listing media and reject `submission.media`, so a declaration
-fails preparation: `plan-publication` with the CLI in
-`tooling/marketplace-registry/ci/released-cli.env` for tracked payloads, and
-`validate-submission` with the author CLI in `scripts/official-plugin-author-cli.env`
-for native providers. To activate:
+The pinned CLIs (`0.15.11` in
+`tooling/marketplace-registry/ci/released-cli.env`,
+`scripts/cli-qualification.env`, and `scripts/official-plugin-author-cli.env`)
+support submission media. The 11 official themes, `typescript-language-server`,
+`cursor`, and `antigravity` declare reviewed `media` entries bound to the
+committed files under `plugins/media/`.
+`scripts/official-plugin-media.test.mjs` (policy entries) and
+`scripts/test_native_provider_release.py` (`MEDIA`) verify every declared digest
+and require media-capable CLI pins (`> 0.15.9`).
 
-1. Release a CLI built from a source whose shared registry validators accept
-   submission media, then qualify it.
-2. Pin it in `tooling/marketplace-registry/ci/released-cli.env` (production and
-   author preparation) and `scripts/cli-qualification.env` (qualification runs).
-   The registry must run a CLI with the same support before it accepts such a
-   submission. For tracked payloads the author CLI pin needs no change: media
-   assets upload as ordinary additional release assets. Native providers also
-   need it in `scripts/official-plugin-author-cli.env`, which changes the author
-   policy's pinned digests and qualification evidence under the same review.
-   `scripts/official-plugin-media.test.mjs` (policy entries) and
-   `scripts/test_native_provider_release.py` (`MEDIA`) refuse a checked-in
-   declaration while a pin they need is `0.15.9` or older.
-3. In a reviewed change, add `media` to the policy entries or `MEDIA` entries
-   that ship it, with the digests of the committed files, and release a new
-   version of each.
+To add or update listing media on a plugin later, commit the updated files under
+`plugins/media/<kind>-<id>/`, update its reviewed digests in
+`plugins/release-policy.json` (or `MEDIA` in
+`scripts/native_provider_release_prepare.py`), and release a new plugin version.
 
 ## Publication gate
 
