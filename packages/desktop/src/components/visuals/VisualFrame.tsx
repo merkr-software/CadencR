@@ -22,7 +22,7 @@ import {
 import type { VisualTheme } from "@/lib/visuals/live-theme";
 import { visualPalette } from "@/lib/visuals/theme-colors";
 import { loadVisualAssets } from "@/lib/visuals/visual-assets";
-import { referencedIcons, type VisualIconName } from "@/lib/visuals/visual-icons";
+import { referencedIcons } from "@/lib/visuals/visual-icons";
 import {
   assembleVisualDocument,
   requestedLibraries,
@@ -71,7 +71,7 @@ const READY_TIMEOUT_MS = 10_000;
 interface DocumentSource {
   html: string;
   libraries: readonly VisualLibrary[];
-  icons: readonly VisualIconName[];
+  icons: readonly string[];
   theme: VisualTheme;
   animations: boolean;
 }

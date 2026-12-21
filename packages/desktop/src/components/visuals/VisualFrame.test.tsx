@@ -287,7 +287,7 @@ describe("VisualFrame", () => {
         theme={THEME}
       />,
     );
-    expect(loadVisualAssets).toHaveBeenLastCalledWith([], ["bug", "check"]);
+    expect(loadVisualAssets).toHaveBeenLastCalledWith([], ["check", "bug"]);
   });
 
   it("surfaces script errors once each", () => {

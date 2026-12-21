@@ -11,7 +11,7 @@ import {
 const CHECK = [["path", { d: "M20 6 9 17l-5-5" }]] as const;
 
 describe("referencedIcons", () => {
-  it("finds icons named in each documented form, in list order", () => {
+  it("finds icons named in each documented form", () => {
     const html = `<i data-icon="git-branch"></i><i data-icon='tag'></i><i data-icon=bug></i>
       <script>cadencr.icon('database'); window.cadencr.icon( "rocket" );
       cadencr.diagram("#d", { nodes: [{ id: "a", icon: "server" }, { "icon": 'globe' }] });</script>`;
@@ -19,10 +19,10 @@ describe("referencedIcons", () => {
       "git-branch",
       "tag",
       "bug",
-      "server",
       "database",
-      "globe",
       "rocket",
+      "server",
+      "globe",
     ]);
   });
 
@@ -32,17 +32,17 @@ describe("referencedIcons", () => {
     expect(referencedIcons(html)).toEqual([]);
   });
 
-  it("matches names as written: whole, lowercase and listed", () => {
-    const html = `<i data-icon="git-branches"></i><i data-icon="unicorn"></i>
-      <i data-icon="Rocket"></i><i data-icon-drawn="check"></i>`;
-    expect(referencedIcons(html)).toEqual([]);
+  it("keeps names outside the list, and only what is written as a name", () => {
+    const html = `<i data-icon="layout"></i><i data-icon="unicorn"></i><i data-icon="Rocket"></i>
+      <i data-icon="\${item.icon}"></i><i data-icon=""></i><i data-icon-drawn="check"></i>`;
+    expect(referencedIcons(html)).toEqual(["layout", "unicorn"]);
   });
 });
 
 describe("pickIcons", () => {
   it("keeps only the named icons the table has", () => {
     const table: VisualIconTable = { check: CHECK, x: CHECK, database: CHECK };
-    expect(pickIcons(["check", "user"], table)).toEqual({ check: CHECK });
+    expect(pickIcons(["check", "user", "constructor"], table)).toEqual({ check: CHECK });
   });
 });
 
@@ -68,7 +68,7 @@ describe("visual icon table", () => {
   it("has the shapes of every listed icon", () => {
     expect(Object.keys(VISUAL_ICON_TABLE).sort()).toEqual([...VISUAL_ICON_NAMES].sort());
     for (const shapes of Object.values(VISUAL_ICON_TABLE)) {
-      expect(shapes.length).toBeGreaterThan(0);
+      expect(shapes?.length).toBeGreaterThan(0);
     }
   });
 });
