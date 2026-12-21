@@ -2,6 +2,7 @@
 description: Where provider-specific code goes (Claude, Codex, OpenCode, ACP)
 paths:
   - "packages/agent-api/src/**"
+  - "packages/claude-code/src/**"
   - "packages/codex/src/**"
   - "packages/service/src/**"
   - "packages/desktop/src/**"
@@ -14,10 +15,10 @@ Cadencr is provider-neutral. When a provider needs special handling, put it in t
 | --- | --- |
 | `packages/agent-api/` | Runtime contracts and shared defaults. It does not depend on the service, the database, HTTP errors or a provider SDK: the owning adapter translates SDK errors |
 | `packages/*-sdk-rs/` | Transport and protocol details only |
-| `packages/codex/` | Codex runtime behavior, on top of the agent API and its transport SDK |
-| `packages/service/src/domain/agents/<provider>/` (`claude_code/`, `opencode/`) | That provider's business logic |
-| `cadencr-host` (`packages/host/`, sources in `packages/service/src/`) | For Codex: profile storage, process ownership, MCP trust checks, extensions, updates and relocation |
-| `cadencr-service` | The façade, and the only production crate that links the host and Codex |
+| `packages/claude-code/`, `packages/codex/` | Each adapter implements runtime behavior using the agent API and its own transport SDK |
+| `packages/service/src/domain/agents/opencode/` | OpenCode runtime behavior |
+| `cadencr-host` (`packages/host/`, sources in `packages/service/src/`) | Host integration, profile storage, process ownership, MCP trust checks, extensions, updates and relocation. The host owns the registry and validates installed descriptors. |
+| `cadencr-service` | The only production crate that links the host and the standalone adapters |
 | `packages/service/src/domain/agents/providers/` | The shared registry and provider-neutral resolution |
 | Other service runtime, workflow and API code | Uses the unified adapter interface and provider-neutral types |
 | Desktop components, hooks and stores | Use provider-neutral catalog/config data, with no hardcoded provider branches |

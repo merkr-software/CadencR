@@ -179,9 +179,11 @@ test("Rust fmt runs before slow web checks; clippy and tests run last", () => {
   assert.equal(result.at(-1), RUST[2]);
 });
 
-test("agent contracts, Codex and provider SDKs trigger boundaries and Rust checks", () => {
+test("agent contracts, adapters and provider SDKs trigger boundaries and Rust checks", () => {
   for (const path of [
     "packages/agent-api/src/lib.rs",
+    "packages/claude-code/src/session.rs",
+    "packages/claude-code/Cargo.toml",
     "packages/codex/src/event_loop.rs",
     "packages/codex/Cargo.toml",
     "packages/host/Cargo.toml",

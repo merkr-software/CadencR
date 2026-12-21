@@ -4,7 +4,7 @@ These fixtures freeze the service-to-desktop catalog projection that the first
 installed-provider UI slice will extend. They deliberately cover the two rich
 reference providers first:
 
-- `claude_code_catalog.json` pins Claude Code's synchronous fallback identity,
+- [`claude_code_catalog.json`](../../../../../claude-code/tests/fixtures/provider_parity/v1/claude_code_catalog.json) pins Claude Code's synchronous fallback identity,
   model aliases, ordering, and default;
 - [`codex_catalog.json`](../../../../../codex/tests/fixtures/provider_parity/v1/codex_catalog.json) pins Codex identity, model capability projection, effort
   ordering/deduplication, fast-tier detection, access modes, and default selection.

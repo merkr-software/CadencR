@@ -38,8 +38,8 @@ const STOP_GRACE: Duration = Duration::from_secs(2);
 type NotedGroups = HashMap<u32, String>;
 
 #[derive(Clone)]
-pub(super) struct CliProcesses {
-    cli: Option<u32>,
+pub struct CliProcesses {
+    cli: u32,
     notes: Arc<Notes>,
 }
 
@@ -54,10 +54,7 @@ struct Notes {
 
 impl CliProcesses {
     /// Follow the CLI `pid`: once `exited` resolves, stop what it left.
-    pub(super) fn watch(
-        pid: Option<u32>,
-        exited: impl Future<Output = ()> + Send + 'static,
-    ) -> Self {
+    pub fn watch(pid: u32, exited: impl Future<Output = ()> + Send + 'static) -> Self {
         let processes = Self {
             cli: pid,
             notes: Arc::default(),
@@ -71,20 +68,11 @@ impl CliProcesses {
         processes
     }
 
-    pub(super) fn untracked() -> Self {
-        Self {
-            cli: None,
-            notes: Arc::default(),
-        }
-    }
-
     /// The CLI reported a command or its background tasks: note, in
     /// the background, the groups its children lead now, which would outlive
     /// its death.
-    pub(super) fn note_commands(&self) {
-        let Some(cli) = self.cli else {
-            return;
-        };
+    pub fn note_commands(&self) {
+        let cli = self.cli;
         if self.notes.exited.load(Ordering::SeqCst)
             || self.notes.scan_queued.swap(true, Ordering::SeqCst)
         {
@@ -108,9 +96,7 @@ impl CliProcesses {
     }
 
     async fn stop_leftovers(&self) {
-        let Some(cli) = self.cli else {
-            return;
-        };
+        let cli = self.cli;
         let noted = std::mem::take(&mut *self.notes.groups.lock().await);
         let noted =
             futures::future::join_all(noted.into_iter().map(|(pgid, identity)| async move {
@@ -310,7 +296,7 @@ mod tests {
     #[tokio::test]
     async fn a_gone_cli_takes_no_more_notes() {
         let processes = CliProcesses {
-            cli: Some(std::process::id()),
+            cli: std::process::id(),
             notes: Arc::default(),
         };
         processes.notes.exited.store(true, Ordering::SeqCst);
@@ -338,7 +324,7 @@ mod tests {
         let mcp = u32::try_from(mcp).unwrap();
 
         let (exited_tx, exited_rx) = tokio::sync::oneshot::channel::<()>();
-        let processes = CliProcesses::watch(Some(cli_pid), async move {
+        let processes = CliProcesses::watch(cli_pid, async move {
             let _ = exited_rx.await;
         });
         processes.notes.groups.lock().await.extend([

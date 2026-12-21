@@ -20,7 +20,6 @@ cadencr-registry-publisher = { path = "../registry-publisher" }
 # The stdio protocol's reference types and limits (transport only).
 cadencr-tab-backend = { path = "../tab-backend-sdk-rs" }
 cadencr-turn-api = { path = "../turn-api" }
-claude-agent-sdk-rs = { path = "../claude-agent-sdk-rs" }
 cli-discovery = { path = "../cli-discovery" }
 linkme.workspace = true
 opencode-sdk-rs = { path = "../opencode-sdk-rs" }
@@ -126,6 +125,8 @@ workspace = true
 
 [dev-dependencies]
 # Unit tests link the same assembly as the service.
+cadencr-claude-code = { path = "../claude-code", features = ["test-support"] }
+claude-agent-sdk-rs = { path = "../claude-agent-sdk-rs" }
 cadencr-codex = { path = "../codex" }
 cadencr-turn-engine = { path = "../turn-engine" }
 cadencr-agent-api = { path = "../agent-api", features = ["test-support"] }

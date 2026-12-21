@@ -39,10 +39,9 @@ const MODEL_FAMILY_LABELS: Record<string, string> = {
 };
 
 /**
- * Mirror of the backend `resolve_model_alias` (Rust:
- * packages/service/src/domain/agents/claude_code/model_alias.rs). Maps a coarse
- * Claude family alias (`sonnet`/`opus`/`haiku`, optionally with a `[1m]` suffix)
- * to the concrete catalog id the active Claude backend advertises. It is a
+ * Mirrors `resolve_model_alias` in `packages/claude-code/src/model_alias.rs`.
+ * Maps a Claude family alias (`sonnet`/`opus`/`haiku`, optionally with a
+ * `[1m]` suffix) to the concrete id the active backend advertises. It is a
  * no-op when the id is already a catalog entry, so the persisted value remains
  * portable while the UI can highlight the active catalog row.
  */

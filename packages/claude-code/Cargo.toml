@@ -1,0 +1,31 @@
+[package]
+name = "cadencr-claude-code"
+version = "0.17.3"
+edition = "2021"
+license.workspace = true
+publish = false
+
+[dependencies]
+async-trait = "0.1"
+bon.workspace = true
+cadencr-agent-api = { path = "../agent-api" }
+chrono = { version = "0.4", default-features = false, features = ["std"] }
+claude-agent-sdk-rs = { path = "../claude-agent-sdk-rs" }
+cli-discovery = { path = "../cli-discovery" }
+dirs = "6"
+serde_json = "1"
+tokio = { version = "1", features = ["fs", "macros", "rt", "sync", "time"] }
+tracing = "0.1"
+uuid = { version = "1", features = ["v4"] }
+
+[features]
+# Fixtures for the host's runtime and session tests.
+test-support = []
+
+[dev-dependencies]
+futures = "0.3"
+tempfile = "3"
+tracing-subscriber = "0.3"
+
+[lints]
+workspace = true

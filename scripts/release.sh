@@ -35,6 +35,7 @@ packages/cli-discovery/Cargo.toml
 packages/codex-app-server-sdk-rs/Cargo.toml
 packages/opencode-sdk-rs/Cargo.toml
 packages/agent-api/Cargo.toml
+packages/claude-code/Cargo.toml
 packages/codex/Cargo.toml
 packages/host/Cargo.toml
 packages/turn-api/Cargo.toml

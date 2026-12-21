@@ -11,13 +11,24 @@ mod assembly;
 
 pub use cadencr_host::*;
 
-// The concrete adapter remains available at its original service path. Its
+// The concrete adapters remain available at their original service paths. Their
 // host integrations and every other domain are re-exports of the same host.
 pub mod domain {
     pub use cadencr_host::domain::*;
 
     pub mod agents {
         pub use cadencr_host::domain::agents::*;
+
+        pub mod providers {
+            pub use crate::assembly::claude_metadata;
+            pub use cadencr_host::domain::agents::providers::*;
+        }
+
+        pub mod claude_code {
+            mod adapter;
+            pub use adapter::{ClaudeCodeAdapter, CLAUDE_CODE_ADAPTER};
+            pub use cadencr_host::domain::agents::claude_code::*;
+        }
 
         pub mod codex {
             mod adapter;
@@ -31,6 +42,21 @@ pub mod domain {
 #[cfg(test)]
 mod tests {
     use super::domain::agents::{codex, providers::provider_registry, runtime_adapter};
+
+    #[test]
+    fn claude_is_the_public_static_before_settings() {
+        use super::domain::agents::{claude_code, providers::claude_metadata};
+        let metadata = claude_metadata();
+        assert_eq!(
+            metadata.discovery().unwrap().setting_key(),
+            "claude_cli_path"
+        );
+        assert_eq!(claude_code::PROVIDER_ID, cadencr_claude_code::PROVIDER_ID);
+        let adapter = runtime_adapter(claude_code::PROVIDER_ID).unwrap();
+        let shared: &cadencr_claude_code::ClaudeCodeAdapter = &claude_code::CLAUDE_CODE_ADAPTER;
+        assert!(std::ptr::addr_eq(adapter.as_adapter(), shared));
+        assert_eq!(adapter.default_profile_id(), Some("default"));
+    }
 
     #[test]
     fn library_and_host_resolve_the_same_codex_before_settings() {

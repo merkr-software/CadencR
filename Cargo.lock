@@ -814,6 +814,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "cadencr-claude-code"
+version = "0.17.3"
+dependencies = [
+ "async-trait",
+ "bon",
+ "cadencr-agent-api",
+ "chrono",
+ "claude-agent-sdk-rs",
+ "cli-discovery",
+ "dirs",
+ "futures",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "tracing",
+ "tracing-subscriber",
+ "uuid",
+]
+
+[[package]]
 name = "cadencr-cli"
 version = "0.15.11"
 dependencies = [
@@ -870,6 +890,7 @@ dependencies = [
  "bzip2",
  "cadencr-agent-api",
  "cadencr-app-paths",
+ "cadencr-claude-code",
  "cadencr-codex",
  "cadencr-plugin-core",
  "cadencr-registry-core",
@@ -1055,6 +1076,7 @@ dependencies = [
  "anyhow",
  "axum",
  "bon",
+ "cadencr-claude-code",
  "cadencr-codex",
  "cadencr-host",
  "cadencr-registry-core",

@@ -2,12 +2,20 @@
 //! including library consumers, uses the same injected factories.
 
 use crate::domain::agents::providers::{
-    claude_metadata, codex_metadata, opencode_metadata, BuiltinProvider, ProviderAdapterHandle,
-    BUILTIN_TABLES,
+    claude_metadata_with_discovery, codex_metadata, opencode_metadata, BuiltinProvider,
+    ProviderAdapterHandle, ProviderRegistrationMetadata, BUILTIN_TABLES,
 };
 
 #[linkme::distributed_slice(cadencr_turn_api::ENGINES)]
 static TURN_ENGINE: &'static dyn cadencr_turn_api::TurnEngine = &cadencr_turn_engine::Engine;
+
+/// Keep the service's metadata factory callable before registry initialization.
+pub fn claude_metadata() -> ProviderRegistrationMetadata {
+    claude_metadata_with_discovery(
+        cadencr_claude_code::claude_discovery_spec(),
+        cadencr_claude_code::set_binary_override,
+    )
+}
 
 /// The picker and catalog use this order. The first entry is the default.
 #[linkme::distributed_slice(BUILTIN_TABLES)]
@@ -15,7 +23,7 @@ static BUILTIN_PROVIDERS: &'static [BuiltinProvider] = &[
     // Claude Code caches its model catalog and slash commands *inside* the
     // adapter value, so every caller must see the same instance.
     BuiltinProvider {
-        id: crate::domain::agents::claude_code::PROVIDER_ID,
+        id: cadencr_claude_code::PROVIDER_ID,
         adapter: || {
             ProviderAdapterHandle::borrowed(
                 &crate::domain::agents::claude_code::CLAUDE_CODE_ADAPTER,

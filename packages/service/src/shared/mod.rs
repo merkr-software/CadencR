@@ -14,7 +14,7 @@ pub mod document_file;
 pub mod env_file;
 pub mod file_digest;
 pub mod file_watch;
-pub mod frontmatter;
+pub use cadencr_agent_api::frontmatter;
 pub mod fs_durability;
 pub mod git_cli;
 pub mod git_context;

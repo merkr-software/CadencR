@@ -16,18 +16,14 @@ mod metadata;
 pub(crate) use assembly::builtin_provider_identifiers;
 pub use assembly::{provider_registry, BUILTIN_TABLES};
 pub(crate) use builtin_metadata::CODEX_PROVIDER_ID;
-pub use builtin_metadata::{claude_metadata, codex_metadata, opencode_metadata};
+pub use builtin_metadata::{claude_metadata_with_discovery, codex_metadata, opencode_metadata};
 pub use metadata::{ProviderDiscoveryMetadata, ProviderRegistrationMetadata};
 
 /// A cloneable, `'static` handle to a registered adapter.
 ///
-/// `Borrowed` exists for exactly one reason: `spawn_startup_warmup(&self)` can't
-/// move `self` into a `'static` task, so Claude Code's warmup
-/// (`claude_code/adapter_impl.rs`) populates the `CLAUDE_CODE_ADAPTER` static
-/// directly. Its probe caches live inline in the adapter value, so a
-/// registry-owned copy would read a different cache than the warmup fills.
-/// `Owned` covers stateless built-ins and installed adapters. Collapsing
-/// to a single `Arc` becomes possible once warmup takes `self: Arc<Self>`.
+/// `Borrowed` keeps the public Claude Code adapter and the registry on one
+/// instance, including its startup probes, learned windows and live catalogs.
+/// `Owned` covers stateless built-ins and installed adapters.
 ///
 /// Both variants own their target for `'static`, so a handle can be stored on a
 /// spawned task exactly like the old `&'static` reference could.
@@ -382,11 +378,6 @@ mod tests {
         }
     }
 
-    /// Claude Code's warmup writes the `CLAUDE_CODE_ADAPTER` static directly
-    /// (`spawn_startup_warmup(&self)` can't move `self` into a `'static` task),
-    /// so the registry must hand out that same static rather than a copy —
-    /// otherwise lookups read a cache the warmup never fills. Making Claude
-    /// Code registry-owned requires changing warmup in the same edit.
     #[test]
     fn claude_code_resolves_to_the_static_its_warmup_fills() {
         let claude = provider_registry().adapter("claude_code").expect("claude");

@@ -79,7 +79,7 @@ and `BranchForked`; the originating client navigates to the new feature.
 | Rewind sequencing | `session_branch/{rewind,rewind_state}.rs` |
 | Fork and persistence | `session_branch/{fork,fork_db}.rs` |
 | Code snapshots | `packages/service/src/domain/checkpoints/` |
-| Native context cuts | `packages/codex/src/branching.rs`, `packages/service/src/domain/agents/{claude_code,opencode}/branching.rs` |
+| Native context cuts | `packages/codex/src/branching.rs`, `packages/claude-code/src/branching.rs`, `packages/service/src/domain/agents/opencode/branching.rs` |
 
 Tests include native cut/ordinal handling, rejection of Codex multi-prompt cuts,
 fork prefix/worktree preservation, and checkpoint/rewind persistence. The current
