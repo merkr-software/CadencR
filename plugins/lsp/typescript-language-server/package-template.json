@@ -15,28 +15,31 @@
       "distribution": {
         "binary": {
           "darwin-aarch64": {
-            "archive": "https://github.com/merkr-software/CadencR/releases/download/lsp-typescript-language-server-v0.1.0/lsp-typescript-language-server-0.1.0-darwin-aarch64.tar.gz",
+            "archive": "https://github.com/merkr-software/CadencR/releases/download/lsp-typescript-language-server-v0.1.1/lsp-typescript-language-server-0.1.1-darwin-aarch64.tar.gz",
             "entry": "lib/cli.mjs",
             "entry_sha256": "86ef128358dcd71d0c684d786d7751ee09fbbbbb2a521482b160007b8228be2e",
             "entry_size": 890213,
+            "node_min_version": "20.0.0",
             "runtime": "node",
             "sha256": "295472a5ede14af100e3a0fb0eb121d71d2818ee05399ffb3dac3290b0ec7286",
             "size": 5014231
           },
           "darwin-x86_64": {
-            "archive": "https://github.com/merkr-software/CadencR/releases/download/lsp-typescript-language-server-v0.1.0/lsp-typescript-language-server-0.1.0-darwin-x86_64.tar.gz",
+            "archive": "https://github.com/merkr-software/CadencR/releases/download/lsp-typescript-language-server-v0.1.1/lsp-typescript-language-server-0.1.1-darwin-x86_64.tar.gz",
             "entry": "lib/cli.mjs",
             "entry_sha256": "86ef128358dcd71d0c684d786d7751ee09fbbbbb2a521482b160007b8228be2e",
             "entry_size": 890213,
+            "node_min_version": "20.0.0",
             "runtime": "node",
             "sha256": "295472a5ede14af100e3a0fb0eb121d71d2818ee05399ffb3dac3290b0ec7286",
             "size": 5014231
           },
           "linux-x86_64": {
-            "archive": "https://github.com/merkr-software/CadencR/releases/download/lsp-typescript-language-server-v0.1.0/lsp-typescript-language-server-0.1.0-linux-x86_64.tar.gz",
+            "archive": "https://github.com/merkr-software/CadencR/releases/download/lsp-typescript-language-server-v0.1.1/lsp-typescript-language-server-0.1.1-linux-x86_64.tar.gz",
             "entry": "lib/cli.mjs",
             "entry_sha256": "86ef128358dcd71d0c684d786d7751ee09fbbbbb2a521482b160007b8228be2e",
             "entry_size": 890213,
+            "node_min_version": "20.0.0",
             "runtime": "node",
             "sha256": "295472a5ede14af100e3a0fb0eb121d71d2818ee05399ffb3dac3290b0ec7286",
             "size": 5014231
@@ -92,7 +95,7 @@
         "package.json",
         ".git"
       ],
-      "version": "0.1.0"
+      "version": "0.1.1"
     }
   }
 }

@@ -69,6 +69,11 @@ export function PaneChrome(props: PaneChromeProps): ReactNode {
     onCloseTab,
   } = props;
   const popCollapsed = slot?.popCollapsed ?? false;
+  // A pane in a split is a floating card. The root pane draws the page's ground
+  // only when it stands alone: beside another pane it becomes one of the cards,
+  // so the main column and its neighbours share a frame, a radius and a cast
+  // (see feature-panes.css). `slot` is set for exactly the panes of a split.
+  const floating = !isRoot || slot !== undefined;
   const bottomBar = isRoot && tabPlacement === "bottom";
   const frameRef = useReportFoldedSize(slot);
   const autoRevealed = useAutoLayoutStore((s) =>
@@ -79,11 +84,11 @@ export function PaneChrome(props: PaneChromeProps): ReactNode {
       ref={frameRef}
       // The split's gutters key on these: a floating card stands as far from
       // the page's top edge as from its other edges (feature-panes.css).
-      data-pane-frame={isRoot ? "root" : "floating"}
+      data-pane-frame={floating ? "floating" : "root"}
       data-grid-top={slot?.gridTop || undefined}
       className={cn(
         popCollapsed && slot ? foldedFrameClass(slot) : "h-full w-full",
-        isRoot ? "pt-px" : "p-1.5",
+        floating ? "p-1.5" : "pt-px",
       )}
       style={slidingFrameStyle(slot)}
     >
@@ -101,7 +106,7 @@ export function PaneChrome(props: PaneChromeProps): ReactNode {
         }}
         className={cn(
           "relative flex h-full w-full flex-col bg-background outline-none",
-          !isRoot && "overflow-hidden rounded-lg border border-border shadow-md",
+          floating && "overflow-hidden rounded-lg border border-border shadow-md",
         )}
         {...paneFocusHandlers(popCollapsed, onFocusPane)}
       >

@@ -412,7 +412,7 @@ one-dark      → One Dark
 **Terminal chrome.** The Terminal pair shares the CadencR Dark and Light palettes in `theme-cadencr.css`, including editor, syntax and diff colors. Both use CadencR Dark for the live terminal. The independent settings below are available to any theme through `theme-terminal.css`. Every color is optional and falls back to a semantic palette token.
 
 - `chrome.chassis: "terminal"` uses the selected `--font-mono` for the whole UI except the brand wordmark. Section labels use brackets and `--section-ink`. The composer takes `--prompt-surface`, `--prompt-border` on focus and `--prompt-marker` for the native block caret. The `$` button appears only in shell command mode and exits that mode without changing the command text. Delivered prompts use `--message-stripe` along the leading edge.
-- `chrome.tabs: "block"` uses `--tab-track-bg` and `--pane-border`. A root strip lowered beside a card on the top edge keeps its track on the tab row, so the page shows above its tabs, like the gutter above the card. The focused pane uses `--tab-block-bg` and `--tab-block-fg` for the selected tab. Other panes keep a neutral selection. Segmented tabs keep their own `--tab-active-bg`, so changing tab styles in a duplicate preserves contrast.
+- `chrome.tabs: "block"` uses `--tab-track-bg` and `--pane-border`. In a split the strip lives inside its card, so the track runs edge to edge and the page shows above the card rather than between its tabs. The focused pane uses `--tab-block-bg` and `--tab-block-fg` for the selected tab. Other panes keep a neutral selection. Segmented tabs keep their own `--tab-active-bg`, so changing tab styles in a duplicate preserves contrast.
 
 Floating overlays above an opaque texture base share backdrop blur, including
 user and managed themes. Dialogs also blur the interface behind their scrim and
@@ -827,7 +827,7 @@ The dot's color is the meaning. Do not introduce a fourth color without register
 9. **The `--code-bg` / `--code-fg` surface stays dark even in Aurora.** Markdown code blocks and editor-adjacent code surfaces are intentionally Dracula-like in the light theme — a white code block looks washed-out and breaks the dev-tool convention. The bash tool-call block is the one carve-out: it follows the theme via `--block-bash-*` (see "Bash variant").
 10. **Live terminal (xterm/PTY) never inverts.** Always uses `--code-bg` and stays dark regardless of theme. Future theme JSONs MUST keep `terminal.bg` dark.
 11. **No new screen-level routes without a `data-screen-label`.** Every full-pane screen must set `data-screen-label="NN Title"` (1-indexed) on the `.cds-app` so review comments can pin to it.
-12. **No prompt bar outside the root pane.** It lives once, in the non-floating root pane. Floating panes never own input.
+12. **No prompt bar outside the root pane.** It lives once, in the root pane. A root pane that shares the page with a split sibling draws the same card as its neighbours and still owns the composer; no other floating pane owns input.
 13. **No untranslated tweak.** Every value in `TWEAK_DEFAULTS` must round-trip through the Tweaks panel — i.e. there is a `Tweak*` control bound to it. No "secret" tweaks.
 
 ## Self-audit (sample screens)

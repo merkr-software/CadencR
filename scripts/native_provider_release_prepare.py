@@ -72,6 +72,10 @@ RELEASE_NOTES = {
         "starting a session, and check for updates only on request. Show the actual MCP tool name and "
         "arguments when Cursor supplies them late, including calls approved in Full Access."
     ),
+    ("cursor", "0.1.5"): (
+        "Publish verified marketplace listing media (official Cursor icon and screenshots) "
+        "for the marketplace-v2-media catalog channel."
+    ),
     ("antigravity", "0.1.1"): (
         "Allow empty Antigravity plugins directories, disabled plugin entries, and local file:// folder project resources "
         "during MCP inventory verification so Auto-mode one-time approval for attached CadencR MCP tools succeeds cleanly. "
@@ -88,11 +92,65 @@ RELEASE_NOTES = {
         "or starting a session, and check for updates only on request. Show the underlying MCP tool and "
         "arguments in calls and approval requests when agy wraps them in call_mcp_tool."
     ),
+    ("antigravity", "0.1.4"): (
+        "Publish verified marketplace listing media (official Google Antigravity icon and screenshots) "
+        "for the marketplace-v2-media catalog channel."
+    ),
 }
 
 # Reviewed listing media per provider, in the `release-policy.json` `media` shape.
-# Off until media-capable CLIs are pinned: see plugins/RELEASING.md#activating-listing-media.
-MEDIA = {}
+MEDIA = {
+    "cursor": {
+        "manifest": "plugins/media/provider-cursor/media.json",
+        "files": {
+            "gallery-1.webp": {
+                "sha256": "886feff36a46ea5ea25540abfd1100d2dd217f8b3313717020839771ccc4688f",
+                "mode": "100644",
+            },
+            "gallery-2.webp": {
+                "sha256": "592200d674ee756aedee3180f098f51ec8bdca0e665bd54a9a814ec35747262a",
+                "mode": "100644",
+            },
+            "gallery-3.webp": {
+                "sha256": "c3486f62f0a622c84e27461ea2cd2c6984c61bbed9291e0829fefc3d43b634ab",
+                "mode": "100644",
+            },
+            "icon.png": {
+                "sha256": "587bf6065a1d0b3ae91457d90655cb34e832b1ba793caebd1b012723a2c500b9",
+                "mode": "100644",
+            },
+            "media.json": {
+                "sha256": "22dc6f20272c04c551e4c14d58aaa0143817a941e747a52ec44e4a5bd3dbb387",
+                "mode": "100644",
+            },
+        },
+    },
+    "antigravity": {
+        "manifest": "plugins/media/provider-antigravity/media.json",
+        "files": {
+            "gallery-1.webp": {
+                "sha256": "f6f0c910cb00a7f23380050577d19fe2590ad496abc57f3f544ba9fac2ed63b2",
+                "mode": "100644",
+            },
+            "gallery-2.webp": {
+                "sha256": "7e27cf4a82d586de09e88cbfe9b757ef8133d442ce1c14e98941261a2024e5c6",
+                "mode": "100644",
+            },
+            "gallery-3.webp": {
+                "sha256": "f09670e1ff7b8d8ee0a5579d88160e5a0245748bde98f443647b8678bd3d22a6",
+                "mode": "100644",
+            },
+            "icon.png": {
+                "sha256": "2ad2587795489383794e7d1b2a3014b994a9432c996302668065e2b58394cdb5",
+                "mode": "100644",
+            },
+            "media.json": {
+                "sha256": "bf716c9e94a5ab7ab8540674cf6de009c82ff3685e905cf3a298beec099a8f04",
+                "mode": "100644",
+            },
+        },
+    },
+}
 
 
 def require(condition, message):

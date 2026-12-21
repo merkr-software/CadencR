@@ -5,7 +5,7 @@
       "id": "fjord",
       "name": "Fjord",
       "description": "Cool paper with deep-blue actions and dark editor/terminal surfaces",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "repository": "https://github.com/merkr-software/CadencR",
       "license": "Apache-2.0",
       "document_version": 1,
