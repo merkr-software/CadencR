@@ -3,12 +3,12 @@ use super::mcp_servers::mcp_servers_message_if_init;
 use super::stream_reader_resume::runtime_resume_support;
 use super::stream_reader_task::{StreamReaderState, StreamReaderTask};
 use super::stream_reader_task_event_phases::EventObservation;
-use super::stream_reader_turn_state::{Activity, TurnEnd, TurnResult};
 use crate::domain::agents::adapter::{AgentRuntimeAdapter, RuntimeEvent};
 use crate::domain::mcp::control::reply_wait::TurnReplies;
 use crate::domain::runtime_stream::{capture_runtime_session_id, persist_usage};
 use crate::domain::ws_session::persistence::{TranscriptPersistenceError, WsSessionPersistence};
 use axum::extract::ws::Message;
+use cadencr_turn_api::{Activity, TurnEnd, TurnResult};
 use tracing::{error, info};
 
 impl StreamReaderTask {
@@ -310,7 +310,19 @@ mod tests {
         AgentRuntimeSession, BackgroundAgentSignal, RuntimeError, RuntimeEventKind,
         RuntimeEventMetadata, RuntimeSpawnConfig, RuntimeStreamEvent,
     };
+    use crate::domain::ws_session::protocol::WsEnvelope;
     use serde_json::json;
+    use tokio::sync::mpsc::{self, UnboundedReceiver};
+
+    fn listen(task: &mut StreamReaderTask) -> UnboundedReceiver<Message> {
+        let (sender, inbox) = mpsc::unbounded_channel();
+        task.sender = sender.into();
+        inbox
+    }
+
+    fn next_envelope(inbox: &mut UnboundedReceiver<Message>) -> WsEnvelope {
+        serde_json::from_str(inbox.try_recv().unwrap().to_text().unwrap()).unwrap()
+    }
 
     fn persistence_for(task: &StreamReaderTask) -> WsSessionPersistence {
         WsSessionPersistence::with_session_id(
@@ -347,7 +359,11 @@ mod tests {
         turns.begin_turn(id, &task.sdk_sessions).await;
         task.handle_runtime_event(&mut state, None, &mut persistence, start())
             .await;
-        state.live_background_agents.insert("old".into());
+        state
+            .turn_state
+            .track_background_agent(&BackgroundAgentSignal::Started {
+                agent_id: "old".into(),
+            });
         runtime_hold_registry::stop_by_user(key, &runtime);
         assert!(!state.runtime_hold.owes_resume());
         assert_eq!(turns.request_interruption(id, &runtime).await, Some(1));
@@ -358,7 +374,7 @@ mod tests {
             }));
         task.handle_runtime_event(&mut state, None, &mut persistence, late)
             .await;
-        assert!(state.live_background_agents.is_empty());
+        assert!(!state.turn_state.has_background_agents());
         assert!(state.turn_state.has_completed_turn());
         task.handle_runtime_event(&mut state, None, &mut persistence, start())
             .await;
@@ -366,10 +382,66 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn stale_detached_result_cannot_consume_the_stop_or_receipt_before_eof() {
+        let (mut task, runtime, _) = super::super::stream_reader_idle::tests::idle_task().await;
+        let mut inbox = listen(&mut task);
+        let mut state = reader_state();
+        let mut persistence = persistence_for(&task);
+        let turns = &task.app_state.active_turns;
+        let id = task.db_session_id;
+        turns.begin_turn(id, &task.sdk_sessions).await;
+        task.record_running().await;
+        let uuid = uuid::Uuid::new_v4();
+        persistence
+            .persist_user_message_with_delivery(
+                "Stop during start",
+                uuid,
+                Some("pending_agent"),
+                None,
+            )
+            .await
+            .unwrap();
+        task.handle_runtime_event(
+            &mut state,
+            None,
+            &mut persistence,
+            RuntimeEvent::prompt_received_event(uuid.to_string()),
+        )
+        .await;
+        let receipt = next_envelope(&mut inbox);
+        assert_eq!(receipt.action, "prompt_received");
+        assert_eq!(receipt.payload["message_uuid"], uuid.to_string());
+        assert_eq!(receipt.payload["delivery_state"], "received_agent");
+        assert!(inbox.try_recv().is_err());
+        assert_eq!(turns.request_interruption(id, &runtime).await, Some(1));
+        task.handle_runtime_event(
+            &mut state,
+            None,
+            &mut persistence,
+            RuntimeEvent::new(
+                RuntimeEventMetadata::default(),
+                RuntimeEventKind::DetachedReplyEnded,
+            ),
+        )
+        .await;
+        assert!(turns.is_running_generation(id, 1).await);
+        assert!(inbox.try_recv().is_err());
+        task.handle_reader_closed(&mut state).await;
+        assert!(!turns.is_running_generation(id, 1).await);
+        let ended = next_envelope(&mut inbox);
+        assert_eq!(ended.action, "ended");
+        assert_eq!(ended.payload["reason"], "turn_interrupted");
+        assert_eq!(
+            ended.payload["received_prompt_message_uuids"],
+            json!([uuid.to_string()])
+        );
+        assert!(inbox.try_recv().is_err());
+    }
+
+    #[tokio::test]
     async fn consecutive_stops_only_end_the_current_prompt_on_its_own_result() {
         let (mut task, runtime, _) = super::super::stream_reader_idle::tests::idle_task().await;
-        let (sender, mut inbox) = tokio::sync::mpsc::unbounded_channel();
-        task.sender = sender.into();
+        let mut inbox = listen(&mut task);
         let id = task.db_session_id;
         let turns = &task.app_state.active_turns;
         let mut state = reader_state();
@@ -395,8 +467,7 @@ mod tests {
         task.handle_runtime_event(&mut state, None, &mut persistence, result())
             .await;
         assert!(!turns.is_running_generation(id, 2).await);
-        let end: crate::domain::ws_session::protocol::WsEnvelope =
-            serde_json::from_str(inbox.try_recv().unwrap().to_text().unwrap()).unwrap();
+        let end = next_envelope(&mut inbox);
         assert_eq!(end.payload["reason"], "turn_interrupted");
         assert!(state.received_prompt_message_uuids.is_empty());
     }
@@ -404,8 +475,7 @@ mod tests {
     #[tokio::test]
     async fn a_late_stopped_result_cannot_authorize_a_detached_end_of_the_next_prompt() {
         let (mut task, runtime, _) = super::super::stream_reader_idle::tests::idle_task().await;
-        let (sender, mut inbox) = tokio::sync::mpsc::unbounded_channel();
-        task.sender = sender.into();
+        let mut inbox = listen(&mut task);
         let id = task.db_session_id;
         let turns = &task.app_state.active_turns;
         let mut state = reader_state();
@@ -440,13 +510,10 @@ mod tests {
             statuses.try_recv().unwrap().status,
             crate::domain::session_status::AgentStatus::Idle
         );
-        let mut next = || -> crate::domain::ws_session::protocol::WsEnvelope {
-            serde_json::from_str(inbox.try_recv().unwrap().to_text().unwrap()).unwrap()
-        };
-        let end = next();
+        let end = next_envelope(&mut inbox);
         assert_eq!(end.action, "ended");
         assert_eq!(end.payload["reason"], "turn_complete");
-        assert_eq!(next().action, "mcp_servers");
+        assert_eq!(next_envelope(&mut inbox).action, "mcp_servers");
         assert!(inbox.try_recv().is_err());
     }
 
@@ -557,10 +624,12 @@ mod tests {
             .await
             .unwrap();
         turns.begin_turn(id, &task.sdk_sessions).await;
-        state
-            .turn_state
-            .record_prompt_result(turns.current_generation(id).await);
-        state.turn_state.mark_fresh_turn_started();
+        state.turn_state.classify_result(
+            &RuntimeEvent::new(RuntimeEventMetadata::default(), RuntimeEventKind::Result),
+            turns.current_generation(id).await,
+            None,
+        );
+        state.turn_state.start_activity(None);
 
         // The newer foreground prompt is preparing, before its ACP request
         // has even taken the session's prompt lock.
@@ -572,7 +641,11 @@ mod tests {
             RuntimeEventMetadata::default(),
             RuntimeEventKind::DetachedReplyEnded,
         );
-        state.live_background_agents.insert("older-work".into());
+        state
+            .turn_state
+            .track_background_agent(&BackgroundAgentSignal::Started {
+                agent_id: "older-work".into(),
+            });
         let stale = end
             .clone()
             .with_background_agent(Some(BackgroundAgentSignal::Finished {
@@ -580,7 +653,7 @@ mod tests {
             }));
         task.handle_runtime_event(&mut state, None, &mut persistence, stale)
             .await;
-        assert!(state.live_background_agents.is_empty());
+        assert!(!state.turn_state.has_background_agents());
         let row = WsSessionPersistence::get_session_row(pool, id)
             .await
             .unwrap()
@@ -590,9 +663,11 @@ mod tests {
 
         // When the detached reply belongs to the current generation, its
         // boundary closes the stream without deciding the pending question.
-        state
-            .turn_state
-            .record_prompt_result(turns.current_generation(id).await);
+        state.turn_state.classify_result(
+            &RuntimeEvent::new(RuntimeEventMetadata::default(), RuntimeEventKind::Result),
+            turns.current_generation(id).await,
+            None,
+        );
         let gate = json!({"request_id":"detached-gate", "tool_name":"AskUserQuestion"});
         WsSessionPersistence::set_pending_user_input_static(
             pool,
@@ -667,7 +742,7 @@ mod tests {
             }));
         task.handle_runtime_event(&mut state, None, &mut persistence, release)
             .await;
-        assert!(state.live_background_agents.is_empty());
+        assert!(!state.turn_state.has_background_agents());
         let row = WsSessionPersistence::get_session_row(pool, id)
             .await
             .unwrap()
@@ -718,9 +793,8 @@ mod tests {
     async fn first_runtime_event_persists_and_emits_the_bound_id_before_any_close() {
         let (mut task, runtime, _) = super::super::stream_reader_idle::tests::idle_task().await;
         task.runtime_provider = "pi".into();
-        let (sender, mut receiver) = tokio::sync::mpsc::unbounded_channel();
-        task.sender = sender.into();
-        let (viewer, mut viewer_receiver) = tokio::sync::mpsc::unbounded_channel();
+        let mut receiver = listen(&mut task);
+        let (viewer, mut viewer_receiver) = mpsc::unbounded_channel();
         task.feature_senders.register(task.feature_id, viewer).await;
         let mut state = reader_state();
         let event = RuntimeEvent::new(

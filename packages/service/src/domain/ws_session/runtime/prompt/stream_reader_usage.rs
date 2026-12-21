@@ -1,12 +1,9 @@
-use std::collections::HashSet;
-
 use tokio::time::Instant;
 
 use crate::domain::agents::adapter::RuntimeEvent;
 use crate::domain::runtime_stream::{RuntimeUsageSnapshot, RuntimeUsageState};
 
 use super::stream_reader_task::{StreamReaderState, StreamReaderTask};
-use super::stream_reader_turn_state::StreamTurnState;
 use crate::domain::ws_session::protocol::{SessionUsageUpdatePayload, WsEnvelope, WsSessionEvent};
 use crate::domain::ws_session::runtime::helpers::report_session_write_failure;
 use axum::extract::ws::Message;
@@ -23,8 +20,7 @@ impl StreamReaderState {
                 crate::domain::agents::canonical::CanonicalSessionProjection::default(),
             last_runtime_activity: Instant::now(),
             last_provider_reconcile: Instant::now(),
-            turn_state: StreamTurnState::new(),
-            live_background_agents: HashSet::new(),
+            turn_state: cadencr_turn_api::engine().reader(),
             runtime_hold: Default::default(),
             message_seq: 0,
             received_prompt_message_uuids: Vec::new(),

@@ -7,15 +7,14 @@
 //! or the timer fires. Closing or respawning the runtime in between kills that
 //! work and the resume never happens — the agent looks stuck until the user
 //! nudges it. Deferred teardown and the prompt-time respawn consult
-//! [`RuntimeHold`] (shared through [`super::runtime_hold_registry`]). Conforms
-//! to `.claude/rules/inline-rust-tests.md`.
+//! the same [`RuntimeHold`] through the host’s registry.
 
 use std::time::Duration;
 
 use tokio::time::Instant;
 
-use crate::domain::agents::adapter::{RuntimeEvent, RuntimeUserContentBlock, ScheduledWakeup};
-use crate::domain::session_status::event_starts_fresh_turn;
+use crate::event_starts_fresh_turn;
+use cadencr_agent_api::adapter::{RuntimeEvent, RuntimeUserContentBlock, ScheduledWakeup};
 
 /// How long the runtime stays protected after its last background task
 /// settled or its wake-up came due. The provider starts the resume turn right
@@ -40,7 +39,7 @@ struct PendingWakeup {
 }
 
 #[derive(Debug, Default)]
-pub(in crate::domain::ws_session) struct RuntimeHold {
+pub(crate) struct RuntimeHold {
     /// Live task count from the provider's latest snapshot.
     live_tasks: usize,
     /// What that snapshot calls the live tasks it names.
@@ -65,28 +64,11 @@ pub(in crate::domain::ws_session) struct RuntimeHold {
     /// The user stopped the agent: until a new turn starts, the runtime owes
     /// it no resume, whatever it still runs.
     stopped_by_user: bool,
-    /// Do not change persisted work while a durable Stop can still be refused.
-    stop_pending: bool,
     /// The agent's pending wake-up. A newer one replaces it, like the timer.
     wakeup: Option<PendingWakeup>,
-    /// Keep a reader awaiting a result safe from teardown and prompt-time
-    /// respawn even when the provider is slower than the teardown grace.
-    pub(super) deferred_reply: Option<super::stream_reader_replies::DeferredReply>,
 }
 
 impl RuntimeHold {
-    /// `turn_in_progress`: the reader's view of whether a turn is replying
-    /// when `event` arrives.
-    pub(in crate::domain::ws_session) fn observe(
-        &mut self,
-        event: &RuntimeEvent,
-        turn_in_progress: bool,
-    ) -> bool {
-        let stopped = self.stopped_by_user;
-        self.observe_at(event, turn_in_progress, Instant::now());
-        stopped && !self.stopped_by_user
-    }
-
     fn observe_at(&mut self, event: &RuntimeEvent, turn_in_progress: bool, now: Instant) {
         self.track_turn_boundaries(event, turn_in_progress, now);
         if let Some(live) = event.background_task_count() {
@@ -165,45 +147,11 @@ impl RuntimeHold {
         }
     }
 
-    /// The user stopped the agent: a restart must not bring back work it was
-    /// going to resume for (see [`Self::owes_resume`]).
-    pub(in crate::domain::ws_session) fn stop_by_user(&mut self) {
-        self.stop_pending = false;
-        self.stopped_by_user = true;
-        self.deferred_reply = None;
-    }
-
-    pub(super) fn set_stop_pending(&mut self, pending: bool) {
-        self.stop_pending = pending;
-    }
-
-    pub(super) fn stop_pending(&self) -> bool {
-        self.stop_pending
-    }
-
-    /// Called only on a result. A timer may already be overdue when the
-    /// launching turn ends. Expiry alone cannot stand in for its next turn.
-    pub(super) fn awaits_reply_turn(&self) -> bool {
-        !self.stopped_by_user
-            && (self.live_tasks > 0 || self.awaiting_resume_turn || self.wakeup_unresumed())
-    }
-
-    /// What the provider calls the background tasks still running.
-    pub(super) fn live_task_labels(&self) -> &[String] {
-        &self.live_task_labels
-    }
-
     /// A wake-up whose turn has not started.
     fn wakeup_unresumed(&self) -> bool {
         self.wakeup
             .as_ref()
             .is_some_and(|timer| timer.resumed_at.is_none())
-    }
-
-    /// The work settled long ago, nothing else is pending, and the turn that
-    /// was to resume the agent never started (see [`RESUME_TURN_DEADLINE`]).
-    pub(super) fn resume_turn_overdue(&self) -> bool {
-        self.resume_turn_overdue_at(Instant::now())
     }
 
     fn resume_turn_overdue_at(&self, now: Instant) -> bool {
@@ -216,23 +164,10 @@ impl RuntimeHold {
                 .is_some_and(|since| now >= since + RESUME_TURN_DEADLINE)
     }
 
-    /// Whether a restart now would cut off a resume the runtime owes the
-    /// agent: background work still running, a wake-up whose turn has not
-    /// started, settled work whose resume turn has not started yet (within
-    /// the grace), or a reply a parent still waits for, which only a later
-    /// turn of this agent can answer, however long that turn takes to come.
-    /// Unlike [`Self::holds_runtime`], the work alone stops owing it as soon
-    /// as that turn starts: from then on the turn itself is what a restart
-    /// cuts off. A deferred reply lasts until that turn's result, but a
-    /// restart captures a running turn as the turn.
-    pub(in crate::domain::ws_session) fn owes_resume(&self) -> bool {
-        self.owes_resume_at(Instant::now())
-    }
-
-    fn owes_resume_at(&self, now: Instant) -> bool {
+    fn owes_resume_at(&self, now: Instant, deferred_reply: bool) -> bool {
         let within_grace = |since: Instant| now < since + RESUME_GRACE;
         !self.stopped_by_user
-            && (self.deferred_reply.is_some()
+            && (deferred_reply
                 || self.live_tasks > 0
                 || (self.awaiting_resume_turn && self.drained_at.is_some_and(within_grace))
                 || self.wakeup.as_ref().is_some_and(|wakeup| {
@@ -255,15 +190,9 @@ impl RuntimeHold {
         })
     }
 
-    /// Whether closing the runtime now would lose background work, a pending
-    /// wake-up, or the resume turn either is about to trigger.
-    pub(in crate::domain::ws_session) fn holds_runtime(&self) -> bool {
-        self.holds_runtime_at(Instant::now())
-    }
-
-    fn holds_runtime_at(&self, now: Instant) -> bool {
+    fn holds_runtime_at(&self, now: Instant, deferred_reply: bool) -> bool {
         let within_grace = |since: Instant| now < since + RESUME_GRACE;
-        self.deferred_reply.is_some()
+        deferred_reply
             || self.live_tasks > 0
             || self.drained_at.is_some_and(within_grace)
             || self
@@ -273,14 +202,68 @@ impl RuntimeHold {
     }
 }
 
+impl cadencr_turn_api::RuntimeHold for RuntimeHold {
+    /// `turn_in_progress`: the reader's view of whether a turn is replying
+    /// when `event` arrives.
+    fn observe(&mut self, event: &RuntimeEvent, turn_in_progress: bool) -> bool {
+        let stopped = self.stopped_by_user;
+        self.observe_at(event, turn_in_progress, Instant::now());
+        stopped && !self.stopped_by_user
+    }
+
+    /// The user stopped the agent: a restart must not bring back work it was
+    /// going to resume for (see [`cadencr_turn_api::RuntimeHold::owes_resume`]).
+    fn stop_by_user(&mut self) {
+        self.stopped_by_user = true;
+    }
+
+    /// Called only on a result. A timer may already be overdue when the
+    /// launching turn ends. Expiry alone cannot stand in for its next turn.
+    fn awaits_reply_turn(&self) -> bool {
+        !self.stopped_by_user
+            && (self.live_tasks > 0 || self.awaiting_resume_turn || self.wakeup_unresumed())
+    }
+
+    /// What the provider calls the background tasks still running.
+    fn live_task_labels(&self) -> &[String] {
+        &self.live_task_labels
+    }
+
+    /// The work settled long ago, nothing else is pending, and the turn that
+    /// was to resume the agent never started (see [`RESUME_TURN_DEADLINE`]).
+    fn resume_turn_overdue(&self) -> bool {
+        self.resume_turn_overdue_at(Instant::now())
+    }
+
+    /// Whether a restart now would cut off a resume the runtime owes the
+    /// agent: background work still running, a wake-up whose turn has not
+    /// started, settled work whose resume turn has not started yet (within
+    /// the grace), or a reply a parent still waits for, which only a later
+    /// turn of this agent can answer, however long that turn takes to come.
+    /// Unlike [`cadencr_turn_api::RuntimeHold::holds_runtime`], the work alone stops owing it as soon
+    /// as that turn starts: from then on the turn itself is what a restart
+    /// cuts off. A deferred reply lasts until that turn's result, but a
+    /// restart captures a running turn as the turn.
+    fn owes_resume(&self, deferred_reply: bool) -> bool {
+        self.owes_resume_at(Instant::now(), deferred_reply)
+    }
+
+    /// Whether closing the runtime now would lose background work, a pending
+    /// wake-up, or the resume turn either is about to trigger.
+    fn holds_runtime(&self, deferred_reply: bool) -> bool {
+        self.holds_runtime_at(Instant::now(), deferred_reply)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use serde_json::Value;
 
     use super::*;
-    use crate::domain::agents::adapter::{
+    use cadencr_agent_api::adapter::{
         RuntimeEventKind, RuntimeEventMetadata, RuntimeTurnStartedSource, RuntimeUserMessage,
     };
+    use cadencr_turn_api::RuntimeHold as _;
 
     fn turn_started() -> RuntimeEvent {
         RuntimeEvent::new(
@@ -298,15 +281,18 @@ mod tests {
         let start = Instant::now();
         let mut hold = RuntimeHold::default();
         hold.observe_at(&snapshot(1), false, start);
-        assert!(hold.owes_resume_at(start));
+        assert!(hold.owes_resume_at(start, false));
         hold.observe_at(&snapshot(0), false, start);
-        assert!(hold.owes_resume_at(start), "until its resume turn starts");
+        assert!(
+            hold.owes_resume_at(start, false),
+            "until its resume turn starts"
+        );
 
         hold.observe_at(&turn_started(), false, start);
 
-        assert!(!hold.owes_resume_at(start));
+        assert!(!hold.owes_resume_at(start, false));
         assert!(
-            hold.holds_runtime_at(start),
+            hold.holds_runtime_at(start, false),
             "the teardown grace is unchanged"
         );
     }
@@ -318,18 +304,18 @@ mod tests {
         hold.observe_at(&snapshot(1), true, start);
         hold.observe_at(&snapshot(0), true, start);
         assert!(
-            !hold.owes_resume_at(start),
+            !hold.owes_resume_at(start, false),
             "the running turn is captured itself"
         );
         hold.observe_at(&result(), true, start);
-        assert!(hold.owes_resume_at(start));
+        assert!(hold.owes_resume_at(start, false));
         hold.observe_at(&turn_started(), false, start);
-        assert!(!hold.owes_resume_at(start));
+        assert!(!hold.owes_resume_at(start, false));
     }
 
     #[test]
     fn a_child_message_cannot_undo_a_user_stop() {
-        use crate::domain::agents::adapter::RuntimeStreamEvent;
+        use cadencr_agent_api::adapter::RuntimeStreamEvent;
         let mut hold = RuntimeHold::default();
         hold.observe(&snapshot(1), true);
         hold.stop_by_user();
@@ -344,9 +330,9 @@ mod tests {
             },
         );
         assert!(!hold.observe(&child, false));
-        assert!(!hold.owes_resume());
+        assert!(!hold.owes_resume(false));
         assert!(hold.observe(&turn_started(), false));
-        assert!(hold.owes_resume());
+        assert!(hold.owes_resume(false));
     }
 
     #[test]
@@ -359,11 +345,11 @@ mod tests {
         // The stopped turn's own last events do not lift it.
         hold.observe_at(&turn_started(), true, start);
         hold.observe_at(&result(), true, start);
-        assert!(!hold.owes_resume_at(start));
-        assert!(hold.holds_runtime_at(start), "the task still runs");
+        assert!(!hold.owes_resume_at(start, false));
+        assert!(hold.holds_runtime_at(start, false), "the task still runs");
 
         hold.observe_at(&turn_started(), false, start);
-        assert!(hold.owes_resume_at(start));
+        assert!(hold.owes_resume_at(start, false));
     }
 
     #[test]
@@ -374,12 +360,12 @@ mod tests {
         hold.observe_at(&wakeup(delay), false, start);
         hold.observe_at(&turn_started(), false, start + Duration::from_secs(1));
         assert!(
-            hold.owes_resume_at(start + delay),
+            hold.owes_resume_at(start + delay, false),
             "an earlier turn is not the wake-up"
         );
 
         hold.observe_at(&turn_started(), false, start + delay);
-        assert!(!hold.owes_resume_at(start + delay));
+        assert!(!hold.owes_resume_at(start + delay, false));
     }
 
     fn other() -> RuntimeEvent {
@@ -387,7 +373,7 @@ mod tests {
     }
 
     fn snapshot(live: usize) -> RuntimeEvent {
-        other().with_background_task_count(Some(live))
+        RuntimeEvent::background_work_signal(live)
     }
 
     fn wakeup(due_in: Duration) -> RuntimeEvent {
@@ -438,7 +424,7 @@ mod tests {
         hold.observe_at(&notices(1), true, start);
         hold.observe_at(&result(), true, start);
         assert!(!hold.awaits_reply_turn());
-        assert!(!hold.owes_resume_at(start));
+        assert!(!hold.owes_resume_at(start, false));
     }
 
     #[test]
@@ -528,15 +514,25 @@ mod tests {
     }
 
     #[test]
+    fn deferred_reply_protects_the_runtime_but_stop_vetoes_recovery() {
+        let mut hold = RuntimeHold::default();
+        assert!(hold.holds_runtime(true));
+        assert!(hold.owes_resume(true));
+        hold.stop_by_user();
+        assert!(!hold.owes_resume(true));
+        assert!(!hold.owes_resume(false));
+    }
+
+    #[test]
     fn a_fresh_runtime_holds_nothing() {
-        assert!(!RuntimeHold::default().holds_runtime());
+        assert!(!RuntimeHold::default().holds_runtime(false));
     }
 
     #[test]
     fn a_live_task_holds_the_runtime() {
         let mut hold = RuntimeHold::default();
         hold.observe(&snapshot(1), false);
-        assert!(hold.holds_runtime());
+        assert!(hold.holds_runtime(false));
     }
 
     #[test]
@@ -547,7 +543,7 @@ mod tests {
             &RuntimeEvent::new(RuntimeEventMetadata::default(), RuntimeEventKind::Result),
             false,
         );
-        assert!(hold.holds_runtime());
+        assert!(hold.holds_runtime(false));
     }
 
     #[test]
@@ -557,8 +553,8 @@ mod tests {
         hold.observe_at(&snapshot(1), false, start);
         hold.observe_at(&snapshot(0), false, start);
 
-        assert!(hold.holds_runtime_at(start + RESUME_GRACE - Duration::from_millis(1)));
-        assert!(!hold.holds_runtime_at(start + RESUME_GRACE));
+        assert!(hold.holds_runtime_at(start + RESUME_GRACE - Duration::from_millis(1), false));
+        assert!(!hold.holds_runtime_at(start + RESUME_GRACE, false));
     }
 
     fn notices(count: usize) -> RuntimeEvent {
@@ -581,8 +577,8 @@ mod tests {
         let turn_end = start + Duration::from_secs(40);
         hold.observe_at(&result(), false, turn_end);
 
-        assert!(hold.holds_runtime_at(turn_end + RESUME_GRACE - Duration::from_millis(1)));
-        assert!(!hold.holds_runtime_at(turn_end + RESUME_GRACE));
+        assert!(hold.holds_runtime_at(turn_end + RESUME_GRACE - Duration::from_millis(1), false));
+        assert!(!hold.holds_runtime_at(turn_end + RESUME_GRACE, false));
     }
 
     #[test]
@@ -595,7 +591,7 @@ mod tests {
         let resume_end = start + Duration::from_secs(60);
         hold.observe_at(&result(), false, resume_end);
 
-        assert!(!hold.holds_runtime_at(resume_end));
+        assert!(!hold.holds_runtime_at(resume_end, false));
     }
 
     /// An idle drain makes the provider open the resume turn at once; that
@@ -609,7 +605,7 @@ mod tests {
         let resume_end = start + Duration::from_secs(30);
         hold.observe_at(&result(), false, resume_end);
 
-        assert!(!hold.holds_runtime_at(resume_end));
+        assert!(!hold.holds_runtime_at(resume_end, false));
     }
 
     #[test]
@@ -617,7 +613,7 @@ mod tests {
         let start = Instant::now();
         let mut hold = RuntimeHold::default();
         hold.observe_at(&result(), false, start);
-        assert!(!hold.holds_runtime_at(start));
+        assert!(!hold.holds_runtime_at(start, false));
     }
 
     #[test]
@@ -625,7 +621,7 @@ mod tests {
         let start = Instant::now();
         let mut hold = RuntimeHold::default();
         hold.observe_at(&snapshot(0), false, start);
-        assert!(!hold.holds_runtime_at(start));
+        assert!(!hold.holds_runtime_at(start, false));
     }
 
     #[test]
@@ -635,8 +631,8 @@ mod tests {
         let mut hold = RuntimeHold::default();
         hold.observe_at(&wakeup(delay), false, start);
 
-        assert!(hold.holds_runtime_at(start + delay));
-        assert!(!hold.holds_runtime_at(start + delay + RESUME_GRACE));
+        assert!(hold.holds_runtime_at(start + delay, false));
+        assert!(!hold.holds_runtime_at(start + delay + RESUME_GRACE, false));
     }
 
     #[test]
@@ -645,7 +641,7 @@ mod tests {
         let mut hold = RuntimeHold::default();
         hold.observe_at(&wakeup(Duration::from_secs(3600)), false, start);
         hold.observe_at(&wakeup(Duration::from_secs(60)), false, start);
-        assert!(!hold.holds_runtime_at(start + Duration::from_secs(120)));
+        assert!(!hold.holds_runtime_at(start + Duration::from_secs(120), false));
     }
 
     #[test]
@@ -656,7 +652,7 @@ mod tests {
             &other().with_scheduled_wakeup(Some(ScheduledWakeup::Cancelled)),
             false,
         );
-        assert!(!hold.holds_runtime());
+        assert!(!hold.holds_runtime(false));
     }
 
     #[test]
@@ -664,10 +660,16 @@ mod tests {
         let mut hold = RuntimeHold::default();
         hold.observe(&wakeup(Duration::from_secs(600)), false);
         hold.observe(&tool_result("toolu_other", true), false);
-        assert!(hold.holds_runtime(), "another tool's failure is unrelated");
+        assert!(
+            hold.holds_runtime(false),
+            "another tool's failure is unrelated"
+        );
         hold.observe(&tool_result("toolu_wake", false), false);
-        assert!(hold.holds_runtime(), "an accepted call arms the wake-up");
+        assert!(
+            hold.holds_runtime(false),
+            "an accepted call arms the wake-up"
+        );
         hold.observe(&tool_result("toolu_wake", true), false);
-        assert!(!hold.holds_runtime());
+        assert!(!hold.holds_runtime(false));
     }
 }

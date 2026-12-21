@@ -23,7 +23,7 @@ use super::followup_turn::{acquire_followup_turn_guard, FollowupTurnGuard};
 use super::followup_withdrawal::{fail_stopped_followups, withdraw_followup, WithdrawnBy};
 use super::prompt_receipt::clear_pending_prompt_receipt;
 use super::prompt_status::{persist_and_publish_prompt, PromptPersistenceOutcome};
-use crate::domain::ws_session::runtime::followup_stops::HandOff;
+use cadencr_turn_api::HandOff;
 
 /// How long `handle_followup_prompt` waits before returning to its caller.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

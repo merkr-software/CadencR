@@ -1,5 +1,5 @@
 //! A user Stop cancels the follow-ups the agent has not taken in yet (see
-//! `runtime::followup_stops`); a prompt sent while nothing runs is no
+//! `cadencr_turn_api::FollowupStops`); a prompt sent while nothing runs is no
 //! follow-up and goes through.
 
 use super::super::session_control::stop_session;

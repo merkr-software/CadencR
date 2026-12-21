@@ -5,23 +5,17 @@ use std::time::Duration;
 use tokio::time::Instant;
 
 use super::super::helpers::broadcast_session_error;
+use super::runtime_hold_registry::DeferredReply;
 use super::stream_reader_task::{StreamReaderState, StreamReaderTask};
-use super::stream_reader_turn_state::{TurnEnd, TurnResult};
 use crate::domain::agents::adapter::RuntimeEvent;
 use crate::domain::mcp::control::reply_wait::{TurnReplies, Waiting};
 use crate::domain::restart_continuations::is_shutting_down;
 use crate::error::AppError;
+use cadencr_turn_api::{TurnEnd, TurnResult};
 
 /// Longer than a full scheduled wake-up and long hook chains, but finite
 /// even for servers and monitors. Further wake turns do not reset it.
 const MAX_WAIT: Duration = Duration::from_secs(2 * 60 * 60);
-
-#[derive(Debug)]
-pub(super) struct DeferredReply {
-    replies: TurnReplies,
-    generation: Option<u64>,
-    deadline: Instant,
-}
 
 impl StreamReaderTask {
     pub(super) async fn capture_replies(&self, result: Option<TurnResult>) -> Option<TurnReplies> {
@@ -48,7 +42,7 @@ impl StreamReaderTask {
         {
             let mut hold = state.runtime_hold.lock();
             let previous = hold.deferred_reply.take();
-            if event.result_error().is_none() && hold.awaits_reply_turn() {
+            if event.result_error().is_none() && hold.work.awaits_reply_turn() {
                 if replies.boundary().is_some() {
                     hold.deferred_reply = Some(DeferredReply {
                         replies,
@@ -97,15 +91,15 @@ impl StreamReaderTask {
     /// complete a reply whose resume turn never came (nothing runs any more:
     /// the reply is complete as it stands).
     pub(super) async fn check_deferred_reply(&self, state: &StreamReaderState) {
-        if !state.turn_state.has_completed_turn() || !state.live_background_agents.is_empty() {
+        if !state.turn_state.has_completed_turn() || state.turn_state.has_background_agents() {
             return;
         }
         let (expired, settled) = {
             let hold = state.runtime_hold.lock();
             match hold.deferred_reply.as_ref() {
-                Some(deferred) if !hold.stop_pending() => (
+                Some(deferred) if !hold.stop_pending => (
                     Instant::now() >= deferred.deadline,
-                    hold.resume_turn_overdue(),
+                    hold.work.resume_turn_overdue(),
                 ),
                 _ => (false, false),
             }

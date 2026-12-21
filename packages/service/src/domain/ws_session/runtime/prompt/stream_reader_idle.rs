@@ -70,7 +70,7 @@ impl ReaderClock {
     /// wait, so it also tracks when the runtime came to rest.
     pub(super) fn next_tick(&mut self, state: &StreamReaderState) -> Instant {
         let now = Instant::now();
-        if !(at_rest(state) && state.live_background_agents.is_empty()) {
+        if !at_rest(state) || state.turn_state.has_background_agents() {
             self.resting = false;
             self.rest_tick = None;
             return now + ACTIVE_TICK;
@@ -272,8 +272,8 @@ async fn turn_needs_runtime(task: &StreamReaderTask) -> bool {
 pub(super) mod tests {
     use super::*;
     use crate::domain::agents::adapter::{
-        AgentRuntimeSession, RuntimeError, RuntimeMessageRx, RuntimePermissionMode,
-        RuntimeSessionHandle,
+        AgentRuntimeSession, BackgroundAgentSignal, RuntimeError, RuntimeMessageRx,
+        RuntimePermissionMode, RuntimeSessionHandle,
     };
     use crate::domain::runtime_stream::RuntimeUsageSnapshot;
     use crate::domain::ws_session::handler::tests::support::{
@@ -467,7 +467,11 @@ pub(super) mod tests {
         assert_eq!(clock.next_tick(&state) - Instant::now(), ACTIVE_TICK);
         tokio::time::advance(ACTIVE_TICK).await;
         assert_eq!(clock.next_tick(&state) - Instant::now(), IDLE_TICK);
-        state.live_background_agents.insert("agent".into());
+        state
+            .turn_state
+            .track_background_agent(&BackgroundAgentSignal::Started {
+                agent_id: "agent".into(),
+            });
         assert_eq!(clock.next_tick(&state) - Instant::now(), ACTIVE_TICK);
     }
 
@@ -497,13 +501,21 @@ pub(super) mod tests {
         tokio::time::advance(ACTIVE_TICK).await;
         assert_eq!(clock.next_tick(&state) - Instant::now(), IDLE_TICK);
 
-        state.live_background_agents.insert("agent".into());
+        state
+            .turn_state
+            .track_background_agent(&BackgroundAgentSignal::Started {
+                agent_id: "agent".into(),
+            });
         assert_eq!(clock.next_tick(&state) - Instant::now(), ACTIVE_TICK);
-        state.live_background_agents.clear();
+        state
+            .turn_state
+            .track_background_agent(&BackgroundAgentSignal::Finished {
+                agent_id: "agent".into(),
+            });
         // Back at rest: one prompt check again, then the slow pace.
         assert_eq!(clock.next_tick(&state) - Instant::now(), ACTIVE_TICK);
 
-        state.turn_state.mark_fresh_turn_started();
+        state.turn_state.start_activity(None);
         assert_eq!(clock.next_tick(&state) - Instant::now(), ACTIVE_TICK);
         assert!(!clock.resting);
     }

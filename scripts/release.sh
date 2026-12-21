@@ -37,6 +37,8 @@ packages/opencode-sdk-rs/Cargo.toml
 packages/agent-api/Cargo.toml
 packages/codex/Cargo.toml
 packages/host/Cargo.toml
+packages/turn-api/Cargo.toml
+packages/turn-engine/Cargo.toml
 packages/service/Cargo.toml
 FILES
 }

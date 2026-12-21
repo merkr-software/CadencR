@@ -33,19 +33,53 @@ test("the repository's own members are explicit paths", () => {
   assert.ok(members.includes("packages/registry-publisher"));
 });
 
-test("the service links two independent host and Codex production graphs", () => {
+test("the service links independent host, turn engine and Codex production graphs", () => {
   const dir = (name) => join(import.meta.dirname, "..", "packages", name);
   const graph = (name) =>
     collectPathDependencies(dir(name), (path) => readFileSync(path, "utf8")).map(({ dir }) => dir);
   const service = graph("service");
   assert.ok(service.includes(dir("host")));
   assert.ok(service.includes(dir("codex")));
+  assert.ok(service.includes(dir("turn-engine")));
   const host = graph("host");
-  for (const name of ["codex", "codex-app-server-sdk-rs", "service"]) {
+  assert.ok(host.includes(dir("turn-api")));
+  for (const name of ["codex", "codex-app-server-sdk-rs", "service", "turn-engine"]) {
     assert.ok(!host.includes(dir(name)), `host depends on ${name}`);
   }
   assert.ok(!graph("codex").includes(dir("host")));
 });
+
+test("turns depend only on runtime contracts and never pull in a provider or storage", () => {
+  const packages = lockedPackages();
+  const { sdk, adapters } = providerBoundaryManifest();
+  const api = "cadencr-turn-api";
+  const engine = "cadencr-turn-engine";
+  const contract = isolatedGraph(packages, api);
+  const implementation = isolatedGraph(packages, engine);
+  assert.ok(contract.has("cadencr-agent-api"));
+  assert.ok(implementation.has(api));
+  assert.ok(!contract.has(engine));
+  assert.ok(!lockedDependencies(packages, "cadencr-agent-api").has(api));
+  for (const { name } of [...sdk, ...adapters]) {
+    const provider = lockedDependencies(packages, name);
+    for (const dependency of [api, engine]) {
+      assert.ok(!provider.has(dependency), `${name} depends on ${dependency}`);
+    }
+    assert.ok(!implementation.has(name), `${engine} depends on ${name}`);
+  }
+});
+
+function isolatedGraph(packages, name) {
+  assert.equal(packages.get(name).version, packages.get("cadencr-service").version, name);
+  const graph = lockedDependencies(packages, name);
+  for (const dep of graph) {
+    assert.doesNotMatch(
+      dep,
+      /^(cadencr-service|cadencr-host|axum|sqlx|rusqlite|agent-client-protocol)(-|$)/,
+    );
+  }
+  return graph;
+}
 
 function lockedPackages() {
   const lock = parseToml(readFileSync(new URL("../Cargo.lock", import.meta.url), "utf8"));
@@ -74,17 +108,9 @@ test("agent contracts and the standalone Codex adapter stay independent of the h
   const { sdk, adapters } = providerBoundaryManifest();
   const crates = [...sdk, ...adapters];
   const packages = lockedPackages();
-  for (const name of ["cadencr-host", "cadencr-agent-api", "cadencr-codex"]) {
-    assert.equal(packages.get(name).version, packages.get("cadencr-service").version, name);
-  }
-  const api = lockedDependencies(packages, "cadencr-agent-api");
-  const codex = lockedDependencies(packages, "cadencr-codex");
-  for (const name of new Set([...api, ...codex])) {
-    assert.doesNotMatch(
-      name,
-      /^(cadencr-service|cadencr-host|axum|sqlx|rusqlite|agent-client-protocol)(-|$)/,
-    );
-  }
+  assert.equal(packages.get("cadencr-host").version, packages.get("cadencr-service").version);
+  const api = isolatedGraph(packages, "cadencr-agent-api");
+  const codex = isolatedGraph(packages, "cadencr-codex");
   const providerCrates = (graph) =>
     crates
       .map(({ name }) => name)

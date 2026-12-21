@@ -1,5 +1,5 @@
 //! A follow-up a user Stop cancelled before the agent took it in (see
-//! `runtime::followup_stops`): it reads as not delivered, its text stays in the
+//! `cadencr_turn_api::FollowupStops`): it reads as not delivered, its text stays in the
 //! conversation for a retry, and the stop is no error of the session.
 
 use tracing::{error, info};

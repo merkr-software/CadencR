@@ -119,7 +119,13 @@ test("the real watcher covers the host, agent contracts, Codex and its transport
     assert.ok(args.includes("src"));
     assert.ok(args.includes("migrations"));
   }
-  for (const dependency of ["agent-api", "codex", "codex-app-server-sdk-rs"]) {
+  for (const dependency of [
+    "agent-api",
+    "codex",
+    "codex-app-server-sdk-rs",
+    "turn-api",
+    "turn-engine",
+  ]) {
     for (const entry of ["src", "Cargo.toml"]) {
       const path = join("..", dependency, entry);
       assert.ok(paths.includes(path), path);

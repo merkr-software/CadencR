@@ -16,7 +16,7 @@ use crate::domain::ws_session::protocol::{SessionEndedPayload, SessionErrorPaylo
 
 use super::stream_diagnostics::append_diagnostics_note;
 use super::stream_reader_task::{StreamReaderState, StreamReaderTask};
-use super::stream_reader_turn_state::{TurnEnd, TurnResult};
+use cadencr_turn_api::{TurnEnd, TurnResult};
 
 impl StreamReaderTask {
     pub(super) async fn record_turn_outcome(

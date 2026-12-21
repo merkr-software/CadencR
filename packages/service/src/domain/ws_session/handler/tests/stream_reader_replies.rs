@@ -368,12 +368,17 @@ async fn new_prompt_cannot_answer_an_older_deferred_request() {
 
 #[tokio::test(start_paused = true)]
 async fn stopped_wake_turn_leaves_wait_armed_for_later_guidance() {
+    use crate::domain::ws_session::runtime::prompt::runtime_hold_registry;
+
     let _clock = freeze_paused_clock();
     let mut pair = Pair::new("message").await;
     pair.launch().await;
     pair.send(tasks(0)).await;
     pair.send(message_start("sonnet")).await;
     pair.frame("message").await;
+    // Past the drain grace, only the deferred reply can still pin the runtime.
+    advance(Duration::from_secs(11)).await;
+    assert!(runtime_hold_registry::sessions_holding_background_work().contains(&pair.child));
     let (viewer, _inbox) = mpsc::unbounded_channel();
     pair.app
         .ws_feature_senders
@@ -382,6 +387,8 @@ async fn stopped_wake_turn_leaves_wait_armed_for_later_guidance() {
     stop_session(&pair.app, Some(&pair.sessions), pair.child)
         .await
         .unwrap();
+    assert!(!runtime_hold_registry::sessions_holding_background_work().contains(&pair.child));
+    assert_eq!(pair.wait_status().await, "armed");
     pair.send(result_event()).await;
     assert_eq!(pair.frame("ended").await["reason"], "turn_interrupted");
     advance(Duration::from_secs(7201)).await;

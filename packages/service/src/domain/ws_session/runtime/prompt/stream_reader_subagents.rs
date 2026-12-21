@@ -12,7 +12,7 @@ use crate::domain::subagents::repository::{self, SubagentChange};
 use crate::domain::subagents::SubagentRun;
 use crate::domain::ws_session::protocol::{WsEnvelope, WsSessionEvent};
 
-use super::stream_reader_turn_state::TurnEnd;
+use cadencr_turn_api::TurnEnd;
 
 impl StreamReaderTask {
     /// A reader serves one runtime. Runs of this session still marked running

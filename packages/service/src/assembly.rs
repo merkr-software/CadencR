@@ -1,10 +1,13 @@
-//! The service composition root for runtime providers. Every entry point,
+//! The service composition root for turns and runtime providers. Every entry point,
 //! including library consumers, uses the same injected factories.
 
 use crate::domain::agents::providers::{
     claude_metadata, codex_metadata, opencode_metadata, BuiltinProvider, ProviderAdapterHandle,
     BUILTIN_TABLES,
 };
+
+#[linkme::distributed_slice(cadencr_turn_api::ENGINES)]
+static TURN_ENGINE: &'static dyn cadencr_turn_api::TurnEngine = &cadencr_turn_engine::Engine;
 
 /// The picker and catalog use this order. The first entry is the default.
 #[linkme::distributed_slice(BUILTIN_TABLES)]
