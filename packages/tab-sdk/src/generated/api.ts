@@ -43,6 +43,11 @@ export interface AgentSessionRow {
   status: string;
   /** @nullable */
   subprocess_id?: string | null;
+  /**
+   * Names this session on every CadencR machine; `id` is local to this
+   * database.
+   */
+  uuid: string;
   was_compacted: number;
 }
 
@@ -347,6 +352,11 @@ export interface Feature {
   thinking_effort?: string | null;
   title: string;
   type: string;
+  /**
+   * Names this conversation on every CadencR machine; `id` is local to
+   * this database.
+   */
+  uuid: string;
 }
 
 export interface FeatureActivity {
@@ -1026,6 +1036,18 @@ export interface Project {
   created_at: string;
   id: number;
   name: string;
+  /**
+   * `origin_url` normalized to `host/owner/repo`: the project's identity
+   * across machines (`remote_identity`).
+   * @nullable
+   */
+  origin_identity?: string | null;
+  /**
+   * The folder's `remote.origin.url`, credentials removed; `None` without
+   * an origin (or before the startup backfill read it).
+   * @nullable
+   */
+  origin_url?: string | null;
   path: string;
   /**
    * The folder is not where the project records it (moved or deleted
