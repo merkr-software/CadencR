@@ -1,12 +1,13 @@
 import type { VisualLibrary } from "./visual-document";
-import { pickIcons, type VisualIconName, type VisualIconTable } from "./visual-icons";
+import { isListedIcon, pickIcons, type VisualIconTable } from "./visual-icons";
 
 /**
  * Sources inlined into HTML visuals, loaded on first use. The frame is offline
  * and runs at an opaque origin, so it can fetch nothing itself: libraries, the
  * Inter font and the icon shapes travel inside the document. `visual-lib:*`
  * are virtual modules (electron.vite.config.ts) holding the prebuilt bundles
- * as text.
+ * as text, except `visual-lib:lucide`, a table of icon shapes
+ * (electron/visual-lucide-icons.ts).
  */
 const LIBRARY_LOADERS: Record<VisualLibrary, () => Promise<{ default: string }>> = {
   d3: () => import("visual-lib:d3"),
@@ -37,6 +38,17 @@ const iconTables = retryableCache<VisualIconTable>();
 const loadSource = (key: string, load: () => Promise<{ default: string }>) =>
   sources(key, () => load().then((module) => module.default));
 
+/** The smallest table that can hold `names`: none, the skill's list, or all of Lucide. */
+function loadIconTable(names: readonly string[]): Promise<VisualIconTable> {
+  if (names.length === 0) return Promise.resolve({});
+  if (names.every(isListedIcon)) {
+    return iconTables("listed", () =>
+      import("./visual-icon-data").then((data) => data.VISUAL_ICON_TABLE),
+    );
+  }
+  return iconTables("lucide", () => import("visual-lib:lucide").then((module) => module.default));
+}
+
 interface VisualAssets {
   fontDataUrl: string;
   libraries: Partial<Record<VisualLibrary, string>>;
@@ -47,18 +59,14 @@ interface VisualAssets {
 /** The font, the `libraries` and the `icons` a visual needs; nothing for icons it does not name. */
 export async function loadVisualAssets(
   libraryNames: readonly VisualLibrary[],
-  iconNames: readonly VisualIconName[],
+  iconNames: readonly string[],
 ): Promise<VisualAssets> {
   const [fontDataUrl, iconTable, ...libraryTexts] = await Promise.all([
     loadSource(
       "font:inter",
       () => import("@fontsource-variable/inter/files/inter-latin-wght-normal.woff2?inline"),
     ),
-    iconNames.length === 0
-      ? Promise.resolve<VisualIconTable>({})
-      : iconTables("icons", () =>
-          import("./visual-icon-data").then((data) => data.VISUAL_ICON_TABLE),
-        ),
+    loadIconTable(iconNames),
     ...libraryNames.map((name) => loadSource(`lib:${name}`, LIBRARY_LOADERS[name])),
   ]);
   const libraries: Partial<Record<VisualLibrary, string>> = {};

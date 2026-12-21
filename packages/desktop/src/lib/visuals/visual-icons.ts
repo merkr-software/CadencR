@@ -1,12 +1,14 @@
-import { isRecord } from "@/lib/generative-ui/json-safety";
+// Relative: the build config loads this file too, without the `@` alias.
+import { isRecord } from "../generative-ui/json-safety";
 
 /**
- * The Lucide icons an HTML visual can draw with `<i data-icon="name">`,
- * `window.cadencr.icon("name")` or a diagram node's `icon: "name"`: a curated
- * set for engineering visuals, listed by the `/cadencr:visualize` skill. Only
+ * The Lucide icons the `/cadencr:visualize` skill lists for HTML visuals
+ * (`<i data-icon="name">`, `window.cadencr.icon("name")` or a diagram node's
+ * `icon: "name"`): a curated set for engineering visuals. Agents also write
+ * other Lucide names, current or former (`layout`), and those draw too. Only
  * the icons a visual's source names in one of those forms travel inside its
- * document; their shapes load lazily (`visual-icon-data.ts`, through
- * `visual-assets.ts`), so a visual that names none never fetches them.
+ * document; their shapes load lazily (`visual-assets.ts`): the small
+ * `visual-icon-data.ts` for this list, all of Lucide only for another name.
  */
 export const VISUAL_ICON_NAMES = [
   // Git and code
@@ -155,7 +157,7 @@ export type VisualIconName = (typeof VISUAL_ICON_NAMES)[number];
 export type VisualIconShape = readonly [tag: string, attributes: Readonly<Record<string, string>>];
 
 /** Icon shapes by name; a name missing from the table draws nothing. */
-export type VisualIconTable = Partial<Record<VisualIconName, readonly VisualIconShape[]>>;
+export type VisualIconTable = Partial<Record<string, readonly VisualIconShape[]>>;
 
 /**
  * The documented ways to name an icon: `data-icon="name"` (either quote, or
@@ -169,29 +171,37 @@ const ICON_REFERENCES = [
   /\bicon["']?\s*:\s*(?:"([^"]*)"|'([^']*)')/g,
 ];
 
+/** Lucide's naming: what is not written this way (`${name}`) names no icon. */
+const ICON_NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
 /**
- * The icons `source` names in a documented form, in list order. A name built
- * at run time is not seen: the frame reports it as an unknown icon.
+ * The icon names `source` writes in a documented form, listed or not. A name
+ * built at run time is not seen: the frame reports it as an unknown icon.
  */
-export function referencedIcons(source: string): VisualIconName[] {
+export function referencedIcons(source: string): string[] {
   const found = new Set<string>();
   for (const pattern of ICON_REFERENCES) {
     for (const match of source.matchAll(pattern)) {
       const name = match[1] ?? match[2] ?? match[3];
-      if (name !== undefined) found.add(name);
+      if (name !== undefined && ICON_NAME.test(name)) found.add(name);
     }
   }
-  return VISUAL_ICON_NAMES.filter((name) => found.has(name));
+  return [...found];
+}
+
+const LISTED_ICONS: ReadonlySet<string> = new Set(VISUAL_ICON_NAMES);
+
+/** Whether `name` is in the skill's list (`VISUAL_ICON_NAMES`). */
+export function isListedIcon(name: string): boolean {
+  return LISTED_ICONS.has(name);
 }
 
 /** The shapes of `names` from `table`: what a visual's document carries. */
-export function pickIcons(
-  names: readonly VisualIconName[],
-  table: VisualIconTable,
-): VisualIconTable {
+export function pickIcons(names: readonly string[], table: VisualIconTable): VisualIconTable {
   const picked: VisualIconTable = {};
   for (const name of names) {
-    const shapes = table[name];
+    // Names come from the visual: `constructor` must not reach the prototype.
+    const shapes = Object.hasOwn(table, name) ? table[name] : undefined;
     if (shapes) picked[name] = shapes;
   }
   return picked;
@@ -224,12 +234,10 @@ export function lucideIconShapes(module: unknown): VisualIconShape[] | null {
 }
 
 /** A table from Lucide icon modules by name; names whose module is unreadable are left out. */
-export function iconTableFromModules(
-  modules: Readonly<Record<VisualIconName, unknown>>,
-): VisualIconTable {
+export function iconTableFromModules(modules: Readonly<Record<string, unknown>>): VisualIconTable {
   const table: VisualIconTable = {};
-  for (const name of VISUAL_ICON_NAMES) {
-    const shapes = lucideIconShapes(modules[name]);
+  for (const [name, module] of Object.entries(modules)) {
+    const shapes = lucideIconShapes(module);
     if (shapes) table[name] = shapes;
   }
   return table;

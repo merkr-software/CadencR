@@ -449,9 +449,8 @@ mod tests {
         assert!(!opener.contains("stat"), "{opener}");
     }
 
-    /// The icon names the skill lists are exactly the ones the desktop
-    /// visual kit can draw (`VISUAL_ICON_NAMES`), so an agent never asks for
-    /// an icon that renders nothing.
+    /// The icon names the skill lists are exactly the desktop's curated set
+    /// (`VISUAL_ICON_NAMES`), whose shapes load without the rest of Lucide.
     #[test]
     fn visualize_lists_exactly_the_desktop_icon_names() {
         let source = include_str!("../../../../../desktop/src/lib/visuals/visual-icons.ts");

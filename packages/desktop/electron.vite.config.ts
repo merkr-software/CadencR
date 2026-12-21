@@ -28,6 +28,7 @@ import {
 import { rendererBuildInfo } from "./electron/renderer-build-info";
 import { precompressRendererPlugin } from "./electron/precompress-renderer";
 import { startupChunkGroups } from "./electron/renderer-startup-chunks";
+import { visualLucideIconsPlugin } from "./electron/visual-lucide-icons";
 import pkg from "./package.json" with { type: "json" };
 
 const rendererDiagnostics = rendererBuildInfo(pkg.version);
@@ -354,6 +355,7 @@ export default defineConfig(({ mode }) => {
         rendererDiagnostics.plugin,
         serviceProxy.plugin,
         visualLibrariesPlugin(),
+        visualLucideIconsPlugin(),
         react(),
         tailwindcss(),
         staticAssetDirsPlugin(STATIC_ASSET_DIRS),
