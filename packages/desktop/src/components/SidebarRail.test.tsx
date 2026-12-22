@@ -16,6 +16,12 @@ beforeEach(rejectApiRequests);
 
 const season = vi.hoisted(() => ({ toggle: vi.fn() }));
 vi.mock("@/lib/season/season-setting", () => ({
+  useSeasonIntensity: () => ({
+    intensity: 3,
+    setIntensity: vi.fn(),
+    isLoading: false,
+    isSaving: false,
+  }),
   useSeasonMode: () => ({
     enabled: false,
     setEnabled: vi.fn(),
