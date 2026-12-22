@@ -2,29 +2,29 @@
 
 Cadencr is a desktop IDE for multiple AI coding agents: pnpm/Turborepo, React/Electron frontend, Rust backend and SDKs. Cursor and Codex read this file; `CLAUDE.md` imports it for Claude Code.
 
-## Start Here
-
-- Read the rules marked **Every task** below, then the rules whose paths match the files you will work on. Their paths are relative to the repository root. If a rule is already loaded in context (including Claude's native `.claude/rules/`), use it without reading a second copy.
-- Read any more-specific `AGENTS.md` on the path to files you edit, even when the session started at the root. Scoped files contain links to the same rule sources.
-- For setup, worktrees, commit conventions, or PRs, read the relevant section of [CONTRIBUTING.md](CONTRIBUTING.md). For desktop visual work, read [DESIGN.md](DESIGN.md). For rewind/fork behavior, read `docs/REWIND_AND_FORK.md`.
-
 ## Safety
 
-- Never delete, truncate, overwrite, or replace the production database: `~/.cadencr/database/` on macOS, `$XDG_DATA_HOME/cadencr/database/` on Linux. Dev, worktree and QA databases are disposable.
+- Never delete, truncate, overwrite, or replace the production database: `~/.cadencr/database/` on macOS, `$XDG_DATA_HOME/cadencr/database/` on Linux. It holds the user's real conversations.
+- Dev, worktree and QA databases are disposable. Never start a service on a copy of a database that holds real schedules or agents: it would fire those schedules and stop the live app's agents. Use a fresh file.
 - Never reset, revert, restore away, or otherwise roll back committed or uncommitted work unless the user has sent exactly `I approve this rollback`.
 
-These two constraints stay visible here even before the detailed rules are loaded.
+Details: [no-destructive-ops](.claude/rules/no-destructive-ops.md).
 
-## Documentation
+## Finding Context
 
-Never commit session artifacts: QA reports, qualification evidence, investigation notes, delivery plans, progress checkpoints or handoffs, dated or not. They go in the PR description, the issue or your final reply. Tracked docs hold only what stays true after the task: reference, contracts, runbooks and `docs/adr/`. When work lands, update the reference doc to the new state instead of appending history. Details: [no-session-docs](.claude/rules/no-session-docs.md).
+Read what the change needs, not everything below; a typo fix needs none of it.
+
+- **Rules:** the [index](#rules) says what each file in `.claude/rules/` covers and which paths it applies to. Open the ones that cover your change, and skip any already in your context (Claude Code loads them by itself). The two marked **Every task** are summarized in this file: follow the summary, and open them when you handle a database, a rollback or a tracked document. Scoped `AGENTS.md` files index the same rules; when one on the path to a file you edit holds instructions of its own, follow them too.
+- **[CONTRIBUTING.md](CONTRIBUTING.md):** setup, worktrees, branches, commit conventions, pre-commit checks, PRs. Go to the section you need.
+- **[DESIGN.md](DESIGN.md):** visual changes to the desktop. It is very long: read the sections named in the [design-system](.claude/rules/design-system.md) rule.
+- **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md):** how the processes and packages fit together. `docs/REWIND_AND_FORK.md`: rewind and fork. `docs/PROVIDER_SPEC/`: agent providers.
 
 ## Repository Map
 
-- `packages/desktop/`: Electron + React (`@cadencr/desktop`); `@` aliases `src/`. Frontend/backend requests use HTTP (Axios, generated client) and updates use WebSocket.
-- `packages/service/`: Rust backend (axum, utoipa), packaged as the Electron sidecar. Check `src/shared/` before adding helpers.
-- `packages/*-sdk-rs/`: provider transport/protocol only; business behavior belongs in the service adapters. `packages/cli-discovery/` detects agent CLIs.
-- `packages/brand/`: brand assets; `packages/landing/`: Astro marketing site and docs. Consult package manifests for the remaining workspace tools.
+- `packages/desktop/`: Electron + React (`@cadencr/desktop`); `@` aliases `src/`. Requests to the backend use HTTP (Axios, generated client); updates arrive over WebSocket.
+- `packages/service/`: Rust backend (axum, utoipa), packaged as the Electron sidecar.
+- `packages/*-sdk-rs/`: provider transport and protocol only; business behavior belongs in the service adapters. `packages/cli-discovery/` detects agent CLIs.
+- `packages/landing/`: Astro marketing site and docs. `packages/brand/`: brand assets. `plugins/`: official marketplace plugins.
 
 ## Commands
 
@@ -32,16 +32,35 @@ Use pnpm and the Node version pinned by `.nvmrc` (`>=22.23.5 <23.0.0`).
 
 | Command | Purpose |
 | --- | --- |
-| `pnpm dev` | Desktop, service watcher, and landing site; requires `watchexec` or `cargo-watch` |
-| `pnpm build` | Build the desktop app |
-| `pnpm test` | Workspace tests plus root script tests |
-| `pnpm lint` | Provider boundaries, oxlint, and workspace clippy |
-| `pnpm format` / `pnpm format:check` | Format / verify formatting |
-| `pnpm doctor` | Diagnose toolchain, environment, ports, watcher, and Electron |
-| `pnpm qa:up` / `pnpm qa:down <run>` | Start / stop an isolated QA run (see the `qa` skill) |
-| `pnpm rust -- <args>` | All Cargo commands; never run bare `cargo` |
+| `pnpm --filter @cadencr/desktop exec vitest related --run src/lib/foo.ts` | Desktop tests covering the files you changed |
+| `pnpm --filter @cadencr/desktop ts-check` / `lint` / `knip` | Desktop types / lint / unused exports |
+| `pnpm rust -- test -p cadencr-service <filter>` | Matching service tests |
+| `pnpm rust -- <args>` | Every other Cargo command, in place of bare `cargo` |
+| `pnpm qa:up` / `pnpm qa:down <run>` | Start / stop an isolated run of the app (see the `qa` skill) |
+| `pnpm dev` | Desktop, service watcher and landing site; requires `watchexec` or `cargo-watch` |
+| `pnpm doctor` | Diagnose toolchain, environment, ports, watcher and Electron |
+| `pnpm test` / `pnpm lint` / `pnpm format:check` | Whole workspace, slow; CI runs them |
+| `pnpm build` / `pnpm format` | Build the desktop app / format the workspace |
 
-The Rust wrapper isolates `CARGO_TARGET_DIR` per worktree and strips `RUSTC_WRAPPER` / `SCCACHE_*`. Use package-scoped checks and related tests from [CONTRIBUTING.md](CONTRIBUTING.md#common-commands) during iteration.
+The Rust wrapper isolates `CARGO_TARGET_DIR` per worktree and strips `RUSTC_WRAPPER` / `SCCACHE_*`.
+
+## Definition of Done
+
+Carry a change through to this point before handing it back. A first version that compiles is not a stopping point.
+
+1. The request is met end to end.
+2. The checks the change affects pass: related tests, lint, types, and `knip` for the frontend. CI runs the full set.
+3. A change in application behavior has been exercised in a running app with the `qa` skill: real interactions in Electron as soon as anything the user sees can change, whichever layer you edited, and real API calls when nothing visible does. Documentation-only changes need only the document and generator checks.
+4. Your final message says what changed, which checks ran and their result, and what remains unverified, including on macOS or Linux when behavior can differ.
+
+Run tests, linters, type checks, `pnpm qa:up` and builds that stay inside the checkout, fix what your change broke and rerun the affected ones without asking at each step: none of them touches the production database. Two limits:
+
+- A QA run isolates the database and the app's data, not the user's `HOME`: agent CLIs read the real `~/.claude` and `~/.codex` and use the user's accounts. Do not edit those folders, copy credentials, or install skills or MCP servers without the user's go-ahead.
+- Ask before a command that installs something on the machine. `pnpm build:local:linux` does: it ends with `sudo apt install`, unless `CADENCR_LOCAL_INSTALL_DRY_RUN=1` is set.
+
+Commit, push, publish or release only when the user asks.
+
+If something blocks part of the task, finish the rest and say what is missing and why.
 
 ## Development Gotchas
 
@@ -50,22 +69,20 @@ The Rust wrapper isolates `CARGO_TARGET_DIR` per worktree and strips `RUSTC_WRAP
 - Remote access requires a built renderer: set `CADENCR_RENDERER_DIR=../desktop/out/renderer` and rebuild after frontend changes; Vite's dev server cannot serve it.
 - Dependency policy in `pnpm-workspace.yaml` enforces a 14-day `minimumReleaseAge`, `blockExoticSubdeps`, and `trustPolicy: no-downgrade`. Fresh packages require an explicit `minimumReleaseAgeExclude` entry.
 
-## Validation
+## Documentation
 
-- Run the checks affected by the change: relevant tests, lint, type checks, and `knip` for frontend changes. Desktop types: `pnpm --filter @cadencr/desktop ts-check`; unused exports: `pnpm --filter @cadencr/desktop knip`. CI runs the full set; scoped local checks do not replace CI.
-- Exercise application behavior changes against a running app: real API calls for backend changes and real UI interactions for frontend changes. Use the `qa` skill, which starts an isolated run with `pnpm qa:up` (fresh database, ports and data root; parallel-safe) and stops it with `pnpm qa:down`. Documentation-only changes need document/generator checks, not an app launch.
-- When changing shared application behavior, verify macOS and Linux paths and report which checks ran and which platform checks remain. See the platform rule for details.
+Tracked docs hold only what stays true after the task: reference, contracts, runbooks and `docs/adr/`. QA reports, investigation notes, plans, progress checkpoints and handoffs go in the PR description, the issue or your final reply. When work lands, update the reference doc to the new state instead of appending history. Details: [no-session-docs](.claude/rules/no-session-docs.md).
 
 ## Skills
 
-Shared sources live in `.agents/skills/<name>/SKILL.md`; `.claude/skills/` contains tracked links to those same sources. Read the matching skill before its workflow. Cursor and Codex can discover `.agents/skills/` directly.
+Sources live in `.agents/skills/<name>/SKILL.md`; `.claude/skills/` links to them. Codex lists skills by name only, so this table says when each one applies. Read the skill before starting its workflow.
 
 | Task | Skill |
 | --- | --- |
 | Query or modify the Cadencr database | `db` |
 | Validate running app behavior | `qa` |
 | Prepare/publish a release | `release` |
-| Change destructive migrations, schema rebuilds, or foreign keys | `migration-safety` |
+| Write or change any SQLite/sqlx migration, above all a destructive one, a schema rebuild, a foreign key or a data cleanup | `migration-safety` |
 | Add or modify keyboard shortcuts | `keyboard-shortcuts` |
 | Simplify, verify, and prepare commits | `finish-job` |
 | Investigate or fix slowness, freezes, or resource use; any `perf` commit | `perf` |
@@ -74,30 +91,30 @@ Treat `/qa` and `/finish-job` as invocations of those skills even when the agent
 
 ## Rules
 
-This index is generated from `.claude/rules/*.md`; edit those sources and run `pnpm build:agents-md`. Rule bodies are loaded only when relevant, not copied into this file. The same applies to scoped `AGENTS.md` files. Preserve tool-managed blocks outside the markers.
+Generated from `.claude/rules/*.md`, like the scoped `AGENTS.md` files: edit those sources and run `pnpm build:agents-md`. Preserve tool-managed blocks outside the markers.
 
 <!-- begin:rules -->
 
-| Rule source | Applies to (repository-relative) |
-| --- | --- |
-| [backend-contracts](.claude/rules/backend-contracts.md) | `**/*.rs`, `packages/desktop/src/api/**`, `packages/desktop/src/stores/ws-*.ts` |
-| [bon-builders](.claude/rules/bon-builders.md) | `**/*.rs` |
-| [components](.claude/rules/components.md) | `packages/desktop/src/components/**` |
-| [database](.claude/rules/database.md) | `packages/service/src/shared/db.rs`, `packages/service/src/shared/migrate.rs`, `packages/service/migrations/**` |
-| [design-system](.claude/rules/design-system.md) | `packages/desktop/**` |
-| [error-handling](.claude/rules/error-handling.md) | Every task |
-| [explicit-state](.claude/rules/explicit-state.md) | `**/*.tsx`, `**/*.ts` |
-| [file-size](.claude/rules/file-size.md) | Every task |
-| [frontend-performance](.claude/rules/frontend-performance.md) | `packages/desktop/src/**` |
-| [inline-rust-tests](.claude/rules/inline-rust-tests.md) | `**/*.rs` |
-| [keyboard-shortcuts](.claude/rules/keyboard-shortcuts.md) | `**/*.tsx` |
-| [no-destructive-ops](.claude/rules/no-destructive-ops.md) | Every task |
-| [no-optimistic-updates](.claude/rules/no-optimistic-updates.md) | `packages/desktop/src/**` |
-| [no-session-docs](.claude/rules/no-session-docs.md) | Every task |
-| [platform-support](.claude/rules/platform-support.md) | Every task |
-| [provider-boundaries](.claude/rules/provider-boundaries.md) | `packages/service/src/**`, `packages/desktop/src/**`, `packages/*-sdk-rs/src/**` |
-| [routes](.claude/rules/routes.md) | `packages/desktop/src/routes/**` |
-| [strict-typing](.claude/rules/strict-typing.md) | `**/*.ts`, `**/*.tsx` |
+| Rule | Covers | Applies to (repository-relative) |
+| --- | --- | --- |
+| [backend-contracts](.claude/rules/backend-contracts.md) | New endpoints, generated API client, error shape, WebSocket envelope, shared Rust helpers | `**/*.rs`, `packages/desktop/src/api/**`, `packages/desktop/src/stores/ws-*.ts`, `packages/desktop/src/lib/ws-*.ts` |
+| [bon-builders](.claude/rules/bon-builders.md) | Rust builders and constructors use `bon` | `**/*.rs` |
+| [components](.claude/rules/components.md) | Where React components live and which primitives to reuse | `packages/desktop/src/components/**` |
+| [database](.claude/rules/database.md) | SQLite migrations and database startup | `packages/service/src/shared/db.rs`, `packages/service/src/shared/migrate/**`, `packages/service/src/startup/database.rs`, `packages/service/migrations/**` |
+| [design-system](.claude/rules/design-system.md) | Visual changes to the desktop UI, and which part of `DESIGN.md` to read | `packages/desktop/src/**`, `packages/desktop/index.html`, `packages/desktop/electron/main/splash*.ts` |
+| [error-handling](.claude/rules/error-handling.md) | Surfacing errors to the user, and dropping a `Result` on purpose | `**/*.rs`, `**/*.ts`, `**/*.tsx`, `**/*.mts`, `**/*.mjs`, `**/*.cjs`, `**/*.js` |
+| [explicit-state](.claude/rules/explicit-state.md) | Loading state for async operations in the UI | `packages/desktop/src/**`, `packages/desktop/index.html`, `packages/desktop/electron/main/splash*.ts`, `packages/desktop/electron/main/startup-splash.ts` |
+| [file-size](.claude/rules/file-size.md) | File and function length limits | `**/*.rs`, `**/*.ts`, `**/*.tsx`, `**/*.mts`, `**/*.mjs`, `**/*.cjs`, `**/*.js` |
+| [frontend-performance](.claude/rules/frontend-performance.md) | Render cost on hot paths, Zustand selectors, virtualization, hidden conversation workspaces | `packages/desktop/src/**` |
+| [inline-rust-tests](.claude/rules/inline-rust-tests.md) | Where Rust unit and integration tests go | `**/*.rs` |
+| [keyboard-shortcuts](.claude/rules/keyboard-shortcuts.md) | Keyboard access to user-facing actions | `packages/desktop/src/**/*.tsx`, `packages/desktop/src/lib/shortcuts/**`, `packages/desktop/src/**/*Shortcut*.ts`, `packages/desktop/src/**/*shortcut*.ts`, `packages/desktop/src/**/*Hotkeys*.ts` |
+| [no-destructive-ops](.claude/rules/no-destructive-ops.md) | Production database, disposable databases, rollbacks | Every task |
+| [no-optimistic-updates](.claude/rules/no-optimistic-updates.md) | State the backend owns follows its events, and the single source of agent status | `packages/desktop/src/**` |
+| [no-session-docs](.claude/rules/no-session-docs.md) | What may be committed as documentation | Every task |
+| [platform-support](.claude/rules/platform-support.md) | macOS and Linux behavior, and per-user paths | `packages/service/**`, `packages/desktop/src/**`, `packages/desktop/electron/**`, `packages/desktop/build/**`, `packages/desktop/native/**`, `packages/desktop/scripts/**`, `packages/desktop/electron-builder*.yml`, `packages/app-paths-rs/**`, `packages/cli/**`, `packages/cli-discovery/**`, `packages/*-sdk-rs/**`, `packages/plugin-core/**`, `packages/registry-core/**`, `packages/registry-publisher/**`, `plugins/**`, `scripts/**` |
+| [provider-boundaries](.claude/rules/provider-boundaries.md) | Where provider-specific code goes (Claude, Codex, OpenCode, ACP) | `packages/service/src/**`, `packages/desktop/src/**`, `packages/*-sdk-rs/src/**` |
+| [routes](.claude/rules/routes.md) | TanStack routes, lazy pages, generated route tree | `packages/desktop/src/routes/**`, `packages/desktop/src/routeTree.gen.ts` |
+| [strict-typing](.claude/rules/strict-typing.md) | No `any`, and validating external data in TypeScript | `**/*.ts`, `**/*.tsx`, `**/*.mts` |
 
 <!-- end:rules -->
 

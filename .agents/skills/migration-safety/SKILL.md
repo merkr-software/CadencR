@@ -58,6 +58,6 @@ For packaged DBs, use a temp copy of the production DB — `~/.cadencr/database/
 - Checking only one FK column when a table has multiple FKs into the same parent.
 - Assuming `ON DELETE CASCADE` exists without checking the actual old schema.
 - Ignoring orphan rows because "they should not exist".
-- Editing an already-released migration without considering sqlx checksum history.
+- Editing an already-released migration: sqlx stores its checksum on every machine that ran it.
 
-If a migration has already shipped to users, prefer a new forward repair migration. Only edit an existing migration when it has not been released or when the team explicitly accepts the checksum implications.
+If a migration has already shipped to users, never edit it: write a new forward repair migration. Only a migration that has not been released can be edited.

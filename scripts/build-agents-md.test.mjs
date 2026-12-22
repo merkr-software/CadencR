@@ -5,17 +5,19 @@ import { dirname, join, resolve } from "node:path";
 import test from "node:test";
 import {
   buildOutputs,
+  loadRules,
   mapRuleToDirs,
   parseRule,
   renderNested,
   renderRoot,
 } from "./build-agents-md.mjs";
 
-test("parseRule extracts the paths frontmatter list and trims the body", () => {
+test("parseRule extracts the description and paths frontmatter and trims the body", () => {
   const rule = parseRule(
     "example",
     [
       "---",
+      "description: What the rule covers",
       "paths:",
       '  - "packages/desktop/src/**"',
       "  - '**/*.ts'",
@@ -27,6 +29,7 @@ test("parseRule extracts the paths frontmatter list and trims the body", () => {
   );
 
   assert.deepEqual(rule.paths, ["packages/desktop/src/**", "**/*.ts"]);
+  assert.equal(rule.description, "What the rule covers");
   assert.equal(rule.body, "Body text.");
   assert.equal(rule.name, "example");
 });
@@ -35,7 +38,16 @@ test("parseRule treats a file without frontmatter as unscoped", () => {
   const rule = parseRule("plain", "Just a rule body.\n");
 
   assert.deepEqual(rule.paths, []);
+  assert.equal(rule.description, "");
   assert.equal(rule.body, "Just a rule body.");
+});
+
+test("parseRule reads an empty description as missing, not as the next key", () => {
+  for (const description of ["description:", "description:   ", 'description: ""']) {
+    const rule = parseRule("empty", `---\n${description}\npaths:\n  - "**/*.rs"\n---\n\nBody.\n`);
+    assert.equal(rule.description, "");
+    assert.deepEqual(rule.paths, ["**/*.rs"]);
+  }
 });
 
 test("renderRoot indexes every source without duplicating bodies or changing managed blocks", () => {
@@ -59,8 +71,13 @@ test("renderRoot indexes every source without duplicating bodies or changing man
   ].join("\n");
 
   const rules = [
-    { name: "beta", paths: ["packages/service/migrations/**"], body: "Beta body." },
-    { name: "alpha", paths: [], body: "## Nested\n\nAlpha body." },
+    {
+      name: "beta",
+      description: "Beta scope",
+      paths: ["packages/service/migrations/**"],
+      body: "Beta body.",
+    },
+    { name: "alpha", description: "Alpha scope", paths: [], body: "## Nested\n\nAlpha body." },
   ];
 
   const first = renderRoot(existing, rules);
@@ -71,8 +88,10 @@ test("renderRoot indexes every source without duplicating bodies or changing man
   );
   // Sorted by name: alpha before beta.
   assert.ok(first.indexOf("[alpha]") < first.indexOf("[beta]"));
-  assert.ok(first.includes("[alpha](.claude/rules/alpha.md) | Every task"));
-  assert.ok(first.includes("[beta](.claude/rules/beta.md) | `packages/service/migrations/**`"));
+  assert.ok(first.includes("[alpha](.claude/rules/alpha.md) | Alpha scope | Every task"));
+  assert.ok(
+    first.includes("[beta](.claude/rules/beta.md) | Beta scope | `packages/service/migrations/**`"),
+  );
   for (const rule of rules) assert.ok(!first.includes(rule.body));
 
   // Running again over the produced output changes nothing.
@@ -81,6 +100,47 @@ test("renderRoot indexes every source without duplicating bodies or changing man
 
 test("renderRoot throws when the markers are missing", () => {
   assert.throws(() => renderRoot("# AGENTS.md\n\nno markers here\n", []), /markers/);
+});
+
+test("a description keeps its table cell and its literal text", () => {
+  const existing = "<!-- begin:rules -->\n\nold index\n\n<!-- end:rules -->\n";
+  const rules = [
+    { name: "union", description: "Types like `string | null`", paths: ["src/{a|b}.ts"], body: "" },
+    { name: "pattern", description: "Replacements such as $& and $1", paths: [], body: "" },
+  ];
+
+  const out = renderRoot(existing, rules);
+
+  assert.ok(
+    out.includes(
+      "| [union](.claude/rules/union.md) | Types like `string \\| null` | `src/{a\\|b}.ts` |",
+    ),
+  );
+  assert.ok(out.includes("| Replacements such as $& and $1 | Every task |"));
+  assert.ok(!out.includes("old index"));
+  assert.equal(renderRoot(out, rules), out);
+});
+
+test("every rule in the repository says what it covers", () => {
+  assert.ok(loadRules(resolve(import.meta.dirname, "../.claude/rules")).length > 0);
+});
+
+test("loadRules skips files that are not rules and rejects one without a description", () => {
+  const rulesDir = mkdtempSync(join(tmpdir(), "cadencr-rules-"));
+  try {
+    writeFileSync(join(rulesDir, ".DS_Store"), "");
+    mkdirSync(join(rulesDir, "drafts"));
+    writeFileSync(join(rulesDir, "good.md"), "---\ndescription: Good scope\n---\n\nBody.\n");
+    assert.deepEqual(
+      loadRules(rulesDir).map((rule) => rule.name),
+      ["good"],
+    );
+
+    writeFileSync(join(rulesDir, "silent.md"), "---\ndescription:\npaths:\n  - a\n---\n\nBody.\n");
+    assert.throws(() => loadRules(rulesDir), /silent\.md needs a `description:`/);
+  } finally {
+    rmSync(rulesDir, { recursive: true, force: true });
+  }
 });
 
 test("mapRuleToDirs routes globs to the deepest matching nested directory", () => {
@@ -115,8 +175,18 @@ test("renderNested uses portable relative links and preserves the original scope
   const out = renderNested(
     "These rules apply to X.",
     [
-      { name: "second", paths: ["**/*.ts", "**/*.tsx"], body: "Second body." },
-      { name: "first", paths: ["packages/desktop/src/**"], body: "First body." },
+      {
+        name: "second",
+        description: "Second scope",
+        paths: ["**/*.ts", "**/*.tsx"],
+        body: "Second body.",
+      },
+      {
+        name: "first",
+        description: "First scope",
+        paths: ["packages/desktop/src/**"],
+        body: "First body.",
+      },
     ],
     "packages/desktop/src",
   );
@@ -124,8 +194,16 @@ test("renderNested uses portable relative links and preserves the original scope
   assert.match(out, /^<!-- auto-generated from \.claude\/rules\//);
   assert.match(out, /These rules apply to X\./);
   assert.ok(out.indexOf("[first]") < out.indexOf("[second]"));
-  assert.ok(out.includes("[first](../../../.claude/rules/first.md) | `packages/desktop/src/**`"));
-  assert.ok(out.includes("[second](../../../.claude/rules/second.md) | `**/*.ts`, `**/*.tsx`"));
+  assert.ok(
+    out.includes(
+      "[first](../../../.claude/rules/first.md) | First scope | `packages/desktop/src/**`",
+    ),
+  );
+  assert.ok(
+    out.includes(
+      "[second](../../../.claude/rules/second.md) | Second scope | `**/*.ts`, `**/*.tsx`",
+    ),
+  );
   assert.doesNotMatch(out, /First body|Second body/);
   assert.ok(out.endsWith("\n"));
   assert.ok(!out.endsWith("\n\n"));
@@ -142,13 +220,24 @@ test("buildOutputs maps rules into the right files and is idempotent", () => {
     const rules = [
       {
         name: "components",
+        description: "Components scope",
         paths: ["packages/desktop/src/components/**"],
         body: "Components body.",
       },
-      { name: "typing", paths: ["**/*.ts", "**/*.tsx"], body: "Typing body." },
-      { name: "rust", paths: ["**/*.rs"], body: "Rust body." },
-      { name: "design", paths: ["packages/desktop/**"], body: "Design body." },
-      { name: "simplicity", paths: [], body: "Simplicity body." },
+      {
+        name: "typing",
+        description: "Typing scope",
+        paths: ["**/*.ts", "**/*.tsx"],
+        body: "Typing body.",
+      },
+      { name: "rust", description: "Rust scope", paths: ["**/*.rs"], body: "Rust body." },
+      {
+        name: "design",
+        description: "Design scope",
+        paths: ["packages/desktop/**"],
+        body: "Design body.",
+      },
+      { name: "simplicity", description: "Simplicity scope", paths: [], body: "Simplicity body." },
     ];
 
     mkdirSync(join(root, ".claude/rules"), { recursive: true });
@@ -165,13 +254,17 @@ test("buildOutputs maps rules into the right files and is idempotent", () => {
     assert.match(rootContent, /keep me/);
     // Root discovery covers every scope, including SDK Rust/TS and Electron,
     // even though those paths have no generated nested instruction file.
-    for (const rule of rules) assert.ok(rootContent.includes(`[${rule.name}]`));
+    for (const rule of rules) {
+      assert.ok(rootContent.includes(`[${rule.name}]`));
+      assert.ok(rootContent.includes(`| ${rule.description} |`));
+    }
 
     const componentsFile = readFileSync(
       join(root, "packages/desktop/src/components/AGENTS.md"),
       "utf8",
     );
     assert.ok(componentsFile.includes("[components]"));
+    assert.ok(componentsFile.includes("| Components scope |"));
     assert.ok(!componentsFile.includes("[typing]"));
 
     const srcFile = readFileSync(join(root, "packages/desktop/src/AGENTS.md"), "utf8");
@@ -180,6 +273,7 @@ test("buildOutputs maps rules into the right files and is idempotent", () => {
     assert.ok(!srcFile.includes("[simplicity]"));
 
     for (const out of outputs) {
+      assert.ok(!out.content.includes("undefined"));
       for (const rule of rules) assert.ok(!out.content.includes(rule.body));
       for (const [, name, link] of out.content.matchAll(/\[([^\]]+)\]\(([^)]+\.md)\)/g)) {
         assert.equal(resolve(dirname(out.path), link), join(root, ".claude/rules", `${name}.md`));
