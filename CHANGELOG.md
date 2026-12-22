@@ -1,5 +1,28 @@
 # Changelog
 
+## v0.17.3 - 2026-12-22
+
+Previous release: v0.17.2 - 2026-12-19
+
+### ✨ Added
+
+- [**Desktop**] Added a **Show the main pane as a card in splits** setting under **Settings → Appearance → Layout**. Turn it on to give the main pane the same frame as the split panes beside it. It is off by default, and the main pane's tabs now line up with the neighboring cards in every split layout — [@edjubert](https://github.com/edjubert), [@rle-mino](https://github.com/rle-mino).
+
+### 🔧 Changed
+
+- [**Desktop**] Opening a conversation now does less work before you can type: background updates no longer wake every open conversation, local data is saved when the app is idle, and the Git tab prepares each file's diff only as it comes near the screen — [@rle-mino](https://github.com/rle-mino).
+- [**Desktop**] The marketplace now shows icons and screenshots for the official Cursor and Antigravity connectors, the TypeScript language server, and the official themes — [@rle-mino](https://github.com/rle-mino).
+
+### 🐛 Fixed
+
+- [**Desktop**] Projects with tens of thousands of untracked files no longer freeze the Git tab or make the app run out of memory and reload in a loop. Past 2,000 untracked files, the largest untracked folders appear as a single row with their file count. You can still commit or stash such a folder whole, and the Git tab suggests adding generated data to `.gitignore` — [@rle-mino](https://github.com/rle-mino).
+- [**Backend**] Committing a file whose name contains brackets, such as `[id].ts`, no longer adds other files that match the name as a pattern. A commit also keeps running if the window reloads or loses its connection — [@rle-mino](https://github.com/rle-mino).
+- [**Desktop**] HTML visuals now draw any Lucide icon an agent names, including former names such as `layout`, instead of showing an "Unknown icon" error — [@rle-mino](https://github.com/rle-mino).
+
+### 🔒 Security
+
+- [**dependencies**] Updated `parse5` to `8.1.1` (GHSA-wp8c-jm64-5g84), which the app uses to render HTML inside Markdown, and `plist` to `5.1.2` (GHSA-rwwr-mcmf-whxp) in the macOS packaging tools, to resolve two denial-of-service advisories — [@rle-mino](https://github.com/rle-mino).
+
 ## v0.17.2 - 2026-12-19
 
 Previous release: v0.17.1 - 2026-12-15
