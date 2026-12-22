@@ -789,7 +789,7 @@ dependencies = [
 
 [[package]]
 name = "cadencr-agent-api"
-version = "0.17.2"
+version = "0.17.3"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -839,7 +839,7 @@ dependencies = [
 
 [[package]]
 name = "cadencr-codex"
-version = "0.17.2"
+version = "0.17.3"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -858,7 +858,7 @@ dependencies = [
 
 [[package]]
 name = "cadencr-host"
-version = "0.17.2"
+version = "0.17.3"
 dependencies = [
  "agent-client-protocol",
  "anyhow",
