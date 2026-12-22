@@ -39,15 +39,19 @@ const NESTED_TARGETS = [
   },
 ];
 
-// Parse a rule file into { name, paths, body }. Frontmatter is optional and only
-// its `paths:` list is consumed.
+// Parse a rule file into { name, description, paths, body }. Frontmatter is
+// optional. `description:` says when the rule matters and only feeds the index:
+// Claude Code reads `paths:` alone and drops the frontmatter.
 export function parseRule(name, content) {
   const fmMatch = content.match(/^---\n([\s\S]*?)\n---\n?/);
   if (!fmMatch) {
-    return { name, paths: [], body: content.trim() };
+    return { name, description: "", paths: [], body: content.trim() };
   }
   return {
     name,
+    description: stripQuotes(
+      fmMatch[1].match(/^description:[ \t]*(.*)$/m)?.[1].trim() ?? "",
+    ).trim(),
     paths: parsePaths(fmMatch[1]),
     body: content.slice(fmMatch[0].length).trim(),
   };
@@ -80,17 +84,25 @@ function stripQuotes(value) {
 }
 
 // Link to each source instead of copying its body into every instruction chain.
-// Markdown paths stay portable regardless of the OS running the generator.
+// Markdown paths stay portable regardless of the OS running the generator. Each
+// row says what the rule covers, so an agent opens only what its change needs.
 function ruleIndex(rules, dir = ".") {
   const sourceDir = posix.relative(dir, ".claude/rules");
   const rows = [...rules].sort(byName).map((rule) => {
     const path = posix.join(sourceDir, `${rule.name}.md`);
     const scope = rule.paths.length ? rule.paths.map((p) => `\`${p}\``).join(", ") : "Every task";
-    return `| [${rule.name}](${path}) | ${scope} |`;
+    return `| [${rule.name}](${path}) | ${tableCell(rule.description)} | ${tableCell(scope)} |`;
   });
-  return ["| Rule source | Applies to (repository-relative) |", "| --- | --- |", ...rows].join(
-    "\n",
-  );
+  return [
+    "| Rule | Covers | Applies to (repository-relative) |",
+    "| --- | --- | --- |",
+    ...rows,
+  ].join("\n");
+}
+
+// A bare `|` ends a table cell, even inside a code span.
+function tableCell(text) {
+  return text.replaceAll("|", "\\|");
 }
 
 // Map a single glob to the deepest nested directory it belongs to, or null when
@@ -126,14 +138,14 @@ export function renderRoot(existing, rules) {
   if (!re.test(existing)) {
     throw new Error("root AGENTS.md is missing the begin:rules/end:rules markers");
   }
-  return existing.replace(re, replacement);
+  // A function, so `$&` and the like in a description stay literal.
+  return existing.replace(re, () => replacement);
 }
 
 export function renderNested(intro, rules, dir = ".") {
   let out = `${NESTED_HEADER}\n\n# AGENTS.md\n\n${intro}\n`;
-  out +=
-    "\nRead the applicable sources below before editing, unless already loaded in this session. ";
-  out += "The root `AGENTS.md` also lists cross-cutting rules.\n\n";
+  out += "\nOpen the rules below that cover your change, and skip any already in your context. ";
+  out += "The root `AGENTS.md` lists the rest.\n\n";
   return `${out}${ruleIndex(rules, dir)}\n`;
 }
 
@@ -141,13 +153,19 @@ function escapeRegExp(value) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-function loadRules(rulesDir) {
+// Read every rule. The index is how an agent picks what to open, so a rule that
+// does not say what it covers is an error.
+export function loadRules(rulesDir) {
   return readdirSync(rulesDir)
     .filter((file) => file.endsWith(".md"))
     .sort()
-    .map((file) =>
-      parseRule(file.replace(/\.md$/, ""), readFileSync(join(rulesDir, file), "utf8")),
-    );
+    .map((file) => {
+      const rule = parseRule(file.replace(/\.md$/, ""), readFileSync(join(rulesDir, file), "utf8"));
+      if (!rule.description) {
+        throw new Error(`.claude/rules/${file} needs a \`description:\` in its frontmatter`);
+      }
+      return rule;
+    });
 }
 
 // Build the full set of { path, content } outputs from the current rules.
