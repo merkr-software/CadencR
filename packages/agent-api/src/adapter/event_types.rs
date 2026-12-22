@@ -156,7 +156,7 @@ pub enum RuntimeEventKind {
     /// Provider-neutral signal that the underlying transport is degraded
     /// (reconnecting, stalled, reconcile-failed) or recovered. Mapped to
     /// the `session.stream_status` WS envelope so the UI can show a
-    /// "Reconnecting…" banner instead of an infinite silent loader.
+    /// "Reconnecting…" line instead of an infinite silent loader.
     /// Hard failures stay on the existing `RuntimeError` channel.
     StreamStatus(RuntimeStreamStatus),
     /// Live slash-command catalog pushed by the agent (today: the ACP
@@ -225,14 +225,13 @@ impl RuntimeTurnStartedSource {
 }
 
 /// Lifecycle of the agent's underlying transport, surfaced provider-neutral
-/// so any adapter (today only OpenCode emits these) can opt in. OpenCode ACP emits this from provider-specific workaround paths when needed.
+/// so any adapter can opt in.
 #[derive(Debug, Clone)]
 pub enum RuntimeStreamStatus {
     /// The transport is degraded (reconnecting, no heartbeat, reconcile
-    /// failed). Carries a free-form reason for logging / tooltip.
+    /// failed). Carries a free-form reason, shown as is.
     Degraded { reason: String },
-    /// The transport recovered after a degraded period. The UI banner
-    /// should clear.
+    /// The transport recovered after a degraded period.
     Recovered,
 }
 

@@ -3,6 +3,7 @@ import {
   AgentSessionHistoryFailure,
   useIsHistoryLoading,
 } from "@/components/agent-session/AgentSessionHistoryFailure";
+import { StreamSessionProvider } from "@/components/agent-session/agent-session-context";
 import { AgentSessionStreamContent } from "@/components/agent-session/AgentSessionStreamContent";
 import { STATUS_BADGE } from "@/components/agent-session/constants";
 import { STREAM_DISSOLVE_PROPS } from "@/components/agent-session/stream-fade";
@@ -76,27 +77,29 @@ export const RemoteTranscript = memo(function RemoteTranscript({
     <>
       <AgentSessionHistoryFailure sessionId={sessionId} variant="notice" />
       <div {...STREAM_DISSOLVE_PROPS} className="min-h-0 flex-1 px-4 pt-4 phone:pt-2">
-        <AgentSessionStreamContent
-          blocks={transcript.blocks}
-          rootBlocks={transcript.rootBlocks}
-          toolResultMap={transcript.toolResultMap}
-          isAgentWorking={isAgentWorking}
-          turnActive={status !== "idle"}
-          lifecycle={isAgentWorking ? transcript.lifecycle : undefined}
-          workingLabel={STATUS_BADGE.agent.label}
-          workingClock={workingClock}
-          scroll={scroll}
-          historyPrependDisplayOffset={transcript.historyPrependDisplayOffset}
-          historyGaps={transcript.historyGaps}
-          verbosityMode={verbosityMode}
-          summaryMode={summaryMode}
-          searchEnabled={false}
-          messageNavigator={null}
-          // A full-page conversation, as a local one: its first rows paint
-          // in the commit that mounts it, without waiting for the list's
-          // animation frames (none run while the window is occluded).
-          openingPreview
-        />
+        <StreamSessionProvider value={sessionId}>
+          <AgentSessionStreamContent
+            blocks={transcript.blocks}
+            rootBlocks={transcript.rootBlocks}
+            toolResultMap={transcript.toolResultMap}
+            isAgentWorking={isAgentWorking}
+            turnActive={status !== "idle"}
+            lifecycle={isAgentWorking ? transcript.lifecycle : undefined}
+            workingLabel={STATUS_BADGE.agent.label}
+            workingClock={workingClock}
+            scroll={scroll}
+            historyPrependDisplayOffset={transcript.historyPrependDisplayOffset}
+            historyGaps={transcript.historyGaps}
+            verbosityMode={verbosityMode}
+            summaryMode={summaryMode}
+            searchEnabled={false}
+            messageNavigator={null}
+            // A full-page conversation, as a local one: its first rows paint
+            // in the commit that mounts it, without waiting for the list's
+            // animation frames (none run while the window is occluded).
+            openingPreview
+          />
+        </StreamSessionProvider>
       </div>
     </>
   );

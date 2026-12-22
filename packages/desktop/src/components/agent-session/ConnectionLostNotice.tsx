@@ -9,7 +9,7 @@ import { Loader2Icon } from "lucide-react";
  * notice claims neither and offers nothing to continue or retry; the reconnect
  * resyncs the transcript, which shows what happened and removes this notice
  * (`ws-session-resync`). Same quiet line as the provider's own stream retry
- * (`AgentSessionStreamNotice`).
+ * (`TurnProgressCursor`).
  */
 export const ConnectionLostNotice = memo(function ConnectionLostNotice() {
   const { t } = useUiTranslation();

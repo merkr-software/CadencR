@@ -28,7 +28,7 @@ mod tool_input;
 pub mod types;
 
 pub use cli_command::{capture_opencode_command, CapturedRun};
-pub use client::{OpenCodeClient, SessionMoveOutcome};
+pub use client::{ActiveSession, OpenCodeClient, SessionMoveOutcome, SessionRetry};
 pub use error::{CommandStderr, SdkError};
 pub use generation::{OpenCodeGeneration, OpenCodeInstallation};
 pub use mcp::{

@@ -54,6 +54,19 @@ describe("agentStreamDisplay", () => {
     ]);
   });
 
+  it("drops a last reply the error under it repeats, and only that one", () => {
+    const limit = "You've hit your 5-hour limit · resets 7pm (Europe/Paris)";
+    const reply = block("reply", `${limit}\n`);
+    const error = block(
+      "error",
+      `Claude Code ended the turn with an error (success): ${limit} [stop reason: stop_sequence]`,
+      { type: "error" },
+    );
+    const work = block("work", "Now the storage side.");
+    expect(filterRenderableBlocks([work, reply, error])).toEqual([work, error]);
+    expect(filterRenderableBlocks([reply, work, error])).toEqual([reply, work, error]);
+  });
+
   it("drops todo updates, which draw nothing, so they take no row", () => {
     const todo = block("todo", "{}", { type: "tool_call", toolName: "TodoWrite" });
     const bash = block("bash", "ls", { type: "tool_call", toolName: "Bash" });

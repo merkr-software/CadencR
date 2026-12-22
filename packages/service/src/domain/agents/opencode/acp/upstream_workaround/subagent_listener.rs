@@ -167,6 +167,18 @@ impl ListenerState {
     pub(super) fn is_empty(&self) -> bool {
         self.child_to_parent.is_empty()
     }
+
+    /// Whether the root waits on this child: one running in the background
+    /// leaves it free to work.
+    pub(super) fn holds_turn(&self, child_id: &str, pending_tasks: &PendingSubagentTasks) -> bool {
+        self.child_to_parent
+            .get(child_id)
+            .is_some_and(|tool_use_id| {
+                with_pending(pending_tasks, |pending| !pending.is_background(tool_use_id))
+                    .unwrap_or(false)
+            })
+    }
+
     fn known_children(&self) -> Vec<String> {
         self.child_to_parent.keys().cloned().collect()
     }

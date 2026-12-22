@@ -1,6 +1,5 @@
 import { memo, useEffect, useMemo, useRef, type ReactElement, type RefObject } from "react";
 import type { AgentPromptBarHandle } from "@/components/AgentPromptBar";
-import { AgentSessionStreamNotice } from "@/components/agent-session/AgentSessionStreamNotice";
 import { isMobileViewport } from "@/hooks/useIsMobile";
 import { MachineScope } from "@/lib/mesh/machine-scope";
 import { turnClockFromStatus } from "@/lib/turn-clock";
@@ -73,7 +72,6 @@ export const RemoteConversationSession = memo(function RemoteConversationSession
   return (
     <MachineScope nodeId={nodeId} featureId={featureId}>
       <RemoteTranscript sessionId={sessionId} status={status} turnClock={turnClock} />
-      <AgentSessionStreamNotice sessionId={sessionId} />
       <RemoteComposer
         sessionId={sessionId}
         conversation={conversation}

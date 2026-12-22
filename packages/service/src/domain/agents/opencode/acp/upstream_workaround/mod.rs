@@ -15,6 +15,10 @@
 //!   message snapshot and emit token updates as soon as OpenCode persists
 //!   them, only around a turn (`usage_window`): each poll returns the whole
 //!   history, so an idle session polls nothing.
+//! - **`retry_listener`** — OpenCode retries a failed model request without
+//!   a word on the ACP wire. We poll `GET /session/status` while the root
+//!   session works and hand the retry, with the provider's message, to the ACP
+//!   event loop, which shows it as a degraded stream.
 //! - **`subagent_listener`** + **`subagent_permission`** — OpenCode's
 //!   `ACPSessionManager` (`opencode/src/acp/agent.ts`) silently drops every
 //!   `session/update` and `session/request_permission` for sessions it has
@@ -44,6 +48,7 @@
 
 mod child_status;
 mod pending_subagents;
+mod retry_listener;
 mod root_usage_listener;
 mod side_channel;
 mod subagent_listener;

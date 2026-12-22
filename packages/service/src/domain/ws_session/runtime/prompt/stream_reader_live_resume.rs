@@ -4,7 +4,11 @@
 //! runtime's own retries. The reader decides and ends the turn; the resume
 //! itself starts once the turn's end reached the clients, off the reader.
 
+use std::time::Duration;
+
 use axum::extract::ws::Message;
+use tokio::sync::broadcast::error::RecvError;
+use tokio::time::Instant;
 use tracing::{error, info, warn};
 
 use crate::app_state::AppState;
@@ -13,12 +17,14 @@ use crate::domain::agents::providers::runtime_adapter;
 use crate::domain::restart_continuations::{
     self as continuations, LiveFailure, LivePlan, LiveTurn, ProviderHistory, UndeliveredPrompt,
 };
+use crate::domain::session_status::AgentStatus;
 use crate::domain::telemetry::models::TurnOutcome;
 use crate::domain::ws_session::persistence::WsSessionPersistence;
 use crate::domain::ws_session::protocol::{
     SessionStreamStatusPayload, StreamStatusState, WsEnvelope, WsSessionEvent,
 };
 use crate::domain::ws_session::runtime::helpers::broadcast_session_error;
+use crate::error::AppError;
 
 use super::resume_admission::{is_superseded, ResumeAdmission};
 use super::stream_reader_resume::runtime_resume_support;
@@ -214,27 +220,12 @@ impl LiveResumeLaunch {
     async fn run(self, state: &AppState) {
         let delay = self.turn.failure.delay(self.attempt);
         if !delay.is_zero() {
-            let reason = format!("Cadencr retries in {} s", delay.as_secs());
-            self.publish_stream_status(state, StreamStatusState::Degraded, Some(reason))
-                .await;
-            tokio::time::sleep(delay).await;
-            self.publish_stream_status(state, StreamStatusState::Recovered, None)
-                .await;
+            self.wait(state, delay).await;
         }
         let session_id = self.turn.session_id;
-        if continuations::is_shutting_down() {
-            info!(
-                session_id,
-                "service shutting down; automatic resume dropped"
-            );
-            return;
-        }
-        match self.superseded(state).await {
-            Ok(true) => info!(
-                session_id,
-                "conversation moved on; automatic resume dropped"
-            ),
-            Ok(false) => {
+        match self.no_longer_wanted(state, !delay.is_zero()).await {
+            Ok(Some(reason)) => info!(session_id, reason, "automatic resume dropped"),
+            Ok(None) => {
                 let turn = self.turn;
                 let admission = ResumeAdmission {
                     last_user_message_id: self.last_user_message_id,
@@ -254,6 +245,69 @@ impl LiveResumeLaunch {
                 report_failure(state, &self.turn, &why).await;
             }
         }
+    }
+
+    /// Why the resume must not start after all. The guards passed when the
+    /// turn failed; only a wait leaves time to archive the conversation or to
+    /// turn the setting off.
+    async fn no_longer_wanted(
+        &self,
+        state: &AppState,
+        waited: bool,
+    ) -> Result<Option<&'static str>, AppError> {
+        if continuations::is_shutting_down() {
+            return Ok(Some("service shutting down"));
+        }
+        if self.superseded(state).await? {
+            return Ok(Some("conversation moved on"));
+        }
+        if waited {
+            let plan = continuations::plan_live_resume(&state.write_pool, &self.turn).await?;
+            if let LivePlan::Skip(reason) = plan {
+                return Ok(Some(reason));
+            }
+        }
+        Ok(None)
+    }
+
+    /// Wait out `delay` and say so, until the conversation works again on its
+    /// own: a turn started meanwhile shows its own state.
+    async fn wait(&self, state: &AppState, delay: Duration) {
+        let mut statuses = state.session_status_tx.subscribe();
+        let resume_at = Instant::now() + delay;
+        let reason = format!("Cadencr retries in {} s", delay.as_secs());
+        self.publish_stream_status(state, StreamStatusState::Degraded, Some(reason))
+            .await;
+        let works_again = async {
+            loop {
+                match statuses.recv().await {
+                    Ok(event)
+                        if event.session_id == self.turn.session_id
+                            && event.status == AgentStatus::Agent =>
+                    {
+                        return;
+                    }
+                    // Missed events: the live book knows whether a turn runs.
+                    Err(RecvError::Lagged(_)) => {
+                        let running = state
+                            .session_status_tx
+                            .busy_non_gate_feature_id(self.turn.session_id);
+                        if running.is_some() {
+                            return;
+                        }
+                    }
+                    Err(RecvError::Closed) => std::future::pending::<()>().await,
+                    Ok(_) => {}
+                }
+            }
+        };
+        tokio::select! {
+            () = tokio::time::sleep_until(resume_at) => {}
+            () = works_again => {}
+        }
+        self.publish_stream_status(state, StreamStatusState::Recovered, None)
+            .await;
+        tokio::time::sleep_until(resume_at).await;
     }
 
     async fn superseded(&self, state: &AppState) -> Result<bool, sqlx::Error> {

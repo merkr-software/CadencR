@@ -17,6 +17,7 @@ use crate::domain::agents::runtime::ProviderPromptCapabilities;
 use crate::domain::mcp::trusted::CadencrMcpTrust;
 
 use super::events_stream_blocks::EventIndexer;
+pub(crate) use super::prompt_stall::ProviderRetries;
 use super::tool_result_flatten::unwrap_text_block;
 pub(crate) use super::tool_result_flatten::{
     flatten_tool_result_content_with, unwrap_nested_text_block,
@@ -303,6 +304,13 @@ pub trait AcpProviderHooks: Send + Sync {
         _browser_trust: CadencrMcpTrust,
         _tx: mpsc::Sender<Result<RuntimeEvent, RuntimeError>>,
     ) -> Option<JoinHandle<()>> {
+        None
+    }
+
+    /// Provider opt-in: why the agent waits to call its model again, for one
+    /// that retries without a word on the ACP wire. Shown as a degraded stream
+    /// while a prompt is outstanding, until the agent's next event.
+    fn provider_retries(&self) -> Option<ProviderRetries> {
         None
     }
 

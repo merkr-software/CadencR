@@ -4,7 +4,7 @@ import { parseErrorPayload } from "./ws-envelope-payload";
 import { buildClearedGatePatch, isGateClosingErrorCode } from "./ws-gate-state";
 import { blocksPatchWithDerived } from "./ws-message-processing";
 import type { SessionEntry } from "./ws-session-types";
-import { updateSession } from "./ws-session-types";
+import { createStreamHealth, updateSession } from "./ws-session-types";
 import { transitionTurn } from "./ws-turn-lifecycle";
 import { nextProviderMode } from "@/lib/provider-modes";
 import { getEnabledOptInModesFromCache } from "@/hooks/useEnabledOptInModes";
@@ -137,6 +137,9 @@ export function handleError(ctx: StoreAccessors, sessionId: string, payload: unk
     }),
     compactRequestPending: false,
     pendingManualCompact: false,
+    // The turn may end on this error alone: nothing else would clear its retry.
+    // The wait before an automatic resume is announced after it.
+    streamHealth: createStreamHealth(),
   };
   // A manual compaction holds the prompt turn — a follow-up `prompt.send` while
   // compacting fails the steering RPC and the backend emits `session.error`,

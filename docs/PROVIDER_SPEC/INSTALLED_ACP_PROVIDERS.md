@@ -163,7 +163,10 @@ unavailable provider; they never fall through to a speculative first prompt.
 The runtime baseline from `BOUNDARIES.md` §"Minimum ACP v1 admission contract":
 `initialize` at protocol version 1, `session/new`, `session/prompt`,
 `session/cancel`, and `session/update`, with standard JSON-RPC errors for
-optional methods it does not implement. Optional capabilities widen what the
+optional methods it does not implement. A turn that failed answers
+`session/prompt` with a JSON-RPC error whose message is the reason: a connector
+whose agent words its failures as a reply translates them (Antigravity:
+`relay/prompt_failures.rs`). Optional capabilities widen what the
 workspace can offer; they are never an admission requirement. Model discovery
 is preflighted on catalog access. Managed package admission also runs bounded,
 prompt-free `version`, model, initialize, disposable-session reconciliation,

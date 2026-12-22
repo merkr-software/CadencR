@@ -36,3 +36,18 @@ export const AgentSessionProvider = AgentSessionContext.Provider;
 export function useAgentSessionContext(): AgentSessionContextValue {
   return useContext(AgentSessionContext);
 }
+
+/**
+ * The session whose stream the working cursor reports on, for a transcript
+ * rendered outside a session scope (another machine's): naming it there would
+ * also turn on the affordances that act on the session.
+ */
+const StreamSessionContext = createContext<string | null>(null);
+
+export const StreamSessionProvider = StreamSessionContext.Provider;
+
+export function useStreamSessionId(): string | null {
+  const streamSessionId = useContext(StreamSessionContext);
+  const { wsSessionId } = useAgentSessionContext();
+  return streamSessionId ?? wsSessionId;
+}

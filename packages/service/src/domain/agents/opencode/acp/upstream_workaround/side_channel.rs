@@ -6,8 +6,10 @@
 //! - Root usage poller (`root_usage_listener::poll_once`) — context-token
 //!   updates that ACP only emits at turn end. It runs only while the
 //!   [`UsagePollWindow`] is open: during a turn and a short drain after it.
+//! - Retry listener (`retry_listener`) — model requests OpenCode is retrying,
+//!   for as long as OpenCode says the root session works.
 //!
-//! One loop drives both pollers so they share a single sleep interval. Both
+//! One loop drives the pollers so they share a single sleep interval. All
 //! push onto the same per-session runtime channel. With no turn running and
 //! no sub-agent to tail, the loop sleeps until the adapter signals activity.
 
@@ -16,10 +18,11 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use opencode_sdk_rs::OpenCodeClient;
-use tokio::sync::mpsc;
+use tokio::sync::{mpsc, watch};
 use tokio::task::JoinHandle;
 
 use super::pending_subagents::PendingSubagentTasks;
+use super::retry_listener::RetryListener;
 use super::root_usage_listener::{self, RootUsageState};
 use super::subagent_listener::{self, ListenerState, PermissionRegistry};
 use super::usage_window::UsagePollWindow;
@@ -52,6 +55,7 @@ pub(in crate::domain::agents::opencode::acp) fn spawn_side_channel_listeners(
     permissions: PermissionRegistry,
     browser_trust: CadencrMcpTrust,
     usage_window: Arc<UsagePollWindow>,
+    retries: watch::Sender<Option<String>>,
     runtime_tx: mpsc::Sender<Result<RuntimeEvent, RuntimeError>>,
 ) -> JoinHandle<()> {
     tracing::info!(
@@ -74,11 +78,23 @@ pub(in crate::domain::agents::opencode::acp) fn spawn_side_channel_listeners(
         // sub-agents as historical, leaving their messages and
         // permission prompts permanently silent.
         prime_subagent_snapshot(&client, &root_session_id, &directory, &mut subagent_state).await;
+        let mut retries = RetryListener::builder()
+            .client(client.clone())
+            .directory(directory.clone())
+            .root_session_id(root_session_id.clone())
+            .retries(retries)
+            .usage_window(Arc::clone(&usage_window))
+            .build();
         let mut quiet_polls: u8 = 0;
         let mut tailing = false;
         loop {
             let mark = usage_window.mark();
-            let poll_usage = usage_window.is_open(Instant::now());
+            let subagent_active = subagents_active(&pending_tasks, &subagent_state);
+            let in_turn = usage_window.is_open(Instant::now());
+            let holds_turn = |child: &str| subagent_state.holds_turn(child, &pending_tasks);
+            let root = retries.follow(in_turn || subagent_active, holds_turn).await;
+            // No token moves until the root's retry goes through.
+            let poll_usage = in_turn && !root.retrying;
             if poll_usage {
                 match root_usage_listener::poll_once(
                     &client,
@@ -98,7 +114,6 @@ pub(in crate::domain::agents::opencode::acp) fn spawn_side_channel_listeners(
                     Err(()) => return,
                 }
             }
-            let subagent_active = subagents_active(&pending_tasks, &subagent_state);
             // The root may run on once its sub-agents finish, with no prompt
             // or tool call of ours to open the window.
             if tailing && !subagent_active {
@@ -120,13 +135,8 @@ pub(in crate::domain::agents::opencode::acp) fn spawn_side_channel_listeners(
             {
                 return;
             }
-            let pace = if subagent_active || (poll_usage && quiet_polls < QUIET_USAGE_POLLS) {
-                Pace::Busy
-            } else if poll_usage {
-                Pace::Quiet(quiet_pause(usage_window.remaining(Instant::now())))
-            } else {
-                Pace::Idle
-            };
+            let usage = poll_usage.then_some(quiet_polls);
+            let pace = next_pace(subagent_active, usage, root.working, &usage_window);
             match pause(pace, &usage_window, mark, &runtime_tx).await {
                 Some(true) => quiet_polls = 0,
                 Some(false) => {}
@@ -159,11 +169,29 @@ fn quiet_pause(remaining: Duration) -> Duration {
 enum Pace {
     /// A sub-agent to tail, or a turn whose usage is moving.
     Busy,
-    /// A turn whose usage has not moved for a few polls: wait this long.
+    /// A turn whose usage has not moved for a few polls, or is not polled: wait
+    /// this long.
     Quiet(Duration),
     /// No turn: no request until the next prompt or tool call. A new Task
     /// registers through the same hooks, so it wakes the loop too.
     Idle,
+}
+
+/// `usage` counts the polls since tokens last moved, `None` when this pass did
+/// not poll them.
+fn next_pace(
+    subagent_active: bool,
+    usage: Option<u8>,
+    root_working: bool,
+    usage_window: &UsagePollWindow,
+) -> Pace {
+    match usage {
+        _ if subagent_active => Pace::Busy,
+        Some(quiet_polls) if quiet_polls < QUIET_USAGE_POLLS => Pace::Busy,
+        Some(_) => Pace::Quiet(quiet_pause(usage_window.remaining(Instant::now()))),
+        None if root_working => Pace::Quiet(QUIET_INTERVAL),
+        None => Pace::Idle,
+    }
 }
 
 /// Waits before the next pass: `Some(true)` when a signal newer than `mark`
@@ -244,21 +272,55 @@ mod tests {
     use super::super::pending_subagents::PendingSubagentState;
     use super::*;
 
-    async fn count_usage_poll(State(polls): State<Arc<AtomicUsize>>) -> Json<Value> {
-        polls.fetch_add(1, Ordering::SeqCst);
-        Json(json!([]))
+    /// Longer than the drain a starting listener polls for.
+    const DRAIN_MARGIN: Duration = Duration::from_millis(3500);
+
+    /// The HTTP side of an `opencode acp` process: how often each route was
+    /// read, and the session statuses it answers.
+    #[derive(Default)]
+    struct Server {
+        usage_polls: AtomicUsize,
+        status_polls: AtomicUsize,
+        statuses: Mutex<Value>,
     }
 
-    async fn fake_opencode() -> (u16, Arc<AtomicUsize>) {
-        let polls = Arc::new(AtomicUsize::new(0));
-        let app = Router::new()
-            .route("/session/{id}/message", get(count_usage_poll))
-            .route("/session/{id}/children", get(|| async { Json(json!([])) }))
-            .with_state(Arc::clone(&polls));
-        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let port = listener.local_addr().unwrap().port();
-        tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
-        (port, polls)
+    impl Server {
+        async fn start() -> (u16, Arc<Self>) {
+            let server = Arc::new(Self::default());
+            server.report(json!({}));
+            let app = Router::new()
+                .route(
+                    "/session/{id}/message",
+                    get(|State(server): State<Arc<Self>>| async move {
+                        server.usage_polls.fetch_add(1, Ordering::SeqCst);
+                        Json(json!([]))
+                    }),
+                )
+                .route("/session/{id}/children", get(|| async { Json(json!([])) }))
+                .route(
+                    "/session/status",
+                    get(|State(server): State<Arc<Self>>| async move {
+                        server.status_polls.fetch_add(1, Ordering::SeqCst);
+                        Json(server.statuses.lock().unwrap().clone())
+                    }),
+                )
+                .with_state(Arc::clone(&server));
+            let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let port = listener.local_addr().unwrap().port();
+            tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+            (port, server)
+        }
+
+        fn report(&self, statuses: Value) {
+            *self.statuses.lock().unwrap() = statuses;
+        }
+
+        fn polls(&self) -> (usize, usize) {
+            (
+                self.usage_polls.load(Ordering::SeqCst),
+                self.status_polls.load(Ordering::SeqCst),
+            )
+        }
     }
 
     #[test]
@@ -276,35 +338,80 @@ mod tests {
         assert_eq!(quiet_pause(Duration::ZERO), Duration::from_millis(1));
     }
 
-    /// Real clock: the loop talks HTTP, which a paused clock would time out.
-    #[tokio::test]
-    async fn usage_is_polled_around_a_turn_and_never_while_idle() {
-        let (port, polls) = fake_opencode().await;
-        let window = Arc::new(UsagePollWindow::default());
-        let (tx, _rx) = mpsc::channel(16);
-        let task = spawn_side_channel_listeners()
+    fn spawn(
+        port: u16,
+        window: &Arc<UsagePollWindow>,
+        retries: watch::Sender<Option<String>>,
+        tx: mpsc::Sender<Result<RuntimeEvent, RuntimeError>>,
+    ) -> JoinHandle<()> {
+        spawn_side_channel_listeners()
             .client(OpenCodeClient::new(port))
             .cwd(PathBuf::from("/repo"))
             .root_session_id("ses_root".into())
             .pending_tasks(Arc::new(Mutex::new(PendingSubagentState::default())))
             .permissions(Arc::new(RwLock::new(HashMap::new())))
             .browser_trust(CadencrMcpTrust::default())
-            .usage_window(Arc::clone(&window))
+            .usage_window(Arc::clone(window))
+            .retries(retries)
             .runtime_tx(tx)
-            .call();
+            .call()
+    }
+
+    /// Real clock: the loop talks HTTP, which a paused clock would time out.
+    #[tokio::test]
+    async fn a_request_that_fails_late_in_a_turn_is_still_told() {
+        let (port, server) = Server::start().await;
+        server.report(json!({ "ses_root": { "type": "busy" } }));
+        let window = Arc::new(UsagePollWindow::default());
+        let (retries, mut reasons) = watch::channel(None);
+        let (tx, _rx) = mpsc::channel(16);
+        let task = spawn(port, &window, retries, tx);
+        // As when the model thinks for minutes: no prompt or tool call of ours
+        // keeps the usage window open, but the turn goes on.
+        tokio::time::sleep(DRAIN_MARGIN).await;
+        assert!(!window.is_open(Instant::now()));
+        let (usage_polls, _) = server.polls();
+
+        let mut next = async || {
+            tokio::time::timeout(QUIET_INTERVAL * 2, reasons.changed())
+                .await
+                .expect("the retry changed")
+                .unwrap();
+            reasons.borrow_and_update().clone()
+        };
+        server.report(json!({
+            "ses_root": { "type": "retry", "attempt": 1, "message": "Overloaded" }
+        }));
+        assert_eq!(
+            next().await.as_deref(),
+            Some("OpenCode is retrying: Overloaded (attempt 1)")
+        );
+        assert_eq!(server.polls().0, usage_polls, "history read while waiting");
+
+        server.report(json!({}));
+        assert_eq!(next().await, None);
+        task.abort();
+    }
+
+    #[tokio::test]
+    async fn usage_is_polled_around_a_turn_and_never_while_idle() {
+        let (port, server) = Server::start().await;
+        let window = Arc::new(UsagePollWindow::default());
+        let (tx, _rx) = mpsc::channel(16);
+        let task = spawn(port, &window, watch::Sender::new(None), tx);
 
         // The start-up drain polls a few times, backs off, polls once more
         // just before it closes, then stops.
         tokio::time::sleep(Duration::from_millis(4500)).await;
-        let drained = polls.load(Ordering::SeqCst);
-        assert_eq!(drained, usize::from(QUIET_USAGE_POLLS) + 1);
-        tokio::time::sleep(Duration::from_millis(1500)).await;
-        assert_eq!(polls.load(Ordering::SeqCst), drained, "idle session polled");
+        let drained = server.polls();
+        assert_eq!(drained.0, usize::from(QUIET_USAGE_POLLS) + 1);
+        tokio::time::sleep(Duration::from_millis(2500)).await;
+        assert_eq!(server.polls(), drained, "idle session polled");
 
         // A prompt going out wakes the loop at once.
         window.extend_activity();
         tokio::time::sleep(Duration::from_millis(250)).await;
-        assert!(polls.load(Ordering::SeqCst) > drained);
+        assert!(server.polls().0 > drained.0);
         task.abort();
     }
 }

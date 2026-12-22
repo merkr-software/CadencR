@@ -124,6 +124,18 @@ makes no request; sub-agent tailing keeps its own cadence while a child is
 pending or known. A cooperative Stop does not settle the prompt, so its window
 runs out on its own (at most a minute of slowed polls).
 
+A refused request (401, 402, 404, an unknown model) fails the prompt with the
+provider's message. A rate limit, a 5xx or a lost connection is retried first,
+up to five times, each after the delay the provider asks for (hours, for a usage
+limit), and OpenCode sends nothing over ACP meanwhile. On 1.x the same poll loop
+reads `GET /session/status` for as long as it reports the root session working,
+and hands the cause and the attempt to the ACP event loop
+(`upstream_workaround/retry_listener.rs`), which shows them as a degraded stream
+until the agent's next output. A sub-agent's retry shows only while the root
+waits on it, and usage polling pauses while the root retries. 2.x keeps its HTTP
+server private, so only the generic "No response from the agent" status covers
+it.
+
 The live compaction path sends `/compact` and records a manual compact boundary.
 ACP `available_commands_update` pushes refresh per-directory command snapshots.
 Cold command discovery uses a short-lived ACP probe rather than an unrelated

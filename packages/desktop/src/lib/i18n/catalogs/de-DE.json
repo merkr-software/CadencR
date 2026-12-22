@@ -1526,19 +1526,13 @@
         },
         "error": {
           "branch": {
-            "hint": "Nichts wurde geändert. Der genaue Fehler liegt in den untenstehenden Details.",
-            "title": "Die Unterhaltung konnte weder zurückgespult noch abgezweigt werden"
+            "title": "Die Unterhaltung konnte weder zurückgespult noch abgezweigt werden",
+            "unchanged": "Es wurde nichts geändert."
           },
           "contextLength": {
-            "hint": "Komprimiere die Unterhaltung oder fahre mit einem Modell mit größerem Kontextfenster fort.",
-            "title": "Die Unterhaltung passt nicht mehr in das Kontextfenster des Modells"
-          },
-          "overloaded": {
-            "hint": "Warte kurz und fahre fort oder wechsle zu einem anderen Modell.",
-            "title": "Der Provider ist überlastet oder hat sein Anfragelimit erreicht"
+            "hint": "Komprimiere die Unterhaltung oder fahre mit einem Modell mit größerem Kontextfenster fort."
           },
           "requestRejected": {
-            "hint": "Die Anfrage war mit der CLI-Version oder dem Zustand der Unterhaltung nicht vereinbar. Unten steht die genaue Fehlermeldung.",
             "title": "Die CLI des Agenten hat eine Anfrage von Cadencr abgelehnt"
           },
           "settingsRead": {
@@ -1546,20 +1540,13 @@
             "title": "Cadencr konnte eine Einstellung für diese Unterhaltung nicht lesen"
           },
           "signedOut": {
-            "hint": "Melde dich im Terminal mit der CLI des Providers an und fahre dann fort.",
-            "title": "Die CLI des Agenten ist nicht angemeldet"
+            "hint": "Melde dich im Terminal mit der CLI des Providers an und fahre dann fort."
           },
           "stopped": {
-            "hint": "Die bisherige Arbeit bleibt erhalten. Setze den Vorgang an der letzten Stelle fort.",
             "title": "Der Agentenprozess wurde unerwartet beendet"
           },
           "unknown": {
-            "hint": "Die bisherige Arbeit bleibt erhalten. Setze den Vorgang an der Stelle des Fehlers fort.",
             "title": "Beim Agenten ist ein Fehler aufgetreten. Seine Runde wurde beendet."
-          },
-          "unknownEvent": {
-            "hint": "Die Runde ist möglicherweise unvollständig. Das ursprüngliche Ereignis findest du unten in den Details.",
-            "title": "Cadencr hat ein Ereignis erhalten, das es nicht erkennt"
           }
         },
         "errorBlock": {

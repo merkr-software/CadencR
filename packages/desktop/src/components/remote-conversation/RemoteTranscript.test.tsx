@@ -60,4 +60,22 @@ describe("RemoteTranscript", () => {
     // Opened on its top row: Virtuoso never hides it while it seeks the last one.
     expect(opened.initialTopMostItemIndex.at(-1)).toBeUndefined();
   });
+
+  it("says why the agent there waits on its provider", () => {
+    withBlocks([]);
+    render(<RemoteTranscript sessionId={SESSION} status="agent" turnClock={null} />);
+    act(() =>
+      useWsSessionStore.setState((state) => ({
+        sessions: {
+          ...state.sessions,
+          [SESSION]: {
+            ...state.sessions[SESSION],
+            streamHealth: { state: "degraded", reason: "Codex is retrying (attempt 2 of 5)" },
+          },
+        },
+      })),
+    );
+
+    expect(screen.getByRole("status")).toHaveTextContent("Codex is retrying (attempt 2 of 5)");
+  });
 });

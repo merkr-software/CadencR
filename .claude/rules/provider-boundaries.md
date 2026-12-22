@@ -1,4 +1,5 @@
 ---
+description: Where provider-specific code goes (Claude, Codex, OpenCode, ACP)
 paths:
   - "packages/agent-api/src/**"
   - "packages/codex/src/**"
@@ -7,18 +8,24 @@ paths:
   - "packages/*-sdk-rs/src/**"
 ---
 
-Cadencr is provider-neutral by design — don't scatter provider-specific logic across shared codepaths.
+Cadencr is provider-neutral. When a provider needs special handling, put it in that provider's own file or folder instead of adding a conditional to shared code. `pnpm check:provider-boundaries` (part of `pnpm lint`) scans the service, agent API and desktop sources for provider-specific code, and the Rust crates for dependencies that cross these layers.
 
-- `packages/agent-api/` holds runtime contracts and shared defaults. Keep the service, database, HTTP errors and provider SDKs out of its dependencies. Translate SDK errors in the owning adapter.
-- `packages/*-sdk-rs/` crates carry transport and protocol details only.
-- Codex runtime behavior belongs in `packages/codex/`, which depends on the agent API and its transport SDK. Keep profile storage, process ownership, MCP trust checks, extensions, updates and relocation in `cadencr-host`. The service façade is the only production crate that links the host and Codex. Other built-in adapters live in `packages/service/src/domain/agents/<provider>/`. `packages/service/src/domain/agents/providers/` holds the shared registry and provider-neutral resolution, not per-provider behavior.
-- Shared backend runtime, workflow, and API code consumes the unified adapter interface and provider-neutral types.
-- Shared frontend components, hooks, and stores consume provider-neutral catalog/config data — no hardcoded provider branches.
-- Built-in providers are registered at runtime through `providers/registry.rs`; shared code resolves adapters via `provider_registry()` / `runtime_adapter()` and must not re-derive a provider list.
-- Installed ACP providers (`providers/installed/`) are data, not code: one `GenericAcpAdapter` parameterized by a descriptor. Nothing there may branch on a provider id, and a descriptor may not declare capabilities the ACP handshake owns (models, modes, permission maps, auth) — those come from `initialize` / `session/new`.
+| Code | Holds |
+| --- | --- |
+| `packages/agent-api/` | Runtime contracts and shared defaults. It does not depend on the service, the database, HTTP errors or a provider SDK: the owning adapter translates SDK errors |
+| `packages/*-sdk-rs/` | Transport and protocol details only |
+| `packages/codex/` | Codex runtime behavior, on top of the agent API and its transport SDK |
+| `packages/service/src/domain/agents/<provider>/` (`claude_code/`, `opencode/`) | That provider's business logic |
+| `cadencr-host` (`packages/host/`, sources in `packages/service/src/`) | For Codex: profile storage, process ownership, MCP trust checks, extensions, updates and relocation |
+| `cadencr-service` | The façade, and the only production crate that links the host and Codex |
+| `packages/service/src/domain/agents/providers/` | The shared registry and provider-neutral resolution |
+| Other service runtime, workflow and API code | Uses the unified adapter interface and provider-neutral types |
+| Desktop components, hooks and stores | Use provider-neutral catalog/config data, with no hardcoded provider branches |
 
-When a provider needs special handling, extract it into a dedicated provider file or folder rather than adding another conditional to generic code.
+**Built-in providers** are added through the ordered `BUILTIN_PROVIDERS` factory table in `packages/service/src/assembly.rs`; registration order is user-visible. Shared code does not derive its own provider list: `provider_registry()` returns the process-wide `&'static ProviderRegistry`, and `runtime_adapter(id)` returns `Option<ProviderAdapterHandle>`, `None` for an unknown provider. The handle is owned, `'static` and dereferences to the adapter trait.
 
-Add built-ins through the ordered `BUILTIN_PROVIDERS` factory table in `packages/service/src/assembly.rs`. Registration order is user-visible. `provider_registry()` returns the process registry and `runtime_adapter()` returns a `ProviderAdapterHandle` (owned, `'static`, dereferencing to the trait).
+**Installed ACP providers** (`providers/installed/`) are data, not code: one `GenericAcpAdapter` parameterized by a descriptor.
 
-After settings initialization, the first `provider_registry()` lookup appends enabled ACP descriptors from `<settings-dir>/providers/*.json`, backed by `GenericAcpAdapter`. That startup scan uses local executables and does not download providers or hot-reload descriptors. Built-ins register first and keep their ids; refusals surface with a stable code at `GET /api/agents/installed-providers`. See `docs/PROVIDER_SPEC/INSTALLED_ACP_PROVIDERS.md` for the descriptor format.
+- Nothing there branches on a provider id. A descriptor does not declare capabilities the ACP handshake owns (models, modes, permission maps, auth): those come from `initialize` / `session/new`.
+- Once settings are initialized, the first `provider_registry()` lookup appends enabled descriptors from `<settings-dir>/providers/*.json` after the built-ins, which keep their ids. It uses local executables: no download, no hot reload.
+- Refusals surface with a stable code at `GET /api/agents/installed-providers`. Descriptor format: `docs/PROVIDER_SPEC/INSTALLED_ACP_PROVIDERS.md`.

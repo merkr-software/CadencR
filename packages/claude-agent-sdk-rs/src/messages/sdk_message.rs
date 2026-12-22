@@ -88,12 +88,14 @@ pub enum SdkMessage {
         /// `true` when the CLI synthesized this assistant message to report an
         /// API failure (e.g. a 5xx) rather than a real model response. The
         /// human-readable text lives in `message.content`; `model` is
-        /// `"<synthetic>"`.
-        #[serde(default, rename = "isApiErrorMessage")]
+        /// `"<synthetic>"`. The CLI writes it in snake_case on stdout and in
+        /// camelCase in its transcripts.
+        #[serde(default, alias = "isApiErrorMessage")]
         is_api_error_message: bool,
         /// HTTP status of the API failure when `is_api_error_message` is set
-        /// (e.g. `529`). `None` for non-HTTP errors.
-        #[serde(default, rename = "apiErrorStatus")]
+        /// (e.g. `529`). `None` when no HTTP response came back; `error` then
+        /// says what kind of failure it was.
+        #[serde(default, alias = "apiErrorStatus")]
         api_error_status: Option<u16>,
     },
 

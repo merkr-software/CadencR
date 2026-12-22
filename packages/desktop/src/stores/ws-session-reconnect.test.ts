@@ -299,6 +299,19 @@ describe("agent session socket lifecycle", () => {
     expect(toast.error).not.toHaveBeenCalled();
   });
 
+  it("drops the provider's retry with the connection that told it", () => {
+    const session = () => useWsSessionStore.getState().sessions.s1;
+    const ws = runningSession();
+    ws.receive("stream_status", { state: "degraded", reason: "Codex is retrying" });
+    expect(session().streamHealth.state).toBe("degraded");
+
+    ws.dropAbnormally();
+
+    // The lost connection has its own row: one "Reconnecting…", not two.
+    expect(session().blocks.at(-1)?.errorCode).toBe(WS_RECONNECTING_CODE);
+    expect(session().streamHealth.state).toBe("ok");
+  });
+
   it("treats an abnormal drop mid-turn as a lost connection, not a turn error", () => {
     runningSession().dropAbnormally();
 

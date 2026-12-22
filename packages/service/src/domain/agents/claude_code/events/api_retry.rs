@@ -27,10 +27,21 @@ pub(super) fn api_retry_status(raw: &Value) -> Option<RuntimeStreamStatus> {
     Some(RuntimeStreamStatus::Degraded { reason })
 }
 
-/// Whether a failed API call, as classification codes it (`API_ERROR_<status>`,
-/// or `API_ERROR` without a status: no response at all), is worth trying again
-/// later: a lost connection or a server-side failure (5xx, overloaded), not a
-/// refused request (4xx: auth, rate limit, an invalid prompt).
+/// The code of a failed API call: `API_ERROR_<status>`, else `API_ERROR` when
+/// the connection or the server failed without a status, else the CLI's own
+/// category (`API_ERROR_AUTHENTICATION_FAILED`): the CLI also reports without a
+/// status what it refuses by itself (an expired login, a flagged request).
+pub(super) fn api_error_code(status: Option<u16>, category: Option<&str>) -> String {
+    match (status, category) {
+        (Some(status), _) => format!("API_ERROR_{status}"),
+        (None, None | Some("server_error" | "overloaded")) => "API_ERROR".to_string(),
+        (None, Some(category)) => format!("API_ERROR_{}", category.to_uppercase()),
+    }
+}
+
+/// Whether a failed API call, as [`api_error_code`] codes it, is worth trying
+/// again later: a lost connection or a server-side failure (5xx, overloaded),
+/// not a refused request (auth, rate limit, an invalid prompt).
 pub(in crate::domain::agents::claude_code) fn api_error_is_transient(code: &str) -> bool {
     match code.strip_prefix("API_ERROR") {
         Some("") => true,
@@ -84,6 +95,33 @@ mod tests {
         assert!(!api_error_is_transient("API_ERROR_429"));
         assert!(!api_error_is_transient("API_ERROR_401"));
         assert!(!api_error_is_transient("ERROR_DURING_EXECUTION"));
+    }
+
+    #[test]
+    fn a_failure_without_a_status_is_transient_only_when_the_server_or_link_failed() {
+        // (status, category) pairs the CLI really reports.
+        for (status, category, code, transient) in [
+            (None, Some("server_error"), "API_ERROR", true),
+            (None, None, "API_ERROR", true),
+            (Some(529), Some("server_error"), "API_ERROR_529", true),
+            (Some(429), Some("rate_limit"), "API_ERROR_429", false),
+            (
+                None,
+                Some("authentication_failed"),
+                "API_ERROR_AUTHENTICATION_FAILED",
+                false,
+            ),
+            (
+                None,
+                Some("invalid_request"),
+                "API_ERROR_INVALID_REQUEST",
+                false,
+            ),
+            (None, Some("unknown"), "API_ERROR_UNKNOWN", false),
+        ] {
+            assert_eq!(api_error_code(status, category), code);
+            assert_eq!(api_error_is_transient(code), transient, "{code}");
+        }
     }
 
     #[test]

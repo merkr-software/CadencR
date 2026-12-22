@@ -63,6 +63,20 @@ impl StallWatch {
             .then(|| RuntimeEvent::stream_status_event(RuntimeStreamStatus::Recovered))
     }
 
+    /// The provider said why its agent is quiet: show that until the next
+    /// event, in place of the generic reason [`Self::check`] would give.
+    pub fn explain(&mut self, reason: String) -> RuntimeEvent {
+        self.degraded = true;
+        RuntimeEvent::stream_status_event(RuntimeStreamStatus::Degraded { reason })
+    }
+
+    /// The same, at a periodic check: an event that was no output (a setting
+    /// that changed) cleared the reason, and it still holds.
+    pub fn explain_again(&mut self, now: Instant, reason: String) -> Option<RuntimeEvent> {
+        let quiet = now.duration_since(self.quiet_since) >= STALL_CHECK_INTERVAL;
+        (quiet && !self.degraded).then(|| self.explain(reason))
+    }
+
     /// A periodic check. `owes_output` is false while nothing is expected
     /// from the agent (no turn, a tool running, a question pending): the
     /// clock then restarts, so a turn that resumes after a long tool call or
@@ -75,14 +89,10 @@ impl StallWatch {
         if self.degraded || now.duration_since(self.quiet_since) < self.threshold {
             return None;
         }
-        self.degraded = true;
-        let reason = format!(
+        Some(self.explain(format!(
             "No response from the agent for {} s",
             self.threshold.as_secs()
-        );
-        Some(RuntimeEvent::stream_status_event(
-            RuntimeStreamStatus::Degraded { reason },
-        ))
+        )))
     }
 }
 

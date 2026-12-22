@@ -68,7 +68,7 @@ impl LiveFailure {
         }
     }
 
-    /// How long to wait before the `attempt`-th resume (1-based) in the window.
+    /// How long to wait before the `attempt`-th resume (1-based).
     pub(crate) fn delay(self, attempt: i64) -> Duration {
         match self {
             Self::AgentExited => Duration::ZERO,
@@ -93,7 +93,7 @@ pub(crate) struct LiveTurn {
 /// What the guards decided for a failed turn.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum LivePlan {
-    /// The `attempt`-th automatic resume of the conversation in the window.
+    /// The `attempt`-th automatic resume the loop guard counts.
     Resume { attempt: i64 },
     /// Left to the user; carries the stable skip code.
     Skip(&'static str),
@@ -108,7 +108,7 @@ pub(crate) async fn plan(pool: &SqlitePool, turn: &LiveTurn) -> Result<LivePlan,
     .bind(turn.session_id)
     .fetch_one(pool)
     .await?;
-    let attempt = recent_resumes(pool, turn.session_id).await? + 1;
+    let attempt = counted_resumes(pool, turn.session_id).await? + 1;
     let enabled = setting_enabled_by_default(ENABLED_SETTING_KEY)?;
     let decision = decide(&Candidate {
         stop_requested: false,
@@ -123,13 +123,25 @@ pub(crate) async fn plan(pool: &SqlitePool, turn: &LiveTurn) -> Result<LivePlan,
     })
 }
 
-/// Automatic resumes of this conversation inside the loop-guard window.
-async fn recent_resumes(pool: &SqlitePool, session_id: i64) -> Result<i64, sqlx::Error> {
+/// Automatic resumes of this conversation the loop guard counts: those inside
+/// its window, and those nothing came of. While a provider is down for hours,
+/// each resume fails minutes after the last, too far apart for any window.
+async fn counted_resumes(pool: &SqlitePool, session_id: i64) -> Result<i64, sqlx::Error> {
     sqlx::query_scalar(
-        "SELECT COUNT(*) FROM agent_messages m
+        "WITH progress AS (
+             SELECT p.id FROM agent_messages p
+             LEFT JOIN agent_message_origins o ON o.message_id = p.id
+             WHERE p.session_id = ?1
+               AND ((p.role = 'assistant' AND p.message_type <> 'error')
+                    OR (p.message_type = 'user_message'
+                        AND COALESCE(o.origin_kind, '') <> 'system_generated'))
+             ORDER BY p.id DESC LIMIT 1
+         )
+         SELECT COUNT(*) FROM agent_messages m
          JOIN agent_message_origins o ON o.message_id = m.id
-         WHERE m.session_id = ? AND o.origin_kind = 'system_generated' AND o.note IN (?, ?)
-           AND m.created_at >= datetime('now', ?)",
+         WHERE m.session_id = ?1 AND o.origin_kind = 'system_generated' AND o.note IN (?2, ?3)
+           AND (m.created_at >= datetime('now', ?4)
+                OR m.id > COALESCE((SELECT id FROM progress), 0))",
     )
     .bind(session_id)
     .bind(AGENT_EXIT_NOTE)
@@ -257,6 +269,48 @@ mod tests {
             plan(&pool, &turn).await.unwrap(),
             LivePlan::Skip("loop_guard")
         );
+    }
+
+    /// Offline overnight: each resume fails on its own, long after the last.
+    #[tokio::test]
+    async fn resumes_nothing_came_of_count_however_far_apart() {
+        let (pool, _, feature_id) = fixture().await;
+        let session_id = session(&pool, feature_id, "paused").await;
+        let turn = LiveTurn {
+            failure: LiveFailure::ProviderUnavailable,
+            ..turn(session_id, feature_id)
+        };
+        let answer = async |message_type: &str| {
+            sqlx::query(
+                "INSERT INTO agent_messages (session_id, role, content, message_type)
+                 VALUES (?, 'assistant', 'x', ?)",
+            )
+            .bind(session_id)
+            .bind(message_type)
+            .execute(&pool)
+            .await
+            .unwrap();
+        };
+        for attempt in 1..=MAX_RECENT_CRASHES {
+            assert_eq!(
+                plan(&pool, &turn).await.unwrap(),
+                LivePlan::Resume { attempt }
+            );
+            let id = insert_user_message(&pool, session_id, "continue", "received_agent").await;
+            mark_generated(&pool, id, PROVIDER_NOTE).await;
+            answer("error").await;
+            sqlx::query("UPDATE agent_messages SET created_at = datetime('now', '-1 hour')")
+                .execute(&pool)
+                .await
+                .unwrap();
+        }
+        let stopped = LivePlan::Skip("loop_guard");
+        assert_eq!(plan(&pool, &turn).await.unwrap(), stopped);
+
+        // The agent works again, then the provider fails anew.
+        answer("text").await;
+        let fresh = LivePlan::Resume { attempt: 1 };
+        assert_eq!(plan(&pool, &turn).await.unwrap(), fresh);
     }
 
     #[tokio::test]

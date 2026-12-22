@@ -23,8 +23,8 @@ import { showInvalidTurn, showTailRepairFailure } from "./ws-session-presentatio
  * `session.stream_status` envelope handler. The backend emits this when
  * the underlying transport for an agent stream goes degraded or recovers
  * (OpenCode on reconnect, Codex while it retries a stream error). The
- * shape is provider-neutral; `AgentSessionStreamNotice` renders it above
- * the composer, and the turn's `session.ended` clears it.
+ * shape is provider-neutral; `TurnProgressCursor` shows it in place of the
+ * "Working" line, and the turn's end or error clears it.
  *
  * This is the user-visible counterpart to plan finding #1: the smoking-
  * gun fix in the SDK now drops subscriber senders on reconnect, the
