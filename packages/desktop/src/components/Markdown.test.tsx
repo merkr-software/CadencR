@@ -181,6 +181,17 @@ describe("Markdown", () => {
     expect(screen.getByText("Hidden")).toBeInTheDocument();
   });
 
+  // Text left open by a raw HTML block, then Markdown: crashed when hast-util-raw
+  // and parse5 were out of step (it drives parse5's internals).
+  it.each([false, true])("renders text after raw HTML (streaming: %s)", (isStreaming) => {
+    const content =
+      "<details>\n<summary>Logs</summary>\nplain text here\n\nmore *text*\n</details>";
+    const { container } = render(<Markdown content={content} isStreaming={isStreaming} />);
+    const details = container.querySelector("details");
+    expect(details).toHaveTextContent("plain text here");
+    expect(details).toHaveTextContent("more text");
+  });
+
   it.each(["Before", "<b>Before</b>"])(
     "keeps incomplete images pending until their URL is complete after %s",
     (prefix) => {

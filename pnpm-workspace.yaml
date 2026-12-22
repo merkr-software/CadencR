@@ -164,6 +164,13 @@ overrides:
   # Upstream pins vulnerable Nano ID 4.0.2 exactly. Scope the required v5
   # replacement to its ESM consumer instead of rewriting every Nano ID edge.
   "@excalidraw/mermaid-to-excalidraw@2.2.2>nanoid": 5.1.16
+  # GHSA-wp8c-jm64-5g84: 8.1.1 is the first fixed release. hast-util-raw drives
+  # parse5's internals, so it must move to the release written for that version.
+  "hast-util-from-html@<2.1.0": 2.1.0
+  "hast-util-raw@<9.2.2": 9.2.2
+  "parse5@>=7.0.0 <8.1.1": 8.1.1
+  # GHSA-rwwr-mcmf-whxp: the macOS packaging tools pin ^3, which has no fix.
+  "plist@<5.0.1": 5.1.2
   "postcss@>=8.0.0 <8.5.23": 8.5.23
   # Excalidraw pins Sass 1.51.0, pulling in chokidar 3 and unpatched braces
   # (GHSA-vfj7-8cjw-p6xm). A modern Sass removes that dependency chain.
