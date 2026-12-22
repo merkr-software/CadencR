@@ -193,6 +193,12 @@ mod tests {
         let born = init_test_repo().await;
         let unborn = tempfile::tempdir().unwrap();
         run_git(&["init", "-q"], unborn.path()).await.unwrap();
+        // Without an identity, Git refuses the commit before it runs the hook.
+        for (key, value) in [("user.email", "test@example.com"), ("user.name", "Test")] {
+            run_git(&["config", key, value], unborn.path())
+                .await
+                .unwrap();
+        }
         for path in [born.path(), unborn.path()] {
             let hook = path.join(".git/hooks/pre-commit");
             std::fs::create_dir_all(hook.parent().unwrap()).unwrap();
