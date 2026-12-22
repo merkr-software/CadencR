@@ -1,6 +1,7 @@
 ---
+description: Where React components live and which primitives to reuse
 paths:
   - "packages/desktop/src/components/**"
 ---
 
-shadcn/ui primitives live in the `ui/` subdirectory (new-york style, neutral base); everything else goes directly in `components/`. Don't hand-roll a button, dialog, dropdown, or input — check `ui/` first.
+shadcn/ui primitives live in `ui/` (new-york style, neutral base): build buttons, dialogs, dropdowns and inputs from them. Feature components go in the matching feature subdirectory (`agent-session/`, `editor/`, …) or, when none fits, directly in `components/`.

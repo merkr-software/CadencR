@@ -4,8 +4,8 @@
 
 These rules apply to `packages/desktop/src/components/`.
 
-Read the applicable sources below before editing, unless already loaded in this session. The root `AGENTS.md` also lists cross-cutting rules.
+Open the rules below that cover your change, and skip any already in your context. The root `AGENTS.md` lists the rest.
 
-| Rule source | Applies to (repository-relative) |
-| --- | --- |
-| [components](../../../../.claude/rules/components.md) | `packages/desktop/src/components/**` |
+| Rule | Covers | Applies to (repository-relative) |
+| --- | --- | --- |
+| [components](../../../../.claude/rules/components.md) | Where React components live and which primitives to reuse | `packages/desktop/src/components/**` |

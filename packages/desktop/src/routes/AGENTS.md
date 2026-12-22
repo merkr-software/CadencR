@@ -4,8 +4,8 @@
 
 These rules apply to `packages/desktop/src/routes/`.
 
-Read the applicable sources below before editing, unless already loaded in this session. The root `AGENTS.md` also lists cross-cutting rules.
+Open the rules below that cover your change, and skip any already in your context. The root `AGENTS.md` lists the rest.
 
-| Rule source | Applies to (repository-relative) |
-| --- | --- |
-| [routes](../../../../.claude/rules/routes.md) | `packages/desktop/src/routes/**` |
+| Rule | Covers | Applies to (repository-relative) |
+| --- | --- | --- |
+| [routes](../../../../.claude/rules/routes.md) | TanStack routes, lazy pages, generated route tree | `packages/desktop/src/routes/**`, `packages/desktop/src/routeTree.gen.ts` |
