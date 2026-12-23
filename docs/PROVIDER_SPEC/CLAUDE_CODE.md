@@ -326,6 +326,21 @@ alias models. The result populates
 `cache_creation_input_tokens` and `cache_read_input_tokens`, since
 cached tokens consume the window.
 
+### Usage limits
+
+The account's windows (5-hour, weekly, weekly per model) come from two places,
+both the CLI's own (`claude-code/src/quota.rs`):
+
+- the `get_usage` control request, sent to a CLI process started for it with the
+  profile's environment. It sends no prompt and uses no tokens;
+- `rate_limit_event` during a session, which names some of the windows and is
+  merged into the last reading.
+
+An account billed by usage (API key, Bedrock, Vertex) has no windows and reads
+as "not applicable". Extra usage is reported as credits. A turn refused by a
+limit fails with `API_ERROR_429`, which a passing refusal uses too: the windows
+read right after it tell which one it was.
+
 ### 14. Compaction
 
 The CLI emits `compact_boundary` system messages with

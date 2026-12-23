@@ -70,6 +70,10 @@ types and must not branch on provider identity.
 | 15  | Command + skill list                     | ACP optional capability      | ✅          | ✅    | 🟡            | ✅       | ✅              |
 | 16  | Live follow-up prompt targeting          | ACP baseline                 | ✅          | ✅    | ✅            | ✅       | ✅              |
 | 17  | Durable session restore                  | ACP optional capability      | ✅          | ✅    | ✅            | ✅       | ✅              |
+| 18  | Usage limits of the account              | ACP optional capability      | ✅          | ✅    | ❌            | ❌       | ❌              |
+
+The Antigravity plugin reports usage limits through the optional
+[`quota` command](./PROVIDER_PACKAGE.md#quota-command).
 
 OpenCode restoration requires the live CLI to advertise `session/resume` or
 legacy `loadSession`. Configured MCP servers are injected through ACP; observed

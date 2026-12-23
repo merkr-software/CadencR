@@ -10,6 +10,8 @@
 //!   of the same `toolCallId` carries [`subagent_status_meta`] when it ends.
 //! - An `available_commands_update` entry carries [`slash_command_kind_meta`]
 //!   when it is a skill, so the live list groups like `slash-commands` output.
+//! - A `session_info_update` carries [`quota_meta`] when the account's limits
+//!   changed during the session.
 //!
 //! Each helper returns an ACP [`Meta`] object (`{"cadencr": {…}}`) usable as the
 //! `meta` of typed ACP structs, or merged into raw JSON with [`merge_meta`].
@@ -131,6 +133,13 @@ pub fn prompt_steering_meta() -> Meta {
 /// Keep a session working after a real turn result, or release that hold.
 pub fn background_work_meta(pending: bool) -> Meta {
     cadencr(json!({ "backgroundWorkPending": pending }))
+}
+
+/// `{"cadencr": {"quota": {…}}}` for a `session_info_update`: the windows that
+/// changed, in the shape the `quota` command prints. A window it leaves out, or
+/// a field left empty, keeps its last value.
+pub fn quota_meta(quota: &crate::Quota) -> Meta {
+    cadencr(json!({ "quota": quota }))
 }
 
 /// `{"cadencr": {"subagent": {"background": true}}}` for the launching call.

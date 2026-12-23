@@ -11,7 +11,8 @@ pub use claim::{
     ClaimedSchedule, RunBy, RunClaim, RunOutcome,
 };
 pub use lifecycle::{delete, set_enabled, Deleted, Saved};
-pub use mutations::{insert, update, update_in_place};
+pub use mutations::{insert, insert_prepared, prepare, update, update_in_place};
+pub(crate) use reads::require_row;
 pub use reads::{get, list, ScheduleFilter};
 
 #[cfg(test)]

@@ -35,6 +35,7 @@ pub mod managed;
 mod model_discovery;
 mod prompt_capabilities;
 mod provider_command;
+mod quota;
 pub mod rejection;
 pub mod routes;
 pub mod slash_commands;

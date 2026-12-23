@@ -30,6 +30,7 @@ import { AppEnvironmentBadge } from "@/components/AppEnvironmentBadge";
 import { CadencrLogo } from "@/components/CadencrLogo";
 import { MarketplaceSidebarLink } from "@/components/MarketplaceSidebarLink";
 import { SchedulesSidebarLink } from "@/components/SchedulesSidebarLink";
+import { SidebarQuotas } from "@/components/quota/SidebarQuotas";
 import {
   PhoneInboxSidebarLink,
   UnifiedAgentsSidebarLink,
@@ -120,6 +121,7 @@ export const Sidebar = memo(function Sidebar({ onSearch }: { onSearch: () => voi
                     {!isMobile && <UnifiedAgentsSidebarLink />}
                     <SchedulesSidebarLink />
                   </div>
+                  <SidebarQuotas />
                   <SidebarSampleBanner />
                   {!showsSamples && <SidebarFilterInput />}
                   <ActiveAttentionShortcuts>

@@ -97,6 +97,15 @@ pub struct ScheduleTarget {
 }
 
 impl ScheduleTarget {
+    /// Send to `feature_id` as its own settings say.
+    pub fn conversation(feature_id: i64) -> Self {
+        Self {
+            kind: TargetKind::Conversation,
+            action_id: None,
+            ..Self::custom_action(feature_id, 0)
+        }
+    }
+
     /// Run `action_id` in `feature_id`'s working copy. No agent runs, so every
     /// agent option stays unset.
     pub fn custom_action(feature_id: i64, action_id: i64) -> Self {

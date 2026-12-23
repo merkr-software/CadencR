@@ -19,7 +19,7 @@ use serde_json::Value;
 
 use crate::domain::agents::acp::runtime::permission_events::parse_acp_permission_request;
 use crate::domain::agents::adapter::{
-    AgentRuntimeAdapter, AgentRuntimeSession, CatalogSnapshot, RuntimeCapabilities,
+    AgentRuntimeAdapter, AgentRuntimeSession, CatalogSnapshot, QuotaSource, RuntimeCapabilities,
     RuntimeCompactionStrategy, RuntimeError, RuntimePermissionRequest, RuntimePromptAttachment,
     RuntimeSlashCommand, RuntimeSpawnConfig,
 };
@@ -27,7 +27,7 @@ use crate::domain::agents::catalog_cache::{CatalogProvider, LiveCatalogCache};
 use crate::domain::agents::runtime::{ProviderCatalogEntry, ProviderResumeCommand};
 
 use super::host_integration::HostIntegrationCache;
-use super::installation::HostInstallation;
+use super::installation::{HostInstallation, LocalExecutable};
 use super::model_discovery::DiscoveredModels;
 use super::slash_commands::SlashCommandCatalog;
 
@@ -69,6 +69,11 @@ impl GenericAcpAdapter {
             capabilities: data.map(|d| d.modes.controls(d.prompt_steering)),
             prompt_capabilities: data.and_then(|d| d.prompt_capabilities.current()),
         }
+    }
+
+    /// The package's executable, or why it cannot run.
+    pub(super) fn launchable(&self) -> Result<&LocalExecutable, String> {
+        self.installation.launchable()
     }
 
     pub fn new(installation: Arc<HostInstallation>) -> Self {
@@ -223,6 +228,10 @@ impl AgentRuntimeAdapter for GenericAcpAdapter {
         cwd: &str,
     ) -> Result<Vec<RuntimeSlashCommand>, RuntimeError> {
         self.slash_commands.commands(&self.installation, cwd).await
+    }
+
+    fn quota(&self) -> Option<&dyn QuotaSource> {
+        Some(self)
     }
 
     fn prompt_attachment_block(&self, attachment: &RuntimePromptAttachment<'_>) -> Value {

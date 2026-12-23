@@ -14,6 +14,7 @@ use std::collections::{HashMap, HashSet};
 use serde_json::{json, Value};
 
 use super::super::event_json::{metadata, thread_id};
+use super::super::quota::CODEX_USAGE_LIMIT;
 use cadencr_agent_api::adapter::{
     non_empty_str as text, RuntimeEvent, RuntimeEventKind, RuntimeStreamStatus,
 };
@@ -90,7 +91,8 @@ pub(super) fn error_notification_events(
             .surfaced_turns
             .insert(turn_id.to_string(), thread.to_string());
     }
-    vec![provider_error_event(thread, message, CODEX_TURN_FAILED)]
+    let code = turn_error_code(&params["error"]);
+    vec![provider_error_event(thread, message, code)]
 }
 
 pub(crate) fn provider_error_event(thread: &str, message: String, code: &str) -> RuntimeEvent {
@@ -102,6 +104,15 @@ pub(crate) fn provider_error_event(thread: &str, message: String, code: &str) ->
             parent_tool_use_id: None,
         },
     )
+}
+
+/// The code of a `TurnError`: a spent plan is told apart from other failures.
+pub(super) fn turn_error_code(error: &Value) -> &'static str {
+    if error["codexErrorInfo"] == "usageLimitExceeded" {
+        CODEX_USAGE_LIMIT
+    } else {
+        CODEX_TURN_FAILED
+    }
 }
 
 /// Why Codex retries. Its message only counts ("Reconnecting... 2/5"): the
@@ -345,7 +356,7 @@ mod tests {
 
         let error = events[0].provider_error().expect("visible provider error");
         assert_eq!(error.message, "Usage limit reached\n\nTry again at 5pm.");
-        assert_eq!(error.code, Some("CODEX_TURN_FAILED"));
+        assert_eq!(error.code, Some("CODEX_USAGE_LIMIT"));
         assert!(indexes.turn_errors.was_surfaced("turn-1"));
     }
 

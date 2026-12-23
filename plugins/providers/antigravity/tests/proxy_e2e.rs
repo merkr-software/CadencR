@@ -122,6 +122,30 @@ async fn first_command_listing_includes_project_skills_without_starting_the_cli(
         .exists());
 }
 
+async fn quota(fixture: &Fixture, version: &str) -> Value {
+    let output = fixture
+        .command()
+        .env("AGY_FIXTURE_VERSION", version)
+        .args(["quota", "--format", "cadencr-quota-v1"])
+        .output()
+        .await
+        .unwrap();
+    assert!(output.status.success(), "{:?}", output.stderr);
+    serde_json::from_slice(&output.stdout).unwrap()
+}
+
+#[tokio::test]
+async fn quota_prints_the_accounts_limits_without_a_session() {
+    let fixture = Fixture::new("normal");
+    let report = quota(&fixture, "1.6.1").await;
+    assert_eq!(report["supported"], true);
+    let window = &report["quota"]["windows"][0];
+    assert_eq!(window["used_percent"], 75.0);
+    assert_eq!(window["duration_minutes"], 300);
+    // An older CLI is not asked: it has no `usage` command.
+    assert_eq!(quota(&fixture, "1.5.21").await["supported"], false);
+}
+
 async fn run_models(mut command: Command, fixture: &Fixture) -> Output {
     command.args([
         "models",

@@ -9,11 +9,13 @@ use agent_client_protocol::schema::v1::SessionConfigOption;
 
 mod host_integration;
 pub mod meta;
+mod quota;
 mod slash_commands;
 mod updates;
 pub use host_integration::{
     HostIntegration, ResumeCommand, HOST_INTEGRATION_FORMAT, SESSION_ID_PLACEHOLDER,
 };
+pub use quota::{Quota, QuotaCredits, QuotaReport, QuotaWindow, QUOTA_FORMAT};
 pub use slash_commands::{
     is_valid_slash_command_name, sanitize_slash_command_description, validate_slash_commands,
     SlashCommand, SlashCommandKind, MAX_SLASH_COMMANDS, MAX_SLASH_COMMAND_DESCRIPTION_CHARS,
@@ -39,6 +41,13 @@ pub fn deferred_model_option() -> Option<SessionConfigOption> {
         )
         .category(SessionConfigOptionCategory::Model)
     })
+}
+
+/// Report the failure of an optional command as stdout `{"message"}`, which
+/// Cadencr shows; it never shows stderr, which may hold credentials.
+fn report_failure(error: &ProviderError) -> ExitCode {
+    println!("{}", serde_json::json!({ "message": error.to_string() }));
+    ExitCode::FAILURE
 }
 
 pub const ACP_V1_PROTOCOL: &str = "acp-v1";
@@ -129,6 +138,12 @@ pub trait CadencrProvider {
     fn slash_commands(&self, _cwd: &Path) -> Result<Option<Vec<SlashCommand>>, ProviderError> {
         Ok(None)
     }
+
+    /// The usage limits of the account the native agent signs in with. Must
+    /// not send a prompt: Cadencr reads it on its own, sessions or not.
+    fn quota(&self) -> Result<QuotaReport, ProviderError> {
+        Ok(QuotaReport::NotSupported)
+    }
 }
 
 pub fn run_cli(provider: &impl CadencrProvider) -> ExitCode {
@@ -148,7 +163,7 @@ fn execute(
     let Some(command) = args.first().and_then(|value| value.to_str()) else {
         return Err(ProviderError::new(
             "expected `models`, `run`, `version`, `updates`, `update`, `host-integration`, \
-             or `slash-commands`",
+             `slash-commands`, or `quota`",
         ));
     };
     match command {
@@ -158,6 +173,7 @@ fn execute(
         "update" => updates::execute_update(provider, &args[1..]),
         "host-integration" => host_integration::execute_host_integration(provider, &args[1..]),
         "slash-commands" => slash_commands::execute_slash_commands(provider, &args[1..]),
+        "quota" => quota::execute_quota(provider, &args[1..]),
         "version" if args.len() == 1 => {
             println!("{}", provider.version());
             Ok(ExitCode::SUCCESS)
@@ -298,6 +314,21 @@ mod tests {
         );
         assert!(command("cadencr-host-integration-v2").is_err());
         assert!(execute(&FixtureProvider, vec!["host-integration".into()]).is_err());
+    }
+
+    #[test]
+    fn quota_defaults_to_not_supported_and_checks_the_format() {
+        let command = |args: &[&str]| {
+            let mut full = vec![std::ffi::OsString::from("quota")];
+            full.extend(args.iter().map(std::ffi::OsString::from));
+            execute(&FixtureProvider, full)
+        };
+        assert_eq!(
+            command(&["--format", "cadencr-quota-v1"]).unwrap(),
+            ExitCode::SUCCESS
+        );
+        assert!(command(&["--format", "cadencr-quota-v2"]).is_err());
+        assert!(command(&[]).is_err());
     }
 
     #[test]

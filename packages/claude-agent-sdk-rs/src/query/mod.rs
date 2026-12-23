@@ -38,7 +38,9 @@ mod test_support;
 
 pub use hooks::PreToolUse;
 pub use interrupt::InterruptTimeouts;
-pub use metadata::{supported_commands, supported_models, supported_models_with_env};
+pub use metadata::{
+    account_usage, supported_commands, supported_models, supported_models_with_env,
+};
 pub use query_struct::Query;
 pub use spawn::{query, query_idle};
 pub use turn_state::TurnState;

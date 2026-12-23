@@ -375,6 +375,28 @@ mod tests {
         assert!(commands.is_empty());
     }
     #[test]
+    fn a_session_info_update_can_carry_the_accounts_limits() {
+        let update = |quota: serde_json::Value| {
+            session_update_to_events(
+                &json!({
+                    "update": {
+                        "sessionUpdate": "session_info_update",
+                        "_meta": { "cadencr": { "quota": quota } }
+                    }
+                }),
+                &mut EventIndexer::default(),
+                None,
+                Some("s-1"),
+                &PlainHooks,
+            )
+        };
+        let mapped = update(json!({ "windows": [{ "id": "weekly", "used_percent": 42 }] }));
+        let quota = mapped.events[1].quota_update().expect("a quota update");
+        assert_eq!(quota.windows[0].used_percent, Some(42.0));
+        // An invalid one leaves the last reading alone.
+        assert_eq!(update(json!({ "windows": "42%" })).events.len(), 1);
+    }
+    #[test]
     fn current_mode_update_carries_raw_provider_extension_into_metadata() {
         let mut idx = EventIndexer::default();
         let mapped = session_update_to_events(

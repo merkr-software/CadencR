@@ -18,6 +18,7 @@ mod permission_preview;
 pub use permission_preview::extract_permission_preview;
 mod profiles;
 mod prompt_attachments;
+mod quota;
 mod session;
 mod session_config;
 mod stall_watch;
@@ -54,6 +55,9 @@ pub use permission::{
     RuntimeToolPermissionResult,
 };
 pub use profiles::LocalProfileSource;
+pub use quota::{
+    QuotaCredits, QuotaReading, QuotaSnapshot, QuotaSource, QuotaUnavailable, QuotaWindow,
+};
 #[cfg(any(test, feature = "test-support"))]
 pub use session::test_support::DummySession;
 pub use session::{

@@ -18,6 +18,7 @@ use crate::domain::restart_continuations::{
     self as continuations, LiveFailure, LivePlan, LiveTurn, ProviderHistory, UndeliveredPrompt,
 };
 use crate::domain::session_status::AgentStatus;
+use crate::domain::sessions::user_messages::last_user_message_id;
 use crate::domain::telemetry::models::TurnOutcome;
 use crate::domain::ws_session::persistence::WsSessionPersistence;
 use crate::domain::ws_session::protocol::{
@@ -339,19 +340,6 @@ impl LiveResumeLaunch {
             )
             .await;
     }
-}
-
-async fn last_user_message_id(
-    pool: &sqlx::SqlitePool,
-    session_id: i64,
-) -> Result<i64, sqlx::Error> {
-    sqlx::query_scalar(
-        "SELECT COALESCE(MAX(id), 0) FROM agent_messages
-         WHERE session_id = ? AND message_type = 'user_message'",
-    )
-    .bind(session_id)
-    .fetch_one(pool)
-    .await
 }
 
 /// The resume itself failed: say so where the turn's error would have been.

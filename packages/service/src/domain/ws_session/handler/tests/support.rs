@@ -410,6 +410,25 @@ pub(crate) async fn make_test_app_state() -> AppState {
     .await
     .unwrap();
 
+    // The user's prompt cancels the resume planned after a spent limit.
+    sqlx::raw_sql(
+        "CREATE TABLE schedules (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            feature_id INTEGER,
+            enabled INTEGER NOT NULL DEFAULT 1,
+            next_run_at TEXT,
+            claim_token TEXT,
+            revision INTEGER NOT NULL DEFAULT 0
+        );
+        CREATE TABLE quota_pauses (
+            feature_id INTEGER PRIMARY KEY NOT NULL,
+            schedule_id INTEGER REFERENCES schedules(id) ON DELETE CASCADE
+        );",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+
     // Feature directory resolution reads `worktree_path` here and surfaces a
     // missing table as an error instead of silently using the project root.
     sqlx::query(

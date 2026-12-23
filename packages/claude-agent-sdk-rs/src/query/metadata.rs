@@ -1,13 +1,13 @@
-//! One-shot CLI metadata probes that ride the `initialize` control
-//! request — used to fetch the slash-command catalog and the model list
+//! One-shot CLI metadata probes that ride a control request — used to fetch
+//! the slash-command catalog, the model list and the account's usage limits
 //! without billing a real query.
 //!
-//! Both helpers spawn the CLI, send `initialize`, read until the matching
+//! Each helper spawns the CLI, sends its request, reads until the matching
 //! `control_response` arrives, then kill the subprocess. The CLI's own
 //! `initialize` round-trip (which it may interleave) is acknowledged so
 //! the CLI doesn't stall waiting on us. The shared handshake lives in
-//! [`run_initialize_probe`]; each helper supplies its own extractor for
-//! the field it cares about (`commands` vs `models`).
+//! [`run_control_probe`]; each helper supplies its own extractor for the
+//! field it cares about.
 
 use std::collections::HashMap;
 use std::time::Duration;
@@ -22,11 +22,11 @@ use super::wire::{
 
 /// How long to wait for the CLI's `control_response` before declaring
 /// the probe stalled. The handshake is local-only and usually completes
-/// in milliseconds; this ceiling exists to avoid hanging the caller if
-/// the CLI is wedged.
+/// in milliseconds, a usage read asks the account's service; this ceiling
+/// exists to avoid hanging the caller if the CLI is wedged.
 const INIT_PROBE_TIMEOUT: Duration = Duration::from_secs(10);
 
-/// Send an `initialize` control_request and run a poll loop until the
+/// Send one control_request and run a poll loop until the
 /// matching `control_response` arrives, the CLI exits, or the timeout
 /// fires. Acks any CLI-initiated `initialize` request along the way so
 /// the CLI doesn't stall waiting on us.
@@ -34,11 +34,10 @@ const INIT_PROBE_TIMEOUT: Duration = Duration::from_secs(10);
 /// `extract` is called with the inner `response` object (`/response/response`
 /// from the raw envelope) and returns the typed value the caller wants.
 /// Always kills the subprocess before returning.
-async fn run_initialize_probe<T, F>(
-    cwd: &str,
+async fn run_control_probe<T, F>(
     path_to_cli: Option<&std::path::Path>,
-    env: Option<HashMap<String, String>>,
-    id_prefix: &str,
+    options: Options,
+    (id_prefix, request): (&str, serde_json::Value),
     extract: F,
 ) -> Result<T, SdkError>
 where
@@ -46,29 +45,33 @@ where
 {
     let cli_path = find_cli(path_to_cli).await?;
 
-    let options = Options {
-        cwd: std::path::PathBuf::from(cwd),
-        env,
-        ..Options::default()
-    };
-
     let mut process = CliProcess::spawn(&cli_path, &options).await?;
 
     let stdin = process.take_stdin();
     let process_stdin = tokio::sync::Mutex::new(stdin);
 
-    let (init_request_id, init_msg) =
-        build_control_request(id_prefix, serde_json::json!({ "subtype": "initialize" }));
-    write_to_stdin(&process_stdin, &init_msg).await?;
+    let subtype = request["subtype"].as_str().unwrap_or_default().to_owned();
+    let (sent_request_id, message) = build_control_request(id_prefix, request);
+    write_to_stdin(&process_stdin, &message).await?;
 
     let result = tokio::time::timeout(INIT_PROBE_TIMEOUT, async {
         loop {
             match process.read_message().await? {
                 Some(raw) => {
-                    // Match the control_response to our initialize request.
+                    // Match the control_response to our request.
                     if raw.get("type").and_then(|t| t.as_str()) == Some("control_response") {
                         let req_id = raw.pointer("/response/request_id").and_then(|v| v.as_str());
-                        if req_id == Some(init_request_id.as_str()) {
+                        if req_id == Some(sent_request_id.as_str()) {
+                            if raw.pointer("/response/subtype").and_then(|v| v.as_str())
+                                == Some("error")
+                            {
+                                let message = raw
+                                    .pointer("/response/error")
+                                    .and_then(|v| v.as_str())
+                                    .unwrap_or("no reason given")
+                                    .to_owned();
+                                return Err(SdkError::ControlRequestFailed { subtype, message });
+                            }
                             let inner = raw
                                 .pointer("/response/response")
                                 .cloned()
@@ -106,6 +109,45 @@ where
     }
 }
 
+fn probe_options(cwd: &str, env: Option<HashMap<String, String>>) -> Options {
+    Options {
+        cwd: std::path::PathBuf::from(cwd),
+        env,
+        ..Options::default()
+    }
+}
+
+fn initialize(id_prefix: &str) -> (&str, serde_json::Value) {
+    (id_prefix, serde_json::json!({ "subtype": "initialize" }))
+}
+
+/// Read the usage limits of the account `env` signs in with, as the CLI's own
+/// `/usage` screen shows them. No prompt is sent and no token is billed.
+///
+/// Returns the raw response: `rate_limits_available` tells whether the account
+/// has limits at all, `rate_limits` holds them. A CLI that predates the request
+/// answers with [`SdkError::ControlRequestFailed`].
+pub async fn account_usage(
+    cwd: &str,
+    path_to_cli: Option<&std::path::Path>,
+    env: Option<HashMap<String, String>>,
+) -> Result<serde_json::Value, SdkError> {
+    // `skip_behaviors` leaves out the local transcript statistics, slow to
+    // gather and unused here.
+    let request = serde_json::json!({ "subtype": "get_usage", "skip_behaviors": true });
+    let options = Options {
+        // Read after turns: starting the user's MCP servers each time would
+        // cost far more than the answer, which needs none of them.
+        strict_mcp_config: true,
+        no_session_persistence: true,
+        ..probe_options(cwd, env)
+    };
+    run_control_probe(path_to_cli, options, ("usage", request), |response| {
+        Ok(response.clone())
+    })
+    .await
+}
+
 /// Fetch slash commands via the `initialize` control-request — a pure local
 /// metadata handshake (no prompt, no tokens). Returns [`SdkError::Timeout`]
 /// if the CLI doesn't reply within 10 seconds. `argumentHint` is dropped:
@@ -114,13 +156,18 @@ pub async fn supported_commands(
     cwd: &str,
     path_to_cli: Option<&std::path::Path>,
 ) -> Result<Vec<crate::types::SlashCommand>, SdkError> {
-    run_initialize_probe(cwd, path_to_cli, None, "init_cmd", |response| {
-        let commands = response
-            .get("commands")
-            .cloned()
-            .unwrap_or(serde_json::Value::Array(Vec::new()));
-        Ok(parse_supported_commands(&commands))
-    })
+    run_control_probe(
+        path_to_cli,
+        probe_options(cwd, None),
+        initialize("init_cmd"),
+        |response| {
+            let commands = response
+                .get("commands")
+                .cloned()
+                .unwrap_or(serde_json::Value::Array(Vec::new()));
+            Ok(parse_supported_commands(&commands))
+        },
+    )
     .await
 }
 
@@ -183,13 +230,18 @@ pub async fn supported_models_with_env(
     path_to_cli: Option<&std::path::Path>,
     env: Option<HashMap<String, String>>,
 ) -> Result<Vec<crate::types::ModelInfo>, SdkError> {
-    run_initialize_probe(cwd, path_to_cli, env, "init_models", |response| {
-        let models = response
-            .get("models")
-            .cloned()
-            .unwrap_or(serde_json::Value::Array(Vec::new()));
-        serde_json::from_value(models).map_err(SdkError::SerializationError)
-    })
+    run_control_probe(
+        path_to_cli,
+        probe_options(cwd, env),
+        initialize("init_models"),
+        |response| {
+            let models = response
+                .get("models")
+                .cloned()
+                .unwrap_or(serde_json::Value::Array(Vec::new()));
+            serde_json::from_value(models).map_err(SdkError::SerializationError)
+        },
+    )
     .await
 }
 
@@ -198,7 +250,38 @@ mod tests {
     use tempfile::TempDir;
 
     use super::super::test_support::write_mock_cli;
-    use super::{supported_commands, supported_models, supported_models_with_env};
+    use super::{account_usage, supported_commands, supported_models, supported_models_with_env};
+    use crate::error::SdkError;
+
+    #[tokio::test]
+    async fn account_usage_asks_for_usage_and_reports_a_cli_that_predates_it() {
+        let dir = TempDir::new().unwrap();
+        let script = r#"#!/bin/sh
+read -r REQ
+REQ_ID=$(printf '%s' "$REQ" | sed -n 's/.*"request_id":"\([^"]*\)".*/\1/p')
+case "$REQ" in *'"subtype":"get_usage"'*) ;; *) exit 3 ;; esac
+if [ -n "$OLD_CLI" ]; then
+  printf '{"type":"control_response","response":{"subtype":"error","request_id":"%s","error":"Unsupported control request subtype: get_usage"}}\n' "$REQ_ID"
+else
+  printf '{"type":"control_response","response":{"subtype":"success","request_id":"%s","response":{"rate_limits_available":true}}}\n' "$REQ_ID"
+fi
+exec sleep 60
+"#;
+        let cli = write_mock_cli(dir.path(), script);
+
+        let usage = account_usage("/tmp", Some(cli.as_path()), None)
+            .await
+            .unwrap();
+        assert_eq!(usage["rate_limits_available"], true);
+
+        let env = std::collections::HashMap::from([("OLD_CLI".to_string(), "1".to_string())]);
+        let refused = account_usage("/tmp", Some(cli.as_path()), Some(env)).await;
+        assert!(
+            matches!(&refused, Err(SdkError::ControlRequestFailed { subtype, message })
+                if subtype == "get_usage" && message.contains("Unsupported")),
+            "{refused:?}"
+        );
+    }
 
     #[tokio::test]
     async fn supported_models_extracts_models_from_control_response() {

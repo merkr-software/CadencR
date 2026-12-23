@@ -6,6 +6,7 @@ import { keepPreviousData } from "@tanstack/react-query";
 import { useGetUsageStats } from "@/api/generated";
 import { apiErrorMessage } from "@/lib/api-errors";
 import { Skeleton } from "@/components/ui/skeleton";
+import { QuotaSettingsGroup } from "./QuotaSettingsGroup";
 import { SettingsPageSection } from "./SettingsPageSection";
 import { SettingsGroup } from "@/components/settings/SettingsGroup";
 import { SettingsSubsection } from "@/components/settings/SettingsSubsection";
@@ -122,6 +123,7 @@ export function StatsSection(): React.JSX.Element {
 
   return (
     <SettingsPageSection pageId="stats">
+      <QuotaSettingsGroup />
       <SettingsGroup
         title={t("system.statsSection.overview", "Overview")}
         description={t(

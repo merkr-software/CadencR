@@ -4,19 +4,60 @@
 
 use std::ffi::OsString;
 use std::path::Path;
-use std::process::Stdio;
+use std::process::{ExitStatus, Stdio};
 use std::time::Duration;
+
+use serde::Deserialize;
 
 use super::installation::LocalExecutable;
 use super::managed::process_policy::{capture_managed_command_with_spawn, ManagedCommandOutput};
 use super::provider_command::{prepare_provider_command, PreparedProviderCommand};
 use crate::domain::agents::acp::AcpProcessTreePolicy;
+use crate::domain::agents::updates::display_tail;
 use crate::domain::ports::provider_processes::{ProviderProcess, ProviderProcessScope};
 use crate::shared::bounded_command::{capture_bounded_with_spawn, BoundedCommandError};
 
 /// Failure fragment; callers prefix it with the command they ran, e.g.
 /// "provider model discovery " + "timed out after 10 seconds".
 pub(super) type CommandCaptureError = BoundedCommandError;
+
+/// Rust's exit code for a panic.
+const PANIC_EXIT_CODE: i32 = 101;
+
+/// What the non-zero exit of an optional command means. Stderr may hold
+/// credentials and is never surfaced.
+pub(super) enum CommandFailure {
+    /// The package reported it, as stdout `{"message"}`.
+    Reported(String),
+    /// Killed by a signal, or a Rust panic: not the "unsupported" answer.
+    Crashed(ExitStatus),
+    /// The package predates the command.
+    Unsupported,
+}
+
+impl CommandFailure {
+    pub(super) fn of(output: &ManagedCommandOutput) -> Self {
+        match (parse_message(&output.stdout), output.status.code()) {
+            (Some(message), _) => Self::Reported(message),
+            (None, None | Some(PANIC_EXIT_CODE)) => Self::Crashed(output.status),
+            (None, Some(_)) => Self::Unsupported,
+        }
+    }
+}
+
+/// Optional `{"message": "..."}` printed by `update`, or by any optional
+/// command (`updates`, `update`, `slash-commands`) when it fails.
+pub(super) fn parse_message(stdout: &[u8]) -> Option<String> {
+    #[derive(Deserialize)]
+    struct WireMessage {
+        message: Option<String>,
+    }
+    let message = serde_json::from_slice::<WireMessage>(stdout)
+        .ok()?
+        .message?;
+    let message = display_tail(&message);
+    (!message.is_empty()).then_some(message)
+}
 
 /// Prepare `executable` with `args` appended and capture its output. stdin is
 /// closed: these commands never prompt.
@@ -75,4 +116,19 @@ pub(super) async fn capture_provider_command(
         stdout: output.stdout,
         stderr: output.stderr,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::parse_message;
+
+    #[test]
+    fn update_messages_are_bounded_plain_text() {
+        assert_eq!(
+            parse_message(br#"{"message":"  Installed pi 2.0\n"}"#).as_deref(),
+            Some("Installed pi 2.0")
+        );
+        assert_eq!(parse_message(b"not json"), None);
+        assert_eq!(parse_message(br#"{"message":"   "}"#), None);
+    }
 }

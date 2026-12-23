@@ -5719,6 +5719,10 @@
             "usage-stats": {
               "keywords": "Token, Nachrichten, Diagramm",
               "label": "Nutzungsstatistiken"
+            },
+            "plan-limits": {
+              "label": "Tariflimits",
+              "keywords": "Kontingent, Ratenlimit, Nutzungslimit, Zurücksetzung, 5 Stunden, wöchentlich, Guthaben, Konto"
             }
           },
           "label": "Nutzung"
@@ -11027,6 +11031,58 @@
         "otherMachine": "dem anderen Rechner",
         "reason": "Verfügbar auf {{machine}}, wo diese Unterhaltung läuft",
         "action": "{{action}}: verfügbar auf {{machine}}, wo diese Unterhaltung läuft"
+      }
+    },
+    "quota": {
+      "window": {
+        "unnamed": "Limit",
+        "weekly": "Wochenlimit",
+        "daily": "Tageslimit",
+        "days": "{{days}}-Tage-Limit",
+        "hours": "{{hours}}-Stunden-Limit",
+        "minutes": "{{minutes}}-Minuten-Limit"
+      },
+      "unavailable": {
+        "notApplicable": "Dieses Konto hat keine Tariflimits: Es wird nach Verbrauch abgerechnet oder ist über einen anderen Dienst angemeldet.",
+        "notSupported": "Dieser Anbieter teilt CadencR seine Limits nicht mit."
+      },
+      "details": {
+        "noWindows": "Der Anbieter nennt für dieses Konto kein Limit.",
+        "unknown": "Unbekannt",
+        "left": "{{percent}} % übrig",
+        "hasReset": "Seit dem Lesen dieser Werte zurückgesetzt",
+        "resetUnknown": "Zeitpunkt der Zurücksetzung nicht gemeldet",
+        "resets": "Zurücksetzung {{relative}}",
+        "creditsBalance": "Nach Erreichen eines Limits geht die Arbeit mit bezahltem Guthaben weiter (verbleibend: {{balance}}).",
+        "credits": "Nach Erreichen eines Limits geht die Arbeit mit bezahlter Nutzung weiter.",
+        "showingLast": "Zuletzt bekannte Limits werden angezeigt.",
+        "readFailed": "Die Limits dieses Kontos konnten nicht gelesen werden.",
+        "updated": "Aktualisiert: {{age}}",
+        "refresh": "Aktualisieren",
+        "loading": "Limits werden gelesen"
+      },
+      "account": {
+        "title": "Limits von {{provider}}",
+        "all": "Limits aller Konten",
+        "reached": "Limit erreicht",
+        "unavailable": "nicht verfügbar"
+      },
+      "pause": {
+        "title": "Nutzungslimit erreicht",
+        "failed": "Deine Auswahl konnte nicht gespeichert werden. Versuche es erneut.",
+        "checkFailed": "Es konnte nicht geprüft werden, ob ein Nutzungslimit diese Unterhaltung gestoppt hat.",
+        "past": "Das Limit wurde zurückgesetzt. Der Agent kann dort weitermachen, wo er gestoppt wurde.",
+        "upcoming": "Der Agent wurde gestoppt. Das Limit wird {{relative}} zurückgesetzt ({{when}}); danach kann er dort weitermachen, wo er aufgehört hat.",
+        "dismiss": "Nicht jetzt",
+        "prompt": "Das Nutzungslimit, das dich gestoppt hat, wurde zurückgesetzt. Mach dort weiter, wo du aufgehört hast.",
+        "resumeNow": "Jetzt fortsetzen",
+        "resume": "Nach der Zurücksetzung fortsetzen"
+      },
+      "settings": {
+        "title": "Tariflimits",
+        "description": "Was jedem Konto laut seinem Anbieter bleibt. Ein Limit gilt für alle Unterhaltungen dieses Kontos zusammen.",
+        "catalogFailed": "Die Anbieter konnten nicht aufgelistet werden.",
+        "none": "Auf diesem Gerät ist kein Anbieter verfügbar."
       }
     }
   }

@@ -205,6 +205,8 @@ impl StreamReaderTask {
         append_diagnostics_note(&mut message, self.db_session_id, dump);
         let receipts = std::mem::take(&mut state.received_prompt_message_uuids);
         self.surface_session_error(code, message, receipts).await;
+        self.check_quota_after_turn(Some(Some(code.to_owned())))
+            .await;
     }
 
     /// Persist an error message, pause the session, announce idle, and emit a

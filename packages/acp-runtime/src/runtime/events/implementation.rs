@@ -8,7 +8,7 @@ use serde_json::Value;
 use tokio::sync::RwLock;
 
 use cadencr_agent_api::adapter::{
-    RuntimeCompactMetadata, RuntimeContentDelta, RuntimeEvent, RuntimeEventKind,
+    QuotaSnapshot, RuntimeCompactMetadata, RuntimeContentDelta, RuntimeEvent, RuntimeEventKind,
     RuntimeEventMetadata, RuntimeUsage,
 };
 
@@ -83,9 +83,12 @@ pub fn session_update_to_events(
         "user_message_chunk" => MappedUpdate {
             events: vec![map_user_message_chunk(body, indexer, metadata)],
         },
-        "session_info_update" => MappedUpdate {
-            events: vec![map_session_info_update(body, metadata)],
-        },
+        "session_info_update" => {
+            let quota = quota_update(body, session_id);
+            let mut events = vec![map_session_info_update(body, metadata)];
+            events.extend(quota);
+            MappedUpdate { events }
+        }
         "config_option_update" => MappedUpdate {
             events: vec![map_config_option_update(metadata)],
         },
@@ -97,6 +100,22 @@ pub fn session_update_to_events(
             MappedUpdate {
                 events: vec![other_event(metadata)],
             }
+        }
+    }
+}
+
+/// The account's limits a connector reports mid-session
+/// (`_meta.cadencr.quota`), as a partial update.
+fn quota_update(body: &Value, session_id: Option<&str>) -> Option<RuntimeEvent> {
+    match QuotaSnapshot::from_wire(body.pointer("/_meta/cadencr/quota")?) {
+        Ok(quota) => Some(RuntimeEvent::quota_updated_event(
+            session_id.map(ToOwned::to_owned),
+            quota,
+        )),
+        Err(reason) => {
+            // The last valid reading stays on screen.
+            tracing::warn!(%reason, "ACP agent sent an invalid quota update");
+            None
         }
     }
 }

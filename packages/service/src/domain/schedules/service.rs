@@ -14,7 +14,8 @@ use crate::error::AppError;
 /// A manual run is a preview: it delivers the prompt exactly as the scheduler
 /// would — evaluating the condition first, if there is one — but leaves
 /// `next_run_at` alone so testing a daily message at 3pm doesn't move
-/// tomorrow's 9am run. The failure is reported in the response *and* recorded
+/// tomorrow's 9am run. The resume planned after a usage limit is the exception:
+/// it is sent once, so this run is its only one. The failure is reported in the response *and* recorded
 /// on the row, so it shows up in the list like any other run.
 pub async fn run_now(state: &AppState, id: i64) -> Result<ScheduleRunResult, AppError> {
     let not_found = || AppError::NotFound(format!("schedule {id} not found"));
@@ -30,6 +31,7 @@ pub async fn run_now(state: &AppState, id: i64) -> Result<ScheduleRunResult, App
     // Distinct per invocation: a manual run is a genuinely new message, not a
     // redelivery of the occurrence the timer owns.
     let occurrence = format!("manual:{}", Utc::now().to_rfc3339());
+    let resume = crate::domain::quotas::taking_by_hand(state, id).await?;
     let result = match fire::fire(state, &schedule, &occurrence, RunBy::Manual { revision }).await {
         FireOutcome::Delivered { feature_id } => {
             // Logged, not propagated: the prompt has already been delivered, so
@@ -113,6 +115,10 @@ pub async fn run_now(state: &AppState, id: i64) -> Result<ScheduleRunResult, App
             error: None,
         },
     };
+
+    if resume && !result.ran {
+        crate::domain::quotas::resume_failed(state, id).await?;
+    }
 
     // A manual run leaves `next_run_at` alone but still writes a history row,
     // so the caller's own refetch isn't enough — every other client (and every
