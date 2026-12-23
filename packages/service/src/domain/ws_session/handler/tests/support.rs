@@ -228,7 +228,8 @@ pub(crate) async fn make_test_app_state() -> AppState {
                 context_window INTEGER,
                 thinking_effort TEXT,
                 fast_mode INTEGER NOT NULL DEFAULT 0,
-                runtime_overrides TEXT
+                runtime_overrides TEXT,
+                spawned_read_only_mode TEXT
             )"#,
     )
     .execute(&pool)

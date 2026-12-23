@@ -72,9 +72,9 @@ pub(super) async fn create_forked_feature(
     let new_session_id = sqlx::query(
         "INSERT INTO agent_sessions \
             (feature_id, agent_type, runtime_provider, runtime_session_id, status, \
-             model, profile, runtime_overrides, thinking_effort, fast_mode, permission_mode, codex_permission_mode, draft_prompt, started_at, uuid) \
+             model, profile, runtime_overrides, thinking_effort, fast_mode, permission_mode, codex_permission_mode, spawned_read_only_mode, draft_prompt, started_at, uuid) \
          SELECT ?, agent_type, runtime_provider, ?, 'paused', \
-             model, profile, runtime_overrides, thinking_effort, fast_mode, permission_mode, codex_permission_mode, ?, datetime('now'), ? \
+             model, profile, runtime_overrides, thinking_effort, fast_mode, permission_mode, codex_permission_mode, spawned_read_only_mode, ?, datetime('now'), ? \
          FROM agent_sessions WHERE id = ?",
     )
     .bind(new_feature_id)
@@ -149,7 +149,7 @@ mod tests {
                 id INTEGER PRIMARY KEY AUTOINCREMENT, uuid TEXT UNIQUE DEFAULT (lower(hex(randomblob(16)))), feature_id INTEGER NOT NULL,
                 agent_type TEXT, runtime_provider TEXT, runtime_session_id TEXT,
                 status TEXT, model TEXT, profile TEXT, permission_mode TEXT,
-                codex_permission_mode TEXT DEFAULT 'default', draft_prompt TEXT,
+                codex_permission_mode TEXT DEFAULT 'default', spawned_read_only_mode TEXT, draft_prompt TEXT,
                 started_at TEXT, runtime_overrides TEXT, thinking_effort TEXT, fast_mode INTEGER DEFAULT 0);
              CREATE TABLE agent_messages (
                 id INTEGER PRIMARY KEY AUTOINCREMENT, session_id INTEGER NOT NULL,

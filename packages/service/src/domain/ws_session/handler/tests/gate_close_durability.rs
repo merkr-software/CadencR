@@ -2,6 +2,9 @@
 //! cannot be saved leaves the agent and its open request as they were, and a
 //! runtime that refuses the close gets its gate back.
 
+use super::stream_reader_interruption::{
+    assert_wait_settles, follow_stops, seed_armed_reply_wait, wait_status,
+};
 use super::support::*;
 use crate::domain::agents::adapter::RuntimePermissionResponse;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -212,4 +215,29 @@ async fn a_close_that_stops_the_turn_lets_the_queue_go_on_after_it() {
             .await,
         "the stopped turn's end delivers the next queued prompt"
     );
+}
+
+/// "Reject & Stop" ends the turn without recording a Stop: a parent waiting on
+/// several children used to wait for this one forever.
+#[tokio::test]
+async fn a_close_that_stops_the_turn_reaches_the_parent_that_follows_stops() {
+    let (app_state, sessions, _touches) = question_session(false).await;
+    seed_armed_reply_wait(&app_state, SESSION).await;
+    follow_stops(&app_state).await;
+
+    close_gate(&app_state, &sessions).await;
+
+    assert_wait_settles(&app_state).await;
+}
+
+#[tokio::test]
+async fn a_close_the_runtime_refuses_keeps_the_parent_waiting() {
+    let (app_state, sessions, _touches) = question_session(true).await;
+    seed_armed_reply_wait(&app_state, SESSION).await;
+    follow_stops(&app_state).await;
+
+    close_gate(&app_state, &sessions).await;
+
+    tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    assert_eq!(wait_status(&app_state).await, "armed");
 }

@@ -46,4 +46,14 @@ describe("RemoteSessionReplyBlock", () => {
       "completed",
     );
   });
+
+  it("names a session the user stopped, without a success mark", () => {
+    const container = renderReply("stopped", "Stopped before it answered");
+
+    expect(screen.getByLabelText("Session on Linux box stopped")).toBeInTheDocument();
+    expect(container.querySelector("[data-reply-status]")).toHaveAttribute(
+      "data-reply-status",
+      "stopped",
+    );
+  });
 });

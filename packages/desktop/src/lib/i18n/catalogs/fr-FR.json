@@ -74,6 +74,10 @@
           "plan": {
             "description": "Prépare d’abord un plan. L’environnement isolé et les règles d’approbation restent ceux du mode par défaut.",
             "label": "Plan"
+          },
+          "ask": {
+            "description": "Bac à sable en lecture seule : aucun fichier ne peut être écrit et rien n’est demandé.",
+            "label": "Lecture seule"
           }
         },
         "opencode": {
@@ -1803,7 +1807,8 @@
           "session": "Session",
           "sessionTitleUnavailable": "Séance {{sessionId}} (titre non disponible)",
           "spawnedSession": "Session lancée",
-          "subjectOutcome": "{{subject}} {{outcome}}"
+          "subjectOutcome": "{{subject}} {{outcome}}",
+          "stopped": "arrêté"
         },
         "sessionSchedulesBanner": {
           "cancel": "Annuler",

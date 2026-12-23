@@ -74,6 +74,10 @@
           "plan": {
             "description": "Planeja primeiro. Mantém o ambiente isolado e as regras de aprovação do modo Padrão.",
             "label": "Plano"
+          },
+          "ask": {
+            "description": "Sandbox somente leitura: nenhum arquivo pode ser gravado e nada é perguntado.",
+            "label": "Somente leitura"
           }
         },
         "opencode": {
@@ -1803,7 +1807,8 @@
           "session": "Sessão",
           "sessionTitleUnavailable": "Sessão {{sessionId}} (título não disponível)",
           "spawnedSession": "Sessão espaçada.",
-          "subjectOutcome": "{{subject}} {{outcome}}"
+          "subjectOutcome": "{{subject}} {{outcome}}",
+          "stopped": "interrompida"
         },
         "sessionSchedulesBanner": {
           "cancel": "Cancelar",

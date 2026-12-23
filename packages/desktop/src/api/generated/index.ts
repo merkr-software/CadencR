@@ -329,6 +329,17 @@ export interface ProviderPromptCapabilities {
 }
 
 /**
+ * What keeps a session asked to stay read-only from writing.
+ */
+export type ReadOnlyGuarantee = (typeof ReadOnlyGuarantee)[keyof typeof ReadOnlyGuarantee];
+
+export const ReadOnlyGuarantee = {
+  sandbox: "sandbox",
+  mode: "mode",
+  instructions: "instructions",
+} as const;
+
+/**
  * A program and argument vector; `{session_id}` is the only placeholder.
  * Never a shell string: the desktop quotes every element itself.
  */
@@ -346,6 +357,8 @@ export type ProviderCatalogResponseEntryAllOfProfileCapability = null | Provider
 
 export type ProviderCatalogResponseEntryAllOfPromptCapabilities = null | ProviderPromptCapabilities;
 
+export type ProviderCatalogResponseEntryAllOfReadOnly = null | ReadOnlyGuarantee;
+
 export type ProviderCatalogResponseEntryAllOfResumeCommand = null | ProviderResumeCommand;
 
 export type ProviderCatalogResponseEntryAllOf = {
@@ -357,6 +370,7 @@ export type ProviderCatalogResponseEntryAllOf = {
   origin: ProviderOrigin;
   profile_capability?: ProviderCatalogResponseEntryAllOfProfileCapability;
   prompt_capabilities?: ProviderCatalogResponseEntryAllOfPromptCapabilities;
+  read_only?: ProviderCatalogResponseEntryAllOfReadOnly;
   resume_command?: ProviderCatalogResponseEntryAllOfResumeCommand;
   /**
    * A prompt sent while the agent works is delivered into the running turn

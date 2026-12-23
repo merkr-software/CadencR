@@ -28,7 +28,8 @@ mod user_shell;
 pub use adapter_trait::AgentRuntimeAdapter;
 pub use branching::{BranchContext, BranchError, BranchResult, HistoryContext, SessionBranching};
 pub use capabilities::{
-    AccessModes, CatalogSnapshot, PermissionModes, PromptReceipts, RuntimeCapabilities,
+    AccessModes, CatalogSnapshot, PermissionModes, PromptReceipts, ReadOnlyGuarantee,
+    RuntimeCapabilities,
 };
 pub use config::{
     access_mode_wire, cadencr_mcp_required_tools, parse_access_mode_wire, static_config_paths,

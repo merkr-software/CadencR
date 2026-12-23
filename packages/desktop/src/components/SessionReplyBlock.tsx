@@ -1,6 +1,10 @@
 import { useUiTranslation } from "@/lib/i18n/ui";
 import { memo, type ReactElement } from "react";
-import { SessionReplyCard, SessionReplyResponderLink } from "@/components/SessionReplyCard";
+import {
+  SessionReplyCard,
+  sessionReplyOutcome,
+  SessionReplyResponderLink,
+} from "@/components/SessionReplyCard";
 import { useScopedFeature } from "@/hooks/useScopedFeature";
 import type { SessionReplyEnvelope } from "@/lib/session-reply";
 
@@ -17,8 +21,6 @@ export const SessionReplyBlock = memo(function SessionReplyBlock({
     enabled: needsFeatureLookup,
     fallbackProjectId: reply.responderProjectId,
   });
-  const isFailed = reply.status === "failed";
-  const isWaiting = reply.status === "waiting";
   const subject =
     reply.link === "spawned"
       ? t("conversation.stream.sessionReplyBlock.spawnedSession", "Spawned session")
@@ -34,18 +36,17 @@ export const SessionReplyBlock = memo(function SessionReplyBlock({
           "Session {{sessionId}} (title unavailable)",
           { sessionId: reply.responderSessionId },
         );
-  const outcome = isFailed
-    ? t("conversation.stream.sessionReplyBlock.failed", "failed")
-    : reply.link === "spawned" && !isWaiting
-      ? t("conversation.stream.sessionReplyBlock.completed", "completed")
-      : t("conversation.stream.sessionReplyBlock.replied", "replied");
+  // A message is answered; only a spawned session's own work completes.
+  const outcome = sessionReplyOutcome(
+    reply.link === "messaged" && reply.status === "completed" ? "waiting" : reply.status,
+    t,
+  );
 
   return (
     <SessionReplyCard
       subject={subject}
       outcome={outcome}
-      isFailed={isFailed}
-      isWaiting={isWaiting}
+      status={reply.status}
       body={reply.body}
       responder={
         openConversation === null ? (

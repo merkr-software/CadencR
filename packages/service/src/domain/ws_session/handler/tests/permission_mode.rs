@@ -75,7 +75,7 @@ fn opencode_supports_only_build_and_plan_levels() {
 }
 
 #[test]
-fn codex_supports_default_plan_and_full_access() {
+fn codex_supports_default_plan_read_only_and_full_access() {
     assert!(provider_supports_mode(
         "codex_cli",
         &RuntimePermissionMode::Default
@@ -88,7 +88,7 @@ fn codex_supports_default_plan_and_full_access() {
         "codex_cli",
         &RuntimePermissionMode::BypassPermissions
     ));
-    assert!(!provider_supports_mode(
+    assert!(provider_supports_mode(
         "codex_cli",
         &RuntimePermissionMode::Ask
     ));

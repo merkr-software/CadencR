@@ -86,7 +86,7 @@ async fn send_message(
             "target session does not belong to current project".to_string(),
         ));
     }
-    if let Err(error) = ensure_send_budget(&state, &source, tool).await {
+    if let Err(error) = ensure_send_budget(&state, &source, &target, tool).await {
         let message = error.to_string();
         audit_send_message_error(&state, &source, &target, tool, &message, started_at).await?;
         return Err(error);

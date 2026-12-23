@@ -364,7 +364,11 @@ async fn settle_followup_stream(
     drop(context.delivery_lease.take());
     if let Some(selection) = selection {
         selection
-            .remember(&context.sender, &context.envelope_id)
+            .remember(
+                (&context.write_pool, context.db_session_id),
+                &context.sender,
+                &context.envelope_id,
+            )
             .await;
     }
     if let Err(error) = stream_result {

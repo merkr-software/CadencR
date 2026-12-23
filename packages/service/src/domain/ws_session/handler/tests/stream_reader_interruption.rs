@@ -35,7 +35,7 @@ async fn setup_interrupted_session(
     seed_armed_reply_wait(app_state, db_session_id).await;
 }
 
-async fn seed_armed_reply_wait(app_state: &AppState, responder_session_id: i64) {
+pub(super) async fn seed_armed_reply_wait(app_state: &AppState, responder_session_id: i64) {
     sqlx::query(
         "CREATE TABLE agent_session_reply_waits (
             id INTEGER PRIMARY KEY,
@@ -49,7 +49,9 @@ async fn seed_armed_reply_wait(app_state: &AppState, responder_session_id: i64) 
             error TEXT,
             delivery_claim_token TEXT,
             delivery_started_at TEXT,
-            delivery_message_uuid TEXT
+            delivery_message_uuid TEXT,
+            report_stop INTEGER NOT NULL DEFAULT 0,
+            stopped_at TEXT
         )",
     )
     .execute(&app_state.write_pool)
@@ -206,6 +208,68 @@ async fn intentional_stop_with_stream_close_is_benign_and_keeps_parent_wait_arme
         .iter()
         .any(|(action, payload)| { action == "ended" && payload["reason"] == "turn_interrupted" }));
     assert_benign_stop_state(&app_state, session_id).await;
+}
+
+/// The stopped turn's end is what tells the parents that asked for it.
+#[tokio::test]
+async fn a_recorded_stop_reaches_the_parent_that_follows_stops() {
+    let app_state = make_test_app_state().await;
+    let sdk_sessions = Arc::new(Mutex::new(HashMap::new()));
+    let (ws_tx, _ws_rx) = mpsc::unbounded_channel();
+    let session_id = 616;
+    setup_interrupted_session(&app_state, &sdk_sessions, session_id).await;
+    follow_stops(&app_state).await;
+    crate::domain::restart_continuations::record_user_stop(
+        &app_state.write_pool,
+        session_id,
+        chrono::Utc::now(),
+    )
+    .await
+    .unwrap();
+
+    let (msg_tx, msg_rx) = mpsc::channel(1);
+    msg_tx.send(Ok(interrupted_error_result())).await.unwrap();
+    drop(msg_tx);
+    spawn_test_stream_reader(
+        &app_state,
+        session_id,
+        1,
+        msg_rx,
+        ws_tx,
+        sdk_sessions,
+        DEFAULT_PROVIDER,
+    );
+
+    assert_wait_settles(&app_state).await;
+}
+
+pub(super) async fn follow_stops(app_state: &AppState) {
+    // A delivery checks that the child is not archived.
+    sqlx::raw_sql(
+        "ALTER TABLE features ADD COLUMN status TEXT NOT NULL DEFAULT 'active';
+         UPDATE agent_session_reply_waits SET report_stop = 1;",
+    )
+    .execute(&app_state.write_pool)
+    .await
+    .unwrap();
+}
+
+/// The seeded parent has no conversation, so what shows is its wait ending.
+pub(super) async fn assert_wait_settles(app_state: &AppState) {
+    tokio::time::timeout(std::time::Duration::from_secs(5), async {
+        while wait_status(app_state).await == "armed" {
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        }
+    })
+    .await
+    .expect("the parent's wait ends with the stop");
+}
+
+pub(super) async fn wait_status(app_state: &AppState) -> String {
+    sqlx::query_scalar("SELECT status FROM agent_session_reply_waits WHERE id = 1")
+        .fetch_one(&app_state.write_pool)
+        .await
+        .unwrap()
 }
 
 #[tokio::test]

@@ -69,7 +69,11 @@ pub(in crate::domain::ws_session) async fn spawn_runtime(
                 selection
                     .delivered(&*runtime_session)
                     .await
-                    .remember(&context.sender, &context.envelope_id)
+                    .remember(
+                        (&context.app_state.write_pool, context.db_session_id),
+                        &context.sender,
+                        &context.envelope_id,
+                    )
                     .await;
             }
             user_shell_context

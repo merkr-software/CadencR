@@ -73,6 +73,10 @@
           "plan": {
             "description": "Zuerst einen Plan erstellen. Sandbox und Genehmigungsregeln entsprechen dem Standardmodus.",
             "label": "Plan"
+          },
+          "ask": {
+            "description": "Schreibgeschützte Sandbox: Es kann keine Datei geschrieben werden und es wird nichts gefragt.",
+            "label": "Nur Lesen"
           }
         },
         "opencode": {
@@ -1754,7 +1758,8 @@
           "session": "Sitzung",
           "sessionTitleUnavailable": "Sitzung {{sessionId}} (Titel nicht verfügbar)",
           "spawnedSession": "Spawning-Sitzung",
-          "subjectOutcome": "{{subject}} {{outcome}}"
+          "subjectOutcome": "{{subject}} {{outcome}}",
+          "stopped": "gestoppt"
         },
         "sessionSchedulesBanner": {
           "cancel": "Abbrechen",

@@ -72,6 +72,10 @@
           "plan": {
             "description": "最初に計画を立てます。サンドボックスと承認の設定はデフォルトと同じです。",
             "label": "プラン"
+          },
+          "ask": {
+            "description": "読み取り専用サンドボックス: ファイルへの書き込みはできず、確認も求めません。",
+            "label": "読み取り専用"
           }
         },
         "opencode": {
@@ -1705,7 +1709,8 @@
           "session": "セッション",
           "sessionTitleUnavailable": "セッション {{sessionId}} (タイトルは利用できません)",
           "spawnedSession": "スパンセッション",
-          "subjectOutcome": "{{subject}} {{outcome}}"
+          "subjectOutcome": "{{subject}} {{outcome}}",
+          "stopped": "停止しました"
         },
         "sessionSchedulesBanner": {
           "cancel": "キャンセル",

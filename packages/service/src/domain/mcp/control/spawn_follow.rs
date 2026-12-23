@@ -1,6 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::spawn_session::SpawnSessionRequest;
+use crate::error::AppError;
 
 #[derive(Debug, Deserialize)]
 pub(super) struct SpawnFollowOptions {
@@ -9,6 +10,9 @@ pub(super) struct SpawnFollowOptions {
     /// CadencR merges the child's branch into its base when it finishes and
     /// replies once for every such child (see `merge_follow`).
     merge: Option<bool>,
+    /// Also reply when the user stops the child, instead of waiting for it.
+    /// Not with `merge`, whose one reply waits for every child.
+    stop: Option<bool>,
 }
 
 impl SpawnFollowOptions {
@@ -18,6 +22,7 @@ impl SpawnFollowOptions {
             gates: Some(false),
             completion: Some(false),
             merge: Some(false),
+            stop: Some(false),
         }
     }
 }
@@ -47,6 +52,27 @@ impl SpawnSessionRequest {
             .and_then(|follow| follow.merge)
             .unwrap_or(false)
     }
+
+    /// Only a wait for the child's reply can report its Stop.
+    pub(super) fn follows_stop(&self) -> bool {
+        self.follows_completion()
+            && self
+                .follow
+                .as_ref()
+                .and_then(|follow| follow.stop)
+                .unwrap_or(false)
+    }
+
+    /// A stop reported on its own would settle a wait the grouped merge reply
+    /// is meant to answer.
+    pub(super) fn reject_stop_with_merge(&self) -> Result<(), AppError> {
+        if self.follows_merge() && self.follows_stop() {
+            return Err(AppError::BadRequest(
+                "follow.stop does not work with follow.merge: leave one of them out".to_string(),
+            ));
+        }
+        Ok(())
+    }
 }
 
 #[derive(Debug, Serialize)]
@@ -55,6 +81,8 @@ pub(super) struct SpawnFollowResponse {
     completion: bool,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     merge: bool,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    stop: bool,
     delivery: &'static str,
     #[serde(rename = "pollingRequired")]
     polling_required: bool,
@@ -66,6 +94,7 @@ impl SpawnFollowResponse {
             gates: request.follows_gates(),
             completion: request.follows_completion(),
             merge: request.follows_merge(),
+            stop: request.follows_stop(),
             delivery: "steer_current_turn",
             polling_required: false,
         }
@@ -77,6 +106,7 @@ impl SpawnFollowResponse {
             gates,
             completion,
             merge: false,
+            stop: false,
             delivery: "steer_current_turn",
             polling_required: false,
         }
@@ -121,6 +151,26 @@ mod tests {
         assert!(merged.follows_merge());
         assert!(merged.follows_completion());
         assert!(!request(serde_json::json!({ "follow": {} })).follows_merge());
+    }
+
+    #[test]
+    fn a_stop_is_only_reported_on_request_and_with_completion() {
+        assert!(!request(serde_json::json!({ "follow": {} })).follows_stop());
+        assert!(request(serde_json::json!({ "follow": { "stop": true } })).follows_stop());
+        assert!(!request(serde_json::json!({
+            "follow": { "completion": false, "stop": true }
+        }))
+        .follows_stop());
+    }
+
+    #[test]
+    fn a_merge_follow_refuses_to_report_stops_one_by_one() {
+        let both = request(serde_json::json!({ "follow": { "merge": true, "stop": true } }));
+        assert!(both.reject_stop_with_merge().is_err());
+        for alone in ["merge", "stop"] {
+            let request = request(serde_json::json!({ "follow": { alone: true } }));
+            assert!(request.reject_stop_with_merge().is_ok());
+        }
     }
 
     #[test]

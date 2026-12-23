@@ -182,15 +182,15 @@ async fn provider_catalog_entries_with_origin_live_for_cwd(
         let adapter = registered.adapter();
         let selected_profile = profile.filter(|_| profile_provider == Some(registered.id()));
         let snapshot = adapter.catalog_snapshot(cwd, selected_profile).await;
-        let (provider, steering_acknowledged, prompt_capabilities) = match snapshot {
+        let (provider, capabilities, prompt_capabilities) = match snapshot {
             Ok(snapshot) => (
                 complete_live_entry(read_pool, registered, snapshot.entry).await,
-                snapshot.capabilities.is_some_and(|caps| caps.receipts.supported()),
+                snapshot.capabilities,
                 snapshot.prompt_capabilities,
             ),
             Err(error) => {
                 let entry = adapter.catalog_entry();
-                (ProviderCatalogEntry::unavailable(entry.id, entry.label, error.to_string()), false, None)
+                (ProviderCatalogEntry::unavailable(entry.id, entry.label, error.to_string()), None, None)
             }
         };
         let profile_capability = adapter.default_profile_id().and_then(|default| {
@@ -210,7 +210,10 @@ async fn provider_catalog_entries_with_origin_live_for_cwd(
             provider,
             origin: registered.origin(),
             profile_capability,
-            steering_acknowledged,
+            steering_acknowledged: capabilities
+                .as_ref()
+                .is_some_and(|caps| caps.receipts.supported()),
+            read_only: capabilities.as_ref().map(|caps| caps.read_only_guarantee()),
             compact_action: adapter.compaction_strategy().is_some(),
             resume_command: adapter.resume_command(),
             prompt_capabilities,

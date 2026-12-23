@@ -1,8 +1,37 @@
-import { CircleAlertIcon, CircleCheckIcon, ClockIcon, MessageSquareReplyIcon } from "lucide-react";
+import {
+  CircleAlertIcon,
+  CircleCheckIcon,
+  CircleStopIcon,
+  ClockIcon,
+  MessageSquareReplyIcon,
+} from "lucide-react";
 import { memo, type ReactElement, type ReactNode } from "react";
 import { SessionReplyBody } from "@/components/SessionReplyBody";
-import { useUiTranslation } from "@/lib/i18n/ui";
+import { useUiTranslation, type UiTranslator } from "@/lib/i18n/ui";
+import type { SessionReplyStatus } from "@/lib/session-reply";
 import { cn } from "@/lib/utils";
+
+/** Only a finished answer gets the success mark: `waiting` is a partial update. */
+const STATUS_ICONS: Record<SessionReplyStatus, { icon: typeof ClockIcon; tone?: string }> = {
+  completed: { icon: CircleCheckIcon, tone: "text-emerald-500/80" },
+  waiting: { icon: ClockIcon },
+  failed: { icon: CircleAlertIcon, tone: "text-destructive/80" },
+  stopped: { icon: CircleStopIcon },
+};
+
+/** How the answering turn ended, as the card says it. */
+export function sessionReplyOutcome(status: SessionReplyStatus, t: UiTranslator): string {
+  switch (status) {
+    case "failed":
+      return t("conversation.stream.sessionReplyBlock.failed", "failed");
+    case "stopped":
+      return t("conversation.stream.sessionReplyBlock.stopped", "stopped");
+    case "waiting":
+      return t("conversation.stream.sessionReplyBlock.replied", "replied");
+    case "completed":
+      return t("conversation.stream.sessionReplyBlock.completed", "completed");
+  }
+}
 
 /**
  * A turn end relayed to the conversation that waited for it: a divider
@@ -12,24 +41,21 @@ export const SessionReplyCard = memo(function SessionReplyCard({
   subject,
   responder,
   outcome,
-  isFailed,
-  isWaiting = false,
+  status,
   body,
 }: {
   subject: string;
   /** The answering conversation: a link to it when it can be opened. */
   responder: ReactNode;
   outcome: string;
-  isFailed: boolean;
-  /** A partial update: the answer is not final, so no success mark. */
-  isWaiting?: boolean;
+  status: SessionReplyStatus;
   body: string;
 }): ReactElement {
   const { t } = useUiTranslation();
-  const StatusIcon = isFailed ? CircleAlertIcon : isWaiting ? ClockIcon : CircleCheckIcon;
+  const { icon: StatusIcon, tone } = STATUS_ICONS[status];
   return (
     <div
-      data-reply-status={isFailed ? "failed" : isWaiting ? "waiting" : "completed"}
+      data-reply-status={status}
       className="mx-auto my-2 flex w-full max-w-[85%] flex-col items-center gap-1.5"
     >
       <div
@@ -46,14 +72,7 @@ export const SessionReplyCard = memo(function SessionReplyCard({
           <span>{subject}</span>
           {responder}
           <span>{outcome}</span>
-          <StatusIcon
-            className={cn(
-              "size-3",
-              isFailed && "text-destructive/80",
-              !isFailed && !isWaiting && "text-emerald-500/80",
-            )}
-            aria-hidden="true"
-          />
+          <StatusIcon className={cn("size-3", tone)} aria-hidden="true" />
         </div>
         <span className="h-px flex-1 bg-border/70" aria-hidden="true" />
       </div>

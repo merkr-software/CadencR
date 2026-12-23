@@ -10,7 +10,7 @@ import { AutoScrollChip } from "./AutoScrollChip";
 import { SessionInfoChip } from "./SessionInfoChip";
 import { WorktreeChip } from "./WorktreeChip";
 import type { ClaudeCodeProfile, RuntimeProviderAccessModeOption } from "@/api/agentRuntime";
-import { findProviderMode, getVisibleModes } from "@/lib/provider-modes";
+import { activeProviderMode } from "@/lib/active-provider-mode";
 import type { AccessMode } from "@/types/access-mode";
 import type { MetaBarProps, MetaBarSection } from "./MetaBar";
 import type { PermissionMode } from "@/types/permission-mode";
@@ -82,11 +82,22 @@ export function useMetaBarDerivedState(
 
   // Hide the chip when the provider can't cycle (< 2 visible modes).
   const activeMode = useMemo(() => {
-    if (!onPermissionModeToggle || !permissionMode) return null;
-    const visibleModes = getVisibleModes(displayProviderId, enabledOptInModes ?? [], providerModes);
-    if (visibleModes.length < 2) return null;
-    return findProviderMode(displayProviderId, permissionMode, providerModes) ?? visibleModes[0];
-  }, [displayProviderId, enabledOptInModes, onPermissionModeToggle, permissionMode, providerModes]);
+    if (!onPermissionModeToggle) return null;
+    return activeProviderMode({
+      providerId: displayProviderId,
+      permissionMode,
+      accessMode,
+      enabledOptInModes,
+      providerModes,
+    });
+  }, [
+    accessMode,
+    displayProviderId,
+    enabledOptInModes,
+    onPermissionModeToggle,
+    permissionMode,
+    providerModes,
+  ]);
 
   const displayMode = getDisplayMode(activeMode, displayProviderId, permissionMode, t);
   const isStandalone = variant === "standalone";
@@ -200,6 +211,7 @@ interface LeadingChipsProps {
   section: MetaBarSection;
   providerId?: string;
   permissionMode?: PermissionMode;
+  accessMode?: AccessMode;
   enabledOptInModes?: PermissionMode[];
   providerModes?: MetaBarProps["providerModes"];
   onPermissionModeSet?: (mode: PermissionMode) => void;
@@ -234,6 +246,7 @@ export function MetaBarLeadingChips(props: LeadingChipsProps) {
         <ModeControl
           providerId={props.providerId}
           permissionMode={props.permissionMode}
+          accessMode={props.accessMode}
           enabledOptInModes={props.enabledOptInModes}
           providerModes={props.providerModes}
           onSelect={props.onPermissionModeSet}

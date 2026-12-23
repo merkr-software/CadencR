@@ -74,6 +74,10 @@
           "plan": {
             "description": "Elabora un plan primero. Usa el mismo entorno aislado y los mismos permisos que el modo predeterminado.",
             "label": "Plan"
+          },
+          "ask": {
+            "description": "Entorno aislado de solo lectura: no se puede escribir ningún archivo y no se pide nada.",
+            "label": "Solo lectura"
           }
         },
         "opencode": {
@@ -1803,7 +1807,8 @@
           "session": "Sesión",
           "sessionTitleUnavailable": "Session {{sessionId}} (title unvailable)",
           "spawnedSession": "Sesión agotado",
-          "subjectOutcome": "{{subject}} {{outcome}}"
+          "subjectOutcome": "{{subject}} {{outcome}}",
+          "stopped": "detenida"
         },
         "sessionSchedulesBanner": {
           "cancel": "Cancelar",

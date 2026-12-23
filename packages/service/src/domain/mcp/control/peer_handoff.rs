@@ -201,6 +201,11 @@ fn refuse_what_stays_here(body: &SpawnSessionRequest) -> Result<(), AppError> {
                 .into(),
         ));
     }
+    if body.follows_stop() || body.read_only == Some(true) {
+        return Err(AppError::BadRequest(
+            "follow.stop and read_only only work on this machine: leave them out with node".into(),
+        ));
+    }
     if trimmed_optional(body.profile.as_deref()).is_some() {
         return Err(AppError::BadRequest(
             "profile names a profile of this machine: leave it out on another machine".into(),
@@ -280,6 +285,8 @@ mod tests {
         for refused in [
             serde_json::json!({ "follow": { "merge": true } }),
             serde_json::json!({ "profile": "work" }),
+            serde_json::json!({ "follow": { "stop": true } }),
+            serde_json::json!({ "read_only": true }),
         ] {
             let error = refuse_what_stays_here(&request(refused.clone())).unwrap_err();
             assert!(matches!(error, AppError::BadRequest(_)), "{refused}");

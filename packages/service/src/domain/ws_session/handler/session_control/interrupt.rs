@@ -3,6 +3,7 @@ use std::sync::atomic::Ordering;
 use super::super::types::{QueryState, SdkSessions};
 use crate::app_state::AppState;
 use crate::domain::agents::adapter::{AgentRuntimeSession, RuntimeError, RuntimeSessionHandle};
+use crate::domain::mcp::control::reply_wait::report_user_stop;
 use crate::domain::ws_session::runtime::output::CommandError;
 use crate::domain::ws_session::runtime::prompt::followup_withdrawal::fail_stopped_followups;
 use crate::domain::ws_session::runtime::prompt::runtime_hold_registry;
@@ -64,7 +65,8 @@ pub(crate) async fn stop_session(
     // classify Claude's error-result / EOF (and equivalent provider terminal
     // events) as benign. The reply wait deliberately remains armed: a later
     // instruction may resume this same child and should be the result
-    // eventually reported to its parent.
+    // eventually reported to its parent. Only a parent that asked for it
+    // (`follow.stop`) is told, once the turn has ended.
     let q = query.read().await;
     let _barrier = q.turn_control_guard().await;
     // Under the barrier: no follow-up is handed over between these steps.
@@ -93,6 +95,7 @@ pub(crate) async fn stop_session(
                         format!("Could not settle the Stop: {error}"),
                     )
                 })?;
+            report_user_stop(app_state, db_session_id).await;
         }
         return withdrawn;
     }

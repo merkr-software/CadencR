@@ -5,7 +5,7 @@ use std::path::Path;
 use serde::{Deserialize, Serialize};
 use sqlx::SqlitePool;
 
-use super::super::adapter::{RuntimeError, RuntimeProfileError};
+use super::super::adapter::{RuntimeCapabilities, RuntimeError, RuntimeProfileError};
 use super::super::permission_modes::parse_permission_mode_wire;
 use super::super::providers::{
     model_supports_thinking_level, provider_catalog_entry_live_for_models, provider_registry,
@@ -85,6 +85,27 @@ impl PromptedSelection {
         persist_selection(&self.provider, self.model.as_deref(), Some(snapshot)).await
     }
 
+    /// A session spawned `read_only` starts in the mode its parent gave it. While
+    /// it stays there, writing to it keeps the user's own last mode.
+    pub(crate) async fn without_spawned_mode(
+        mut self,
+        pool: &SqlitePool,
+        session_id: i64,
+    ) -> Result<Self, AppError> {
+        let spawned: Option<String> =
+            sqlx::query_scalar("SELECT spawned_read_only_mode FROM agent_sessions WHERE id = ?")
+                .bind(session_id)
+                .fetch_optional(pool)
+                .await?
+                .flatten();
+        if spawned.is_some() && spawned == self.permission_mode {
+            self.permission_mode = settings_store::global_inspect_document(Self::read_saved)?
+                .filter(|last| last.provider == self.provider)
+                .and_then(|last| last.permission_mode);
+        }
+        Ok(self)
+    }
+
     /// A single file read binds all six values to the same prompt. Ignore its
     /// controls if a settings client has since edited either legacy key.
     pub(crate) async fn for_new_session(
@@ -142,7 +163,7 @@ impl PromptedSelection {
         saved.fast_mode &= model.supports_fast_mode == Some(true);
         saved.permission_mode = saved
             .permission_mode
-            .filter(|mode| parse_permission_mode_wire(mode).is_some());
+            .filter(|mode| carries_over(&registered.adapter().provider_capabilities(), mode));
         Ok(Some(saved))
     }
 
@@ -164,9 +185,17 @@ impl PromptedSelection {
     }
 }
 
+/// Whether a new conversation starts in the mode of the last prompt. The
+/// read-only sandbox is given to a session by the agent that spawned it, never
+/// picked by the user: messaging that session must not lock the next one.
+fn carries_over(capabilities: &RuntimeCapabilities, mode: &str) -> bool {
+    parse_permission_mode_wire(mode).is_some_and(|mode| !capabilities.is_sandboxed(&mode))
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{remember_session_selection, PromptedSelection};
+    use super::{carries_over, remember_session_selection, PromptedSelection};
+    use crate::domain::agents::adapter::RuntimeCapabilities;
     use crate::domain::settings_store;
 
     #[tokio::test]
@@ -223,6 +252,72 @@ mod tests {
         let error = read().await.unwrap_err();
         assert_eq!(error.code(), "SETTINGS_INVALID");
         assert!(error.to_string().contains("work"));
+    }
+
+    #[test]
+    fn a_read_only_sandbox_does_not_carry_over_to_a_new_conversation() {
+        let sandboxed = RuntimeCapabilities {
+            sandboxed_ask: true,
+            ..Default::default()
+        };
+        assert!(!carries_over(&sandboxed, "ask"));
+        assert!(carries_over(&sandboxed, "plan"));
+        // Elsewhere "ask" is a mode the user picks.
+        assert!(carries_over(&RuntimeCapabilities::default(), "ask"));
+        assert!(!carries_over(&sandboxed, "unknown"));
+    }
+
+    /// Writing to a council member must not start the next conversation in Plan.
+    #[tokio::test]
+    async fn the_mode_a_parent_gave_a_reader_is_not_the_users_own() {
+        let pool = crate::shared::test_db::migrated_pool().await;
+        sqlx::raw_sql(
+            "INSERT INTO projects (id, name, path) VALUES (1, 'p', '/tmp/p');
+             INSERT INTO features (id, project_id, title) VALUES (2, 1, 'Council A');
+             INSERT INTO agent_sessions (id, feature_id, agent_type, status, spawned_read_only_mode)
+             VALUES (3, 2, 'session', 'running', 'plan'), (4, 2, 'session', 'running', NULL);",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+        let prompted = |provider: &str, mode: &str| PromptedSelection {
+            provider: provider.into(),
+            model: Some("opus".into()),
+            profile: None,
+            thinking_effort: None,
+            fast_mode: false,
+            permission_mode: Some(mode.into()),
+        };
+        prompted("claude_code", "acceptEdits")
+            .remember()
+            .await
+            .unwrap();
+        let kept = |provider: &'static str, mode: &'static str, session: i64| {
+            let selection = prompted(provider, mode);
+            let pool = pool.clone();
+            async move {
+                selection
+                    .without_spawned_mode(&pool, session)
+                    .await
+                    .unwrap()
+                    .permission_mode
+            }
+        };
+        assert_eq!(
+            kept("claude_code", "plan", 3).await.as_deref(),
+            Some("acceptEdits")
+        );
+        // Another provider's modes mean nothing to this one.
+        assert_eq!(kept("opencode", "plan", 3).await, None);
+        // The user moved the member to another mode, or picked Plan themselves.
+        assert_eq!(
+            kept("claude_code", "default", 3).await.as_deref(),
+            Some("default")
+        );
+        assert_eq!(
+            kept("claude_code", "plan", 4).await.as_deref(),
+            Some("plan")
+        );
     }
 
     #[test]

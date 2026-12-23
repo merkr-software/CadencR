@@ -145,6 +145,10 @@
           "plan": {
             "description": "Plan first; sandbox/approvals match Default.",
             "label": "Plan"
+          },
+          "ask": {
+            "description": "Read-only sandbox: no file can be written and nothing is asked.",
+            "label": "Read-only"
           }
         },
         "opencode": {
@@ -1826,7 +1830,8 @@
           "session": "Session",
           "sessionTitleUnavailable": "Session {{sessionId}} (title unavailable)",
           "spawnedSession": "Spawned session",
-          "subjectOutcome": "{{subject}} {{outcome}}"
+          "subjectOutcome": "{{subject}} {{outcome}}",
+          "stopped": "stopped"
         },
         "sessionSchedulesBanner": {
           "cancel": "Cancel",

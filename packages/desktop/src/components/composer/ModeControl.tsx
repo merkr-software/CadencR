@@ -9,13 +9,10 @@ import {
   AdaptiveMenuTrigger,
 } from "@/components/PhoneSheetMenu";
 import { cn } from "@/lib/utils";
-import {
-  type ModeRisk,
-  findProviderMode,
-  getVisibleModes,
-  type ProviderMode,
-} from "@/lib/provider-modes";
+import { type ModeRisk, getVisibleModes, type ProviderMode } from "@/lib/provider-modes";
+import { activeProviderMode } from "@/lib/active-provider-mode";
 import type { RuntimeProviderModeOption } from "@/api/agentRuntime";
+import type { AccessMode } from "@/types/access-mode";
 import type { PermissionMode } from "@/types/permission-mode";
 import { useShortcutKeys } from "@/hooks/useShortcutLabel";
 import { KbdShortcut } from "../KbdShortcut";
@@ -23,6 +20,8 @@ import { KbdShortcut } from "../KbdShortcut";
 export interface ModeControlProps {
   providerId?: string;
   permissionMode?: PermissionMode;
+  /** The provider's access axis, when the session has one. */
+  accessMode?: AccessMode;
   enabledOptInModes?: PermissionMode[];
   providerModes?: readonly RuntimeProviderModeOption[];
   /** Jump straight to a mode from the menu (the control hides without it). */
@@ -43,6 +42,7 @@ export interface ModeControlProps {
 export const ModeControl = memo(function ModeControl({
   providerId,
   permissionMode,
+  accessMode,
   enabledOptInModes,
   providerModes,
   onSelect,
@@ -51,10 +51,13 @@ export const ModeControl = memo(function ModeControl({
 }: ModeControlProps): ReactElement | null {
   const { t, i18n } = useUiTranslation();
   const visible = getVisibleModes(providerId, enabledOptInModes ?? [], providerModes);
-  const active =
-    permissionMode && visible.length >= 2
-      ? (findProviderMode(providerId, permissionMode, providerModes) ?? visible[0])
-      : null;
+  const active = activeProviderMode({
+    providerId,
+    permissionMode,
+    accessMode,
+    enabledOptInModes,
+    providerModes,
+  });
   const announcement = useModeAnnouncement(active, providerId, i18n.language, t);
   const cycleKeys = useShortcutKeys("agent-permission-mode");
   if (!active || !onSelect) return null;

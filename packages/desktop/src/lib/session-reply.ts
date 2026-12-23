@@ -7,11 +7,13 @@ import {
   positiveInteger,
 } from "@/lib/session-envelope";
 
-export type SessionReplyStatus = "completed" | "waiting" | "failed";
+export type SessionReplyStatus = "completed" | "waiting" | "failed" | "stopped";
 
 /** Whether an envelope's `status` attribute is one a reply card knows. */
 export function isSessionReplyStatus(status: string | undefined): status is SessionReplyStatus {
-  return status === "completed" || status === "waiting" || status === "failed";
+  return (
+    status === "completed" || status === "waiting" || status === "failed" || status === "stopped"
+  );
 }
 export type SessionReplyLink = "spawned" | "messaged";
 

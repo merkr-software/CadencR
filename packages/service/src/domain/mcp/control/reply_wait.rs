@@ -6,10 +6,13 @@ use crate::app_state::AppState;
 use crate::error::AppError;
 
 mod archived;
+mod stopped;
 mod text;
 mod turn;
 pub(crate) use archived::cancel_archived;
 pub(super) use archived::settle_archived;
+pub(super) use stopped::report_stops;
+pub(crate) use stopped::{recover_stops, report_gate_stop, report_user_stop};
 pub(crate) use text::{omitted_marker, REPLY_TEXT_BYTES};
 pub(crate) use turn::{TurnReplies, Waiting};
 
@@ -43,6 +46,8 @@ pub(super) enum ReplyOutcome {
     Completed,
     Waiting,
     Failed,
+    /// The user stopped the responder, and the requester asked to know.
+    Stopped,
 }
 
 impl ReplyOutcome {
@@ -51,12 +56,13 @@ impl ReplyOutcome {
             Self::Completed => "completed",
             Self::Waiting => "waiting",
             Self::Failed => "failed",
+            Self::Stopped => "stopped",
         }
     }
 
     pub(super) fn wait_status(self) -> &'static str {
         match self {
-            Self::Completed | Self::Waiting => "delivered",
+            Self::Completed | Self::Waiting | Self::Stopped => "delivered",
             Self::Failed => "failed",
         }
     }
@@ -90,6 +96,7 @@ pub(crate) async fn arm(
     let result = sqlx::query(
         "UPDATE agent_session_reply_waits
          SET status = 'armed', armed_at = datetime('now'), delivered_at = NULL, error = NULL,
+             stopped_at = NULL,
              delivery_claim_token = NULL, delivery_started_at = NULL,
              delivery_message_uuid = CASE WHEN delivered_at IS NULL THEN delivery_message_uuid END
          WHERE responder_session_id = ? AND request_message_id = ?

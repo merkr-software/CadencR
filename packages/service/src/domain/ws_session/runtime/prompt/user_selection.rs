@@ -57,6 +57,7 @@ pub(in crate::domain::ws_session) struct DeliveredSelection {
 impl DeliveredSelection {
     pub(in crate::domain::ws_session) async fn remember(
         self,
+        (pool, session_id): (&sqlx::SqlitePool, i64),
         output: &impl OutputTarget,
         correlation_id: &str,
     ) {
@@ -68,7 +69,11 @@ impl DeliveredSelection {
         if last.is_some_and(|time| time > self.accepted) {
             return;
         }
-        match self.selection.remember().await {
+        let saved = match self.selection.without_spawned_mode(pool, session_id).await {
+            Ok(selection) => selection.remember().await,
+            Err(error) => Err(error),
+        };
+        match saved {
             Ok(()) => *last = Some(self.accepted),
             Err(error) => output.report_warning(
                 "LAST_USED_MODEL_SAVE_FAILED",

@@ -481,6 +481,7 @@ use crate::domain::ws_session::routes as ws_routes;
         crate::domain::plugin_tabs::runtime_routes::PluginTabPresenceRequest,
         crate::domain::agents::runtime::AgentCatalogResponse,
         crate::domain::agents::runtime::ProviderCatalogResponseEntry,
+        crate::domain::agents::adapter::ReadOnlyGuarantee,
         crate::domain::agents::runtime::ProviderProfileCapability,
         crate::domain::agents::runtime::ProviderResumeCommand,
         crate::domain::agents::runtime::ProviderPromptCapabilities,

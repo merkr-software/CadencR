@@ -91,6 +91,13 @@ pub(super) async fn spawn_background_work(state: &AppState) -> anyhow::Result<()
             tracing::error!("could not settle prompts from other machines cut by a stop: {error}")
         }
     }
+    match domain::mcp::control::reply_wait::recover_stops(state).await {
+        Ok(0) => {}
+        Ok(reported) => tracing::info!(reported, "reported children stopped before a restart"),
+        Err(error) => {
+            tracing::error!("could not report children stopped before a restart: {error}")
+        }
+    }
     // Conversations here following one on another machine pick up where
     // they were: what they already delivered is recorded.
     match domain::mcp::control::mesh_follow::resume_all(state).await {

@@ -148,7 +148,11 @@ mod tests {
             resolve_permission_mode(&caps, Some("plan")),
             Some(RuntimePermissionMode::Plan)
         );
-        assert_eq!(resolve_permission_mode(&caps, Some("ask")), None);
+        assert_eq!(
+            resolve_permission_mode(&caps, Some("ask")),
+            Some(RuntimePermissionMode::Ask)
+        );
+        assert_eq!(resolve_permission_mode(&caps, Some("auto")), None);
     }
 
     #[test]
