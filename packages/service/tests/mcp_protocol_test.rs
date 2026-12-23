@@ -172,6 +172,69 @@ fn assert_tool_catalog(agent: AgentType, result: &Value) {
     assert_eq!(actual, expected, "{} catalog", agent.short_name());
 }
 
+/// The annotations clients base their approvals on, spelled as on the wire.
+fn assert_tool_annotations(agent: AgentType, result: &Value) {
+    let tools = result["tools"].as_array().expect("tools array");
+    // Keep the expected public contract independent of the production lists.
+    let read_only: &[&str] = match agent {
+        AgentType::Browser => &[
+            "browser_get_console",
+            "browser_get_network",
+            "browser_list_tabs",
+        ],
+        AgentType::Project => &[
+            "project_compare_sessions",
+            "project_find_related_sessions",
+            "project_get_session_status",
+            "project_get_settings",
+            "project_get_ui_catalog",
+            "project_get_worktree_status",
+            "project_list_agent_providers",
+            "project_list_pending_gates",
+            "project_list_schedules",
+            "project_list_sessions",
+            "project_read_session",
+            "project_read_session_tail",
+            "project_visual_read",
+        ],
+        AgentType::Workspace => &[
+            "workspace_get_settings",
+            "workspace_list_projects",
+            "workspace_read_session",
+            "workspace_read_sessions",
+            "workspace_recent_activity",
+            "workspace_session_graph",
+        ],
+    };
+    let additive = [
+        "project_ask_ui",
+        "project_visual_create",
+        "project_visual_edit",
+    ];
+    for tool in tools {
+        let name = tool["name"].as_str().expect("tool name");
+        let hints = &tool["annotations"];
+        if read_only.contains(&name) {
+            // What a page or a provider CLI says comes from outside CadencR.
+            let open_world = agent == AgentType::Browser || name == "project_list_agent_providers";
+            assert_eq!(
+                *hints,
+                json!({"readOnlyHint": true, "openWorldHint": open_world}),
+                "{name}"
+            );
+        } else if additive.contains(&name) {
+            assert_eq!(
+                *hints,
+                json!({"readOnlyHint": false, "destructiveHint": false, "openWorldHint": false}),
+                "{name}"
+            );
+        } else {
+            // Nothing that lets a client skip its approval.
+            assert_eq!(*hints, json!({"readOnlyHint": false}), "{name}");
+        }
+    }
+}
+
 #[tokio::test]
 async fn discovery_first_lists_tools_and_dispatches_calls_for_every_server() {
     for &agent in AgentType::ALL {
@@ -198,6 +261,7 @@ async fn discovery_first_lists_tools_and_dispatches_calls_for_every_server() {
             .request(json!(1), "tools/list", json!({"_meta": modern_meta()}))
             .await;
         assert_tool_catalog(agent, &tools);
+        assert_tool_annotations(agent, &tools);
         // SEP-2549 requires these fields. Omitting them caused issue #208.
         assert_eq!(tools["resultType"], "complete");
         assert_eq!(tools["ttlMs"], 0);
@@ -246,6 +310,7 @@ async fn legacy_clients_still_initialize_and_list_tools_without_metadata() {
                 .await;
             let tools = client.request(json!(1), "tools/list", json!({})).await;
             assert_tool_catalog(agent, &tools);
+            assert_tool_annotations(agent, &tools);
             assert!(tools.get("resultType").is_none(), "{tools}");
         }
     }

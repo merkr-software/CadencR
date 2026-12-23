@@ -87,6 +87,8 @@ pub(super) struct CodexSession {
     context_window: Option<u64>,
     known_subagents: Vec<KnownSubagent>,
     automatic_mcp: Arc<Mutex<super::trusted_mcp::McpApprovalTurn>>,
+    /// The thread was opened with the automatic approvals in its config.
+    automatic_thread: bool,
     host: &'static crate::CodexHost,
     mcp_trust: McpApproval,
     stderr_secrets: Vec<String>,
@@ -102,6 +104,7 @@ impl CodexSession {
         let (local_tx, local_rx) = mpsc::unbounded_channel();
         Self {
             client,
+            automatic_thread: thread.automatic,
             thread: SessionThread::new(thread),
             active_turn_id: Arc::new(RwLock::new(None)),
             last_root_turn_id: Arc::new(RwLock::new(None)),
@@ -313,6 +316,10 @@ impl AgentRuntimeSession for CodexSession {
     async fn set_permission_mode(&self, mode: RuntimePermissionMode) -> Result<(), RuntimeError> {
         *self.permission_mode.write().await = Some(mode);
         Ok(())
+    }
+
+    fn applies_permission_mode_in_place(&self, mode: &RuntimePermissionMode) -> bool {
+        super::trusted_mcp::thread_takes_mode(self.automatic_thread, mode)
     }
 
     async fn set_access_mode(

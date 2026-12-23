@@ -66,7 +66,7 @@ fn base_thread_params(config: &RuntimeSpawnConfig) -> Value {
 #[cfg(test)]
 mod tests {
     use super::{thread_resume_params, thread_start_params};
-    use crate::mcp::thread_config;
+    use crate::mcp::{thread_config, McpHostPolicy};
     use cadencr_agent_api::adapter::{
         RuntimeConfigOverrides, RuntimeMcpServerConfig, RuntimePermissionMode, RuntimeSpawnConfig,
     };
@@ -162,7 +162,7 @@ mod tests {
             "thread-1",
             &config,
             &thread_config(
-                |_| Default::default(),
+                &McpHostPolicy::untrusted(|_| Default::default()),
                 Some(&HashMap::from([(
                     "cadencr-browser".to_string(),
                     RuntimeMcpServerConfig::Stdio {

@@ -9,6 +9,7 @@ mod project_ui_schema;
 mod project_visual_schema;
 mod send_message_schema;
 mod settings_schema;
+mod tool_annotations;
 pub mod workspace;
 
 use std::borrow::Cow;
@@ -39,12 +40,16 @@ impl AgentType {
     pub const ALL: &'static [AgentType] =
         &[AgentType::Browser, AgentType::Project, AgentType::Workspace];
 
-    pub(crate) fn owns_tool(self, tool: &str) -> bool {
+    pub(crate) fn tool_names(self) -> &'static [&'static str] {
         match self {
-            Self::Browser => super::tools::browser::BROWSER_TOOL_NAMES.contains(&tool),
-            Self::Project => project_schema::PROJECT_TOOL_NAMES.contains(&tool),
-            Self::Workspace => workspace::WORKSPACE_TOOL_NAMES.contains(&tool),
+            Self::Browser => &super::tools::browser::BROWSER_TOOL_NAMES,
+            Self::Project => &project_schema::PROJECT_TOOL_NAMES,
+            Self::Workspace => &workspace::WORKSPACE_TOOL_NAMES,
         }
+    }
+
+    pub(crate) fn owns_tool(self, tool: &str) -> bool {
+        self.tool_names().contains(&tool)
     }
 
     /// Short identifier used in MCP server names (`cadencr-<short>`).
@@ -79,6 +84,14 @@ pub use crate::domain::agents::adapter::cadencr_mcp_required_tools;
 pub fn cadencr_mcp_tool_timeout(server_name: &str) -> Option<Duration> {
     (server_name == mcp_server_name(AgentType::Project))
         .then(|| crate::domain::ui_asks::UI_ASK_TIMEOUT + Duration::from_secs(60))
+}
+
+/// The tools of the named Cadencr server; empty for any other server.
+pub fn cadencr_mcp_tool_names(server_name: &str) -> &'static [&'static str] {
+    AgentType::ALL
+        .iter()
+        .find(|agent| mcp_server_name(**agent) == server_name)
+        .map_or(&[], |agent| agent.tool_names())
 }
 
 /// Whether the named server runs any tool that requires the elicitation

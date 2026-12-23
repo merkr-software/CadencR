@@ -14,10 +14,7 @@ impl PromptedSelection {
             profile: handle.spawned_claude_profile.clone(),
             thinking_effort: handle.spawned_thinking_effort.clone(),
             fast_mode: handle.config.fast_mode,
-            permission_mode: handle
-                .spawned_permission_mode
-                .as_ref()
-                .map(permission_mode_wire),
+            permission_mode: handle.turn_permission_mode().map(permission_mode_wire),
         }
     }
 
