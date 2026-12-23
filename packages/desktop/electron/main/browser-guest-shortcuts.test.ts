@@ -13,6 +13,8 @@ describe("parseBrowserGuestShortcutBindings", () => {
         zoomReset: { keys: [], altKeys: [] },
         navigateBack: { keys: ["mod", "lbracket"] },
         navigateForward: { keys: ["mod", "rbracket"] },
+        sidebarWorkspacePrevious: { keys: ["mod", "PageUp"] },
+        sidebarWorkspaceNext: { keys: [] },
       }),
     ).toEqual({
       find: { keys: ["mod", "f"] },
@@ -22,6 +24,8 @@ describe("parseBrowserGuestShortcutBindings", () => {
       zoomReset: { keys: [], altKeys: [] },
       navigateBack: { keys: ["mod", "lbracket"] },
       navigateForward: { keys: ["mod", "rbracket"] },
+      sidebarWorkspacePrevious: { keys: ["mod", "PageUp"] },
+      sidebarWorkspaceNext: { keys: [] },
     });
   });
 

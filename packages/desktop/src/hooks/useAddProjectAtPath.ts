@@ -11,6 +11,8 @@ import {
 } from "@/api/generated";
 import { apiErrorMessage } from "@/lib/api-errors";
 import { PROJECT_COLORS } from "@/lib/project-colors";
+import { useSidebarWorkspaces } from "@/hooks/useSidebarWorkspaces";
+import { DEFAULT_SIDEBAR_WORKSPACE_ID } from "@/lib/sidebar-workspaces";
 
 /** A project's default name: its folder's name. */
 export function projectNameFromPath(folder: string): string {
@@ -47,25 +49,28 @@ export function useAssignProjectColor(): (project: Project) => Promise<void> {
 }
 
 /**
- * Adds `folder` as a project (the sidebar, the palette, `cadencr add`): the
- * folder's name, then a palette color. Resolves with the project the service
- * created; a failed create rejects, a failed color only warns (the project
- * exists). The per-project onboarding dialog belongs to the sidebar, which
- * opens it itself; the palette and `cadencr add` go straight to the project.
+ * Adds `folder` as a project in the active workspace and assigns a palette
+ * color. The sidebar handles its own onboarding; the palette and `cadencr add`
+ * go straight to the project.
  */
 export function useAddProjectAtPath(): (folder: string) => Promise<Project> {
   const queryClient = useQueryClient();
   const { mutateAsync: createProject } = useCreateProject();
   const assignColor = useAssignProjectColor();
+  const { activeWorkspace, moveProject } = useSidebarWorkspaces();
+  const workspaceId = activeWorkspace.id;
   return useCallback(
     async (folder: string) => {
       const project = await createProject({
         data: { name: projectNameFromPath(folder), path: folder },
       });
+      if (workspaceId !== DEFAULT_SIDEBAR_WORKSPACE_ID) {
+        await moveProject(project.id, workspaceId);
+      }
       await queryClient.invalidateQueries({ queryKey: getListProjectsQueryKey() });
       await assignColor(project);
       return project;
     },
-    [assignColor, createProject, queryClient],
+    [assignColor, createProject, moveProject, queryClient, workspaceId],
   );
 }

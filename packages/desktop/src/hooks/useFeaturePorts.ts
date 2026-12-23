@@ -11,6 +11,7 @@ import { useSidebarCollapsed } from "@/components/SidebarContext";
 import { useConnectionStatusStore } from "@/stores/connection-status-store";
 import { sidebarPollInterval } from "@/lib/sidebar-queries";
 import { useSidebarLiveSources } from "@/hooks/useSidebarLiveSources";
+import { useSidebarWorkspacePreview } from "@/hooks/useSidebarWorkspaces";
 
 /** Stable reference so a row with no ports keeps its memoized props. */
 export const NO_PORTS: readonly AllocatedPort[] = [];
@@ -47,14 +48,15 @@ export function useFeaturePorts(
   const connected = useConnectionStatusStore((s) => s.status === "connected");
   const lastConnectedAt = useConnectionStatusStore((s) => s.lastConnectedAt);
   const { collapsed } = useSidebarCollapsed();
+  const preview = useSidebarWorkspacePreview();
   const live = useSidebarLiveSources();
   const [mountedAt] = useState(Date.now);
   const portsQuery = useListFeaturePorts({
     query: {
       // A late response from a previous connection cannot populate this scan.
       queryKey: [...getListFeaturePortsQueryKey(), lastConnectedAt],
-      // Skip polling while the sidebar is hidden (closed phone drawer or collapsed rail).
-      enabled: connected && !collapsed,
+      // Only the active sidebar needs to scan ports. A swipe preview can read the cache.
+      enabled: connected && !collapsed && !preview,
       gcTime: 0,
       staleTime: PORT_STALE_TIME_MS,
       retry: retryTransientScanFailure,
@@ -77,7 +79,7 @@ export function useFeaturePorts(
 
   useEffect(() => {
     // A lost connection shows in the sidebar's footer, for everything at once.
-    if (!portsQuery.error || isUnanswered(portsQuery.error)) return;
+    if (preview || !portsQuery.error || isUnanswered(portsQuery.error)) return;
     toast.error(
       apiErrorMessage(
         portsQuery.error,
@@ -87,7 +89,7 @@ export function useFeaturePorts(
         id: "sidebar-ports-load-error",
       },
     );
-  }, [portsQuery.error]);
+  }, [portsQuery.error, preview]);
 
   // Query retains its last successful data on errors and while reconnecting.
   // A port badge is a live claim: never revive a previous service's snapshot

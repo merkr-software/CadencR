@@ -54,6 +54,19 @@ export function applyThemeToDocument(themeId: ThemeId): void {
   applyThemeColorMeta();
 }
 
+/** Sample stylesheet-authored colors and restore the theme before the next paint. */
+export function readComputedTheme<T>(themeId: string, read: (style: CSSStyleDeclaration) => T): T {
+  const root = document.documentElement;
+  const previous = root.dataset.theme;
+  try {
+    root.dataset.theme = themeId;
+    return read(getComputedStyle(root));
+  } finally {
+    if (previous === undefined) delete root.dataset.theme;
+    else root.dataset.theme = previous;
+  }
+}
+
 /**
  * Points `<meta name="theme-color">` at the page's own background (the
  * texture's opaque base when it has one, as `mobile-status-bar.css` does), so

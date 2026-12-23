@@ -553,6 +553,7 @@
       "copied": "Copied",
       "copy": "Copy",
       "copyFailed": "Failed to copy",
+      "create": "Create",
       "delete": "Delete",
       "dismiss": "Dismiss",
       "done": "Done",
@@ -4492,6 +4493,7 @@
         "pane-git": "diff, changes, pane",
         "pane-terminal": "shell, pane",
         "shortcuts-help": "help, cheatsheet, keys, hotkeys",
+        "sidebar-workspace-switch": "switch workspace, zen",
         "stop-all-agents": "interrupt, cancel, halt, kill",
         "toggle-sidebar": "hide, show, panel",
         "zoom-in": "bigger, font, scale",
@@ -4854,6 +4856,7 @@
         "importExistingSessions": "Import existing sessions",
         "locateFolder": "Locate folder…",
         "moveFolder": "Move folder…",
+        "moveToWorkspace": "Move to workspace",
         "newSession": "New Session",
         "projectActions": "Project actions",
         "projectSettings": "Project Settings",
@@ -6737,6 +6740,8 @@
         "sidebar-row-pin": "Pin / unpin the focused conversation",
         "sidebar-row-rename": "Rename the focused conversation",
         "sidebar-row-toggle-unread": "Mark the focused conversation read / unread",
+        "sidebar-workspace-next": "Next workspace",
+        "sidebar-workspace-previous": "Previous workspace",
         "stop-all-agents": "Stop all running agents",
         "terminal-add-selection-to-prompt": "Add selection to the agent prompt",
         "terminal-clear": "Clear terminal",
@@ -7213,6 +7218,10 @@
             },
             "projects": {
               "label": "Projects"
+            },
+            "zen": {
+              "label": "Zen",
+              "title": "Move the pointer to the left edge to reveal the floating sidebar on desktop"
             }
           }
         },
@@ -8003,6 +8012,34 @@
         "todosLeft_one": "{{count}} more to do",
         "todosLeft_other": "{{count}} more to do",
         "back": "Back"
+      },
+      "workspaces": {
+        "catalogFailed": "Could not load the model catalog.",
+        "configure": "Workspace settings",
+        "create": "New workspace",
+        "darkTheme": "Dark theme",
+        "default": "Default",
+        "description": "Choose defaults for this workspace.",
+        "icon": "Icon",
+        "iconHint": "Leave the icon blank to use the default.",
+        "iconInvalid": "Use a single emoji or character.",
+        "inherit": "Use global default",
+        "invalidActive": "Reset the selected workspace.",
+        "lightTheme": "Light theme",
+        "loading": "Loading workspaces…",
+        "loadingProfiles": "Loading profiles…",
+        "model": "Default model",
+        "name": "Workspace name",
+        "profile": "Default profile",
+        "profileUnavailable": "This profile is no longer available.",
+        "profilesFailed": "Could not load profiles.",
+        "readActiveFailed": "Could not restore the selected workspace.",
+        "readFailed": "Could not read saved workspaces.",
+        "rememberFailed": "Could not remember the selected workspace.",
+        "switch": "Switch workspace ({{workspace}})",
+        "switcherLabel": "Workspaces",
+        "themeUnavailable": "Theme unavailable ({{theme}})",
+        "unavailable": "This workspace is no longer available."
       }
     },
     "system": {

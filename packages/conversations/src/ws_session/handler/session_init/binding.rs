@@ -6,7 +6,9 @@ use crate::ws_session::persistence::SessionRow;
 use crate::ws_session::protocol::{SessionInitializedPayload, WsSessionEvent};
 use cadencr_agents::adapter::{access_mode_wire, RuntimeSessionHandle};
 use cadencr_agents::permission_modes::permission_mode_wire;
-use cadencr_agents::runtime_adapter;
+use cadencr_agents::{
+    runtime_adapter, selection::sidebar_workspace::SidebarWorkspace, ResolvedSelection,
+};
 
 use super::super::{QueryState, SdkHandle, SdkSessions, SessionConfig, WsSender};
 use super::writes::InitWrites;
@@ -226,18 +228,67 @@ pub async fn read_row(
     })
 }
 
+#[derive(Default)]
+pub struct PreparedControls {
+    pub inherited: bool,
+    pub workspace_selection: Option<ResolvedSelection>,
+    pub workspace: Option<SidebarWorkspace>,
+}
+
 pub async fn prepare_controls(
     state: &ConversationsContext,
+    project_id: i64,
     row: Option<&mut SessionRow>,
     request: &crate::ws_session::protocol::SessionInitPayload,
     cwd: &str,
-) -> Result<bool, crate::error::AppError> {
-    let Some(row) = row else { return Ok(false) };
-    if request.provider.is_some() || request.model.is_some() || request.thinking_effort.is_some() {
-        return Ok(false);
+) -> Result<PreparedControls, crate::error::AppError> {
+    let Some(row) = row else {
+        return Ok(PreparedControls::default());
+    };
+    let workspace = if row.runtime_session_id.is_none()
+        && (row.runtime_provider.is_none() || row.profile.is_none())
+    {
+        SidebarWorkspace::for_project(project_id)?
+    } else {
+        None
+    };
+    if request.provider.is_some() || request.model.is_some() {
+        return Ok(PreparedControls {
+            workspace,
+            ..Default::default()
+        });
     }
-    row.inherit_last_prompt(&state.read_pool, std::path::Path::new(cwd))
-        .await
+    let pool = &state.read_pool;
+    let cwd = std::path::Path::new(cwd);
+    let workspace_selection = if row.runtime_provider.is_none() && row.runtime_session_id.is_none()
+    {
+        match &workspace {
+            Some(workspace) => {
+                workspace
+                    .resolve_model(
+                        pool,
+                        Some(cwd),
+                        Some(row.feature_id),
+                        row.profile.as_deref(),
+                    )
+                    .await?
+            }
+            None => None,
+        }
+    } else {
+        None
+    };
+    let inherited = if workspace_selection.is_none() && request.thinking_effort.is_none() {
+        row.inherit_last_prompt(pool, cwd, workspace.as_ref())
+            .await?
+    } else {
+        false
+    };
+    Ok(PreparedControls {
+        inherited,
+        workspace_selection,
+        workspace,
+    })
 }
 
 #[cfg(test)]

@@ -20,8 +20,10 @@ import {
 import type { Provider } from "@/components/agent-session/ModelMetaChip";
 import { pickerProviderFromCatalog } from "@/components/runtimeModelPickerGroups";
 import { useNewSessionSelection } from "@/hooks/useNewSessionSelection";
+import { useProjectSidebarWorkspace, useSidebarWorkspaces } from "@/hooks/useSidebarWorkspaces";
 import { resolveProviderModelAlias } from "@/lib/provider-model-aliases";
 import { defaultEditModeFor } from "@/lib/provider-modes";
+import { runsOnAnotherMachine } from "@/lib/schedules/machine";
 import { availableCatalogProviders } from "@/shared/models";
 import { parseThinkingEffort, type ThinkingEffortLevel } from "@/shared/thinking-effort";
 import type { PermissionMode } from "@/types/permission-mode";
@@ -31,6 +33,8 @@ export interface ScheduleRuntime {
   /** Agent the run will use — pinned, inherited from the conversation, or the
    *  project default. */
   providerId: string | undefined;
+  /** The provider an existing profile-only pin inherits from the global selection. */
+  newSessionProviderId: string | undefined;
   /** Catalog entry for that agent: its modes, access modes and models. */
   provider: RuntimeProviderOption | undefined;
   modelId: string | undefined;
@@ -49,25 +53,70 @@ export interface ScheduleRuntime {
   isResolving: boolean;
 }
 
-export function useScheduleRuntime(target: ScheduleTarget): ScheduleRuntime {
+export function useScheduleRuntime(target: ScheduleTarget, projectPath?: string): ScheduleRuntime {
   const { data: catalog } = useAgentCatalog();
-  const catalogProviders = useMemo(
-    () => availableCatalogProviders(catalog?.providers),
-    [catalog?.providers],
-  );
   // Only a target that creates the conversation inherits the new-session
   // selection; a `conversation` target would fetch a pair `inheritedRuntime`
   // then discards.
   const newSession = useNewSessionSelection(target.kind !== "conversation");
   const conversation = useTargetedConversation(target);
+  const { defaultModel, defaultProfile } = useProjectSidebarWorkspace(target.project_id);
+  const { isLoading: workspacesLoading } = useSidebarWorkspaces();
+  // A peer schedule uses the destination machine's runtime configuration.
+  const hasProjectWorkspace =
+    target.kind === "new_conversation" &&
+    target.project_id != null &&
+    !runsOnAnotherMachine(target);
+  const pinnedProfile = target.profile?.trim() || undefined;
+  // A profile-only pin retains its global provider and model across project moves.
+  const inheritsWorkspaceModel =
+    hasProjectWorkspace && target.provider == null && target.model == null && pinnedProfile == null;
+  const workspaceModel = inheritsWorkspaceModel ? defaultModel : undefined;
+  const workspaceProfile = hasProjectWorkspace ? defaultProfile : undefined;
+  const inheritedProviderId = target.provider ?? newSession.providerId;
+  const profileProvider = workspaceProfile?.providerId;
+  const matchingWorkspaceProfile =
+    profileProvider === inheritedProviderId || profileProvider === workspaceModel?.providerId
+      ? workspaceProfile
+      : undefined;
+  const scopeProviderId =
+    pinnedProfile != null ? inheritedProviderId : matchingWorkspaceProfile?.providerId;
+  const scopeProfileId = pinnedProfile ?? matchingWorkspaceProfile?.profileId;
+  const scopeCatalog = hasProjectWorkspace && scopeProviderId != null && scopeProfileId != null;
+  const scopedCatalog = useAgentCatalog({
+    cwd: projectPath,
+    provider: scopeProviderId,
+    profile: scopeProfileId,
+    enabled: scopeCatalog,
+  });
+  const scopedProviders = scopeCatalog ? scopedCatalog.data?.providers : undefined;
+  const providers = scopedProviders?.some(({ id }) => id === scopeProviderId)
+    ? scopedProviders
+    : catalog?.providers;
+  const catalogProviders = useMemo(() => availableCatalogProviders(providers), [providers]);
 
   return useMemo(() => {
-    const inherited = inheritedRuntime(target.kind, conversation.feature, newSession);
+    const preferredProvider = catalogProviders.find(
+      (entry) => entry.id === workspaceModel?.providerId,
+    );
+    const preferredModel = findModel(
+      preferredProvider,
+      workspaceModel?.providerId,
+      workspaceModel?.modelId,
+    );
+    const inherited = inheritedRuntime(
+      target.kind,
+      conversation.feature,
+      preferredModel
+        ? { providerId: workspaceModel?.providerId, modelId: preferredModel.id }
+        : newSession,
+    );
     const providerId = target.provider ?? inherited.providerId;
     const provider = catalogProviders.find((entry) => entry.id === providerId);
     const modelId = target.model ?? unpinnedModelId(target, inherited, provider, providerId);
     return {
       providerId,
+      newSessionProviderId: newSession.providerId,
       provider,
       modelId,
       model: findModel(provider, providerId, modelId),
@@ -78,15 +127,33 @@ export function useScheduleRuntime(target: ScheduleTarget): ScheduleRuntime {
         defaultEditModeFor(providerId, provider?.modes),
       thinkingLevel: parseThinkingEffort(target.thinking_level ?? inherited.thinkingLevel),
       accessMode: parseAccessMode(target.access_mode ?? inherited.accessMode ?? undefined),
-      profile: target.profile ?? inherited.profile,
+      profile:
+        pinnedProfile ??
+        inherited.profile ??
+        (workspaceProfile?.providerId === providerId ? workspaceProfile?.profileId : undefined),
       isResolving:
         catalog === undefined ||
         conversation.isLoading ||
         // A new conversation starts on the new-session selection, so those queries
         // gate it; an existing one doesn't consult them at all.
-        (target.kind !== "conversation" && newSession.isLoading),
+        (target.kind !== "conversation" && newSession.isLoading) ||
+        (hasProjectWorkspace && workspacesLoading) ||
+        (scopeCatalog && scopedCatalog.isLoading),
     };
-  }, [catalog, catalogProviders, conversation, newSession, target]);
+  }, [
+    catalog,
+    catalogProviders,
+    conversation,
+    hasProjectWorkspace,
+    newSession,
+    pinnedProfile,
+    scopeCatalog,
+    scopedCatalog.isLoading,
+    target,
+    workspaceModel,
+    workspaceProfile,
+    workspacesLoading,
+  ]);
 }
 
 interface InheritedRuntime {

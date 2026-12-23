@@ -6,9 +6,11 @@ import { Sidebar } from "@/components/Sidebar";
 import { MobileDrawer } from "@/components/MobileDrawer";
 import { SidebarAttentionProvider } from "@/components/SidebarAttentionProvider";
 import { SidebarRail } from "@/components/SidebarRail";
+import { SidebarZenReveal } from "@/components/SidebarZenReveal";
 import { useIsResizing } from "@/hooks/useIsResizing";
 import { SIDEBAR_MAX_WIDTH, SIDEBAR_MIN_WIDTH } from "@/lib/sidebar-width";
 import { cn } from "@/lib/utils";
+import { useSidebarOption } from "@/stores/sidebar-config-store";
 
 interface AppShellProps {
   isMobile: boolean;
@@ -20,6 +22,7 @@ interface AppShellProps {
   sidebarPanelRef: RefObject<PanelImperativeHandle | null>;
   leftSidebarRef: RefObject<HTMLDivElement | null>;
   defaultLeftSize: string;
+  sidebarWidth: number;
   onLayoutChanged: () => void;
   /** The sidebar panel's resizes; the first after it mounts says it can be driven. */
   onSidebarResize: () => void;
@@ -149,6 +152,7 @@ export function AppShell({
   sidebarPanelRef,
   leftSidebarRef,
   defaultLeftSize,
+  sidebarWidth,
   onLayoutChanged,
   onSidebarResize,
   children,
@@ -159,6 +163,8 @@ export function AppShell({
   // initiating pointerdown makes react-resizable-panels unregister the only
   // mounted Group before that Group can start its own drag.
   const isDragging = useIsResizing();
+  const rail = useSidebarOption("rail");
+  const zen = !isMobile && collapsed && rail === "zen";
   const expand = useCallback(() => setCollapsed(false), [setCollapsed]);
   // One attention resolve shared by the sidebar and the collapsed rail: the
   // sidebar stays mounted (at zero width) while the rail shows.
@@ -192,13 +198,20 @@ export function AppShell({
                 maxSize={`${SIDEBAR_MAX_WIDTH}px`}
                 onResize={onSidebarResize}
               >
-                <DesktopSidebar leftSidebarRef={leftSidebarRef} onSearch={onSearch} />
+                <SidebarZenReveal enabled={zen} width={sidebarWidth}>
+                  <DesktopSidebar leftSidebarRef={leftSidebarRef} onSearch={onSearch} />
+                </SidebarZenReveal>
               </ResizablePanel>
             )}
             {isMobile ? null : (
               <ResizableHandle
                 data-app-shell-handle=""
-                className={cn("cursor-col-resize", collapsed && "pointer-events-none opacity-0")}
+                disabled={zen}
+                className={cn(
+                  "cursor-col-resize",
+                  collapsed && "pointer-events-none opacity-0",
+                  zen && "w-0! after:hidden",
+                )}
               />
             )}
             <ResizablePanel id="main">

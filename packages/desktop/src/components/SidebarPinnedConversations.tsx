@@ -20,13 +20,11 @@ import { crossProjectRowData, usePinnedActivity } from "@/hooks/usePinnedActivit
 import { useSidebarFilteredFeatures } from "@/hooks/useSidebarFilteredFeatures";
 import { useSidebarFilterQuery } from "@/stores/sidebar-filter-store";
 import { useSidebarSectionFold } from "@/hooks/useSidebarSections";
+import { featureProjectId, useWorkspaceProjectRows } from "@/hooks/useWorkspaceProjectRows";
 
 /**
- * Global "Pinned" section rendered above the project list. Pinning is a
- * feature-level concept (`features.is_pinned`), so a single backend query
- * returns every pinned conversation across all projects — each row carries its
- * project color dot so the user can tell them apart at a glance. Renders
- * nothing when no conversation is pinned, unless empty blocks are kept.
+ * The current workspace's Pinned section. The pin follows its project when
+ * moved to another workspace. Every row keeps its project's color dot.
  *
  * Unpinning here (the sidebar's row actions) and pinning from a project row
  * both write the same column and invalidate the `/api/features` cache prefix
@@ -44,8 +42,9 @@ export function SidebarPinnedConversations({
 }): ReactElement | null {
   const { t } = useUiTranslation();
   const { data: fetchedPinned = EMPTY_FEATURES } = useListPinnedFeatures();
-  const orderedPinned = usePinnedOrder(fetchedPinned);
-  const activity = usePinnedActivity(fetchedPinned);
+  const workspacePinned = useWorkspaceProjectRows(fetchedPinned, featureProjectId);
+  const orderedPinned = usePinnedOrder(workspacePinned);
+  const activity = usePinnedActivity(workspacePinned);
   const pinnedFeatures = useSidebarFilteredFeatures(orderedPinned, activity.worktreeByFeatureId);
   const listRef = useRef<HTMLElement>(null);
   const pinnedIds = useMemo(() => pinnedFeatures.map((feature) => feature.id), [pinnedFeatures]);

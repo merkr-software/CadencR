@@ -127,7 +127,7 @@ export const THEME_TOKEN_KEYS = [
   "--terminal-warning-button-bg-hover",
 ] as const;
 
-type ThemeTokenKey = (typeof THEME_TOKEN_KEYS)[number];
+export type ThemeTokenKey = (typeof THEME_TOKEN_KEYS)[number];
 
 /**
  * Tokens a theme *may* set. Mirrors `OPTIONAL_TOKENS` in the service.

@@ -86,7 +86,6 @@ export function useSidebarController(isMobile: boolean, docked = false) {
     },
     [autoCollapse, collapsedSetting, isMobile, panelReadyRef, restoreWidth, setPhoneCollapsed],
   );
-  const closeMobileDrawer = phone.closeDrawer;
   useCollapsedAttribute(collapsed);
 
   // The panel comes back with its mount-time default after the phone layout:
@@ -139,7 +138,7 @@ export function useSidebarController(isMobile: boolean, docked = false) {
 
   return useMemo(
     () => ({
-      closeMobileDrawer,
+      closeMobileDrawer: phone.closeDrawer,
       collapsed,
       defaultLeftSize,
       handleLayoutChanged,
@@ -147,14 +146,16 @@ export function useSidebarController(isMobile: boolean, docked = false) {
       onSidebarResize: onPanelResize,
       setCollapsed,
       sidebarPanelRef,
+      storedWidth,
     }),
     [
-      closeMobileDrawer,
       collapsed,
       defaultLeftSize,
       handleLayoutChanged,
       onPanelResize,
+      phone.closeDrawer,
       setCollapsed,
+      storedWidth,
     ],
   );
 }

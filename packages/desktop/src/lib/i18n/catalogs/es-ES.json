@@ -492,6 +492,7 @@
       "copied": "Copiado",
       "copy": "Copiar",
       "copyFailed": "No se ha podido copiar",
+      "create": "Crear",
       "delete": "Eliminar",
       "dismiss": "Descartar",
       "done": "Listo",
@@ -4510,6 +4511,7 @@
         "pane-git": "diff, cambios, panel",
         "pane-terminal": "shell, panel",
         "shortcuts-help": "ayuda, chuleta, teclas, atajos",
+        "sidebar-workspace-switch": "cambiar de espacio de trabajo, zen",
         "stop-all-agents": "interrumpir, cancelar, detener, parar",
         "toggle-sidebar": "ocultar, mostrar, panel",
         "zoom-in": "más grande, fuente, escala",
@@ -4876,6 +4878,7 @@
         "importExistingSessions": "Importar las sesiones existentes",
         "locateFolder": "Localizar la carpeta…",
         "moveFolder": "Mover la carpeta…",
+        "moveToWorkspace": "Mover al espacio de trabajo",
         "newSession": "Nueva sesión",
         "projectActions": "Acciones del proyecto",
         "projectSettings": "Ajustes del proyecto",
@@ -6857,6 +6860,8 @@
         "sidebar-row-pin": "Fijar o desfijar la conversación activa",
         "sidebar-row-rename": "Cambiar el nombre de la conversación activa",
         "sidebar-row-toggle-unread": "Marcar la conversación activa como leída o no leída",
+        "sidebar-workspace-next": "Espacio de trabajo siguiente",
+        "sidebar-workspace-previous": "Espacio de trabajo anterior",
         "stop-all-agents": "Detener todos los agentes en ejecución",
         "terminal-add-selection-to-prompt": "Añadir la selección al prompt del agente",
         "terminal-clear": "Limpiar el terminal",
@@ -7343,6 +7348,10 @@
             },
             "projects": {
               "label": "Proyectos"
+            },
+            "zen": {
+              "label": "Zen",
+              "title": "Mueve el puntero al borde izquierdo para mostrar la barra lateral flotante en el escritorio"
             }
           }
         },
@@ -8161,6 +8170,34 @@
         "todosLeft_other": "{{count}} más por hacer",
         "todosLeft_many": "{{count}} más por hacer",
         "back": "Atrás"
+      },
+      "workspaces": {
+        "catalogFailed": "No se pudo cargar el catálogo de modelos.",
+        "configure": "Ajustes del espacio de trabajo",
+        "create": "Nuevo espacio de trabajo",
+        "darkTheme": "Tema oscuro",
+        "default": "Predeterminado",
+        "description": "Elige los ajustes predeterminados para este espacio de trabajo.",
+        "icon": "Icono",
+        "iconHint": "Deja el campo vacío para usar el icono predeterminado.",
+        "iconInvalid": "Usa un solo emoji o carácter.",
+        "inherit": "Usar el valor predeterminado global",
+        "invalidActive": "Se restableció el espacio de trabajo seleccionado.",
+        "lightTheme": "Tema claro",
+        "loading": "Cargando espacios de trabajo…",
+        "loadingProfiles": "Cargando perfiles…",
+        "model": "Modelo predeterminado",
+        "name": "Nombre del espacio de trabajo",
+        "profile": "Perfil predeterminado",
+        "profileUnavailable": "Este perfil ya no está disponible.",
+        "profilesFailed": "No se pudieron cargar los perfiles.",
+        "readActiveFailed": "No se pudo restaurar el espacio de trabajo seleccionado.",
+        "readFailed": "No se pudieron leer los espacios de trabajo guardados.",
+        "rememberFailed": "No se pudo recordar el espacio de trabajo seleccionado.",
+        "switch": "Cambiar de espacio de trabajo ({{workspace}})",
+        "switcherLabel": "Espacios de trabajo",
+        "themeUnavailable": "Tema no disponible ({{theme}})",
+        "unavailable": "Este espacio de trabajo ya no está disponible."
       }
     },
     "system": {

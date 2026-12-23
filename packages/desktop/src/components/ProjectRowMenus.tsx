@@ -21,6 +21,7 @@ import {
 import { ContextMenuContent, ContextMenuSeparator } from "@/components/ui/context-menu";
 import { useOpenProjectGrid } from "@/components/agents-view/OpenInGridMenu";
 import { ContextMenuActionItem } from "@/components/ContextMenuActionItem";
+import { ProjectWorkspaceMenu } from "@/components/ProjectWorkspaceMenu";
 import type { ProjectTreeController } from "./ProjectTree";
 
 type ProjectSummary = ProjectTreeController["ordered"]["projects"][number];
@@ -163,6 +164,7 @@ function ProjectDropdownItems({
           <Icon className="size-4" /> {label}
         </DropdownMenuItem>
       ))}
+      <ProjectWorkspaceMenu projectId={project.id} menu="dropdown" />
       <DropdownMenuItem
         onClick={(event) => {
           event.stopPropagation();
@@ -227,6 +229,7 @@ export function ProjectRowContextMenu({
           {label}
         </ContextMenuActionItem>
       ))}
+      <ProjectWorkspaceMenu projectId={project.id} menu="context" />
       <ContextMenuActionItem icon={Download} onSelect={() => controller.setImportProject(target)}>
         {t("project.rowMenus.importExistingSessions", "Import existing sessions")}
       </ContextMenuActionItem>

@@ -62,6 +62,8 @@ const TOKEN_BY_CODE: Readonly<Record<string, ShortcutKey>> = {
   Space: "space",
   Backspace: "backspace",
   Tab: "tab",
+  PageUp: "PageUp",
+  PageDown: "PageDown",
   ArrowUp: "up",
   ArrowDown: "down",
   ArrowLeft: "left",

@@ -17,6 +17,8 @@ import { forwardRef, useImperativeHandle, useRef, useState, type ForwardedRef } 
 import { afterEach, beforeEach, describe, it, expect, vi } from "vitest";
 import { act, fireEvent, screen, waitFor } from "@/test-utils";
 import type { EnqueueSessionPromptMutationVariables } from "@/api/generated";
+import { useWsSessionStore } from "@/stores/ws-session-store";
+import { createSessionEntry } from "@/stores/ws-session-types";
 import userEvent from "@testing-library/user-event";
 import {
   renderWithQueries,
@@ -200,6 +202,7 @@ describe("AgentPromptBar async onSend", () => {
 
   afterEach(() => {
     vi.useRealTimers();
+    useWsSessionStore.setState({ sessions: {} });
   });
 
   it("retries an unconfirmed queue request even after the turn ends, then starts a new intent", async () => {
@@ -316,6 +319,36 @@ describe("AgentPromptBar async onSend", () => {
     await screen.findByRole("textbox");
     expect(okOnSend).toHaveBeenCalledTimes(1);
     expect(screen.getByRole("textbox")).toHaveValue("");
+  });
+
+  it("keeps the draft editable until the selected profile is confirmed", async () => {
+    const user = userEvent.setup();
+    const onSend = vi.fn().mockResolvedValue(undefined);
+    const session = createSessionEntry();
+    useWsSessionStore.setState({ sessions: { s1: session } });
+    render(<AgentPromptBar wsSessionId="s1" onSend={onSend} onStop={onStop} status="idle" />);
+
+    const editor = screen.getByRole("textbox");
+    const send = screen.getByLabelText("Send message");
+    await user.type(editor, "Use my");
+    expect(send).toBeEnabled();
+
+    act(() => {
+      useWsSessionStore.setState({
+        sessions: { s1: { ...session, pendingCommandActions: ["profile.set"] } },
+      });
+      fireEvent.keyDown(editor, { key: "Enter" });
+    });
+    expect(send).toBeDisabled();
+    expect(screen.getByTitle("Waiting to apply")).toHaveAttribute("role", "status");
+    await user.type(editor, " chosen profile{Enter}");
+    expect(onSend).not.toHaveBeenCalled();
+    expect(editor).toHaveValue("Use my chosen profile");
+
+    act(() => useWsSessionStore.setState({ sessions: { s1: session } }));
+    expect(screen.queryByTitle("Waiting to apply")).toBeNull();
+    await user.click(send);
+    expect(onSend).toHaveBeenCalledWith("Use my chosen profile", undefined);
   });
 
   it("shows a busy/loading state on the send button while async onSend is in flight", async () => {

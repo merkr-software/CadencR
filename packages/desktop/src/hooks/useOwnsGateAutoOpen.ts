@@ -4,6 +4,7 @@ import { useSidebarCollapsed } from "@/components/SidebarContext";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import { useForMeShowMore } from "@/hooks/useForMeShowMore";
 import { useSidebarSectionExpanded } from "@/hooks/useSidebarSections";
+import { useSidebarWorkspacePreview } from "@/hooks/useSidebarWorkspaces";
 import { isRemoteRowId } from "@/lib/mesh/remote-row-ids";
 import { useSidebarSample } from "@/lib/sidebar-sample-context";
 import { useNewestQuickReplyFeatureId } from "@/stores/pending-gate-popover-selectors";
@@ -20,7 +21,8 @@ export function useOwnsGateAutoOpen(): boolean {
   const surface = useContext(SidebarSurfaceContext);
   const owner = useGateAutoOpenOwner();
   const sample = useSidebarSample();
-  return (sample ? sample.gateOwner : owner) === surface;
+  const preview = useSidebarWorkspacePreview();
+  return !preview && (sample ? sample.gateOwner : owner) === surface;
 }
 
 /**

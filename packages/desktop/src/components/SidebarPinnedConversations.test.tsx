@@ -4,6 +4,8 @@ import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { getGetWorkspaceSettingQueryKey, type Feature } from "@/api/generated";
+import { SidebarWorkspacesContext } from "@/hooks/useSidebarWorkspaces";
+import { DEFAULT_SIDEBAR_WORKSPACE, type SidebarWorkspace } from "@/lib/sidebar-workspaces";
 
 const mocks = vi.hoisted(() => {
   const navigate = vi.fn();
@@ -247,6 +249,45 @@ describe("SidebarPinnedConversations", () => {
     mocks.setPinned([feature(1, 5), feature(2, 9)]);
     renderSection();
     expect(screen.getByText("Pinned")).toBeInTheDocument();
+    expect(screen.getByText("open-1")).toBeInTheDocument();
+    expect(screen.getByText("open-2")).toBeInTheDocument();
+  });
+
+  it("keeps legacy pins in Default and moves a project's pins with the project", () => {
+    mocks.setPinned([feature(1, 5), feature(2, 9)]);
+    const client = new QueryClient();
+    const other = { id: "other", name: "Other" };
+    const section = (
+      activeWorkspace: SidebarWorkspace,
+      projectWorkspaceIds: Record<number, string>,
+    ) => (
+      <QueryClientProvider client={client}>
+        <SidebarWorkspacesContext
+          value={{
+            activeWorkspace,
+            projectWorkspaceIds,
+            workspaces: [DEFAULT_SIDEBAR_WORKSPACE, other],
+            error: null,
+            isLoading: false,
+            isSaving: false,
+            setActiveWorkspace: vi.fn(),
+            saveWorkspace: vi.fn(),
+            moveProject: vi.fn(),
+          }}
+        >
+          <SidebarPinnedConversations activeFeatureId={null} onSelectFeature={vi.fn()} />
+        </SidebarWorkspacesContext>
+      </QueryClientProvider>
+    );
+    const { rerender } = render(section(DEFAULT_SIDEBAR_WORKSPACE, { 9: "other" }));
+    expect(screen.getByText("open-1")).toBeInTheDocument();
+    expect(screen.queryByText("open-2")).not.toBeInTheDocument();
+
+    rerender(section(other, { 9: "other" }));
+    expect(screen.queryByText("open-1")).not.toBeInTheDocument();
+    expect(screen.getByText("open-2")).toBeInTheDocument();
+
+    rerender(section(other, { 5: "other", 9: "other" }));
     expect(screen.getByText("open-1")).toBeInTheDocument();
     expect(screen.getByText("open-2")).toBeInTheDocument();
   });

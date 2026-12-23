@@ -1,3 +1,4 @@
+use crate::error::AppError;
 use crate::state::ConversationsContext;
 use crate::ws_session::handler::session_runtime_config;
 use crate::ws_session::persistence::SessionRow;
@@ -5,11 +6,12 @@ use crate::ws_session::runtime::session_runtime_config::RuntimeSettingsContext;
 use cadencr_agents::adapter::{RuntimeConfigOverrides, RuntimeEffectiveConfig, RuntimeSpawnConfig};
 use cadencr_agents::providers::runtime_adapter;
 use cadencr_agents::runtime_overrides::{self, RestoreOptions};
+use cadencr_agents::selection::sidebar_workspace::SidebarWorkspace;
 use cadencr_base::settings;
 
 pub struct ResolvedProfileConfig {
     pub effective_profile: Option<String>,
-    /// The provider's default profile, to save on a row that had none.
+    /// The resolved default profile, to save on a row that had none.
     pub default_profile: Option<String>,
     pub effective_model: Option<String>,
     pub effective_thinking_effort: Option<String>,
@@ -25,6 +27,7 @@ pub struct ResolveOptions<'a> {
     db_session_id: i64,
     provider: &'a str,
     row: Option<&'a SessionRow>,
+    workspace: Option<&'a SidebarWorkspace>,
     pin_model: bool,
     stored_effort: Option<&'a str>,
     stored_fast_mode: bool,
@@ -43,6 +46,7 @@ pub async fn resolve(
         db_session_id,
         provider,
         row,
+        workspace,
         pin_model,
         stored_effort,
         stored_fast_mode,
@@ -66,12 +70,8 @@ pub async fn resolve(
     if inherits && pin_model && fresh_session(row) {
         runtime_config.overrides.model.clone_from(&effective_model);
     }
-    let selected_profile = session_runtime_config::persisted_profile_selection(
-        provider,
-        row.and_then(|session| session.profile.as_deref()),
-        row.and_then(|session| session.runtime_session_id.as_deref()),
-    )
-    .map_err(profile_error)?;
+    let selection = session_runtime_config::initial_profile_selection(provider, row, workspace)
+        .map_err(profile_error)?;
     let context = RuntimeSettingsContext::builder()
         .read_pool(&app_state.read_pool)
         .write_pool(&app_state.write_pool)
@@ -81,7 +81,7 @@ pub async fn resolve(
         &context,
         db_session_id,
         provider,
-        selected_profile.as_deref(),
+        &selection,
         runtime_config,
     )
     .await
@@ -135,10 +135,7 @@ pub async fn resolve(
         effective_fast_mode = Some(effective.fast_mode);
     }
     Ok(ResolvedProfileConfig {
-        default_profile: selected_profile
-            .is_none()
-            .then(|| profile.clone())
-            .flatten(),
+        default_profile: selection.persist.then(|| profile.clone()).flatten(),
         effective_profile: profile,
         effective_model,
         effective_thinking_effort: effective_effort,
@@ -147,7 +144,7 @@ pub async fn resolve(
     })
 }
 
-fn profile_error(error: crate::error::AppError) -> (&'static str, String) {
+fn profile_error(error: AppError) -> (&'static str, String) {
     (error.coded_error_or("PROFILE_ERROR"), error.to_string())
 }
 

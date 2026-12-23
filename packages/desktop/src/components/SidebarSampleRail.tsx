@@ -46,6 +46,14 @@ export function SidebarSampleRail(): ReactElement {
                 )}
               </span>
             )}
+            {content === "zen" && (
+              <span className="text-[11px] text-muted-foreground">
+                {t(
+                  "sidebar.display.rail.option.zen.title",
+                  "Move the pointer to the left edge to reveal the floating sidebar on desktop",
+                )}
+              </span>
+            )}
             {content === "projects" &&
               SAMPLE_PROJECTS.map((project) => (
                 <RailProject
