@@ -21,6 +21,7 @@ use crate::domain::ws_session::runtime::prompt::prompt_followup::{
 };
 use crate::domain::ws_session::runtime::prompt::prompt_runtime_config::{
     apply_respawn_if_needed, dispatch_changes, log_dispatch_decision, notify_deferred_respawn,
+    permissions_outdated,
 };
 use crate::domain::ws_session::runtime::prompt::prompt_selection_sync::{self, StoredSelection};
 use crate::domain::ws_session::runtime::prompt::user_selection::PromptedSelection;
@@ -247,15 +248,16 @@ async fn owner_prompt_target(
     let (query, delivery_lease, feature_id, provider_id, selection) = {
         let mut sessions = owner.lock().await;
         let handle = sessions.get_mut(&db_session_id)?;
-        // An idle runtime still on another model respawns before taking the
-        // prompt; a live turn is steered as is.
+        // An idle runtime still on another model or on older permissions
+        // respawns before taking the prompt; a live turn is steered as is.
         let adopted = prompt_selection_sync::sync_handle(handle, stored, app_state, db_session_id);
-        let (changes, retired) = if profile_update.is_some() || adopted {
-            apply_prompt_profile_update(handle, profile_update);
-            apply_respawn_if_needed(handle, app_state, db_session_id).await
-        } else {
-            (dispatch_changes(handle), None)
-        };
+        let (changes, retired) =
+            if profile_update.is_some() || adopted || permissions_outdated(handle) {
+                apply_prompt_profile_update(handle, profile_update);
+                apply_respawn_if_needed(handle, app_state, db_session_id).await
+            } else {
+                (dispatch_changes(handle), None)
+            };
         log_dispatch_decision(handle, db_session_id, &changes);
         notify_deferred_respawn(sender, envelope_id, &changes);
 

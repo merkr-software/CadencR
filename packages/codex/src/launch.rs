@@ -1,12 +1,12 @@
 use serde_json::Value;
 
 use super::instructions::codex_developer_instructions;
-use super::mcp::thread_config;
+use super::mcp::{thread_config, McpHostPolicy};
 use super::native_config::reasoning_summary;
 use cadencr_agent_api::adapter::RuntimeSpawnConfig;
 
 pub(super) fn effective_thread_config(
-    options: fn(&str) -> crate::McpServerOptions,
+    policy: &McpHostPolicy,
     config: &RuntimeSpawnConfig,
     effective: &Value,
 ) -> Value {
@@ -16,7 +16,7 @@ pub(super) fn effective_thread_config(
     }
     let native_instructions = native.get("developer_instructions").and_then(Value::as_str);
     let instructions = codex_developer_instructions(config, native_instructions);
-    let mut result = thread_config(options, config.mcp_servers.as_ref(), instructions);
+    let mut result = thread_config(policy, config.mcp_servers.as_ref(), instructions);
     if let Some(summary) = reasoning_summary(native) {
         ensure_object_mut(&mut result).insert(
             "model_reasoning_summary".to_string(),
@@ -100,7 +100,11 @@ mod tests {
         config: &RuntimeSpawnConfig,
         effective: &serde_json::Value,
     ) -> serde_json::Value {
-        super::effective_thread_config(|_| Default::default(), config, effective)
+        super::effective_thread_config(
+            &crate::mcp::McpHostPolicy::untrusted(|_| Default::default()),
+            config,
+            effective,
+        )
     }
     use crate::thread_params::{thread_resume_params, thread_start_params};
     use cadencr_agent_api::adapter::{RuntimeMcpServerConfig, RuntimePurpose, RuntimeSpawnConfig};

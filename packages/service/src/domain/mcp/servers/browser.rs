@@ -21,6 +21,7 @@ use crate::domain::mcp::tools::{
 };
 
 use super::server_info;
+use super::tool_annotations::annotated_tool;
 
 pub struct BrowserServer {
     ctx: Arc<McpContext>,
@@ -32,13 +33,7 @@ impl BrowserServer {
     }
 }
 
-fn make_tool(name: &'static str, description: &'static str, schema: serde_json::Value) -> Tool {
-    let obj: serde_json::Map<String, serde_json::Value> =
-        serde_json::from_value(schema).expect("schema must be an object");
-    Tool::new(name, description, obj)
-}
-
-fn tools() -> Vec<Tool> {
+pub(super) fn tools() -> Vec<Tool> {
     // Workspace/session tools are intentionally not exposed by
     // `cadencr-browser`. `list_conversations` and `read_conversation` will be
     // used later by a dedicated `cadencr-workspace` MCP server.
@@ -46,7 +41,7 @@ fn tools() -> Vec<Tool> {
 }
 
 fn browser_tool(name: &'static str) -> Tool {
-    make_tool(name, tool_description(name), tool_schema(name))
+    annotated_tool(name, tool_description(name), tool_schema(name))
 }
 
 fn tool_description(name: &str) -> &'static str {
