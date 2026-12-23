@@ -96,6 +96,11 @@ fn route_notification(
         return events;
     }
 
+    // The todo list belongs to the root agent: a child's plan would replace it.
+    if method == "turn/plan/updated" && subagent_parent_tool_use_id.is_some() {
+        return events;
+    }
+
     events.extend(dispatch_notification(method, params, model, index_state));
     if untracked {
         // Guardian/foreign threads and unresolved children must not leak
@@ -313,6 +318,23 @@ mod tests {
         assert_eq!(name, "TodoWrite");
         assert_eq!(input["todos"][0]["status"], "completed");
         assert_eq!(input["todos"][1]["status"], "in_progress");
+    }
+
+    #[test]
+    fn a_child_plan_leaves_the_root_todo_list_alone() {
+        let mut indexes = IndexState::for_root_thread("root");
+        indexes.record_subagent_thread("child", "call_spawn");
+        let plan = |thread: &str| {
+            json!({
+                "threadId": thread,
+                "turnId": format!("turn_{thread}"),
+                "plan": [{ "step": "Read code", "status": "inProgress" }]
+            })
+        };
+        let child = notification_events("turn/plan/updated", plan("child"), None, &mut indexes);
+        assert!(child.is_empty());
+        let root = notification_events("turn/plan/updated", plan("root"), None, &mut indexes);
+        assert_eq!(root.len(), 1);
     }
 
     #[test]

@@ -71,6 +71,7 @@ mod session_permissions;
 mod spawn_options;
 mod thread_params;
 mod timeouts;
+mod todo_tool;
 mod trusted_mcp;
 mod turn_commands;
 mod turn_start;
