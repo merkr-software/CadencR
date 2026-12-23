@@ -10,6 +10,7 @@ use serde::Serialize;
 use utoipa::ToSchema;
 
 use super::machines::SkillMachines;
+use super::members::{self, SkillMember, SkillMembers};
 
 /// Where a spawned session works, relative to the invoking conversation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ToSchema)]
@@ -83,6 +84,8 @@ pub struct SkillParameters {
     /// The placements offered when the session runs on another machine of the
     /// mesh, the default first. Empty: the skill has no machine choice.
     pub machine_worktrees: &'static [SkillWorktree],
+    /// Several sessions, each on its own model, in place of `agent`.
+    pub members: Option<SkillMembers>,
 }
 
 impl SkillParameters {
@@ -90,6 +93,7 @@ impl SkillParameters {
         agent: false,
         worktrees: &[],
         machine_worktrees: &[],
+        members: None,
     };
 
     pub fn offers_machine(&self) -> bool {
@@ -97,7 +101,7 @@ impl SkillParameters {
     }
 
     pub fn is_empty(&self) -> bool {
-        !self.agent && self.worktrees.len() < 2
+        !self.agent && self.members.is_none() && self.worktrees.len() < 2
     }
 }
 
@@ -112,6 +116,8 @@ pub(super) struct SkillConfig {
     machine: Option<String>,
     /// The skill's placement on another machine when none is chosen.
     machine_default: Option<SkillWorktree>,
+    members: Vec<SkillMember>,
+    rounds: Option<u32>,
 }
 
 impl SkillConfig {
@@ -119,7 +125,7 @@ impl SkillConfig {
     /// the configuration and the remaining argument text. Parsing stops at the
     /// first token that isn't an allowed flag, so free-form arguments that
     /// merely contain `--` pass through untouched. A repeated flag keeps its
-    /// last value.
+    /// last value, except `--member`, which adds one.
     pub(super) fn parse<'a>(args: &'a str, parameters: &SkillParameters) -> (Self, &'a str) {
         let mut config = Self {
             machine_default: parameters.machine_worktrees.first().copied(),
@@ -140,6 +146,9 @@ impl SkillConfig {
     }
 
     fn set(&mut self, key: &str, value: &str, parameters: &SkillParameters) -> bool {
+        if parameters.members.is_some() && matches!(key, "member" | "rounds") {
+            return self.set_members(key, value);
+        }
         // Values land in the prompt inside code spans the agent must obey: only
         // id-shaped values (`opus[1m]`, `anthropic/claude-x`, `acceptEdits`).
         if !is_valid_flag_value(value) {
@@ -166,6 +175,19 @@ impl SkillConfig {
         true
     }
 
+    /// The flags of a skill that takes several members.
+    fn set_members(&mut self, key: &str, value: &str) -> bool {
+        if key == "rounds" {
+            let rounds = members::parse_rounds(value).filter(|_| is_valid_flag_value(value));
+            self.rounds = rounds.or(self.rounds);
+            return rounds.is_some();
+        }
+        let member = SkillMember::parse(value);
+        let valid = member.is_some();
+        self.members.extend(member);
+        valid
+    }
+
     /// The provider `--provider` pinned.
     pub(super) fn provider(&self) -> Option<&str> {
         self.provider.as_deref()
@@ -174,6 +196,17 @@ impl SkillConfig {
     /// The machine id `--machine` named, for the caller to resolve.
     pub(super) fn machine(&self) -> Option<&str> {
         self.machine.as_deref()
+    }
+
+    /// The members `--member` pinned and the rounds they run, for a skill that
+    /// takes several.
+    pub(super) fn render_members(&self, parameters: &SkillParameters) -> Option<String> {
+        let needs = parameters.members?;
+        let rounds = members::render_rounds(self.rounds.unwrap_or(needs.rounds));
+        Some(match members::render(&self.members, needs) {
+            Some(pinned) => format!("{pinned}\n\n{rounds}"),
+            None => rounds,
+        })
     }
 
     /// The section appended to the expanded prompt, or `None` when nothing
@@ -230,7 +263,7 @@ fn is_id_char(c: char) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{SkillConfig, SkillParameters, SkillWorktree};
+    use super::{SkillConfig, SkillMembers, SkillParameters, SkillWorktree};
 
     const ALL: SkillParameters = SkillParameters {
         agent: true,
@@ -244,6 +277,7 @@ mod tests {
             SkillWorktree::New,
             SkillWorktree::Project,
         ],
+        members: None,
     };
 
     #[test]
@@ -263,6 +297,8 @@ mod tests {
                 worktree: Some(SkillWorktree::New),
                 machine: None,
                 machine_default: Some(SkillWorktree::Pushed),
+                members: Vec::new(),
+                rounds: None,
             }
         );
     }
@@ -319,6 +355,46 @@ mod tests {
         let (config, rest) = SkillConfig::parse("--model=a --model=b", &ALL);
         assert_eq!(config.model.as_deref(), Some("b"));
         assert_eq!(rest, "");
+    }
+
+    #[test]
+    fn members_accumulate_only_for_a_skill_that_takes_several() {
+        let council = SkillParameters {
+            worktrees: &[SkillWorktree::Same, SkillWorktree::Project],
+            members: Some(SkillMembers {
+                min: 2,
+                rounds: 2,
+                read_only: true,
+            }),
+            ..SkillParameters::NONE
+        };
+        let args = "--member=claude_code,haiku,low --worktree=project --member=codex_cli,gpt-6-luna Which one?";
+        let (config, rest) = SkillConfig::parse(args, &council);
+        assert_eq!(rest, "Which one?");
+        assert_eq!(config.members.len(), 2);
+        assert!(config.render(None).unwrap().contains("\"mode\": \"none\""));
+        let section = config.render_members(&council).unwrap();
+        assert!(section.contains("**A**") && section.contains("**B**"));
+        assert!(section.contains("**Rounds to run: 2**"));
+        let (config, rest) = SkillConfig::parse("--rounds=4 Which one?", &council);
+        assert_eq!(rest, "Which one?");
+        let section = config.render_members(&council).unwrap();
+        assert!(section.starts_with("## Rounds") && section.contains("**Rounds to run: 4**"));
+        for refused in ["--rounds=0 x", "--rounds=+2 x"] {
+            assert_eq!(SkillConfig::parse(refused, &council).1, refused);
+        }
+        assert_eq!(SkillConfig::parse("--rounds=3 x", &ALL).1, "--rounds=3 x");
+
+        // Neither the other way round, nor with a malformed member.
+        assert_eq!(SkillConfig::parse(args, &ALL).1, args);
+        assert_eq!(
+            SkillConfig::parse("--model=opus x", &council).1,
+            "--model=opus x"
+        );
+        assert_eq!(
+            SkillConfig::parse("--member=haiku x", &council).1,
+            "--member=haiku x"
+        );
     }
 
     #[test]

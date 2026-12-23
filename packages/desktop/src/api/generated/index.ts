@@ -423,6 +423,17 @@ export interface ProviderPromptCapabilities {
 }
 
 /**
+ * What keeps a session asked to stay read-only from writing.
+ */
+export type ReadOnlyGuarantee = (typeof ReadOnlyGuarantee)[keyof typeof ReadOnlyGuarantee];
+
+export const ReadOnlyGuarantee = {
+  sandbox: "sandbox",
+  mode: "mode",
+  instructions: "instructions",
+} as const;
+
+/**
  * A program and argument vector; `{session_id}` is the only placeholder.
  * Never a shell string: the desktop quotes every element itself.
  */
@@ -440,6 +451,8 @@ export type ProviderCatalogResponseEntryAllOfProfileCapability = null | Provider
 
 export type ProviderCatalogResponseEntryAllOfPromptCapabilities = null | ProviderPromptCapabilities;
 
+export type ProviderCatalogResponseEntryAllOfReadOnly = null | ReadOnlyGuarantee;
+
 export type ProviderCatalogResponseEntryAllOfResumeCommand = null | ProviderResumeCommand;
 
 export type ProviderCatalogResponseEntryAllOf = {
@@ -451,6 +464,7 @@ export type ProviderCatalogResponseEntryAllOf = {
   origin: ProviderOrigin;
   profile_capability?: ProviderCatalogResponseEntryAllOfProfileCapability;
   prompt_capabilities?: ProviderCatalogResponseEntryAllOfPromptCapabilities;
+  read_only?: ProviderCatalogResponseEntryAllOfReadOnly;
   resume_command?: ProviderCatalogResponseEntryAllOfResumeCommand;
   /**
    * A prompt sent while the agent works is delivered into the running turn
@@ -3272,6 +3286,8 @@ export const TrackedFeature = {
   skill_status: "skill_status",
   skill_parallelize: "skill_parallelize",
   skill_orchestrate: "skill_orchestrate",
+  skill_council: "skill_council",
+  skill_race: "skill_race",
   skill_handoff: "skill_handoff",
   skill_visualize: "skill_visualize",
   skill_ui: "skill_ui",
@@ -8554,6 +8570,25 @@ export interface SkillCatalogResponse {
   total: number;
 }
 
+/**
+ * What a skill of several members needs, and how it runs by default. There is
+ * no upper bound: how many members and rounds to pay for is the user's call.
+ */
+export interface SkillMembers {
+  /**
+   * Below this there is nothing to compare.
+   * @minimum 0
+   */
+  min: number;
+  /** Members are held to reading, as far as their provider allows. */
+  read_only: boolean;
+  /**
+   * Turns each member runs unless `--rounds` says otherwise.
+   * @minimum 0
+   */
+  rounds: number;
+}
+
 export interface SkillRequest {
   /** The CLI's plugin selector (`name@marketplace`). */
   plugin_id: string;
@@ -9125,6 +9160,8 @@ export interface VapidKeyResponse {
   public_key: string;
 }
 
+export type VirtualSkillParametersPayloadMembers = null | SkillMembers;
+
 export interface VirtualSkillParametersPayload {
   /** Provider, model, thinking level and permission mode are configurable. */
   agent: boolean;
@@ -9133,6 +9170,7 @@ export interface VirtualSkillParametersPayload {
    * session (`--machine`), the default first. Empty: no machine choice.
    */
   machine_worktrees: SkillWorktree[];
+  members?: VirtualSkillParametersPayloadMembers;
   /**
    * Offered worktree placements; the first is the default. Shown as a choice
    * only when there are at least two.

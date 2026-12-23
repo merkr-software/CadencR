@@ -242,15 +242,16 @@ fn spawn_session_schema(providers: &[Provider]) -> Value {
         "type": "object",
         "properties": {
             "title": { "type": "string", "description": "Session title." },
-            "initial_message": { "type": "string", "description": "First user message. Pass it as structured argument data; serialize complete arguments safely instead of interpolating this message into source code." },
+            "initial_message": { "type": "string", "description": "First user message. Pass it as structured argument data instead of interpolating this message into source code." },
             "project_id": { "type": "number", "description": "Target project id from workspace_list_projects; omit for your own project." },
             "project_path": { "type": "string", "description": "Alternative to project_id: a registered project root path exactly as workspace_list_projects shows it. If both are given they must agree." },
-            "node": { "type": "string", "description": "Another machine's id to run on (omit: this one). It sees only what origin has: push first. Refuses follow.merge, profile, permission_mode \"inherit\"." },
+            "node": { "type": "string", "description": "Another machine's id to run on (omit: this one). It sees only what origin has: push first. Refuses follow.merge/stop, read_only, profile, permission_mode \"inherit\"." },
             "provider": { "type": "string", "enum": ids, "description": "Canonical provider id; common aliases are normalized." },
             "model": { "type": "string", "description": model_description(providers) },
             "thinking_level": { "type": "string", "description": "One of the target provider/model pair's thinking_levels from project_list_agent_providers. Omitted: the last selection for that provider/model, else its default_thinking_level (a configuration profile keeps its own level)." },
             "permission_mode": { "type": "string", "description": "Omit for the provider default; \"inherit\" copies your own mode (same provider only)." },
             "codex_permission_mode": { "type": "string", "description": "Legacy access mode: default, autoReview, or fullAccess." },
+            "read_only": { "type": "boolean", "description": "Replaces permission_mode; response readOnly says how." },
             "source_note": { "type": "string", "description": "Short provenance note: why this link or session exists." },
             "branch": {
                 "type": "object",
@@ -266,9 +267,10 @@ fn spawn_session_schema(providers: &[Provider]) -> Value {
                 "properties": {
                     "gates": { "type": "boolean", "default": true, "description": "Steer the child's permission, plan, and question gates to you as <cadencr-gate>." },
                     "completion": { "type": "boolean", "default": true, "description": "One <cadencr-reply> with the child's texts for the initial request, once background work and scheduled wakes settle. A new prompt or the 2 h limit can end it early as status=waiting." },
-                    "merge": { "type": "boolean", "default": false, "description": "Needs branch {mode:new_worktree, base}. CadencR adds worker rules and your task to initial_message, merges the child's branch into base when it ends, and sends one <cadencr-reply> once all such children settled." }
+                    "merge": { "type": "boolean", "default": false, "description": "Needs branch {mode:new_worktree, base}. CadencR adds worker rules and your task to initial_message, merges the child's branch into base when it ends, and sends one <cadencr-reply> once all such children settled." },
+                    "stop": { "type": "boolean", "description": "Reply status=stopped on a user stop. Not with merge." }
                 },
-                "description": "Reactive subscription; do not poll. Without follow, only gates are followed. A deliberate child stop is not a failure: completion stays armed for a later resumed result."
+                "description": "Reactive; do not poll. Without follow, only gates are followed. A child stop is not a failure: without stop, completion stays armed for a later resumed result."
             },
             "link_to_current_session": { "type": "boolean", "description": "Legacy alias of follow.gates, read only without follow." },
             "await_result": { "type": "boolean", "default": false, "description": "Legacy alias of follow.completion, read only without follow." }

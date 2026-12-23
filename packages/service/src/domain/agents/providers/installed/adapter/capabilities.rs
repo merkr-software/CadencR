@@ -88,6 +88,8 @@ impl ProviderModeMap {
                 change: RuntimeAccessModeChange::Live,
             }),
             receipts: PromptReceipts::steering(steering),
+            // Whether a mode is sandboxed is the agent's own business.
+            sandboxed_ask: false,
         }
     }
 }

@@ -10,6 +10,7 @@ import type {
   ProviderCatalogResponseEntry,
   ProviderModeAccent,
   ProviderOrigin,
+  ReadOnlyGuarantee,
   UpsertCustomModelRequest,
 } from "./generated";
 import { getGetAgentSelectionQueryKey } from "./generated";
@@ -50,6 +51,8 @@ export interface RuntimeProviderOption extends ProviderHostCapabilityFields {
   profile_capability?: ProviderCatalogResponseEntry["profile_capability"];
   /** Mid-turn prompts are delivered into the running turn and acknowledged. */
   steering_acknowledged?: boolean;
+  /** What keeps a session started read-only from writing; unset when unknown. */
+  read_only?: ReadOnlyGuarantee | null;
 }
 
 export interface RuntimeProviderModeOption {

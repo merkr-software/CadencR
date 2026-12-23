@@ -4,6 +4,7 @@ use super::reply_wait::{ReplyOutcome, ReplyWait};
 use super::requester_delivery::deliver_reply;
 use super::scope::{resolve_session_scope, SessionScope};
 use crate::app_state::AppState;
+use crate::domain::ws_session::runtime::registry::APP_QUITTING_CODE;
 use crate::error::AppError;
 
 pub(super) async fn claim_and_deliver(
@@ -29,6 +30,12 @@ pub(super) async fn claim_and_deliver(
     let envelope = reply_envelope(wait, &responder, outcome.envelope_status(), body);
     let delivery =
         deliver_reply(state, &responder, &requester, &envelope, claim.message_uuid).await;
+    if outcome == ReplyOutcome::Stopped
+        && matches!(&delivery, Err(error) if error.code() == APP_QUITTING_CODE)
+    {
+        // Refused by a quit that began: the next start delivers it.
+        return release(&state.write_pool, wait.id, &claim.token).await;
+    }
     let error = delivery.as_ref().err().map(ToString::to_string);
     finalize(
         &state.write_pool,
@@ -115,6 +122,23 @@ async fn claim(
             })
         })
         .transpose()
+}
+
+/// Leaves the wait armed, as it was before the claim.
+async fn release(pool: &sqlx::SqlitePool, wait_id: i64, claim_token: &str) -> Result<(), AppError> {
+    let result = sqlx::query(
+        "UPDATE agent_session_reply_waits
+         SET delivery_claim_token = NULL, delivery_started_at = NULL
+         WHERE id = ? AND delivery_claim_token = ?",
+    )
+    .bind(wait_id)
+    .bind(claim_token)
+    .execute(pool)
+    .await?;
+    if result.rows_affected() != 1 {
+        return Err(AppError::Conflict("reply delivery claim was lost".into()));
+    }
+    Ok(())
 }
 
 async fn finalize(

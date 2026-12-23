@@ -72,6 +72,10 @@
           "plan": {
             "description": "最初に計画を立てます。サンドボックスと承認の設定はデフォルトと同じです。",
             "label": "プラン"
+          },
+          "ask": {
+            "description": "読み取り専用サンドボックス: ファイルへの書き込みはできず、確認も求めません。",
+            "label": "読み取り専用"
           }
         },
         "opencode": {
@@ -1037,6 +1041,32 @@
         "remoteSessionGate": {
           "untitled": "無題の会話",
           "openOnMachine": "{{machine}} で会話を開く"
+        },
+        "virtualSkillMembers": {
+          "title": "メンバー",
+          "member": "メンバー {{letter}}",
+          "remove": "メンバー {{letter}} を削除",
+          "add": "メンバーを追加",
+          "rounds": "ラウンド",
+          "roundsHint": "最初のラウンドは個別に作業し、次のラウンドからは互いの結果をもとに作業します。",
+          "fewerRounds": "ラウンドを 1 つ減らす",
+          "moreRounds": "ラウンドを 1 つ増やす",
+          "ownWorktree": "それぞれ新しいワークツリー",
+          "sameFolder": "この会話のフォルダー",
+          "noAgents": "このマシンで利用できるエージェントがありません。設定で追加してください。",
+          "cost_other": "{{agents}} エージェント × {{rounds}} ラウンド = {{count}} ターン",
+          "costOneRound_other": "{{count}} エージェント × 1 ラウンド = {{count}} ターン",
+          "costHint": "各メンバーはお使いのアカウントで実行され、その利用枠を消費します。これに加えて、この会話のエージェントが指示と報告を作成します。",
+          "sandbox": "読み取り専用サンドボックス",
+          "sandboxHint": "エージェント自身の編集とシェルコマンドによるファイルへの書き込みを、システムがブロックします。",
+          "mode": "読み取り専用モード",
+          "modeHint": "エージェントはファイルの編集を拒否します。シェルコマンドは権限ルールに従い、サンドボックス化されません。",
+          "instructions": "書き込まないよう指示のみ",
+          "instructionsHint": "このエージェントには読み取り専用モードがありません。ファイルを変更しないことはプロンプトの指示だけに頼ります。",
+          "workIn": "メンバーの作業場所",
+          "atLeast": "メンバーは少なくとも {{min}} 人必要です",
+          "typed": "プロンプトに入力されたメンバー",
+          "unknown": "ここでは利用できません"
         }
       },
       "config": {
@@ -1705,7 +1735,8 @@
           "session": "セッション",
           "sessionTitleUnavailable": "セッション {{sessionId}} (タイトルは利用できません)",
           "spawnedSession": "スパンセッション",
-          "subjectOutcome": "{{subject}} {{outcome}}"
+          "subjectOutcome": "{{subject}} {{outcome}}",
+          "stopped": "停止しました"
         },
         "sessionSchedulesBanner": {
           "cancel": "キャンセル",

@@ -1,5 +1,9 @@
 import { memo, useCallback, type ReactElement } from "react";
-import { SessionReplyCard, SessionReplyResponderLink } from "@/components/SessionReplyCard";
+import {
+  SessionReplyCard,
+  sessionReplyOutcome,
+  SessionReplyResponderLink,
+} from "@/components/SessionReplyCard";
 import { useUiTranslation } from "@/lib/i18n/ui";
 import { useOpenRemoteConversation } from "@/lib/mesh/remote-conversation-route";
 import type { RemoteSessionReply } from "@/lib/session-remote-envelope";
@@ -12,8 +16,6 @@ export const RemoteSessionReplyBlock = memo(function RemoteSessionReplyBlock({
 }): ReactElement {
   const { t } = useUiTranslation();
   const openRemote = useOpenRemoteConversation();
-  const isFailed = reply.status === "failed";
-  const isWaiting = reply.status === "waiting";
   const open = useCallback(
     (): void => openRemote({ nodeId: reply.nodeId, uuid: reply.conversationUuid }),
     [openRemote, reply.conversationUuid, reply.nodeId],
@@ -23,15 +25,8 @@ export const RemoteSessionReplyBlock = memo(function RemoteSessionReplyBlock({
       subject={t("conversation.stream.remoteSessionReply.subject", "Session on {{machine}}", {
         machine: reply.machineName,
       })}
-      outcome={
-        isFailed
-          ? t("conversation.stream.sessionReplyBlock.failed", "failed")
-          : isWaiting
-            ? t("conversation.stream.sessionReplyBlock.replied", "replied")
-            : t("conversation.stream.sessionReplyBlock.completed", "completed")
-      }
-      isFailed={isFailed}
-      isWaiting={isWaiting}
+      outcome={sessionReplyOutcome(reply.status, t)}
+      status={reply.status}
       body={reply.body}
       responder={
         <SessionReplyResponderLink

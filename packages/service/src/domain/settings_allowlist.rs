@@ -48,7 +48,8 @@ pub fn is_provider_access_mode_key(key: &str) -> bool {
 
 /// Last-used wizard configuration for a configurable `/cadencr:<name>` virtual
 /// skill: `virtual_skill_config.<name>`, stored as a JSON object with optional
-/// `target` (`providerId`, `modelId`), `thinking`, `permissionMode`, `worktree`.
+/// `target` (`providerId`, `modelId`), `thinking`, `permissionMode`, `worktree`,
+/// `members` (each `providerId`, `modelId`, `thinking`) and `rounds`.
 pub const VIRTUAL_SKILL_CONFIG_PREFIX: &str = "virtual_skill_config.";
 
 /// Whether `key` names a virtual-skill wizard preference for a well-formed

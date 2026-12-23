@@ -74,6 +74,10 @@
           "plan": {
             "description": "Planeja primeiro. Mantém o ambiente isolado e as regras de aprovação do modo Padrão.",
             "label": "Plano"
+          },
+          "ask": {
+            "description": "Sandbox somente leitura: nenhum arquivo pode ser gravado e nada é perguntado.",
+            "label": "Somente leitura"
           }
         },
         "opencode": {
@@ -1097,6 +1101,36 @@
         "remoteSessionGate": {
           "untitled": "Conversa sem título",
           "openOnMachine": "Abrir a conversa em {{machine}}"
+        },
+        "virtualSkillMembers": {
+          "title": "Membros",
+          "member": "Membro {{letter}}",
+          "remove": "Remover o membro {{letter}}",
+          "add": "Adicionar um membro",
+          "rounds": "Rodadas",
+          "roundsHint": "Na primeira rodada, cada um trabalha separadamente; nas seguintes, sobre os resultados dos outros.",
+          "fewerRounds": "Uma rodada a menos",
+          "moreRounds": "Uma rodada a mais",
+          "ownWorktree": "Uma nova worktree para cada um",
+          "sameFolder": "A pasta desta conversa",
+          "noAgents": "Nenhum agente está disponível nesta máquina. Configure um nas configurações.",
+          "cost_one": "{{agents}} agentes × {{rounds}} rodadas = {{count}} resposta",
+          "cost_many": "{{agents}} agentes × {{rounds}} rodadas = {{count}} respostas",
+          "cost_other": "{{agents}} agentes × {{rounds}} rodadas = {{count}} respostas",
+          "costOneRound_one": "{{count}} agente × 1 rodada = {{count}} resposta",
+          "costOneRound_many": "{{count}} agentes × 1 rodada = {{count}} respostas",
+          "costOneRound_other": "{{count}} agentes × 1 rodada = {{count}} respostas",
+          "costHint": "Cada membro responde com as suas próprias contas e consome as cotas delas. O agente desta conversa também escreve as instruções e o relatório.",
+          "sandbox": "Sandbox somente leitura",
+          "sandboxHint": "O sistema impede que as edições e os comandos de shell do próprio agente gravem nos seus arquivos.",
+          "mode": "Modo somente leitura",
+          "modeHint": "O agente recusa edições de arquivos. Os comandos de shell seguem as suas regras de permissão e não ficam em sandbox.",
+          "instructions": "Apenas orientado a não gravar",
+          "instructionsHint": "Este agente não tem modo somente leitura: apenas o prompt pede que ele não altere os seus arquivos.",
+          "workIn": "Os membros trabalham em",
+          "atLeast": "São necessários pelo menos {{min}} membros",
+          "typed": "Membros digitados no seu prompt",
+          "unknown": "Não disponível aqui"
         }
       },
       "config": {
@@ -1803,7 +1837,8 @@
           "session": "Sessão",
           "sessionTitleUnavailable": "Sessão {{sessionId}} (título não disponível)",
           "spawnedSession": "Sessão espaçada.",
-          "subjectOutcome": "{{subject}} {{outcome}}"
+          "subjectOutcome": "{{subject}} {{outcome}}",
+          "stopped": "interrompida"
         },
         "sessionSchedulesBanner": {
           "cancel": "Cancelar",

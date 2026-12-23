@@ -27,8 +27,8 @@ pub(super) async fn insert_spawned_session(
         .map_err(|error| AppError::internal(format!("serialize runtime overrides: {error}")))?;
     Ok(sqlx::query_scalar(
         "INSERT INTO agent_sessions
-         (feature_id, agent_type, status, runtime_provider, model, profile, thinking_effort, permission_mode, codex_permission_mode, runtime_overrides, started_at, uuid)
-         VALUES (?, 'session', 'paused', ?, ?, ?, ?, ?, COALESCE(?, 'default'), ?, ?, ?)
+         (feature_id, agent_type, status, runtime_provider, model, profile, thinking_effort, permission_mode, codex_permission_mode, spawned_read_only_mode, runtime_overrides, started_at, uuid)
+         VALUES (?, 'session', 'paused', ?, ?, ?, ?, ?, COALESCE(?, 'default'), ?, ?, ?, ?)
          RETURNING id",
     )
     .bind(feature_id)
@@ -41,6 +41,11 @@ pub(super) async fn insert_spawned_session(
     .bind(runtime.thinking_level.as_deref())
     .bind(permissions.permission_mode.as_deref())
     .bind(permissions.codex_permission_mode.as_deref())
+    .bind(
+        permissions
+            .read_only
+            .and(permissions.permission_mode.as_deref()),
+    )
     .bind(overrides)
     .bind(now)
     .bind(crate::shared::cross_machine_id::new_uuid())
@@ -70,7 +75,7 @@ pub(super) async fn insert_initial_message(
     )
     .await?;
     if body.follows_completion() {
-        super::reply_wait::insert_pending(
+        let wait_id = super::reply_wait::insert_pending(
             &mut tx,
             source.session_id,
             session_id,
@@ -78,6 +83,9 @@ pub(super) async fn insert_initial_message(
             "spawn",
         )
         .await?;
+        if body.follows_stop() {
+            super::reply_wait::report_stops(&mut tx, wait_id).await?;
+        }
     }
     sqlx::query(
         "INSERT INTO agent_message_origins
@@ -145,6 +153,7 @@ mod tests {
             profile: None,
             permission_mode: None,
             codex_permission_mode: None,
+            read_only: None,
             source_note: None,
             follow: None,
             link_to_current_session: None,
@@ -193,6 +202,7 @@ mod tests {
             profile: None,
             permission_mode: None,
             codex_permission_mode: None,
+            read_only: None,
             source_note: None,
             follow: None,
             link_to_current_session: None,
@@ -227,6 +237,70 @@ mod tests {
             serde_json::from_str(&stored.2).unwrap();
         assert_eq!(overrides.model.as_deref(), Some("gpt-5.6-sol"));
         assert_eq!(overrides.fast_mode, None);
+    }
+
+    #[tokio::test]
+    async fn a_follow_that_asks_for_stops_marks_the_wait() {
+        let pool = crate::shared::test_db::migrated_pool().await;
+        seed_sessions(&pool).await;
+        let state = AppState::with_pool(pool.clone());
+        let source = resolve_session_scope(&pool, 777).await.unwrap();
+        for (follow, asked) in [
+            (serde_json::json!({}), false),
+            (serde_json::json!({ "stop": true }), true),
+        ] {
+            let body: SpawnSessionRequest = serde_json::from_value(serde_json::json!({
+                "source_feature_id": 42, "source_session_id": 777, "follow": follow
+            }))
+            .unwrap();
+            insert_initial_message(&state, &source, 888, &body, Some("Do the work"))
+                .await
+                .unwrap();
+            let stored: bool = sqlx::query_scalar(
+                "SELECT report_stop FROM agent_session_reply_waits ORDER BY id DESC LIMIT 1",
+            )
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+            assert_eq!(stored, asked);
+        }
+    }
+
+    /// Only a mode the parent did not ask for by name is marked as its doing.
+    #[tokio::test]
+    async fn a_read_only_spawn_records_the_mode_it_was_given() {
+        use crate::domain::agents::adapter::ReadOnlyGuarantee;
+        let pool = crate::shared::test_db::migrated_pool().await;
+        seed_sessions(&pool).await;
+        let state = AppState::with_pool(pool.clone());
+        let runtime = SpawnRuntimeSelection {
+            model: None,
+            thinking_level: None,
+            effective_provider: "claude_code".into(),
+            adapter: crate::domain::agents::runtime_adapter("claude_code").unwrap(),
+            profile: None,
+        };
+        for (read_only, recorded) in [
+            (Some(ReadOnlyGuarantee::Mode), Some("plan".to_string())),
+            (None, None),
+        ] {
+            let permissions = SpawnPermissions {
+                permission_mode: Some("plan".into()),
+                codex_permission_mode: None,
+                read_only,
+            };
+            let id = insert_spawned_session(&state, 43, &runtime, &permissions)
+                .await
+                .unwrap();
+            let stored: Option<String> = sqlx::query_scalar(
+                "SELECT spawned_read_only_mode FROM agent_sessions WHERE id = ?",
+            )
+            .bind(id)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+            assert_eq!(stored, recorded);
+        }
     }
 
     async fn seed_sessions(pool: &sqlx::SqlitePool) {

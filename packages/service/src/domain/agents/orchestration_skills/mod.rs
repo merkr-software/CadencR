@@ -17,12 +17,14 @@ use std::borrow::Cow;
 pub mod auto_machine;
 mod config;
 mod machines;
+mod members;
 pub mod routes;
 
 pub(crate) use config::is_valid_flag_value;
 use config::SkillConfig;
 pub use config::{SkillParameters, SkillWorktree};
 pub use machines::{MachineRef, SkillMachines};
+pub use members::SkillMembers;
 
 /// Prefix that namespaces every virtual skill, e.g. `cadencr:review`.
 pub const ORCHESTRATION_SKILL_PREFIX: &str = "cadencr:";
@@ -88,6 +90,7 @@ impl OrchestrationSkill {
             .replace(ARGUMENTS_PLACEHOLDER, args.trim());
         let sections = [
             config.render(machines),
+            config.render_members(&self.parameters),
             machines.and_then(SkillMachines::cross_machine_section),
         ];
         let body = sections
@@ -213,6 +216,7 @@ pub const ORCHESTRATION_SKILLS: &[OrchestrationSkill] = &[
             agent: true,
             worktrees: &[SkillWorktree::New],
             machine_worktrees: &[SkillWorktree::New],
+            members: None,
         },
         body: include_str!("prompts/parallelize.md"),
         preamble: Preamble::FollowedWorkflow,
@@ -232,9 +236,55 @@ pub const ORCHESTRATION_SKILLS: &[OrchestrationSkill] = &[
             agent: true,
             worktrees: &[SkillWorktree::New],
             machine_worktrees: &[],
+            members: None,
         },
         body: include_str!("prompts/orchestrate.md"),
         preamble: Preamble::FollowedWorkflow,
+    },
+    OrchestrationSkill {
+        name: "council",
+        description: "Put a hard question to several models that answer, then criticize each other",
+        details: "Asks the same question to each member in a session of its own: they answer \
+                  without seeing each other, then each criticizes the other answers, given \
+                  without model names, and may change its mind. This conversation then reports \
+                  the agreements, the disagreements that remain, what criticism changed and a \
+                  recommendation. Members all work in this conversation's folder, where they \
+                  read the code and are asked to change nothing.",
+        argument_hint: Some("The question, e.g. SQLite or Postgres for the job queue?"),
+        // No placement to choose: everyone reads the same files as this conversation.
+        parameters: SkillParameters {
+            members: Some(SkillMembers {
+                min: 2,
+                rounds: 2,
+                read_only: true,
+            }),
+            ..SkillParameters::NONE
+        },
+        body: include_str!("prompts/council.md"),
+        // Its report draws on the replies, which the completion boundary forbids.
+        preamble: Preamble::Workflow,
+    },
+    OrchestrationSkill {
+        name: "race",
+        description: "Have several models build the same task, then challenge each other's code",
+        details: "Gives the same task to each member, in a new worktree of its own: they build \
+                  it without seeing each other, then each reviews the other solutions, given \
+                  without model names, and improves its own. This conversation then runs the \
+                  same checks on every solution, compares them and recommends one. Nothing is \
+                  merged until you pick a winner.",
+        argument_hint: Some("The task, e.g. add rate limiting to the public API"),
+        parameters: SkillParameters {
+            worktrees: &[SkillWorktree::New],
+            members: Some(SkillMembers {
+                min: 2,
+                rounds: 2,
+                read_only: false,
+            }),
+            ..SkillParameters::NONE
+        },
+        body: include_str!("prompts/race.md"),
+        // Like the council, it compares the replies.
+        preamble: Preamble::Workflow,
     },
     OrchestrationSkill {
         name: "handoff",
@@ -300,6 +350,7 @@ const SPAWN_PARAMETERS: SkillParameters = SkillParameters {
         SkillWorktree::New,
         SkillWorktree::Project,
     ],
+    members: None,
 };
 
 #[cfg(test)]
@@ -516,6 +567,72 @@ mod tests {
     }
 
     #[test]
+    fn council_asks_its_members_separately_before_showing_them_each_other() {
+        let expanded = expand_prompt(
+            "/cadencr:council --member=claude_code,haiku --member=codex_cli,gpt-6-luna,low Rust or Go?",
+            SESSION,
+            None,
+        );
+        assert!(expanded.contains("**Question:** Rust or Go?"));
+        assert!(expanded.contains("`model`: `gpt-6-luna`, `thinking_level`: `low`"));
+        // Its report quotes the replies: the boundary that forbids it stays out.
+        assert!(!expanded.contains("## Child completion ownership"));
+        let first = expanded.find("## 2. First round: independent answers");
+        let second = expanded.find("## 4. Next rounds: criticism");
+        let report = expanded.find("## 5. Report");
+        assert!(first.is_some() && first < second && second < report);
+        for rule in [
+            "`read_only`: `true`",
+            "\"stop\": true",
+            "\"mode\": \"reuse_worktree\"",
+            "send every member the same text",
+            "Leave out your opinion",
+            "Remove only what gives away a model",
+            "right after you denied it something is not out yet",
+            "**Fewer than two answers is not a council.**",
+            "Never average positions",
+        ] {
+            assert!(expanded.contains(rule), "missing {rule}");
+        }
+        // Nobody pinned: the chair picks from what is installed.
+        let open = expand_prompt("/cadencr:council Rust or Go?", SESSION, None);
+        assert!(!open.contains("## Members chosen by the user"));
+        assert!(open.contains("project_list_agent_providers"));
+        assert!(open.contains("**Rounds to run: 2**"));
+    }
+
+    #[test]
+    fn race_builds_apart_then_challenges_and_merges_only_what_the_user_picks() {
+        let expanded = expand_prompt(
+            "/cadencr:race --member=claude_code,haiku --member=codex_cli,gpt-6-luna --rounds=3 Add a cache",
+            SESSION,
+            None,
+        );
+        assert!(expanded.contains("**Task:** Add a cache"));
+        assert!(expanded.contains("**Rounds to run: 3**"));
+        assert!(!expanded.contains("## Child completion ownership"));
+        let build = expanded.find("## 2. First round: everyone builds");
+        let challenge = expanded.find("## 4. Next rounds: challenge");
+        let compare = expanded.find("## 5. Compare");
+        let pick = expanded.find("## 7. After the user picks");
+        assert!(build.is_some() && build < challenge && challenge < compare && compare < pick);
+        // Where the prose wraps is not a rule.
+        let prose = expanded.split_whitespace().collect::<Vec<_>>().join(" ");
+        for rule in [
+            "\"mode\": \"new_worktree\"",
+            "\"stop\": true",
+            "send every member the same text",
+            "no model or company name",
+            "right after you denied it something is not out yet",
+            "Never merge, cherry-pick or delete anything before the user has picked",
+            "project_merge_session",
+        ] {
+            assert!(prose.contains(rule), "missing {rule}");
+        }
+        assert!(!expanded.contains("`read_only`: `true`"));
+    }
+
+    #[test]
     fn visualize_expands_to_self_contained_guidance() {
         let expanded = expand_prompt("/cadencr:visualize weekly build times", SESSION, None);
         assert!(expanded.contains("weekly build times"));
@@ -634,7 +751,8 @@ mod tests {
         for skill in ORCHESTRATION_SKILLS {
             assert!(!skill.details.is_empty(), "{} missing details", skill.name);
             let spawns = skill.body.contains("project_spawn_session");
-            assert_eq!(skill.parameters.agent, spawns, "{}", skill.name);
+            let agents = skill.parameters.agent || skill.parameters.members.is_some();
+            assert_eq!(agents, spawns, "{}", skill.name);
             assert_eq!(skill.parameters.is_empty(), !spawns, "{}", skill.name);
         }
     }
@@ -672,6 +790,8 @@ mod tests {
                 "status",
                 "parallelize",
                 "orchestrate",
+                "council",
+                "race",
                 "handoff",
                 "visualize",
                 "ui"

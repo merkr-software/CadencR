@@ -21,7 +21,8 @@ export function getDisplayMode(
   t: UiTranslator = translateUi,
 ): DisplayModeDefinition | null {
   if (!activeMode) return null;
-  if (providerId !== PROVIDER_IDS.CODEX_CLI) return providerDisplayMode(activeMode, t);
+  if (providerId !== PROVIDER_IDS.CODEX_CLI || activeMode.heldOnly)
+    return providerDisplayMode(activeMode, t);
   return codexPlanDisplayMode(activeMode, permissionMode, t);
 }
 

@@ -12,6 +12,7 @@ use tokio::sync::broadcast;
 
 use crate::app_state::AppState;
 use crate::domain::agents::adapter::{RuntimeSessionWeakHandle, STOP_ESCALATION_GRACE};
+use crate::domain::mcp::control::reply_wait::report_user_stop;
 use crate::domain::session_status::{AgentStatus, SessionStatusEvent};
 use crate::domain::ws_session::handler::types::SdkSessions;
 use crate::domain::ws_session::persistence::WsSessionPersistence;
@@ -255,6 +256,7 @@ impl StopWatch {
             .await,
         )
         .await;
+        report_user_stop(&self.app_state, self.db_session_id).await;
         WsSessionPersistence::persist_error_message_static(
             &self.app_state.write_pool,
             self.db_session_id,

@@ -74,6 +74,10 @@
           "plan": {
             "description": "Elabora un plan primero. Usa el mismo entorno aislado y los mismos permisos que el modo predeterminado.",
             "label": "Plan"
+          },
+          "ask": {
+            "description": "Entorno aislado de solo lectura: no se puede escribir ningún archivo y no se pide nada.",
+            "label": "Solo lectura"
           }
         },
         "opencode": {
@@ -1097,6 +1101,36 @@
         "remoteSessionGate": {
           "untitled": "Conversación sin título",
           "openOnMachine": "Abrir la conversación en {{machine}}"
+        },
+        "virtualSkillMembers": {
+          "title": "Miembros",
+          "member": "Miembro {{letter}}",
+          "remove": "Quitar el miembro {{letter}}",
+          "add": "Añadir un miembro",
+          "rounds": "Rondas",
+          "roundsHint": "En la primera ronda trabajan por separado y, en las siguientes, sobre los resultados de los demás.",
+          "fewerRounds": "Una ronda menos",
+          "moreRounds": "Una ronda más",
+          "ownWorktree": "Un árbol de trabajo nuevo cada uno",
+          "sameFolder": "La carpeta de esta conversación",
+          "noAgents": "No hay ningún agente disponible en este equipo. Configura uno en los ajustes.",
+          "cost_one": "{{agents}} agentes × {{rounds}} rondas = {{count}} respuesta",
+          "cost_many": "{{agents}} agentes × {{rounds}} rondas = {{count}} respuestas",
+          "cost_other": "{{agents}} agentes × {{rounds}} rondas = {{count}} respuestas",
+          "costOneRound_one": "{{count}} agente × 1 ronda = {{count}} respuesta",
+          "costOneRound_many": "{{count}} agentes × 1 ronda = {{count}} respuestas",
+          "costOneRound_other": "{{count}} agentes × 1 ronda = {{count}} respuestas",
+          "costHint": "Cada miembro responde con tus propias cuentas y consume sus cuotas. El agente de esta conversación redacta además las instrucciones y el informe.",
+          "sandbox": "Entorno aislado de solo lectura",
+          "sandboxHint": "El sistema impide que las ediciones y los comandos de shell del propio agente escriban en tus archivos.",
+          "mode": "Modo de solo lectura",
+          "modeHint": "El agente rechaza editar archivos. Sus comandos de shell siguen tus reglas de permisos y no están aislados.",
+          "instructions": "Solo se le pide no escribir",
+          "instructionsHint": "Este agente no tiene modo de solo lectura: solo la instrucción le pide que no cambie tus archivos.",
+          "workIn": "Los miembros trabajan en",
+          "atLeast": "Se necesitan al menos {{min}} miembros",
+          "typed": "Miembros escritos en tu petición",
+          "unknown": "No disponible aquí"
         }
       },
       "config": {
@@ -1803,7 +1837,8 @@
           "session": "Sesión",
           "sessionTitleUnavailable": "Session {{sessionId}} (title unvailable)",
           "spawnedSession": "Sesión agotado",
-          "subjectOutcome": "{{subject}} {{outcome}}"
+          "subjectOutcome": "{{subject}} {{outcome}}",
+          "stopped": "detenida"
         },
         "sessionSchedulesBanner": {
           "cancel": "Cancelar",

@@ -1,6 +1,8 @@
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
+use super::adapter::ReadOnlyGuarantee;
+
 pub(crate) use super::adapter::catalog::DEFERRED_DEFAULT;
 pub use super::adapter::catalog::{
     ModelCatalogEntry, ProviderCatalogEntry, ProviderModeAccent, ProviderModeCatalogEntry,
@@ -54,6 +56,10 @@ pub struct ProviderCatalogResponseEntry {
     /// `initialize`. Absent until a runtime has been observed.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub prompt_capabilities: Option<ProviderPromptCapabilities>,
+    /// What holds a session started with `read_only` to reading. Absent when
+    /// the provider could not be probed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub read_only: Option<ReadOnlyGuarantee>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]

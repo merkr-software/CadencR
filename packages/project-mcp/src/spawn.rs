@@ -17,6 +17,7 @@ pub fn spawn_arguments(args: &Value) -> Vec<(&'static str, Value)> {
         ("thinking_level", text("thinking_level")),
         ("permission_mode", text("permission_mode")),
         ("codex_permission_mode", text("codex_permission_mode")),
+        ("read_only", flag("read_only")),
         ("source_note", text("source_note")),
         ("follow", args["follow"].clone()),
         ("link_to_current_session", flag("link_to_current_session")),
@@ -79,7 +80,7 @@ mod tests {
             json!({
                 "title": null, "initial_message": "  first\n", "branch": null, "provider": null,
                 "model": null, "thinking_level": "high", "permission_mode": "inherit",
-                "codex_permission_mode": "default", "source_note": "note", "follow": {"merge": 0},
+                "codex_permission_mode": "default", "read_only": null, "source_note": "note", "follow": {"merge": 0},
                 "link_to_current_session": false, "await_result": null, "target_project_id": null,
                 "target_project_path": "/repo", "node": "another"
             })

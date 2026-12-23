@@ -9,23 +9,32 @@
  * transcript and can be typed by hand.
  */
 import { z } from "zod";
-import type { RuntimeModelOption, RuntimeProviderOption } from "@/api/agentRuntime";
 import { SkillWorktree, type VirtualSkillPayload } from "@/api/generated";
 import { translateUi } from "@/lib/i18n/ui";
 import { parseJsonSetting, VIRTUAL_SKILL_CONFIG_SETTING_PREFIX } from "@/lib/json-setting";
-import { resolveProviderModelAlias } from "@/lib/provider-model-aliases";
-import { getVisibleModes, type ProviderMode } from "@/lib/provider-modes";
 import {
-  isThinkingEffortSupported,
-  parseThinkingEffort,
-  supportedThinkingEffortLevels,
-  type ThinkingEffortLevel,
-} from "@/shared/thinking-effort";
+  FLAG_TOKEN,
+  isValidFlagToken,
+  resolveVirtualSkillCatalogTarget,
+  THINKING_FLAG_TOKEN,
+  visibleVirtualSkillModes,
+  type VirtualSkillAgentCatalogContext,
+  type VirtualSkillTarget,
+} from "@/lib/virtual-skill-catalog";
+import { besideTypedMembers, splitSkillPrompt, typedSkillFlags } from "@/lib/virtual-skill-flags";
+import {
+  memberFlags,
+  reconcileMembers,
+  sanitizeMembers,
+  VIRTUAL_SKILL_MEMBERS_SCHEMA,
+  type VirtualSkillMember,
+} from "@/lib/virtual-skill-members";
+import { isThinkingEffortSupported, type ThinkingEffortLevel } from "@/shared/thinking-effort";
 import { parsePermissionMode, type PermissionMode } from "@/types/permission-mode";
 
 export interface VirtualSkillConfig {
   /** Provider and model are pinned together, from the one picker selection. */
-  target?: { providerId: string; modelId: string };
+  target?: VirtualSkillTarget;
   thinking?: ThinkingEffortLevel;
   permissionMode?: PermissionMode;
   /** `undefined` keeps the skill's default placement (its first worktree). */
@@ -36,6 +45,10 @@ export interface VirtualSkillConfig {
    * is sent (until then the session is configured as on this machine).
    */
   machine?: string;
+  /** For a skill that takes several models: who takes part, in order. */
+  members?: VirtualSkillMember[];
+  /** How many turns each of them runs; `undefined`: the skill's default. */
+  rounds?: number;
 }
 
 /** `VirtualSkillConfig.machine` value letting the placement service choose. */
@@ -48,13 +61,6 @@ function elsewhere(config: VirtualSkillConfig): boolean {
 
 export type VirtualSkillConfigUpdate = (current: VirtualSkillConfig) => VirtualSkillConfig;
 
-export interface VirtualSkillAgentCatalogContext {
-  /** Available runtime providers from `availableCatalogProviders(...)`. */
-  providers: readonly RuntimeProviderOption[];
-  /** Enabled opt-in permission modes for a provider (e.g. `bypassPermissions`). */
-  enabledOptInModesFor: (providerId: string) => PermissionMode[];
-}
-
 export const EMPTY_VIRTUAL_SKILL_CONFIG: VirtualSkillConfig = {};
 
 /** Workspace setting key holding the saved wizard preferences for `command` (`cadencr:<name>`). */
@@ -62,18 +68,6 @@ export function virtualSkillConfigSettingKey(command: string): string {
   const name = command.startsWith("cadencr:") ? command.slice("cadencr:".length) : command;
   return `${VIRTUAL_SKILL_CONFIG_SETTING_PREFIX}${name}`;
 }
-
-/**
- * Mirrors `orchestration_skills::config::is_valid_flag_value` so persisted and
- * emitted flag values always parse cleanly and never break subsequent flags.
- */
-const FLAG_TOKEN_PATTERN = /^[A-Za-z0-9._:/@[\]-]+$/;
-
-export function isValidFlagToken(value: string): boolean {
-  return FLAG_TOKEN_PATTERN.test(value);
-}
-
-const FLAG_TOKEN = z.string().refine(isValidFlagToken);
 
 const SKILL_WORKTREE_SCHEMA = z.enum(SkillWorktree);
 
@@ -86,13 +80,13 @@ const VIRTUAL_SKILL_CONFIG_SCHEMA = z
       })
       .strict()
       .optional(),
-    thinking: FLAG_TOKEN.transform((value) => parseThinkingEffort(value))
-      .refine((value): value is ThinkingEffortLevel => value !== undefined)
-      .optional(),
+    thinking: THINKING_FLAG_TOKEN.optional(),
     permissionMode: FLAG_TOKEN.transform((value) => parsePermissionMode(value))
       .refine((value): value is PermissionMode => value !== null)
       .optional(),
     worktree: SKILL_WORKTREE_SCHEMA.optional(),
+    members: VIRTUAL_SKILL_MEMBERS_SCHEMA.optional(),
+    rounds: z.number().int().positive().optional(),
   })
   .strict();
 
@@ -121,7 +115,9 @@ export function isEmptyVirtualSkillConfig(config: VirtualSkillConfig): boolean {
     !config.thinking &&
     !config.permissionMode &&
     !config.worktree &&
-    !config.machine
+    !config.machine &&
+    !config.members?.length &&
+    !config.rounds
   );
 }
 
@@ -155,35 +151,10 @@ function sanitizeVirtualSkillConfig(
     }
   }
   if (config.worktree) next.worktree = config.worktree;
+  const members = sanitizeMembers(config.members);
+  if (members.length > 0) next.members = members;
+  if (config.rounds) next.rounds = config.rounds;
   return next;
-}
-
-/** Resolve a pinned `(providerId, modelId)` against the live runtime catalog. */
-export function resolveVirtualSkillCatalogTarget(
-  providers: readonly RuntimeProviderOption[],
-  target: NonNullable<VirtualSkillConfig["target"]>,
-): {
-  provider: RuntimeProviderOption | undefined;
-  model: RuntimeModelOption | undefined;
-  thinkingLevels: ThinkingEffortLevel[];
-} {
-  const provider = providers.find((entry) => entry.id === target.providerId);
-  const models = provider?.models ?? [];
-  const resolvedModelId = resolveProviderModelAlias(target.providerId, target.modelId, models);
-  const model = models.find((entry) => entry.id === resolvedModelId);
-  const thinkingLevels = supportedThinkingEffortLevels(model).filter(isValidFlagToken);
-  return { provider, model, thinkingLevels };
-}
-
-/** Visible permission modes for a skill's spawned session, restricted to valid flag tokens. */
-export function visibleVirtualSkillModes(
-  provider: RuntimeProviderOption | undefined,
-  providerId: string,
-  enabledOptInModes: PermissionMode[],
-): ProviderMode[] {
-  return getVisibleModes(providerId, enabledOptInModes, provider?.modes).filter((mode) =>
-    isValidFlagToken(mode.id),
-  );
 }
 
 /**
@@ -196,6 +167,9 @@ export function normalizeVirtualSkillConfig(
 ): VirtualSkillConfig {
   const next = sanitizeVirtualSkillConfig(config, skill.parameters.agent);
   if (config.machine && offersVirtualSkillMachine(skill)) next.machine = config.machine;
+  const needs = skill.parameters.members;
+  if (!needs) delete next.members;
+  if (!needs || next.rounds === needs.rounds) delete next.rounds;
   const worktrees = virtualSkillWorktrees(skill, next);
   const resolved =
     worktrees.length > 1 ? resolveSkillWorktree(worktrees, next.worktree) : undefined;
@@ -208,7 +182,7 @@ export function normalizeVirtualSkillConfig(
  * Validate a skill's configuration against the live runtime catalog and active
  * permission opt-ins. Disappeared providers/models drop agent options while
  * preserving a valid worktree; unsupported thinking levels or disabled modes
- * drop only those fields.
+ * drop only those fields. A skill that takes members always gets enough of them.
  */
 export function reconcileVirtualSkillConfig(
   skill: VirtualSkillPayload,
@@ -216,8 +190,14 @@ export function reconcileVirtualSkillConfig(
   catalog?: VirtualSkillAgentCatalogContext,
 ): VirtualSkillConfig {
   const normalized = normalizeVirtualSkillConfig(skill, config);
+  if (!catalog) return normalized;
+  const needs = skill.parameters.members;
+  if (needs) {
+    const members = reconcileMembers(normalized.members, needs, catalog.providers);
+    return { ...normalized, members };
+  }
   const { target, worktree, machine } = normalized;
-  if (!target || !catalog) return normalized;
+  if (!target) return normalized;
 
   const where: VirtualSkillConfig = { ...(machine && { machine }), ...(worktree && { worktree }) };
   const withoutAgent = isEmptyVirtualSkillConfig(where) ? EMPTY_VIRTUAL_SKILL_CONFIG : where;
@@ -256,46 +236,11 @@ export function serializeVirtualSkillConfig(config: VirtualSkillConfig): string 
   return JSON.stringify(sanitizeVirtualSkillConfig(config));
 }
 
-/** Matches all three invocation forms accepted by orchestration_skills::invocation. */
-const SKILL_COMMAND = /^(\s*[/$]?)(cadencr:[a-z-]+)(?=\s|$)/;
-
-/** The `cadencr:<name>` command a prompt starts with, or null. */
-export function virtualSkillCommandOf(text: string): string | null {
-  return SKILL_COMMAND.exec(text)?.[2] ?? null;
-}
-
-function isAgentFlag(skill: VirtualSkillPayload, name: string): boolean {
-  return skill.parameters.agent && ["provider", "model", "thinking", "mode"].includes(name);
-}
-
-/** Like SkillConfig::parse, stop at the first argument and keep the last valid choice. */
-export function explicitSkillWorktree(
-  text: string,
-  skill: VirtualSkillPayload,
-): SkillWorktree | undefined {
-  const match = SKILL_COMMAND.exec(text);
-  if (!match || match[2] !== skill.command) return undefined;
-  const { worktrees, machine_worktrees: machineWorktrees } = skill.parameters;
-  let choice: SkillWorktree | undefined;
-  for (const token of text.slice(match[0].length).trimStart().matchAll(/\S+/g)) {
-    const flag = /^--(\w+)=(.+)$/.exec(token[0]);
-    if (!flag || !isValidFlagToken(flag[2])) break;
-    const [, name, value] = flag;
-    if (name === "worktree") {
-      const mode = [...worktrees, ...machineWorktrees].find((item) => item === value);
-      if (!mode) break;
-      choice = mode;
-    } else if (name === "machine" ? !offersVirtualSkillMachine(skill) : !isAgentFlag(skill, name)) {
-      break;
-    }
-  }
-  return choice;
-}
-
 /** A skill gets a wizard only when it has something to configure. */
 export function hasVirtualSkillParameters(skill: VirtualSkillPayload): boolean {
   return (
     skill.parameters.agent ||
+    skill.parameters.members != null ||
     skill.parameters.worktrees.length > 1 ||
     offersVirtualSkillMachine(skill)
   );
@@ -357,7 +302,8 @@ export function virtualSkillFlags(
   options: VirtualSkillFlagOptions = {},
 ): string[] {
   const normalized = normalizeVirtualSkillConfig(skill, config);
-  const flags: string[] = [];
+  const flags = memberFlags(normalized.members ?? []);
+  if (normalized.rounds) flags.push(`--rounds=${normalized.rounds}`);
   if (normalized.target) {
     flags.push(
       `--provider=${normalized.target.providerId}`,
@@ -382,7 +328,7 @@ export function virtualSkillFlags(
  * The prompt with the pinned configuration written as flags after the skill
  * command. Unchanged when the prompt doesn't invoke `skill` or nothing is
  * pinned. Flags the user typed by hand follow these, and the backend keeps the
- * last occurrence, so a hand-typed flag wins.
+ * last occurrence, so a hand-typed flag wins; hand-typed members replace these.
  */
 export function applyVirtualSkillConfig(
   text: string,
@@ -390,11 +336,11 @@ export function applyVirtualSkillConfig(
   config: VirtualSkillConfig,
   options: VirtualSkillFlagOptions = {},
 ): string {
-  const match = SKILL_COMMAND.exec(text);
-  if (!match || match[2] !== skill.command) return text;
-  const flags = virtualSkillFlags(skill, config, options);
+  const prompt = splitSkillPrompt(text, skill);
+  if (!prompt) return text;
+  const { head, rest } = prompt;
+  const pinned = besideTypedMembers(config, typedSkillFlags(text, skill));
+  const flags = virtualSkillFlags(skill, pinned, options);
   if (flags.length === 0) return text;
-  const head = match[0];
-  const rest = text.slice(head.length).trimStart();
   return [head, ...flags, ...(rest ? [rest] : [])].join(" ");
 }

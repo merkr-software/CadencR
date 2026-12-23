@@ -8,15 +8,16 @@ use axum::http::StatusCode;
 
 use super::scope::SessionScope;
 use super::spawn_resolve::{
-    codex_mode_escalates, codex_permission_mode_for_spawn, SpawnRuntimeSelection,
+    codex_mode_escalates, codex_permission_mode_for_spawn, SpawnRuntimeSelection, TargetProject,
 };
 use super::spawn_session::SpawnSessionRequest;
 use super::trimmed_optional;
 use crate::app_state::AppState;
 use crate::domain::agents::adapter::{
-    parse_access_mode_wire, RuntimeAccessMode, RuntimePermissionMode,
+    access_mode_wire, parse_access_mode_wire, ReadOnlyGuarantee, RuntimeAccessMode,
+    RuntimePermissionMode,
 };
-use crate::domain::agents::permission_modes::parse_permission_mode_wire;
+use crate::domain::agents::permission_modes::{parse_permission_mode_wire, permission_mode_wire};
 use crate::domain::agents::providers::bypass_permission_opt_in;
 use crate::error::AppError;
 
@@ -27,6 +28,8 @@ pub(super) const INHERIT: &str = "inherit";
 pub(super) struct SpawnPermissions {
     pub(super) permission_mode: Option<String>,
     pub(super) codex_permission_mode: Option<String>,
+    /// Set for a `read_only` spawn: what holds the session to reading.
+    pub(super) read_only: Option<ReadOnlyGuarantee>,
 }
 
 #[derive(Debug, Default)]
@@ -92,6 +95,7 @@ impl CallerSessionModes {
         SpawnPermissions {
             permission_mode: self.permission_mode,
             codex_permission_mode: self.codex_permission_mode,
+            read_only: None,
         }
     }
 }
@@ -99,9 +103,13 @@ impl CallerSessionModes {
 pub(super) async fn resolve_spawn_permissions(
     state: &AppState,
     source: &SessionScope,
+    target_project: &TargetProject,
     runtime: &SpawnRuntimeSelection,
     body: &SpawnSessionRequest,
 ) -> Result<SpawnPermissions, AppError> {
+    if body.read_only == Some(true) {
+        return read_only_permissions(target_project, runtime, body).await;
+    }
     let requested = trimmed_optional(body.permission_mode.as_deref());
     let caller = caller_session_modes(state, source.session_id).await?;
     let caller_unrestricted = caller.has_unrestricted_access(state, source).await?;
@@ -120,6 +128,7 @@ pub(super) async fn resolve_spawn_permissions(
         return Ok(SpawnPermissions {
             permission_mode: requested,
             codex_permission_mode: codex.mode,
+            read_only: None,
         });
     }
 
@@ -142,6 +151,42 @@ pub(super) async fn resolve_spawn_permissions(
     Ok(SpawnPermissions {
         permission_mode: inherited.permission_mode,
         codex_permission_mode,
+        read_only: None,
+    })
+}
+
+/// The provider's own read-only mode, as its workspace offers it. The access
+/// mode is pinned to the default: a full access configured for every session
+/// would otherwise lift the sandbox of this one.
+async fn read_only_permissions(
+    target_project: &TargetProject,
+    runtime: &SpawnRuntimeSelection,
+    body: &SpawnSessionRequest,
+) -> Result<SpawnPermissions, AppError> {
+    let modes = [&body.permission_mode, &body.codex_permission_mode];
+    if modes
+        .iter()
+        .any(|mode| trimmed_optional(mode.as_deref()).is_some())
+    {
+        return Err(AppError::BadRequest(
+            "read_only picks the permission mode itself: leave out permission_mode and \
+             codex_permission_mode"
+                .to_string(),
+        ));
+    }
+    let capabilities = runtime
+        .adapter
+        .workspace_capabilities(std::path::Path::new(&target_project.path))
+        .await
+        .map_err(|error| AppError::BadRequest(error.to_string()))?;
+    Ok(SpawnPermissions {
+        permission_mode: capabilities
+            .read_only_mode()
+            .map(|mode| permission_mode_wire(&mode)),
+        codex_permission_mode: capabilities
+            .supports_access_mode(&RuntimeAccessMode::Default)
+            .then(|| access_mode_wire(&RuntimeAccessMode::Default).to_string()),
+        read_only: Some(capabilities.read_only_guarantee()),
     })
 }
 
@@ -299,6 +344,58 @@ mod tests {
             .unwrap()
             .inherited_for_provider("claude_code");
         assert_eq!(missing, SpawnPermissions::default());
+    }
+
+    async fn read_only_spawn(
+        provider: &str,
+        body: serde_json::Value,
+    ) -> Result<SpawnPermissions, AppError> {
+        let project = TargetProject {
+            id: 1,
+            name: "p".to_string(),
+            path: std::env::temp_dir().display().to_string(),
+        };
+        let runtime = SpawnRuntimeSelection {
+            model: None,
+            thinking_level: None,
+            effective_provider: provider.to_string(),
+            adapter: crate::domain::agents::runtime_adapter(provider).unwrap(),
+            profile: None,
+        };
+        read_only_permissions(&project, &runtime, &serde_json::from_value(body).unwrap()).await
+    }
+
+    #[tokio::test]
+    async fn a_read_only_spawn_takes_the_strictest_mode_its_provider_has() {
+        let body = serde_json::json!({ "source_feature_id": 2, "source_session_id": 3, "read_only": true });
+        assert_eq!(
+            read_only_spawn("codex_cli", body.clone()).await.unwrap(),
+            SpawnPermissions {
+                permission_mode: Some("ask".to_string()),
+                codex_permission_mode: Some("default".to_string()),
+                read_only: Some(ReadOnlyGuarantee::Sandbox),
+            }
+        );
+        assert_eq!(
+            read_only_spawn("claude_code", body).await.unwrap(),
+            SpawnPermissions {
+                permission_mode: Some("plan".to_string()),
+                codex_permission_mode: None,
+                read_only: Some(ReadOnlyGuarantee::Mode),
+            }
+        );
+    }
+
+    #[tokio::test]
+    async fn a_read_only_spawn_refuses_a_mode_of_its_own() {
+        for field in ["permission_mode", "codex_permission_mode"] {
+            let mut body = serde_json::json!({ "source_feature_id": 2, "source_session_id": 3, "read_only": true });
+            body[field] = "default".into();
+            assert!(matches!(
+                read_only_spawn("codex_cli", body).await,
+                Err(AppError::BadRequest(_))
+            ));
+        }
     }
 
     #[test]

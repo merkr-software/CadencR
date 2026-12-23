@@ -313,6 +313,7 @@ async fn permissions(
         )
         .await?
         .mode,
+        read_only: None,
     })
 }
 

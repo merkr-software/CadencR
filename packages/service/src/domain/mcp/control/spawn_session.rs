@@ -12,6 +12,7 @@ use super::spawn_resolve::{
     TargetProject,
 };
 use crate::app_state::AppState;
+use crate::domain::agents::adapter::ReadOnlyGuarantee;
 use crate::domain::feature_events::FeatureEventAction;
 use crate::domain::features::models::FeatureStatus;
 use crate::domain::features::service::{create_feature_with_worktree, update_status};
@@ -32,6 +33,9 @@ pub(super) struct SpawnSessionRequest {
     pub(super) profile: Option<String>,
     pub(super) permission_mode: Option<String>,
     pub(super) codex_permission_mode: Option<String>,
+    /// Start in the provider's read-only mode, whatever it is called there.
+    #[serde(default)]
+    pub(super) read_only: Option<bool>,
     pub(super) source_note: Option<String>,
     pub(super) follow: Option<SpawnFollowOptions>,
     pub(super) link_to_current_session: Option<bool>,
@@ -70,6 +74,9 @@ pub(super) struct SpawnSessionResponse {
     #[serde(rename = "dispatchError", skip_serializing_if = "Option::is_none")]
     pub(super) dispatch_error: Option<String>,
     follow: SpawnFollowResponse,
+    /// For a `read_only` session, what holds it to reading.
+    #[serde(rename = "readOnly", skip_serializing_if = "Option::is_none")]
+    read_only: Option<ReadOnlyGuarantee>,
 }
 
 /// Runs the fallible spawn pipeline once a target project is resolved, recording the
@@ -93,7 +100,8 @@ pub(super) async fn spawn_into_target(
     }
     let runtime =
         resolve_spawn_runtime(state, Some(source), target_project, body.runtime_request()).await?;
-    let permissions = resolve_spawn_permissions(state, source, &runtime, body).await?;
+    let permissions =
+        resolve_spawn_permissions(state, source, target_project, &runtime, body).await?;
     if launches {
         enforce_bypass_permission_opt_in(state, target_project.id, &runtime, &permissions).await?;
     }
@@ -170,6 +178,7 @@ pub(super) async fn spawn_into_target(
         placement,
         dispatch_error: dispatch_error.clone(),
         follow: SpawnFollowResponse::from_request(body),
+        read_only: permissions.read_only,
     };
     record_tool_audit(
         &state.write_pool,
@@ -266,7 +275,7 @@ fn validate_follow_result(body: &SpawnSessionRequest) -> Result<(), AppError> {
             "follow.completion=true (or await_result=true) requires initial_message".to_string(),
         ));
     }
-    Ok(())
+    body.reject_stop_with_merge()
 }
 
 async fn dispatch_initial_message(

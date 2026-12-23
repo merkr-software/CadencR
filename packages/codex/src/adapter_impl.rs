@@ -157,11 +157,14 @@ impl AgentRuntimeAdapter for CodexAdapter {
                     RuntimePermissionMode::Default
                         | RuntimePermissionMode::AcceptEdits
                         | RuntimePermissionMode::Plan
+                        // Read-only sandbox, no approval to wait for.
+                        | RuntimePermissionMode::Ask
                         | RuntimePermissionMode::BypassPermissions
                 )
             }),
             receipts: PromptReceipts::OnDelivery,
             default_mode: Cow::Borrowed("default"),
+            sandboxed_ask: true,
             // Adopt live, then relaunch with the matching sandbox.
             access: Some(AccessModes {
                 supported: Cow::Borrowed(&[

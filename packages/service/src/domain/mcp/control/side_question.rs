@@ -122,6 +122,7 @@ fn side_request(
             .access_mode
             .clone()
             .or_else(|| source.codex_permission_mode.clone()),
+        read_only: None,
         source_note: Some("cadencr:side-question".to_string()),
         follow: Some(SpawnFollowOptions::detached()),
         link_to_current_session: None,

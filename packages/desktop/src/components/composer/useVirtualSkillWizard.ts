@@ -1,5 +1,5 @@
-import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { useCallback, useContext, useEffect, useMemo, useRef } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { useAgentCatalog } from "@/api/agentRuntime";
 import type { VirtualSkillPayload } from "@/api/generated";
@@ -9,25 +9,22 @@ import { WorkspaceGitContext } from "@/hooks/useProjectGit";
 import { useSetting } from "@/hooks/useSetting";
 import { apiErrorMessage } from "@/lib/api-errors";
 import { translateUi } from "@/lib/i18n/ui";
-import { executingMachine, sharedLaunchPlan } from "@/lib/mesh/launch-plan";
+import type { VirtualSkillAgentCatalogContext } from "@/lib/virtual-skill-catalog";
 import {
   applyVirtualSkillConfig,
-  AUTO_MACHINE,
   EMPTY_VIRTUAL_SKILL_CONFIG,
-  offersVirtualSkillMachine,
   parseVirtualSkillConfig,
   reconcileVirtualSkillConfig,
   serializeVirtualSkillConfig,
-  virtualSkillCommandOf,
   virtualSkillConfigSettingKey,
-  type VirtualSkillAgentCatalogContext,
   type VirtualSkillConfig,
   type VirtualSkillConfigUpdate,
 } from "@/lib/virtual-skill-config";
+import { typedSkillFlags, type TypedSkillFlags } from "@/lib/virtual-skill-flags";
 import { availableCatalogProviders } from "@/shared/models";
-import { useMachineRegistryStore } from "@/stores/machine-registry-store";
 import { remoteSessionNode } from "@/stores/ws-session-targets";
-import { resolveSkillMachine, type SkillPlacementContext } from "./resolve-skill-machine";
+import { decorateForSend } from "./decorate-skill-prompt";
+import type { SkillPlacementContext } from "./resolve-skill-machine";
 import { useSkillPlacement, type SkillNotice } from "./SkillPlacement";
 import { useSkillAway, withSkillAway, type SkillAway } from "./useSkillAway";
 
@@ -39,6 +36,10 @@ export type VirtualSkillWizardState =
       skill: VirtualSkillPayload;
       config: VirtualSkillConfig;
       setConfig: (config: VirtualSkillConfigUpdate) => void;
+      /** Members and rounds typed by hand in the prompt: they run instead of the pinned ones. */
+      typed: TypedSkillFlags;
+      /** The machine the members run on, when the conversation lives on another one. */
+      membersMachine: string | undefined;
       isSaving: boolean;
       /** What Auto needs; Auto is offered only with a project. */
       placement: SkillPlacementContext;
@@ -88,8 +89,8 @@ function useSkillPreferenceErrorToast(
   }, [command, loadError, settingKey]);
 }
 
-function useSkillAgentValidation(enabled: boolean) {
-  const agentCatalog = useAgentCatalog({ enabled, subscribed: enabled });
+function useSkillAgentValidation(enabled: boolean, machine: string | undefined) {
+  const agentCatalog = useAgentCatalog({ machine, enabled, subscribed: enabled });
   const optInModes = useEnabledOptInModesState({ enabled });
   const rawProviders = enabled ? agentCatalog.data?.providers : undefined;
   const providers = useMemo(
@@ -110,7 +111,11 @@ function useSkillAgentValidation(enabled: boolean) {
   return { context, isLoading };
 }
 
-function useSkillOptions(configurable: VirtualSkillPayload | undefined, projectOnly: boolean) {
+function useSkillOptions(
+  configurable: VirtualSkillPayload | undefined,
+  projectOnly: boolean,
+  membersMachine: string | undefined,
+) {
   const settingKey = configurable ? virtualSkillConfigSettingKey(configurable.command) : null;
   const setting = useSetting(settingKey ?? "", {
     enabled: settingKey != null,
@@ -118,7 +123,11 @@ function useSkillOptions(configurable: VirtualSkillPayload | undefined, projectO
   });
   const rawSetting = setting.error ? null : setting.value;
   const parsed = useMemo(() => parseVirtualSkillConfig(rawSetting), [rawSetting]);
-  const agentValidation = useSkillAgentValidation(configurable?.parameters.agent === true);
+  const takesMembers = configurable?.parameters.members != null;
+  const agentValidation = useSkillAgentValidation(
+    takesMembers || configurable?.parameters.agent === true,
+    takesMembers ? membersMachine : undefined,
+  );
   const config = useMemo((): VirtualSkillConfig => {
     if (!configurable) return EMPTY_VIRTUAL_SKILL_CONFIG;
     const saved = reconcileVirtualSkillConfig(configurable, parsed.config, agentValidation.context);
@@ -130,11 +139,13 @@ function useSkillOptions(configurable: VirtualSkillPayload | undefined, projectO
 
   useSkillPreferenceErrorToast(settingKey, configurable?.command, setting.error, parsed.error);
 
-  const hasSavedTarget = configurable?.parameters.agent === true && parsed.config.target != null;
+  // Members are always written out, so they wait for the agents they can be.
+  const needsCatalog =
+    takesMembers || (configurable?.parameters.agent === true && parsed.config.target != null);
   const isLoadingConfig =
-    configurable != null && (setting.isLoading || (hasSavedTarget && agentValidation.isLoading));
+    configurable != null && (setting.isLoading || (needsCatalog && agentValidation.isLoading));
 
-  return { settingKey, setting, config, agentValidation, isLoadingConfig };
+  return { settingKey, setting, config, agentValidation, isLoadingConfig, membersMachine };
 }
 
 type SkillOptions = ReturnType<typeof useSkillOptions>;
@@ -145,11 +156,12 @@ type SkillOptions = ReturnType<typeof useSkillOptions>;
  */
 function useSkillConfigUpdate(
   configurable: VirtualSkillPayload | undefined,
-  { settingKey, setting, config, agentValidation }: SkillOptions,
+  { settingKey, setting, config, agentValidation, membersMachine }: SkillOptions,
   { away, setAway }: ReturnType<typeof useSkillAway>,
 ): (update: VirtualSkillConfigUpdate) => void {
-  const latest = useRef({ saved: config, away, validation: agentValidation.context });
-  latest.current = { saved: config, away, validation: agentValidation.context };
+  const now = { saved: config, away, validation: agentValidation.context, membersMachine };
+  const latest = useRef(now);
+  latest.current = now;
   const { setValue } = setting;
   return useCallback(
     (update: VirtualSkillConfigUpdate): void => {
@@ -169,22 +181,25 @@ function useSkillConfigUpdate(
       void setValue(
         (confirmed) => {
           const parsedConfirmed = parseVirtualSkillConfig(confirmed);
-          const { validation } = latest.current;
+          const { validation, membersMachine } = latest.current;
           const current = reconcileVirtualSkillConfig(
             configurable,
             parsedConfirmed.config,
             validation,
           );
           const updated = update(withSkillAway(current, before));
+          const next = reconcileVirtualSkillConfig(
+            configurable,
+            // A placement elsewhere is this composer's: the saved one is for this machine.
+            before || after
+              ? { ...updated, machine: undefined, worktree: current.worktree }
+              : updated,
+            validation,
+          );
+          // Another machine's agents only replace the saved members once picked.
+          const keepsMembers = membersMachine && updated.members === current.members;
           const serialized = serializeVirtualSkillConfig(
-            reconcileVirtualSkillConfig(
-              configurable,
-              // A placement elsewhere is this composer's: the saved one is for this machine.
-              before || after
-                ? { ...updated, machine: undefined, worktree: current.worktree }
-                : updated,
-              validation,
-            ),
+            keepsMembers ? { ...next, members: parsedConfirmed.config.members } : next,
           );
           const unchanged = serialized === serializeVirtualSkillConfig(current);
           // Moving the session saves nothing by itself.
@@ -204,38 +219,12 @@ function useSkillConfigUpdate(
 
 const EMPTY_SERIALIZED = serializeVirtualSkillConfig(EMPTY_VIRTUAL_SKILL_CONFIG);
 
-interface DecorateInput {
-  skill: VirtualSkillPayload;
-  config: VirtualSkillConfig;
-  placement: SkillPlacementContext & { wsSessionId?: string };
-}
-
-/** The flags written for the machine that will read the prompt. */
-function decorateForSend(
-  queryClient: QueryClient,
-  outgoing: string,
-  { skill, config, placement }: DecorateInput,
-): string | Promise<string> {
-  if (virtualSkillCommandOf(outgoing) !== skill.command) return outgoing;
-  // The conversation itself may start on another machine (its plan, shared
-  // with the send) or live there (a remote conversation): that machine
-  // reads the flags.
-  const sessionId = offersVirtualSkillMachine(skill) ? placement.wsSessionId : undefined;
-  const plan = sessionId ? sharedLaunchPlan(sessionId) : null;
-  const host = sessionId ? remoteSessionNode(sessionId) : null;
-  if (!plan && host === null && config.machine !== AUTO_MACHINE) {
-    return applyVirtualSkillConfig(outgoing, skill, config);
-  }
-  return (async () => {
-    const executing = (plan ? executingMachine(await plan) : null) ?? host;
-    const { selfId } = useMachineRegistryStore.getState();
-    const resolved = await resolveSkillMachine(queryClient, skill, config, {
-      ...placement,
-      executing,
-      selfId,
-    });
-    return applyVirtualSkillConfig(outgoing, skill, resolved);
-  })();
+/** Same value while the typed flags are the same: the rest of the prompt changes at each key. */
+function useTypedFlags(text: string, skill: VirtualSkillPayload | undefined): TypedSkillFlags {
+  const latest = useRef<TypedSkillFlags>({ members: [] });
+  const next = skill ? typedSkillFlags(text, skill) : { members: [] };
+  if (JSON.stringify(next) !== JSON.stringify(latest.current)) latest.current = next;
+  return latest.current;
 }
 
 /**
@@ -255,7 +244,10 @@ export function useVirtualSkillWizard(
     text,
     useContext(WorkspaceGitContext),
   );
-  const options = useSkillOptions(configurable, projectOnly);
+  // A remote conversation spawns its members there, on that machine's agents.
+  const membersMachine =
+    (placement.wsSessionId && remoteSessionNode(placement.wsSessionId)) || undefined;
+  const options = useSkillOptions(configurable, projectOnly, membersMachine);
   const { settingKey, setting, isLoadingConfig } = options;
   // A folder without Git has no branch another machine could fetch.
   const skillAway = useSkillAway(projectOnly ? undefined : configurable);
@@ -264,6 +256,7 @@ export function useVirtualSkillWizard(
     [options.config, skillAway.away],
   );
   const setConfig = useSkillConfigUpdate(configurable, options, skillAway);
+  const typed = useTypedFlags(text, configurable);
   const { projectId, providerId } = placement;
   const placementContext = useMemo(() => ({ projectId, providerId }), [projectId, providerId]);
 
@@ -277,6 +270,8 @@ export function useVirtualSkillWizard(
       skill: configurable,
       config,
       setConfig,
+      typed,
+      membersMachine,
       isSaving: setting.isSaving,
       placement: placementContext,
     };
@@ -285,9 +280,11 @@ export function useVirtualSkillWizard(
     config,
     configurable,
     isLoadingConfig,
+    membersMachine,
     placementContext,
     setConfig,
     setting.isSaving,
+    typed,
   ]);
 
   const waiting = state.status !== "none" && state.status !== "ready";

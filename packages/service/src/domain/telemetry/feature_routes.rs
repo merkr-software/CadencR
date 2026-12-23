@@ -233,6 +233,8 @@ fn skill_feature(name: &str) -> Option<F> {
         "status" => F::SkillStatus,
         "parallelize" => F::SkillParallelize,
         "orchestrate" => F::SkillOrchestrate,
+        "council" => F::SkillCouncil,
+        "race" => F::SkillRace,
         "handoff" => F::SkillHandoff,
         "visualize" => F::SkillVisualize,
         "ui" => F::SkillUi,

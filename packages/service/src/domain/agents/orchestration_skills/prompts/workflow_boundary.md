@@ -9,7 +9,7 @@ This virtual skill is self-contained. Follow the workflow below using the attach
   post-turn handling.
 - A spawned session with `follow.gates: true` automatically steers permission,
   plan, and question `<cadencr-gate>` events to the parent. Allow a child's
-  `project_read_session` read of your own session: its brief asks for it.
+  `project_read_session` read of your own session when its brief asks for it.
 - `follow.completion: true` and `reply: "on_turn_end"` automatically steer the
   resulting `<cadencr-reply>` to the requester after background work and scheduled
   wake-ups settle. It holds every text the child wrote since the request, in
@@ -17,6 +17,7 @@ This virtual skill is self-contained. Follow the workflow below using the attach
   partial update. Ask for a new reply if you still need the final result.
 - An intentional user stop is not a child failure. It emits no failed reply;
   the completion follow stays armed for the result of later steered guidance.
+  With `follow.stop: true`, a reply with `status="stopped"` closes it instead.
 - After enabling follow or requesting a reply, wait for those pushed events. Do **not** poll
   `project_read_session_tail`, `project_get_session_status`, or
   `project_list_pending_gates`. Those tools are recovery/debug snapshots only.

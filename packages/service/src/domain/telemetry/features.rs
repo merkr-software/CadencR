@@ -69,6 +69,8 @@ tracked_features! {
     SkillStatus => "skill_status",
     SkillParallelize => "skill_parallelize",
     SkillOrchestrate => "skill_orchestrate",
+    SkillCouncil => "skill_council",
+    SkillRace => "skill_race",
     SkillHandoff => "skill_handoff",
     SkillVisualize => "skill_visualize",
     SkillUi => "skill_ui",
