@@ -83,7 +83,7 @@ export const SIDEBAR_OPTIONS = {
   typeToFilter: boolOption("sidebar_type_to_filter", false),
   pendingRequest: boolOption("sidebar_row_pending_request", true),
   preview: enumOption("sidebar_row_preview", ["none", "last_message"], "none"),
-  todos: boolOption("sidebar_row_todos", false),
+  todos: boolOption("sidebar_row_todos", true),
   uniformRows: boolOption("sidebar_uniform_rows", true),
   compactRows: boolOption("sidebar_compact_rows", false),
   projectBadges: enumOption("sidebar_project_badges", ["count", "dot", "none"], "count"),

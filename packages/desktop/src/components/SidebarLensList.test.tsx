@@ -8,6 +8,7 @@ import { useSidebarConfigStore } from "@/stores/sidebar-config-store";
 import { useSidebarLensStore } from "@/stores/sidebar-lens-store";
 import { SidebarLensList } from "./SidebarLensList";
 
+vi.mock("@/hooks/useFeatureRowSummary", () => ({ useFeatureRowSummary: () => undefined }));
 vi.mock("@/hooks/useFeaturePrefetch", () => ({ useFeaturePrefetch: () => vi.fn() }));
 vi.mock("@/hooks/useCrossProjectNavigate", () => ({ useCrossProjectNavigate: () => vi.fn() }));
 vi.mock("@/components/ProjectBadge", () => ({ ProjectBadge: () => null }));

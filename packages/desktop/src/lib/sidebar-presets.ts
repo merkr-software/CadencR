@@ -47,7 +47,7 @@ const PRESET_DEFINITIONS: readonly SidebarPresetDefinition[] = [
     get description() {
       return translateUi(
         "sidebar.preset.classic.description",
-        "Status shapes, relative times, and each worktree's diff, PR and ports in its row.",
+        "Status shapes, relative times, todo progress, and each worktree's diff, PR and ports in its row.",
       );
     },
     overrides: {},
@@ -71,6 +71,7 @@ const PRESET_DEFINITIONS: readonly SidebarPresetDefinition[] = [
       time: "none",
       compactRows: true,
       worktreeIcon: false,
+      todos: false,
       label: "dot",
       provider: "hidden",
       projectBadges: "dot",
@@ -96,7 +97,6 @@ const PRESET_DEFINITIONS: readonly SidebarPresetDefinition[] = [
     },
     overrides: {
       preview: "last_message",
-      todos: true,
       provider: "logo_model",
       workingBlock: true,
       forMeLimit: "all",
@@ -128,7 +128,6 @@ const PRESET_DEFINITIONS: readonly SidebarPresetDefinition[] = [
       colorMode: "increased",
       worktreeIcon: false,
       preview: "last_message",
-      todos: true,
       branch: true,
       uniformRows: false,
       time: "absolute",

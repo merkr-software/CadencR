@@ -7574,7 +7574,7 @@
       },
       "preset": {
         "classic": {
-          "description": "Formes pour les statuts et dates relatives. Chaque entrée affiche les différences, la pull request et les ports de son arbre de travail.",
+          "description": "Formes pour les statuts, dates relatives et avancement des tâches. Chaque entrée affiche les différences, la pull request et les ports de son arbre de travail.",
           "label": "Classique",
           "tagline": "Réglages équilibrés"
         },

@@ -63,7 +63,7 @@ export function FeatureRowTitleLine({
   onOpenConversation: () => void;
   badgeRef?: RefObject<HTMLSpanElement | null>;
   details?: ReactNode;
-  /** With `details`: what stays on the title's line, outside the fold that wraps (the machine). */
+  /** With `details`: what stays on the title's line, outside the fold that wraps (the machine, the todo progress). */
   beside?: ReactNode;
   children?: ReactNode;
 }): ReactElement {

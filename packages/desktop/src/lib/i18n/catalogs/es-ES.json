@@ -7574,7 +7574,7 @@
       },
       "preset": {
         "classic": {
-          "description": "Formas para los estados y tiempos relativos. Cada fila muestra los cambios, la solicitud de integración y los puertos de su árbol de trabajo.",
+          "description": "Formas para los estados, tiempos relativos y progreso de las tareas. Cada fila muestra los cambios, la solicitud de integración y los puertos de su árbol de trabajo.",
           "label": "Clásico",
           "tagline": "Opciones equilibradas"
         },
