@@ -5,8 +5,12 @@ import { apiErrorMessage } from "@/lib/api-errors";
 
 const ACTIVITY_INTERVAL_MS = 60 * 60 * 1000;
 
-/** Local foreground activity only; the service deduplicates the monthly audience event. */
-export function useTelemetryActivity(enabled: boolean): string | null {
+/**
+ * Local foreground activity only; the service deduplicates the monthly audience
+ * event and the daily usage summary. `usageEnabled` starts over: a summary just
+ * agreed to is sent now, not at the next hour.
+ */
+export function useTelemetryActivity(enabled: boolean, usageEnabled: boolean): string | null {
   const { t } = useUiTranslation();
   const [error, setError] = useState<{ failure: unknown } | null>(null);
   useEffect(() => {
@@ -41,11 +45,11 @@ export function useTelemetryActivity(enabled: boolean): string | null {
       window.removeEventListener("keydown", record);
       document.removeEventListener("visibilitychange", record);
     };
-  }, [enabled]);
+  }, [enabled, usageEnabled]);
   return enabled && error
     ? apiErrorMessage(
         error.failure,
-        t("telemetry.audience.updateError", "Could not update the monthly audience counter."),
+        t("telemetry.activity.updateError", "Could not record today's activity."),
       )
     : null;
 }

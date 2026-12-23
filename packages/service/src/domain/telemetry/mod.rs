@@ -3,6 +3,9 @@
 
 mod audience;
 mod configuration;
+mod daily;
+mod feature_routes;
+mod features;
 mod git_subcommand;
 pub mod models;
 mod payload;
@@ -19,6 +22,8 @@ use models::{
 };
 use runtime::{Event, Telemetry};
 
+pub use feature_routes::{command_used, feature_usage_middleware};
+pub use features::{FeatureSource, FeatureUse, TrackedFeature};
 pub use git_subcommand::GitSubcommand;
 
 static TELEMETRY: OnceLock<Arc<Telemetry>> = OnceLock::new();
@@ -94,11 +99,29 @@ pub async fn update(
 }
 
 /// Called only after local desktop authentication; service/MCP startup is not activity.
-pub async fn activity() {
-    let _guard = MUTATION.lock().await;
-    if let Some(runtime) = TELEMETRY.get() {
+pub async fn activity(pool: &sqlx::SqlitePool) {
+    let Some(runtime) = TELEMETRY.get() else {
+        return;
+    };
+    {
+        let _guard = MUTATION.lock().await;
         runtime.activity().await;
     }
+    if !runtime.daily_activity_due() {
+        return;
+    }
+    match daily::read(pool).await {
+        Ok(summary) => runtime.capture(Event::Product(ProductEvent::AppActiveDaily(summary))),
+        Err(error) => {
+            tracing::warn!(%error, "could not summarize the daily activity");
+            runtime.fail_usage();
+        }
+    }
+}
+
+/// A person or an agent used `feature`. Sent once per UTC day and source.
+pub fn feature_used(feature: TrackedFeature, source: FeatureSource) {
+    product(ProductEvent::FeatureUsed(feature, source));
 }
 
 pub fn capture_diagnostic(report: DiagnosticReport) {

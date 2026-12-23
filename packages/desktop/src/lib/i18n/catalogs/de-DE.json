@@ -8028,7 +8028,7 @@
         "saved": "Präferenzen gespeichert.",
         "saving": "Wird gespeichert…",
         "sentryExample": "Technische Diagnostik des Sentry",
-        "usageDescription": "Senden Sie grundlegende App-Sitzungen und Feature-Ergebnisse an PostHog, um zu verstehen, welche Funktionen helfen. {{status}}"
+        "usageFeaturesDescription": "Sendet App-Sitzungen, Ergebnisse von Runden, die täglich genutzten Funktionen und einige Einstellungen an PostHog, um zu verstehen, was hilft und was niemand nutzt. {{status}}"
       },
       "telemetryDetails": {
         "createsAFreshIdWithoutChangingYour": "Erstellt eine neue ID, ohne deine Auswahl zu ändern.",
@@ -8153,15 +8153,13 @@
         "description": "Ein minimales monatliches PostHog-Ereignis dient dazu, die Zahl aktiver Installationen zu schätzen. Es verwendet jedes Mal eine neue ID, die nicht mit anderen Monaten oder ausführlichen Berichten verknüpft wird. Wenn der Zähler aktiviert und konfiguriert ist, läuft er unabhängig von deiner Auswahl hier. Diese Schaltflächen ändern ihn nicht. Du kannst ihn unter Einstellungen → Über Cadencr → Datenschutz und Telemetrie ausschalten.",
         "off": "Ausgeschaltet. Deine Einstellung bleibt erhalten",
         "title": "Monatlicher Zähler aktiver Installationen",
-        "unconfigured": "Nicht konfiguriert — nichts gesendet",
-        "updateError": "Der monatliche Zähler aktiver Installationen konnte nicht aktualisiert werden."
+        "unconfigured": "Nicht konfiguriert — nichts gesendet"
       },
       "consent": {
         "customize": "Anpassen",
         "decline": "Ausführliche Telemetrie ablehnen",
         "defaults": "Beide Optionen sind standardmäßig ausgeschaltet. Du kannst deine Auswahl jederzeit in den Einstellungen ändern.",
         "description": "Optionale Berichte helfen, Abstürze zu beheben und Cadencr zu verbessern.",
-        "detailsContent": "Die technische Diagnose übermittelt ausgewählte Fehlerkategorien und Positionen im Aufrufstapel der App an Sentry. Unbearbeitete Fehlermeldungen und Quelltext aus dem Aufrufstapel bleiben auf deinem Gerät. Die Nutzungsstatistik sendet grundlegende Daten zu App-Sitzungen und den Ergebnissen genutzter Funktionen an PostHog.",
         "detailsIdentifiers": "Beide Berichte enthalten die App-Version, die Plattform und eine zufällige Installations-ID, die Berichte derselben Installation verknüpft. Dateipfade im Arbeitsbereich, Repository-Namen, Protokolldateien und Sitzungsaufzeichnungen werden nie gesendet.",
         "detailsIp": "PostHog erhält beim Empfang eines Ereignisses die IP-Adresse der Verbindung. Die übermittelten Daten verhindern, dass die IP-Adresse gespeichert oder zur Standortbestimmung genutzt wird.",
         "detailsTitle": "Welche Daten werden übermittelt?",
@@ -8182,14 +8180,20 @@
         "title": "Cadencr verbessern",
         "unconfigured": "In diesem Build nicht konfiguriert.",
         "usageAnalytics": "Nutzungsstatistik",
-        "usageExplanation": "PostHog erhält grundlegende Daten zu App-Sitzungen und den Ergebnissen genutzter Funktionen. Das zeigt, welche Funktionen hilfreich sind.",
-        "usageSummary": "Grundlegende Nutzungsstatistiken mit PostHog teilen.",
-        "usageTitle": "Nützliche Funktionen verbessern"
+        "usageTitle": "Nützliche Funktionen verbessern",
+        "usageWidened": "Die Nutzungsstatistik zeigt jetzt auch, welche Funktionen genutzt werden, damit ungenutzte verbessert oder entfernt werden können. Deine frühere Auswahl hat das nicht abgedeckt. Daher wird nichts über Funktionen gesendet, bis du antwortest.",
+        "usageFeaturesSummary": "PostHog mitteilen, welche Funktionen du nutzt.",
+        "usageFeaturesExplanation": "PostHog erhält App-Sitzungen, Ergebnisse von Runden, die täglich genutzten Funktionen und einige Einstellungen. Das zeigt, was hilft und was niemand nutzt.",
+        "detailsDiagnostics": "Die technische Diagnose übermittelt ausgewählte Fehlerkategorien und Positionen im Aufrufstapel der App an Sentry. Unbearbeitete Fehlermeldungen und Quelltext aus dem Aufrufstapel bleiben auf deinem Gerät.",
+        "detailsUsage": "Die Nutzungsstatistik sendet an PostHog App-Sitzungen, Ergebnisse von Runden und jeweils höchstens einmal täglich die Namen der genutzten Funktionen aus einer festen Liste, zum Beispiel „git_commit“. Eine tägliche Zusammenfassung ergänzt einige Einstellungen der Oberfläche und ungefähre Anzahlen, zum Beispiel „2 bis 5 Projekte“. Niemals das, was du eingegeben, geöffnet oder benannt hast."
       },
       "gate": {
-        "audienceError": "Monatlicher Zähler aktiver Installationen: {{error}}",
         "refreshError": "Datenschutzeinstellungen konnten nicht aktualisiert werden.",
-        "savedChoices": "Deine gespeicherten Datenschutzeinstellungen bleiben gültig."
+        "savedChoices": "Deine gespeicherten Datenschutzeinstellungen bleiben gültig.",
+        "activityError": "Nutzungsstatistik und monatlicher Zähler: {{error}}"
+      },
+      "activity": {
+        "updateError": "Die heutige Aktivität konnte nicht erfasst werden."
       }
     },
     "time": {

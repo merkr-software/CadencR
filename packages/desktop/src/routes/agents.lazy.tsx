@@ -2,6 +2,7 @@ import { useEffect, type ReactElement } from "react";
 import { createLazyFileRoute, useNavigate } from "@tanstack/react-router";
 import { UnifiedAgentsView } from "@/components/UnifiedAgentsView";
 import { useIsMobile } from "@/hooks/useIsMobile";
+import { useTrackFeature } from "@/lib/feature-usage";
 
 export const Route = createLazyFileRoute("/agents")({
   component: AgentsRoute,
@@ -15,6 +16,7 @@ export const Route = createLazyFileRoute("/agents")({
 function AgentsRoute(): ReactElement | null {
   const isMobile = useIsMobile();
   const navigate = useNavigate();
+  useTrackFeature("agents_page", !isMobile);
   useEffect(() => {
     if (isMobile) void navigate({ to: "/", replace: true });
   }, [isMobile, navigate]);

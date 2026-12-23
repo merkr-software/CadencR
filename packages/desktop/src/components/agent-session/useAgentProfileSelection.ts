@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAgentProfiles, type AgentProfileOption } from "@/api/agentRuntime";
 import type { ClaudeProfileSelection } from "./useClaudeProfileSelection";
+import { trackFeature } from "@/lib/feature-usage";
 
 const EMPTY_PROFILES: AgentProfileOption[] = [];
 
@@ -44,6 +45,7 @@ export function useAgentProfileSelection({
         : localProfile;
   const change = useCallback(
     (profile: string) => {
+      trackFeature("provider_profile_switch");
       touched.current = true;
       if (!sessionProfile) setSelected(profile);
       onSessionProfileChange?.(profile);

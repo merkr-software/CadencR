@@ -3132,6 +3132,157 @@ export interface FeatureUpdatedPayload {
 }
 
 /**
+ * A feature CadencR can report as used, at most once per day and source.
+ */
+export type TrackedFeature = (typeof TrackedFeature)[keyof typeof TrackedFeature];
+
+export const TrackedFeature = {
+  project_clone: "project_clone",
+  project_settings: "project_settings",
+  conversation_import: "conversation_import",
+  conversation_archive: "conversation_archive",
+  conversation_bulk_archive: "conversation_bulk_archive",
+  conversation_delete: "conversation_delete",
+  conversation_pin: "conversation_pin",
+  conversation_label: "conversation_label",
+  conversation_rename: "conversation_rename",
+  conversation_auto_name: "conversation_auto_name",
+  conversation_branch_link: "conversation_branch_link",
+  conversation_fork: "conversation_fork",
+  conversation_rewind: "conversation_rewind",
+  conversation_compact: "conversation_compact",
+  conversation_clear: "conversation_clear",
+  conversation_search: "conversation_search",
+  side_question: "side_question",
+  gate_quick_reply: "gate_quick_reply",
+  ui_widget_answer: "ui_widget_answer",
+  image_viewer: "image_viewer",
+  diagram_viewer: "diagram_viewer",
+  visual_viewer: "visual_viewer",
+  prompt_attachment: "prompt_attachment",
+  prompt_shell_command: "prompt_shell_command",
+  prompt_new_worktree: "prompt_new_worktree",
+  prompt_new_branch: "prompt_new_branch",
+  prompt_queue: "prompt_queue",
+  prompt_history: "prompt_history",
+  prompt_stash: "prompt_stash",
+  model_change: "model_change",
+  model_favorite: "model_favorite",
+  thinking_effort_change: "thinking_effort_change",
+  permission_mode_change: "permission_mode_change",
+  access_mode_change: "access_mode_change",
+  fast_mode: "fast_mode",
+  provider_profile_switch: "provider_profile_switch",
+  skill_review: "skill_review",
+  skill_rescue: "skill_rescue",
+  skill_status: "skill_status",
+  skill_parallelize: "skill_parallelize",
+  skill_orchestrate: "skill_orchestrate",
+  skill_handoff: "skill_handoff",
+  skill_visualize: "skill_visualize",
+  skill_ui: "skill_ui",
+  git_commit: "git_commit",
+  git_push: "git_push",
+  git_merge: "git_merge",
+  git_checkout: "git_checkout",
+  git_branch_delete: "git_branch_delete",
+  git_stage: "git_stage",
+  git_stash: "git_stash",
+  git_update_branch: "git_update_branch",
+  git_target_branch: "git_target_branch",
+  git_pr_create: "git_pr_create",
+  git_pr_merge: "git_pr_merge",
+  git_forge_token: "git_forge_token",
+  git_view_pull_request: "git_view_pull_request",
+  git_view_commits: "git_view_commits",
+  git_view_branches: "git_view_branches",
+  git_view_stashes: "git_view_stashes",
+  diff_comment: "diff_comment",
+  diff_comment_send: "diff_comment_send",
+  diff_viewed: "diff_viewed",
+  editor_save: "editor_save",
+  editor_format: "editor_format",
+  editor_file_manage: "editor_file_manage",
+  editor_file_search: "editor_file_search",
+  editor_content_search: "editor_content_search",
+  editor_symbols: "editor_symbols",
+  editor_workspace_symbols: "editor_workspace_symbols",
+  editor_references: "editor_references",
+  editor_rename_symbol: "editor_rename_symbol",
+  language_server_install: "language_server_install",
+  neovim_editor: "neovim_editor",
+  terminal_split: "terminal_split",
+  browser_find: "browser_find",
+  browser_comment: "browser_comment",
+  browser_devtools: "browser_devtools",
+  browser_responsive: "browser_responsive",
+  browser_downloads: "browser_downloads",
+  pane_terminal: "pane_terminal",
+  pane_git: "pane_git",
+  pane_browser: "pane_browser",
+  pane_editor: "pane_editor",
+  pane_preview: "pane_preview",
+  pane_custom_tab: "pane_custom_tab",
+  pane_split: "pane_split",
+  pane_pop: "pane_pop",
+  pane_fullscreen: "pane_fullscreen",
+  layout_save: "layout_save",
+  layout_apply: "layout_apply",
+  auto_layout_toggle: "auto_layout_toggle",
+  command_palette: "command_palette",
+  shortcuts_help: "shortcuts_help",
+  sidebar_display_options: "sidebar_display_options",
+  sidebar_next_attention: "sidebar_next_attention",
+  agents_page: "agents_page",
+  schedules_page: "schedules_page",
+  marketplace_page: "marketplace_page",
+  usage_stats_page: "usage_stats_page",
+  custom_action_create: "custom_action_create",
+  custom_action_run: "custom_action_run",
+  schedule_create: "schedule_create",
+  schedule_run_now: "schedule_run_now",
+  custom_tab_install: "custom_tab_install",
+  custom_tab_author: "custom_tab_author",
+  theme_install: "theme_install",
+  theme_create: "theme_create",
+  theme_picker: "theme_picker",
+  provider_install: "provider_install",
+  provider_author: "provider_author",
+  provider_cli_update: "provider_cli_update",
+  provider_profile_save: "provider_profile_save",
+  custom_model_save: "custom_model_save",
+  mcp_server_install: "mcp_server_install",
+  skill_install: "skill_install",
+  plugin_publish: "plugin_publish",
+  remote_access_enable: "remote_access_enable",
+  remote_device_pair: "remote_device_pair",
+  machine_pair: "machine_pair",
+  machine_launch: "machine_launch",
+  storage_cleanup: "storage_cleanup",
+  agent_spawn_session: "agent_spawn_session",
+  agent_message_session: "agent_message_session",
+  agent_read_project: "agent_read_project",
+  agent_read_workspace: "agent_read_workspace",
+  agent_manage_schedule: "agent_manage_schedule",
+  agent_archive_session: "agent_archive_session",
+  agent_merge_session: "agent_merge_session",
+  agent_link_sessions: "agent_link_sessions",
+  agent_answer_gate: "agent_answer_gate",
+  agent_ask_ui: "agent_ask_ui",
+  agent_visual: "agent_visual",
+  agent_update_settings: "agent_update_settings",
+  agent_peer_machine: "agent_peer_machine",
+  agent_browser: "agent_browser",
+} as const;
+
+/**
+ * One use reported by the local interface. The contract has no other field.
+ */
+export interface FeatureUse {
+  feature: TrackedFeature;
+}
+
+/**
  * Per-feature worktree metadata sourced from `feature_settings`.
  * Includes features whose worktree directory has been deleted; callers can
  * distinguish a live Git worktree from residual files left on disk.
@@ -39923,6 +40074,77 @@ export const useIngestDiagnostic = <TError = ErrorType<unknown>, TContext = unkn
   TContext
 > => {
   return useMutation(getIngestDiagnosticMutationOptions(options), queryClient);
+};
+
+export const featureUse = (featureUseBody: FeatureUse, signal?: AbortSignal) => {
+  return customInstance<void>({
+    url: `/api/telemetry/feature-use`,
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    data: featureUseBody,
+    signal,
+  });
+};
+
+export const getFeatureUseMutationKey = () => ["featureUse"] as const;
+
+export const getFeatureUseMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof featureUse>>,
+    TError,
+    FeatureUseMutationVariables,
+    TContext
+  >;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof featureUse>>,
+  TError,
+  FeatureUseMutationVariables,
+  TContext
+> => {
+  const mutationKey = getFeatureUseMutationKey();
+  const { mutation: mutationOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey } };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof featureUse>>,
+    FeatureUseMutationVariables
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return featureUse(data);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type FeatureUseMutationResult = NonNullable<Awaited<ReturnType<typeof featureUse>>>;
+export type FeatureUseMutationBody = FeatureUse;
+export type FeatureUseMutationError = ErrorType<unknown>;
+export type FeatureUseMutationVariables = { data: FeatureUse };
+
+export const useFeatureUse = <TError = ErrorType<unknown>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof featureUse>>,
+      TError,
+      FeatureUseMutationVariables,
+      TContext
+    >;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof featureUse>>,
+  TError,
+  FeatureUseMutationVariables,
+  TContext
+> => {
+  return useMutation(getFeatureUseMutationOptions(options), queryClient);
 };
 
 export const resetIdentity = (signal?: AbortSignal) => {

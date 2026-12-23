@@ -12,6 +12,7 @@ import type { AgentSessionProps, SessionConfigControls } from "./agent-session/t
 import { useSessionTranscript } from "@/hooks/useWebSocketSession";
 import { applyThinkingEffort } from "@/components/sessionThinkingEffort";
 import { useAgentSendHandler } from "./useAgentSendHandler";
+import { trackFeature } from "@/lib/feature-usage";
 
 type SessionControls = ReturnType<typeof useSessionControls>;
 
@@ -216,6 +217,7 @@ export function changeFastMode(
   controls: RuntimeChangeControls<"queueRuntimeOverride" | "setFastMode">,
   enabled: boolean,
 ): Promise<void> {
+  if (enabled) trackFeature("fast_mode");
   if (controls.supportsConfigInheritance) {
     controls.ws.queueRuntimeOverride({ fast_mode: enabled });
     return Promise.resolve();
@@ -260,6 +262,7 @@ export function handleModelChange(
     "currentSelection" | "queueRuntimeOverride" | "setModel" | "setProvider"
   >,
 ): void {
+  trackFeature("model_change");
   // `provider.set` is rejected once the session is active, so it is reserved
   // for cross-provider picks that genuinely need the atomic switch. A plain
   // model change on the same provider goes through `model.set`, which stays

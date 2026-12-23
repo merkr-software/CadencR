@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { trackFeature } from "@/lib/feature-usage";
 
 /**
  * The single open image viewer, owned globally rather than per call site.
@@ -119,5 +120,6 @@ export const useImageLightboxStore = create<ImageLightboxState>((set, get) => {
 
 /** Open the viewer from anywhere without subscribing to it. */
 export function openImageLightbox(images: LightboxImage[], index = 0): void {
+  trackFeature("image_viewer");
   useImageLightboxStore.getState().openLightbox(images, index);
 }

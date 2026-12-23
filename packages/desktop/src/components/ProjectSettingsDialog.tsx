@@ -13,6 +13,7 @@ import {
 import { PHONE_PAGE_DIALOG_CLASS } from "@/components/FullscreenDialog";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useIsMobile } from "@/hooks/useIsMobile";
+import { useTrackFeature } from "@/lib/feature-usage";
 import { cn } from "@/lib/utils";
 import { WorktreeList } from "./WorktreeList";
 import { CustomActionsManager } from "./custom-actions/CustomActionsManager";
@@ -58,6 +59,8 @@ export function ProjectSettingsDialog({
   onOpenChange: (open: boolean) => void;
 }): React.JSX.Element {
   const { t } = useUiTranslation();
+  // Its route also saves an added project's color and the composer's choices.
+  useTrackFeature("project_settings", open);
   const git = useProjectGit(projectId, open);
   // A page on a phone, not a box over the drawer.
   const phone = useIsMobile();

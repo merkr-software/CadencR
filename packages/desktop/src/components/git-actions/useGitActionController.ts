@@ -29,6 +29,7 @@ import type { GitStatusRetry } from "./GitActionPopoverContent";
 import { useGitActionShortcuts } from "./useGitActionShortcuts";
 import { useStashMutationCoordinator } from "../diff/useStashMutationCoordinator";
 import { selectPrStatus, usePrStatusStore } from "@/stores/usePrStatusStore";
+import { trackFeature } from "@/lib/feature-usage";
 
 function useOpenCompare(
   featureId: number,
@@ -60,6 +61,7 @@ function useOpenCompare(
       );
       return;
     }
+    trackFeature("git_pr_create");
     await openExternalUrl(
       url,
       translateUi(

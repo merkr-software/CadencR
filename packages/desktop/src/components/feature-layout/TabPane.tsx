@@ -7,6 +7,7 @@ import { useFreezeWidthDuringResize } from "@/lib/use-freeze-width-during-resize
 import { noteUserLayoutChange } from "@/lib/auto-layout/auto-layout-controller";
 import { PaneChrome, type PaneChromeProps, type TabPlacement } from "./PaneChrome";
 import type { FeatureTabActivationHandlers, FeatureTabs, PaneSlot } from "./types";
+import { trackFeature, trackPane } from "@/lib/feature-usage";
 
 interface TabPaneProps extends FeatureTabActivationHandlers {
   featureId: number;
@@ -42,13 +43,10 @@ export function TabPane({
   slot,
   tabPlacement,
 }: TabPaneProps): ReactNode {
-  const registerHost = useTabHostRegistry((s) => s.registerHost);
-  const unregisterHost = useTabHostRegistry((s) => s.unregisterHost);
   const setFocusedPane = useFeatureLayoutStore((s) => s.setFocusedPane);
   const focusedPaneId = useFocusedPaneId(featureId);
 
   const containerRef = useRef<HTMLDivElement>(null);
-  const hostKey = makeTabHostKey(featureId, leaf.id);
   // With splits off this pane is a flat view of the stored layout, which may
   // still hold panes (hydrated from the desktop's saved layout): its root id
   // names a pane that does not hold every tab, so focusing it would swap the
@@ -57,32 +55,7 @@ export function TabPane({
     if (splitsEnabled) setFocusedPane(featureId, leaf.id);
   }, [featureId, leaf.id, setFocusedPane, splitsEnabled]);
 
-  // Tab-resize perf: lock the pane's content host width for the duration of
-  // any panel-resize drag. This single freeze covers every tab (terminal,
-  // editor, agent, diff) because their roots fill the host, so they inherit
-  // the locked width and skip per-pointer-move reflow. Without this, dragging
-  // the global sidebar would still feel sluggish whenever the pane held heavy
-  // content (xterm, dozens of CodeMirror instances in a diff, etc.) — the
-  // AgentStream-only freeze covered just one tab kind.
-  const freezeWidthRef = useFreezeWidthDuringResize<HTMLDivElement>();
-
-  const setContentRef = useCallback(
-    (el: HTMLDivElement | null): (() => void) | undefined => {
-      freezeWidthRef.current = el;
-      if (!el) return undefined;
-      registerHost(hostKey, el);
-      el.addEventListener("pointerdown", markPaneFocused, { capture: true });
-      el.addEventListener("focusin", markPaneFocused, { capture: true });
-      return () => {
-        freezeWidthRef.current = null;
-        el.removeEventListener("pointerdown", markPaneFocused, { capture: true });
-        el.removeEventListener("focusin", markPaneFocused, { capture: true });
-        unregisterHost(hostKey, el);
-      };
-    },
-    // `freezeWidthRef` is a stable ref object — intentionally omitted from deps.
-    [hostKey, markPaneFocused, registerHost, unregisterHost],
-  );
+  const setContentRef = usePaneContentRef(featureId, leaf, markPaneFocused);
 
   const isRoot = leaf.id === ROOT_LEAF_ID;
   // A flat view is its feature's one pane on screen, whichever stored pane holds focus.
@@ -108,6 +81,7 @@ export function TabPane({
         featureId,
         tab,
         () => {
+          trackPane(featureId, tab);
           markPaneFocused();
           // Re-clicking the tab already showing isn't arranging anything, so it
           // must not hold off the agent's next reveal.
@@ -155,6 +129,54 @@ export function TabPane({
 }
 
 /**
+ * The pane's content element: registered as the host its tabs portal into, and
+ * focusing the pane (and counting the tab it shows) when the user works in it.
+ */
+function usePaneContentRef(
+  featureId: number,
+  leaf: LayoutLeaf,
+  markPaneFocused: () => void,
+): (el: HTMLDivElement | null) => (() => void) | undefined {
+  const registerHost = useTabHostRegistry((s) => s.registerHost);
+  const unregisterHost = useTabHostRegistry((s) => s.unregisterHost);
+  const hostKey = makeTabHostKey(featureId, leaf.id);
+  const shownTabRef = useRef(leaf.activeTabId);
+  shownTabRef.current = leaf.activeTabId;
+
+  // Tab-resize perf: lock the pane's content host width for the duration of
+  // any panel-resize drag. This single freeze covers every tab (terminal,
+  // editor, agent, diff) because their roots fill the host, so they inherit
+  // the locked width and skip per-pointer-move reflow. Without this, dragging
+  // the global sidebar would still feel sluggish whenever the pane held heavy
+  // content (xterm, dozens of CodeMirror instances in a diff, etc.) — the
+  // AgentStream-only freeze covered just one tab kind.
+  const freezeWidthRef = useFreezeWidthDuringResize<HTMLDivElement>();
+
+  return useCallback(
+    (el: HTMLDivElement | null): (() => void) | undefined => {
+      freezeWidthRef.current = el;
+      if (!el) return undefined;
+      registerHost(hostKey, el);
+      // A split keeps tabs in view that are then never picked in a strip.
+      const onPointerDown = (): void => {
+        trackPane(featureId, shownTabRef.current);
+        markPaneFocused();
+      };
+      el.addEventListener("pointerdown", onPointerDown, { capture: true });
+      el.addEventListener("focusin", markPaneFocused, { capture: true });
+      return () => {
+        freezeWidthRef.current = null;
+        el.removeEventListener("pointerdown", onPointerDown, { capture: true });
+        el.removeEventListener("focusin", markPaneFocused, { capture: true });
+        unregisterHost(hostKey, el);
+      };
+    },
+    // `freezeWidthRef` is a stable ref object — intentionally omitted from deps.
+    [featureId, hostKey, markPaneFocused, registerHost, unregisterHost],
+  );
+}
+
+/**
  * Makes `tab` the pane's active tab. A flat view (splits off) instead activates
  * it in the stored pane that holds it and focuses that pane, since the view
  * shows the focused pane's tab. (`addTab` would also place a tab the stored
@@ -186,6 +208,7 @@ function paneLayoutActions(
       store().removeTab(featureId, tab);
     },
     onTogglePop: (pop) => {
+      trackFeature("pane_pop");
       structural();
       store().setPanePop(featureId, paneId, pop);
     },

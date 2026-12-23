@@ -29,6 +29,7 @@ import { getArchiveCleanupAvailability } from "@/components/archive-cleanup-avai
 import { type FeatureArchiveAction } from "@/lib/feature-archive-decision";
 import { FEATURE_WORKTREES_STALE_MS } from "@/lib/sidebar-queries";
 import type { ArchiveFeatureOptions } from "@/hooks/useArchiveFeatureAction";
+import { useTrackFeature } from "@/lib/feature-usage";
 
 export interface ConfirmFeatureAction {
   action: FeatureArchiveAction;
@@ -151,6 +152,7 @@ function RouteCommandPalette({
  */
 function ShortcutsHelpHost(): ReactElement {
   const open = useShortcutsHelpStore((s) => s.open);
+  useTrackFeature("shortcuts_help", open);
   const setOpen = useShortcutsHelpStore((s) => s.setOpen);
   const projectId = useRouteProjectId();
   return <KeyboardShortcutsModal open={open} onOpenChange={setOpen} projectId={projectId} />;

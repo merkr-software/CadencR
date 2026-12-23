@@ -5,12 +5,24 @@ import { Bug, ChartNoAxesCombined, Loader2, ShieldCheck } from "lucide-react";
 import {
   updateTelemetry,
   TELEMETRY_QUERY_KEY,
+  usageScopeWidened,
   type TelemetryPreferences,
   type TelemetryState,
 } from "@/api/telemetry";
 import { apiErrorMessage } from "@/lib/api-errors";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
+
+/** All off before a first choice; a returning user finds theirs. */
+function savedChoices(
+  state: TelemetryState,
+): Pick<TelemetryPreferences, "diagnostics_enabled" | "usage_enabled"> {
+  const decided = state.decision_version != null;
+  return {
+    diagnostics_enabled: decided && state.diagnostics_enabled,
+    usage_enabled: decided && state.usage_enabled,
+  };
+}
 
 export function TelemetryChoices({
   state,
@@ -24,12 +36,7 @@ export function TelemetryChoices({
   const { t } = useUiTranslation();
   const client = useQueryClient();
   const [customizing, setCustomizing] = useState(false);
-  const [choices, setChoices] = useState<
-    Pick<TelemetryPreferences, "diagnostics_enabled" | "usage_enabled">
-  >({
-    diagnostics_enabled: false,
-    usage_enabled: false,
-  });
+  const [choices, setChoices] = useState(() => savedChoices(state));
   const save = useMutation({
     mutationFn: updateTelemetry,
     onSuccess: (confirmed) => {
@@ -42,6 +49,7 @@ export function TelemetryChoices({
     save.mutate({ diagnostics_enabled: enabled, usage_enabled: enabled });
   return (
     <div className="space-y-5">
+      {usageScopeWidened(state) ? <UsageWidenedNote /> : null}
       <TelemetryExplanation state={state} />
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         <Button className="sm:col-span-2" disabled={busy} onClick={() => chooseDetailed(true)}>
@@ -82,8 +90,8 @@ export function TelemetryChoices({
             id="consent-usage"
             label={t("telemetry.consent.usageAnalytics", "Usage analytics")}
             description={t(
-              "telemetry.consent.usageExplanation",
-              "PostHog receives basic app sessions and feature outcomes to show which features help.",
+              "telemetry.consent.usageFeaturesExplanation",
+              "PostHog receives app sessions, turn outcomes, which features are used each day and a few settings, to show what helps and what nobody uses.",
             )}
             checked={choices.usage_enabled}
             disabled={busy}
@@ -110,6 +118,19 @@ export function TelemetryChoices({
         </p>
       ) : null}
     </div>
+  );
+}
+
+/** Why someone who already accepted usage analytics is asked again. */
+function UsageWidenedNote(): React.JSX.Element {
+  const { t } = useUiTranslation();
+  return (
+    <p className="rounded-lg border border-border bg-muted/20 p-3 text-sm">
+      {t(
+        "telemetry.consent.usageWidened",
+        "Usage analytics now also say which features are used, so the unused ones can be improved or removed. Your earlier choice didn't cover that, so nothing about features is sent until you answer.",
+      )}
+    </p>
   );
 }
 
@@ -167,7 +188,9 @@ function TelemetryExplanation({ state }: { state: TelemetryState }): React.JSX.E
             <ChartNoAxesCombined className="size-4 text-muted-foreground" aria-hidden />
             {t("telemetry.consent.usageTitle", "Improve useful features")}
           </h3>
-          <p>{t("telemetry.consent.usageSummary", "Share basic usage statistics with PostHog.")}</p>
+          <p>
+            {t("telemetry.consent.usageFeaturesSummary", "Tell PostHog which features you use.")}
+          </p>
           {!state.usage_configured ? (
             <p>{t("telemetry.consent.unconfigured", "Not configured in this build.")}</p>
           ) : null}
@@ -182,37 +205,16 @@ function TelemetryExplanation({ state }: { state: TelemetryState }): React.JSX.E
           )}
         </p>
       </div>
-      <p>
-        {t(
-          "telemetry.consent.defaults",
-          "Both are off until enabled. Change your choices any time in Settings.",
-        )}
-      </p>
-      <details>
-        <summary className="cursor-pointer font-medium text-foreground">
-          {t("telemetry.consent.detailsTitle", "What is shared?")}
-        </summary>
-        <div className="mt-2 space-y-2">
-          <p>
-            {t(
-              "telemetry.consent.detailsContent",
-              "Technical diagnostics send curated error categories and app stack positions to Sentry. Raw error messages and stack source text stay local. Usage analytics send basic app sessions and feature outcomes to PostHog.",
-            )}
-          </p>
-          <p>
-            {t(
-              "telemetry.consent.detailsIdentifiers",
-              "Both include app version, platform and a random installation ID, which links reports from this installation. Workspace file paths, repository names, log files and session replay are never sent.",
-            )}
-          </p>
-          <p>
-            {t(
-              "telemetry.consent.detailsIp",
-              "PostHog receives the connection IP when an event is delivered, even though the payload suppresses IP storage and geolocation.",
-            )}
-          </p>
-        </div>
-      </details>
+      {/* Not true of someone asked again: theirs are on. */}
+      {usageScopeWidened(state) ? null : (
+        <p>
+          {t(
+            "telemetry.consent.defaults",
+            "Both are off until enabled. Change your choices any time in Settings.",
+          )}
+        </p>
+      )}
+      <SharedDataDetails />
       <section
         aria-label={t("telemetry.audience.title", "Monthly audience counter")}
         className="space-y-2 border-t border-border pt-4"
@@ -237,5 +239,42 @@ function TelemetryExplanation({ state }: { state: TelemetryState }): React.JSX.E
         </p>
       </section>
     </div>
+  );
+}
+
+function SharedDataDetails(): React.JSX.Element {
+  const { t } = useUiTranslation();
+  return (
+    <details>
+      <summary className="cursor-pointer font-medium text-foreground">
+        {t("telemetry.consent.detailsTitle", "What is shared?")}
+      </summary>
+      <div className="mt-2 space-y-2">
+        <p>
+          {t(
+            "telemetry.consent.detailsDiagnostics",
+            "Technical diagnostics send curated error categories and app stack positions to Sentry. Raw error messages and stack source text stay local.",
+          )}
+        </p>
+        <p>
+          {t(
+            "telemetry.consent.detailsUsage",
+            "Usage analytics send to PostHog app sessions, turn outcomes and, at most once a day each, the names of the features used from a fixed list, such as “git_commit”. A daily summary adds a few interface settings and rough counts, such as “2 to 5 projects”. Never what you typed, opened or named.",
+          )}
+        </p>
+        <p>
+          {t(
+            "telemetry.consent.detailsIdentifiers",
+            "Both include app version, platform and a random installation ID, which links reports from this installation. Workspace file paths, repository names, log files and session replay are never sent.",
+          )}
+        </p>
+        <p>
+          {t(
+            "telemetry.consent.detailsIp",
+            "PostHog receives the connection IP when an event is delivered, even though the payload suppresses IP storage and geolocation.",
+          )}
+        </p>
+      </div>
+    </details>
   );
 }

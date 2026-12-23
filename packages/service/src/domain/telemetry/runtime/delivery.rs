@@ -2,17 +2,37 @@ use super::*;
 
 impl Telemetry {
     pub(super) async fn deliver(&self, pending: Pending) {
-        if !self.still_allowed(&pending) {
+        let delivered = self.send(&pending).await;
+        let mut state = self.state.lock().unwrap_or_else(|p| p.into_inner());
+        // Read under the lock its cancellation holds: `sent_today` then still
+        // belongs to the choice this event was accepted under.
+        if pending.cancellation.is_cancelled() {
             return;
         }
-        let Some(client) = self.client.as_ref() else {
-            return;
-        };
+        // Fixed status is exposed to Settings. Never log transport errors or recurse.
+        if let Some(delivered) = delivered {
+            state.failed[pending.event.channel().destination()] = !delivered;
+        }
+        // Not a retry: the next use of the day is sent in its place.
+        if let Some(key) = pending
+            .event
+            .daily_key()
+            .filter(|_| delivered != Some(true))
+        {
+            state.sent_today.keys.remove(&key);
+        }
+    }
+
+    /// Whether the destination accepted it; `None` when it was given up: expired,
+    /// no longer allowed, or without a destination.
+    async fn send(&self, pending: &Pending) -> Option<bool> {
+        if !self.still_allowed(pending) {
+            return None;
+        }
+        let client = self.client.as_ref()?;
         let request = match &pending.event {
             Event::Diagnostic(report) => {
-                let Some(target) = &self.config.sentry else {
-                    return;
-                };
+                let target = self.config.sentry.as_ref()?;
                 client
                     .post(target.endpoint.clone())
                     .header(
@@ -27,11 +47,9 @@ impl Telemetry {
                     ))
             }
             Event::Product(event) => {
-                let Some((endpoint, key)) = &self.config.posthog else {
-                    return;
-                };
+                let (endpoint, key) = self.config.posthog.as_ref()?;
                 client.post(endpoint.clone()).json(&payload::product(
-                    *event,
+                    event,
                     &pending.identity,
                     &self.config.release,
                     key,
@@ -44,15 +62,10 @@ impl Telemetry {
         loop {
             tokio::select! {
                 biased;
-                _ = pending.cancellation.cancelled() => return,
-                _ = changes.tick() => { if !self.still_allowed(&pending) { return; } },
+                _ = pending.cancellation.cancelled() => return None,
+                _ = changes.tick() => { if !self.still_allowed(pending) { return None; } },
                 response = &mut send => {
-                    let failed = response.map_or(true, |r| !r.status().is_success());
-                    // Fixed status is exposed to Settings. Never log transport errors or recurse.
-                    if !pending.cancellation.is_cancelled() {
-                        self.state.lock().unwrap_or_else(|p| p.into_inner()).failed[usize::from(!pending.event.diagnostics())] = failed;
-                    }
-                    return;
+                    return Some(response.is_ok_and(|r| r.status().is_success()));
                 }
             }
         }
@@ -130,6 +143,94 @@ mod tests {
             assert!(runtime.state.lock().unwrap().pending.is_empty());
             assert!(requests.lock().unwrap().is_empty());
         }
+    }
+
+    fn used(feature: TrackedFeature, source: FeatureSource) -> Event {
+        Event::Product(ProductEvent::FeatureUsed(feature, source))
+    }
+
+    /// `fixture` stores the first version of the choice, made before feature uses.
+    async fn feature_fixture() -> (Arc<Telemetry>, tempfile::TempDir) {
+        let (runtime, _requests, dir) = fixture(true).await;
+        save_version(&runtime, 2);
+        (runtime, dir)
+    }
+
+    fn save_version(runtime: &Telemetry, version: u32) {
+        let mut doc: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(&runtime.path).unwrap()).unwrap();
+        doc["telemetry"]["decision_version"] = version.into();
+        write_atomic(&runtime.path, &doc.to_string()).unwrap();
+        runtime.settings_changed();
+    }
+
+    fn pending(runtime: &Telemetry) -> usize {
+        runtime.state.lock().unwrap().pending.len()
+    }
+
+    #[tokio::test]
+    async fn a_feature_is_sent_once_per_day_and_source() {
+        let (runtime, _dir) = feature_fixture().await;
+        for _ in 0..3 {
+            runtime.capture(used(TrackedFeature::GitCommit, FeatureSource::Desktop));
+        }
+        assert_eq!(pending(&runtime), 1);
+        runtime.capture(used(TrackedFeature::GitCommit, FeatureSource::Remote));
+        runtime.capture(used(TrackedFeature::GitPush, FeatureSource::Desktop));
+        assert_eq!(pending(&runtime), 3);
+        let yesterday = chrono::Utc::now().date_naive().pred_opt();
+        runtime.state.lock().unwrap().sent_today.day = yesterday;
+        runtime.capture(used(TrackedFeature::GitCommit, FeatureSource::Desktop));
+        assert_eq!(pending(&runtime), 4);
+        // Another identity or choice starts over.
+        runtime.clear();
+        runtime.capture(used(TrackedFeature::GitCommit, FeatureSource::Desktop));
+        assert_eq!(pending(&runtime), 1);
+    }
+
+    #[tokio::test]
+    async fn an_older_choice_does_not_cover_features_or_the_daily_summary() {
+        let (runtime, _dir) = feature_fixture().await;
+        assert!(runtime.daily_activity_due());
+        save_version(&runtime, 1);
+        assert!(!runtime.daily_activity_due());
+        runtime.capture(used(TrackedFeature::GitCommit, FeatureSource::Desktop));
+        assert_eq!(pending(&runtime), 0);
+        runtime.capture(Event::Product(ProductEvent::ProjectAdded));
+        assert_eq!(pending(&runtime), 1);
+    }
+
+    #[tokio::test]
+    async fn turns_cannot_use_up_the_features_budget() {
+        let (runtime, _dir) = feature_fixture().await;
+        runtime.state.lock().unwrap().counts[Channel::Usage.index()] = Channel::Usage.per_run();
+        runtime.capture(Event::Product(ProductEvent::ProjectAdded));
+        assert_eq!(pending(&runtime), 0);
+        runtime.capture(used(TrackedFeature::GitCommit, FeatureSource::Desktop));
+        assert_eq!(pending(&runtime), 1);
+    }
+
+    #[tokio::test]
+    async fn a_use_refused_or_not_delivered_leaves_the_day_open() {
+        let (runtime, _dir) = feature_fixture().await;
+        let event = || used(TrackedFeature::GitCommit, FeatureSource::Desktop);
+        let channel = Channel::Daily.index();
+        runtime.state.lock().unwrap().minute_counts[channel] = Channel::Daily.per_minute();
+        runtime.capture(event());
+        assert_eq!(pending(&runtime), 0);
+        runtime.state.lock().unwrap().minute_counts[channel] = 0;
+        runtime.capture(event());
+        let refused = runtime.state.lock().unwrap().pending.pop_front().unwrap();
+        // The fixture's receiver answers 503.
+        runtime.deliver(refused).await;
+        assert_eq!(pending(&runtime), 0);
+        runtime.capture(event());
+        // Behind a slow network, the queue outlives what waits in it.
+        let mut expired = runtime.state.lock().unwrap().pending.pop_front().unwrap();
+        expired.created = Instant::now() - Duration::from_secs(31);
+        runtime.deliver(expired).await;
+        runtime.capture(event());
+        assert_eq!(pending(&runtime), 1);
     }
 
     #[tokio::test]

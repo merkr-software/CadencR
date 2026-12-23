@@ -48,6 +48,7 @@ import {
 } from "@/components/WebSocketSessionPermissionMode";
 import type { ClaudeProfileSelection } from "@/components/agent-session/useClaudeProfileSelection";
 import { useAgentProfileSelection } from "@/components/agent-session/useAgentProfileSelection";
+import { trackFeature } from "@/lib/feature-usage";
 
 type WsSession = ReturnType<typeof useWebSocketSessionControls>;
 interface WorktreePreferenceControls {
@@ -254,6 +255,7 @@ function useAccessControls(ws: WsSession, runtime: RuntimeSelectionControls): Ac
   const promptWs = useFirstPromptAccessMode(ws, defaultReady ? accessMode : null);
   const handleAccessModeChange = useCallback(
     (mode: AccessMode): void => {
+      trackFeature("access_mode_change");
       if (mode !== sessionAccessMode) setAccessMode(mode);
       if (mode !== globalAccessMode) handleGlobalAccessModeChange(mode);
     },

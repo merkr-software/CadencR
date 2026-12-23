@@ -10,6 +10,7 @@ import {
 import { useSetting } from "@/hooks/useSetting";
 import { apiErrorMessage } from "@/lib/api-errors";
 import type { GitViewMode } from "./GitTabToggle";
+import { trackGitView } from "@/lib/feature-usage";
 
 export const GIT_VIEW_MODE_SETTING = "git_view_mode";
 const GIT_SIDEBAR_COLLAPSED_SETTING = "git_sidebar_collapsed";
@@ -93,6 +94,7 @@ export function useGitTabViewState(
   const setViewMode = useCallback(
     (next: GitViewMode) => {
       if (next === viewMode) return;
+      trackGitView(next);
       setFeatureSetting.mutate({
         id: featureId,
         data: { key: GIT_VIEW_MODE_SETTING, value: next },
