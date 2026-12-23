@@ -8,11 +8,11 @@ use super::super::runtime_error::map_sdk_error;
 use super::CodexSession;
 use crate::input::user_input_from_content;
 use crate::session_permissions::plan_approval_prompt;
+use crate::trusted_mcp::is_automatic;
 use crate::turn_start::{turn_start_params, TurnStartOptions};
 use crate::turn_steer_recovery::{steer_failure_recovery, SteerFailureRecovery};
 use cadencr_agent_api::adapter::{
-    AgentRuntimeSession, RuntimeAccessMode, RuntimeEffectiveConfig, RuntimeError,
-    RuntimePermissionMode, RuntimePermissionResponse,
+    AgentRuntimeSession, RuntimeEffectiveConfig, RuntimeError, RuntimePermissionResponse,
 };
 
 impl CodexSession {
@@ -55,10 +55,10 @@ impl CodexSession {
             params["clientUserMessageId"] = Value::String(client_message_id.to_string());
         }
         let _starting = self.turn_start.lock().await;
-        self.automatic_mcp.lock().await.start(
-            access_mode == Some(RuntimeAccessMode::AutoReview)
-                && permission_mode != Some(RuntimePermissionMode::Plan),
-        );
+        self.automatic_mcp
+            .lock()
+            .await
+            .start(is_automatic(access_mode.as_ref(), permission_mode.as_ref()));
         let turn = match self.client.turn_start(params).await {
             Ok(turn) => turn,
             Err(error) => {

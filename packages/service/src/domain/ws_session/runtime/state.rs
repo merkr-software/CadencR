@@ -164,6 +164,21 @@ pub struct SdkHandle {
     pub(in crate::domain::ws_session) manual_compact_spawn_pending: Arc<AtomicBool>,
 }
 
+impl SdkHandle {
+    /// The permission mode the runtime's turns run in. A live switch to Plan is
+    /// taken even by a runtime that keeps its spawn mode's approvals until a
+    /// respawn (`applies_permission_mode_in_place`). A Plan queued while the
+    /// runtime was launching reads as Plan one turn early.
+    pub(in crate::domain::ws_session) fn turn_permission_mode(
+        &self,
+    ) -> Option<&RuntimePermissionMode> {
+        self.desired_permission_mode
+            .as_ref()
+            .filter(|mode| **mode == RuntimePermissionMode::Plan)
+            .or(self.spawned_permission_mode.as_ref())
+    }
+}
+
 pub(crate) type SdkSessions = Arc<Mutex<HashMap<i64, SdkHandle>>>;
 pub(in crate::domain::ws_session) type WsSender = mpsc::UnboundedSender<Message>;
 

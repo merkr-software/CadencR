@@ -134,6 +134,40 @@ async fn scheduled_prompt_respawns_an_idle_owner_still_on_an_older_model() {
     assert_eq!(handle.desired_model.as_deref(), Some("model-picked-later"));
 }
 
+/// Permissions fixed at spawn must not outlive a switch: a prompt nobody typed
+/// (a schedule, another agent's message) starts no turn on them either.
+#[tokio::test]
+async fn scheduled_prompt_respawns_an_idle_owner_still_on_older_permissions() {
+    use crate::domain::agents::adapter::{RuntimeAccessMode, RuntimePermissionMode};
+    let switches: [fn(&mut SdkHandle); 2] = [
+        |handle| {
+            handle.spawned_access_mode = Some(RuntimeAccessMode::AutoReview);
+            handle.desired_access_mode = Some(RuntimeAccessMode::Default);
+        },
+        |handle| {
+            handle.spawned_permission_mode = Some(RuntimePermissionMode::Default);
+            handle.desired_permission_mode = Some(RuntimePermissionMode::Plan);
+        },
+    ];
+    for switch in switches {
+        let app_state = make_test_app_state().await;
+        let (owner_sessions, db_id) = idle_owner(&app_state).await;
+        persist_selection(&app_state, db_id, "model-at-init").await;
+        switch(owner_sessions.lock().await.get_mut(&db_id).unwrap());
+
+        let result = dispatch_scheduled(&app_state, db_id).await;
+        assert!(matches!(result, Some(Err(_))), "{result:?}");
+
+        let sessions = owner_sessions.lock().await;
+        let QueryState::Pending(options) = &sessions.get(&db_id).unwrap().state else {
+            panic!("the owner respawns");
+        };
+        let handle = sessions.get(&db_id).unwrap();
+        assert_eq!(options.access_mode, handle.desired_access_mode);
+        assert_eq!(options.permission_mode, handle.desired_permission_mode);
+    }
+}
+
 #[tokio::test]
 async fn owner_already_on_the_persisted_model_is_steered_without_a_respawn() {
     let app_state = make_test_app_state().await;

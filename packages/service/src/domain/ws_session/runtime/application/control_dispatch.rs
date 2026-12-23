@@ -17,7 +17,9 @@ use crate::domain::ws_session::runtime::prompt::prompt_followup::{
 use crate::domain::ws_session::runtime::prompt::prompt_pending::{
     handle_pending_prompt, PendingPromptContext,
 };
-use crate::domain::ws_session::runtime::prompt::prompt_runtime_config::apply_respawn_if_needed;
+use crate::domain::ws_session::runtime::prompt::prompt_runtime_config::{
+    apply_respawn_if_needed, permissions_outdated,
+};
 use crate::domain::ws_session::runtime::prompt::prompt_selection_sync;
 use crate::domain::ws_session::runtime::prompt::resume_admission;
 use crate::domain::ws_session::runtime::prompt::user_selection::PromptedSelection;
@@ -84,9 +86,10 @@ async fn dispatch_to_active_owner(
             return Ok(false);
         };
         // The owner's runtime stays alive between turns. One still on another
-        // model is closed so the prompt spawns on the persisted selection.
-        let retired = if prompt_selection_sync::sync_handle(handle, &stored, app_state, session_id)
-        {
+        // model or on older permissions is closed so the prompt spawns on the
+        // current ones.
+        let adopted = prompt_selection_sync::sync_handle(handle, &stored, app_state, session_id);
+        let retired = if adopted || permissions_outdated(handle) {
             apply_respawn_if_needed(handle, app_state, session_id)
                 .await
                 .1
