@@ -23,12 +23,13 @@ import { QUOTA_SETTINGS_ANCHOR } from "@/lib/settings-anchors";
 import { cn } from "@/lib/utils";
 import { availableCatalogProviders } from "@/shared/models";
 import { QuotaDetails } from "./QuotaDetails";
+import { QuotaStrip } from "./QuotaStrip";
 import { QUOTA_TONE } from "./quota-tone";
 import { useHoverPanels, type HoverPanels } from "./useHoverPanels";
 
 /**
  * What the accounts of the installed providers have left, on one line under the
- * sidebar's links: a quiet mark and a share each, the details on hover. A
+ * sidebar's links, centered: a quiet mark and a share each, the details on hover. A
  * provider that reports no limits is left out; Settings says why.
  */
 export const SidebarQuotas = memo(function SidebarQuotas(): ReactElement | null {
@@ -39,15 +40,11 @@ export const SidebarQuotas = memo(function SidebarQuotas(): ReactElement | null 
   const installed = availableCatalogProviders(catalog.data?.providers);
   if (installed.length === 0) return null;
   return (
-    <ul
-      data-sidebar-quotas
-      aria-label={t("quota.settings.title", "Plan limits")}
-      className="mb-2 flex shrink-0 flex-wrap items-center px-1 empty:hidden"
-    >
+    <QuotaStrip label={t("quota.settings.title", "Plan limits")}>
       {installed.map((provider) => (
         <ProviderQuota key={provider.id} provider={provider} enabled={!collapsed} panels={panels} />
       ))}
-    </ul>
+    </QuotaStrip>
   );
 });
 
@@ -73,7 +70,7 @@ function ProviderQuota({
   const title = t("quota.account.title", "{{provider}} limits", { provider: provider.label });
   const panel = panels.panel(provider.id);
   return (
-    <li>
+    <li className="shrink-0">
       <AdaptivePopover open={panel.open} onOpenChange={panel.onOpenChange}>
         <AdaptivePopoverTrigger asChild>
           <button
