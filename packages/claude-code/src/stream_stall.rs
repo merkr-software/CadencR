@@ -11,6 +11,8 @@
 
 use std::collections::HashMap;
 
+use super::env_defaults::with_default;
+
 const KEY: &str = "CLAUDE_BYTE_STREAM_IDLE_TIMEOUT_MS";
 const IDLE_TIMEOUT_MS: &str = "60000";
 
@@ -20,17 +22,7 @@ pub(super) fn with_stall_timeout(
     env: Option<HashMap<String, String>>,
     inherited: impl Fn(&str) -> bool,
 ) -> Option<HashMap<String, String>> {
-    if env.as_ref().is_some_and(|env| env.contains_key(KEY)) || inherited(KEY) {
-        return env;
-    }
-    let mut env = env.unwrap_or_default();
-    env.insert(KEY.to_string(), IDLE_TIMEOUT_MS.to_string());
-    Some(env)
-}
-
-/// Whether the service's own environment sets `key` (inherited by the CLI).
-pub(super) fn inherited(key: &str) -> bool {
-    std::env::var_os(key).is_some()
+    with_default(env, KEY, IDLE_TIMEOUT_MS, inherited)
 }
 
 #[cfg(test)]

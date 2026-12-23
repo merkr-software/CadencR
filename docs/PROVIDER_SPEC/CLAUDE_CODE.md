@@ -32,7 +32,7 @@ JSON on the CLI's stdio (`--output-format stream-json
 | 4 | Bash tool calls + outputs | ✅ | `Bash` is a native CLI tool; results flow back as `ToolResult` user-messages. |
 | 5 | Edits / Writes / Patch | ✅ | `Write`, `Edit`, `MultiEdit` are native; canonical names are preserved. `ApplyPatch` not used (Claude does not emit it). |
 | 6 | Sub-agents | ✅ | `Task` tool + `parent_tool_use_id` on every child message; preserved verbatim. |
-| 7 | Todo | ✅ | `TodoWrite` is a native CLI tool; input shape already matches the canonical schema. |
+| 7 | Todo | ✅ | Native `TaskCreate` / `TaskUpdate` tools (`TodoWrite` on older CLIs), switched on at every spawn: recent models ship without them. |
 | 8 | Thinking level changes | ✅ | `CLAUDE_CODE_EFFORT_LEVEL` env + `--effort` at spawn; effort changes re-spawn the session transparently for the user. |
 | 9 | Model selection changes | ✅ | The next turn uses the selected model. The host can resume the conversation or switch a live runtime with `set_model`. |
 | 10 | Permissions: yes / no / always / session | ✅ | SDK `can_use_tool` callback bridged to Cadencr's permission UI. `AllowFuture` writes a `PermissionUpdate` to `userSettings` / `projectSettings` / `localSettings`. |
@@ -166,15 +166,26 @@ the child block under its parent.
 
 ### 7. Todo
 
-`TodoWrite` is a native CLI tool whose input matches the canonical
-schema:
+The CLI keeps its list with `TaskCreate`, `TaskUpdate`, `TaskList` and
+`TaskGet`. It leaves them out for recent models unless
+`CLAUDE_CODE_ENABLE_TODO_TOOLS` is set, so the adapter sets it to `1` on every
+spawn except a naming run (`packages/claude-code/src/env_defaults.rs`). A value
+from the profile or the service's environment wins. The tools are deferred
+behind `ToolSearch`, so a request only carries their names.
+
+The service and the desktop replay the `Task*` calls into the canonical list
+(`packages/service/src/domain/sessions/repository/task_todos.rs`,
+`packages/desktop/src/stores/ws-task-todos.ts`). Sub-agents share the parent's
+list and its ids.
+
+Older CLIs use `TodoWrite`, whose input already matches the canonical schema:
 
 ```json
 { "todos": [{ "content": "...", "status": "pending|in_progress|completed", "activeForm": "..." }] }
 ```
 
-The adapter forwards it untouched. Cadencr does not maintain its own
-todo state — the tool is a UX projection of the model's view.
+The adapter forwards both untouched. Cadencr does not maintain its own
+todo state — the list is a UX projection of the model's view.
 
 ### 8. Thinking level changes
 

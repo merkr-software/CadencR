@@ -12,6 +12,7 @@ mod branching;
 mod catalog;
 mod cli_model;
 mod context_windows;
+mod env_defaults;
 mod events;
 mod host;
 mod jsonl_surgery;
