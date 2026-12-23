@@ -1,9 +1,10 @@
 use std::path::Path;
 
 use crate::domain::git::models::FileStageState;
-use crate::domain::git::porcelain::{parse_porcelain_v2_entries, PorcelainFileEntry};
+use crate::domain::git::porcelain::parse_porcelain_v2_entries;
 use crate::error::AppError;
 use crate::shared::git_cli::run_git_background;
+use cadencr_git_status_api::StatusEntry;
 
 struct MutationTarget {
     pathspecs: Vec<String>,
@@ -72,7 +73,7 @@ fn validate_reset_target(file_path: &str, target: &MutationTarget) -> Result<(),
     Ok(())
 }
 
-fn path_is_directory_prefix(repo: &Path, file_path: &str, entries: &[PorcelainFileEntry]) -> bool {
+fn path_is_directory_prefix(repo: &Path, file_path: &str, entries: &[StatusEntry<'_>]) -> bool {
     repo.join(file_path).is_dir()
         || entries
             .iter()
@@ -85,18 +86,18 @@ fn is_descendant(candidate: &str, parent: &str) -> bool {
         .is_ok_and(|suffix| !suffix.as_os_str().is_empty())
 }
 
-fn path_selects_entry(path: &str, entry: &PorcelainFileEntry) -> bool {
+fn path_selects_entry(path: &str, entry: &StatusEntry<'_>) -> bool {
     mutation_paths(entry).any(|candidate| candidate == path || is_descendant(candidate, path))
 }
 
-fn mutation_paths(entry: &PorcelainFileEntry) -> impl Iterator<Item = &str> {
+fn mutation_paths<'a>(entry: &StatusEntry<'a>) -> impl Iterator<Item = &'a str> {
     let rename_source = entry
         .status_code
         .starts_with('R')
-        .then_some(entry.old_path.as_deref())
+        .then_some(entry.old_path)
         .flatten()
         .filter(|old_path| *old_path != entry.path);
-    std::iter::once(entry.path.as_str()).chain(rename_source)
+    std::iter::once(entry.path).chain(rename_source)
 }
 
 fn unmatched_row_error(repo: &Path, file_path: &str) -> AppError {

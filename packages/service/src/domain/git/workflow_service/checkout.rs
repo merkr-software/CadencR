@@ -108,9 +108,9 @@ async fn validate_checkout(
     )
     .await?;
     let diff_files: HashSet<String> = git_z::paths(&diff).into_iter().collect();
-    let overlap: Vec<String> = dirty_files
+    let overlap: Vec<&str> = dirty_files
         .into_iter()
-        .filter(|p| diff_files.contains(p))
+        .filter(|p| diff_files.contains(*p))
         .collect();
     if overlap.is_empty() {
         return Ok(SuccessResponse::ok());
@@ -237,14 +237,14 @@ pub(crate) async fn resolve_ref(repo: &Path, branch: &str) -> Result<String, App
 /// Paths of a `git status --porcelain=v2 -z -uno` (tracked-only) listing.
 /// Both sides of a rename are kept so the diff intersection catches the move
 /// whichever side the target branch touches.
-fn parse_porcelain_dirty_files(porcelain: &str) -> Vec<String> {
+fn parse_porcelain_dirty_files(porcelain: &str) -> Vec<&str> {
     parse_porcelain_v2_entries(porcelain)
         .into_iter()
         .flat_map(|entry| entry.old_path.into_iter().chain([entry.path]))
         .collect()
 }
 
-fn format_overwrite_error(files: &[String]) -> String {
+fn format_overwrite_error(files: &[&str]) -> String {
     let mut msg = String::from(
         "error: Your local changes to the following files would be overwritten by checkout:\n",
     );
@@ -305,7 +305,7 @@ mod tests {
 
     #[test]
     fn overwrite_message_matches_git_wording() {
-        let msg = format_overwrite_error(&["src/a.rs".into(), "src/b.rs".into()]);
+        let msg = format_overwrite_error(&["src/a.rs", "src/b.rs"]);
         assert!(
             msg.starts_with("error: Your local changes to the following files would be overwritten by checkout:\n"),
             "{msg}"

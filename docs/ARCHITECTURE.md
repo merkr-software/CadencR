@@ -100,6 +100,13 @@ The [CLI](../packages/cli/Cargo.toml) shares Rust libraries with the service.
   are independent production dependencies of the service. Host unit tests link the
   same assembly through development dependencies. Library clients use `cadencr_service` so
   the table is available even before settings initialization.
+- **Git status.** The service links the [porcelain v2 decoder](../packages/git-status/src/lib.rs)
+  and the [host](../packages/service/src/domain/git/) through a [read-only contract](../packages/git-status-api/src/lib.rs).
+  The decoder counts live changes without building a file list. File listings, checkout
+  validation and index selection borrow paths from the same record format. With `-z`,
+  whitespace in a path is significant, including immediately after the field separator.
+  The host runs Git, resolves repositories and targets, combines line counts, manages
+  the watcher and subscriptions, and guards mutations.
 - **Queued mesh launches.** The service links the [delivery engine](../packages/mesh-delivery/src/lib.rs)
   and the [host queue](../packages/service/src/domain/mesh/launch_queue/deliver.rs)
   through an [attempt bound to one lease](../packages/mesh-delivery-api/src/lib.rs).

@@ -6,11 +6,9 @@
 //! come from `super::host` so this module never branches on host identity
 //! itself.
 //!
-//! Pure parsing of `git status --porcelain=v2` lives in [`parsing`] so the
-//! per-line decoder can be unit-tested without spawning git.
+//! The live counters and file listings share the linked [`super::porcelain`] reader.
 
 mod compute;
-mod parsing;
 mod worktree_base;
 
 /// Git fixtures shared by this module's tests.

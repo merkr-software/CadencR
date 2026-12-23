@@ -1,0 +1,14 @@
+[package]
+name = "cadencr-git-status-api"
+version = "0.17.3"
+edition = "2021"
+license.workspace = true
+publish = false
+
+[dependencies]
+bon.workspace = true
+serde = { version = "1", features = ["derive"] }
+utoipa = "5"
+
+[lints]
+workspace = true

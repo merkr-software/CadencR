@@ -1,4 +1,4 @@
-//! The service composition root for MCP, mesh delivery, session sockets, turns and providers.
+//! The service composition root for Git status, MCP, mesh delivery, session sockets, turns and providers.
 //! Library consumers use the same injected factories.
 
 use cadencr_session_transport_api::SessionTransport;
@@ -8,9 +8,16 @@ use crate::domain::agents::providers::{
     claude_metadata_with_discovery, codex_metadata, opencode_metadata, BuiltinProvider,
     ProviderAdapterHandle, ProviderRegistrationMetadata, BUILTIN_TABLES,
 };
+use crate::domain::git::porcelain::{StatusReader, STATUS_READERS};
 use crate::domain::mcp::servers::{ProjectCommands, PROJECT_COMMANDS};
 use crate::domain::mesh::launch_queue::deliver::{DeliveryEngine, DELIVERY_ENGINES};
 use crate::domain::ws_session::handler::{SessionSocket, TRANSPORTS};
+
+#[linkme::distributed_slice(STATUS_READERS)]
+static GIT_STATUS: StatusReader = StatusReader {
+    summary: cadencr_git_status::parse_porcelain_v2,
+    entries: cadencr_git_status::parse_porcelain_v2_entries,
+};
 
 #[linkme::distributed_slice(PROJECT_COMMANDS)]
 static PROJECT_MCP: ProjectCommands = ProjectCommands {

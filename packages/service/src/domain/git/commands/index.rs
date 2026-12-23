@@ -119,6 +119,30 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn stage_distinguishes_files_that_differ_only_in_leading_spaces() {
+        let repo = Repo::init();
+        let paths = ["leading.txt", " leading.txt"];
+        for path in paths {
+            std::fs::write(repo.path.join(path), "original\n").unwrap();
+        }
+        git(&repo.path, &["add", "--", paths[0], paths[1]]);
+        git(&repo.path, &["commit", "-qm", "names"]);
+        for path in paths {
+            std::fs::write(repo.path.join(path), "changed\n").unwrap();
+        }
+
+        stage_file(&repo.path, paths[1]).await.unwrap();
+        assert_eq!(
+            capture(&repo.path, &["diff", "--cached", "--name-only", "-z"]),
+            " leading.txt\0"
+        );
+        assert_eq!(
+            capture(&repo.path, &["diff", "--name-only", "-z"]),
+            "leading.txt\0"
+        );
+    }
+
+    #[tokio::test]
     async fn stage_handles_add_modify_delete_and_rename() {
         let repo = Repo::seeded();
         std::fs::write(repo.path.join("added.txt"), b"added\n").unwrap();

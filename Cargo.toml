@@ -5,6 +5,8 @@ members = [
     "packages/agent-api",
     "packages/app-paths-rs",
     "packages/cli",
+    "packages/git-status",
+    "packages/git-status-api",
     "packages/host",
     "packages/mesh-delivery",
     "packages/mesh-delivery-api",
