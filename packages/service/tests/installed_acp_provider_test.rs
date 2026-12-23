@@ -1203,7 +1203,7 @@ async fn a_local_acp_executable_is_selectable_and_drives_a_full_turn() {
     blocks.extend(collect_rich_after_permission(&mut socket).await);
     let projected = serde_json::to_string(&blocks).expect("rich blocks serialize");
     for expected in [
-        "sessionUpdate\":\"plan",
+        "TodoWrite",
         "Inspect the workspace",
         "Bash",
         "rich-acp",
