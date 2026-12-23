@@ -3,6 +3,7 @@ import { desktopBridge, isDesktopShell } from "@/lib/desktop-bridge";
 import { showBrowserError } from "@/components/browser/browser-errors";
 import { PROFILE_ID, type CookieMode } from "@/lib/browser-settings";
 import { revealOrActivateFeatureTab } from "@/lib/auto-layout/auto-layout-controller";
+import { trackPane } from "@/lib/feature-usage";
 
 /**
  * Single source of truth for where a clicked link opens. The terminal and the
@@ -121,6 +122,7 @@ async function openInCadencrBrowser(url: string, options: OpenLinkOptions): Prom
     // rather than loading behind the terminal or agent chat. Auto layout splits
     // it beside the agent; otherwise it's activated in place.
     revealOrActivateFeatureTab(options.scopeId, "browser", "user-link");
+    trackPane(options.scopeId, "browser");
   } catch (error) {
     showBrowserError(
       error,

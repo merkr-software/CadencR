@@ -8028,7 +8028,7 @@
         "saveError": "Could not save preferences.",
         "saving": "Saving…",
         "sentryExample": "Sentry technical diagnostic",
-        "usageDescription": "Send basic app sessions and feature outcomes to PostHog to understand which features help. {{status}}"
+        "usageFeaturesDescription": "Send app sessions, turn outcomes, which features are used each day and a few settings to PostHog, to understand what helps and what nobody uses. {{status}}"
       },
       "telemetryDetails": {
         "createsAFreshIdWithoutChangingYour": "Creates a fresh ID without changing your choices.",
@@ -8153,15 +8153,13 @@
         "description": "One minimal monthly PostHog event estimates active installations. Fresh ID; no linking across months or to detailed reports. When on and configured, it runs independently, even before this choice. These buttons do not change it. Turn off in Settings → About → Privacy and telemetry.",
         "off": "Off — your setting is kept",
         "title": "Monthly audience counter",
-        "unconfigured": "Not configured — nothing sent",
-        "updateError": "Could not update the monthly audience counter."
+        "unconfigured": "Not configured — nothing sent"
       },
       "consent": {
         "customize": "Customize",
         "decline": "Decline detailed telemetry",
         "defaults": "Both are off until enabled. Change your choices any time in Settings.",
         "description": "Optional reports help fix crashes and improve Cadencr.",
-        "detailsContent": "Technical diagnostics send curated error categories and app stack positions to Sentry. Raw error messages and stack source text stay local. Usage analytics send basic app sessions and feature outcomes to PostHog.",
         "detailsIdentifiers": "Both include app version, platform and a random installation ID, which links reports from this installation. Workspace file paths, repository names, log files and session replay are never sent.",
         "detailsIp": "PostHog receives the connection IP when an event is delivered, even though the payload suppresses IP storage and geolocation.",
         "detailsTitle": "What is shared?",
@@ -8182,14 +8180,20 @@
         "title": "Help improve Cadencr",
         "unconfigured": "Not configured in this build.",
         "usageAnalytics": "Usage analytics",
-        "usageExplanation": "PostHog receives basic app sessions and feature outcomes to show which features help.",
-        "usageSummary": "Share basic usage statistics with PostHog.",
-        "usageTitle": "Improve useful features"
+        "usageTitle": "Improve useful features",
+        "usageWidened": "Usage analytics now also say which features are used, so the unused ones can be improved or removed. Your earlier choice didn't cover that, so nothing about features is sent until you answer.",
+        "usageFeaturesSummary": "Tell PostHog which features you use.",
+        "usageFeaturesExplanation": "PostHog receives app sessions, turn outcomes, which features are used each day and a few settings, to show what helps and what nobody uses.",
+        "detailsDiagnostics": "Technical diagnostics send curated error categories and app stack positions to Sentry. Raw error messages and stack source text stay local.",
+        "detailsUsage": "Usage analytics send to PostHog app sessions, turn outcomes and, at most once a day each, the names of the features used from a fixed list, such as “git_commit”. A daily summary adds a few interface settings and rough counts, such as “2 to 5 projects”. Never what you typed, opened or named."
       },
       "gate": {
-        "audienceError": "Monthly audience counter: {{error}}",
         "refreshError": "Could not refresh privacy preferences.",
-        "savedChoices": "Your saved privacy choices remain in effect."
+        "savedChoices": "Your saved privacy choices remain in effect.",
+        "activityError": "Usage and audience counts: {{error}}"
+      },
+      "activity": {
+        "updateError": "Could not record today's activity."
       }
     },
     "time": {

@@ -39,6 +39,7 @@ import {
   useBrowserWorkspaceModel,
   type BrowserWorkspaceModel,
 } from "./browser/useBrowserWorkspaceModel";
+import { useTrackFeature } from "@/lib/feature-usage";
 
 interface BrowserWorkspaceTabProps {
   /**
@@ -113,6 +114,7 @@ function BrowserWorkspaceView({
   const [tabMenuOpen, setTabMenuOpen] = useState(false);
   const [permissionPromptOpen, setPermissionPromptOpen] = useState(false);
   const [downloadsOpen, setDownloadsOpen] = useState(false);
+  useTrackFeature("browser_downloads", downloadsOpen);
   const [responsiveMenuOpen, setResponsiveMenuOpen] = useState(false);
   const responsiveGeometry = useBrowserResponsiveGeometry(containerRef, model.activeTab);
   const toggleDownloads = useCallback((): void => setDownloadsOpen((value) => !value), []);

@@ -45,6 +45,7 @@ use crate::domain::schedules::routes::schedules_router;
 use crate::domain::search::routes::search_routes;
 use crate::domain::sessions::routes::sessions_router;
 use crate::domain::subagents::routes::subagents_router;
+use crate::domain::telemetry::feature_usage_middleware;
 use crate::domain::terminal::routes::terminal_router;
 use crate::domain::themes::themes_router;
 use crate::domain::usage_stats::routes::usage_stats_router;
@@ -309,15 +310,8 @@ pub fn build_api_routes() -> Router<AppState> {
         .route("/api/agent-runtime/selection", get(get_agent_selection))
 }
 
-/// Loopback router for the local Electron renderer. Also hosts the loopback-only
-/// remote-access control endpoints (enable/disable/status/pairing-code/revoke),
-/// which a remote device can therefore never reach.
-pub fn build_router(state: AppState) -> Router {
-    // Keep a high-ceiling runaway backstop on loopback too: `/ws` is
-    // intentionally upgradeable without the HTTP launch-token middleware.
-    // Credential-bearing requests have an independent allowance so anonymous
-    // local traffic cannot starve the renderer.
-    let limiter = std::sync::Arc::new(middleware::RateLimiter::default());
+/// Every route of the loopback listener, before its layers and state.
+pub(crate) fn build_loopback_routes(frontend_port: u16) -> Router<AppState> {
     build_api_routes()
         .route("/api/browser-bridge", put(register_browser_bridge))
         .merge(crate::domain::restart_continuations::loopback_router())
@@ -337,9 +331,20 @@ pub fn build_router(state: AppState) -> Router {
         .merge(crate::domain::plugin_tabs::plugin_tabs_loopback_router())
         // The visual sandbox shell: `auth_middleware` lets it through without
         // the token, which an iframe cannot send.
-        .merge(crate::domain::visual_frame::loopback_router(
-            state.frontend_port,
-        ))
+        .merge(crate::domain::visual_frame::loopback_router(frontend_port))
+}
+
+/// Loopback router for the local Electron renderer. Also hosts the loopback-only
+/// remote-access control endpoints (enable/disable/status/pairing-code/revoke),
+/// which a remote device can therefore never reach.
+pub fn build_router(state: AppState) -> Router {
+    // Keep a high-ceiling runaway backstop on loopback too: `/ws` is
+    // intentionally upgradeable without the HTTP launch-token middleware.
+    // Credential-bearing requests have an independent allowance so anonymous
+    // local traffic cannot starve the renderer.
+    let limiter = std::sync::Arc::new(middleware::RateLimiter::default());
+    build_loopback_routes(state.frontend_port)
+        .layer(axum::middleware::from_fn(feature_usage_middleware))
         .layer(axum::middleware::from_fn_with_state(
             state.clone(),
             middleware::auth_middleware,
@@ -379,6 +384,7 @@ pub fn build_remote_router(
         // devices cannot reach host-control endpoints" invariant.
         .route("/api/{*path}", any(api_not_found))
         .fallback_service(crate::remote::spa_service(renderer_dir))
+        .layer(axum::middleware::from_fn(feature_usage_middleware))
         .layer(axum::middleware::from_fn_with_state(
             state.clone(),
             middleware::remote_auth_middleware,

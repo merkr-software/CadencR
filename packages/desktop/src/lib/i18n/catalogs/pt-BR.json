@@ -8184,7 +8184,7 @@
         "saved": "Preferências salvas.",
         "saving": "Salvando…",
         "sentryExample": "Diagnóstico técnico do Sentry",
-        "usageDescription": "Envia ao PostHog dados básicos das sessões do aplicativo e dos resultados das funcionalidades para entender quais são úteis. {{status}}"
+        "usageFeaturesDescription": "Envia ao PostHog as sessões do aplicativo, o resultado dos turnos, as funcionalidades usadas a cada dia e algumas configurações, para entender o que é útil e o que ninguém usa. {{status}}"
       },
       "telemetryDetails": {
         "createsAFreshIdWithoutChangingYour": "Cria um novo identificador sem alterar suas escolhas.",
@@ -8317,15 +8317,13 @@
         "description": "Um evento mensal com o mínimo de dados é enviado ao PostHog para estimar quantas instalações estão ativas. O ID é renovado e não permite associar meses diferentes nem vincular o evento aos relatórios detalhados. Quando ativado e configurado, o contador funciona de forma independente, mesmo antes desta escolha. Estes botões não alteram essa opção. Para desativá-la, acesse Configurações → Sobre → Privacidade e telemetria.",
         "off": "Desativado — sua configuração será mantida",
         "title": "Contador mensal de instalações ativas",
-        "unconfigured": "Não configurado — nenhum dado enviado",
-        "updateError": "Não foi possível atualizar o contador mensal de instalações ativas."
+        "unconfigured": "Não configurado — nenhum dado enviado"
       },
       "consent": {
         "customize": "Personalizar",
         "decline": "Recusar telemetria detalhada",
         "defaults": "As duas opções ficam desativadas até que você as ative. Você pode alterar suas escolhas a qualquer momento nas Configurações.",
         "description": "Relatórios opcionais ajudam a corrigir falhas e a melhorar o Cadencr.",
-        "detailsContent": "Os diagnósticos técnicos enviam ao Sentry categorias de erro selecionadas e locais na pilha de chamadas do aplicativo. As mensagens de erro originais e trechos de código da pilha permanecem no dispositivo. A análise de uso envia ao PostHog dados básicos das sessões do aplicativo e dos resultados das funcionalidades.",
         "detailsIdentifiers": "Ambos incluem a versão do aplicativo, a plataforma e um identificador aleatório da instalação, que vincula relatórios desta instalação. Caminhos de arquivos do espaço de trabalho, nomes de repositórios, arquivos de log e gravações de sessão nunca são enviados.",
         "detailsIp": "O PostHog recebe o IP da conexão ao receber um evento, embora os dados enviados desativem o armazenamento do IP e a geolocalização.",
         "detailsTitle": "O que é compartilhado?",
@@ -8346,14 +8344,20 @@
         "title": "Ajude a melhorar o Cadencr",
         "unconfigured": "Não configurado nesta versão.",
         "usageAnalytics": "Análise de uso",
-        "usageExplanation": "O PostHog recebe dados básicos das sessões do aplicativo e dos resultados das funcionalidades para indicar quais são úteis.",
-        "usageSummary": "Compartilhar estatísticas básicas de uso com o PostHog.",
-        "usageTitle": "Melhorar as funcionalidades úteis"
+        "usageTitle": "Melhorar as funcionalidades úteis",
+        "usageWidened": "A análise de uso agora também informa quais funcionalidades são usadas, para melhorar ou remover as que ninguém usa. Sua escolha anterior não incluía esses dados, por isso nada sobre as funcionalidades é enviado até você responder.",
+        "usageFeaturesSummary": "Informar ao PostHog quais funcionalidades você usa.",
+        "usageFeaturesExplanation": "O PostHog recebe as sessões do aplicativo, o resultado dos turnos, as funcionalidades usadas a cada dia e algumas configurações, para mostrar o que é útil e o que ninguém usa.",
+        "detailsDiagnostics": "Os diagnósticos técnicos enviam ao Sentry categorias de erro selecionadas e locais na pilha de chamadas do aplicativo. As mensagens de erro originais e trechos de código da pilha permanecem no dispositivo.",
+        "detailsUsage": "A análise de uso envia ao PostHog as sessões do aplicativo, o resultado dos turnos e, no máximo uma vez por dia cada um, os nomes das funcionalidades usadas, tirados de uma lista fixa, como “git_commit”. Um resumo diário acrescenta algumas configurações da interface e quantidades aproximadas, como “2 a 5 projetos”. Nunca o que você digitou, abriu ou nomeou."
       },
       "gate": {
-        "audienceError": "Contador mensal de instalações ativas: {{error}}",
         "refreshError": "Não foi possível atualizar as preferências de privacidade.",
-        "savedChoices": "Suas escolhas de privacidade salvas permanecem em vigor."
+        "savedChoices": "Suas escolhas de privacidade salvas permanecem em vigor.",
+        "activityError": "Análise de uso e contador mensal: {{error}}"
+      },
+      "activity": {
+        "updateError": "Não foi possível registrar a atividade de hoje."
       }
     },
     "time": {

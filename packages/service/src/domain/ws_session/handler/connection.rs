@@ -13,6 +13,7 @@ use tracing::debug;
 
 use crate::api::middleware::authenticate_ws;
 use crate::app_state::AppState;
+use crate::domain::telemetry::{self, FeatureSource};
 use crate::domain::ws_session::protocol::{
     canonical_session_command_action, SessionErrorPayload, WsEnvelope,
     WsSessionCommandAction as Command, WsSessionEvent,
@@ -23,7 +24,11 @@ use crate::shared::discard::IgnoreClosed;
 use super::dispatch::dispatch_envelope;
 use super::types::{new_sdk_sessions, WsSender};
 
-pub struct SessionSocket(AppState);
+pub struct SessionSocket {
+    state: AppState,
+    /// Whose features this socket's commands use.
+    source: FeatureSource,
+}
 
 #[linkme::distributed_slice]
 pub static TRANSPORTS: [&'static dyn SessionTransport<SessionSocket>];
@@ -61,7 +66,7 @@ pub async fn ws_handler(
                 .into_response()
         }
         None => ws
-            .on_upgrade(move |socket| handle_connection(socket, state))
+            .on_upgrade(move |socket| handle_connection(socket, state, FeatureSource::Desktop))
             .into_response(),
     }
 }
@@ -81,7 +86,7 @@ async fn handle_remote_connection(socket: WebSocket, state: AppState, device_id:
             .ignore_closed();
     }
     tokio::select! {
-        _ = handle_connection(socket, state) => {}
+        _ = handle_connection(socket, state, FeatureSource::Remote) => {}
         _ = guard.token.cancelled() => {
             debug!(device_id, "remote session force-closed (device revoked)");
         }
@@ -106,8 +111,10 @@ fn record_remote_connect(state: &AppState, device_id: i64) {
     });
 }
 
-async fn handle_connection(socket: WebSocket, state: AppState) {
-    transport().run(socket, SessionSocket(state)).await;
+async fn handle_connection(socket: WebSocket, state: AppState, source: FeatureSource) {
+    transport()
+        .run(socket, SessionSocket { state, source })
+        .await;
 }
 
 fn classify(envelope: &WsEnvelope) -> Lane {
@@ -170,7 +177,8 @@ impl SessionHost for SessionSocket {
         sender: WsSender,
     ) -> BoxFuture<'static, ()> {
         Box::pin(async move {
-            let state = &self.0;
+            telemetry::command_used(&envelope, self.source);
+            let state = &self.state;
             let touched_session =
                 dispatch_envelope(envelope, &sender, &new_sdk_sessions(), state).await;
             if let Some(id) = touched_session {
@@ -183,16 +191,19 @@ impl SessionHost for SessionSocket {
     }
 
     async fn detach_read_only_watchers(&self, sender: &WsSender) {
-        self.0.git_watcher.unsubscribe_sender(sender).await;
-        self.0.editor_watchers.unsubscribe_sender(sender).await;
+        self.state.git_watcher.unsubscribe_sender(sender).await;
+        self.state.editor_watchers.unsubscribe_sender(sender).await;
     }
 
     async fn detach_viewer(&self, sender: &WsSender) {
         self.detach_read_only_watchers(sender).await;
-        self.0.ws_feature_senders.unregister_sender(sender).await;
-        self.0
+        self.state
+            .ws_feature_senders
+            .unregister_sender(sender)
+            .await;
+        self.state
             .session_runtimes
-            .prune_unobserved(&self.0.ws_feature_senders)
+            .prune_unobserved(&self.state.ws_feature_senders)
             .await;
     }
 }
@@ -267,11 +278,19 @@ mod tests {
             .await
             .unwrap();
 
-        let host = SessionSocket(state);
+        let host = SessionSocket {
+            state,
+            source: FeatureSource::Desktop,
+        };
         host.detach_read_only_watchers(&sender).await;
-        assert_eq!(host.0.editor_watchers.counts().await, (0, 0));
-        assert_eq!(host.0.ws_feature_senders.get_senders(1).await.len(), 1);
+        assert_eq!(host.state.editor_watchers.counts().await, (0, 0));
+        assert_eq!(host.state.ws_feature_senders.get_senders(1).await.len(), 1);
         host.detach_viewer(&sender).await;
-        assert!(host.0.ws_feature_senders.get_senders(1).await.is_empty());
+        assert!(host
+            .state
+            .ws_feature_senders
+            .get_senders(1)
+            .await
+            .is_empty());
     }
 }

@@ -5,6 +5,7 @@ import type { BrowserAgentAccessRequest, BrowserAgentActivity } from "@/shared/b
 import { useAutoLayoutStore } from "@/stores/auto-layout-store";
 
 import { requestAutoReveal, revealOrActivateFeatureTab } from "./auto-layout-controller";
+import { trackFeature } from "@/lib/feature-usage";
 
 /** How long the Browser tab keeps its "agent is driving" dot after the last call. */
 const ACTIVITY_LINGER_MS = 3_000;
@@ -14,6 +15,7 @@ let listenerCount = 0;
 let unsubscribe: (() => void) | null = null;
 
 export function handleAgentBrowserActivity({ scopeId, action }: BrowserAgentActivity): void {
+  trackFeature("agent_browser");
   useAutoLayoutStore.getState().setAgentBrowserActive(scopeId, true);
   clearTimeout(lingerTimers.get(scopeId));
   lingerTimers.set(

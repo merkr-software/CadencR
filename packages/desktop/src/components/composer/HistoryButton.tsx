@@ -9,6 +9,7 @@ import { usePromptStashStore } from "@/stores/prompt-stash-store";
 import { ShortcutTooltip } from "../ShortcutTooltip";
 import { useComposerContext } from "./ComposerContext";
 import { HistoryPanel } from "./HistoryPanel";
+import { trackFeature, useTrackFeature } from "@/lib/feature-usage";
 
 /** True when keyboard focus is inside the composer that owns `anchor`. */
 function focusIsInComposer(anchor: HTMLElement | null): boolean {
@@ -25,6 +26,7 @@ export const HistoryButton = memo(function HistoryButton(): ReactElement | null 
   const { t } = useUiTranslation();
   const { projectId, editor, history } = useComposerContext();
   const [open, setOpen] = useState(false);
+  useTrackFeature("prompt_history", open);
   const anchorRef = useRef<HTMLButtonElement>(null);
   const searchKeys = useShortcutKeys("prompt-history-search");
   const searchLabel = useShortcutLabel("prompt-history-search");
@@ -55,6 +57,7 @@ export const HistoryButton = memo(function HistoryButton(): ReactElement | null 
         return;
       }
       usePromptStashStore.getState().push(projectId, text);
+      trackFeature("prompt_stash");
       editor.setText("");
       toast.success(
         translateUi("conversation.composer.historyButton.draftStashed", "Draft stashed"),

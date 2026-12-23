@@ -27,6 +27,7 @@ import {
 import { UsageRecordingWarning } from "@/components/settings/stats/UsageRecordingWarning";
 import { emptyUsageRange } from "@/components/usage/usage-copy";
 import { cn } from "@/lib/utils";
+import { useTrackFeature } from "@/lib/feature-usage";
 
 const RANGE_VALUES = ["7", "30", "90"] as const;
 
@@ -91,6 +92,7 @@ function usageOptions(t: UiTranslator, locale: string) {
 
 export function StatsSection(): React.JSX.Element {
   const { t, i18n } = useUiTranslation();
+  useTrackFeature("usage_stats_page");
   const [range, setRange] = useState<(typeof RANGE_VALUES)[number]>("30");
   const [metric, setMetric] = useState<UsageMetric>("total");
   const [grouping, setGrouping] = useState<UsageGrouping>("provider");

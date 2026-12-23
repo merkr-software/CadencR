@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { trackFeature } from "@/lib/feature-usage";
 
 /**
  * The single full-screen diagram, owned globally for the same reason as
@@ -19,5 +20,6 @@ export const useMermaidFullscreenStore = create<MermaidFullscreenState>((set) =>
 
 /** Open a diagram full screen from anywhere without subscribing to the store. */
 export function openMermaidFullscreen(svg: string): void {
+  trackFeature("diagram_viewer");
   useMermaidFullscreenStore.setState({ svg });
 }

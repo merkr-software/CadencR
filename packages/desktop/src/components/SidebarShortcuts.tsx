@@ -18,6 +18,7 @@ import { dispatchSidebarRowAction, type SidebarRowAction } from "@/lib/sidebar-r
 import { acknowledgeForMe } from "@/stores/for-me-ack";
 import { useSidebarRenameStore } from "@/stores/sidebar-rename-store";
 import { useUnreadStore } from "@/stores/unread-store";
+import { trackFeature } from "@/lib/feature-usage";
 
 const ROW_SHORTCUT_OPTIONS = { enableOnFormTags: false, enableOnContentEditable: false } as const;
 
@@ -116,6 +117,7 @@ export function SidebarAttentionShortcuts({
     ) =>
     (event: KeyboardEvent) => {
       event.preventDefault();
+      trackFeature("sidebar_next_attention");
       const queue = queueOf();
       if (queue.length === 0) {
         toast.message(emptyMessage());

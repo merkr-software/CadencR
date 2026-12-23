@@ -12,6 +12,7 @@ import { keepPlacementSummary } from "@/lib/mesh/placement";
 import { queueOnMachine } from "@/lib/mesh/queue-launch";
 import { useOpenRemoteConversation } from "@/lib/mesh/remote-conversation-route";
 import { machineDisplayName, useMachineRegistryStore } from "@/stores/machine-registry-store";
+import { trackFeature } from "@/lib/feature-usage";
 
 /**
  * The first prompt's detour to another machine, as its plan (`planLaunch`,
@@ -99,6 +100,7 @@ export function useLaunchOnMachine(
           );
         },
       });
+      trackFeature("machine_launch");
       return true;
     },
     [featureId, openRemote, projectId, queryClient, router],

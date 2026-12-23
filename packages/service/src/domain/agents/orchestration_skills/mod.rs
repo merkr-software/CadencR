@@ -143,6 +143,11 @@ pub fn skill_arguments(text: &str) -> &str {
     }
 }
 
+/// The catalog name of the skill `text` invokes, if any.
+pub fn invoked_skill(text: &str) -> Option<&'static str> {
+    invocation(text).map(|(skill, _)| skill.name)
+}
+
 fn invocation(text: &str) -> Option<(&'static OrchestrationSkill, &str)> {
     let trimmed = text.trim_start();
     let token_end = trimmed.find(char::is_whitespace).unwrap_or(trimmed.len());
