@@ -13,6 +13,7 @@ import { MonoFontProvider } from "@/lib/fonts/MonoFontProvider";
 import { useLinkMenuListener } from "./components/links/useLinkMenuListener";
 import { useConversationPreloadIntent } from "./hooks/useConversationPreloadIntent";
 import { useKeyboardSurfacePrefetch } from "./components/lazy/keyboard-surfaces";
+import { SidebarWorkspacesProvider } from "./components/SidebarWorkspacesProvider";
 
 const PERSIST_MAX_AGE_MS = 1000 * 60 * 60 * 24; // 24h
 
@@ -29,16 +30,18 @@ export default function App() {
     >
       <AnimationsProvider>
         <MonoFontProvider>
-          <AmbientBackground />
           <Toaster />
           <RemotePairingGate>
             <LanguageProvider>
-              <OnboardingGate
-                openSettings={() => router.navigate({ to: "/settings" })}
-                languageSuggestion={<LanguageUpgradeSuggestion />}
-              >
-                <RouterProvider router={router} />
-              </OnboardingGate>
+              <SidebarWorkspacesProvider>
+                <AmbientBackground />
+                <OnboardingGate
+                  openSettings={() => router.navigate({ to: "/settings" })}
+                  languageSuggestion={<LanguageUpgradeSuggestion />}
+                >
+                  <RouterProvider router={router} />
+                </OnboardingGate>
+              </SidebarWorkspacesProvider>
             </LanguageProvider>
           </RemotePairingGate>
         </MonoFontProvider>

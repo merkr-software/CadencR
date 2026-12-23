@@ -544,6 +544,56 @@ describe("BrowserManager", () => {
     expect(win.webContents.send).toHaveBeenCalledWith("browser:shortcut", "devtools");
   });
 
+  it("relays configured workspace shortcuts without taking focus from the guest", () => {
+    const win = mainWindow();
+    const manager = new BrowserManager(() => win as unknown as Electron.BrowserWindow);
+    manager.createTab(undefined, "fresh", 1);
+    const contents = [...webContentsById.values()][0];
+    const bindings = {
+      find: { keys: [] },
+      downloads: { keys: [] },
+      responsive: { keys: [] },
+      devtools: { keys: [] },
+      zoomReset: { keys: [] },
+      navigateBack: { keys: [] },
+      navigateForward: { keys: [] },
+    };
+    manager.page.setGuestShortcutBindings({
+      ...bindings,
+      sidebarWorkspacePrevious: { keys: ["mod", "alt", "shift", "left"] },
+      sidebarWorkspaceNext: { keys: ["mod", "alt", "shift", "right"] },
+    });
+    const press = (key: string, isAutoRepeat = false) => {
+      const event = { preventDefault: vi.fn() };
+      contents.emit("before-input-event", event, {
+        type: "keyDown",
+        key,
+        code: key,
+        meta: process.platform === "darwin",
+        control: process.platform !== "darwin",
+        alt: true,
+        shift: true,
+        isAutoRepeat,
+      });
+      return event.preventDefault;
+    };
+
+    expect(press("ArrowLeft")).toHaveBeenCalledOnce();
+    expect(press("ArrowRight")).toHaveBeenCalledOnce();
+    expect(press("ArrowRight", true)).toHaveBeenCalledOnce();
+    expect(win.webContents.focus).not.toHaveBeenCalled();
+    const relayed = () =>
+      win.webContents.send.mock.calls.filter(([channel]) => channel === "browser:shortcut");
+    expect(relayed()).toEqual([
+      ["browser:shortcut", "sidebar-workspace-previous"],
+      ["browser:shortcut", "sidebar-workspace-next"],
+    ]);
+
+    manager.page.setGuestShortcutBindings(bindings);
+    expect(press("ArrowLeft")).not.toHaveBeenCalled();
+    expect(relayed()).toHaveLength(2);
+  });
+
   it("does not relay the responsive default when its binding is disabled", () => {
     const win = mainWindow();
     const manager = new BrowserManager(() => win as unknown as Electron.BrowserWindow);

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { SIDEBAR_EXPANDED_PROJECTS_KEY, usePersistedIdSet } from "@/hooks/usePersistedIdSet";
+import { useSidebarWorkspacePreview } from "@/hooks/useSidebarWorkspaces";
 import { clearProjectAutoExpandSkip, shouldSkipProjectAutoExpand } from "@/lib/project-auto-expand";
 
 interface ProjectExpansion {
@@ -20,9 +21,11 @@ interface ProjectExpansion {
 export function useProjectExpansion(activeProjectId: number | null | undefined): ProjectExpansion {
   const persisted = usePersistedIdSet(SIDEBAR_EXPANDED_PROJECTS_KEY);
   const { setMember } = persisted;
+  const preview = useSidebarWorkspacePreview();
   const [autoExpanded, setAutoExpanded] = useState<ReadonlySet<number>>(() => new Set());
 
   useEffect(() => {
+    if (preview) return;
     if (activeProjectId == null) {
       clearProjectAutoExpandSkip();
       return;
@@ -32,7 +35,7 @@ export function useProjectExpansion(activeProjectId: number | null | undefined):
     setAutoExpanded((previous) =>
       previous.has(activeProjectId) ? previous : new Set(previous).add(activeProjectId),
     );
-  }, [activeProjectId]);
+  }, [activeProjectId, preview]);
 
   const expandedIds = useMemo(
     () => (autoExpanded.size === 0 ? persisted.ids : new Set([...persisted.ids, ...autoExpanded])),

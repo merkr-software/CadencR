@@ -4,6 +4,131 @@
 use super::support::*;
 
 #[tokio::test]
+async fn workspace_profiles_are_scoped_to_the_project_and_persisted_on_init() {
+    use crate::domain::agents::claude_code::profiles::{set_active_profile, upsert_profile};
+    use crate::domain::settings_store::global_set;
+
+    let state = make_test_app_state().await;
+    sqlx::raw_sql(
+        "INSERT INTO projects (id, name, path) VALUES (2, 'Other Project', '/tmp/other');
+         UPDATE features SET project_id = 2 WHERE id = 2;
+         INSERT INTO features (id, project_id, title) VALUES (3, 2, 'New Feature');",
+    )
+    .execute(&state.write_pool)
+    .await
+    .unwrap();
+    for profile in ["studio", "research", "personal"] {
+        let env = HashMap::from([("CADENCR_QA_PROFILE".to_string(), profile.to_string())]);
+        upsert_profile(profile, &env).await.unwrap();
+    }
+    set_active_profile("personal").await.unwrap();
+    global_set(
+        "sidebar_workspaces",
+        r#"{
+            "workspaces": [
+                {"id":"default","defaultProfile":{"providerId":"claude_code","profileId":"studio"}},
+                {"id":"research","defaultProfile":{"providerId":"claude_code","profileId":"research"}}
+            ],
+            "projectWorkspaceIds": {"2":"research"}
+        }"#,
+    )
+    .await
+    .unwrap();
+
+    for (feature_id, profile) in [(1, "studio"), (2, "research")] {
+        assert_init_profile(&state, feature_id, profile).await;
+    }
+
+    // Removing the preference follows the active provider profile on fresh
+    // conversations. A conversation initialized earlier keeps its account.
+    global_set(
+        "sidebar_workspaces",
+        r#"{"workspaces":[{"id":"default"},{"id":"research"}],"projectWorkspaceIds":{"2":"research"}}"#,
+    )
+    .await
+    .unwrap();
+    let restarted = AppState::with_pool(state.read_pool.clone());
+    assert_init_profile(&restarted, 2, "research").await;
+    assert_init_profile(&restarted, 3, "personal").await;
+}
+
+async fn assert_init_profile(state: &AppState, feature_id: i64, expected: &str) {
+    let (tx, mut rx) = mpsc::unbounded_channel();
+    let sdk_sessions: SdkSessions = Arc::new(Mutex::new(HashMap::new()));
+    let response = init_session_and_get_response(
+        &tx,
+        &mut rx,
+        &sdk_sessions,
+        state,
+        workspace_profile_init(feature_id),
+    )
+    .await;
+    assert_eq!(response.profile.as_deref(), Some(expected));
+    let session_id = response.session_id.parse::<i64>().unwrap();
+    let stored: Option<String> =
+        sqlx::query_scalar("SELECT profile FROM agent_sessions WHERE id = ?")
+            .bind(session_id)
+            .fetch_one(&state.read_pool)
+            .await
+            .unwrap();
+    assert_eq!(stored.as_deref(), Some(expected));
+    let sessions = sdk_sessions.lock().await;
+    let QueryState::Pending(options) = &sessions.get(&session_id).unwrap().state else {
+        panic!("expected pending session after init");
+    };
+    let env = options.env.as_ref().unwrap();
+    assert_eq!(
+        env.get("CADENCR_QA_PROFILE").map(String::as_str),
+        Some(expected)
+    );
+}
+
+#[tokio::test]
+async fn a_missing_workspace_profile_does_not_start_with_another_account() {
+    let state = make_test_app_state().await;
+    crate::domain::settings_store::global_set(
+        "sidebar_workspaces",
+        r#"{
+            "workspaces":[{"id":"default","defaultProfile":{"providerId":"claude_code","profileId":"gone"}}],
+            "projectWorkspaceIds":{}
+        }"#,
+    )
+    .await
+    .unwrap();
+    let (tx, mut rx) = mpsc::unbounded_channel();
+    let sdk_sessions: SdkSessions = Arc::new(Mutex::new(HashMap::new()));
+    let envelope = make_envelope(
+        "session",
+        "init",
+        serde_json::to_value(workspace_profile_init(1)).unwrap(),
+    );
+    dispatch_envelope(envelope, &tx, &sdk_sessions, &state).await;
+    let Message::Text(text) = rx.recv().await.unwrap() else {
+        panic!("expected error reply");
+    };
+    let response: WsEnvelope = serde_json::from_str(&text).unwrap();
+    assert_eq!(response.action, "error");
+    assert_eq!(response.payload["code"], "PROFILE_ERROR");
+    assert!(response.payload["message"]
+        .as_str()
+        .unwrap()
+        .contains("gone"));
+    assert!(sdk_sessions.lock().await.is_empty());
+}
+
+fn workspace_profile_init(feature_id: i64) -> SessionInitPayload {
+    SessionInitPayload {
+        provider: Some("claude_code".into()),
+        model: Some("sonnet".into()),
+        thinking_effort: None,
+        permission_mode: None,
+        system_prompt: None,
+        cwd: Some("/tmp/test".into()),
+        feature_id: Some(feature_id),
+    }
+}
+
+#[tokio::test]
 async fn claude_reconnect_preserves_changed_controls_over_stale_runtime_overrides() {
     assert_claude_controls_survive_stale_overrides(Some("low")).await;
 }

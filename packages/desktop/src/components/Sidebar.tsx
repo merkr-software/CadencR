@@ -12,7 +12,6 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { KeyboardOnlyShortcutHint, ResolvedShortcutHint } from "@/components/KbdShortcut";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { SidebarRowActionsProvider } from "@/components/SidebarRowActionsProvider";
 import { ShortcutHintsProvider } from "@/hooks/useNavShortcutHints";
 import { SidebarConfigProvider } from "@/components/SidebarConfigProvider";
@@ -21,7 +20,6 @@ import { SidebarRenameDialog, useSidebarRowShortcuts } from "@/components/Sideba
 import {
   ActiveAttentionShortcuts,
   ActivePendingGateHost,
-  ActiveSidebarSections,
   SidebarActiveFeatureProvider,
   SidebarKeyboardNavigation,
 } from "@/components/SidebarActiveFeature";
@@ -63,6 +61,9 @@ import { SidebarDisplayOptionsHost } from "@/components/SidebarDisplayOptionsPop
 import { useSidebarShowsSamples } from "@/stores/sidebar-preview-store";
 import { HAS_MAC_WINDOW_CONTROLS } from "@/lib/mac-window-controls";
 import { useShortcutLabel } from "@/hooks/useShortcutLabel";
+import { SidebarWorkspaceSwitcher } from "@/components/SidebarWorkspaceSwitcher";
+import { SidebarWorkspaceIcons } from "@/components/SidebarWorkspaceIcons";
+import { SidebarWorkspacePages } from "@/components/SidebarWorkspacePages";
 
 /**
  * Memoized: the app shell re-renders on every navigation (it holds the routed
@@ -112,6 +113,7 @@ export const Sidebar = memo(function Sidebar({ onSearch }: { onSearch: () => voi
                   <div className="mb-2 shrink-0 px-1">
                     <SidebarSearchButton onSearch={onSearch} />
                   </div>
+                  <SidebarWorkspaceSwitcher />
                   {/* The unified agents grid is desktop-only: a phone's "Agents" is the
             inbox on the home page, first. Schedules is a plain list, so it works everywhere. */}
                   <div data-sidebar-nav-links className="mb-2 flex shrink-0 flex-col gap-0.5 px-1">
@@ -124,13 +126,10 @@ export const Sidebar = memo(function Sidebar({ onSearch }: { onSearch: () => voi
                   {!showsSamples && <SidebarFilterInput />}
                   <ActiveAttentionShortcuts>
                     <SidebarRowActionsProvider>
-                      {/* One scroller for the blocks and the projects, so every block stays
-                  reachable however many are open, on a phone as on desktop. */}
-                      <ScrollArea data-sidebar-scroll className="min-h-0 min-w-0 flex-1">
-                        <div className="flex min-w-0 flex-col pb-2">
-                          <ActiveSidebarSections showsSamples={showsSamples} />
-                        </div>
-                      </ScrollArea>
+                      <SidebarWorkspacePages
+                        canSwipe={!collapsed && !isMobile}
+                        showsSamples={showsSamples}
+                      />
                     </SidebarRowActionsProvider>
                   </ActiveAttentionShortcuts>
                 </div>
@@ -395,6 +394,7 @@ function SidebarFooter({ anchorsToasts }: { anchorsToasts: boolean }): ReactElem
       </div>
       {/* Hidden when healthy; renders a status pill + popover otherwise. */}
       <ConnectionStatusIndicator />
+      <SidebarWorkspaceIcons />
     </div>
   );
 }

@@ -240,6 +240,8 @@ export interface BrowserGuestShortcutBindings {
   zoomReset: BrowserShortcutBinding;
   navigateBack: BrowserShortcutBinding;
   navigateForward: BrowserShortcutBinding;
+  sidebarWorkspacePrevious?: BrowserShortcutBinding;
+  sidebarWorkspaceNext?: BrowserShortcutBinding;
 }
 
 export interface BrowserOpenUrlOptions {
@@ -340,8 +342,7 @@ export interface BrowserAutomationState extends BrowserStateSnapshot {
  * swallows keydown before the renderer can see it, so the main process
  * intercepts these via `before-input-event` and relays them). Covers both
  * browser-chrome chords, the feature-pane switches (⌘⇧A/T/G/E/B) and the
- * ⌘[ / ⌘] history jumps, which must still work while the guest page holds
- * keyboard focus.
+ * ⌘[ / ⌘] history jumps, and the sidebar workspace switches.
  */
 export type BrowserShortcut =
   | "new-tab"
@@ -365,7 +366,9 @@ export type BrowserShortcut =
   | "pane-editor"
   | "pane-browser"
   | "navigate-back"
-  | "navigate-forward";
+  | "navigate-forward"
+  | "sidebar-workspace-previous"
+  | "sidebar-workspace-next";
 
 /** The feature-pane switches (⌘⇧A/T/G/E/B): the only chords a custom-tab guest relays. */
 export const PANE_SHORTCUTS = [

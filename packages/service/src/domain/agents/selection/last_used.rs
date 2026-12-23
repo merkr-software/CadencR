@@ -11,6 +11,7 @@ use super::super::providers::{
     model_supports_thinking_level, provider_catalog_entry_live_for_models, provider_registry,
 };
 use super::super::runtime::{model_setting_key, runtime_setting_key, ProviderStatus};
+use super::sidebar_workspace::SidebarWorkspace;
 use super::{resolve_configured_selection, ResolvedSelection, SelectionError, SelectionOrigin};
 use crate::domain::{
     settings,
@@ -40,8 +41,36 @@ pub async fn resolve_selection(
     feature_id: Option<i64>,
     profile: Option<&str>,
 ) -> Result<ResolvedSelection, SelectionError> {
-    if agent_type == "session" && profile.is_none() {
-        if let Some(saved) = PromptedSelection::for_new_session(read_pool, cwd, feature_id).await? {
+    if agent_type != "session" {
+        return resolve_configured_selection(read_pool, cwd, agent_type, feature_id, profile, None)
+            .await;
+    }
+    let workspace = match feature_id {
+        Some(id) => SidebarWorkspace::for_feature(read_pool, id).await?,
+        None => None,
+    };
+    resolve_session_selection(read_pool, cwd, feature_id, profile, workspace.as_ref()).await
+}
+
+pub(crate) async fn resolve_session_selection(
+    read_pool: &SqlitePool,
+    cwd: Option<&Path>,
+    feature_id: Option<i64>,
+    profile: Option<&str>,
+    workspace: Option<&SidebarWorkspace>,
+) -> Result<ResolvedSelection, SelectionError> {
+    if let Some(workspace) = workspace {
+        if let Some(selection) = workspace
+            .resolve_model(read_pool, cwd, feature_id, profile)
+            .await?
+        {
+            return Ok(selection);
+        }
+    }
+    if profile.is_none() {
+        if let Some(saved) =
+            PromptedSelection::for_new_session(read_pool, cwd, feature_id, workspace).await?
+        {
             if let Some(model_id) = saved.model {
                 return Ok(ResolvedSelection {
                     provider_id: saved.provider,
@@ -52,7 +81,7 @@ pub async fn resolve_selection(
             }
         }
     }
-    resolve_configured_selection(read_pool, cwd, agent_type, feature_id, profile).await
+    resolve_configured_selection(read_pool, cwd, "session", feature_id, profile, workspace).await
 }
 
 /// Record a pair from callers that only know the provider and model.
@@ -91,6 +120,7 @@ impl PromptedSelection {
         pool: &SqlitePool,
         cwd: Option<&Path>,
         feature_id: Option<i64>,
+        workspace: Option<&SidebarWorkspace>,
     ) -> Result<Option<Self>, SelectionError> {
         let stored = settings_store::global_inspect_document(Self::read_saved);
         if matches!(stored, Ok(None)) {
@@ -109,32 +139,43 @@ impl PromptedSelection {
         let Some(registered) = provider_registry().get(&saved.provider) else {
             return Ok(None);
         };
-        if saved.profile.is_some() && registered.adapter().default_profile_id().is_none() {
+        let adapter = registered.adapter();
+        if workspace.is_none() && saved.profile.is_some() && adapter.default_profile_id().is_none()
+        {
             return Ok(None);
         }
-        let entry = match provider_catalog_entry_live_for_models(
-            pool,
-            cwd,
-            saved.profile.as_deref(),
-            registered,
-        )
-        .await
-        {
-            Ok(entry) => entry,
-            // A saved prompt can refer to a profile that the user later deleted.
-            Err(RuntimeError::Profile(RuntimeProfileError::NotFound(_)))
-                if saved.profile.is_some() =>
-            {
-                return Ok(None)
-            }
-            Err(error) => return Err(AppError::from_profile(error).into()),
+        // The last prompt supplies controls, while a sidebar workspace supplies
+        // the account. Its inherited default follows the provider's active profile.
+        let profile = match workspace {
+            Some(workspace) => match workspace.profile_for(&saved.provider) {
+                Some(profile) => Some(profile.to_string()),
+                None => adapter
+                    .active_profile_id()
+                    .map_err(AppError::from_profile)?
+                    .or_else(|| adapter.default_profile_id().map(str::to_string)),
+            },
+            None => saved.profile.take(),
         };
+        let entry =
+            match provider_catalog_entry_live_for_models(pool, cwd, profile.as_deref(), registered)
+                .await
+            {
+                Ok(entry) => entry,
+                // A saved prompt can refer to a profile that the user later deleted.
+                Err(RuntimeError::Profile(RuntimeProfileError::NotFound(_)))
+                    if workspace.is_none() && profile.is_some() =>
+                {
+                    return Ok(None)
+                }
+                Err(error) => return Err(AppError::from_profile(error).into()),
+            };
         if entry.status != ProviderStatus::Available {
             return Ok(None);
         }
         let Some(model) = entry.selected_model(saved.model.as_deref()) else {
             return Ok(None);
         };
+        saved.profile = profile;
         saved.model = Some(model.id.clone());
         saved.thinking_effort = saved
             .thinking_effort
@@ -211,7 +252,7 @@ mod tests {
         .remember()
         .await
         .unwrap();
-        let read = || PromptedSelection::for_new_session(&pool, None, None);
+        let read = || PromptedSelection::for_new_session(&pool, None, None, None);
         assert_eq!(read().await.unwrap(), None);
 
         settings_store::global_modify_object("profiles", |profiles| {

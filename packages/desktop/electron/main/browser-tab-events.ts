@@ -99,6 +99,12 @@ export function installTabEvents(tab: ManagedTab, host: TabEventHost): void {
     const shortcut = guestChrome(input, host.matchGuestShortcut(input));
     if (!shortcut) return;
     event.preventDefault();
+    if (
+      input.isAutoRepeat &&
+      (shortcut === "sidebar-workspace-previous" || shortcut === "sidebar-workspace-next")
+    ) {
+      return;
+    }
     host.emitShortcut(shortcut);
   });
   // Electron 42 emits a single details object; the old positional (level,

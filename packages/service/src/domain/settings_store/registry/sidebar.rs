@@ -62,7 +62,7 @@ pub(super) fn sidebar_display_spec(key: &str) -> Option<SettingSpec> {
             Some("scroll"),
         ),
         "sidebar_rail" => SettingSpec::new(
-            ValueKind::Enum(&["projects", "conversations", "attention", "none"]),
+            ValueKind::Enum(&["projects", "conversations", "attention", "none", "zen"]),
             Some("projects"),
         ),
         "sidebar_for_me_limit" => SettingSpec::new(ValueKind::Enum(&["3", "5", "all"]), Some("3")),
@@ -145,6 +145,7 @@ mod tests {
         assert!(!dormant.is_valid("5"));
         let rail = workspace_spec("sidebar_rail").unwrap();
         assert_eq!(rail.default, Some("projects"));
+        assert!(rail.is_valid("zen"));
         assert!(!rail.is_valid("hidden"));
         let popover = workspace_spec("sidebar_gate_popover").unwrap();
         assert_eq!(popover.default, Some("auto"));

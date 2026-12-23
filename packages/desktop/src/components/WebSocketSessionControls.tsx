@@ -28,6 +28,7 @@ import { useResolvedModelContext } from "@/contexts/ResolvedModelContext";
 import { useWebSocketSessionControls } from "@/hooks/useWebSocketSession";
 import { useSessionConfigLoader } from "@/hooks/useSessionConfigLoader";
 import { useEnabledOptInModes } from "@/hooks/useEnabledOptInModes";
+import { useProjectSidebarWorkspace } from "@/hooks/useSidebarWorkspaces";
 import {
   DEFAULT_WORKTREE_MODE_KEY,
   defaultWorktreeModeFromSettings,
@@ -317,12 +318,18 @@ export function useSessionControls(
     baseCatalog.data?.providers.find((provider) => provider.id === activeProviderId)
       ?.profile_capability?.supports_config_inheritance,
   );
+  const { defaultProfile } = useProjectSidebarWorkspace(projectId);
+  const workspaceProfile =
+    !ws.hasBlocks && !ws.runtimeSessionId && defaultProfile?.providerId === activeProviderId
+      ? defaultProfile.profileId
+      : undefined;
   const claudeProfile = useAgentProfileSelection({
     providerId: activeProviderId,
     supportsProfiles,
     cwd: effectiveCwd,
     wsSessionId: sessionId,
     sessionProfile: ws.currentProfile,
+    workspaceProfile,
     onSessionProfileChange: ws.setProfile,
   });
   const runtime = useRuntimeSelection(

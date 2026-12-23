@@ -95,6 +95,9 @@ pub const WORKSPACE_ALLOWED_KEYS: &[&str] = &[
     // Agents grid filter language), and the id of the one shown ("" for none).
     "sidebar_views",
     "sidebar_active_view",
+    // Sidebar workspace preferences and project assignments, written together
+    // so a client can compare and swap the complete configuration.
+    "sidebar_workspaces",
     // The "Manual" conversation order: a JSON array of conversation ids, the
     // order every sidebar group sorts by (each group keeps its members' order).
     "sidebar_conversation_order",

@@ -6,6 +6,7 @@ use crate::domain::agents::permission_modes::{permission_mode_wire, resolve_perm
 use crate::domain::agents::providers::{
     complete_live_entry, configured_access_mode, requested_or_default, RegisteredProvider,
 };
+use crate::domain::agents::selection::sidebar_workspace::SidebarWorkspace;
 use crate::domain::settings::target_thinking_effort;
 use crate::domain::ws_session::protocol::{ProviderSetOkPayload, ProviderSetPayload};
 use crate::error::AppError;
@@ -54,9 +55,16 @@ pub(super) async fn resolve(
     let adapter = registered.adapter().as_adapter();
     let provider_changed = snapshot.provider != payload.provider;
     let previous_model = snapshot.model.clone();
+    let feature_id = snapshot.feature_id;
     let mut runtime = snapshot.into_runtime();
     if provider_changed {
-        reset_provider(adapter, &mut runtime).await?;
+        let workspace = SidebarWorkspace::for_feature(&state.read_pool, feature_id)
+            .await
+            .map_err(|error| ProviderSetError::new(error.code(), error.to_string()))?;
+        let profile = workspace
+            .as_ref()
+            .and_then(|workspace| workspace.profile_for(&payload.provider));
+        reset_provider(adapter, profile, &mut runtime).await?;
     }
     let snapshot = adapter
         .model_snapshot(Some(&runtime.cwd), runtime.profile.as_deref())
@@ -143,10 +151,11 @@ pub(super) async fn resolve(
 
 async fn reset_provider(
     adapter: &dyn AgentRuntimeAdapter,
+    profile: Option<&str>,
     runtime: &mut RuntimeSpawnConfig,
 ) -> Result<(), ProviderSetError> {
     let profile = adapter
-        .resolve_profile_for_selection(None, &runtime.cwd)
+        .resolve_profile_for_selection(profile, &runtime.cwd)
         .await
         .map_err(|error| {
             let error = AppError::from_profile(error);

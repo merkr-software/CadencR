@@ -41,8 +41,10 @@ export function SidebarCollapsedChrome({
   const phoneLayout = useIsMobile();
   const docked = useDockedSidebar();
   const isMobile = phoneLayout && !docked;
-  const railHidden = useSidebarOption("rail") === "none";
-  const hasContent = isMobile || railHidden || HAS_MAC_WINDOW_CONTROLS;
+  const rail = useSidebarOption("rail");
+  const zen = !phoneLayout && rail === "zen";
+  const showTitlebarActions = rail === "none" || (phoneLayout && rail === "zen");
+  const hasContent = isMobile || showTitlebarActions || HAS_MAC_WINDOW_CONTROLS;
   const shown = visible && hasContent;
   const ref = useRef<HTMLDivElement>(null);
   // Phone layout too (a narrow Electron window): the lights center on the
@@ -63,12 +65,12 @@ export function SidebarCollapsedChrome({
           badge={menuBadge}
           currentFeatureId={currentFeatureId}
         />
-      ) : railHidden ? (
+      ) : showTitlebarActions ? (
         <TitlebarActions onExpand={onExpand} />
       ) : (
         // With the header's 12px gap, a 20px berth after the lights (they end
         // ~x=72): any closer and a round project badge reads as a fourth light.
-        HAS_MAC_WINDOW_CONTROLS && <div className="w-2" />
+        HAS_MAC_WINDOW_CONTROLS && <div className={zen ? "w-16" : "w-2"} />
       )}
     </div>
   );

@@ -88,6 +88,12 @@ const ROUND_TRIPS: RoundTrip[] = [
     keys: ["mod", "f5"],
   },
   {
+    name: "Linux Ctrl+PageUp",
+    event: keydown("PageUp", "PageUp", { ctrlKey: true }),
+    isMac: false,
+    keys: ["mod", "PageUp"],
+  },
+  {
     name: "Linux AZERTY Ctrl+Shift+1 (the digit is shifted)",
     event: keydown("1", "Digit1", { ctrlKey: true, shiftKey: true }, 49),
     isMac: false,

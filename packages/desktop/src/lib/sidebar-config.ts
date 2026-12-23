@@ -92,7 +92,11 @@ export const SIDEBAR_OPTIONS = {
   forMeAck: enumOption("sidebar_for_me_ack", ["open", "manual"], "open"),
   dormantAfter: enumOption("sidebar_dormant_after", ["never", "3", "7", "14", "30"], "7"),
   revealActive: enumOption("sidebar_reveal_active", ["scroll", "expand", "off"], "scroll"),
-  rail: enumOption("sidebar_rail", ["projects", "conversations", "attention", "none"], "projects"),
+  rail: enumOption(
+    "sidebar_rail",
+    ["projects", "conversations", "attention", "none", "zen"],
+    "projects",
+  ),
   workingBlock: boolOption("sidebar_block_working", false),
   recentBlock: boolOption("sidebar_block_recent", false),
   recentCount: enumOption("sidebar_recent_count", ["3", "5", "10"], "5"),

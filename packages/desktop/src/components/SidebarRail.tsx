@@ -23,6 +23,7 @@ import { cn } from "@/lib/utils";
 import { useSidebarOption } from "@/stores/sidebar-config-store";
 import { SidebarSurfaceContext } from "@/stores/sidebar-surface-store";
 import { useShortcutLabel } from "@/hooks/useShortcutLabel";
+import { nestedFeatureProjectId, useWorkspaceProjectRows } from "@/hooks/useWorkspaceProjectRows";
 
 /**
  * The collapsed sidebar's 48px rail (A3), so collapsing never hides what
@@ -44,7 +45,7 @@ export const SidebarRail = memo(function SidebarRail({
   const { featureId: activeFeatureId } = useRouteFeatureIds();
   const toggleSidebarCombo = useShortcutLabel("toggle-sidebar");
   const settingsCombo = useShortcutLabel("open-settings");
-  if (content === "none") return null;
+  if (content === "none" || content === "zen") return null;
   return (
     <TooltipProvider delayDuration={300}>
       <nav
@@ -235,7 +236,7 @@ function RailConversations({
   const { t } = useUiTranslation();
   const { items, queue, loadingStates } = useSidebarAttention();
   const navigate = useCrossProjectNavigate(activeFeatureId, noop);
-  const shown = attentionOnly ? queue : items;
+  const shown = useWorkspaceProjectRows(attentionOnly ? queue : items, nestedFeatureProjectId);
   if (shown.length === 0) {
     return (attentionOnly ? loadingStates.some(needsUser) : loadingStates.length > 0) ? (
       <Skeleton

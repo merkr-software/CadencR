@@ -77,6 +77,8 @@
 :root:is(:not([data-theme]), [data-theme="cadencr-dark"], [data-theme="cadencr-light"])
   .glass-surface.absolute,
 :root:is(:not([data-theme]), [data-theme="cadencr-dark"], [data-theme="cadencr-light"])
+  [data-sidebar-zen-panel],
+:root:is(:not([data-theme]), [data-theme="cadencr-dark"], [data-theme="cadencr-light"])
   [data-sonner-toaster]
   [data-sonner-toast][data-styled="true"] {
   box-shadow: var(--glass-shadow-overlay);

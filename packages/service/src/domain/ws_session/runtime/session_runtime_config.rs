@@ -1,6 +1,7 @@
 use crate::domain::agents::adapter::{RuntimePermissionMode, RuntimeSpawnConfig};
 use crate::domain::agents::providers::bypass_permission_opt_in;
-use crate::domain::ws_session::persistence::WsSessionPersistence;
+use crate::domain::agents::selection::sidebar_workspace::SidebarWorkspace;
+use crate::domain::ws_session::persistence::{SessionRow, WsSessionPersistence};
 use crate::error::AppError;
 
 use super::default_permission_mode;
@@ -16,17 +17,46 @@ pub(in crate::domain::ws_session) struct RuntimeSettingsContext<'a> {
     persist_default_profile: bool,
 }
 
+pub(in crate::domain::ws_session) struct InitialProfileSelection {
+    name: Option<String>,
+    pub persist: bool,
+}
+
+/// The held profile wins, including the legacy profile of a resumed thread.
+/// Only a new thread can take the current sidebar workspace's preference.
+pub(in crate::domain::ws_session) fn initial_profile_selection(
+    provider: &str,
+    row: Option<&SessionRow>,
+    workspace: Option<&SidebarWorkspace>,
+) -> Result<InitialProfileSelection, AppError> {
+    let runtime_session_id = row.and_then(|row| row.runtime_session_id.as_deref());
+    let persisted = persisted_profile_selection(
+        provider,
+        row.and_then(|row| row.profile.as_deref()),
+        runtime_session_id,
+    )?;
+    let prefer_workspace = runtime_session_id.is_none().then_some(workspace).flatten();
+    Ok(InitialProfileSelection {
+        persist: persisted.is_none(),
+        name: persisted.or_else(|| {
+            prefer_workspace
+                .and_then(|workspace| workspace.profile_for(provider))
+                .map(str::to_string)
+        }),
+    })
+}
+
 pub(in crate::domain::ws_session) async fn apply_provider_settings(
     context: &RuntimeSettingsContext<'_>,
     db_session_id: i64,
     provider: &str,
-    stored_profile: Option<&str>,
+    selection: &InitialProfileSelection,
     runtime_config: &mut RuntimeSpawnConfig,
 ) -> Result<Option<String>, AppError> {
     let adapter = crate::domain::agents::providers::runtime_adapter(provider)
         .ok_or_else(|| AppError::BadRequest(format!("provider '{provider}' is not available")))?;
     let resolved = adapter
-        .resolve_profile(stored_profile, &runtime_config.cwd)
+        .resolve_profile(selection.name.as_deref(), &runtime_config.cwd)
         .await
         .map_err(AppError::from_profile)?;
     if let Some(profile) = resolved {
@@ -35,7 +65,7 @@ pub(in crate::domain::ws_session) async fn apply_provider_settings(
         runtime_config.env_unset = profile.env_unset;
         runtime_config.profile_revision = Some(profile.revision);
         runtime_config.profile_state_identity = profile.state_identity;
-        if stored_profile.is_none() && context.persist_default_profile {
+        if selection.persist && context.persist_default_profile {
             WsSessionPersistence::update_profile_static(
                 context.write_pool,
                 db_session_id,
@@ -88,7 +118,7 @@ pub(in crate::domain::ws_session) async fn apply_bypass_opt_in(
     Ok(())
 }
 
-pub(in crate::domain::ws_session) fn persisted_profile_selection(
+fn persisted_profile_selection(
     provider: &str,
     persisted_profile: Option<&str>,
     runtime_session_id: Option<&str>,

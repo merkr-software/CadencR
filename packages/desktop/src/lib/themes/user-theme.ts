@@ -1,5 +1,6 @@
 import { translateUi, uiI18n } from "@/lib/i18n/ui";
 import type { ThemeChrome as ApiThemeChrome, ThemeDocument, UserTheme } from "@/api/generated";
+import { readComputedTheme } from "./apply";
 import { PLAIN_CHROME, type ThemeChrome } from "./chrome";
 import { CADENCR_THEME_LOGOS } from "./logos";
 import { THEME_OPTIONAL_TOKEN_KEYS, THEME_TOKEN_KEYS, type ThemeCssVars } from "./tokens";
@@ -140,10 +141,8 @@ export function toThemeDefinitions(themes: UserTheme[]): ThemeDefinition[] {
  */
 export function readThemeCssVars(themeId: string, cssVars?: ThemeCssVars): ThemeCssVars {
   if (cssVars) return { ...cssVars };
-  const root = document.documentElement;
-  const previous = root.dataset.theme;
-  try {
-    const fromTheme = readTokensWithThemeApplied(root, themeId);
+  return readComputedTheme(themeId, (computed) => {
+    const fromTheme = readTokens(computed);
     const missing = THEME_TOKEN_KEYS.filter((key) => fromTheme[key] === "");
     if (missing.length > 0) {
       const tokens = missing.slice(0, 3).join(", ");
@@ -163,10 +162,7 @@ export function readThemeCssVars(themeId: string, cssVars?: ThemeCssVars): Theme
       );
     }
     return fromTheme;
-  } finally {
-    if (previous === undefined) delete root.dataset.theme;
-    else root.dataset.theme = previous;
-  }
+  });
 }
 
 /**
@@ -177,9 +173,7 @@ export function readThemeCssVars(themeId: string, cssVars?: ThemeCssVars): Theme
  * the shape, again, without its colors. A theme that declares none of them
  * yields none, and the fallback is the right answer.
  */
-function readTokensWithThemeApplied(root: HTMLElement, themeId: string): ThemeCssVars {
-  root.dataset.theme = themeId;
-  const computed = window.getComputedStyle(root);
+function readTokens(computed: CSSStyleDeclaration): ThemeCssVars {
   const read = (key: string) => computed.getPropertyValue(key).trim();
   const required = THEME_TOKEN_KEYS.map((key) => [key, read(key)]);
   const optional = THEME_OPTIONAL_TOKEN_KEYS.map((key) => [key, read(key)]).filter(

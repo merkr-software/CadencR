@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useAgentProfiles, type AgentProfileOption } from "@/api/agentRuntime";
 import type { ClaudeProfileSelection } from "./useClaudeProfileSelection";
 
@@ -12,6 +12,7 @@ export function useAgentProfileSelection({
   cwd,
   wsSessionId,
   sessionProfile,
+  workspaceProfile,
   onSessionProfileChange,
   machine,
 }: {
@@ -20,54 +21,41 @@ export function useAgentProfileSelection({
   cwd?: string;
   wsSessionId?: string;
   sessionProfile?: string;
+  workspaceProfile?: string;
   onSessionProfileChange?: (profile: string) => void;
   /** The machine the conversation runs on, when it is another one: its profiles. */
   machine?: string;
 }): ClaudeProfileSelection {
   const query = useAgentProfiles(supportsProfiles ? providerId : undefined, cwd, machine);
-  const touched = useRef(false);
-  const scope = useRef(`${wsSessionId ?? ""}:${providerId}`);
+  const scope = `${machine ?? ""}:${wsSessionId ?? ""}:${providerId}`;
+  const [draft, setDraft] = useState<{ scope: string; profile?: string }>({ scope });
+  if (draft.scope !== scope) setDraft({ scope });
   const profiles = query.data?.profiles ?? EMPTY_PROFILES;
   const active =
     query.data?.active_profile ?? query.data?.default_profile ?? profiles[0]?.id ?? "default";
-  const [selected, setSelected] = useState(active);
-  // A missing or failed catalog cannot authorize replacing a pinned profile.
-  const localProfile =
-    touched.current && scope.current === `${wsSessionId ?? ""}:${providerId}` ? selected : active;
-  const promptProfile =
-    !query.data || query.isError
-      ? undefined
-      : sessionProfile
-        ? profiles.some((profile) => profile.id === sessionProfile)
-          ? sessionProfile
-          : undefined
-        : localProfile;
+  const confirmed = listedProfile(profiles, sessionProfile);
+  const chosen =
+    !sessionProfile && draft.scope === scope ? listedProfile(profiles, draft.profile) : undefined;
+  const selected = confirmed ?? chosen ?? workspaceProfile ?? active;
+  // A queued first prompt must let session.init resolve its implicit default.
+  // Forward a profile only when confirmed by the session or chosen explicitly.
+  const ready = query.data != null && !query.isError;
+  const promptProfile = ready ? (confirmed ?? chosen) : undefined;
+  const catalogSelection = ready ? listedProfile(profiles, sessionProfile ?? selected) : undefined;
+  const catalogProfile = catalogSelection !== active ? catalogSelection : undefined;
   const change = useCallback(
     (profile: string) => {
-      touched.current = true;
-      if (!sessionProfile) setSelected(profile);
+      if (!sessionProfile) setDraft({ scope, profile });
       onSessionProfileChange?.(profile);
     },
-    [onSessionProfileChange, sessionProfile],
+    [onSessionProfileChange, scope, sessionProfile],
   );
-  useEffect(() => {
-    const nextScope = `${wsSessionId ?? ""}:${providerId}`;
-    if (scope.current !== nextScope) {
-      scope.current = nextScope;
-      touched.current = false;
-      setSelected(active);
-    }
-    if (sessionProfile && profiles.some((profile) => profile.id === sessionProfile)) {
-      touched.current = true;
-      setSelected(sessionProfile);
-    } else if (supportsProfiles && !touched.current) setSelected(active);
-  }, [active, profiles, providerId, sessionProfile, supportsProfiles, wsSessionId]);
   return useMemo(
     () => ({
       selectedClaudeProfile: selected,
       promptProfile,
       activeClaudeProfile: active,
-      catalogProfile: promptProfile !== active ? promptProfile : undefined,
+      catalogProfile,
       claudeProfiles: profiles.map((profile) => ({
         name: profile.id,
         label: profile.label,
@@ -79,6 +67,7 @@ export function useAgentProfileSelection({
     }),
     [
       active,
+      catalogProfile,
       change,
       profiles,
       promptProfile,
@@ -88,4 +77,8 @@ export function useAgentProfileSelection({
       supportsProfiles,
     ],
   );
+}
+
+function listedProfile(profiles: AgentProfileOption[], id: string | undefined): string | undefined {
+  return profiles.some((profile) => profile.id === id) ? id : undefined;
 }

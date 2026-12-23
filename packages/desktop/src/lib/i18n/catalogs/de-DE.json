@@ -390,6 +390,7 @@
       "copied": "Kopiert",
       "copy": "Kopieren",
       "copyFailed": "Kopieren fehlgeschlagen",
+      "create": "Erstellen",
       "delete": "Löschen",
       "dismiss": "Schließen",
       "done": "Fertig",
@@ -4310,6 +4311,7 @@
         "pane-git": "diff, Änderungen, Scheibe",
         "pane-terminal": "Shell, Terminal, Bereich",
         "shortcuts-help": "Hilfe, Spickzettel, Schlüssel, Hotkeys",
+        "sidebar-workspace-switch": "Arbeitsbereich wechseln, Zen",
         "stop-all-agents": "Unterbrechen, Annullieren, Stoppen, Töten",
         "toggle-sidebar": "Versteck, Show, Panel",
         "zoom-in": "größer, Schriftart, Maßstab",
@@ -4660,6 +4662,7 @@
         "importExistingSessions": "Vorhandene Sitzungen importieren",
         "locateFolder": "Suchen Sie Ordner...",
         "moveFolder": "Ordner verschieben...",
+        "moveToWorkspace": "In Arbeitsbereich verschieben",
         "newSession": "Neue Sitzung",
         "projectActions": "Projektmaßnahmen",
         "projectSettings": "Projekteinstellungen",
@@ -6589,6 +6592,8 @@
         "sidebar-row-pin": "Fokussierte Unterhaltung anheften oder lösen",
         "sidebar-row-rename": "Fokussierte Unterhaltung umbenennen",
         "sidebar-row-toggle-unread": "Fokussierte Unterhaltung als gelesen oder ungelesen markieren",
+        "sidebar-workspace-next": "Nächster Arbeitsbereich",
+        "sidebar-workspace-previous": "Vorheriger Arbeitsbereich",
         "stop-all-agents": "Alle laufenden Agenten stoppen",
         "terminal-add-selection-to-prompt": "Auswahl zur Eingabe für den Agenten hinzufügen",
         "terminal-clear": "Terminal leeren",
@@ -7051,6 +7056,10 @@
             },
             "projects": {
               "label": "Projekte"
+            },
+            "zen": {
+              "label": "Zen",
+              "title": "Bewegen Sie den Mauszeiger an den linken Rand des Desktopfensters, um die schwebende Seitenleiste einzublenden"
             }
           }
         },
@@ -7801,6 +7810,34 @@
       },
       "remoteProject": {
         "onMachines": "Auf {{machines}}"
+      },
+      "workspaces": {
+        "catalogFailed": "Der Modellkatalog konnte nicht geladen werden.",
+        "configure": "Arbeitsbereichseinstellungen",
+        "create": "Neuer Arbeitsbereich",
+        "darkTheme": "Dunkles Design",
+        "default": "Standard",
+        "description": "Wählen Sie die Standardwerte für diesen Arbeitsbereich.",
+        "icon": "Symbol",
+        "iconHint": "Lass das Symbolfeld leer, um das Standardsymbol zu verwenden.",
+        "iconInvalid": "Verwende ein einzelnes Emoji oder Zeichen.",
+        "inherit": "Globalen Standard verwenden",
+        "invalidActive": "Der ausgewählte Arbeitsbereich wurde zurückgesetzt.",
+        "lightTheme": "Helles Design",
+        "loading": "Arbeitsbereiche werden geladen…",
+        "loadingProfiles": "Profile werden geladen…",
+        "model": "Standardmodell",
+        "name": "Name des Arbeitsbereichs",
+        "profile": "Standardprofil",
+        "profileUnavailable": "Dieses Profil ist nicht mehr verfügbar.",
+        "profilesFailed": "Profile konnten nicht geladen werden.",
+        "readActiveFailed": "Der ausgewählte Arbeitsbereich konnte nicht wiederhergestellt werden.",
+        "readFailed": "Gespeicherte Arbeitsbereiche konnten nicht gelesen werden.",
+        "rememberFailed": "Der ausgewählte Arbeitsbereich konnte nicht gespeichert werden.",
+        "switch": "Arbeitsbereich wechseln ({{workspace}})",
+        "switcherLabel": "Workspaces",
+        "themeUnavailable": "Design nicht verfügbar ({{theme}})",
+        "unavailable": "Dieser Arbeitsbereich ist nicht mehr verfügbar."
       }
     },
     "system": {

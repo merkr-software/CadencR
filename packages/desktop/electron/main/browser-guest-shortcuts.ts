@@ -26,6 +26,8 @@ const guestShortcutBindingsSchema = z
     zoomReset: shortcutBindingSchema,
     navigateBack: shortcutBindingSchema,
     navigateForward: shortcutBindingSchema,
+    sidebarWorkspacePrevious: shortcutBindingSchema.optional(),
+    sidebarWorkspaceNext: shortcutBindingSchema.optional(),
   })
   .strict();
 

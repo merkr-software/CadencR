@@ -38,6 +38,26 @@ export const PALETTE_SHORTCUT_COMMANDS = {
     keywords: (t) =>
       localizedSearchKeywords(t, "palette.shortcutKeywords.navigate-forward", "history, next"),
   },
+  "sidebar-workspace-previous": {
+    title: (t) => t("shortcuts.descriptions.sidebar-workspace-previous", "Previous workspace"),
+    group: "Navigate",
+    keywords: (t) =>
+      localizedSearchKeywords(
+        t,
+        "palette.shortcutKeywords.sidebar-workspace-switch",
+        "switch workspace, zen",
+      ),
+  },
+  "sidebar-workspace-next": {
+    title: (t) => t("shortcuts.descriptions.sidebar-workspace-next", "Next workspace"),
+    group: "Navigate",
+    keywords: (t) =>
+      localizedSearchKeywords(
+        t,
+        "palette.shortcutKeywords.sidebar-workspace-switch",
+        "switch workspace, zen",
+      ),
+  },
   "toggle-sidebar": {
     title: (t) => t("palette.shortcuts.toggle-sidebar", "Toggle sidebar"),
     group: "View",

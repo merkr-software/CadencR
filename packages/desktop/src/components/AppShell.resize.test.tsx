@@ -69,6 +69,7 @@ function shell(collapsed = false, panelRef = createRef<PanelImperativeHandle | n
       sidebarPanelRef={panelRef}
       leftSidebarRef={createRef<HTMLDivElement | null>()}
       defaultLeftSize={`${DEFAULT_WIDTH}px`}
+      sidebarWidth={DEFAULT_WIDTH}
       onLayoutChanged={() => {}}
       onSidebarResize={() => {}}
     >

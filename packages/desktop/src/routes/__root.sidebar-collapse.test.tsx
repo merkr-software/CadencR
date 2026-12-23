@@ -6,8 +6,10 @@ import {
   useSyncExternalStore,
 } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, render, screen } from "@/test-utils";
+import { act, fireEvent, render, screen, waitFor } from "@/test-utils";
 import { useSidebarCollapsed } from "@/components/SidebarContext";
+import { DEFAULT_SIDEBAR_CONFIG } from "@/lib/sidebar-config";
+import { useSidebarConfigStore } from "@/stores/sidebar-config-store";
 
 /**
  * Guards the 0.11.3 regression where `Cmd+B` faded the sidebar out but left its
@@ -127,6 +129,7 @@ describe("global sidebar collapse", () => {
     vi.restoreAllMocks();
     mocks.width = { value: "256", isFetched: true };
     mocks.widthWrites = [];
+    useSidebarConfigStore.setState({ config: DEFAULT_SIDEBAR_CONFIG });
   });
 
   it("hands the sidebar's width back to the main panel and takes it back", () => {
@@ -169,5 +172,41 @@ describe("global sidebar collapse", () => {
 
     act(() => screen.getByTestId("toggle").click());
     expect(sidebarWidth()).toBeCloseTo(320);
+  });
+
+  it("reveals the Zen sidebar over the page while keeping the dock collapsed", async () => {
+    useSidebarConfigStore.setState({ config: { ...DEFAULT_SIDEBAR_CONFIG, rail: "zen" } });
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(
+      () => new DOMRect(0, 0, GROUP_WIDTH, GROUP_HEIGHT),
+    );
+    render(<RootLayout />);
+    const sidebar = screen.getByText("Sidebar");
+    const main = screen.getByTestId("toggle");
+    const dockedSize = sidebarPanel().style.flexGrow;
+    fireEvent.click(main);
+    const reveal = document.querySelector<HTMLElement>("[data-sidebar-zen-reveal]")!;
+    const floating = document.querySelector("[data-sidebar-zen-panel]");
+    expect(reveal).toHaveAttribute("data-sidebar-zen-reveal", "closed");
+    expect(floating).toHaveAttribute("inert");
+    expect(document.querySelector("[data-sidebar-rail]")).toBeNull();
+
+    fireEvent.pointerOver(reveal, { pointerType: "touch", buttons: 0 });
+    expect(reveal).toHaveAttribute("data-sidebar-zen-reveal", "closed");
+    fireEvent.pointerOver(reveal, { pointerType: "mouse", buttons: 0 });
+    expect(reveal).toHaveAttribute("data-sidebar-zen-reveal", "open");
+    expect(floating).not.toHaveAttribute("inert");
+    expect(sidebarPanel().style.flexGrow).toBe("0");
+    expect(screen.getByText("Sidebar")).toBe(sidebar);
+    expect(screen.getByTestId("toggle")).toBe(main);
+
+    fireEvent.pointerOut(reveal, { pointerType: "mouse", relatedTarget: main });
+    await waitFor(() => expect(reveal).toHaveAttribute("data-sidebar-zen-reveal", "closed"));
+    fireEvent.pointerOver(reveal, { pointerType: "mouse", buttons: 0 });
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(reveal).toHaveAttribute("data-sidebar-zen-reveal", "closed");
+
+    fireEvent.click(main);
+    expect(reveal).not.toHaveAttribute("data-sidebar-zen-reveal");
+    expect(sidebarPanel().style.flexGrow).toBe(dockedSize);
   });
 });

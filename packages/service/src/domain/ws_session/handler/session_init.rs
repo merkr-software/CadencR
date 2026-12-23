@@ -93,18 +93,29 @@ pub(super) async fn handle_init(
     if effective_cwd != cwd {
         info!(feature_id, runtime_cwd = %effective_cwd, "resolved runtime cwd from feature state");
     }
-    let inherited =
-        match binding::prepare_controls(app_state, row.as_mut(), &payload, &effective_cwd).await {
-            Ok(inherited) => inherited,
-            Err(error) => {
-                let (code, message) = match error {
-                    crate::error::AppError::Coded { code, message, .. } => (code, message),
-                    error => ("DB_ERROR", error.to_string()),
-                };
-                send_error(sender, &envelope.id, code, &message);
-                return Some(db_session_id);
-            }
-        };
+    let binding::PreparedControls {
+        inherited,
+        workspace_selection,
+        workspace,
+    } = match binding::prepare_controls(
+        app_state,
+        project_id,
+        row.as_mut(),
+        &payload,
+        &effective_cwd,
+    )
+    .await
+    {
+        Ok(inherited) => inherited,
+        Err(error) => {
+            let (code, message) = match error {
+                crate::error::AppError::Coded { code, message, .. } => (code, message),
+                error => ("DB_ERROR", error.to_string()),
+            };
+            send_error(sender, &envelope.id, code, &message);
+            return Some(db_session_id);
+        }
+    };
     let stored_thinking_effort = row.as_ref().and_then(|r| r.thinking_effort.clone());
     let stored_fast_mode = row.as_ref().is_some_and(|r| r.fast_mode);
     let selection = provider::effective_selection()
@@ -114,6 +125,8 @@ pub(super) async fn handle_init(
         .maybe_row(row.as_ref())
         .maybe_requested_provider(payload.provider.clone())
         .maybe_requested_model(payload.model.clone())
+        .maybe_workspace_selection(workspace_selection)
+        .maybe_workspace(workspace.as_ref())
         .call()
         .await;
     let provider::InitialSelection {
@@ -244,6 +257,7 @@ pub(super) async fn handle_init(
             .db_session_id(db_session_id)
             .provider(&effective_provider)
             .maybe_row(row.as_ref())
+            .maybe_workspace(workspace.as_ref())
             .pin_model(pin_model)
             .maybe_stored_effort(stored_thinking_effort.as_deref())
             .stored_fast_mode(stored_fast_mode)
