@@ -27,6 +27,7 @@ export type {
   CadencrExec,
   ExecRunOptions,
 } from "./execution.js";
+export type { CadencrConversations } from "./conversations.js";
 export { CadencrError, isCadencrError, toCadencrError } from "./errors.js";
 export {
   HOST_REPORTED_BACKEND_CODES,

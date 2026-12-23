@@ -179,13 +179,30 @@ pub async fn list_feature_activity_handler(
     ))
 }
 
+#[derive(Debug, Deserialize, utoipa::IntoParams)]
+#[into_params(parameter_in = Query)]
+pub struct DeleteFeatureQuery {
+    /// Delete it only while no prompt was ever sent in it: 409
+    /// `FEATURE_IN_USE` otherwise. For cancelling a conversation just made.
+    #[serde(default)]
+    pub only_unused: bool,
+}
+
 #[utoipa::path(delete, path = "/api/features/{id}",
-    params(("id" = i64, Path,)),
-    responses((status = 200, body = SuccessResponse)))]
+    params(("id" = i64, Path,), DeleteFeatureQuery),
+    responses(
+        (status = 200, body = SuccessResponse),
+        (status = 409, description = "FEATURE_IN_USE: a prompt was sent in it, kept"),
+    ))]
 pub async fn delete_feature_handler(
     State(state): State<AppState>,
     Path(id): Path<i64>,
+    Query(query): Query<DeleteFeatureQuery>,
 ) -> Result<Json<SuccessResponse>, AppError> {
+    if query.only_unused {
+        super::deletion::delete_unused(&state, id).await?;
+        return Ok(Json(SuccessResponse { success: true }));
+    }
     // `/api/terminal/kill` spares the editor PTY on purpose (it doubles as the
     // sidebar's "close activity" action), so a deleted feature would otherwise
     // leave its Neovim running against rows that no longer exist. Not running is

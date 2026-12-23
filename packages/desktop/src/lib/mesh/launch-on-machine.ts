@@ -7,14 +7,10 @@ import {
   type LaunchOrigin,
   type PlacementSummary,
 } from "@/api/generated";
-import {
-  closeFeatureSession,
-  removeFeatureFromCachedLists,
-} from "@/components/project-feature-navigation";
+import { forgetDeletedFeature } from "@/components/project-feature-navigation";
 import { apiErrorMessage, isNotFound } from "@/lib/api-errors";
 import { invalidateFeatureLists } from "@/lib/featureUpdated";
 import { translateUi } from "@/lib/i18n/ui";
-import { forgetFeatureProject } from "@/lib/plugin-tabs/feature-projects";
 import { cloneErrorHint, cloneErrorTitle, genericCloneError } from "@/lib/project-clone";
 import type { ResolvedWorktreeChoice } from "@/lib/worktree-mode";
 import type { RuntimeSelection } from "@/shared/models";
@@ -294,8 +290,6 @@ export async function dropLocalPlaceholder({
       return;
     }
   }
-  removeFeatureFromCachedLists(queryClient, featureId);
-  closeFeatureSession(featureId);
-  forgetFeatureProject(featureId);
+  forgetDeletedFeature(queryClient, featureId);
   void invalidateFeatureLists(queryClient, projectId);
 }

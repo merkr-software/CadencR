@@ -21,6 +21,7 @@ import { Route as MarketplaceKindIdRouteImport } from './routes/marketplace.$kin
 import { Route as ProjectsProjectIdFeaturesFeatureIdRouteImport } from './routes/projects/$projectId/features/$featureId'
 
 const MarketplaceLazyRouteImport = createFileRoute('/marketplace')()
+const PagesPluginIdLazyRouteImport = createFileRoute('/pages/$pluginId')()
 const MachinesMachineIdConversationsConversationUuidLazyRouteImport =
   createFileRoute('/machines/$machineId/conversations/$conversationUuid')()
 
@@ -55,6 +56,13 @@ const MarketplaceIndexRoute = MarketplaceIndexRouteImport.update({
   getParentRoute: () => MarketplaceLazyRoute,
 } as any).lazy(() =>
   import('./routes/marketplace.index.lazy').then((d) => d.Route),
+)
+const PagesPluginIdLazyRoute = PagesPluginIdLazyRouteImport.update({
+  id: '/pages/$pluginId',
+  path: '/pages/$pluginId',
+  getParentRoute: () => rootRouteImport,
+} as any).lazy(() =>
+  import('./routes/pages/$pluginId.lazy').then((d) => d.Route),
 )
 const WsSessionSessionIdRoute = WsSessionSessionIdRouteImport.update({
   id: '/ws-session/$sessionId',
@@ -92,6 +100,7 @@ export interface FileRoutesByFullPath {
   '/settings': typeof SettingsRoute
   '/marketplace': typeof MarketplaceLazyRouteWithChildren
   '/ws-session/$sessionId': typeof WsSessionSessionIdRoute
+  '/pages/$pluginId': typeof PagesPluginIdLazyRoute
   '/marketplace/': typeof MarketplaceIndexRoute
   '/marketplace/$kind/$id': typeof MarketplaceKindIdRoute
   '/projects/$projectId/features/$featureId': typeof ProjectsProjectIdFeaturesFeatureIdRoute
@@ -103,6 +112,7 @@ export interface FileRoutesByTo {
   '/schedules': typeof SchedulesRoute
   '/settings': typeof SettingsRoute
   '/ws-session/$sessionId': typeof WsSessionSessionIdRoute
+  '/pages/$pluginId': typeof PagesPluginIdLazyRoute
   '/marketplace': typeof MarketplaceIndexRoute
   '/marketplace/$kind/$id': typeof MarketplaceKindIdRoute
   '/projects/$projectId/features/$featureId': typeof ProjectsProjectIdFeaturesFeatureIdRoute
@@ -116,6 +126,7 @@ export interface FileRoutesById {
   '/settings': typeof SettingsRoute
   '/marketplace': typeof MarketplaceLazyRouteWithChildren
   '/ws-session/$sessionId': typeof WsSessionSessionIdRoute
+  '/pages/$pluginId': typeof PagesPluginIdLazyRoute
   '/marketplace/': typeof MarketplaceIndexRoute
   '/marketplace/$kind/$id': typeof MarketplaceKindIdRoute
   '/projects/$projectId/features/$featureId': typeof ProjectsProjectIdFeaturesFeatureIdRoute
@@ -130,6 +141,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/marketplace'
     | '/ws-session/$sessionId'
+    | '/pages/$pluginId'
     | '/marketplace/'
     | '/marketplace/$kind/$id'
     | '/projects/$projectId/features/$featureId'
@@ -141,6 +153,7 @@ export interface FileRouteTypes {
     | '/schedules'
     | '/settings'
     | '/ws-session/$sessionId'
+    | '/pages/$pluginId'
     | '/marketplace'
     | '/marketplace/$kind/$id'
     | '/projects/$projectId/features/$featureId'
@@ -153,6 +166,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/marketplace'
     | '/ws-session/$sessionId'
+    | '/pages/$pluginId'
     | '/marketplace/'
     | '/marketplace/$kind/$id'
     | '/projects/$projectId/features/$featureId'
@@ -166,6 +180,7 @@ export interface RootRouteChildren {
   SettingsRoute: typeof SettingsRoute
   MarketplaceLazyRoute: typeof MarketplaceLazyRouteWithChildren
   WsSessionSessionIdRoute: typeof WsSessionSessionIdRoute
+  PagesPluginIdLazyRoute: typeof PagesPluginIdLazyRoute
   ProjectsProjectIdFeaturesFeatureIdRoute: typeof ProjectsProjectIdFeaturesFeatureIdRoute
   MachinesMachineIdConversationsConversationUuidLazyRoute: typeof MachinesMachineIdConversationsConversationUuidLazyRoute
 }
@@ -213,6 +228,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/marketplace/'
       preLoaderRoute: typeof MarketplaceIndexRouteImport
       parentRoute: typeof MarketplaceLazyRoute
+    }
+    '/pages/$pluginId': {
+      id: '/pages/$pluginId'
+      path: '/pages/$pluginId'
+      fullPath: '/pages/$pluginId'
+      preLoaderRoute: typeof PagesPluginIdLazyRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/ws-session/$sessionId': {
       id: '/ws-session/$sessionId'
@@ -266,6 +288,7 @@ const rootRouteChildren: RootRouteChildren = {
   SettingsRoute: SettingsRoute,
   MarketplaceLazyRoute: MarketplaceLazyRouteWithChildren,
   WsSessionSessionIdRoute: WsSessionSessionIdRoute,
+  PagesPluginIdLazyRoute: PagesPluginIdLazyRoute,
   ProjectsProjectIdFeaturesFeatureIdRoute:
     ProjectsProjectIdFeaturesFeatureIdRoute,
   MachinesMachineIdConversationsConversationUuidLazyRoute:

@@ -126,7 +126,7 @@ async fn reusable_backend(state: &AppState, principal: &PluginPrincipal) -> Opti
         .plugin_tab_backends
         .running(
             &principal.plugin_id,
-            principal.feature_id,
+            principal.place.require_conversation().ok()?.feature_id,
             &principal.permissions_hash,
         )
         .await?;
@@ -177,7 +177,8 @@ pub(super) async fn backend_launch(
     } else {
         None
     };
-    let worktree = get_feature_cwd(&state.read_pool, principal.feature_id).await?;
+    let conversation = principal.place.require_conversation()?;
+    let worktree = get_feature_cwd(&state.read_pool, conversation.feature_id).await?;
     let (managed, lease) = tab
         .managed
         .map(|managed| (managed.facts, managed.lease))
@@ -185,8 +186,8 @@ pub(super) async fn backend_launch(
     Ok(BackendLaunch {
         plugin_id: principal.plugin_id.clone(),
         plugin_version: manifest.version.clone(),
-        project_id: principal.project_id,
-        feature_id: principal.feature_id,
+        project_id: conversation.project_id,
+        feature_id: conversation.feature_id,
         plugin_dir: tab.report.directory,
         state_dir: super::paths::state_dir(&principal.plugin_id),
         worktree: worktree.into(),

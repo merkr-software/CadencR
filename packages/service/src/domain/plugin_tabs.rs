@@ -33,6 +33,8 @@ pub mod grants;
 pub mod managed;
 pub mod models;
 pub mod net;
+pub mod page_issues;
+pub mod page_routes;
 pub mod paths;
 pub mod plugin_routes;
 pub mod policy;

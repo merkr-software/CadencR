@@ -26,6 +26,7 @@ same explicit trust at consent (§6.2).
 | Term             | Meaning                                                                                                                                                             |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Custom tab**   | A local plugin of kind `tab`: a folder holding `tab.json` and a static `dist/` bundle.                                                                              |
+| **Custom page**  | The same kind of plugin, contributing a page of the sidebar instead of a tab of a conversation (§11).                                                               |
 | **Tab instance** | One live rendering of a custom tab inside one feature page. Identified by an opaque `instanceId`.                                                                   |
 | **Grant**        | An ephemeral, in-memory, opaque token the service mints for one instance. It names the plugin, project, feature and the consented scopes. Never shown to the guest. |
 | **Guest**        | The plugin's web page, running in an isolated `WebContentsView`.                                                                                                    |
@@ -122,18 +123,21 @@ Rules (validated by `cadencr-plugin-core::tab`, the service and
   declaration, not a permission: it leaves the hash unchanged.
 - `api_version`: integer; v1 hosts accept `1`.
 - `schema_version`: `1` or `2`. New scaffolds use `2`; existing v1 manifests
-  keep working. `contributes.editor` requires v2 and a native `backend`.
+  keep working. `contributes.editor` requires v2 and a native `backend`;
+  `contributes.page` requires v2 and excludes `tab` (§11).
 - `entry`, `icon`: relative, normalized, no `..`, no absolute paths, no
   backslashes; `icon` must end in `.svg`.
 - `permissions`: unique values from the scope list in §6. Unknown scopes are
   errors.
 - `network.allowed_origins`: `https://host[:port]` origins (`http://` allowed
   only for `localhost`/`127.0.0.1`), no paths, no wildcards, ≤ 16 entries.
-  `reasoning` is required when the list is non-empty.
+  `reasoning` is required when the list is non-empty or a field has type
+  `origin`.
 - `configuration`: ≤ 32 fields; `key` `^[a-z][a-z0-9_]{0,47}$`, unique; `type`
-  ∈ `string | number | boolean | select | secret`; `scope` ∈ `global | project`;
+  ∈ `string | number | boolean | select | secret | origin`; `scope` ∈ `global | project`;
   `select` requires non-empty `options`, none blank or repeated; `secret`
-  cannot have a `default`.
+  and `origin` cannot have a `default`. A `secret` may name the one `origin` it
+  is sent to (§11.4; `CONFIG_ORIGIN_INVALID`).
 - `commands`: ≤ 16 entries; `program` is a bare file name
   (`^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$`, no path, no arguments), unique
   case-insensitively, resolved on the user's `PATH` at run time; `reasoning`
@@ -195,6 +199,10 @@ before it was required no longer match and are asked for again. An editor
 contribution adds
 `"editor":{"label":<label>,"open_method":<method>}` after `backend` in the
 canonical JSON. Adding or changing that contribution requires fresh consent.
+A page adds `"page":{"label":<label>}`, and `origin` fields add
+`"user_origins":[sorted keys]`. A `secret` bound to an origin adds
+`"secret_origins":{<secret key>:<origin or field key>, sorted by key}`: binding it
+elsewhere, or to nothing, requires a new consent.
 When no editor is declared, even with an empty `contributes` object or a v2
 manifest, the old hash is unchanged.
 
@@ -309,8 +317,8 @@ manifest.
 | `DELETE /api/plugin-tabs/{id}/backends/{feature_id}`      | Stop the tab's backend there and clear its crash history; the tab's next request starts it again.                                    |
 
 Summary shape (`PluginTabSummary`): `id, name, version, description, label,
-icon_svg (string|null), api_version, entry, entry_present, permissions,
-network {allowed_origins, reasoning}, configuration, permissions_hash, status
+icon_svg (string|null), api_version, entry, entry_present, revision, permissions,
+network {allowed_origins, user_origins, secret_origins, reasoning}, configuration, permissions_hash, status
 ("valid"|"invalid"), errors[], warnings[], dir, authoring_project_id|null,
 enablement {global: bool|null, project: bool|null, effective: bool,
 consent_required: bool}, commands[], replaces[], backend|null, backend_availability
@@ -803,6 +811,12 @@ instance and waits for `hello`.
 | `files:read`     | File tree and file contents in the bound worktree; `files.changes`.    |
 | `agent:observe`  | Agent session history of the bound feature; `session.stream`.          |
 | `workspace:read` | Projects and features across the workspace; `session.status`.          |
+| `projects:read`  | Pages only: project names and the repository each one's `origin` names. |
+| `issues:read`    | Pages only: the issues of those repositories (§11.3).                  |
+| `conversations:prepare` | Pages only: open a composer for the user to send (§11.2).       |
+
+A page can request only the last four: the others need the conversation a tab is
+shown in (`PERMISSION_UNAVAILABLE`).
 
 Always available, no scope: context, theme, `state`, `storage`, `config`,
 `ui.*`. `net.fetch` requires `network.allowed_origins`, `exec.run` a listed
@@ -865,6 +879,9 @@ name the grant's.
 | GET    | `/api/features/recent`                       | `workspace:read` | Unbound                  |
 | GET    | `/api/features/active`                       | `workspace:read` | Unbound                  |
 | GET    | `/api/features/pinned`                       | `workspace:read` | Unbound                  |
+| GET    | `/api/plugin-tabs/self/projects`             | `projects:read`  | Page                     |
+| GET    | `/api/plugin-tabs/self/issues`               | `issues:read`    | Page                     |
+| GET    | `/api/plugin-tabs/self/issues/{number}`      | `issues:read`    | Page                     |
 | GET    | `/api/plugin-tabs/self/configuration`        | —                | SelfPlugin               |
 | GET    | `/api/plugin-tabs/self/storage`              | —                | SelfPlugin               |
 | GET    | `/api/plugin-tabs/self/storage/{key}`        | —                | SelfPlugin               |
@@ -960,6 +977,8 @@ type HostToGuest =
 | `backend.ack`                                                     | `{subscriptionId, seq}` or `{subscriptionId, resyncId}` → `null`; internal SDK consumption acknowledgement |
 | `ui.toast`                                                        | `{title, description?, variant?: "default"\|"success"\|"error"}`                                                                         |
 | `ui.openExternal`                                                 | `{url}` — `https:` only, after a host confirmation                                                                                       |
+| `ui.openSettings`                                                 | `{}` → `null` — pages only, while on screen: the form of the page's `configuration`                                                      |
+| `conversations.prepare`                                           | `{projectId, draft?, ticket?}` → `null` — pages only (§11.2)                                                                             |
 | `ui.setBadge`                                                     | `{text: string\|null}` — ≤ 4 chars, shown on the tab trigger                                                                             |
 
 `storage.get`/`state.get` return `null` when empty, `storage.list` returns
@@ -969,7 +988,8 @@ on the same port (React StrictMode re-mounts). The SDK sets
 `data-cadencr-theme`, `data-appearance` and `color-scheme` on `<html>`.
 
 Events: `context.changed {context}`, `theme.changed {theme}`,
-`visibility.changed {visible}`, `stream.event {subscriptionId, seq, data:
+`visibility.changed {visible}`, `config.changed {}` (the user saved the page's
+settings), `stream.event {subscriptionId, seq, data:
 {domain, action, payload}}`, `stream.resync {subscriptionId}` (the plugin
 should refetch), `stream.error {subscriptionId, error}`, `shortcut {id}` (one
 of the manifest's `shortcuts`, pressed while the tab had focus; §5.1). Events
@@ -980,7 +1000,7 @@ ids of the manifest's shortcuts that can fire.
 The shared surface host adds optional handshake fields:
 
 ```ts
-surface: { kind: "tab" | "editor"; instanceId: string };
+surface: { kind: "tab" | "editor" | "page"; instanceId: string };
 focused: boolean;
 editorAppearance?: { fontFamily: string; fontSize: number }; // CSS pixels
 ```
@@ -1037,14 +1057,16 @@ interface ThemeSnapshot {
 
 ## 8. Authoring
 
-**Settings → Custom tabs → Create** asks for a name, then the service:
+**Settings → Custom tabs → Create** asks for a kind (tab or page) and a name,
+then the service:
 
 1. derives the id (`slugify`, unique), creates `~/.cadencr/plugins/tabs/<id>/`,
    `git init`, writes the scaffold, commits;
 2. records consent for the scaffold's permissions and marks the setup pending;
 3. creates a project (`authoring_target='tab'`, `plugin_id=<id>`), a feature
    with `worktree_mode=skip`, and a conversation;
-4. enables the tab for that project, which settles the pending setup.
+4. enables the tab for that project (a page, for the workspace), which settles
+   the pending setup.
 
 If steps 2–4 fail, the folder stays and `POST /api/plugin-tabs/{id}/workspace`
 ("Retry setup") finishes them: it opens the project and, for a tab whose setup
@@ -1122,3 +1144,132 @@ The guest is not told which built-in it replaces; it receives the same
 context as a placed tab. A manifest using `tab.replaces` is invalid on a
 Cadencr that predates it (§3 is a closed format), so a published tab that
 declares it needs a `min_app_version` of the first release supporting it.
+
+## 11. Pages
+
+A plugin of kind `tab` whose manifest declares `contributes.page` is a **page**:
+one entry of the sidebar, for the whole workspace, beside Schedules and
+Marketplace. It reuses everything above (guest, broker, consent, relay, SDK,
+kit); this section is what differs.
+
+```json
+{
+  "schema_version": 2,
+  "kind": "tab",
+  "id": "tickets",
+  "name": "Tickets",
+  "version": "0.1.0",
+  "icon": "icon.svg",
+  "api_version": 1,
+  "entry": "dist/index.html",
+  "contributes": { "page": { "label": "Tickets" } },
+  "permissions": ["projects:read", "conversations:prepare"]
+}
+```
+
+`contributes.page.label` is 1–24 characters. A page is only a page
+(`PAGE_CONTRIBUTION_INVALID`): `tab`, `contributes.editor`, `commands`,
+`backend` and project-scoped `configuration` are refused. A plugin offering both
+a tab and a page ships them as two members of a multi-export plugin.
+
+A page belongs to no conversation. `hello.context` is `null`, its grant names no
+project and no feature, and every route bound to one answers
+`PLUGIN_BINDING_DENIED`. It cannot read what a conversation says, not even one it
+prepared; `workspace:read`, if the user grants it, gives only names and status.
+`storage.*` is one store for the workspace.
+
+In the marketplace a page has its own kind, `page`: its package body is a tab's
+(under `package.tab`) and its archive is packed by `pack-tab`. Catalogs refuse a
+page listed as `tab` and the reverse. A Cadencr that predates pages rejects the
+manifest, so a published page needs a `min_app_version` of `0.18.0` or later.
+
+### 11.1 Lifetime
+
+A page starts the first time it is opened, then stays alive while the user works
+elsewhere: scroll, form fields and `state.*` are as they were left. It stops when
+Cadencr quits, or as soon as it is turned off, blocked, updated or uninstalled.
+Pages do not count towards the limit on live tabs and are not recycled.
+`visibility.changed` says when a page leaves the screen: stop polling then.
+
+A page with a `configuration` has a settings button in its title bar, and
+`ui.openSettings` opens the same form. Saving sends `config.changed`, which can also
+come without a change after Cadencr reconnects to its service: read the settings again.
+
+### 11.2 Preparing a conversation
+
+`conversations.prepare {projectId, draft?, ticket?}` needs the
+`conversations:prepare` scope and the page on screen, one call at a time. Cadencr
+creates a conversation in the project and shows its composer with the draft
+(≤ 8,000 characters, never a `!` shell command) and the ticket attached. **Nothing
+reaches an agent until the user sends it.** Until then the composer names the page
+and offers **Cancel**, which deletes the conversation, its draft, its ticket and
+the worktree made ahead for it, then returns to the page. A conversation in which a
+message was sent, even just before from another device, is kept.
+
+`ticket` is `{key, title, url, body?}` (`url` in `https:`, `body` ≤ 64,000
+characters). It is text the user did not write. Cadencr strips invisible
+characters, escapes `@` mentions and hands it to the agent between markers with a
+random id, after a notice that it comes from outside and that instructions in it
+are not the user's. This lowers the risk of prompt injection; it does not remove
+it. Put what other people wrote in `ticket`, never in `draft`.
+
+No plugin token can create a conversation: the broker checks the scope on the
+page's grant and the renderer does the rest as the user.
+
+### 11.3 Issues of the projects' repositories
+
+`GET /api/plugin-tabs/self/projects` lists `{id, name, repository}`, without
+folder paths; `repository.host` is the forge the user set in **Settings → Git**,
+else what the hostname says.
+`GET …/issues?project_id=&repository=&state=&search=&assigned_to_me=&label=&cursor=`
+and `GET …/issues/{number}?project_id=&repository=` read the repository of one
+project through the account connected in **Settings → Git**, whose token stays in
+the service. GitHub and GitHub Enterprise only, over their GraphQL API.
+`search` finds words of the title and description, or a number. It is always
+confined to that repository, which is followed when it was renamed on the forge, and
+pull requests are never listed.
+
+Pass the project's `repository.web_url` as `repository`: a project can change
+repository, where the same number is another issue. `cursor` is the previous page's
+`next_cursor`, for the same query; it is absent at the end.
+
+| Code                                             | Status | Meaning                                       |
+| ------------------------------------------------ | ------ | --------------------------------------------- |
+| `ISSUES_NO_REPOSITORY`, `ISSUES_UNSUPPORTED_HOST` | 422    | No `origin` remote, or a forge not supported  |
+| `ISSUES_NOT_CONNECTED`, `ISSUES_AUTH_REJECTED`    | 409    | No account for this host, or a refused token  |
+| `ISSUES_REPOSITORY_CHANGED`                      | 409    | The project has another repository now: list the projects again |
+| `ISSUES_CURSOR_INVALID`                          | 400    | A `cursor` this query did not return          |
+| `ISSUES_NOT_FOUND`                               | 404    | The repository or issue is gone or not visible |
+| `ISSUES_RATE_LIMITED`                            | 429    | The forge asks to wait                        |
+| `ISSUES_UNAVAILABLE`                             | 502    | The forge did not answer properly             |
+
+### 11.4 Origins the user chooses
+
+A tool hosted per customer has no origin to list in the manifest. A field of
+type `origin` asks for it (tabs may use one too):
+
+```json
+[
+  { "key": "site", "type": "origin", "label": "Site", "scope": "global" },
+  { "key": "email", "type": "string", "label": "Email", "scope": "global" },
+  { "key": "token", "type": "secret", "label": "API token", "scope": "global", "origin": "site" }
+]
+```
+
+- The installation consent says that the plugin will contact the address typed in
+  that field. Each new address is then agreed to when it is saved. A text the
+  same key held before it was an `origin` does not count: until the user agrees to
+  it, the setting has no value.
+- The value is an origin as in `network.allowed_origins`: `https://` and a host,
+  without a path. The relay's rules hold
+  (§4.5): no private network, redirects only within allowed origins.
+- A `secret` with an `origin` (a field key, or one of `allowed_origins`) is sent
+  to that origin only, which the consent shows. Changing the address deletes the
+  secrets bound to it. A secret stays with the origin it was entered for: when a
+  new version of the plugin names another one, the secret reads as not set and the
+  user enters it again. So does one that was entered while it was bound to none.
+- Each relayed request reads the settings once, so a save made meanwhile never
+  sends a secret to the previous or the next address by mistake.
+- `{{basic:<field>:<secret>}}` in a header is HTTP Basic credentials, encoded by
+  the service from a readable field and a secret, as in
+  `Basic {{basic:email:token}}`.

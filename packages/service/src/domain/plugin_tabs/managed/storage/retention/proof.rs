@@ -42,9 +42,8 @@ pub(super) fn recognized(root: &Path, id: &str, revision: &Path) -> Result<Plan,
     // In particular an app upgrade must not make max_app_version revisions immortal.
     let members = cadencr_registry_core::catalog_members(&receipt.index.signed.packages);
     let mut matches = members.filter(|entry| {
-        entry["kind"] == "tab"
-            && entry["package"]["tab"]["id"] == id
-            && entry["package"]["tab"]["version"] == receipt.version
+        crate::domain::marketplace::catalog::package_version(entry, "tab")
+            == Some((id, receipt.version.as_str()))
     });
     let package = &matches
         .next()

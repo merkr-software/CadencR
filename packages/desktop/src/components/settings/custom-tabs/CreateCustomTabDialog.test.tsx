@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor } from "@/test-utils";
 import { serviceError } from "./custom-tabs-fixtures";
-import { CreateCustomTabDialog, MAX_NAME_LENGTH } from "./CreateCustomTabDialog";
+import { CreateCustomTabDialog } from "./CreateCustomTabDialog";
+import { MAX_NAME_LENGTH } from "./CreateCustomTabFields";
 import { useFeatureLayoutStore } from "@/stores/feature-layout-store";
 
 const mocks = vi.hoisted(() => ({

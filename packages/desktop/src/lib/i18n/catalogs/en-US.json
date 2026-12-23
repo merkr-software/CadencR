@@ -2890,12 +2890,10 @@
         "shortcutTaken": "Not available: Cadencr uses these keys for “{{shortcut}}”."
       },
       "customTabsSection": {
-        "createCustomTab": "Create custom tab",
         "emptyDescription": "Build the view you keep wishing a conversation had: a graph of the changes, a dashboard, your team's tools. Cadencr sets up a starter tab and an agent to build it with you.",
         "loadingCustomTabs": "Loading custom tabs…",
         "noCustomTabsYet": "No custom tabs yet",
-        "projectsError": "Per-project choices could not be loaded, so the projects shown below may be wrong: {{error}}",
-        "yourCustomTabs": "Your custom tabs"
+        "projectsError": "Per-project choices could not be loaded, so the projects shown below may be wrong: {{error}}"
       },
       "customTabUpdateChanges": {
         "new": "New",
@@ -3357,6 +3355,11 @@
           "label": "Theme",
           "pitch": "Recolor every surface of Cadencr. Declarative colors only — no code runs.",
           "plural": "Themes"
+        },
+        "page": {
+          "label": "Page",
+          "plural": "Pages",
+          "pitch": "Add an entry to the sidebar that opens a sandboxed page, with permissions you control."
         }
       },
       "marketplaceActivity": {
@@ -3424,7 +3427,8 @@
         "updatesNotInBuildDetail": "This build isn't connected to a plugin catalog, so there is nothing to check installed plugins against.",
         "updating": "Updating…",
         "upToDateDetail": "Updates are never automatic: each one installs the exact version shown.",
-        "upToDatePublished": "Updates are never automatic: each one installs the exact version shown. Catalog published {{published}}."
+        "upToDatePublished": "Updates are never automatic: each one installs the exact version shown. Catalog published {{published}}.",
+        "inSidebar": "In the sidebar"
       },
       "marketplaceSpotlight": {
         "carousel": "carousel",
@@ -3466,7 +3470,8 @@
         "loadingPreview": "Loading preview",
         "noPreviewAvailable": "No preview available",
         "retryPreview": "Retry preview",
-        "uninstalledPreview": "Preview of {{version}} — not installed"
+        "uninstalledPreview": "Preview of {{version}} — not installed",
+        "sidebarPage": "Page in the sidebar"
       },
       "pluginBits": {
         "active": "Active",
@@ -3617,7 +3622,8 @@
         "removing": "Removing…",
         "tabRemoval": "The tab is removed from the workspace. Its configuration and retained revisions are kept.",
         "themeRemoval": "Any light, dark or manual selection using this theme returns to a built-in theme.",
-        "thisServerIsInstalledOutsideTheMarketplace": "This server is installed outside the marketplace. Manage it with its original installer."
+        "thisServerIsInstalledOutsideTheMarketplace": "This server is installed outside the marketplace. Manage it with its original installer.",
+        "pageRemoval": "The page leaves the sidebar and stops. Its settings are kept; conversations it prepared stay."
       },
       "pluginPackagePanel": {
         "catalogsRequired": "Installing needs a current verified catalog and a loaded inventory for every kind it adds.",
@@ -3874,7 +3880,8 @@
       "tabActivation": {
         "disable": "Disable",
         "enable": "Enable",
-        "reviewPermissions": "Review permissions"
+        "reviewPermissions": "Review permissions",
+        "openPage": "Open page"
       },
       "tabInstallNote": {
         "blockedFailure": "Not installed: {{reason}}. This version is on Cadencr's revocation list — choose another one.",
@@ -3904,7 +3911,8 @@
         "policyUnconfigured": "This build has no revocation list for custom tabs — they can't be installed, and native code won't start.",
         "runsNativeCodeWithYourRights": "Runs native code with your rights",
         "versionPlatforms": "Version <version>{{version}}</version> ships for {{platforms}}.",
-        "why": "Why:"
+        "why": "Why:",
+        "pageIsolation": "A page runs in an isolated view: it reaches Cadencr data only through the permissions you allow, and the network only through the sites it declares or that you enter in its settings. It never sees your tokens. Installing turns nothing on and grants nothing. Enabling asks for your consent, and an update that asks for more waits for it again."
       },
       "pluginGallery": {
         "screenshots_one": "Screenshots · {{count}}",
@@ -5624,6 +5632,10 @@
             "replace-built-in-tabs": {
               "keywords": "replace, override, git, terminal, editor, preview",
               "label": "Replace built-in tabs"
+            },
+            "pages": {
+              "label": "Pages in the sidebar",
+              "keywords": "page, sidebar, plugin, issues, tickets"
             }
           },
           "label": "Custom tabs"
@@ -11116,6 +11128,82 @@
         "description": "What each account has left, as its provider reports it. A limit is shared by every conversation on that account.",
         "catalogFailed": "Couldn't list the providers.",
         "none": "No provider is available on this machine."
+      }
+    },
+    "customPages": {
+      "palette": {
+        "keyword": "page",
+        "description": "Opens the page of {{name}}."
+      },
+      "prepared": {
+        "inUse": "This conversation was kept: a message was already sent in it.",
+        "cancelError": "The conversation could not be removed",
+        "notice": "Prepared from <page>{{page}}</page>. Nothing is sent until you send it.",
+        "restoreError": "Couldn't restore which conversations a page prepared.",
+        "saveError": "Couldn't remember that a page prepared this conversation after a reload"
+      },
+      "settings": {
+        "title": "{{name}} settings",
+        "description": "Cadencr keeps secrets on this computer and never shows them to the page.",
+        "none": "This page has no settings."
+      },
+      "view": {
+        "title": "Page",
+        "desktopOnly": "Desktop only",
+        "desktopDescription": "Pages from plugins open in the Cadencr desktop app.",
+        "missingTitle": "This page isn't installed",
+        "loadError": "The installed pages could not be read.",
+        "missingDescription": "It was removed, or never installed here. Find it in the Marketplace.",
+        "offTitle": "{{name}} is off",
+        "offDescription": "Review what this page asks for and turn it on in Settings.",
+        "manage": "Manage pages",
+        "settings": "Page settings",
+        "reload": "Reload page"
+      },
+      "create": {
+        "description": "A page is a small web app with its own entry in the sidebar, for the whole workspace. Name it and Cadencr sets up everything to build it with an agent.",
+        "kind": "What to create",
+        "tab": "Tab in conversations",
+        "page": "Page in the sidebar",
+        "title": "Create page",
+        "created": "Page created",
+        "createdDescription": "It is in the sidebar. Tell the agent what it should show.",
+        "namePlaceholder": "Release checklist",
+        "descriptionPlaceholder": "What the page shows, in one sentence.",
+        "starterFolder": "a starter page (Vite, React and the Cadencr tab kit) in its own Git folder under the <path/> folder of Cadencr's app data;",
+        "project": "a project for it with an agent conversation, ready to build the page;",
+        "sidebarEntry": "its entry in the sidebar, switched on so you see it change as it is built."
+      },
+      "availability": {
+        "show": "Show in the sidebar",
+        "showDescription": "Turning it off stops the page."
+      },
+      "consent": {
+        "lead": "This page runs code from <directory/>. Only allow pages you trust: it can do what is listed below."
+      },
+      "permissions": {
+        "userOrigin": "The site you enter in “{{label}}”",
+        "secrets": "Secrets",
+        "secretToUserOrigin": "“{{label}}” is sent only to the site you enter in “{{setting}}”",
+        "secretToOrigin": "“{{label}}” is sent only to {{origin}}",
+        "secretToAny": "“{{label}}” can be sent to any of the sites above"
+      },
+      "section": {
+        "yours": "Your custom tabs and pages",
+        "create": "Create tab or page"
+      },
+      "origin": {
+        "title": "Let “{{name}}” contact this site?",
+        "description": "{{name}} can then send requests to this site through Cadencr, with the credentials you enter for it. Credentials saved for a previous site are removed.",
+        "allow": "Allow and save"
+      },
+      "scope": {
+        "projects": "Your projects",
+        "projectsDescription": "See your projects' names and the repository each one tracks, not their conversations or files.",
+        "issues": "Issues",
+        "issuesDescription": "Read the issues of your projects' repositories, through the accounts connected to Cadencr. The page never sees the account's token.",
+        "prepare": "Prepare conversations",
+        "prepareDescription": "Open a new conversation with a draft and a ticket for you to review. It can't send anything or read your conversations."
       }
     }
   }

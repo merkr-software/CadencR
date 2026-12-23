@@ -175,3 +175,62 @@ async fn tab_projects_and_plugin_tab_tables_are_usable_after_migration() {
         1
     );
 }
+
+/// Settings saved before the `origin` column keep their value and flag, and
+/// carry no origin: nothing they hold counts as one the user agreed to.
+#[tokio::test]
+async fn settings_saved_before_the_origin_column_carry_no_origin() {
+    const ORIGIN_VERSION: i64 = 20261224090100;
+    let pool = SqlitePoolOptions::new()
+        .max_connections(1)
+        .connect("sqlite::memory:")
+        .await
+        .unwrap();
+    sqlx::raw_sql(
+        "PRAGMA foreign_keys = ON; \
+         CREATE TABLE projects (id INTEGER PRIMARY KEY); \
+         CREATE TABLE plugin_tab_config ( \
+             id INTEGER PRIMARY KEY, plugin_id TEXT NOT NULL, \
+             project_id INTEGER REFERENCES projects(id) ON DELETE CASCADE, \
+             key TEXT NOT NULL, value TEXT NOT NULL, \
+             updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, \
+             is_secret INTEGER NOT NULL DEFAULT 0 CHECK (is_secret IN (0, 1))); \
+         INSERT INTO projects (id) VALUES (1); \
+         INSERT INTO plugin_tab_config (plugin_id, project_id, key, value, is_secret) VALUES \
+         ('graph', NULL, 'url', '\"https://a.example\"', 0), \
+         ('graph', NULL, 'token', '\"t\"', 1), ('graph', 1, 'group', '\"x\"', 0)",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    super::test_fixtures::seed_applied_migrations_before(&pool, ORIGIN_VERSION).await;
+    run_migrations(&MigrationContext::pool_only(&pool))
+        .await
+        .unwrap();
+    let rows: Vec<(String, String, bool, Option<String>)> =
+        sqlx::query_as("SELECT key, value, is_secret, origin FROM plugin_tab_config ORDER BY id")
+            .fetch_all(&pool)
+            .await
+            .unwrap();
+    assert_eq!(
+        rows,
+        [
+            ("url".into(), "\"https://a.example\"".into(), false, None),
+            ("token".into(), "\"t\"".into(), true, None),
+            ("group".into(), "\"x\"".into(), false, None),
+        ]
+    );
+    sqlx::query("DELETE FROM projects")
+        .execute(&pool)
+        .await
+        .unwrap();
+    assert_eq!(
+        count(&pool, "SELECT COUNT(*) FROM plugin_tab_config").await,
+        2
+    );
+    let broken: Vec<(String, i64, String, i64)> = sqlx::query_as("PRAGMA foreign_key_check")
+        .fetch_all(&pool)
+        .await
+        .unwrap();
+    assert!(broken.is_empty(), "{broken:?}");
+}

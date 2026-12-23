@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useState } from "react";
 import { render, screen, waitFor } from "@/test-utils";
 import type { PluginTabConfiguration } from "@/api/generated";
-import { projectFixture, tabFixture } from "./custom-tabs-fixtures";
+import { projectFixture, serviceError, tabFixture } from "./custom-tabs-fixtures";
 import { CustomTabConfiguration } from "./CustomTabConfiguration";
 import { KeptDraftsProvider } from "./kept-drafts";
 
@@ -156,5 +156,73 @@ describe("CustomTabConfiguration", () => {
     await waitFor(() => expect(screen.getByLabelText("Review team")).toBeEnabled());
     expect(screen.getByLabelText("Review team")).toHaveValue("First save");
     expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+  });
+
+  describe("a site the user enters", () => {
+    const PAGE = tabFixture({
+      name: "Jira",
+      page: { label: "Jira" },
+      configuration: [{ key: "site", type: "origin", label: "Jira site", scope: "global" }],
+    });
+    const SITE = "https://acme.atlassian.net";
+    const refused = () => {
+      const error = serviceError(409, "PLUGIN_TAB_ORIGIN_UNACKNOWLEDGED", "confirm");
+      Object.assign(error.response?.data as object, { details: { origin: SITE } });
+      return error;
+    };
+    async function save() {
+      mocks.stored = { fields: PAGE.configuration, global: {} };
+      mocks.put.mockRejectedValueOnce(refused()).mockResolvedValue(undefined);
+      const { user } = render(<CustomTabConfiguration tab={PAGE} projects={[]} />);
+      await user.type(await screen.findByLabelText("Jira site"), SITE);
+      await user.click(screen.getByRole("button", { name: "Save" }));
+      expect(await screen.findByRole("dialog")).toHaveTextContent(SITE);
+      return user;
+    }
+
+    it("is saved once the user allowed the plugin to contact it", async () => {
+      const user = await save();
+      await user.click(screen.getByRole("button", { name: "Allow and save" }));
+      await waitFor(() => expect(mocks.put).toHaveBeenCalledTimes(2));
+      expect(mocks.put.mock.lastCall?.[0]).toMatchObject({
+        data: { values: { site: SITE }, acknowledged_origins: [SITE] },
+      });
+    });
+
+    it("is not saved when the user refuses, and what they typed stays", async () => {
+      const user = await save();
+      await user.click(screen.getByRole("button", { name: "Cancel" }));
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+      expect(mocks.put).toHaveBeenCalledTimes(1);
+      expect(screen.getByLabelText("Jira site")).toHaveValue(SITE);
+    });
+
+    it("is sent without the slash browsers copy after an address", async () => {
+      mocks.stored = { fields: PAGE.configuration, global: {} };
+      mocks.put.mockResolvedValue(undefined);
+      const { user } = render(<CustomTabConfiguration tab={PAGE} projects={[]} />);
+      await user.type(await screen.findByLabelText("Jira site"), `${SITE}/`);
+      await user.click(screen.getByRole("button", { name: "Save" }));
+      await waitFor(() => expect(mocks.put).toHaveBeenCalledOnce());
+      expect(mocks.put.mock.lastCall?.[0]).toMatchObject({ data: { values: { site: SITE } } });
+    });
+
+    it("frees the form when it left the screen before it could ask", async () => {
+      let refuse!: (error: unknown) => void;
+      mocks.stored = { fields: PAGE.configuration, global: {} };
+      mocks.put.mockReturnValueOnce(new Promise((_resolve, reject) => (refuse = reject)));
+      const form = <CustomTabConfiguration tab={PAGE} projects={[]} />;
+      const list = (shown: boolean) => (
+        <KeptDraftsProvider>{shown ? form : <p>elsewhere</p>}</KeptDraftsProvider>
+      );
+      const { user, rerender } = render(list(true));
+      await user.type(await screen.findByLabelText("Jira site"), SITE);
+      await user.click(screen.getByRole("button", { name: "Save" }));
+      rerender(list(false));
+      refuse(refused());
+      rerender(list(true));
+      await waitFor(() => expect(screen.getByLabelText("Jira site")).toBeEnabled());
+      expect(screen.getByLabelText("Jira site")).toHaveValue(SITE);
+    });
   });
 });

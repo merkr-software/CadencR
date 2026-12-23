@@ -353,8 +353,7 @@ mod tests {
         let mut custom_tab = request("/api/git/commit");
         custom_tab.extensions_mut().insert(PluginPrincipal {
             plugin_id: "board".into(),
-            project_id: 1,
-            feature_id: 1,
+            place: crate::domain::plugin_tabs::grants::Place::conversation(1, 1),
             permissions_hash: String::new(),
             grant_key: String::new(),
         });

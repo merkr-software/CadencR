@@ -2764,12 +2764,10 @@
         "reviewPermissions": "レビュー権限"
       },
       "customTabsSection": {
-        "createCustomTab": "カスタムタブを作成する",
         "emptyDescription": "会話を望むビューをビルドする:変更のグラフ、ダッシュボード、チームのツール。 Cadencr はスタータータブとエージェントを設定して、あなたとそれをビルドします。",
         "loadingCustomTabs": "カスタムタブをロードする...",
         "noCustomTabsYet": "カスタム タブはまだありません",
-        "projectsError": "プロジェクトごとの選択肢が読み込まれないため、以下に示すプロジェクトが間違っている可能性があります。 {{error}}",
-        "yourCustomTabs": "カスタムタブ"
+        "projectsError": "プロジェクトごとの選択肢が読み込まれないため、以下に示すプロジェクトが間違っている可能性があります。 {{error}}"
       },
       "enablement": {
         "blocked": "Cadencrによってブロックされる「{{name}}」",
@@ -3216,6 +3214,11 @@
           "label": "テーマ",
           "pitch": "Cadencr 全体の配色を変更できます。色を宣言的に設定し、コードは実行しません。",
           "plural": "テーマ"
+        },
+        "page": {
+          "label": "ページ",
+          "plural": "ページ",
+          "pitch": "分離されたページを開く項目をサイドバーに追加します。権限は自分で管理できます。"
         }
       },
       "marketplaceActivity": {
@@ -3278,7 +3281,8 @@
         "updatesArenTAvailableInThisBuild": "このビルドではアップデートは利用できません。",
         "updatesCouldNotBeDetermined": "利用できるアップデートを確認できませんでした",
         "updatesNotInBuildDetail": "このビルドはプラグインのカタログに接続していないため、インストール済みのプラグインにアップデートがあるか確認できません。",
-        "updating": "更新中…"
+        "updating": "更新中…",
+        "inSidebar": "サイドバーに表示中"
       },
       "marketplaceSpotlight": {
         "carousel": "カルーセル",
@@ -3320,7 +3324,8 @@
         "loadingPreview": "読み込みプレビュー",
         "noPreviewAvailable": "プレビューなし",
         "retryPreview": "再試行プレビュー",
-        "uninstalledPreview": "{{version}}のプレビュー — インストールされていない"
+        "uninstalledPreview": "{{version}}のプレビュー — インストールされていない",
+        "sidebarPage": "サイドバーのページ"
       },
       "pluginBits": {
         "active": "アクティブ",
@@ -3467,7 +3472,8 @@
         "removing": "リムーブ...",
         "tabRemoval": "タブはワークスペースから削除されます。その構成と保持されたリビジョンは保持されます。",
         "themeRemoval": "このテーマを使用して任意の光、暗いまたは手動選択は、組み込みのテーマに戻ります。",
-        "thisServerIsInstalledOutsideTheMarketplace": "このサーバーは、マーケットプレイス外にインストールされます。元のインストーラーで管理します。"
+        "thisServerIsInstalledOutsideTheMarketplace": "このサーバーは、マーケットプレイス外にインストールされます。元のインストーラーで管理します。",
+        "pageRemoval": "ページはサイドバーから消えて停止します。設定と、ページが用意した会話は残ります。"
       },
       "pluginPackagePanel": {
         "catalogsRequired": "インストールは、現在の検証済みのカタログと、追加するすべての種類の読み込まれた在庫が必要です。",
@@ -3721,7 +3727,8 @@
       "tabActivation": {
         "disable": "無効にする",
         "enable": "有効にする",
-        "reviewPermissions": "レビュー権限"
+        "reviewPermissions": "レビュー権限",
+        "openPage": "ページを開く"
       },
       "tabInstallNote": {
         "blockedFailure": "インストールされませんでした：{{reason}}。このバージョンは Cadencr の失効リストに含まれています。別のバージョンを選んでください。",
@@ -3751,7 +3758,8 @@
         "policyUnconfigured": "このビルドにはカスタムタブの失効リストがありません。カスタムタブをインストールできず、ネイティブコードも起動できません。",
         "runsNativeCodeWithYourRights": "ユーザーと同じ権限でネイティブコードを実行",
         "versionPlatforms": "バージョン <version>{{version}}</version> の対応プラットフォーム：{{platforms}}。",
-        "why": "理由："
+        "why": "理由：",
+        "pageIsolation": "ページは分離されたビューで動作します。Cadencr のデータには許可した権限の範囲でのみ、ネットワークにはページが宣言したサイトか設定で入力したサイトにのみアクセスします。トークンがページに見えることはありません。インストールだけでは何も有効にならず、何も許可されません。有効にするときに同意を求め、より多くを求める更新では再び同意を待ちます。"
       },
       "pluginGallery": {
         "screenshots_other": "スクリーンショット・{{count}}",
@@ -5444,6 +5452,10 @@
             "replace-built-in-tabs": {
               "keywords": "置換, 上書き, git, ターミナル, エディター, プレビュー",
               "label": "組み込みタブを置換する"
+            },
+            "pages": {
+              "label": "サイドバーのページ",
+              "keywords": "ページ, サイドバー, プラグイン, 課題, チケット"
             }
           },
           "label": "カスタムタブ"
@@ -10878,6 +10890,82 @@
         "description": "各アカウントの残量をプロバイダーの報告に基づいて表示します。上限はそのアカウントのすべての会話で共有されます。",
         "catalogFailed": "プロバイダーの一覧を取得できませんでした。",
         "none": "このマシンで利用できるプロバイダーはありません。"
+      }
+    },
+    "customPages": {
+      "palette": {
+        "keyword": "ページ",
+        "description": "{{name}} のページを開きます。"
+      },
+      "prepared": {
+        "inUse": "この会話は残されました。すでにメッセージが送信されています。",
+        "cancelError": "会話を削除できませんでした",
+        "notice": "<page>{{page}}</page> が用意しました。送信するまで何も送られません。",
+        "restoreError": "ページが用意した会話を復元できませんでした。",
+        "saveError": "再読み込み後、この会話をページが用意したことを記憶できませんでした"
+      },
+      "settings": {
+        "title": "{{name}} の設定",
+        "description": "シークレットはこのコンピューターに保存され、ページには表示されません。",
+        "none": "このページには設定がありません。"
+      },
+      "view": {
+        "title": "ページ",
+        "desktopOnly": "デスクトップのみ",
+        "desktopDescription": "プラグインのページは Cadencr デスクトップアプリで開きます。",
+        "missingTitle": "このページはインストールされていません",
+        "loadError": "インストール済みのページを読み込めませんでした。",
+        "missingDescription": "削除されたか、ここにはインストールされていません。マーケットプレイスで探してください。",
+        "offTitle": "{{name}} はオフです",
+        "offDescription": "このページが求める内容を確認し、設定で有効にしてください。",
+        "manage": "ページを管理",
+        "settings": "ページの設定",
+        "reload": "ページを再読み込み"
+      },
+      "create": {
+        "description": "ページは、ワークスペース全体で使える小さな Web アプリで、サイドバーに専用の項目を持ちます。名前を付けると、エージェントと一緒に作るための準備を Cadencr がすべて行います。",
+        "kind": "作成するもの",
+        "tab": "会話内のタブ",
+        "page": "サイドバーのページ",
+        "title": "ページを作成",
+        "created": "ページを作成しました",
+        "createdDescription": "サイドバーに表示されています。何を表示するかをエージェントに伝えてください。",
+        "namePlaceholder": "リリースチェックリスト",
+        "descriptionPlaceholder": "ページに表示する内容を一文で。",
+        "starterFolder": "スターターページ（Vite、React、Cadencr タブキット）。Cadencr のアプリデータの <path/> フォルダー内にある専用の Git フォルダーに置かれます。",
+        "project": "ページを作る準備ができた、エージェントの会話付きの専用プロジェクト。",
+        "sidebarEntry": "サイドバーの項目。有効になっているので、作成中の変化を確認できます。"
+      },
+      "availability": {
+        "show": "サイドバーに表示",
+        "showDescription": "オフにするとページは停止します。"
+      },
+      "consent": {
+        "lead": "このページは <directory/> のコードを実行します。信頼できるページのみ許可してください。以下に示すことができるようになります。"
+      },
+      "permissions": {
+        "userOrigin": "「{{label}}」に入力するサイト",
+        "secrets": "シークレット",
+        "secretToUserOrigin": "「{{label}}」は「{{setting}}」に入力したサイトにのみ送信されます",
+        "secretToOrigin": "「{{label}}」は {{origin}} にのみ送信されます",
+        "secretToAny": "「{{label}}」は上記のどのサイトにも送信される可能性があります"
+      },
+      "section": {
+        "yours": "カスタムタブとページ",
+        "create": "タブまたはページを作成"
+      },
+      "origin": {
+        "title": "「{{name}}」にこのサイトへの接続を許可しますか？",
+        "description": "{{name}} は、入力した認証情報を使い、Cadencr を通じてこのサイトにリクエストを送れるようになります。以前のサイト用に保存した認証情報は削除されます。",
+        "allow": "許可して保存"
+      },
+      "scope": {
+        "projects": "プロジェクト",
+        "projectsDescription": "プロジェクトの名前とそれぞれのリポジトリを表示します。会話やファイルは表示しません。",
+        "issues": "課題",
+        "issuesDescription": "Cadencr に接続したアカウントで、プロジェクトのリポジトリの課題を読み取ります。アカウントのトークンがページに見えることはありません。",
+        "prepare": "会話の準備",
+        "prepareDescription": "確認用の下書きとチケットを付けて新しい会話を開きます。送信したり、会話を読んだりすることはできません。"
       }
     }
   }

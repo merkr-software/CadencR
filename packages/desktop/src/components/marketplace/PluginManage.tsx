@@ -36,9 +36,13 @@ export function PluginManage({
   const mutation =
     listing.kind === "plugin"
       ? null
-      : { provider: state.providers, tab: state.tabs, theme: state.themes, lsp: state.lsps }[
-          listing.kind
-        ].mutation;
+      : {
+          provider: state.providers,
+          tab: state.tabs,
+          page: state.tabs,
+          theme: state.themes,
+          lsp: state.lsps,
+        }[listing.kind].mutation;
   // The kind's mutation is shared; only this plugin's removal failure belongs in the dialog.
   const removalError =
     mutation?.variables?.kind === "remove" && mutation.variables.id === listing.id
@@ -117,6 +121,11 @@ function removalDescription(kind: PluginKind, t: UiTranslator): string {
     return t(
       "marketplace.pluginManage.lspRemoval",
       "The managed server is removed. Saved language preferences are kept; open editors disconnect when their server becomes unavailable.",
+    );
+  if (kind === "page")
+    return t(
+      "marketplace.pluginManage.pageRemoval",
+      "The page leaves the sidebar and stops. Its settings are kept; conversations it prepared stay.",
     );
   if (kind === "tab")
     return t(

@@ -12,9 +12,8 @@ import {
 } from "@/api/generated";
 import type { ConfirmFeatureAction } from "@/components/RootOverlays";
 import {
-  closeFeatureSession,
+  forgetDeletedFeature,
   navigateToFeatureIdOrHome,
-  removeFeatureFromCachedLists,
 } from "@/components/project-feature-navigation";
 import { useAppClose } from "@/hooks/useAppClose";
 import { useArchiveFeatureAction } from "@/hooks/useArchiveFeatureAction";
@@ -40,7 +39,6 @@ import {
   listenForNotificationFailures,
   listenForNotificationFallbacks,
 } from "@/lib/notify-agent-done";
-import { forgetFeatureProject } from "@/lib/plugin-tabs/feature-projects";
 import { invalidateFeatureLists } from "@/lib/featureUpdated";
 import { listenForPushNavigation } from "@/lib/remote/push-register";
 import { onMeshNodesChanged, startMachineRegistry } from "@/lib/mesh/machine-registry";
@@ -178,9 +176,7 @@ function useRootFeatureActions(route: RootRouteIds) {
       onError: () =>
         toast.error(translateUi("projects.conversation.deleteFailed", "Failed to delete feature")),
       onSuccess: (_data, variables) => {
-        removeFeatureFromCachedLists(queryClient, variables.id);
-        closeFeatureSession(variables.id);
-        forgetFeatureProject(variables.id);
+        forgetDeletedFeature(queryClient, variables.id);
         void invalidateFeatureLists(queryClient, route.activeProjectId);
         if (route.activeProjectId == null) return;
         const targetId = deleteNavTargetRef.current;

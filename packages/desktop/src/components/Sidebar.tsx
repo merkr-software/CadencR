@@ -29,6 +29,7 @@ import { handleSidebarTypeToFilter, SidebarFilterInput } from "@/components/Side
 import { AppEnvironmentBadge } from "@/components/AppEnvironmentBadge";
 import { CadencrLogo } from "@/components/CadencrLogo";
 import { MarketplaceSidebarLink } from "@/components/MarketplaceSidebarLink";
+import { PluginPageSidebarLinks } from "@/components/plugin-pages/PluginPageSidebarLinks";
 import { SchedulesSidebarLink } from "@/components/SchedulesSidebarLink";
 import { SidebarQuotas } from "@/components/quota/SidebarQuotas";
 import {
@@ -120,6 +121,7 @@ export const Sidebar = memo(function Sidebar({ onSearch }: { onSearch: () => voi
                     <MarketplaceSidebarLink />
                     {!isMobile && <UnifiedAgentsSidebarLink />}
                     <SchedulesSidebarLink />
+                    <PluginPageSidebarLinks />
                   </div>
                   <SidebarQuotas />
                   <SidebarSampleBanner />

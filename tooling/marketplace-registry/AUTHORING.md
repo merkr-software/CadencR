@@ -270,10 +270,25 @@ signed catalog treat a newer platform or protocol as "not installable here"
 rather than rejecting the catalog. Paths are compared case-insensitively when
 checking that an executable stays out of the web archive.
 
+## Pages
+
+A [page](../../docs/CUSTOM_TABS.md#11-pages) is packaged like a custom tab: its
+`tab.json` declares `contributes.page`, `pack-tab` builds the archive, and the
+metadata body stays under `package.tab`. Three things differ:
+
+- the catalog kind is `page`, in the package, the submission and listing media.
+  A page submitted as `tab`, or the reverse, is refused;
+- validate it with `cadencr plugin validate <folder> --kind page`;
+- `min_app_version` is `0.18.0` or later, the first Cadencr that knows pages.
+
+Reviewers check the same points as for a tab, and which sites the page contacts:
+an `origin` field lets each user name one, so `network.reasoning` must say what is
+sent there.
+
 ## Multi-export plugins
 
 A multi-export plugin ships several single-kind members — an ACP provider, a
-custom tab, a theme, in any combination of 1 to 6 — as one marketplace entry
+custom tab, a page, a theme, in any combination of 1 to 6 — as one marketplace entry
 (`kind: "plugin"`) that releases and updates them together. Each member is
 still a complete provider, tab or theme: it is packed, verified, installed and
 revoked exactly like a standalone one, under its own id.
@@ -313,7 +328,7 @@ aurora/
 lowercase ASCII letters and digits in segments joined by single `-`, at most
 64 bytes; `version` is a semantic version every member ships at; `name` is
 required and `description` optional. Each member names its `kind`
-(`provider`, `theme` or `tab`) and a normalized relative `path` (no `..`,
+(`provider`, `theme`, `tab` or `page`) and a normalized relative `path` (no `..`,
 leading `/`, backslash or `:`) to a directory inside the plugin folder; member
 paths are distinct and never nested in one another (compared
 case-insensitively). Provider members, and only they, name their host
@@ -425,7 +440,7 @@ catalog.
 A marketplace entry may show an **icon** (its main visual, typically a logo)
 on its tiles and detail page, and a **gallery** of up to eight images on its
 detail page. Media is optional and belongs to a schema-2 submission of any
-top-level kind: provider, theme, custom tab, language server or plugin. A
+top-level kind: provider, theme, custom tab, page, language server or plugin. A
 plugin carries one icon and gallery for the whole plugin; its members carry
 none of their own.
 

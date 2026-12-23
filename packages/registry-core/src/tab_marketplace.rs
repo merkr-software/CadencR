@@ -48,6 +48,46 @@ mod tests {
         assert!(validate_submission(&wrong_tag).is_err());
     }
 
+    #[test]
+    fn a_page_is_a_tab_package_listed_and_released_as_a_page() {
+        let mut entry = package();
+        entry["kind"] = json!("page");
+        assert!(matches!(
+            parse_marketplace_package(&entry).unwrap(),
+            MarketplacePackage::Page(_)
+        ));
+        assert_eq!(
+            marketplace_package_identity(&entry),
+            Some(("files-graph", "1.0.0"))
+        );
+        assert_eq!(catalog_members(std::slice::from_ref(&entry)).count(), 1);
+        let submission = json!({"schema_version":2,"package":entry,"source":{
+            "repository":"https://github.com/acme/tabs","commit":"b".repeat(40),"tag":"v1.0.0"
+        },"changelog":"First page release"});
+        validate_submission(&submission).unwrap();
+        let plan = create_publication_plan(&submission, "cadencr/registry").unwrap();
+        assert_eq!(plan["release"]["tag"], "page-files-graph-v1.0.0");
+        assert_eq!(plan["targets"][0]["target"], "tab");
+        assert_eq!(plan["targets"][0]["asset"], "tab.tar.gz");
+        assert_eq!(plan["mirrored_package"]["kind"], "page");
+        validate_marketplace_package(&plan["mirrored_package"]).unwrap();
+        // The descriptor never moves under `page`: one package format.
+        let mut renamed = submission["package"].clone();
+        let descriptor = renamed["package"]["tab"].take();
+        renamed["package"] = json!({"page": descriptor, "host": renamed["package"]["host"]});
+        assert!(validate_marketplace_package(&renamed).is_err());
+    }
+
+    #[test]
+    fn pages_reach_only_the_channel_whose_readers_skip_unknown_kinds() {
+        let mut page = package();
+        page["kind"] = json!("page");
+        assert!(!catalog_carries_media(&json!({"packages":[package()]})));
+        assert!(catalog_carries_media(&json!({"packages":[page.clone()]})));
+        let plugin = json!({"kind":"plugin","package":{"contributes":[page]}});
+        assert!(catalog_carries_media(&json!({"packages":[plugin]})));
+    }
+
     fn backend_submission() -> Value {
         let mut entry = crate::tab_backend::tests::package();
         entry["package"]["tab"]["repository"] = json!("https://github.com/acme/port-monitor");

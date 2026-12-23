@@ -9,6 +9,7 @@ import {
   type MethodName,
   type MethodParams,
   type MethodResult,
+  type PrepareConversationParams,
   type TabContext,
   type ThemeSnapshot,
   type WireHttpResponse,
@@ -17,7 +18,7 @@ import { jsonResponse } from "./fixtures.js";
 
 /** The fake host's mutable state, shared with its default handlers. */
 export interface HostState {
-  context: TabContext;
+  context: TabContext | null;
   theme: ThemeSnapshot;
   capabilities: string[];
   visible: boolean;
@@ -32,6 +33,7 @@ export interface HostState {
   storage: Map<string, JsonValue>;
   instanceState: { value: JsonValue };
   badge: string | null;
+  prepared: PrepareConversationParams[];
   routes: Map<string, (request: ApiRequestParams) => WireHttpResponse | Promise<WireHttpResponse>>;
   subscriptions: Map<string, { topic: string; params?: Record<string, unknown> }>;
   seqs: Map<string, number>;
@@ -41,6 +43,10 @@ export interface HostState {
 type Handlers = {
   [M in MethodName]: (params: MethodParams<M>) => MethodResult<M> | Promise<MethodResult<M>>;
 };
+
+function requirePage(state: HostState, refusal: string): void {
+  if (state.surface?.kind !== "page") throw new CadencrError("CAPABILITY_DENIED", refusal);
+}
 
 /** Sensible answers for every method: in-memory storage/state, routed
  *  `api.request`, recorded subscriptions, denied `net.fetch`, `exec.run` and
@@ -125,8 +131,17 @@ export function createDefaultHandlers(state: HostState): Handlers {
         `No test handler for backend.request ${method}`,
       );
     },
+    "conversations.prepare": (params) => {
+      requirePage(state, "Only a page can prepare a conversation");
+      state.prepared.push(params);
+      return null;
+    },
     "ui.toast": () => null,
     "ui.openExternal": () => null,
+    "ui.openSettings": () => {
+      requirePage(state, "Only a page can open its settings");
+      return null;
+    },
     "ui.setBadge": ({ text }) => {
       state.badge = text;
       return null;

@@ -164,6 +164,51 @@ export function useShortcut(id: string, handler: () => void): void {
   );
 }
 
+export interface ConfigState {
+  /** `null` until the first read answers. */
+  value: Record<string, unknown> | null;
+  loading: boolean;
+  error: CadencrError | null;
+  reload(): void;
+}
+
+/** The plugin's non-secret configuration, read again when the user saves it. */
+export function useConfig(): ConfigState {
+  const client = useCadencr();
+  const [state, setState] = useState<Omit<ConfigState, "reload">>({
+    value: null,
+    loading: true,
+    error: null,
+  });
+  const latest = useRef(0);
+  const reload = useCallback(() => {
+    const read = ++latest.current;
+    setState((previous) => ({ ...previous, loading: true }));
+    client.config.get().then(
+      (value) => {
+        if (read === latest.current) setState({ value, loading: false, error: null });
+      },
+      (failure: unknown) => {
+        if (read !== latest.current) return;
+        setState((previous) => ({
+          ...previous,
+          loading: false,
+          error: toCadencrError(failure),
+        }));
+      },
+    );
+  }, [client]);
+  useEffect(() => {
+    reload();
+    const off = client.onConfigChange(reload);
+    return () => {
+      off();
+      latest.current += 1;
+    };
+  }, [client, reload]);
+  return useMemo(() => ({ ...state, reload }), [state, reload]);
+}
+
 export interface UseStreamOptions extends SubscribeOptions {
   /** `false` keeps the subscription closed. Default `true`. */
   enabled?: boolean;

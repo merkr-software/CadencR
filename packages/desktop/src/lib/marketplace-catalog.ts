@@ -3,13 +3,13 @@ import { lspPackageSchema } from "./marketplace-lsp-package";
 import type { ManagedThemeCatalogResponse } from "@/api/generated";
 import { providerPackageSchema } from "./marketplace-provider-package";
 import { tabPackageSchema, type TabMarketplacePackage } from "./marketplace-tab-package";
-import { isListingKind, isPluginKind } from "./marketplace-listing-base";
+import { isListingKind, isPluginKind, isTabKind } from "./marketplace-listing-base";
 import { themeHostSchema, themePackageSchema } from "./marketplace-theme-package";
 import { providerHandoffsSchema } from "./marketplace-provider-handoff";
 
 /**
- * The signed schema-2 catalog: `{kind, package}` entries. `theme`, `provider`
- * and `tab` are single kinds; `plugin` is one release contributing several of
+ * The signed schema-2 catalog: `{kind, package}` entries. `theme`, `provider`,
+ * `tab` and `page` are single kinds; `plugin` is one release contributing several of
  * them. A kind this build does not know (a newer registry may sign one) is
  * kept as `unknown` and skipped, never a reason to reject the whole catalog.
  */
@@ -17,6 +17,7 @@ const memberEntrySchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("theme"), package: themePackageSchema }).strict(),
   z.object({ kind: z.literal("provider"), package: providerPackageSchema }).strict(),
   z.object({ kind: z.literal("tab"), package: tabPackageSchema }).strict(),
+  z.object({ kind: z.literal("page"), package: tabPackageSchema }).strict(),
   z.object({ kind: z.literal("lsp"), package: lspPackageSchema }).strict(),
 ]);
 
@@ -134,16 +135,28 @@ export function catalogPlugins(packages: readonly unknown[] | undefined): Plugin
   );
 }
 
-/** The catalog's custom tab packages by tab id, standalone and plugin members, every version. */
+function isTabMember(
+  entry: CatalogMember,
+): entry is Extract<CatalogMember, { kind: "tab" | "page" }> {
+  return isTabKind(entry.kind);
+}
+
+/** One tab or page id's packages, every version. */
+export interface TabPackageGroup {
+  kind: "tab" | "page";
+  versions: TabMarketplacePackage[];
+}
+
+/** The catalog's custom tab and page packages by id, standalone and plugin members. */
 export function groupTabPackages(
   catalog?: ManagedThemeCatalogResponse,
-): Map<string, TabMarketplacePackage[]> {
-  const groups = new Map<string, TabMarketplacePackage[]>();
+): Map<string, TabPackageGroup> {
+  const groups = new Map<string, TabPackageGroup>();
   for (const entry of catalogMembers(catalog?.index?.signed.packages)) {
-    if (entry.kind !== "tab") continue;
-    const versions = groups.get(entry.package.tab.id);
-    if (versions) versions.push(entry.package);
-    else groups.set(entry.package.tab.id, [entry.package]);
+    if (!isTabMember(entry)) continue;
+    const group = groups.get(entry.package.tab.id);
+    if (group) group.versions.push(entry.package);
+    else groups.set(entry.package.tab.id, { kind: entry.kind, versions: [entry.package] });
   }
   return groups;
 }

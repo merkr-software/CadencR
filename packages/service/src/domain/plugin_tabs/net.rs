@@ -26,8 +26,10 @@ use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 use super::config;
 use super::principal::PluginPrincipal;
 use crate::error::AppError;
+use crate::shared::dev_hosts;
 use crate::shared::http_relay::{self, PinError, ReadError};
 
+mod credentials;
 mod headers;
 
 pub const MAX_REDIRECTS: usize = 5;
@@ -130,13 +132,22 @@ pub async fn fetch(
     request: RelayRequest,
 ) -> Result<Relayed, AppError> {
     let _permit = acquire(&principal.plugin_id)?;
-    let allowed = manifest.allowed_origins();
+    let settings = config::Settings::load(
+        pool,
+        &principal.plugin_id,
+        manifest,
+        principal.place.project_id(),
+    )
+    .await?;
+    let allowed = settings.allowed_origins();
+    let allowed = allowed.as_slice();
     let url = Url::parse(&request.url)
         .map_err(|error| AppError::BadRequest(format!("`url` is not an absolute URL: {error}")))?;
     require_allowed(&url, allowed)?;
     let method = parse_method(request.method.as_deref())?;
-    let secrets = resolve_secrets(pool, principal, manifest, &request.headers).await?;
-    let (headers, secret_headers) = headers::outbound(&request.headers, &secrets)?;
+    let target = url.origin().ascii_serialization();
+    let resolved = credentials::resolve(&settings, &target, &request.headers)?;
+    let (headers, secret_headers) = headers::outbound(&request.headers, &resolved)?;
     let hop = Hop {
         method,
         url,
@@ -173,42 +184,6 @@ fn acquire(plugin_id: &str) -> Result<OwnedSemaphorePermit, AppError> {
             format!("at most {MAX_CONCURRENT} net.fetch requests at a time"),
         )
     })
-}
-
-/// The plaintext of every secret the headers reference; 400
-/// `PLUGIN_TAB_SECRET_UNKNOWN` for one that is not a set, declared secret.
-async fn resolve_secrets(
-    pool: &SqlitePool,
-    principal: &PluginPrincipal,
-    manifest: &TabManifest,
-    headers: &BTreeMap<String, String>,
-) -> Result<BTreeMap<String, String>, AppError> {
-    let mut secrets = BTreeMap::new();
-    for key in headers
-        .values()
-        .flat_map(|value| headers::secret_keys(value))
-    {
-        if secrets.contains_key(key) {
-            continue;
-        }
-        let value = config::secret_value(
-            pool,
-            &principal.plugin_id,
-            manifest,
-            principal.project_id,
-            key,
-        )
-        .await?
-        .ok_or_else(|| {
-            AppError::coded(
-                StatusCode::BAD_REQUEST,
-                "PLUGIN_TAB_SECRET_UNKNOWN",
-                format!("`{key}` is not a declared secret with a value"),
-            )
-        })?;
-        secrets.insert(key.to_string(), value);
-    }
-    Ok(secrets)
 }
 
 async fn follow(mut hop: Hop, allowed: &[String]) -> Result<Relayed, AppError> {
@@ -270,6 +245,13 @@ async fn client(url: &Url) -> Result<reqwest::Client, AppError> {
     let builder = reqwest::Client::builder()
         .connect_timeout(Duration::from_secs(10))
         .user_agent(concat!("Cadencr-Tab-Relay/", env!("CARGO_PKG_VERSION")));
+    if url.host_str().is_some_and(dev_hosts::answers) {
+        return dev_hosts::apply(builder)
+            .redirect(reqwest::redirect::Policy::none())
+            .no_proxy()
+            .build()
+            .map_err(|error| AppError::internal(format!("relay client: {error}")));
+    }
     let loopback = url
         .host_str()
         .is_some_and(|host| LOOPBACK_HOSTS.contains(&host));
@@ -319,7 +301,7 @@ fn require_allowed(url: &Url, allowed: &[String]) -> Result<(), AppError> {
     Err(AppError::coded(
         StatusCode::FORBIDDEN,
         "PLUGIN_NETWORK_DENIED",
-        format!("`{origin}` is not in this tab's network.allowed_origins"),
+        format!("`{origin}` is not an origin this plugin may reach"),
     ))
 }
 

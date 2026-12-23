@@ -1,5 +1,6 @@
 import { translateUi, type UiTranslator } from "@/lib/i18n/ui";
 import type { PluginTabSummary } from "@/api/generated";
+import { isPage } from "@/hooks/usePluginPages";
 import { backendUnavailableHere } from "@/components/plugin-tabs/plugin-tab-access";
 
 /**
@@ -55,6 +56,27 @@ const scopeDescriptions: Partial<Record<string, (t: UiTranslator) => ScopeCopy>>
     description: t(
       "customTabs.scope.workspaceDescription",
       "See every project and conversation in Cadencr, and what each agent is doing.",
+    ),
+  }),
+  "projects:read": (t) => ({
+    title: t("customPages.scope.projects", "Your projects"),
+    description: t(
+      "customPages.scope.projectsDescription",
+      "See your projects' names and the repository each one tracks, not their conversations or files.",
+    ),
+  }),
+  "issues:read": (t) => ({
+    title: t("customPages.scope.issues", "Issues"),
+    description: t(
+      "customPages.scope.issuesDescription",
+      "Read the issues of your projects' repositories, through the accounts connected to Cadencr. The page never sees the account's token.",
+    ),
+  }),
+  "conversations:prepare": (t) => ({
+    title: t("customPages.scope.prepare", "Prepare conversations"),
+    description: t(
+      "customPages.scope.prepareDescription",
+      "Open a new conversation with a draft and a ticket for you to review. It can't send anything or read your conversations.",
     ),
   }),
 };
@@ -122,6 +144,8 @@ export function enablementSummary(
   t: UiTranslator = translateUi,
 ): string {
   const global = tab.enablement.global === true;
+  if (isPage(tab))
+    return global ? t("customTabs.enablement.on", "On") : t("customTabs.enablement.off", "Off");
   const switchedOn = projectIds.filter((id) => overrides.get(id) ?? global).length;
   if (global && switchedOn === projectIds.length)
     return t("customTabs.enablement.everywhere", "On everywhere");

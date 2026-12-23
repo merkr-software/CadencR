@@ -82,14 +82,18 @@ pub fn split_plugin_target(target: &str) -> Option<(&str, &str, &str)> {
 }
 
 /// The kind of a plugin member's web archive asset (`<kind>-<id>-<kind>.tar.gz`
-/// for a theme or tab), or `None` for any other asset.
+/// for a theme or tab, `page-<id>-tab.tar.gz` for a page), or `None` for any
+/// other asset.
 pub fn plugin_web_archive_kind(asset: &str) -> Option<&'static str> {
-    ["theme", "tab"].into_iter().find(|kind| {
-        asset
-            .strip_prefix(&format!("{kind}-"))
-            .and_then(|rest| rest.strip_suffix(&format!("-{kind}.tar.gz")))
-            .is_some_and(|id| !id.is_empty())
-    })
+    [("theme", "theme"), ("tab", "tab"), ("page", "tab")]
+        .into_iter()
+        .find(|(kind, archive)| {
+            asset
+                .strip_prefix(&format!("{kind}-"))
+                .and_then(|rest| rest.strip_suffix(&format!("-{archive}.tar.gz")))
+                .is_some_and(|id| !id.is_empty())
+        })
+        .map(|(_, archive)| archive)
 }
 
 impl Prefix {
@@ -187,6 +191,8 @@ fn mirror_member(
     if kind == "lsp" {
         return mirror_lsp(entry, repository, release, prefix);
     }
+    // A page's archive is a tab archive: same target, same asset name.
+    let kind = crate::marketplace::descriptor_key(kind);
     let distribution = &entry["package"][kind]["distribution"];
     let source_url = distribution["archive"]
         .as_str()

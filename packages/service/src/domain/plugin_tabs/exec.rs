@@ -72,16 +72,17 @@ pub async fn run(
     manifest: &TabManifest,
     request: PluginExecRequest,
 ) -> Result<PluginExecResult, AppError> {
+    let feature_id = principal.place.require_conversation()?.feature_id;
     let started_at = Utc::now().to_rfc3339_opts(SecondsFormat::Secs, true);
     let started = Instant::now();
-    let outcome = execute(pool, principal, manifest, &request).await;
+    let outcome = execute(pool, principal, feature_id, manifest, &request).await;
     let (kind, exit_code, error) = match &outcome {
         Ok(result) => (PluginTabExecOutcome::Exited, result.exit_code, None),
         Err(failure) => (failure.outcome, None, Some(failure.error.to_string())),
     };
     tracing::info!(
         plugin_id = principal.plugin_id,
-        feature_id = principal.feature_id,
+        feature_id,
         program = %cut(&request.program, MAX_RECORDED_PROGRAM_CHARS),
         args = request.args.len(),
         outcome = ?kind,
@@ -90,7 +91,7 @@ pub async fn run(
     );
     activity.record(
         &principal.plugin_id,
-        principal.feature_id,
+        feature_id,
         PluginTabExecRecord {
             program: request.program,
             args: request.args,
@@ -119,6 +120,7 @@ fn refused(error: AppError) -> Failure {
 async fn execute(
     pool: &SqlitePool,
     principal: &PluginPrincipal,
+    feature_id: i64,
     manifest: &TabManifest,
     request: &PluginExecRequest,
 ) -> Result<PluginExecResult, Failure> {
@@ -134,7 +136,7 @@ async fn execute(
     }
     let timeout = check_request(request).map_err(refused)?;
     let _slot = acquire(&principal.plugin_id)?;
-    let cwd = get_feature_cwd(pool, principal.feature_id)
+    let cwd = get_feature_cwd(pool, feature_id)
         .await
         .map(PathBuf::from)
         .map_err(refused)?;

@@ -55,10 +55,11 @@ export interface PluginSurfaceManagerDeps {
  * over the renderer placeholder, suppression under React overlays, theme, the
  * per-load port bootstrap, focus hand-back and the live-guest cap.
  *
- * At most `maxLive` guests run at once; past that the least recently shown
+ * At most `maxLive` tab and editor guests run at once; past that the least recently shown
  * *hidden* guest is destroyed (`recycled`) and transparently recreated the next
  * time it is opened or shown. Plugin `state` lives in the renderer broker, so
- * it survives recreation.
+ * it survives recreation. A page runs from its first opening until the app
+ * quits or it is turned off (§11.1), so it is never counted nor recycled.
  */
 export class PluginSurfaceManager {
   private readonly instances = new Map<string, PluginTabInstance>();
@@ -270,7 +271,8 @@ export class PluginSurfaceManager {
    * the tab; the tab's own go to its page as a `shortcut` event.
    */
   private handleKey(instance: PluginTabInstance, input: PluginTabKeyInput): boolean {
-    const match = this.shortcuts.match(instance.instanceId, input, instance.surface.kind);
+    const kind = instance.surface.kind === "editor" ? "editor" : "tab";
+    const match = this.shortcuts.match(instance.instanceId, input, kind);
     if (!match) return false;
     if (match.kind === "tab") {
       this.emit(instance.instanceId, "shortcut", match.id);
@@ -295,7 +297,9 @@ export class PluginSurfaceManager {
   }
 
   private enforceLimit(spared?: PluginTabInstance): void {
-    const live = [...this.instances.values()].filter((instance) => instance.guest);
+    const live = [...this.instances.values()].filter(
+      (instance) => instance.guest && instance.surface.kind !== "page",
+    );
     const excess = live.length - this.maxLive;
     if (excess <= 0) return;
     const victims = live

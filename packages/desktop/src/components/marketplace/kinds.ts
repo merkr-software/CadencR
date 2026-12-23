@@ -1,5 +1,14 @@
 import type { UiTranslator } from "@/lib/i18n/ui";
-import { Code2, Boxes, Palette, PanelTop, Plug, ScrollText, type LucideIcon } from "lucide-react";
+import {
+  Code2,
+  Boxes,
+  Palette,
+  PanelTop,
+  PanelsTopLeft,
+  Plug,
+  ScrollText,
+  type LucideIcon,
+} from "lucide-react";
 import { AgentIcon } from "@/components/AgentIcon";
 import { PLUGIN_KINDS, type ListingKind } from "@/lib/marketplace-listings";
 import { AGENT_EXTENSION_KINDS, type AgentExtensionKind } from "@/lib/agent-extensions";
@@ -56,6 +65,17 @@ export const KINDS: Record<MarketplaceKind, KindMeta> = {
       t(
         "marketplace.kinds.tab.pitch",
         "Add a workspace tab with a sandboxed web interface and permissions you control.",
+      ),
+  },
+  page: {
+    label: (t) => t("marketplace.kinds.page.label", "Page"),
+    plural: (t) => t("marketplace.kinds.page.plural", "Pages"),
+    icon: PanelsTopLeft,
+    tone: "mp-kind-page",
+    pitch: (t) =>
+      t(
+        "marketplace.kinds.page.pitch",
+        "Add an entry to the sidebar that opens a sandboxed page, with permissions you control.",
       ),
   },
   theme: {

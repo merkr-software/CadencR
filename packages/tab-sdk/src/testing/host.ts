@@ -16,6 +16,7 @@ import {
   type MethodName,
   type MethodParams,
   type MethodResult,
+  type PrepareConversationParams,
   type StreamEnvelope,
   type TabContext,
   type ThemeSnapshot,
@@ -42,6 +43,7 @@ export type ApiRouteHandler = (
 ) => WireHttpResponse | Promise<WireHttpResponse>;
 
 export interface TestHostOptions {
+  /** Ignored when `surface.kind` is `"page"`: a page has no context. */
   context?: TabContext;
   theme?: ThemeSnapshot;
   capabilities?: string[];
@@ -73,6 +75,9 @@ export interface TestHost {
   readonly storage: Map<string, JsonValue>;
   readonly state: { value: JsonValue };
   readonly badge: string | null;
+  /** What the page passed to `conversations.prepare`, in order. */
+  readonly prepared: readonly PrepareConversationParams[];
+  /** Throws for a page. */
   readonly context: TabContext;
   readonly theme: ThemeSnapshot;
   /** Replaces the handler for `method`. Throw a `CadencrError` to answer with
@@ -81,6 +86,8 @@ export interface TestHost {
   /** Answers `api.request` for `method path` (exact path match). */
   route(method: HttpMethod, path: string, response: ApiRouteHandler | WireHttpResponse): void;
   setContext(context: TabContext): void;
+  /** Changes what `config.get` answers and sends `config.changed`. */
+  setConfig(config: Record<string, unknown>): void;
   setTheme(theme: ThemeSnapshot): void;
   setVisible(visible: boolean): void;
   /** Sends `shortcut`, as when the user presses the manifest shortcut `id`. */
@@ -113,7 +120,7 @@ class FakeHost implements TestHost {
 
   constructor(options: TestHostOptions) {
     this.host = {
-      context: options.context ?? DEFAULT_TEST_CONTEXT,
+      context: options.surface?.kind === "page" ? null : (options.context ?? DEFAULT_TEST_CONTEXT),
       theme: options.theme ?? DEFAULT_TEST_THEME,
       capabilities: options.capabilities ?? [],
       visible: options.visible ?? true,
@@ -128,6 +135,7 @@ class FakeHost implements TestHost {
       storage: new Map(Object.entries(options.storage ?? {})),
       instanceState: { value: null },
       badge: null,
+      prepared: [],
       routes: new Map(),
       subscriptions: new Map(),
       seqs: new Map(),
@@ -161,7 +169,11 @@ class FakeHost implements TestHost {
   get badge(): string | null {
     return this.host.badge;
   }
+  get prepared(): readonly PrepareConversationParams[] {
+    return this.host.prepared;
+  }
   get context(): TabContext {
+    if (!this.host.context) throw new Error("A page has no context");
     return this.host.context;
   }
   get theme(): ThemeSnapshot {
@@ -182,6 +194,11 @@ class FakeHost implements TestHost {
   setContext(context: TabContext): void {
     this.host.context = context;
     this.emit("context.changed", { context });
+  }
+
+  setConfig(config: Record<string, unknown>): void {
+    this.host.config = config;
+    this.emit("config.changed", {});
   }
 
   setTheme(theme: ThemeSnapshot): void {

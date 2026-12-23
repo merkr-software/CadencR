@@ -2,13 +2,13 @@
 
 use std::collections::HashMap;
 
-use cadencr_plugin_core::tab::{TabAccessLevel, TabManifest};
+use cadencr_plugin_core::tab::{TabAccessLevel, TabConfigFieldType, TabManifest};
 use sqlx::SqlitePool;
 
 use super::managed::storage::ManagedFacts;
 use super::models::{
     PluginTabBackendAvailability, PluginTabBackendBinary, PluginTabEnablement, PluginTabNetwork,
-    PluginTabPendingUpdate, PluginTabStatus, PluginTabSummary,
+    PluginTabPendingUpdate, PluginTabSecretOrigin, PluginTabStatus, PluginTabSummary,
 };
 use super::registry::{self, LocalTab, PendingTab};
 use super::{consent, enablement, workspace};
@@ -122,6 +122,7 @@ fn build(
             .unwrap_or_default(),
         backend: manifest.and_then(|manifest| manifest.backend.clone()),
         editor: manifest.and_then(|manifest| manifest.contributes.as_ref()?.editor.clone()),
+        page: manifest.and_then(|manifest| manifest.page().cloned()),
         backend_availability: manifest.and_then(|manifest| manifest.backend.as_ref()).map(
             |backend| {
                 managed_availability.unwrap_or_else(|| PluginTabBackendAvailability::of(backend))
@@ -133,6 +134,9 @@ fn build(
         name,
         icon_svg: report.icon_svg,
         entry_present: report.entry_present,
+        // A marketplace revision has a folder of its own, a local one is
+        // rebuilt in place.
+        revision: format!("{}@{}", report.directory.display(), report.modified_ms),
         permissions_hash,
         status,
         blocked_reason: tab.blocked,
@@ -152,9 +156,34 @@ fn network(manifest: &TabManifest) -> PluginTabNetwork {
         .as_ref()
         .map(|network| PluginTabNetwork {
             allowed_origins: network.allowed_origins.clone(),
+            user_origins: manifest
+                .origin_fields()
+                .map(|field| field.label.clone())
+                .collect(),
+            secret_origins: secret_origins(manifest),
             reasoning: network.reasoning.clone(),
         })
         .unwrap_or_default()
+}
+
+fn secret_origins(manifest: &TabManifest) -> Vec<PluginTabSecretOrigin> {
+    let secrets = manifest
+        .configuration
+        .iter()
+        .filter(|field| field.field_type == TabConfigFieldType::Secret);
+    secrets
+        .map(|secret| {
+            let setting = secret
+                .origin
+                .as_ref()
+                .and_then(|bound| manifest.origin_fields().find(|field| field.key == *bound));
+            PluginTabSecretOrigin {
+                label: secret.label.clone(),
+                origin: secret.origin.clone().filter(|_| setting.is_none()),
+                setting: setting.map(|field| field.label.clone()),
+            }
+        })
+        .collect()
 }
 
 /// What a staged update would run; `None` when its manifest is invalid
@@ -173,6 +202,7 @@ fn pending_update(pending: &PendingTab) -> Option<PluginTabPendingUpdate> {
             .contributes
             .as_ref()
             .and_then(|contributes| contributes.editor.clone()),
+        page: manifest.page().cloned(),
         backend_binary: backend_binary(&pending.managed.facts),
         blocked_reason: pending.blocked.clone(),
     })
@@ -231,6 +261,23 @@ mod tests {
             PluginTabBackendAvailability::of(&backend(&elsewhere)),
             PluginTabBackendAvailability::UnavailableOnPlatform
         );
+    }
+
+    #[test]
+    fn says_where_each_secret_may_go() {
+        let mut manifest = crate::domain::plugin_tabs::test_support::page_manifest("tickets");
+        let to = |origin: Option<&str>, setting: Option<&str>| {
+            [PluginTabSecretOrigin {
+                label: "API token".into(),
+                origin: origin.map(str::to_string),
+                setting: setting.map(str::to_string),
+            }]
+        };
+        assert_eq!(network(&manifest).secret_origins, to(None, Some("Site")));
+        for origin in [Some("https://api.example.com"), None] {
+            manifest.configuration[2].origin = origin.map(str::to_string);
+            assert_eq!(network(&manifest).secret_origins, to(origin, None));
+        }
     }
 
     #[tokio::test]

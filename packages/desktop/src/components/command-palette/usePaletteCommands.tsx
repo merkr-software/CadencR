@@ -1,6 +1,8 @@
 import { translateUi, useUiTranslation, type UiTranslator } from "@/lib/i18n/ui";
 import { useMemo } from "react";
 import { useNavigate } from "@tanstack/react-router";
+import { PluginTabIcon } from "@/components/plugin-tabs/PluginTabIcon";
+import { useOpenablePluginPages, type PluginPageSummary } from "@/hooks/usePluginPages";
 import { useShallow } from "zustand/react/shallow";
 import {
   AtSignIcon,
@@ -115,6 +117,25 @@ function navigationCommands(navigate: Navigate, t: UiTranslator): PaletteCommand
       run: () => navigate({ to: "/marketplace" }),
     },
   ];
+}
+
+/** One command per installed page (docs/CUSTOM_TABS.md §11). */
+function pageCommands(
+  navigate: Navigate,
+  pages: readonly PluginPageSummary[],
+  t: UiTranslator,
+): PaletteCommand[] {
+  return pages.map((page) => ({
+    id: `go-page-${page.id}`,
+    title: page.page.label,
+    group: "Navigate",
+    icon: <PluginTabIcon svg={page.icon_svg} />,
+    keywords: [page.name, page.id, t("customPages.palette.keyword", "page")],
+    description:
+      page.description ??
+      t("customPages.palette.description", "Opens the page of {{name}}.", { name: page.name }),
+    run: () => navigate({ to: "/pages/$pluginId", params: { pluginId: page.id } }),
+  }));
 }
 
 /**
@@ -343,11 +364,13 @@ export function usePaletteCommands(context: PaletteCommandContext): PaletteComma
   const actionCommands = useCustomActionPaletteStore((state) => state.commands);
   const toggleSeasonMode = useSeasonModeToggle();
   const remote = useRemoteWorkspace();
+  const pages = useOpenablePluginPages();
   return useMemo(() => {
     const all = [
       ...createCommands(context, t),
       ...modeCommands(context, t, toggleSeasonMode),
       ...navigationCommands(navigate, t),
+      ...pageCommands(navigate, pages, t),
       ...shortcutCommands(ids, context.activeFeatureId != null, remote, t),
       ...remoteOnlyCommands(remote, t),
       ...(context.activeFeatureId != null ? actionCommands : []),
@@ -361,5 +384,5 @@ export function usePaletteCommands(context: PaletteCommandContext): PaletteComma
       byId.get("go-agents"),
     ].filter((command): command is PaletteCommand => command !== undefined);
     return { all, suggestions };
-  }, [actionCommands, context, ids, navigate, remote, t, toggleSeasonMode]);
+  }, [actionCommands, context, ids, navigate, pages, remote, t, toggleSeasonMode]);
 }

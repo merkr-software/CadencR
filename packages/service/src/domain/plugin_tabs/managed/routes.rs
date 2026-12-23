@@ -216,9 +216,7 @@ pub async fn discard_managed_tab_update(
 fn notify(state: &AppState, id: &str) {
     state
         .plugin_tab_events_tx
-        .send(super::super::PluginTabChangedEvent {
-            plugin_id: id.to_string(),
-        })
+        .send(super::super::PluginTabChangedEvent::plugin(id.to_string()))
         .ignore_closed();
 }
 

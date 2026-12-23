@@ -1,6 +1,7 @@
 import type {
   PluginTabBackendBinary,
   PluginTabPendingUpdate,
+  PluginTabSecretOrigin,
   PluginTabSummary,
 } from "@/api/generated";
 
@@ -8,6 +9,10 @@ import type {
 export interface AddedAccess {
   permissions: ReadonlySet<string>;
   origins: ReadonlySet<string>;
+  /** Settings that name a site the user chooses. */
+  userOrigins: ReadonlySet<string>;
+  /** Secrets that go somewhere else than before (`secretOriginKey`). */
+  secrets: ReadonlySet<string>;
   /** Program names. */
   commands: ReadonlySet<string>;
   /** The update ships a native program; the installed version runs none. */
@@ -35,10 +40,20 @@ function addedTo(current: readonly string[], next: readonly string[]): ReadonlyS
   return new Set(next.filter((item) => !known.has(item)));
 }
 
+/** A secret and where it may go: another place is another entry. */
+export function secretOriginKey({ label, origin, setting }: PluginTabSecretOrigin): string {
+  return JSON.stringify([label, origin ?? null, setting ?? null]);
+}
+
 export function addedAccess(tab: Installed, update: PluginTabPendingUpdate): AddedAccess {
   return {
     permissions: addedTo(tab.permissions, update.permissions),
     origins: addedTo(tab.network.allowed_origins, update.network.allowed_origins),
+    userOrigins: addedTo(tab.network.user_origins, update.network.user_origins),
+    secrets: addedTo(
+      tab.network.secret_origins.map(secretOriginKey),
+      update.network.secret_origins.map(secretOriginKey),
+    ),
     commands: addedTo(
       tab.commands.map((command) => command.program),
       update.commands.map((command) => command.program),
@@ -48,7 +63,11 @@ export function addedAccess(tab: Installed, update: PluginTabPendingUpdate): Add
 }
 
 export function hasAdditions(added: AddedAccess): boolean {
-  return added.backend || added.permissions.size + added.origins.size + added.commands.size > 0;
+  const { permissions, origins, userOrigins, secrets, commands } = added;
+  return (
+    added.backend ||
+    [permissions, origins, userOrigins, secrets, commands].some((set) => set.size > 0)
+  );
 }
 
 /** `null` when the update runs the very same program (or none, like the installed one). */

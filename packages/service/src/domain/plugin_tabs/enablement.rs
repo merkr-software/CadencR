@@ -147,7 +147,17 @@ pub async fn set(
     enabled: Option<bool>,
 ) -> Result<(), AppError> {
     if enabled == Some(true) {
-        tab.require_valid()?;
+        let (manifest, _) = tab.require_valid()?;
+        if project_id.is_some() && manifest.page().is_some() {
+            return Err(AppError::coded(
+                StatusCode::UNPROCESSABLE_ENTITY,
+                "PLUGIN_PAGE_IS_GLOBAL",
+                format!(
+                    "page `{}` belongs to the workspace; turn it on globally",
+                    tab.id
+                ),
+            ));
+        }
         let consented = consent::consented_hash(pool, &tab.id).await?;
         if !consent_is_current(tab, consented.as_deref()) {
             return Err(AppError::coded(

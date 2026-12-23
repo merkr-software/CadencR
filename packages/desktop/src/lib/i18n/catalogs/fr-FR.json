@@ -2888,12 +2888,10 @@
         "reviewPermissions": "Révision des autorisations"
       },
       "customTabsSection": {
-        "createCustomTab": "Créer un onglet personnalisé",
         "emptyDescription": "Créez la vue qui manque à votre conversation : un graphique des changements, un tableau de bord ou les outils de votre équipe. Cadencr prépare un onglet de départ et un agent pour vous aider à le développer.",
         "loadingCustomTabs": "Chargement des onglets personnalisés…",
         "noCustomTabsYet": "Pas encore d'onglets personnalisés",
-        "projectsError": "Les choix par projet n'ont pas pu être chargés, de sorte que les projets présentés ci-dessous peuvent être erronés: {{error}}",
-        "yourCustomTabs": "Vos onglets personnalisés"
+        "projectsError": "Les choix par projet n'ont pas pu être chargés, de sorte que les projets présentés ci-dessous peuvent être erronés: {{error}}"
       },
       "enablement": {
         "blocked": "Cadencr bloque « {{name}} »",
@@ -3354,6 +3352,11 @@
           "label": "Thème",
           "pitch": "Recolorer chaque surface de Cadencr. Couleurs déclaratives seulement — aucun code n'est exécuté.",
           "plural": "Thèmes"
+        },
+        "page": {
+          "label": "Page",
+          "plural": "Pages",
+          "pitch": "Ajoute à la barre latérale une entrée qui ouvre une page isolée, avec des autorisations que vous contrôlez."
         }
       },
       "marketplaceActivity": {
@@ -3426,7 +3429,8 @@
         "updatesArenTAvailableInThisBuild": "Les mises à jour ne sont pas disponibles dans cette compilation",
         "updatesCouldNotBeDetermined": "Impossible de vérifier les mises à jour",
         "updatesNotInBuildDetail": "Cette version n’est reliée à aucun catalogue d’extensions. La vérification des extensions installées est donc indisponible.",
-        "updating": "Mise à jour…"
+        "updating": "Mise à jour…",
+        "inSidebar": "Dans la barre latérale"
       },
       "marketplaceSpotlight": {
         "carousel": "Carrousel",
@@ -3468,7 +3472,8 @@
         "loadingPreview": "Chargement de l'aperçu",
         "noPreviewAvailable": "Aucun aperçu disponible",
         "retryPreview": "Réessayer l’aperçu",
-        "uninstalledPreview": "Aperçu de {{version}} — non installé"
+        "uninstalledPreview": "Aperçu de {{version}} — non installé",
+        "sidebarPage": "Page de la barre latérale"
       },
       "pluginBits": {
         "active": "Actif",
@@ -3623,7 +3628,8 @@
         "removing": "Suppression…",
         "tabRemoval": "L’onglet sera retiré de l’espace de travail. Sa configuration et les révisions enregistrées seront conservées.",
         "themeRemoval": "Toute sélection claire, sombre ou manuelle utilisant ce thème revient à un thème intégré.",
-        "thisServerIsInstalledOutsideTheMarketplace": "Ce serveur a été installé en dehors de la Marketplace. Gérez-le avec son programme d’installation d’origine."
+        "thisServerIsInstalledOutsideTheMarketplace": "Ce serveur a été installé en dehors de la Marketplace. Gérez-le avec son programme d’installation d’origine.",
+        "pageRemoval": "La page quitte la barre latérale et s'arrête. Ses réglages sont conservés, comme les conversations qu'elle a préparées."
       },
       "pluginPackagePanel": {
         "catalogsRequired": "L'installation nécessite un catalogue vérifié courant et un inventaire chargé pour tous les types qu'il ajoute.",
@@ -3883,7 +3889,8 @@
       "tabActivation": {
         "disable": "Désactiver",
         "enable": "Activer",
-        "reviewPermissions": "Examiner les autorisations"
+        "reviewPermissions": "Examiner les autorisations",
+        "openPage": "Ouvrir la page"
       },
       "tabInstallNote": {
         "blockedFailure": "Non installé: {{reason}}. Cette version est sur la liste de révocation de Cadencr — choisissez une autre.",
@@ -3913,7 +3920,8 @@
         "policyUnconfigured": "Cette version de Cadencr ne dispose d’aucune liste de révocation pour les onglets personnalisés. Leur installation et l’exécution de leur code natif sont bloquées.",
         "runsNativeCodeWithYourRights": "Exécute du code natif avec vos droits",
         "versionPlatforms": "La version <version>{{version}}</version> est disponible pour {{platforms}}.",
-        "why": "Pourquoi :"
+        "why": "Pourquoi :",
+        "pageIsolation": "Une page s'exécute dans une vue isolée : elle n'atteint les données de Cadencr qu'avec les autorisations que vous accordez, et le réseau que pour les sites qu'elle déclare ou que vous saisissez dans ses réglages. Elle ne voit jamais vos jetons. L'installation n'active rien et n'accorde rien. L'activation demande votre accord, et une mise à jour qui demande plus attend de nouveau cet accord."
       },
       "pluginGallery": {
         "screenshots_one": "Captures d’écran · {{count}}",
@@ -5660,6 +5668,10 @@
             "replace-built-in-tabs": {
               "keywords": "remplacer, surcharger, git, terminal, éditeur, prévisualiser",
               "label": "Remplacer les onglets intégrés"
+            },
+            "pages": {
+              "label": "Pages de la barre latérale",
+              "keywords": "page, barre latérale, plugin, tickets, issues"
             }
           },
           "label": "Onglets personnalisés"
@@ -11354,6 +11366,82 @@
         "description": "Ce qu’il reste sur chaque compte, selon son fournisseur. Une limite est partagée par toutes les conversations de ce compte.",
         "catalogFailed": "Impossible de lister les fournisseurs.",
         "none": "Aucun fournisseur n’est disponible sur cette machine."
+      }
+    },
+    "customPages": {
+      "palette": {
+        "keyword": "page",
+        "description": "Ouvre la page de {{name}}."
+      },
+      "prepared": {
+        "inUse": "Cette conversation a été conservée : un message y a déjà été envoyé.",
+        "cancelError": "La conversation n'a pas pu être supprimée",
+        "notice": "Préparée depuis <page>{{page}}</page>. Rien ne part avant votre envoi.",
+        "restoreError": "Impossible de retrouver quelles conversations une page a préparées.",
+        "saveError": "Impossible de retenir, après un rechargement, qu'une page a préparé cette conversation"
+      },
+      "settings": {
+        "title": "Réglages de {{name}}",
+        "description": "Cadencr garde les secrets sur cet ordinateur et ne les montre jamais à la page.",
+        "none": "Cette page n'a pas de réglages."
+      },
+      "view": {
+        "title": "Page",
+        "desktopOnly": "Sur ordinateur uniquement",
+        "desktopDescription": "Les pages des plugins s'ouvrent dans l'application de bureau Cadencr.",
+        "missingTitle": "Cette page n'est pas installée",
+        "loadError": "Les pages installées n'ont pas pu être lues.",
+        "missingDescription": "Elle a été supprimée, ou n'a jamais été installée ici. Retrouvez-la dans la Marketplace.",
+        "offTitle": "{{name}} est désactivée",
+        "offDescription": "Vérifiez ce que cette page demande et activez-la dans les réglages.",
+        "manage": "Gérer les pages",
+        "settings": "Réglages de la page",
+        "reload": "Recharger la page"
+      },
+      "create": {
+        "description": "Une page est une petite application web avec sa propre entrée dans la barre latérale, pour tout l'espace de travail. Donnez-lui un nom et Cadencr prépare tout pour la construire avec un agent.",
+        "kind": "Que créer",
+        "tab": "Onglet dans les conversations",
+        "page": "Page dans la barre latérale",
+        "title": "Créer une page",
+        "created": "Page créée",
+        "createdDescription": "Elle est dans la barre latérale. Dites à l'agent ce qu'elle doit montrer.",
+        "namePlaceholder": "Checklist de release",
+        "descriptionPlaceholder": "Ce que montre la page, en une phrase.",
+        "starterFolder": "une page de démarrage (Vite, React et le kit d'onglets Cadencr) dans son propre dossier Git, sous le dossier <path/> des données de Cadencr ;",
+        "project": "un projet pour elle, avec une conversation d'agent prête à construire la page ;",
+        "sidebarEntry": "son entrée dans la barre latérale, activée pour la voir changer pendant sa construction."
+      },
+      "availability": {
+        "show": "Afficher dans la barre latérale",
+        "showDescription": "La désactiver arrête la page."
+      },
+      "consent": {
+        "lead": "Cette page exécute du code depuis <directory/>. N'autorisez que les pages auxquelles vous faites confiance : elle peut faire ce qui est indiqué ci-dessous."
+      },
+      "permissions": {
+        "userOrigin": "Le site que vous saisissez dans « {{label}} »",
+        "secrets": "Secrets",
+        "secretToUserOrigin": "« {{label}} » n'est envoyé qu'au site que vous saisissez dans « {{setting}} »",
+        "secretToOrigin": "« {{label}} » n'est envoyé qu'à {{origin}}",
+        "secretToAny": "« {{label}} » peut être envoyé à tous les sites ci-dessus"
+      },
+      "section": {
+        "yours": "Vos onglets et pages personnalisés",
+        "create": "Créer un onglet ou une page"
+      },
+      "origin": {
+        "title": "Autoriser « {{name}} » à contacter ce site ?",
+        "description": "{{name}} pourra envoyer des requêtes à ce site par Cadencr, avec les identifiants que vous saisissez pour lui. Les identifiants enregistrés pour un site précédent sont supprimés.",
+        "allow": "Autoriser et enregistrer"
+      },
+      "scope": {
+        "projects": "Vos projets",
+        "projectsDescription": "Voir les noms de vos projets et le dépôt de chacun, pas leurs conversations ni leurs fichiers.",
+        "issues": "Issues",
+        "issuesDescription": "Lire les issues des dépôts de vos projets, avec les comptes connectés à Cadencr. La page ne voit jamais le jeton du compte.",
+        "prepare": "Préparer des conversations",
+        "prepareDescription": "Ouvrir une nouvelle conversation avec un brouillon et un ticket à relire. Elle ne peut rien envoyer ni lire vos conversations."
       }
     }
   }

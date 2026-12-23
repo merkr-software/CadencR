@@ -479,3 +479,94 @@ fn release_packaging_binds_strict_metadata_to_the_compiled_tab() {
     );
     assert_eq!(run(&first).status.code(), Some(1));
 }
+
+fn page_folder(root: &Path) -> std::path::PathBuf {
+    let folder = root.join("tickets");
+    std::fs::create_dir_all(folder.join("dist")).unwrap();
+    let document = json!({
+        "schema_version": 2,
+        "kind": "tab",
+        "id": "tickets",
+        "name": "Tickets",
+        "version": "0.1.0",
+        "api_version": 1,
+        "entry": "dist/index.html",
+        "contributes": { "page": { "label": "Tickets" } },
+        "permissions": ["projects:read", "conversations:prepare"]
+    });
+    std::fs::write(folder.join("tab.json"), document.to_string()).unwrap();
+    std::fs::write(folder.join("dist/index.html"), "<html>Tickets</html>").unwrap();
+    folder
+}
+
+fn validate_as(folder: &Path, kind: &str) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_cadencr"))
+        .args(["--json", "plugin", "validate"])
+        .arg(folder)
+        .args(["--kind", kind])
+        .output()
+        .unwrap()
+}
+
+#[test]
+fn a_page_is_validated_as_a_page_only() {
+    let root = tempfile::tempdir().unwrap();
+    let folder = page_folder(root.path());
+    let message = success_message(&validate_as(&folder, "page"));
+    assert!(message.contains("tickets"), "{message}");
+    let as_tab = validate_as(&folder, "tab");
+    assert_eq!(as_tab.status.code(), Some(1));
+    let error = String::from_utf8_lossy(&as_tab.stderr).into_owned();
+    assert!(error.contains("--kind page"), "{error}");
+
+    let tab = root.path().join("graph");
+    std::fs::create_dir_all(tab.join("dist")).unwrap();
+    let mut document = manifest("graph");
+    document.as_object_mut().unwrap().remove("icon");
+    std::fs::write(tab.join("tab.json"), document.to_string()).unwrap();
+    std::fs::write(tab.join("dist/index.html"), "<html>Graph</html>").unwrap();
+    assert_eq!(validate_as(&tab, "page").status.code(), Some(1));
+}
+
+#[test]
+fn release_packaging_keeps_a_page_a_page() {
+    let root = tempfile::tempdir().unwrap();
+    let folder = page_folder(root.path());
+    let metadata = root.path().join("package.json");
+    let package = |kind: &str| {
+        json!({"kind":kind,"package":{
+            "tab":{"id":"tickets","name":"Tickets","description":"Read tickets",
+                "version":"0.1.0","repository":"https://github.com/acme/pages","license":"MIT",
+                "api_version":1,"distribution":{
+                    "archive":"https://github.com/acme/pages/releases/download/v0.1.0/page.tar.gz",
+                    "sha256":"0".repeat(64)}},
+            "host":{"publisher":"acme","compatibility":{"min_app_version":"0.18.0"}}
+        }})
+    };
+    let run = |output: &Path| {
+        Command::new(env!("CARGO_BIN_EXE_cadencr"))
+            .args(["--json", "registry", "pack-tab", "--directory"])
+            .arg(&folder)
+            .arg("--package")
+            .arg(&metadata)
+            .arg("--output")
+            .arg(output)
+            .output()
+            .unwrap()
+    };
+    std::fs::write(&metadata, package("tab").to_string()).unwrap();
+    let refused = root.path().join("tab.tar.gz");
+    assert_eq!(run(&refused).status.code(), Some(1));
+    assert!(!refused.exists(), "a page was packed as a tab");
+
+    std::fs::write(&metadata, package("page").to_string()).unwrap();
+    let accepted = run(&root.path().join("page.tar.gz"));
+    assert!(
+        accepted.status.success(),
+        "{}",
+        String::from_utf8_lossy(&accepted.stderr)
+    );
+    let receipt: Value = serde_json::from_slice(&accepted.stdout).unwrap();
+    // The archive format is the tabs' own; `package.json` says what it holds.
+    assert_eq!(receipt["kind"], "tab");
+}

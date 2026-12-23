@@ -11,7 +11,7 @@ import {
 import { PLATFORM_IS_MAC } from "@/lib/shortcuts/format";
 import { useShortcutOverridesStore } from "@/lib/shortcuts/overrides";
 
-import { staticOverlayState } from "./PluginTabView";
+import { staticOverlayState } from "./plugin-tab-static-state";
 import { useProjectPluginTabs } from "./usePluginTabDefs";
 
 /** A cheatsheet group of one custom tab's own shortcuts. */

@@ -14,7 +14,7 @@ use crate::app_state::AppState;
 use crate::domain::editor::watcher::start_off_runtime;
 use crate::domain::feature_events::FeatureEvent;
 use crate::domain::git::forge::PrStatusSnapshot;
-use crate::domain::plugin_tabs::grants::Grant;
+use crate::domain::plugin_tabs::grants::{Conversation, Grant};
 use crate::domain::plugin_tabs::policy::Scope;
 use crate::domain::session_status::SessionStatusEvent;
 
@@ -80,10 +80,21 @@ pub async fn start(
     emitter: Emitter,
     backend_topic: String,
 ) -> Result<Started, StartError> {
+    // Every topic but the workspace's follows one conversation; a page has none.
+    let conversation = || {
+        grant
+            .place
+            .require_conversation()
+            .map_err(|error| ("BINDING_DENIED", error.to_string()))
+    };
     match topic {
-        Topic::GitStatus => git_status(state, grant.feature_id, emitter).await,
-        Topic::SessionStream => Ok(session_stream::start(state, grant.feature_id, emitter)),
-        Topic::FilesChanges => files_changes(state, grant, emitter).await,
+        Topic::GitStatus => git_status(state, conversation()?.feature_id, emitter).await,
+        Topic::SessionStream => Ok(session_stream::start(
+            state,
+            conversation()?.feature_id,
+            emitter,
+        )),
+        Topic::FilesChanges => files_changes(state, conversation()?, emitter).await,
         // Broadcast receivers are created here, before `subscribed` is
         // replied, so no event after the reply can be missed.
         Topic::ForgeStatus => {
@@ -91,7 +102,7 @@ pub async fn start(
             Ok(detached(forge_status(
                 state.clone(),
                 rx,
-                grant.feature_id,
+                conversation()?.feature_id,
                 emitter,
             )))
         }
@@ -100,7 +111,7 @@ pub async fn start(
             Ok(detached(feature_events(
                 state.clone(),
                 rx,
-                grant.project_id,
+                conversation()?.project_id,
                 emitter,
             )))
         }
@@ -176,18 +187,18 @@ async fn git_status(
 /// resync), not as editor WebSocket envelopes.
 async fn files_changes(
     state: &AppState,
-    grant: &Grant,
+    conversation: Conversation,
     emitter: Emitter,
 ) -> Result<Started, StartError> {
     let root = crate::domain::projects::service::resolve_feature_editor_root(
         &state.read_pool,
-        grant.project_id,
-        Some(grant.feature_id),
+        conversation.project_id,
+        Some(conversation.feature_id),
     )
     .await
     .map_err(|error| ("BAD_REQUEST", error.to_string()))?;
     let (tx, mut rx) = broadcast::channel(16);
-    let watcher = start_off_runtime(&root, Some(grant.feature_id), tx)
+    let watcher = start_off_runtime(&root, Some(conversation.feature_id), tx)
         .await
         .map_err(|error| ("WATCHER_ERROR", error))?;
     let run = async move {

@@ -17,6 +17,7 @@ mod issues;
 mod macho;
 mod manifest;
 mod network;
+mod page;
 mod platform;
 mod shortcuts;
 mod validate;
@@ -44,6 +45,8 @@ pub use manifest::{
     TabAccessLevel, TabBackend, TabCommand, TabConfigField, TabConfigFieldType, TabConfigScope,
     TabManifest, TabNetwork, TabSection, TabShortcut,
 };
+pub use network::is_origin;
+pub use page::TabPageContribution;
 pub use platform::{TabOs, TabPlatform};
 pub use validate::{
     is_clean_relative_path, is_valid_tab_id, validate_manifest, MAX_DESCRIPTION_CHARS,
@@ -68,11 +71,23 @@ pub const MAX_ICON_BYTES: u64 = 32 * 1024;
 pub const REPLACEABLE_TABS: [&str; 4] = ["terminal", "git", "editor", "preview"];
 
 /// Every scope a tab can request (§6), in documentation order.
-pub const SCOPES: [&str; 6] = [
+pub const SCOPES: [&str; 9] = [
     "features:read",
     "git:read",
     "forge:read",
     "files:read",
     "agent:observe",
     "workspace:read",
+    "projects:read",
+    "issues:read",
+    "conversations:prepare",
+];
+
+/// The scopes a page (`contributes.page`) can request; the others need the
+/// conversation a tab is shown in.
+pub const PAGE_SCOPES: [&str; 4] = [
+    "workspace:read",
+    "projects:read",
+    "issues:read",
+    "conversations:prepare",
 ];

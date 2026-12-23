@@ -90,7 +90,7 @@ fn client(kind: DownloadKind) -> Result<&'static reqwest::Client, AppError> {
         .map_err(invalid)
 }
 fn build_client(kind: DownloadKind) -> Result<reqwest::Client, String> {
-    client_builder(kind)
+    crate::shared::dev_hosts::apply(client_builder(kind))
         .build()
         .map_err(|error| error.to_string())
 }

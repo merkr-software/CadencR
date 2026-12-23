@@ -3,7 +3,7 @@ import { toast } from "sonner";
 import { z } from "zod";
 
 import { resolveApiBaseUrlSync } from "@/api/client";
-import { pluginTabCreateGrant } from "@/api/generated";
+import { pluginTabCreateGrant, pluginTabCreatePageGrant } from "@/api/generated";
 import { apiErrorMessage } from "@/lib/api-errors";
 
 import { BrokerError, errorFromAxios, errorFromResponse } from "./broker-errors";
@@ -30,7 +30,8 @@ export interface PluginGrant {
 }
 
 export interface GrantDeps {
-  mint: (pluginId: string, featureId: number) => Promise<unknown>;
+  /** `featureId` is `null` for a page. */
+  mint: (pluginId: string, featureId: number | null) => Promise<unknown>;
   revoke: (token: string) => Promise<void>;
   /** A revocation failed: the tab may already be closed, so this goes app-wide. */
   reportRevokeFailure: (error: unknown) => void;
@@ -38,7 +39,10 @@ export interface GrantDeps {
 }
 
 const defaultGrantDeps: GrantDeps = {
-  mint: (pluginId, featureId) => pluginTabCreateGrant(pluginId, { feature_id: featureId }),
+  mint: (pluginId, featureId) =>
+    featureId === null
+      ? pluginTabCreatePageGrant(pluginId)
+      : pluginTabCreateGrant(pluginId, { feature_id: featureId }),
   revoke: async (token) => {
     const response = await fetch(`${resolveApiBaseUrlSync()}/api/plugin-tabs/grants/current`, {
       method: "DELETE",
@@ -72,7 +76,7 @@ export class GrantHolder {
 
   constructor(
     private readonly pluginId: string,
-    private readonly featureId: number,
+    private readonly featureId: number | null,
     private readonly deps: GrantDeps = defaultGrantDeps,
   ) {}
 

@@ -1,4 +1,4 @@
-import { translateUi, UiTrans, useUiTranslation } from "@/lib/i18n/ui";
+import { translateUi, useUiTranslation, type UiTranslator } from "@/lib/i18n/ui";
 import { useCallback, useId, useState, type FormEvent } from "react";
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
@@ -15,12 +15,16 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
 import { BLOCKING_BANNER_CLASS } from "@/components/settings/SettingsWarningsBanner";
 import { apiErrorCode, apiErrorMessage, toastError } from "@/lib/api-errors";
 import { invalidateByUrlPrefix } from "@/lib/queryClient";
 import { cn } from "@/lib/utils";
+import {
+  CreatedSummary,
+  KindChoice,
+  NameAndDescription,
+  type CreatedKind,
+} from "./CreateCustomTabFields";
 import { goToCustomTabWorkspace } from "./useOpenCustomTabProject";
 import {
   flatLayoutState,
@@ -29,10 +33,6 @@ import {
   serializeCurrentLayoutState,
 } from "@/stores/feature-layout-schema";
 import { useFeatureLayoutStore, withTabAdded } from "@/stores/feature-layout-store";
-
-/** The manifest bounds (`docs/CUSTOM_TABS.md` §3) the service checks the request against. */
-export const MAX_NAME_LENGTH = 64;
-const MAX_DESCRIPTION_LENGTH = 280;
 
 /**
  * A brand-new conversation has no saved layout yet: seed it with the tab
@@ -80,7 +80,7 @@ function reportProjectSetupError(caught: unknown, queryClient: QueryClient): voi
 }
 
 /**
- * Name a new custom tab. The service scaffolds a starter tab in its own Git
+ * Name a new custom tab or page. The service scaffolds a starter in its own Git
  * folder, makes it a project with a conversation, consents and enables it
  * there — so the user lands next to an agent ready to build it.
  */
@@ -91,6 +91,7 @@ export function CreateCustomTabDialog({ onClose }: { onClose: () => void }): Rea
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const authoring = usePluginTabAuthoring();
+  const [kind, setKind] = useState<CreatedKind>("tab");
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [error, setError] = useState<{ cause: unknown } | null>(null);
@@ -104,17 +105,12 @@ export function CreateCustomTabDialog({ onClose }: { onClose: () => void }): Rea
   const finish = useCallback(
     async (opened: PluginTabWorkspace): Promise<void> => {
       setPlacing(true);
-      await seedStarterLayout(opened);
+      if (kind === "tab") await seedStarterLayout(opened);
       onClose();
-      toast.success(translateUi("customTabs.createCustomTabDialog.created", "Custom tab created"), {
-        description: translateUi(
-          "customTabs.createCustomTabDialog.createdDescription",
-          "Tell the agent what the tab should show. It builds the tab with you.",
-        ),
-      });
+      reportCreated(kind);
       goToCustomTabWorkspace(navigate, queryClient, opened);
     },
-    [navigate, onClose, queryClient],
+    [kind, navigate, onClose, queryClient],
   );
 
   const fail = useCallback(
@@ -135,10 +131,16 @@ export function CreateCustomTabDialog({ onClose }: { onClose: () => void }): Rea
     if (incomplete || busy) return;
     setError(null);
     const clean = description.trim();
-    createTab({ data: { name: cleanName, ...(clean ? { description: clean } : {}) } })
+    createTab({
+      data: {
+        name: cleanName,
+        ...(clean ? { description: clean } : {}),
+        ...(kind === "page" ? { page: true } : {}),
+      },
+    })
       .then(finish)
       .catch(fail);
-  }, [busy, cleanName, createTab, description, fail, finish, incomplete]);
+  }, [busy, cleanName, createTab, description, fail, finish, incomplete, kind]);
 
   useDialogSubmitShortcut({ open: true, enabled: !incomplete && !busy, onSubmit: create });
 
@@ -150,19 +152,11 @@ export function CreateCustomTabDialog({ onClose }: { onClose: () => void }): Rea
   return (
     <Dialog open onOpenChange={(open) => !open && !busy && onClose()}>
       <DialogContent className="gap-0 p-0 sm:max-w-lg">
-        <DialogHeader className="border-b border-border px-6 py-4">
-          <DialogTitle className="text-base font-semibold">
-            {t("customTabs.createCustomTabDialog.createCustomTab", "Create custom tab")}
-          </DialogTitle>
-          <DialogDescription>
-            {t(
-              "customTabs.createCustomTabDialog.aCustomTabIsASmallWeb",
-              "A custom tab is a small web app shown beside Agent, Terminal and Git. Name it and Cadencr sets up everything to build it with an agent.",
-            )}
-          </DialogDescription>
-        </DialogHeader>
+        <CreateHeader kind={kind} />
         <form onSubmit={submit} className="space-y-5 px-6 py-5" noValidate>
+          <KindChoice kind={kind} disabled={busy} onChange={setKind} />
           <NameAndDescription
+            kind={kind}
             ids={{ name: nameId, description: descriptionId }}
             name={name}
             description={description}
@@ -170,7 +164,7 @@ export function CreateCustomTabDialog({ onClose }: { onClose: () => void }): Rea
             onName={setName}
             onDescription={setDescription}
           />
-          <CreatedSummary />
+          <CreatedSummary kind={kind} />
           {error ? (
             <CreateErrorAlert
               message={apiErrorMessage(
@@ -182,18 +176,64 @@ export function CreateCustomTabDialog({ onClose }: { onClose: () => void }): Rea
               )}
             />
           ) : null}
-          <CreateControls busy={busy} disabled={incomplete || busy} onClose={onClose} />
+          <CreateControls kind={kind} busy={busy} disabled={incomplete || busy} onClose={onClose} />
         </form>
       </DialogContent>
     </Dialog>
   );
 }
 
+function CreateHeader({ kind }: { kind: CreatedKind }): React.JSX.Element {
+  const { t } = useUiTranslation();
+  return (
+    <DialogHeader className="border-b border-border px-6 py-4">
+      <DialogTitle className="text-base font-semibold">{createLabel(kind, t)}</DialogTitle>
+      <DialogDescription>
+        {kind === "page"
+          ? t(
+              "customPages.create.description",
+              "A page is a small web app with its own entry in the sidebar, for the whole workspace. Name it and Cadencr sets up everything to build it with an agent.",
+            )
+          : t(
+              "customTabs.createCustomTabDialog.aCustomTabIsASmallWeb",
+              "A custom tab is a small web app shown beside Agent, Terminal and Git. Name it and Cadencr sets up everything to build it with an agent.",
+            )}
+      </DialogDescription>
+    </DialogHeader>
+  );
+}
+
+function createLabel(kind: CreatedKind, t: UiTranslator): string {
+  return kind === "page"
+    ? t("customPages.create.title", "Create page")
+    : t("customTabs.createCustomTabDialog.createCustomTab", "Create custom tab");
+}
+
+function reportCreated(kind: CreatedKind): void {
+  if (kind === "page") {
+    toast.success(translateUi("customPages.create.created", "Page created"), {
+      description: translateUi(
+        "customPages.create.createdDescription",
+        "It is in the sidebar. Tell the agent what it should show.",
+      ),
+    });
+    return;
+  }
+  toast.success(translateUi("customTabs.createCustomTabDialog.created", "Custom tab created"), {
+    description: translateUi(
+      "customTabs.createCustomTabDialog.createdDescription",
+      "Tell the agent what the tab should show. It builds the tab with you.",
+    ),
+  });
+}
+
 function CreateControls({
+  kind,
   busy,
   disabled,
   onClose,
 }: {
+  kind: CreatedKind;
   busy: boolean;
   disabled: boolean;
   onClose: () => void;
@@ -209,7 +249,7 @@ function CreateControls({
           {busy ? <Loader2 className="animate-spin" aria-hidden /> : null}
           {busy
             ? t("customTabs.createCustomTabDialog.creating", "Creating…")
-            : t("customTabs.createCustomTabDialog.createCustomTab", "Create custom tab")}
+            : createLabel(kind, t)}
         </Button>
       </DialogFooter>
       <p aria-live="polite" className="sr-only">
@@ -221,104 +261,6 @@ function CreateControls({
           : ""}
       </p>
     </>
-  );
-}
-
-function NameAndDescription({
-  ids,
-  name,
-  description,
-  disabled,
-  onName,
-  onDescription,
-}: {
-  ids: { name: string; description: string };
-  name: string;
-  description: string;
-  disabled: boolean;
-  onName: (value: string) => void;
-  onDescription: (value: string) => void;
-}): React.JSX.Element {
-  const { t } = useUiTranslation();
-  return (
-    <div className="space-y-4">
-      <div className="space-y-1.5">
-        <label htmlFor={ids.name} className="text-xs font-medium">
-          {t("customTabs.createCustomTabDialog.name", "Name")}
-        </label>
-        <Input
-          id={ids.name}
-          autoFocus
-          required
-          value={name}
-          onChange={(event) => onName(event.target.value)}
-          placeholder={t(
-            "customTabs.createCustomTabDialog.changedFilesGraph",
-            "Changed files graph",
-          )}
-          maxLength={MAX_NAME_LENGTH}
-          disabled={disabled}
-        />
-      </div>
-      <div className="space-y-1.5">
-        <div className="flex items-baseline justify-between gap-2">
-          <label htmlFor={ids.description} className="text-xs font-medium">
-            {t("customTabs.createCustomTabDialog.description", "Description")}{" "}
-            <span className="font-normal text-muted-foreground">
-              {t("customTabs.createCustomTabDialog.optional", "(optional)")}
-            </span>
-          </label>
-          <span className="text-[11px] tabular-nums text-muted-foreground">
-            {description.length}/{MAX_DESCRIPTION_LENGTH}
-          </span>
-        </div>
-        <Textarea
-          id={ids.description}
-          value={description}
-          onChange={(event) => onDescription(event.target.value)}
-          placeholder={t(
-            "customTabs.createCustomTabDialog.whatTheTabShowsInOneSentence",
-            "What the tab shows, in one sentence.",
-          )}
-          maxLength={MAX_DESCRIPTION_LENGTH}
-          rows={2}
-          disabled={disabled}
-          className="resize-none"
-        />
-      </div>
-    </div>
-  );
-}
-
-function CreatedSummary(): React.JSX.Element {
-  const { t } = useUiTranslation();
-  return (
-    <div className="rounded-lg border border-border/60 bg-muted/30 p-3 text-xs text-muted-foreground">
-      <p className="font-medium text-foreground">
-        {t("customTabs.createCustomTabDialog.cadencrCreates", "Cadencr creates:")}
-      </p>
-      <ul className="mt-1.5 list-disc space-y-1 pl-4">
-        <li>
-          <UiTrans
-            i18nKey="customTabs.createCustomTabDialog.starterFolder"
-            defaults="a starter tab (Vite, React and the Cadencr tab kit) in its own Git folder under the <path/> folder of Cadencr's app data;"
-            components={{ path: <span className="font-mono">plugins/tabs</span> }}
-          />
-        </li>
-        <li>
-          {t(
-            "customTabs.createCustomTabDialog.aProjectForItWithAnAgent",
-            "a project for it with an agent conversation, ready to build the tab;",
-          )}
-        </li>
-        <li>
-          {t(
-            "customTabs.createCustomTabDialog.theTabSwitchedOnInThatProject",
-            "the tab, switched on in that project so you see it change as it is built.",
-          )}
-        </li>
-      </ul>
-    </div>
   );
 }
 

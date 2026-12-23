@@ -25,7 +25,9 @@ pub(super) fn build(
         .map_err(|error| AppError::BadRequest(error.to_string()))?;
     cadencr_registry_core::validate_marketplace_package(&metadata)
         .map_err(|error| AppError::BadRequest(error.to_string()))?;
-    let kind = metadata["kind"].as_str().unwrap_or_default();
+    let declared = metadata["kind"].as_str().unwrap_or_default();
+    // A page is packaged as the tab it is built like.
+    let kind = cadencr_registry_core::descriptor_key(declared);
     if !matches!(kind, "theme" | "tab") || metadata["package"][kind]["id"] != plugin_id {
         return Err(AppError::BadRequest(
             "package identity does not match author project".into(),
@@ -45,6 +47,9 @@ pub(super) fn build(
             ));
         }
         cadencr_registry_core::validate_tab_package_files(&metadata["package"], &files)
+            .and_then(|manifest| {
+                cadencr_registry_core::validate_tab_entry_kind(declared, &manifest)
+            })
             .map_err(|error| AppError::BadRequest(error.to_string()))?;
         files
     } else {
@@ -106,7 +111,8 @@ fn write_bundle(
         publication_storage::write_exclusive_synced(&staging.path().join(name), &bytes)
             .map_err(|error| io_error(error))?;
     }
-    let kind = metadata["kind"].as_str().unwrap_or_default().to_owned();
+    let kind = cadencr_registry_core::descriptor_key(metadata["kind"].as_str().unwrap_or_default())
+        .to_owned();
     let archive_path = bundle.join(format!("{kind}.tar.gz"));
     let (sha256, size) = if kind == "tab" {
         let packed = cadencr_registry_core::pack_tab(

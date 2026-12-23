@@ -72,6 +72,7 @@ pub(crate) use prompt_pending_prewarm::TEST_TURN as PREWARM_TEST_TURN;
 pub(crate) use prompt_pending_prewarm::{
     close_for_quit as close_prewarm_for_quit, close_on_shutdown as close_prewarm_on_shutdown,
     on_service_start as prewarm_on_service_start,
+    release_deleted_feature as release_deleted_prewarm,
 };
 pub(in crate::domain::ws_session) use prompt_status::mark_agent_running;
 #[allow(unused_imports)]

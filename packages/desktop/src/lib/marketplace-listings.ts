@@ -187,14 +187,15 @@ function tabListings(sources: ListingSources, t: UiTranslator): MarketplaceListi
   const groups = groupTabPackages(sources.tabCatalog);
   const entries = new Map((sources.tabInventory ?? []).map((item) => [item.id, item]));
   return [...new Set([...groups.keys(), ...entries.keys()])].map((id) => {
-    const versions = groups.get(id) ?? [];
+    const group = groups.get(id);
+    const versions = group?.versions ?? [];
     const installed = entries.get(id);
     const runtime = sources.tabSummaries?.find((item) => item.id === id);
     const recommended = sources.tabCatalog?.recommended_versions[id];
     const meta = pickMeta(versions, (item) => item.tab.version, recommended);
     return {
       ...baseListing(
-        "tab",
+        group?.kind ?? (runtime?.page ? "page" : "tab"),
         id,
         versions.map((item) => tabVersion(item, sources.tabCatalog)),
         recommended,

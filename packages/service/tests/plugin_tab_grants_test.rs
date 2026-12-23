@@ -101,6 +101,22 @@ async fn send(
     }
 }
 
+fn write_page(tabs: &Path, id: &str, permissions: &[&str]) {
+    let dir = tabs.join(id);
+    std::fs::create_dir_all(dir.join("dist")).unwrap();
+    std::fs::write(
+        dir.join("tab.json"),
+        json!({
+            "schema_version": 2, "kind": "tab", "id": id, "name": id,
+            "version": "0.1.0", "api_version": 1, "entry": "dist/index.html",
+            "contributes": { "page": { "label": id } }, "permissions": permissions,
+        })
+        .to_string(),
+    )
+    .unwrap();
+    std::fs::write(dir.join("dist/index.html"), "<!doctype html>").unwrap();
+}
+
 fn write_tab(tabs: &Path, id: &str, permissions: &[&str], origins: &[&str]) {
     let dir = tabs.join(id);
     std::fs::create_dir_all(dir.join("dist")).unwrap();
@@ -182,6 +198,7 @@ async fn fixture() -> Fixture {
         "workspace:read",
     ];
     write_tab(&tabs, "everything", &all, &[&origin]);
+    write_page(&tabs, "tickets", &["projects:read", "issues:read"]);
     let repo = root.path().join("repo");
     std::fs::create_dir(&repo).unwrap();
     common::create_test_repo(&repo);
@@ -252,7 +269,12 @@ async fn enable(app: &Router, id: &str, project_id: Option<i64>) {
         Some(json!({ "permissions_hash": hash })),
     )
     .await;
-    assert_eq!(consent.status, StatusCode::OK);
+    assert_eq!(
+        consent.status,
+        StatusCode::OK,
+        "{}",
+        String::from_utf8_lossy(&consent.body)
+    );
     let path = format!("/api/plugin-tabs/{id}/enablement");
     let body = json!({ "project_id": project_id, "enabled": true });
     assert_eq!(
@@ -292,9 +314,13 @@ async fn plugin_tab_api_end_to_end() {
     let app = &fixture.app;
     minting(app).await;
     enable(app, "everything", None).await;
+    enable(app, "tickets", None).await;
     let graph = token(app, "graph").await;
     enforcement(app, &graph).await;
     every_policy_entry_reaches_its_route(app).await;
+    page_routes(app).await;
+    only_an_open_page_hears_of_its_saved_settings(&fixture).await;
+    a_cancelled_conversation_goes_unless_it_was_used(&fixture).await;
     self_routes(app, &graph).await;
     egress(app, &graph, &fixture.origin).await;
     stale_manifest(
@@ -412,7 +438,10 @@ async fn enforcement(app: &Router, graph: &str) {
 /// surface here as `PLUGIN_SCOPE_DENIED` for a fully scoped, bound grant.
 async fn every_policy_entry_reaches_its_route(app: &Router) {
     let all = token(app, "everything").await;
-    for entry in POLICY.iter().filter(|entry| entry.scope.is_some()) {
+    for entry in POLICY
+        .iter()
+        .filter(|entry| entry.scope.is_some() && entry.binding != Binding::Page)
+    {
         let (path, query) = match entry.binding {
             Binding::FeaturePath(param) => (
                 entry
@@ -431,7 +460,9 @@ async fn every_policy_entry_reaches_its_route(app: &Router) {
                     .replace(&format!("{{{param}}}"), &PROJECT.to_string()),
                 String::new(),
             ),
-            Binding::Unbound | Binding::SelfPlugin => (entry.path.to_string(), String::new()),
+            Binding::Unbound | Binding::SelfPlugin | Binding::Page => {
+                (entry.path.to_string(), String::new())
+            }
         };
         let reply = send(
             app,
@@ -449,6 +480,95 @@ async fn every_policy_entry_reaches_its_route(app: &Router) {
             String::from_utf8_lossy(&reply.body)
         );
     }
+}
+
+/// A page grant names no conversation: it reaches the page routes, which no
+/// tab reaches, and none of the conversation routes a tab reads.
+async fn page_routes(app: &Router) {
+    let tab = token(app, "everything").await;
+    let minted = send(
+        app,
+        Method::POST,
+        "/api/plugin-tabs/tickets/page-grant",
+        Auth::Main,
+        None,
+    )
+    .await;
+    assert_eq!(minted.status, StatusCode::OK);
+    let page = minted.json()["token"].as_str().unwrap().to_string();
+    for entry in POLICY.iter().filter(|entry| entry.binding == Binding::Page) {
+        let path = format!(
+            "{}?project_id={PROJECT}",
+            entry.path.replace("{number}", "1")
+        );
+        let reply = send(app, Method::GET, &path, Auth::Plugin(&page), None).await;
+        assert!(
+            reply.status != StatusCode::UNAUTHORIZED && !reply.code().starts_with("PLUGIN_"),
+            "{path} → {} {}",
+            reply.status,
+            String::from_utf8_lossy(&reply.body)
+        );
+        let refused = send(app, Method::GET, &path, Auth::Plugin(&tab), None).await;
+        assert_eq!(refused.code(), "PLUGIN_SCOPE_DENIED", "{path}");
+    }
+    for path in [
+        "/api/projects".to_string(),
+        format!("/api/git/status?feature_id={FEATURE}"),
+    ] {
+        let refused = send(app, Method::GET, &path, Auth::Plugin(&page), None).await;
+        assert_eq!(refused.status, StatusCode::FORBIDDEN, "{path}");
+    }
+}
+
+async fn only_an_open_page_hears_of_its_saved_settings(fixture: &Fixture) {
+    let mut events = fixture.state.plugin_tab_events_tx.subscribe();
+    for id in ["everything", "tickets"] {
+        let saved = send(
+            &fixture.app,
+            Method::PUT,
+            &format!("/api/plugin-tabs/{id}/configuration"),
+            Auth::Main,
+            Some(json!({ "values": {} })),
+        )
+        .await;
+        assert_eq!(saved.status, StatusCode::OK, "{id}");
+    }
+    let event = events.try_recv().unwrap();
+    assert_eq!(
+        (event.plugin_id.as_str(), event.configuration),
+        ("tickets", true)
+    );
+    assert!(events.try_recv().is_err(), "a tab's save reloads nothing");
+}
+
+async fn a_cancelled_conversation_goes_unless_it_was_used(fixture: &Fixture) {
+    let pool = &fixture.state.write_pool;
+    sqlx::raw_sql(
+        "INSERT INTO features (id, project_id, title, status, type) \
+         VALUES (30, 1, 'Prepared', 'active', 'ws-session'); \
+         INSERT INTO agent_sessions (id, feature_id, agent_type) VALUES (300, 30, 'claude_code'); \
+         INSERT INTO agent_messages (session_id, role, content) VALUES (300, 'user', '[]')",
+    )
+    .execute(pool)
+    .await
+    .unwrap();
+    let path = "/api/features/30?only_unused=true";
+    let kept = send(&fixture.app, Method::DELETE, path, Auth::Main, None).await;
+    assert_eq!(
+        (kept.status, kept.code().as_str()),
+        (StatusCode::CONFLICT, "FEATURE_IN_USE")
+    );
+    sqlx::query("DELETE FROM agent_messages WHERE session_id = 300")
+        .execute(pool)
+        .await
+        .unwrap();
+    let removed = send(&fixture.app, Method::DELETE, path, Auth::Main, None).await;
+    assert_eq!(removed.status, StatusCode::OK);
+    let left: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM features WHERE id = 30")
+        .fetch_one(pool)
+        .await
+        .unwrap();
+    assert_eq!(left, 0);
 }
 
 async fn self_routes(app: &Router, graph: &str) {

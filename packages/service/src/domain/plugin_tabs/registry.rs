@@ -128,6 +128,11 @@ impl LocalTab {
         self.managed.as_ref().map(|managed| &managed.facts)
     }
 
+    /// Whether it contributes a page: opened from the sidebar, on for the workspace.
+    pub fn is_page(&self) -> bool {
+        self.manifest().is_some_and(|m| m.page().is_some())
+    }
+
     /// Installed from the marketplace (under the managed root), not authored
     /// locally.
     pub fn is_managed(&self) -> bool {
@@ -283,6 +288,7 @@ fn unavailable_report(directory: std::path::PathBuf, error: AppError) -> TabFold
         manifest: None,
         icon_svg: None,
         entry_present: false,
+        modified_ms: 0,
         findings: TabFindings {
             errors: vec![TabIssue::document(
                 TabIssueCode::ManifestUnreadable,
@@ -529,8 +535,7 @@ mod tests {
         grants.mint(
             super::super::grants::GrantRequest::builder()
                 .plugin_id("graph".into())
-                .project_id(1)
-                .feature_id(2)
+                .place(super::super::grants::Place::conversation(1, 2))
                 .scopes(vec![])
                 .permissions_hash(current.clone())
                 .build(),

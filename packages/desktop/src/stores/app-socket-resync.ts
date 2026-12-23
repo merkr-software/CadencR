@@ -8,7 +8,7 @@ import { getAlacrittyConfigRouteQueryKey, getListLaunchesQueryKey } from "@/api/
 import { createLeadingSettleCoalescer } from "@/lib/coalesceInvalidation";
 import { queryClient, urlPrefixPredicate } from "@/lib/queryClient";
 import { invalidatePromptQueue } from "@/lib/prompt-queue";
-import { refreshPluginTabReads } from "@/lib/plugin-tabs/live-instances";
+import { resyncLivePluginTabs } from "@/lib/plugin-tabs/live-instances";
 import { invalidateScheduleLists } from "@/lib/schedules/invalidate";
 import { scheduleSettingsInvalidation } from "@/lib/settingsInvalidation";
 import { scheduleThemeInvalidation } from "@/lib/themeInvalidation";
@@ -43,7 +43,7 @@ function resync(): Promise<void> {
     queryClient.invalidateQueries({
       predicate: (query) => isPushedFamily(query) && !isTranscript(String(query.queryKey[0])),
     }),
-    refreshPluginTabReads(),
+    resyncLivePluginTabs(),
     queryClient.invalidateQueries({ queryKey: getAlacrittyConfigRouteQueryKey() }),
     // `app/mesh_queue_changed` events missed while down: a launch settled meanwhile.
     queryClient.invalidateQueries({ queryKey: getListLaunchesQueryKey() }),

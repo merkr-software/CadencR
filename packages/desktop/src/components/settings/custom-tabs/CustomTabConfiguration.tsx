@@ -1,20 +1,19 @@
-import { translateUi, useUiTranslation, type UiTranslator } from "@/lib/i18n/ui";
-import { useCallback, useMemo, useState } from "react";
-import { keepPreviousData, useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
+import { useUiTranslation, type UiTranslator } from "@/lib/i18n/ui";
+import { useState } from "react";
+import { keepPreviousData } from "@tanstack/react-query";
 import {
   usePluginTabGetConfiguration,
-  usePluginTabPutConfiguration,
   type PluginTabConfiguration,
   type PluginTabSummary,
   type Project,
 } from "@/api/generated";
 import { ErrorRow, LoadingRow } from "@/components/settings/SettingsStateRows";
-import { apiErrorCode, apiErrorMessage, toastError } from "@/lib/api-errors";
-import { invalidateByUrlPrefix } from "@/lib/queryClient";
+import { apiErrorMessage } from "@/lib/api-errors";
 import { CustomTabConfigFields } from "./CustomTabConfigFields";
-import { useKeptSaves } from "./kept-drafts";
+import { isPage } from "@/hooks/usePluginPages";
+import { OriginConsentDialog } from "./OriginConsentDialog";
 import { SuppressingSelect } from "./SuppressingSelect";
+import { useSaveConfiguration } from "./useSaveConfiguration";
 
 const NO_VALUES: Record<string, unknown> = {};
 
@@ -26,9 +25,12 @@ const NO_VALUES: Record<string, unknown> = {};
 export function CustomTabConfiguration({
   tab,
   projects,
+  onSaved,
 }: {
   tab: PluginTabSummary;
   projects: Project[];
+  /** A dialog holding only this form closes on it. */
+  onSaved?: () => void;
 }): React.JSX.Element {
   const { t } = useUiTranslation();
   const globalFields = tab.configuration.filter((field) => field.scope === "global");
@@ -67,7 +69,11 @@ export function CustomTabConfiguration({
   return (
     <div className="space-y-5">
       {globalFields.length > 0 ? (
-        <ScopeBlock title={t("customTabs.customTabConfiguration.allProjects", "All projects")}>
+        <ScopeBlock
+          title={
+            isPage(tab) ? null : t("customTabs.customTabConfiguration.allProjects", "All projects")
+          }
+        >
           <CustomTabConfigFields
             key={globalKey}
             draftSlot={{ id: globalSlot, version: globalKey }}
@@ -75,7 +81,11 @@ export function CustomTabConfiguration({
             stored={data.global}
             saving={save.of(globalSlot).saving}
             error={configurationError(save.of(globalSlot).error, t)}
-            onSave={(values) => save.run(globalSlot, null, values)}
+            onSave={async (values) => {
+              const saved = await save.run(globalSlot, null, values);
+              if (saved) onSaved?.();
+              return saved;
+            }}
           />
         </ScopeBlock>
       ) : null}
@@ -90,18 +100,7 @@ export function CustomTabConfiguration({
             </p>
           ) : (
             <div className="space-y-4">
-              <SuppressingSelect
-                ariaLabel={t(
-                  "customTabs.customTabConfiguration.projectPickerLabel",
-                  "Project to configure",
-                )}
-                value={String(projectId)}
-                options={projects.map((project) => ({
-                  value: String(project.id),
-                  label: project.name,
-                }))}
-                onValueChange={(value) => setProjectId(Number(value))}
-              />
+              <ProjectPicker projects={projects} value={projectId} onChange={setProjectId} />
               {query.isPlaceholderData ? (
                 <LoadingRow label={loadingLabel} />
               ) : (
@@ -119,7 +118,28 @@ export function CustomTabConfiguration({
           )}
         </ScopeBlock>
       ) : null}
+      <OriginConsentDialog name={tab.name} question={save.originQuestion} />
     </div>
+  );
+}
+
+function ProjectPicker({
+  projects,
+  value,
+  onChange,
+}: {
+  projects: Project[];
+  value: number;
+  onChange: (projectId: number) => void;
+}): React.JSX.Element {
+  const { t } = useUiTranslation();
+  return (
+    <SuppressingSelect
+      ariaLabel={t("customTabs.customTabConfiguration.projectPickerLabel", "Project to configure")}
+      value={String(value)}
+      options={projects.map((project) => ({ value: String(project.id), label: project.name }))}
+      onValueChange={(next) => onChange(Number(next))}
+    />
   );
 }
 
@@ -144,79 +164,15 @@ function configurationError(error: { cause: unknown } | null, t: UiTranslator): 
     : null;
 }
 
-function ScopeBlock({ title, children }: { title: string; children: React.ReactNode }) {
+function ScopeBlock({ title, children }: { title: string | null; children: React.ReactNode }) {
   return (
     <section className="space-y-3">
-      <h5 className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
-        {title}
-      </h5>
+      {title ? (
+        <h5 className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+          {title}
+        </h5>
+      ) : null}
       {children}
     </section>
   );
-}
-
-/**
- * PUT one slot (a scope, or one project of it); the service's validation
- * message stays inline, anything else is a toast. Each slot's save is its
- * own: one settling must not unlock another's form.
- */
-function useSaveConfiguration(tab: PluginTabSummary) {
-  const queryClient = useQueryClient();
-  const { mutateAsync } = usePluginTabPutConfiguration();
-  const { of, update } = useKeptSaves();
-
-  /**
-   * `true` once saved and reloaded. `saving` lasts until then, so the form
-   * stays locked and no edit made meanwhile is reset with the saved draft.
-   */
-  const run = useCallback(
-    async (slot: string, projectId: number | null, values: Record<string, unknown>) => {
-      update(slot, { saving: true, error: null });
-      try {
-        await mutateAsync({
-          id: tab.id,
-          data: { values },
-          ...(projectId === null ? {} : { params: { project_id: projectId } }),
-        });
-      } catch (error: unknown) {
-        if (apiErrorCode(error) === "PLUGIN_TAB_CONFIG_INVALID") {
-          update(slot, { error: { cause: error } });
-        } else {
-          toastError(
-            error,
-            translateUi(
-              "customTabs.customTabConfiguration.saveError",
-              "Could not save the settings of “{{name}}”",
-              { name: tab.name },
-            ),
-          );
-        }
-        update(slot, { saving: false });
-        return false;
-      }
-      toast.success(
-        translateUi("customTabs.customTabConfiguration.saveSuccess", "“{{name}}” settings saved", {
-          name: tab.name,
-        }),
-      );
-      try {
-        await invalidateByUrlPrefix(queryClient, `/api/plugin-tabs/${tab.id}/configuration`);
-      } catch (error: unknown) {
-        // Saved either way; a failed reload only leaves the form showing the old values.
-        toastError(
-          error,
-          translateUi(
-            "customTabs.customTabConfiguration.savedReloadError",
-            "Saved, but the settings could not be reloaded",
-          ),
-        );
-      } finally {
-        update(slot, { saving: false });
-      }
-      return true;
-    },
-    [mutateAsync, queryClient, tab.id, tab.name, update],
-  );
-
-  return useMemo(() => ({ run, of }), [of, run]);
 }

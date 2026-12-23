@@ -79,7 +79,7 @@ async fn announce(
         for plugin_id in installed.into_iter().filter(|id| named.contains(id)) {
             // No subscriber yet is not a failure: they read the policy on connect.
             events
-                .send(PluginTabChangedEvent { plugin_id })
+                .send(PluginTabChangedEvent::plugin(plugin_id))
                 .ignore_closed();
         }
     }

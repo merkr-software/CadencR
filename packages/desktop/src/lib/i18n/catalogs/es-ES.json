@@ -2888,12 +2888,10 @@
         "reviewPermissions": "Revisar permisos"
       },
       "customTabsSection": {
-        "createCustomTab": "Crear pestaña personalizada",
         "emptyDescription": "Construye la vista que sigues deseando una conversación: un gráfico de los cambios, un panel de control, las herramientas de tu equipo. Cadencr establece una pestaña de inicio y un agente para construirlo contigo.",
         "loadingCustomTabs": "Cargando pestañas personalizadas…",
         "noCustomTabsYet": "Aún no hay pestañas personalizadas",
-        "projectsError": "Las opciones por proyecto no se pueden cargar, por lo que los proyectos que se muestran a continuación pueden ser incorrectos: {{error}}",
-        "yourCustomTabs": "Tus pestañas personalizadas"
+        "projectsError": "Las opciones por proyecto no se pueden cargar, por lo que los proyectos que se muestran a continuación pueden ser incorrectos: {{error}}"
       },
       "enablement": {
         "blocked": "“{{name}}” está bloqueado por Cadencr",
@@ -3354,6 +3352,11 @@
           "label": "Tema",
           "pitch": "Recolora cada superficie de Cadencr. Colores declarativos solamente — ningún código se ejecuta.",
           "plural": "Temas"
+        },
+        "page": {
+          "label": "Página",
+          "plural": "Páginas",
+          "pitch": "Añade a la barra lateral una entrada que abre una página aislada, con permisos que tú controlas."
         }
       },
       "marketplaceActivity": {
@@ -3426,7 +3429,8 @@
         "updatesArenTAvailableInThisBuild": "Las actualizaciones no están disponibles en esta compilación",
         "updatesCouldNotBeDetermined": "No se pueden determinar las actualizaciones",
         "updatesNotInBuildDetail": "Esta compilación no está conectada a un catálogo de plugins, por lo que no hay nada que ver los plugins instalados en contra.",
-        "updating": "Actualizando…"
+        "updating": "Actualizando…",
+        "inSidebar": "En la barra lateral"
       },
       "marketplaceSpotlight": {
         "carousel": "Carousel",
@@ -3468,7 +3472,8 @@
         "loadingPreview": "Cargando vista previa",
         "noPreviewAvailable": "No hay vista previa disponible",
         "retryPreview": "Previsualización de entrada",
-        "uninstalledPreview": "Vista previa de {{version}} — no instalado"
+        "uninstalledPreview": "Vista previa de {{version}} — no instalado",
+        "sidebarPage": "Página en la barra lateral"
       },
       "pluginBits": {
         "active": "Activo",
@@ -3623,7 +3628,8 @@
         "removing": "Eliminando…",
         "tabRemoval": "La pestaña se retira del espacio de trabajo. Su configuración y las revisiones retenidas se mantienen.",
         "themeRemoval": "Cualquier selección ligera, oscura o manual con este tema regresa a un tema incorporado.",
-        "thisServerIsInstalledOutsideTheMarketplace": "Este servidor está instalado fuera del mercado. Administrarlo con su instalador original."
+        "thisServerIsInstalledOutsideTheMarketplace": "Este servidor está instalado fuera del mercado. Administrarlo con su instalador original.",
+        "pageRemoval": "La página sale de la barra lateral y se detiene. Se conservan sus ajustes y las conversaciones que preparó."
       },
       "pluginPackagePanel": {
         "catalogsRequired": "Instalar necesita un catálogo verificado actual y un inventario cargado para cada tipo que añade.",
@@ -3883,7 +3889,8 @@
       "tabActivation": {
         "disable": "Inhabilitación",
         "enable": "Habilitación",
-        "reviewPermissions": "Examinar permisos"
+        "reviewPermissions": "Examinar permisos",
+        "openPage": "Abrir página"
       },
       "tabInstallNote": {
         "blockedFailure": "No está instalado: {{reason}}. Esta versión está en la lista de revocación de Cadencr — escoge otra.",
@@ -3913,7 +3920,8 @@
         "policyUnconfigured": "Esta construcción no tiene lista de revocación para las pestañas personalizadas — no se pueden instalar, y el código nativo no comenzará.",
         "runsNativeCodeWithYourRights": "Corre código nativo con sus derechos",
         "versionPlatforms": "Versión <version>{{version}}</version> barcos para {{platforms}}.",
-        "why": "¿Por qué?"
+        "why": "¿Por qué?",
+        "pageIsolation": "Una página se ejecuta en una vista aislada: accede a los datos de Cadencr solo con los permisos que concedas, y a la red solo para los sitios que declara o que escribas en sus ajustes. Nunca ve tus tokens. Instalarla no activa ni concede nada. Al activarla se pide tu consentimiento, y una actualización que pida más vuelve a esperarlo."
       },
       "pluginGallery": {
         "screenshots_one": "Capturas de pantalla · {{count}}",
@@ -5660,6 +5668,10 @@
             "replace-built-in-tabs": {
               "keywords": "reemplazar, sustituir, git, terminal, editor, vista previa",
               "label": "Reemplazar las pestañas incorporadas"
+            },
+            "pages": {
+              "label": "Páginas en la barra lateral",
+              "keywords": "página, barra lateral, plugin, incidencias, tickets"
             }
           },
           "label": "Pestañas personalizadas"
@@ -11354,6 +11366,82 @@
         "description": "Lo que le queda a cada cuenta, según su proveedor. Todas las conversaciones de esa cuenta comparten el límite.",
         "catalogFailed": "No se pudieron listar los proveedores.",
         "none": "No hay ningún proveedor disponible en esta máquina."
+      }
+    },
+    "customPages": {
+      "palette": {
+        "keyword": "página",
+        "description": "Abre la página de {{name}}."
+      },
+      "prepared": {
+        "inUse": "Se ha conservado esta conversación: ya se había enviado un mensaje en ella.",
+        "cancelError": "No se pudo eliminar la conversación",
+        "notice": "Preparada desde <page>{{page}}</page>. No se envía nada hasta que tú lo envíes.",
+        "restoreError": "No se pudo recuperar qué conversaciones preparó una página.",
+        "saveError": "No se pudo recordar, tras una recarga, que una página preparó esta conversación"
+      },
+      "settings": {
+        "title": "Ajustes de {{name}}",
+        "description": "Cadencr guarda los secretos en este ordenador y nunca los muestra a la página.",
+        "none": "Esta página no tiene ajustes."
+      },
+      "view": {
+        "title": "Página",
+        "desktopOnly": "Solo en el escritorio",
+        "desktopDescription": "Las páginas de los plugins se abren en la aplicación de escritorio de Cadencr.",
+        "missingTitle": "Esta página no está instalada",
+        "loadError": "No se pudieron leer las páginas instaladas.",
+        "missingDescription": "Se eliminó o nunca se instaló aquí. Búscala en el Marketplace.",
+        "offTitle": "{{name}} está desactivada",
+        "offDescription": "Revisa lo que pide esta página y actívala en los ajustes.",
+        "manage": "Gestionar páginas",
+        "settings": "Ajustes de la página",
+        "reload": "Recargar página"
+      },
+      "create": {
+        "description": "Una página es una pequeña aplicación web con su propia entrada en la barra lateral, para todo el espacio de trabajo. Ponle un nombre y Cadencr prepara todo para crearla con un agente.",
+        "kind": "Qué crear",
+        "tab": "Pestaña en las conversaciones",
+        "page": "Página en la barra lateral",
+        "title": "Crear página",
+        "created": "Página creada",
+        "createdDescription": "Está en la barra lateral. Dile al agente qué debe mostrar.",
+        "namePlaceholder": "Lista de publicación",
+        "descriptionPlaceholder": "Lo que muestra la página, en una frase.",
+        "starterFolder": "una página inicial (Vite, React y el kit de pestañas de Cadencr) en su propia carpeta Git, dentro de la carpeta <path/> de los datos de Cadencr;",
+        "project": "un proyecto para ella con una conversación de agente, lista para crear la página;",
+        "sidebarEntry": "su entrada en la barra lateral, activada para que la veas cambiar mientras se crea."
+      },
+      "availability": {
+        "show": "Mostrar en la barra lateral",
+        "showDescription": "Al desactivarla, la página se detiene."
+      },
+      "consent": {
+        "lead": "Esta página ejecuta código desde <directory/>. Permite solo páginas en las que confíes: puede hacer lo que se indica abajo."
+      },
+      "permissions": {
+        "userOrigin": "El sitio que escribas en «{{label}}»",
+        "secrets": "Secretos",
+        "secretToUserOrigin": "«{{label}}» solo se envía al sitio que introduzcas en «{{setting}}»",
+        "secretToOrigin": "«{{label}}» solo se envía a {{origin}}",
+        "secretToAny": "«{{label}}» se puede enviar a cualquiera de los sitios anteriores"
+      },
+      "section": {
+        "yours": "Tus pestañas y páginas personalizadas",
+        "create": "Crear pestaña o página"
+      },
+      "origin": {
+        "title": "¿Permitir que «{{name}}» contacte con este sitio?",
+        "description": "{{name}} podrá enviar solicitudes a este sitio a través de Cadencr, con las credenciales que escribas para él. Las credenciales guardadas para un sitio anterior se eliminan.",
+        "allow": "Permitir y guardar"
+      },
+      "scope": {
+        "projects": "Tus proyectos",
+        "projectsDescription": "Ver los nombres de tus proyectos y el repositorio de cada uno, no sus conversaciones ni sus archivos.",
+        "issues": "Incidencias",
+        "issuesDescription": "Leer las incidencias de los repositorios de tus proyectos con las cuentas conectadas a Cadencr. La página nunca ve el token de la cuenta.",
+        "prepare": "Preparar conversaciones",
+        "prepareDescription": "Abrir una conversación nueva con un borrador y un ticket para que los revises. No puede enviar nada ni leer tus conversaciones."
       }
     }
   }

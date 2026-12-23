@@ -56,6 +56,7 @@ pub(super) fn install_bytes(
     }
     let files = cadencr_registry_core::read_tab_archive_bytes(&bytes).map_err(invalid)?;
     let (manifest, signed) = storage::verify_package(&package, &files)?;
+    storage::verify_entry_kind(index, &manifest)?;
     let backend = verify_backend(&body.tab_id, signed.as_ref(), backend_archive)?;
     let executable_sha256 = backend
         .as_ref()

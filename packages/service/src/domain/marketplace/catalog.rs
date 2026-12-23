@@ -65,16 +65,22 @@ pub fn resolve_kind(
     version: &str,
     kind: &str,
 ) -> Result<Value, AppError> {
-    // Plugin members resolve like standalone entries of their kind.
-    let entry = cadencr_registry_core::catalog_members(&index.signed.packages)
-        .find(|entry| {
-            entry["kind"] == kind
-                && entry["package"][kind]["id"] == id
-                && entry["package"][kind]["version"] == version
-        })
-        .ok_or_else(|| entry_invalid(kind, "version is absent from signed catalog"))?;
+    let entry = find_entry(index, id, version, kind)?;
     ensure_compatible(&entry["package"], kind)?;
     Ok(entry["package"].clone())
+}
+/// The signed entry `kind`'s installer handles: a page (`kind: "page"`) is a
+/// tab package, so it is found as `tab`. Plugin members resolve like
+/// standalone entries of their kind.
+pub fn find_entry<'a>(
+    index: &'a SignedMixedCatalog,
+    id: &str,
+    version: &str,
+    kind: &str,
+) -> Result<&'a Value, AppError> {
+    cadencr_registry_core::catalog_members(&index.signed.packages)
+        .find(|entry| package_version(entry, kind) == Some((id, version)))
+        .ok_or_else(|| entry_invalid(kind, "version is absent from signed catalog"))
 }
 fn ensure_compatible(package: &Value, kind: &str) -> Result<(), AppError> {
     let compatibility = &package["host"]["compatibility"];
@@ -226,9 +232,12 @@ fn admitted(
     VERIFIED.remember(&path, stamp, trust, admitted.clone())?;
     Ok(admitted)
 }
-/// A `kind` catalog entry's id and version.
+/// The id and version of a catalog entry `kind`'s installer handles (see
+/// [`find_entry`]).
 pub fn package_version<'a>(entry: &'a Value, kind: &str) -> Option<(&'a str, &'a str)> {
-    if entry["kind"] != kind {
+    let declared = cadencr_registry_core::marketplace_package_kind(entry)?;
+    if declared != kind && !(kind == "tab" && cadencr_registry_core::is_tab_package_kind(declared))
+    {
         return None;
     }
     let package = &entry["package"][kind];

@@ -13,7 +13,7 @@ const mocks = vi.hoisted(() => ({
   getPortableSettings: vi.fn(),
   getLaunchOrigin: vi.fn(),
   listProjects: vi.fn(),
-  closeFeatureSession: vi.fn(),
+  forgetDeletedFeature: vi.fn(),
   toastInfo: vi.fn(),
   toastError: vi.fn(),
 }));
@@ -32,8 +32,7 @@ vi.mock("@/api/generated", async (importOriginal) => ({
   getListProjectsQueryOptions: () => ({ queryKey: ["/api/projects"], queryFn: mocks.listProjects }),
 }));
 vi.mock("@/components/project-feature-navigation", () => ({
-  closeFeatureSession: mocks.closeFeatureSession,
-  removeFeatureFromCachedLists: vi.fn(),
+  forgetDeletedFeature: mocks.forgetDeletedFeature,
 }));
 
 const { cancelLaunch, launchOnMachine } = await import("./launch-on-machine");
@@ -161,7 +160,7 @@ describe("launchOnMachine", () => {
       settings: PAYLOAD.settings,
     });
     expect(mocks.deleteFeature).toHaveBeenCalledWith(5);
-    expect(mocks.closeFeatureSession).toHaveBeenCalledWith(5);
+    expect(mocks.forgetDeletedFeature).toHaveBeenCalledWith(expect.anything(), 5);
     expect(useLaunchMachineStore.getState().starts[5]).toBeUndefined();
   });
 

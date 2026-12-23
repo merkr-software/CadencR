@@ -41,12 +41,12 @@ export function CustomTabsSection(): React.JSX.Element {
       <CustomTabReplacements data={data} />
       <SettingsGroup
         bare
-        title={t("customTabs.customTabsSection.yourCustomTabs", "Your custom tabs")}
+        title={t("customPages.section.yours", "Your custom tabs and pages")}
         action={
           !empty ? (
             <Button size="sm" className="gap-1.5" onClick={() => setCreating(true)}>
               <Plus className="size-3.5" aria-hidden />
-              {t("customTabs.customTabsSection.createCustomTab", "Create custom tab")}
+              {t("customPages.section.create", "Create tab or page")}
             </Button>
           ) : undefined
         }
@@ -197,7 +197,7 @@ function CustomTabsEmptyState({ onCreate }: { onCreate: () => void }): React.JSX
       </p>
       <Button size="sm" className="mt-2 gap-1.5" onClick={onCreate}>
         <Plus className="size-3.5" aria-hidden />
-        {t("customTabs.customTabsSection.createCustomTab", "Create custom tab")}
+        {t("customPages.section.create", "Create tab or page")}
       </Button>
     </div>
   );

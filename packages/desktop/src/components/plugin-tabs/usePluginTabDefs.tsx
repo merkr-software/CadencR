@@ -55,8 +55,13 @@ const BADGE_SEPARATOR = "\u0000";
 export function useProjectPluginTabs(projectId: number, enabled: boolean) {
   return usePluginTabList(
     { project_id: projectId },
-    { query: { enabled, staleTime: Number.POSITIVE_INFINITY } },
+    { query: { enabled, staleTime: Number.POSITIVE_INFINITY, select: withoutPages } },
   );
+}
+
+/** A page opens from the sidebar, never in a conversation. */
+function withoutPages(tabs: PluginTabSummary[]): PluginTabSummary[] {
+  return tabs.some((tab) => tab.page) ? tabs.filter((tab) => !tab.page) : tabs;
 }
 
 /**

@@ -29,6 +29,25 @@ describe("what a staged update changes", () => {
     expect(hasAdditions(added)).toBe(true);
   });
 
+  it("marks a secret that goes somewhere else, or anywhere", () => {
+    const network = (secret: { origin?: string; setting?: string }) => ({
+      allowed_origins: ["https://a.example", "https://b.example"],
+      user_origins: [],
+      secret_origins: [{ label: "Token", ...secret }],
+    });
+    const added = (from: { origin?: string }, to: { origin?: string; setting?: string }) =>
+      hasAdditions(
+        addedAccess(
+          tabFixture({ permissions: [], backend: BACKEND, network: network(from) }),
+          pendingUpdateFixture({ permissions: [], network: network(to) }),
+        ),
+      );
+    expect(added({ origin: "https://a.example" }, { origin: "https://a.example" })).toBe(false);
+    expect(added({ origin: "https://a.example" }, { origin: "https://b.example" })).toBe(true);
+    expect(added({ origin: "https://a.example" }, {})).toBe(true);
+    expect(added({ origin: "https://a.example" }, { setting: "https://a.example" })).toBe(true);
+  });
+
   it("finds no additions when the update asks for the same or less", () => {
     const tab = tabFixture({ backend: BACKEND, permissions: ["git:read", "features:read"] });
     const added = addedAccess(tab, pendingUpdateFixture({ permissions: ["git:read"] }));

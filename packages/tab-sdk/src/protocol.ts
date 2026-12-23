@@ -6,7 +6,9 @@
  * the renderer broker imports the same types for the host side. It must stay
  * dependency-free and side-effect-free.
  */
+import type { PrepareConversationParams } from "./conversations.js";
 import type { EditorAppearance, SurfaceIdentity } from "./surface-protocol.js";
+export type { ConversationTicket, PrepareConversationParams } from "./conversations.js";
 export type {
   EditorAppearance,
   EditorOpenFileParams,
@@ -156,7 +158,8 @@ export interface HelloResult {
   apiVersion: number;
   instanceId: string;
   plugin: { id: string; version: string };
-  context: TabContext;
+  /** `null` for a page: it belongs to no conversation. */
+  context: TabContext | null;
   theme: ThemeSnapshot;
   capabilities: string[];
   /** Whether the tab is shown right now; later changes arrive as `visibility.changed`. */
@@ -267,9 +270,13 @@ export interface MethodMap {
     params: { subscriptionId: string } & ({ seq: number } | { resyncId: number });
     result: null;
   };
+  /** A page only. Resolves once the prepared conversation is on screen. */
+  "conversations.prepare": { params: PrepareConversationParams; result: null };
   "ui.toast": { params: ToastParams; result: null };
   "ui.openExternal": { params: { url: string }; result: null };
   "ui.setBadge": { params: { text: string | null }; result: null };
+  /** A page only: shows its settings form over it. */
+  "ui.openSettings": { params: NoParams; result: null };
 }
 
 export type MethodName = keyof MethodMap;
@@ -294,9 +301,11 @@ export const METHOD_NAMES = [
   "backend.subscribe",
   "backend.unsubscribe",
   "backend.ack",
+  "conversations.prepare",
   "ui.toast",
   "ui.openExternal",
   "ui.setBadge",
+  "ui.openSettings",
 ] as const satisfies readonly MethodName[];
 
 /** A request narrowed to one method. */
@@ -328,6 +337,8 @@ export interface EventMap {
   "backend.error": { subscriptionId: string; error: WireError };
   /** One of the manifest's `shortcuts` was pressed while the tab had focus. */
   shortcut: { id: string };
+  /** The user saved the page's settings: read `config.get` again. */
+  "config.changed": Record<string, never>;
 }
 
 export type EventName = keyof EventMap;
@@ -345,6 +356,7 @@ export const EVENT_NAMES = [
   "backend.resync",
   "backend.error",
   "shortcut",
+  "config.changed",
 ] as const satisfies readonly EventName[];
 
 /** An event narrowed to one name. */

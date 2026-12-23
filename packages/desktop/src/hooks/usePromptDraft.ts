@@ -20,7 +20,8 @@ import { settingsArrayToMap } from "@/api/settings";
 import { apiErrorMessage } from "@/lib/api-errors";
 import { isFeatureDeleted } from "@/lib/saved-feature";
 
-const FEATURE_DRAFT_KEY = "draft_prompt";
+/** The conversation setting its unsent prompt is kept in. */
+export const FEATURE_DRAFT_KEY = "draft_prompt";
 
 interface UsePromptDraftOptions {
   featureId: number | undefined;

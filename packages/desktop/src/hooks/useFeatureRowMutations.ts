@@ -11,14 +11,12 @@ import {
 } from "@/api/generated";
 import {
   adjacentFeature,
-  closeFeatureSession,
+  forgetDeletedFeature,
   navigateToFeatureOrHome,
-  removeFeatureFromCachedLists,
 } from "@/components/project-feature-navigation";
 import { apiErrorMessage } from "@/lib/api-errors";
 import { trackFeature } from "@/lib/feature-usage";
 import { invalidateFeatureLists } from "@/lib/featureUpdated";
-import { forgetFeatureProject } from "@/lib/plugin-tabs/feature-projects";
 
 interface UseFeatureRowMutationsOptions {
   activeFeatureId: number | null;
@@ -78,9 +76,7 @@ export function useFeatureRowMutations({
   const { mutate: deleteMutate } = useDeleteFeature({
     mutation: {
       onSuccess: (_data, variables) => {
-        removeFeatureFromCachedLists(queryClient, variables.id);
-        closeFeatureSession(variables.id);
-        forgetFeatureProject(variables.id);
+        forgetDeletedFeature(queryClient, variables.id);
         invalidateFeatures();
       },
       onError: (error) =>

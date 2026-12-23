@@ -1,0 +1,107 @@
+import { useCallback, useEffect, useState } from "react";
+import { FolderGit2, MessageSquarePlus, RefreshCw } from "lucide-react";
+import { toCadencrError } from "@cadencr/tab-sdk";
+import { pluginPageProjects, type PluginPageProject } from "@cadencr/tab-sdk/api";
+import { useCadencr, useStorage } from "@cadencr/tab-sdk/react";
+import { Button, EmptyState, Input, Skeleton, cn } from "@cadencr/tab-kit";
+
+export function App() {
+  const client = useCadencr();
+  const [projects, setProjects] = useState<PluginPageProject[] | null>(null);
+  const [failure, setFailure] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [preparing, setPreparing] = useState<number | null>(null);
+  // Stored for the page itself: a page belongs to no project.
+  const draft = useStorage<string>("draft", "Look at the open TODOs and propose a plan.");
+
+  const refresh = useCallback(async () => {
+    setLoading(true);
+    try {
+      // Needs the `projects:read` permission.
+      setProjects(await pluginPageProjects());
+      setFailure(null);
+    } catch (error) {
+      // Every SDK failure is a CadencrError with a message and a stable `code`.
+      setFailure(toCadencrError(error).message);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void refresh();
+  }, [refresh]);
+
+  // The counter on the page's sidebar entry.
+  useEffect(() => {
+    if (projects) void client.ui.setBadge(projects.length ? String(projects.length) : null);
+  }, [client, projects]);
+
+  const start = async (project: PluginPageProject) => {
+    setPreparing(project.id);
+    try {
+      // Opens a composer the user reads, edits and sends (or cancels). Needs
+      // the `conversations:prepare` permission.
+      await client.conversations.prepare({ projectId: project.id, draft: draft.value });
+    } catch (error) {
+      void client.ui.toast({ title: toCadencrError(error).message, variant: "error" });
+    } finally {
+      setPreparing(null);
+    }
+  };
+
+  return (
+    <main className="mx-auto flex max-w-2xl flex-col gap-4 p-6 text-sm text-foreground">
+      <header className="flex items-center justify-between gap-3">
+        <h1 className="text-base font-semibold">Projects</h1>
+        <Button size="sm" variant="outline" disabled={loading} onClick={() => void refresh()}>
+          <RefreshCw className={cn(loading && "motion-safe:animate-spin")} />
+          {loading ? "Refreshing…" : "Refresh"}
+        </Button>
+      </header>
+      <label className="flex flex-col gap-1.5">
+        <span className="text-xs text-muted-foreground">First message to prepare</span>
+        <Input
+          value={draft.value}
+          disabled={draft.loading}
+          onChange={(event) => {
+            draft.set(event.target.value).catch((error: unknown) => {
+              void client.ui.toast({ title: toCadencrError(error).message, variant: "error" });
+            });
+          }}
+        />
+      </label>
+      {failure && (
+        <p role="alert" className="text-destructive">
+          {failure}
+        </p>
+      )}
+      {!projects && !failure && <Skeleton className="h-24 w-full" />}
+      {projects?.length === 0 && (
+        <EmptyState title="No project yet" description="Add a project to Cadencr first." />
+      )}
+      <ul className="flex flex-col divide-y divide-border">
+        {projects?.map((project) => (
+          <li key={project.id} className="flex items-center gap-3 py-2">
+            <FolderGit2 className="size-4 shrink-0 text-muted-foreground" />
+            <div className="min-w-0 flex-1">
+              <p className="truncate">{project.name}</p>
+              <p className="truncate text-xs text-muted-foreground">
+                {project.repository?.full_name ?? "No remote repository"}
+              </p>
+            </div>
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={preparing !== null}
+              onClick={() => void start(project)}
+            >
+              <MessageSquarePlus />
+              {preparing === project.id ? "Opening…" : "Start"}
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </main>
+  );
+}

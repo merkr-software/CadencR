@@ -14,7 +14,7 @@ pub(super) fn validate(
 ) -> Result<(), AppError> {
     if matches!(
         package.get("kind").and_then(Value::as_str),
-        Some("theme" | "tab")
+        Some("theme" | "tab" | "page")
     ) {
         cadencr_registry_core::validate_marketplace_package(package)
             .map_err(|error| invalid(error.to_string()))?;

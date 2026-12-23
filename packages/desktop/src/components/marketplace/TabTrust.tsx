@@ -47,10 +47,15 @@ export function TabTrust({
   return (
     <>
       <p>
-        {t(
-          "marketplace.tabTrust.isolation",
-          "A custom tab's page runs in an isolated view: it reaches Cadencr data only through the permissions you allow, and the network only through the sites it declares. Installing turns nothing on and grants nothing. Enabling asks for your consent, and an update that asks for more waits for it again.",
-        )}
+        {listing.kind === "page"
+          ? t(
+              "marketplace.tabTrust.pageIsolation",
+              "A page runs in an isolated view: it reaches Cadencr data only through the permissions you allow, and the network only through the sites it declares or that you enter in its settings. It never sees your tokens. Installing turns nothing on and grants nothing. Enabling asks for your consent, and an update that asks for more waits for it again.",
+            )
+          : t(
+              "marketplace.tabTrust.isolation",
+              "A custom tab's page runs in an isolated view: it reaches Cadencr data only through the permissions you allow, and the network only through the sites it declares. Installing turns nothing on and grants nothing. Enabling asks for your consent, and an update that asks for more waits for it again.",
+            )}
       </p>
       {native ? (
         <div className="space-y-1.5 border-t border-border/60 pt-2">

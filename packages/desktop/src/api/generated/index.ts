@@ -2071,6 +2071,8 @@ export interface CreatePluginTabRequest {
   description?: string | null;
   /** Human-readable name; the id is slugified from it. */
   name: string;
+  /** Start from the page template instead of the tab one. */
+  page?: boolean;
 }
 
 export interface CreateProjectRequest {
@@ -5787,6 +5789,92 @@ export interface PluginExecResult {
   success: boolean;
 }
 
+export interface PluginIssueUser {
+  /** @nullable */
+  avatar_url?: string | null;
+  login: string;
+}
+
+export type PluginIssueAuthor = null | PluginIssueUser;
+
+export interface PluginIssueLabel {
+  /**
+   * `rrggbb`, as the forge gives it.
+   * @nullable
+   */
+  color?: string | null;
+  name: string;
+}
+
+export type PluginIssueState = (typeof PluginIssueState)[keyof typeof PluginIssueState];
+
+export const PluginIssueState = {
+  open: "open",
+  closed: "closed",
+} as const;
+
+/**
+ * Everything here is text other people wrote.
+ */
+export interface PluginIssue {
+  assignees: PluginIssueUser[];
+  author?: PluginIssueAuthor;
+  /** @minimum 0 */
+  comments: number;
+  created_at: string;
+  labels: PluginIssueLabel[];
+  /** @nullable */
+  milestone?: string | null;
+  /** @minimum 0 */
+  number: number;
+  state: PluginIssueState;
+  title: string;
+  updated_at: string;
+  url: string;
+}
+
+export type PluginIssueDetailAllOf = {
+  /** The description, in the forge's Markdown. */
+  body_markdown: string;
+};
+
+export type PluginIssueDetail = PluginIssue & PluginIssueDetailAllOf;
+
+export interface PluginIssuePage {
+  issues: PluginIssue[];
+  /**
+   * What to pass as `cursor` for the next page of the same query; `None`
+   * at the end.
+   * @nullable
+   */
+  next_cursor?: string | null;
+  /** The repository read, `owner/name`. */
+  repository: string;
+}
+
+export interface PluginPageRepository {
+  /** `owner/name` (nested groups included). */
+  full_name: string;
+  /**
+   * Which forge serves it: what the user said in **Settings → Git**, else
+   * what the hostname says (`Other` when it does not).
+   */
+  host: GitHost;
+  hostname: string;
+  web_url: string;
+}
+
+export type PluginPageProjectRepository = null | PluginPageRepository;
+
+/**
+ * A project as a page sees it: no folder path and no conversation.
+ */
+export interface PluginPageProject {
+  id: number;
+  name: string;
+  repository?: PluginPageProjectRepository;
+}
+
 export type PluginTabBackendState =
   (typeof PluginTabBackendState)[keyof typeof PluginTabBackendState];
 
@@ -5948,6 +6036,7 @@ export const TabConfigFieldType = {
   boolean: "boolean",
   select: "select",
   secret: "secret",
+  origin: "origin",
 } as const;
 
 export type TabConfigFieldDefaultAnyOf = { [key: string]: unknown };
@@ -5966,6 +6055,13 @@ export interface TabConfigField {
   key: string;
   label: string;
   options?: string[];
+  /**
+   * Secrets only: the one origin this secret may be sent to, as an entry of
+   * `network.allowed_origins` or the key of an `origin` field. Without it a
+   * secret goes to whichever allowed origin the plugin names.
+   * @nullable
+   */
+  origin?: string | null;
   scope: TabConfigScope;
   type: TabConfigFieldType;
 }
@@ -6027,10 +6123,34 @@ export interface PluginTabGrant {
   token: string;
 }
 
+/**
+ * The only place a secret setting may be sent to: `origin`, or the site the
+ * user enters in `setting`. Neither: any origin the plugin may reach.
+ */
+export interface PluginTabSecretOrigin {
+  /** The secret setting's label. */
+  label: string;
+  /** @nullable */
+  origin?: string | null;
+  /**
+   * The label of an `origin` setting.
+   * @nullable
+   */
+  setting?: string | null;
+}
+
 export interface PluginTabNetwork {
   allowed_origins: string[];
   /** @nullable */
   reasoning?: string | null;
+  /** Where each secret setting may be sent. */
+  secret_origins: PluginTabSecretOrigin[];
+  /**
+   * Labels of the settings where the user names another origin the plugin
+   * may then reach (`configuration` fields of type `origin`). Each one is
+   * agreed to when it is saved.
+   */
+  user_origins: string[];
 }
 
 /**
@@ -6077,6 +6197,13 @@ export interface TabEditorContribution {
 
 export type PluginTabPendingUpdateEditor = null | TabEditorContribution;
 
+export interface TabPageContribution {
+  /** The sidebar entry's text. */
+  label: string;
+}
+
+export type PluginTabPendingUpdatePage = null | TabPageContribution;
+
 /**
  * How far a tab reaches beyond its page, from least to most. Shown on the
  * tab's card and drives how insistent the consent dialog is.
@@ -6118,6 +6245,7 @@ export interface PluginTabPendingUpdate {
   commands: TabCommand[];
   editor?: PluginTabPendingUpdateEditor;
   network: PluginTabNetwork;
+  page?: PluginTabPendingUpdatePage;
   permissions: string[];
   /** What accepting it records; differs from the installed revision's. */
   permissions_hash: string;
@@ -6154,6 +6282,8 @@ export type PluginTabSummaryBackendAvailability = null | PluginTabBackendAvailab
 export type PluginTabSummaryBackendBinary = null | PluginTabBackendBinary;
 
 export type PluginTabSummaryEditor = null | TabEditorContribution;
+
+export type PluginTabSummaryPage = null | TabPageContribution;
 
 export type PluginTabSummaryPendingUpdate = null | PluginTabPendingUpdate;
 
@@ -6211,6 +6341,9 @@ export const TabIssueCode = {
   REPLACES_INVALID: "REPLACES_INVALID",
   REPLACES_DUPLICATE: "REPLACES_DUPLICATE",
   EDITOR_CONTRIBUTION_INVALID: "EDITOR_CONTRIBUTION_INVALID",
+  PAGE_CONTRIBUTION_INVALID: "PAGE_CONTRIBUTION_INVALID",
+  PERMISSION_UNAVAILABLE: "PERMISSION_UNAVAILABLE",
+  CONFIG_ORIGIN_INVALID: "CONFIG_ORIGIN_INVALID",
 } as const;
 
 /**
@@ -6300,6 +6433,7 @@ export interface PluginTabSummary {
   /** The manifest name, or the id when `tab.json` could not be parsed. */
   name: string;
   network: PluginTabNetwork;
+  page?: PluginTabSummaryPage;
   pending_update?: PluginTabSummaryPendingUpdate;
   permissions: string[];
   /**
@@ -6319,6 +6453,8 @@ export interface PluginTabSummary {
    * setting (`custom_tab_replacements`).
    */
   replaces: string[];
+  /** Opaque; changes with the files a running tab loaded. */
+  revision: string;
   /** Keyboard shortcuts the tab handles while it has focus. */
   shortcuts: TabShortcut[];
   status: PluginTabStatus;
@@ -7132,6 +7268,11 @@ export interface PushUnsubscribeRequest {
 export type PutPluginTabConfigurationRequestValues = { [key: string]: unknown };
 
 export interface PutPluginTabConfigurationRequest {
+  /**
+   * The origins the user was shown and agreed to let the plugin contact.
+   * Every new value of an `origin` field must be here.
+   */
+  acknowledged_origins?: string[];
   /**
    * Key → new value; `null` removes the stored value. Keys not listed are
    * left untouched, so a form can omit secrets it did not change.
@@ -10517,6 +10658,14 @@ export type UnmarkDiffViewedParams = {
 
 export type GetQuotaPause200 = null | QuotaPause;
 
+export type DeleteFeatureParams = {
+  /**
+   * Delete it only while no prompt was ever sent in it: 409
+   * `FEATURE_IN_USE` otherwise. For cancelling a conversation just made.
+   */
+  only_unused?: boolean;
+};
+
 export type GetFeatureWorkingDirParams = {
   project_id: number;
 };
@@ -10773,6 +10922,48 @@ export type PluginTabListParams = {
 };
 
 export type PluginTabSelfConfiguration200 = { [key: string]: unknown };
+
+export type PluginPageIssuesParams = {
+  /** The project whose repository is read. */
+  project_id: number;
+  /** `open` when omitted. */
+  state?: PluginPageIssuesState;
+  /**
+   * Words to find in titles and descriptions. Search qualifiers are read
+   * as plain text, so a query never leaves the project's repository.
+   */
+  search?: string;
+  /** Only the issues assigned to the connected account. */
+  assigned_to_me?: boolean;
+  /** Only the issues carrying this label. */
+  label?: string;
+  /**
+   * The previous page's `next_cursor`, with the same query; 30 issues a
+   * page.
+   */
+  cursor?: string;
+  /**
+   * The `web_url` of the repository the page means, as the projects list
+   * gave it: 409 `ISSUES_REPOSITORY_CHANGED` when the project's is another.
+   */
+  repository?: string;
+};
+
+export type PluginPageIssuesState =
+  (typeof PluginPageIssuesState)[keyof typeof PluginPageIssuesState];
+
+export const PluginPageIssuesState = {
+  open: "open",
+  closed: "closed",
+  all: "all",
+} as const;
+
+export type PluginPageIssueParams = {
+  /** The project whose repository is read. */
+  project_id: number;
+  /** As in the list. */
+  repository?: string;
+};
 
 export type PluginTabSelfNetFetchParams = {
   /** Absolute URL whose origin is in the manifest's `network.allowed_origins`. */
@@ -21128,10 +21319,11 @@ export function useGetFeature<
   return withQueryKey(query, queryOptions.queryKey);
 }
 
-export const deleteFeature = (id: number, signal?: AbortSignal) => {
+export const deleteFeature = (id: number, params?: DeleteFeatureParams, signal?: AbortSignal) => {
   return customInstance<FeaturesSuccessResponse>({
     url: `/api/features/${id}`,
     method: "DELETE",
+    params,
     signal,
   });
 };
@@ -21139,7 +21331,7 @@ export const deleteFeature = (id: number, signal?: AbortSignal) => {
 export const getDeleteFeatureMutationKey = () => ["deleteFeature"] as const;
 
 export const getDeleteFeatureMutationOptions = <
-  TError = ErrorType<unknown>,
+  TError = ErrorType<void>,
   TContext = unknown,
 >(options?: {
   mutation?: UseMutationOptions<
@@ -21165,9 +21357,9 @@ export const getDeleteFeatureMutationOptions = <
     Awaited<ReturnType<typeof deleteFeature>>,
     DeleteFeatureMutationVariables
   > = (props) => {
-    const { id } = props ?? {};
+    const { id, params } = props ?? {};
 
-    return deleteFeature(id);
+    return deleteFeature(id, params);
   };
 
   return { mutationFn, ...mutationOptions };
@@ -21175,10 +21367,10 @@ export const getDeleteFeatureMutationOptions = <
 
 export type DeleteFeatureMutationResult = NonNullable<Awaited<ReturnType<typeof deleteFeature>>>;
 
-export type DeleteFeatureMutationError = ErrorType<unknown>;
-export type DeleteFeatureMutationVariables = { id: number };
+export type DeleteFeatureMutationError = ErrorType<void>;
+export type DeleteFeatureMutationVariables = { id: number; params?: DeleteFeatureParams };
 
-export const useDeleteFeature = <TError = ErrorType<unknown>, TContext = unknown>(
+export const useDeleteFeature = <TError = ErrorType<void>, TContext = unknown>(
   options?: {
     mutation?: UseMutationOptions<
       Awaited<ReturnType<typeof deleteFeature>>,
@@ -32901,6 +33093,286 @@ export const usePluginTabSelfExec = <TError = ErrorType<unknown>, TContext = unk
 };
 
 /**
+ * @summary One page of the issues of a project's repository, most recently updated
+first (plugin token, `issues:read`). Read with the account connected in
+**Settings → Git**. 422 `ISSUES_NO_REPOSITORY` / `ISSUES_UNSUPPORTED_HOST`,
+409 `ISSUES_NOT_CONNECTED` / `ISSUES_AUTH_REJECTED` /
+`ISSUES_REPOSITORY_CHANGED`, 400 `ISSUES_CURSOR_INVALID`, 404
+`ISSUES_NOT_FOUND`, 429 `ISSUES_RATE_LIMITED`, 502 `ISSUES_UNAVAILABLE`.
+ */
+export const pluginPageIssues = (params: PluginPageIssuesParams, signal?: AbortSignal) => {
+  return customInstance<PluginIssuePage>({
+    url: `/api/plugin-tabs/self/issues`,
+    method: "GET",
+    params,
+    signal,
+  });
+};
+
+export const getPluginPageIssuesQueryKey = (params?: PluginPageIssuesParams) => {
+  return [`/api/plugin-tabs/self/issues`, ...(params ? [params] : [])] as const;
+};
+
+export const getPluginPageIssuesQueryOptions = <
+  TData = Awaited<ReturnType<typeof pluginPageIssues>>,
+  TError = ErrorType<unknown>,
+>(
+  params: PluginPageIssuesParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof pluginPageIssues>>, TError, TData>>;
+  },
+) => {
+  const { query: queryOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getPluginPageIssuesQueryKey(params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof pluginPageIssues>>> = ({ signal }) =>
+    pluginPageIssues(params, signal);
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof pluginPageIssues>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type PluginPageIssuesQueryResult = NonNullable<Awaited<ReturnType<typeof pluginPageIssues>>>;
+export type PluginPageIssuesQueryError = ErrorType<unknown>;
+
+/**
+ * @summary One page of the issues of a project's repository, most recently updated
+first (plugin token, `issues:read`). Read with the account connected in
+**Settings → Git**. 422 `ISSUES_NO_REPOSITORY` / `ISSUES_UNSUPPORTED_HOST`,
+409 `ISSUES_NOT_CONNECTED` / `ISSUES_AUTH_REJECTED` /
+`ISSUES_REPOSITORY_CHANGED`, 400 `ISSUES_CURSOR_INVALID`, 404
+`ISSUES_NOT_FOUND`, 429 `ISSUES_RATE_LIMITED`, 502 `ISSUES_UNAVAILABLE`.
+ */
+export function usePluginPageIssues<
+  TData = Awaited<ReturnType<typeof pluginPageIssues>>,
+  TError = ErrorType<unknown>,
+>(
+  params: PluginPageIssuesParams,
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof pluginPageIssues>>, TError, TData>> &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof pluginPageIssues>>,
+          TError,
+          Awaited<ReturnType<typeof pluginPageIssues>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary One page of the issues of a project's repository, most recently updated
+first (plugin token, `issues:read`). Read with the account connected in
+**Settings → Git**. 422 `ISSUES_NO_REPOSITORY` / `ISSUES_UNSUPPORTED_HOST`,
+409 `ISSUES_NOT_CONNECTED` / `ISSUES_AUTH_REJECTED` /
+`ISSUES_REPOSITORY_CHANGED`, 400 `ISSUES_CURSOR_INVALID`, 404
+`ISSUES_NOT_FOUND`, 429 `ISSUES_RATE_LIMITED`, 502 `ISSUES_UNAVAILABLE`.
+ */
+export function usePluginPageIssues<
+  TData = Awaited<ReturnType<typeof pluginPageIssues>>,
+  TError = ErrorType<unknown>,
+>(
+  params: PluginPageIssuesParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof pluginPageIssues>>, TError, TData>> &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof pluginPageIssues>>,
+          TError,
+          Awaited<ReturnType<typeof pluginPageIssues>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary One page of the issues of a project's repository, most recently updated
+first (plugin token, `issues:read`). Read with the account connected in
+**Settings → Git**. 422 `ISSUES_NO_REPOSITORY` / `ISSUES_UNSUPPORTED_HOST`,
+409 `ISSUES_NOT_CONNECTED` / `ISSUES_AUTH_REJECTED` /
+`ISSUES_REPOSITORY_CHANGED`, 400 `ISSUES_CURSOR_INVALID`, 404
+`ISSUES_NOT_FOUND`, 429 `ISSUES_RATE_LIMITED`, 502 `ISSUES_UNAVAILABLE`.
+ */
+export function usePluginPageIssues<
+  TData = Awaited<ReturnType<typeof pluginPageIssues>>,
+  TError = ErrorType<unknown>,
+>(
+  params: PluginPageIssuesParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof pluginPageIssues>>, TError, TData>>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary One page of the issues of a project's repository, most recently updated
+first (plugin token, `issues:read`). Read with the account connected in
+**Settings → Git**. 422 `ISSUES_NO_REPOSITORY` / `ISSUES_UNSUPPORTED_HOST`,
+409 `ISSUES_NOT_CONNECTED` / `ISSUES_AUTH_REJECTED` /
+`ISSUES_REPOSITORY_CHANGED`, 400 `ISSUES_CURSOR_INVALID`, 404
+`ISSUES_NOT_FOUND`, 429 `ISSUES_RATE_LIMITED`, 502 `ISSUES_UNAVAILABLE`.
+ */
+export function usePluginPageIssues<
+  TData = Awaited<ReturnType<typeof pluginPageIssues>>,
+  TError = ErrorType<unknown>,
+>(
+  params: PluginPageIssuesParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof pluginPageIssues>>, TError, TData>>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getPluginPageIssuesQueryOptions(params, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+/**
+ * @summary One issue with its description; same errors as the list (plugin token,
+`issues:read`).
+ */
+export const pluginPageIssue = (
+  number: number,
+  params: PluginPageIssueParams,
+  signal?: AbortSignal,
+) => {
+  return customInstance<PluginIssueDetail>({
+    url: `/api/plugin-tabs/self/issues/${number}`,
+    method: "GET",
+    params,
+    signal,
+  });
+};
+
+export const getPluginPageIssueQueryKey = (number: number, params?: PluginPageIssueParams) => {
+  return [`/api/plugin-tabs/self/issues/${number}`, ...(params ? [params] : [])] as const;
+};
+
+export const getPluginPageIssueQueryOptions = <
+  TData = Awaited<ReturnType<typeof pluginPageIssue>>,
+  TError = ErrorType<unknown>,
+>(
+  number: number,
+  params: PluginPageIssueParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof pluginPageIssue>>, TError, TData>>;
+  },
+) => {
+  const { query: queryOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getPluginPageIssueQueryKey(number, params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof pluginPageIssue>>> = ({ signal }) =>
+    pluginPageIssue(number, params, signal);
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: number !== null && number !== undefined,
+    ...queryOptions,
+  } as UseQueryOptions<Awaited<ReturnType<typeof pluginPageIssue>>, TError, TData> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+};
+
+export type PluginPageIssueQueryResult = NonNullable<Awaited<ReturnType<typeof pluginPageIssue>>>;
+export type PluginPageIssueQueryError = ErrorType<unknown>;
+
+/**
+ * @summary One issue with its description; same errors as the list (plugin token,
+`issues:read`).
+ */
+export function usePluginPageIssue<
+  TData = Awaited<ReturnType<typeof pluginPageIssue>>,
+  TError = ErrorType<unknown>,
+>(
+  number: number,
+  params: PluginPageIssueParams,
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof pluginPageIssue>>, TError, TData>> &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof pluginPageIssue>>,
+          TError,
+          Awaited<ReturnType<typeof pluginPageIssue>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary One issue with its description; same errors as the list (plugin token,
+`issues:read`).
+ */
+export function usePluginPageIssue<
+  TData = Awaited<ReturnType<typeof pluginPageIssue>>,
+  TError = ErrorType<unknown>,
+>(
+  number: number,
+  params: PluginPageIssueParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof pluginPageIssue>>, TError, TData>> &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof pluginPageIssue>>,
+          TError,
+          Awaited<ReturnType<typeof pluginPageIssue>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary One issue with its description; same errors as the list (plugin token,
+`issues:read`).
+ */
+export function usePluginPageIssue<
+  TData = Awaited<ReturnType<typeof pluginPageIssue>>,
+  TError = ErrorType<unknown>,
+>(
+  number: number,
+  params: PluginPageIssueParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof pluginPageIssue>>, TError, TData>>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary One issue with its description; same errors as the list (plugin token,
+`issues:read`).
+ */
+export function usePluginPageIssue<
+  TData = Awaited<ReturnType<typeof pluginPageIssue>>,
+  TError = ErrorType<unknown>,
+>(
+  number: number,
+  params: PluginPageIssueParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof pluginPageIssue>>, TError, TData>>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getPluginPageIssueQueryOptions(number, params, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+/**
  * @summary The egress relay (§4.5, plugin token). The body is sent upstream as is;
 outbound headers ride in `x-cadencr-net-headers` (a JSON object whose
 values may hold `{{secret:<key>}}`). Whatever the upstream answers comes
@@ -33001,6 +33473,126 @@ export const usePluginTabSelfNetFetch = <TError = ErrorType<unknown>, TContext =
 > => {
   return useMutation(getPluginTabSelfNetFetchMutationOptions(options), queryClient);
 };
+
+/**
+ * @summary The workspace's projects, most recently active first (plugin token,
+`projects:read`).
+ */
+export const pluginPageProjects = (signal?: AbortSignal) => {
+  return customInstance<PluginPageProject[]>({
+    url: `/api/plugin-tabs/self/projects`,
+    method: "GET",
+    signal,
+  });
+};
+
+export const getPluginPageProjectsQueryKey = () => {
+  return [`/api/plugin-tabs/self/projects`] as const;
+};
+
+export const getPluginPageProjectsQueryOptions = <
+  TData = Awaited<ReturnType<typeof pluginPageProjects>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof pluginPageProjects>>, TError, TData>>;
+}) => {
+  const { query: queryOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getPluginPageProjectsQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof pluginPageProjects>>> = ({ signal }) =>
+    pluginPageProjects(signal);
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof pluginPageProjects>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type PluginPageProjectsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof pluginPageProjects>>
+>;
+export type PluginPageProjectsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary The workspace's projects, most recently active first (plugin token,
+`projects:read`).
+ */
+export function usePluginPageProjects<
+  TData = Awaited<ReturnType<typeof pluginPageProjects>>,
+  TError = ErrorType<unknown>,
+>(
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof pluginPageProjects>>, TError, TData>> &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof pluginPageProjects>>,
+          TError,
+          Awaited<ReturnType<typeof pluginPageProjects>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary The workspace's projects, most recently active first (plugin token,
+`projects:read`).
+ */
+export function usePluginPageProjects<
+  TData = Awaited<ReturnType<typeof pluginPageProjects>>,
+  TError = ErrorType<unknown>,
+>(
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof pluginPageProjects>>, TError, TData>
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof pluginPageProjects>>,
+          TError,
+          Awaited<ReturnType<typeof pluginPageProjects>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary The workspace's projects, most recently active first (plugin token,
+`projects:read`).
+ */
+export function usePluginPageProjects<
+  TData = Awaited<ReturnType<typeof pluginPageProjects>>,
+  TError = ErrorType<unknown>,
+>(
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof pluginPageProjects>>, TError, TData>>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary The workspace's projects, most recently active first (plugin token,
+`projects:read`).
+ */
+export function usePluginPageProjects<
+  TData = Awaited<ReturnType<typeof pluginPageProjects>>,
+  TError = ErrorType<unknown>,
+>(
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof pluginPageProjects>>, TError, TData>>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getPluginPageProjectsQueryOptions(options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
 
 /**
  * @summary Every key in the tab's store for its project, sorted (plugin token).
@@ -33840,7 +34432,9 @@ export function usePluginTabGetConfiguration<
 
 /**
  * @summary Write settings at `project_id` (global when omitted); `null` removes a
-value. Returns the form as `GET` does, secrets masked.
+value. Returns the form as `GET` does, secrets masked. 409
+`PLUGIN_TAB_ORIGIN_UNACKNOWLEDGED` for a new `origin` value missing from
+`acknowledged_origins`.
  */
 export const pluginTabPutConfiguration = (
   id: string,
@@ -33908,7 +34502,9 @@ export type PluginTabPutConfigurationMutationVariables = {
 
 /**
  * @summary Write settings at `project_id` (global when omitted); `null` removes a
-value. Returns the form as `GET` does, secrets masked.
+value. Returns the form as `GET` does, secrets masked. 409
+`PLUGIN_TAB_ORIGIN_UNACKNOWLEDGED` for a new `origin` value missing from
+`acknowledged_origins`.
  */
 export const usePluginTabPutConfiguration = <TError = ErrorType<unknown>, TContext = unknown>(
   options?: {
@@ -34214,6 +34810,87 @@ export const usePluginTabCreateGrant = <TError = ErrorType<unknown>, TContext = 
   TContext
 > => {
   return useMutation(getPluginTabCreateGrantMutationOptions(options), queryClient);
+};
+
+/**
+ * @summary Mint a plugin token for the page of `id`. 422 `PLUGIN_TAB_NOT_PAGE` for a
+plugin that contributes none, 403 `PLUGIN_TAB_DISABLED` unless the page is
+on, consented and valid.
+ */
+export const pluginTabCreatePageGrant = (id: string, signal?: AbortSignal) => {
+  return customInstance<PluginTabGrant>({
+    url: `/api/plugin-tabs/${id}/page-grant`,
+    method: "POST",
+    signal,
+  });
+};
+
+export const getPluginTabCreatePageGrantMutationKey = () => ["pluginTabCreatePageGrant"] as const;
+
+export const getPluginTabCreatePageGrantMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof pluginTabCreatePageGrant>>,
+    TError,
+    PluginTabCreatePageGrantMutationVariables,
+    TContext
+  >;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof pluginTabCreatePageGrant>>,
+  TError,
+  PluginTabCreatePageGrantMutationVariables,
+  TContext
+> => {
+  const mutationKey = getPluginTabCreatePageGrantMutationKey();
+  const { mutation: mutationOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey } };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof pluginTabCreatePageGrant>>,
+    PluginTabCreatePageGrantMutationVariables
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return pluginTabCreatePageGrant(id);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type PluginTabCreatePageGrantMutationResult = NonNullable<
+  Awaited<ReturnType<typeof pluginTabCreatePageGrant>>
+>;
+
+export type PluginTabCreatePageGrantMutationError = ErrorType<unknown>;
+export type PluginTabCreatePageGrantMutationVariables = { id: string };
+
+/**
+ * @summary Mint a plugin token for the page of `id`. 422 `PLUGIN_TAB_NOT_PAGE` for a
+plugin that contributes none, 403 `PLUGIN_TAB_DISABLED` unless the page is
+on, consented and valid.
+ */
+export const usePluginTabCreatePageGrant = <TError = ErrorType<unknown>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof pluginTabCreatePageGrant>>,
+      TError,
+      PluginTabCreatePageGrantMutationVariables,
+      TContext
+    >;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof pluginTabCreatePageGrant>>,
+  TError,
+  PluginTabCreatePageGrantMutationVariables,
+  TContext
+> => {
+  return useMutation(getPluginTabCreatePageGrantMutationOptions(options), queryClient);
 };
 
 /**

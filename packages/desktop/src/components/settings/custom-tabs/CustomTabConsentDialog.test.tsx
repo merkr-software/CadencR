@@ -149,11 +149,20 @@ describe("CustomTabConsentDialog reviewing an update", () => {
 
   it("marks the permissions, sites, commands and program the update adds", () => {
     const dialog = renderUpdate(
-      tabFixture({ network: { allowed_origins: ["https://a.example"], reasoning: "Docs." } }),
+      tabFixture({
+        network: {
+          allowed_origins: ["https://a.example"],
+          user_origins: [],
+          secret_origins: [],
+          reasoning: "Docs.",
+        },
+      }),
       pendingUpdateFixture({
         permissions: ["features:read", "workspace:read"],
         network: {
           allowed_origins: ["https://a.example", "https://b.example"],
+          user_origins: [],
+          secret_origins: [],
           reasoning: "Docs.",
         },
         commands: [{ program: "git", reasoning: "Reads history." }],

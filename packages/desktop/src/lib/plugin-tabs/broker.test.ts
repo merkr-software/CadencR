@@ -98,7 +98,7 @@ function createBroker(
         id: "graph",
         name: "Graph",
         version: "0.1.0",
-        allowedOrigins: options.origins ?? [],
+        networked: (options.origins ?? []).length > 0,
         hasCommands: options.hasCommands ?? false,
         hasBackend: options.hasBackend ?? false,
         backendProtocol: options.backendProtocol,

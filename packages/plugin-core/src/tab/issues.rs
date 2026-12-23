@@ -7,120 +7,86 @@
 use serde::Serialize;
 use utoipa::ToSchema;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ToSchema)]
-#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
-pub enum TabIssueCode {
-    ManifestUnreadable,
-    ManifestInvalidJson,
-    SchemaVersionUnsupported,
-    KindInvalid,
-    IdInvalid,
-    IdReserved,
-    IdMismatch,
-    NameInvalid,
-    VersionInvalid,
-    DescriptionTooLong,
-    LabelInvalid,
-    ApiVersionUnsupported,
-    PathInvalid,
-    IconInvalid,
-    IconMissing,
-    PermissionUnknown,
-    PermissionDuplicate,
-    OriginInvalid,
-    OriginDuplicate,
-    OriginsTooMany,
-    OriginInsecureLocalhost,
-    NetworkReasoningRequired,
-    ConfigTooMany,
-    ConfigKeyInvalid,
-    ConfigKeyDuplicate,
-    ConfigLabelInvalid,
-    ConfigOptionsRequired,
-    ConfigOptionsUnexpected,
-    ConfigOptionInvalid,
-    ConfigSecretDefault,
-    ConfigDefaultInvalid,
-    CommandsTooMany,
-    CommandInvalid,
-    CommandDuplicate,
-    CommandNotAllowed,
-    CommandReasoningRequired,
-    /// `backend.command`/`backend.args` (a launch line, possibly a script on
-    /// `PATH`) were replaced by `protocol` + per-platform native `binary`.
-    BackendCommandRemoved,
-    BackendProtocolUnsupported,
-    BackendBinaryRequired,
-    BackendPlatformUnknown,
-    BackendReasoningRequired,
-    BackendUnavailable,
-    ShortcutsTooMany,
-    ShortcutIdInvalid,
-    ShortcutIdDuplicate,
-    ShortcutKeysInvalid,
-    ShortcutKeysDuplicate,
-    ShortcutDescriptionInvalid,
-    ReplacesInvalid,
-    ReplacesDuplicate,
-    EditorContributionInvalid,
+/// Each code beside its text, which is also how it is serialized.
+macro_rules! issue_codes {
+    ($($(#[$doc:meta])* $name:ident => $text:literal,)+) => {
+        #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ToSchema)]
+        #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+        pub enum TabIssueCode {
+            $($(#[$doc])* $name,)+
+        }
+
+        impl TabIssueCode {
+            pub const fn as_str(self) -> &'static str {
+                match self {
+                    $(Self::$name => $text,)+
+                }
+            }
+
+            #[cfg(test)]
+            const ALL: &[Self] = &[$(Self::$name,)+];
+        }
+    };
 }
 
-impl TabIssueCode {
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::EditorContributionInvalid => "EDITOR_CONTRIBUTION_INVALID",
-            Self::ManifestUnreadable => "MANIFEST_UNREADABLE",
-            Self::ManifestInvalidJson => "MANIFEST_INVALID_JSON",
-            Self::SchemaVersionUnsupported => "SCHEMA_VERSION_UNSUPPORTED",
-            Self::KindInvalid => "KIND_INVALID",
-            Self::IdInvalid => "ID_INVALID",
-            Self::IdReserved => "ID_RESERVED",
-            Self::IdMismatch => "ID_MISMATCH",
-            Self::NameInvalid => "NAME_INVALID",
-            Self::VersionInvalid => "VERSION_INVALID",
-            Self::DescriptionTooLong => "DESCRIPTION_TOO_LONG",
-            Self::LabelInvalid => "LABEL_INVALID",
-            Self::ApiVersionUnsupported => "API_VERSION_UNSUPPORTED",
-            Self::PathInvalid => "PATH_INVALID",
-            Self::IconInvalid => "ICON_INVALID",
-            Self::IconMissing => "ICON_MISSING",
-            Self::PermissionUnknown => "PERMISSION_UNKNOWN",
-            Self::PermissionDuplicate => "PERMISSION_DUPLICATE",
-            Self::OriginInvalid => "ORIGIN_INVALID",
-            Self::OriginDuplicate => "ORIGIN_DUPLICATE",
-            Self::OriginsTooMany => "ORIGINS_TOO_MANY",
-            Self::OriginInsecureLocalhost => "ORIGIN_INSECURE_LOCALHOST",
-            Self::NetworkReasoningRequired => "NETWORK_REASONING_REQUIRED",
-            Self::ConfigTooMany => "CONFIG_TOO_MANY",
-            Self::ConfigKeyInvalid => "CONFIG_KEY_INVALID",
-            Self::ConfigKeyDuplicate => "CONFIG_KEY_DUPLICATE",
-            Self::ConfigLabelInvalid => "CONFIG_LABEL_INVALID",
-            Self::ConfigOptionsRequired => "CONFIG_OPTIONS_REQUIRED",
-            Self::ConfigOptionsUnexpected => "CONFIG_OPTIONS_UNEXPECTED",
-            Self::ConfigOptionInvalid => "CONFIG_OPTION_INVALID",
-            Self::ConfigSecretDefault => "CONFIG_SECRET_DEFAULT",
-            Self::ConfigDefaultInvalid => "CONFIG_DEFAULT_INVALID",
-            Self::CommandsTooMany => "COMMANDS_TOO_MANY",
-            Self::CommandInvalid => "COMMAND_INVALID",
-            Self::CommandDuplicate => "COMMAND_DUPLICATE",
-            Self::CommandNotAllowed => "COMMAND_NOT_ALLOWED",
-            Self::CommandReasoningRequired => "COMMAND_REASONING_REQUIRED",
-            Self::BackendCommandRemoved => "BACKEND_COMMAND_REMOVED",
-            Self::BackendProtocolUnsupported => "BACKEND_PROTOCOL_UNSUPPORTED",
-            Self::BackendBinaryRequired => "BACKEND_BINARY_REQUIRED",
-            Self::BackendPlatformUnknown => "BACKEND_PLATFORM_UNKNOWN",
-            Self::BackendReasoningRequired => "BACKEND_REASONING_REQUIRED",
-            Self::BackendUnavailable => "BACKEND_UNAVAILABLE",
-            Self::ShortcutsTooMany => "SHORTCUTS_TOO_MANY",
-            Self::ShortcutIdInvalid => "SHORTCUT_ID_INVALID",
-            Self::ShortcutIdDuplicate => "SHORTCUT_ID_DUPLICATE",
-            Self::ShortcutKeysInvalid => "SHORTCUT_KEYS_INVALID",
-            Self::ShortcutKeysDuplicate => "SHORTCUT_KEYS_DUPLICATE",
-            Self::ShortcutDescriptionInvalid => "SHORTCUT_DESCRIPTION_INVALID",
-            Self::ReplacesInvalid => "REPLACES_INVALID",
-            Self::ReplacesDuplicate => "REPLACES_DUPLICATE",
-        }
-    }
+issue_codes! {
+    ManifestUnreadable => "MANIFEST_UNREADABLE",
+    ManifestInvalidJson => "MANIFEST_INVALID_JSON",
+    SchemaVersionUnsupported => "SCHEMA_VERSION_UNSUPPORTED",
+    KindInvalid => "KIND_INVALID",
+    IdInvalid => "ID_INVALID",
+    IdReserved => "ID_RESERVED",
+    IdMismatch => "ID_MISMATCH",
+    NameInvalid => "NAME_INVALID",
+    VersionInvalid => "VERSION_INVALID",
+    DescriptionTooLong => "DESCRIPTION_TOO_LONG",
+    LabelInvalid => "LABEL_INVALID",
+    ApiVersionUnsupported => "API_VERSION_UNSUPPORTED",
+    PathInvalid => "PATH_INVALID",
+    IconInvalid => "ICON_INVALID",
+    IconMissing => "ICON_MISSING",
+    PermissionUnknown => "PERMISSION_UNKNOWN",
+    PermissionDuplicate => "PERMISSION_DUPLICATE",
+    OriginInvalid => "ORIGIN_INVALID",
+    OriginDuplicate => "ORIGIN_DUPLICATE",
+    OriginsTooMany => "ORIGINS_TOO_MANY",
+    OriginInsecureLocalhost => "ORIGIN_INSECURE_LOCALHOST",
+    NetworkReasoningRequired => "NETWORK_REASONING_REQUIRED",
+    ConfigTooMany => "CONFIG_TOO_MANY",
+    ConfigKeyInvalid => "CONFIG_KEY_INVALID",
+    ConfigKeyDuplicate => "CONFIG_KEY_DUPLICATE",
+    ConfigLabelInvalid => "CONFIG_LABEL_INVALID",
+    ConfigOptionsRequired => "CONFIG_OPTIONS_REQUIRED",
+    ConfigOptionsUnexpected => "CONFIG_OPTIONS_UNEXPECTED",
+    ConfigOptionInvalid => "CONFIG_OPTION_INVALID",
+    ConfigSecretDefault => "CONFIG_SECRET_DEFAULT",
+    ConfigDefaultInvalid => "CONFIG_DEFAULT_INVALID",
+    CommandsTooMany => "COMMANDS_TOO_MANY",
+    CommandInvalid => "COMMAND_INVALID",
+    CommandDuplicate => "COMMAND_DUPLICATE",
+    CommandNotAllowed => "COMMAND_NOT_ALLOWED",
+    CommandReasoningRequired => "COMMAND_REASONING_REQUIRED",
+    /// `backend.command`/`backend.args` (a launch line, possibly a script on
+    /// `PATH`) were replaced by `protocol` + per-platform native `binary`.
+    BackendCommandRemoved => "BACKEND_COMMAND_REMOVED",
+    BackendProtocolUnsupported => "BACKEND_PROTOCOL_UNSUPPORTED",
+    BackendBinaryRequired => "BACKEND_BINARY_REQUIRED",
+    BackendPlatformUnknown => "BACKEND_PLATFORM_UNKNOWN",
+    BackendReasoningRequired => "BACKEND_REASONING_REQUIRED",
+    BackendUnavailable => "BACKEND_UNAVAILABLE",
+    ShortcutsTooMany => "SHORTCUTS_TOO_MANY",
+    ShortcutIdInvalid => "SHORTCUT_ID_INVALID",
+    ShortcutIdDuplicate => "SHORTCUT_ID_DUPLICATE",
+    ShortcutKeysInvalid => "SHORTCUT_KEYS_INVALID",
+    ShortcutKeysDuplicate => "SHORTCUT_KEYS_DUPLICATE",
+    ShortcutDescriptionInvalid => "SHORTCUT_DESCRIPTION_INVALID",
+    ReplacesInvalid => "REPLACES_INVALID",
+    ReplacesDuplicate => "REPLACES_DUPLICATE",
+    EditorContributionInvalid => "EDITOR_CONTRIBUTION_INVALID",
+    PageContributionInvalid => "PAGE_CONTRIBUTION_INVALID",
+    /// A known scope the plugin's kind (page or tab) cannot use.
+    PermissionUnavailable => "PERMISSION_UNAVAILABLE",
+    ConfigOriginInvalid => "CONFIG_ORIGIN_INVALID",
 }
 
 /// One finding. `field` is a dotted path into the manifest (`network.allowed_origins[0]`)
@@ -211,11 +177,7 @@ mod tests {
 
     #[test]
     fn codes_serialize_as_their_stable_strings() {
-        for code in [
-            TabIssueCode::ManifestInvalidJson,
-            TabIssueCode::OriginInsecureLocalhost,
-            TabIssueCode::ConfigSecretDefault,
-        ] {
+        for code in TabIssueCode::ALL {
             assert_eq!(
                 serde_json::to_value(code).unwrap(),
                 serde_json::Value::String(code.as_str().into())

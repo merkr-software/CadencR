@@ -25,8 +25,36 @@ const STRIPPED: [&str; 14] = [
     "cookie2",
 ];
 
-const SECRET_OPEN: &str = "{{secret:";
-const SECRET_CLOSE: &str = "}}";
+const OPEN: &str = "{{";
+const CLOSE: &str = "}}";
+
+/// A credential a header names instead of holding it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Placeholder<'a> {
+    /// `{{secret:<key>}}`: the stored secret.
+    Secret(&'a str),
+    /// `{{basic:<user key>:<secret key>}}`: base64 of `<user>:<secret>`, for
+    /// `Authorization: Basic …`. The page cannot encode a secret it never sees.
+    Basic { user: &'a str, secret: &'a str },
+}
+
+impl<'a> Placeholder<'a> {
+    /// `inner` is the text between the braces.
+    fn parse(inner: &'a str) -> Option<Self> {
+        if let Some(key) = inner.strip_prefix("secret:") {
+            return Some(Self::Secret(key));
+        }
+        let (user, secret) = inner.strip_prefix("basic:")?.split_once(':')?;
+        Some(Self::Basic { user, secret })
+    }
+
+    pub fn secret_key(self) -> &'a str {
+        match self {
+            Self::Secret(key) => key,
+            Self::Basic { secret, .. } => secret,
+        }
+    }
+}
 
 fn is_stripped(name: &str, listed_in_connection: &BTreeSet<String>) -> bool {
     STRIPPED.contains(&name) || name == "set-cookie2" || listed_in_connection.contains(name)
@@ -41,38 +69,40 @@ fn connection_tokens<'a>(values: impl Iterator<Item = &'a str>) -> BTreeSet<Stri
         .collect()
 }
 
-/// The `{{secret:<key>}}` keys referenced by `value`, in order.
-pub fn secret_keys(value: &str) -> Vec<&str> {
-    let mut keys = Vec::new();
+/// Every placeholder of `value` with its exact text, in order. Braces around
+/// anything else are left alone.
+pub fn placeholders(value: &str) -> Vec<(&str, Placeholder<'_>)> {
+    let mut found = Vec::new();
     let mut rest = value;
-    while let Some(start) = rest.find(SECRET_OPEN) {
-        let after = &rest[start + SECRET_OPEN.len()..];
-        let Some(end) = after.find(SECRET_CLOSE) else {
+    while let Some(start) = rest.find(OPEN) {
+        let after = &rest[start + OPEN.len()..];
+        let Some(end) = after.find(CLOSE) else {
             break;
         };
-        keys.push(&after[..end]);
-        rest = &after[end + SECRET_CLOSE.len()..];
+        if let Some(placeholder) = Placeholder::parse(&after[..end]) {
+            let text = &rest[start..start + OPEN.len() + end + CLOSE.len()];
+            found.push((text, placeholder));
+            rest = &after[end + CLOSE.len()..];
+        } else {
+            rest = after;
+        }
     }
-    keys
+    found
 }
 
-/// Replace every placeholder in `value` with its secret.
-pub fn substitute(value: &str, secrets: &BTreeMap<String, String>) -> String {
+/// Replace every placeholder of `value` with its `resolved` text, keyed by the
+/// placeholder's exact text. One pass: a substituted secret is never read as a
+/// placeholder itself.
+pub fn substitute(value: &str, resolved: &BTreeMap<String, String>) -> String {
     let mut out = String::with_capacity(value.len());
     let mut rest = value;
-    while let Some(start) = rest.find(SECRET_OPEN) {
-        let after = &rest[start + SECRET_OPEN.len()..];
-        let Some(end) = after.find(SECRET_CLOSE) else {
+    for (text, _) in placeholders(value) {
+        let Some((before, after)) = rest.split_once(text) else {
             break;
         };
-        out.push_str(&rest[..start]);
-        match secrets.get(&after[..end]) {
-            Some(secret) => out.push_str(secret),
-            None => {
-                out.push_str(&rest[start..start + SECRET_OPEN.len() + end + SECRET_CLOSE.len()])
-            }
-        }
-        rest = &after[end + SECRET_CLOSE.len()..];
+        out.push_str(before);
+        out.push_str(resolved.get(text).map_or(text, String::as_str));
+        rest = after;
     }
     out.push_str(rest);
     out
@@ -84,7 +114,7 @@ pub fn substitute(value: &str, secrets: &BTreeMap<String, String>) -> String {
 /// redirect).
 pub fn outbound(
     headers: &BTreeMap<String, String>,
-    secrets: &BTreeMap<String, String>,
+    resolved: &BTreeMap<String, String>,
 ) -> Result<(HeaderMap, Vec<HeaderName>), AppError> {
     let listed = connection_tokens(
         headers
@@ -100,11 +130,11 @@ pub fn outbound(
         if is_stripped(name.as_str(), &listed) {
             continue;
         }
-        let carries_secret = !secret_keys(value).is_empty();
+        let carries_secret = !placeholders(value).is_empty();
         // Bytes, not `from_str`: a non-ASCII value (sent `\uXXXX`-escaped in the
         // JSON) goes upstream as UTF-8 rather than being refused.
         let value =
-            HeaderValue::from_bytes(substitute(value, secrets).as_bytes()).map_err(|_| {
+            HeaderValue::from_bytes(substitute(value, resolved).as_bytes()).map_err(|_| {
                 AppError::BadRequest(format!("the value of `{name}` is not a valid header value"))
             })?;
         if carries_secret {
@@ -155,20 +185,44 @@ mod tests {
     }
 
     #[test]
-    fn finds_and_substitutes_secret_placeholders() {
-        assert_eq!(secret_keys("Bearer {{secret:token}}"), ["token"]);
-        assert_eq!(secret_keys("{{secret:a}}-{{secret:b}}"), ["a", "b"]);
-        assert!(secret_keys("{{secret:open").is_empty());
-        let secrets = map(&[("token", "s3cret")]);
+    fn finds_and_substitutes_credential_placeholders() {
+        let found = |value| -> Vec<_> {
+            placeholders(value)
+                .into_iter()
+                .map(|(_, placeholder)| placeholder)
+                .collect()
+        };
         assert_eq!(
-            substitute("Bearer {{secret:token}}!", &secrets),
-            "Bearer s3cret!"
+            found("Bearer {{secret:token}}"),
+            [Placeholder::Secret("token")]
         );
         assert_eq!(
-            substitute("{{secret:missing}}", &secrets),
+            found("{{secret:a}}-{{ {{basic:email:token}}"),
+            [
+                Placeholder::Secret("a"),
+                Placeholder::Basic {
+                    user: "email",
+                    secret: "token"
+                }
+            ]
+        );
+        for plain in ["{{secret:open", "{{basic:email}}", "{{other:a}}", "{}"] {
+            assert!(found(plain).is_empty(), "{plain}");
+        }
+        // A secret that looks like a placeholder is sent as it is.
+        let resolved = map(&[
+            ("{{secret:token}}", "{{secret:other}}"),
+            ("{{secret:other}}", "leaked"),
+        ]);
+        assert_eq!(
+            substitute("Bearer {{secret:token}}!", &resolved),
+            "Bearer {{secret:other}}!"
+        );
+        assert_eq!(
+            substitute("{{secret:missing}}", &resolved),
             "{{secret:missing}}"
         );
-        assert_eq!(substitute("plain", &secrets), "plain");
+        assert_eq!(substitute("plain", &resolved), "plain");
     }
 
     #[test]
@@ -183,7 +237,7 @@ mod tests {
                 ("Host", "evil.example"),
                 ("Transfer-Encoding", "chunked"),
             ]),
-            &map(&[("token", "s3cret")]),
+            &map(&[("{{secret:token}}", "s3cret")]),
         )
         .unwrap();
         let names: Vec<&str> = headers.keys().map(HeaderName::as_str).collect();

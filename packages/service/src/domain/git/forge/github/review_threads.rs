@@ -81,7 +81,7 @@ query($threadId: ID!, $comments: Int!, $cursor: String) {{
 /// GraphQL lives at a different path than REST on every GitHub deployment:
 /// `api.github.com/graphql` for the hosted service, `<host>/api/graphql` for
 /// Enterprise Server (whose REST base is `<host>/api/v3`).
-pub(super) fn graphql_url(api_base_url: &str) -> String {
+pub(in crate::domain::git::forge) fn graphql_url(api_base_url: &str) -> String {
     let base = api_base_url.trim_end_matches('/');
     match base.strip_suffix("/api/v3") {
         Some(root) => format!("{root}/api/graphql"),

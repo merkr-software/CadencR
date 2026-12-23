@@ -10,7 +10,8 @@ export function usePluginIdentity(
 ): PluginIdentity {
   const { id, name } = summary;
   const version = summary.version ?? "0.0.0";
-  const origins = summary.network.allowed_origins.join("\n");
+  const networked =
+    summary.network.allowed_origins.length > 0 || (summary.network.user_origins ?? []).length > 0;
   const hasCommands = summary.commands.length > 0;
   const hasBackend = summary.backend != null;
   const backendProtocol = summary.backend?.protocol;
@@ -19,16 +20,12 @@ export function usePluginIdentity(
       id,
       name,
       version,
-      allowedOrigins: lines(origins),
+      networked,
       hasCommands,
       hasBackend,
       backendProtocol,
       shortcuts: shortcuts.map((shortcut) => shortcut.id),
     }),
-    [id, name, origins, version, hasCommands, hasBackend, backendProtocol, shortcuts],
+    [id, name, networked, version, hasCommands, hasBackend, backendProtocol, shortcuts],
   );
-}
-
-function lines(joined: string): string[] {
-  return joined === "" ? [] : joined.split("\n");
 }

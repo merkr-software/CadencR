@@ -67,7 +67,7 @@ function registerRendererIpc(
         parseInstanceId(instanceId),
         parsePluginId(pluginId),
         z
-          .object({ kind: z.enum(["tab", "editor"]) })
+          .object({ kind: z.enum(["tab", "editor", "page"]) })
           .strict()
           .optional()
           .parse(surface),

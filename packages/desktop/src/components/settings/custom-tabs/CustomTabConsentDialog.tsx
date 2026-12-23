@@ -18,6 +18,7 @@ import { PluginTabIcon } from "@/components/plugin-tabs/PluginTabIcon";
 import { WARNING_BANNER_CLASS } from "@/components/settings/SettingsWarningsBanner";
 import { cn } from "@/lib/utils";
 import { CustomTabPermissions } from "./CustomTabPermissions";
+import { isPage } from "@/hooks/usePluginPages";
 import { CustomTabUpdateChanges } from "./CustomTabUpdateChanges";
 import { addedAccess } from "./update-changes";
 import type { ConsentRequest } from "./useCustomTabEnablement";
@@ -164,7 +165,13 @@ function ConsentLead({ tab }: { tab: PluginTabSummary }): React.JSX.Element {
         />
       );
     case "ui":
-      return (
+      return isPage(tab) ? (
+        <UiTrans
+          i18nKey="customPages.consent.lead"
+          defaults="This page runs code from <directory/>. Only allow pages you trust: it can do what is listed below."
+          components={{ directory: dir }}
+        />
+      ) : (
         <UiTrans
           i18nKey="customTabs.consent.readOnlyLead"
           defaults="This custom tab runs code from <directory/>. Only allow tabs you trust: it can read what is listed below."

@@ -78,6 +78,14 @@ pub(super) async fn prewarm(
     Ok(Some(Prewarm { placement, source }))
 }
 
+pub(super) async fn exists(pool: &SqlitePool, feature_id: i64) -> Result<bool, String> {
+    sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM features WHERE id = ?)")
+        .bind(feature_id)
+        .fetch_one(pool)
+        .await
+        .map_err(|error| format!("looking the conversation up: {error}"))
+}
+
 async fn placement(
     pool: &SqlitePool,
     feature_id: i64,

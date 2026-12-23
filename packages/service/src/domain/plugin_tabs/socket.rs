@@ -246,7 +246,7 @@ fn backend_request(text: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::domain::plugin_tabs::grants::GrantRequest;
+    use crate::domain::plugin_tabs::grants::{GrantRequest, Place};
     use crate::domain::plugin_tabs::policy::Scope;
     use axum::http::header;
 
@@ -257,8 +257,7 @@ mod tests {
             .mint(
                 GrantRequest::builder()
                     .plugin_id("graph".into())
-                    .project_id(1)
-                    .feature_id(2)
+                    .place(Place::conversation(1, 2))
                     .scopes(vec![Scope::GitRead])
                     .permissions_hash("h".into())
                     .build(),
@@ -273,7 +272,7 @@ mod tests {
         );
         let (protocol, grant) = authenticate(&headers, &grants).unwrap();
         assert_eq!(protocol, format!("{PROTOCOL_PREFIX}{token}"));
-        assert_eq!(grant.feature_id, 2);
+        assert_eq!(grant.place, Place::conversation(1, 2));
         headers.insert(
             header::SEC_WEBSOCKET_PROTOCOL,
             format!("cadencr-token.{token}").parse().unwrap(),

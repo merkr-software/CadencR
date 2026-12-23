@@ -57,6 +57,8 @@ A schema-2 catalog entry of kind `plugin`:
 }
 ```
 
+- A member's `kind` is `provider`, `theme`, `tab` or `page`; a page's body is a
+  tab's, under `package.tab`.
 - `contributes` holds 1–6 **complete standalone entries**, validated by their
   own kind's rules, sorted by kind then id. Plugins never nest.
 - Every member carries the plugin's `version`, `repository`, `host.publisher`

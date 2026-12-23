@@ -23,6 +23,7 @@ use cadencr_plugin_core::tab::{is_valid_tab_id, validate_manifest, TabManifest, 
 use sqlx::SqlitePool;
 
 use super::models::{CreatePluginTabRequest, PluginTabWorkspace};
+use super::registry::LocalTab;
 use super::scaffold::{self, ScaffoldInput};
 use super::workspace::{self, COMMIT_EMAIL, INITIAL_COMMIT_MESSAGE};
 use super::{consent, enablement, paths, registry};
@@ -48,6 +49,7 @@ pub async fn create(
         id: FALLBACK_ID,
         name,
         description,
+        page: request.page,
     })?;
     let root = paths::tabs_dir();
     crate::remote::secure_fs::create_dir_owner_only(&root).map_err(|error| {
@@ -58,6 +60,7 @@ pub async fn create(
         id: &id,
         name,
         description,
+        page: request.page,
     };
     if let Err(error) = populate(&dir, &input).await {
         return Err(discard(&dir, error).await);
@@ -119,8 +122,14 @@ async fn finish(pool: &SqlitePool, id: &str) -> Result<PluginTabWorkspace, AppEr
     let (_, hash) = tab.require_valid()?;
     consent::record_for_setup(pool, id, &hash).await?;
     let workspace = workspace::ensure_for(pool, &tab).await?;
-    enablement::set(pool, &tab, Some(workspace.project_id), Some(true)).await?;
+    turn_on(pool, &tab, workspace.project_id).await?;
     Ok(workspace)
+}
+
+/// On for its authoring project; a page belongs to no project, so everywhere.
+async fn turn_on(pool: &SqlitePool, tab: &LocalTab, project_id: i64) -> Result<(), AppError> {
+    let project = (!tab.is_page()).then_some(project_id);
+    enablement::set(pool, tab, project, Some(true)).await
 }
 
 /// The tab's authoring project, created if missing ("Open project"), and the
@@ -136,7 +145,7 @@ pub async fn open(pool: &SqlitePool, id: &str) -> Result<PluginTabWorkspace, App
         return Ok(workspace);
     };
     if consent::setup_pending(pool, id, &hash).await? {
-        enablement::set(pool, &tab, Some(workspace.project_id), Some(true)).await?;
+        turn_on(pool, &tab, workspace.project_id).await?;
     }
     Ok(workspace)
 }
@@ -209,6 +218,7 @@ mod tests {
         CreatePluginTabRequest {
             name: name.into(),
             description: Some("Graphs things".into()),
+            page: false,
         }
     }
 
@@ -235,6 +245,18 @@ mod tests {
         let tab = registry::get("changed-files").await.unwrap();
         let other = enablement::resolve(&pool, &tab, None).await.unwrap();
         assert_eq!(other.global, None, "enabled for its own project only");
+    }
+
+    #[tokio::test]
+    async fn a_created_page_is_on_for_the_workspace() {
+        let pool = pool().await;
+        let mut page = request("Tickets");
+        page.page = true;
+        let workspace = create(&pool, &page).await.unwrap();
+        let tab = registry::get(&workspace.plugin_id).await.unwrap();
+        assert!(tab.is_page());
+        let resolved = enablement::resolve(&pool, &tab, None).await.unwrap();
+        assert_eq!((resolved.global, resolved.effective), (Some(true), true));
     }
 
     #[tokio::test]
@@ -323,6 +345,7 @@ mod tests {
         let too_long = CreatePluginTabRequest {
             name: "Graph".into(),
             description: Some("d".repeat(281)),
+            page: false,
         };
         assert!(matches!(
             create(&pool, &too_long).await,
