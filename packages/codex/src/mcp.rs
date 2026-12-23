@@ -1,11 +1,30 @@
 use std::collections::HashMap;
 
-use crate::McpServerOptions;
+use crate::{host::McpApproval, trusted_mcp, McpServerOptions};
 use cadencr_agent_api::adapter::RuntimeMcpServerConfig;
 use serde_json::{json, Value};
 
+/// What the host decides about the MCP servers it adds to a thread.
+pub(super) struct McpHostPolicy {
+    pub(super) options: fn(&str) -> McpServerOptions,
+    pub(super) trust: McpApproval,
+    /// See [`trusted_mcp::is_automatic`].
+    pub(super) automatic: bool,
+}
+
+#[cfg(test)]
+impl McpHostPolicy {
+    pub(super) fn untrusted(options: fn(&str) -> McpServerOptions) -> Self {
+        Self {
+            options,
+            trust: std::sync::Arc::new(|_, _, _| false),
+            automatic: false,
+        }
+    }
+}
+
 pub(super) fn thread_config(
-    options: fn(&str) -> McpServerOptions,
+    policy: &McpHostPolicy,
     mcp_servers: Option<&HashMap<String, RuntimeMcpServerConfig>>,
     developer_instructions: Option<String>,
 ) -> Value {
@@ -24,7 +43,7 @@ pub(super) fn thread_config(
         for (name, server_config) in servers {
             values.insert(
                 name.clone(),
-                mcp_server_value(options(name), server_config.clone()),
+                mcp_server_value(policy, name, server_config.clone()),
             );
         }
         config.insert("mcp_servers".to_string(), Value::Object(values));
@@ -48,7 +67,8 @@ pub(super) fn mcp_server_names(config: &Value) -> Vec<String> {
         .unwrap_or_default()
 }
 
-fn mcp_server_value(options: McpServerOptions, config: RuntimeMcpServerConfig) -> Value {
+fn mcp_server_value(policy: &McpHostPolicy, name: &str, config: RuntimeMcpServerConfig) -> Value {
+    let options = (policy.options)(name);
     match config {
         RuntimeMcpServerConfig::Stdio { command, args, env } => {
             let mut env = env.unwrap_or_default();
@@ -68,6 +88,14 @@ fn mcp_server_value(options: McpServerOptions, config: RuntimeMcpServerConfig) -
             if let Some(timeout) = options.tool_timeout {
                 value["tool_timeout_sec"] = json!(timeout.as_secs_f64());
             }
+            if let Some(tools) = trusted_mcp::approved_tools(
+                &policy.trust,
+                policy.automatic,
+                name,
+                options.tool_names,
+            ) {
+                value["tools"] = tools;
+            }
             value
         }
     }
@@ -75,7 +103,7 @@ fn mcp_server_value(options: McpServerOptions, config: RuntimeMcpServerConfig) -
 
 #[cfg(test)]
 mod tests {
-    use super::thread_config;
+    use super::{thread_config, McpHostPolicy};
     use cadencr_agent_api::adapter::RuntimeMcpServerConfig;
     use serde_json::json;
     use std::collections::HashMap;
@@ -83,7 +111,7 @@ mod tests {
     #[test]
     fn thread_config_injects_developer_instructions_without_mcp_servers() {
         let config = thread_config(
-            |_| Default::default(),
+            &McpHostPolicy::untrusted(|_| Default::default()),
             None,
             Some("Use Markdown".to_string()),
         );
@@ -105,7 +133,7 @@ mod tests {
         );
 
         let config = thread_config(
-            |_| Default::default(),
+            &McpHostPolicy::untrusted(|_| Default::default()),
             Some(&servers),
             Some("Use Markdown".to_string()),
         );
@@ -120,10 +148,11 @@ mod tests {
     #[test]
     fn only_the_servers_selected_by_the_host_get_overrides() {
         let config = thread_config(
-            |name| super::McpServerOptions {
+            &McpHostPolicy::untrusted(|name| super::McpServerOptions {
                 tool_timeout: (name == "interactive").then(|| std::time::Duration::from_secs(1860)),
                 approval_elicitation: name == "approval",
-            },
+                tool_names: &["ask"],
+            }),
             Some(&HashMap::from(["interactive", "approval", "custom"].map(
                 |name| {
                     (
@@ -146,6 +175,7 @@ mod tests {
             "elicitation"
         );
         assert!(servers["custom"].get("tool_timeout_sec").is_none());
+        assert!(servers["custom"].get("tools").is_none());
         assert!(servers["custom"]["env"]["CADENCR_MCP_APPROVAL_MODE"].is_null());
     }
 }

@@ -5,6 +5,13 @@
 //! produce the same namespace. [`mcp_trust`] therefore revokes trust when
 //! the effective Codex config holds such a server; a server under Cadencr's
 //! exact key is replaced by the thread config Cadencr starts the thread with.
+//!
+//! The same trust answers in two places. The thread config approves the allowed
+//! tools up front ([`approved_tools`]): under Auto Review Codex otherwise asks
+//! its own reviewer model about every call and never sends an elicitation. The
+//! elicitation answer ([`trusted_mcp_permission_response`]) covers the calls
+//! Codex does ask about. Neither covers a thread opened in Plan mode that goes
+//! on to another mode: Codex reviews its calls until it is opened again.
 
 use serde_json::Value;
 
@@ -12,10 +19,51 @@ use super::permissions::permission_request;
 use super::server_request_method::CodexServerRequestMethod;
 use crate::host::McpApproval;
 use cadencr_agent_api::adapter::{
-    RuntimePermissionDecision, RuntimePermissionResponse, RuntimeSpawnConfig,
+    RuntimeAccessMode, RuntimePermissionDecision, RuntimePermissionMode, RuntimePermissionResponse,
+    RuntimeSpawnConfig,
 };
 
-/// Only the root turn for which Auto Review was requested can use the expanded policy.
+/// Whether these controls ask for the expanded (automatic) approval policy.
+pub(super) fn is_automatic(
+    access_mode: Option<&RuntimeAccessMode>,
+    permission_mode: Option<&RuntimePermissionMode>,
+) -> bool {
+    access_mode == Some(&RuntimeAccessMode::AutoReview)
+        && permission_mode != Some(&RuntimePermissionMode::Plan)
+}
+
+/// Whether a thread opened with automatic approvals (`automatic_thread`) takes
+/// all of `mode` from its next turn on. Its approvals are fixed until it is
+/// opened again, and Plan mode excludes them.
+pub(super) fn thread_takes_mode(automatic_thread: bool, mode: &RuntimePermissionMode) -> bool {
+    !(automatic_thread && *mode == RuntimePermissionMode::Plan)
+}
+
+/// The thread config's `tools` table of `server`: `approve` for each of
+/// `tools` the host trusts, nothing for the others, which stay under Codex's
+/// own review. `None` when it trusts none.
+pub(super) fn approved_tools(
+    trust: &McpApproval,
+    automatic: bool,
+    server: &str,
+    tools: &[&str],
+) -> Option<Value> {
+    let approved: serde_json::Map<String, Value> = tools
+        .iter()
+        .filter(|tool| trust(server, tool, automatic))
+        .map(|tool| {
+            (
+                (*tool).to_string(),
+                serde_json::json!({ "approval_mode": "approve" }),
+            )
+        })
+        .collect();
+    (!approved.is_empty()).then_some(Value::Object(approved))
+}
+
+/// An elicitation is answered with the expanded policy only in the root turn for
+/// which Auto Review was requested. The approvals in the thread config have no
+/// such scope: they hold for as long as the thread is open.
 #[derive(Default)]
 pub(super) enum McpApprovalTurn {
     #[default]
@@ -182,6 +230,22 @@ mod tests {
         policy.start(false);
         policy.started("next");
         assert!(!policy.allows(Some("next")));
+    }
+
+    #[test]
+    fn only_a_switch_to_plan_outgrows_an_automatic_thread() {
+        use super::{is_automatic, thread_takes_mode};
+        use cadencr_agent_api::adapter::{RuntimeAccessMode, RuntimePermissionMode as Mode};
+        let review = Some(&RuntimeAccessMode::AutoReview);
+        assert!(is_automatic(review, None) && is_automatic(review, Some(&Mode::Default)));
+        assert!(!is_automatic(review, Some(&Mode::Plan)));
+        assert!(!is_automatic(Some(&RuntimeAccessMode::Default), None));
+        assert!(!is_automatic(None, Some(&Mode::Default)));
+
+        assert!(!thread_takes_mode(true, &Mode::Plan));
+        assert!(thread_takes_mode(true, &Mode::Default));
+        assert!(thread_takes_mode(false, &Mode::Plan));
+        assert!(thread_takes_mode(false, &Mode::Default));
     }
 
     #[test]

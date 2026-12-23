@@ -192,7 +192,7 @@ fn plan_post_plan_mode_transition(
         return None;
     }
 
-    if handle.spawned_permission_mode.as_ref() == Some(&target_mode) {
+    if handle.turn_permission_mode() == Some(&target_mode) {
         debug!(
             target_mode = %target_wire,
             "post-plan-approval: runtime already in target mode"
@@ -630,6 +630,39 @@ mod tests {
         let envelope: WsEnvelope = serde_json::from_str(&raw).unwrap();
         assert_eq!(envelope.action, "mode.changed");
         assert_eq!(envelope.payload["mode"], "default");
+    }
+
+    /// Switched to Plan in part (`applies_permission_mode_in_place`), the
+    /// runtime runs Plan turns while the handle still records the mode it was
+    /// spawned in, which is also the one an approved plan returns to.
+    #[tokio::test]
+    async fn a_plan_run_before_the_deferred_respawn_still_leaves_plan_mode() {
+        let pool = test_pool().await;
+        let modes = Arc::new(Mutex::new(Vec::new()));
+        let sdk_sessions: SdkSessions = Arc::new(Mutex::new(HashMap::new()));
+        let mut handle = codex_plan_handle(Arc::clone(&modes));
+        handle.spawned_permission_mode = Some(RuntimePermissionMode::Default);
+        // Its Plan turns are also what new conversations remember.
+        let selection = crate::domain::agents::selection::PromptedSelection::active(&handle);
+        assert_eq!(selection.permission_mode.as_deref(), Some("plan"));
+        sdk_sessions.lock().await.insert(7, handle);
+
+        let changed = transition_session_to_post_plan_mode(
+            &sdk_sessions,
+            7,
+            &pool,
+            &crate::domain::ws_session::runtime::output::SessionOutput::headless(),
+            &crate::domain::ws_session::sender_registry::WsFeatureSenderRegistry::default(),
+        )
+        .await;
+
+        assert_eq!(changed.unwrap().as_deref(), Some("default"));
+        assert_eq!(*modes.lock().await, vec![RuntimePermissionMode::Default]);
+        let sessions = sdk_sessions.lock().await;
+        assert_eq!(
+            sessions[&7].desired_permission_mode,
+            Some(RuntimePermissionMode::Default)
+        );
     }
 
     /// Approved over HTTP or MCP, nobody holds the sender: the feature's

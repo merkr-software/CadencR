@@ -8,9 +8,12 @@
 //! conversation of the project. A visual of another project reads as not
 //! found.
 
+use std::time::Instant;
+
 use axum::{extract::State, http::StatusCode, routing::post, Json, Router};
 use serde::{Deserialize, Serialize};
 
+use super::audit::{audit_outcome, elapsed_ms, record_tool_audit, ToolAudit};
 use super::schedule_scope::require_conversation;
 use super::scope::{resolve_session_scope, SessionScope};
 use crate::app_state::AppState;
@@ -134,9 +137,71 @@ async fn create_visual_handler(
     State(state): State<AppState>,
     Json(body): Json<CreateVisualRequest>,
 ) -> Result<Json<VisualSaved>, AppError> {
+    let started_at = Instant::now();
+    let source = resolve_session_scope(&state.read_pool, body.source_session_id).await?;
+    let result = save_new_visual(&state, &source, &body).await;
+    audited(&state, "project_visual_create", &source, result, started_at).await
+}
+
+async fn edit_visual_handler(
+    State(state): State<AppState>,
+    Json(body): Json<EditVisualRequest>,
+) -> Result<Json<VisualSaved>, AppError> {
+    let started_at = Instant::now();
+    let source = resolve_session_scope(&state.read_pool, body.source_session_id).await?;
+    let result = save_edited_visual(&state, &source, &body).await;
+    audited(&state, "project_visual_edit", &source, result, started_at).await
+}
+
+async fn read_visual_handler(
+    State(state): State<AppState>,
+    Json(body): Json<ReadVisualRequest>,
+) -> Result<Json<VisualRead>, AppError> {
+    let started_at = Instant::now();
+    let source = resolve_session_scope(&state.read_pool, body.source_session_id).await?;
+    let result = read_visual(&state, &source, &body).await;
+    audited(&state, "project_visual_read", &source, result, started_at).await
+}
+
+/// `result` once its audit row is recorded. The row holds sizes and error
+/// messages, never the HTML or the text of an edit: no message quotes them.
+async fn audited<T: Serialize>(
+    state: &AppState,
+    tool_name: &str,
+    source: &SessionScope,
+    result: Result<T, AppError>,
+    started_at: Instant,
+) -> Result<Json<T>, AppError> {
+    let (status, error, size) = audit_outcome(&result);
+    record_tool_audit(
+        &state.write_pool,
+        ToolAudit {
+            server_name: "cadencr-project",
+            tool_name,
+            source_session_id: Some(source.session_id),
+            source_feature_id: Some(source.feature_id),
+            source_project_id: Some(source.project_id),
+            target_session_id: None,
+            target_feature_id: None,
+            target_project_id: None,
+            status,
+            result_size_bytes: size,
+            latency_ms: elapsed_ms(started_at),
+            error: error.as_deref(),
+        },
+    )
+    .await?;
+    result.map(Json)
+}
+
+async fn save_new_visual(
+    state: &AppState,
+    source: &SessionScope,
+    body: &CreateVisualRequest,
+) -> Result<VisualSaved, AppError> {
+    require_conversation(source, body.source_feature_id)?;
     let title = normalize_title(&body.title).map_err(invalid_visual)?;
     check_html(&body.html).map_err(invalid_visual)?;
-    let source = conversation(&state, body.source_session_id, body.source_feature_id).await?;
     let visual_id = visuals::create_visual()
         .pool(&state.write_pool)
         .feature_id(source.feature_id)
@@ -145,23 +210,22 @@ async fn create_visual_handler(
         .html(&body.html)
         .call()
         .await?;
-    Ok(Json(
-        VisualSaved::builder()
-            .visual_id(visual_id)
-            .version(1)
-            .title(title)
-            .bytes(body.html.len())
-            .build(),
-    ))
+    Ok(VisualSaved::builder()
+        .visual_id(visual_id)
+        .version(1)
+        .title(title)
+        .bytes(body.html.len())
+        .build())
 }
 
-async fn edit_visual_handler(
-    State(state): State<AppState>,
-    Json(body): Json<EditVisualRequest>,
-) -> Result<Json<VisualSaved>, AppError> {
-    let source = conversation(&state, body.source_session_id, body.source_feature_id).await?;
-    require_visible(&state, &source, body.visual_id).await?;
-    let base = stored_version(&state, body.visual_id, body.base_version).await?;
+async fn save_edited_visual(
+    state: &AppState,
+    source: &SessionScope,
+    body: &EditVisualRequest,
+) -> Result<VisualSaved, AppError> {
+    require_conversation(source, body.source_feature_id)?;
+    require_visible(state, source, body.visual_id).await?;
+    let base = stored_version(state, body.visual_id, body.base_version).await?;
     let edited = edit_visual(
         BaseVersion {
             version: base.version,
@@ -181,49 +245,37 @@ async fn edit_visual_handler(
         .html(&edited.html)
         .call()
         .await?;
-    Ok(Json(
-        VisualSaved::builder()
-            .visual_id(body.visual_id)
-            .version(version)
-            .base_version(base.version)
-            .bytes(edited.html.len())
-            .title(edited.title)
-            .build(),
-    ))
+    Ok(VisualSaved::builder()
+        .visual_id(body.visual_id)
+        .version(version)
+        .base_version(base.version)
+        .bytes(edited.html.len())
+        .title(edited.title)
+        .build())
 }
 
-async fn read_visual_handler(
-    State(state): State<AppState>,
-    Json(body): Json<ReadVisualRequest>,
-) -> Result<Json<VisualRead>, AppError> {
-    let source = conversation(&state, body.source_session_id, body.source_feature_id).await?;
-    require_visible(&state, &source, body.visual_id).await?;
+async fn read_visual(
+    state: &AppState,
+    source: &SessionScope,
+    body: &ReadVisualRequest,
+) -> Result<VisualRead, AppError> {
+    require_conversation(source, body.source_feature_id)?;
+    require_visible(state, source, body.visual_id).await?;
     let latest = visuals::latest_version(&state.read_pool, body.visual_id)
         .await?
         .ok_or_else(|| visual_not_found(body.visual_id))?;
-    let stored = stored_version(&state, body.visual_id, body.version.unwrap_or(latest)).await?;
-    Ok(Json(VisualRead {
+    let stored = stored_version(state, body.visual_id, body.version.unwrap_or(latest)).await?;
+    Ok(VisualRead {
         visual_id: stored.visual_id,
         version: stored.version,
         latest_version: latest,
         title: stored.title,
         html: stored.html,
-    }))
+    })
 }
 
 fn invalid_visual(message: String) -> AppError {
     AppError::coded(StatusCode::BAD_REQUEST, "INVALID_VISUAL", message)
-}
-
-/// The calling session, which must run in the conversation it claims to.
-async fn conversation(
-    state: &AppState,
-    session_id: i64,
-    feature_id: i64,
-) -> Result<SessionScope, AppError> {
-    let source = resolve_session_scope(&state.read_pool, session_id).await?;
-    require_conversation(&source, feature_id)?;
-    Ok(source)
 }
 
 /// The visual exists and belongs to the caller's project.
@@ -538,6 +590,111 @@ mod tests {
             assert_eq!(answer["code"], "VISUAL_NOT_FOUND", "{path}");
         }
         assert_eq!(latest(&state, visual_id).await, Some(2));
+    }
+
+    #[derive(Debug, sqlx::FromRow)]
+    struct AuditRow {
+        server_name: String,
+        tool_name: String,
+        source: String,
+        targets: i64,
+        status: String,
+        result_size_bytes: i64,
+        latency_ms: i64,
+        error: Option<String>,
+    }
+
+    async fn audit_rows(state: &AppState) -> Vec<AuditRow> {
+        sqlx::query_as(
+            "SELECT server_name, tool_name,
+                    source_session_id || '/' || source_feature_id || '/' || source_project_id
+                        AS source,
+                    (target_session_id IS NOT NULL) + (target_feature_id IS NOT NULL)
+                        + (target_project_id IS NOT NULL) AS targets,
+                    status, result_size_bytes, latency_ms, error
+             FROM mcp_tool_audit_log ORDER BY id",
+        )
+        .fetch_all(&state.read_pool)
+        .await
+        .unwrap()
+    }
+
+    #[tokio::test]
+    async fn each_answered_call_leaves_an_audit_row_with_its_size() {
+        let state = state().await;
+        let visual_id = create(&state).await;
+        let (_, edited) = post(
+            state.clone(),
+            VISUAL_EDIT_ENDPOINT,
+            edit_body(SOURCE, visual_id, 1, "1.2s", "0.9s"),
+        )
+        .await;
+        let (_, read) = post(
+            state.clone(),
+            VISUAL_READ_ENDPOINT,
+            from(FORK, json!({ "visual_id": visual_id })),
+        )
+        .await;
+
+        let rows = audit_rows(&state).await;
+        let summary: Vec<_> = rows
+            .iter()
+            .map(|row| (row.tool_name.as_str(), row.source.as_str()))
+            .collect();
+        assert_eq!(
+            summary,
+            [
+                ("project_visual_create", "777/42/7"),
+                ("project_visual_edit", "777/42/7"),
+                ("project_visual_read", "778/43/7"),
+            ]
+        );
+        for row in &rows {
+            assert_eq!(row.server_name, "cadencr-project", "{row:?}");
+            assert_eq!((row.status.as_str(), row.targets), ("ok", 0), "{row:?}");
+            assert!(row.latency_ms >= 0 && row.error.is_none(), "{row:?}");
+        }
+        let bytes = |body: &Value| i64::try_from(body.to_string().len()).unwrap();
+        assert_eq!(rows[1].result_size_bytes, bytes(&edited));
+        assert_eq!(rows[2].result_size_bytes, bytes(&read));
+    }
+
+    #[tokio::test]
+    async fn a_refused_call_is_audited_with_its_reason_but_none_of_its_content() {
+        let state = state().await;
+        let visual_id = create(&state).await;
+        let secret = "SECRET ".repeat(200);
+        let mut oversized = json!({ "title": "t" });
+        oversized["html"] = json!("SECRET".repeat(visuals::MAX_HTML_BYTES / 6 + 1));
+        for (path, body, reason) in [
+            (VISUAL_CREATE_ENDPOINT, from(SOURCE, oversized), "`html` is"),
+            (
+                VISUAL_CREATE_ENDPOINT,
+                from((43, 777), json!({ "title": "t", "html": secret })),
+                "does not belong to source_feature_id",
+            ),
+            (
+                VISUAL_EDIT_ENDPOINT,
+                edit_body(SOURCE, visual_id, 1, &secret, &secret),
+                "edit 1: old_text not found",
+            ),
+            (
+                VISUAL_READ_ENDPOINT,
+                from(SOURCE, json!({ "visual_id": 999 })),
+                "visual 999 was not found",
+            ),
+        ] {
+            let before = audit_rows(&state).await.len();
+            let (status, answer) = post(state.clone(), path, body).await;
+            assert!(status.is_client_error(), "{answer}");
+            let rows = audit_rows(&state).await;
+            assert_eq!(rows.len(), before + 1, "{reason}");
+            let row = rows.last().unwrap();
+            assert_eq!((row.status.as_str(), row.result_size_bytes), ("error", 0));
+            let error = row.error.as_deref().unwrap();
+            assert!(error.contains(reason), "{error}");
+            assert!(!error.contains("SECRET") && error.len() < 300, "{error}");
+        }
     }
 
     #[tokio::test]

@@ -183,6 +183,13 @@ pub trait AgentRuntimeSession: Send + Sync {
     }
     async fn set_model(&self, model: &str) -> Result<(), RuntimeError>;
     async fn set_permission_mode(&self, mode: RuntimePermissionMode) -> Result<(), RuntimeError>;
+    /// Whether `set_permission_mode(mode)` gives this runtime all of `mode`.
+    /// `false`: its next turns run in `mode`, but something fixed at spawn (such
+    /// as pre-approved tools) still follows the mode it was spawned in, so the
+    /// host respawns it at the next prompt.
+    fn applies_permission_mode_in_place(&self, _mode: &RuntimePermissionMode) -> bool {
+        true
+    }
     /// Optional provider runtime hook for access/autonomy controls that can be
     /// updated without respawning a session.
     async fn set_access_mode(&self, _mode: RuntimeAccessMode) -> Result<(), RuntimeError> {

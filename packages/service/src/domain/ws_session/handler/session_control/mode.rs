@@ -130,21 +130,20 @@ async fn apply_mode(
             }
             ModeStep::SetLive(query) => query,
         };
-        if let Err(error) = query
-            .read()
-            .await
-            .set_permission_mode(new_mode.clone())
-            .await
-        {
-            if was_replaced(sessions, db_session_id, &query).await {
-                continue;
-            }
-            return Err(mode_set_error_payload(db_session_id, &new_mode, error));
-        }
+        let switched = {
+            let runtime = query.read().await;
+            let switched = runtime.set_permission_mode(new_mode.clone()).await;
+            switched.map(|()| runtime.applies_permission_mode_in_place(&new_mode))
+        };
+        let in_place = match switched {
+            Ok(in_place) => in_place,
+            Err(_) if was_replaced(sessions, db_session_id, &query).await => continue,
+            Err(error) => return Err(mode_set_error_payload(db_session_id, &new_mode, error)),
+        };
         let mut sessions = sessions.lock().await;
         match sessions.get_mut(&db_session_id) {
             Some(handle) if handle.state.runs(Some(&query)) => {
-                record_mode(handle, new_mode, true);
+                record_mode(handle, new_mode, in_place);
                 return Ok((feature_id, ModeApplied::Live));
             }
             Some(_) => {}
@@ -265,8 +264,9 @@ fn queue_pending_permission_mode(handle: &mut SdkHandle, new_mode: RuntimePermis
 }
 
 /// Record the mode the user wants; `accepted_by_spawned` when the runtime the
-/// handle runs accepted it live. A runtime respawned meanwhile did not, so the
-/// next prompt's respawn check still sees the difference.
+/// handle runs took all of it live. One respawned meanwhile, or that keeps
+/// something of its spawn mode (`applies_permission_mode_in_place`), did not,
+/// so the next prompt's respawn check still sees the difference.
 fn record_mode(handle: &mut SdkHandle, new_mode: RuntimePermissionMode, accepted_by_spawned: bool) {
     handle.desired_permission_mode = Some(new_mode.clone());
     handle.config.permission_mode = Some(new_mode.clone());
@@ -496,5 +496,117 @@ mod tests {
             sessions[&52].desired_permission_mode,
             Some(RuntimePermissionMode::BypassPermissions)
         );
+    }
+
+    /// A runtime that runs `Plan` turns live but keeps something of its spawn
+    /// mode until it is respawned.
+    struct PlanNeedsRespawn;
+
+    #[async_trait::async_trait]
+    impl crate::domain::agents::adapter::AgentRuntimeSession for PlanNeedsRespawn {
+        fn take_message_rx(&mut self) -> crate::domain::agents::adapter::RuntimeMessageRx {
+            tokio::sync::mpsc::channel(1).1
+        }
+        async fn session_id(&self) -> Option<String> {
+            Some("33333333-3333-4333-8333-333333333333".to_string())
+        }
+        async fn stream_input(&self, _content: serde_json::Value) -> Result<(), RuntimeError> {
+            Ok(())
+        }
+        async fn interrupt(&self) -> Result<(), RuntimeError> {
+            Ok(())
+        }
+        async fn close(&mut self) -> Result<(), RuntimeError> {
+            Ok(())
+        }
+        async fn set_model(&self, _model: &str) -> Result<(), RuntimeError> {
+            Ok(())
+        }
+        async fn set_permission_mode(
+            &self,
+            _mode: RuntimePermissionMode,
+        ) -> Result<(), RuntimeError> {
+            Ok(())
+        }
+        fn applies_permission_mode_in_place(&self, mode: &RuntimePermissionMode) -> bool {
+            *mode != RuntimePermissionMode::Plan
+        }
+        fn pid(&self) -> Option<u32> {
+            None
+        }
+    }
+
+    async fn switch(sessions: &SdkSessions, app_state: &AppState, id: i64, wire: &str) {
+        let mode = parse_permission_mode(wire);
+        let (_, applied) = apply_mode(sessions, app_state, id, wire, mode)
+            .await
+            .unwrap_or_else(|error| panic!("{}: {}", error.code, error.message));
+        assert!(matches!(applied, ModeApplied::Live));
+    }
+
+    #[tokio::test]
+    async fn a_mode_the_runtime_takes_only_in_part_respawns_it_at_the_next_prompt() {
+        use crate::domain::ws_session::handler::tests::support::make_active_handle;
+        use crate::domain::ws_session::runtime::prompt::prompt_runtime_config::{
+            apply_respawn_if_needed, dispatch_changes,
+        };
+        let app_state = make_test_app_state().await;
+        for (id, partial) in [(55, true), (56, false)] {
+            let sessions = new_sdk_sessions();
+            let mut handle = if partial {
+                let mut handle = make_active_handle(7, None);
+                let QueryState::Active { query, .. } = &mut handle.state else {
+                    unreachable!("make_active_handle is active");
+                };
+                *query = std::sync::Arc::new(tokio::sync::RwLock::new(Box::new(PlanNeedsRespawn)));
+                handle
+            } else {
+                probe_handle(&sessions, 7).0
+            };
+            handle.desired_permission_mode = Some(RuntimePermissionMode::Default);
+            handle.spawned_permission_mode = Some(RuntimePermissionMode::Default);
+            sessions.lock().await.insert(id, handle);
+
+            switch(&sessions, &app_state, id, "plan").await;
+            assert_eq!(
+                dispatch_changes(&sessions.lock().await[&id]).needs_respawn,
+                partial
+            );
+            // Back in the spawn mode, the runtime is whole again.
+            switch(&sessions, &app_state, id, "default").await;
+            assert!(!dispatch_changes(&sessions.lock().await[&id]).needs_respawn);
+
+            switch(&sessions, &app_state, id, "plan").await;
+            let mut sessions = sessions.lock().await;
+            let handle = sessions.get_mut(&id).unwrap();
+            // A prompt sent while a turn runs steers it.
+            app_state.session_status_tx.broadcast_running(id, 7);
+            let (changes, retired) = apply_respawn_if_needed(handle, &app_state, id).await;
+            assert!(retired.is_none());
+            assert_eq!(
+                changes.respawn_deferred,
+                partial.then_some(RespawnDeferral::LiveTurn)
+            );
+            app_state.session_status_tx.broadcast(
+                id,
+                7,
+                crate::domain::session_status::AgentStatus::Idle,
+                None,
+            );
+            let (_, retired) = apply_respawn_if_needed(handle, &app_state, id).await;
+            assert_eq!(retired.is_some(), partial);
+            if !partial {
+                continue;
+            }
+            let QueryState::Pending(options) = &handle.state else {
+                panic!("the runtime respawns");
+            };
+            assert_eq!(options.permission_mode, Some(RuntimePermissionMode::Plan));
+            assert!(options.resume_session_id.is_some(), "it resumes its thread");
+            assert_eq!(
+                handle.spawned_permission_mode,
+                Some(RuntimePermissionMode::Plan)
+            );
+        }
     }
 }
