@@ -134,6 +134,7 @@ test("the real watcher covers the host, session transport, turns, agent contract
     "session-transport-api",
     "turn-api",
     "turn-engine",
+    "project-mcp",
   ]) {
     for (const entry of ["src", "Cargo.toml"]) {
       const path = join("..", dependency, entry);

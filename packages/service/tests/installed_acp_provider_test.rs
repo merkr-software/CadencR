@@ -469,11 +469,33 @@ fn prompt_payload(session_id: &str, text: &str) -> PromptSendPayload {
     }
 }
 
+fn assert_spawn_catalog() {
+    use cadencr_service::domain::mcp::servers::PROJECT_COMMANDS;
+
+    let [commands] = &PROJECT_COMMANDS[..] else {
+        panic!("expected one project MCP implementation");
+    };
+    let (_, schema) = (commands.schema)("project_spawn_session");
+    let properties = &schema["properties"];
+    let registry = provider_registry();
+    assert_eq!(
+        properties["provider"]["enum"],
+        json!(registry.provider_ids())
+    );
+    let description = properties["model"]["description"].as_str().unwrap();
+    for provider in registry.iter() {
+        if let Some(text) = provider.metadata().model_guidance() {
+            assert!(description.contains(&format!("{}: {text}", provider.id())));
+        }
+    }
+}
+
 /// The headline case: drop a descriptor next to the settings, and the agent is
 /// selectable, can create a session, streams a prompt, and cancels.
 #[tokio::test]
 async fn a_local_acp_executable_is_selectable_and_drives_a_full_turn() {
     let early = provider_registry();
+    assert_spawn_catalog();
     assert_eq!(
         early.provider_ids(),
         ["claude_code", "codex_cli", "opencode"]
@@ -559,6 +581,7 @@ async fn a_local_acp_executable_is_selectable_and_drives_a_full_turn() {
     // --- catalog -----------------------------------------------------------
     let registry = provider_registry();
     assert!(std::ptr::eq(early, registry));
+    assert_spawn_catalog();
     assert!(std::ptr::addr_eq(
         claude.as_adapter(),
         registry.adapter("claude_code").unwrap().as_adapter()

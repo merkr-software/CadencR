@@ -8,6 +8,7 @@ const ROOT = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const SCAN_ROOTS = [
   "packages/service/src",
   "packages/agent-api/src",
+  "packages/project-mcp/src",
   "packages/session-transport-api/src",
   "packages/session-transport/src",
   "packages/turn-api/src",
