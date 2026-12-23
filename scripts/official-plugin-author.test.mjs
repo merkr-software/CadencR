@@ -207,7 +207,7 @@ test("preparation mode flags are mutually exclusive", () => {
   }
 });
 
-for (const kind of ["theme", "provider", "tab"]) {
+for (const kind of ["theme", "provider", "tab", "page"]) {
   test(`${kind}: real trusted orchestrators reconstruct all metadata/assets and bind exact source content`, (t) => {
     const f = fixture(t);
     f.approve();

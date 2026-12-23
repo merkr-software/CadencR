@@ -1,6 +1,7 @@
 packages:
   - "packages/*"
   - "plugins/providers/*"
+  - "plugins/pages"
 
 nodeLinker: hoisted
 engineStrict: true

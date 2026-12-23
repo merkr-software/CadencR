@@ -12,6 +12,7 @@ first-party and third-party packages.
 | Cursor provider                                                                         | [`providers/cursor`](providers/cursor/README.md)                             | `0.1.0`           |
 | Google Antigravity provider                                                             | [`providers/antigravity`](providers/antigravity/README.md)                   | `0.1.0`           |
 | Official themes (Graphite, Ember, Fjord, CadencR Mono/Cobalt/Amber/Violet Dark & Light) | [`themes`](themes/README.md)                                                 | `0.1.0` each      |
+| Page: GitHub Issues                                                                     | [`pages`](pages/README.md)                                                   | `0.1.0`           |
 | TypeScript / JavaScript LSP                                                             | [`lsp/typescript-language-server`](lsp/typescript-language-server/README.md) | `0.1.0`           |
 
 Pi is maintained outside this repository as
@@ -30,6 +31,9 @@ Run from the repository root after `pnpm install --frozen-lockfile`:
 
 ```sh
 pnpm run test:plugins
+pnpm run check:plugin:pages
+pnpm run test:plugin:pages
+pnpm run build:plugin:pages
 pnpm run check:plugin:cursor
 pnpm run test:plugin:cursor
 pnpm run build:plugin:cursor
@@ -43,7 +47,9 @@ pnpm run package:plugin:antigravity --directory /absolute/new/antigravity-payloa
 The Cursor and Antigravity connectors are Cargo workspace members with separate
 plugin task names. Workspace Rust checks cover both. Generic Turbo application
 tasks do not execute these plugins. No application workspace dependency may
-reference them. Generated `bin/` and `dist/` output is ignored.
+reference them. Generated `bin/` and `dist/` output is ignored, except the pages'
+`dist/`: it is tracked because the release preparer packs reviewed blobs and never
+builds, and `check:plugin:pages` fails when it differs from its source.
 
 CI has a separate unprivileged `plugins` job included in the required checks. It
 checks supplemental theme contrasts, then downloads the checksum-pinned released
@@ -61,6 +67,7 @@ plugins/provider-antigravity/v0.1.0
 plugins/theme-graphite/v0.1.0
 plugins/theme-ember/v0.1.0
 plugins/theme-fjord/v0.1.0
+plugins/page-github-issues/v0.1.0
 ```
 
 Plugin versions are independent of the app version. Each immutable artifact binds
@@ -83,6 +90,7 @@ this stays off until a CLI that accepts submission media is pinned.
 | Cursor             | [`readiness.json`](providers/cursor/readiness.json): source/license digests, external runtime and native qualification state                | [`package-template.json`](providers/cursor/package-template.json): provider `cursor`, publisher `cadencr`, minimum app `0.16.0`; archive `PENDING`. No release-policy entry yet. |
 | Google Antigravity | [`readiness.json`](providers/antigravity/readiness.json) records source and license digests, the external runtime, and qualification state. | [`package-template.json`](providers/antigravity/package-template.json) declares provider `antigravity`, publisher `cadencr`, minimum app `0.16.4`, and pending archives.         |
 | Themes             | [`readiness.json`](themes/readiness.json): exact source/license/archive digests and visual evidence boundary                                | [`package-templates`](themes/package-templates/): eleven identities, document version, publisher `cadencr`, minimum app `0.15.0`                                                 |
+| Pages              | `release-policy.json`: digests of the compiled files, once an entry exists | [`package-templates`](pages/package-templates/): `github-issues`, publisher `cadencr`, minimum app `0.18.0` |
 
 The canonical CLI owns schema/archive validation. Trusted release jobs consume
 reviewed Git data and never execute candidate build scripts.

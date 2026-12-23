@@ -14,7 +14,7 @@ import tempfile
 
 from official_plugin_git import MAX_FILE, git, read_blobs, tracked_tree
 from official_plugin_media import prepare_media
-from official_plugin_pack import REPOSITORY, digest, fail, json_bytes, pack, parse_json, relative
+from official_plugin_pack import REPOSITORY, WEB_KINDS, body_key, digest, fail, json_bytes, pack, parse_json, relative
 from official_plugin_tags import release_tag
 
 # LSP archives may reach the core 64 MiB ceiling; one bounded 16 MiB lock accompanies them.
@@ -46,7 +46,7 @@ def read_policy(repo, commit, tag, mode):
     if entry.get("version") != version:
         fail("source plugin version mismatch")
     kind = entry.get("kind")
-    if kind not in ("theme", "provider", "tab", "lsp") or plugin != kind + "-" + entry.get("id", ""):
+    if kind not in ("theme", "provider", "tab", "page", "lsp") or plugin != kind + "-" + entry.get("id", ""):
         fail("invalid official plugin identity")
     relative(entry.get("source_path"))
     if not entry["source_path"].startswith("plugins/"):
@@ -136,7 +136,7 @@ def metadata(repo, commit, entry, version):
     if package.get("kind") != kind or not isinstance(package.get("package"), dict):
         fail("expected discriminated schema-2 package template")
     body = package["package"]
-    identity = body.get("agent" if kind == "provider" else kind, {})
+    identity = body.get(body_key(kind), {})
     if identity.get("id") != entry["id"] or identity.get("version") != version:
         fail("package template identity mismatch")
     if identity.get("repository") != "https://github.com/" + REPOSITORY:
@@ -254,7 +254,7 @@ def prepare(mode, repo, commit, tag, output):
             for index, (target, specification) in enumerate(sorted(payloads.items())):
                 parent = work / ("payload-" + str(index))
                 parent.mkdir()
-                stage = parent / (entry["id"] if entry["kind"] == "tab" else "stage")
+                stage = parent / (entry["id"] if entry["kind"] in WEB_KINDS else "stage")
                 stage_payload(repo, commit, entry, target, specification, stage)
                 stages[target] = stage
             # Media is checked before the CLI runs; absent, every output is unchanged.

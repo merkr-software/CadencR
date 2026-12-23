@@ -1,0 +1,9 @@
+@import "tailwindcss";
+@import "@cadencr/tab-kit/preset.css";
+@source ".";
+
+html,
+body,
+#root {
+  height: 100%;
+}

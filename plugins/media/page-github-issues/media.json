@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "target": {
+    "kind": "page",
+    "id": "github-issues"
+  },
+  "icon": {
+    "path": "icon.png"
+  },
+  "gallery": [
+    {
+      "path": "gallery-1.webp",
+      "caption": "The GitHub issues of a project, with one open beside the list."
+    },
+    {
+      "path": "gallery-2.webp",
+      "caption": "A conversation prepared from a GitHub issue, waiting for you to send it."
+    }
+  ]
+}

@@ -8,18 +8,21 @@ import { testTempDir } from "./test-temp-dir.mjs";
 const commit = "a".repeat(40);
 const hash = (data) => createHash("sha256").update(data).digest("hex");
 
+/** A page is packed like a tab. */
+const isWeb = (kind) => kind === "tab" || kind === "page";
+
 function packageMetadata(kind, id, version, targets) {
   return {
     kind,
     package: {
-      [kind === "provider" ? "agent" : kind]: {
+      [{ provider: "agent", page: "tab" }[kind] ?? kind]: {
         id,
         name: id,
         version,
         description: "Inert fixture",
         repository: "https://github.com/merkr-software/CadencR",
         license: "MIT",
-        ...(kind === "theme" ? { document_version: 1 } : kind === "tab" ? { api_version: 1 } : {}),
+        ...(kind === "theme" ? { document_version: 1 } : isWeb(kind) ? { api_version: 1 } : {}),
         distribution:
           kind === "provider"
             ? {
@@ -92,7 +95,7 @@ if pathlib.Path('${root}/bad-cli').exists():
  sys.stderr.write('error[INERT_FIXTURE_FAILURE]: PRIVATE_DIAG_MARKER '+('sensitive-marker'*6000)); sys.exit(1)
 with open('${root}/calls','a') as log: log.write(json.dumps(args[1:])+'\\n')
 if args[1]=='plugin':
- if args[args.index('--kind')+1]=='tab': assert '--no-run' in args
+ if args[args.index('--kind')+1] in ('tab','page'): assert '--no-run' in args
  sys.exit(0)
 if args[2]=='plan-publication':
  pathlib.Path(args[args.index('--output')+1]).write_text('{}'); sys.exit(0)
@@ -159,16 +162,17 @@ export function fixture(t, kind = "theme", realCli) {
     const contents =
       kind === "theme"
         ? { "theme.json": readFileSync(resolve("plugins/themes/graphite/theme.json"), "utf8") }
-        : kind === "tab"
+        : isWeb(kind)
           ? {
               "tab.json": JSON.stringify({
-                schema_version: 1,
+                schema_version: kind === "page" ? 2 : 1,
                 kind: "tab",
                 id,
                 name: id,
                 version,
                 api_version: 1,
                 entry: "dist/index.html",
+                ...(kind === "page" ? { contributes: { page: { label: id } } } : {}),
               }),
               "dist/index.html": "<!doctype html><title>Inert fixture</title>",
               "dist/app.js": "throw new Error('candidate payload must never execute')",
