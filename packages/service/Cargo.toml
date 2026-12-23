@@ -13,6 +13,7 @@ cadencr-claude-code = { path = "../claude-code" }
 cadencr-codex = { path = "../codex" }
 cadencr-host = { path = "../host" }
 cadencr-opencode = { path = "../opencode" }
+cadencr-project-mcp = { path = "../project-mcp" }
 cadencr-session-transport = { path = "../session-transport" }
 cadencr-session-transport-api = { path = "../session-transport-api" }
 cadencr-turn-api = { path = "../turn-api" }

@@ -1,15 +1,14 @@
 pub mod browser;
 pub mod project;
-mod project_archive_schema;
-mod project_merge_schema;
-mod project_node_schema;
+mod project_commands;
 mod project_schedule_schema;
 mod project_schema;
-mod project_ui_schema;
 mod project_visual_schema;
-mod send_message_schema;
 mod settings_schema;
 pub mod workspace;
+
+pub(super) use project_commands::project_commands;
+pub use project_commands::{ProjectCommands, PROJECT_COMMANDS};
 
 use std::borrow::Cow;
 use std::sync::Arc;

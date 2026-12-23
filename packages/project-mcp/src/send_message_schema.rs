@@ -1,6 +1,6 @@
 use serde_json::{json, Value};
 
-pub(super) fn schema(target_session_description: &str) -> Value {
+pub fn schema(target_session_description: &str) -> Value {
     json!({
         "type": "object",
         "properties": {

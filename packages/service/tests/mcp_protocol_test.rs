@@ -162,13 +162,10 @@ fn assert_tool_catalog(agent: AgentType, result: &Value) {
             "workspace_update_settings",
         ],
     };
-    let mut actual: Vec<&str> = tools
+    let actual: Vec<&str> = tools
         .iter()
         .map(|tool| tool["name"].as_str().expect("tool name"))
         .collect();
-    let mut expected = expected.to_vec();
-    actual.sort_unstable();
-    expected.sort_unstable();
     assert_eq!(actual, expected, "{} catalog", agent.short_name());
 }
 
@@ -415,4 +412,83 @@ async fn browser_list_tabs_schema_has_no_tab_id_and_omitted_arguments_forward_em
     assert_eq!(forwarded["feature_id"], 1);
 
     bridge_server.abort();
+}
+
+#[tokio::test]
+async fn project_spawn_uses_the_caller_grant_and_validates_before_creating_a_session() {
+    let pool = support::mcp_control::seeded_control_pool().await;
+    let _project = support::mcp_control::temp_project_path(&pool).await;
+    sqlx::query("UPDATE agent_sessions SET runtime_provider = 'claude_code', permission_mode = 'plan' WHERE id = 777")
+        .execute(&pool).await.unwrap();
+    let ctx = served_mcp_context(pool.clone(), McpControlServer::Project, 42, 777).await;
+    let mut client = WireClient::with_context(AgentType::Project, ctx);
+    client
+        .request(json!(0), "server/discover", json!({"_meta": modern_meta()}))
+        .await;
+    let spawn = |arguments: Value| {
+        json!({
+            "name": "project_spawn_session", "arguments": arguments, "_meta": modern_meta()
+        })
+    };
+    let denied = client
+        .request(
+            json!(1),
+            "tools/call",
+            spawn(json!({
+                "title": "Rejected", "branch": {"mode": "reuse_worktree", "reuse_branch": "  "}
+            })),
+        )
+        .await;
+    assert_eq!(denied["isError"], true, "{denied}");
+    let error = denied["content"][0]["text"]
+        .as_str()
+        .unwrap()
+        .strip_prefix("Control endpoint returned 400 Bad Request: ")
+        .unwrap();
+    let error: Value = serde_json::from_str(error).unwrap();
+    assert_eq!(error["code"], "BAD_REQUEST");
+    assert_eq!(
+        error["error"],
+        "Bad request: branch.reuse_branch is required for reuse_worktree"
+    );
+    let counts: (i64, i64) = sqlx::query_as(
+        "SELECT (SELECT COUNT(*) FROM features), (SELECT COUNT(*) FROM agent_sessions)",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(counts, (1, 1));
+
+    let result = client
+        .request(
+            json!(2),
+            "tools/call",
+            spawn(json!({
+                "title": "Child", "source_feature_id": 9, "source_session_id": 10,
+                "provider": "claude_code", "permission_mode": "inherit",
+                "follow": {"completion": false}, "await_result": true
+            })),
+        )
+        .await;
+    assert_eq!(result["isError"], false, "{result}");
+    let child: Value =
+        serde_json::from_str(result["content"][0]["text"].as_str().unwrap()).unwrap();
+    assert_eq!(
+        child["follow"],
+        json!({
+            "gates": true, "completion": false, "delivery": "steer_current_turn", "pollingRequired": false
+        })
+    );
+    let children: Vec<(i64, String)> = sqlx::query_as(
+        "SELECT s.id, s.permission_mode FROM agent_sessions s
+         JOIN agent_session_links l ON l.target_session_id = s.id
+         WHERE l.source_session_id = 777 AND l.link_type = 'spawned'",
+    )
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+    assert_eq!(
+        children,
+        [(child["sessionId"].as_i64().unwrap(), "plan".to_string())]
+    );
 }

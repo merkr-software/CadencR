@@ -36,6 +36,7 @@ test("the repository's own members are explicit paths", () => {
   assert.ok(members.includes("packages/codex"));
   assert.ok(members.includes("packages/opencode"));
   assert.ok(members.includes("packages/host"));
+  assert.ok(members.includes("packages/project-mcp"));
   assert.ok(members.includes("packages/service"));
   for (const dir of socketCrates) assert.ok(members.includes(`packages/${dir}`), dir);
   assert.ok(members.includes("packages/registry-publisher"));
@@ -49,7 +50,7 @@ const runtimes = [
   ["opencode", "opencode-sdk-rs"],
 ];
 
-test("the service links independent host, session transport, turn engine and adapter production graphs", () => {
+test("the service links independent host, project MCP, session transport, turn engine and adapter graphs", () => {
   assert.deepEqual(
     adapters.map(({ name }) => name).sort(),
     runtimes.map(([directory]) => "cadencr-" + directory).sort(),
@@ -61,6 +62,7 @@ test("the service links independent host, session transport, turn engine and ada
   const service = graph("service");
   assert.ok(service.includes(dir("host")));
   assert.ok(service.includes(dir("turn-engine")));
+  assert.ok(service.includes(dir("project-mcp")));
   assert.ok(service.includes(dir("acp-runtime")));
   assert.ok(service.includes(dir("session-transport")));
   const host = graph("host");
@@ -69,6 +71,7 @@ test("the service links independent host, session transport, turn engine and ada
   assert.ok(host.includes(dir("session-transport-api")));
   for (const name of [
     "service",
+    "project-mcp",
     "turn-engine",
     "acp-runtime",
     "session-transport",
@@ -220,15 +223,30 @@ test("agent contracts and standalone adapters stay independent of the host", () 
   }
 });
 
+const root = join(import.meta.dirname, "..");
+const productionDependencies = workspaceMembers(root).map((member) => {
+  const manifest = parseToml(readFileSync(join(root, member, "Cargo.toml"), "utf8"));
+  const names = [...crateDependencies(manifest)].map(([key, spec]) => spec.package ?? key);
+  return { member, names };
+});
+
+function productionConsumers(crate) {
+  return productionDependencies
+    .filter(({ names }) => names.includes(crate))
+    .map(({ member }) => member);
+}
+
+test("only the service links the pure project MCP commands in production", () => {
+  const name = "cadencr-project-mcp";
+  assert.deepEqual(productionConsumers(name), ["packages/service"]);
+  const graph = isolatedGraph(name);
+  for (const dep of graph) {
+    if (dep !== name) assert.doesNotMatch(dep, /^(cadencr-|rmcp$|tokio$|reqwest$|.*-sdk-rs$)/);
+  }
+});
+
 test("the façade links the ACP engine independently of host and adapters", () => {
-  const root = join(import.meta.dirname, "..");
-  const consumers = workspaceMembers(root).filter((member) => {
-    const manifest = parseToml(readFileSync(join(root, member, "Cargo.toml"), "utf8"));
-    return [...crateDependencies(manifest)].some(
-      ([name, spec]) => (spec.package ?? name) === "cadencr-acp-runtime",
-    );
-  });
-  assert.deepEqual(consumers, ["packages/service"]);
+  assert.deepEqual(productionConsumers("cadencr-acp-runtime"), ["packages/service"]);
   const runtime = isolatedGraph("cadencr-acp-runtime", { allowAcp: true });
   assert.ok(runtime.has("cadencr-acp"));
   for (const { name } of [...adapters, ...sdk]) {
@@ -239,7 +257,7 @@ test("the façade links the ACP engine independently of host and adapters", () =
   }
 });
 
-test("ACP crates, adapters, transport SDKs and session transport follow the service release version", () => {
+test("ACP crates, adapters, transport SDKs, session transport and project MCP follow the service release version", () => {
   // The provider plugin SDK has its own release train.
   const transports = sdk.filter(({ name }) => name !== "cadencr-provider-sdk");
   const release = readFileSync(new URL("./release.sh", import.meta.url), "utf8")
@@ -251,5 +269,7 @@ test("ACP crates, adapters, transport SDKs and session transport follow the serv
     assert.equal(cargo.package.version, packages.get("cadencr-service").version, manifest);
     assert.ok(release.includes(manifest), manifest);
   }
-  for (const dir of socketCrates) assert.ok(release.includes(`packages/${dir}/Cargo.toml`), dir);
+  for (const dir of [...socketCrates, "project-mcp"]) {
+    assert.ok(release.includes(`packages/${dir}/Cargo.toml`), dir);
+  }
 });

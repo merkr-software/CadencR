@@ -100,6 +100,11 @@ The [CLI](../packages/cli/Cargo.toml) shares Rust libraries with the service.
   are independent production dependencies of the service. Host unit tests link the
   same assembly through development dependencies. Library clients use `cadencr_service` so
   the table is available even before settings initialization.
+- **Project MCP commands.** The service links [project-mcp](../packages/project-mcp/src/lib.rs)
+  independently of the host. It builds session and UI tool schemas, decodes spawn arguments
+  and normalizes branch modes. The spawn schema reads live provider metadata. The [host](../packages/service/src/domain/mcp/)
+  owns the ordered tool list used for trust, schemas tied to domain settings and limits,
+  MCP transport, source identity, target selection, permissions and all effects.
 - **Agent contracts.** [cadencr-agent-api](../packages/agent-api/src/lib.rs) defines runtime
   events, capabilities and sessions, shares catalog caching and CLI error handling,
   decodes question answers and copies missing worktree

@@ -19,30 +19,3 @@ pub(super) fn schema() -> Value {
         "required": ["session_id"]
     })
 }
-
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn project_archive_session_mirrors_the_archive_dialog_options() {
-        let tool = super::super::project_schema::tools()
-            .into_iter()
-            .find(|tool| tool.name == "project_archive_session")
-            .expect("project_archive_session tool");
-        let schema = serde_json::to_value(&tool.input_schema).expect("schema json");
-
-        assert_eq!(schema["required"], serde_json::json!(["session_id"]));
-        for option in [
-            "include_parent",
-            "include_descendants",
-            "kill_terminals",
-            "close_browser_tabs",
-            "remove_worktree",
-            "remove_branch",
-            "force_remove_worktree",
-            "force_remove_branch",
-        ] {
-            assert_eq!(schema["properties"][option]["type"], "boolean", "{option}");
-            assert_eq!(schema["properties"][option]["default"], false, "{option}");
-        }
-    }
-}

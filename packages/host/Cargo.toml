@@ -127,6 +127,7 @@ workspace = true
 
 [dev-dependencies]
 # Unit tests link the same assembly as the service.
+cadencr-project-mcp = { path = "../project-mcp" }
 cadencr-acp-runtime = { path = "../acp-runtime", features = ["test-support"] }
 cadencr-process = { path = "../process", features = ["test-support"] }
 cadencr-claude-code = { path = "../claude-code", features = ["test-support"] }

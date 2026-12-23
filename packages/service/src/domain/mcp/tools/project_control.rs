@@ -2,6 +2,7 @@ use serde_json::json;
 
 use crate::domain::mcp::context::McpContext;
 pub(crate) use crate::domain::mcp::control_client::McpControlClient;
+use crate::domain::mcp::servers::project_commands;
 use crate::domain::mcp::tools::helpers::require_i64;
 
 mod agent_providers;
@@ -105,30 +106,16 @@ pub async fn spawn_session_with_client(
     ctx: &McpContext,
     client: McpControlClient,
 ) -> Result<serde_json::Value, String> {
-    let source_session_id = require_source_session(ctx, "project_spawn_session")?;
+    let mut request = source_request(ctx, "project_spawn_session")?;
+    // Keep source fields first (including for deserialization errors) and authoritative.
+    let fields = request
+        .as_object_mut()
+        .expect("source request is an object");
+    for (name, value) in (project_commands().spawn_arguments)(args) {
+        fields.entry(name).or_insert(value);
+    }
     client
-        .post_json(
-            "/internal/mcp/project/spawn-session",
-            json!({
-                "source_feature_id": ctx.feature_id,
-                "source_session_id": source_session_id,
-                "title": optional_string(args, "title"),
-                "initial_message": optional_string(args, "initial_message"),
-                "branch": args.get("branch").cloned().unwrap_or_else(|| json!({})),
-                "provider": optional_string(args, "provider"),
-                "model": optional_string(args, "model"),
-                "thinking_level": optional_string(args, "thinking_level"),
-                "permission_mode": optional_string(args, "permission_mode"),
-                "codex_permission_mode": optional_string(args, "codex_permission_mode"),
-                "source_note": optional_string(args, "source_note"),
-                "follow": args.get("follow").cloned(),
-                "link_to_current_session": optional_bool(args, "link_to_current_session"),
-                "await_result": optional_bool(args, "await_result"),
-                "target_project_id": optional_i64(args, "project_id"),
-                "target_project_path": optional_string(args, "project_path"),
-                "node": optional_string(args, "node")
-            }),
-        )
+        .post_json("/internal/mcp/project/spawn-session", request)
         .await
 }
 
@@ -140,10 +127,6 @@ fn optional_string(args: &serde_json::Value, key: &str) -> Option<String> {
 
 fn optional_bool(args: &serde_json::Value, key: &str) -> Option<bool> {
     args.get(key).and_then(serde_json::Value::as_bool)
-}
-
-fn optional_i64(args: &serde_json::Value, key: &str) -> Option<i64> {
-    args.get(key).and_then(serde_json::Value::as_i64)
 }
 
 #[cfg(test)]
