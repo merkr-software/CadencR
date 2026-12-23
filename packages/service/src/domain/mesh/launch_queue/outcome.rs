@@ -9,9 +9,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use chrono::{DateTime, Utc};
 
-use super::deliver::{prompt_not_started, LivePeer, PeerSide};
+use super::deliver::{engine, prompt_not_started, LivePeer, PeerSide};
 use super::model::{Delivery, LaunchError, LaunchState};
-use super::retry::{is_transient, retry_at};
 use super::{notify, schedule_link, store};
 use crate::app_state::AppState;
 use crate::error::AppError;
@@ -78,7 +77,9 @@ pub(crate) async fn check_through(
             answer.dispatch_error.as_deref().map(prompt_not_started)
         }
         Ok(_) if !gave_up => return ask_again(state, uuid).await,
-        Err(error) if is_transient(&error) && !gave_up => return ask_again(state, uuid).await,
+        Err(error) if (engine().is_transient)(error.code(), error.public_details()) && !gave_up => {
+            return ask_again(state, uuid).await
+        }
         Ok(_) | Err(_) => Some(unconfirmed()),
     };
     if !store::outcome_known(&state.write_pool, uuid, Ok(warning.as_ref())).await? {
@@ -96,7 +97,7 @@ pub(crate) async fn check_through(
 }
 
 async fn ask_again(state: &AppState, uuid: &str) -> Result<(), AppError> {
-    store::outcome_known(&state.write_pool, uuid, Err(&retry_at(2))).await?;
+    store::outcome_known(&state.write_pool, uuid, Err(&(engine().retry_at)(2))).await?;
     Ok(())
 }
 

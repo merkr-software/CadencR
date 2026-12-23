@@ -97,6 +97,9 @@ function registryFixture(context) {
     "use cadencr_host::app_state::AppState;\nuse cadencr_acp::AcpClient;",
   );
   write("packages/project-mcp/src/lib.rs", 'use cadencr_host::State; const ID: &str = "acme_cli";');
+  for (const dir of ["mesh-delivery", "mesh-delivery-api"]) {
+    write(`packages/${dir}/src/lib.rs`, "use cadencr_host::app_state::AppState;");
+  }
   write("packages/session-transport-api/src/lib.rs", "use cadencr_host::app_state::AppState;");
   write(
     "packages/session-transport/src/lib.rs",
@@ -139,6 +142,9 @@ test("new registry entries extend id and grouped-import enforcement automaticall
         path === "packages/project-mcp/src/lib.rs" && providerId === "acme_cli",
     ),
   );
+  for (const dir of ["mesh-delivery", "mesh-delivery-api"]) {
+    assert.deepEqual(dependencies(`packages/${dir}/src/lib.rs`), ["cadencr_host"]);
+  }
   assert.deepEqual(dependencies("packages/session-transport-api/src/lib.rs"), ["cadencr_host"]);
   assert.deepEqual(dependencies("packages/session-transport/src/lib.rs"), [
     "cadencr_acme",

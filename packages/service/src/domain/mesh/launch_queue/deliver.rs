@@ -4,18 +4,36 @@
 //! waiting with a bounded backoff; typed ones fail it.
 
 use super::model::{Delivery, LaunchError, LaunchState};
-use super::retry::{self, retry_at};
 use super::store::{self, LaunchRow, Lease};
 use super::{attachments, notify, schedule_link};
 use crate::app_state::AppState;
 use crate::domain::mcp::control::{find_or_clone_origin, ProjectOrigin};
-use crate::domain::mesh::peer_api::refused_with;
-use crate::domain::mesh::peer_api::PeerApi;
+use crate::domain::mesh::peer_api::{refused_with, PeerApi};
 use crate::domain::mesh::session_wire::{PeerSpawnRequest, PeerSpawnResponse};
 use crate::error::AppError;
+use cadencr_mesh_delivery_api::{Attempt, History, Receipt, Retry};
+use futures::future::BoxFuture;
+
+/// Linked once by the service, also for the host's test harness.
+pub struct DeliveryEngine {
+    pub deliver_claimed: for<'a> fn(&'a Claimed<'a>) -> BoxFuture<'a, Result<Delivery, AppError>>,
+    pub is_transient: fn(&str, Option<&serde_json::Value>) -> bool,
+    pub retry_at: fn(i64) -> String,
+}
+
+#[linkme::distributed_slice]
+pub static DELIVERY_ENGINES: [DeliveryEngine];
+
+pub(super) fn engine() -> &'static DeliveryEngine {
+    let [engine] = &DELIVERY_ENGINES[..] else {
+        panic!("link exactly one mesh delivery engine through cadencr_service");
+    };
+    engine
+}
 
 /// The other machine, as a delivery talks to it.
-pub(crate) trait PeerSide {
+#[async_trait::async_trait]
+pub(crate) trait PeerSide: Sync {
     /// What it already made of the launch ([`PeerSpawnRequest::lookup`]).
     async fn lookup(&self, row: &LaunchRow) -> Result<PeerSpawnResponse, AppError>;
     /// The project's id there, found by origin or cloned.
@@ -30,6 +48,7 @@ pub(crate) trait PeerSide {
 /// The paired machine itself, called with this machine's node token.
 pub(crate) struct LivePeer<'a>(pub(crate) &'a AppState);
 
+#[async_trait::async_trait]
 impl PeerSide for LivePeer<'_> {
     async fn lookup(&self, row: &LaunchRow) -> Result<PeerSpawnResponse, AppError> {
         let peer = PeerApi::connect(self.0, &row.target_node_id).await?;
@@ -72,12 +91,13 @@ pub(crate) async fn deliver_through(
         return Ok(Delivery::NotClaimed);
     };
     notify(state, uuid, LaunchState::Delivering);
-    match deliver_claimed(state, uuid, &lease, peer).await {
+    match run(state, uuid, &lease, peer).await {
         Ok(delivery) => Ok(delivery),
         Err(error) => {
             // Hand it back now rather than when its lease runs out.
             let released =
-                store::release_lease(&state.write_pool, uuid, &lease, &retry_at(1)).await;
+                store::release_lease(&state.write_pool, uuid, &lease, &(engine().retry_at)(1))
+                    .await;
             match released {
                 Ok(true) => notify(state, uuid, LaunchState::Waiting),
                 Ok(false) => {}
@@ -92,7 +112,7 @@ pub(crate) async fn deliver_through(
     }
 }
 
-async fn deliver_claimed(
+async fn run(
     state: &AppState,
     uuid: &str,
     lease: &Lease,
@@ -101,12 +121,14 @@ async fn deliver_claimed(
     let row = store::get(&state.read_pool, uuid)
         .await?
         .ok_or_else(|| AppError::internal(format!("queued launch {uuid} vanished")))?;
-    let delivery = match attempt(state, &row, lease, peer).await {
-        Ok(Sent::Unsent) => unsent(state, uuid).await?,
-        Ok(Sent::Answered(answer)) => record_delivered(state, &row, lease, answer).await?,
-        Err(error) => record_failure(state, &row, lease, &error).await?,
+    let claim = Claimed {
+        state,
+        row,
+        lease,
+        peer,
     };
-    let settled = match &delivery {
+    let delivery = (engine().deliver_claimed)(&claim).await?;
+    let status = match &delivery {
         Delivery::Delivered { .. } => LaunchState::Delivered,
         Delivery::Retrying(_) => LaunchState::Waiting,
         Delivery::Failed(_) => LaunchState::Failed,
@@ -114,43 +136,116 @@ async fn deliver_claimed(
         // Its lease ran out: the next delivery owns it.
         Delivery::NotClaimed => return Ok(delivery),
     };
-    notify(state, uuid, settled);
-    schedule_link::launch_settled(state, &row, &delivery).await?;
+    notify(state, uuid, status);
+    schedule_link::launch_settled(state, &claim.row, &delivery).await?;
     Ok(delivery)
 }
 
-/// What an attempt got to.
-enum Sent {
-    /// Nothing left: cancelled meanwhile, or the lease ran out.
-    Unsent,
-    Answered(PeerSpawnResponse),
+/// Every operation uses the same loaded row and the lease that claimed it.
+pub struct Claimed<'a> {
+    state: &'a AppState,
+    row: LaunchRow,
+    lease: &'a Lease,
+    peer: &'a dyn PeerSide,
 }
 
-/// The spawn there. First what the machine already made of the launch: an
-/// earlier attempt whose answer was lost may have created it, and a
-/// machine that predates queued launches refuses the question before
-/// anything is cloned for it.
-async fn attempt(
-    state: &AppState,
-    row: &LaunchRow,
-    lease: &Lease,
-    peer: &impl PeerSide,
-) -> Result<Sent, AppError> {
-    match peer.lookup(row).await {
-        Ok(answer) => {
-            return Ok(
-                match store::mark_sent(&state.write_pool, &row.uuid, lease).await? {
-                    true => Sent::Answered(answer),
-                    false => Sent::Unsent,
-                },
-            )
+impl Attempt for Claimed<'_> {
+    type Request = PeerSpawnRequest;
+    type Error = AppError;
+
+    fn history(&self) -> History<'_> {
+        History {
+            attempts: self.row.attempts,
+            last_error_code: self.row.last_error_code.as_deref(),
+            last_error_details: self.row.last_error_details.as_deref(),
         }
-        Err(error) if refused_with(&error, "MESH_SPAWN_KEY_UNKNOWN") => {}
-        Err(error) if predates_launches(&error) => return Err(upgrade_required(row)),
-        Err(error) => return Err(error),
     }
+
+    fn upgrade_required(&self) -> LaunchError {
+        let row = &self.row;
+        let machine = row.target_name.as_deref().unwrap_or(&row.target_node_id);
+        LaunchError {
+            code: "MESH_PEER_UPGRADE_REQUIRED".into(),
+            message: format!(
+                "{machine} runs a CadencR too old to take queued launches. Update it, then retry \
+                 the launch."
+            ),
+            details: Some(serde_json::json!({ "node_id": row.target_node_id })),
+        }
+    }
+
+    async fn lookup(&self) -> Result<Option<Receipt>, LaunchError> {
+        match self.peer.lookup(&self.row).await {
+            Ok(answer) => Ok(Some(receipt(answer))),
+            Err(error) if refused_with(&error, "MESH_SPAWN_KEY_UNKNOWN") => Ok(None),
+            Err(error) => Err(launch_error(error)),
+        }
+    }
+
+    async fn prepare(&self) -> Result<PeerSpawnRequest, LaunchError> {
+        prepare(self.peer, &self.row).await.map_err(launch_error)
+    }
+
+    async fn mark_sent(&self) -> Result<bool, LaunchError> {
+        store::mark_sent(&self.state.write_pool, &self.row.uuid, self.lease)
+            .await
+            .map_err(launch_error)
+    }
+
+    async fn spawn(&self, request: PeerSpawnRequest) -> Result<Receipt, LaunchError> {
+        self.peer
+            .spawn(&self.row, &request)
+            .await
+            .map(receipt)
+            .map_err(launch_error)
+    }
+
+    async fn cancelled(&self) -> Result<bool, AppError> {
+        Ok(store::get(&self.state.read_pool, &self.row.uuid)
+            .await?
+            .is_some_and(|row| row.state == LaunchState::Cancelled))
+    }
+
+    async fn delivered(&self, receipt: &Receipt) -> Result<bool, AppError> {
+        let to = store::DeliveredTo {
+            session_uuid: &receipt.session_uuid,
+            conversation_uuid: receipt.conversation_uuid.as_deref(),
+            warning: receipt.warning.as_ref(),
+            outcome_pending: receipt.outcome_pending,
+        };
+        store::delivered(&self.state.write_pool, &self.row.uuid, self.lease, &to).await
+    }
+
+    async fn failed(&self, error: &LaunchError, retry: Option<&Retry>) -> Result<bool, AppError> {
+        let row = &self.row;
+        let message = &error.message;
+        if retry.is_none_or(|retry| retry.counted) {
+            tracing::warn!(
+                uuid = %row.uuid, target = %row.target_node_id, code = %error.code,
+                retrying = retry.is_some(), "queued launch delivery failed: {message}"
+            );
+        } else {
+            tracing::info!(
+                uuid = %row.uuid, target = %row.target_node_id,
+                "queued launch waits for its machine to finish syncing: {message}"
+            );
+        }
+        store::attempt_failed(&self.state.write_pool, &row.uuid, self.lease, error, retry).await
+    }
+}
+
+fn receipt(answer: PeerSpawnResponse) -> Receipt {
+    Receipt {
+        session_uuid: answer.session_uuid,
+        conversation_uuid: answer.feature_uuid,
+        warning: answer.dispatch_error.as_deref().map(prompt_not_started),
+        outcome_pending: answer.dispatch_pending,
+    }
+}
+
+async fn prepare(peer: &dyn PeerSide, row: &LaunchRow) -> Result<PeerSpawnRequest, AppError> {
     let project_id = peer.project(row).await?;
-    let request = PeerSpawnRequest {
+    Ok(PeerSpawnRequest {
         project_id,
         title: row.title.clone(),
         initial_message: row.prompt.clone(),
@@ -165,84 +260,6 @@ async fn attempt(
         attachments: attachments::restore(row.attachments.as_deref()).await?,
         placement: row.placement()?,
         lookup: false,
-    };
-    if !store::mark_sent(&state.write_pool, &row.uuid, lease).await? {
-        return Ok(Sent::Unsent);
-    }
-    peer.spawn(row, &request).await.map(Sent::Answered)
-}
-
-/// Nothing was sent: cancelled meanwhile, or the lease ran out.
-async fn unsent(state: &AppState, uuid: &str) -> Result<Delivery, AppError> {
-    let cancelled = store::get(&state.read_pool, uuid)
-        .await?
-        .is_some_and(|row| row.state == LaunchState::Cancelled);
-    Ok(if cancelled {
-        Delivery::Cancelled
-    } else {
-        Delivery::NotClaimed
-    })
-}
-
-async fn record_delivered(
-    state: &AppState,
-    row: &LaunchRow,
-    lease: &Lease,
-    answer: PeerSpawnResponse,
-) -> Result<Delivery, AppError> {
-    let warning = answer.dispatch_error.as_deref().map(prompt_not_started);
-    let to = store::DeliveredTo {
-        session_uuid: &answer.session_uuid,
-        conversation_uuid: answer.feature_uuid.as_deref(),
-        warning: warning.as_ref(),
-        outcome_pending: answer.dispatch_pending,
-    };
-    if !store::delivered(&state.write_pool, &row.uuid, lease, &to).await? {
-        // A sent launch is never cancelled: its lease ran out, and the
-        // next delivery gets the same answer under its key.
-        return Ok(Delivery::NotClaimed);
-    }
-    Ok(Delivery::Delivered {
-        conversation_uuid: answer.feature_uuid,
-        warning,
-    })
-}
-
-async fn record_failure(
-    state: &AppState,
-    row: &LaunchRow,
-    lease: &Lease,
-    error: &AppError,
-) -> Result<Delivery, AppError> {
-    let mut launch_error = launch_error(error);
-    let retry = retry::after_failure(row, error, &mut launch_error);
-    let counted = retry.as_ref().is_none_or(|retry| retry.counted);
-    if counted {
-        tracing::warn!(
-            uuid = %row.uuid, target = %row.target_node_id, code = %launch_error.code,
-            retrying = retry.is_some(), "queued launch delivery failed: {error}"
-        );
-    } else {
-        tracing::info!(
-            uuid = %row.uuid, target = %row.target_node_id,
-            "queued launch waits for its machine to finish syncing: {error}"
-        );
-    }
-    if !store::attempt_failed(
-        &state.write_pool,
-        &row.uuid,
-        lease,
-        &launch_error,
-        retry.as_ref(),
-    )
-    .await?
-    {
-        // Cancelled while the attempt ran, or its lease ran out.
-        return unsent(state, &row.uuid).await;
-    }
-    Ok(match retry {
-        Some(_) => Delivery::Retrying(launch_error),
-        None => Delivery::Failed(launch_error),
     })
 }
 
@@ -256,42 +273,15 @@ pub(super) fn prompt_not_started(message: &str) -> LaunchError {
     }
 }
 
-pub(super) fn launch_error(error: &AppError) -> LaunchError {
-    let details = match error {
-        AppError::WithPublicDetails { details, .. } => Some(details.clone()),
-        _ => None,
-    };
+fn launch_error(error: AppError) -> LaunchError {
     LaunchError {
         code: error.code().to_string(),
         message: error.to_string(),
-        details,
+        details: match error {
+            AppError::WithPublicDetails { details, .. } => Some(details),
+            _ => None,
+        },
     }
-}
-
-/// The machine refused the launch question as a CadencR that predates
-/// queued launches does: as a spawn of no project, without a brief.
-fn predates_launches(error: &AppError) -> bool {
-    if error.code() != "MESH_PEER_REFUSED" {
-        return false;
-    }
-    let Some(details) = error.public_details() else {
-        return false;
-    };
-    let code = details["code"].as_str().unwrap_or_default();
-    matches!(details["status"].as_u64(), Some(400 | 404 | 405 | 422)) && !code.starts_with("MESH_")
-}
-
-fn upgrade_required(row: &LaunchRow) -> AppError {
-    let machine = row.target_name.as_deref().unwrap_or(&row.target_node_id);
-    AppError::coded(
-        axum::http::StatusCode::CONFLICT,
-        "MESH_PEER_UPGRADE_REQUIRED",
-        format!(
-            "{machine} runs a CadencR too old to take queued launches. Update it, then retry \
-             the launch."
-        ),
-    )
-    .with_public_details(serde_json::json!({ "node_id": row.target_node_id }))
 }
 
 #[cfg(test)]
@@ -304,7 +294,7 @@ mod tests {
     #[test]
     fn a_typed_error_keeps_its_code_and_details() {
         let error = launch_error(
-            &AppError::coded(
+            AppError::coded(
                 StatusCode::BAD_GATEWAY,
                 "MESH_PEER_CLONE_FAILED",
                 "no access",
@@ -320,6 +310,41 @@ mod tests {
     };
     use super::super::{outcome, routes, store};
     use crate::domain::mesh::wire::RevocationKind;
+
+    #[test]
+    fn reach_and_server_trouble_retry_while_refusals_fail() {
+        let is_transient =
+            |error: &AppError| (engine().is_transient)(error.code(), error.public_details());
+        for transient in [
+            AppError::coded(StatusCode::BAD_GATEWAY, "MESH_PEER_UNREACHABLE", "x"),
+            AppError::coded(
+                StatusCode::GATEWAY_TIMEOUT,
+                "MESH_PEER_OUTCOME_UNKNOWN",
+                "x",
+            ),
+            AppError::coded(StatusCode::GATEWAY_TIMEOUT, "MESH_PEER_CLONE_TIMEOUT", "x"),
+            AppError::coded(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "MESH_PEER_CLONE_INTERRUPTED",
+                "x",
+            ),
+            refused(503, "MESH_GATE_CLOSED"),
+            refused(409, "MESH_SPAWN_IN_PROGRESS"),
+            refused(500, "INTERNAL"),
+        ] {
+            assert!(is_transient(&transient), "{transient}");
+        }
+        for typed in [
+            AppError::coded(StatusCode::BAD_GATEWAY, "MESH_PEER_CLONE_FAILED", "x")
+                .with_public_details(json!({ "clone_error": { "code": "auth_failed" } })),
+            refused(400, "PROVIDER_NOT_AUTHENTICATED"),
+            refused(404, "NOT_FOUND"),
+            AppError::coded(StatusCode::NOT_FOUND, "MESH_UNKNOWN_MACHINE", "x"),
+            AppError::BadRequest("bad".into()),
+        ] {
+            assert!(!is_transient(&typed), "{typed}");
+        }
+    }
 
     async fn state_of(state: &AppState, uuid: &str) -> (LaunchState, i64, bool) {
         let row = store::get(&state.read_pool, uuid).await.unwrap().unwrap();
@@ -380,6 +405,52 @@ mod tests {
             Delivery::NotClaimed
         );
         assert!(!store::retry(&state.write_pool, &item.uuid).await.unwrap());
+    }
+
+    #[tokio::test]
+    async fn a_failed_write_releases_the_lease_and_replays_the_receipt_once() {
+        let (state, project) = mesh().await;
+        let item = launch(ONLINE, project);
+        let uuid = &item.uuid;
+        queued(&state, &item).await;
+        let peer = FakePeer::new(vec![]);
+        let mut events = state.mesh.net().subscribe_queue();
+        sqlx::query(
+            "CREATE TRIGGER reject_receipt BEFORE UPDATE OF state ON mesh_launch_queue
+             WHEN NEW.state = 'delivered' AND NEW.attempts = 1
+             BEGIN SELECT RAISE(FAIL, 'reject receipt'); END",
+        )
+        .execute(&state.write_pool)
+        .await
+        .unwrap();
+
+        let error = deliver_through(&state, uuid, &peer).await.unwrap_err();
+        assert!(error.to_string().contains("reject receipt"), "{error}");
+        assert_eq!(
+            state_of(&state, uuid).await,
+            (LaunchState::Waiting, 1, true)
+        );
+        assert_eq!(events.try_recv().unwrap().state, LaunchState::Delivering);
+        assert_eq!(events.try_recv().unwrap().state, LaunchState::Waiting);
+
+        let (one, two) = tokio::join!(
+            deliver_through(&state, uuid, &peer),
+            deliver_through(&state, uuid, &peer),
+        );
+        let results = [one.unwrap(), two.unwrap()];
+        assert!(results.contains(&Delivery::NotClaimed));
+        assert!(results
+            .iter()
+            .any(|outcome| matches!(outcome, Delivery::Delivered { .. })));
+        assert_eq!(events.try_recv().unwrap().state, LaunchState::Delivering);
+        assert_eq!(events.try_recv().unwrap().state, LaunchState::Delivered);
+        assert!(events.is_empty());
+        assert_eq!(
+            state_of(&state, uuid).await,
+            (LaunchState::Delivered, 2, true)
+        );
+        assert_eq!(peer.requests.lock().unwrap().len(), 1);
+        assert_eq!(*peer.projects.lock().unwrap(), 1);
     }
 
     /// A machine back from a restart refuses while it syncs with its peers
@@ -726,6 +797,131 @@ mod tests {
         assert!(store::mark_sent(&state.write_pool, &item.uuid, &next)
             .await
             .unwrap());
+    }
+
+    #[tokio::test]
+    async fn a_late_answer_cannot_settle_a_reclaimed_launch() {
+        for answer in [Next::Answer, Next::LoseAnswer] {
+            let (state, project) = mesh().await;
+            let item = launch(ONLINE, project);
+            queued(&state, &item).await;
+            let uuid = &item.uuid;
+            let mut events = state.mesh.net().subscribe_queue();
+            let mut peer = FakePeer::new(vec![answer]);
+            peer.hold_answer = Some(Default::default());
+            let next = {
+                let (created, release) = peer.hold_answer.as_ref().unwrap();
+                let first = deliver_through(&state, uuid, &peer);
+                tokio::pin!(first);
+                tokio::select! {
+                    () = created.notified() => {}
+                    result = &mut first => panic!("delivery never reached spawn: {result:?}"),
+                }
+                assert_eq!(events.try_recv().unwrap().state, LaunchState::Delivering);
+                assert_eq!(
+                    state_of(&state, uuid).await,
+                    (LaunchState::Delivering, 1, true)
+                );
+                assert!(!store::cancel(&state.write_pool, uuid).await.unwrap());
+                expire_lease(&state, uuid).await;
+                assert_eq!(
+                    store::reclaim_expired(&state.write_pool).await.unwrap(),
+                    [uuid.as_str()]
+                );
+                let next = store::claim(&state.write_pool, uuid)
+                    .await
+                    .unwrap()
+                    .unwrap();
+
+                release.notify_one();
+                assert_eq!(first.await.unwrap(), Delivery::NotClaimed);
+                next
+            };
+            peer.hold_answer = None;
+            assert!(events.is_empty());
+            assert_eq!(
+                state_of(&state, uuid).await,
+                (LaunchState::Delivering, 2, true)
+            );
+            assert!(matches!(
+                run(&state, uuid, &next, &peer).await.unwrap(),
+                Delivery::Delivered { .. }
+            ));
+            assert_eq!(events.try_recv().unwrap().state, LaunchState::Delivered);
+            assert!(events.is_empty());
+            assert_eq!(peer.requests.lock().unwrap().len(), 1);
+            assert_eq!(*peer.projects.lock().unwrap(), 1);
+        }
+    }
+
+    #[tokio::test]
+    async fn a_failed_send_marker_is_an_attempt_failure_and_sends_nothing() {
+        let (state, project) = mesh().await;
+        let item = launch(ONLINE, project);
+        queued(&state, &item).await;
+        let peer = FakePeer::new(vec![]);
+        sqlx::query(
+            "CREATE TRIGGER reject_marker BEFORE UPDATE OF sent_at ON mesh_launch_queue
+             WHEN NEW.sent_at IS NOT NULL
+             BEGIN SELECT RAISE(FAIL, 'reject send marker'); END",
+        )
+        .execute(&state.write_pool)
+        .await
+        .unwrap();
+        let delivery = deliver_through(&state, &item.uuid, &peer).await.unwrap();
+        assert!(matches!(delivery, Delivery::Failed(_)), "{delivery:?}");
+        assert_eq!(
+            state_of(&state, &item.uuid).await,
+            (LaunchState::Failed, 1, false)
+        );
+        assert!(peer.requests.lock().unwrap().is_empty());
+    }
+
+    /// A failed schedule update cannot take back the delivery or publish it twice.
+    #[tokio::test]
+    async fn a_schedule_write_failure_follows_the_queue_notification() {
+        use crate::domain::schedules::repository::{insert, test_support::daily_new_conversation};
+
+        let (state, project) = mesh().await;
+        let schedule = insert(&state.write_pool, daily_new_conversation(project, "09:00"))
+            .await
+            .unwrap();
+        let mut item = launch(ONLINE, project);
+        item.schedule_id = Some(schedule.id);
+        queued(&state, &item).await;
+        sqlx::query("UPDATE schedules SET last_queue_uuid = ? WHERE id = ?")
+            .bind(&item.uuid)
+            .bind(schedule.id)
+            .execute(&state.write_pool)
+            .await
+            .unwrap();
+        sqlx::query(
+            "CREATE TRIGGER reject_schedule BEFORE UPDATE OF last_conversation_uuid ON schedules
+             BEGIN SELECT RAISE(FAIL, 'reject schedule'); END",
+        )
+        .execute(&state.write_pool)
+        .await
+        .unwrap();
+        let peer = FakePeer::new(vec![]);
+        let mut events = state.mesh.net().subscribe_queue();
+        let schedules = state.schedule_events_tx.subscribe();
+        let error = deliver_through(&state, &item.uuid, &peer)
+            .await
+            .unwrap_err();
+        assert!(error.to_string().contains("reject schedule"), "{error}");
+        assert_eq!(
+            state_of(&state, &item.uuid).await,
+            (LaunchState::Delivered, 1, true)
+        );
+        assert_eq!(
+            deliver_through(&state, &item.uuid, &peer).await.unwrap(),
+            Delivery::NotClaimed
+        );
+        assert_eq!(events.try_recv().unwrap().state, LaunchState::Delivering);
+        assert_eq!(events.try_recv().unwrap().state, LaunchState::Delivered);
+        assert!(events.is_empty());
+        assert!(schedules.is_empty());
+        assert_eq!(peer.requests.lock().unwrap().len(), 1);
     }
 
     /// S21: a launch delivered while its first prompt was starting learns

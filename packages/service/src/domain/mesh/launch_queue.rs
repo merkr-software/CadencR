@@ -11,7 +11,6 @@ mod client_key;
 pub mod deliver;
 pub mod model;
 mod outcome;
-mod retry;
 pub mod routes;
 mod schedule_link;
 pub mod store;
@@ -335,6 +334,8 @@ pub(crate) mod test_support {
     /// A machine that creates one conversation per idempotency key.
     pub(crate) struct FakePeer {
         pub(crate) next: Mutex<Vec<Next>>,
+        /// Signal creation and hold the result until the sender loses its lease.
+        pub(crate) hold_answer: Option<(tokio::sync::Notify, tokio::sync::Notify)>,
         /// The next lookup fails with this.
         pub(crate) lookup_error: Mutex<Option<AppError>>,
         pub(crate) project_error: Mutex<Option<AppError>>,
@@ -354,6 +355,7 @@ pub(crate) mod test_support {
         pub(crate) fn new(next: Vec<Next>) -> Self {
             Self {
                 next: Mutex::new(next),
+                hold_answer: None,
                 lookup_error: Mutex::new(None),
                 project_error: Mutex::new(None),
                 created: Mutex::default(),
@@ -435,6 +437,7 @@ pub(crate) mod test_support {
         }
     }
 
+    #[async_trait::async_trait]
     impl PeerSide for FakePeer {
         async fn lookup(&self, row: &LaunchRow) -> Result<PeerSpawnResponse, AppError> {
             self.look_up(&row.uuid)
@@ -459,7 +462,12 @@ pub(crate) mod test_support {
             _row: &LaunchRow,
             request: &PeerSpawnRequest,
         ) -> Result<PeerSpawnResponse, AppError> {
-            self.spawn_request(request)
+            let result = self.spawn_request(request);
+            if let Some((created, release)) = &self.hold_answer {
+                created.notify_one();
+                release.notified().await;
+            }
+            result
         }
     }
 }

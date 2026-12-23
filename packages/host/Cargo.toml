@@ -15,6 +15,7 @@ bon.workspace = true
 cadencr-acp = { path = "../acp" }
 cadencr-agent-api = { path = "../agent-api" }
 cadencr-app-paths = { path = "../app-paths-rs" }
+cadencr-mesh-delivery-api = { path = "../mesh-delivery-api" }
 cadencr-process = { path = "../process" }
 cadencr-plugin-core = { path = "../plugin-core" }
 cadencr-registry-core = { path = "../registry-core" }
@@ -133,6 +134,7 @@ cadencr-process = { path = "../process", features = ["test-support"] }
 cadencr-claude-code = { path = "../claude-code", features = ["test-support"] }
 claude-agent-sdk-rs = { path = "../claude-agent-sdk-rs" }
 cadencr-codex = { path = "../codex" }
+cadencr-mesh-delivery = { path = "../mesh-delivery" }
 cadencr-opencode = { path = "../opencode" }
 cadencr-session-transport = { path = "../session-transport" }
 cadencr-turn-engine = { path = "../turn-engine" }

@@ -6,6 +6,8 @@ members = [
     "packages/app-paths-rs",
     "packages/cli",
     "packages/host",
+    "packages/mesh-delivery",
+    "packages/mesh-delivery-api",
     "packages/plugin-core",
     "packages/process",
     "packages/project-mcp",

@@ -100,6 +100,13 @@ The [CLI](../packages/cli/Cargo.toml) shares Rust libraries with the service.
   are independent production dependencies of the service. Host unit tests link the
   same assembly through development dependencies. Library clients use `cadencr_service` so
   the table is available even before settings initialization.
+- **Queued mesh launches.** The service links the [delivery engine](../packages/mesh-delivery/src/lib.rs)
+  and the [host queue](../packages/service/src/domain/mesh/launch_queue/deliver.rs)
+  through an [attempt bound to one lease](../packages/mesh-delivery-api/src/lib.rs).
+  The engine checks the launch UUID before requesting a project, fences the send,
+  and decides whether to settle or retry. The host owns the lease, peer access,
+  request and attachments, conditional writes, notifications and schedule updates.
+  Pending first prompts reuse the same retry policy. See [the offline queue](MESH.md#offline-queue).
 - **Project MCP commands.** The service links [project-mcp](../packages/project-mcp/src/lib.rs)
   independently of the host. It builds session and UI tool schemas, decodes spawn arguments
   and normalizes branch modes. The spawn schema reads live provider metadata. The [host](../packages/service/src/domain/mcp/)

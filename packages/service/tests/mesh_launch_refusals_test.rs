@@ -1,10 +1,6 @@
-//! Launches to machine B that B refuses before making anything: one another
-//! machine's composer starts (`POST /api/features` with `launch_branch`),
-//! and ones machine A queued (both in this process, A calling B's remote
-//! listener with its node token), which the queue fails on the first
-//! delivery instead of retrying. Own test binary: the app paths, agent CLI
-//! overrides and `settings_store::init` are process-wide, and no real agent
-//! may start.
+//! Remote launches from the composer and queue, including permanent refusals
+//! and replay after an interruption. A calls B's remote listener with its node
+//! token. Own binary because app paths and CLI overrides are process-wide.
 
 mod common;
 
@@ -16,7 +12,7 @@ use cadencr_service::api::build_api_routes;
 use cadencr_service::app_state::AppState;
 use cadencr_service::domain::mesh::launch_queue::deliver::deliver;
 use cadencr_service::domain::mesh::launch_queue::model::{
-    Delivery, EnqueueLaunchRequest, Requester,
+    Delivery, EnqueueLaunchRequest, LaunchState, Requester,
 };
 use cadencr_service::domain::mesh::launch_queue::{enqueue, store};
 use cadencr_service::domain::mesh::{pairing, view};
@@ -60,8 +56,28 @@ async fn conversations(b: &AppState) -> i64 {
         .unwrap()
 }
 
-/// Queue a launch on A for B, then deliver it once.
-async fn queue_and_deliver(a: &AppState, b_id: &str, uuid: &str, branch: Value) -> Delivery {
+async fn register_project(state: &AppState, repo: &Path) {
+    exec(
+        state,
+        "INSERT INTO projects (id, name, path, origin_url, origin_identity)
+         VALUES (1, 'app', ?, ?, ?)",
+        &[repo.to_str().unwrap(), FORGE, IDENTITY],
+    )
+    .await;
+}
+
+async fn paired(root: &Path) -> (AppState, AppState, String) {
+    let a_repo = repositories(root);
+    let a = machine(&root.join("a"), None).await;
+    let b = machine(&root.join("b"), Some(free_port())).await;
+    let code = pairing::mint_code(&b).await.unwrap();
+    pairing::join(&a, &code.code).await.unwrap();
+    let b_id = view::nodes(&b).await.unwrap()[0].id.clone();
+    register_project(&a, &a_repo).await;
+    (a, b, b_id)
+}
+
+async fn queue(a: &AppState, b_id: &str, uuid: &str, branch: Value) {
     let request: EnqueueLaunchRequest = serde_json::from_value(json!({
         "uuid": uuid, "target_node_id": b_id, "project_id": 1,
         "prompt": "Run the tests.", "branch": branch,
@@ -70,7 +86,72 @@ async fn queue_and_deliver(a: &AppState, b_id: &str, uuid: &str, branch: Value) 
     .unwrap();
     let a_id = view::nodes(a).await.unwrap()[0].id.clone();
     enqueue(a, request, Requester::Node(a_id)).await.unwrap();
-    deliver(a, uuid).await.unwrap()
+}
+
+/// B commits its answer but A cannot record it or give the lease back.
+/// Reopen A on the same queue after moving the target project out of reach.
+#[tokio::test]
+async fn an_interrupted_delivery_recovers_one_remote_session_after_restart() {
+    process_root();
+    let root = tempfile::tempdir().unwrap();
+    let (a, b, b_id) = paired(root.path()).await;
+    git(root.path(), &["clone", "-q", "a-repo", "b-repo"]);
+    let b_repo = root.path().join("b-repo");
+    git(&b_repo, &["remote", "set-url", "origin", FORGE]);
+    register_project(&b, &b_repo).await;
+
+    let uuid = "0b9f3c4e-7777-4aaa-8bbb-00000000a001";
+    queue(&a, &b_id, uuid, json!({ "mode": "none" })).await;
+    // A temporary trigger disappears with A's connection.
+    exec(
+        &a,
+        "CREATE TEMP TRIGGER lose_answer BEFORE UPDATE OF state ON mesh_launch_queue
+              WHEN OLD.state = 'delivering'
+              BEGIN SELECT RAISE(FAIL, 'interrupted'); END",
+        &[],
+    )
+    .await;
+    let error = deliver(&a, uuid).await.unwrap_err();
+    assert!(
+        error
+            .to_string()
+            .contains("the launch waits for its lease to run out"),
+        "{error}"
+    );
+    let row = store::get(&a.read_pool, uuid).await.unwrap().unwrap();
+    assert!(row.sent_at.is_some());
+    assert_eq!(conversations(&b).await, 1);
+    let session: String = sqlx::query_scalar("SELECT uuid FROM agent_sessions")
+        .fetch_one(&b.read_pool)
+        .await
+        .unwrap();
+
+    a.write_pool.close().await;
+    a.read_pool.close().await;
+    let a = machine(&root.path().join("a"), None).await;
+    assert_eq!(
+        store::requeue_interrupted(&a.write_pool).await.unwrap(),
+        [uuid]
+    );
+    std::fs::rename(&b_repo, root.path().join("moved")).unwrap();
+    let mut events = a.mesh.net().subscribe_queue();
+    assert!(matches!(
+        deliver(&a, uuid).await.unwrap(),
+        Delivery::Delivered { .. }
+    ));
+    assert_eq!(deliver(&a, uuid).await.unwrap(), Delivery::NotClaimed);
+    assert_eq!(events.try_recv().unwrap().state, LaunchState::Delivering);
+    assert_eq!(events.try_recv().unwrap().state, LaunchState::Delivered);
+    assert!(events.is_empty());
+    let row = store::get(&a.read_pool, uuid).await.unwrap().unwrap();
+    assert_eq!(row.delivered_session_uuid, Some(session));
+    assert_eq!(row.attempts, 2);
+    assert_eq!(conversations(&b).await, 1);
+    let sessions: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM agent_sessions")
+        .fetch_one(&b.read_pool)
+        .await
+        .unwrap();
+    assert_eq!(sessions, 1);
 }
 
 /// A project B knows whose folder is gone: every launch into it is refused
@@ -79,19 +160,8 @@ async fn queue_and_deliver(a: &AppState, b_id: &str, uuid: &str, branch: Value) 
 async fn a_launch_into_a_missing_project_folder_fails_once() {
     process_root();
     let root = tempfile::tempdir().unwrap();
-    let a_repo = repositories(root.path());
-
-    let a = machine(&root.path().join("a"), None).await;
-    let b = machine(&root.path().join("b"), Some(free_port())).await;
-    let code = pairing::mint_code(&b).await.unwrap();
-    pairing::join(&a, &code.code).await.unwrap();
-    let b_id = view::nodes(&b).await.unwrap()[0].id.clone();
-
-    let a_path = a_repo.to_str().unwrap();
-    exec(&a, "INSERT INTO projects (id, name, path, origin_url, origin_identity) VALUES (1, 'app', ?, ?, ?)", &[a_path, FORGE, IDENTITY]).await;
-    let gone = root.path().join("b-moved-away");
-    let gone = gone.to_str().unwrap();
-    exec(&b, "INSERT INTO projects (id, name, path, origin_url, origin_identity) VALUES (5, 'app', ?, ?, ?)", &[gone, FORGE, IDENTITY]).await;
+    let (a, b, b_id) = paired(root.path()).await;
+    register_project(&b, &root.path().join("b-moved-away")).await;
 
     let branches = [
         json!({ "mode": "none" }),
@@ -103,7 +173,8 @@ async fn a_launch_into_a_missing_project_folder_fails_once() {
     ];
     for (index, branch) in branches.into_iter().enumerate() {
         let uuid = format!("0b9f3c4e-7777-4aaa-8bbb-00000000b00{index}");
-        let delivery = queue_and_deliver(&a, &b_id, &uuid, branch.clone()).await;
+        queue(&a, &b_id, &uuid, branch.clone()).await;
+        let delivery = deliver(&a, &uuid).await.unwrap();
         let Delivery::Failed(error) = delivery else {
             panic!("{branch}: {delivery:?}");
         };
