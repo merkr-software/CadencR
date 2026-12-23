@@ -1,10 +1,18 @@
 // @vitest-environment happy-dom
 import type { HotkeyPlatform } from "@tanstack/hotkeys";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { compileHotkeyMatcher } from "./match";
 import { SHORTCUTS, type ShortcutScopeId } from "./registry";
 import { resolveHotkeyTrigger } from "./resolve";
+
+const shortcutPlatform = vi.hoisted(() => ({ isMac: true }));
+vi.mock("./format", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./format")>()),
+  get PLATFORM_IS_MAC() {
+    return shortcutPlatform.isMac;
+  },
+}));
 
 function shortcutKeys(id: string): string[] {
   const shortcut = SHORTCUTS.find((entry) => entry.id === id);
@@ -15,8 +23,12 @@ function shortcutKeys(id: string): string[] {
 const NAMED_KEYS: Readonly<Record<string, { key: string; code: string }>> = {
   backspace: { key: "Backspace", code: "Backspace" },
   f2: { key: "F2", code: "F2" },
+  left: { key: "ArrowLeft", code: "ArrowLeft" },
+  right: { key: "ArrowRight", code: "ArrowRight" },
   up: { key: "ArrowUp", code: "ArrowUp" },
   down: { key: "ArrowDown", code: "ArrowDown" },
+  PageUp: { key: "PageUp", code: "PageUp" },
+  PageDown: { key: "PageDown", code: "PageDown" },
 };
 
 /** The keydown a US keyboard sends for a registry chord of letters or named keys. */
@@ -186,6 +198,35 @@ describe("sidebar reorder shortcuts", () => {
     expect(shortcutKeys("sidebar-reorder-down")).toEqual(["mod", "alt", "shift", "down"]);
     for (const id of ["sidebar-reorder-up", "sidebar-reorder-down"]) {
       expect(clashesWith(id, ["global", "sidebar"])).toEqual([]);
+    }
+  });
+});
+
+describe("sidebar workspace shortcuts", () => {
+  it.each(["mac", "linux"] as const)("uses free global shortcuts on %s", async (platform) => {
+    shortcutPlatform.isMac = platform === "mac";
+    vi.resetModules();
+    try {
+      const { SHORTCUTS: shortcuts } = await import("./registry");
+      for (const [id, direction, pageKey] of [
+        ["sidebar-workspace-previous", "left", "PageUp"],
+        ["sidebar-workspace-next", "right", "PageDown"],
+      ]) {
+        const shortcut = shortcuts.find((entry) => entry.id === id);
+        if (!shortcut) throw new Error(`Shortcut not found: ${id}`);
+        expect(shortcut.scope).toBe("global");
+        expect(shortcut.keys).toEqual(
+          platform === "mac" ? ["mod", "alt", "shift", direction] : ["mod", pageKey],
+        );
+        const press = pressOf(shortcut.keys, platform);
+        const matches = shortcuts.filter((entry) =>
+          compileHotkeyMatcher(resolveHotkeyTrigger(entry), platform)(press),
+        );
+        expect(matches.map((entry) => entry.id)).toEqual([id]);
+      }
+    } finally {
+      shortcutPlatform.isMac = true;
+      vi.resetModules();
     }
   });
 });

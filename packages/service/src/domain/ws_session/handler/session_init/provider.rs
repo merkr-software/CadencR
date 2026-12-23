@@ -1,6 +1,7 @@
 use crate::app_state::AppState;
 use crate::domain::agents::adapter::RuntimeAccessMode;
-use crate::domain::agents::{default_provider_id, runtime::runtime_setting_key};
+use crate::domain::agents::selection::sidebar_workspace::SidebarWorkspace;
+use crate::domain::agents::{default_provider_id, runtime::runtime_setting_key, ResolvedSelection};
 use crate::domain::settings;
 use crate::domain::ws_session::persistence::SessionRow;
 use crate::error::AppError;
@@ -83,6 +84,8 @@ pub(super) async fn effective_selection(
     row: Option<&SessionRow>,
     requested_provider: Option<String>,
     requested_model: Option<String>,
+    workspace_selection: Option<ResolvedSelection>,
+    workspace: Option<&SidebarWorkspace>,
 ) -> Result<InitialSelection, crate::domain::agents::SelectionError> {
     let pinned_provider = row
         .and_then(|row| row.runtime_provider.clone())
@@ -95,14 +98,21 @@ pub(super) async fn effective_selection(
             model: row.and_then(|row| row.model.clone()).or(requested_model),
         });
     }
-    // `session.init` carries no profile: it lives on the persisted session
-    // row, the same source the profile resolution reads later.
+    if let Some(selection) = workspace_selection {
+        return Ok(InitialSelection {
+            provider: selection.provider_id,
+            model: Some(selection.model_id),
+            pin_model: true,
+        });
+    }
+    // The names passed to model lookup match the profile used by the spawn.
     crate::domain::agents::selection::resolve_configured_selection(
         &app_state.read_pool,
         Some(std::path::Path::new(cwd)),
         "session",
         Some(feature_id),
         row.and_then(|row| row.profile.as_deref()),
+        workspace,
     )
     .await
     .map(|selection| InitialSelection {

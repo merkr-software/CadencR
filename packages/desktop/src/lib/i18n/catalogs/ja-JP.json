@@ -381,6 +381,7 @@
       "copied": "コピーしました",
       "copy": "コピー",
       "copyFailed": "コピーできませんでした",
+      "create": "作成",
       "delete": "削除",
       "dismiss": "閉じる",
       "done": "完了",
@@ -4225,6 +4226,7 @@
         "pane-git": "差分、変更、ペイン",
         "pane-terminal": "シェル, ペイン",
         "shortcuts-help": "助け、チートシート、キー、ホットキー",
+        "sidebar-workspace-switch": "ワークスペース切り替え、Zen",
         "stop-all-agents": "割込み, キャンセル, 停止, キル",
         "toggle-sidebar": "非表示, ショー, パネル",
         "zoom-in": "より大きい、壷、スケール",
@@ -4571,6 +4573,7 @@
         "importExistingSessions": "既存のセッションをインポート",
         "locateFolder": "フォルダーを探す…",
         "moveFolder": "フォルダーを移動…",
+        "moveToWorkspace": "ワークスペースに移動",
         "newSession": "新しいセッション",
         "projectActions": "プロジェクトの操作",
         "projectSettings": "プロジェクト設定",
@@ -6474,6 +6477,8 @@
         "sidebar-row-pin": "ピン / フォーカスした会話をアンピン",
         "sidebar-row-rename": "集中した会話の名前を変更する",
         "sidebar-row-toggle-unread": "焦点を絞った会話をマークする / 未読",
+        "sidebar-workspace-next": "次のワークスペース",
+        "sidebar-workspace-previous": "前のワークスペース",
         "stop-all-agents": "すべての実行中のエージェントを停止する",
         "terminal-add-selection-to-prompt": "エージェントのプロンプトに選択を追加",
         "terminal-clear": "明確なターミナル",
@@ -6926,6 +6931,10 @@
             },
             "projects": {
               "label": "プロジェクト"
+            },
+            "zen": {
+              "label": "Zen",
+              "title": "デスクトップでは、ポインターを左端に移動するとフローティングサイドバーが表示されます"
             }
           }
         },
@@ -7651,6 +7660,34 @@
       },
       "remoteProject": {
         "onMachines": "{{machines}} 上"
+      },
+      "workspaces": {
+        "catalogFailed": "モデルカタログを読み込めませんでした。",
+        "configure": "ワークスペース設定",
+        "create": "新しいワークスペース",
+        "darkTheme": "ダークテーマ",
+        "default": "デフォルト",
+        "description": "このワークスペースのデフォルトを選択します。",
+        "icon": "アイコン",
+        "iconHint": "空欄にすると既定のアイコンを使用します。",
+        "iconInvalid": "絵文字または文字を1つ入力してください。",
+        "inherit": "全体のデフォルトを使う",
+        "invalidActive": "選択中のワークスペースをリセットしました。",
+        "lightTheme": "ライトテーマ",
+        "loading": "ワークスペースを読み込み中…",
+        "loadingProfiles": "プロファイルを読み込み中…",
+        "model": "デフォルトモデル",
+        "name": "ワークスペース名",
+        "profile": "既定のプロファイル",
+        "profileUnavailable": "このプロファイルは利用できなくなりました。",
+        "profilesFailed": "プロファイルを読み込めませんでした。",
+        "readActiveFailed": "選択中のワークスペースを復元できませんでした。",
+        "readFailed": "保存されたワークスペースを読み込めませんでした。",
+        "rememberFailed": "選択中のワークスペースを記憶できませんでした。",
+        "switch": "ワークスペースを切り替える（{{workspace}}）",
+        "switcherLabel": "ワークスペース",
+        "themeUnavailable": "使用できないテーマ（{{theme}}）",
+        "unavailable": "このワークスペースは利用できなくなりました。"
       }
     },
     "system": {

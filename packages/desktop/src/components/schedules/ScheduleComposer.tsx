@@ -55,7 +55,7 @@ export function ScheduleComposer({
 
   // Which commands exist depends on the agent the run will use, so the catalog
   // follows the model chip rather than the app's default provider.
-  const runtime = useScheduleRuntime(target);
+  const runtime = useScheduleRuntime(target, projectPath);
   const catalog = usePromptCommands(projectPath, runtime.providerId);
   const { git, notice, canSuggest } = placement;
   const commands = useMemo(

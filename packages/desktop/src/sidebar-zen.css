@@ -1,0 +1,118 @@
+/* The hit area reaches the window edge. Its open state bridges the margin to
+ * the panel, so the pointer can cross it without closing the overlay. */
+[data-sidebar-zen-reveal] {
+  --zen-sidebar-gap: 1rem;
+  --zen-sidebar-top: var(--zen-sidebar-gap);
+  --zen-sidebar-size: min(var(--zen-sidebar-width), 100vw - 2 * var(--zen-sidebar-gap));
+  position: fixed;
+  z-index: 40;
+  inset: 0 auto 0 0;
+  width: 6px;
+  -webkit-app-region: no-drag;
+}
+
+[data-sidebar-zen-reveal][data-mac-controls] {
+  --zen-sidebar-top: 3.25rem;
+}
+
+[data-sidebar-zen-reveal="open"] {
+  width: var(--zen-sidebar-gap);
+}
+
+[data-sidebar-zen-panel] {
+  position: absolute;
+  inset: var(--zen-sidebar-top) auto var(--zen-sidebar-gap) var(--zen-sidebar-gap);
+  width: var(--zen-sidebar-size);
+  height: auto;
+  overflow: clip;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  background: var(--popover);
+  color: var(--popover-foreground);
+  transform: translateX(0);
+  transition:
+    opacity 150ms ease,
+    transform 150ms ease,
+    visibility 150ms;
+}
+
+[data-sidebar-zen-reveal="closed"] [data-sidebar-zen-panel] {
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateX(-0.5rem);
+}
+
+[data-sidebar-zen-panel] [data-app-sidebar] {
+  border: 0;
+  background: transparent;
+  backdrop-filter: none;
+  box-shadow: none;
+}
+
+[data-sidebar-zen-panel] [data-sidebar-header] {
+  height: 4rem;
+  -webkit-app-region: no-drag;
+}
+
+[data-sidebar-zen-reveal][data-mac-controls] [data-sidebar-header] > :first-child {
+  display: none;
+}
+
+[data-sidebar-workspace-icons][data-workspace-swiping] [data-sidebar-workspace-icon] {
+  background-color: color-mix(
+    in srgb,
+    var(--accent) calc(var(--sidebar-workspace-highlight, 0) * 100%),
+    transparent
+  );
+  border-color: color-mix(
+    in srgb,
+    var(--border) calc(var(--sidebar-workspace-highlight, 0) * 100%),
+    transparent
+  );
+  transition-property: scale;
+}
+
+[data-sidebar-workspace-icons][data-workspace-swiping]
+  [data-sidebar-workspace-icon][aria-pressed="true"] {
+  --sidebar-workspace-highlight: 1;
+}
+
+[data-sidebar-scroll]:active-view-transition-type(workspace-next) {
+  --workspace-slide-offset: 100%;
+}
+
+[data-sidebar-scroll]:active-view-transition-type(workspace-previous) {
+  --workspace-slide-offset: -100%;
+}
+
+[data-sidebar-scroll]:active-view-transition::view-transition {
+  overflow: clip;
+  pointer-events: none;
+}
+
+[data-sidebar-scroll]:active-view-transition::view-transition-group(root) {
+  animation: none;
+}
+
+[data-sidebar-scroll]:active-view-transition::view-transition-old(root) {
+  animation: sidebar-workspace-slide-out 230ms var(--ease-fluid) both;
+  mix-blend-mode: normal;
+}
+
+[data-sidebar-scroll]:active-view-transition::view-transition-new(root) {
+  animation: sidebar-workspace-slide-in 230ms var(--ease-fluid) both;
+  mix-blend-mode: normal;
+}
+
+@keyframes sidebar-workspace-slide-out {
+  to {
+    transform: translateX(calc(-1 * var(--workspace-slide-offset)));
+  }
+}
+
+@keyframes sidebar-workspace-slide-in {
+  from {
+    transform: translateX(var(--workspace-slide-offset));
+  }
+}

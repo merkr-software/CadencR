@@ -266,7 +266,13 @@ function ComposerInstruments({
       <InstrumentPlacementContext.Provider value={place}>
         {props.instrumentLeading}
       </InstrumentPlacementContext.Provider>
-      {place("queued-settings", <QueuedSettingsHint wsSessionId={props.wsSessionId} />)}
+      {place(
+        "queued-settings",
+        <QueuedSettingsHint
+          wsSessionId={props.wsSessionId}
+          profileChanging={sending.profileChanging}
+        />,
+      )}
       {place("compaction", <CompactionHint />)}
       {place("meter", <ContextMeter />)}
       {place("todos", props.instrumentTrailing)}

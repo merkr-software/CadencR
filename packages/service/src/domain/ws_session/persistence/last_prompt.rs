@@ -2,35 +2,74 @@
 //! drives both reconnects and spawns even as later prompts change the workspace.
 use super::SessionRow;
 use crate::domain::agents::{
-    adapter::RuntimeConfigOverrides, runtime_adapter, selection::PromptedSelection,
+    adapter::RuntimeConfigOverrides,
+    runtime_adapter,
+    selection::{sidebar_workspace::SidebarWorkspace, PromptedSelection},
 };
 use crate::error::AppError;
 use sqlx::SqlitePool;
 use std::path::Path;
 
 impl SessionRow {
+    /// A queued first prompt can bind before `session.init` has selected the model.
+    pub(in crate::domain::ws_session) async fn inherit_workspace_model(
+        &mut self,
+        pool: &SqlitePool,
+        cwd: &Path,
+        workspace: Option<&SidebarWorkspace>,
+    ) -> Result<bool, AppError> {
+        let Some(workspace) = workspace.filter(|_| self.can_inherit_controls()) else {
+            return Ok(false);
+        };
+        let Some(selection) = workspace
+            .resolve_model(pool, Some(cwd), Some(self.feature_id), None)
+            .await?
+        else {
+            return Ok(false);
+        };
+        self.set_initial_controls(PromptedSelection {
+            provider: selection.provider_id,
+            model: Some(selection.model_id),
+            profile: None,
+            thinking_effort: None,
+            fast_mode: false,
+            permission_mode: None,
+        });
+        Ok(true)
+    }
+
     /// Resolve at the feature's runtime cwd. Commit only after runtime configuration succeeds.
     pub(in crate::domain::ws_session) async fn inherit_last_prompt(
         &mut self,
         pool: &SqlitePool,
         cwd: &Path,
+        workspace: Option<&SidebarWorkspace>,
     ) -> Result<bool, AppError> {
-        if self.runtime_provider.is_some()
-            || self.runtime_session_id.is_some()
-            || self.profile.is_some()
-            || self.runtime_overrides.is_some()
-            || self.model.is_some()
-            || self.thinking_effort.is_some()
-            || self.permission_mode.is_some()
-            || self.fast_mode
-        {
+        if !self.can_inherit_controls() {
             return Ok(false);
         }
         let Some(saved) =
-            PromptedSelection::for_new_session(pool, Some(cwd), Some(self.feature_id)).await?
+            PromptedSelection::for_new_session(pool, Some(cwd), Some(self.feature_id), workspace)
+                .await?
         else {
             return Ok(false);
         };
+        self.set_initial_controls(saved);
+        Ok(true)
+    }
+
+    fn can_inherit_controls(&self) -> bool {
+        self.runtime_provider.is_none()
+            && self.runtime_session_id.is_none()
+            && self.profile.is_none()
+            && self.runtime_overrides.is_none()
+            && self.model.is_none()
+            && self.thinking_effort.is_none()
+            && self.permission_mode.is_none()
+            && !self.fast_mode
+    }
+
+    fn set_initial_controls(&mut self, saved: PromptedSelection) {
         let mut overrides = RuntimeConfigOverrides::default();
         if runtime_adapter(&saved.provider)
             .is_some_and(|adapter| adapter.supports_profile_config_inheritance())
@@ -51,7 +90,6 @@ impl SessionRow {
         self.thinking_effort = saved.thinking_effort;
         self.fast_mode = saved.fast_mode;
         self.permission_mode = saved.permission_mode;
-        Ok(true)
     }
 
     pub(in crate::domain::ws_session) async fn persist_inherited_controls(

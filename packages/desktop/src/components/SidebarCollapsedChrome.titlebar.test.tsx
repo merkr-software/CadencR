@@ -43,4 +43,11 @@ describe("SidebarCollapsedChrome on the desktop without a rail", () => {
     render(<SidebarCollapsedChrome visible onExpand={vi.fn()} />);
     expect(screen.queryByRole("button", { name: /season mode/i })).toBeNull();
   });
+
+  it("leaves no sidebar controls in the titlebar in Zen mode", () => {
+    useSidebarConfigStore.setState({ config: { ...DEFAULT_SIDEBAR_CONFIG, rail: "zen" } });
+    render(<SidebarCollapsedChrome visible onExpand={vi.fn()} />);
+    expect(screen.queryByRole("button")).toBeNull();
+    expect(screen.queryByRole("link", { name: "Settings" })).toBeNull();
+  });
 });

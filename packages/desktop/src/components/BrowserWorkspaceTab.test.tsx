@@ -9,6 +9,8 @@ import { BrowserWorkspaceTab } from "./BrowserWorkspaceTab";
 import { BROWSER_DEFAULT_MODE_SETTING_KEY } from "@/lib/browser-settings";
 import { uiI18n } from "@/lib/i18n/ui";
 import { getGetWorkspaceSettingQueryKey } from "@/api/generated";
+import { registerShortcutAction } from "@/lib/command-palette/shortcut-actions";
+import { useShortcutOverridesStore } from "@/lib/shortcuts/overrides";
 import { MAX_BROWSER_FAVICON_DATA_URL_LENGTH } from "@/shared/browser-types";
 import {
   clearDesktopBridgeOverrideForTests,
@@ -580,6 +582,51 @@ describe("BrowserWorkspaceTab", () => {
     await waitFor(() => {
       expect(mockBridge.navigateBrowserTab).toHaveBeenCalledWith("tab-1", "http://localhost:3000/");
     });
+  });
+
+  it("relays the registered workspace actions and publishes their current bindings", async () => {
+    let shortcutRelay: ((shortcut: BrowserShortcut) => void) | undefined;
+    const mockBridge = bridge();
+    mockBridge.onBrowserShortcut = vi.fn((callback) => {
+      shortcutRelay = callback;
+      return () => undefined;
+    });
+    setDesktopBridgeOverrideForTests(mockBridge);
+    render(<BrowserWorkspaceTab scopeId={1} onSendContext={vi.fn()} />);
+    await screen.findByDisplayValue("http://localhost:1420/");
+
+    const previous = vi.fn();
+    const next = vi.fn();
+    const unregister: Array<() => void> = [];
+    act(() => {
+      unregister.push(
+        registerShortcutAction("sidebar-workspace-previous", previous),
+        registerShortcutAction("sidebar-workspace-next", next),
+      );
+    });
+    const overrides = useShortcutOverridesStore.getState();
+    try {
+      act(() => {
+        overrides.setOverride("sidebar-workspace-previous", { keys: ["mod", "alt", "x"] });
+        shortcutRelay?.("sidebar-workspace-previous");
+        shortcutRelay?.("sidebar-workspace-next");
+      });
+      expect(previous).toHaveBeenCalledOnce();
+      expect(next).toHaveBeenCalledOnce();
+      expect(mockBridge.setBrowserGuestShortcuts).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          sidebarWorkspacePrevious: { keys: ["mod", "alt", "x"], altKeys: undefined },
+        }),
+      );
+    } finally {
+      act(() => {
+        unregister.forEach((remove) => remove());
+        overrides.clearOverride("sidebar-workspace-previous");
+      });
+    }
+    expect(vi.mocked(mockBridge.setBrowserGuestShortcuts).mock.lastCall?.[0]).not.toHaveProperty(
+      "sidebarWorkspacePrevious",
+    );
   });
 
   it("relays guest find, reports native matches, advances, reverses, and closes", async () => {

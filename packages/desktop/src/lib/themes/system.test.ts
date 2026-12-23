@@ -87,6 +87,33 @@ describe("system theme resolution", () => {
     ).toBe(DEFAULT_SYSTEM_DARK_THEME_ID);
   });
 
+  it("uses the active workspace override for the selected appearance", () => {
+    const selection = {
+      manualTheme: "aurora",
+      systemLightTheme: "cadencr-light",
+      systemDarkTheme: "cadencr-dark",
+      systemAppearance: "dark",
+      workspaceLightTheme: "frost-light",
+      workspaceDarkTheme: "frost-dark",
+    };
+    expect(resolveActiveThemeId({ ...selection, followSystem: false })).toBe("frost-light");
+    expect(resolveActiveThemeId({ ...selection, followSystem: true })).toBe("frost-dark");
+  });
+
+  it("inherits the global theme when the override is missing or for another appearance", () => {
+    const selection = {
+      manualTheme: "aurora",
+      systemLightTheme: "cadencr-light",
+      systemDarkTheme: "dracula",
+      systemAppearance: "dark",
+      followSystem: true,
+    };
+    expect(resolveActiveThemeId({ ...selection, workspaceDarkTheme: "missing" })).toBe("dracula");
+    expect(resolveActiveThemeId({ ...selection, workspaceDarkTheme: "frost-light" })).toBe(
+      "dracula",
+    );
+  });
+
   it("parses persisted follow-system and system appearance values", () => {
     expect(isFollowSystemThemeEnabled("true")).toBe(true);
     expect(isFollowSystemThemeEnabled("false")).toBe(false);

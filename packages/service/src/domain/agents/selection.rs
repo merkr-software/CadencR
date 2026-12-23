@@ -20,8 +20,10 @@ use crate::error::AppError;
 mod error;
 pub use error::SelectionError;
 mod last_used;
-pub(crate) use last_used::PromptedSelection;
 pub use last_used::{remember_session_selection, resolve_selection};
+pub(crate) use last_used::{resolve_session_selection, PromptedSelection};
+pub(crate) mod sidebar_workspace;
+use sidebar_workspace::SidebarWorkspace;
 
 /// Where each half of the selection came from. `ProviderDefault` means no level
 /// set it and the provider's own default applies — the frontend renders that as
@@ -59,9 +61,12 @@ pub(crate) async fn resolve_configured_selection(
     agent_type: &str,
     feature_id: Option<i64>,
     profile: Option<&str>,
+    workspace: Option<&SidebarWorkspace>,
 ) -> Result<ResolvedSelection, SelectionError> {
     let (provider_id, provider_origin) =
-        resolve_provider(read_pool, agent_type, feature_id, cwd, profile).await?;
+        resolve_provider(read_pool, agent_type, feature_id, cwd, profile, workspace).await?;
+    let profile =
+        profile.or_else(|| workspace.and_then(|workspace| workspace.profile_for(&provider_id)));
     let (model_id, model_origin) = resolve_model(
         read_pool,
         cwd,
@@ -88,6 +93,7 @@ async fn resolve_provider(
     feature_id: Option<i64>,
     cwd: Option<&Path>,
     profile: Option<&str>,
+    workspace: Option<&SidebarWorkspace>,
 ) -> Result<(String, SelectionOrigin), SelectionError> {
     let key = runtime_setting_key(agent_type);
     let stored = settings::resolve_setting_with_origin(read_pool, &key, feature_id, None).await?;
@@ -95,7 +101,10 @@ async fn resolve_provider(
     Ok(match stored {
         Some((raw, origin)) => match canonical_provider_or_error(&raw) {
             Ok(provider_id) => {
-                if provider_is_available(read_pool, cwd, profile, &provider_id).await? {
+                let provider_profile = profile.or_else(|| {
+                    workspace.and_then(|workspace| workspace.profile_for(&provider_id))
+                });
+                if provider_is_available(read_pool, cwd, provider_profile, &provider_id).await? {
                     (provider_id, origin.into())
                 } else {
                     // A stored provider whose CLI is missing would start a
@@ -106,7 +115,7 @@ async fn resolve_provider(
                         "stored provider is not available on this machine; falling back to the catalog default"
                     );
                     (
-                        available_default_provider(read_pool, cwd, profile).await?,
+                        available_default_provider(read_pool, cwd, profile, workspace).await?,
                         SelectionOrigin::ProviderDefault,
                     )
                 }
@@ -118,13 +127,13 @@ async fn resolve_provider(
                     "stored provider is not a known provider; falling back to the default"
                 );
                 (
-                    available_default_provider(read_pool, cwd, profile).await?,
+                    available_default_provider(read_pool, cwd, profile, workspace).await?,
                     SelectionOrigin::ProviderDefault,
                 )
             }
         },
         None => (
-            available_default_provider(read_pool, cwd, profile).await?,
+            available_default_provider(read_pool, cwd, profile, workspace).await?,
             SelectionOrigin::ProviderDefault,
         ),
     })
@@ -141,9 +150,12 @@ async fn available_default_provider(
     read_pool: &SqlitePool,
     cwd: Option<&Path>,
     profile: Option<&str>,
+    workspace: Option<&SidebarWorkspace>,
 ) -> Result<String, SelectionError> {
     let default = crate::domain::agents::providers::default_provider_id();
-    if provider_is_available(read_pool, cwd, profile, default).await? {
+    let default_profile =
+        profile.or_else(|| workspace.and_then(|workspace| workspace.profile_for(default)));
+    if provider_is_available(read_pool, cwd, default_profile, default).await? {
         return Ok(default.to_string());
     }
     Ok(
@@ -340,7 +352,7 @@ mod tests {
     async fn stored_provider_is_honored_only_when_its_cli_is_available() {
         let pool = pool_with_feature(None, Some("claude_code")).await;
 
-        let (provider_id, origin) = resolve_provider(&pool, "session", Some(7), None, None)
+        let (provider_id, origin) = resolve_provider(&pool, "session", Some(7), None, None, None)
             .await
             .unwrap();
 
@@ -378,7 +390,7 @@ mod tests {
     async fn unset_provider_falls_back_to_an_available_provider() {
         let pool = SqlitePool::connect("sqlite::memory:").await.unwrap();
 
-        let (provider_id, origin) = resolve_provider(&pool, "session", None, None, None)
+        let (provider_id, origin) = resolve_provider(&pool, "session", None, None, None, None)
             .await
             .unwrap();
 

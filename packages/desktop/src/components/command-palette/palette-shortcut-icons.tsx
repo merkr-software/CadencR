@@ -34,6 +34,8 @@ import type { PaletteShortcutId } from "@/lib/command-palette/palette-shortcut-c
 export const PALETTE_SHORTCUT_ICONS: Record<PaletteShortcutId, ReactNode> = {
   "navigate-back": <ArrowLeftIcon />,
   "navigate-forward": <ArrowRightIcon />,
+  "sidebar-workspace-previous": <ArrowLeftIcon />,
+  "sidebar-workspace-next": <ArrowRightIcon />,
   "toggle-sidebar": <PanelLeftIcon />,
   "layout-fullscreen": <Maximize2Icon />,
   "zoom-in": <ZoomInIcon />,

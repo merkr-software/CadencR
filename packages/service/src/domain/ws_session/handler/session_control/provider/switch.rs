@@ -27,6 +27,7 @@ impl ProviderSetError {
 }
 
 pub(super) struct SwitchSnapshot {
+    pub feature_id: i64,
     pub provider: String,
     pub model: Option<String>,
     pub config: SessionConfig,
@@ -79,6 +80,7 @@ pub(super) async fn snapshot(
     config.thinking_effort = handle.desired_thinking_effort.clone();
     config.claude_profile = handle.desired_claude_profile.clone();
     Ok(SwitchSnapshot {
+        feature_id: handle.feature_id,
         provider: handle.runtime_provider.clone(),
         model: handle.desired_model.clone(),
         config,

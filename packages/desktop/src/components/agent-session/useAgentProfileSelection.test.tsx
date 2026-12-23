@@ -27,6 +27,46 @@ describe("useAgentProfileSelection", () => {
     ]);
   });
 
+  it("previews the workspace profile but leaves the implicit first prompt to session.init", () => {
+    const initialProps: { sessionProfile?: string; workspaceProfile: string } = {
+      workspaceProfile: "opaque-id",
+    };
+    const { result, rerender } = renderHook(
+      ({ sessionProfile, workspaceProfile }) =>
+        useAgentProfileSelection({
+          providerId: "codex_cli",
+          supportsProfiles: true,
+          workspaceProfile,
+          sessionProfile,
+        }),
+      { initialProps },
+    );
+    expect(result.current.selectedClaudeProfile).toBe("opaque-id");
+    expect(result.current.activeClaudeProfile).toBe("work");
+    expect(result.current.catalogProfile).toBe("opaque-id");
+    expect(result.current.promptProfile).toBeUndefined();
+
+    rerender({ sessionProfile: "opaque-id", workspaceProfile: "later-preference" });
+    expect(result.current.selectedClaudeProfile).toBe("opaque-id");
+    expect(result.current.promptProfile).toBe("opaque-id");
+  });
+
+  it("forwards an explicit pre-init choice ahead of the workspace default", () => {
+    const { result } = renderHook(() =>
+      useAgentProfileSelection({
+        providerId: "codex_cli",
+        supportsProfiles: true,
+        workspaceProfile: "removed-profile",
+      }),
+    );
+    expect(result.current.selectedClaudeProfile).toBe("removed-profile");
+    expect(result.current.promptProfile).toBeUndefined();
+    expect(result.current.catalogProfile).toBeUndefined();
+
+    act(() => result.current.handleClaudeProfileChange("opaque-id"));
+    expect(result.current.promptProfile).toBe("opaque-id");
+  });
+
   it("resets a draft selection when the provider changes", () => {
     const { result, rerender } = renderHook(
       ({ providerId }) => useAgentProfileSelection({ providerId, supportsProfiles: true }),
@@ -40,6 +80,28 @@ describe("useAgentProfileSelection", () => {
     });
     rerender({ providerId: "claude_code" });
     expect(result.current.selectedClaudeProfile).toBe("claude-default");
+  });
+
+  it("uses the destination machine's catalog and resets the draft after a handoff", () => {
+    const { result, rerender } = renderHook(
+      ({ machine }) =>
+        useAgentProfileSelection({
+          providerId: "codex_cli",
+          supportsProfiles: true,
+          cwd: "/repo",
+          wsSessionId: "same-session",
+          machine,
+        }),
+      { initialProps: { machine: "machine-a" } },
+    );
+    act(() => result.current.handleClaudeProfileChange("opaque-id"));
+    expect(result.current.promptProfile).toBe("opaque-id");
+
+    rerender({ machine: "machine-b" });
+
+    expect(query).toHaveBeenLastCalledWith("codex_cli", "/repo", "machine-b");
+    expect(result.current.selectedClaudeProfile).toBe("work");
+    expect(result.current.promptProfile).toBeUndefined();
   });
 
   it("waits for backend confirmation for an established session", () => {

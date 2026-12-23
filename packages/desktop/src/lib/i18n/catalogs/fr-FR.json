@@ -399,6 +399,7 @@
       "copied": "Copié",
       "copy": "Copier",
       "copyFailed": "Échec de la copie",
+      "create": "Créer",
       "delete": "Supprimer",
       "dismiss": "Fermer",
       "done": "Terminé",
@@ -4395,6 +4396,7 @@
         "pane-git": "diff, changements, panneau",
         "pane-terminal": "coque, vitre",
         "shortcuts-help": "aide, feuille de triche, clés, clés",
+        "sidebar-workspace-switch": "changer de workspace, espace de travail, zen",
         "stop-all-agents": "interrompre, annuler, arrêter, tuer",
         "toggle-sidebar": "cache, montre, panneau",
         "zoom-in": "plus grand, police, échelle",
@@ -4749,6 +4751,7 @@
         "importExistingSessions": "Importer les sessions existantes",
         "locateFolder": "Localiser le dossier…",
         "moveFolder": "Déplacer le dossier…",
+        "moveToWorkspace": "Déplacer vers un workspace",
         "newSession": "Nouvelle session",
         "projectActions": "Actions du projet",
         "projectSettings": "Réglages du projet",
@@ -6704,6 +6707,8 @@
         "sidebar-row-pin": "Épingler ou désépingler la conversation sélectionnée",
         "sidebar-row-rename": "Renommer la conversation ciblée",
         "sidebar-row-toggle-unread": "Marquer la conversation focalisée lire / non lu",
+        "sidebar-workspace-next": "Workspace suivant",
+        "sidebar-workspace-previous": "Workspace précédent",
         "stop-all-agents": "Arrêter tous les agents en cours d’exécution",
         "terminal-add-selection-to-prompt": "Ajouter la sélection à l'invite de l'agent",
         "terminal-clear": "Effacer le terminal",
@@ -7176,6 +7181,10 @@
             },
             "projects": {
               "label": "Projets"
+            },
+            "zen": {
+              "label": "Zen",
+              "title": "Placez le pointeur au bord gauche pour afficher le panneau latéral flottant sur ordinateur"
             }
           }
         },
@@ -7951,6 +7960,34 @@
       },
       "remoteProject": {
         "onMachines": "Sur {{machines}}"
+      },
+      "workspaces": {
+        "catalogFailed": "Impossible de charger le catalogue des modèles.",
+        "configure": "Réglages du workspace",
+        "create": "Nouveau workspace",
+        "darkTheme": "Thème sombre",
+        "default": "Par défaut",
+        "description": "Choisissez les réglages par défaut de ce workspace.",
+        "icon": "Icône",
+        "iconHint": "Laissez ce champ vide pour utiliser l’icône par défaut.",
+        "iconInvalid": "Utilisez un seul emoji ou caractère.",
+        "inherit": "Utiliser le réglage global",
+        "invalidActive": "Le workspace sélectionné a été réinitialisé.",
+        "lightTheme": "Thème clair",
+        "loading": "Chargement des workspaces…",
+        "loadingProfiles": "Chargement des profils…",
+        "model": "Modèle par défaut",
+        "name": "Nom du workspace",
+        "profile": "Profil par défaut",
+        "profileUnavailable": "Ce profil n’est plus disponible.",
+        "profilesFailed": "Impossible de charger les profils.",
+        "readActiveFailed": "Impossible de restaurer le workspace sélectionné.",
+        "readFailed": "Impossible de lire les workspaces enregistrés.",
+        "rememberFailed": "Impossible de mémoriser le workspace sélectionné.",
+        "switch": "Changer de workspace ({{workspace}})",
+        "switcherLabel": "Workspaces",
+        "themeUnavailable": "Thème indisponible ({{theme}})",
+        "unavailable": "Ce workspace n’est plus disponible."
       }
     },
     "system": {

@@ -1,9 +1,14 @@
 import { translateUi, useUiTranslation } from "@/lib/i18n/ui";
 import { useEffect, useMemo, useRef, type ReactElement } from "react";
 import { HistoryIcon } from "lucide-react";
-import { useListRecentFeatures, type Feature } from "@/api/generated";
+import { useListActiveFeatures, useListRecentFeatures, type Feature } from "@/api/generated";
 import { SidebarConversationBlock } from "@/components/SidebarConversationBlock";
 import { useSidebarAttention } from "@/components/SidebarAttentionProvider";
+import {
+  featureProjectId,
+  useHasWorkspaceProjectScope,
+  useWorkspaceProjectRows,
+} from "@/hooks/useWorkspaceProjectRows";
 import { apiErrorMessage } from "@/lib/api-errors";
 import { useSidebarOption } from "@/stores/sidebar-config-store";
 import { useSidebarFilterQuery } from "@/stores/sidebar-filter-store";
@@ -19,18 +24,23 @@ const NO_FEATURES: Feature[] = [];
 
 /**
  * "Recent" (F4): the last few conversations touched (latest message sent, else
- * created), across all projects, newest first. Off by default.
+ * created), within the current workspace, newest first. Off by default.
  */
 export function SidebarRecentSection(props: SectionProps): ReactElement | null {
   return useSidebarOption("recentBlock") ? <RecentBlock {...props} /> : null;
 }
 
 function RecentBlock({ activeFeatureId, onSelectFeature }: SectionProps): ReactElement | null {
+  const scoped = useHasWorkspaceProjectScope();
+  const filtering = useSidebarFilterQuery() !== "";
+  const recentQuery = useRecentFeatures(!filtering && !scoped);
+  // Active uses the same order without the global limit: filter by workspace before slicing.
+  const scopedQuery = useListActiveFeatures({ query: { enabled: !filtering && scoped } });
+  useRefetchOnNewTurn(scopedQuery.refetch, !filtering && scoped);
+  const query = scoped ? scopedQuery : recentQuery;
+  const recent = useWorkspaceProjectRows(query.data ?? NO_FEATURES, featureProjectId);
   const { t } = useUiTranslation();
   const count = Number(useSidebarOption("recentCount"));
-  const filtering = useSidebarFilterQuery() !== "";
-  const query = useRecentFeatures(!filtering);
-  const recent = query.data ?? NO_FEATURES;
   const features = useMemo(() => recent.slice(0, count), [recent, count]);
   return (
     <SidebarConversationBlock

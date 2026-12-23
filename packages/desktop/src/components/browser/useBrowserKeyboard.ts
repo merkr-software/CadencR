@@ -4,7 +4,9 @@ import { useCallback, useEffect } from "react";
 import { desktopBridge, type BrowserShortcut } from "@/lib/desktop-bridge";
 import { useBrowserShortcutRelay } from "@/hooks/useBrowserShortcutRelay";
 import { useScopedGlobalShortcutById } from "@/hooks/useShortcut";
+import { runShortcutAction, useShortcutActionStore } from "@/lib/command-palette/shortcut-actions";
 import { useResolvedShortcut } from "@/lib/shortcuts/overrides";
+import { isRecordingShortcut } from "@/lib/shortcuts/recording";
 
 import { showBrowserError } from "./browser-errors";
 import type { BrowserWorkspaceModel } from "./useBrowserWorkspaceModel";
@@ -165,6 +167,10 @@ function useBrowserGuestShortcutRelay(
   toggleDownloads: () => void,
 ): void {
   useBrowserShortcutRelay((shortcut: BrowserShortcut) => {
+    if (shortcut === "sidebar-workspace-previous" || shortcut === "sidebar-workspace-next") {
+      if (!isRecordingShortcut()) runShortcutAction(shortcut);
+      return;
+    }
     const actions: Partial<Record<BrowserShortcut, () => void>> = {
       "new-tab": () => void model.newTab(),
       "close-tab": () => model.closeActiveTab(),
@@ -202,6 +208,13 @@ function useBrowserGuestShortcutPublication(): void {
   const zoomReset = useResolvedShortcut("zoom-reset");
   const navigateBack = useResolvedShortcut("navigate-back");
   const navigateForward = useResolvedShortcut("navigate-forward");
+  const sidebarWorkspacePrevious = useResolvedShortcut("sidebar-workspace-previous");
+  const sidebarWorkspaceNext = useResolvedShortcut("sidebar-workspace-next");
+  const canSwitchWorkspaces = useShortcutActionStore(
+    (state) =>
+      state.byId["sidebar-workspace-previous"] !== undefined &&
+      state.byId["sidebar-workspace-next"] !== undefined,
+  );
   useEffect(() => {
     void desktopBridge
       .setBrowserGuestShortcuts({
@@ -212,6 +225,16 @@ function useBrowserGuestShortcutPublication(): void {
         zoomReset: { keys: zoomReset.keys, altKeys: zoomReset.altKeys },
         navigateBack: { keys: navigateBack.keys, altKeys: navigateBack.altKeys },
         navigateForward: { keys: navigateForward.keys, altKeys: navigateForward.altKeys },
+        ...(canSwitchWorkspaces && {
+          sidebarWorkspacePrevious: {
+            keys: sidebarWorkspacePrevious.keys,
+            altKeys: sidebarWorkspacePrevious.altKeys,
+          },
+          sidebarWorkspaceNext: {
+            keys: sidebarWorkspaceNext.keys,
+            altKeys: sidebarWorkspaceNext.altKeys,
+          },
+        }),
       })
       .catch((error: unknown) => {
         showBrowserError(
@@ -222,7 +245,18 @@ function useBrowserGuestShortcutPublication(): void {
           ),
         );
       });
-  }, [devtools, downloads, find, navigateBack, navigateForward, responsive, zoomReset]);
+  }, [
+    canSwitchWorkspaces,
+    devtools,
+    downloads,
+    find,
+    navigateBack,
+    navigateForward,
+    responsive,
+    sidebarWorkspaceNext,
+    sidebarWorkspacePrevious,
+    zoomReset,
+  ]);
 }
 
 /**

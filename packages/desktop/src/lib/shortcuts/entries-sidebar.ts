@@ -1,4 +1,5 @@
 import type { Shortcut } from "./types";
+import { PLATFORM_IS_MAC } from "./format";
 
 /**
  * Sidebar shortcuts: moving through the tree, acting on the focused
@@ -8,6 +9,23 @@ import type { Shortcut } from "./types";
  * editor's rename symbol); printable keys stay free for type-to-filter.
  */
 export const SIDEBAR_SHORTCUTS = [
+  {
+    // GNOME uses Ctrl+Alt+Shift+Arrow to move windows between system workspaces.
+    id: "sidebar-workspace-previous",
+    keys: PLATFORM_IS_MAC ? ["mod", "alt", "shift", "left"] : ["mod", "PageUp"],
+    describe(t) {
+      return t("shortcuts.descriptions.sidebar-workspace-previous", "Previous workspace");
+    },
+    scope: "global",
+  },
+  {
+    id: "sidebar-workspace-next",
+    keys: PLATFORM_IS_MAC ? ["mod", "alt", "shift", "right"] : ["mod", "PageDown"],
+    describe(t) {
+      return t("shortcuts.descriptions.sidebar-workspace-next", "Next workspace");
+    },
+    scope: "global",
+  },
   {
     // ⌘J — "jump" to the next action in the "For me" list, in its order:
     // pending requests, failed turns, blocked pull requests, finished turns,

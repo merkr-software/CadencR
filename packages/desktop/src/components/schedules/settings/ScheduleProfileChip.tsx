@@ -54,13 +54,19 @@ export function ScheduleProfileChip({
   // show its own loading and error states, as it does in the composer.
   const isResolved = !profiles.isLoading && !profiles.isError;
   if (isResolved && (profiles.data?.profiles?.length ?? 0) === 0) return null;
+  // Preserve the shown provider if selecting a profile would otherwise fall
+  // back to a different global provider.
+  const provider =
+    target.kind === "new_conversation" && runtime.providerId !== runtime.newSessionProviderId
+      ? runtime.providerId
+      : target.provider;
   return (
     <ClaudeProfileCombobox
       value={runtime.profile ?? profiles.data?.active ?? DEFAULT_CLAUDE_PROFILE_NAME}
       profiles={profiles.data?.profiles ?? []}
       isLoading={profiles.isLoading}
       isError={profiles.isError}
-      onChange={(profile) => onChange({ ...target, profile })}
+      onChange={(profile) => onChange({ ...target, provider, profile })}
       variant="instrument"
       label={t("conversation.stream.claudeProfileCombobox.profile", "Profile")}
     />

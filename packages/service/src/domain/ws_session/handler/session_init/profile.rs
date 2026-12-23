@@ -4,6 +4,7 @@ use crate::domain::agents::adapter::{
 };
 use crate::domain::agents::providers::runtime_adapter;
 use crate::domain::agents::runtime_overrides::{self, RestoreOptions};
+use crate::domain::agents::selection::sidebar_workspace::SidebarWorkspace;
 use crate::domain::settings;
 use crate::domain::ws_session::handler::session_runtime_config;
 use crate::domain::ws_session::persistence::SessionRow;
@@ -12,7 +13,7 @@ use crate::error::AppError;
 
 pub(super) struct ResolvedProfileConfig {
     pub effective_profile: Option<String>,
-    /// The provider's default profile, to save on a row that had none.
+    /// The resolved default profile, to save on a row that had none.
     pub default_profile: Option<String>,
     pub effective_model: Option<String>,
     pub effective_thinking_effort: Option<String>,
@@ -28,6 +29,7 @@ pub(super) struct ResolveOptions<'a> {
     db_session_id: i64,
     provider: &'a str,
     row: Option<&'a SessionRow>,
+    workspace: Option<&'a SidebarWorkspace>,
     pin_model: bool,
     stored_effort: Option<&'a str>,
     stored_fast_mode: bool,
@@ -46,6 +48,7 @@ pub(super) async fn resolve(
         db_session_id,
         provider,
         row,
+        workspace,
         pin_model,
         stored_effort,
         stored_fast_mode,
@@ -69,12 +72,8 @@ pub(super) async fn resolve(
     if inherits && pin_model && fresh_session(row) {
         runtime_config.overrides.model.clone_from(&effective_model);
     }
-    let selected_profile = session_runtime_config::persisted_profile_selection(
-        provider,
-        row.and_then(|session| session.profile.as_deref()),
-        row.and_then(|session| session.runtime_session_id.as_deref()),
-    )
-    .map_err(profile_error)?;
+    let selection = session_runtime_config::initial_profile_selection(provider, row, workspace)
+        .map_err(profile_error)?;
     let context = RuntimeSettingsContext::builder()
         .read_pool(&app_state.read_pool)
         .write_pool(&app_state.write_pool)
@@ -84,7 +83,7 @@ pub(super) async fn resolve(
         &context,
         db_session_id,
         provider,
-        selected_profile.as_deref(),
+        &selection,
         runtime_config,
     )
     .await
@@ -138,10 +137,7 @@ pub(super) async fn resolve(
         effective_fast_mode = Some(effective.fast_mode);
     }
     Ok(ResolvedProfileConfig {
-        default_profile: selected_profile
-            .is_none()
-            .then(|| profile.clone())
-            .flatten(),
+        default_profile: selection.persist.then(|| profile.clone()).flatten(),
         effective_profile: profile,
         effective_model,
         effective_thinking_effort: effective_effort,

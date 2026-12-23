@@ -1,5 +1,7 @@
 import { useCallback } from "react";
 import { usePromptScheduleControl } from "@/hooks/usePromptScheduleControl";
+import { useWsSessionStore } from "@/stores/ws-session-store";
+import type { WsSessionStore } from "@/stores/ws-session-types";
 import type { AgentPromptBarProps, SplitSendAction } from "../agent-prompt-bar-types";
 import { useAgentPromptSend } from "../agent-prompt-send";
 import { useContextualSend } from "./useContextualSend";
@@ -68,6 +70,14 @@ export function usePromptSending(
   special: SpecialPromptState,
   isShellCommandMode: boolean,
 ) {
+  const { wsSessionId } = props;
+  const selectProfileChanging = useCallback(
+    (state: WsSessionStore) =>
+      wsSessionId != null &&
+      state.sessions[wsSessionId]?.pendingCommandActions.includes("profile.set") === true,
+    [wsSessionId],
+  );
+  const profileChanging = useWsSessionStore(selectProfileChanging);
   const getAttachments = useCallback(
     () => state.attachments.attachments,
     [state.attachments.attachments],
@@ -75,6 +85,10 @@ export function usePromptSending(
   const { addHistoryEntry } = state;
   // Auto in the skill wizard asks the placement for this project and agent.
   const skillWizard = useVirtualSkillWizard(state.text, props);
+  const isBlocked = useCallback(
+    () => skillWizard.isBusyNow() || selectProfileChanging(useWsSessionStore.getState()),
+    [selectProfileChanging, skillWizard.isBusyNow],
+  );
   const send = useAgentPromptSend({
     editorRef: state.editorRef,
     setText: state.setText,
@@ -92,12 +106,13 @@ export function usePromptSending(
     hasSendableContent(state, isShellCommandMode, contextual.contextItemCount) &&
     !props.disabled &&
     !send.sending &&
+    !profileChanging &&
     !skillWizard.isBusy &&
     !special.permissionDeferred &&
     !special.permissionLater;
   const dispatchers = useSendDispatchers({
     canSend,
-    isBlocked: skillWizard.isBusyNow,
+    isBlocked,
     isShellCommandMode,
     onSend: props.onSend,
     splitSendActions: props.splitSendActions,
@@ -109,7 +124,7 @@ export function usePromptSending(
     onScheduleRequest: props.onScheduleRequest,
     featureId: props.featureId,
     enabled: canSend && state.text.trim().length > 0,
-    isBlocked: skillWizard.isBusyNow,
+    isBlocked,
     textRef: state.textRef,
     decorate: skillWizard.decorateScheduled,
     editorRef: state.editorRef,
@@ -124,7 +139,7 @@ export function usePromptSending(
     steeringAcknowledged: props.steeringAcknowledged,
     draft: state.text,
     canSend,
-    isBlocked: skillWizard.isBusyNow,
+    isBlocked,
     isShellCommandMode,
     attachmentCount: state.attachments.attachments.length,
     textRef: state.textRef,
@@ -134,6 +149,7 @@ export function usePromptSending(
   });
   return {
     canSend,
+    profileChanging,
     ...queue,
     handleSend: dispatchers.handleSend,
     handleSplitAction: dispatchers.handleSplitAction,

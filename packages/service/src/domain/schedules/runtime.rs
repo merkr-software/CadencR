@@ -14,7 +14,10 @@ use crate::domain::agents::providers::{
     resolve_effective_provider, resolve_requested_model_entry_or_provider_default, runtime_adapter,
 };
 use crate::domain::agents::runtime::runtime_setting_key;
-use crate::domain::agents::{resolve_selection, ResolvedSelection, SelectionOrigin};
+use crate::domain::agents::selection::{
+    resolve_session_selection, sidebar_workspace::SidebarWorkspace,
+};
+use crate::domain::agents::{ResolvedSelection, SelectionOrigin};
 use crate::domain::schedules::models::ScheduleTarget;
 use crate::domain::schedules::pins::{access_mode_for, model_for, permission_mode_for, trimmed};
 use crate::domain::settings;
@@ -37,19 +40,21 @@ pub async fn resolve(
     project_path: &str,
     target: &ScheduleTarget,
 ) -> Result<ScheduleRuntime, AppError> {
-    let inherited = new_session_selection(state, target).await?;
+    let workspace = SidebarWorkspace::for_project(project_id)?;
+    let inherited = new_session_selection(state, target, workspace.as_ref()).await?;
     let provider =
         resolve_provider(state, project_id, project_path, target, inherited.as_ref()).await?;
-    // A pinned profile wins over the globally active one: that is the whole
-    // point of pinning it — a scheduled run can bill against a different
-    // account than the one the user happens to be working in today.
+    // A pin wins over a sidebar workspace default and the globally active profile.
+    let pinned_profile = trimmed(target.profile.as_deref());
+    let selected_profile = pinned_profile.as_deref().or_else(|| {
+        workspace
+            .as_ref()
+            .and_then(|workspace| workspace.profile_for(&provider))
+    });
     let adapter = runtime_adapter(&provider)
         .ok_or_else(|| AppError::BadRequest(format!("provider '{provider}' is unavailable")))?;
     let profile = adapter
-        .resolve_profile(
-            trimmed(target.profile.as_deref()).as_deref(),
-            Path::new(project_path),
-        )
+        .resolve_profile(selected_profile, Path::new(project_path))
         .await
         .map_err(AppError::from_profile)?
         .map(|resolved| resolved.identity);
@@ -87,20 +92,30 @@ pub async fn resolve(
 /// The pair "New session" would start on, for a schedule that pins neither
 /// agent nor model.
 ///
-/// Resolved exactly as the editor's model chip resolves it
-/// (`GET /api/agent-runtime/selection`: no feature, cwd or profile), so the chip
-/// never names a model the run won't use. A schedule that pins its agent does
-/// not consult it: it runs on that agent's default, whatever another agent's
-/// settings say.
+/// Use the project's workspace defaults when the schedule can inherit them.
+/// A schedule that pins its agent skips this selection and uses that agent's
+/// default. A pinned profile supplies its own model catalog.
 async fn new_session_selection(
     state: &AppState,
     target: &ScheduleTarget,
+    workspace: Option<&SidebarWorkspace>,
 ) -> Result<Option<ResolvedSelection>, AppError> {
     if trimmed(target.provider.as_deref()).is_some() || trimmed(target.model.as_deref()).is_some() {
         return Ok(None);
     }
+    let pinned_profile = trimmed(target.profile.as_deref());
+    // Older schedules can pin a profile without a provider. Keep the global
+    // selection for these pins so a project move cannot reinterpret the account.
+    let workspace_defaults = workspace.filter(|_| pinned_profile.is_none());
     Ok(Some(
-        resolve_selection(&state.read_pool, None, "session", None, None).await?,
+        resolve_session_selection(
+            &state.read_pool,
+            None,
+            None,
+            pinned_profile.as_deref(),
+            workspace_defaults,
+        )
+        .await?,
     ))
 }
 
@@ -160,7 +175,8 @@ pub(super) async fn run_provider(
     project_path: &str,
     target: &ScheduleTarget,
 ) -> Result<String, AppError> {
-    let inherited = new_session_selection(state, target).await?;
+    let workspace = SidebarWorkspace::for_project(project_id)?;
+    let inherited = new_session_selection(state, target, workspace.as_ref()).await?;
     resolve_provider(state, project_id, project_path, target, inherited.as_ref()).await
 }
 
@@ -223,6 +239,7 @@ fn access_mode(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::domain::agents::resolve_selection;
     use crate::domain::agents::selection::PromptedSelection;
     use crate::domain::schedules::repository::test_support::{daily_new_conversation, fixture};
 
@@ -257,6 +274,33 @@ mod tests {
 
     fn unpinned() -> ScheduleTarget {
         daily_new_conversation(0, "09:00").target
+    }
+
+    #[tokio::test]
+    async fn a_new_conversation_schedule_inherits_its_workspace_profile_unless_pinned() {
+        use crate::domain::agents::claude_code::profiles::upsert_profile;
+        use crate::domain::settings_store::global_set;
+
+        upsert_profile("scheduled-work", &Default::default())
+            .await
+            .unwrap();
+        let config = serde_json::json!({
+            "workspaces": [{"id": "default",
+                "defaultProfile": {"providerId": "claude_code", "profileId": "scheduled-work"}}],
+            "projectWorkspaceIds": {}
+        });
+        global_set("sidebar_workspaces", &config.to_string())
+            .await
+            .unwrap();
+
+        let mut target = unpinned();
+        target.provider = Some("claude_code".into());
+        let (_, runtime) = run_for(&target).await;
+        assert_eq!(runtime.profile.as_deref(), Some("scheduled-work"));
+
+        target.profile = Some("default".into());
+        let (_, runtime) = run_for(&target).await;
+        assert_eq!(runtime.profile.as_deref(), Some("default"));
     }
 
     /// Found in QA: the chip showed the "New session" model (Haiku) for a

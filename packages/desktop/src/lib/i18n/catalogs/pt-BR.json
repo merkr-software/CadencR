@@ -399,6 +399,7 @@
       "copied": "Copiado",
       "copy": "Copiar",
       "copyFailed": "Não foi possível copiar",
+      "create": "Criar",
       "delete": "Excluir",
       "dismiss": "Dispensar",
       "done": "Concluído",
@@ -4395,6 +4396,7 @@
         "pane-git": "diff, alterações, painel",
         "pane-terminal": "shell, painel, linha de comando",
         "shortcuts-help": "ajuda, referência, teclas, atalhos",
+        "sidebar-workspace-switch": "trocar de espaço de trabalho, zen",
         "stop-all-agents": "interromper, cancelar, parar, encerrar",
         "toggle-sidebar": "ocultar, mostrar, painel",
         "zoom-in": "maior, fonte, escala",
@@ -4749,6 +4751,7 @@
         "importExistingSessions": "Importar sessões existentes",
         "locateFolder": "Localizar pasta…",
         "moveFolder": "Mover pasta…",
+        "moveToWorkspace": "Mover para o espaço de trabalho",
         "newSession": "Nova sessão",
         "projectActions": "Ações do projeto",
         "projectSettings": "Configurações do projeto",
@@ -6704,6 +6707,8 @@
         "sidebar-row-pin": "Fixar ou desafixar a conversa em foco",
         "sidebar-row-rename": "Renomear a conversa em foco",
         "sidebar-row-toggle-unread": "Marcar a conversa em foco como lida ou não lida",
+        "sidebar-workspace-next": "Próximo espaço de trabalho",
+        "sidebar-workspace-previous": "Espaço de trabalho anterior",
         "stop-all-agents": "Interromper todos os agentes em execução",
         "terminal-add-selection-to-prompt": "Adicionar seleção ao prompt do agente",
         "terminal-clear": "Limpar terminal",
@@ -7176,6 +7181,10 @@
             },
             "projects": {
               "label": "Projetos"
+            },
+            "zen": {
+              "label": "Zen",
+              "title": "Mova o ponteiro até a borda esquerda para mostrar a barra lateral flutuante no computador"
             }
           }
         },
@@ -7951,6 +7960,34 @@
       },
       "remoteProject": {
         "onMachines": "Em {{machines}}"
+      },
+      "workspaces": {
+        "catalogFailed": "Não foi possível carregar o catálogo de modelos.",
+        "configure": "Configurações do espaço de trabalho",
+        "create": "Novo espaço de trabalho",
+        "darkTheme": "Tema escuro",
+        "default": "Padrão",
+        "description": "Escolha os padrões para este espaço de trabalho.",
+        "icon": "Ícone",
+        "iconHint": "Deixe o campo em branco para usar o ícone padrão.",
+        "iconInvalid": "Use um único emoji ou caractere.",
+        "inherit": "Usar o padrão global",
+        "invalidActive": "O espaço de trabalho selecionado foi redefinido.",
+        "lightTheme": "Tema claro",
+        "loading": "Carregando espaços de trabalho…",
+        "loadingProfiles": "Carregando perfis…",
+        "model": "Modelo padrão",
+        "name": "Nome do espaço de trabalho",
+        "profile": "Perfil padrão",
+        "profileUnavailable": "Este perfil não está mais disponível.",
+        "profilesFailed": "Não foi possível carregar os perfis.",
+        "readActiveFailed": "Não foi possível restaurar o espaço de trabalho selecionado.",
+        "readFailed": "Não foi possível ler os espaços de trabalho salvos.",
+        "rememberFailed": "Não foi possível lembrar o espaço de trabalho selecionado.",
+        "switch": "Trocar de espaço de trabalho ({{workspace}})",
+        "switcherLabel": "Espaços de trabalho",
+        "themeUnavailable": "Tema indisponível ({{theme}})",
+        "unavailable": "Este espaço de trabalho não está mais disponível."
       }
     },
     "system": {

@@ -1,4 +1,4 @@
-use crate::domain::ws_session::runtime::session_runtime_config::RuntimeSettingsContext;
+use crate::domain::ws_session::runtime::session_runtime_config::{self, RuntimeSettingsContext};
 use std::sync::Arc;
 
 use crate::app_state::AppState;
@@ -6,6 +6,7 @@ use crate::domain::agents::adapter::{PromptReceipts, RuntimeSpawnConfig};
 use crate::domain::agents::permission_modes::{
     initial_permission_mode, permission_mode_wire, resolve_permission_mode,
 };
+use crate::domain::agents::selection::sidebar_workspace::SidebarWorkspace;
 use crate::domain::agents::{default_provider_id, resolve_effective_provider, runtime_adapter};
 use crate::domain::settings;
 use crate::domain::workflow::worktree;
@@ -24,10 +25,19 @@ pub(in crate::domain::ws_session) async fn build_pending_handle(
         .await
         .map(std::path::PathBuf::from)
         .map_err(|error| AppError::internal(error))?;
+    let workspace = if row.profile.is_none() && row.runtime_session_id.is_none() {
+        SidebarWorkspace::for_project(project_id)?
+    } else {
+        None
+    };
+    let pool = &app_state.read_pool;
     let inherited = user_prompt
-        && row
-            .inherit_last_prompt(&app_state.read_pool, &runtime_cwd)
-            .await?;
+        && (row
+            .inherit_workspace_model(pool, &runtime_cwd, workspace.as_ref())
+            .await?
+            || row
+                .inherit_last_prompt(pool, &runtime_cwd, workspace.as_ref())
+                .await?);
     let provider = effective_provider(app_state, project_id, &runtime_cwd, &row).await?;
     let (options, claude_profile, receipts) = runtime_options(
         app_state,
@@ -36,9 +46,11 @@ pub(in crate::domain::ws_session) async fn build_pending_handle(
         &provider,
         &row,
         inherited,
+        workspace.as_ref(),
     )
     .await?;
     if inherited {
+        row.profile = claude_profile.clone();
         row.permission_mode = options.permission_mode.as_ref().map(permission_mode_wire);
         row.persist_inherited_controls(&app_state.write_pool)
             .await?;
@@ -122,6 +134,7 @@ async fn runtime_options(
     provider: &str,
     row: &SessionRow,
     inherited: bool,
+    workspace: Option<&SidebarWorkspace>,
 ) -> Result<(RuntimeSpawnConfig, Option<String>, PromptReceipts), AppError> {
     let mut options = RuntimeSpawnConfig {
         cwd,
@@ -166,26 +179,22 @@ async fn runtime_options(
         .await?;
     }
     options.access_mode = runtime_access_mode(provider, row, &capabilities)?;
-    let selected_profile =
-        crate::domain::ws_session::runtime::session_runtime_config::persisted_profile_selection(
-            provider,
-            row.profile.as_deref(),
-            row.runtime_session_id.as_deref(),
-        )?;
+    let selection =
+        session_runtime_config::initial_profile_selection(provider, Some(row), workspace)?;
     let context = RuntimeSettingsContext::builder()
         .read_pool(&app_state.read_pool)
         .write_pool(&app_state.write_pool)
+        .persist_default_profile(!inherited)
         .build();
-    let claude_profile =
-        crate::domain::ws_session::runtime::session_runtime_config::apply_provider_settings(
-            &context,
-            row.id,
-            provider,
-            selected_profile.as_deref(),
-            &mut options,
-        )
-        .await?;
-    crate::domain::ws_session::runtime::session_runtime_config::apply_bypass_opt_in(
+    let claude_profile = session_runtime_config::apply_provider_settings(
+        &context,
+        row.id,
+        provider,
+        &selection,
+        &mut options,
+    )
+    .await?;
+    session_runtime_config::apply_bypass_opt_in(
         &context,
         project_id,
         row.feature_id,
@@ -224,6 +233,45 @@ mod tests {
     use super::*;
 
     #[tokio::test]
+    async fn queued_first_prompt_checks_its_workspace_model_profile_before_global_provider() {
+        use crate::domain::settings_store::global_set;
+        use crate::domain::ws_session::handler::tests::support::make_test_app_state;
+        use crate::domain::ws_session::persistence::WsSessionPersistence;
+
+        let state = make_test_app_state().await;
+        global_set("agent_runtime_session", "codex_cli")
+            .await
+            .unwrap();
+        let workspace = serde_json::json!({
+            "workspaces": [{"id": "default",
+                "defaultModel": {"providerId": "claude_code", "modelId": "haiku"},
+                "defaultProfile": {"providerId": "claude_code", "profileId": "deleted-workspace-profile"}}],
+            "projectWorkspaceIds": {}
+        });
+        global_set("sidebar_workspaces", &workspace.to_string())
+            .await
+            .unwrap();
+        let session_id = WsSessionPersistence::new(state.write_pool.clone(), 1)
+            .find_or_create_session_for_binding(None, None, None)
+            .await
+            .unwrap();
+        let row = WsSessionPersistence::get_session_row(&state.read_pool, session_id)
+            .await
+            .unwrap()
+            .unwrap();
+
+        let Err(error) = build_pending_handle(&state, 1, row, true).await else {
+            panic!("expected the missing workspace model profile to fail before dispatch");
+        };
+        assert!(error.to_string().contains("deleted-workspace-profile"));
+        let stored = WsSessionPersistence::get_session_row(&state.read_pool, session_id)
+            .await
+            .unwrap()
+            .unwrap();
+        assert!(stored.runtime_provider.is_none());
+    }
+
+    #[tokio::test]
     async fn missing_adapter_defers_rejection_to_dispatch_but_validates_overrides() {
         let pool = sqlx::SqlitePool::connect("sqlite::memory:").await.unwrap();
         let app_state = AppState::with_pool(pool);
@@ -255,6 +303,7 @@ mod tests {
                 "missing_provider",
                 &row,
                 false,
+                None,
             )
             .await
             .expect("missing adapters are rejected by the ordinary dispatch cleanup");
@@ -276,6 +325,7 @@ mod tests {
             "missing_provider",
             &row,
             false,
+            None,
         )
         .await
         .err()
@@ -315,6 +365,7 @@ mod tests {
             "opencode",
             &row,
             false,
+            None,
         )
         .await
         .unwrap();

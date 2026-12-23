@@ -16,8 +16,16 @@ vi.mock("@/api/agentRuntime", async (importOriginal) => ({
 
 const TARGET: ScheduleTarget = { kind: "new_conversation", project_id: 1, worktree_mode: "skip" };
 
-function runtime(providerId: string | undefined): ScheduleRuntime {
-  return { providerId, profile: undefined, isResolving: false } as unknown as ScheduleRuntime;
+function runtime(
+  providerId: string | undefined,
+  newSessionProviderId = providerId,
+): ScheduleRuntime {
+  return {
+    providerId,
+    newSessionProviderId,
+    profile: undefined,
+    isResolving: false,
+  } as unknown as ScheduleRuntime;
 }
 
 function profilesResult(names: string[], overrides: Record<string, unknown> = {}) {
@@ -45,6 +53,28 @@ describe("ScheduleProfileChip", () => {
     renderChip();
     expect(screen.getByRole("combobox", { name: "Profile" })).toBeInTheDocument();
   });
+
+  it.each([
+    { globalProvider: PROVIDER_IDS.CODEX_CLI, provider: PROVIDER_IDS.CLAUDE_CODE },
+    { globalProvider: PROVIDER_IDS.CLAUDE_CODE, provider: undefined },
+  ])(
+    "binds a profile to its provider when the global provider differs",
+    async ({ globalProvider, provider }) => {
+      const onChange = vi.fn();
+      const { user } = render(
+        <ScheduleProfileChip
+          target={TARGET}
+          onChange={onChange}
+          runtime={runtime(PROVIDER_IDS.CLAUDE_CODE, globalProvider)}
+        />,
+      );
+
+      await user.click(screen.getByRole("combobox", { name: "Profile" }));
+      await user.click(await screen.findByRole("option", { name: "personal" }));
+
+      expect(onChange).toHaveBeenCalledWith({ ...TARGET, provider, profile: "personal" });
+    },
+  );
 
   it("renders nothing for a provider that has no profile axis", () => {
     renderChip(PROVIDER_IDS.CODEX_CLI);
