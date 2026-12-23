@@ -135,6 +135,8 @@ test("the real watcher covers the host, session transport, turns, agent contract
     "turn-api",
     "turn-engine",
     "project-mcp",
+    "file-search",
+    "file-search-api",
     "git-status",
     "git-status-api",
     "mesh-delivery",

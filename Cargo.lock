@@ -920,6 +920,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "cadencr-file-search"
+version = "0.17.3"
+dependencies = [
+ "bon",
+ "cadencr-file-search-api",
+ "nucleo-matcher",
+]
+
+[[package]]
+name = "cadencr-file-search-api"
+version = "0.17.3"
+dependencies = [
+ "bon",
+]
+
+[[package]]
 name = "cadencr-git-status"
 version = "0.17.3"
 dependencies = [
@@ -954,6 +970,8 @@ dependencies = [
  "cadencr-app-paths",
  "cadencr-claude-code",
  "cadencr-codex",
+ "cadencr-file-search",
+ "cadencr-file-search-api",
  "cadencr-git-status",
  "cadencr-git-status-api",
  "cadencr-mesh-delivery",
@@ -990,7 +1008,6 @@ dependencies = [
  "libc",
  "linkme",
  "notify-debouncer-mini",
- "nucleo-matcher",
  "nvim-rs",
  "openssl",
  "percent-encoding",
@@ -1216,6 +1233,7 @@ dependencies = [
  "cadencr-acp-runtime",
  "cadencr-claude-code",
  "cadencr-codex",
+ "cadencr-file-search",
  "cadencr-git-status",
  "cadencr-host",
  "cadencr-mesh-delivery",

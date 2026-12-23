@@ -1,4 +1,4 @@
-//! The service composition root for Git status, MCP, mesh delivery, session sockets, turns and providers.
+//! The service composition root for file search, Git status, MCP, mesh delivery, session sockets, turns and providers.
 //! Library consumers use the same injected factories.
 
 use cadencr_session_transport_api::SessionTransport;
@@ -8,10 +8,17 @@ use crate::domain::agents::providers::{
     claude_metadata_with_discovery, codex_metadata, opencode_metadata, BuiltinProvider,
     ProviderAdapterHandle, ProviderRegistrationMetadata, BUILTIN_TABLES,
 };
+use crate::domain::editor::file_search::{FileSearch, FILE_SEARCH_ENGINES};
 use crate::domain::git::porcelain::{StatusReader, STATUS_READERS};
 use crate::domain::mcp::servers::{ProjectCommands, PROJECT_COMMANDS};
 use crate::domain::mesh::launch_queue::deliver::{DeliveryEngine, DELIVERY_ENGINES};
 use crate::domain::ws_session::handler::{SessionSocket, TRANSPORTS};
+
+#[linkme::distributed_slice(FILE_SEARCH_ENGINES)]
+static FILE_SEARCH: FileSearch = FileSearch {
+    fuzzy: cadencr_file_search::fuzzy,
+    recent: cadencr_file_search::recent,
+};
 
 #[linkme::distributed_slice(STATUS_READERS)]
 static GIT_STATUS: StatusReader = StatusReader {
