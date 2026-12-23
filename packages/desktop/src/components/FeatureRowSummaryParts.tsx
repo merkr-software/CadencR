@@ -11,7 +11,7 @@ export function FeatureTodoProgress({ summary }: { summary: RowSummary }): React
   const { t } = useUiTranslation();
   const { todos, error } = summary;
   return (
-    <span data-feature-todos className="inline-flex shrink-0">
+    <span data-feature-todos className="inline-flex shrink-0 items-center">
       {error || !todos ? (
         <FeatureMetaBadge
           icon={<ListChecksIcon className="size-3" />}

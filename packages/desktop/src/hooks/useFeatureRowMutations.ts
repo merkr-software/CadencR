@@ -16,6 +16,7 @@ import {
   removeFeatureFromCachedLists,
 } from "@/components/project-feature-navigation";
 import { apiErrorMessage } from "@/lib/api-errors";
+import { trackFeature } from "@/lib/feature-usage";
 import { invalidateFeatureLists } from "@/lib/featureUpdated";
 import { forgetFeatureProject } from "@/lib/plugin-tabs/feature-projects";
 
@@ -110,6 +111,7 @@ export function useFeatureRowMutations({
   // the request returns, and the cross-project rows' project goes with it.
   const deleteFeature = useCallback(
     (featureId: number): void => {
+      trackFeature("conversation_delete");
       const open = openRef.current;
       const leaveFor =
         featureId === open.activeFeatureId ? adjacentFeature(open.activeFeatures, featureId) : null;

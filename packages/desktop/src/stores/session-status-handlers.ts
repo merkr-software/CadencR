@@ -18,6 +18,7 @@ import { invalidateRemoteFollows } from "@/lib/mesh/remote-follow";
 import { invalidateScheduleLists } from "@/lib/schedules/invalidate";
 import { invalidatePromptQueue } from "@/lib/prompt-queue";
 import { invalidateUiAsks } from "@/lib/generative-ui/ui-ask-invalidation";
+import { invalidateQuotas } from "@/lib/quota/invalidate";
 import { optionalNumber } from "@/stores/ws-envelope-payload-primitives";
 import { applyCustomActionEvent } from "@/lib/custom-actions/events";
 import { invalidateFeatureLists, invalidateFeatureQueries } from "@/lib/featureUpdated";
@@ -163,6 +164,25 @@ function handleMeshEnvelope(action: string, payload: Record<string, unknown>): b
   }
 }
 
+/** Bare pings naming what to re-fetch, or nothing after a lagged stream. */
+function handleRefetchPing(action: string, payload: Record<string, unknown>): boolean {
+  switch (action) {
+    case "prompt_queue_changed":
+      invalidatePromptQueue(optionalNumber(payload, "session_id"));
+      return true;
+    case "quotas_changed": {
+      const provider = typeof payload.provider === "string" ? payload.provider : undefined;
+      invalidateQuotas(queryClient, { provider, featureId: optionalNumber(payload, "feature_id") });
+      return true;
+    }
+    case "ui_asks_changed":
+      invalidateUiAsks(queryClient, optionalNumber(payload, "feature_id"));
+      return true;
+    default:
+      return false;
+  }
+}
+
 /**
  * Route a non-status app envelope (file-tree invalidation, git events).
  * The session-status reducers are dispatched separately by the store.
@@ -247,16 +267,7 @@ export function handleAppEnvelope(
     scheduleThemeInvalidation(queryClient, typeof payload.id === "string" ? payload.id : undefined);
     return true;
   }
-  if (domain === "app" && action === "prompt_queue_changed") {
-    // Bare ping ({session_id}, or nothing after a lagged stream): re-fetch.
-    invalidatePromptQueue(typeof payload.session_id === "number" ? payload.session_id : undefined);
-    return true;
-  }
-  if (domain === "app" && action === "ui_asks_changed") {
-    // Bare ping ({feature_id}, or nothing after a lagged stream): re-fetch.
-    invalidateUiAsks(queryClient, optionalNumber(payload, "feature_id"));
-    return true;
-  }
+  if (domain === "app" && handleRefetchPing(action, payload)) return true;
   if (domain === "app" && action === "custom_action_event") {
     applyCustomActionEvent(queryClient, payload);
     return true;

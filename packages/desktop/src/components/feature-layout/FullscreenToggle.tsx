@@ -5,6 +5,7 @@ import { Maximize2Icon, Minimize2Icon } from "lucide-react";
 import { ShortcutTooltip } from "@/components/ShortcutTooltip";
 import { Button } from "@/components/ui/button";
 import { useShortcutKeys } from "@/hooks/useShortcutLabel";
+import { trackFeature } from "@/lib/feature-usage";
 import { cn } from "@/lib/utils";
 import { useLayoutFullscreenStore } from "@/stores/feature-layout-store";
 
@@ -35,7 +36,10 @@ export const FullscreenToggle = memo(function FullscreenToggle({
         aria-label={t("workspace.tools.fullscreenToggle.fullscreen", "Fullscreen")}
         aria-pressed={active}
         data-state={active ? "on" : "off"}
-        onClick={toggle}
+        onClick={() => {
+          trackFeature("pane_fullscreen");
+          toggle();
+        }}
         className={cn(
           "size-7",
           active && "bg-primary/10 text-primary hover:bg-primary/15 hover:text-primary",

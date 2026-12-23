@@ -10,9 +10,14 @@ about detailed telemetry on first launch. New installations make the same decisi
 during onboarding; skipping onboarding still requires that step. Enable diagnostics
 & usage, Customize, and Decline detailed telemetry are available, and declining
 permits normal use. A separate
-persisted decision marker distinguishes a recorded refusal from preferences
-that have never been presented. Later launches do not ask again after a saved
-decision. Identity resets preserve the decision.
+persisted decision version distinguishes a recorded refusal from preferences
+that have never been presented. Identity resets preserve the decision.
+
+The version also says what a choice covered. Version 1 covered sessions and turn
+outcomes; version 2 adds `feature_used` and `app_active_daily`. Someone who accepted
+usage analytics under version 1 is asked once more, with what changed, and neither
+event is sent before they answer; diagnostics and the version 1 events keep the
+earlier choice meanwhile. Someone who had usage analytics off is not asked again.
 
 The independent **monthly audience counter** defaults on when PostHog is
 configured and runs even before the detailed telemetry decision is saved.
@@ -33,7 +38,7 @@ invalid configuration means no delivery for that category, even when enabled.
 | Category         | Destination | Allowlisted data                                                                                                                                                                                          |
 | ---------------- | ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Diagnostics      | Sentry      | Fixed failure category, timestamp and event ID, random installation ID, release, OS family, architecture, process, schema version; optional packaged app frame filename/line/column, CadencR service source line, renderer build ID; for a `service_git` failure of one of the service's captured Git runners, the Git subcommand name from a fixed allowlist (`other` for an unlisted one); for a `service_database` or `service_database_busy` failure, the kind of database failure from a fixed list |
-| Usage analytics  | PostHog     | Fixed event name, timestamp, random installation ID, release, OS family, architecture, process and schema version; `turn_completed` also has fixed outcome, provider, actor and duration bucket values    |
+| Usage analytics  | PostHog     | Fixed event name, timestamp, random installation ID, release, OS family, architecture, process and schema version; `turn_completed` also has fixed outcome, provider, actor and duration bucket values; `feature_used` a feature name and a source; `app_active_daily` fixed setting values and count ranges |
 | Monthly audience | PostHog     | One `active_installation_monthly` event per UTC calendar month and installation, with a fresh event-only distinct ID and privacy controls; no persistent installation ID or other app metadata            |
 
 The installation ID is pseudonymous, not an account identity. It is created
@@ -46,7 +51,7 @@ vendor cannot be recalled.
 Remote payloads exclude prompts, completions, your code, conversation text or IDs,
 project names or paths, Git remotes, terminal output, tool arguments, credentials,
 raw errors, arbitrary properties, breadcrumbs, log dumps and session replay.
-There is no automatic click/page capture, tracing, profiling, person-profile
+There is no automatic click/page capture (features are recorded one by one, by name), tracing, profiling, person-profile
 creation, feature-flag fetching or replay integration. Payloads disable PostHog
 geolocation and replace IP fields with `0.0.0.0`; vendors still receive the
 network connection and can process its source IP under their own policies.
@@ -92,14 +97,162 @@ The app explains the counter and lets users disable it at any time.
 | `provider_ready`       | First provider catalog response with an available provider after opting in, once per service run                                                                       |
 | `first_turn_completed` | First successful turn after enabling usage, once per installation identity                                                                                             |
 | `turn_completed`       | Turn ends; `outcome` is `completed`, `failed` or `interrupted`; provider is a built-in registry identifier or `custom`, actor is `unknown`, duration is a fixed bucket |
+| `feature_used`         | A feature is used, once per UTC day and source; see [Which features are used](#which-features-are-used) |
+| `app_active_daily`     | The app is in use, once per UTC day, with the same section's settings and count ranges |
 
 Turn duration buckets are `under_one_second`, `under_ten_seconds`,
 `under_one_minute`, `under_five_minutes` and `five_minutes_or_more`. Actor remains
 `unknown` in this MVP; human and agent turns cannot be distinguished.
 
 These events support opted-in active-installation counts, project/provider/first
-turn activation, and turn outcomes. They do not measure all users, historical
-activity, model choice, tokens, cost, prompts or individual feature clicks.
+turn activation, turn outcomes, and which features are used. They do not measure all
+users, historical activity, which model is chosen, tokens, cost, prompts, how many
+times a feature is used in a day, or in what order.
+
+### Which features are used
+
+Two events show what is used, and so what is not. Each is sent at most once per UTC
+day, so they say who uses a feature and how often in days, never how many times.
+
+**`feature_used`** has two properties:
+
+- `feature`: a name from the fixed catalog below. An unknown name is refused; no
+  value, path, identifier or text goes with it.
+- `source`: `desktop` (the app on this computer), `remote` (another device: a paired
+  phone or browser, or the desktop app of a paired machine working here) or `agent`
+  (an agent, through a CadencR tool).
+
+| Area | Features |
+| --- | --- |
+| Projects and conversations | `project_clone`, `project_settings`, `conversation_import`, `conversation_archive`, `conversation_bulk_archive`, `conversation_delete`, `conversation_pin`, `conversation_label`, `conversation_rename`, `conversation_auto_name`, `conversation_branch_link`, `conversation_fork`, `conversation_rewind`, `conversation_compact`, `conversation_clear`, `conversation_search`, `side_question`, `gate_quick_reply`, `ui_widget_answer`, `image_viewer`, `diagram_viewer`, `visual_viewer` |
+| Composer | `prompt_attachment`, `prompt_shell_command`, `prompt_new_worktree`, `prompt_new_branch`, `prompt_queue`, `prompt_history`, `prompt_stash`, `model_change`, `model_favorite`, `thinking_effort_change`, `permission_mode_change`, `access_mode_change`, `fast_mode`, `provider_profile_switch`, `skill_review`, `skill_rescue`, `skill_status`, `skill_parallelize`, `skill_orchestrate`, `skill_handoff`, `skill_visualize`, `skill_ui` |
+| Git | `git_commit`, `git_push`, `git_merge`, `git_checkout`, `git_branch_delete`, `git_stage`, `git_stash`, `git_update_branch`, `git_target_branch`, `git_pr_create`, `git_pr_merge`, `git_forge_token`, `git_view_pull_request`, `git_view_commits`, `git_view_branches`, `git_view_stashes`, `diff_comment`, `diff_comment_send`, `diff_viewed` |
+| Editor and terminal | `editor_save`, `editor_format`, `editor_file_manage`, `editor_file_search`, `editor_content_search`, `editor_symbols`, `editor_workspace_symbols`, `editor_references`, `editor_rename_symbol`, `language_server_install`, `neovim_editor`, `terminal_split` |
+| Built-in browser | `browser_find`, `browser_comment`, `browser_devtools`, `browser_responsive`, `browser_downloads` |
+| Workspace layout and navigation | `pane_terminal`, `pane_git`, `pane_browser`, `pane_editor`, `pane_preview`, `pane_custom_tab`, `pane_split`, `pane_pop`, `pane_fullscreen`, `layout_save`, `layout_apply`, `auto_layout_toggle`, `command_palette`, `shortcuts_help`, `sidebar_display_options`, `sidebar_next_attention`, `agents_page`, `schedules_page`, `marketplace_page`, `usage_stats_page` |
+| Automation | `custom_action_create`, `custom_action_run`, `schedule_create`, `schedule_run_now` |
+| Extensions, themes and providers | `custom_tab_install`, `custom_tab_author`, `theme_install`, `theme_create`, `theme_picker`, `provider_install`, `provider_author`, `provider_cli_update`, `provider_profile_save`, `custom_model_save`, `mcp_server_install`, `skill_install`, `plugin_publish` |
+| Other devices and storage | `remote_access_enable`, `remote_device_pair`, `machine_pair`, `machine_launch`, `storage_cleanup` |
+| CadencR tools called by agents | `agent_spawn_session`, `agent_message_session`, `agent_read_project`, `agent_read_workspace`, `agent_manage_schedule`, `agent_archive_session`, `agent_merge_session`, `agent_link_sessions`, `agent_answer_gate`, `agent_ask_ui`, `agent_visual`, `agent_update_settings`, `agent_peer_machine`, `agent_browser` |
+
+A feature is recorded in one of two places:
+
+- the service, when a listed HTTP route or MCP tool call succeeds, or when a
+  WebSocket command is received (`telemetry/feature_routes.rs`). It reads the
+  route, the command's name, and for a prompt whether it carries an attachment,
+  a leading `!`, a new worktree or branch, or the name of a built-in `/cadencr:*`
+  skill;
+- the desktop interface (`trackFeature` in `packages/desktop/src/lib/feature-usage.ts`,
+  relayed by `POST /api/telemetry/feature-use`), for what no request says: a pane, a
+  page, a viewer, a custom action run in the terminal. It also records what the app
+  requests on its own too (deleting a conversation, saving a project's settings), and
+  `agent_browser`, while a conversation is on screen.
+
+Requests from custom tabs, and those a paired machine's service makes, are not
+counted. Another device cannot report what the interface records, so these features
+only show desktop use. Work inside a custom tab's frame or a web page of the built-in
+browser is invisible: those panes count when they are opened or their toolbar is used.
+A custom tab in a built-in's place counts as `pane_custom_tab`. A prompt queued for
+after the current turn counts as `prompt_queue` alone, whatever it holds.
+
+**`app_active_daily`** is sent once per UTC day the app is in use. It is the
+denominator (how many installations could have used a feature), and it covers what is
+set once and then never touched:
+
+- `setting_<key>`: the value of a setting that has a fixed set of values, `unset`
+  while it was never chosen, `other` for a value outside that set. Keys:
+  `agent_message_navigator_enabled`, `agent_restart_resume_enabled`,
+  `agent_sticky_prompt_enabled`, `agent_stream_summary_mode`,
+  `agent_stream_verbosity_mode`, `animations_enabled`, `browser_default_mode`,
+  `browser_mcp_enabled`, `editor_auto_save`, `editor_format_on_save`, `editor_formatter`,
+  `editor_git_blame`, `editor_linter`, `editor_vim_mode`, `git_diff_view_mode`,
+  `layout_auto_mode_default`, `notch_always_on`, `notification_mode`,
+  `project_mcp_enabled`, `remote_access_enabled`, `retention_compact_archived_enabled`,
+  `season_mode`, `sidebar_block_for_me`, `sidebar_block_recent`, `sidebar_block_working`,
+  `sidebar_conversation_sort`, `sidebar_density`, `sidebar_gate_popover`, `sidebar_lens`,
+  `sidebar_rail`, `theme_follow_system`, `ui_language`, `workspace_mcp_enabled`.
+- `count_<name>`: how many of something exist, as a range (`0`, `1`, `2_to_5`,
+  `6_to_20`, `over_20`). Names:
+  `projects`, `pinned_conversations`, `active_schedules`, `custom_actions`,
+  `saved_layouts`, `custom_tabs`, `paired_devices`, `push_subscriptions`,
+  `paired_machines`. `paired_devices` includes paired machines' desktop apps.
+
+Settings that hold a name, a path, a prompt, a model or a theme are never listed.
+
+To add a feature, add its name to `telemetry/features.rs`, record it in one of the
+places above, run `pnpm --filter @cadencr/desktop run generate:api`, and list it here
+and in the query below; a test fails while this page and the catalog differ. A new
+kind of data needs a new decision version (see the top of this page).
+
+#### Reading the unused features in PostHog
+
+Run this in **SQL editor**. It lists the whole catalog, least used first, over the
+last 30 days: a feature nobody used shows 0, which a plain insight on `feature_used`
+cannot show. PostHog returns 100 rows unless the query sets its own `LIMIT`.
+
+```sql
+WITH
+  (
+    SELECT count(DISTINCT distinct_id) FROM events
+    WHERE event = 'app_active_daily' AND timestamp > now() - INTERVAL 30 DAY
+  ) AS active_installations
+SELECT
+  catalog.feature AS feature,
+  coalesce(used.installations, 0) AS installations,
+  round(100 * installations / greatest(active_installations, 1), 1) AS percent_of_active,
+  coalesce(used.days, 0) AS installation_days,
+  used.last_seen AS last_seen
+FROM (
+  SELECT arrayJoin(splitByWhitespace('
+    project_clone project_settings conversation_import conversation_archive
+    conversation_bulk_archive conversation_delete conversation_pin conversation_label
+    conversation_rename conversation_auto_name conversation_branch_link
+    conversation_fork conversation_rewind conversation_compact conversation_clear
+    conversation_search side_question gate_quick_reply ui_widget_answer image_viewer
+    diagram_viewer visual_viewer prompt_attachment prompt_shell_command
+    prompt_new_worktree prompt_new_branch prompt_queue prompt_history prompt_stash
+    model_change model_favorite thinking_effort_change permission_mode_change
+    access_mode_change fast_mode provider_profile_switch skill_review skill_rescue
+    skill_status skill_parallelize skill_orchestrate skill_handoff skill_visualize
+    skill_ui git_commit git_push git_merge git_checkout git_branch_delete git_stage
+    git_stash git_update_branch git_target_branch git_pr_create git_pr_merge
+    git_forge_token git_view_pull_request git_view_commits git_view_branches
+    git_view_stashes diff_comment diff_comment_send diff_viewed editor_save
+    editor_format editor_file_manage editor_file_search editor_content_search
+    editor_symbols editor_workspace_symbols editor_references editor_rename_symbol
+    language_server_install neovim_editor terminal_split browser_find browser_comment
+    browser_devtools browser_responsive browser_downloads pane_terminal pane_git
+    pane_browser pane_editor pane_preview pane_custom_tab pane_split pane_pop
+    pane_fullscreen layout_save layout_apply auto_layout_toggle command_palette
+    shortcuts_help sidebar_display_options sidebar_next_attention agents_page
+    schedules_page marketplace_page usage_stats_page custom_action_create
+    custom_action_run schedule_create schedule_run_now custom_tab_install
+    custom_tab_author theme_install theme_create theme_picker provider_install
+    provider_author provider_cli_update provider_profile_save custom_model_save
+    mcp_server_install skill_install plugin_publish remote_access_enable
+    remote_device_pair machine_pair machine_launch storage_cleanup agent_spawn_session
+    agent_message_session agent_read_project agent_read_workspace agent_manage_schedule
+    agent_archive_session agent_merge_session agent_link_sessions agent_answer_gate
+    agent_ask_ui agent_visual agent_update_settings agent_peer_machine agent_browser
+  ')) AS feature
+) AS catalog
+LEFT JOIN (
+  SELECT
+    toString(properties.feature) AS feature,
+    count(DISTINCT distinct_id) AS installations,
+    count(DISTINCT tuple(distinct_id, toDate(timestamp))) AS days,
+    max(timestamp) AS last_seen
+  FROM events
+  WHERE event = 'feature_used' AND timestamp > now() - INTERVAL 30 DAY
+  GROUP BY feature
+) AS used ON used.feature = catalog.feature
+ORDER BY installations ASC, installation_days ASC, feature ASC
+LIMIT 1000
+```
+
+Read a 0 with care: filter both events on a `release` that has the probe, and remember
+that only installations that opted in are counted. For a setting, break
+`app_active_daily` down by `setting_<key>` and count unique users.
 
 ### Diagnostic category allowlist
 
@@ -185,7 +338,11 @@ events cannot recover their original stack from uploaded maps.
   retry loop. Queued events expire after 30 seconds. Events can be dropped under load, offline, on process exit or after
   opt-out. Each HTTP attempt has a three-second timeout.
 - Per service run: at most 20 diagnostics and 200 usage events. Per minute: at
-  most five diagnostics and 30 usage events. Restarting resets these limits;
+  most five diagnostics and 30 usage events. `feature_used` and `app_active_daily`
+  have their own limit (30 per minute, once per UTC day each), so a long run of turns
+  cannot make a feature look unused. A use that was refused or not delivered is sent by
+  the next use that day; a restart may send the day's uses again. Count installations
+  and days, not events. Restarting resets these limits;
   these are local volume guards, not organization-wide billing guarantees.
 - Settings reports disabled, not configured, ready or delivery failed for each
   category. Ready means configured and enabled, not confirmed vendor ingestion.

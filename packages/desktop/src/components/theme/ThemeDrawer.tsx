@@ -8,6 +8,7 @@ import { useTheme } from "@/hooks/useTheme";
 import { allThemes } from "@/lib/themes";
 import { ThemePicker } from "@/components/theme/ThemePicker";
 import { cn } from "@/lib/utils";
+import { useTrackFeature } from "@/lib/feature-usage";
 
 /**
  * Global floating theme drawer. Rendered once from `RootOverlays`, opened by
@@ -78,6 +79,7 @@ function ThemeDrawerImpl(): React.JSX.Element | null {
 
 function ThemeDrawerContent({ onClose }: { onClose: () => void }): React.JSX.Element {
   const { t } = useUiTranslation();
+  useTrackFeature("theme_picker");
   const {
     manualThemeId,
     systemLightThemeId,

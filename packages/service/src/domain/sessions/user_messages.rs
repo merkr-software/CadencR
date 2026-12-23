@@ -5,7 +5,7 @@ mod delivery;
 mod models;
 
 pub use delivery::{
-    record_agent_receipt, record_answered_receipt, reopen_delivery,
+    last_user_message_id, record_agent_receipt, record_answered_receipt, reopen_delivery,
     resolve_pending_delivery_states, transcript_end, update_delivery_state,
 };
 use models::CanonicalUserMessageRow;

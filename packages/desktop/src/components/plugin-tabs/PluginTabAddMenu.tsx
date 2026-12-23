@@ -29,6 +29,7 @@ import { apiErrorMessage, toastError } from "@/lib/api-errors";
 import { noteUserLayoutChange } from "@/lib/auto-layout/auto-layout-controller";
 import { SuppressBrowserViewWhileOpen } from "@/lib/browser-suppression";
 import { desktopBridge } from "@/lib/desktop-bridge";
+import { trackPane } from "@/lib/feature-usage";
 import { pluginTabInstanceId } from "@/lib/plugin-tabs/instance-id";
 import { refreshPluginTabsOrToast, reloadLivePluginTab } from "@/lib/plugin-tabs/live-instances";
 import { setPluginTabActivityOpen } from "@/lib/plugin-tabs/runtime-store";
@@ -149,12 +150,14 @@ function PluginTabMenuBody({
           if (here) {
             showReplacementTab(featureId, here.slot);
             activateFeatureTab(featureId, here.slot);
+            trackPane(featureId, here.slot);
             return;
           }
           // A structural user edit: drops any auto-layout undo snapshot, which
           // would otherwise restore a layout without this tab.
           noteUserLayoutChange(featureId, { structural: true });
           useFeatureLayoutStore.getState().addTab(featureId, pluginTabKind(tab.id));
+          trackPane(featureId, pluginTabKind(tab.id));
         }}
       />
       {(focused || focusedReplacement) && <DropdownMenuSeparator />}
@@ -208,9 +211,11 @@ function ReplacementSwitch({
   const builtin = builtinTabLabel(slot, t);
   return (
     <DropdownMenuItem
-      onSelect={() =>
-        fallback ? showReplacementTab(featureId, slot) : activateBuiltinFeatureTab(featureId, slot)
-      }
+      onSelect={() => {
+        if (fallback) showReplacementTab(featureId, slot);
+        else activateBuiltinFeatureTab(featureId, slot);
+        trackPane(featureId, slot);
+      }}
     >
       <Repeat2Icon />
       {fallback

@@ -1,6 +1,6 @@
 mod delivery;
 
-use std::collections::VecDeque;
+use std::collections::{HashSet, VecDeque};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -11,6 +11,7 @@ use tokio_util::sync::CancellationToken;
 use crate::error::AppError;
 
 use super::configuration::Configuration;
+use super::features::{FeatureSource, TrackedFeature};
 #[cfg(test)]
 use super::models::DeliveryStatus;
 use super::models::{status, DiagnosticReport, ProductEvent, TelemetryPreferences};
@@ -21,9 +22,77 @@ pub(super) enum Event {
     Product(ProductEvent),
 }
 
+/// Each has its own budget, so a long run of turns cannot make features look unused.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Channel {
+    Diagnostics,
+    Usage,
+    /// Sent once per UTC day, which bounds a run by itself.
+    Daily,
+}
+
+impl Channel {
+    const COUNT: usize = 3;
+
+    fn index(self) -> usize {
+        self as usize
+    }
+
+    fn per_run(self) -> u16 {
+        [20, 200, u16::MAX][self.index()]
+    }
+
+    fn per_minute(self) -> u16 {
+        [5, 30, 30][self.index()]
+    }
+
+    /// Sentry or PostHog, as `State::failed` and Settings report them.
+    fn destination(self) -> usize {
+        usize::from(self != Self::Diagnostics)
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+enum DailyKey {
+    Active,
+    Feature(TrackedFeature, FeatureSource),
+}
+
+/// What this run already sent today. Restarting may send it again: PostHog
+/// counts installations and days, not events.
+#[derive(Default)]
+struct SentToday {
+    day: Option<chrono::NaiveDate>,
+    keys: HashSet<DailyKey>,
+}
+
+impl SentToday {
+    fn contains(&mut self, key: DailyKey, today: chrono::NaiveDate) -> bool {
+        if self.day != Some(today) {
+            self.day = Some(today);
+            self.keys.clear();
+        }
+        self.keys.contains(&key)
+    }
+}
+
 impl Event {
-    fn diagnostics(&self) -> bool {
-        matches!(self, Self::Diagnostic(_))
+    fn channel(&self) -> Channel {
+        match self {
+            Self::Diagnostic(_) => Channel::Diagnostics,
+            Self::Product(_) if self.daily_key().is_some() => Channel::Daily,
+            Self::Product(_) => Channel::Usage,
+        }
+    }
+
+    fn daily_key(&self) -> Option<DailyKey> {
+        match self {
+            Self::Product(ProductEvent::AppActiveDaily(_)) => Some(DailyKey::Active),
+            Self::Product(ProductEvent::FeatureUsed(feature, source)) => {
+                Some(DailyKey::Feature(*feature, *source))
+            }
+            _ => None,
+        }
     }
 }
 
@@ -38,9 +107,10 @@ struct State {
     pending: VecDeque<Pending>,
     cancellation: CancellationToken,
     failed: [bool; 2],
-    counts: [u16; 2],
-    minute_counts: [u16; 2],
+    counts: [u16; Channel::COUNT],
+    minute_counts: [u16; Channel::COUNT],
     minute: Instant,
+    sent_today: SentToday,
     session_started: bool,
     provider_ready: bool,
     observed: ConsentIdentity,
@@ -97,9 +167,10 @@ impl Telemetry {
                 pending: VecDeque::new(),
                 cancellation: CancellationToken::new(),
                 failed: [false; 2],
-                counts: [0; 2],
-                minute_counts: [0; 2],
+                counts: [0; Channel::COUNT],
+                minute_counts: [0; Channel::COUNT],
                 minute: Instant::now(),
+                sent_today: SentToday::default(),
                 session_started: false,
                 provider_ready: false,
                 observed,
@@ -158,6 +229,7 @@ impl Telemetry {
         state.cancellation = CancellationToken::new();
         state.pending.clear();
         state.failed = [false; 2];
+        state.sent_today = SentToday::default();
         state.observed = consent_identity(&self.path);
     }
 
@@ -171,6 +243,7 @@ impl Telemetry {
         state.cancellation.cancel();
         state.cancellation = CancellationToken::new();
         state.pending.clear();
+        state.sent_today = SentToday::default();
         state.observed = observed;
     }
 
@@ -212,15 +285,29 @@ impl Telemetry {
         self.capture(Event::Product(ProductEvent::ProviderReady));
     }
 
-    pub fn capture(&self, event: Event) {
-        let diagnostics = event.diagnostics();
-        if self.client.is_none()
-            || if diagnostics {
-                self.config.sentry.is_none()
-            } else {
-                self.config.posthog.is_none()
+    /// Whether today's activity still has to be sent: its summary costs queries.
+    pub fn daily_activity_due(&self) -> bool {
+        self.configured(Channel::Daily)
+            && preferences::read(&self.path).is_ok_and(|s| self.enabled(&s, Channel::Daily))
+            && !self
+                .state
+                .lock()
+                .unwrap_or_else(|p| p.into_inner())
+                .sent_today
+                .contains(DailyKey::Active, chrono::Utc::now().date_naive())
+    }
+
+    fn configured(&self, channel: Channel) -> bool {
+        self.client.is_some()
+            && match channel {
+                Channel::Diagnostics => self.config.sentry.is_some(),
+                Channel::Usage | Channel::Daily => self.config.posthog.is_some(),
             }
-        {
+    }
+
+    pub fn capture(&self, event: Event) {
+        let channel = event.channel();
+        if !self.configured(channel) {
             return;
         }
         // Hold one generation across the disk consent read and enqueue. A revoke/reset
@@ -229,21 +316,28 @@ impl Telemetry {
         let Ok(mut state) = self.state.try_lock() else {
             return;
         };
-        let index = usize::from(!diagnostics);
+        let daily_key = event.daily_key();
+        if daily_key.is_some_and(|key| {
+            let today = chrono::Utc::now().date_naive();
+            state.sent_today.contains(key, today)
+        }) {
+            return;
+        }
+        let index = channel.index();
         if state.minute.elapsed() >= Duration::from_secs(60) {
             state.minute = Instant::now();
-            state.minute_counts = [0; 2];
+            state.minute_counts = [0; Channel::COUNT];
         }
         if state.pending.len() >= 32
-            || state.counts[index] >= [20, 200][index]
-            || state.minute_counts[index] >= [5, 30][index]
+            || state.counts[index] >= channel.per_run()
+            || state.minute_counts[index] >= channel.per_minute()
         {
             return;
         }
         let Ok(stored) = preferences::read(&self.path) else {
             return;
         };
-        if !self.enabled(&stored, diagnostics) {
+        if !self.enabled(&stored, channel) {
             return;
         }
         let Some(identity) = stored.valid_id() else {
@@ -251,6 +345,8 @@ impl Telemetry {
         };
         state.counts[index] += 1;
         state.minute_counts[index] += 1;
+        // Only once accepted: a use the queue refused is sent by the next one.
+        state.sent_today.keys.extend(daily_key);
         let cancellation = state.cancellation.clone();
         state.pending.push_back(Pending {
             event,
@@ -262,22 +358,21 @@ impl Telemetry {
         self.wake.notify_one();
     }
 
-    fn enabled(&self, stored: &preferences::StoredPreferences, diagnostics: bool) -> bool {
-        if self.client.is_none() || !stored.decision_made() {
-            return false;
-        }
-        if diagnostics {
-            stored.diagnostics_enabled && self.config.sentry.is_some()
-        } else {
-            stored.usage_enabled && self.config.posthog.is_some()
-        }
+    fn enabled(&self, stored: &preferences::StoredPreferences, channel: Channel) -> bool {
+        self.configured(channel)
+            && stored.decision_made()
+            && match channel {
+                Channel::Diagnostics => stored.diagnostics_enabled,
+                Channel::Usage => stored.usage_enabled,
+                Channel::Daily => stored.feature_usage_allowed(),
+            }
     }
 
     fn still_allowed(&self, pending: &Pending) -> bool {
         pending.created.elapsed() < Duration::from_secs(30)
             && !pending.cancellation.is_cancelled()
             && preferences::read(&self.path).is_ok_and(|stored| {
-                self.enabled(&stored, pending.event.diagnostics())
+                self.enabled(&stored, pending.event.channel())
                     && stored.valid_id() == Some(pending.identity.as_str())
             })
     }
@@ -295,9 +390,6 @@ impl Telemetry {
                 let Some(pending) = next else {
                     break;
                 };
-                if !self.still_allowed(&pending) {
-                    continue;
-                }
                 self.deliver(pending).await;
             }
         }

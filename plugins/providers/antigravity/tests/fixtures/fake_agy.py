@@ -373,7 +373,13 @@ def run():
 
 
 if sys.argv[1:] == ["--version"]:
-    print("1.5.14")
+    print(os.environ.get("AGY_FIXTURE_VERSION", "1.5.14"))
+elif sys.argv[1:] == ["usage", "--json"]:
+    reset = "2026-12-27T14:57:57Z"
+    print(json.dumps({"status": "success", "num_turns": 0, "command": {"name": "usage", "data": {"groups": [
+        {"name": "Mock models", "buckets": [
+            {"id": "gemini-5h", "window": "5h", "remaining_fraction": 0.25, "reset_time": reset}]},
+    ]}}}))
 elif sys.argv[1:] == ["models"]:
     print("Fetching available models...", file=sys.stderr)
     if scenario == "signed-out":

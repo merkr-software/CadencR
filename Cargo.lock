@@ -1115,6 +1115,7 @@ dependencies = [
  "agent-client-protocol",
  "bon",
  "cadencr-provider-sdk",
+ "chrono",
  "cli-discovery",
  "libc",
  "semver",

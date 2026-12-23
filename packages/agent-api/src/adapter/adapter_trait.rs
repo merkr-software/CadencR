@@ -97,6 +97,11 @@ pub trait AgentRuntimeAdapter: Send + Sync {
         None
     }
 
+    /// Account limits; `None` when the provider exposes none.
+    fn quota(&self) -> Option<&dyn super::QuotaSource> {
+        None
+    }
+
     fn parse_permission_request(&self, _raw: &Value) -> Option<RuntimePermissionRequest> {
         None
     }
@@ -463,6 +468,7 @@ mod tests {
             adapter.persistable_resume_session_id(Some("anything")),
             Some("anything".to_string())
         );
+        assert!(adapter.quota().is_none());
         assert!(adapter
             .parse_permission_request(&json!({"type": "none"}))
             .is_none());

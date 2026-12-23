@@ -1,5 +1,6 @@
 use super::super::helpers::runtime_session_id_message;
 use super::mcp_servers::mcp_servers_message_if_init;
+use super::stream_reader_quota::failure_code;
 use super::stream_reader_resume::runtime_resume_support;
 use super::stream_reader_task::{StreamReaderState, StreamReaderTask};
 use super::stream_reader_task_event_phases::EventObservation;
@@ -26,6 +27,10 @@ impl StreamReaderTask {
     ) {
         if runtime_event.mcp_servers_changed() {
             self.publish_current_mcp_servers().await;
+            return;
+        }
+        if let Some(update) = runtime_event.quota_update() {
+            self.record_quota_update(update).await;
             return;
         }
         state.last_runtime_activity = tokio::time::Instant::now();
@@ -296,6 +301,11 @@ impl StreamReaderTask {
                 state.runtime_hold.lock().deferred_reply = None;
             } else if let Some(replies) = replies {
                 self.reply_after_result(state, event, replies).await;
+            }
+            if !retrying {
+                let failure = (result.end == TurnEnd::Failed)
+                    .then(|| failure_code(state.turn_state.as_ref(), event));
+                self.check_quota_after_turn(failure).await;
             }
             self.after_turn_result().await;
         }

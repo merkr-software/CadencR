@@ -1,5 +1,5 @@
 use chrono::Utc;
-use sqlx::{Row, SqlitePool};
+use sqlx::{Row, SqliteConnection, SqlitePool};
 
 use super::archive::refuse_arming_into_archived;
 use super::lifecycle::Saved;
@@ -234,14 +234,48 @@ fn bind_write<'q>(query: Sql<'q>, write: &'q ScheduleWrite) -> Sql<'q> {
         )
 }
 
+/// A schedule checked and ready to insert, possibly beside other writes in the
+/// caller's transaction.
+pub struct PreparedSchedule {
+    write: ScheduleWrite,
+    node: Option<String>,
+    enabled: bool,
+}
+
 pub async fn insert(pool: &SqlitePool, body: SaveScheduleRequest) -> Result<Schedule, AppError> {
+    let ready = prepare(pool, body).await?;
+    let mut tx = pool.begin().await?;
+    let id = insert_prepared(&mut tx, &ready).await?;
+    tx.commit().await?;
+    require_row(get(pool, id).await?, id)
+}
+
+pub async fn prepare(
+    pool: &SqlitePool,
+    body: SaveScheduleRequest,
+) -> Result<PreparedSchedule, AppError> {
     let enabled = body.enabled.unwrap_or(true);
     let write = ScheduleWrite::from_request(body)?;
     let node = machine_target::normalize(pool, &write.target, write.condition.is_some()).await?;
     validate_target_availability(pool, &write.target, node.as_deref()).await?;
-    let mut tx = pool.begin().await?;
-    refuse_arming_into_archived(&mut tx, &write.target, enabled).await?;
-    let id: i64 = bind_write(
+    Ok(PreparedSchedule {
+        write,
+        node,
+        enabled,
+    })
+}
+
+pub async fn insert_prepared(
+    tx: &mut SqliteConnection,
+    ready: &PreparedSchedule,
+) -> Result<i64, AppError> {
+    let PreparedSchedule {
+        write,
+        node,
+        enabled,
+    } = ready;
+    refuse_arming_into_archived(tx, &write.target, *enabled).await?;
+    Ok(bind_write(
         sqlx::query(
             "INSERT INTO schedules (
                 name, prompt, target_kind, feature_id, project_id, custom_action_id,
@@ -253,16 +287,14 @@ pub async fn insert(pool: &SqlitePool, body: SaveScheduleRequest) -> Result<Sche
              ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
              RETURNING id",
         ),
-        &write,
+        write,
     )
-    .bind(enabled)
+    .bind(*enabled)
     .bind(&write.next_run_at)
-    .bind(&node)
-    .fetch_one(&mut *tx)
+    .bind(node)
+    .fetch_one(tx)
     .await?
-    .get(0);
-    tx.commit().await?;
-    require_row(get(pool, id).await?, id)
+    .get(0))
 }
 
 /// Replace a schedule's rule. Run history (`run_count`, `last_*`) survives —
@@ -355,6 +387,12 @@ async fn write_update(
     if rows == 0 {
         return Err(AppError::NotFound(format!("schedule {id} not found")));
     }
+    // A resume planned after a usage limit is the user's own schedule once
+    // they edit it: no longer dropped or finished along with that limit.
+    sqlx::query("DELETE FROM quota_pauses WHERE schedule_id = ?")
+        .bind(id)
+        .execute(&mut *tx)
+        .await?;
     let launches = settle_for_schedule(&mut tx, id).await?;
     tx.commit().await?;
     Ok(Saved {

@@ -55,6 +55,7 @@ import { useShortcutsHelpStore } from "@/stores/shortcuts-help-store";
 import { useLayoutFullscreenStore } from "@/stores/feature-layout-store";
 import { useWsSessionStore } from "@/stores/ws-session-store";
 import { type SidebarController, useSidebarController } from "./useSidebarController";
+import { trackFeature } from "@/lib/feature-usage";
 
 /**
  * Follow the mesh for the app's lifetime: the machine registry and the
@@ -194,7 +195,10 @@ function useRootFeatureActions(route: RootRouteIds) {
     projectId: route.activeProjectId,
   });
   const deleteFeature = useCallback(
-    (featureId: number): void => deleteFeatureMutate({ id: featureId }),
+    (featureId: number): void => {
+      trackFeature("conversation_delete");
+      deleteFeatureMutate({ id: featureId });
+    },
     [deleteFeatureMutate],
   );
   const appClose = useAppClose(route.activeFeatureId);
@@ -274,7 +278,9 @@ function useRootShortcuts(
     "layout-fullscreen",
     (event) => {
       event.preventDefault();
-      if (!event.repeat) useLayoutFullscreenStore.getState().toggle();
+      if (event.repeat) return;
+      trackFeature("pane_fullscreen");
+      useLayoutFullscreenStore.getState().toggle();
     },
     { enabled: !isMobile },
   );

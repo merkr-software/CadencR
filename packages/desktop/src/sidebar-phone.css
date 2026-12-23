@@ -17,8 +17,9 @@
 
 /* A phone on its side (the tab bar's 499px step): 44px rows leave the list
  * almost no room between the drawer's fixed top and bottom, so those fold.
- * The header drops to 44px, Marketplace and Schedules share one line, and
- * the footer (Full screen, Settings) runs on one line. */
+ * The header drops to 44px, Marketplace and Schedules share one line, the
+ * plan limits stay in Settings, and the footer (Full screen, Settings) runs on
+ * one line. */
 @media (max-height: 499px) {
   [data-shell="phone"] [data-sidebar-header] {
     height: 44px;
@@ -29,6 +30,9 @@
   [data-shell="phone"] [data-sidebar-nav-links] > * {
     flex: 1 1 0;
     min-width: 0;
+  }
+  [data-shell="phone"] [data-sidebar-quotas] {
+    display: none;
   }
   [data-shell="phone"] [data-sidebar-footer] {
     flex-direction: row;

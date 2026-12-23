@@ -342,6 +342,16 @@ returned as `error` on `GET /api/prompt-commands` and on the WebSocket
 usable. `_meta.cadencr.kind: "skill"` on a live `availableCommands` entry
 groups it with skills. Nothing here branches on a provider id.
 
+## Host conventions for usage limits
+
+The limits of an installed provider come from the optional `quota` command
+([`PROVIDER_PACKAGE.md`](./PROVIDER_PACKAGE.md#quota-command)) and from
+`_meta.cadencr.quota` on a live `session_info_update`. An invalid live quota is
+logged and dropped; the session goes on. A package has no host-managed profiles,
+so it has one account: the native CLI's. `GET /api/quotas?provider=<id>` returns
+the last reading, `POST /api/quotas/refresh` reads again, and
+`app/quotas_changed` tells viewers that it changed.
+
 ## Attached MCP server status
 
 On macOS and Linux, the host observes its own browser, project and workspace

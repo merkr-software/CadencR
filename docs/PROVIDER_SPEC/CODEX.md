@@ -35,7 +35,7 @@ unidirectional notifications for streaming events
 | 4 | Bash tool calls + outputs | ✅ | `item/commandExecution` start + `outputDelta` + `completed`; output aggregated in `command_outputs` and surfaced via `InputJson` deltas. |
 | 5 | Edits / Writes / Patch | ✅ | `item/fileChange` normalized to `ApplyPatch`; patch text streams via `patchUpdated`. |
 | 6 | Sub-agents | ✅ | Both raw `spawn_agent` function_call and `collabAgentToolCall { tool: "spawnAgent" }`; `SubagentRegistry` stamps `parent_tool_use_id` on every child event. |
-| 7 | Todo | ✅ | `turn/plan/updated` mapped to `TodoWrite` with status normalized to snake_case; index reused for in-place updates. |
+| 7 | Todo | ✅ | `update_plan` switched on per thread (off by default in Codex); `turn/plan/updated` mapped to `TodoWrite` with status normalized to snake_case; index reused for in-place updates. |
 | 8 | Thinking level changes | ✅ | `effort` parameter on every `turn/start`; also surfaced via `collaborationMode.settings.reasoning_effort`. Stored in `CodexSession.effort`. |
 | 9 | Model selection changes | ✅ | `model` parameter on every `turn/start`; provider selection and Codex catalog ownership determine the adapter. |
 | 10 | Permissions: yes / no / always / session | ✅ | ServerRequest bridged to `permission_bridge`; decisions map to `accept` / `acceptForSession` / `decline` / `cancel`. `AllowFuture` available where the request advertises it (Bash, ApplyPatch, NetworkAccess, MCP elicitation). |
@@ -182,6 +182,13 @@ message synthesize a Text block under the parent.
 
 ### 7. Todo
 
+Codex offers its `update_plan` tool only when `tools.update_plan.enabled` is
+true, and the default is false. The adapter sets it in the thread config on
+start and resume, except for a naming run (`packages/codex/src/todo_tool.rs`).
+A layer of the user's configuration that sets the key wins; it is read from the
+`layers` of `config/read`, because `config.tools` drops it. In Codex's Plan mode
+the tool answers with an error, so a plan turn has no todo list.
+
 `turn/plan/updated` is the source. The first update opens
 `ContentBlockStart { name: "TodoWrite", input: { todos: [...] } }`;
 subsequent updates emit `ContentBlockDelta { InputJson }` reusing the
@@ -306,6 +313,16 @@ permission. On `Allow`, shared session code calls
 
 The result populates `RuntimeEventMetadata.usage` and
 `context_window`.
+
+### Usage limits
+
+`account/rateLimits/read` gives the account's windows, plan and credits without
+a thread (`codex/src/quota.rs`); `account/rateLimits/updated` then sends sparse
+changes during a session, merged into the last reading. `primary` and
+`secondary` say nothing about length: the window is named after
+`windowDurationMins`, since `primary` can be the weekly one. An API key account
+reads as "not applicable", a signed-out one as an error. A turn refused by a limit carries `codexErrorInfo:
+"usageLimitExceeded"`.
 
 ### 13. Bash tool calls — see §4.
 

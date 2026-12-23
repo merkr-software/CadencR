@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import type { ConversationUiActions } from "@/components/generative-ui/ConversationUiActionsContext";
+import { trackFeature } from "@/lib/feature-usage";
 
 /**
  * The single full-screen visualization (`vega-lite` chart or `cadencr-html`
@@ -26,5 +27,6 @@ export const useVisualFullscreenStore = create<VisualFullscreenState>((set) => (
 
 /** Open a visualization full screen from anywhere without subscribing to the store. */
 export function openVisualFullscreen(visual: FullscreenVisual): void {
+  trackFeature("visual_viewer");
   useVisualFullscreenStore.setState({ visual });
 }

@@ -1,6 +1,8 @@
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
+use super::features::{FeatureSource, TrackedFeature};
+
 #[derive(Clone, Copy, Debug, Default, Deserialize, Serialize, ToSchema)]
 #[serde(deny_unknown_fields)]
 pub struct TelemetryConsent {
@@ -132,13 +134,33 @@ pub enum TurnOutcome {
     Interrupted,
 }
 
-#[derive(Clone, Copy, Debug)]
+/// What `daily::read` found. Fixed names and values only: a stored value never reaches an event.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct DailySummary {
+    pub(super) settings: Vec<(&'static str, &'static str)>,
+    pub(super) counts: Vec<(&'static str, &'static str)>,
+}
+
+impl DailySummary {
+    pub fn write_to(&self, properties: &mut serde_json::Map<String, serde_json::Value>) {
+        for (prefix, values) in [("setting", &self.settings), ("count", &self.counts)] {
+            for (name, value) in values {
+                properties.insert(format!("{prefix}_{name}"), (*value).into());
+            }
+        }
+    }
+}
+
+#[derive(Clone, Debug)]
 pub enum ProductEvent {
     AppSessionStarted,
     ProjectAdded,
     ProviderReady,
     FirstTurnCompleted,
     TurnCompleted(TurnSummary),
+    /// The app was in use today, with what it is set up with.
+    AppActiveDaily(DailySummary),
+    FeatureUsed(TrackedFeature, FeatureSource),
 }
 
 #[derive(Clone, Copy, Debug, Serialize)]
@@ -189,13 +211,15 @@ impl TurnSummary {
 }
 
 impl ProductEvent {
-    pub fn name(self) -> &'static str {
+    pub fn name(&self) -> &'static str {
         match self {
             Self::AppSessionStarted => "app_session_started",
             Self::ProjectAdded => "project_added",
             Self::ProviderReady => "provider_ready",
             Self::FirstTurnCompleted => "first_turn_completed",
             Self::TurnCompleted(_) => "turn_completed",
+            Self::AppActiveDaily(_) => "app_active_daily",
+            Self::FeatureUsed(..) => "feature_used",
         }
     }
 }

@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use serde_json::Value;
 use tracing::warn;
 
@@ -84,6 +86,11 @@ pub(super) fn classify_message(
             return classify_malformed_message(message)
         }
         claude_agent_sdk_rs::SdkMessage::Unknown(raw) => classify_unknown_message(raw),
+        claude_agent_sdk_rs::SdkMessage::RateLimit { data, .. } => {
+            crate::quota::quota_update(&data).map_or(RuntimeEventKind::Other, |update| {
+                RuntimeEventKind::QuotaUpdated(Arc::new(update))
+            })
+        }
         // Background-task lifecycle frames: operational, consumed by the
         // background-agent / subagent observers off the raw payload.
         claude_agent_sdk_rs::SdkMessage::TaskLifecycle(_) => RuntimeEventKind::Other,
@@ -100,7 +107,6 @@ pub(super) fn classify_message(
         | claude_agent_sdk_rs::SdkMessage::TaskStarted { .. }
         | claude_agent_sdk_rs::SdkMessage::TaskProgress { .. }
         | claude_agent_sdk_rs::SdkMessage::FilesPersisted { .. }
-        | claude_agent_sdk_rs::SdkMessage::RateLimit { .. }
         | claude_agent_sdk_rs::SdkMessage::PromptSuggestion { .. }
         | claude_agent_sdk_rs::SdkMessage::CommandLifecycle { .. } => RuntimeEventKind::Other,
     };

@@ -18,6 +18,7 @@ import {
   useConversationFindRequestStore,
 } from "@/stores/conversation-find-request-store";
 import { ConversationSearchBar } from "./ConversationSearchBar";
+import { useTrackFeature } from "@/lib/feature-usage";
 
 interface ConversationSearchProps {
   /** Whether the agent tab is focused — gates both the shortcut and the bar. */
@@ -46,6 +47,7 @@ export const ConversationSearch = memo(function ConversationSearch({
   onActiveBlockChange,
 }: ConversationSearchProps) {
   const search = useConversationSearch({ items, toolResultMap, virtuosoRef, scrollerRef });
+  useTrackFeature("conversation_search", search.isOpen);
   useTakeFindRequest(search.openSearch, search.setQuery);
   const activeBlockId = search.activeMatch?.blockId ?? null;
   useOpenRepliesOnHit(items, search.activeMatch, search.matchedQuery);

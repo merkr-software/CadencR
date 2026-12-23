@@ -5825,6 +5825,10 @@
             "usage-stats": {
               "keywords": "jetons, messages, diagramme",
               "label": "Statistiques d'utilisation"
+            },
+            "plan-limits": {
+              "label": "Limites du forfait",
+              "keywords": "quota, limite de débit, limite d’utilisation, réinitialisation, 5 heures, hebdomadaire, crédits, compte"
             }
           },
           "label": "Utilisation"
@@ -7574,7 +7578,7 @@
       },
       "preset": {
         "classic": {
-          "description": "Formes pour les statuts et dates relatives. Chaque entrée affiche les différences, la pull request et les ports de son arbre de travail.",
+          "description": "Formes pour les statuts, dates relatives et avancement des tâches. Chaque entrée affiche les différences, la pull request et les ports de son arbre de travail.",
           "label": "Classique",
           "tagline": "Réglages équilibrés"
         },
@@ -8184,7 +8188,7 @@
         "saved": "Préférences enregistrées.",
         "saving": "Enregistrement…",
         "sentryExample": "Diagnostic technique Sentry",
-        "usageDescription": "Envoie à PostHog des données générales sur les sessions et le résultat des actions utilisées pour comprendre quelles fonctionnalités sont utiles. {{status}}"
+        "usageFeaturesDescription": "Envoie à PostHog les sessions de l’application, le résultat des tours, les fonctionnalités utilisées chaque jour et quelques réglages, pour comprendre ce qui est utile et ce que personne n’utilise. {{status}}"
       },
       "telemetryDetails": {
         "createsAFreshIdWithoutChangingYour": "Crée un nouvel identifiant sans modifier vos choix.",
@@ -8317,15 +8321,13 @@
         "description": "PostHog reçoit un événement minimal par mois pour estimer le nombre d’installations actives. Chaque envoi a un nouvel identifiant qui ne peut pas être relié aux autres mois ni aux rapports détaillés. Lorsqu’il est activé et configuré, le compteur fonctionne indépendamment, même avant votre choix. Les boutons ci-dessous ne changent pas ce réglage. Vous pouvez le désactiver dans Réglages → À propos → Confidentialité et télémétrie.",
         "off": "Désactivé. Votre réglage est conservé.",
         "title": "Compteur mensuel des installations actives",
-        "unconfigured": "Non configuré : aucune donnée envoyée",
-        "updateError": "Impossible de mettre à jour le compteur mensuel des installations actives."
+        "unconfigured": "Non configuré : aucune donnée envoyée"
       },
       "consent": {
         "customize": "Personnaliser",
         "decline": "Refuser la télémétrie détaillée",
         "defaults": "Les deux options sont désactivées par défaut. Vous pouvez les modifier à tout moment dans les Réglages.",
         "description": "Les rapports facultatifs aident à corriger les arrêts inattendus et à améliorer Cadencr.",
-        "detailsContent": "Les diagnostics techniques envoient à Sentry certaines catégories d’erreurs et les emplacements correspondants dans la pile d’appels de l’application. Les messages d’erreur bruts et le code source lié à la pile d’appels restent sur votre appareil. Les statistiques d’utilisation envoient à PostHog des informations générales sur les sessions de l’application et le résultat des actions utilisées.",
         "detailsIdentifiers": "Les deux types de rapports contiennent la version de l’application, la plateforme et un identifiant d’installation aléatoire qui relie les rapports d’une même installation. Les chemins de fichiers de l’espace de travail, les noms de dépôts, les fichiers de journal et les relectures de session ne sont jamais envoyés.",
         "detailsIp": "PostHog reçoit l’adresse IP de la connexion à la réception d’un événement, même si les données transmises empêchent l’enregistrement de cette adresse et son utilisation à des fins de géolocalisation.",
         "detailsTitle": "Quelles données sont envoyées ?",
@@ -8346,14 +8348,20 @@
         "title": "Aider à améliorer Cadencr",
         "unconfigured": "Non configuré dans cette version.",
         "usageAnalytics": "Statistiques d’utilisation",
-        "usageExplanation": "PostHog reçoit des données générales sur les sessions et le résultat des actions utilisées. Ces données permettent de repérer les fonctionnalités utiles.",
-        "usageSummary": "Envoyer des statistiques d’utilisation générales à PostHog.",
-        "usageTitle": "Améliorer les fonctionnalités utiles"
+        "usageTitle": "Améliorer les fonctionnalités utiles",
+        "usageWidened": "Les statistiques d’utilisation indiquent maintenant aussi quelles fonctionnalités sont utilisées, pour améliorer ou retirer celles qui ne servent pas. Votre choix précédent ne couvrait pas ces données : rien n’est envoyé sur les fonctionnalités tant que vous n’avez pas répondu.",
+        "usageFeaturesSummary": "Indiquer à PostHog les fonctionnalités que vous utilisez.",
+        "usageFeaturesExplanation": "PostHog reçoit les sessions de l’application, le résultat des tours, les fonctionnalités utilisées chaque jour et quelques réglages, pour repérer ce qui est utile et ce que personne n’utilise.",
+        "detailsDiagnostics": "Les diagnostics techniques envoient à Sentry certaines catégories d’erreurs et les emplacements correspondants dans la pile d’appels de l’application. Les messages d’erreur bruts et le code source lié à la pile d’appels restent sur votre appareil.",
+        "detailsUsage": "Les statistiques d’utilisation envoient à PostHog les sessions de l’application, le résultat des tours et, au plus une fois par jour chacun, les noms des fonctionnalités utilisées, tirés d’une liste fixe, comme « git_commit ». Un résumé quotidien ajoute quelques réglages de l’interface et des nombres approximatifs, comme « 2 à 5 projets ». Jamais ce que vous avez saisi, ouvert ou nommé."
       },
       "gate": {
-        "audienceError": "Compteur mensuel des installations actives : {{error}}",
         "refreshError": "Impossible d’actualiser les préférences de confidentialité.",
-        "savedChoices": "Vos choix de confidentialité restent en vigueur."
+        "savedChoices": "Vos choix de confidentialité restent en vigueur.",
+        "activityError": "Statistiques d’utilisation et compteur mensuel : {{error}}"
+      },
+      "activity": {
+        "updateError": "Impossible d’enregistrer l’activité du jour."
       }
     },
     "time": {
@@ -11259,6 +11267,58 @@
         "otherMachine": "l’autre machine",
         "reason": "Disponible sur {{machine}}, où tourne cette conversation",
         "action": "{{action}} : disponible sur {{machine}}, où tourne cette conversation"
+      }
+    },
+    "quota": {
+      "window": {
+        "unnamed": "Limite",
+        "weekly": "Limite hebdomadaire",
+        "daily": "Limite quotidienne",
+        "days": "Limite sur {{days}} jours",
+        "hours": "Limite sur {{hours}} heures",
+        "minutes": "Limite sur {{minutes}} minutes"
+      },
+      "unavailable": {
+        "notApplicable": "Ce compte n’a pas de limite de forfait : il est facturé à l’usage ou connecté par un autre service.",
+        "notSupported": "Ce fournisseur ne communique pas ses limites à CadencR."
+      },
+      "details": {
+        "noWindows": "Le fournisseur n’indique aucune limite pour ce compte.",
+        "unknown": "Inconnu",
+        "left": "{{percent}} % restants",
+        "hasReset": "Réinitialisée depuis la lecture de ces chiffres",
+        "resetUnknown": "Heure de réinitialisation non communiquée",
+        "resets": "Se réinitialise {{relative}}",
+        "creditsBalance": "Au-delà d’une limite, le travail continue avec des crédits payants (solde : {{balance}}).",
+        "credits": "Au-delà d’une limite, le travail continue en utilisation payante.",
+        "showingLast": "Dernières limites connues affichées.",
+        "readFailed": "Impossible de lire les limites de ce compte.",
+        "updated": "Mis à jour : {{age}}",
+        "refresh": "Actualiser",
+        "loading": "Lecture des limites"
+      },
+      "account": {
+        "title": "Limites {{provider}}",
+        "all": "Limites de tous les comptes",
+        "reached": "Limite atteinte",
+        "unavailable": "indisponible"
+      },
+      "pause": {
+        "title": "Limite d’utilisation atteinte",
+        "failed": "Impossible d’enregistrer votre choix. Réessayez.",
+        "checkFailed": "Impossible de vérifier si une limite d’utilisation a arrêté cette conversation.",
+        "past": "La limite est réinitialisée. L’agent peut reprendre là où il a été arrêté.",
+        "upcoming": "L’agent a été arrêté. La limite se réinitialise {{relative}} ({{when}}) ; il pourra alors reprendre là où il en était.",
+        "dismiss": "Pas maintenant",
+        "prompt": "La limite d’utilisation qui t’a arrêté est réinitialisée. Reprends là où tu en étais.",
+        "resumeNow": "Reprendre maintenant",
+        "resume": "Reprendre après la réinitialisation"
+      },
+      "settings": {
+        "title": "Limites du forfait",
+        "description": "Ce qu’il reste sur chaque compte, selon son fournisseur. Une limite est partagée par toutes les conversations de ce compte.",
+        "catalogFailed": "Impossible de lister les fournisseurs.",
+        "none": "Aucun fournisseur n’est disponible sur cette machine."
       }
     }
   }

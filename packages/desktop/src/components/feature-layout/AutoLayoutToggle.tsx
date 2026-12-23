@@ -12,6 +12,7 @@ import { useAutoLayoutStore } from "@/stores/auto-layout-store";
 
 import { useFeatureLayoutContext } from "./FeatureLayoutContext";
 import { useShortcutKeys } from "@/hooks/useShortcutLabel";
+import { trackFeature } from "@/lib/feature-usage";
 
 /** Length of the ring's one-shot animation (`auto-layout-pulse` in auto-layout.css). */
 const PULSE_DURATION_MS = 1_100;
@@ -35,11 +36,15 @@ export function AutoLayoutToggle({ featureId }: { featureId: number }): ReactNod
   const keys = useShortcutKeys("layout-auto-toggle");
   const failed = error !== null;
   const busy = isLoading || isSaving || failed;
+  const toggle = (): void => {
+    trackFeature("auto_layout_toggle");
+    setActive(!active);
+  };
   useShortcut(
     "layout-auto-toggle",
     (event) => {
       event.preventDefault();
-      if (!busy) setActive(!active);
+      if (!busy) toggle();
     },
     { enabled: hotkeysEnabled },
   );
@@ -69,7 +74,7 @@ export function AutoLayoutToggle({ featureId }: { featureId: number }): ReactNod
         aria-pressed={active}
         data-state={active ? "on" : "off"}
         disabled={busy}
-        onClick={() => setActive(!active)}
+        onClick={toggle}
         className={cn(
           "relative size-7",
           active && "bg-primary/10 text-primary hover:bg-primary/15 hover:text-primary",

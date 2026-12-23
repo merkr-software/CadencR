@@ -9,6 +9,9 @@ vi.mock("@/api/generated", () => ({
   useGetUsageStats: (...args: unknown[]) => useGetUsageStats(...args),
 }));
 
+// Plan limits have their own suite.
+vi.mock("./QuotaSettingsGroup", () => ({ QuotaSettingsGroup: () => null }));
+
 describe("StatsSection", () => {
   it("keeps the last range on screen while the next one loads", async () => {
     // The 30-day response, still served as placeholder data after 90d is picked.

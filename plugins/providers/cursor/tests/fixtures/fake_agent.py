@@ -185,7 +185,13 @@ def tools(session_id):
                         "status": "completed", "_meta": {"cursor": {"seen": True}},
                         "rawOutput": {"isBackground": True}})
     subagent(session_id)
-    request("cursor/update_todos", {"todos": [
+    update(session_id, {"sessionUpdate": "tool_call", "toolCallId": "todo-1",
+                        "title": "Update TODOs", "kind": "other", "status": "completed",
+                        "rawInput": {"_toolName": "updateTodos", "todos": [
+                            {"id": "0", "content": "Old", "status": "TODO_STATUS_COMPLETED"}]}})
+    request("cursor/update_todos", {"toolCallId": "todo-1", "merge": False, "todos": [
+        {"id": "0", "content": "Old", "status": "completed"}]})
+    request("cursor/update_todos", {"merge": False, "todos": [
         {"id": "1", "content": "Ship", "status": "in_progress"},
         {"id": "2", "content": "Drop", "status": "cancelled"}]})
 

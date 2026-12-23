@@ -7,6 +7,7 @@ mod events;
 mod mcp_inventory;
 mod native_compat;
 mod provider;
+mod quota;
 mod relay;
 mod slash_commands;
 mod updates;

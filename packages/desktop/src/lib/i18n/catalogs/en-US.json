@@ -5791,6 +5791,10 @@
             "usage-stats": {
               "keywords": "tokens, messages, chart",
               "label": "Usage stats"
+            },
+            "plan-limits": {
+              "label": "Plan limits",
+              "keywords": "quota, rate limit, usage limit, reset, 5-hour, weekly, credits, account"
             }
           },
           "label": "Usage"
@@ -7445,7 +7449,7 @@
       },
       "preset": {
         "classic": {
-          "description": "Status shapes, relative times, and each worktree's diff, PR and ports in its row.",
+          "description": "Status shapes, relative times, todo progress, and each worktree's diff, PR and ports in its row.",
           "label": "Classic",
           "tagline": "Balanced defaults"
         },
@@ -8028,7 +8032,7 @@
         "saveError": "Could not save preferences.",
         "saving": "Saving…",
         "sentryExample": "Sentry technical diagnostic",
-        "usageDescription": "Send basic app sessions and feature outcomes to PostHog to understand which features help. {{status}}"
+        "usageFeaturesDescription": "Send app sessions, turn outcomes, which features are used each day and a few settings to PostHog, to understand what helps and what nobody uses. {{status}}"
       },
       "telemetryDetails": {
         "createsAFreshIdWithoutChangingYour": "Creates a fresh ID without changing your choices.",
@@ -8153,15 +8157,13 @@
         "description": "One minimal monthly PostHog event estimates active installations. Fresh ID; no linking across months or to detailed reports. When on and configured, it runs independently, even before this choice. These buttons do not change it. Turn off in Settings → About → Privacy and telemetry.",
         "off": "Off — your setting is kept",
         "title": "Monthly audience counter",
-        "unconfigured": "Not configured — nothing sent",
-        "updateError": "Could not update the monthly audience counter."
+        "unconfigured": "Not configured — nothing sent"
       },
       "consent": {
         "customize": "Customize",
         "decline": "Decline detailed telemetry",
         "defaults": "Both are off until enabled. Change your choices any time in Settings.",
         "description": "Optional reports help fix crashes and improve Cadencr.",
-        "detailsContent": "Technical diagnostics send curated error categories and app stack positions to Sentry. Raw error messages and stack source text stay local. Usage analytics send basic app sessions and feature outcomes to PostHog.",
         "detailsIdentifiers": "Both include app version, platform and a random installation ID, which links reports from this installation. Workspace file paths, repository names, log files and session replay are never sent.",
         "detailsIp": "PostHog receives the connection IP when an event is delivered, even though the payload suppresses IP storage and geolocation.",
         "detailsTitle": "What is shared?",
@@ -8182,14 +8184,20 @@
         "title": "Help improve Cadencr",
         "unconfigured": "Not configured in this build.",
         "usageAnalytics": "Usage analytics",
-        "usageExplanation": "PostHog receives basic app sessions and feature outcomes to show which features help.",
-        "usageSummary": "Share basic usage statistics with PostHog.",
-        "usageTitle": "Improve useful features"
+        "usageTitle": "Improve useful features",
+        "usageWidened": "Usage analytics now also say which features are used, so the unused ones can be improved or removed. Your earlier choice didn't cover that, so nothing about features is sent until you answer.",
+        "usageFeaturesSummary": "Tell PostHog which features you use.",
+        "usageFeaturesExplanation": "PostHog receives app sessions, turn outcomes, which features are used each day and a few settings, to show what helps and what nobody uses.",
+        "detailsDiagnostics": "Technical diagnostics send curated error categories and app stack positions to Sentry. Raw error messages and stack source text stay local.",
+        "detailsUsage": "Usage analytics send to PostHog app sessions, turn outcomes and, at most once a day each, the names of the features used from a fixed list, such as “git_commit”. A daily summary adds a few interface settings and rough counts, such as “2 to 5 projects”. Never what you typed, opened or named."
       },
       "gate": {
-        "audienceError": "Monthly audience counter: {{error}}",
         "refreshError": "Could not refresh privacy preferences.",
-        "savedChoices": "Your saved privacy choices remain in effect."
+        "savedChoices": "Your saved privacy choices remain in effect.",
+        "activityError": "Usage and audience counts: {{error}}"
+      },
+      "activity": {
+        "updateError": "Could not record today's activity."
       }
     },
     "time": {
@@ -11023,6 +11031,58 @@
         "otherMachine": "the other machine",
         "reason": "Available on {{machine}}, where this conversation runs",
         "action": "{{action}} is available on {{machine}}, where this conversation runs"
+      }
+    },
+    "quota": {
+      "window": {
+        "unnamed": "Limit",
+        "weekly": "Weekly limit",
+        "daily": "Daily limit",
+        "days": "{{days}}-day limit",
+        "hours": "{{hours}}-hour limit",
+        "minutes": "{{minutes}}-minute limit"
+      },
+      "unavailable": {
+        "notApplicable": "This account has no plan limits: it is billed by usage, or signed in through another service.",
+        "notSupported": "This provider doesn't report its limits to CadencR."
+      },
+      "details": {
+        "noWindows": "The provider lists no limit for this account.",
+        "unknown": "Unknown",
+        "left": "{{percent}}% left",
+        "hasReset": "Reset since these figures were read",
+        "resetUnknown": "Reset time not reported",
+        "resets": "Resets {{relative}}",
+        "creditsBalance": "Past a limit, work goes on with paid credits ({{balance}} left).",
+        "credits": "Past a limit, work goes on with paid usage.",
+        "showingLast": "Showing the last known limits.",
+        "readFailed": "Couldn't read this account's limits.",
+        "updated": "Updated {{age}}",
+        "refresh": "Refresh",
+        "loading": "Reading limits"
+      },
+      "account": {
+        "title": "{{provider}} limits",
+        "all": "Limits of every account",
+        "reached": "Limit reached",
+        "unavailable": "unavailable"
+      },
+      "pause": {
+        "title": "Usage limit reached",
+        "failed": "Couldn't save your choice. Try again.",
+        "checkFailed": "Couldn't check whether a usage limit stopped this conversation.",
+        "past": "The limit has reset. The agent can pick up where it was stopped.",
+        "upcoming": "The agent was stopped. The limit resets {{relative}} ({{when}}); it can then pick up where it left off.",
+        "dismiss": "Not now",
+        "prompt": "The usage limit that stopped you has reset. Pick up where you left off.",
+        "resumeNow": "Resume now",
+        "resume": "Resume after the reset"
+      },
+      "settings": {
+        "title": "Plan limits",
+        "description": "What each account has left, as its provider reports it. A limit is shared by every conversation on that account.",
+        "catalogFailed": "Couldn't list the providers.",
+        "none": "No provider is available on this machine."
       }
     }
   }

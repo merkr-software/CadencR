@@ -5,6 +5,7 @@ import { useTerminalStore } from "@/hooks/useTerminalState";
 import { useLatestRef } from "@/hooks/useLatestRef";
 import { nextSubmissionAttempt, waitForWidgetSubmission } from "@/lib/generative-ui/ui-state-store";
 import { buildUiSubmissionText, uiSubmissionMessageUuid } from "@/lib/generative-ui/ui-submission";
+import { trackPane } from "@/lib/feature-usage";
 import { translateUi } from "@/lib/i18n/ui";
 import { activateBuiltinFeatureTab } from "@/lib/plugin-tabs/builtin-fallback";
 
@@ -80,6 +81,7 @@ export function useConversationUiActionsValue({
                 .getState()
                 .sendToTerminal(featureId, execute ? `${command}\n` : command);
               activateBuiltinFeatureTab(featureId, "terminal");
+              trackPane(featureId, "terminal");
             },
     };
   }, [featureId, openInEditor, projectPath, sendRef, wsSessionId]);

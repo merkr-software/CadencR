@@ -39,6 +39,9 @@ vi.mock("@tanstack/react-router", () => ({
   },
 }));
 
+// Plan limits have their own suite.
+vi.mock("@/components/quota/SidebarQuotas", () => ({ SidebarQuotas: () => null }));
+
 vi.mock("@tanstack/react-hotkeys", () => ({
   useHotkeys: vi.fn(),
 }));
@@ -63,6 +66,7 @@ vi.mock("@/hooks/useTheme", () => ({
 
 // The provider reads every display option via useQueries, independently of
 // useGetWorkspaceSetting. Keep the real provider and its store subscription.
+vi.mock("@/hooks/useFeatureRowSummary", () => ({ useFeatureRowSummary: () => undefined }));
 vi.mock("@/hooks/useSidebarSettings", async (original) => ({
   ...(await original<typeof import("@/hooks/useSidebarSettings")>()),
   useSidebarSettings: () => ({ config: DEFAULT_SIDEBAR_CONFIG, isFetched: true }),

@@ -13,6 +13,7 @@ import { newestPendingRow } from "@/stores/pending-gate-popover-selectors";
 import { useRemotePendingGates } from "@/stores/remote-pending-gates";
 import { useSessionStatusStore } from "@/stores/session-status-store";
 import { useSidebarOption } from "@/stores/sidebar-config-store";
+import { trackFeature } from "@/lib/feature-usage";
 
 /**
  * The parts of the quick reply that belong to no row: the phone's bottom sheet,
@@ -59,6 +60,7 @@ function useAnswerNewestShortcut(): void {
   const openQuickReply = useOpenGateQuickReply();
   useGlobalShortcutById("answer-newest-request", (event) => {
     event.preventDefault();
+    trackFeature("sidebar_next_attention");
     if (mode === "off") {
       toast.message(
         translateUi(

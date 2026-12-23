@@ -10,6 +10,7 @@ use crate::app_state::AppState;
 use crate::error::AppError;
 use crate::shared::security::constant_time_str_eq;
 
+use super::features::{FeatureSource, FeatureUse, TrackedFeature};
 use super::models::{valid_report, DiagnosticReport, TelemetryConsent, TelemetryPreferences};
 
 /// A device/plugin/MCP credential must never grant telemetry preference authority.
@@ -82,7 +83,7 @@ pub async fn ingest_diagnostic(
     Ok(StatusCode::NO_CONTENT)
 }
 
-#[utoipa::path(post, path = "/api/telemetry/activity", responses((status = 204, description = "Accepted subject to audience preference and monthly claim")))]
+#[utoipa::path(post, path = "/api/telemetry/activity", responses((status = 204, description = "Accepted subject to the audience preference and its monthly claim, and to usage consent for the daily summary")))]
 pub async fn activity(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -92,7 +93,23 @@ pub async fn activity(
     if axum::body::to_bytes(request.into_body(), 0).await.is_err() {
         return Err(AppError::BadRequest("Activity accepts no body".into()));
     }
-    super::activity().await;
+    super::activity(&state.read_pool).await;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+#[utoipa::path(post, path = "/api/telemetry/feature-use", request_body = FeatureUse, responses((status = 204, description = "Accepted subject to consent, once per feature and day")))]
+pub async fn feature_use(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(used): Json<FeatureUse>,
+) -> Result<StatusCode, AppError> {
+    desktop_only(&state, &headers)?;
+    // The interface follows the agents' browser, and reports it here.
+    let source = match used.feature {
+        TrackedFeature::AgentBrowser => FeatureSource::Agent,
+        _ => FeatureSource::Desktop,
+    };
+    super::feature_used(used.feature, source);
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -102,6 +119,7 @@ pub fn router() -> Router<AppState> {
         .route("/api/telemetry/reset-identity", post(reset_identity))
         .route("/api/telemetry/diagnostics", post(ingest_diagnostic))
         .route("/api/telemetry/activity", post(activity))
+        .route("/api/telemetry/feature-use", post(feature_use))
         .layer(DefaultBodyLimit::max(16 * 1024))
 }
 
@@ -128,14 +146,26 @@ mod tests {
             (AUTH_HEADER, "device-token"),
             ("origin", "https://evil.example"),
         ] {
-            for path in ["/api/telemetry/reset-identity", "/api/telemetry/activity"] {
-                let mut request = Request::builder().method("POST").uri(path);
+            for (path, body) in [
+                ("/api/telemetry/reset-identity", ""),
+                ("/api/telemetry/activity", ""),
+                ("/api/telemetry/feature-use", r#"{"feature":"git_commit"}"#),
+            ] {
+                let mut request = Request::builder()
+                    .method("POST")
+                    .uri(path)
+                    .header("content-type", "application/json");
                 if header != AUTH_HEADER {
                     request = request.header(AUTH_HEADER, "test-token");
                 }
                 let response = app()
                     .await
-                    .oneshot(request.header(header, value).body(Body::empty()).unwrap())
+                    .oneshot(
+                        request
+                            .header(header, value)
+                            .body(Body::from(body))
+                            .unwrap(),
+                    )
                     .await
                     .unwrap();
                 assert_eq!(response.status(), StatusCode::FORBIDDEN);
@@ -163,6 +193,37 @@ mod tests {
                 .await
                 .unwrap();
             assert_eq!(response.status(), expected);
+        }
+    }
+
+    #[tokio::test]
+    async fn feature_use_accepts_only_a_name_from_the_catalog() {
+        for (body, expected) in [
+            (r#"{"feature":"command_palette"}"#, StatusCode::NO_CONTENT),
+            (
+                r#"{"feature":"/Users/secret"}"#,
+                StatusCode::UNPROCESSABLE_ENTITY,
+            ),
+            (
+                r#"{"feature":"command_palette","query":"secret"}"#,
+                StatusCode::UNPROCESSABLE_ENTITY,
+            ),
+        ] {
+            let response = app()
+                .await
+                .oneshot(
+                    Request::builder()
+                        .method("POST")
+                        .uri("/api/telemetry/feature-use")
+                        .header(AUTH_HEADER, "test-token")
+                        .header("origin", "null")
+                        .header("content-type", "application/json")
+                        .body(Body::from(body))
+                        .unwrap(),
+                )
+                .await
+                .unwrap();
+            assert_eq!(response.status(), expected, "{body}");
         }
     }
 

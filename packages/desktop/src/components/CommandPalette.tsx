@@ -3,6 +3,7 @@ import { useCallback, useRef, type ReactElement } from "react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { LazyBoundary } from "@/components/lazy/LazyBoundary";
 import { preloadableChunk } from "@/components/lazy/lazy-chunk";
+import { useTrackFeature } from "@/lib/feature-usage";
 
 // Its own chunk (file icons, previews): under a mouse it is fetched once idle
 // after the first paint (`useKeyboardSurfacePrefetch`), under a finger when
@@ -39,6 +40,7 @@ export function CommandPalette({
   activeFeatureId,
 }: CommandPaletteProps): ReactElement {
   const { t } = useUiTranslation();
+  useTrackFeature("command_palette", open);
   const returnFocusRef = useRef<HTMLElement | null>(null);
   const pendingActionRef = useRef<(() => void) | null>(null);
   const backRef = useRef<(() => boolean) | null>(null);

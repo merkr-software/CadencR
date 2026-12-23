@@ -11,6 +11,7 @@ import {
   unregisterReconnector,
   WS_RATE_LIMIT_RETRY_MS,
 } from "@/lib/ws-reconnect";
+import { queryClient } from "@/lib/queryClient";
 import { createAppWsConnection } from "./session-status-connection";
 import {
   installSessionStatusEffects,
@@ -159,6 +160,22 @@ describe("app socket lifecycle", () => {
     expect(store.getState().connectionEpoch).toBe(2);
     expect(useConnectionStatusStore.getState().sources["app-ws"]?.status).toBe("connected");
     store.getState().disconnect();
+  });
+
+  it("reads limits again after a reconnect: a change sent meanwhile was missed", async () => {
+    const invalidate = vi.spyOn(queryClient, "invalidateQueries").mockResolvedValue();
+    const quotaReads = () =>
+      invalidate.mock.calls.filter(([filters]) => filters?.queryKey?.[0] === "/api/quotas").length;
+    const store = harness();
+    store.getState().connect();
+    MockWebSocket.instances[0].open();
+    const before = quotaReads();
+    MockWebSocket.instances[0].drop(1013);
+    await vi.advanceTimersByTimeAsync(WS_RATE_LIMIT_RETRY_MS + 100);
+    MockWebSocket.instances[1].open();
+    expect(quotaReads()).toBe(before + 1);
+    store.getState().disconnect();
+    invalidate.mockRestore();
   });
 
   it("retries once for an error and the close that follows it", async () => {

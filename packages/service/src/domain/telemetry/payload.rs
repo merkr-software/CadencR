@@ -3,7 +3,7 @@ use serde_json::{json, Value};
 use super::models::{DiagnosticReport, ProductEvent};
 
 pub(super) fn product(
-    event: ProductEvent,
+    event: &ProductEvent,
     installation_id: &str,
     release: &str,
     key: &str,
@@ -12,11 +12,24 @@ pub(super) fn product(
         "$process_person_profile": false, "$geoip_disable": true, "$ip": "0.0.0.0",
         "release": release, "os": os(), "arch":std::env::consts::ARCH, "process": "service", "schema_version": 1,
     });
-    if let ProductEvent::TurnCompleted(summary) = event {
-        properties["outcome"] = json!(summary.outcome);
-        properties["provider"] = json!(summary.provider);
-        properties["duration_bucket"] = json!(summary.duration_bucket);
-        properties["actor"] = json!(summary.actor);
+    match event {
+        ProductEvent::TurnCompleted(summary) => {
+            properties["outcome"] = json!(summary.outcome);
+            properties["provider"] = json!(summary.provider);
+            properties["duration_bucket"] = json!(summary.duration_bucket);
+            properties["actor"] = json!(summary.actor);
+        }
+        ProductEvent::AppActiveDaily(summary) => {
+            summary.write_to(properties.as_object_mut().expect("literal object"));
+        }
+        ProductEvent::FeatureUsed(feature, source) => {
+            properties["feature"] = json!(feature.as_str());
+            properties["source"] = json!(source);
+        }
+        ProductEvent::AppSessionStarted
+        | ProductEvent::ProjectAdded
+        | ProductEvent::ProviderReady
+        | ProductEvent::FirstTurnCompleted => {}
     }
     json!({"api_key": key, "event": event.name(), "distinct_id": installation_id,
         "timestamp": chrono::Utc::now().to_rfc3339(), "properties": properties})
@@ -108,7 +121,7 @@ mod tests {
     #[test]
     fn minimal_protocols_include_no_ambient_metadata() {
         let value = product(
-            ProductEvent::TurnCompleted(TurnSummary::new(
+            &ProductEvent::TurnCompleted(TurnSummary::new(
                 TurnOutcome::Completed,
                 "secret-custom-provider",
                 12,
@@ -159,6 +172,23 @@ mod tests {
             })
         );
         assert_private_context_absent(&event);
+    }
+
+    #[test]
+    fn a_feature_use_carries_its_name_and_source_only() {
+        use crate::domain::telemetry::features::{FeatureSource, TrackedFeature};
+        let common = product(&ProductEvent::ProjectAdded, "id", "cadencr@1", "key");
+        let mut value = product(
+            &ProductEvent::FeatureUsed(TrackedFeature::GitCommit, FeatureSource::Remote),
+            "id",
+            "cadencr@1",
+            "key",
+        );
+        assert_eq!(value["event"], "feature_used");
+        let properties = value["properties"].as_object_mut().unwrap();
+        assert_eq!(properties.remove("feature").unwrap(), "git_commit");
+        assert_eq!(properties.remove("source").unwrap(), "remote");
+        assert_eq!(value["properties"], common["properties"]);
     }
 
     #[test]

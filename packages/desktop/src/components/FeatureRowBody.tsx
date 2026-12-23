@@ -2,17 +2,17 @@ import type { CSSProperties, ReactElement, ReactNode, RefObject } from "react";
 import { FeatureRowLanes } from "@/components/FeatureRowLanes";
 import { FeatureRowTitleLine } from "@/components/FeatureRowTitleLine";
 import { FeatureRowMetaLine, type FeatureLabelEditing } from "@/components/ProjectFeatureRowParts";
-import { FeatureRowPreviewLine } from "@/components/FeatureRowSummaryParts";
+import { FeatureRowPreviewLine, FeatureTodoProgress } from "@/components/FeatureRowSummaryParts";
 import { SidebarNextActionLine } from "@/components/SidebarNextActionLine";
 import { SidebarPendingRequestLine } from "@/components/SidebarPendingRequestLine";
 import { useFeatureRowSummary } from "@/hooks/useFeatureRowSummary";
 import { useRowMachine, useSelfMachineName, useUnderMachineHeader } from "@/hooks/useRowMachine";
-import { rowMachineBadge, type RowMachine } from "@/lib/row-machine";
+import { rowMachineBadge, type RowMachine, type RowMachineBadge } from "@/lib/row-machine";
 import { FeatureMachineBadge } from "@/components/FeatureMachineBadge";
 import type { NextActionKind } from "@/lib/next-actions";
 import type { Attention } from "@/lib/sidebar-attention";
 import type { SidebarConfig } from "@/lib/sidebar-config";
-import { rowMetaOptions, type RowMetaInput } from "@/lib/sidebar-row-meta";
+import { hasTodoChip, rowMetaOptions, type RowMetaInput } from "@/lib/sidebar-row-meta";
 import {
   fixedRowLineCount,
   rowLayout,
@@ -87,13 +87,14 @@ export function FeatureRowBody(props: FeatureRowBodyProps): ReactElement {
   const meta = buildRowMeta(props, summary, { machine, selfMachineName, underMachineHeader });
   const details =
     layout.compact || (layout.fixed && !layout.foldMeta) ? null : (
-      <FeatureRowMetaLine {...meta} inline={layout.foldMeta} omitMachine={layout.foldMeta} />
+      <FeatureRowMetaLine {...meta} inline={layout.foldMeta} omitBeside={layout.foldMeta} />
     );
   // Beside the title, the details wrap out of sight when they do not fit: the
-  // machine stays out of that fold, on the title's line.
+  // machine and the todo progress stay out of that fold, on the title's line.
   const machineBadge = layout.foldMeta
     ? rowMachineBadge(options.machine, machine, selfMachineName, underMachineHeader)
     : null;
+  const todos = layout.foldMeta && layout.showsTodos && hasTodoChip(summary) ? summary : null;
   return (
     <div
       data-feature-row-body
@@ -112,7 +113,9 @@ export function FeatureRowBody(props: FeatureRowBodyProps): ReactElement {
         badgeRef={badgeRef}
         onOpenConversation={onOpenConversation}
         details={layout.foldMeta ? details : undefined}
-        beside={machineBadge ? <FeatureMachineBadge badge={machineBadge} beside /> : undefined}
+        beside={
+          machineBadge || todos ? <RowBeside machine={machineBadge} todos={todos} /> : undefined
+        }
       >
         {actions}
       </FeatureRowTitleLine>
@@ -145,6 +148,22 @@ export function FeatureRowBody(props: FeatureRowBodyProps): ReactElement {
         </>
       )}
     </div>
+  );
+}
+
+/** Uniform rows: what stays on the title's line however narrow the sidebar is. */
+function RowBeside({
+  machine,
+  todos,
+}: {
+  machine: RowMachineBadge | null;
+  todos: RowSummary | null;
+}): ReactElement {
+  return (
+    <>
+      {machine && <FeatureMachineBadge badge={machine} beside />}
+      {todos && <FeatureTodoProgress summary={todos} />}
+    </>
   );
 }
 

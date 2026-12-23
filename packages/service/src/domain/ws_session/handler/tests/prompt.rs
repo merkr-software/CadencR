@@ -138,6 +138,55 @@ async fn public_replay_flag_is_ignored_and_legacy_prompt_gets_canonical_identity
     assert!(uuid::Uuid::parse_str(&rows[0].1).is_ok());
 }
 
+/// The resume planned after a spent limit gives way to the person's own
+/// message, not to one a schedule or an agent sends, nor to a `!` command.
+#[tokio::test]
+async fn only_the_users_own_prompt_cancels_the_planned_resume() {
+    let (tx, mut rx) = mpsc::unbounded_channel();
+    let sdk_sessions: SdkSessions = Arc::new(Mutex::new(HashMap::new()));
+    let app_state = make_test_app_state().await;
+    let session_id = init_session(&tx, &mut rx, &sdk_sessions, &app_state, 1).await;
+    let db_id: i64 = session_id.parse().unwrap();
+    let mut prompt_rx = activate_recording_session(&sdk_sessions, db_id).await;
+    let pool = &app_state.write_pool;
+    sqlx::raw_sql(
+        "INSERT INTO schedules (id, feature_id, next_run_at) VALUES (7, 1, '2099-01-01 00:00:00');
+         INSERT INTO quota_pauses (feature_id, schedule_id) VALUES (1, 7);",
+    )
+    .execute(pool)
+    .await
+    .unwrap();
+    let planned = || async {
+        sqlx::query_scalar::<_, i64>("SELECT id FROM schedules")
+            .fetch_optional(pool)
+            .await
+            .unwrap()
+    };
+    let send = |text: &'static str| {
+        make_envelope(
+            "session",
+            "prompt.send",
+            serde_json::json!({ "session_id": session_id, "text": text }),
+        )
+    };
+
+    let automatic = crate::domain::ws_session::runtime::application::dispatch_control_prompt(
+        &app_state, 1, db_id, "check", false,
+    );
+    // The stub runtime never confirms delivery; what matters is what it left.
+    tokio::time::timeout(std::time::Duration::from_secs(2), automatic)
+        .await
+        .ok();
+    dispatch_envelope(send("!true"), &tx, &sdk_sessions, &app_state).await;
+    assert_eq!(planned().await, Some(7));
+
+    let mut changes = app_state.schedule_events_tx.subscribe();
+    while prompt_rx.try_recv().is_ok() {}
+    dispatch_envelope(send("go on now"), &tx, &sdk_sessions, &app_state).await;
+    assert_eq!(planned().await, None);
+    assert_eq!(changes.try_recv().unwrap().schedule_id, 7);
+}
+
 /// The agent waits in `project_ask_ui` and the person types instead: its
 /// call returns `cancelled`/`user` and the prompt reaches it. Another
 /// session's ask keeps waiting.

@@ -16,3 +16,4 @@ pub(crate) use super::super::runtime::prompt::{
     CanonicalUserMessageRequest, PermissionResponse, PermissionResponseSender, WsBridgeCanUseTool,
 };
 pub(crate) use prompt_send_entry::handle_prompt_send;
+pub(crate) use user_shell::parse_user_shell_command;

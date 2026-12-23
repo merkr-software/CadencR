@@ -5719,6 +5719,10 @@
             "usage-stats": {
               "keywords": "Token, Nachrichten, Diagramm",
               "label": "Nutzungsstatistiken"
+            },
+            "plan-limits": {
+              "label": "Tariflimits",
+              "keywords": "Kontingent, Ratenlimit, Nutzungslimit, Zurücksetzung, 5 Stunden, wöchentlich, Guthaben, Konto"
             }
           },
           "label": "Nutzung"
@@ -7445,7 +7449,7 @@
       },
       "preset": {
         "classic": {
-          "description": "Statusformen, relative Zeiten und die Diffs, PR und Ports jedes Worktrees in seiner Reihe.",
+          "description": "Statusformen, relative Zeiten, Aufgabenfortschritt und die Diffs, PR und Ports jedes Worktrees in seiner Reihe.",
           "label": "Klassisch",
           "tagline": "Ausgeglichene Ausfälle"
         },
@@ -8028,7 +8032,7 @@
         "saved": "Präferenzen gespeichert.",
         "saving": "Wird gespeichert…",
         "sentryExample": "Technische Diagnostik des Sentry",
-        "usageDescription": "Senden Sie grundlegende App-Sitzungen und Feature-Ergebnisse an PostHog, um zu verstehen, welche Funktionen helfen. {{status}}"
+        "usageFeaturesDescription": "Sendet App-Sitzungen, Ergebnisse von Runden, die täglich genutzten Funktionen und einige Einstellungen an PostHog, um zu verstehen, was hilft und was niemand nutzt. {{status}}"
       },
       "telemetryDetails": {
         "createsAFreshIdWithoutChangingYour": "Erstellt eine neue ID, ohne deine Auswahl zu ändern.",
@@ -8153,15 +8157,13 @@
         "description": "Ein minimales monatliches PostHog-Ereignis dient dazu, die Zahl aktiver Installationen zu schätzen. Es verwendet jedes Mal eine neue ID, die nicht mit anderen Monaten oder ausführlichen Berichten verknüpft wird. Wenn der Zähler aktiviert und konfiguriert ist, läuft er unabhängig von deiner Auswahl hier. Diese Schaltflächen ändern ihn nicht. Du kannst ihn unter Einstellungen → Über Cadencr → Datenschutz und Telemetrie ausschalten.",
         "off": "Ausgeschaltet. Deine Einstellung bleibt erhalten",
         "title": "Monatlicher Zähler aktiver Installationen",
-        "unconfigured": "Nicht konfiguriert — nichts gesendet",
-        "updateError": "Der monatliche Zähler aktiver Installationen konnte nicht aktualisiert werden."
+        "unconfigured": "Nicht konfiguriert — nichts gesendet"
       },
       "consent": {
         "customize": "Anpassen",
         "decline": "Ausführliche Telemetrie ablehnen",
         "defaults": "Beide Optionen sind standardmäßig ausgeschaltet. Du kannst deine Auswahl jederzeit in den Einstellungen ändern.",
         "description": "Optionale Berichte helfen, Abstürze zu beheben und Cadencr zu verbessern.",
-        "detailsContent": "Die technische Diagnose übermittelt ausgewählte Fehlerkategorien und Positionen im Aufrufstapel der App an Sentry. Unbearbeitete Fehlermeldungen und Quelltext aus dem Aufrufstapel bleiben auf deinem Gerät. Die Nutzungsstatistik sendet grundlegende Daten zu App-Sitzungen und den Ergebnissen genutzter Funktionen an PostHog.",
         "detailsIdentifiers": "Beide Berichte enthalten die App-Version, die Plattform und eine zufällige Installations-ID, die Berichte derselben Installation verknüpft. Dateipfade im Arbeitsbereich, Repository-Namen, Protokolldateien und Sitzungsaufzeichnungen werden nie gesendet.",
         "detailsIp": "PostHog erhält beim Empfang eines Ereignisses die IP-Adresse der Verbindung. Die übermittelten Daten verhindern, dass die IP-Adresse gespeichert oder zur Standortbestimmung genutzt wird.",
         "detailsTitle": "Welche Daten werden übermittelt?",
@@ -8182,14 +8184,20 @@
         "title": "Cadencr verbessern",
         "unconfigured": "In diesem Build nicht konfiguriert.",
         "usageAnalytics": "Nutzungsstatistik",
-        "usageExplanation": "PostHog erhält grundlegende Daten zu App-Sitzungen und den Ergebnissen genutzter Funktionen. Das zeigt, welche Funktionen hilfreich sind.",
-        "usageSummary": "Grundlegende Nutzungsstatistiken mit PostHog teilen.",
-        "usageTitle": "Nützliche Funktionen verbessern"
+        "usageTitle": "Nützliche Funktionen verbessern",
+        "usageWidened": "Die Nutzungsstatistik zeigt jetzt auch, welche Funktionen genutzt werden, damit ungenutzte verbessert oder entfernt werden können. Deine frühere Auswahl hat das nicht abgedeckt. Daher wird nichts über Funktionen gesendet, bis du antwortest.",
+        "usageFeaturesSummary": "PostHog mitteilen, welche Funktionen du nutzt.",
+        "usageFeaturesExplanation": "PostHog erhält App-Sitzungen, Ergebnisse von Runden, die täglich genutzten Funktionen und einige Einstellungen. Das zeigt, was hilft und was niemand nutzt.",
+        "detailsDiagnostics": "Die technische Diagnose übermittelt ausgewählte Fehlerkategorien und Positionen im Aufrufstapel der App an Sentry. Unbearbeitete Fehlermeldungen und Quelltext aus dem Aufrufstapel bleiben auf deinem Gerät.",
+        "detailsUsage": "Die Nutzungsstatistik sendet an PostHog App-Sitzungen, Ergebnisse von Runden und jeweils höchstens einmal täglich die Namen der genutzten Funktionen aus einer festen Liste, zum Beispiel „git_commit“. Eine tägliche Zusammenfassung ergänzt einige Einstellungen der Oberfläche und ungefähre Anzahlen, zum Beispiel „2 bis 5 Projekte“. Niemals das, was du eingegeben, geöffnet oder benannt hast."
       },
       "gate": {
-        "audienceError": "Monatlicher Zähler aktiver Installationen: {{error}}",
         "refreshError": "Datenschutzeinstellungen konnten nicht aktualisiert werden.",
-        "savedChoices": "Deine gespeicherten Datenschutzeinstellungen bleiben gültig."
+        "savedChoices": "Deine gespeicherten Datenschutzeinstellungen bleiben gültig.",
+        "activityError": "Nutzungsstatistik und monatlicher Zähler: {{error}}"
+      },
+      "activity": {
+        "updateError": "Die heutige Aktivität konnte nicht erfasst werden."
       }
     },
     "time": {
@@ -11023,6 +11031,58 @@
         "otherMachine": "dem anderen Rechner",
         "reason": "Verfügbar auf {{machine}}, wo diese Unterhaltung läuft",
         "action": "{{action}}: verfügbar auf {{machine}}, wo diese Unterhaltung läuft"
+      }
+    },
+    "quota": {
+      "window": {
+        "unnamed": "Limit",
+        "weekly": "Wochenlimit",
+        "daily": "Tageslimit",
+        "days": "{{days}}-Tage-Limit",
+        "hours": "{{hours}}-Stunden-Limit",
+        "minutes": "{{minutes}}-Minuten-Limit"
+      },
+      "unavailable": {
+        "notApplicable": "Dieses Konto hat keine Tariflimits: Es wird nach Verbrauch abgerechnet oder ist über einen anderen Dienst angemeldet.",
+        "notSupported": "Dieser Anbieter teilt CadencR seine Limits nicht mit."
+      },
+      "details": {
+        "noWindows": "Der Anbieter nennt für dieses Konto kein Limit.",
+        "unknown": "Unbekannt",
+        "left": "{{percent}} % übrig",
+        "hasReset": "Seit dem Lesen dieser Werte zurückgesetzt",
+        "resetUnknown": "Zeitpunkt der Zurücksetzung nicht gemeldet",
+        "resets": "Zurücksetzung {{relative}}",
+        "creditsBalance": "Nach Erreichen eines Limits geht die Arbeit mit bezahltem Guthaben weiter (verbleibend: {{balance}}).",
+        "credits": "Nach Erreichen eines Limits geht die Arbeit mit bezahlter Nutzung weiter.",
+        "showingLast": "Zuletzt bekannte Limits werden angezeigt.",
+        "readFailed": "Die Limits dieses Kontos konnten nicht gelesen werden.",
+        "updated": "Aktualisiert: {{age}}",
+        "refresh": "Aktualisieren",
+        "loading": "Limits werden gelesen"
+      },
+      "account": {
+        "title": "Limits von {{provider}}",
+        "all": "Limits aller Konten",
+        "reached": "Limit erreicht",
+        "unavailable": "nicht verfügbar"
+      },
+      "pause": {
+        "title": "Nutzungslimit erreicht",
+        "failed": "Deine Auswahl konnte nicht gespeichert werden. Versuche es erneut.",
+        "checkFailed": "Es konnte nicht geprüft werden, ob ein Nutzungslimit diese Unterhaltung gestoppt hat.",
+        "past": "Das Limit wurde zurückgesetzt. Der Agent kann dort weitermachen, wo er gestoppt wurde.",
+        "upcoming": "Der Agent wurde gestoppt. Das Limit wird {{relative}} zurückgesetzt ({{when}}); danach kann er dort weitermachen, wo er aufgehört hat.",
+        "dismiss": "Nicht jetzt",
+        "prompt": "Das Nutzungslimit, das dich gestoppt hat, wurde zurückgesetzt. Mach dort weiter, wo du aufgehört hast.",
+        "resumeNow": "Jetzt fortsetzen",
+        "resume": "Nach der Zurücksetzung fortsetzen"
+      },
+      "settings": {
+        "title": "Tariflimits",
+        "description": "Was jedem Konto laut seinem Anbieter bleibt. Ein Limit gilt für alle Unterhaltungen dieses Kontos zusammen.",
+        "catalogFailed": "Die Anbieter konnten nicht aufgelistet werden.",
+        "none": "Auf diesem Gerät ist kein Anbieter verfügbar."
       }
     }
   }

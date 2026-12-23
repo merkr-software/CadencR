@@ -13,6 +13,7 @@ import { useFeatureLayoutStore } from "@/stores/feature-layout-store";
 import type { TabKind } from "@/stores/feature-layout-schema";
 
 import type { DragSource, DropTarget } from "./types";
+import { trackFeature } from "@/lib/feature-usage";
 
 interface UseFeatureDndArgs {
   featureId: number;
@@ -65,6 +66,7 @@ export function useFeatureDnd({
       const tab: TabKind = source.tab;
       switch (target.kind) {
         case "pane-edge":
+          trackFeature("pane_split");
           noteUserLayoutChange(featureId, { structural: true });
           splitTabAt(featureId, tab, target.paneId, target.edge);
           break;

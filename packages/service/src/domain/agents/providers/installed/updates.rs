@@ -12,14 +12,13 @@ use std::time::Duration;
 use async_trait::async_trait;
 use serde::Deserialize;
 
-use super::command_capture::run_provider_subcommand;
+use super::command_capture::{parse_message, run_provider_subcommand};
 use super::host_integration::HostIntegrationCache;
 use super::installation::LocalExecutable;
 use super::managed::process_policy::ManagedCommandOutput;
 use super::slash_commands::SlashCommandCatalog;
 use crate::domain::agents::updates::{
-    display_tail, ProviderUpdater, ProviderVersionReport, UpdateContext, UpdateError,
-    UPDATE_TIMEOUT,
+    ProviderUpdater, ProviderVersionReport, UpdateContext, UpdateError, UPDATE_TIMEOUT,
 };
 
 pub const UPDATE_REPORT_FORMAT: &str = "cadencr-updates-v1";
@@ -175,20 +174,6 @@ fn validate_version(version: String) -> Result<String, UpdateError> {
     }
 }
 
-/// Optional `{"message": "..."}` printed by `update`, or by any optional
-/// command (`updates`, `update`, `slash-commands`) when it fails.
-pub(super) fn parse_message(stdout: &[u8]) -> Option<String> {
-    #[derive(Deserialize)]
-    struct WireMessage {
-        message: Option<String>,
-    }
-    let message = serde_json::from_slice::<WireMessage>(stdout)
-        .ok()?
-        .message?;
-    let message = display_tail(&message);
-    (!message.is_empty()).then_some(message)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -254,16 +239,6 @@ mod tests {
             parse_report(br#"{"supported":true,"current_version":" 1.0 "}"#),
             Err(UpdateError::Failed(_))
         ));
-    }
-
-    #[test]
-    fn update_messages_are_bounded_plain_text() {
-        assert_eq!(
-            parse_message(br#"{"message":"  Installed pi 2.0\n"}"#).as_deref(),
-            Some("Installed pi 2.0")
-        );
-        assert_eq!(parse_message(b"not json"), None);
-        assert_eq!(parse_message(br#"{"message":"   "}"#), None);
     }
 
     #[tokio::test]

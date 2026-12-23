@@ -32,6 +32,7 @@ use super::event_subagent_routes::register_thread_started_route;
 use super::event_usage::{
     capture_raw_response_usage, flush_raw_response_usage_events, usage_events,
 };
+use super::quota::quota_updated_event;
 use cadencr_agent_api::adapter::RuntimeEvent;
 
 pub fn notification_events(
@@ -96,6 +97,11 @@ fn route_notification(
         return events;
     }
 
+    // The todo list belongs to the root agent: a child's plan would replace it.
+    if method == "turn/plan/updated" && subagent_parent_tool_use_id.is_some() {
+        return events;
+    }
+
     events.extend(dispatch_notification(method, params, model, index_state));
     if untracked {
         // Guardian/foreign threads and unresolved children must not leak
@@ -149,11 +155,17 @@ fn dispatch_notification(
             reasoning_delta_event(ReasoningDeltaKind::Summary, params, index_state)
         }
         "error" => error_notification_events(&params, &mut index_state.turn_errors),
-        other => {
-            log_unmapped_notification(other);
-            Vec::new()
-        }
+        other => account_events(other, &params),
     }
+}
+
+/// Notifications about the account rather than the turn.
+fn account_events(method: &str, params: &Value) -> Vec<RuntimeEvent> {
+    if method == "account/rateLimits/updated" {
+        return quota_updated_event(params).into_iter().collect();
+    }
+    log_unmapped_notification(method);
+    Vec::new()
 }
 
 fn log_unmapped_notification(method: &str) {
@@ -169,7 +181,6 @@ fn log_unmapped_notification(method: &str) {
     ) {
         return;
     }
-    // e.g. `account/rateLimits/updated`: no provider-neutral event exists yet.
     tracing::debug!(method, "Codex notification has no runtime mapping; ignored");
 }
 
@@ -313,6 +324,23 @@ mod tests {
         assert_eq!(name, "TodoWrite");
         assert_eq!(input["todos"][0]["status"], "completed");
         assert_eq!(input["todos"][1]["status"], "in_progress");
+    }
+
+    #[test]
+    fn a_child_plan_leaves_the_root_todo_list_alone() {
+        let mut indexes = IndexState::for_root_thread("root");
+        indexes.record_subagent_thread("child", "call_spawn");
+        let plan = |thread: &str| {
+            json!({
+                "threadId": thread,
+                "turnId": format!("turn_{thread}"),
+                "plan": [{ "step": "Read code", "status": "inProgress" }]
+            })
+        };
+        let child = notification_events("turn/plan/updated", plan("child"), None, &mut indexes);
+        assert!(child.is_empty());
+        let root = notification_events("turn/plan/updated", plan("root"), None, &mut indexes);
+        assert_eq!(root.len(), 1);
     }
 
     #[test]

@@ -27,6 +27,100 @@ export interface AccessModeSetPayload {
   session_id: string;
 }
 
+/**
+ * Paid usage beyond the windows, in the provider's own unit.
+ */
+export interface QuotaCredits {
+  /** Work goes on with these credits once a window is full. */
+  available: boolean;
+  /** @nullable */
+  balance?: string | null;
+  unlimited?: boolean;
+}
+
+/**
+ * One limit window, such as "5 hours" or "weekly, for one model group".
+ */
+export interface QuotaWindow {
+  /**
+   * Length of the window. The interface names it from this, not from its
+   * position: one provider's first window is another's weekly one.
+   * @minimum 0
+   * @nullable
+   */
+  duration_minutes?: number | null;
+  /** Stable within the account: a live update names the window it changes. */
+  id: string;
+  /**
+   * What the ids of the models behind `scope` contain, such as `opus`.
+   * Empty when unknown: the window then never speaks for a conversation.
+   */
+  model_keys?: string[];
+  /** The provider refuses work counted in this window until it resets. */
+  reached?: boolean;
+  /**
+   * Unix seconds.
+   * @nullable
+   */
+  resets_at?: number | null;
+  /**
+   * The models the window covers, in the provider's words; `None` for all.
+   * @nullable
+   */
+  scope?: string | null;
+  /**
+   * Share used, 0 to 100. `None` when the provider did not report it, which
+   * is not the same as nothing used.
+   * @nullable
+   */
+  used_percent?: number | null;
+}
+
+export type QuotaSnapshotCredits = null | QuotaCredits;
+
+export interface QuotaSnapshot {
+  credits?: QuotaSnapshotCredits;
+  /** @nullable */
+  plan?: string | null;
+  windows: QuotaWindow[];
+}
+
+export type AccountQuotaSnapshot = null | QuotaSnapshot;
+
+/**
+ * Why an account has no quota to show.
+ */
+export type QuotaUnavailable = (typeof QuotaUnavailable)[keyof typeof QuotaUnavailable];
+
+export const QuotaUnavailable = {
+  not_supported: "not_supported",
+  not_applicable: "not_applicable",
+} as const;
+
+export type AccountQuotaUnavailable = null | QuotaUnavailable;
+
+/**
+ * What is known of one account's limits. `snapshot` and `unavailable` are
+ * never both set. A failed read keeps the last snapshot beside its `error`.
+ */
+export interface AccountQuota {
+  /**
+   * Why the latest read failed.
+   * @nullable
+   */
+  error?: string | null;
+  /** @nullable */
+  profile?: string | null;
+  provider: string;
+  /**
+   * Unix seconds of the last figures received.
+   * @nullable
+   */
+  read_at?: number | null;
+  snapshot?: AccountQuotaSnapshot;
+  unavailable?: AccountQuotaUnavailable;
+}
+
 export type AcpBinaryTargetEnv = { [key: string]: string };
 
 export interface AcpBinaryTarget {
@@ -3129,6 +3223,157 @@ export interface FeatureSetting {
 export interface FeatureUpdatedPayload {
   changed: string[];
   feature_id: number;
+}
+
+/**
+ * A feature CadencR can report as used, at most once per day and source.
+ */
+export type TrackedFeature = (typeof TrackedFeature)[keyof typeof TrackedFeature];
+
+export const TrackedFeature = {
+  project_clone: "project_clone",
+  project_settings: "project_settings",
+  conversation_import: "conversation_import",
+  conversation_archive: "conversation_archive",
+  conversation_bulk_archive: "conversation_bulk_archive",
+  conversation_delete: "conversation_delete",
+  conversation_pin: "conversation_pin",
+  conversation_label: "conversation_label",
+  conversation_rename: "conversation_rename",
+  conversation_auto_name: "conversation_auto_name",
+  conversation_branch_link: "conversation_branch_link",
+  conversation_fork: "conversation_fork",
+  conversation_rewind: "conversation_rewind",
+  conversation_compact: "conversation_compact",
+  conversation_clear: "conversation_clear",
+  conversation_search: "conversation_search",
+  side_question: "side_question",
+  gate_quick_reply: "gate_quick_reply",
+  ui_widget_answer: "ui_widget_answer",
+  image_viewer: "image_viewer",
+  diagram_viewer: "diagram_viewer",
+  visual_viewer: "visual_viewer",
+  prompt_attachment: "prompt_attachment",
+  prompt_shell_command: "prompt_shell_command",
+  prompt_new_worktree: "prompt_new_worktree",
+  prompt_new_branch: "prompt_new_branch",
+  prompt_queue: "prompt_queue",
+  prompt_history: "prompt_history",
+  prompt_stash: "prompt_stash",
+  model_change: "model_change",
+  model_favorite: "model_favorite",
+  thinking_effort_change: "thinking_effort_change",
+  permission_mode_change: "permission_mode_change",
+  access_mode_change: "access_mode_change",
+  fast_mode: "fast_mode",
+  provider_profile_switch: "provider_profile_switch",
+  skill_review: "skill_review",
+  skill_rescue: "skill_rescue",
+  skill_status: "skill_status",
+  skill_parallelize: "skill_parallelize",
+  skill_orchestrate: "skill_orchestrate",
+  skill_handoff: "skill_handoff",
+  skill_visualize: "skill_visualize",
+  skill_ui: "skill_ui",
+  git_commit: "git_commit",
+  git_push: "git_push",
+  git_merge: "git_merge",
+  git_checkout: "git_checkout",
+  git_branch_delete: "git_branch_delete",
+  git_stage: "git_stage",
+  git_stash: "git_stash",
+  git_update_branch: "git_update_branch",
+  git_target_branch: "git_target_branch",
+  git_pr_create: "git_pr_create",
+  git_pr_merge: "git_pr_merge",
+  git_forge_token: "git_forge_token",
+  git_view_pull_request: "git_view_pull_request",
+  git_view_commits: "git_view_commits",
+  git_view_branches: "git_view_branches",
+  git_view_stashes: "git_view_stashes",
+  diff_comment: "diff_comment",
+  diff_comment_send: "diff_comment_send",
+  diff_viewed: "diff_viewed",
+  editor_save: "editor_save",
+  editor_format: "editor_format",
+  editor_file_manage: "editor_file_manage",
+  editor_file_search: "editor_file_search",
+  editor_content_search: "editor_content_search",
+  editor_symbols: "editor_symbols",
+  editor_workspace_symbols: "editor_workspace_symbols",
+  editor_references: "editor_references",
+  editor_rename_symbol: "editor_rename_symbol",
+  language_server_install: "language_server_install",
+  neovim_editor: "neovim_editor",
+  terminal_split: "terminal_split",
+  browser_find: "browser_find",
+  browser_comment: "browser_comment",
+  browser_devtools: "browser_devtools",
+  browser_responsive: "browser_responsive",
+  browser_downloads: "browser_downloads",
+  pane_terminal: "pane_terminal",
+  pane_git: "pane_git",
+  pane_browser: "pane_browser",
+  pane_editor: "pane_editor",
+  pane_preview: "pane_preview",
+  pane_custom_tab: "pane_custom_tab",
+  pane_split: "pane_split",
+  pane_pop: "pane_pop",
+  pane_fullscreen: "pane_fullscreen",
+  layout_save: "layout_save",
+  layout_apply: "layout_apply",
+  auto_layout_toggle: "auto_layout_toggle",
+  command_palette: "command_palette",
+  shortcuts_help: "shortcuts_help",
+  sidebar_display_options: "sidebar_display_options",
+  sidebar_next_attention: "sidebar_next_attention",
+  agents_page: "agents_page",
+  schedules_page: "schedules_page",
+  marketplace_page: "marketplace_page",
+  usage_stats_page: "usage_stats_page",
+  custom_action_create: "custom_action_create",
+  custom_action_run: "custom_action_run",
+  schedule_create: "schedule_create",
+  schedule_run_now: "schedule_run_now",
+  custom_tab_install: "custom_tab_install",
+  custom_tab_author: "custom_tab_author",
+  theme_install: "theme_install",
+  theme_create: "theme_create",
+  theme_picker: "theme_picker",
+  provider_install: "provider_install",
+  provider_author: "provider_author",
+  provider_cli_update: "provider_cli_update",
+  provider_profile_save: "provider_profile_save",
+  custom_model_save: "custom_model_save",
+  mcp_server_install: "mcp_server_install",
+  skill_install: "skill_install",
+  plugin_publish: "plugin_publish",
+  remote_access_enable: "remote_access_enable",
+  remote_device_pair: "remote_device_pair",
+  machine_pair: "machine_pair",
+  machine_launch: "machine_launch",
+  storage_cleanup: "storage_cleanup",
+  agent_spawn_session: "agent_spawn_session",
+  agent_message_session: "agent_message_session",
+  agent_read_project: "agent_read_project",
+  agent_read_workspace: "agent_read_workspace",
+  agent_manage_schedule: "agent_manage_schedule",
+  agent_archive_session: "agent_archive_session",
+  agent_merge_session: "agent_merge_session",
+  agent_link_sessions: "agent_link_sessions",
+  agent_answer_gate: "agent_answer_gate",
+  agent_ask_ui: "agent_ask_ui",
+  agent_visual: "agent_visual",
+  agent_update_settings: "agent_update_settings",
+  agent_peer_machine: "agent_peer_machine",
+  agent_browser: "agent_browser",
+} as const;
+
+/**
+ * One use reported by the local interface. The contract has no other field.
+ */
+export interface FeatureUse {
+  feature: TrackedFeature;
 }
 
 /**
@@ -6970,6 +7215,22 @@ export interface QueuedPrompt {
   status: QueuedPromptStatus;
 }
 
+/**
+ * A conversation a spent limit stopped, waiting for the user's decision.
+ */
+export interface QuotaPause {
+  feature_id: number;
+  /** @nullable */
+  profile?: string | null;
+  provider: string;
+  /** Unix seconds. */
+  resets_at: number;
+}
+
+export interface QuotaPauseDismissed {
+  dismissed: boolean;
+}
+
 export interface ReadFileResponse {
   content: string;
   /**
@@ -7063,6 +7324,12 @@ export interface RecurrenceInput {
 export interface RefreshManagedBlocklistResponse {
   refreshed: boolean;
   used_cached_verified_policy: boolean;
+}
+
+export interface RefreshQuotaRequest {
+  /** @nullable */
+  profile?: string | null;
+  provider: string;
 }
 
 /**
@@ -7737,6 +8004,11 @@ export interface Schedule {
 
 export interface ScheduleDeleted {
   deleted: boolean;
+}
+
+export interface ScheduleQuotaResumeRequest {
+  /** What the agent receives at the reset, in the user's language. */
+  prompt: string;
 }
 
 /**
@@ -10205,6 +10477,8 @@ export type UnmarkDiffViewedParams = {
   file_path: string;
 };
 
+export type GetQuotaPause200 = null | QuotaPause;
+
 export type GetFeatureWorkingDirParams = {
   project_id: number;
 };
@@ -10514,6 +10788,15 @@ export type GetPromptCommandsParams = {
   cwd: string;
   /** Runtime provider id */
   provider: string;
+};
+
+export type GetAccountQuotaParams = {
+  provider: string;
+  /**
+   * The provider's selected profile when omitted.
+   * @nullable
+   */
+  profile?: string | null;
 };
 
 export type ListSchedulesParams = {
@@ -19784,6 +20067,282 @@ export const useOpenFileRoute = <TError = ErrorType<unknown>, TContext = unknown
   TContext
 > => {
   return useMutation(getOpenFileRouteMutationOptions(options), queryClient);
+};
+
+/**
+ * @summary The resume offered to a conversation a spent limit stopped, if any.
+ */
+export const getQuotaPause = (featureId: number, signal?: AbortSignal) => {
+  return customInstance<GetQuotaPause200>({
+    url: `/api/features/${featureId}/quota-pause`,
+    method: "GET",
+    signal,
+  });
+};
+
+export const getGetQuotaPauseQueryKey = (featureId: number) => {
+  return [`/api/features/${featureId}/quota-pause`] as const;
+};
+
+export const getGetQuotaPauseQueryOptions = <
+  TData = Awaited<ReturnType<typeof getQuotaPause>>,
+  TError = ErrorType<unknown>,
+>(
+  featureId: number,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getQuotaPause>>, TError, TData>>;
+  },
+) => {
+  const { query: queryOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetQuotaPauseQueryKey(featureId);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getQuotaPause>>> = ({ signal }) =>
+    getQuotaPause(featureId, signal);
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: featureId !== null && featureId !== undefined,
+    ...queryOptions,
+  } as UseQueryOptions<Awaited<ReturnType<typeof getQuotaPause>>, TError, TData> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+};
+
+export type GetQuotaPauseQueryResult = NonNullable<Awaited<ReturnType<typeof getQuotaPause>>>;
+export type GetQuotaPauseQueryError = ErrorType<unknown>;
+
+/** @summary The resume offered to a conversation a spent limit stopped, if any. */
+export function useGetQuotaPause<
+  TData = Awaited<ReturnType<typeof getQuotaPause>>,
+  TError = ErrorType<unknown>,
+>(
+  featureId: number,
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof getQuotaPause>>, TError, TData>> &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getQuotaPause>>,
+          TError,
+          Awaited<ReturnType<typeof getQuotaPause>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/** @summary The resume offered to a conversation a spent limit stopped, if any. */
+export function useGetQuotaPause<
+  TData = Awaited<ReturnType<typeof getQuotaPause>>,
+  TError = ErrorType<unknown>,
+>(
+  featureId: number,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getQuotaPause>>, TError, TData>> &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getQuotaPause>>,
+          TError,
+          Awaited<ReturnType<typeof getQuotaPause>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/** @summary The resume offered to a conversation a spent limit stopped, if any. */
+export function useGetQuotaPause<
+  TData = Awaited<ReturnType<typeof getQuotaPause>>,
+  TError = ErrorType<unknown>,
+>(
+  featureId: number,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getQuotaPause>>, TError, TData>>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/** @summary The resume offered to a conversation a spent limit stopped, if any. */
+export function useGetQuotaPause<
+  TData = Awaited<ReturnType<typeof getQuotaPause>>,
+  TError = ErrorType<unknown>,
+>(
+  featureId: number,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getQuotaPause>>, TError, TData>>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getGetQuotaPauseQueryOptions(featureId, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+/**
+ * @summary Decline the offer.
+ */
+export const dismissQuotaPause = (featureId: number, signal?: AbortSignal) => {
+  return customInstance<QuotaPauseDismissed>({
+    url: `/api/features/${featureId}/quota-pause`,
+    method: "DELETE",
+    signal,
+  });
+};
+
+export const getDismissQuotaPauseMutationKey = () => ["dismissQuotaPause"] as const;
+
+export const getDismissQuotaPauseMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof dismissQuotaPause>>,
+    TError,
+    DismissQuotaPauseMutationVariables,
+    TContext
+  >;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof dismissQuotaPause>>,
+  TError,
+  DismissQuotaPauseMutationVariables,
+  TContext
+> => {
+  const mutationKey = getDismissQuotaPauseMutationKey();
+  const { mutation: mutationOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey } };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof dismissQuotaPause>>,
+    DismissQuotaPauseMutationVariables
+  > = (props) => {
+    const { featureId } = props ?? {};
+
+    return dismissQuotaPause(featureId);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DismissQuotaPauseMutationResult = NonNullable<
+  Awaited<ReturnType<typeof dismissQuotaPause>>
+>;
+
+export type DismissQuotaPauseMutationError = ErrorType<unknown>;
+export type DismissQuotaPauseMutationVariables = { featureId: number };
+
+/** @summary Decline the offer. */
+export const useDismissQuotaPause = <TError = ErrorType<unknown>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof dismissQuotaPause>>,
+      TError,
+      DismissQuotaPauseMutationVariables,
+      TContext
+    >;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof dismissQuotaPause>>,
+  TError,
+  DismissQuotaPauseMutationVariables,
+  TContext
+> => {
+  return useMutation(getDismissQuotaPauseMutationOptions(options), queryClient);
+};
+
+/**
+ * @summary Accept the offer: a one-shot schedule resumes the conversation once the
+limit has reset. 409 when it was already answered.
+ */
+export const scheduleQuotaResume = (
+  featureId: number,
+  scheduleQuotaResumeRequest: ScheduleQuotaResumeRequest,
+  signal?: AbortSignal,
+) => {
+  return customInstance<Schedule>({
+    url: `/api/features/${featureId}/quota-pause/resume`,
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    data: scheduleQuotaResumeRequest,
+    signal,
+  });
+};
+
+export const getScheduleQuotaResumeMutationKey = () => ["scheduleQuotaResume"] as const;
+
+export const getScheduleQuotaResumeMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof scheduleQuotaResume>>,
+    TError,
+    ScheduleQuotaResumeMutationVariables,
+    TContext
+  >;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof scheduleQuotaResume>>,
+  TError,
+  ScheduleQuotaResumeMutationVariables,
+  TContext
+> => {
+  const mutationKey = getScheduleQuotaResumeMutationKey();
+  const { mutation: mutationOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey } };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof scheduleQuotaResume>>,
+    ScheduleQuotaResumeMutationVariables
+  > = (props) => {
+    const { featureId, data } = props ?? {};
+
+    return scheduleQuotaResume(featureId, data);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ScheduleQuotaResumeMutationResult = NonNullable<
+  Awaited<ReturnType<typeof scheduleQuotaResume>>
+>;
+export type ScheduleQuotaResumeMutationBody = ScheduleQuotaResumeRequest;
+export type ScheduleQuotaResumeMutationError = ErrorType<void>;
+export type ScheduleQuotaResumeMutationVariables = {
+  featureId: number;
+  data: ScheduleQuotaResumeRequest;
+};
+
+/**
+ * @summary Accept the offer: a one-shot schedule resumes the conversation once the
+limit has reset. 409 when it was already answered.
+ */
+export const useScheduleQuotaResume = <TError = ErrorType<void>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof scheduleQuotaResume>>,
+      TError,
+      ScheduleQuotaResumeMutationVariables,
+      TContext
+    >;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof scheduleQuotaResume>>,
+  TError,
+  ScheduleQuotaResumeMutationVariables,
+  TContext
+> => {
+  return useMutation(getScheduleQuotaResumeMutationOptions(options), queryClient);
 };
 
 export const refreshSession = (featureId: number, signal?: AbortSignal) => {
@@ -36842,6 +37401,205 @@ export function useVapidKey<
 }
 
 /**
+ * @summary The usage limits of one provider account. May start the provider's CLI,
+without sending a prompt.
+ */
+export const getAccountQuota = (params: GetAccountQuotaParams, signal?: AbortSignal) => {
+  return customInstance<AccountQuota>({ url: `/api/quotas`, method: "GET", params, signal });
+};
+
+export const getGetAccountQuotaQueryKey = (params?: GetAccountQuotaParams) => {
+  return [`/api/quotas`, ...(params ? [params] : [])] as const;
+};
+
+export const getGetAccountQuotaQueryOptions = <
+  TData = Awaited<ReturnType<typeof getAccountQuota>>,
+  TError = ErrorType<unknown>,
+>(
+  params: GetAccountQuotaParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getAccountQuota>>, TError, TData>>;
+  },
+) => {
+  const { query: queryOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetAccountQuotaQueryKey(params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getAccountQuota>>> = ({ signal }) =>
+    getAccountQuota(params, signal);
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getAccountQuota>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type GetAccountQuotaQueryResult = NonNullable<Awaited<ReturnType<typeof getAccountQuota>>>;
+export type GetAccountQuotaQueryError = ErrorType<unknown>;
+
+/**
+ * @summary The usage limits of one provider account. May start the provider's CLI,
+without sending a prompt.
+ */
+export function useGetAccountQuota<
+  TData = Awaited<ReturnType<typeof getAccountQuota>>,
+  TError = ErrorType<unknown>,
+>(
+  params: GetAccountQuotaParams,
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof getAccountQuota>>, TError, TData>> &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAccountQuota>>,
+          TError,
+          Awaited<ReturnType<typeof getAccountQuota>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary The usage limits of one provider account. May start the provider's CLI,
+without sending a prompt.
+ */
+export function useGetAccountQuota<
+  TData = Awaited<ReturnType<typeof getAccountQuota>>,
+  TError = ErrorType<unknown>,
+>(
+  params: GetAccountQuotaParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getAccountQuota>>, TError, TData>> &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAccountQuota>>,
+          TError,
+          Awaited<ReturnType<typeof getAccountQuota>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary The usage limits of one provider account. May start the provider's CLI,
+without sending a prompt.
+ */
+export function useGetAccountQuota<
+  TData = Awaited<ReturnType<typeof getAccountQuota>>,
+  TError = ErrorType<unknown>,
+>(
+  params: GetAccountQuotaParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getAccountQuota>>, TError, TData>>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary The usage limits of one provider account. May start the provider's CLI,
+without sending a prompt.
+ */
+export function useGetAccountQuota<
+  TData = Awaited<ReturnType<typeof getAccountQuota>>,
+  TError = ErrorType<unknown>,
+>(
+  params: GetAccountQuotaParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getAccountQuota>>, TError, TData>>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getGetAccountQuotaQueryOptions(params, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+/**
+ * @summary Read an account's limits now, whatever the age of the last reading.
+ */
+export const refreshAccountQuota = (
+  refreshQuotaRequest: RefreshQuotaRequest,
+  signal?: AbortSignal,
+) => {
+  return customInstance<AccountQuota>({
+    url: `/api/quotas/refresh`,
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    data: refreshQuotaRequest,
+    signal,
+  });
+};
+
+export const getRefreshAccountQuotaMutationKey = () => ["refreshAccountQuota"] as const;
+
+export const getRefreshAccountQuotaMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof refreshAccountQuota>>,
+    TError,
+    RefreshAccountQuotaMutationVariables,
+    TContext
+  >;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof refreshAccountQuota>>,
+  TError,
+  RefreshAccountQuotaMutationVariables,
+  TContext
+> => {
+  const mutationKey = getRefreshAccountQuotaMutationKey();
+  const { mutation: mutationOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey } };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof refreshAccountQuota>>,
+    RefreshAccountQuotaMutationVariables
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return refreshAccountQuota(data);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type RefreshAccountQuotaMutationResult = NonNullable<
+  Awaited<ReturnType<typeof refreshAccountQuota>>
+>;
+export type RefreshAccountQuotaMutationBody = RefreshQuotaRequest;
+export type RefreshAccountQuotaMutationError = ErrorType<unknown>;
+export type RefreshAccountQuotaMutationVariables = { data: RefreshQuotaRequest };
+
+/** @summary Read an account's limits now, whatever the age of the last reading. */
+export const useRefreshAccountQuota = <TError = ErrorType<unknown>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof refreshAccountQuota>>,
+      TError,
+      RefreshAccountQuotaMutationVariables,
+      TContext
+    >;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof refreshAccountQuota>>,
+  TError,
+  RefreshAccountQuotaMutationVariables,
+  TContext
+> => {
+  return useMutation(getRefreshAccountQuotaMutationOptions(options), queryClient);
+};
+
+/**
  * @summary Keep per-action browser authorization independent of device/audit database reads.
  */
 export const browserOrigins = (signal?: AbortSignal) => {
@@ -39923,6 +40681,77 @@ export const useIngestDiagnostic = <TError = ErrorType<unknown>, TContext = unkn
   TContext
 > => {
   return useMutation(getIngestDiagnosticMutationOptions(options), queryClient);
+};
+
+export const featureUse = (featureUseBody: FeatureUse, signal?: AbortSignal) => {
+  return customInstance<void>({
+    url: `/api/telemetry/feature-use`,
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    data: featureUseBody,
+    signal,
+  });
+};
+
+export const getFeatureUseMutationKey = () => ["featureUse"] as const;
+
+export const getFeatureUseMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof featureUse>>,
+    TError,
+    FeatureUseMutationVariables,
+    TContext
+  >;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof featureUse>>,
+  TError,
+  FeatureUseMutationVariables,
+  TContext
+> => {
+  const mutationKey = getFeatureUseMutationKey();
+  const { mutation: mutationOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey } };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof featureUse>>,
+    FeatureUseMutationVariables
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return featureUse(data);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type FeatureUseMutationResult = NonNullable<Awaited<ReturnType<typeof featureUse>>>;
+export type FeatureUseMutationBody = FeatureUse;
+export type FeatureUseMutationError = ErrorType<unknown>;
+export type FeatureUseMutationVariables = { data: FeatureUse };
+
+export const useFeatureUse = <TError = ErrorType<unknown>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof featureUse>>,
+      TError,
+      FeatureUseMutationVariables,
+      TContext
+    >;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof featureUse>>,
+  TError,
+  FeatureUseMutationVariables,
+  TContext
+> => {
+  return useMutation(getFeatureUseMutationOptions(options), queryClient);
 };
 
 export const resetIdentity = (signal?: AbortSignal) => {

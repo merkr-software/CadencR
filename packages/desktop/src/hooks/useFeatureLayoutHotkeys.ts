@@ -10,6 +10,7 @@ import { noteUserLayoutChange } from "@/lib/auto-layout/auto-layout-controller";
 import type { BuiltinTabKind } from "@/stores/feature-layout-schema";
 import type { FeatureTabActivationHandlers } from "@/components/feature-layout/types";
 import { releaseFocusOutsideTab } from "@/components/feature-layout/tab-focus-preservation";
+import { trackPane } from "@/lib/feature-usage";
 
 type FeatureLayoutHotkeysOptions = FeatureTabActivationHandlers & { enabled?: boolean };
 
@@ -44,6 +45,7 @@ export function useFeatureLayoutHotkeys(
     (tab: BuiltinTabKind) => {
       requestTabChange(featureId, tab, () => {
         if (!activateFeatureTab(featureId, tab)) return;
+        trackPane(featureId, tab);
         noteUserLayoutChange(featureId);
         if (tab === "terminal") onTerminalActivate?.();
         if (tab === "editor") onEditorActivate?.();

@@ -158,7 +158,7 @@ pub(super) fn user_shell_command(
     parse_user_shell_command(&payload.text)
 }
 
-fn parse_user_shell_command(text: &str) -> Option<Result<String, &'static str>> {
+pub(crate) fn parse_user_shell_command(text: &str) -> Option<Result<String, &'static str>> {
     let remainder = text.strip_prefix('!')?;
     let command = remainder.trim_start();
     if command.trim().is_empty() {

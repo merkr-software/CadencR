@@ -6,6 +6,7 @@ import { keepPreviousData } from "@tanstack/react-query";
 import { useGetUsageStats } from "@/api/generated";
 import { apiErrorMessage } from "@/lib/api-errors";
 import { Skeleton } from "@/components/ui/skeleton";
+import { QuotaSettingsGroup } from "./QuotaSettingsGroup";
 import { SettingsPageSection } from "./SettingsPageSection";
 import { SettingsGroup } from "@/components/settings/SettingsGroup";
 import { SettingsSubsection } from "@/components/settings/SettingsSubsection";
@@ -27,6 +28,7 @@ import {
 import { UsageRecordingWarning } from "@/components/settings/stats/UsageRecordingWarning";
 import { emptyUsageRange } from "@/components/usage/usage-copy";
 import { cn } from "@/lib/utils";
+import { useTrackFeature } from "@/lib/feature-usage";
 
 const RANGE_VALUES = ["7", "30", "90"] as const;
 
@@ -91,6 +93,7 @@ function usageOptions(t: UiTranslator, locale: string) {
 
 export function StatsSection(): React.JSX.Element {
   const { t, i18n } = useUiTranslation();
+  useTrackFeature("usage_stats_page");
   const [range, setRange] = useState<(typeof RANGE_VALUES)[number]>("30");
   const [metric, setMetric] = useState<UsageMetric>("total");
   const [grouping, setGrouping] = useState<UsageGrouping>("provider");
@@ -120,6 +123,7 @@ export function StatsSection(): React.JSX.Element {
 
   return (
     <SettingsPageSection pageId="stats">
+      <QuotaSettingsGroup />
       <SettingsGroup
         title={t("system.statsSection.overview", "Overview")}
         description={t(

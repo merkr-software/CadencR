@@ -15,6 +15,7 @@ import { useOpenEditorFile } from "@/hooks/useOpenEditorFile";
 import { FileSymbolIcon } from "./file-icons";
 import { displayGitPath, displayGitTreePath } from "@/lib/git-display-path";
 import { FileSearchNotes } from "@/components/FileSearchNotes";
+import { useTrackFeature } from "@/lib/feature-usage";
 
 interface FileSearchDialogProps {
   projectId: number;
@@ -34,6 +35,7 @@ export default function FileSearchDialog({
 }: FileSearchDialogProps) {
   const { t } = useUiTranslation();
   const openFile = useOpenEditorFile(featureId);
+  useTrackFeature("editor_file_search", open);
 
   const [searchQuery, setSearchQuery] = useState("");
   const debouncedQuery = useDebouncedValue(searchQuery, DEBOUNCE_MS);

@@ -4,11 +4,11 @@ use std::process::ExitCode;
 
 use agent_client_protocol::schema::v1::SessionConfigOption;
 use cadencr_provider_sdk::{
-    CadencrProvider, HostIntegration, ProviderError, ResumeCommand, SlashCommand, UpdateReport,
-    SESSION_ID_PLACEHOLDER,
+    CadencrProvider, HostIntegration, ProviderError, QuotaReport, ResumeCommand, SlashCommand,
+    UpdateReport, SESSION_ID_PLACEHOLDER,
 };
 
-use crate::{catalog, cli, relay, updates};
+use crate::{catalog, cli, quota, relay, updates};
 
 pub struct AntigravityProvider;
 
@@ -56,6 +56,10 @@ impl CadencrProvider for AntigravityProvider {
 
     fn update(&self, target: Option<&str>) -> Result<Option<String>, ProviderError> {
         cli::runtime()?.block_on(updates::update(target))
+    }
+
+    fn quota(&self) -> Result<QuotaReport, ProviderError> {
+        cli::runtime()?.block_on(quota::report())
     }
 
     fn host_integration(&self) -> Result<Option<HostIntegration>, ProviderError> {

@@ -155,3 +155,23 @@ describe("handleAppEnvelope · app/ui_asks_changed", () => {
     expect(predicate({ queryKey: ["/api/sessions/9/prompt-queue"] })).toBe(false);
   });
 });
+
+describe("handleAppEnvelope · app/quotas_changed", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it("reads again what the event names, or everything after a lagged stream", () => {
+    const spy = vi.spyOn(queryClient, "invalidateQueries").mockResolvedValue();
+    handleAppEnvelope("app", "quotas_changed", { provider: "claude_code" });
+    handleAppEnvelope("app", "quotas_changed", { feature_id: 7 });
+    expect(spy.mock.calls.map(([filters]) => filters?.queryKey)).toEqual([
+      ["/api/quotas", { provider: "claude_code" }],
+      ["/api/features/7/quota-pause"],
+    ]);
+    spy.mockClear();
+    handleAppEnvelope("app", "quotas_changed", {});
+    expect(spy.mock.calls[0]?.[0]?.queryKey).toEqual(["/api/quotas"]);
+    const predicate = getInvalidatePredicate(spy.mock.calls[1]?.[0]);
+    expect(predicate({ queryKey: ["/api/features/9/quota-pause"] })).toBe(true);
+    expect(predicate({ queryKey: ["/api/features/9"] })).toBe(false);
+  });
+});
