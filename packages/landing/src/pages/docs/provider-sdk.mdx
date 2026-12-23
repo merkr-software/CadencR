@@ -84,6 +84,7 @@ Cadencr executes the binary directly, without a shell. Arguments from the provid
 | `update [--version <v>]`                                                  | `update(target)`      | Optional JSON message and an exit status.          |
 | `host-integration --format cadencr-host-integration-v1`                   | `host_integration()`  | Host conventions object, or `{}`.                  |
 | `slash-commands --format cadencr-slash-commands-v1 --cwd <absolute-path>` | `slash_commands(cwd)` | JSON array of `/` commands, or a non-zero exit.    |
+| `quota --format cadencr-quota-v1`                                         | `quota()`             | The account's limits, or `{"supported": false}`.   |
 
 Diagnostics belong on stderr; stdout is reserved for the command's result or ACP messages. In the host, model discovery has a 10-second timeout and a 1 MiB stdout limit. Return an actionable failure when native configuration is missing.
 
@@ -118,6 +119,10 @@ Use `UpdateReport::builder()` to construct a report. The update command must be 
 Override `slash_commands(cwd)` to return the commands and skills your agent accepts as `/name` in a prompt for that directory, so Cadencr's `/` menu is filled before a session starts. Build entries with `SlashCommand::builder()`: `name` (no leading `/`, no whitespace, at most 128 characters, unique), an optional `description` (at most 4096 characters) and a `kind` (`SlashCommandKind::Command` by default, or `Skill`). Return the same list your ACP server sends in `available_commands_update` for that directory; mark live skills with `meta::slash_command_kind_meta(SlashCommandKind::Skill)` on their `_meta` so both group alike.
 
 The default (`None`) exits non-zero, which Cadencr reads as "not supported": it then shows the list the last live session advertised for that directory. Returning `Err` prints `{"message": …}` and the `/` menu shows that error, as it does for a crash (a panic or a signal). The harness validates the list with the host's rules (at most 1000 entries) before printing. Cadencr caches a list for 30 seconds per directory, refreshes it when a live session sends `available_commands_update`, and appends live-only entries (commands your agent's backend knows but the filesystem does not). Do not start a live agent session from this command.
+
+## Optional usage limits
+
+Override `quota()` to report how full each usage limit of the account is and when it resets. Cadencr shows it in the sidebar and in Settings, and runs the command with or without a session, so it must not send a prompt. Return `QuotaReport::Available(quota)` with one `QuotaWindow` per limit, `QuotaReport::NotApplicable` for an account without limits, or keep the default `QuotaReport::NotSupported`, shown as unavailable. Leave `used_percent` out when your agent did not report it: a missing value reads as unknown, `0` as nothing used. During a session, `meta::quota_meta(&quota)` on a `session_info_update` pushes the windows that changed.
 
 ## Optional host integration and `_meta.cadencr`
 

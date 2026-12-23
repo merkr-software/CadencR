@@ -32,6 +32,7 @@ use super::event_subagent_routes::register_thread_started_route;
 use super::event_usage::{
     capture_raw_response_usage, flush_raw_response_usage_events, usage_events,
 };
+use super::quota::quota_updated_event;
 use cadencr_agent_api::adapter::RuntimeEvent;
 
 pub fn notification_events(
@@ -154,11 +155,17 @@ fn dispatch_notification(
             reasoning_delta_event(ReasoningDeltaKind::Summary, params, index_state)
         }
         "error" => error_notification_events(&params, &mut index_state.turn_errors),
-        other => {
-            log_unmapped_notification(other);
-            Vec::new()
-        }
+        other => account_events(other, &params),
     }
+}
+
+/// Notifications about the account rather than the turn.
+fn account_events(method: &str, params: &Value) -> Vec<RuntimeEvent> {
+    if method == "account/rateLimits/updated" {
+        return quota_updated_event(params).into_iter().collect();
+    }
+    log_unmapped_notification(method);
+    Vec::new()
 }
 
 fn log_unmapped_notification(method: &str) {
@@ -174,7 +181,6 @@ fn log_unmapped_notification(method: &str) {
     ) {
         return;
     }
-    // e.g. `account/rateLimits/updated`: no provider-neutral event exists yet.
     tracing::debug!(method, "Codex notification has no runtime mapping; ignored");
 }
 

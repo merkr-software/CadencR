@@ -165,6 +165,9 @@ pub enum RuntimeEventKind {
     /// `Arc` so the WS bridge can fan out without cloning the vec
     /// per subscriber.
     SlashCommandsUpdated(Arc<Vec<RuntimeSlashCommand>>),
+    /// The limits of the session's account changed: a partial update, merged
+    /// into the last reading. It belongs to the account, not the transcript.
+    QuotaUpdated(Arc<super::quota::QuotaSnapshot>),
     /// The current runtime MCP status list is available to publish to viewers.
     McpServersChanged,
     /// Runtime accepted a user prompt for delivery to the provider. The

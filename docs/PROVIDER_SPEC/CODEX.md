@@ -314,6 +314,16 @@ permission. On `Allow`, shared session code calls
 The result populates `RuntimeEventMetadata.usage` and
 `context_window`.
 
+### Usage limits
+
+`account/rateLimits/read` gives the account's windows, plan and credits without
+a thread (`codex/src/quota.rs`); `account/rateLimits/updated` then sends sparse
+changes during a session, merged into the last reading. `primary` and
+`secondary` say nothing about length: the window is named after
+`windowDurationMins`, since `primary` can be the weekly one. An API key account
+reads as "not applicable", a signed-out one as an error. A turn refused by a limit carries `codexErrorInfo:
+"usageLimitExceeded"`.
+
 ### 13. Bash tool calls — see §4.
 
 ### 14. Compaction

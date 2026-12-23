@@ -147,6 +147,9 @@ directory share the probe. A nonempty snapshot stays current while a live
 session feeds it and for three minutes after the last update or session end
 (`commands/snapshots.rs`).
 
+OpenCode exposes no account limits, over ACP or on its command line, so its
+usage limits read as "unavailable".
+
 Availability and model validation read the cached model catalog only
 (`OpenCodeAdapter::model_snapshot`). The project's agents (`agent list`) feed the
 per-directory mode list alone; they are cached 3 minutes, then served stale

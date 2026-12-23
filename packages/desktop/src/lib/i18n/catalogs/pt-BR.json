@@ -5825,6 +5825,10 @@
             "usage-stats": {
               "keywords": "tokens, mensagens, gráficos",
               "label": "Estatísticas de uso"
+            },
+            "plan-limits": {
+              "label": "Limites do plano",
+              "keywords": "cota, limite de taxa, limite de uso, renovação, 5 horas, semanal, créditos, conta"
             }
           },
           "label": "Uso"
@@ -11263,6 +11267,58 @@
         "otherMachine": "outra máquina",
         "reason": "Disponível em {{machine}}, onde esta conversa é executada",
         "action": "{{action}}: disponível em {{machine}}, onde esta conversa é executada"
+      }
+    },
+    "quota": {
+      "window": {
+        "unnamed": "Limite",
+        "weekly": "Limite semanal",
+        "daily": "Limite diário",
+        "days": "Limite de {{days}} dias",
+        "hours": "Limite de {{hours}} horas",
+        "minutes": "Limite de {{minutes}} minutos"
+      },
+      "unavailable": {
+        "notApplicable": "Esta conta não tem limites de plano: é cobrada por uso ou conectada por outro serviço.",
+        "notSupported": "Este provedor não informa seus limites ao CadencR."
+      },
+      "details": {
+        "noWindows": "O provedor não indica nenhum limite para esta conta.",
+        "unknown": "Desconhecido",
+        "left": "{{percent}}% restantes",
+        "hasReset": "Renovado depois da leitura destes números",
+        "resetUnknown": "Horário de renovação não informado",
+        "resets": "Renova {{relative}}",
+        "creditsBalance": "Depois de um limite, o trabalho continua com créditos pagos (saldo: {{balance}}).",
+        "credits": "Depois de um limite, o trabalho continua com uso pago.",
+        "showingLast": "Exibindo os últimos limites conhecidos.",
+        "readFailed": "Não foi possível ler os limites desta conta.",
+        "updated": "Atualizado: {{age}}",
+        "refresh": "Atualizar",
+        "loading": "Lendo os limites"
+      },
+      "account": {
+        "title": "Limites do {{provider}}",
+        "all": "Limites de todas as contas",
+        "reached": "Limite atingido",
+        "unavailable": "indisponível"
+      },
+      "pause": {
+        "title": "Limite de uso atingido",
+        "failed": "Não foi possível salvar sua escolha. Tente novamente.",
+        "checkFailed": "Não foi possível verificar se um limite de uso interrompeu esta conversa.",
+        "past": "O limite foi renovado. O agente pode continuar de onde parou.",
+        "upcoming": "O agente foi interrompido. O limite renova {{relative}} ({{when}}); então ele poderá continuar de onde parou.",
+        "dismiss": "Agora não",
+        "prompt": "O limite de uso que interrompeu você foi renovado. Continue de onde parou.",
+        "resumeNow": "Retomar agora",
+        "resume": "Retomar após a renovação"
+      },
+      "settings": {
+        "title": "Limites do plano",
+        "description": "O que resta em cada conta, segundo o provedor. Todas as conversas dessa conta compartilham o limite.",
+        "catalogFailed": "Não foi possível listar os provedores.",
+        "none": "Nenhum provedor está disponível nesta máquina."
       }
     }
   }

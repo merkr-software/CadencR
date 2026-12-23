@@ -74,6 +74,8 @@ pub struct AppState {
     /// schedule fires on the server's clock, into a conversation nobody need
     /// have open, so nothing else tells the sidebar its rules moved.
     pub schedule_events_tx: broadcast::Sender<ScheduleRanEvent>,
+    /// Usage limits of the user's provider accounts, as last read.
+    pub quotas: Arc<crate::domain::quotas::QuotaBook>,
     /// PTY lifecycle manager for terminal sessions.
     pub pty_manager: PtyManager,
     /// Neovim RPC manager (stub — RPC surface removed; awaiting PTY migration).
@@ -290,6 +292,7 @@ impl AppState {
             session_status_tx: SessionStatusBroadcaster::new(session_status_tx),
             feature_events_tx: FeatureEventBroadcaster::new(feature_events_tx),
             schedule_events_tx,
+            quotas: Arc::default(),
             pty_manager: pty_manager.clone(),
             neovim_manager: NeovimManager::new(pty_manager, read_pool),
             settings_events_tx,

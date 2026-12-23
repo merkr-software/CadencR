@@ -68,6 +68,21 @@ pub async fn transcript_end(
         .await
 }
 
+/// The newest message the user (or a schedule in their name) sent the session;
+/// 0 without any. A later one means the conversation moved on.
+pub async fn last_user_message_id(
+    pool: &sqlx::SqlitePool,
+    session_id: i64,
+) -> Result<i64, sqlx::Error> {
+    sqlx::query_scalar(
+        "SELECT COALESCE(MAX(id), 0) FROM agent_messages
+         WHERE session_id = ? AND message_type = 'user_message'",
+    )
+    .bind(session_id)
+    .fetch_one(pool)
+    .await
+}
+
 /// The receipt and its point (`through`, or the transcript's end) together;
 /// a repeated receipt keeps the first point.
 async fn record_receipt_through(

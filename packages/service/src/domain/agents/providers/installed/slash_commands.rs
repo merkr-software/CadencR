@@ -31,13 +31,11 @@ use std::collections::HashSet;
 use std::convert::Infallible;
 use std::ffi::OsString;
 use std::path::Path;
-use std::process::ExitStatus;
 use std::sync::Arc;
 use std::time::Duration;
 
-use super::command_capture::run_provider_subcommand;
+use super::command_capture::{run_provider_subcommand, CommandFailure};
 use super::installation::{HostInstallation, LocalExecutable};
-use super::updates::parse_message;
 use super::workspace_cache::WorkspaceCache;
 use crate::domain::agents::acp::runtime::slash_command_snapshots::SlashCommandSnapshots;
 use crate::domain::agents::adapter::{RuntimeError, RuntimeSlashCommand};
@@ -49,8 +47,6 @@ const SLASH_COMMANDS_TIMEOUT: Duration = Duration::from_secs(10);
 const CATALOG_TTL: Duration = Duration::from_secs(30);
 const CATALOG_MAX_STALE: Duration = Duration::from_secs(5 * 60);
 const FAILURE_TTL: Duration = Duration::from_secs(5);
-/// Rust's exit code for a panic.
-const PANIC_EXIT_CODE: i32 = 101;
 
 /// A package listing, or the message of its failure.
 type Listing = Result<Vec<RuntimeSlashCommand>, String>;
@@ -156,17 +152,14 @@ async fn discover(
         .await
         .map_err(|error| RuntimeError::new(format!("provider `slash-commands` command {error}")))?;
     if !output.status.success() {
-        // A package reports its own failure as stdout `{"message"}`; any other
-        // non-zero exit predates the command. Stderr may hold credentials.
-        return match parse_message(&output.stdout) {
-            Some(message) => Err(RuntimeError::new(format!(
+        return match CommandFailure::of(&output) {
+            CommandFailure::Reported(message) => Err(RuntimeError::new(format!(
                 "provider `slash-commands` command failed: {message}"
             ))),
-            None if crashed(output.status) => Err(RuntimeError::new(format!(
-                "provider `slash-commands` command crashed ({})",
-                output.status
+            CommandFailure::Crashed(status) => Err(RuntimeError::new(format!(
+                "provider `slash-commands` command crashed ({status})"
             ))),
-            None => Ok(None),
+            CommandFailure::Unsupported => Ok(None),
         };
     }
     parse_slash_commands(&output.stdout)
@@ -176,11 +169,6 @@ async fn discover(
                 "provider `slash-commands` output was rejected: {reason}"
             ))
         })
-}
-
-/// Killed by a signal, or a Rust panic: not the "unsupported" answer.
-fn crashed(status: ExitStatus) -> bool {
-    status.code().is_none_or(|code| code == PANIC_EXIT_CODE)
 }
 
 fn append_missing(

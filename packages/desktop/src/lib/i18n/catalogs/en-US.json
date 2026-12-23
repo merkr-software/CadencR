@@ -5791,6 +5791,10 @@
             "usage-stats": {
               "keywords": "tokens, messages, chart",
               "label": "Usage stats"
+            },
+            "plan-limits": {
+              "label": "Plan limits",
+              "keywords": "quota, rate limit, usage limit, reset, 5-hour, weekly, credits, account"
             }
           },
           "label": "Usage"
@@ -11027,6 +11031,58 @@
         "otherMachine": "the other machine",
         "reason": "Available on {{machine}}, where this conversation runs",
         "action": "{{action}} is available on {{machine}}, where this conversation runs"
+      }
+    },
+    "quota": {
+      "window": {
+        "unnamed": "Limit",
+        "weekly": "Weekly limit",
+        "daily": "Daily limit",
+        "days": "{{days}}-day limit",
+        "hours": "{{hours}}-hour limit",
+        "minutes": "{{minutes}}-minute limit"
+      },
+      "unavailable": {
+        "notApplicable": "This account has no plan limits: it is billed by usage, or signed in through another service.",
+        "notSupported": "This provider doesn't report its limits to CadencR."
+      },
+      "details": {
+        "noWindows": "The provider lists no limit for this account.",
+        "unknown": "Unknown",
+        "left": "{{percent}}% left",
+        "hasReset": "Reset since these figures were read",
+        "resetUnknown": "Reset time not reported",
+        "resets": "Resets {{relative}}",
+        "creditsBalance": "Past a limit, work goes on with paid credits ({{balance}} left).",
+        "credits": "Past a limit, work goes on with paid usage.",
+        "showingLast": "Showing the last known limits.",
+        "readFailed": "Couldn't read this account's limits.",
+        "updated": "Updated {{age}}",
+        "refresh": "Refresh",
+        "loading": "Reading limits"
+      },
+      "account": {
+        "title": "{{provider}} limits",
+        "all": "Limits of every account",
+        "reached": "Limit reached",
+        "unavailable": "unavailable"
+      },
+      "pause": {
+        "title": "Usage limit reached",
+        "failed": "Couldn't save your choice. Try again.",
+        "checkFailed": "Couldn't check whether a usage limit stopped this conversation.",
+        "past": "The limit has reset. The agent can pick up where it was stopped.",
+        "upcoming": "The agent was stopped. The limit resets {{relative}} ({{when}}); it can then pick up where it left off.",
+        "dismiss": "Not now",
+        "prompt": "The usage limit that stopped you has reset. Pick up where you left off.",
+        "resumeNow": "Resume now",
+        "resume": "Resume after the reset"
+      },
+      "settings": {
+        "title": "Plan limits",
+        "description": "What each account has left, as its provider reports it. A limit is shared by every conversation on that account.",
+        "catalogFailed": "Couldn't list the providers.",
+        "none": "No provider is available on this machine."
       }
     }
   }

@@ -46,6 +46,8 @@ use crate::domain::prompt_queue::routes as prompt_queue_routes;
 use crate::domain::prompt_queue::store as prompt_queue_store;
 use crate::domain::push::models as push_models;
 use crate::domain::push::routes as push_routes;
+use crate::domain::quotas::models as quotas_models;
+use crate::domain::quotas::routes as quotas_routes;
 use crate::domain::remote::models as remote_models;
 use crate::domain::remote::routes as remote_routes;
 use crate::domain::restart_continuations::routes as restart_routes;
@@ -185,6 +187,11 @@ use crate::domain::ws_session::routes as ws_routes;
         custom_actions_routes::resolve_command_handler,
         custom_actions_routes::list_runs_handler,
         custom_actions_routes::cancel_run_handler,
+        quotas_routes::get_account_quota_handler,
+        quotas_routes::refresh_account_quota_handler,
+        quotas_routes::get_quota_pause_handler,
+        quotas_routes::schedule_quota_resume_handler,
+        quotas_routes::dismiss_quota_pause_handler,
         schedules_routes::list_schedules_handler,
         schedules_routes::create_schedule_handler,
         schedules_routes::get_schedule_by_id_handler,
@@ -717,6 +724,15 @@ use crate::domain::ws_session::routes as ws_routes;
         custom_actions_models::Scope,
         custom_actions_models::TriggeredBy,
         custom_actions_models::SuccessResponse,
+        quotas_models::AccountQuota,
+        quotas_models::RefreshQuotaRequest,
+        quotas_models::QuotaPause,
+        quotas_models::ScheduleQuotaResumeRequest,
+        quotas_models::QuotaPauseDismissed,
+        crate::domain::agents::adapter::QuotaSnapshot,
+        crate::domain::agents::adapter::QuotaWindow,
+        crate::domain::agents::adapter::QuotaCredits,
+        crate::domain::agents::adapter::QuotaUnavailable,
         schedules_models::Schedule,
         schedules_models::ScheduleTarget,
         schedules_models::ScheduleContext,

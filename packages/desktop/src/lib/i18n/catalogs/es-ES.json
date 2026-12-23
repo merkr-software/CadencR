@@ -5825,6 +5825,10 @@
             "usage-stats": {
               "keywords": "tokens, mensajes, gráfico",
               "label": "Estadísticas de uso"
+            },
+            "plan-limits": {
+              "label": "Límites del plan",
+              "keywords": "cuota, límite de frecuencia, límite de uso, reinicio, 5 horas, semanal, créditos, cuenta"
             }
           },
           "label": "Uso"
@@ -11263,6 +11267,58 @@
         "otherMachine": "la otra máquina",
         "reason": "Disponible en {{machine}}, donde se ejecuta esta conversación",
         "action": "{{action}}: disponible en {{machine}}, donde se ejecuta esta conversación"
+      }
+    },
+    "quota": {
+      "window": {
+        "unnamed": "Límite",
+        "weekly": "Límite semanal",
+        "daily": "Límite diario",
+        "days": "Límite de {{days}} días",
+        "hours": "Límite de {{hours}} horas",
+        "minutes": "Límite de {{minutes}} minutos"
+      },
+      "unavailable": {
+        "notApplicable": "Esta cuenta no tiene límites de plan: se factura por uso o inicia sesión a través de otro servicio.",
+        "notSupported": "Este proveedor no comunica sus límites a CadencR."
+      },
+      "details": {
+        "noWindows": "El proveedor no indica ningún límite para esta cuenta.",
+        "unknown": "Desconocido",
+        "left": "Queda un {{percent}} %",
+        "hasReset": "Se reinició después de leer estas cifras",
+        "resetUnknown": "Hora de reinicio no comunicada",
+        "resets": "Se reinicia {{relative}}",
+        "creditsBalance": "Superado un límite, el trabajo continúa con créditos de pago (saldo: {{balance}}).",
+        "credits": "Superado un límite, el trabajo continúa con uso de pago.",
+        "showingLast": "Se muestran los últimos límites conocidos.",
+        "readFailed": "No se pudieron leer los límites de esta cuenta.",
+        "updated": "Actualizado: {{age}}",
+        "refresh": "Actualizar",
+        "loading": "Leyendo los límites"
+      },
+      "account": {
+        "title": "Límites de {{provider}}",
+        "all": "Límites de todas las cuentas",
+        "reached": "Límite alcanzado",
+        "unavailable": "no disponible"
+      },
+      "pause": {
+        "title": "Límite de uso alcanzado",
+        "failed": "No se pudo guardar tu elección. Inténtalo de nuevo.",
+        "checkFailed": "No se pudo comprobar si un límite de uso detuvo esta conversación.",
+        "past": "El límite se ha reiniciado. El agente puede continuar donde se detuvo.",
+        "upcoming": "El agente se detuvo. El límite se reinicia {{relative}} ({{when}}); entonces podrá continuar donde lo dejó.",
+        "dismiss": "Ahora no",
+        "prompt": "El límite de uso que te detuvo se ha reiniciado. Continúa donde lo dejaste.",
+        "resumeNow": "Reanudar ahora",
+        "resume": "Reanudar tras el reinicio"
+      },
+      "settings": {
+        "title": "Límites del plan",
+        "description": "Lo que le queda a cada cuenta, según su proveedor. Todas las conversaciones de esa cuenta comparten el límite.",
+        "catalogFailed": "No se pudieron listar los proveedores.",
+        "none": "No hay ningún proveedor disponible en esta máquina."
       }
     }
   }

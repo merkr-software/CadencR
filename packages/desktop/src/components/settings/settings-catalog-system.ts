@@ -98,6 +98,15 @@ function statsPage(t: SettingsTranslator): SettingsPageMeta {
       "Provider-reported tokens and the messages you send, kept apart from your conversations: archiving or deleting one doesn't erase them.",
     entries: [
       {
+        ...settingsLabel(t, "settings.nav.stats.entries.plan-limits.label", "Plan limits"),
+        anchor: A.planLimits,
+        keywords: settingsKeywords(
+          t,
+          "settings.nav.stats.entries.plan-limits.keywords",
+          "quota, rate limit, usage limit, reset, 5-hour, weekly, credits, account",
+        ),
+      },
+      {
         ...settingsLabel(t, "settings.nav.stats.entries.usage-stats.label", "Usage stats"),
         keywords: settingsKeywords(
           t,

@@ -1,6 +1,7 @@
 use axum::http::StatusCode;
 
 use crate::app_state::AppState;
+use crate::domain::quotas::user_took_over;
 use crate::domain::sessions::user_messages::canonical_user_message_uuid;
 use crate::domain::ws_session::protocol::PromptSendPayload;
 use crate::domain::ws_session::runtime::prompt::McpSettings;
@@ -37,6 +38,10 @@ pub(super) async fn enqueue(
     let uuid = canonical_user_message_uuid(message_uuid)
         .map_err(|_| AppError::BadRequest("message_uuid must be a valid UUID".into()))?;
     McpSettings::read()?;
+    let uuid_text = uuid.to_string();
+    if !already_deferred(state, session_id, &uuid_text).await? {
+        user_took_over(state, session_id, &uuid_text).await?;
+    }
     let (prompt, inserted) =
         store::enqueue_user(&state.write_pool, session_id, content, uuid).await?;
     // A replay must not wake a queue held by Stop or retry an uncertain delivery.
@@ -63,14 +68,9 @@ pub(crate) async fn defer_if_required(
         return Ok(false);
     }
     McpSettings::read()?;
-    if store::enqueue_deferred(
-        &state.write_pool,
-        session_id,
-        deferrable_text(payload)?,
-        message_uuid,
-    )
-    .await?
-    {
+    let text = deferrable_text(payload)?;
+    user_took_over(state, session_id, message_uuid).await?;
+    if store::enqueue_deferred(&state.write_pool, session_id, text, message_uuid).await? {
         accepted(state, session_id).await;
     }
     Ok(true)

@@ -12,6 +12,7 @@ import { clearStorageMaintenanceStatus } from "@/stores/storage-maintenance-stor
 import { useGitStatusStore } from "@/stores/useGitStatusStore";
 import { resetServerClock } from "@/lib/server-clock";
 import { invalidateByUrlPrefix, queryClient } from "@/lib/queryClient";
+import { invalidateQuotas } from "@/lib/quota/invalidate";
 import type { EnvelopeDispatcher, SessionStatusState } from "@/stores/session-status-store";
 
 const APP_WS_SOURCE = "app-ws";
@@ -60,6 +61,8 @@ function replayAppSubscriptions(connection: AppWsConnection): void {
   sendAppEnvelope(ws, "subscribe.plugin_tab_events");
   // Prompts queued for after a turn: delivery happens server-side at turn end.
   sendAppEnvelope(ws, "subscribe.prompt_queue_events");
+  // Accounts' usage limits, and conversations one stopped.
+  sendAppEnvelope(ws, "subscribe.quota_events");
   // Agents' project_ask_ui asks: one answered on another device leaves here.
   sendAppEnvelope(ws, "subscribe.ui_ask_events");
   sendAppEnvelope(ws, "subscribe.custom_action_events");
@@ -84,6 +87,7 @@ function replayAppSubscriptions(connection: AppWsConnection): void {
  */
 function resyncAppState(): void {
   void invalidateByUrlPrefix(queryClient, "/api/archive-cleanups");
+  invalidateQuotas(queryClient, {});
   void hydratePrStatuses();
 }
 

@@ -191,7 +191,9 @@ Legend: ✅ implemented · 🟡 partial · ❌ missing.
 
 1. Cursor's ACP model/config surface has changed across CLI releases. The
    connector, not Cadencr, absorbs those changes.
-2. Cursor reports no context occupancy.
+2. Cursor reports no context occupancy, and neither its CLI nor its ACP server
+   exposes the account's usage limits: the connector does not implement
+   `quota`, so they read as "unavailable".
 3. A sub-agent's own text is kept only as its summary; Cadencr shows its tool
    calls live, not its messages, and drops its own todo list and plans so they
    don't replace the parent's.

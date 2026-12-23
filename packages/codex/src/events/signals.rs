@@ -49,7 +49,7 @@ pub(super) fn result_event(params: Value) -> RuntimeEvent {
             return None;
         }
         Some(RuntimeResultError {
-            code: super::turn_errors::CODEX_TURN_FAILED.to_string(),
+            code: super::turn_errors::turn_error_code(error.unwrap_or(&Value::Null)).to_string(),
             message: error
                 .and_then(|error| error.get("message"))
                 .and_then(Value::as_str)

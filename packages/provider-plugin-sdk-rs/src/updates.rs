@@ -11,7 +11,7 @@ use std::process::ExitCode;
 
 use serde_json::{json, Value};
 
-use super::{CadencrProvider, ProviderError};
+use super::{report_failure, CadencrProvider, ProviderError};
 
 pub const UPDATE_REPORT_FORMAT: &str = "cadencr-updates-v1";
 
@@ -88,13 +88,6 @@ pub(super) fn execute_update(
         }
         Err(error) => Ok(report_failure(&error)),
     }
-}
-
-/// Cadencr shows the stdout `{"message"}` of a failed `updates` / `update`
-/// and never stderr, which may hold credentials.
-fn report_failure(error: &ProviderError) -> ExitCode {
-    println!("{}", json!({ "message": error.to_string() }));
-    ExitCode::FAILURE
 }
 
 #[cfg(test)]

@@ -73,6 +73,7 @@ Descriptor arguments are appended after the reserved command arguments.
 | `update [--version <version>]` _(optional)_                                            | Upgrade the provider                    | Exit `0` on success                   |
 | `host-integration --format cadencr-host-integration-v1` _(optional)_                   | Declare host conventions                | One JSON object on `stdout`; exit `0` |
 | `slash-commands --format cadencr-slash-commands-v1 --cwd <absolute-path>` _(optional)_ | List the `/` commands for a directory   | One JSON array on `stdout`; exit `0`  |
+| `quota --format cadencr-quota-v1` _(optional)_                                         | Report the account's usage limits       | One JSON object on `stdout`; exit `0` |
 
 Diagnostics belong on `stderr`. The `models` command must not write logs,
 progress, or banners to `stdout`.
@@ -384,6 +385,84 @@ Host commands and CadencR orchestration skills keep their names and precedence. 
 `availableCommands` entry may carry `_meta.cadencr.kind: "skill"` (SDK:
 `meta::slash_command_kind_meta`) so live entries group like listed ones.
 
+## Quota command
+
+`quota --format cadencr-quota-v1` is optional. It reports how full each usage
+limit of the native agent's account is and when it resets. The host runs it
+with or without a session, so it must not send a prompt or consume usage. It
+prints one JSON object on `stdout`:
+
+```json
+{
+  "supported": true,
+  "quota": {
+    "plan": "Pro",
+    "windows": [
+      {
+        "id": "gemini-weekly",
+        "scope": "Gemini Models",
+        "model_keys": ["gemini"],
+        "duration_minutes": 10080,
+        "used_percent": 42.5,
+        "resets_at": 1798000000,
+        "reached": false
+      }
+    ],
+    "credits": { "available": false, "unlimited": false, "balance": null }
+  }
+}
+```
+
+`{"supported": false}` means the native agent offers no way to read its limits;
+`{"supported": true, "quota": null}` means this account has none (pay as you
+go, an API key). Both are shown as such, never as "0% used".
+
+| Field              | Rule                                                                                                                                                         |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `plan`             | Optional plan name, shown as sent.                                                                                                                           |
+| `windows`          | Required, at most 32. An empty list means the agent answered and listed no limit.                                                                            |
+| `id`               | Required and unique. Stable for the account: a later update names the window it changes.                                                                     |
+| `scope`            | Optional: the models the window covers, when not all of them.                                                                                                |
+| `model_keys`       | At most 32. What the ids of the models behind `scope` contain (compared without case): the host counts the window only in conversations on those models.     |
+| `duration_minutes` | Optional. Names the window: `300` reads "5-hour limit", `10080` "Weekly limit".                                                                              |
+| `used_percent`     | Optional, 0 or more (over 100 is shown as 100). **Leave it out when the agent did not report it**: missing reads as unknown, `0` as nothing used.            |
+| `resets_at`        | Optional, Unix seconds (2000 to 2100). Without it the host cannot offer to resume a conversation the limit stopped.                                          |
+| `reached`          | Optional, defaults to `false`. The agent refuses work counted in this window until it resets.                                                                |
+| `credits`          | Optional paid usage beyond the windows. `available` or `unlimited`: work goes on once a window is full. `balance` is shown as sent, in the agent's own unit. |
+
+Texts are 1-80 printable characters. Unknown fields are ignored; breaking a rule
+rejects the whole report.
+
+The command runs like `updates`: direct exec, 1 MiB output bound, 20-second
+timeout, from the user's home directory, with `stdin` closed. The host keeps the
+last reading in memory. It reads again when a viewer asks and the reading is over
+five minutes old, after a turn once it is over two minutes old, right after a turn
+that failed, and when a window resets.
+
+- **A failure the package reports** (a non-zero exit with `{"message": "..."}`),
+  a crash, a timeout and a rejected report are errors: the interface shows them
+  next to the last figures. The host tries again after 30 seconds at the
+  earliest.
+- **Any other non-zero exit** is read as a package built before this command
+  existed: "unavailable", not an error.
+
+### Limits during a session
+
+A connector that learns of a change while a session runs can send it at once in
+a `session_info_update`, under `update._meta.cadencr.quota`, in the shape of the
+`quota` object above (Rust SDK: `meta::quota_meta`). Send the windows that
+changed: a window left out, or a field left empty, keeps its last value. The
+update never enters the transcript, and a session whose connector does not
+implement the command can still send it.
+
+### A turn that ends on a limit
+
+When a turn fails and a window that counts for its model is `reached`, not
+covered by credits and has a future `resets_at`, the host offers the user to
+resume the conversation after that reset. A connector only has to end the
+prompt with an error and report the window. Nothing resumes without the user's
+answer.
+
 ## Session-time reconciliation
 
 The pre-session result is necessary for selection but is not trusted forever.
@@ -473,7 +552,8 @@ fn main() -> ExitCode {
 
 Optional commands are trait methods with defaults: `updates` / `update`,
 `host_integration()` and `slash_commands(cwd)` (default `None`: exits
-non-zero, read as "not supported"; an `Err` is printed as `{"message"}`).
+non-zero, read as "not supported"; an `Err` is printed as `{"message"}`), and
+`quota()` (default `QuotaReport::NotSupported`).
 
 Rust is the supported reference implementation, not a protocol requirement.
 A package written in another language is compatible only if it implements the

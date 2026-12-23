@@ -41,6 +41,7 @@ use crate::domain::neovim::ws::ws_routes as neovim_ws_routes;
 use crate::domain::ports::routes::ports_router;
 use crate::domain::projects::routes::projects_router;
 use crate::domain::prompt_queue::routes::prompt_queue_router;
+use crate::domain::quotas::routes::quotas_router;
 use crate::domain::schedules::routes::schedules_router;
 use crate::domain::search::routes::search_routes;
 use crate::domain::sessions::routes::sessions_router;
@@ -268,6 +269,7 @@ pub fn build_api_routes() -> Router<AppState> {
         .merge(crate::domain::visual_artifacts::routes::visuals_router())
         .merge(sessions_router())
         .merge(schedules_router())
+        .merge(quotas_router())
         .merge(terminal_router())
         .merge(editor_router().layer(DefaultBodyLimit::max(EDITOR_REQUEST_BODY_BYTES)))
         .merge(format_router().layer(DefaultBodyLimit::max(EDITOR_REQUEST_BODY_BYTES)))

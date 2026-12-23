@@ -12,6 +12,9 @@ export const FORGE_SETTINGS_ANCHOR = "git-remotes";
 /** The "Saved views" group on the Sidebar page — the lens menu's "Edit views…". */
 export const SIDEBAR_VIEWS_SETTINGS_ANCHOR = "sidebar-views";
 
+/** The "Plan limits" group on the Usage page: the sidebar's limits link to it. */
+export const QUOTA_SETTINGS_ANCHOR = "plan-limits";
+
 /** The "Versions & updates" card leads the Providers section. */
 export const PROVIDER_UPDATES_SETTINGS_ANCHOR = "providers";
 

@@ -5825,6 +5825,10 @@
             "usage-stats": {
               "keywords": "jetons, messages, diagramme",
               "label": "Statistiques d'utilisation"
+            },
+            "plan-limits": {
+              "label": "Limites du forfait",
+              "keywords": "quota, limite de débit, limite d’utilisation, réinitialisation, 5 heures, hebdomadaire, crédits, compte"
             }
           },
           "label": "Utilisation"
@@ -11263,6 +11267,58 @@
         "otherMachine": "l’autre machine",
         "reason": "Disponible sur {{machine}}, où tourne cette conversation",
         "action": "{{action}} : disponible sur {{machine}}, où tourne cette conversation"
+      }
+    },
+    "quota": {
+      "window": {
+        "unnamed": "Limite",
+        "weekly": "Limite hebdomadaire",
+        "daily": "Limite quotidienne",
+        "days": "Limite sur {{days}} jours",
+        "hours": "Limite sur {{hours}} heures",
+        "minutes": "Limite sur {{minutes}} minutes"
+      },
+      "unavailable": {
+        "notApplicable": "Ce compte n’a pas de limite de forfait : il est facturé à l’usage ou connecté par un autre service.",
+        "notSupported": "Ce fournisseur ne communique pas ses limites à CadencR."
+      },
+      "details": {
+        "noWindows": "Le fournisseur n’indique aucune limite pour ce compte.",
+        "unknown": "Inconnu",
+        "left": "{{percent}} % restants",
+        "hasReset": "Réinitialisée depuis la lecture de ces chiffres",
+        "resetUnknown": "Heure de réinitialisation non communiquée",
+        "resets": "Se réinitialise {{relative}}",
+        "creditsBalance": "Au-delà d’une limite, le travail continue avec des crédits payants (solde : {{balance}}).",
+        "credits": "Au-delà d’une limite, le travail continue en utilisation payante.",
+        "showingLast": "Dernières limites connues affichées.",
+        "readFailed": "Impossible de lire les limites de ce compte.",
+        "updated": "Mis à jour : {{age}}",
+        "refresh": "Actualiser",
+        "loading": "Lecture des limites"
+      },
+      "account": {
+        "title": "Limites {{provider}}",
+        "all": "Limites de tous les comptes",
+        "reached": "Limite atteinte",
+        "unavailable": "indisponible"
+      },
+      "pause": {
+        "title": "Limite d’utilisation atteinte",
+        "failed": "Impossible d’enregistrer votre choix. Réessayez.",
+        "checkFailed": "Impossible de vérifier si une limite d’utilisation a arrêté cette conversation.",
+        "past": "La limite est réinitialisée. L’agent peut reprendre là où il a été arrêté.",
+        "upcoming": "L’agent a été arrêté. La limite se réinitialise {{relative}} ({{when}}) ; il pourra alors reprendre là où il en était.",
+        "dismiss": "Pas maintenant",
+        "prompt": "La limite d’utilisation qui t’a arrêté est réinitialisée. Reprends là où tu en étais.",
+        "resumeNow": "Reprendre maintenant",
+        "resume": "Reprendre après la réinitialisation"
+      },
+      "settings": {
+        "title": "Limites du forfait",
+        "description": "Ce qu’il reste sur chaque compte, selon son fournisseur. Une limite est partagée par toutes les conversations de ce compte.",
+        "catalogFailed": "Impossible de lister les fournisseurs.",
+        "none": "Aucun fournisseur n’est disponible sur cette machine."
       }
     }
   }

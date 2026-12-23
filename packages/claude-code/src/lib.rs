@@ -21,6 +21,7 @@ mod post_plan_approval;
 mod prompt_history;
 mod prompt_receipts;
 mod question_answers;
+mod quota;
 mod runtime_error;
 mod scheduled_wakeup;
 mod session;

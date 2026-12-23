@@ -49,6 +49,7 @@ pub async fn update_profile_handler(
 ) -> Result<Json<CodexProfileView>, AppError> {
     let referenced = profile_reference_counts(&state, &id).await? != (0, 0);
     let updated = super::update(&id, body, !referenced).await?;
+    state.quotas.account_changed(CODEX_PROVIDER_ID, Some(&id));
     crate::domain::agents::extensions::forget_inventories();
     Ok(Json(updated))
 }
@@ -60,15 +61,18 @@ pub async fn delete_profile_handler(
 ) -> Result<Json<SuccessResponse>, AppError> {
     reject_referenced_profile(&state, &id).await?;
     super::delete(&id).await?;
+    state.quotas.account_changed(CODEX_PROVIDER_ID, Some(&id));
     crate::domain::agents::extensions::forget_inventories();
     Ok(Json(SuccessResponse { ok: true }))
 }
 
 #[utoipa::path(put, path = "/api/codex/profiles/active", operation_id = "codex_set_active_profile", request_body = SetActiveProfileRequest, responses((status = 200, body = ProfilesResponse)))]
 pub async fn set_active_profile_handler(
+    State(state): State<AppState>,
     Json(body): Json<SetActiveProfileRequest>,
 ) -> Result<Json<ProfilesResponse>, AppError> {
     let stored = super::set_active(body.profile_id.as_deref()).await?;
+    state.quotas.account_changed(CODEX_PROVIDER_ID, None);
     crate::domain::agents::extensions::forget_inventories();
     Ok(Json(response(stored)))
 }

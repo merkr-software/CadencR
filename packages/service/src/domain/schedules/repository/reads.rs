@@ -65,7 +65,7 @@ pub async fn get(pool: &SqlitePool, id: i64) -> Result<Option<Schedule>, AppErro
 }
 
 /// `schedule`, or `404` when the read found none.
-pub(super) fn require_row(schedule: Option<Schedule>, id: i64) -> Result<Schedule, AppError> {
+pub(crate) fn require_row(schedule: Option<Schedule>, id: i64) -> Result<Schedule, AppError> {
     schedule.ok_or_else(|| AppError::NotFound(format!("schedule {id} not found")))
 }
 

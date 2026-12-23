@@ -15,6 +15,12 @@ pub(super) fn subscribe_notifications(action: &str, sender: &WsSender, app_state
         "subscribe.agent_archived_events" => subscribe_agent_archived_events(sender, app_state),
         "subscribe.archive_cleanup_events" => subscribe_archive_cleanup_events(sender, app_state),
         "subscribe.remote_events" => subscribe_remote_events(sender, app_state),
+        "subscribe.quota_events" => forward_app_events(
+            sender,
+            app_state.quotas.subscribe(),
+            "quotas_changed",
+            OnLag::ResendBare,
+        ),
         "subscribe.mesh_events" => subscribe_mesh_events(sender, app_state),
         "subscribe.provider_update_events" => subscribe_provider_update_events(sender, app_state),
         "subscribe.restart_continuation_events" => subscribe_restart_continuation_events(sender),

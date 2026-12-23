@@ -39,6 +39,9 @@ vi.mock("@tanstack/react-router", () => ({
   },
 }));
 
+// Plan limits have their own suite.
+vi.mock("@/components/quota/SidebarQuotas", () => ({ SidebarQuotas: () => null }));
+
 vi.mock("@tanstack/react-hotkeys", () => ({
   useHotkeys: vi.fn(),
 }));

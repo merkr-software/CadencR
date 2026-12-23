@@ -11,7 +11,7 @@ use crate::app_state::AppState;
 use crate::domain::agents::runtime::ModelCatalogEntry;
 use crate::error::AppError;
 
-use super::{custom_models, profiles};
+use super::{custom_models, profiles, PROVIDER_ID};
 
 #[derive(Debug, Serialize, utoipa::ToSchema)]
 pub struct ProfileView {
@@ -93,10 +93,12 @@ pub async fn list_profiles_handler() -> Result<Json<ProfilesResponse>, AppError>
     responses((status = 200, body = ProfileView))
 )]
 pub async fn upsert_profile_handler(
+    State(state): State<AppState>,
     Path(name): Path<String>,
     Json(body): Json<UpsertProfileRequest>,
 ) -> Result<Json<ProfileView>, AppError> {
     let profile = profiles::upsert_profile(&name, &body.env).await?;
+    state.quotas.account_changed(PROVIDER_ID, Some(&name));
     crate::domain::agents::extensions::forget_inventories();
     Ok(Json(ProfileView::from(profile)))
 }
@@ -108,9 +110,11 @@ pub async fn upsert_profile_handler(
     responses((status = 200, body = SuccessResponse))
 )]
 pub async fn delete_profile_handler(
+    State(state): State<AppState>,
     Path(name): Path<String>,
 ) -> Result<Json<SuccessResponse>, AppError> {
     profiles::delete_profile(&name).await?;
+    state.quotas.account_changed(PROVIDER_ID, Some(&name));
     crate::domain::agents::extensions::forget_inventories();
     Ok(Json(SuccessResponse { ok: true }))
 }
@@ -122,9 +126,11 @@ pub async fn delete_profile_handler(
     responses((status = 200, body = SuccessResponse))
 )]
 pub async fn set_active_profile_handler(
+    State(state): State<AppState>,
     Json(body): Json<SetActiveProfileRequest>,
 ) -> Result<Json<SuccessResponse>, AppError> {
     profiles::set_active_profile(&body.name).await?;
+    state.quotas.account_changed(PROVIDER_ID, None);
     crate::domain::agents::extensions::forget_inventories();
     Ok(Json(SuccessResponse { ok: true }))
 }

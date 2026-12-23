@@ -1,5 +1,6 @@
 import {
   MACHINE_DEVICES_SETTINGS_ANCHOR,
+  QUOTA_SETTINGS_ANCHOR,
   SIDEBAR_VIEWS_SETTINGS_ANCHOR,
 } from "@/lib/settings-anchors";
 
@@ -43,6 +44,7 @@ export const SETTINGS_ANCHORS = {
   pairedMachines: "paired-machines",
   machineDevices: MACHINE_DEVICES_SETTINGS_ANCHOR,
   remoteAccessDetails: "remote-access-details",
+  planLimits: QUOTA_SETTINGS_ANCHOR,
   diagnostics: "diagnostics",
   telemetry: "telemetry",
 } as const;
