@@ -4,6 +4,8 @@ paths:
   - "packages/service/**"
   - "packages/host/**"
   - "packages/project-mcp/**"
+  - "packages/git-status-api/**"
+  - "packages/git-status/**"
   - "packages/mesh-delivery-api/**"
   - "packages/mesh-delivery/**"
   - "packages/agent-api/**"

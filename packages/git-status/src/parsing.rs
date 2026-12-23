@@ -1,35 +1,10 @@
-//! Pure parser for `git status --porcelain=v2 -b --ahead-behind` output.
-//! Lives alongside `compute_status` (in the parent `mod.rs`) but stays self-
-//! contained so the per-line decoding can be unit-tested without spawning
-//! git, and so the parent file stays under the 400-line cap.
+//! Count changes and read branch headers without materializing a file list.
 
 use std::collections::HashSet;
 
-use crate::domain::git::models::FileStageState;
-use crate::domain::git::porcelain::{decode_porcelain_v2_record, visit_porcelain_v2_records};
+use cadencr_git_status_api::{FileStageState, ParsedPorcelain};
 
-#[derive(Debug, Default, PartialEq, Eq)]
-pub(super) struct ParsedPorcelain {
-    pub(super) current_branch: String,
-    /// `branch.ab` ahead — `0` when there's no upstream configured. **Only
-    /// meaningful when `upstream` is present**; without an upstream, git
-    /// omits `branch.ab` and the ahead-of-remote count must be derived
-    /// another way (see `count_unpushed` in the parent module).
-    pub(super) ahead: u32,
-    pub(super) behind: u32,
-    /// Exact ref from `# branch.upstream <ref>`, when configured. Keeping the
-    /// value lets the status hot path select an incoming upstream without
-    /// rediscovering data Git already returned.
-    pub(super) upstream: Option<String>,
-    /// Git printed `branch.ab`: the upstream exists, so `ahead` / `behind`
-    /// are real counts. False without an upstream and for a `[gone]` one,
-    /// whose header Git still prints after the remote branch was deleted.
-    pub(super) upstream_tracked: bool,
-    pub(super) staged_count: u32,
-    pub(super) unstaged_count: u32,
-    pub(super) untracked_count: u32,
-    pub(super) conflict_count: u32,
-}
+use crate::porcelain::{decode_porcelain_v2_record, visit_porcelain_v2_records};
 
 /// Parse `git status --porcelain=v2 -b --ahead-behind` output.
 ///
@@ -37,11 +12,11 @@ pub(super) struct ParsedPorcelain {
 /// `2` (renamed/copied), `?` (untracked), or `u` (unmerged). For `1` and `2`
 /// the next two characters are the XY status codes (X = staged, Y = unstaged;
 /// `.` means unchanged on that side in v2).
-pub(super) fn parse_porcelain_v2(output: &str) -> ParsedPorcelain {
+pub fn parse_porcelain_v2(output: &str) -> ParsedPorcelain {
     let mut p = ParsedPorcelain::default();
 
     let mut conflicts = HashSet::new();
-    visit_porcelain_v2_records(output, |record, nul_old_path| {
+    visit_porcelain_v2_records(output, |record, format| {
         if let Some(rest) = record.strip_prefix("# branch.head ") {
             p.current_branch = rest.trim().to_string();
             // A detached HEAD shows up as `(detached)` (`DETACHED_HEAD`) — keep
@@ -59,7 +34,7 @@ pub(super) fn parse_porcelain_v2(output: &str) -> ParsedPorcelain {
             if let Some(b) = parts.next() {
                 p.behind = b.trim_start_matches('-').parse().unwrap_or(0);
             }
-        } else if let Some(entry) = decode_porcelain_v2_record(record, nul_old_path) {
+        } else if let Some(entry) = decode_porcelain_v2_record(record, format) {
             match entry.stage_state {
                 FileStageState::Staged => p.staged_count += 1,
                 FileStageState::Unstaged => p.unstaged_count += 1,
@@ -80,14 +55,6 @@ pub(super) fn parse_porcelain_v2(output: &str) -> ParsedPorcelain {
     p.conflict_count = u32::try_from(conflicts.len()).unwrap_or(u32::MAX);
 
     p
-}
-
-impl ParsedPorcelain {
-    /// The upstream whose divergence `branch.ab` reported, or `None` when
-    /// there is none or it is gone.
-    pub(super) fn tracked_upstream(&self) -> Option<&str> {
-        self.upstream.as_deref().filter(|_| self.upstream_tracked)
-    }
 }
 
 #[cfg(test)]

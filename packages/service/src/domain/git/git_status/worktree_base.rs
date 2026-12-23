@@ -4,15 +4,16 @@
 
 use std::path::Path;
 
-use super::parsing::{parse_porcelain_v2, ParsedPorcelain};
 use super::DETACHED_HEAD;
 use crate::domain::git::host::{self, RemoteInfo};
 use crate::domain::git::models::GitOperationKind;
+use crate::domain::git::porcelain::reader;
 use crate::domain::git::workflow_service::detect_active_git_operation;
 use crate::error::AppError;
 use crate::shared::git_cli::{
     head_is_unborn, run_git_background, run_git_background_within, GitReadDeadline,
 };
+use cadencr_git_status_api::ParsedPorcelain;
 
 /// Worktree-level Git state shared across features on the same checkout.
 pub(crate) enum WorktreeStatusBase {
@@ -78,7 +79,7 @@ pub(super) async fn read_porcelain(
         deadline,
     )
     .await?;
-    Ok(parse_porcelain_v2(&porcelain))
+    Ok((reader().summary)(&porcelain))
 }
 
 /// The worktree-level probes that follow `git status`, run concurrently.
@@ -174,7 +175,7 @@ mod tests {
     /// is an error rather than "0 to push".
     #[tokio::test]
     async fn unpushed_count_tells_an_unborn_branch_from_a_failure() {
-        let parsed = parse_porcelain_v2("");
+        let parsed = ParsedPorcelain::default();
         let repo = tempfile::tempdir().unwrap();
         crate::shared::git_cli::run_git(&["init", "-q"], repo.path())
             .await

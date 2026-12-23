@@ -8,6 +8,7 @@ import { providerBoundaryManifest } from "./check-provider-boundaries.mjs";
 import { collectPathDependencies } from "./service-dev-watch.mjs";
 
 const socketCrates = ["session-transport-api", "session-transport"];
+const gitStatusCrates = ["git-status-api", "git-status"];
 const deliveryCrates = ["mesh-delivery-api", "mesh-delivery"];
 
 test("workspace members are read from [workspace] and globs are refused", () => {
@@ -39,7 +40,7 @@ test("the repository's own members are explicit paths", () => {
   assert.ok(members.includes("packages/host"));
   assert.ok(members.includes("packages/project-mcp"));
   assert.ok(members.includes("packages/service"));
-  for (const dir of [...socketCrates, ...deliveryCrates])
+  for (const dir of [...socketCrates, ...gitStatusCrates, ...deliveryCrates])
     assert.ok(members.includes(`packages/${dir}`), dir);
   assert.ok(members.includes("packages/registry-publisher"));
 });
@@ -52,7 +53,7 @@ const runtimes = [
   ["opencode", "opencode-sdk-rs"],
 ];
 
-test("the service links independent host, mesh delivery, project MCP, session transport, turn engine and adapter graphs", () => {
+test("the service links independent host, Git status, mesh delivery, project MCP, session transport, turn engine and adapter graphs", () => {
   assert.deepEqual(
     adapters.map(({ name }) => name).sort(),
     runtimes.map(([directory]) => "cadencr-" + directory).sort(),
@@ -65,17 +66,20 @@ test("the service links independent host, mesh delivery, project MCP, session tr
   assert.ok(service.includes(dir("host")));
   assert.ok(service.includes(dir("turn-engine")));
   assert.ok(service.includes(dir("project-mcp")));
+  assert.ok(service.includes(dir("git-status")));
   assert.ok(service.includes(dir("mesh-delivery")));
   assert.ok(service.includes(dir("acp-runtime")));
   assert.ok(service.includes(dir("session-transport")));
   const host = graph("host");
   assert.ok(host.includes(dir("turn-api")));
+  assert.ok(host.includes(dir("git-status-api")));
   assert.ok(host.includes(dir("mesh-delivery-api")));
   assert.ok(host.includes(dir("acp")));
   assert.ok(host.includes(dir("session-transport-api")));
   for (const name of [
     "service",
     "project-mcp",
+    "git-status",
     "mesh-delivery",
     "turn-engine",
     "acp-runtime",
@@ -241,22 +245,24 @@ function productionConsumers(crate) {
     .map(({ member }) => member);
 }
 
-test("only the service links mesh delivery, independent of host, peers and storage", () => {
-  const api = "cadencr-mesh-delivery-api";
-  const engine = "cadencr-mesh-delivery";
-  assert.deepEqual(productionConsumers(engine), ["packages/service"]);
-  assert.deepEqual(productionConsumers(api).sort(), ["packages/host", "packages/mesh-delivery"]);
-  const implementation = isolatedGraph(engine);
-  assert.ok(implementation.has(api));
-  assert.ok(!isolatedGraph(api).has(engine));
-  for (const dep of implementation) {
-    if (dep !== api && dep !== engine)
-      assert.doesNotMatch(
-        dep,
-        /^(cadencr-|rmcp$|tokio$|reqwest$|rustls$|libsqlite3-sys$|.*-sdk-rs$)/,
-      );
-  }
-});
+for (const name of ["git-status", "mesh-delivery"]) {
+  test(`only the service links ${name}, independent of host, peers and storage`, () => {
+    const engine = `cadencr-${name}`;
+    const api = `${engine}-api`;
+    assert.deepEqual(productionConsumers(engine), ["packages/service"]);
+    assert.deepEqual(productionConsumers(api).sort(), ["packages/host", `packages/${name}`].sort());
+    const implementation = isolatedGraph(engine);
+    assert.ok(implementation.has(api));
+    assert.ok(!isolatedGraph(api).has(engine));
+    for (const dep of implementation) {
+      if (dep !== api && dep !== engine)
+        assert.doesNotMatch(
+          dep,
+          /^(cadencr-|rmcp$|tokio$|reqwest$|rustls$|libsqlite3-sys$|.*-sdk-rs$)/,
+        );
+    }
+  });
+}
 
 test("only the service links the pure project MCP commands in production", () => {
   const name = "cadencr-project-mcp";
@@ -279,7 +285,7 @@ test("the façade links the ACP engine independently of host and adapters", () =
   }
 });
 
-test("ACP crates, adapters, transport SDKs, session transport, mesh delivery and project MCP follow the service release version", () => {
+test("ACP crates, adapters, transport SDKs, session transport, Git status, mesh delivery and project MCP follow the service release version", () => {
   // The provider plugin SDK has its own release train.
   const transports = sdk.filter(({ name }) => name !== "cadencr-provider-sdk");
   const release = readFileSync(new URL("./release.sh", import.meta.url), "utf8")
@@ -291,7 +297,7 @@ test("ACP crates, adapters, transport SDKs, session transport, mesh delivery and
     assert.equal(cargo.package.version, packages.get("cadencr-service").version, manifest);
     assert.ok(release.includes(manifest), manifest);
   }
-  for (const dir of [...socketCrates, ...deliveryCrates, "project-mcp"]) {
+  for (const dir of [...socketCrates, ...gitStatusCrates, ...deliveryCrates, "project-mcp"]) {
     assert.ok(release.includes(`packages/${dir}/Cargo.toml`), dir);
   }
 });

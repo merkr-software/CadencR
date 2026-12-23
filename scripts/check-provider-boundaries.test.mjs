@@ -43,6 +43,8 @@ test("the repository has no unreviewed provider ids or dependencies", () => {
   assert.deepEqual(scanProviderBoundaries(), []);
 });
 
+const isolatedCrates = ["git-status", "git-status-api", "mesh-delivery", "mesh-delivery-api"];
+
 function registryFixture(context) {
   const root = mkdtempSync(join(tmpdir(), "cadencr-provider-boundaries-"));
   context.after(() => rmSync(root, { force: true, recursive: true }));
@@ -97,7 +99,7 @@ function registryFixture(context) {
     "use cadencr_host::app_state::AppState;\nuse cadencr_acp::AcpClient;",
   );
   write("packages/project-mcp/src/lib.rs", 'use cadencr_host::State; const ID: &str = "acme_cli";');
-  for (const dir of ["mesh-delivery", "mesh-delivery-api"]) {
+  for (const dir of isolatedCrates) {
     write(`packages/${dir}/src/lib.rs`, "use cadencr_host::app_state::AppState;");
   }
   write("packages/session-transport-api/src/lib.rs", "use cadencr_host::app_state::AppState;");
@@ -142,7 +144,7 @@ test("new registry entries extend id and grouped-import enforcement automaticall
         path === "packages/project-mcp/src/lib.rs" && providerId === "acme_cli",
     ),
   );
-  for (const dir of ["mesh-delivery", "mesh-delivery-api"]) {
+  for (const dir of isolatedCrates) {
     assert.deepEqual(dependencies(`packages/${dir}/src/lib.rs`), ["cadencr_host"]);
   }
   assert.deepEqual(dependencies("packages/session-transport-api/src/lib.rs"), ["cadencr_host"]);

@@ -12,15 +12,14 @@ use crate::shared::git_cli::run_git_background;
 use crate::shared::git_z;
 
 use super::stash::commit_diff;
-use super::untracked_folders::fold_large_untracked_folders;
+use super::untracked_folders::{fold_large_untracked_folders, FoldedFolders};
 use super::untracked_lines::{count_untracked_lines, UntrackedLines};
 use super::util::{branch_read_error, FirstParentDiff};
 
 /// Get list of changed files with per-file stats.
 ///
 /// In `worktree` / `uncommitted` mode the result combines three sources:
-/// staged (`git diff --cached`), unstaged (`git diff`), and untracked
-/// (`git ls-files --others --exclude-standard`). Files appearing in both
+/// one porcelain listing and the staged and unstaged numstats. Files appearing in both
 /// staged and unstaged appear once with `is_staged: true` and stats summed.
 /// In `branch` mode we run a single `target...HEAD` diff and `is_staged`
 /// is always `false`.
@@ -144,14 +143,10 @@ fn is_untracked(entry: &PorcelainFileEntry) -> bool {
     entry.stage_state == FileStageState::Untracked
 }
 
-fn untracked_paths(entries: &[PorcelainFileEntry]) -> Vec<&str> {
-    let untracked = entries.iter().filter(|entry| is_untracked(entry));
-    untracked.map(|entry| entry.path.as_str()).collect()
-}
-
-pub(crate) async fn get_uncommitted_entries(
+/// Drop Git output and numstat maps before waiting on untracked file reads.
+async fn read_worktree_rows(
     worktree_path: &Path,
-) -> Result<Vec<PorcelainFileEntry>, AppError> {
+) -> Result<(Vec<PorcelainFileEntry>, FoldedFolders), AppError> {
     let (porcelain, staged_num, unstaged_num) = tokio::try_join!(
         run_git_background(
             &["status", "--porcelain=v2", "-z", "--untracked-files=all"],
@@ -160,15 +155,33 @@ pub(crate) async fn get_uncommitted_entries(
         run_git_background(&["diff", "--cached", "--numstat", "-z"], worktree_path),
         run_git_background(&["diff", "--numstat", "-z"], worktree_path),
     )?;
-    let staged_stats = parse_numstat(&staged_num);
-    let unstaged_stats = parse_numstat(&unstaged_num);
-
-    let mut entries: Vec<_> = parse_porcelain_v2_entries(&porcelain)
-        .into_iter()
-        .map(|entry| attach_stats(entry, &staged_stats, &unstaged_stats))
+    // Fold before allocating owned rows: a generated directory can have
+    // hundreds of thousands of names but need just one row.
+    let mut rows = parse_porcelain_v2_entries(&porcelain);
+    let untracked = rows
+        .iter()
+        .filter(|row| row.stage_state == FileStageState::Untracked)
+        .map(|row| row.path)
         .collect();
-    let folded = fold_large_untracked_folders(worktree_path, untracked_paths(&entries)).await?;
-    entries.retain(|entry| !is_untracked(entry) || !folded.cover(&entry.path));
+    let folded = fold_large_untracked_folders(worktree_path, untracked).await?;
+    if folded.iter().next().is_some() {
+        rows.retain(|row| row.stage_state != FileStageState::Untracked || !folded.cover(row.path));
+    }
+    let staged_stats = parse_numstat(&staged_num);
+    drop(staged_num);
+    let unstaged_stats = parse_numstat(&unstaged_num);
+    drop(unstaged_num);
+    let entries = rows
+        .into_iter()
+        .map(|row| attach_stats(row.into(), &staged_stats, &unstaged_stats))
+        .collect();
+    Ok((entries, folded))
+}
+
+pub(crate) async fn get_uncommitted_entries(
+    worktree_path: &Path,
+) -> Result<Vec<PorcelainFileEntry>, AppError> {
+    let (mut entries, folded) = read_worktree_rows(worktree_path).await?;
     // Same count as `get_stats` — `git diff --numstat` skips these.
     let mut untracked: Vec<_> = entries
         .iter_mut()

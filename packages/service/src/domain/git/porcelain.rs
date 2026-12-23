@@ -1,16 +1,32 @@
-//! Porcelain v2 parsers shared by the Git workflow endpoints.
-//!
-//! `git_status::compute_status` parses the same format for the WS snapshot;
-//! the file-list parser here is the per-row variant used by the commit
-//! dialog (`GET /api/git/uncommitted-files`). Format spec:
-//! <https://git-scm.com/docs/git-status>.
+//! Host projections of the shared Git status reader. The service and host
+//! unit tests link the same decoder once, outside the per-record loop.
 
 use std::collections::HashMap;
 
+use cadencr_git_status_api::{ParsedPorcelain, StatusEntry};
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
 use super::models::{ConflictKind, FileStageState};
+
+pub struct StatusReader {
+    pub summary: fn(&str) -> ParsedPorcelain,
+    pub entries: fn(&str) -> Vec<StatusEntry<'_>>,
+}
+
+#[linkme::distributed_slice]
+pub static STATUS_READERS: [StatusReader];
+
+pub(super) fn reader() -> &'static StatusReader {
+    let [reader] = &STATUS_READERS[..] else {
+        panic!("link exactly one Git status reader through cadencr_service");
+    };
+    reader
+}
+
+pub(super) fn parse_porcelain_v2_entries(output: &str) -> Vec<StatusEntry<'_>> {
+    (reader().entries)(output)
+}
 
 /// One row per uncommitted file. `status` is one of `"staged"`, `"unstaged"`,
 /// `"untracked"`, or `"both"` (staged + further unstaged change). `change_kind`
@@ -45,18 +61,16 @@ pub struct UncommittedFile {
     pub conflict_kind: Option<ConflictKind>,
 }
 
-/// Canonical decoded representation of one porcelain-v2 working-tree row.
+/// Owned file-list row after untracked folder folding.
 ///
-/// Both public file-list shapes are projections of this type. Keeping rename
-/// metadata, index/worktree state, and unmerged `XY` decoding here prevents
-/// the changed-files and commit-dialog endpoints from disagreeing about the
-/// same worktree.
+/// The changed-files and commit-dialog endpoints project the same decoded
+/// status and line counts into their respective wire shapes.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct PorcelainFileEntry {
     pub(crate) path: String,
     pub(crate) old_path: Option<String>,
     pub(crate) status_code: String,
-    pub(crate) change_kind: String,
+    pub(crate) change_kind: &'static str,
     pub(crate) stage_state: FileStageState,
     pub(crate) conflict_kind: Option<ConflictKind>,
     pub(crate) additions: i32,
@@ -71,7 +85,7 @@ impl PorcelainFileEntry {
         Self {
             line_count_unavailable: true,
             folded_files: Some(u32::try_from(files).unwrap_or(u32::MAX)),
-            ..PorcelainFileEntryRef::untracked(path).into()
+            ..StatusEntry::untracked(path).into()
         }
     }
 
@@ -79,7 +93,7 @@ impl PorcelainFileEntry {
         UncommittedFile {
             path: self.path,
             status: self.stage_state.legacy_status().to_string(),
-            change_kind: self.change_kind,
+            change_kind: self.change_kind.to_string(),
             additions: self.additions,
             deletions: self.deletions,
             line_count_unavailable: self.line_count_unavailable,
@@ -90,36 +104,13 @@ impl PorcelainFileEntry {
     }
 }
 
-#[derive(Clone, Copy)]
-pub(crate) struct PorcelainFileEntryRef<'a> {
-    pub(crate) path: &'a str,
-    old_path: Option<&'a str>,
-    status_code: &'a str,
-    change_kind: &'static str,
-    pub(crate) stage_state: FileStageState,
-    pub(crate) conflict_kind: Option<ConflictKind>,
-}
-
-impl<'a> PorcelainFileEntryRef<'a> {
-    fn untracked(path: &'a str) -> Self {
-        Self {
-            path,
-            old_path: None,
-            status_code: "A",
-            change_kind: "untracked",
-            stage_state: FileStageState::Untracked,
-            conflict_kind: None,
-        }
-    }
-}
-
-impl From<PorcelainFileEntryRef<'_>> for PorcelainFileEntry {
-    fn from(entry: PorcelainFileEntryRef<'_>) -> Self {
+impl From<StatusEntry<'_>> for PorcelainFileEntry {
+    fn from(entry: StatusEntry<'_>) -> Self {
         Self {
             path: entry.path.to_string(),
             old_path: entry.old_path.map(ToOwned::to_owned),
             status_code: entry.status_code.to_string(),
-            change_kind: entry.change_kind.to_string(),
+            change_kind: entry.change_kind,
             stage_state: entry.stage_state,
             conflict_kind: entry.conflict_kind,
             additions: 0,
@@ -135,126 +126,8 @@ impl From<PorcelainFileEntryRef<'_>> for PorcelainFileEntry {
 pub fn parse_porcelain_v2_files(output: &str) -> Vec<UncommittedFile> {
     parse_porcelain_v2_entries(output)
         .into_iter()
-        .map(PorcelainFileEntry::into_uncommitted)
+        .map(|entry| PorcelainFileEntry::from(entry).into_uncommitted())
         .collect()
-}
-
-pub(crate) fn parse_porcelain_v2_entries(output: &str) -> Vec<PorcelainFileEntry> {
-    let mut out = Vec::new();
-    visit_porcelain_v2_records(output, |record, nul_old_path| {
-        if let Some(entry) = decode_porcelain_v2_record(record, nul_old_path) {
-            out.push(entry.into());
-        }
-    });
-    out
-}
-
-pub(crate) fn visit_porcelain_v2_records<'a>(
-    output: &'a str,
-    mut visit: impl FnMut(&'a str, Option<&'a str>),
-) {
-    if output.contains('\0') {
-        let mut records = output.split_terminator('\0');
-        while let Some(record) = records.next() {
-            let old_path = record.starts_with("2 ").then(|| records.next()).flatten();
-            visit(record, old_path);
-        }
-    } else {
-        for record in output.lines() {
-            visit(record, None);
-        }
-    }
-}
-
-pub(crate) fn decode_porcelain_v2_record<'a>(
-    record: &'a str,
-    nul_old_path: Option<&'a str>,
-) -> Option<PorcelainFileEntryRef<'a>> {
-    if let Some(path) = record.strip_prefix("? ") {
-        return Some(PorcelainFileEntryRef::untracked(path));
-    }
-    if let Some(rest) = record.strip_prefix("1 ") {
-        return decode_changed_entry(rest, false, None);
-    }
-    if let Some(rest) = record.strip_prefix("2 ") {
-        return decode_changed_entry(rest, true, nul_old_path);
-    }
-    let rest = record.strip_prefix("u ")?;
-    let path = unmerged_path(rest)?;
-    let xy = rest.get(..2)?;
-    Some(PorcelainFileEntryRef {
-        path,
-        old_path: None,
-        status_code: xy,
-        change_kind: "modified",
-        stage_state: FileStageState::Conflicted,
-        conflict_kind: parse_conflict_kind(xy),
-    })
-}
-
-/// Map a porcelain v2 XY pair to (status, change_kind). For ordinary `1`/`2`
-/// rows, X is the index side (staged) and Y is the worktree side (unstaged);
-/// in v2 the unchanged side is `.`, not space.
-fn classify_xy(x: char, y: char) -> (&'static str, FileStageState) {
-    let staged = x != '.';
-    let stage_state = FileStageState::from_xy(x, y);
-    let kind_letter = if staged { x } else { y };
-    let change_kind = match kind_letter {
-        'A' => "added",
-        'M' => "modified",
-        'D' => "deleted",
-        'R' | 'C' => "renamed",
-        _ => "modified",
-    };
-    (change_kind, stage_state)
-}
-
-/// Format reference for ordinary changed entries:
-///   `1 <XY> <sub> <mH> <mI> <mW> <hH> <hI> <path>`
-/// Renamed/copied entries add a `<X><score>` field and a tab-separated
-/// `<path>\t<orig_path>` tail:
-///   `2 <XY> <sub> <mH> <mI> <mW> <hH> <hI> <X><score> <path>\t<orig>`
-/// So we skip 7 whitespace-separated tokens for kind=1 and 8 for kind=2,
-/// then take the rest as the path (stopping at the tab for kind=2).
-fn decode_changed_entry<'a>(
-    rest: &'a str,
-    renamed: bool,
-    nul_old_path: Option<&'a str>,
-) -> Option<PorcelainFileEntryRef<'a>> {
-    let mut chars = rest.chars();
-    let x = chars.next().unwrap_or('.');
-    let y = chars.next().unwrap_or('.');
-    let (change_kind, stage_state) = classify_xy(x, y);
-    let skip = if renamed { 8 } else { 7 };
-    let tail = skip_fields(rest, skip)?;
-    let (path, old_path) = if renamed {
-        if let Some(old_path) = nul_old_path {
-            (tail, Some(old_path))
-        } else {
-            let mut paths = tail.splitn(2, '\t');
-            (paths.next().unwrap_or(""), paths.next())
-        }
-    } else {
-        (tail, None)
-    };
-    if path.is_empty() {
-        return None;
-    }
-    let status_code = if renamed {
-        rest.split_whitespace().nth(7).unwrap_or("R")
-    } else if x != '.' {
-        rest.get(..1).unwrap_or("M")
-    } else {
-        rest.get(1..2).unwrap_or("M")
-    };
-    Some(PorcelainFileEntryRef {
-        path,
-        old_path,
-        status_code,
-        change_kind,
-        stage_state,
-        conflict_kind: None,
-    })
 }
 
 /// Sum the two diff sides for ordinary rows. Unmerged paths can appear in
@@ -289,43 +162,6 @@ fn lookup_stats(
         .get(&entry.path)
         .or_else(|| stats.get(entry.old_path.as_ref()?))
         .copied()
-}
-
-/// Skip `n` whitespace-separated fields and return the remainder of the
-/// input (preserving any embedded `\t` so the rename split works). Returns
-/// `None` if the input doesn't have at least `n` fields.
-fn skip_fields(input: &str, n: usize) -> Option<&str> {
-    let mut s = input;
-    for _ in 0..n {
-        let trimmed = s.trim_start();
-        let end = trimmed.find(|c: char| c.is_whitespace())?;
-        s = &trimmed[end..];
-    }
-    Some(s.trim_start())
-}
-
-/// Unmerged: `u <XY> <sub> <m1> <m2> <m3> <mW> <h1> <h2> <h3> <path>`.
-/// Nine fields before the path.
-fn unmerged_path(rest: &str) -> Option<&str> {
-    let path = skip_fields(rest, 9)?;
-    if path.is_empty() {
-        None
-    } else {
-        Some(path)
-    }
-}
-
-fn parse_conflict_kind(xy: &str) -> Option<ConflictKind> {
-    match xy {
-        "DD" => Some(ConflictKind::Dd),
-        "AU" => Some(ConflictKind::Au),
-        "UD" => Some(ConflictKind::Ud),
-        "UA" => Some(ConflictKind::Ua),
-        "DU" => Some(ConflictKind::Du),
-        "AA" => Some(ConflictKind::Aa),
-        "UU" => Some(ConflictKind::Uu),
-        _ => None,
-    }
 }
 
 #[cfg(test)]
@@ -392,7 +228,7 @@ mod tests {
         assert_eq!(files[0].status, "staged");
         assert_eq!(files[0].change_kind, "renamed");
         let entries = parse_porcelain_v2_entries(out);
-        assert_eq!(entries[0].old_path.as_deref(), Some("oldname.rs"));
+        assert_eq!(entries[0].old_path, Some("oldname.rs"));
     }
 
     #[test]
@@ -407,7 +243,7 @@ mod tests {
 
         assert_eq!(entries.len(), 3);
         assert_eq!(entries[0].path, "new name");
-        assert_eq!(entries[0].old_path.as_deref(), Some("old name"));
+        assert_eq!(entries[0].old_path, Some("old name"));
         assert_eq!(entries[1].path, "quote\"name");
         assert_eq!(entries[2].path, "line\nbreak");
     }
@@ -698,7 +534,8 @@ mod tests {
         ] {
             let repo = seeded_repo();
             repo.install_unmerged_stages(stages);
-            let entries = parse_porcelain_v2_entries(&repo.porcelain());
+            let output = repo.porcelain();
+            let entries = parse_porcelain_v2_entries(&output);
             let conflict = entries
                 .iter()
                 .find(|entry| entry.path == "conflict.txt")
