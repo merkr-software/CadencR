@@ -11351,7 +11351,11 @@
       },
       "settings": {
         "title": "Limites du forfait",
-        "description": "Ce qu’il reste sur chaque compte, selon son fournisseur. Une limite est partagée par toutes les conversations de ce compte.",
+        "accounts": "Ce qu’il reste sur chaque compte, selon son fournisseur. Une limite est partagée par toutes les conversations de ce compte. Désactivez un compte pour le masquer dans la barre latérale.",
+        "hidden": "Masqué dans la barre latérale.",
+        "hiddenFailed": "Impossible de lire quels comptes sont masqués.",
+        "profilesFailed": "Impossible de lister les profils de {{provider}}.",
+        "show": "Afficher les limites de {{account}}",
         "catalogFailed": "Impossible de lister les fournisseurs.",
         "none": "Aucun fournisseur n’est disponible sur cette machine."
       }

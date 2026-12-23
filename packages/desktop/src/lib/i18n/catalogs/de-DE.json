@@ -11113,7 +11113,11 @@
       },
       "settings": {
         "title": "Tariflimits",
-        "description": "Was jedem Konto laut seinem Anbieter bleibt. Ein Limit gilt für alle Unterhaltungen dieses Kontos zusammen.",
+        "accounts": "Was jedem Konto laut seinem Anbieter bleibt. Ein Limit gilt für alle Unterhaltungen dieses Kontos zusammen. Schalte ein Konto aus, um es in der Seitenleiste auszublenden.",
+        "hidden": "In der Seitenleiste ausgeblendet.",
+        "hiddenFailed": "Es konnte nicht gelesen werden, welche Konten ausgeblendet sind.",
+        "profilesFailed": "Die Profile von {{provider}} konnten nicht aufgelistet werden.",
+        "show": "Limits von {{account}} anzeigen",
         "catalogFailed": "Die Anbieter konnten nicht aufgelistet werden.",
         "none": "Auf diesem Gerät ist kein Anbieter verfügbar."
       }

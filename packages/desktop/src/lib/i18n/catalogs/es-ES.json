@@ -11351,7 +11351,11 @@
       },
       "settings": {
         "title": "Límites del plan",
-        "description": "Lo que le queda a cada cuenta, según su proveedor. Todas las conversaciones de esa cuenta comparten el límite.",
+        "accounts": "Lo que le queda a cada cuenta, según su proveedor. Todas las conversaciones de esa cuenta comparten el límite. Desactiva una cuenta para ocultarla en la barra lateral.",
+        "hidden": "Oculta en la barra lateral.",
+        "hiddenFailed": "No se pudo leer qué cuentas están ocultas.",
+        "profilesFailed": "No se pudieron listar los perfiles de {{provider}}.",
+        "show": "Mostrar los límites de {{account}}",
         "catalogFailed": "No se pudieron listar los proveedores.",
         "none": "No hay ningún proveedor disponible en esta máquina."
       }

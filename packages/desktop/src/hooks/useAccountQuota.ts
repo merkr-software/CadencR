@@ -9,6 +9,7 @@ import {
 } from "@/api/generated";
 import { useCountdownTick } from "@/hooks/useCountdownTick";
 import { apiErrorMessage } from "@/lib/api-errors";
+import type { QuotaProfile } from "@/lib/quota/quota-hidden";
 import { nextReset } from "@/lib/quota/quota-model";
 
 /**
@@ -81,12 +82,24 @@ export function useAccountQuota(
   };
 }
 
-/**
- * The profiles of a provider when it has several, each with its own account.
- * Empty otherwise, and while unread or failed: the selected one still answers.
- */
-export function useQuotaProfiles(provider: RuntimeProviderOption): { id: string; label: string }[] {
-  const profiles = useAgentProfiles(provider.profile_capability ? provider.id : undefined);
-  const named = profiles.data?.profiles ?? [];
-  return named.length > 1 ? named : [];
+export interface QuotaProfiles {
+  /** Empty for a provider without profiles, and while unread. */
+  profiles: QuotaProfile[];
+  /** The one new conversations use. */
+  selected: string | null;
+  isLoading: boolean;
+  /** Why the profiles could not be read; null once they have been. */
+  error: unknown;
+}
+
+/** The profiles of a provider, each with its own account. */
+export function useQuotaProfiles(provider: RuntimeProviderOption, enabled = true): QuotaProfiles {
+  const read = enabled && provider.profile_capability != null;
+  const { data, isLoading, error } = useAgentProfiles(read ? provider.id : undefined);
+  return {
+    profiles: data?.profiles ?? [],
+    selected: data?.active_profile ?? data?.default_profile ?? null,
+    isLoading,
+    error: data === undefined ? error : null,
+  };
 }

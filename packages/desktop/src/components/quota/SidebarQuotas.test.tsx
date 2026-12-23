@@ -6,7 +6,11 @@ import { server } from "@/test/msw-server";
 import { render, screen, waitFor, within } from "@/test-utils";
 import { SidebarQuotas } from "./SidebarQuotas";
 
-const catalog = vi.hoisted(() => ({ providers: [] as object[], profiles: {} as object }));
+const catalog = vi.hoisted(() => ({
+  providers: [] as object[],
+  profiles: {} as object | undefined,
+  profilesQuery: {} as object,
+}));
 
 vi.mock("@tanstack/react-router", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@tanstack/react-router")>()),
@@ -20,7 +24,12 @@ vi.mock("@tanstack/react-router", async (importOriginal) => ({
 vi.mock("@/api/agentRuntime", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/api/agentRuntime")>()),
   useAgentCatalog: () => ({ data: { providers: catalog.providers } }),
-  useAgentProfiles: (provider?: string) => ({ data: provider ? catalog.profiles : undefined }),
+  useAgentProfiles: (provider?: string) => ({
+    data: provider ? catalog.profiles : undefined,
+    isLoading: false,
+    error: null,
+    ...(provider && catalog.profilesQuery),
+  }),
 }));
 
 const RESET = Math.floor(Date.now() / 1000) + 7200;
@@ -28,6 +37,14 @@ const RESET = Math.floor(Date.now() / 1000) + 7200;
 function left(percent: number): Partial<AccountQuota> {
   const window = { id: "w", duration_minutes: 300, used_percent: 100 - percent, resets_at: RESET };
   return { read_at: RESET - 7200, snapshot: { windows: [window] } };
+}
+
+function hideAccounts(...accounts: string[]): void {
+  server.use(
+    http.get("*/api/workspace/settings/quota_hidden_accounts", () =>
+      HttpResponse.json({ value: JSON.stringify(accounts) }),
+    ),
+  );
 }
 
 /** Answers each account (`provider` or `provider/profile`), and records who asked. */
@@ -56,6 +73,8 @@ const provider = (id: string, status = "available", extra = {}) => ({
 beforeEach(() => {
   catalog.providers = [];
   catalog.profiles = {};
+  catalog.profilesQuery = {};
+  hideAccounts();
 });
 
 describe("SidebarQuotas", () => {
@@ -159,6 +178,83 @@ describe("SidebarQuotas", () => {
     expect(asked).toEqual(["one"]);
     await user.click(row);
     expect(await within(await screen.findByRole("dialog")).findByText("30% left")).toBeVisible();
+  });
+
+  describe("with hidden accounts", () => {
+    beforeEach(() => {
+      catalog.providers = [provider("one", "available", { profile_capability: {} })];
+      catalog.profiles = {
+        active_profile: "work",
+        profiles: [
+          { id: "work", label: "Work" },
+          { id: "home", label: "Home" },
+        ],
+      };
+    });
+
+    it("leaves a hidden profile out of the details, and never reads it", async () => {
+      hideAccounts("one/home");
+      const asked = serveQuotas({ "one/work": left(80), "one/home": left(30) });
+      const { user } = render(<SidebarQuotas />);
+      await user.click(await screen.findByRole("button", { name: /80% left/ }));
+      const panel = await screen.findByRole("dialog");
+      expect(await within(panel).findByText("80% left")).toBeVisible();
+      expect(within(panel).queryByText("Home")).not.toBeInTheDocument();
+      // Named, though it is the selected one: the service could select the hidden
+      // one before this client hears of it.
+      expect(asked).toEqual(["one/work"]);
+    });
+
+    it("stands on the first profile shown when the selected one is hidden", async () => {
+      hideAccounts("one/work");
+      const asked = serveQuotas({ one: left(80), "one/home": left(30) });
+      render(<SidebarQuotas />);
+      expect(
+        await screen.findByRole("button", { name: /^ONE · Home limits: .*30% left/ }),
+      ).toHaveTextContent("30%");
+      expect(asked).toEqual(["one/home"]);
+    });
+
+    it.each([
+      ["are loading", { isLoading: true }],
+      ["could not be listed", { error: new Error("offline") }],
+    ])("reads nothing of the provider while its profiles %s", async (_, query) => {
+      catalog.profiles = undefined;
+      catalog.profilesQuery = query;
+      catalog.providers.push(provider("two"));
+      hideAccounts("one/work");
+      const asked = serveQuotas({ one: left(80), two: left(50) });
+      render(<SidebarQuotas />);
+      await screen.findByRole("button", { name: /50% left/ });
+      expect(screen.getAllByRole("listitem")).toHaveLength(1);
+      expect(asked).toEqual(["two"]);
+    });
+
+    it("reads nothing while the hidden accounts are unknown", async () => {
+      let failed = 0;
+      server.use(
+        http.get("*/api/workspace/settings/quota_hidden_accounts", () => {
+          failed += 1;
+          return HttpResponse.json({ error: "unreadable" }, { status: 500 });
+        }),
+      );
+      const asked = serveQuotas({ one: left(80) });
+      render(<SidebarQuotas />);
+      await waitFor(() => expect(failed).toBeGreaterThan(0));
+      await new Promise((done) => setTimeout(done, 50));
+      expect(screen.queryByRole("list")).not.toBeInTheDocument();
+      expect(asked).toEqual([]);
+    });
+
+    it("drops the provider once all its accounts are hidden", async () => {
+      catalog.providers.push(provider("two"), provider("three"));
+      hideAccounts("one/work", "one/home", "two");
+      const asked = serveQuotas({ three: left(50) });
+      render(<SidebarQuotas />);
+      await screen.findByRole("button", { name: /50% left/ });
+      expect(screen.getAllByRole("listitem")).toHaveLength(1);
+      expect(asked).toEqual(["three"]);
+    });
   });
 
   it("takes no room when nothing is installed", () => {

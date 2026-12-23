@@ -84,6 +84,8 @@ pub const WORKSPACE_ALLOWED_KEYS: &[&str] = &[
     // UI chrome
     "sidebar_left_width",
     "sidebar_provider_logos",
+    // JSON array of `provider` or `provider/profile` accounts.
+    "quota_hidden_accounts",
     "sidebar_collapsed",
     "sidebar_right_collapsed",
     // Sidebar expansion memory, each a JSON array of ids: expanded project ids,

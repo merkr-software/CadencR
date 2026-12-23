@@ -169,6 +169,7 @@ pub fn workspace_spec(key: &str) -> Option<SettingSpec> {
             ValueKind::Enum(super::interface_language::VALUES),
             Some("system"),
         ),
+        "quota_hidden_accounts" => SettingSpec::new(ValueKind::StringArray, Some("[]")),
         "workspace_mcp_max_result_chars" => SettingSpec::new(NUMBER, Some("100000")),
         // Storage retention is the only lossy maintenance pass (it drops tool
         // output images and shortens large tool outputs), so users must

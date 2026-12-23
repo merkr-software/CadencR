@@ -11351,7 +11351,11 @@
       },
       "settings": {
         "title": "Limites do plano",
-        "description": "O que resta em cada conta, segundo o provedor. Todas as conversas dessa conta compartilham o limite.",
+        "accounts": "O que resta em cada conta, segundo o provedor. Todas as conversas dessa conta compartilham o limite. Desative uma conta para ocultá-la na barra lateral.",
+        "hidden": "Oculta na barra lateral.",
+        "hiddenFailed": "Não foi possível ler quais contas estão ocultas.",
+        "profilesFailed": "Não foi possível listar os perfis de {{provider}}.",
+        "show": "Mostrar os limites de {{account}}",
         "catalogFailed": "Não foi possível listar os provedores.",
         "none": "Nenhum provedor está disponível nesta máquina."
       }
