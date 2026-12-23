@@ -44,6 +44,19 @@ describe("EditorSubTabs names", () => {
     expect(screen.getByRole("dialog")).toHaveTextContent("one/file.ts");
   });
 
+  // Hover replaces the icon. Pressed itself, it would leave the DOM before the
+  // mouse is released, and Chromium then drops the click.
+  it("keeps the close icons out of the way of the pointer", () => {
+    act(() => useEditorStore.getState().setDirty(FEATURE, PANE, "dir/a\nb.txt", true));
+    render(<EditorSubTabs featureId={FEATURE} paneId={PANE} projectId={1} />);
+    const close = screen.getByRole("button", { name: 'Close "a\\nb.txt"' });
+    const dot = close.firstElementChild;
+    expect(dot).toHaveClass("pointer-events-none");
+    fireEvent.mouseEnter(close);
+    expect(close.firstElementChild).not.toBe(dot);
+    expect(close.firstElementChild).toHaveClass("pointer-events-none");
+  });
+
   it("names the escaped file in the unsaved-changes dialog", () => {
     act(() => useEditorStore.getState().setDirty(FEATURE, PANE, "dir/a\nb.txt", true));
     render(<EditorSubTabs featureId={FEATURE} paneId={PANE} projectId={1} />);
