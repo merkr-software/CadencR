@@ -100,6 +100,13 @@ The [CLI](../packages/cli/Cargo.toml) shares Rust libraries with the service.
   are independent production dependencies of the service. Host unit tests link the
   same assembly through development dependencies. Library clients use `cadencr_service` so
   the table is available even before settings initialization.
+- **Editor file search.** The [host](../packages/service/src/domain/editor/file_search.rs)
+  walks the authorized root, merges environment files and reports unreadable entries.
+  The [file search library](../packages/file-search/src/file_search.rs) scores relative paths
+  as they arrive and ranks matches after the walk. Its [contract](../packages/file-search-api/src/lib.rs)
+  lets only the top 200 fuzzy matches request their own modification times. Recent files
+  use dates collected during the walk. The host retains content search, link resolution,
+  revisions and writes.
 - **Git status.** The service links the [porcelain v2 decoder](../packages/git-status/src/lib.rs)
   and the [host](../packages/service/src/domain/git/) through a [read-only contract](../packages/git-status-api/src/lib.rs).
   The decoder counts live changes without building a file list. File listings, checkout

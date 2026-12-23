@@ -8,8 +8,8 @@ import { providerBoundaryManifest } from "./check-provider-boundaries.mjs";
 import { collectPathDependencies } from "./service-dev-watch.mjs";
 
 const socketCrates = ["session-transport-api", "session-transport"];
-const gitStatusCrates = ["git-status-api", "git-status"];
-const deliveryCrates = ["mesh-delivery-api", "mesh-delivery"];
+const engines = ["file-search", "git-status", "mesh-delivery"];
+const engineCrates = engines.flatMap((name) => [name, `${name}-api`]);
 
 test("workspace members are read from [workspace] and globs are refused", () => {
   const manifest = `[package]
@@ -40,7 +40,7 @@ test("the repository's own members are explicit paths", () => {
   assert.ok(members.includes("packages/host"));
   assert.ok(members.includes("packages/project-mcp"));
   assert.ok(members.includes("packages/service"));
-  for (const dir of [...socketCrates, ...gitStatusCrates, ...deliveryCrates])
+  for (const dir of [...socketCrates, ...engineCrates])
     assert.ok(members.includes(`packages/${dir}`), dir);
   assert.ok(members.includes("packages/registry-publisher"));
 });
@@ -53,7 +53,7 @@ const runtimes = [
   ["opencode", "opencode-sdk-rs"],
 ];
 
-test("the service links independent host, Git status, mesh delivery, project MCP, session transport, turn engine and adapter graphs", () => {
+test("the service links independent host, file search, Git status, mesh delivery, project MCP, session transport, turn engine and adapter graphs", () => {
   assert.deepEqual(
     adapters.map(({ name }) => name).sort(),
     runtimes.map(([directory]) => "cadencr-" + directory).sort(),
@@ -66,21 +66,18 @@ test("the service links independent host, Git status, mesh delivery, project MCP
   assert.ok(service.includes(dir("host")));
   assert.ok(service.includes(dir("turn-engine")));
   assert.ok(service.includes(dir("project-mcp")));
-  assert.ok(service.includes(dir("git-status")));
-  assert.ok(service.includes(dir("mesh-delivery")));
+  for (const name of engines) assert.ok(service.includes(dir(name)), name);
   assert.ok(service.includes(dir("acp-runtime")));
   assert.ok(service.includes(dir("session-transport")));
   const host = graph("host");
   assert.ok(host.includes(dir("turn-api")));
-  assert.ok(host.includes(dir("git-status-api")));
-  assert.ok(host.includes(dir("mesh-delivery-api")));
+  for (const name of engines) assert.ok(host.includes(dir(`${name}-api`)), name);
   assert.ok(host.includes(dir("acp")));
   assert.ok(host.includes(dir("session-transport-api")));
   for (const name of [
     "service",
     "project-mcp",
-    "git-status",
-    "mesh-delivery",
+    ...engines,
     "turn-engine",
     "acp-runtime",
     "session-transport",
@@ -236,7 +233,7 @@ const root = join(import.meta.dirname, "..");
 const productionDependencies = workspaceMembers(root).map((member) => {
   const manifest = parseToml(readFileSync(join(root, member, "Cargo.toml"), "utf8"));
   const names = [...crateDependencies(manifest)].map(([key, spec]) => spec.package ?? key);
-  return { member, names };
+  return { member, names, name: manifest.package.name, version: manifest.package.version };
 });
 
 function productionConsumers(crate) {
@@ -245,7 +242,12 @@ function productionConsumers(crate) {
     .map(({ member }) => member);
 }
 
-for (const name of ["git-status", "mesh-delivery"]) {
+test("the matcher stays behind the file search contract", () => {
+  assert.deepEqual(productionConsumers("nucleo-matcher"), ["packages/file-search"]);
+  assert.ok(!lockedDependencies("cadencr-file-search-api").has("nucleo-matcher"));
+});
+
+for (const name of engines) {
   test(`only the service links ${name}, independent of host, peers and storage`, () => {
     const engine = `cadencr-${name}`;
     const api = `${engine}-api`;
@@ -285,19 +287,22 @@ test("the façade links the ACP engine independently of host and adapters", () =
   }
 });
 
-test("ACP crates, adapters, transport SDKs, session transport, Git status, mesh delivery and project MCP follow the service release version", () => {
+test("ACP crates, adapters, transport SDKs, session transport, file search, Git status, mesh delivery and project MCP follow the service release version", () => {
   // The provider plugin SDK has its own release train.
   const transports = sdk.filter(({ name }) => name !== "cadencr-provider-sdk");
   const release = readFileSync(new URL("./release.sh", import.meta.url), "utf8")
     .split(/^FILES$/m)[0]
     .split("\n");
-  for (const { name, manifest } of [...shared, ...adapters, ...transports]) {
-    assert.equal(packages.get(name).version, packages.get("cadencr-service").version, name);
-    const cargo = parseToml(readFileSync(join(import.meta.dirname, "..", manifest), "utf8"));
-    assert.equal(cargo.package.version, packages.get("cadencr-service").version, manifest);
+  const manifests = [
+    ...[...shared, ...adapters, ...transports].map(({ manifest }) => manifest),
+    ...[...socketCrates, ...engineCrates, "project-mcp"].map((dir) => `packages/${dir}/Cargo.toml`),
+  ];
+  const serviceVersion = packages.get("cadencr-service").version;
+  for (const manifest of manifests) {
+    const cargo = productionDependencies.find(({ member }) => `${member}/Cargo.toml` === manifest);
+    assert.ok(cargo, manifest);
+    assert.equal(packages.get(cargo.name).version, serviceVersion, cargo.name);
+    assert.equal(cargo.version, serviceVersion, manifest);
     assert.ok(release.includes(manifest), manifest);
-  }
-  for (const dir of [...socketCrates, ...gitStatusCrates, ...deliveryCrates, "project-mcp"]) {
-    assert.ok(release.includes(`packages/${dir}/Cargo.toml`), dir);
   }
 });
