@@ -1,25 +1,22 @@
 import { useUiTranslation } from "@/lib/i18n/ui";
 import { useMemo, useState, type ReactElement, type SetStateAction } from "react";
-import { ChevronDownIcon, CircleDashedIcon, Loader2Icon, XIcon } from "lucide-react";
+import { ChevronDownIcon, CircleDashedIcon, XIcon } from "lucide-react";
 import { AgentIcon } from "@/components/AgentIcon";
-import { useAgentCatalog, type RuntimeProviderOption } from "@/api/agentRuntime";
+import type { RuntimeProviderOption } from "@/api/agentRuntime";
 import { ModelMetaChip, type Provider } from "@/components/agent-session/ModelMetaChip";
 import { RuntimeModelPicker } from "@/components/RuntimeModelPicker";
-import { pickerProviderFromCatalog } from "@/components/runtimeModelPickerGroups";
 import { useEnabledOptInModes } from "@/hooks/useEnabledOptInModes";
 import { useShortcutLabel } from "@/hooks/useShortcutLabel";
-import { apiErrorMessage } from "@/lib/api-errors";
 import { resolveProviderModelAlias } from "@/lib/provider-model-aliases";
 import {
   isValidFlagToken,
   resolveVirtualSkillCatalogTarget,
   visibleVirtualSkillModes,
-  type VirtualSkillConfig,
-  type VirtualSkillConfigUpdate,
-} from "@/lib/virtual-skill-config";
-import { availableCatalogProviders } from "@/shared/models";
+} from "@/lib/virtual-skill-catalog";
+import type { VirtualSkillConfig, VirtualSkillConfigUpdate } from "@/lib/virtual-skill-config";
 import { nextThinkingEffort } from "@/shared/thinking-effort";
 import { ModeControl } from "./ModeControl";
+import { useSkillAgentCatalog } from "./useSkillAgentCatalog";
 import { useWizardShortcut } from "./useSkillWizardFocus";
 
 interface VirtualSkillAgentControlsProps {
@@ -43,57 +40,15 @@ export function VirtualSkillAgentControls({
   onChange,
   shortcutsActive,
 }: VirtualSkillAgentControlsProps): ReactElement {
-  const { t } = useUiTranslation();
-  const catalog = useAgentCatalog();
-  const providers = useMemo(
-    () => availableCatalogProviders(catalog.data?.providers),
-    [catalog.data?.providers],
-  );
-  const pickerProviders = useMemo(
-    (): Provider[] =>
-      providers
-        .filter((provider) => isValidFlagToken(provider.id))
-        .map((provider) => {
-          const picked = pickerProviderFromCatalog(provider);
-          return {
-            ...picked,
-            models: picked.models.filter((model) => isValidFlagToken(model.id)),
-          };
-        })
-        .filter((provider) => provider.models.length > 0),
-    [providers],
-  );
+  const { providers, pickerProviders, placeholder } = useSkillAgentCatalog();
   const [pickerOpen, setPickerOpen] = useState(false);
-  const catalogFailed = catalog.isError && !catalog.data;
   useWizardShortcut(
     "agent-model-picker",
     () => setPickerOpen(true),
-    shortcutsActive && !catalog.isLoading && !catalogFailed,
+    shortcutsActive && placeholder === null,
   );
 
-  if (catalogFailed) {
-    return (
-      <p data-composer-group className="px-1 text-[11px] text-destructive" role="alert">
-        {apiErrorMessage(
-          catalog.error,
-          t(
-            "conversation.composer.virtualSkillAgentControls.loadAgentsFailed",
-            "Could not load the installed agents.",
-          ),
-        )}
-      </p>
-    );
-  }
-  if (catalog.isLoading) {
-    return (
-      <span data-composer-group className="flex items-center" role="status">
-        <span className="composer-instrument gap-1.5 text-muted-foreground">
-          <Loader2Icon className="size-3.5 animate-spin" aria-hidden />
-          {t("conversation.composer.virtualSkillAgentControls.loadingAgents", "Loading agents…")}
-        </span>
-      </span>
-    );
-  }
+  if (placeholder) return placeholder;
 
   const pick = (providerId: string, modelId: string): void => {
     onChange((current) => {

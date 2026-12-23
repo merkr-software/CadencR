@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSkillPlacement } from "@/components/composer/SkillPlacement";
 import { useProjectGit } from "@/hooks/useProjectGit";
-import { applyVirtualSkillConfig, explicitSkillWorktree } from "@/lib/virtual-skill-config";
+import { applyVirtualSkillConfig } from "@/lib/virtual-skill-config";
+import { typedSkillFlags } from "@/lib/virtual-skill-flags";
 import { useUiTranslation, type UiTranslator } from "@/lib/i18n/ui";
 import type { Project, SaveScheduleRequest, Schedule, ScheduleTarget } from "@/api/generated";
 import {
@@ -236,7 +237,7 @@ export function useScheduleDraft({
     const outgoing =
       placement.projectOnly &&
       skill?.parameters.worktrees.includes("project") &&
-      !explicitSkillWorktree(prompt, skill)
+      !typedSkillFlags(prompt, skill).worktree
         ? applyVirtualSkillConfig(prompt, skill, { worktree: "project" })
         : prompt;
     try {

@@ -125,7 +125,7 @@ day, so they say who uses a feature and how often in days, never how many times.
 | Area | Features |
 | --- | --- |
 | Projects and conversations | `project_clone`, `project_settings`, `conversation_import`, `conversation_archive`, `conversation_bulk_archive`, `conversation_delete`, `conversation_pin`, `conversation_label`, `conversation_rename`, `conversation_auto_name`, `conversation_branch_link`, `conversation_fork`, `conversation_rewind`, `conversation_compact`, `conversation_clear`, `conversation_search`, `side_question`, `gate_quick_reply`, `ui_widget_answer`, `image_viewer`, `diagram_viewer`, `visual_viewer` |
-| Composer | `prompt_attachment`, `prompt_shell_command`, `prompt_new_worktree`, `prompt_new_branch`, `prompt_queue`, `prompt_history`, `prompt_stash`, `model_change`, `model_favorite`, `thinking_effort_change`, `permission_mode_change`, `access_mode_change`, `fast_mode`, `provider_profile_switch`, `skill_review`, `skill_rescue`, `skill_status`, `skill_parallelize`, `skill_orchestrate`, `skill_handoff`, `skill_visualize`, `skill_ui` |
+| Composer | `prompt_attachment`, `prompt_shell_command`, `prompt_new_worktree`, `prompt_new_branch`, `prompt_queue`, `prompt_history`, `prompt_stash`, `model_change`, `model_favorite`, `thinking_effort_change`, `permission_mode_change`, `access_mode_change`, `fast_mode`, `provider_profile_switch`, `skill_review`, `skill_rescue`, `skill_status`, `skill_parallelize`, `skill_orchestrate`, `skill_council`, `skill_race`, `skill_handoff`, `skill_visualize`, `skill_ui` |
 | Git | `git_commit`, `git_push`, `git_merge`, `git_checkout`, `git_branch_delete`, `git_stage`, `git_stash`, `git_update_branch`, `git_target_branch`, `git_pr_create`, `git_pr_merge`, `git_forge_token`, `git_view_pull_request`, `git_view_commits`, `git_view_branches`, `git_view_stashes`, `diff_comment`, `diff_comment_send`, `diff_viewed` |
 | Editor and terminal | `editor_save`, `editor_format`, `editor_file_manage`, `editor_file_search`, `editor_content_search`, `editor_symbols`, `editor_workspace_symbols`, `editor_references`, `editor_rename_symbol`, `language_server_install`, `neovim_editor`, `terminal_split` |
 | Built-in browser | `browser_find`, `browser_comment`, `browser_devtools`, `browser_responsive`, `browser_downloads` |
@@ -213,8 +213,8 @@ FROM (
     prompt_new_worktree prompt_new_branch prompt_queue prompt_history prompt_stash
     model_change model_favorite thinking_effort_change permission_mode_change
     access_mode_change fast_mode provider_profile_switch skill_review skill_rescue
-    skill_status skill_parallelize skill_orchestrate skill_handoff skill_visualize
-    skill_ui git_commit git_push git_merge git_checkout git_branch_delete git_stage
+    skill_status skill_parallelize skill_orchestrate skill_council skill_race
+    skill_handoff skill_visualize skill_ui git_commit git_push git_merge git_checkout git_branch_delete git_stage
     git_stash git_update_branch git_target_branch git_pr_create git_pr_merge
     git_forge_token git_view_pull_request git_view_commits git_view_branches
     git_view_stashes diff_comment diff_comment_send diff_viewed editor_save

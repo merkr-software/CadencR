@@ -2,24 +2,23 @@ import { describe, expect, it } from "vitest";
 import type { RuntimeProviderOption } from "@/api/agentRuntime";
 import type { VirtualSkillPayload } from "@/api/generated";
 import { parseThinkingEffort } from "@/shared/thinking-effort";
+import { isValidFlagToken } from "./virtual-skill-catalog";
 import {
   AUTO_MACHINE,
   applyVirtualSkillConfig,
   EMPTY_VIRTUAL_SKILL_CONFIG,
-  explicitSkillWorktree,
   hasVirtualSkillParameters,
-  isValidFlagToken,
   normalizeVirtualSkillConfig,
   parseVirtualSkillConfig,
   reconcileVirtualSkillConfig,
   resolveSkillWorktree,
   serializeVirtualSkillConfig,
-  virtualSkillCommandOf,
   virtualSkillFlags,
   virtualSkillWorktrees,
   withVirtualSkillMachine,
   virtualSkillConfigSettingKey,
 } from "./virtual-skill-config";
+import { typedSkillFlags, virtualSkillCommandOf } from "./virtual-skill-flags";
 
 function skill(overrides: Partial<VirtualSkillPayload> = {}): VirtualSkillPayload {
   return {
@@ -51,7 +50,7 @@ describe("virtualSkillCommandOf", () => {
   });
 });
 
-describe("explicitSkillWorktree", () => {
+describe("typedSkillFlags", () => {
   it.each([
     ["cadencr:review --worktree=new --worktree=project", "project"],
     ["$cadencr:review --model=opus[1m] --worktree=same", "same"],
@@ -60,7 +59,7 @@ describe("explicitSkillWorktree", () => {
     ["/cadencr:review --mode=bad! --worktree=new", undefined],
     ["/cadencr:review --worktree=other --worktree=new", undefined],
   ])("matches the leading options of %s", (text, expected) => {
-    expect(explicitSkillWorktree(text, skill())).toBe(expected);
+    expect(typedSkillFlags(text, skill()).worktree).toBe(expected);
   });
 });
 
@@ -176,9 +175,9 @@ describe("another machine", () => {
 
   it("reads a worktree typed after a machine", () => {
     const typed = "/cadencr:review --machine=node-b --worktree=pushed branch";
-    expect(explicitSkillWorktree(typed, skill())).toBe("pushed");
+    expect(typedSkillFlags(typed, skill()).worktree).toBe("pushed");
     const local = skill({ parameters: { agent: true, worktrees: ["same", "new"], ...LOCAL_ONLY } });
-    expect(explicitSkillWorktree(typed, local)).toBeUndefined();
+    expect(typedSkillFlags(typed, local).worktree).toBeUndefined();
   });
 
   it("never writes a machine for a skill that stays here", () => {

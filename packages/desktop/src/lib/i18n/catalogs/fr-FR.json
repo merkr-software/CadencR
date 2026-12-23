@@ -1101,6 +1101,36 @@
         "remoteSessionGate": {
           "untitled": "Conversation sans titre",
           "openOnMachine": "Ouvrir la conversation sur {{machine}}"
+        },
+        "virtualSkillMembers": {
+          "title": "Membres",
+          "member": "Membre {{letter}}",
+          "remove": "Retirer le membre {{letter}}",
+          "add": "Ajouter un membre",
+          "rounds": "Tours",
+          "roundsHint": "Les membres travaillent séparément au premier tour, puis sur les résultats des autres aux suivants.",
+          "fewerRounds": "Un tour de moins",
+          "moreRounds": "Un tour de plus",
+          "ownWorktree": "Un nouvel arbre de travail chacun",
+          "sameFolder": "Le dossier de cette conversation",
+          "noAgents": "Aucun agent n’est disponible sur cette machine. Configurez-en un dans les réglages.",
+          "cost_one": "{{agents}} agents × {{rounds}} tours = {{count}} réponse",
+          "cost_many": "{{agents}} agents × {{rounds}} tours = {{count}} réponses",
+          "cost_other": "{{agents}} agents × {{rounds}} tours = {{count}} réponses",
+          "costOneRound_one": "{{count}} agent × 1 tour = {{count}} réponse",
+          "costOneRound_many": "{{count}} agents × 1 tour = {{count}} réponses",
+          "costOneRound_other": "{{count}} agents × 1 tour = {{count}} réponses",
+          "costHint": "Chaque membre répond avec vos propres comptes et consomme leurs quotas. L’agent de cette conversation rédige en plus les consignes et le compte rendu.",
+          "sandbox": "Bac à sable en lecture seule",
+          "sandboxHint": "Le système empêche les modifications et les commandes shell de l'agent d'écrire dans vos fichiers.",
+          "mode": "Mode lecture seule",
+          "modeHint": "L’agent refuse de modifier les fichiers. Ses commandes shell suivent vos règles d’autorisation, sans bac à sable.",
+          "instructions": "Simple consigne de ne pas écrire",
+          "instructionsHint": "Cet agent n’a pas de mode lecture seule : seule la consigne lui demande de ne pas modifier vos fichiers.",
+          "workIn": "Les membres travaillent dans",
+          "atLeast": "Il faut au moins {{min}} membres",
+          "typed": "Membres saisis dans votre demande",
+          "unknown": "Non disponible ici"
         }
       },
       "config": {

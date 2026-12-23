@@ -1,20 +1,12 @@
 import { useUiTranslation } from "@/lib/i18n/ui";
-import {
-  memo,
-  useContext,
-  useId,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type ReactElement,
-  type RefObject,
-} from "react";
-import { Loader2 } from "lucide-react";
+import { memo, useContext, type ReactElement, type RefObject } from "react";
+import { FolderIcon, GitForkIcon, Loader2 } from "lucide-react";
 import type { VirtualSkillPayload } from "@/api/generated";
 import { CadencrLogo } from "@/components/CadencrLogo";
 import { KBD_HINT_PROPS, KbdShortcut, ResolvedShortcutHint } from "@/components/KbdShortcut";
 import type { PromptEditorHandle } from "@/components/prompt-editor/PromptEditor";
 import { WorkspaceGitContext } from "@/hooks/useProjectGit";
+import { SkillDescription } from "./SkillDescription";
 import { SkillPlacementNotice } from "./SkillPlacement";
 import { cn } from "@/lib/utils";
 import {
@@ -26,8 +18,10 @@ import {
   type VirtualSkillConfig,
   type VirtualSkillConfigUpdate,
 } from "@/lib/virtual-skill-config";
+import { besideTypedMembers, type TypedSkillFlags } from "@/lib/virtual-skill-flags";
 import { SkillWorktreeControl } from "./SkillWorktreeControl";
 import { VirtualSkillAgentControls } from "./VirtualSkillAgentControls";
+import { VirtualSkillMembers } from "./VirtualSkillMembers";
 import {
   SkillMachineControl,
   SkillMachineHint,
@@ -60,6 +54,8 @@ export const VirtualSkillWizard = memo(function VirtualSkillWizard({
       skill={state.skill}
       config={state.config}
       setConfig={state.setConfig}
+      typed={state.typed}
+      membersMachine={state.membersMachine}
       isSaving={state.isSaving}
       placement={state.placement}
       editorRef={editorRef}
@@ -103,6 +99,8 @@ function ReadyWizard({
   skill,
   config,
   setConfig,
+  typed,
+  membersMachine,
   isSaving,
   placement,
   editorRef,
@@ -111,6 +109,8 @@ function ReadyWizard({
   skill: VirtualSkillPayload;
   config: VirtualSkillConfig;
   setConfig: (config: VirtualSkillConfigUpdate) => void;
+  typed: TypedSkillFlags;
+  membersMachine: string | undefined;
   isSaving: boolean;
   placement: SkillPlacementContext;
   editorRef: RefObject<PromptEditorHandle | null>;
@@ -147,15 +147,27 @@ function ReadyWizard({
         <SkillDescription
           gist={skill.description}
           details={
-            canChooseWorktree
+            canChooseWorktree || skill.parameters.members
               ? skill.details
               : t("workspace.git.newSessionFolder", "The new session will work in this folder.")
           }
         />
-        {/* 3 · How it runs: the instruments, on their own surface, against the card. */}
+        {/* 3 · Who takes part, for a skill that puts one task to several models. */}
+        {skill.parameters.members && (
+          <VirtualSkillMembers
+            members={config.members}
+            rounds={config.rounds}
+            typed={typed}
+            needs={skill.parameters.members}
+            machine={membersMachine}
+            onChange={setConfig}
+            shortcutsActive={keysHere}
+          />
+        )}
+        {/* 4 · How it runs: the instruments, on their own surface, against the card. */}
         <SpawnedSessionStrip
           skill={skill}
-          config={config}
+          config={besideTypedMembers(config, typed)}
           setConfig={setConfig}
           isSaving={isSaving}
           placement={placement}
@@ -197,19 +209,20 @@ function SpawnedSessionStrip({
   const ranking = machines.status === "ready" ? machines.placement : null;
   const shown = autoLanding(skill, config, ranking);
   const worktrees = virtualSkillWorktrees(skill, shown);
+  const title = skill.parameters.members
+    ? t("conversation.composer.virtualSkillMembers.workIn", "Members work in")
+    : t("conversation.composer.virtualSkillWizard.spawnedSession", "Spawned session");
   return (
     <>
       <div
         role="group"
         aria-busy={isSaving || undefined}
-        aria-label={t("conversation.composer.virtualSkillWizard.spawnedSession", "Spawned session")}
+        aria-label={title}
         // A composer zone: its groups get the composer's hairlines between them.
         data-composer-zone
         className="flex min-w-0 flex-wrap items-center gap-0.5 rounded-md border border-border/60 bg-background/70 py-0.5 pr-1 pl-2.5"
       >
-        <span className="mr-1 text-[11px] font-medium text-muted-foreground">
-          {t("conversation.composer.virtualSkillWizard.spawnedSession", "Spawned session")}
-        </span>
+        <span className="mr-1 text-[11px] font-medium text-muted-foreground">{title}</span>
         {skill.parameters.agent && (
           <VirtualSkillAgentControls
             config={config}
@@ -226,6 +239,7 @@ function SpawnedSessionStrip({
             }
           />
         )}
+        {skill.parameters.members && <MembersPlace own={skill.parameters.worktrees[0] === "new"} />}
         {canChooseWorktree && worktrees.length > 1 && (
           <span data-composer-group className="flex items-center">
             <SkillWorktreeControl
@@ -251,6 +265,20 @@ function SpawnedSessionStrip({
       </div>
       {offersMachine && <SkillMachineHint machines={machines} value={config.machine} />}
     </>
+  );
+}
+
+/** Where members work is part of what the skill is: told, not chosen. */
+function MembersPlace({ own }: { own: boolean }): ReactElement {
+  const { t } = useUiTranslation();
+  const Icon = own ? GitForkIcon : FolderIcon;
+  return (
+    <span className="flex min-h-7 items-center gap-1.5 px-1 text-[12px] font-medium text-foreground">
+      <Icon className="size-3.5 shrink-0 text-[var(--chip-worktree-fg)]" aria-hidden />
+      {own
+        ? t("conversation.composer.virtualSkillMembers.ownWorktree", "A new worktree each")
+        : t("conversation.composer.virtualSkillMembers.sameFolder", "This conversation's folder")}
+    </span>
   );
 }
 
@@ -330,61 +358,4 @@ function KeysOwner({ active }: { active: boolean }): ReactElement {
       <span>{t("conversation.composer.virtualSkillWizard.prompt", "Prompt")}</span>
     </span>
   );
-}
-
-/**
- * The skill's description: its one-line gist, then the full text folded to two
- * lines. The fold only offers itself when the text actually overflows.
- */
-function SkillDescription({ gist, details }: { gist: string; details: string }): ReactElement {
-  const { t } = useUiTranslation();
-  const [expanded, setExpanded] = useState(false);
-  const [overflows, setOverflows] = useState(false);
-  const ref = useRef<HTMLParagraphElement>(null);
-  const id = useId();
-  useLayoutEffect(() => {
-    const node = ref.current;
-    if (!node || expanded) return undefined;
-    const measure = (): void => setOverflows(node.scrollHeight > node.clientHeight + 1);
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(node);
-    return () => observer.disconnect();
-  }, [details, expanded]);
-  return (
-    <div className="flex flex-col items-start gap-0.5 pl-6">
-      <p
-        ref={ref}
-        id={id}
-        className={cn(
-          "max-w-[80ch] text-xs leading-[1.6] text-muted-foreground",
-          !expanded && "line-clamp-2",
-        )}
-      >
-        <span className="font-medium text-foreground/90">{asSentence(gist)}</span> {details}
-      </p>
-      {(overflows || expanded) && (
-        <button
-          type="button"
-          className="rounded-sm text-[11px] text-muted-foreground underline-offset-2 hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-[var(--ring)]"
-          aria-expanded={expanded}
-          aria-controls={id}
-          onClick={() => setExpanded((open) => !open)}
-        >
-          {expanded
-            ? t("conversation.composer.virtualSkillWizard.showLess", "Show less")
-            : t(
-                "conversation.composer.virtualSkillWizard.showFullDescription",
-                "Show full description",
-              )}
-        </button>
-      )}
-    </div>
-  );
-}
-
-/** The skill's one-line description, punctuated to lead a paragraph. */
-function asSentence(text: string): string {
-  const trimmed = text.trim();
-  return /[.!?]$/.test(trimmed) ? trimmed : `${trimmed}.`;
 }

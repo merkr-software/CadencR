@@ -735,6 +735,7 @@ use crate::domain::ws_session::routes as ws_routes;
         ws_control_routes::AgentSessionControlAck,
         virtual_skills_routes::VirtualSkillPayload,
         virtual_skills_routes::VirtualSkillParametersPayload,
+        crate::domain::agents::orchestration_skills::SkillMembers,
         crate::domain::agents::orchestration_skills::SkillWorktree,
         ws_protocol::SlashCommandPayload,
         ws_protocol::SlashCommandKindPayload,

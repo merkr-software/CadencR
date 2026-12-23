@@ -3192,6 +3192,8 @@ export const TrackedFeature = {
   skill_status: "skill_status",
   skill_parallelize: "skill_parallelize",
   skill_orchestrate: "skill_orchestrate",
+  skill_council: "skill_council",
+  skill_race: "skill_race",
   skill_handoff: "skill_handoff",
   skill_visualize: "skill_visualize",
   skill_ui: "skill_ui",
@@ -8447,6 +8449,25 @@ export interface SkillCatalogResponse {
   total: number;
 }
 
+/**
+ * What a skill of several members needs, and how it runs by default. There is
+ * no upper bound: how many members and rounds to pay for is the user's call.
+ */
+export interface SkillMembers {
+  /**
+   * Below this there is nothing to compare.
+   * @minimum 0
+   */
+  min: number;
+  /** Members are held to reading, as far as their provider allows. */
+  read_only: boolean;
+  /**
+   * Turns each member runs unless `--rounds` says otherwise.
+   * @minimum 0
+   */
+  rounds: number;
+}
+
 export interface SkillRequest {
   /** The CLI's plugin selector (`name@marketplace`). */
   plugin_id: string;
@@ -9018,6 +9039,8 @@ export interface VapidKeyResponse {
   public_key: string;
 }
 
+export type VirtualSkillParametersPayloadMembers = null | SkillMembers;
+
 export interface VirtualSkillParametersPayload {
   /** Provider, model, thinking level and permission mode are configurable. */
   agent: boolean;
@@ -9026,6 +9049,7 @@ export interface VirtualSkillParametersPayload {
    * session (`--machine`), the default first. Empty: no machine choice.
    */
   machine_worktrees: SkillWorktree[];
+  members?: VirtualSkillParametersPayloadMembers;
   /**
    * Offered worktree placements; the first is the default. Shown as a choice
    * only when there are at least two.

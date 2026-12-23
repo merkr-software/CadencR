@@ -164,6 +164,46 @@ The lead wakes once, when every worker is in, lands anything left, then runs the
 branch's checkout and writes the report the task asks for. Nothing waits for you; keep the base
 branch's checkout free of edits until the merges are done.
 
+### Put a hard question to several models
+
+```text
+/cadencr:council Should the job queue stay in SQLite or move to Postgres?
+```
+
+The prompt menu lets you choose the members (provider, model, and thinking level) and the number of
+rounds. At least two members are needed; beyond that, how many members and rounds to pay for is up
+to you, and the menu shows how many turns the run takes before you send it. CadencR proposes up to
+three members the first time, one per available provider (two models of the same one when it is
+alone), then remembers your last choices. Every member works in this conversation's folder. In the
+first round each one answers alone; in the next ones it reads the others' answers without their
+model names and criticizes them. Your conversation then writes the report: a recommendation with
+its confidence, the agreements, the disagreements that remain and why, and what the criticism
+changed. Every answer stays readable in its member's own session.
+
+Members only read. How firmly depends on the provider, and the menu says which applies:
+
+| Shown as           | What it means                                                                               |
+| ------------------ | ------------------------------------------------------------------------------------------- |
+| Read-only sandbox  | The system blocks writes by the agent's own edits and shell commands (Codex)                |
+| Read-only mode     | File edits are refused; shell commands follow your permission rules (Claude Code, OpenCode) |
+| Asked not to write | The provider has no read-only mode: only the prompt asks it                                 |
+
+A member that fails, or that you stop, is left out and the report says so. With fewer than two
+answers there is no council, and the conversation explains why.
+
+### Have several models build the same task
+
+```text
+/cadencr:race Add rate limiting to the public API, with tests
+```
+
+The members and rounds are chosen as for a council, and remembered separately. Each member builds
+the whole task in a new worktree of its own, from your last commit, and commits on its own branch.
+In the next rounds each one reviews the other solutions without knowing which model wrote them,
+then improves its own. Your conversation runs the same checks on every solution, compares them,
+and recommends one. Nothing is merged until you pick a winner; the other worktrees stay until you
+archive them. A race needs a Git repository.
+
 ### Check on delegated work
 
 ```text
@@ -297,7 +337,7 @@ Most project tools are scoped to sessions in the caller's current project. This 
 
 ## CadencR orchestration commands
 
-CadencR adds six provider-neutral commands to the prompt menu. They are virtual skills: CadencR expands them into a structured orchestration prompt at send time, so they work consistently across supported providers without installing command files into your repository.
+CadencR adds eight provider-neutral commands to the prompt menu. They are virtual skills: CadencR expands them into a structured orchestration prompt at send time, so they work consistently across supported providers without installing command files into your repository.
 
 Invoke them with `/` or `$`; for example, `/cadencr:review unstaged` and `$cadencr:review unstaged` are equivalent. The `/` form appears in CadencR's slash-command picker. Both Project MCP and Workspace MCP must be enabled.
 
@@ -308,6 +348,8 @@ Invoke them with `/` or `$`; for example, `/cadencr:review unstaged` and `$caden
 | `cadencr:status`      | Builds a read-only tree of related sessions, live statuses, and pending gates.                                                                                                                                                                                                                   | `/cadencr:status session 1842`                                       |
 | `cadencr:parallelize` | Turns independent subtasks into concurrent sessions, each in an isolated worktree, tracks their replies, then asks you what to do with the results.                                                                                                                                              | `/cadencr:parallelize frontend tests; Rust tests; docs audit`        |
 | `cadencr:orchestrate` | Builds a whole task without asking: splits it into work items, starts one worker per item in its own worktree, where it commits, lets CadencR merge each branch into the base branch as it finishes (the worker fixes its own conflicts), then runs the tests and writes what the task asks for. | `/cadencr:orchestrate` on the first line, the task on the next lines |
+| `cadencr:council`     | Asks one hard question to several models: independent answers, then mutual criticism without model names, then a report of agreements, disagreements, and a recommendation. Members are read-only.                                                                                               | `/cadencr:council should the job queue stay in SQLite?`              |
+| `cadencr:race`        | Has several models build the same task, each in a new worktree, then challenge each other's code. Your conversation runs the same checks on each, compares them, and merges only the one you pick.                                                                                               | `/cadencr:race add rate limiting to the public API`                  |
 | `cadencr:handoff`     | Creates or messages a successor with a self-contained brief and records an explicit handoff relationship.                                                                                                                                                                                        | `$cadencr:handoff continue in a fresh Codex session`                 |
 
 `/cadencr:visualize` is also a CadencR skill: it asks for an inline chart or visual (see [Prompt](../prompting/#ask-for-a-chart-or-a-visual)). Its HTML visuals use the Project MCP visual tools; without Project MCP, the agent writes the HTML in its reply instead. `/cadencr:ui` is a skill too: it asks the agent for an interactive widget (a form, a decision between options, a triage checklist) and to wait for your answer.

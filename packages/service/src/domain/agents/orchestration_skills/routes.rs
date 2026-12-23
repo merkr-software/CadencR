@@ -10,7 +10,7 @@ use axum::{Json, Router};
 use serde::Serialize;
 use utoipa::ToSchema;
 
-use super::{OrchestrationSkill, SkillWorktree, ORCHESTRATION_SKILLS};
+use super::{OrchestrationSkill, SkillMembers, SkillWorktree, ORCHESTRATION_SKILLS};
 use crate::app_state::AppState;
 
 #[derive(Debug, Serialize, ToSchema)]
@@ -23,6 +23,10 @@ pub struct VirtualSkillParametersPayload {
     /// The placements offered when another machine of the mesh runs the
     /// session (`--machine`), the default first. Empty: no machine choice.
     pub machine_worktrees: Vec<SkillWorktree>,
+    /// The skill runs several sessions side by side, each on a model the user
+    /// picks (`--member`), for a number of rounds (`--rounds`). Absent: it is not a skill of several members.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub members: Option<SkillMembers>,
 }
 
 #[derive(Debug, Serialize, ToSchema)]
@@ -46,6 +50,7 @@ impl From<&OrchestrationSkill> for VirtualSkillPayload {
                 agent: skill.parameters.agent,
                 worktrees: skill.parameters.worktrees.to_vec(),
                 machine_worktrees: skill.parameters.machine_worktrees.to_vec(),
+                members: skill.parameters.members,
             },
         }
     }
@@ -91,5 +96,22 @@ mod tests {
             .unwrap();
         assert!(!status.parameters.agent);
         assert!(status.parameters.worktrees.is_empty());
+        let council = skills
+            .iter()
+            .find(|skill| skill.command == "cadencr:council")
+            .unwrap();
+        assert_eq!(
+            serde_json::to_value(council.parameters.members).unwrap(),
+            serde_json::json!({ "min": 2, "rounds": 2, "read_only": true })
+        );
+        let race = skills
+            .iter()
+            .find(|skill| skill.command == "cadencr:race")
+            .unwrap();
+        assert_eq!(
+            serde_json::to_value(&race.parameters.worktrees).unwrap(),
+            serde_json::json!(["new"])
+        );
+        assert!(!race.parameters.members.unwrap().read_only);
     }
 }

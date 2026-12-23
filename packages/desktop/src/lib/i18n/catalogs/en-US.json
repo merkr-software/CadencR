@@ -1143,6 +1143,34 @@
         "remoteSessionGate": {
           "untitled": "Untitled conversation",
           "openOnMachine": "Open the conversation on {{machine}}"
+        },
+        "virtualSkillMembers": {
+          "title": "Members",
+          "member": "Member {{letter}}",
+          "remove": "Remove member {{letter}}",
+          "add": "Add a member",
+          "rounds": "Rounds",
+          "roundsHint": "They work apart in the first round, then on each other's results in the next ones.",
+          "fewerRounds": "One round less",
+          "moreRounds": "One round more",
+          "ownWorktree": "A new worktree each",
+          "sameFolder": "This conversation's folder",
+          "noAgents": "No agent is available on this machine. Set one up in Settings.",
+          "cost_one": "{{agents}} agents × {{rounds}} rounds = {{count}} turn",
+          "cost_other": "{{agents}} agents × {{rounds}} rounds = {{count}} turns",
+          "costOneRound_one": "{{count}} agent × 1 round = {{count}} turn",
+          "costOneRound_other": "{{count}} agents × 1 round = {{count}} turns",
+          "costHint": "Each member runs its turns on your own accounts and their quotas. This conversation's agent writes the briefs and the report on top.",
+          "sandbox": "Read-only sandbox",
+          "sandboxHint": "The system blocks the agent's own edits and shell commands from writing to your files.",
+          "mode": "Read-only mode",
+          "modeHint": "The agent refuses file edits. Its shell commands follow your permission rules and are not sandboxed.",
+          "instructions": "Asked not to write",
+          "instructionsHint": "This agent has no read-only mode: only the prompt tells it not to change your files.",
+          "workIn": "Members work in",
+          "atLeast": "At least {{min}} members are needed",
+          "typed": "Members typed in your prompt",
+          "unknown": "Not available here"
         }
       },
       "config": {

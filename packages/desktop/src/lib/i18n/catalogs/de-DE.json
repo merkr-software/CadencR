@@ -1071,6 +1071,34 @@
         "remoteSessionGate": {
           "untitled": "Unbenannte Unterhaltung",
           "openOnMachine": "Unterhaltung auf {{machine}} öffnen"
+        },
+        "virtualSkillMembers": {
+          "title": "Mitglieder",
+          "member": "Mitglied {{letter}}",
+          "remove": "Mitglied {{letter}} entfernen",
+          "add": "Mitglied hinzufügen",
+          "rounds": "Runden",
+          "roundsHint": "In der ersten Runde arbeiten alle getrennt, danach an den Ergebnissen der anderen.",
+          "fewerRounds": "Eine Runde weniger",
+          "moreRounds": "Eine Runde mehr",
+          "ownWorktree": "Je einem neuen Worktree",
+          "sameFolder": "Dem Ordner dieser Unterhaltung",
+          "noAgents": "Auf diesem Gerät ist kein Agent verfügbar. Richte einen in den Einstellungen ein.",
+          "cost_one": "{{agents}} Agenten × {{rounds}} Runden = {{count}} Antwort",
+          "cost_other": "{{agents}} Agenten × {{rounds}} Runden = {{count}} Antworten",
+          "costOneRound_one": "{{count}} Agent × 1 Runde = {{count}} Antwort",
+          "costOneRound_other": "{{count}} Agenten × 1 Runde = {{count}} Antworten",
+          "costHint": "Jedes Mitglied antwortet über deine eigenen Konten und verbraucht deren Kontingent. Der Agent dieser Unterhaltung schreibt zusätzlich die Aufträge und den Bericht.",
+          "sandbox": "Schreibgeschützte Sandbox",
+          "sandboxHint": "Das System hindert die eigenen Änderungen und Shell-Befehle des Agenten daran, in deine Dateien zu schreiben.",
+          "mode": "Nur-Lese-Modus",
+          "modeHint": "Der Agent verweigert Dateiänderungen. Seine Shell-Befehle folgen deinen Berechtigungsregeln und laufen ohne Sandbox.",
+          "instructions": "Nur gebeten, nicht zu schreiben",
+          "instructionsHint": "Dieser Agent hat keinen Nur-Lese-Modus: Nur der Prompt weist ihn an, deine Dateien nicht zu ändern.",
+          "workIn": "Mitglieder arbeiten in",
+          "atLeast": "Mindestens {{min}} Mitglieder sind nötig",
+          "typed": "Mitglieder aus deinem Prompt",
+          "unknown": "Hier nicht verfügbar"
         }
       },
       "config": {
