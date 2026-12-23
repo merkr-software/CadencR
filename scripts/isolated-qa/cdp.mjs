@@ -4,6 +4,7 @@
 // whose single shared browser profile cannot be driven by two QAs at once.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 
 /** Longest a single command may take; an `eval` that polls the page must finish within it. */
 const COMMAND_TIMEOUT_MS = 180_000;
@@ -143,9 +144,14 @@ async function locate(session, locator, requireReady) {
   }
 }
 
-/** Wait for popovers to settle and the click to reach the intended control. */
-export function clickablePoint(session, locator) {
-  return locate(session, locator, true);
+/** The point to click, once it reaches the intended control and has stopped moving. */
+export async function clickablePoint(session, locator) {
+  const first = await locate(session, locator, true);
+  if (!first) return null;
+  // A toast sliding in, or tabs shifting, would leave the click behind.
+  await delay(100);
+  const second = await locate(session, locator, true);
+  return second && second.x === first.x && second.y === first.y ? second : null;
 }
 
 /** A real mouse click (Radix ignores synthetic `el.click()` for some triggers). */

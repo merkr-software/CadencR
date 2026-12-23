@@ -421,3 +421,19 @@ test("CDP passes CSS and text locators by value and releases the renderer handle
     assert.deepEqual(calls[3], calls[2]);
   }
 });
+
+test("a target that is still moving, or leaves, is not clickable yet", async () => {
+  const pointsOf = (points) => ({
+    async send(method) {
+      if (method === "Runtime.evaluate") return { result: { objectId: "doc" } };
+      if (method === "Runtime.callFunctionOn") return { result: { value: points.shift() } };
+    },
+  });
+  const [low, high] = [
+    { x: 10, y: 90 },
+    { x: 10, y: 40 },
+  ];
+  assert.equal(await clickablePoint(pointsOf([low, high]), "button"), null);
+  assert.equal(await clickablePoint(pointsOf([high, null]), "button"), null);
+  assert.deepEqual(await clickablePoint(pointsOf([high, { ...high }]), "button"), high);
+});

@@ -122,7 +122,7 @@ describe("CommandPalette opened before its chunk loaded", () => {
     expect(screen.getByRole("status")).toHaveTextContent("Loading command palette…");
     // The first import transforms the whole surface: allow it some time.
     await waitFor(() => expect(input()).toHaveFocus(), { timeout: 10_000 });
-  });
+  }, 15_000);
 });
 
 describe("CommandPalette", () => {
