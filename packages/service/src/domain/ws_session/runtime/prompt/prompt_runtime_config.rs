@@ -77,8 +77,9 @@ fn deferred_changes(changes: &DispatchChanges) -> Vec<&'static str> {
         return Vec::new();
     }
     [
-        // Mode changes apply live, except enabling Claude bypass, which needs
-        // a respawn (see `session_control::mode`).
+        // Mode changes apply live, except enabling Claude bypass (see
+        // `session_control::mode`) and what a runtime keeps of its spawn mode
+        // (`applies_permission_mode_in_place`).
         (changes.mode_changed, "permission mode"),
         (changes.effort_changed, "reasoning effort"),
         (changes.profile_changed, "profile"),
@@ -105,6 +106,14 @@ pub(in crate::domain::ws_session) fn notify_deferred_respawn(
 
 pub(in crate::domain::ws_session) fn dispatch_changes(handle: &SdkHandle) -> DispatchChanges {
     dispatch_changes_for_active(handle, matches!(&handle.state, QueryState::Active { .. }))
+}
+
+/// Whether the live runtime still holds permissions of an older permission or
+/// access mode. Every prompt, whoever sends it, must then try to respawn it;
+/// work the runtime still owes ([`RespawnDeferral`]) can only put that off.
+pub(in crate::domain::ws_session) fn permissions_outdated(handle: &SdkHandle) -> bool {
+    let changes = dispatch_changes(handle);
+    changes.needs_respawn && (changes.mode_changed || changes.access_changed)
 }
 
 fn dispatch_changes_for_active(handle: &SdkHandle, is_active: bool) -> DispatchChanges {

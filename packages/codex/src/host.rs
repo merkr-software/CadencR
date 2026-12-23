@@ -22,6 +22,9 @@ pub(crate) type ApprovalFactory = fn(
 pub struct McpServerOptions {
     pub tool_timeout: Option<Duration>,
     pub approval_elicitation: bool,
+    /// The tools of a server the host runs itself, for the thread config to
+    /// list those [`McpApproval`] allows. Empty for every other server.
+    pub tool_names: &'static [&'static str],
 }
 
 pub struct CodexHost {

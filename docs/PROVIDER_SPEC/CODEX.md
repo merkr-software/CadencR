@@ -252,6 +252,25 @@ MCP servers running in elicitation mode (when
 `CADENCR_MCP_APPROVAL_MODE=elicitation` is exported into the server's
 env) receive their own per-tool approval prompts via the same path.
 
+Codex never sends that elicitation under Auto Review (`approvalsReviewer:
+auto_review`): its reviewer model decides on every MCP call first. So the
+thread config also sets `mcp_servers.<server>.tools.<tool>.approval_mode =
+"approve"` for exactly the tools Cadencr's trust policy
+(`domain/mcp/trusted.rs`) allows with the thread's access and permission modes;
+every other tool keeps Codex's own review. Codex reads this config only when it
+starts or resumes a thread. A change of access mode, or a switch to Plan on a
+thread opened with the automatic approvals, therefore respawns the runtime at
+the next prompt that finds it free (`applies_permission_mode_in_place`).
+
+Consequences of approvals fixed for as long as the thread is open:
+
+- Codex sub-agents inherit them from the thread.
+- While background work (a background terminal) or a pending question puts the
+  respawn off, turns keep the automatic approvals even in Plan mode or under
+  Default access. A typed prompt says so (`RUNTIME_CHANGE_DEFERRED`).
+- A thread opened in Plan mode has none, so after the plan is approved Codex
+  still reviews the tools trusted only automatically, until the next respawn.
+
 ### 11. Plan approval
 
 When the session is in plan mode, Codex eventually emits an

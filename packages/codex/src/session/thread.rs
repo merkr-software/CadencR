@@ -26,6 +26,8 @@ pub(crate) enum ThreadOpen {
 pub(crate) struct PendingThread {
     pub(crate) open: ThreadOpen,
     pub(crate) mcp_server_names: Vec<String>,
+    /// Its config holds the automatic MCP approvals (`trusted_mcp::is_automatic`).
+    pub(crate) automatic: bool,
 }
 
 pub(super) struct SessionThread {
