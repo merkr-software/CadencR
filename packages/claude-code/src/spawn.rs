@@ -7,9 +7,11 @@ use std::sync::{atomic::AtomicBool, Arc};
 use serde_json::Value;
 
 use super::cli_model::CliModelResolver;
+use super::env_defaults::{inherited, with_todo_tools};
 use super::prompt_receipts::ClaudePromptReceipts;
 use super::runtime_error::map_sdk_error;
 use super::session::{map_permission_mode, ClaudeCanUseToolAdapter, ClaudeCodeSession};
+use super::stream_stall::with_stall_timeout;
 use super::ClaudeCodeAdapter;
 use super::ClaudeHost;
 use cadencr_agent_api::adapter::{
@@ -123,8 +125,12 @@ fn spawn_options(
         }
         None => config.env,
     };
-    let env = if naming { Some(naming_env(env)) } else { env };
-    let env = super::stream_stall::with_stall_timeout(env, super::stream_stall::inherited);
+    let env = if naming {
+        Some(naming_env(env))
+    } else {
+        with_todo_tools(env, inherited)
+    };
+    let env = with_stall_timeout(env, inherited);
     // A naming run has no tool to approve, so plan mode would only add its
     // instructions (and turn the bare `haiku` alias into a Sonnet plan).
     let permission_mode = if naming {
@@ -349,6 +355,7 @@ mod tests {
     /// skips plan mode, the CLAUDE.md files and thinking; a session keeps them.
     #[test]
     fn naming_runs_without_tools_memory_or_thinking() {
+        const TODO_TOOLS: &str = "CLAUDE_CODE_ENABLE_TODO_TOOLS";
         let cli_models = CliModelResolver::default();
         let naming = RuntimeSpawnConfig {
             purpose: Some(RuntimePurpose::AutoName),
@@ -376,6 +383,7 @@ mod tests {
         ] {
             assert_eq!(env.get(key).map(String::as_str), Some(value), "{key}");
         }
+        assert!(!env.contains_key(TODO_TOOLS));
 
         let session = RuntimeSpawnConfig {
             permission_mode: Some(RuntimePermissionMode::Plan),
@@ -400,6 +408,7 @@ mod tests {
         for key in ["CLAUDE_CODE_DISABLE_CLAUDE_MDS", "MAX_THINKING_TOKENS"] {
             assert!(!env.contains_key(key), "{key}");
         }
+        assert!(env.contains_key(TODO_TOOLS) || super::inherited(TODO_TOOLS));
     }
 
     /// Filling `EXCLUDED_BUILT_IN_TOOLS` removes those tools from sessions;

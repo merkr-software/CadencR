@@ -1,17 +1,20 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@/test-utils";
-import type {
-  AllocatedPort,
-  Feature,
-  FeatureWorktreeInfo,
-  GitStats,
-  PrStatusSnapshot,
-  TodoProgress,
+import {
+  getGetFeatureRowSummaryQueryKey,
+  type AllocatedPort,
+  type Feature,
+  type FeatureRowSummaryResponse,
+  type FeatureWorktreeInfo,
+  type GitStats,
+  type PrStatusSnapshot,
+  type TodoProgress,
 } from "@/api/generated";
+import { renderWithQueries, seedQuery } from "@/test-fixtures/render-with-queries";
 import { DEFAULT_SIDEBAR_CONFIG, type SidebarConfig } from "@/lib/sidebar-config";
 import type { RowSummary } from "@/lib/sidebar-row-summary";
 import { useSidebarConfigStore } from "@/stores/sidebar-config-store";
-import { FeatureRowBody } from "./FeatureRowBody";
+import { FeatureRowBody, type FeatureRowBodyProps } from "./FeatureRowBody";
 import { FeatureRowMetaLine } from "./ProjectFeatureRowParts";
 
 vi.mock("@/components/ShortcutTooltip", () => ({
@@ -141,11 +144,12 @@ describe("FeatureRowMetaLine", () => {
 });
 
 describe("FeatureRowMetaLine todo progress", () => {
-  it("counts todos only when asked to, and only while some are left", () => {
+  it("counts todos by default, unless switched off, and only while some are left", () => {
+    configure({ todos: false });
     const { rerender } = render(withTodos({ done: 3, total: 7 }));
     expect(document.querySelector("[data-feature-todos]")).toBeNull();
 
-    configure({ todos: true });
+    configure({});
     rerender(withTodos({ done: 3, total: 7 }));
     expect(screen.getByLabelText("3 of 7 todos done")).toHaveTextContent("3/7");
 
@@ -154,7 +158,6 @@ describe("FeatureRowMetaLine todo progress", () => {
   });
 
   it("says when the todo progress couldn't load", () => {
-    configure({ todos: true });
     render(withTodos(null, "Service unreachable"));
 
     expect(
@@ -227,28 +230,62 @@ describe("FeatureRowMetaLine display options", () => {
   });
 
   it("keeps running sub-agents hidden in compact rows", () => {
-    configure({ compactRows: true });
-    render(
-      <FeatureRowBody
-        feature={feature()}
-        liveTitle={undefined}
-        isAutoNaming={false}
-        isArchived={false}
-        hasWorktree={false}
-        worktree={undefined}
-        attention={{ state: "working", sourceFeatureId: 5 }}
-        isActive={false}
-        onOpenConversation={vi.fn()}
-        prStatus={undefined}
-        gitStats={undefined}
-        runningSubagentCount={3}
-        shellCount={0}
-        browserCount={0}
-        downloadCount={0}
-        ports={[]}
-        onOpenPort={vi.fn()}
-      />,
-    );
+    configure({ compactRows: true, todos: false });
+    render(rowBody({ runningSubagentCount: 3 }));
     expect(document.querySelector("[data-feature-subagents]")).toBeNull();
+  });
+});
+
+function rowBody(overrides: Partial<FeatureRowBodyProps> = {}) {
+  return (
+    <FeatureRowBody
+      feature={feature()}
+      liveTitle={undefined}
+      isAutoNaming={false}
+      isArchived={false}
+      hasWorktree={false}
+      worktree={undefined}
+      attention={{ state: "working", sourceFeatureId: 5 }}
+      isActive={false}
+      onOpenConversation={vi.fn()}
+      prStatus={undefined}
+      gitStats={undefined}
+      shellCount={0}
+      browserCount={0}
+      downloadCount={0}
+      ports={[]}
+      onOpenPort={vi.fn()}
+      {...overrides}
+    />
+  );
+}
+
+describe("FeatureRowBody todo progress", () => {
+  const renderRow = renderWithQueries((client) =>
+    seedQuery<FeatureRowSummaryResponse>(client, getGetFeatureRowSummaryQueryKey(5), {
+      preview: null,
+      todos: { done: 1, total: 4 },
+    }),
+  );
+  const gitStats: GitStats = { insertions: 120, deletions: 14, files_changed: 3 };
+
+  it("stays on the title's line, out of the fold that clips the details that don't fit", () => {
+    renderRow(rowBody({ gitStats }));
+
+    const progress = screen.getByLabelText("1 of 4 todos done");
+    expect(progress.closest("[data-feature-title-line]")).not.toBeNull();
+    expect(progress.closest("[data-feature-title-fold]")).toBeNull();
+    expect(
+      document.querySelector("[data-feature-diff]")?.closest("[data-feature-title-fold]"),
+    ).not.toBeNull();
+  });
+
+  it("joins the other details when they have a line of their own", () => {
+    configure({ uniformRows: false });
+    renderRow(rowBody({ gitStats }));
+
+    const progress = screen.getByLabelText("1 of 4 todos done");
+    expect(progress.closest("[data-feature-meta-line]")).not.toBeNull();
+    expect(progress.closest("[data-feature-title-line]")).toBeNull();
   });
 });

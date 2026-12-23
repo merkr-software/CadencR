@@ -137,7 +137,13 @@
   }
   &
     [data-feature-title-line]
-    > :is([data-sidebar-status], svg, [data-feature-model], [data-sidebar-identity-slot]),
+    > :is(
+      [data-sidebar-status],
+      svg,
+      [data-feature-model],
+      [data-feature-todos],
+      [data-sidebar-identity-slot]
+    ),
   & [data-feature-trailing] > :is(.sidebar-row-actions, [data-feature-time]) {
     height: 1.5rem;
   }

@@ -23,6 +23,9 @@ pub(super) fn effective_thread_config(
             Value::String(summary.to_string()),
         );
     }
+    if let Some(tools) = super::todo_tool::thread_tools(effective) {
+        ensure_object_mut(&mut result).insert("tools".to_string(), tools);
+    }
     if let Some(native_servers) = native.get("mcp_servers").and_then(Value::as_object) {
         let target = ensure_object_mut(&mut result)
             .entry("mcp_servers")
@@ -111,6 +114,27 @@ mod tests {
     use cadencr_agent_api::response_style::RICH_MARKDOWN_INSTRUCTION;
     use serde_json::json;
     use std::collections::HashMap;
+
+    #[test]
+    fn start_and_resume_turn_the_todo_tool_on_but_naming_does_not() {
+        for resume_session_id in [None, Some("thread-1".to_string())] {
+            let config = RuntimeSpawnConfig {
+                resume_session_id,
+                ..RuntimeSpawnConfig::default()
+            };
+            let thread_config = effective_thread_config(&config, &json!({"config": {}}));
+            assert_eq!(
+                thread_config["tools"],
+                json!({"update_plan": {"enabled": true}})
+            );
+        }
+        let naming = RuntimeSpawnConfig {
+            purpose: Some(RuntimePurpose::AutoName),
+            ..RuntimeSpawnConfig::default()
+        };
+        let thread_config = effective_thread_config(&naming, &json!({"config": {}}));
+        assert!(thread_config.get("tools").is_none());
+    }
 
     #[test]
     fn start_and_resume_apply_provider_aware_summary_config() {

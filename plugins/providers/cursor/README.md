@@ -202,11 +202,18 @@ tool calls get Cadencr's canonical tool name in the standard ACP `name` field
 single JSON text block). Names are remembered per `toolCallId`, so bare
 updates keep their start's name.
 
+A native `TodoWrite` call is not forwarded while a prompt runs:
+`cursor/update_todos` reports the same list, so the `plan` update is its only
+live source. A `session/load` replay carries those calls without the
+notification or the `merge` flag; the connector rebuilds the list from them (a
+call whose todos were all created together starts a new one), so the first
+partial update after a resume completes the right list.
+
 ### Cursor extensions
 
 | Cursor method           | What Cadencr receives                                                                                                                                                                                                                                                                                                                                                                                                         |
 | ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `cursor/update_todos`   | standard ACP `plan` update (`cancelled` → `pending`; Cursor ids and statuses in each entry's `_meta`); requests get `{}`                                                                                                                                                                                                                                                                                                      |
+| `cursor/update_todos`   | standard ACP `plan` update with the whole list (`merge: false` starts a new list; otherwise Cursor sends only the changed todos; `cancelled` → `pending`; Cursor ids and statuses in each entry's `_meta`); requests get `{}`                                                                                                                                                                                                 |
 | `cursor/task`           | `tool_call_update` on the matching call, `name: "Agent"`, `rawInput {description, prompt, subagentType, model, agentId, durationMs}` (`{custom: name}` → name, `unspecified` dropped); an `Agent` call Cursor reports `completed` with `rawOutput.error` becomes `failed`; one reported `completed` with `rawOutput.isBackground: true` gets `_meta.cadencr.subagent: {background: true}` (and `rawInput.isBackground: true`) |
 | `cursor/generate_image` | `GenerateImage` tool call carrying the raw payload                                                                                                                                                                                                                                                                                                                                                                            |
 | `cursor/ask_question`   | a pending `tool_call` named `AskUserQuestion` (`rawInput {questions: [{question, id, options: [{label, id}], multiSelect}], title}`), then `session/request_permission` with the same tool call and options `submit` (allow_once, “Submit answers”) / `reject` (reject_once, “Reject”)                                                                                                                                        |
@@ -336,10 +343,11 @@ repackages the native payloads with the pinned CLI and confirms the request hash
 An expired or missing artifact, changed byte, tag mismatch, foreign run, or
 failed native check stops publication. Existing versions are never overwritten.
 
-`package-template.json` declares `min_app_version` `0.16.0`, the first app
-release that ships the host side of this connector: the removal of the
-built-in Cursor adapter, generic `_meta.updatedInput` forwarding, and the
-provider-neutral conventions the connector emits (`_meta.cadencr` modes,
+`package-template.json` declares `min_app_version` `0.18.0`, the first app
+release that shows an ACP `plan` update in the composer while the turn runs.
+The rest of the host side of this connector ships since `0.16.0`: the removal
+of the built-in Cursor adapter, generic `_meta.updatedInput` forwarding, and
+the provider-neutral conventions the connector emits (`_meta.cadencr` modes,
 access mode and background sub-agents, the `host-integration` and
 `slash-commands` commands). On an older host the built-in adapter still owns
 the `cursor` id.

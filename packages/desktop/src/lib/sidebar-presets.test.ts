@@ -35,6 +35,11 @@ describe("sidebar presets", () => {
     );
   });
 
+  it("shows todo progress in every preset but Focus, whose rows keep to their title", () => {
+    const shown = SIDEBAR_PRESETS.filter((preset) => preset.config.todos);
+    expect(shown.map((preset) => preset.id)).toEqual(["classic", "supervise", "detailed"]);
+  });
+
   it("recognizes each preset and nothing once an option is customized", () => {
     for (const preset of SIDEBAR_PRESETS) {
       expect(matchSidebarPreset(preset.config)).toBe(preset.id);

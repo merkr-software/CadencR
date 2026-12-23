@@ -24,6 +24,7 @@ vi.mock("@/components/SidebarRemoteProjects", async (importOriginal) => ({
   RemoteProjectRows: () => null,
 }));
 
+vi.mock("@/hooks/useFeatureRowSummary", () => ({ useFeatureRowSummary: () => undefined }));
 vi.mock("@/hooks/useFeaturePrefetch", () => ({ useFeaturePrefetch: () => vi.fn() }));
 
 const mockMoveConversation = vi.hoisted(() => vi.fn(() => Promise.resolve()));

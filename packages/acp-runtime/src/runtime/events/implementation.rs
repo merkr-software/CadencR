@@ -71,7 +71,7 @@ pub fn session_update_to_events(
             prepend_streaming_stops(indexer, &metadata, mapped)
         }
         "plan" => {
-            let mapped = map_plan(body, indexer, active_model, metadata.clone());
+            let mapped = map_plan(body, indexer, &metadata);
             prepend_streaming_stops(indexer, &metadata, mapped)
         }
         "current_mode_update" => MappedUpdate {

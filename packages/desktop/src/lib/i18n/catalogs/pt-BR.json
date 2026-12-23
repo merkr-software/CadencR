@@ -7574,7 +7574,7 @@
       },
       "preset": {
         "classic": {
-          "description": "Marcadores de status, tempos relativos e diff, pull request e portas de cada worktree na própria linha.",
+          "description": "Marcadores de status, tempos relativos, progresso das tarefas e diff, pull request e portas de cada worktree na própria linha.",
           "label": "Clássico",
           "tagline": "Opções padrão equilibradas"
         },

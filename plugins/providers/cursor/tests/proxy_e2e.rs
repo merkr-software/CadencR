@@ -830,9 +830,12 @@ async fn auto_review_and_tool_normalization(host: &mut Host, log: &Path, session
     );
     background_subagent_reaches_the_parent_session(&seen, session_id);
     let plans = updates_of(&seen, "plan");
-    assert_eq!(plans.len(), 1, "the child's plan stays out of the parent's");
-    assert_eq!(plans[0]["entries"][0]["status"], "in_progress");
-    assert_eq!(plans[0]["entries"][1]["status"], "pending");
+    assert_eq!(plans.len(), 2, "the child's plan stays out of the parent's");
+    assert_eq!(plans[0]["entries"][0]["content"], "Old");
+    let replaced = plans[1]["entries"].as_array().unwrap();
+    assert_eq!(replaced.len(), 2, "a new list replaces the previous one");
+    assert_eq!(replaced[0]["status"], "in_progress");
+    assert_eq!(replaced[1]["status"], "pending");
 }
 
 /// Cursor's sub-agent session: its tool call nests under the launching call on

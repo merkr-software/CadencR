@@ -18,6 +18,7 @@ const renderWithProviders = renderWithQueries(
 );
 beforeEach(rejectApiRequests);
 
+vi.mock("@/hooks/useFeatureRowSummary", () => ({ useFeatureRowSummary: () => undefined }));
 vi.mock("@/hooks/usePersistedIdSet", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   ...(await import("@/test/persisted-id-set-mock")),

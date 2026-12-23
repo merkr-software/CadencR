@@ -94,7 +94,6 @@ pub(super) fn sidebar_display_spec(key: &str) -> Option<SettingSpec> {
         | "sidebar_block_working"
         | "sidebar_block_recent"
         | "sidebar_auto_collapse"
-        | "sidebar_row_todos"
         | "sidebar_compact_rows"
         | "sidebar_type_to_filter" => SettingSpec::new(BOOL, Some("false")),
         "sidebar_row_worktree_icon"
@@ -102,6 +101,7 @@ pub(super) fn sidebar_display_spec(key: &str) -> Option<SettingSpec> {
         | "sidebar_row_pr"
         | "sidebar_row_ports"
         | "sidebar_row_activity"
+        | "sidebar_row_todos"
         | "sidebar_row_pending_request"
         | "sidebar_block_for_me"
         | "sidebar_hide_empty_blocks"
