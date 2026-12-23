@@ -1,6 +1,7 @@
 use serde_json::{json, Map, Value};
 
 use super::mcp;
+use super::steps;
 
 pub(super) fn normalize_update(update: &mut Value, servers: &[String]) {
     if !matches!(
@@ -47,6 +48,7 @@ fn normalize_call(call: &mut Map<String, Value>, servers: &[String]) {
         "find_file" | "find_by_name" => "Glob",
         "search_web" => "WebSearch",
         "read_url_content" => "WebFetch",
+        steps::TOOL_NAME => "TodoWrite",
         name if is_subagent_launch(name) => "Agent",
         mcp::LAZY_MCP_TOOL_NAME => {
             mcp::normalize_lazy_call(call);
@@ -117,6 +119,7 @@ fn normalize_input(call: &mut Map<String, Value>, name: &str) {
             copy_text(&mut input, "pattern", &["Pattern", "Query"]);
         }
         "WebFetch" => copy_text(&mut input, "url", &["Url"]),
+        "TodoWrite" => steps::fill_todos(&mut input),
         "Agent" => {
             copy_text(&mut input, "prompt", &["Prompt"]);
             copy_text(&mut input, "name", &["Role"]);
