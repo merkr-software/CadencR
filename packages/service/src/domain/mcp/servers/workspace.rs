@@ -16,6 +16,7 @@ use crate::domain::mcp::settings_tool::SettingsTool;
 use crate::domain::mcp::tools::workspace::run_workspace_tool;
 
 use super::server_info;
+use super::tool_annotations::annotated_tool;
 
 pub struct WorkspaceServer {
     ctx: Arc<McpContext>,
@@ -38,16 +39,10 @@ pub(super) const WORKSPACE_TOOL_NAMES: [&str; 8] = [
     "workspace_update_settings",
 ];
 
-fn make_tool(name: &'static str, description: &'static str, schema: serde_json::Value) -> Tool {
-    let obj: serde_json::Map<String, serde_json::Value> =
-        serde_json::from_value(schema).expect("schema must be an object");
-    Tool::new(name, description, obj)
-}
-
-fn tools() -> Vec<Tool> {
+pub(super) fn tools() -> Vec<Tool> {
     WORKSPACE_TOOL_NAMES
         .into_iter()
-        .map(|name| make_tool(name, tool_description(name), tool_schema(name)))
+        .map(|name| annotated_tool(name, tool_description(name), tool_schema(name)))
         .collect()
 }
 

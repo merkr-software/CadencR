@@ -5,6 +5,7 @@ use crate::domain::agents::providers::{provider_alias_metadata, valid_provider_i
 use crate::domain::mcp::settings_tool::SettingsTool;
 
 use super::project_node_schema::on_any_machine;
+use super::tool_annotations::annotated_tool;
 
 pub(super) const PROJECT_TOOL_NAMES: [&str; 26] = [
     "project_list_sessions",
@@ -42,9 +43,7 @@ pub(super) fn tools() -> Vec<Tool> {
 fn project_tool(name: &'static str) -> Tool {
     let (description, schema) =
         delegated_project_tool(name).unwrap_or_else(|| core_project_tool(name));
-    let obj: serde_json::Map<String, Value> =
-        serde_json::from_value(schema).expect("schema must be an object");
-    Tool::new(name, description, obj)
+    annotated_tool(name, description, schema)
 }
 
 fn core_project_tool(name: &'static str) -> (&'static str, Value) {
@@ -508,12 +507,16 @@ mod tests {
     }
     /// Clients such as OpenCode send the whole catalog with every model
     /// request: a new tool or a longer text must fit this budget. It holds
-    /// 26 tools, the visual and cross-machine ones included.
+    /// 26 tools, the visual and cross-machine ones included. The annotations
+    /// are left out: they are for the client, which does not send them on.
     #[test]
     fn project_catalog_stays_compact() {
         let size: usize = tools()
-            .iter()
-            .map(|tool| serde_json::to_string(tool).unwrap().len())
+            .into_iter()
+            .map(|mut tool| {
+                tool.annotations = None;
+                serde_json::to_string(&tool).unwrap().len()
+            })
             .sum();
         assert!(size < 27_000, "project catalog grew to {size} bytes");
     }

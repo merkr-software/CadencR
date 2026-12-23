@@ -9,6 +9,7 @@ mod project_ui_schema;
 mod project_visual_schema;
 mod send_message_schema;
 mod settings_schema;
+mod tool_annotations;
 pub mod workspace;
 
 use std::borrow::Cow;
