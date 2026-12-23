@@ -1,4 +1,4 @@
-//! The service composition root for MCP, session sockets, turns and providers.
+//! The service composition root for MCP, mesh delivery, session sockets, turns and providers.
 //! Library consumers use the same injected factories.
 
 use cadencr_session_transport_api::SessionTransport;
@@ -9,6 +9,7 @@ use crate::domain::agents::providers::{
     ProviderAdapterHandle, ProviderRegistrationMetadata, BUILTIN_TABLES,
 };
 use crate::domain::mcp::servers::{ProjectCommands, PROJECT_COMMANDS};
+use crate::domain::mesh::launch_queue::deliver::{DeliveryEngine, DELIVERY_ENGINES};
 use crate::domain::ws_session::handler::{SessionSocket, TRANSPORTS};
 
 #[linkme::distributed_slice(PROJECT_COMMANDS)]
@@ -28,6 +29,13 @@ fn project_providers() -> Vec<cadencr_project_mcp::Provider> {
         })
         .collect()
 }
+
+#[linkme::distributed_slice(DELIVERY_ENGINES)]
+static MESH_DELIVERY: DeliveryEngine = DeliveryEngine {
+    deliver_claimed: |claim| Box::pin(cadencr_mesh_delivery::deliver_claimed(claim)),
+    is_transient: cadencr_mesh_delivery::is_transient,
+    retry_at: cadencr_mesh_delivery::retry_at,
+};
 
 #[linkme::distributed_slice(TRANSPORTS)]
 static SESSION_TRANSPORT: &'static dyn SessionTransport<SessionSocket> =

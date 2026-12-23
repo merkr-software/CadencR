@@ -12,6 +12,7 @@ cadencr-acp-runtime = { path = "../acp-runtime" }
 cadencr-claude-code = { path = "../claude-code" }
 cadencr-codex = { path = "../codex" }
 cadencr-host = { path = "../host" }
+cadencr-mesh-delivery = { path = "../mesh-delivery" }
 cadencr-opencode = { path = "../opencode" }
 cadencr-project-mcp = { path = "../project-mcp" }
 cadencr-session-transport = { path = "../session-transport" }

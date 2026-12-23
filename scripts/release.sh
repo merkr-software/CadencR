@@ -43,6 +43,8 @@ packages/codex/Cargo.toml
 packages/opencode/Cargo.toml
 packages/host/Cargo.toml
 packages/project-mcp/Cargo.toml
+packages/mesh-delivery-api/Cargo.toml
+packages/mesh-delivery/Cargo.toml
 packages/session-transport-api/Cargo.toml
 packages/session-transport/Cargo.toml
 packages/turn-api/Cargo.toml

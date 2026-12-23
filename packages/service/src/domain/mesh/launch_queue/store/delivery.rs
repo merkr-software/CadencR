@@ -97,15 +97,7 @@ pub async fn delivered(
     Ok(rows == 1)
 }
 
-/// When a launch whose attempt failed is tried again.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Retry {
-    /// RFC 3339.
-    pub at: String,
-    /// The attempt counts in `attempts` (and the backoff after it). A
-    /// machine still syncing after its restart never took the launch up.
-    pub counted: bool,
-}
+pub use cadencr_mesh_delivery_api::Retry;
 
 /// The attempt failed: `Some(retry)` puts it back to waiting until then,
 /// `None` fails it for good. A final failure is the machine's own answer
