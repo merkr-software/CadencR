@@ -40,7 +40,9 @@ vi.mock("@tanstack/react-router", () => ({
 }));
 
 // Plan limits have their own suite.
-vi.mock("@/components/quota/SidebarQuotas", () => ({ SidebarQuotas: () => null }));
+vi.mock("@/components/quota/SidebarQuotas", () => ({
+  SidebarQuotas: () => <div data-testid="sidebar-quotas" />,
+}));
 
 vi.mock("@tanstack/react-hotkeys", () => ({
   useHotkeys: vi.fn(),
@@ -241,6 +243,14 @@ describe("Sidebar", () => {
     const links = screen.getAllByRole("link");
     expect(links.length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText("Settings")).toBeInTheDocument();
+  });
+
+  // Toasts stack above the footer: inside it, they can't cover the plan limits.
+  it("shows the plan limits in the footer, right above the settings row", () => {
+    render(<Sidebar onSearch={() => {}} />);
+    const quotas = screen.getByTestId("sidebar-quotas");
+    expect(quotas.parentElement).toHaveAttribute("data-sidebar-footer");
+    expect(quotas.nextElementSibling).toHaveAttribute("data-sidebar-settings-row");
   });
 
   it("calls setCollapsed when collapse button is clicked", async () => {

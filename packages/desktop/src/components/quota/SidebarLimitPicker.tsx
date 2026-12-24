@@ -1,4 +1,4 @@
-import { useId, type ReactElement } from "react";
+import { useId, useState, type ReactElement } from "react";
 import { LoaderCircle } from "lucide-react";
 import type { QuotaWindow } from "@/api/generated";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
@@ -23,6 +23,8 @@ export function SidebarLimitPicker({
 }): ReactElement | null {
   const { t, i18n } = useUiTranslation();
   const labelId = useId();
+  // Told here too: the panel covers most of the toast that reports a failed write.
+  const [failed, setFailed] = useState(false);
   if (windows.length < 2) return null;
   // A limit the account no longer has leaves the sidebar on the lowest one.
   const shown = windows.find(({ id }) => id === choice.chosen)?.id ?? LOWEST;
@@ -33,6 +35,12 @@ export function SidebarLimitPicker({
       label: quotaWindowLabel(t, window, i18n.language),
     })),
   ];
+  const choose = async (value: string): Promise<void> => {
+    setFailed(false);
+    // Pressing the selected one answers an empty value. It still counts: it
+    // takes back a change being saved, or a limit the account no longer has.
+    setFailed(!(await choice.choose((value ? fromValue(value) : shown) || null)));
+  };
   return (
     <div className="mt-2 border-t border-border/70 pt-2">
       <div className="mb-1.5 flex items-center gap-1.5 text-[11px] text-muted-foreground">
@@ -48,9 +56,7 @@ export function SidebarLimitPicker({
       <ToggleGroup
         type="single"
         value={choice.isLoading ? "" : toValue(shown)}
-        // Pressing the selected one answers an empty value. It still counts: it
-        // takes back a change being saved, or a limit the account no longer has.
-        onValueChange={(value) => void choice.choose((value ? fromValue(value) : shown) || null)}
+        onValueChange={(value) => void choose(value)}
         disabled={choice.isLoading || choice.error != null}
         aria-labelledby={labelId}
         aria-busy={choice.isSaving}
@@ -71,6 +77,11 @@ export function SidebarLimitPicker({
         <p role="alert" className="mt-1.5 text-[11px] leading-4 text-muted-foreground">
           {t("quota.sidebar.readFailed", "Couldn't read which limit you chose.")}{" "}
           {apiErrorMessage(choice.error, "")}
+        </p>
+      )}
+      {failed && choice.error == null && (
+        <p role="alert" className="mt-1.5 text-[11px] leading-4 text-muted-foreground">
+          {t("quota.pause.failed", "Couldn't save your choice. Try again.")}
         </p>
       )}
     </div>

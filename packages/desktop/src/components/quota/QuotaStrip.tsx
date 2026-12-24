@@ -21,7 +21,7 @@ export function QuotaStrip({
   const step = (direction: 1 | -1) =>
     element?.scrollBy({ left: direction * element.clientWidth * STEP });
   return (
-    <div data-sidebar-quotas className="relative mx-1 mb-2 shrink-0 has-[ul:empty]:hidden">
+    <div data-sidebar-quotas className="relative w-[90%] shrink-0 has-[ul:empty]:hidden">
       <div
         ref={ref}
         // The scroll padding keeps a mark focused with Tab clear of the arrows.
