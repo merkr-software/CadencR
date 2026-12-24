@@ -242,6 +242,12 @@ mod tests {
 
     #[test]
     fn a_reset_forgets_the_whole_dir_and_announces_every_settings_file() {
+        if cache::passed_in_child(concat!(
+            module_path!(),
+            "::a_reset_forgets_the_whole_dir_and_announces_every_settings_file"
+        )) {
+            return;
+        }
         let dir = tempfile::tempdir().unwrap();
         let global = dir.path().join("settings.json");
         let project = dir.path().join("demo.settings.json");
