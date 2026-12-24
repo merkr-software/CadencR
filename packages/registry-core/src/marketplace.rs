@@ -13,11 +13,32 @@ pub fn validate_marketplace_package(value: &Value) -> Result<(), RegistryError> 
     }
 }
 
+/// A custom page: a tab package whose `tab.json` contributes `page`, listed
+/// under a kind of its own so an app that predates pages skips the entry
+/// instead of installing a tab it could never show.
+pub const PAGE_KIND: &str = "page";
+
+/// The `package` key holding a kind's descriptor. A page ships the tab
+/// package format unchanged, so its descriptor stays under `tab`.
+pub fn descriptor_key(kind: &str) -> &str {
+    match kind {
+        "provider" => "agent",
+        PAGE_KIND => "tab",
+        kind => kind,
+    }
+}
+
+/// Whether `kind` is distributed as a tab package: a tab or a page.
+pub fn is_tab_package_kind(kind: &str) -> bool {
+    descriptor_key(kind) == "tab"
+}
+
 pub fn marketplace_package_kind(value: &Value) -> Option<&str> {
     match value.get("kind").and_then(Value::as_str) {
         Some("provider") => Some("provider"),
         Some("theme") => Some("theme"),
         Some("tab") => Some("tab"),
+        Some(PAGE_KIND) => Some(PAGE_KIND),
         Some("lsp") => Some("lsp"),
         Some("plugin") => Some("plugin"),
         _ => None,
@@ -25,9 +46,7 @@ pub fn marketplace_package_kind(value: &Value) -> Option<&str> {
 }
 pub fn marketplace_package_identity(value: &Value) -> Option<(&str, &str)> {
     let kind = marketplace_package_kind(value)?;
-    let descriptor = value
-        .get("package")?
-        .get(if kind == "provider" { "agent" } else { kind })?;
+    let descriptor = value.get("package")?.get(descriptor_key(kind))?;
     Some((
         descriptor.get("id")?.as_str()?,
         descriptor.get("version")?.as_str()?,
@@ -84,7 +103,7 @@ pub(crate) fn validate_with(value: &Value, label: &str, rules: Rules, errors: &m
         let declared = value.get("kind").and_then(Value::as_str);
         if rules == Rules::Publish || declared.is_none_or(str::is_empty) || !content.is_object() {
             errors.push(format!(
-                "{label}.kind must equal provider, theme, tab, lsp or plugin"
+                "{label}.kind must equal provider, theme, tab, page, lsp or plugin"
             ));
         }
         return;
@@ -159,6 +178,7 @@ fn validate_content(
         errors.push(format!("{label}.package must be an object"));
         return;
     };
+    let kind = descriptor_key(kind);
     package::reject_unknown(object, &[kind, "host"], label, errors);
     let Some(theme) = content.get(kind).and_then(Value::as_object) else {
         errors.push(format!("{label}.{kind} must be an object"));

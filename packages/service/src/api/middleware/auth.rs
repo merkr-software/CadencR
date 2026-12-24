@@ -558,8 +558,9 @@ mod tests {
         let minted = state.plugin_tab_grants.mint(
             GrantRequest::builder()
                 .plugin_id("test-tab".to_string())
-                .project_id(1)
-                .feature_id(2)
+                .place(crate::domain::plugin_tabs::grants::Place::conversation(
+                    1, 2,
+                ))
                 .scopes(vec![Scope::FilesRead])
                 .permissions_hash("hash".to_string())
                 .build(),

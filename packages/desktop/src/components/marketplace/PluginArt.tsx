@@ -1,9 +1,11 @@
 import { useUiTranslation } from "@/lib/i18n/ui";
-import { Code2, Loader2, PanelTop, RotateCw } from "lucide-react";
+import { Code2, Loader2, PanelsTopLeft, PanelTop, RotateCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useThemeArt } from "@/hooks/useThemePreview";
 import { marketplaceError } from "@/lib/marketplace";
+import { isTabKind } from "@/lib/marketplace-listing-base";
 import { displayVersion, type MarketplaceListing } from "@/lib/marketplace-listings";
+import { cn } from "@/lib/utils";
 import { versionMedia } from "@/lib/marketplace-media";
 import { pluginMembers } from "@/lib/marketplace-plugin-listings";
 import { useMarketplaceState } from "./MarketplaceContext";
@@ -28,7 +30,7 @@ export function PluginArt({
 }): React.JSX.Element {
   if (listing.kind === "plugin")
     return <PluginPackageArt listing={listing} variant={variant} version={version} />;
-  if (listing.kind === "lsp" || listing.kind === "tab") {
+  if (listing.kind === "lsp" || isTabKind(listing.kind)) {
     const media = versionMedia(listing.versions, version);
     return (
       <>
@@ -43,7 +45,7 @@ export function PluginArt({
 }
 
 /** What a plugin looks like: its most visible member (a theme, else a provider, else a tab). */
-const FACE_ORDER = ["theme", "provider", "tab", "lsp"] as const;
+const FACE_ORDER = ["theme", "provider", "page", "tab", "lsp"] as const;
 
 function PluginPackageArt({
   listing,
@@ -144,20 +146,26 @@ function ThemeArt({
 
 function TabArt({ listing }: { listing: MarketplaceListing }): React.JSX.Element {
   const { t } = useUiTranslation();
+  const page = listing.kind === "page";
+  const Icon = page ? PanelsTopLeft : PanelTop;
+  const label = page
+    ? t("marketplace.pluginArt.sidebarPage", "Page in the sidebar")
+    : t("marketplace.pluginArt.customWorkspaceTab", "Custom workspace tab");
   return (
     <div
-      className="mp-kind-tab flex h-full w-full flex-col bg-card p-4"
-      aria-label={t("marketplace.pluginArt.customWorkspaceTab", "Custom workspace tab")}
+      className={cn(
+        "flex h-full w-full flex-col bg-card p-4",
+        page ? "mp-kind-page" : "mp-kind-tab",
+      )}
+      aria-label={label}
     >
       <div className="flex items-center gap-2 border-b border-border pb-2 text-xs font-medium text-[var(--mp-kind)]">
-        <PanelTop className="size-3.5" aria-hidden />
+        <Icon className="size-3.5" aria-hidden />
         {listing.name}
       </div>
       <div className="flex flex-1 flex-col items-center justify-center gap-2 text-muted-foreground">
-        <PanelTop className="size-8" aria-hidden />
-        <span className="text-xs">
-          {t("marketplace.pluginArt.customWorkspaceTab", "Custom workspace tab")}
-        </span>
+        <Icon className="size-8" aria-hidden />
+        <span className="text-xs">{label}</span>
       </div>
     </div>
   );

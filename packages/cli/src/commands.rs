@@ -2,7 +2,8 @@ use std::path::Path;
 
 use serde_json::json;
 
-use crate::args::{Cli, Command, PluginArgs, PluginCommand, PluginKind, RegistryCommand};
+use crate::args::{Cli, Command, PluginArgs, PluginCommand, RegistryCommand};
+use crate::plugin::PluginKind;
 use crate::{operation_error, output, signing, Diagnostic};
 
 pub(crate) fn run(cli: &Cli) -> Result<Option<String>, Diagnostic> {
@@ -48,7 +49,17 @@ pub(crate) fn run(cli: &Cli) -> Result<Option<String>, Diagnostic> {
                     .maybe_archive(archive.as_deref())
                     .call(),
                 PluginKind::Theme => crate::theme::validate(folder, descriptor.as_deref()),
-                PluginKind::Tab => crate::tab::validate(folder, descriptor.as_deref(), !no_run),
+                PluginKind::Tab => crate::tab::validate()
+                    .folder(folder)
+                    .maybe_descriptor(descriptor.as_deref())
+                    .run_backend(!no_run)
+                    .call(),
+                PluginKind::Page => crate::tab::validate()
+                    .folder(folder)
+                    .maybe_descriptor(descriptor.as_deref())
+                    .run_backend(!no_run)
+                    .page(true)
+                    .call(),
                 PluginKind::Plugin => {
                     crate::plugin::validate(folder, descriptor.as_deref(), !no_run)
                 }

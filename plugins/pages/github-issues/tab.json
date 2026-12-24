@@ -1,0 +1,21 @@
+{
+  "schema_version": 2,
+  "kind": "tab",
+  "id": "github-issues",
+  "name": "GitHub Issues",
+  "version": "0.1.0",
+  "description": "Reads the GitHub issues of your projects and starts conversations about them.",
+  "icon": "icon.svg",
+  "api_version": 1,
+  "entry": "dist/index.html",
+  "contributes": {
+    "page": {
+      "label": "GitHub Issues"
+    }
+  },
+  "permissions": [
+    "projects:read",
+    "conversations:prepare",
+    "issues:read"
+  ]
+}

@@ -17,7 +17,7 @@ mod first_start;
 mod handshake;
 mod history;
 mod launch;
-mod lines;
+pub(super) mod lines;
 pub mod models;
 mod process;
 mod protocol;
@@ -418,6 +418,8 @@ mod tests {
     use super::*;
     use crate::domain::plugin_tabs::native_tab_backend;
     use crate::domain::plugin_tabs::test_support::error_code;
+    #[cfg(unix)]
+    use crate::domain::plugin_tabs::test_support::is_alive;
 
     fn request(method: &str, params: Value, timeout_ms: Option<u64>) -> PluginBackendRequest {
         PluginBackendRequest {
@@ -449,22 +451,6 @@ mod tests {
         let cleanup = crate::shared::test_processes::KillOnDrop::default()
             .group_of_pid_in(dir.join("child.pid"));
         (root, dir, cleanup)
-    }
-
-    /// Whether `pid` still runs. A zombie does not: a killed child whose
-    /// parent died too waits for init to reap it, and `kill -0` still
-    /// finds it meanwhile.
-    #[cfg(unix)]
-    fn is_alive(pid: &str) -> bool {
-        std::process::Command::new("ps")
-            .args(["-o", "stat=", "-p", pid])
-            .output()
-            .is_ok_and(|output| {
-                let state = String::from_utf8_lossy(&output.stdout);
-                output.status.success()
-                    && !state.trim().is_empty()
-                    && !state.trim().starts_with('Z')
-            })
     }
 
     #[cfg(unix)]

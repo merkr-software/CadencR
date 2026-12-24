@@ -13,6 +13,16 @@
 //! An editor contribution adds `"editor":{"label":...,"open_method":...}`
 //! after the backend. This binds the editor the user selected; omitted when
 //! absent so every pre-editor consent hash remains unchanged.
+//! A page adds `"page":{"label":...}` after the editor, and `origin` settings
+//! add `"user_origins":[sorted keys]`, both omitted when absent: a plugin that
+//! becomes a page, or starts asking for an address to contact, asks again.
+//! Secrets bound to an origin add
+//! `"secret_origins":{<secret key>:<origin or field key>, sorted by key}`,
+//! omitted when none is: sending a secret elsewhere, or anywhere, asks again.
+//!
+//! A command that narrows its arguments or may keep running adds
+//! `"command_access":{<program>:{"allowed_args":[sorted],"long_running":true}}`,
+//! each key omitted when absent: changing either asks again.
 //!
 //! `"trust":1` marks consent to commands given with the explicit "I trust this
 //! code" acknowledgment (a listed program runs with arguments the tab picks).
@@ -32,7 +42,9 @@ use std::collections::BTreeMap;
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 
-use super::{manifest::TabManifest, TabEditorContribution};
+use super::command_access::CanonicalCommandAccess;
+use super::manifest::{TabConfigFieldType, TabManifest};
+use super::{TabEditorContribution, TabPageContribution};
 
 #[derive(Serialize)]
 struct Canonical<'a> {
@@ -46,6 +58,16 @@ struct Canonical<'a> {
     backend: Option<CanonicalBackend<'a>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     editor: Option<&'a TabEditorContribution>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    page: Option<&'a TabPageContribution>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    user_origins: Vec<&'a str>,
+    /// Sorted by secret key (a `BTreeMap` serializes in key order).
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    secret_origins: BTreeMap<&'a str, &'a str>,
+    /// Sorted by program.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    command_access: BTreeMap<&'a str, CanonicalCommandAccess<'a>>,
 }
 
 /// The version of the code-trust acknowledgment consent to commands carries.
@@ -62,13 +84,16 @@ pub(crate) struct CanonicalBackend<'a> {
     pub digests: Option<BTreeMap<&'a str, &'a str>>,
 }
 
-/// What widens a tab beyond its page: the commands it may run and the
-/// backend it launches.
+/// What widens a tab beyond its scopes and declared origins.
 #[derive(Default)]
 pub(crate) struct Execution<'a> {
     pub commands: Vec<&'a str>,
     pub backend: Option<CanonicalBackend<'a>>,
     pub editor: Option<&'a TabEditorContribution>,
+    pub page: Option<&'a TabPageContribution>,
+    pub user_origins: Vec<&'a str>,
+    pub secret_origins: BTreeMap<&'a str, &'a str>,
+    pub command_access: BTreeMap<&'a str, CanonicalCommandAccess<'a>>,
 }
 
 pub(crate) fn permissions_hash(
@@ -82,6 +107,8 @@ pub(crate) fn permissions_hash(
     permissions.sort_unstable();
     allowed_origins.sort_unstable();
     commands.sort_unstable();
+    let mut user_origins = execution.user_origins;
+    user_origins.sort_unstable();
     let trust = (!commands.is_empty()).then_some(COMMANDS_TRUST_VERSION);
     let canonical = serde_json::to_vec(&Canonical {
         permissions,
@@ -90,6 +117,10 @@ pub(crate) fn permissions_hash(
         trust,
         backend: execution.backend,
         editor: execution.editor,
+        page: execution.page,
+        user_origins,
+        secret_origins: execution.secret_origins,
+        command_access: execution.command_access,
     })
     .expect("a struct of string lists always serializes");
     Sha256::digest(&canonical)
@@ -118,10 +149,26 @@ impl TabManifest {
                 .contributes
                 .as_ref()
                 .and_then(|contributes| contributes.editor.as_ref()),
+            page: self.page(),
+            user_origins: self
+                .origin_fields()
+                .map(|field| field.key.as_str())
+                .collect(),
+            secret_origins: self
+                .configuration
+                .iter()
+                .filter(|field| field.field_type == TabConfigFieldType::Secret)
+                .filter_map(|field| Some((field.key.as_str(), field.origin.as_deref()?)))
+                .collect(),
             commands: self
                 .commands
                 .iter()
                 .map(|command| command.program.as_str())
+                .collect(),
+            command_access: self
+                .commands
+                .iter()
+                .filter_map(|command| Some((command.program.as_str(), command.canonical_access()?)))
                 .collect(),
             backend: self.backend.as_ref().map(|backend| CanonicalBackend {
                 protocol: backend.protocol,
@@ -172,6 +219,38 @@ mod tests {
             editor("Editor", "editor.open"),
             editor("Other editor", "editor.open")
         );
+    }
+
+    #[test]
+    fn a_secrets_origin_is_part_of_the_consent() {
+        let make = |secret: serde_json::Value| {
+            crate::tab::test_support::manifest(serde_json::json!({
+                "permissions": [],
+                "network": {"allowed_origins": ["https://a.example", "https://b.example"],
+                            "reasoning": "r"},
+                "configuration": [secret]
+            }))
+            .permissions_hash()
+        };
+        let field = |origin: serde_json::Value| serde_json::json!({"key": "token", "type": "secret", "label": "T", "scope": "global", "origin": origin});
+        let sha256 = |canonical: &str| -> String {
+            Sha256::digest(canonical.as_bytes())
+                .iter()
+                .map(|byte| format!("{byte:02x}"))
+                .collect()
+        };
+        let origins =
+            r#"{"permissions":[],"allowed_origins":["https://a.example","https://b.example"]"#;
+        let unbound = make(field(serde_json::Value::Null));
+        assert_eq!(unbound, sha256(&format!("{origins}}}")), "as before");
+        let bound = make(field("https://a.example".into()));
+        assert_eq!(
+            bound,
+            sha256(&format!(
+                r#"{origins},"secret_origins":{{"token":"https://a.example"}}}}"#
+            ))
+        );
+        assert_ne!(bound, make(field("https://b.example".into())));
     }
 
     #[test]
@@ -241,8 +320,7 @@ mod tests {
         assert_eq!(plain, expected, "tabs without commands keep their hash");
         let git = || Execution {
             commands: vec!["jq", "git"],
-            backend: None,
-            editor: None,
+            ..Default::default()
         };
         let with_commands = permissions_hash(&strings(&["a"]), &[], git());
         assert_ne!(plain, with_commands);
@@ -261,8 +339,7 @@ mod tests {
                 &[],
                 Execution {
                     commands: vec!["git", "jq"],
-                    backend: None,
-                    editor: None
+                    ..Default::default()
                 }
             )
         );
@@ -279,7 +356,7 @@ mod tests {
             Execution {
                 commands: vec!["git", "jq"],
                 backend: backend(1, &[("linux-x86_64", "bin/l"), ("darwin-aarch64", "bin/m")]),
-                editor: None,
+                ..Default::default()
             },
         );
         assert_ne!(with_commands, with_backend);
@@ -290,7 +367,7 @@ mod tests {
                 Execution {
                     commands: vec!["git", "jq"],
                     backend: backend(protocol, binary),
-                    editor: None,
+                    ..Default::default()
                 },
             )
         };

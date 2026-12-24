@@ -84,7 +84,7 @@ async fn prewarm(
         .map_err(|error| error.to_string())?;
     let markers = worktree::provisional_markers_dir()?;
     let admitted = || app_state.session_runtimes.accepting_prompts();
-    let Some(mut claim) = slot::claim(db_session_id, feature_id, admitted) else {
+    let Some(mut claim) = claim_existing(pool, db_session_id, feature_id, admitted).await? else {
         return Ok(());
     };
     // From here on the slot owns, and removes, what is made.
@@ -111,6 +111,26 @@ async fn prewarm(
     };
     claim.start(adapter, options, readiness);
     Ok(())
+}
+
+/// Claim the slot for a conversation that still exists. One deleted before the
+/// claim was looked for in the slot too early ([`slot::release_feature`]), so
+/// it is looked up again once claimed: from there a deletion finds the claim.
+async fn claim_existing(
+    pool: &sqlx::SqlitePool,
+    db_session_id: i64,
+    feature_id: i64,
+    admitted: impl FnOnce() -> bool,
+) -> Result<Option<slot::Claim>, String> {
+    let Some(claim) = slot::claim(db_session_id, feature_id, admitted) else {
+        return Ok(None);
+    };
+    let exists = eligibility::exists(pool, feature_id).await;
+    if exists == Ok(true) {
+        return Ok(Some(claim));
+    }
+    claim.abandon();
+    exists.map(|_| None)
 }
 
 /// Move a runtime's spawn settings into its new worktree, the warm runtime's
@@ -162,6 +182,12 @@ pub(in crate::domain::ws_session) fn give_back_worktree(made: ProvisionalWorktre
 /// Close `db_session_id`'s warm runtime: its first prompt spawns its own.
 pub(in crate::domain::ws_session) fn release_prewarmed(db_session_id: i64) {
     slot::release(db_session_id);
+}
+
+/// A conversation was deleted: its warm runtime is closed and the worktree made
+/// ahead for its first prompt removed, without waiting for either to expire.
+pub(crate) fn release_deleted_feature(feature_id: i64) {
+    slot::release_feature(feature_id);
 }
 
 /// The service is starting: only conversations created from now on qualify,
@@ -292,6 +318,36 @@ mod tests {
         AgentRuntimeSession, RuntimeError, RuntimeMessageRx, RuntimePermissionMode,
         RuntimeSpawnConfig, RuntimeToolBarrier,
     };
+
+    /// Cancelled right after it was made: the deletion went by before the slot
+    /// was claimed, so nothing else would release it.
+    #[tokio::test]
+    async fn a_conversation_deleted_before_the_claim_is_not_prewarmed() {
+        let _turn = slot::TEST_TURN.lock().await;
+        let pool = crate::shared::test_db::migrated_pool().await;
+        sqlx::raw_sql(
+            "INSERT INTO projects (id, name, path) VALUES (1, 'P', '/tmp/p'); \
+             INSERT INTO features (id, project_id, title) VALUES (910021, 1, 'F')",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+        let claim = super::claim_existing(&pool, 900_021, 910_021, || true)
+            .await
+            .unwrap();
+        claim.expect("it exists").abandon();
+
+        sqlx::query("DELETE FROM features WHERE id = 910021")
+            .execute(&pool)
+            .await
+            .unwrap();
+        super::release_deleted_feature(910_021);
+        let claim = super::claim_existing(&pool, 900_021, 910_021, || true)
+            .await
+            .unwrap();
+        assert!(claim.is_none());
+        assert!(!slot::holds(900_021), "the slot is free for the next one");
+    }
 
     /// A prewarmed runtime that died before the prompt: it holds its tools
     /// but refuses any input.

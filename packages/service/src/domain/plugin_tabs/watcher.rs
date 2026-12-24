@@ -23,10 +23,30 @@ use crate::shared::file_watch::watch_dir_coalesced;
 /// Collapses a build's burst of writes into one event per batch.
 const DEBOUNCE: Duration = Duration::from_millis(250);
 
-/// Tab `plugin_id` changed on disk: its manifest, icon or build output.
+/// Tab `plugin_id` changed: its manifest, icon or build output on disk, its
+/// switches, or (`configuration`) only the settings the user saved for it.
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct PluginTabChangedEvent {
     pub plugin_id: String,
+    /// Nothing to reload: an open page reads its settings again.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub configuration: bool,
+}
+
+impl PluginTabChangedEvent {
+    pub fn plugin(plugin_id: impl Into<String>) -> Self {
+        Self {
+            plugin_id: plugin_id.into(),
+            configuration: false,
+        }
+    }
+
+    pub fn configuration(plugin_id: impl Into<String>) -> Self {
+        Self {
+            plugin_id: plugin_id.into(),
+            configuration: true,
+        }
+    }
 }
 
 /// Start watching `dir` (created first: `notify` cannot watch a missing path,
@@ -44,7 +64,7 @@ pub fn start(dir: &Path, tx: broadcast::Sender<PluginTabChangedEvent>) {
     watch_dir_coalesced(dir, RecursiveMode::Recursive, DEBOUNCE, tx, move |path| {
         let plugin_id =
             changed_plugin_id(&roots, path).or_else(|| moved_plugin_id(&roots, &folders, path))?;
-        Some(PluginTabChangedEvent { plugin_id })
+        Some(PluginTabChangedEvent::plugin(plugin_id))
     });
 }
 

@@ -9,9 +9,8 @@ use axum::http::StatusCode;
 use axum::Json;
 use sqlx::SqlitePool;
 
-use super::deletion::forget_deleted_feature;
+use super::deletion::{forget_unused_feature, in_use, remove_unused, Removed};
 use super::models::{CreateFeatureResponse, Feature, SuccessResponse};
-use super::repository::{delete_feature_rows, has_messages};
 use super::service::{self, insert_feature_with_worktree, NewFeature};
 use crate::app_state::AppState;
 use crate::error::AppError;
@@ -151,12 +150,13 @@ pub async fn discard_unused(pool: &SqlitePool, key: &str) -> Result<Discarded, A
     let Some((id, _)) = feature_of(&mut tx, key).await? else {
         return Ok(Discarded::Unknown);
     };
-    if has_messages(&mut tx, id).await? {
-        return Ok(Discarded::InUse);
-    }
-    delete_feature_rows(&mut tx, id).await?;
-    tx.commit().await?;
-    Ok(Discarded::Deleted(id))
+    Ok(match remove_unused(&mut tx, id).await? {
+        Removed::InUse => Discarded::InUse,
+        Removed::Deleted => {
+            tx.commit().await?;
+            Discarded::Deleted(id)
+        }
+    })
 }
 
 /// Cancel a launch: delete the conversation its key made, unless a prompt was
@@ -178,23 +178,9 @@ pub async fn discard_unused_launch_handler(
     let id = match discard_unused(&state.write_pool, &key).await? {
         Discarded::Deleted(id) => id,
         Discarded::Unknown => return Err(unknown_key()),
-        Discarded::InUse => {
-            return Err(AppError::coded(
-                StatusCode::CONFLICT,
-                "FEATURE_LAUNCH_IN_USE",
-                "A prompt was already sent in this conversation: it was kept.",
-            ))
-        }
+        Discarded::InUse => return Err(in_use("FEATURE_LAUNCH_IN_USE")),
     };
-    // No worker to settle: a worker is spawned by a prompt, which kept it. A
-    // first `!command` asking for a new worktree starts its setup before it
-    // saves a message: cancelled now that nobody can start this conversation.
-    crate::domain::workflow::worktree::cancel_setups(&state.worktree_setup_runs, &[id]).await;
-    // Another client may have opened its editor from the list meanwhile.
-    if let Err(error) = state.neovim_manager.stop(id).await {
-        tracing::debug!(%error, feature_id = id, "no neovim to stop after a discarded launch");
-    }
-    forget_deleted_feature(&state, id).await?;
+    forget_unused_feature(&state, id).await?;
     Ok(Json(SuccessResponse { success: true }))
 }
 

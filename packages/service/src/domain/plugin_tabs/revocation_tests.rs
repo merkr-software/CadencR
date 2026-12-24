@@ -9,7 +9,7 @@ use tokio::sync::broadcast;
 
 use super::backend::models::{PluginBackendRequest, PluginTabBackendState};
 use super::backend::{BackendLaunch, BackendSupervisor};
-use super::grants::{self, GrantRequest, GrantStore};
+use super::grants::{self, GrantRequest, GrantStore, Place};
 use super::managed::policy::tests::{configure, expire_cache, respond};
 use super::managed::storage::{self, fixtures::backend_fixture, Activation};
 use super::models::PluginTabStatus;
@@ -142,8 +142,7 @@ async fn a_newly_blocked_tab_stops_its_backend_before_its_grants_are_revoked() {
     let page = grants.mint(
         GrantRequest::builder()
             .plugin_id("graph".into())
-            .project_id(1)
-            .feature_id(2)
+            .place(Place::conversation(1, 2))
             .scopes(Vec::new())
             .permissions_hash(launch.permissions_hash.clone())
             .build(),
@@ -162,11 +161,7 @@ async fn a_newly_blocked_tab_stops_its_backend_before_its_grants_are_revoked() {
     respond(json!([{"tab_id":"graph","reason":"malware"}]));
     managed::policy::refresh(false).await.unwrap();
     // What the policy task announces for an installed tab a policy names.
-    events
-        .send(PluginTabChangedEvent {
-            plugin_id: "graph".into(),
-        })
-        .unwrap();
+    events.send(PluginTabChangedEvent::plugin("graph")).unwrap();
     drop(events);
     tokio::time::timeout(Duration::from_secs(10), watcher)
         .await

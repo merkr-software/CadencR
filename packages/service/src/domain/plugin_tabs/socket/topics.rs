@@ -2,6 +2,7 @@
 //! service's existing broadcaster and bound to the grant's feature/project.
 
 use std::collections::HashMap;
+use std::time::Duration;
 
 use futures::FutureExt;
 use serde_json::json;
@@ -14,7 +15,7 @@ use crate::app_state::AppState;
 use crate::domain::editor::watcher::start_off_runtime;
 use crate::domain::feature_events::FeatureEvent;
 use crate::domain::git::forge::PrStatusSnapshot;
-use crate::domain::plugin_tabs::grants::Grant;
+use crate::domain::plugin_tabs::grants::{Conversation, Grant};
 use crate::domain::plugin_tabs::policy::Scope;
 use crate::domain::session_status::SessionStatusEvent;
 
@@ -27,10 +28,11 @@ pub enum Topic {
     FeatureEvents,
     SessionStatus,
     BackendEvents,
+    ExecProcesses,
 }
 
 impl Topic {
-    pub const ALL: [Topic; 7] = [
+    pub const ALL: [Topic; 8] = [
         Topic::GitStatus,
         Topic::SessionStream,
         Topic::FilesChanges,
@@ -38,6 +40,7 @@ impl Topic {
         Topic::FeatureEvents,
         Topic::SessionStatus,
         Topic::BackendEvents,
+        Topic::ExecProcesses,
     ];
 
     pub fn parse(name: &str) -> Option<Topic> {
@@ -53,6 +56,7 @@ impl Topic {
             Topic::FeatureEvents => "feature.events",
             Topic::SessionStatus => "session.status",
             Topic::BackendEvents => "backend.events",
+            Topic::ExecProcesses => "exec.processes",
         }
     }
 
@@ -64,7 +68,7 @@ impl Topic {
             Topic::ForgeStatus => Scope::ForgeRead,
             Topic::FeatureEvents => Scope::FeaturesRead,
             Topic::SessionStatus => Scope::WorkspaceRead,
-            Topic::BackendEvents => return None,
+            Topic::BackendEvents | Topic::ExecProcesses => return None,
         })
     }
 }
@@ -80,10 +84,21 @@ pub async fn start(
     emitter: Emitter,
     backend_topic: String,
 ) -> Result<Started, StartError> {
+    // Every topic but the workspace's follows one conversation; a page has none.
+    let conversation = || {
+        grant
+            .place
+            .require_conversation()
+            .map_err(|error| ("BINDING_DENIED", error.to_string()))
+    };
     match topic {
-        Topic::GitStatus => git_status(state, grant.feature_id, emitter).await,
-        Topic::SessionStream => Ok(session_stream::start(state, grant.feature_id, emitter)),
-        Topic::FilesChanges => files_changes(state, grant, emitter).await,
+        Topic::GitStatus => git_status(state, conversation()?.feature_id, emitter).await,
+        Topic::SessionStream => Ok(session_stream::start(
+            state,
+            conversation()?.feature_id,
+            emitter,
+        )),
+        Topic::FilesChanges => files_changes(state, conversation()?, emitter).await,
         // Broadcast receivers are created here, before `subscribed` is
         // replied, so no event after the reply can be missed.
         Topic::ForgeStatus => {
@@ -91,7 +106,7 @@ pub async fn start(
             Ok(detached(forge_status(
                 state.clone(),
                 rx,
-                grant.feature_id,
+                conversation()?.feature_id,
                 emitter,
             )))
         }
@@ -100,7 +115,7 @@ pub async fn start(
             Ok(detached(feature_events(
                 state.clone(),
                 rx,
-                grant.project_id,
+                conversation()?.project_id,
                 emitter,
             )))
         }
@@ -111,7 +126,39 @@ pub async fn start(
         Topic::BackendEvents => super::backend::start(state, grant, backend_topic, emitter)
             .await
             .map_err(super::backend::problem),
+        Topic::ExecProcesses => exec_processes(state, grant, emitter),
     }
+}
+
+/// How long changes gather before the page is told: a chatty process writes
+/// many lines at once, and the page reads the whole list each time.
+const PROCESSES_SETTLE: Duration = Duration::from_millis(200);
+
+/// "Read your processes again", for the page's own (§11.5).
+fn exec_processes(
+    state: &AppState,
+    grant: &Grant,
+    emitter: Emitter,
+) -> Result<Started, StartError> {
+    grant
+        .place
+        .require_page()
+        .map_err(|error| ("BINDING_DENIED", error.to_string()))?;
+    let mut changes = state.plugin_page_processes.subscribe_page(&grant.plugin_id);
+    Ok(detached(async move {
+        // The page may have read its list before this subscription was live.
+        if !emitter.emit("exec", "processes.changed", &json!({})) {
+            return;
+        }
+        while changes.changed().await.is_ok() {
+            tokio::time::sleep(PROCESSES_SETTLE).await;
+            // Whatever came meanwhile is covered by the event sent now.
+            changes.mark_unchanged();
+            if !emitter.emit("exec", "processes.changed", &json!({})) {
+                return;
+            }
+        }
+    }))
 }
 
 fn detached(future: impl std::future::Future<Output = ()> + Send + 'static) -> Started {
@@ -176,18 +223,18 @@ async fn git_status(
 /// resync), not as editor WebSocket envelopes.
 async fn files_changes(
     state: &AppState,
-    grant: &Grant,
+    conversation: Conversation,
     emitter: Emitter,
 ) -> Result<Started, StartError> {
     let root = crate::domain::projects::service::resolve_feature_editor_root(
         &state.read_pool,
-        grant.project_id,
-        Some(grant.feature_id),
+        conversation.project_id,
+        Some(conversation.feature_id),
     )
     .await
     .map_err(|error| ("BAD_REQUEST", error.to_string()))?;
     let (tx, mut rx) = broadcast::channel(16);
-    let watcher = start_off_runtime(&root, Some(grant.feature_id), tx)
+    let watcher = start_off_runtime(&root, Some(conversation.feature_id), tx)
         .await
         .map_err(|error| ("WATCHER_ERROR", error))?;
     let run = async move {

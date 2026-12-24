@@ -48,6 +48,7 @@ impl AppState {
             plugin_tab_grants: Default::default(),
             plugin_tab_activity: Default::default(),
             plugin_tab_backends: Default::default(),
+            plugin_page_processes: Default::default(),
             plugin_tab_presence: Default::default(),
             alacritty_config_events_tx,
             remote_events_tx,

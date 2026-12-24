@@ -126,7 +126,7 @@ pub async fn recover_at_startup(
         Err(error) => {
             tracing::error!(%error, "failed to stop agent processes left by the last exit");
             failures.push(format!(
-                "Cadencr could not stop agents the last exit left running: {error}"
+                "Cadencr could not stop programs the last exit left running: {error}"
             ));
         }
     }

@@ -14,11 +14,17 @@ import { readLocalJson, writeLocalJson } from "@/lib/local-json";
  * add to the conversation's composer without holding a reference to it, and
  * mirrored to localStorage so a reload keeps it with the draft.
  */
-export type ComposerContextKind = "pasted" | "selection" | "terminal" | "pull_request" | "review";
+export type ComposerContextKind =
+  | "pasted"
+  | "selection"
+  | "terminal"
+  | "pull_request"
+  | "review"
+  | "ticket";
 
 const ITEM_SCHEMA = z.object({
   id: z.string(),
-  kind: z.enum(["pasted", "selection", "terminal", "pull_request", "review"]),
+  kind: z.enum(["pasted", "selection", "terminal", "pull_request", "review", "ticket"]),
   label: z.string(),
   detail: z.string().optional(),
   /** Line metadata for the tray. The stored label and detail are sent verbatim. */
@@ -45,6 +51,8 @@ interface ComposerContextStore {
   remove: (key: string, ...ids: string[]) => void;
   /** Load a composer's items from localStorage once; later calls are no-ops. */
   hydrate: (key: string) => void;
+  /** Drops the composer altogether: its conversation was deleted. */
+  clear: (key: string) => void;
 }
 
 const ITEMS_SCHEMA = z.array(ITEM_SCHEMA);
@@ -85,6 +93,11 @@ export const useComposerContextStore = create<ComposerContextStore>((set, get) =
     write(key, next);
     set({ items: { ...get().items, [key]: next } });
   },
+  clear: (key) => {
+    const { [key]: _dropped, ...items } = get().items;
+    write(key, []);
+    set({ items });
+  },
   hydrate: (key) => {
     if (get().items[key] !== undefined) return;
     set({ items: { ...get().items, [key]: read(key) } });
@@ -115,6 +128,9 @@ export function machineComposerKey(conversation: { nodeId: string; uuid: string 
 export function appendComposerContext(text: string, items: ComposerContextItem[]): string {
   if (items.length === 0) return text;
   const blocks = items.map((item) => {
+    // Its key and title are outside text too: the content carries them itself,
+    // inside the untrusted block (`externalTicketContext`).
+    if (item.kind === "ticket") return item.content;
     const heading = `**${item.label}${item.detail ? ` — ${item.detail}` : ""}**`;
     if (item.kind === "pull_request" || item.kind === "review")
       return `${heading}\n${item.content}`;

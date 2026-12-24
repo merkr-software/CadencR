@@ -18,6 +18,7 @@ import { PluginTabIcon } from "@/components/plugin-tabs/PluginTabIcon";
 import { WARNING_BANNER_CLASS } from "@/components/settings/SettingsWarningsBanner";
 import { cn } from "@/lib/utils";
 import { CustomTabPermissions } from "./CustomTabPermissions";
+import { isPage } from "@/hooks/usePluginPages";
 import { CustomTabUpdateChanges } from "./CustomTabUpdateChanges";
 import { addedAccess } from "./update-changes";
 import type { ConsentRequest } from "./useCustomTabEnablement";
@@ -104,7 +105,7 @@ function ConsentContent({
                 })
               : t("customTabs.consent.allowTitle", "Allow “{{name}}”?", { name: tab.name })}
           </DialogTitle>
-          <PluginTabAccessBadge level={reviewed.access_level} />
+          <PluginTabAccessBadge level={reviewed.access_level} isPage={reviewed.page != null} />
         </div>
         <DialogDescription className="text-xs">
           {update ? <UpdateLead tab={tab} update={update} /> : <ConsentLead tab={tab} />}
@@ -156,7 +157,13 @@ function ConsentLead({ tab }: { tab: PluginTabSummary }): React.JSX.Element {
         />
       );
     case "commands":
-      return (
+      return isPage(tab) ? (
+        <UiTrans
+          i18nKey="customPages.consent.commandLead"
+          defaults="This page runs code from <directory/> and asks Cadencr to run the programs below, which can run any code with your user rights. Only allow it if you trust this code as much as an app you install."
+          components={{ directory: dir }}
+        />
+      ) : (
         <UiTrans
           i18nKey="customTabs.consent.commandLead"
           defaults="This custom tab runs code from <directory/> and asks Cadencr to run the programs below with arguments it chooses, which can make them run any code with your user rights. Only allow it if you trust this code as much as an app you install."
@@ -164,7 +171,13 @@ function ConsentLead({ tab }: { tab: PluginTabSummary }): React.JSX.Element {
         />
       );
     case "ui":
-      return (
+      return isPage(tab) ? (
+        <UiTrans
+          i18nKey="customPages.consent.lead"
+          defaults="This page runs code from <directory/>. Only allow pages you trust: it can do what is listed below."
+          components={{ directory: dir }}
+        />
+      ) : (
         <UiTrans
           i18nKey="customTabs.consent.readOnlyLead"
           defaults="This custom tab runs code from <directory/>. Only allow tabs you trust: it can read what is listed below."

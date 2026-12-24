@@ -1,3 +1,4 @@
+import type { PrepareConversationParams } from "@cadencr/tab-sdk/protocol";
 import type { z } from "zod";
 
 import { badRequest } from "./broker-errors";
@@ -11,15 +12,31 @@ export interface PluginIdentity {
   id: string;
   name: string;
   version: string;
-  allowedOrigins: readonly string[];
+  /** Whether tab.json names origins or lets the user choose one (`net.fetch`). */
+  networked: boolean;
   /** Whether tab.json lists `commands` (`exec.run`); the service checks which. */
   hasCommands: boolean;
+  /** Whether one of them may be left running (`exec.start`): pages only. */
+  keepsCommandsRunning: boolean;
   /** Whether tab.json declares a `backend` (`backend.request`). */
   hasBackend: boolean;
   /** Native protocol of the declared backend; absent on older summaries. */
   backendProtocol?: number;
   /** The ids of tab.json's `shortcuts` that can fire (none taken by Cadencr). */
   shortcuts: readonly string[];
+}
+
+/** Opens a conversation prepared by the page of `plugin`, ready for the user to send. */
+export type ConversationPreparer = (
+  plugin: PluginIdentity,
+  request: PrepareConversationParams,
+) => Promise<void>;
+
+/** What only a page can do (docs/CUSTOM_TABS.md §11.2). */
+export interface PageRuntime {
+  isVisible: () => boolean;
+  prepareConversation: ConversationPreparer;
+  openSettings: () => void;
 }
 
 /** Everything a method handler may use; one per broker. */
@@ -30,6 +47,8 @@ export interface BrokerRuntime {
   http: PluginHttp;
   streams: PluginStreamSocket;
   nativeDelivery: NativeDelivery;
+  /** `null` for a tab or an editor. */
+  page: PageRuntime | null;
 }
 
 export interface MethodOutcome {

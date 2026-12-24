@@ -22,7 +22,10 @@ pub(super) async fn serve(
 ) -> anyhow::Result<()> {
     let pty_manager = state.pty_manager.clone();
     let remote_for_shutdown = state.remote.clone();
-    let backends_for_shutdown = state.plugin_tab_backends.clone();
+    let plugins_for_shutdown = shutdown::PluginProcesses {
+        backends: state.plugin_tab_backends.clone(),
+        commands: state.plugin_page_processes.clone(),
+    };
     let write_pool_for_shutdown = state.write_pool.clone();
     let clone_jobs_for_shutdown = state.clone_jobs.clone();
     let maintenance_read_pool = state.read_pool.clone();
@@ -66,7 +69,7 @@ pub(super) async fn serve(
         drain_rx,
         pty_manager,
         remote_for_shutdown,
-        backends_for_shutdown,
+        plugins_for_shutdown,
         write_pool_for_shutdown,
         clone_jobs_for_shutdown,
     )

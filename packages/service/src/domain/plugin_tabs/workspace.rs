@@ -48,7 +48,8 @@ pub async fn ensure_for(pool: &SqlitePool, tab: &LocalTab) -> Result<PluginTabWo
     };
     let existing = folder.find_project(pool).await?;
     ensure_repository_with_initial_commit(&dir, COMMIT_EMAIL, INITIAL_COMMIT_MESSAGE).await?;
-    let name = authoring_workspace::prefixed_name("Tab", label, plugin_id);
+    let prefix = if tab.is_page() { "Page" } else { "Tab" };
+    let name = authoring_workspace::prefixed_name(prefix, label, plugin_id);
     let project_id = folder.ensure_project(pool, existing, &name).await?;
     let title = label.filter(|label| !label.is_empty()).unwrap_or(plugin_id);
     let (feature_id, _) = authoring_workspace::ensure_conversation(pool, project_id, title).await?;
@@ -82,7 +83,20 @@ fn conflict(plugin_id: &str, reason: &str) -> AppError {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::domain::plugin_tabs::test_support::{pool, write_tab};
+    use crate::domain::plugin_tabs::test_support::{pool, write_page, write_tab};
+
+    #[tokio::test]
+    async fn a_page_project_says_it_is_a_page() {
+        let pool = pool().await;
+        write_page("tickets");
+        let created = ensure(&pool, "tickets").await.unwrap();
+        let name: String = sqlx::query_scalar("SELECT name FROM projects WHERE id = ?")
+            .bind(created.project_id)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        assert_eq!(name, "Page: Tickets");
+    }
 
     #[tokio::test]
     async fn creates_once_and_reuses_a_marked_skip_worktree_project() {

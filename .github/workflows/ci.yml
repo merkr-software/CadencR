@@ -364,8 +364,11 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Supplemental theme tests
+      - name: Supplemental theme tests, official page tests
         run: pnpm run test:plugins
+
+      - name: Official pages match their sources
+        run: pnpm run check:plugin:pages
 
       - name: Fetch the pinned released CLI for read-only compatibility checks
         run: |

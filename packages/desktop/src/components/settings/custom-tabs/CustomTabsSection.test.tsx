@@ -78,8 +78,8 @@ describe("CustomTabsSection", () => {
     render(<CustomTabsSection />);
     expect(await screen.findByText("No custom tabs yet")).toBeInTheDocument();
     expect(screen.getByText(/Desktop only\./)).toBeInTheDocument();
-    await screen.findByRole("button", { name: "Create custom tab" });
-    expect(screen.getAllByRole("button", { name: "Create custom tab" })).toHaveLength(1);
+    await screen.findByRole("button", { name: "Create tab or page" });
+    expect(screen.getAllByRole("button", { name: "Create tab or page" })).toHaveLength(1);
   });
 
   it("says so when the projects could not be loaded", async () => {

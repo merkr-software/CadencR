@@ -8,9 +8,15 @@ import { cn } from "@/lib/utils";
 import { accessLevelCopy, ACCESS_LEVEL_TONE } from "./plugin-tab-access";
 
 /** The level as a pill: "Read-only", "Runs commands" or "Native code". */
-export function PluginTabAccessBadge({ level }: { level: TabAccessLevel }): ReactElement {
+export function PluginTabAccessBadge({
+  level,
+  isPage = false,
+}: {
+  level: TabAccessLevel;
+  isPage?: boolean;
+}): ReactElement {
   const { t } = useUiTranslation();
-  const copy = accessLevelCopy(level, t);
+  const copy = accessLevelCopy(level, t, isPage);
   return (
     <span
       data-access-level={level}

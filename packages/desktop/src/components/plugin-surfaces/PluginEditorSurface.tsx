@@ -6,7 +6,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useDocumentVisible } from "@/hooks/useDocumentVisible";
 import { pluginTabsAvailable } from "@/lib/plugin-tabs/availability";
 import { pluginEditorInstanceId } from "@/lib/plugin-tabs/instance-id";
-import { staticOverlayState } from "../plugin-tabs/PluginTabView";
+import { staticOverlayState } from "../plugin-tabs/plugin-tab-static-state";
 import { PluginTabExternalOpenDialog } from "../plugin-tabs/PluginTabExternalOpenDialog";
 import { PluginTabActivityDialog } from "../plugin-tabs/PluginTabActivityDialog";
 import { useActiveTabShortcuts } from "../plugin-tabs/useTabShortcuts";

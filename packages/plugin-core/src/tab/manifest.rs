@@ -89,6 +89,13 @@ impl TabManifest {
             .find(|command| command.program == program)
     }
 
+    /// The fields whose value is an origin the user chooses.
+    pub fn origin_fields(&self) -> impl Iterator<Item = &TabConfigField> {
+        self.configuration
+            .iter()
+            .filter(|field| field.field_type == TabConfigFieldType::Origin)
+    }
+
     /// Declared egress origins; empty when the manifest has no `network`.
     pub fn allowed_origins(&self) -> &[String] {
         self.network
@@ -107,6 +114,13 @@ pub struct TabCommand {
     /// Shown to the user at consent time; required.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reasoning: Option<String>,
+    /// The beginnings its arguments may have, word for word; any arguments
+    /// when absent ([`TabCommand::allows`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub allowed_args: Option<Vec<Vec<String>>>,
+    /// Pages: `exec.start` may leave it running, a tunnel for example.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub long_running: bool,
 }
 
 /// One keyboard shortcut a tab handles while it has focus (`shortcuts[]`),
@@ -205,6 +219,11 @@ pub struct TabConfigField {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schema(value_type = Option<Object>)]
     pub default: Option<serde_json::Value>,
+    /// Secrets only: the one origin this secret may be sent to, as an entry of
+    /// `network.allowed_origins` or the key of an `origin` field. Without it a
+    /// secret goes to whichever allowed origin the plugin names.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub origin: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
@@ -217,6 +236,9 @@ pub enum TabConfigFieldType {
     /// Write-only from the host's point of view: stored, substituted into
     /// relayed requests, never returned to a client or the guest.
     Secret,
+    /// An `https://host` the user chooses (`http://` on this computer only).
+    /// The relay may reach it once the user allowed that exact origin.
+    Origin,
 }
 
 /// Where a configuration value is stored: once for every project, or per project.
@@ -232,6 +254,7 @@ impl TabConfigField {
     pub fn accepts(&self, value: &serde_json::Value) -> bool {
         match self.field_type {
             TabConfigFieldType::String | TabConfigFieldType::Secret => value.is_string(),
+            TabConfigFieldType::Origin => value.as_str().is_some_and(super::is_origin),
             TabConfigFieldType::Number => value.is_number(),
             TabConfigFieldType::Boolean => value.is_boolean(),
             TabConfigFieldType::Select => value
@@ -273,6 +296,8 @@ mod tests {
         .unwrap();
         assert_eq!(manifest.access_level(), TabAccessLevel::Ui);
         manifest.commands.push(TabCommand {
+            allowed_args: None,
+            long_running: false,
             program: "git".into(),
             reasoning: Some("history".into()),
         });
@@ -316,7 +341,13 @@ mod tests {
             scope: TabConfigScope::Global,
             options: options.iter().map(|option| option.to_string()).collect(),
             default: None,
+            origin: None,
         };
+        let origin = field(TabConfigFieldType::Origin, &[]);
+        assert!(origin.accepts(&json!("https://acme.atlassian.net")));
+        assert!(origin.accepts(&json!("http://127.0.0.1:8080")));
+        assert!(!origin.accepts(&json!("http://acme.example")));
+        assert!(!origin.accepts(&json!("https://acme.atlassian.net/")));
         assert!(field(TabConfigFieldType::String, &[]).accepts(&json!("x")));
         assert!(!field(TabConfigFieldType::String, &[]).accepts(&json!(1)));
         assert!(field(TabConfigFieldType::Number, &[]).accepts(&json!(1.5)));

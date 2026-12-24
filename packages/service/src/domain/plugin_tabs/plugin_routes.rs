@@ -13,7 +13,7 @@ use cadencr_plugin_core::tab::TabManifest;
 use chrono::SecondsFormat;
 use serde_json::Value;
 
-use super::grants::{GrantRequest, Minted};
+use super::grants::{GrantRequest, Minted, Place};
 use super::models::{CreatePluginTabGrantRequest, PluginNetFetchQuery, PluginTabGrant};
 use super::policy::Scope;
 use super::principal::{token_invalid, PluginPrincipal};
@@ -54,6 +54,8 @@ pub fn plugin_tabs_loopback_router() -> Router<AppState> {
                 .layer(DefaultBodyLimit::max(net::MAX_REQUEST_BYTES)),
         )
         .route(socket::SOCKET_PATH, get(socket::plugin_tab_socket_handler))
+        .merge(super::page_routes::plugin_page_router())
+        .merge(super::process_routes::plugin_page_process_router())
         .merge(super::runtime_routes::plugin_tab_runtime_router())
 }
 
@@ -76,6 +78,9 @@ pub async fn plugin_tab_create_grant_handler(
     let tab = registry::get(&id).await?;
     let project_id = project_id_for_feature(&state.read_pool, body.feature_id).await?;
     let (manifest, permissions_hash) = tab.require_valid()?;
+    if manifest.page().is_some() {
+        return Err(super::page_routes::not_a_tab(&id));
+    }
     if !enablement::resolve(&state.read_pool, &tab, Some(project_id))
         .await?
         .effective
@@ -87,19 +92,29 @@ pub async fn plugin_tab_create_grant_handler(
         ));
     }
     let scopes = Scope::parse_all(&manifest.permissions);
+    grant_response(
+        state.plugin_tab_grants.mint(
+            GrantRequest::builder()
+                .plugin_id(id)
+                .place(Place::conversation(project_id, body.feature_id))
+                .scopes(scopes)
+                .permissions_hash(permissions_hash)
+                .build(),
+        ),
+        manifest.api_version,
+    )
+}
+
+/// The minted token as the broker receives it.
+pub(super) fn grant_response(
+    minted: Minted,
+    api_version: u32,
+) -> Result<Json<PluginTabGrant>, AppError> {
     let Minted {
         token,
         grant,
         expires_at,
-    } = state.plugin_tab_grants.mint(
-        GrantRequest::builder()
-            .plugin_id(id)
-            .project_id(project_id)
-            .feature_id(body.feature_id)
-            .scopes(scopes)
-            .permissions_hash(permissions_hash)
-            .build(),
-    );
+    } = minted;
     let Some(expires_at) = expires_at else {
         return Err(AppError::internal("a tab grant was minted without expiry"));
     };
@@ -111,7 +126,7 @@ pub async fn plugin_tab_create_grant_handler(
             .iter()
             .map(|scope| scope.as_str().to_string())
             .collect(),
-        api_version: manifest.api_version,
+        api_version,
     }))
 }
 
@@ -141,15 +156,14 @@ pub async fn plugin_tab_self_configuration_handler(
     principal: PluginPrincipal,
 ) -> Result<Json<BTreeMap<String, Value>>, AppError> {
     let manifest = granted_manifest(&state, &principal).await?;
-    Ok(Json(
-        config::resolved_values(
-            &state.read_pool,
-            &principal.plugin_id,
-            &manifest,
-            principal.project_id,
-        )
-        .await?,
-    ))
+    let settings = config::Settings::load(
+        &state.read_pool,
+        &principal.plugin_id,
+        &manifest,
+        principal.place.project_id(),
+    )
+    .await?;
+    Ok(Json(settings.values()))
 }
 
 /// Every key in the tab's store for its project, sorted (plugin token).
@@ -297,6 +311,6 @@ pub(super) async fn granted_tab(
 fn scope_of(principal: &PluginPrincipal) -> StorageScope<'_> {
     StorageScope {
         plugin_id: &principal.plugin_id,
-        project_id: principal.project_id,
+        project_id: principal.place.project_id(),
     }
 }

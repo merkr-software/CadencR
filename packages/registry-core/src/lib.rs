@@ -31,8 +31,8 @@ pub use lsp_types::{
 };
 mod plugin_package;
 pub use marketplace::{
-    marketplace_package_identity, marketplace_package_kind, valid_theme_id,
-    validate_marketplace_package,
+    descriptor_key, is_tab_package_kind, marketplace_package_identity, marketplace_package_kind,
+    valid_theme_id, validate_marketplace_package, PAGE_KIND,
 };
 pub use marketplace_types::{
     parse_marketplace_package, MarketplaceAssets, MarketplaceCompatibility, MarketplaceHost,
@@ -82,9 +82,9 @@ pub use theme_blocklist::{
 };
 mod tab_archive;
 pub use tab_archive::{
-    pack_tab, read_tab_archive_bytes, snapshot_tab_folder, validate_tab_files,
-    validate_tab_package_binding, validate_tab_package_files, verify_tab_archive, PackTabRequest,
-    PackedTab, MAX_TAB_BYTES,
+    pack_tab, read_tab_archive_bytes, snapshot_tab_folder, validate_tab_entry_kind,
+    validate_tab_files, validate_tab_package_binding, validate_tab_package_files,
+    verify_tab_archive, PackTabRequest, PackedTab, MAX_TAB_BYTES,
 };
 mod tab_backend;
 pub use tab_backend::{

@@ -13,7 +13,7 @@ use axum::extract::{FromRequestParts, MatchedPath, Query, RawPathParams};
 use axum::http::request::Parts;
 use axum::http::StatusCode;
 
-use super::grants::{Grant, GrantStore};
+use super::grants::{Conversation, Grant, GrantStore, Place};
 use super::policy::{self, Binding, PolicyEntry, Scope};
 use crate::error::AppError;
 
@@ -24,10 +24,9 @@ pub const PLUGIN_TOKEN_HEADER: &str = "x-cadencr-plugin-token";
 #[derive(Debug, Clone)]
 pub struct PluginPrincipal {
     pub plugin_id: String,
-    pub project_id: i64,
-    /// The feature the grant is bound to: where `exec` runs and which
-    /// backend `backend.request` reaches.
-    pub feature_id: i64,
+    /// The conversation the grant is bound to (where `exec` runs and which
+    /// backend `backend.request` reaches), or the workspace for a page.
+    pub place: Place,
     /// The hash the grant was consented under; self routes refuse to act on a
     /// manifest whose hash has moved since (`plugin_routes::granted_manifest`).
     pub permissions_hash: String,
@@ -39,8 +38,7 @@ impl From<&Grant> for PluginPrincipal {
     fn from(grant: &Grant) -> Self {
         Self {
             plugin_id: grant.plugin_id.clone(),
-            project_id: grant.project_id,
-            feature_id: grant.feature_id,
+            place: grant.place,
             permissions_hash: grant.permissions_hash.clone(),
             grant_key: grant.key.clone(),
         }
@@ -125,10 +123,20 @@ pub async fn authorize(
         return Err(AppError::coded(
             StatusCode::FORBIDDEN,
             "PLUGIN_BINDING_DENIED",
-            format!(
-                "{method} {matched} is limited to feature {} of project {}",
-                grant.feature_id, grant.project_id
-            ),
+            match grant.place {
+                Place::Conversation(_)
+                    if granted.iter().all(|entry| entry.binding == Binding::Page) =>
+                {
+                    format!("only a page can call {method} {matched}")
+                }
+                Place::Conversation(Conversation {
+                    project_id,
+                    feature_id,
+                }) => format!(
+                    "{method} {matched} is limited to feature {feature_id} of project {project_id}"
+                ),
+                Place::Page => format!("{method} {matched} needs a conversation; a page has none"),
+            },
         ));
     }
     Ok(PluginPrincipal::from(&grant))
@@ -175,11 +183,20 @@ impl Params<'_> {
 /// / `project_id` query parameter names the grant's, so a route that takes
 /// both cannot be pointed at another project through the one not bound.
 fn binding_holds(entry: &PolicyEntry, grant: &Grant, request: &Params<'_>) -> bool {
-    let feature = grant.feature_id;
-    let project = grant.project_id;
+    let Conversation {
+        project_id: project,
+        feature_id: feature,
+    } = match (grant.place, entry.binding) {
+        (_, Binding::Unbound) => return true,
+        // A page's own routes name projects freely: that is what its scopes
+        // were consented for. Everything bound to a conversation is refused.
+        (Place::Page, Binding::Page | Binding::SelfPlugin) => return true,
+        (Place::Page, _) => return false,
+        (Place::Conversation(conversation), _) => conversation,
+    };
     let primary = match entry.binding {
-        Binding::Unbound => return true,
-        Binding::SelfPlugin => true,
+        Binding::Unbound | Binding::SelfPlugin => true,
+        Binding::Page => false,
         Binding::FeaturePath(param) => request.path_id(param) == Some(feature),
         Binding::ProjectPath(param) => request.path_id(param) == Some(project),
         Binding::FeatureQuery(param) => request.query_is(param, feature) == Some(true),
@@ -205,8 +222,7 @@ mod tests {
             .mint(
                 GrantRequest::builder()
                     .plugin_id("graph".into())
-                    .project_id(7)
-                    .feature_id(42)
+                    .place(Place::conversation(7, 42))
                     .scopes(scopes)
                     .permissions_hash("h".into())
                     .build(),
@@ -461,9 +477,69 @@ mod tests {
         let mut parts = parts("GET", "/api/projects", "/api/projects").await;
         let principal = authorize(&store, &token, &mut parts).await.unwrap();
         assert_eq!(
-            (principal.plugin_id.as_str(), principal.project_id),
-            ("graph", 7)
+            (principal.plugin_id.as_str(), principal.place.project_id()),
+            ("graph", Some(7))
         );
         assert_eq!(principal.permissions_hash, "h");
+    }
+
+    #[tokio::test]
+    async fn a_page_reaches_its_own_routes_and_nothing_of_a_conversation() {
+        let store = GrantStore::default();
+        let mint = |place| {
+            store
+                .mint(
+                    GrantRequest::builder()
+                        .plugin_id("tickets".into())
+                        .place(place)
+                        // More than a page manifest can ask for: the binding
+                        // has to refuse on its own.
+                        .scopes(Scope::ALL.to_vec())
+                        .permissions_hash("h".into())
+                        .build(),
+                )
+                .token
+        };
+        let page = mint(Place::Page);
+        let tab = mint(Place::conversation(7, 42));
+        let code = async |token: &str, template: &str, uri: &str| {
+            let mut parts = parts("GET", template, uri).await;
+            match authorize(&store, token, &mut parts).await {
+                Ok(_) => "OK",
+                Err(error) => error.code(),
+            }
+        };
+        for (template, uri) in [
+            (
+                "/api/plugin-tabs/self/projects",
+                "/api/plugin-tabs/self/projects",
+            ),
+            (
+                "/api/plugin-tabs/self/issues",
+                "/api/plugin-tabs/self/issues?project_id=9",
+            ),
+        ] {
+            assert_eq!(code(&page, template, uri).await, "OK", "{uri}");
+            assert_eq!(
+                code(&tab, template, uri).await,
+                "PLUGIN_BINDING_DENIED",
+                "{uri}"
+            );
+        }
+        for (template, uri) in [
+            ("/api/git/status", "/api/git/status?feature_id=42"),
+            ("/api/features/{id}", "/api/features/42"),
+            (
+                "/api/features/{feature_id}/agent-state",
+                "/api/features/42/agent-state",
+            ),
+            ("/api/editor/read", "/api/editor/read?feature_id=42&path=a"),
+        ] {
+            assert_eq!(
+                code(&page, template, uri).await,
+                "PLUGIN_BINDING_DENIED",
+                "{uri}"
+            );
+        }
     }
 }

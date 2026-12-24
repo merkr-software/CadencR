@@ -34,13 +34,14 @@ pub struct ForgeHttp {
 
 impl Default for ForgeHttp {
     fn default() -> Self {
-        let client = reqwest::Client::builder()
+        let builder = reqwest::Client::builder()
             // Provider credentials use both standard and custom headers. Never
             // let reqwest forward them to a redirect target; forge endpoints
             // must remain on the HTTPS, host-bound API URL we validated.
             .redirect(reqwest::redirect::Policy::none())
             .user_agent(concat!("Cadencr/", env!("CARGO_PKG_VERSION")))
-            .timeout(Duration::from_secs(20))
+            .timeout(Duration::from_secs(20));
+        let client = crate::shared::dev_hosts::apply(builder)
             .build()
             .expect("static forge HTTP client configuration should be valid");
         Self {

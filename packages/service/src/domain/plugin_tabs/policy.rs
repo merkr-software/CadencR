@@ -20,16 +20,27 @@ pub enum Scope {
     FilesRead,
     AgentObserve,
     WorkspaceRead,
+    /// Pages: the projects of the workspace and the repository each tracks.
+    ProjectsRead,
+    /// Pages: the issues of those repositories, through the user's connected
+    /// forge account. The token stays in the service.
+    IssuesRead,
+    /// Pages: open a conversation's composer with a draft the user then sends
+    /// or discards. No route: the host's broker enforces it.
+    ConversationsPrepare,
 }
 
 impl Scope {
-    pub const ALL: [Scope; 6] = [
+    pub const ALL: [Scope; 9] = [
         Scope::FeaturesRead,
         Scope::GitRead,
         Scope::ForgeRead,
         Scope::FilesRead,
         Scope::AgentObserve,
         Scope::WorkspaceRead,
+        Scope::ProjectsRead,
+        Scope::IssuesRead,
+        Scope::ConversationsPrepare,
     ];
 
     pub const fn as_str(self) -> &'static str {
@@ -40,6 +51,9 @@ impl Scope {
             Scope::FilesRead => "files:read",
             Scope::AgentObserve => "agent:observe",
             Scope::WorkspaceRead => "workspace:read",
+            Scope::ProjectsRead => "projects:read",
+            Scope::IssuesRead => "issues:read",
+            Scope::ConversationsPrepare => "conversations:prepare",
         }
     }
 
@@ -67,6 +81,9 @@ pub enum Binding {
     /// The plugin's own routes (`/api/plugin-tabs/self/…`): the handler scopes
     /// itself by the principal.
     SelfPlugin,
+    /// A page's own routes: only a page grant passes. A page belongs to the
+    /// whole workspace, so it names any project.
+    Page,
     /// No feature/project parameter (workspace-wide reads).
     Unbound,
 }
@@ -93,7 +110,8 @@ pub struct PolicyEntry {
     pub method: &'static str,
     /// The axum route template, e.g. `/api/features/{id}`.
     pub path: &'static str,
-    /// `None` only for `SelfPlugin` routes, which need no scope.
+    /// `None` only for a plugin's own routes (`SelfPlugin`, `Page`) that need
+    /// no scope.
     pub scope: Option<Scope>,
     pub binding: Binding,
     pub tier: Tier,
@@ -119,8 +137,19 @@ const fn own(method: &'static str, path: &'static str) -> PolicyEntry {
     }
 }
 
+/// A page's own, like [`own`], refused to a tab.
+const fn page(method: &'static str, path: &'static str) -> PolicyEntry {
+    PolicyEntry {
+        binding: Binding::Page,
+        ..own(method, path)
+    }
+}
+
 use Binding::{FeaturePath, FeatureQuery, ProjectQuery, Unbound};
-use Scope::{AgentObserve, FeaturesRead, FilesRead, ForgeRead, GitRead, WorkspaceRead};
+use Scope::{
+    AgentObserve, FeaturesRead, FilesRead, ForgeRead, GitRead, IssuesRead, ProjectsRead,
+    WorkspaceRead,
+};
 
 const FEATURE_ID: Binding = FeatureQuery("feature_id");
 const PROJECT_ID: Binding = ProjectQuery("project_id");
@@ -195,6 +224,19 @@ pub static POLICY: &[PolicyEntry] = &[
     read("/api/features/recent", WorkspaceRead, Unbound),
     read("/api/features/active", WorkspaceRead, Unbound),
     read("/api/features/pinned", WorkspaceRead, Unbound),
+    // Pages (§11): the projects and their repositories' issues, nothing about
+    // conversations.
+    read(
+        "/api/plugin-tabs/self/projects",
+        ProjectsRead,
+        Binding::Page,
+    ),
+    read("/api/plugin-tabs/self/issues", IssuesRead, Binding::Page),
+    read(
+        "/api/plugin-tabs/self/issues/{number}",
+        IssuesRead,
+        Binding::Page,
+    ),
     // The plugin's own routes: no scope, scoped by the principal.
     own("GET", "/api/plugin-tabs/self/configuration"),
     own("GET", "/api/plugin-tabs/self/storage"),
@@ -206,6 +248,10 @@ pub static POLICY: &[PolicyEntry] = &[
     // `commands`, and `backend` must be declared (§4.6, §4.7).
     own("POST", "/api/plugin-tabs/self/exec"),
     own("POST", "/api/plugin-tabs/self/backend"),
+    // A page's long-running commands (§11.5).
+    page("GET", "/api/plugin-tabs/self/processes"),
+    page("POST", "/api/plugin-tabs/self/processes"),
+    page("DELETE", "/api/plugin-tabs/self/processes/{process_id}"),
     own("DELETE", "/api/plugin-tabs/grants/current"),
 ];
 
@@ -265,7 +311,11 @@ mod tests {
             // Plugin management (enablement, consent, grants, authoring) is the
             // host's; a plugin reaches only its own routes.
             if entry.path.starts_with("/api/plugin-tabs") {
-                assert_eq!(entry.binding, Binding::SelfPlugin, "{}", entry.path);
+                assert!(
+                    matches!(entry.binding, Binding::SelfPlugin | Binding::Page),
+                    "{}",
+                    entry.path
+                );
                 assert!(
                     entry.path.starts_with("/api/plugin-tabs/self/")
                         || entry.path == "/api/plugin-tabs/grants/current",
@@ -277,14 +327,17 @@ mod tests {
     }
 
     #[test]
-    fn scoped_entries_are_reads_and_self_entries_are_unscoped() {
+    fn scoped_entries_are_reads_and_only_own_routes_are_unscoped() {
         for entry in POLICY {
-            match entry.binding {
-                Binding::SelfPlugin => assert!(entry.scope.is_none(), "{}", entry.path),
-                _ => {
-                    assert!(entry.scope.is_some(), "{}", entry.path);
-                    assert_eq!(entry.method, "GET", "{} must be read-only", entry.path);
-                }
+            let path = entry.path;
+            if entry.scope.is_some() {
+                assert_ne!(entry.binding, Binding::SelfPlugin, "{path}");
+                assert_eq!(entry.method, "GET", "{path} must be read-only");
+            } else {
+                assert!(
+                    matches!(entry.binding, Binding::SelfPlugin | Binding::Page),
+                    "{path}"
+                );
             }
         }
     }

@@ -1,0 +1,79 @@
+import type { PrepareConversationParams } from "@cadencr/tab-sdk/protocol";
+import type { QueryClient } from "@tanstack/react-query";
+import type { useNavigate } from "@tanstack/react-router";
+
+import { createFeature, deleteFeature, setFeatureSetting } from "@/api/generated";
+import { forgetDeletedFeature } from "@/components/project-feature-navigation";
+import { FEATURE_DRAFT_KEY } from "@/hooks/usePromptDraft";
+import { apiErrorCode } from "@/lib/api-errors";
+import { navigateToConversation } from "@/lib/conversation-route";
+import { invalidateFeatureLists } from "@/lib/featureUpdated";
+import { errorFromAxios } from "@/lib/plugin-tabs/broker-errors";
+import type { PluginIdentity } from "@/lib/plugin-tabs/broker-runtime";
+import { composerKeyFor, useComposerContextStore } from "@/stores/composer-context-store";
+import { usePreparedConversationStore } from "@/stores/prepared-conversation-store";
+
+import { externalTicketContext } from "./external-ticket";
+
+interface AppHandles {
+  navigate: ReturnType<typeof useNavigate>;
+  queryClient: QueryClient;
+}
+
+/**
+ * Remove the conversation and everything this computer kept for it, unless a
+ * prompt was sent in it: the service decides, so Send wins over a Cancel that
+ * comes just after, from this window or another device.
+ */
+export async function discardPreparedConversation(
+  { queryClient }: Pick<AppHandles, "queryClient">,
+  featureId: number,
+  projectId: number,
+): Promise<"removed" | "in-use"> {
+  try {
+    await deleteFeature(featureId, { only_unused: true });
+  } catch (error) {
+    if (apiErrorCode(error) !== "FEATURE_IN_USE") throw error;
+    usePreparedConversationStore.getState().forget(featureId);
+    return "in-use";
+  }
+  forgetDeletedFeature(queryClient, featureId);
+  await invalidateFeatureLists(queryClient, projectId);
+  return "removed";
+}
+
+/**
+ * `conversations.prepare` (docs/CUSTOM_TABS.md §11.2): a new conversation with
+ * its draft saved and the ticket in its context tray, then on screen. Sending
+ * is the user's own action; the composer offers Cancel until then. A failure
+ * half way removes what was created.
+ */
+export async function prepareConversation(
+  app: AppHandles,
+  plugin: PluginIdentity,
+  { projectId, draft, ticket }: PrepareConversationParams,
+): Promise<void> {
+  try {
+    const feature = await createFeature({ project_id: projectId, type: "ws-session" });
+    try {
+      if (draft?.trim()) {
+        await setFeatureSetting(feature.id, { key: FEATURE_DRAFT_KEY, value: draft });
+      }
+      if (ticket) {
+        useComposerContextStore
+          .getState()
+          .add(composerKeyFor(feature.id), externalTicketContext(plugin.name, ticket));
+      }
+      usePreparedConversationStore
+        .getState()
+        .add(feature.id, { pluginId: plugin.id, pageName: plugin.name, projectId });
+    } catch (error) {
+      await discardPreparedConversation(app, feature.id, projectId);
+      throw error;
+    }
+    void invalidateFeatureLists(app.queryClient, projectId);
+    navigateToConversation(app.navigate, projectId, feature.id, { featureKnown: true });
+  } catch (error) {
+    throw errorFromAxios(error);
+  }
+}

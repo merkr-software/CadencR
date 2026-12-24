@@ -1,7 +1,10 @@
 import type { useNavigate } from "@tanstack/react-router";
 import type { QueryClient } from "@tanstack/react-query";
+import { composerKeyFor, useComposerContextStore } from "@/stores/composer-context-store";
+import { usePreparedConversationStore } from "@/stores/prepared-conversation-store";
 import { useWsSessionStore } from "@/stores/ws-session-store";
 import { navigateToConversation } from "@/lib/conversation-route";
+import { forgetFeatureProject } from "@/lib/plugin-tabs/feature-projects";
 import { noteFeatureDeleted } from "@/lib/saved-feature";
 import { wsSessionIdFromFeature } from "@/lib/ws-session-id";
 import {
@@ -39,6 +42,20 @@ export function removeFeatureFromCachedLists(queryClient: QueryClient, featureId
     );
   }
   queryClient.removeQueries({ queryKey: getGetFeatureQueryKey(featureId), exact: true });
+}
+
+/**
+ * Drops all this computer holds of a deleted conversation, wherever it was
+ * deleted from: its cached rows, its live session, what its composer had
+ * attached (a ticket can weigh 64 KB of localStorage). Refreshing the lists
+ * and leaving the conversation stay with the caller.
+ */
+export function forgetDeletedFeature(queryClient: QueryClient, featureId: number): void {
+  removeFeatureFromCachedLists(queryClient, featureId);
+  closeFeatureSession(featureId);
+  forgetFeatureProject(featureId);
+  useComposerContextStore.getState().clear(composerKeyFor(featureId));
+  usePreparedConversationStore.getState().forget(featureId);
 }
 
 export function archiveFeaturesInCachedLists(

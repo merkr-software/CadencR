@@ -16,7 +16,7 @@ import { pluginIdOfTab, type LayoutNode } from "@/stores/feature-layout-schema";
 import { useFeatureLayoutStore } from "@/stores/feature-layout-store";
 import { getPluginTabs } from "@/stores/feature-layout-tree";
 
-import { staticOverlayState } from "./PluginTabView";
+import { staticOverlayState } from "./plugin-tab-static-state";
 import { resolveTabReplacements, useTabReplacementChoices } from "./tab-replacement";
 
 interface Placed {

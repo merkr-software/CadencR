@@ -8,7 +8,7 @@ use utoipa::{IntoParams, ToSchema};
 use super::managed::storage::{InstalledBackend, ManagedFacts};
 pub use cadencr_plugin_core::tab::{
     TabAccessLevel, TabBackend, TabCommand, TabConfigField, TabConfigFieldType, TabConfigScope,
-    TabEditorContribution, TabIssue, TabIssueCode, TabPlatform, TabShortcut,
+    TabEditorContribution, TabIssue, TabIssueCode, TabPageContribution, TabPlatform, TabShortcut,
 };
 
 /// One local custom tab, valid or not.
@@ -30,6 +30,8 @@ pub struct PluginTabSummary {
     pub entry: Option<String>,
     /// Whether `entry` exists — `false` until the author first builds.
     pub entry_present: bool,
+    /// Opaque; changes with the files a running tab loaded.
+    pub revision: String,
     pub permissions: Vec<String>,
     pub network: PluginTabNetwork,
     pub configuration: Vec<TabConfigField>,
@@ -45,6 +47,10 @@ pub struct PluginTabSummary {
     pub backend: Option<TabBackend>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub editor: Option<TabEditorContribution>,
+    /// The sidebar page this plugin is (`contributes.page`): never a
+    /// conversation tab, and on or off for the whole workspace.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub page: Option<TabPageContribution>,
     /// Whether `backend` can run where Cadencr runs; `None` without one.
     pub backend_availability: Option<PluginTabBackendAvailability>,
     /// A marketplace tab's installed backend binary (what consent binds),
@@ -100,6 +106,8 @@ pub struct PluginTabPendingUpdate {
     pub backend: Option<TabBackend>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub editor: Option<TabEditorContribution>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub page: Option<TabPageContribution>,
     /// The staged revision's backend binary, to compare with the installed
     /// `backend_binary`; `None` when the update ships no backend.
     pub backend_binary: Option<PluginTabBackendBinary>,
@@ -168,7 +176,24 @@ pub fn installed_here(facts: &ManagedFacts) -> Option<&InstalledBackend> {
 #[derive(Debug, Clone, Default, Serialize, ToSchema)]
 pub struct PluginTabNetwork {
     pub allowed_origins: Vec<String>,
+    /// Labels of the settings where the user names another origin the plugin
+    /// may then reach (`configuration` fields of type `origin`). Each one is
+    /// agreed to when it is saved.
+    pub user_origins: Vec<String>,
+    /// Where each secret setting may be sent.
+    pub secret_origins: Vec<PluginTabSecretOrigin>,
     pub reasoning: Option<String>,
+}
+
+/// The only place a secret setting may be sent to: `origin`, or the site the
+/// user enters in `setting`. Neither: any origin the plugin may reach.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, ToSchema)]
+pub struct PluginTabSecretOrigin {
+    /// The secret setting's label.
+    pub label: String,
+    pub origin: Option<String>,
+    /// The label of an `origin` setting.
+    pub setting: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ToSchema)]
@@ -248,6 +273,10 @@ pub struct PutPluginTabConfigurationRequest {
     /// left untouched, so a form can omit secrets it did not change.
     #[schema(value_type = Object)]
     pub values: BTreeMap<String, serde_json::Value>,
+    /// The origins the user was shown and agreed to let the plugin contact.
+    /// Every new value of an `origin` field must be here.
+    #[serde(default)]
+    pub acknowledged_origins: Vec<String>,
 }
 
 #[derive(Debug, Deserialize, ToSchema)]
@@ -255,6 +284,9 @@ pub struct CreatePluginTabRequest {
     /// Human-readable name; the id is slugified from it.
     pub name: String,
     pub description: Option<String>,
+    /// Start from the page template instead of the tab one.
+    #[serde(default)]
+    pub page: bool,
 }
 
 /// Where a tab is authored. The renderer navigates to the conversation.

@@ -35,6 +35,7 @@ pub(crate) async fn seed_applied_migrations_before(pool: &SqlitePool, version: i
         .unwrap();
     }
     ensure_remote_devices(pool, version).await;
+    ensure_plugin_tab_config(pool, version).await;
 }
 
 /// The mesh links migration (20261211120000) extends `remote_devices`, which
@@ -53,6 +54,29 @@ async fn ensure_remote_devices(pool: &SqlitePool, baseline: i64) {
             created_at TEXT NOT NULL DEFAULT (datetime('now')),
             last_seen_at TEXT,
             revoked_at TEXT
+        );",
+    )
+    .execute(pool)
+    .await
+    .unwrap();
+}
+
+/// The settings origin migration (20261224090100) extends `plugin_tab_config`,
+/// which the plugin tabs migrations (20261017090000, 20261017120000) created:
+/// a fixture baselined after both gets the table here, in its shape from then.
+async fn ensure_plugin_tab_config(pool: &SqlitePool, baseline: i64) {
+    if baseline <= 20261017120000 {
+        return;
+    }
+    sqlx::raw_sql(
+        "CREATE TABLE IF NOT EXISTS plugin_tab_config (
+            id INTEGER PRIMARY KEY,
+            plugin_id TEXT NOT NULL,
+            project_id INTEGER,
+            key TEXT NOT NULL,
+            value TEXT NOT NULL,
+            updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            is_secret INTEGER NOT NULL DEFAULT 0 CHECK (is_secret IN (0, 1))
         );",
     )
     .execute(pool)

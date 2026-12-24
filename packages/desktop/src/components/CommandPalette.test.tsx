@@ -85,6 +85,7 @@ vi.mock("@/lib/provider-icons", () => ({ useProviderMetadata: () => null }));
 const git = vi.hoisted(() => ({
   branch: vi.fn(() => ({ data: { has_git: true, branch: "main" as string | null } })),
 }));
+vi.mock("@/hooks/usePluginPages", () => ({ useOpenablePluginPages: () => [] }));
 vi.mock("@/api/generated", () => ({
   useGetBranch: git.branch,
   useGetFeatureRowSummary: () => ({ isPending: false, error: null, data: { preview: "Done." } }),

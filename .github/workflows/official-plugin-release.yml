@@ -7,6 +7,7 @@ on:
       - "plugins/provider-*/v*"
       - "plugins/theme-*/v*"
       - "plugins/tab-*/v*"
+      - "plugins/page-*/v*"
 
 permissions:
   contents: read

@@ -6,7 +6,7 @@ import {
   type MarketplaceListing,
   type PluginKind,
 } from "@/lib/marketplace-listings";
-import { versionProblem } from "@/lib/marketplace-listing-base";
+import { isTabKind, versionProblem } from "@/lib/marketplace-listing-base";
 import {
   installedPluginMembers,
   pluginMembers,
@@ -64,7 +64,7 @@ function kindDispatch(
       return providers.mutation[mode]({ kind, id: listing.id, version });
     if (listing.kind === "theme" && themes.catalog.data?.index)
       return themes.mutation[mode]({ kind, id: listing.id, version });
-    if (listing.kind === "tab" && tabs.catalog.data?.index)
+    if (isTabKind(listing.kind) && tabs.catalog.data?.index)
       return tabs.mutation[mode]({ kind, id: listing.id, version });
     if (listing.kind === "lsp" && lsps.catalog.data?.index)
       return lsps.mutation[mode]({ kind, id: listing.id, version });
@@ -82,7 +82,7 @@ function kindDispatch(
   const removeAsync = async (listing: MarketplaceListing) => {
     if (listing.kind === "provider")
       await providers.mutation.mutateAsync({ kind: "remove", id: listing.id });
-    else if (listing.kind === "tab")
+    else if (isTabKind(listing.kind))
       await tabs.mutation.mutateAsync({ kind: "remove", id: listing.id });
     // The confirmation dialog said selections fall back to a built-in theme.
     else if (listing.kind === "theme")
@@ -178,16 +178,19 @@ export function usePluginActions() {
       !!providers.inventoryQuery.data &&
       !providers.inventoryQuery.isError &&
       providers.inventoryQuery.data.trust.status === "configured";
+    const tabsReady = catalogUsable.tab && tabs.inventory.isSuccess;
     const kindReady: Record<PluginKind, boolean> = {
       provider: providerReady,
       lsp: catalogUsable.lsp && lsps.inventory.isSuccess,
       theme: catalogUsable.theme && themes.inventory.isSuccess,
-      tab: catalogUsable.tab && tabs.inventory.isSuccess,
+      tab: tabsReady,
+      page: tabsReady,
     };
     const mutations = {
       provider: providers.mutation,
       theme: themes.mutation,
       tab: tabs.mutation,
+      page: tabs.mutation,
       lsp: lsps.mutation,
     };
     const kindsOf = (listing: MarketplaceListing): PluginKind[] =>

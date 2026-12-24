@@ -12,6 +12,7 @@ use super::provider::{
 mod comments;
 mod merge;
 mod review_threads;
+pub(super) use review_threads::graphql_url;
 
 pub struct GitHubProvider;
 

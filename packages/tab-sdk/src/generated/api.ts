@@ -854,6 +854,86 @@ export interface PermissionRequestPayload {
   tool_name: string;
 }
 
+export interface PluginIssueUser {
+  /** @nullable */
+  avatar_url?: string | null;
+  login: string;
+}
+
+export interface PluginIssueLabel {
+  /**
+   * `rrggbb`, as the forge gives it.
+   * @nullable
+   */
+  color?: string | null;
+  name: string;
+}
+
+export type PluginIssueState = (typeof PluginIssueState)[keyof typeof PluginIssueState];
+
+export const PluginIssueState = {
+  open: "open",
+  closed: "closed",
+} as const;
+
+/**
+ * Everything here is text other people wrote.
+ */
+export interface PluginIssue {
+  assignees: PluginIssueUser[];
+  author?: null | PluginIssueUser;
+  /** @minimum 0 */
+  comments: number;
+  created_at: string;
+  labels: PluginIssueLabel[];
+  /** @nullable */
+  milestone?: string | null;
+  /** @minimum 0 */
+  number: number;
+  state: PluginIssueState;
+  title: string;
+  updated_at: string;
+  url: string;
+}
+
+export type PluginIssueDetail = PluginIssue & {
+  /** The description, in the forge's Markdown. */
+  body_markdown: string;
+};
+
+export interface PluginIssuePage {
+  issues: PluginIssue[];
+  /**
+   * What to pass as `cursor` for the next page of the same query; `None`
+   * at the end.
+   * @nullable
+   */
+  next_cursor?: string | null;
+  /** The repository read, `owner/name`. */
+  repository: string;
+}
+
+export interface PluginPageRepository {
+  /** `owner/name` (nested groups included). */
+  full_name: string;
+  /**
+   * Which forge serves it: what the user said in **Settings → Git**, else
+   * what the hostname says (`Other` when it does not).
+   */
+  host: GitHost;
+  hostname: string;
+  web_url: string;
+}
+
+/**
+ * A project as a page sees it: no folder path and no conversation.
+ */
+export interface PluginPageProject {
+  id: number;
+  name: string;
+  repository?: null | PluginPageRepository;
+}
+
 export interface ForgeUser {
   /** @nullable */
   avatar_url?: string | null;
@@ -2166,6 +2246,48 @@ export type GetUncommittedFilesParams = {
   feature_id: number;
 };
 
+export type PluginPageIssuesParams = {
+  /** The project whose repository is read. */
+  project_id: number;
+  /** `open` when omitted. */
+  state?: PluginPageIssuesState;
+  /**
+   * Words to find in titles and descriptions. Search qualifiers are read
+   * as plain text, so a query never leaves the project's repository.
+   */
+  search?: string;
+  /** Only the issues assigned to the connected account. */
+  assigned_to_me?: boolean;
+  /** Only the issues carrying this label. */
+  label?: string;
+  /**
+   * The previous page's `next_cursor`, with the same query; 30 issues a
+   * page.
+   */
+  cursor?: string;
+  /**
+   * The `web_url` of the repository the page means, as the projects list
+   * gave it: 409 `ISSUES_REPOSITORY_CHANGED` when the project's is another.
+   */
+  repository?: string;
+};
+
+export type PluginPageIssuesState =
+  (typeof PluginPageIssuesState)[keyof typeof PluginPageIssuesState];
+
+export const PluginPageIssuesState = {
+  open: "open",
+  closed: "closed",
+  all: "all",
+} as const;
+
+export type PluginPageIssueParams = {
+  /** The project whose repository is read. */
+  project_id: number;
+  /** As in the list. */
+  repository?: string;
+};
+
 export const getContentSearchUrl = (params: ContentSearchParams) => {
   const normalizedParams = new URLSearchParams();
 
@@ -2959,6 +3081,88 @@ export const getUncommittedFiles = async (
   options?: Parameters<typeof pluginFetch>[1],
 ): Promise<UncommittedFile[]> => {
   return pluginFetch<UncommittedFile[]>(getGetUncommittedFilesUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getPluginPageIssuesUrl = (params: PluginPageIssuesParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/plugin-tabs/self/issues?${stringifiedParams}`
+    : `/api/plugin-tabs/self/issues`;
+};
+
+/**
+ * @summary One page of the issues of a project's repository, most recently updated
+first (plugin token, `issues:read`). Read with the account connected in
+**Settings → Git**. 422 `ISSUES_NO_REPOSITORY` / `ISSUES_UNSUPPORTED_HOST`,
+409 `ISSUES_NOT_CONNECTED` / `ISSUES_AUTH_REJECTED` /
+`ISSUES_REPOSITORY_CHANGED`, 400 `ISSUES_CURSOR_INVALID`, 404
+`ISSUES_NOT_FOUND`, 429 `ISSUES_RATE_LIMITED`, 502 `ISSUES_UNAVAILABLE`.
+ */
+export const pluginPageIssues = async (
+  params: PluginPageIssuesParams,
+  options?: Parameters<typeof pluginFetch>[1],
+): Promise<PluginIssuePage> => {
+  return pluginFetch<PluginIssuePage>(getPluginPageIssuesUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getPluginPageIssueUrl = (number: number, params: PluginPageIssueParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/plugin-tabs/self/issues/${number}?${stringifiedParams}`
+    : `/api/plugin-tabs/self/issues/${number}`;
+};
+
+/**
+ * @summary One issue with its description; same errors as the list (plugin token,
+`issues:read`).
+ */
+export const pluginPageIssue = async (
+  number: number,
+  params: PluginPageIssueParams,
+  options?: Parameters<typeof pluginFetch>[1],
+): Promise<PluginIssueDetail> => {
+  return pluginFetch<PluginIssueDetail>(getPluginPageIssueUrl(number, params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getPluginPageProjectsUrl = () => {
+  return `/api/plugin-tabs/self/projects`;
+};
+
+/**
+ * @summary The workspace's projects, most recently active first (plugin token,
+`projects:read`).
+ */
+export const pluginPageProjects = async (
+  options?: Parameters<typeof pluginFetch>[1],
+): Promise<PluginPageProject[]> => {
+  return pluginFetch<PluginPageProject[]>(getPluginPageProjectsUrl(), {
     ...options,
     method: "GET",
   });

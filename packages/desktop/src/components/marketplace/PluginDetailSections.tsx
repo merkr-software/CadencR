@@ -2,6 +2,7 @@ import { translateUi, UiTrans, useUiTranslation } from "@/lib/i18n/ui";
 import { Link } from "@tanstack/react-router";
 import { ExternalLink, Info, ShieldCheck } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { isTabKind } from "@/lib/marketplace-listing-base";
 import type { MarketplaceListing } from "@/lib/marketplace-listings";
 import { openExternalUrl } from "@/lib/open-external";
 import { cn } from "@/lib/utils";
@@ -251,7 +252,7 @@ export function TrustSection({
       ? providerCatalog
       : listing.kind === "lsp"
         ? lsps.catalog.data
-        : listing.kind === "tab"
+        : isTabKind(listing.kind)
           ? tabs.catalog.data
           : themes.catalog.data
     )?.index?.signed.expires_at;
@@ -320,7 +321,7 @@ export function KindTrust({
         )}
       </p>
     );
-  if (listing.kind === "tab") return <TabTrust listing={listing} version={version} />;
+  if (isTabKind(listing.kind)) return <TabTrust listing={listing} version={version} />;
   if (listing.kind === "provider") return <ProviderTrust />;
   if (listing.kind === "lsp" && listing.installed?.managed && !listing.installed.usable)
     return (

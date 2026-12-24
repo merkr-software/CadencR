@@ -25,7 +25,7 @@ export function pendingUpdateFixture(
     permissions_hash: "hash-update",
     access_level: "backend",
     permissions: ["git:read", "workspace:read"],
-    network: { allowed_origins: [], reasoning: null },
+    network: { allowed_origins: [], user_origins: [], secret_origins: [], reasoning: null },
     commands: [],
     backend: {
       protocol: 1,

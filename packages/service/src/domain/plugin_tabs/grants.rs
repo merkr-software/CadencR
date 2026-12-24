@@ -1,7 +1,8 @@
 //! Grants: ephemeral, in-memory tokens the service mints for one tab instance
 //! (`docs/CUSTOM_TABS.md` §1, §4.2).
 //!
-//! A grant names the plugin, project, feature and consented scopes. Only the
+//! A grant names the plugin, where it is shown (a conversation, or a page of
+//! the workspace) and the consented scopes. Only the
 //! SHA-256 of the token is kept (as the map key, like device tokens in
 //! `domain::remote::tokens`), nothing is persisted, and a restart revokes
 //! every grant. Revocation also cancels the grant's token so a live plugin
@@ -11,6 +12,7 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
+use axum::http::StatusCode;
 use chrono::{DateTime, Utc};
 use tokio::sync::broadcast;
 use tokio_util::sync::CancellationToken;
@@ -20,21 +22,79 @@ use super::policy::Scope;
 use super::registry;
 use super::watcher::PluginTabChangedEvent;
 use crate::domain::remote::tokens::{hash_token, mint_raw_token};
+use crate::error::AppError;
 
 /// How long a grant lives. The broker mints a fresh one before it lapses.
 pub const GRANT_TTL: Duration = Duration::from_secs(15 * 60);
 
+/// Where a granted plugin is shown, which bounds what it may name.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Place {
+    /// A tab (or an editor) of one conversation.
+    Conversation(Conversation),
+    /// A page of the workspace (`docs/CUSTOM_TABS.md` §11): no project and no
+    /// conversation. Everything bound to one is refused.
+    Page,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Conversation {
+    pub project_id: i64,
+    pub feature_id: i64,
+}
+
+impl Place {
+    pub const fn conversation(project_id: i64, feature_id: i64) -> Self {
+        Self::Conversation(Conversation {
+            project_id,
+            feature_id,
+        })
+    }
+
+    pub fn as_conversation(self) -> Option<Conversation> {
+        match self {
+            Self::Conversation(conversation) => Some(conversation),
+            Self::Page => None,
+        }
+    }
+
+    /// The conversation, or 403 `PLUGIN_BINDING_DENIED` for a page.
+    pub fn require_conversation(self) -> Result<Conversation, AppError> {
+        self.as_conversation()
+            .ok_or_else(|| binding_denied("a page is not in a conversation; this needs one"))
+    }
+
+    /// 403 `PLUGIN_BINDING_DENIED` for anything but a page.
+    pub fn require_page(self) -> Result<(), AppError> {
+        match self {
+            Self::Page => Ok(()),
+            Self::Conversation(_) => Err(binding_denied("only a page can do this")),
+        }
+    }
+
+    pub fn project_id(self) -> Option<i64> {
+        Some(self.as_conversation()?.project_id)
+    }
+
+    pub fn feature_id(self) -> Option<i64> {
+        Some(self.as_conversation()?.feature_id)
+    }
+}
+
+fn binding_denied(message: &str) -> AppError {
+    AppError::coded(StatusCode::FORBIDDEN, "PLUGIN_BINDING_DENIED", message)
+}
+
 #[derive(Debug, Clone)]
 pub struct Grant {
     pub plugin_id: String,
-    pub project_id: i64,
-    pub feature_id: i64,
+    pub place: Place,
     pub scopes: Vec<Scope>,
     /// The permissions hash (scopes + allowed origins) the grant was consented
     /// and minted under. A manifest whose hash moves away from it revokes the
     /// grant, and every self route re-checks it (`plugin_routes`).
     pub permissions_hash: String,
-    /// `None`: until revoked (a backend's grant, see [`Lifetime`]).
+    /// `None`: until revoked (a process's grant, see [`Lifetime`]).
     pub expires: Option<Instant>,
     /// SHA-256 (hex) of the token: the store key, never the token itself.
     pub key: String,
@@ -58,7 +118,9 @@ pub enum Lifetime {
     /// A tab instance's: the broker mints a fresh one before it lapses.
     Expires(Duration),
     /// A backend's: as long as its process, which revokes it when it stops.
-    /// The backend cannot renew it, and its tab may stay open for days.
+    /// The backend cannot renew it, and its tab may stay open for days. A
+    /// page's long-running command holds one too, only to be stopped by its
+    /// revocation (`processes.rs`).
     UntilRevoked,
 }
 
@@ -66,8 +128,7 @@ pub enum Lifetime {
 #[derive(Debug, Clone, bon::Builder)]
 pub struct GrantRequest {
     pub plugin_id: String,
-    pub project_id: i64,
-    pub feature_id: i64,
+    pub place: Place,
     pub scopes: Vec<Scope>,
     pub permissions_hash: String,
     #[builder(default = Lifetime::Expires(GRANT_TTL))]
@@ -99,8 +160,7 @@ impl GrantStore {
         };
         let grant = Grant {
             plugin_id: request.plugin_id,
-            project_id: request.project_id,
-            feature_id: request.feature_id,
+            place: request.place,
             scopes: request.scopes,
             permissions_hash: request.permissions_hash,
             expires: ttl.map(|ttl| now + ttl),
@@ -133,6 +193,13 @@ impl GrantStore {
         None
     }
 
+    /// Whether the grant stored under `key` (a token hash) is still live.
+    pub fn holds(&self, key: &str) -> bool {
+        self.lock()
+            .get(key)
+            .is_some_and(|grant| grant.is_live(Instant::now()))
+    }
+
     /// Revoke the grant stored under `key` (a token hash).
     pub fn revoke_key(&self, key: &str) -> bool {
         let removed = self.lock().remove(key);
@@ -146,7 +213,14 @@ impl GrantStore {
 
     /// Revoke the grants of `plugin_id` in `project_id`.
     pub fn revoke_project(&self, plugin_id: &str, project_id: i64) -> usize {
-        self.revoke_where(|grant| grant.plugin_id == plugin_id && grant.project_id == project_id)
+        self.revoke_where(|grant| {
+            grant.plugin_id == plugin_id && grant.place.project_id() == Some(project_id)
+        })
+    }
+
+    /// Revoke the grants of `plugin_id`'s page.
+    pub fn revoke_page(&self, plugin_id: &str) -> usize {
+        self.revoke_where(|grant| grant.plugin_id == plugin_id && grant.place == Place::Page)
     }
 
     /// Revoke the grants of `plugin_id` minted under another permissions hash
@@ -163,7 +237,7 @@ impl GrantStore {
             .lock()
             .values()
             .filter(|grant| grant.plugin_id == plugin_id)
-            .map(|grant| grant.project_id)
+            .filter_map(|grant| grant.place.project_id())
             .collect();
         projects.sort_unstable();
         projects.dedup();
@@ -282,8 +356,7 @@ mod tests {
     fn request(plugin_id: &str, hash: &str) -> GrantRequest {
         GrantRequest::builder()
             .plugin_id(plugin_id.into())
-            .project_id(1)
-            .feature_id(2)
+            .place(Place::conversation(1, 2))
             .scopes(vec![Scope::GitRead])
             .permissions_hash(hash.into())
             .build()
@@ -301,7 +374,7 @@ mod tests {
         assert_ne!(grant.key, token);
         assert!(!store.lock().contains_key(&token));
         let resolved = store.resolve(&token).unwrap();
-        assert_eq!((resolved.project_id, resolved.feature_id), (1, 2));
+        assert_eq!(resolved.place, Place::conversation(1, 2));
         assert!(resolved.has_scope(Scope::GitRead) && !resolved.has_scope(Scope::FilesRead));
         assert!(store.resolve("not-a-token").is_none());
         let remaining = expires_at.unwrap() - Utc::now();
@@ -327,6 +400,13 @@ mod tests {
         assert!(store.resolve(&a).is_none() && store.resolve(&b).is_some());
         assert_eq!(store.revoke_plugin("graph"), 1);
         assert!(store.resolve(&b).is_none());
+        let page = store.mint(GrantRequest {
+            place: Place::Page,
+            ..request("other", "h1")
+        });
+        assert_eq!(store.projects_of("other"), [1]);
+        assert_eq!(store.revoke_page("other"), 1);
+        assert!(page.grant.revoked.is_cancelled());
         let other = store.resolve(&c).unwrap();
         assert!(store.revoke_key(&other.key));
         assert!(!store.revoke_key(&other.key));
@@ -340,8 +420,7 @@ mod tests {
         let minted = store.mint(
             GrantRequest::builder()
                 .plugin_id("graph".into())
-                .project_id(1)
-                .feature_id(2)
+                .place(Place::conversation(1, 2))
                 .scopes(vec![])
                 .permissions_hash("h".into())
                 .lifetime(Lifetime::UntilRevoked)
@@ -384,10 +463,7 @@ mod tests {
             BackendSupervisor::default(),
             rx,
         ));
-        tx.send(PluginTabChangedEvent {
-            plugin_id: "graph".into(),
-        })
-        .unwrap();
+        tx.send(PluginTabChangedEvent::plugin("graph")).unwrap();
         drop(tx);
         task.await.unwrap();
         assert!(store.resolve(&live).is_some());

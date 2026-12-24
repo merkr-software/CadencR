@@ -8,6 +8,7 @@ pub use cadencr_agent_api::cli_stderr;
 pub mod cross_machine_id;
 pub mod data_roots;
 pub mod db;
+pub mod dev_hosts;
 pub mod discard {
     //! Named ways to drop a `Result` on purpose.
     //!

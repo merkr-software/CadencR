@@ -364,6 +364,14 @@ pub(super) fn release(db_session_id: i64) {
     }
 }
 
+/// Close the warm runtime of a deleted conversation, and remove the worktree
+/// made ahead for it: nothing will adopt them.
+pub(super) fn release_feature(feature_id: i64) {
+    if let Some(slot) = take_where(|slot| slot.feature_id == feature_id) {
+        tokio::spawn(close(slot, "its conversation was deleted", Leave::Nothing));
+    }
+}
+
 /// Close the warm runtime, waiting for one still starting and for those
 /// closing in the background: the service is quitting or stopping. Its
 /// worktree is left for the next start to remove, so this does not wait on Git.
@@ -395,7 +403,8 @@ mod tests {
     use std::time::Duration;
 
     use super::{
-        claim, close_all, first_prompt_started, holds, take, take_worktree, Warm, TEST_TURN as TURN,
+        claim, close_all, first_prompt_started, holds, release_feature, take, take_worktree, Warm,
+        TEST_TURN as TURN,
     };
     use crate::domain::agents::adapter::{
         AgentRuntimeSession, RuntimeError, RuntimeMessageRx, RuntimePermissionMode,
@@ -462,6 +471,25 @@ mod tests {
         );
         claimed.abandon();
         assert!(!holds(900_002));
+    }
+
+    #[tokio::test]
+    async fn a_deleted_conversation_frees_its_prewarm_at_once() {
+        let _turn = TURN.lock().await;
+        let claimed = claim(900_011, 910_011, || true).unwrap();
+        let (warm, closed) = warm_tracked(Duration::ZERO);
+        claimed.ready(warm);
+        release_feature(910_012);
+        assert!(holds(900_011), "another conversation was deleted");
+        release_feature(910_011);
+        assert!(!holds(900_011));
+        tokio::time::timeout(Duration::from_secs(1), async {
+            while !closed.load(Ordering::SeqCst) {
+                tokio::time::sleep(Duration::from_millis(5)).await;
+            }
+        })
+        .await
+        .expect("its runtime is closed");
     }
 
     /// A first prompt sent while its worktree is being made waits for it

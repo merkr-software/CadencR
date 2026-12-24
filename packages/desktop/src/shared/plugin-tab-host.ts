@@ -60,7 +60,7 @@ export type PluginTabEventType =
   | "blurred";
 
 export interface PluginSurfaceDescriptor {
-  kind: "tab" | "editor";
+  kind: "tab" | "editor" | "page";
 }
 
 export interface PluginTabEvent {

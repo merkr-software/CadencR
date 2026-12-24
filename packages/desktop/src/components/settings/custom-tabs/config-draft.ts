@@ -81,6 +81,8 @@ function fieldChange(
   if (draft === initial) return { changed: false, value: undefined };
   if (typeof draft === "boolean") return { changed: true, value: draft };
   if (draft.trim() === "") return { changed: true, value: null };
+  // Browsers copy a site's address with a trailing slash, which is no part of an origin.
+  if (field.type === "origin") return { changed: true, value: draft.trim().replace(/\/$/, "") };
   if (field.type !== "number") return { changed: true, value: draft };
   const number = Number(draft);
   return Number.isFinite(number)

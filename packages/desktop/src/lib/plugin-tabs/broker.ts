@@ -1,5 +1,4 @@
 import {
-  METHOD_NAMES,
   PROTOCOL_VERSION,
   SUPPORTED_API_VERSIONS,
   isGuestToHost,
@@ -19,11 +18,13 @@ import {
 } from "@cadencr/tab-sdk/protocol";
 import { z } from "zod";
 
+import { brokerCapabilities } from "./broker-capabilities";
 import { BackendFailureWatch } from "./broker-backend-failures";
 import { BrokerError, badRequest, toWireError } from "./broker-errors";
 import { GrantHolder } from "./broker-grant";
 import { createPluginHttp } from "./broker-http";
 import { DATA_METHODS } from "./broker-methods-data";
+import { PAGE_METHODS, pageRuntime } from "./broker-methods-page";
 import { RUN_METHODS } from "./broker-methods-run";
 import { UI_METHODS } from "./broker-methods-ui";
 import {
@@ -61,7 +62,7 @@ const subscribeSchema = z.object({
  */
 export class PluginTabBroker {
   private port: MessagePort | null = null;
-  private context: TabContext;
+  private context: TabContext | null;
   private contextKey: string;
   private visible: boolean;
   private focused = false;
@@ -110,6 +111,7 @@ export class PluginTabBroker {
       http: createPluginHttp(grant, deps.fetch),
       streams,
       nativeDelivery: new NativeDelivery((name, payload) => this.emit(name, payload)),
+      page: this.surface.kind === "page" ? pageRuntime(() => this.visible, deps.page) : null,
     };
     // A Map, not an object: a guest naming `constructor` or `toString` must
     // not reach an Object.prototype function.
@@ -118,6 +120,7 @@ export class PluginTabBroker {
         ...DATA_METHODS,
         ...RUN_METHODS,
         ...UI_METHODS,
+        ...PAGE_METHODS,
         ...this.streamMethods(),
       }),
     );
@@ -165,7 +168,8 @@ export class PluginTabBroker {
   }
 
   /** Pushes `context.changed` only when the context actually differs. */
-  setContext(context: TabContext): void {
+  setContext(context: TabContext | null): void {
+    if (context === null) return;
     const key = JSON.stringify(context);
     if (key === this.contextKey) return;
     this.context = context;
@@ -200,6 +204,11 @@ export class PluginTabBroker {
   /** One of the tab's active shortcuts was pressed while it had focus. */
   pressShortcut(id: string): void {
     if (this.runtime.plugin.shortcuts.includes(id)) this.emit("shortcut", { id });
+  }
+
+  /** The user saved the page's settings (§11.1): it reads them again. */
+  configChanged(): void {
+    this.emit("config.changed", {});
   }
 
   /** The grant was revoked server-side (hot reload): mint a fresh one on next use. */
@@ -293,7 +302,7 @@ export class PluginTabBroker {
       plugin: { id: this.runtime.plugin.id, version: this.runtime.plugin.version },
       context: this.context,
       theme: this.theme(),
-      capabilities: await this.capabilities(),
+      capabilities: await brokerCapabilities(this.runtime, this.appearance !== undefined),
       // A page recreated while hidden (a rebuild) gets no visibility change.
       visible: this.visible,
       surface: this.surface,
@@ -302,39 +311,6 @@ export class PluginTabBroker {
       shortcuts: [...this.runtime.plugin.shortcuts],
     };
     return { result };
-  }
-
-  /** Every method this tab may use, plus the scopes the grant carries. */
-  private async capabilities(): Promise<string[]> {
-    const plugin = this.runtime.plugin;
-    const declared: Partial<Record<string, boolean>> = {
-      hello: false,
-      "net.fetch": plugin.allowedOrigins.length > 0,
-      "exec.run": plugin.hasCommands,
-      "backend.request": plugin.hasBackend,
-      "backend.subscribe": plugin.backendProtocol === 2,
-      "backend.unsubscribe": plugin.backendProtocol === 2,
-      "backend.ack": plugin.backendProtocol === 2,
-    };
-    const methods = METHOD_NAMES.filter((method) => declared[method] ?? true);
-    try {
-      return [
-        ...methods,
-        "surface.identity",
-        "surface.focus",
-        ...(this.appearance ? ["editor.appearance"] : []),
-        ...(await this.runtime.grant.get()).scopes,
-      ];
-    } catch {
-      // No grant (the tab is off for this project): the handshake still
-      // succeeds, and each API call reports the actual refusal.
-      return [
-        ...methods,
-        "surface.identity",
-        "surface.focus",
-        ...(this.appearance ? ["editor.appearance"] : []),
-      ];
-    }
   }
 
   private streamMethods(): Record<string, MethodHandler> {

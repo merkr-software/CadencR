@@ -21,6 +21,9 @@ Each example is one of the three custom tab levels
 | [`native-starter`](./native-starter)     | Native code   | A template for your own repository: a native Rust backend on the published `cadencr-tab-backend` crate, a tab-kit UI on the published npm packages, and a GitHub Actions workflow that builds the three platforms, validates the tab and packs the marketplace archives into a release. No permission.                   |
 | [`backend-clock`](./backend-clock) | Native code | Protocol-v2 background events, acknowledged subscription, process identity, snapshot recovery and unsubscribe, using the SDK in this checkout. No permission. |
 
+For a **page** (an entry of the sidebar instead of a tab), see the official
+[GitHub Issues page](../../plugins/pages).
+
 When you try them, check what Cadencr tells you for each level: the badge and
 the permissions block in **Settings → Custom tabs**, the consent dialog (native
 code needs an explicit acknowledgment), the glyph on the tab, and

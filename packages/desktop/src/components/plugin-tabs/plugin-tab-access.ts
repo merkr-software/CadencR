@@ -49,8 +49,21 @@ const accessLevelCopyByLevel: Record<TabAccessLevel, (t: UiTranslator) => Access
   }),
 };
 
-export function accessLevelCopy(level: TabAccessLevel, t: UiTranslator): AccessLevelCopy {
-  return accessLevelCopyByLevel[level](t);
+/** `isPage`: a page runs its commands in a folder of its own, not a conversation's. */
+export function accessLevelCopy(
+  level: TabAccessLevel,
+  t: UiTranslator,
+  isPage = false,
+): AccessLevelCopy {
+  const copy = accessLevelCopyByLevel[level](t);
+  if (!isPage || level !== "commands") return copy;
+  return {
+    ...copy,
+    summary: t(
+      "customPages.access.commandsSummary",
+      "Asks Cadencr to run the programs it lists, in a folder of its own.",
+    ),
+  };
 }
 
 // Literal class strings: Tailwind only emits arbitrary values it finds verbatim.

@@ -21,10 +21,13 @@ use crate::shared::markup::escape_attribute;
 
 /// Default scopes: enough for the demo (feature context and the `git.status` stream).
 const DEFAULT_PERMISSIONS: [&str; 2] = ["features:read", "git:read"];
+/// The same for a page: list the projects and prepare a conversation.
+const PAGE_PERMISSIONS: [&str; 2] = ["projects:read", "conversations:prepare"];
 const ICON_FILE_NAME: &str = "icon.svg";
 const ENTRY: &str = "dist/index.html";
 
-const TEXT_FILES: [(&str, &str); 13] = [
+/// The files both starters share.
+const TEXT_FILES: [(&str, &str); 8] = [
     ("package.json", include_str!("scaffold/package.json.tmpl")),
     (
         "vite.config.ts",
@@ -33,10 +36,13 @@ const TEXT_FILES: [(&str, &str); 13] = [
     ("index.html", include_str!("scaffold/index.html.tmpl")),
     ("tsconfig.json", include_str!("scaffold/tsconfig.json.tmpl")),
     ("src/main.tsx", include_str!("scaffold/src/main.tsx.tmpl")),
-    ("src/App.tsx", include_str!("scaffold/src/App.tsx.tmpl")),
     ("src/index.css", include_str!("scaffold/src/index.css.tmpl")),
     (ICON_FILE_NAME, include_str!("scaffold/icon.svg.tmpl")),
     (".gitignore", include_str!("scaffold/gitignore.tmpl")),
+];
+
+const TAB_FILES: [(&str, &str); 5] = [
+    ("src/App.tsx", include_str!("scaffold/src/App.tsx.tmpl")),
     ("README.md", include_str!("scaffold/README.md.tmpl")),
     (
         "INSTRUCTION.md",
@@ -44,6 +50,17 @@ const TEXT_FILES: [(&str, &str); 13] = [
     ),
     ("AGENTS.md", include_str!("scaffold/AGENTS.md.tmpl")),
     ("CLAUDE.md", include_str!("scaffold/AGENTS.md.tmpl")),
+];
+
+const PAGE_FILES: [(&str, &str); 5] = [
+    ("src/App.tsx", include_str!("scaffold/page/App.tsx.tmpl")),
+    ("README.md", include_str!("scaffold/page/README.md.tmpl")),
+    (
+        "INSTRUCTION.md",
+        include_str!("scaffold/page/INSTRUCTION.md.tmpl"),
+    ),
+    ("AGENTS.md", include_str!("scaffold/page/AGENTS.md.tmpl")),
+    ("CLAUDE.md", include_str!("scaffold/page/AGENTS.md.tmpl")),
 ];
 
 const VENDOR_FILES: [(&str, &[u8]); 2] = [
@@ -68,12 +85,21 @@ pub struct ScaffoldInput<'a> {
     pub id: &'a str,
     pub name: &'a str,
     pub description: Option<&'a str>,
+    /// Start a page instead of a tab.
+    pub page: bool,
+}
+
+impl ScaffoldInput<'_> {
+    fn text_files(&self) -> impl Iterator<Item = (&'static str, &'static str)> {
+        let own = if self.page { PAGE_FILES } else { TAB_FILES };
+        TEXT_FILES.into_iter().chain(own)
+    }
 }
 
 /// Write the starter app into the (empty, existing) folder `dir`.
 pub async fn write(dir: &Path, input: &ScaffoldInput<'_>) -> Result<(), AppError> {
     write_file(dir, MANIFEST_FILE_NAME, manifest(input).as_bytes()).await?;
-    for (name, template) in TEXT_FILES {
+    for (name, template) in input.text_files() {
         write_file(dir, name, personalize(template, input).as_bytes()).await?;
     }
     for (name, bytes) in VENDOR_FILES {
@@ -82,10 +108,11 @@ pub async fn write(dir: &Path, input: &ScaffoldInput<'_>) -> Result<(), AppError
     Ok(())
 }
 
-/// `tab.json` for a new tab. The label is the name cut to the label budget, so
+/// `tab.json` for a new tab or page. The label is the name cut to the label budget, so
 /// a long name still yields a valid manifest.
 pub fn manifest(input: &ScaffoldInput<'_>) -> String {
     let label: String = input.name.trim().chars().take(MAX_LABEL_CHARS).collect();
+    let label = label.trim_end();
     let mut manifest = json!({
         "schema_version": SUPPORTED_SCHEMA_VERSION,
         "kind": "tab",
@@ -95,9 +122,13 @@ pub fn manifest(input: &ScaffoldInput<'_>) -> String {
         "icon": ICON_FILE_NAME,
         "api_version": SUPPORTED_API_VERSION,
         "entry": ENTRY,
-        "tab": { "label": label.trim_end() },
-        "permissions": DEFAULT_PERMISSIONS,
+        "permissions": if input.page { PAGE_PERMISSIONS } else { DEFAULT_PERMISSIONS },
     });
+    if input.page {
+        manifest["contributes"] = json!({ "page": { "label": label } });
+    } else {
+        manifest["tab"] = json!({ "label": label });
+    }
     if let Some(description) = input
         .description
         .map(str::trim)
@@ -143,6 +174,7 @@ mod tests {
             id: "my-tab",
             name: "My <Tab> & a very long name indeed",
             description: Some("Shows things."),
+            page: false,
         };
         write(&dir, &input).await.unwrap();
         let report = inspect_tab_folder(&dir);
@@ -154,7 +186,7 @@ mod tests {
         assert_eq!(manifest.description.as_deref(), Some("Shows things."));
         assert!(report.icon_svg.unwrap().contains("currentColor"));
         assert!(!report.entry_present, "nothing is built yet");
-        let names = TEXT_FILES.iter().map(|(name, _)| *name);
+        let names = input.text_files().map(|(name, _)| name);
         for name in names.chain(VENDOR_FILES.iter().map(|(name, _)| *name)) {
             assert!(dir.join(name).is_file(), "{name}");
         }
@@ -169,5 +201,30 @@ mod tests {
             std::fs::read_to_string(dir.join("AGENTS.md")).unwrap(),
             std::fs::read_to_string(dir.join("CLAUDE.md")).unwrap()
         );
+    }
+
+    #[tokio::test]
+    async fn the_page_scaffold_is_a_valid_page() {
+        let root = tempfile::tempdir().unwrap();
+        let dir = root.path().join("tickets");
+        std::fs::create_dir(&dir).unwrap();
+        let input = ScaffoldInput {
+            id: "tickets",
+            name: "My tickets",
+            description: None,
+            page: true,
+        };
+        write(&dir, &input).await.unwrap();
+        let report = inspect_tab_folder(&dir);
+        assert!(report.findings.is_valid(), "{:?}", report.findings);
+        assert!(report.findings.warnings.is_empty(), "{:?}", report.findings);
+        let manifest = report.manifest.unwrap();
+        assert_eq!(manifest.page().unwrap().label, "My tickets");
+        assert_eq!(manifest.permissions, PAGE_PERMISSIONS);
+        let app = std::fs::read_to_string(dir.join("src/App.tsx")).unwrap();
+        assert!(app.contains("conversations.prepare"));
+        let instructions = std::fs::read_to_string(dir.join("INSTRUCTION.md")).unwrap();
+        assert!(instructions.contains("page:tickets"));
+        assert!(instructions.contains("{{secret:token}}"));
     }
 }

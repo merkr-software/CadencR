@@ -113,6 +113,9 @@ pub async fn plugin_tab_set_enablement_handler(
     if body.enabled != Some(true) {
         // Off or cleared may disable it somewhere: revoke the grants of every
         // project where it no longer runs (their instances re-mint or stop).
+        if !enablement::resolve(pool, &tab, None).await?.effective {
+            state.plugin_tab_grants.revoke_page(&id);
+        }
         for project_id in state.plugin_tab_grants.projects_of(&id) {
             if !enablement::resolve(pool, &tab, Some(project_id))
                 .await?
@@ -193,9 +196,7 @@ fn announce_change(state: &AppState, id: &str) {
     // `send` only fails when no client is subscribed — nobody to tell.
     state
         .plugin_tab_events_tx
-        .send(PluginTabChangedEvent {
-            plugin_id: id.to_string(),
-        })
+        .send(PluginTabChangedEvent::plugin(id.to_string()))
         .ignore_closed();
 }
 
@@ -218,7 +219,9 @@ pub async fn plugin_tab_get_configuration_handler(
 }
 
 /// Write settings at `project_id` (global when omitted); `null` removes a
-/// value. Returns the form as `GET` does, secrets masked.
+/// value. Returns the form as `GET` does, secrets masked. 409
+/// `PLUGIN_TAB_ORIGIN_UNACKNOWLEDGED` for a new `origin` value missing from
+/// `acknowledged_origins`.
 #[utoipa::path(
     put,
     path = "/api/plugin-tabs/{id}/configuration",
@@ -236,7 +239,22 @@ pub async fn plugin_tab_put_configuration_handler(
     let tab = registry::get(&id).await?;
     let (manifest, _) = tab.require_valid()?;
     require_project(pool, query.project_id).await?;
-    config::write(pool, &id, manifest, query.project_id, &body.values).await?;
+    config::write(
+        pool,
+        &id,
+        manifest,
+        query.project_id,
+        &body.values,
+        &body.acknowledged_origins,
+    )
+    .await?;
+    if manifest.page().is_some() {
+        // An open page re-reads its settings (`config.changed`).
+        state
+            .plugin_tab_events_tx
+            .send(PluginTabChangedEvent::configuration(&id))
+            .ignore_closed();
+    }
     Ok(Json(
         config::read(pool, &id, manifest, query.project_id).await?,
     ))

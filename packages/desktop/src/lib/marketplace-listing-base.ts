@@ -7,8 +7,12 @@ import type { ListingMedia } from "./marketplace-media";
  * What a marketplace package adds to Cadencr — the single kinds the signed
  * catalog serves, standalone or as members of a plugin.
  */
-export const PLUGIN_KINDS = ["theme", "provider", "tab", "lsp"] as const;
+export const PLUGIN_KINDS = ["theme", "provider", "tab", "page", "lsp"] as const;
 export type PluginKind = (typeof PLUGIN_KINDS)[number];
+/** A page is packaged, installed, allowed and revoked exactly like a custom tab. */
+export function isTabKind(kind: string): kind is "tab" | "page" {
+  return kind === "tab" || kind === "page";
+}
 /** What a listing is: one single-kind package, or a plugin contributing several. */
 export type ListingKind = PluginKind | "plugin";
 export function isPluginKind(value: string): value is PluginKind {

@@ -59,6 +59,8 @@ function replayAppSubscriptions(connection: AppWsConnection): void {
   sendAppEnvelope(ws, "subscribe.theme_events");
   // Custom tab folders changed on disk: refetch the list, reload live tabs.
   sendAppEnvelope(ws, "subscribe.plugin_tab_events");
+  // The commands custom pages keep running: one started, is stopping or ended.
+  sendAppEnvelope(ws, "subscribe.page_process_events");
   // Prompts queued for after a turn: delivery happens server-side at turn end.
   sendAppEnvelope(ws, "subscribe.prompt_queue_events");
   // Accounts' usage limits, and conversations one stopped.

@@ -441,7 +441,8 @@ and the blocklist, and without a policy the host cannot learn of a revocation.
 
 ## Custom tab revocation
 
-Custom tabs have their own signed feed, separate from the theme and provider
+Custom tabs and pages share one signed feed (a page is named by its id in
+`tab_id`), separate from the theme and provider
 policies and signed with the same host-owned key. The service compiles its URL in
 with `option_env!("CADENCR_MANAGED_TAB_BLOCKLIST_URL")` (empty values count as unset);
 there is no runtime override. Tests configure a fixture feed per storage root.

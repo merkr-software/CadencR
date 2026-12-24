@@ -7,6 +7,7 @@ mod github_repository;
 mod gitlab;
 mod http;
 pub mod image_routes;
+pub mod issues;
 pub mod merge_routes;
 pub mod merging;
 mod poller;

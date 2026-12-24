@@ -12,7 +12,7 @@ use crate::domain::plugin_tabs::backend::retry::SpawnError;
 use crate::domain::plugin_tabs::backend::{
     events::Events, handshake, history::History, BackendLaunch,
 };
-use crate::domain::plugin_tabs::grants::{GrantRequest, GrantStore, Lifetime};
+use crate::domain::plugin_tabs::grants::{GrantRequest, GrantStore, Lifetime, Place};
 use cadencr_tab_backend::protocol::MAX_IN_FLIGHT;
 use std::process::Stdio;
 use std::sync::atomic::AtomicU64;
@@ -43,8 +43,7 @@ pub(in crate::domain::plugin_tabs::backend) fn spawn(
     let minted = grants.mint(
         GrantRequest::builder()
             .plugin_id(launch.plugin_id.clone())
-            .project_id(launch.project_id)
-            .feature_id(launch.feature_id)
+            .place(Place::conversation(launch.project_id, launch.feature_id))
             .scopes(launch.scopes.clone())
             .permissions_hash(launch.permissions_hash.clone())
             .lifetime(Lifetime::UntilRevoked)

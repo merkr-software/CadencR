@@ -206,6 +206,14 @@ function customTabsPage(t: SettingsTranslator): SettingsPageMeta {
         ),
       },
       {
+        ...settingsLabel(t, "settings.nav.custom-tabs.entries.pages.label", "Pages in the sidebar"),
+        keywords: settingsKeywords(
+          t,
+          "settings.nav.custom-tabs.entries.pages.keywords",
+          "page, sidebar, plugin, issues, tickets",
+        ),
+      },
+      {
         ...settingsLabel(
           t,
           "settings.nav.custom-tabs.entries.replace-built-in-tabs.label",

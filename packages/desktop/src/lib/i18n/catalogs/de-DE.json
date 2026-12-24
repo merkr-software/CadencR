@@ -2795,11 +2795,13 @@
         "warnings": "Warnungen"
       },
       "customTabExecution": {
-        "commandWarning": "Cadencr führt diese Programme für den Tab im Ordner der Unterhaltung direkt aus, ohne Shell und mit den Argumenten, die der Tab angibt. Viele Programme können über ihre Argumente beliebigen Code ausführen, etwa über <git/>-Aliasse, <find/> oder <ssh/>-Optionen. Der Tab kann damit dieselben Aktionen ausführen wie du.",
         "commands": "Befehle",
         "nativeCodeReach": "Führt nativen Code mit deinen Rechten aus",
         "runsCommandsOnYourComputer": "Führt Befehle auf deinem Computer aus",
-        "thisProgramRunsOnYourComputerAs": "Dieses Programm läuft auf deinem Computer mit deinen Benutzerrechten. Es kann alle deine Dateien lesen oder ändern, andere Programme starten und das Netzwerk nutzen. Cadencr führt es nicht in einer Sandbox aus. Nur der Zugriff auf Cadencr-Daten ist auf die oben aufgeführten Berechtigungen beschränkt."
+        "thisProgramRunsOnYourComputerAs": "Dieses Programm läuft auf deinem Computer mit deinen Benutzerrechten. Es kann alle deine Dateien lesen oder ändern, andere Programme starten und das Netzwerk nutzen. Cadencr führt es nicht in einer Sandbox aus. Nur der Zugriff auf Cadencr-Daten ist auf die oben aufgeführten Berechtigungen beschränkt.",
+        "commandsWarning": "Cadencr führt diese Programme für den Tab ohne Shell im Ordner dieser Unterhaltung aus. Der Tab wählt die Argumente innerhalb des oben Gezeigten. Die meisten Programme können über ihre Argumente beliebigen Code ausführen (<git/>-Aliasse, <find/>, <ssh/>-Optionen). Aktiviere ihn nur, wenn du ihm alles anvertraust, was du selbst tun kannst.",
+        "onlyStartingWith": "Nur, wenn der Befehl so beginnt:",
+        "anyArguments": "Mit beliebigen Argumenten."
       },
       "customTabPermissions": {
         "allowedSites": "Erlaubte Websites",
@@ -2826,12 +2828,10 @@
         "reviewPermissions": "Berechtigungen prüfen"
       },
       "customTabsSection": {
-        "createCustomTab": "Benutzerdefinierte Tabs erstellen",
         "emptyDescription": "Baue die Ansicht, die dir in einer Unterhaltung fehlt: ein Diagramm der Änderungen, ein Dashboard oder Werkzeuge für dein Team. Cadencr richtet einen Starter-Tab ein und stellt dir einen Agenten zur Seite.",
         "loadingCustomTabs": "Benutzerdefinierte Tabs laden...",
         "noCustomTabsYet": "Noch keine benutzerdefinierten Tabs",
-        "projectsError": "Pro-Projekt-Auswahl konnte nicht geladen werden, so dass die unten gezeigten Projekte falsch sein können: {{error}}",
-        "yourCustomTabs": "Deine benutzerdefinierten Tabs"
+        "projectsError": "Pro-Projekt-Auswahl konnte nicht geladen werden, so dass die unten gezeigten Projekte falsch sein können: {{error}}"
       },
       "enablement": {
         "blocked": "\"{{name}}\" wird von Cadencr blockiert",
@@ -3285,6 +3285,11 @@
           "label": "Design",
           "pitch": "Jede Oberfläche von Cadencr neu färben. Nur deklarative Farben — kein Code läuft.",
           "plural": "Themen"
+        },
+        "page": {
+          "label": "Seite",
+          "plural": "Seiten",
+          "pitch": "Fügt der Seitenleiste einen Eintrag hinzu, der eine isolierte Seite öffnet, mit Berechtigungen, die du kontrollierst."
         }
       },
       "marketplaceActivity": {
@@ -3352,7 +3357,8 @@
         "updatesArenTAvailableInThisBuild": "Updates sind in diesem Build nicht verfügbar",
         "updatesCouldNotBeDetermined": "Verfügbare Updates konnten nicht ermittelt werden",
         "updatesNotInBuildDetail": "Dieser Build ist mit keinem Plugin-Katalog verbunden. Installierte Plugins können deshalb nicht auf Updates geprüft werden.",
-        "updating": "Wird aktualisiert…"
+        "updating": "Wird aktualisiert…",
+        "inSidebar": "In der Seitenleiste"
       },
       "marketplaceSpotlight": {
         "carousel": "Karussell",
@@ -3394,7 +3400,8 @@
         "loadingPreview": "Vorschau wird geladen",
         "noPreviewAvailable": "Keine Vorschau verfügbar",
         "retryPreview": "Vorschau erneut laden",
-        "uninstalledPreview": "Vorschau von {{version}} – nicht installiert"
+        "uninstalledPreview": "Vorschau von {{version}} – nicht installiert",
+        "sidebarPage": "Seite in der Seitenleiste"
       },
       "pluginBits": {
         "active": "Aktiv",
@@ -3545,7 +3552,8 @@
         "removing": "Wird entfernt …",
         "tabRemoval": "Der Tab wird aus dem Arbeitsbereich entfernt. Seine Konfiguration und gespeicherten Revisionen bleiben erhalten.",
         "themeRemoval": "Wenn dieses Theme als helles, dunkles oder manuelles Theme verwendet wird, wechselt die Auswahl zu einem integrierten Theme.",
-        "thisServerIsInstalledOutsideTheMarketplace": "Dieser Server wurde außerhalb des Marktplatzes installiert. Verwende zur Verwaltung das ursprüngliche Installationsprogramm."
+        "thisServerIsInstalledOutsideTheMarketplace": "Dieser Server wurde außerhalb des Marktplatzes installiert. Verwende zur Verwaltung das ursprüngliche Installationsprogramm.",
+        "pageRemoval": "Die Seite verlässt die Seitenleiste und wird beendet. Ihre Einstellungen und die von ihr vorbereiteten Unterhaltungen bleiben erhalten."
       },
       "pluginPackagePanel": {
         "catalogsRequired": "Für die Installation sind ein aktueller verifizierter Katalog und die Listen der vorhandenen Installationen für alle betroffenen Komponententypen erforderlich.",
@@ -3802,7 +3810,8 @@
       "tabActivation": {
         "disable": "Deaktivierung",
         "enable": ".",
-        "reviewPermissions": "Überprüfungsberechtigungen"
+        "reviewPermissions": "Überprüfungsberechtigungen",
+        "openPage": "Seite öffnen"
       },
       "tabInstallNote": {
         "blockedFailure": "Nicht installiert: {{reason}}. Diese Version steht auf der Widerrufsliste von Cadencr — wählen Sie eine andere.",
@@ -3832,7 +3841,8 @@
         "policyUnconfigured": "Dieser Build hat keine Widerrufsliste für benutzerdefinierte Tabs - sie können nicht installiert werden, und nativer Code wird nicht gestartet.",
         "runsNativeCodeWithYourRights": "Führt nativen Code mit deinen Rechten aus",
         "versionPlatforms": "Fassung <version>{{version}}</version> Schiffe für {{platforms}}.",
-        "why": "Warum:"
+        "why": "Warum:",
+        "pageIsolation": "Eine Seite läuft in einer isolierten Ansicht: Sie erreicht Cadencr-Daten nur mit den Berechtigungen, die du erteilst, und das Netzwerk nur für Websites, die sie angibt oder die du in ihren Einstellungen einträgst. Deine Tokens sieht sie nie. Die Installation aktiviert nichts und erteilt nichts. Beim Aktivieren wirst du um Zustimmung gebeten, und ein Update, das mehr verlangt, wartet erneut darauf."
       },
       "pluginGallery": {
         "screenshots_one": "Screenshots · {{count}}",
@@ -5552,6 +5562,10 @@
             "replace-built-in-tabs": {
               "keywords": "Ersetzen, Überschreiben, Git, Terminal, Editor, Vorschau",
               "label": "Integrierte Tabs ersetzen"
+            },
+            "pages": {
+              "label": "Seiten in der Seitenleiste",
+              "keywords": "Seite, Seitenleiste, Plugin, Issues, Tickets"
             }
           },
           "label": "Benutzerdefinierte Tabs"
@@ -11125,6 +11139,116 @@
         "show": "Limits von {{account}} anzeigen",
         "catalogFailed": "Die Anbieter konnten nicht aufgelistet werden.",
         "none": "Auf diesem Gerät ist kein Anbieter verfügbar."
+      }
+    },
+    "customPages": {
+      "palette": {
+        "keyword": "Seite",
+        "description": "Öffnet die Seite von {{name}}."
+      },
+      "prepared": {
+        "inUse": "Diese Unterhaltung wurde behalten: Es wurde bereits eine Nachricht darin gesendet.",
+        "cancelError": "Die Unterhaltung konnte nicht entfernt werden",
+        "notice": "Vorbereitet von <page>{{page}}</page>. Nichts wird gesendet, bevor du es sendest.",
+        "restoreError": "Es konnte nicht wiederhergestellt werden, welche Unterhaltungen eine Seite vorbereitet hat.",
+        "saveError": "Nach einem Neuladen ist nicht mehr bekannt, dass eine Seite diese Unterhaltung vorbereitet hat"
+      },
+      "settings": {
+        "title": "Einstellungen von {{name}}",
+        "description": "Cadencr bewahrt Geheimnisse auf diesem Computer auf und zeigt sie der Seite nie.",
+        "none": "Diese Seite hat keine Einstellungen."
+      },
+      "view": {
+        "title": "Seite",
+        "desktopOnly": "Nur auf dem Desktop",
+        "desktopDescription": "Seiten von Plugins öffnen sich in der Cadencr-Desktop-App.",
+        "missingTitle": "Diese Seite ist nicht installiert",
+        "loadError": "Die installierten Seiten konnten nicht gelesen werden.",
+        "missingDescription": "Sie wurde entfernt oder hier nie installiert. Du findest sie im Marketplace.",
+        "offTitle": "{{name}} ist deaktiviert",
+        "offDescription": "Prüfe, was diese Seite verlangt, und aktiviere sie in den Einstellungen.",
+        "manage": "Seiten verwalten",
+        "settings": "Seiteneinstellungen",
+        "reload": "Seite neu laden",
+        "activity": "Was diese Seite ausführt"
+      },
+      "create": {
+        "description": "Eine Seite ist eine kleine Web-App mit eigenem Eintrag in der Seitenleiste, für den ganzen Arbeitsbereich. Gib ihr einen Namen, und Cadencr richtet alles ein, um sie mit einem Agenten zu bauen.",
+        "kind": "Was erstellt wird",
+        "tab": "Tab in Unterhaltungen",
+        "page": "Seite in der Seitenleiste",
+        "title": "Seite erstellen",
+        "created": "Seite erstellt",
+        "createdDescription": "Sie ist in der Seitenleiste. Sag dem Agenten, was sie zeigen soll.",
+        "namePlaceholder": "Release-Checkliste",
+        "descriptionPlaceholder": "Was die Seite zeigt, in einem Satz.",
+        "starterFolder": "eine Startseite (Vite, React und das Cadencr-Tab-Kit) in einem eigenen Git-Ordner unter dem Ordner <path/> der Cadencr-App-Daten;",
+        "project": "ein Projekt dafür mit einer Agentenunterhaltung, bereit, die Seite zu bauen;",
+        "sidebarEntry": "ihren Eintrag in der Seitenleiste, aktiviert, damit du siehst, wie sie sich beim Bauen verändert."
+      },
+      "availability": {
+        "show": "In der Seitenleiste anzeigen",
+        "showDescription": "Beim Deaktivieren wird die Seite beendet."
+      },
+      "consent": {
+        "lead": "Diese Seite führt Code aus <directory/> aus. Erlaube nur Seiten, denen du vertraust: Sie kann das tun, was unten aufgeführt ist.",
+        "commandLead": "Diese Seite führt Code aus <directory/> aus und lässt Cadencr die unten stehenden Programme ausführen, die beliebigen Code mit deinen Benutzerrechten ausführen können. Erlaube sie nur, wenn du diesem Code so vertraust wie einer App, die du installierst."
+      },
+      "permissions": {
+        "userOrigin": "Die Website, die du bei „{{label}}“ einträgst",
+        "secrets": "Geheimnisse",
+        "secretToUserOrigin": "„{{label}}“ wird nur an die Website gesendet, die Sie unter „{{setting}}“ eingeben",
+        "secretToOrigin": "„{{label}}“ wird nur an {{origin}} gesendet",
+        "secretToAny": "„{{label}}“ kann an jede der oben genannten Websites gesendet werden"
+      },
+      "section": {
+        "yours": "Deine benutzerdefinierten Tabs und Seiten",
+        "create": "Tab oder Seite erstellen"
+      },
+      "origin": {
+        "title": "Darf „{{name}}“ diese Website kontaktieren?",
+        "description": "{{name}} kann dann über Cadencr Anfragen an diese Website senden, mit den Zugangsdaten, die du dafür einträgst. Für eine frühere Website gespeicherte Zugangsdaten werden entfernt.",
+        "allow": "Erlauben und speichern"
+      },
+      "scope": {
+        "projects": "Deine Projekte",
+        "projectsDescription": "Die Namen deiner Projekte und ihre Repositorys sehen, nicht ihre Unterhaltungen oder Dateien.",
+        "issues": "Issues",
+        "issuesDescription": "Die Issues der Repositorys deiner Projekte lesen, über die mit Cadencr verbundenen Konten. Die Seite sieht das Token des Kontos nie.",
+        "prepare": "Unterhaltungen vorbereiten",
+        "prepareDescription": "Eine neue Unterhaltung mit einem Entwurf und einem Ticket öffnen, die du prüfst. Sie kann nichts senden und deine Unterhaltungen nicht lesen."
+      },
+      "activity": {
+        "scope": "Angezeigt seit dem Start von Cadencr.",
+        "noCommands": "Es wurde noch kein Befehl ausgeführt."
+      },
+      "access": {
+        "commandsSummary": "Lässt Cadencr die aufgeführten Programme in einem eigenen Ordner ausführen.",
+        "noData": "Kein Zugriff auf Daten von Cadencr. Die Seite sieht nur ihre eigenen Einstellungen, ihren eigenen Speicher und das aktuelle Theme."
+      },
+      "commands": {
+        "warning": "Cadencr führt diese Programme für die Seite ohne Shell in einem eigenen Ordner der Seite aus. Die Seite wählt die Argumente innerhalb des oben Gezeigten. Die meisten Programme können über ihre Argumente beliebigen Code ausführen (<git/>-Aliasse, <find/>, <ssh/>-Optionen). Aktiviere sie nur, wenn du ihr alles anvertraust, was du selbst tun kannst.",
+        "longRunning": "Kann im Hintergrund weiterlaufen, bis du den Befehl stoppst, die Seite deaktivierst oder Cadencr beendest."
+      },
+      "processes": {
+        "title": "Im Hintergrund",
+        "loading": "Laufende Befehle werden geladen…",
+        "loadError": "Die laufenden Befehle konnten nicht geladen werden",
+        "empty": "Diese Seite lässt nichts laufen.",
+        "stopError": "Der Befehl konnte nicht gestoppt werden",
+        "stopNamed": "{{command}} stoppen",
+        "output": "Ausgabe von {{command}}",
+        "stopping": "Wird gestoppt…",
+        "running": "Läuft als Prozess {{pid}}, gestartet {{since}}",
+        "stoppedByUser": "Von dir gestoppt {{since}}",
+        "stoppedByPage": "Von der Seite gestoppt {{since}}",
+        "revoked": "Gestoppt {{since}}: Die Seite wurde deaktiviert oder ihre Berechtigungen haben sich geändert",
+        "quit": "Gestoppt {{since}}: Cadencr wurde beendet",
+        "stopFailed": "Beendet {{since}}, aber ein Teil ließ sich nicht stoppen und läuft eventuell noch (Prozess {{pid}})",
+        "endedBySignal": "Durch ein Signal beendet {{since}}",
+        "exited": "Beendet {{since}}, Exit-Code {{code}}",
+        "count_one": "{{count}} Befehl läuft im Hintergrund",
+        "count_other": "{{count}} Befehle laufen im Hintergrund"
       }
     }
   }

@@ -11,6 +11,7 @@ vi.mock("@tanstack/react-router", () => ({
     select: (state: { location: { pathname: string } }) => unknown;
   }) => select({ location: { pathname: "/" } }),
 }));
+vi.mock("@/hooks/usePluginPages", () => ({ useOpenablePluginPages: () => [] }));
 vi.mock("@/lib/season/season-setting", () => ({ useSeasonModeToggle: () => season.toggle }));
 
 const CONTEXT: PaletteCommandContext = {

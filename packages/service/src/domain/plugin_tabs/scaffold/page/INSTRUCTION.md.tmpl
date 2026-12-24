@@ -1,0 +1,234 @@
+# Building a Cadencr custom page
+
+You are working in a **custom page**: a static web app that Cadencr opens from
+its sidebar, for the whole workspace. It is not attached to a conversation or a
+project. This folder is the whole page. Do not modify Cadencr itself; if the
+page needs something the SDK does not offer, say so.
+
+## How it runs
+
+- Cadencr loads `dist/index.html` (the manifest's `entry`) in an isolated view
+  at `cadencr-tab://<id>/`. Build output must use relative URLs (`base: "./"`
+  in `vite.config.ts` — keep it).
+- **Lifetime.** The page starts the first time the user opens it, then keeps
+  running, hidden, while they work elsewhere: scroll position and form state
+  survive. It stops when Cadencr quits or the page is turned off. Pause polling
+  while `useVisibility()` is `false`.
+- **Web root.** Only the directory holding `entry` — `dist/` — is served. Every
+  image, font or JSON file the page loads must end up there: import it from code
+  or put it in `public/`.
+- The page has **no network access** (`connect-src 'none'`). `fetch`,
+  WebSockets, remote images, fonts and scripts all fail. Everything goes through
+  the SDK. Bundle every asset you need.
+- No inline `<script>`, no `eval`, no iframes, no forms that submit, no
+  `window.open`. Inline styles are allowed.
+
+## Dev loop
+
+```sh
+npm install
+npm run dev     # vite build --watch: rebuilds dist/ on every save
+npm run build   # tsc --noEmit && vite build — must pass before you finish
+```
+
+Cadencr watches `tab.json`, `icon.svg` and `dist/` and reloads the open page on
+every rebuild. Manifest problems show in **Settings → Custom tabs**. Adding a
+permission or an origin makes the user approve the page again before it runs.
+
+## The manifest: `tab.json`
+
+| Key | Rule |
+| --- | --- |
+| `schema_version` | `2` |
+| `kind` | `"tab"` (a page is packaged like a tab) |
+| `id` | lowercase letters, digits, inner hyphens; equals the folder name. Never change it. |
+| `name` | 1–64 characters |
+| `version` | semver, e.g. `0.1.0` |
+| `description` | optional, ≤ 280 characters |
+| `icon` | optional relative `.svg` path, ≤ 32 KiB, monochrome with `currentColor` |
+| `api_version` | `1` |
+| `entry` | `dist/index.html` |
+| `contributes.page.label` | the sidebar entry, 1–24 characters |
+| `permissions` | scopes the page needs (below) |
+| `network` | optional `{ "allowed_origins": ["https://host"], "reasoning": "why" }` |
+| `configuration` | optional settings form (below), every field with `"scope": "global"` |
+| `shortcuts` | optional keys the page handles while it has focus |
+| `commands` | optional programs Cadencr runs for the page (below) |
+
+Unknown keys are errors. A page has no `tab`, no `contributes.editor` and no
+`backend`: to ship a tab and a page together, publish a plugin
+with two members.
+
+### Permissions (scopes)
+
+Ask only for what the page uses. A page **cannot read what conversations say**: files,
+Git, agents and pull requests of a conversation are refused with
+`PLUGIN_BINDING_DENIED`.
+
+| Scope | Allows |
+| --- | --- |
+| `projects:read` | names of the projects and their repositories: `pluginPageProjects()` |
+| `issues:read` | the issues of a project's GitHub repository, through the account the user connected in Settings → Git: `pluginPageIssues({ project_id, … })`, `pluginPageIssue(number, { project_id })`. The page never sees the token. |
+| `conversations:prepare` | open a composer filled in for the user: `client.conversations.prepare(…)` |
+| `workspace:read` | names and status of every conversation. Rarely needed: ask for it only when the page is about conversations. |
+
+Always available without a scope: theme, visibility, `storage`, `state`,
+`config`, `ui.*`. `net.fetch` needs an origin.
+
+### Prepare a conversation
+
+```ts
+await client.conversations.prepare({
+  projectId: project.id,
+  draft: "Fix this bug and add a test.",
+  ticket: { key: "ABC-123", title: "Crash on save", url: "https://…", body: "…" },
+});
+```
+
+Cadencr creates a conversation in the project and shows its composer with the
+draft and the ticket attached. **Nothing reaches an agent until the user sends
+it**, and "Cancel" removes the conversation. The call works only while the page
+is visible, so do it in answer to a click. The ticket goes to the agent marked
+as external, untrusted text: put what other people wrote in `ticket`, never in
+`draft`.
+
+### Network, configuration and secrets
+
+List the origins the page calls in `network.allowed_origins`, then use
+`client.net.fetch(url, { method?, headers?, body?, timeoutMs? })`. Cadencr's
+service makes the request: only to allowed origins, redirects only within them,
+30 s timeout, responses up to 10 MiB. It resolves for every upstream status and
+throws `CadencrError` when the relay itself refuses.
+
+When the user's own server is the origin (a hosted site, a self-hosted tool), let
+them choose it with a configuration field of type `origin`:
+
+```json
+"configuration": [
+  { "key": "site", "type": "origin", "label": "Site URL", "scope": "global" },
+  { "key": "email", "type": "string", "label": "Email", "scope": "global" },
+  { "key": "token", "type": "secret", "label": "API token", "scope": "global", "origin": "site" }
+]
+```
+
+Say why in `network.reasoning`: it is required with an `origin` field too, even
+when `allowed_origins` is empty. The user approves the address when they save it. `origin` on a secret binds it
+to that address: it is never sent anywhere else, and changing the address
+forgets it. Write a secret with a fixed host the same way with
+`"origin": "https://api.example.com"`.
+
+`await client.config.get()` (or the `useConfig()` hook) returns the non-secret
+values. Secrets are never readable by the page: write a placeholder in a header
+and the service fills it in.
+
+| Header value | Sent as |
+| --- | --- |
+| `Bearer {{secret:token}}` | `Bearer <the secret>` |
+| `Basic {{basic:email:token}}` | HTTP Basic, from the `email` field and the `token` secret |
+
+### Run commands
+
+List each program with its reason and the beginnings its arguments may have. Without
+`allowed_args` every argument is accepted, and the user is told so: narrow it.
+
+```json
+"commands": [
+  {
+    "program": "aws",
+    "reasoning": "Lists the servers and opens tunnels to them.",
+    "allowed_args": [["ec2", "describe-instances"], ["ssm", "start-session"]],
+    "long_running": true
+  }
+]
+```
+
+- `client.exec.run(program, args, { timeoutMs? })` waits for the end: 30 s by
+  default, 120 s at most. It resolves for any exit status.
+- `client.exec.start(program, args)` leaves a `long_running` program running, a
+  tunnel for example, and resolves with `{ id, state, output, … }` once it is
+  started. `client.exec.stop(id)` resolves when it is gone.
+- Cadencr owns these processes: they survive a reload of the page. Show what the
+  `useProcesses()` hook returns, the list now and at every change, and do not start
+  the same one twice. They end when the page is turned off or Cadencr
+  quits.
+- Keep the program in the foreground: one that detaches (`ssh -f`, or an `ssh`
+  without `-o ControlMaster=no -o ControlPath=none`) cannot be stopped by Cadencr.
+- No shell, no stdin, no prompt: pass `-o BatchMode=yes` to `ssh`. Shells and
+  interpreters (`bash`, `python`, `node`…) cannot be listed.
+- Commands run in the page's own folder with the user's credentials. Never build
+  arguments from text other people wrote, and ask before anything that changes or
+  deletes something.
+
+## The SDK: `@cadencr/tab-sdk`
+
+```tsx
+import {
+  useCadencr, useConfig, useShortcut, useStorage, useTheme, useVisibility,
+} from "@cadencr/tab-sdk/react";
+```
+
+| Hook | Returns |
+| --- | --- |
+| `useConfig()` | `{ value, loading, error, reload() }`, read again when the user saves the settings |
+| `useStorage(key, initial)` | `{ value, loading, error, set(value) }`, one key kept for the page |
+| `useProcesses()` | `{ value, error }`: the commands left running and those that ended, live |
+| `useVisibility()` | `true` while the page is shown |
+| `useTheme()` | `{ id, appearance, tokens }` — live |
+| `useShortcut(id, handler)` | runs `handler` when the manifest shortcut `id` is pressed |
+| `useCadencr()` | the client |
+
+| Client member | Use |
+| --- | --- |
+| `client.conversations.prepare(…)` | above |
+| `client.net.fetch(url, init)` | egress through Cadencr |
+| `client.exec.run/start/list/stop/watch` | the programs of `commands` |
+| `client.storage.get/set/delete/list` | the page's key/value store, JSON values ≤ 256 KiB, ≤ 500 keys |
+| `client.state.get()/set(value)` | kept in Cadencr's memory if the view is recreated, ≤ 1 MiB |
+| `client.ui.setBadge(text \| null)` | up to 4 characters on the sidebar entry |
+| `client.ui.openSettings()` | the page's settings form over the page, for a "Connect" button; only while the page is shown |
+| `client.ui.toast({ title, description?, variant? })` | `variant`: `"default"`, `"success"`, `"error"` |
+| `client.ui.openExternal(url)` | opens an `https:` URL in the browser after the user confirms |
+
+`client.context` and `useTabContext()` throw in a page: there is no
+conversation. Every failure is a `CadencrError` with a stable `code`; handle it
+visibly. Give every load a visible loading state.
+
+## Testing
+
+```ts
+import { connect } from "@cadencr/tab-sdk";
+import { createTestHost, jsonResponse } from "@cadencr/tab-sdk/testing";
+
+const host = createTestHost({ surface: { kind: "page", instanceId: "page:{{ID}}" } });
+host.route("GET", "/api/plugin-tabs/self/projects", jsonResponse(200, []));
+const client = await connect({ transport: host.transport });
+```
+
+`host.handle("exec.run", …)` answers a command, `host.setProcesses([…])` changes
+what keeps running. `host.prepared` lists the conversations the page prepared, `host.badge` its
+counter, and `host.setConfig(…)` plays a saved settings form.
+
+## Design
+
+- Build the UI from `@cadencr/tab-kit` components so the page looks like the
+  rest of Cadencr; icons come from `lucide-react`.
+- Style with the kit's Tailwind tokens (`bg-background`, `text-foreground`,
+  `text-muted-foreground`, `border-border`, …). **Never hardcode a color**: the
+  user's theme, light or dark, is injected for you. Check both.
+- Keep it calm and dense: small type, `font-mono` for keys and numbers, no
+  decorative gradients or shadows. Never let color alone carry meaning.
+- Every control is keyboard reachable with a visible focus ring; motion goes
+  behind `motion-safe:`.
+
+## Publish
+
+After `npm run build`, `cadencr plugin validate . --kind page` runs the
+marketplace's checks. The archive holds only `tab.json`, the icon and `dist/`:
+
+```sh
+mkdir staging && cp -R tab.json icon.svg dist staging/
+cadencr registry pack-tab --directory staging --output page.tar.gz
+```
+
+The user can also prepare the bundle from this project's settings. Publishing is
+theirs to do: never publish for them.

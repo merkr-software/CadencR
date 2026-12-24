@@ -7,14 +7,16 @@ import type {
 import type { BackendFailureDeps } from "./broker-backend-failures";
 import type { GrantDeps } from "./broker-grant";
 import type { FetchLike } from "./broker-http";
-import type { PluginIdentity } from "./broker-runtime";
+import type { ConversationPreparer, PluginIdentity } from "./broker-runtime";
 import type { SocketFactory } from "./broker-streams";
 
 export interface PluginTabBrokerOptions {
   instanceId: string;
-  featureId: number;
+  /** The conversation it belongs to; `null` for a page. */
+  featureId: number | null;
   plugin: PluginIdentity;
-  context: TabContext;
+  /** `null` for a page. */
+  context: TabContext | null;
   visible: boolean;
   surface?: SurfaceIdentity;
   appearance?: EditorAppearance;
@@ -29,4 +31,6 @@ export interface PluginTabBrokerDeps {
   theme?: () => ThemeSnapshot;
   windowPorts?: boolean;
   connectionChanged?: (connected: boolean) => void;
+  /** What a page asks the app to do for it. */
+  page?: { prepareConversation: ConversationPreparer; openSettings: () => void };
 }

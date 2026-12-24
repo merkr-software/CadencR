@@ -6,6 +6,7 @@ use axum::http::StatusCode;
 use cadencr_plugin_core::tab::is_valid_tab_id;
 
 use crate::error::AppError;
+use crate::remote::secure_fs::create_dir_owner_only;
 
 /// `~/.cadencr/plugins/tabs` in production: the sibling of `plugins/themes`,
 /// never inside the app bundle. Per-test isolated in test builds (see
@@ -14,7 +15,7 @@ pub fn tabs_dir() -> PathBuf {
     crate::domain::settings_store::dir::data_sibling_dir("plugins").join("tabs")
 }
 
-/// The writable folder of tab `id`'s backend (`~/.cadencr/plugins/tab-state/<id>`
+/// The writable folder of tab `id`'s backend, or of a page's commands (`~/.cadencr/plugins/tab-state/<id>`
 /// in production), outside the tab folder: a marketplace revision is
 /// immutable, and storage retention must never find a backend's files in it.
 /// `id` must already be a valid tab id.
@@ -22,6 +23,13 @@ pub fn state_dir(id: &str) -> PathBuf {
     crate::domain::settings_store::dir::data_sibling_dir("plugins")
         .join("tab-state")
         .join(id)
+}
+
+/// Create [`state_dir`] `dir` and its `tab-state` parent, private to the user
+/// (0700), so other users cannot list which tabs are installed.
+pub fn create_state_dir(dir: &Path) -> anyhow::Result<()> {
+    dir.parent().map_or(Ok(()), create_dir_owner_only)?;
+    create_dir_owner_only(dir)
 }
 
 /// The folder of tab `id`. Refuses anything that is not a tab id — the id is a

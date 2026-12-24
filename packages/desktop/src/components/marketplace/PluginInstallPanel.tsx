@@ -10,7 +10,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import type { MarketplaceListing } from "@/lib/marketplace-listings";
-import { versionProblem, type VersionProblem } from "@/lib/marketplace-listing-base";
+import { isTabKind, versionProblem, type VersionProblem } from "@/lib/marketplace-listing-base";
 import { compareVersions } from "@/lib/marketplace-versions";
 import { useMarketplaceState } from "./MarketplaceContext";
 import { TabActivation } from "./TabActivation";
@@ -198,7 +198,7 @@ export function PluginInstallPanel({
                 : OFFER_LABELS[action.state](t, action.version)}
           </Button>
         )}
-        <KindAction listing={listing} />
+        <KindAction listing={listing} afterOffer={action.state !== "settled"} />
         <VersionSelect listing={listing} version={version} onVersionChange={onVersionChange} />
       </div>
       <TabInstallNote listing={listing} version={version} />
@@ -303,12 +303,20 @@ export function SettledAction({ action }: { action: Settled }): React.JSX.Elemen
  * What an installed single kind does next. Theme: put it on screen. Provider:
  * whether it starts with Cadencr. Tab: enable it (asking consent first).
  */
-export function KindAction({ listing }: { listing: MarketplaceListing }): React.JSX.Element | null {
+export function KindAction({
+  listing,
+  afterOffer = false,
+}: {
+  listing: MarketplaceListing;
+  /** Next to an install or update button, which stays the only filled one. */
+  afterOffer?: boolean;
+}): React.JSX.Element | null {
   const { t } = useUiTranslation();
   const { providers, themes, themeLoading } = useMarketplaceState();
   const installed = listing.installed;
   if (!installed || listing.kind === "plugin" || listing.kind === "lsp") return null;
-  if (listing.kind === "tab") return <TabActivation id={listing.id} />;
+  if (isTabKind(listing.kind))
+    return <TabActivation id={listing.id} openVariant={afterOffer ? "outline" : "default"} />;
   if (listing.kind === "theme")
     return (
       <Button

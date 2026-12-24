@@ -42,8 +42,10 @@ export interface CadencrUi {
   toast(toast: ToastParams): Promise<void>;
   /** Opens an `https:` URL in the user's browser after a host confirmation. */
   openExternal(url: string): Promise<void>;
-  /** Up to 4 characters on the tab trigger; `null` clears it. */
+  /** Up to 4 characters on the tab trigger or the page's sidebar entry; `null` clears it. */
   setBadge(text: string | null): Promise<void>;
+  /** Shows the page's settings form (its `configuration`). Pages only. */
+  openSettings(): Promise<void>;
 }
 
 /** The service relay times out at 30 s; leave room for the hop through the host. */
@@ -157,6 +159,9 @@ export function createUi(send: Requester): CadencrUi {
         throw new CadencrError("BAD_REQUEST", "A tab badge holds at most 4 characters");
       }
       await send("ui.setBadge", { text });
+    },
+    openSettings: async () => {
+      await send("ui.openSettings", {});
     },
   };
 }

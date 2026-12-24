@@ -21,7 +21,8 @@ pub(super) fn load(
         .map_err(|error| invalid(error.to_string()))?;
     cadencr_registry_core::validate_marketplace_package(&metadata)
         .map_err(|error| invalid(error.to_string()))?;
-    let kind = metadata["kind"].as_str().unwrap_or_default();
+    let declared = metadata["kind"].as_str().unwrap_or_default();
+    let kind = cadencr_registry_core::descriptor_key(declared);
     if !matches!(kind, "theme" | "tab") || metadata["package"][kind]["id"] != plugin_id {
         return Err(invalid("package identity does not match project"));
     }
@@ -62,6 +63,9 @@ pub(super) fn load(
         let files = cadencr_registry_core::read_tab_archive_bytes(&archive_bytes)
             .map_err(|e| invalid(e.to_string()))?;
         cadencr_registry_core::validate_tab_package_files(&metadata["package"], &files)
+            .and_then(|manifest| {
+                cadencr_registry_core::validate_tab_entry_kind(declared, &manifest)
+            })
             .map_err(|error| invalid(error.to_string()))?;
     } else {
         cadencr_registry_core::read_theme_archive_bytes(&archive_bytes)
@@ -268,7 +272,12 @@ pub(crate) fn validate_project_kind(
         .get("kind")
         .and_then(serde_json::Value::as_str)
         .unwrap_or("provider");
-    if actual != kind.as_str() {
+    let matches = match kind {
+        // A page is authored in the same project as the tab it is built like.
+        ProjectAuthoringTarget::Tab => cadencr_registry_core::is_tab_package_kind(actual),
+        kind => actual == kind.as_str(),
+    };
+    if !matches {
         return Err(AppError::BadRequest(
             "publication bundle kind differs from author project".into(),
         ));

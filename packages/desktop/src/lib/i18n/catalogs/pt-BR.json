@@ -2857,11 +2857,13 @@
         "warnings": "Avisos"
       },
       "customTabExecution": {
-        "commandWarning": "O Cadencr executa esses programas para a aba, sem shell, na pasta da conversa e com os argumentos escolhidos pela aba. A maioria dos programas pode executar código arbitrário por meio de argumentos (aliases do <git/>, opções do <find/> e do <ssh/>). Assim, a aba pode fazer tudo que você pode.",
         "commands": "Comandos",
         "nativeCodeReach": "Executa código nativo com suas permissões de usuário",
         "runsCommandsOnYourComputer": "Executa comandos no seu computador",
-        "thisProgramRunsOnYourComputerAs": "Este programa é executado neste computador com suas permissões de usuário. Ele pode ler e alterar qualquer um de seus arquivos, iniciar outros programas e usar a rede. O Cadencr não isola o programa. As permissões acima limitam apenas o acesso dele aos dados do Cadencr."
+        "thisProgramRunsOnYourComputerAs": "Este programa é executado neste computador com suas permissões de usuário. Ele pode ler e alterar qualquer um de seus arquivos, iniciar outros programas e usar a rede. O Cadencr não isola o programa. As permissões acima limitam apenas o acesso dele aos dados do Cadencr.",
+        "commandsWarning": "O Cadencr executa estes programas para a aba, sem shell, na pasta desta conversa. A aba escolhe os argumentos, dentro do que é mostrado acima. A maioria dos programas pode executar qualquer código a partir dos argumentos (aliases do <git/>, <find/>, opções do <ssh/>), então ative-a somente se você confiar a ela tudo o que você pode fazer.",
+        "onlyStartingWith": "Somente quando começa com:",
+        "anyArguments": "Com quaisquer argumentos."
       },
       "customTabPermissions": {
         "allowedSites": "Sites permitidos",
@@ -2888,12 +2890,10 @@
         "reviewPermissions": "Revisar permissões"
       },
       "customTabsSection": {
-        "createCustomTab": "Criar uma aba personalizada",
         "emptyDescription": "Crie a visualização que falta nas suas conversas, como um gráfico de alterações, um painel ou as ferramentas da equipe. O Cadencr prepara uma aba inicial e um agente para desenvolvê-la com você.",
         "loadingCustomTabs": "Carregando abas personalizadas…",
         "noCustomTabsYet": "Ainda não há abas personalizadas",
-        "projectsError": "Não foi possível carregar as escolhas por projeto. A lista abaixo pode estar incorreta: {{error}}",
-        "yourCustomTabs": "Suas abas personalizadas"
+        "projectsError": "Não foi possível carregar as escolhas por projeto. A lista abaixo pode estar incorreta: {{error}}"
       },
       "enablement": {
         "blocked": "“{{name}}” está bloqueada pelo Cadencr",
@@ -3354,6 +3354,11 @@
           "label": "Tema",
           "pitch": "Mude as cores de toda a interface do Cadencr. Só cores declarativas, sem execução de código.",
           "plural": "Temas"
+        },
+        "page": {
+          "label": "Página",
+          "plural": "Páginas",
+          "pitch": "Adiciona à barra lateral uma entrada que abre uma página isolada, com permissões que você controla."
         }
       },
       "marketplaceActivity": {
@@ -3426,7 +3431,8 @@
         "updatesArenTAvailableInThisBuild": "Atualizações indisponíveis nesta versão",
         "updatesCouldNotBeDetermined": "Não foi possível verificar quais atualizações estão disponíveis",
         "updatesNotInBuildDetail": "Esta versão não está conectada a um catálogo de plugins. Por isso, não há um catálogo para comparar com os plugins instalados.",
-        "updating": "Atualizando…"
+        "updating": "Atualizando…",
+        "inSidebar": "Na barra lateral"
       },
       "marketplaceSpotlight": {
         "carousel": "carrossel",
@@ -3468,7 +3474,8 @@
         "loadingPreview": "Carregando prévia",
         "noPreviewAvailable": "Nenhuma prévia disponível.",
         "retryPreview": "Tentar carregar prévia novamente",
-        "uninstalledPreview": "Prévia de {{version}} — não instalado"
+        "uninstalledPreview": "Prévia de {{version}} — não instalado",
+        "sidebarPage": "Página na barra lateral"
       },
       "pluginBits": {
         "active": "Ativo",
@@ -3623,7 +3630,8 @@
         "removing": "Removendo…",
         "tabRemoval": "A aba será removida do espaço de trabalho. Suas configurações e revisões preservadas serão mantidas.",
         "themeRemoval": "Qualquer seleção que use este tema, clara, escura ou manual, volta para um tema integrado.",
-        "thisServerIsInstalledOutsideTheMarketplace": "Este servidor foi instalado fora do marketplace. Gerencie-o pelo instalador original."
+        "thisServerIsInstalledOutsideTheMarketplace": "Este servidor foi instalado fora do marketplace. Gerencie-o pelo instalador original.",
+        "pageRemoval": "A página sai da barra lateral e para. As configurações dela e as conversas que ela preparou são mantidas."
       },
       "pluginPackagePanel": {
         "catalogsRequired": "A instalação exige um catálogo verificado e atualizado e um inventário carregado para cada tipo de componente incluído.",
@@ -3883,7 +3891,8 @@
       "tabActivation": {
         "disable": "Desativar",
         "enable": "Ativar",
-        "reviewPermissions": "Revisar permissões"
+        "reviewPermissions": "Revisar permissões",
+        "openPage": "Abrir página"
       },
       "tabInstallNote": {
         "blockedFailure": "Não instalado: {{reason}}. Esta versão consta na lista de revogação do Cadencr. Escolha outra.",
@@ -3913,7 +3922,8 @@
         "policyUnconfigured": "Esta versão não tem uma lista de revogação para abas personalizadas. A instalação das abas e a execução de código nativo estão indisponíveis.",
         "runsNativeCodeWithYourRights": "Executa código nativo com suas permissões de usuário",
         "versionPlatforms": "A versão <version>{{version}}</version> está disponível para {{platforms}}.",
-        "why": "Por que:"
+        "why": "Por que:",
+        "pageIsolation": "Uma página roda em uma visualização isolada: ela acessa os dados do Cadencr apenas com as permissões que você concede, e a rede apenas para os sites que declara ou que você informa nas configurações dela. Ela nunca vê seus tokens. Instalar não ativa nem concede nada. A ativação pede seu consentimento, e uma atualização que peça mais espera por ele de novo."
       },
       "pluginGallery": {
         "screenshots_one": "Capturas de tela · {{count}}",
@@ -5660,6 +5670,10 @@
             "replace-built-in-tabs": {
               "keywords": "substituir, sobrescrever, git, terminal, editor, visualização",
               "label": "Substituir abas integradas"
+            },
+            "pages": {
+              "label": "Páginas na barra lateral",
+              "keywords": "página, barra lateral, plugin, issues, tickets"
             }
           },
           "label": "Abas personalizadas"
@@ -11363,6 +11377,117 @@
         "show": "Mostrar os limites de {{account}}",
         "catalogFailed": "Não foi possível listar os provedores.",
         "none": "Nenhum provedor está disponível nesta máquina."
+      }
+    },
+    "customPages": {
+      "palette": {
+        "keyword": "página",
+        "description": "Abre a página de {{name}}."
+      },
+      "prepared": {
+        "inUse": "Esta conversa foi mantida: uma mensagem já foi enviada nela.",
+        "cancelError": "Não foi possível remover a conversa",
+        "notice": "Preparada por <page>{{page}}</page>. Nada é enviado até você enviar.",
+        "restoreError": "Não foi possível recuperar quais conversas uma página preparou.",
+        "saveError": "Não foi possível lembrar, após recarregar, que uma página preparou esta conversa"
+      },
+      "settings": {
+        "title": "Configurações de {{name}}",
+        "description": "O Cadencr guarda os segredos neste computador e nunca os mostra à página.",
+        "none": "Esta página não tem configurações."
+      },
+      "view": {
+        "title": "Página",
+        "desktopOnly": "Somente no desktop",
+        "desktopDescription": "As páginas de plugins abrem no aplicativo desktop do Cadencr.",
+        "missingTitle": "Esta página não está instalada",
+        "loadError": "Não foi possível ler as páginas instaladas.",
+        "missingDescription": "Ela foi removida ou nunca foi instalada aqui. Encontre-a no Marketplace.",
+        "offTitle": "{{name}} está desativada",
+        "offDescription": "Revise o que esta página pede e ative-a nas configurações.",
+        "manage": "Gerenciar páginas",
+        "settings": "Configurações da página",
+        "reload": "Recarregar página",
+        "activity": "O que esta página executa"
+      },
+      "create": {
+        "description": "Uma página é um pequeno aplicativo web com entrada própria na barra lateral, para todo o espaço de trabalho. Dê um nome e o Cadencr prepara tudo para criá-la com um agente.",
+        "kind": "O que criar",
+        "tab": "Aba nas conversas",
+        "page": "Página na barra lateral",
+        "title": "Criar página",
+        "created": "Página criada",
+        "createdDescription": "Ela está na barra lateral. Diga ao agente o que ela deve mostrar.",
+        "namePlaceholder": "Checklist de lançamento",
+        "descriptionPlaceholder": "O que a página mostra, em uma frase.",
+        "starterFolder": "uma página inicial (Vite, React e o kit de abas do Cadencr) em sua própria pasta Git, dentro de <path/> nos dados do aplicativo;",
+        "project": "um projeto para ela com uma conversa de agente, pronto para criar a página;",
+        "sidebarEntry": "a entrada dela na barra lateral, ativada para você vê-la mudar enquanto é criada."
+      },
+      "availability": {
+        "show": "Mostrar na barra lateral",
+        "showDescription": "Ao desativar, a página para."
+      },
+      "consent": {
+        "lead": "Esta página executa código de <directory/>. Permita apenas páginas em que você confia: ela pode fazer o que está listado abaixo.",
+        "commandLead": "Esta página executa código de <directory/> e pede ao Cadencr para executar os programas abaixo, que podem executar qualquer código com seus direitos de usuário. Permita-a somente se você confiar neste código tanto quanto em um aplicativo que instala."
+      },
+      "permissions": {
+        "userOrigin": "O site que você informa em “{{label}}”",
+        "secrets": "Segredos",
+        "secretToUserOrigin": "“{{label}}” é enviado somente ao site que você informar em “{{setting}}”",
+        "secretToOrigin": "“{{label}}” é enviado somente a {{origin}}",
+        "secretToAny": "“{{label}}” pode ser enviado a qualquer um dos sites acima"
+      },
+      "section": {
+        "yours": "Suas abas e páginas personalizadas",
+        "create": "Criar aba ou página"
+      },
+      "origin": {
+        "title": "Permitir que “{{name}}” acesse este site?",
+        "description": "{{name}} poderá enviar solicitações a este site pelo Cadencr, com as credenciais que você informar para ele. As credenciais salvas para um site anterior são removidas.",
+        "allow": "Permitir e salvar"
+      },
+      "scope": {
+        "projects": "Seus projetos",
+        "projectsDescription": "Ver os nomes dos seus projetos e o repositório de cada um, não as conversas nem os arquivos.",
+        "issues": "Issues",
+        "issuesDescription": "Ler as issues dos repositórios dos seus projetos com as contas conectadas ao Cadencr. A página nunca vê o token da conta.",
+        "prepare": "Preparar conversas",
+        "prepareDescription": "Abrir uma nova conversa com um rascunho e um ticket para você revisar. Ela não pode enviar nada nem ler suas conversas."
+      },
+      "activity": {
+        "scope": "Exibido desde que o Cadencr foi iniciado.",
+        "noCommands": "Nenhum comando foi executado ainda."
+      },
+      "access": {
+        "commandsSummary": "Pede ao Cadencr para executar os programas que declara, em uma pasta própria.",
+        "noData": "Sem acesso aos dados do Cadencr. A página só vê suas próprias configurações, o próprio armazenamento e o tema atual."
+      },
+      "commands": {
+        "warning": "O Cadencr executa estes programas para a página, sem shell, em uma pasta da própria página. A página escolhe os argumentos, dentro do que é mostrado acima. A maioria dos programas pode executar qualquer código a partir dos argumentos (aliases do <git/>, <find/>, opções do <ssh/>), então ative-a somente se você confiar a ela tudo o que você pode fazer.",
+        "longRunning": "Pode continuar em segundo plano até você interrompê-lo, desativar a página ou sair do Cadencr."
+      },
+      "processes": {
+        "title": "Em segundo plano",
+        "loading": "Carregando o que está em execução…",
+        "loadError": "Não foi possível carregar o que está em execução",
+        "empty": "Esta página não mantém nada em execução.",
+        "stopError": "Não foi possível interromper o comando",
+        "stopNamed": "Interromper {{command}}",
+        "output": "Saída de {{command}}",
+        "stopping": "Interrompendo…",
+        "running": "Em execução como processo {{pid}}, iniciado {{since}}",
+        "stoppedByUser": "Interrompido por você {{since}}",
+        "stoppedByPage": "Interrompido pela página {{since}}",
+        "revoked": "Interrompido {{since}}: a página foi desativada ou suas permissões mudaram",
+        "quit": "Interrompido {{since}}: o Cadencr foi encerrado",
+        "stopFailed": "Encerrado {{since}}, mas uma parte não pôde ser interrompida e talvez ainda esteja em execução (processo {{pid}})",
+        "endedBySignal": "Encerrado {{since}} por um sinal",
+        "exited": "Encerrado {{since}}, código de saída {{code}}",
+        "count_one": "{{count}} comando em segundo plano",
+        "count_other": "{{count}} comandos em segundo plano",
+        "count_many": "{{count}} comandos em segundo plano"
       }
     }
   }

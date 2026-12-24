@@ -1,12 +1,15 @@
 //! `exec.run` (`docs/CUSTOM_TABS.md` §4.6): run one of the tab's declared
-//! `commands` in its conversation's folder.
+//! `commands` in its conversation's folder, or a page's in the page's own.
+//! `exec.start` (§11.5) makes the same checks, then leaves the command running
+//! ([`super::process_routes`]).
 //!
 //! The tab names a program and its arguments; Cadencr runs it without a
 //! shell, through the same direct-exec policy as managed providers (no
 //! `CADENCR_*`/`VITE_*` variables, resource limits, the whole process tree
 //! killed on timeout), and returns the bounded output. The program must be
-//! listed in `tab.json` — consent was given to *that* list — and is resolved
-//! on the user's `PATH`. Every request is recorded in the [`ActivityLog`].
+//! listed in `tab.json` with arguments its `allowed_args` accept — consent was
+//! given to *that* list — and is resolved on the user's `PATH`. Every request
+//! is recorded in the [`ActivityLog`].
 
 use std::collections::{BTreeMap, HashMap};
 use std::path::PathBuf;
@@ -14,7 +17,7 @@ use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 use axum::http::StatusCode;
-use cadencr_plugin_core::tab::TabManifest;
+use cadencr_plugin_core::tab::{TabCommand, TabManifest};
 use chrono::{SecondsFormat, Utc};
 use serde::{Deserialize, Serialize};
 use sqlx::SqlitePool;
@@ -72,7 +75,8 @@ pub async fn run(
     manifest: &TabManifest,
     request: PluginExecRequest,
 ) -> Result<PluginExecResult, AppError> {
-    let started_at = Utc::now().to_rfc3339_opts(SecondsFormat::Secs, true);
+    let feature_id = principal.place.feature_id();
+    let started_at = now();
     let started = Instant::now();
     let outcome = execute(pool, principal, manifest, &request).await;
     let (kind, exit_code, error) = match &outcome {
@@ -81,7 +85,7 @@ pub async fn run(
     };
     tracing::info!(
         plugin_id = principal.plugin_id,
-        feature_id = principal.feature_id,
+        feature_id,
         program = %cut(&request.program, MAX_RECORDED_PROGRAM_CHARS),
         args = request.args.len(),
         outcome = ?kind,
@@ -90,7 +94,7 @@ pub async fn run(
     );
     activity.record(
         &principal.plugin_id,
-        principal.feature_id,
+        feature_id,
         PluginTabExecRecord {
             program: request.program,
             args: request.args,
@@ -104,12 +108,13 @@ pub async fn run(
     outcome.map_err(|failure| failure.error)
 }
 
-struct Failure {
-    outcome: PluginTabExecOutcome,
-    error: AppError,
+/// A command that did not run to completion, as its record says it.
+pub(super) struct Failure {
+    pub(super) outcome: PluginTabExecOutcome,
+    pub(super) error: AppError,
 }
 
-fn refused(error: AppError) -> Failure {
+pub(super) fn refused(error: AppError) -> Failure {
     Failure {
         outcome: PluginTabExecOutcome::Refused,
         error,
@@ -122,29 +127,12 @@ async fn execute(
     manifest: &TabManifest,
     request: &PluginExecRequest,
 ) -> Result<PluginExecResult, Failure> {
-    if manifest.command(&request.program).is_none() {
-        return Err(refused(AppError::coded(
-            StatusCode::FORBIDDEN,
-            "PLUGIN_EXEC_DENIED",
-            format!(
-                "`{}` is not in this tab's `commands` in tab.json",
-                cut(&request.program, MAX_RECORDED_PROGRAM_CHARS)
-            ),
-        )));
-    }
+    declared(manifest, &request.program, &request.args).map_err(refused)?;
     let timeout = check_request(request).map_err(refused)?;
     let _slot = acquire(&principal.plugin_id)?;
-    let cwd = get_feature_cwd(pool, principal.feature_id)
+    let (executable, cwd) = locate(pool, principal, &request.program)
         .await
-        .map(PathBuf::from)
         .map_err(refused)?;
-    let executable = find_on_path(&request.program).ok_or_else(|| {
-        refused(AppError::coded(
-            StatusCode::UNPROCESSABLE_ENTITY,
-            "PLUGIN_EXEC_NOT_FOUND",
-            format!("`{}` was not found on PATH", request.program),
-        ))
-    })?;
     let command = managed_command(&executable, &request.args, &BTreeMap::new(), &cwd)
         .map_err(|error| failed(&request.program, error))?;
     let started = Instant::now();
@@ -160,19 +148,89 @@ async fn execute(
     })
 }
 
+/// The manifest's entry for `program`, when it accepts `args`.
+pub(super) fn declared<'a>(
+    manifest: &'a TabManifest,
+    program: &str,
+    args: &[String],
+) -> Result<&'a TabCommand, AppError> {
+    let command = manifest.command(program).ok_or_else(|| {
+        denied(format!(
+            "`{}` is not in this tab's `commands` in tab.json",
+            cut(program, MAX_RECORDED_PROGRAM_CHARS)
+        ))
+    })?;
+    if command.allows(args) {
+        return Ok(command);
+    }
+    Err(denied(format!(
+        "these arguments do not start like any of `{program}`'s `allowed_args` in tab.json"
+    )))
+}
+
+pub(super) fn denied(message: String) -> AppError {
+    AppError::coded(StatusCode::FORBIDDEN, "PLUGIN_EXEC_DENIED", message)
+}
+
+/// `program` on the user's `PATH`, and the folder it runs in: the
+/// conversation's, or the page's own.
+pub(super) async fn locate(
+    pool: &SqlitePool,
+    principal: &PluginPrincipal,
+    program: &str,
+) -> Result<(PathBuf, PathBuf), AppError> {
+    let cwd = match principal.place.feature_id() {
+        Some(feature_id) => get_feature_cwd(pool, feature_id).await?.into(),
+        None => page_dir(&principal.plugin_id).await?,
+    };
+    let executable = find_on_path(program).ok_or_else(|| {
+        AppError::coded(
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "PLUGIN_EXEC_NOT_FOUND",
+            format!("`{program}` was not found on PATH"),
+        )
+    })?;
+    Ok((executable, cwd))
+}
+
+async fn page_dir(plugin_id: &str) -> Result<PathBuf, AppError> {
+    let dir = super::paths::state_dir(plugin_id);
+    let created = dir.clone();
+    tokio::task::spawn_blocking(move || super::paths::create_state_dir(&created))
+        .await
+        .map_err(anyhow::Error::from)
+        .and_then(|created| created)
+        .map_err(|error| {
+            AppError::coded(
+                StatusCode::BAD_GATEWAY,
+                "PLUGIN_EXEC_FAILED",
+                format!(
+                    "the page's folder {} cannot be created: {error:#}",
+                    dir.display()
+                ),
+            )
+        })?;
+    Ok(dir)
+}
+
 /// The bounds a request must respect; its timeout when it does.
 fn check_request(request: &PluginExecRequest) -> Result<Duration, AppError> {
-    let bytes: usize = request.args.iter().map(String::len).sum();
-    if request.args.len() > MAX_ARGS
-        || bytes > MAX_ARGS_BYTES
-        || request.args.iter().any(|arg| arg.contains('\0'))
-    {
-        return Err(AppError::BadRequest(format!(
-            "at most {MAX_ARGS} arguments and {} KiB in total, without NUL",
-            MAX_ARGS_BYTES / 1024
-        )));
-    }
+    check_args(&request.args)?;
     request_timeout(request.timeout_ms)
+}
+
+pub(super) fn check_args(args: &[String]) -> Result<(), AppError> {
+    let bytes: usize = args.iter().map(String::len).sum();
+    if args.len() <= MAX_ARGS
+        && bytes <= MAX_ARGS_BYTES
+        && !args.iter().any(|arg| arg.contains('\0'))
+    {
+        return Ok(());
+    }
+    Err(AppError::BadRequest(format!(
+        "at most {MAX_ARGS} arguments and {} KiB in total, without NUL",
+        MAX_ARGS_BYTES / 1024
+    )))
 }
 
 /// `timeout_ms` of an `exec.run` or `backend.request`: 1 ms – [`MAX_TIMEOUT`],
@@ -194,7 +252,7 @@ fn text(bytes: Vec<u8>) -> String {
         .unwrap_or_else(|error| String::from_utf8_lossy(error.as_bytes()).into_owned())
 }
 
-fn failed(program: &str, error: ManagedProcessPolicyError) -> Failure {
+pub(super) fn failed(program: &str, error: ManagedProcessPolicyError) -> Failure {
     let (outcome, status, code, message) = match error.code {
         ManagedProcessPolicyErrorCode::ProcessTimedOut => (
             PluginTabExecOutcome::TimedOut,
@@ -241,6 +299,10 @@ fn acquire(plugin_id: &str) -> Result<OwnedSemaphorePermit, Failure> {
             format!("at most {MAX_CONCURRENT} commands at a time"),
         ))
     })
+}
+
+pub(super) fn now() -> String {
+    Utc::now().to_rfc3339_opts(SecondsFormat::Secs, true)
 }
 
 fn elapsed_ms(started: Instant) -> u64 {

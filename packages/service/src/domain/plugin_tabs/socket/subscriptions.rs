@@ -279,8 +279,9 @@ mod tests {
             .mint(
                 GrantRequest::builder()
                     .plugin_id("graph".into())
-                    .project_id(project)
-                    .feature_id(feature)
+                    .place(crate::domain::plugin_tabs::grants::Place::conversation(
+                        project, feature,
+                    ))
                     .scopes(scopes)
                     .permissions_hash("h".into())
                     .build(),

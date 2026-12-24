@@ -29,6 +29,8 @@ function memberId(entry: PluginPackage["contributes"][number]): PluginMemberRef 
       return { kind: "provider", id: entry.package.agent.id };
     case "tab":
       return { kind: "tab", id: entry.package.tab.id };
+    case "page":
+      return { kind: "page", id: entry.package.tab.id };
     case "lsp":
       return { kind: "lsp", id: entry.package.lsp.id };
     case "unknown":

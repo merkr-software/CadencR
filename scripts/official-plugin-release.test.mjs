@@ -16,7 +16,7 @@ import { fixture, checkNamespacedTagBinding } from "./official-plugin-fixtures.m
 const commit = "a".repeat(40);
 const hash = (data) => createHash("sha256").update(data).digest("hex");
 
-for (const kind of ["theme", "provider", "tab"]) {
+for (const kind of ["theme", "provider", "tab", "page"]) {
   test(`${kind}: deterministic metadata-complete preparation never executes candidate payloads`, (t) => {
     const f = fixture(t, kind);
     const a = f.run();
@@ -71,7 +71,7 @@ test("rejects invalid tags, unknown plugins, version/source/origin drift before 
 });
 
 test("all kinds reject changed, extra, missing, symlinked, unreviewed, and mode-drift payloads", (t) => {
-  for (const kind of ["theme", "provider", "tab"])
+  for (const kind of ["theme", "provider", "tab", "page"])
     for (const change of ["changed", "extra", "missing", "symlink", "unapproved", "mode"]) {
       const f = fixture(t, kind);
       const payload = Object.values(f.entry.payloads)[0];
@@ -125,7 +125,7 @@ test("production and author modes require authoritative contexts and reviewed po
   assert.match(f.run(undefined, {}, "author-approved").stderr, /trusted main dispatch/);
 });
 
-for (const kind of ["theme", "provider", "tab"]) {
+for (const kind of ["theme", "provider", "tab", "page"]) {
   test(
     `${kind}: source-bound preparation through the real shared Rust CLI`,
     { skip: !process.env.CADENCR_OFFICIAL_PLUGIN_TEST_CLI },
@@ -199,6 +199,7 @@ test("checked-in official policy hashes match actual sources and approve no tab"
     "lsp-typescript-language-server",
     "lsp-vue-language-server",
     "lsp-yaml-language-server",
+    "page-github-issues",
     "theme-cadencr-amber-dark",
     "theme-cadencr-amber-light",
     "theme-cadencr-cobalt-dark",
@@ -219,7 +220,7 @@ test("checked-in official policy hashes match actual sources and approve no tab"
     );
     const metadata = JSON.parse(readFileSync(entry.package));
     assert.equal(metadata.kind, entry.kind);
-    const identity = metadata.package[entry.kind === "provider" ? "agent" : entry.kind];
+    const identity = metadata.package[{ provider: "agent", page: "tab" }[entry.kind] ?? entry.kind];
     assert.equal(identity.id, entry.id);
     assert.equal(identity.version, entry.version);
     assert.equal(
@@ -228,7 +229,7 @@ test("checked-in official policy hashes match actual sources and approve no tab"
     );
     assert.equal(
       metadata.package.host.compatibility.min_app_version,
-      entry.kind === "lsp" ? "0.16.1" : "0.15.0",
+      { lsp: "0.16.1", page: "0.18.0" }[entry.kind] ?? "0.15.0",
     );
     for (const payload of Object.values(entry.payloads))
       for (const [name, declaration] of Object.entries(payload.files))
@@ -244,7 +245,7 @@ test(
   checkNamespacedTagBinding,
 );
 
-for (const kind of ["theme", "provider", "tab"]) {
+for (const kind of ["theme", "provider", "tab", "page"]) {
   test(
     `${kind}: shared Rust validation rejects invalid payload/metadata before public output`,
     { skip: !process.env.CADENCR_OFFICIAL_PLUGIN_TEST_CLI },
@@ -255,7 +256,7 @@ for (const kind of ["theme", "provider", "tab"]) {
         const path = `${payload.directory}/theme.json`;
         f.files[path] = '{"label":false}';
         payload.files["theme.json"].sha256 = hash(f.files[path]);
-      } else if (kind === "tab") {
+      } else if (kind === "tab" || kind === "page") {
         const path = `${payload.directory}/tab.json`;
         const manifest = JSON.parse(f.files[path]);
         manifest.id = "changed-runtime";
@@ -287,7 +288,7 @@ test("provider source version manifest drift fails before packaging", (t) => {
   assert.equal(existsSync(result.output), false);
 });
 
-for (const kind of ["theme", "provider", "tab"]) {
+for (const kind of ["theme", "provider", "tab", "page"]) {
   test(`${kind}: nested duplicate source metadata keys cannot bypass pending decisions`, (t) => {
     const f = fixture(t, kind, process.env.CADENCR_OFFICIAL_PLUGIN_TEST_CLI);
     f.files[f.entry.package] = f.files[f.entry.package].replace(

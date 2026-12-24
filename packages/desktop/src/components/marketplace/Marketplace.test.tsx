@@ -982,7 +982,7 @@ describe("custom tabs with a native backend in the marketplace", () => {
           permissions_hash: "hash-staged",
           access_level: "ui",
           permissions: ["git:read"],
-          network: { allowed_origins: [], reasoning: null },
+          network: { allowed_origins: [], user_origins: [], secret_origins: [], reasoning: null },
           commands: [],
           backend: null,
         },

@@ -8,7 +8,7 @@ use std::collections::BTreeSet;
 use super::issues::{TabFindings, TabIssueCode as Code};
 use super::manifest::TabManifest;
 use super::{
-    configuration, contributions, execution, network, shortcuts, REPLACEABLE_TABS, SCOPES,
+    configuration, contributions, execution, network, page, shortcuts, REPLACEABLE_TABS, SCOPES,
     SUPPORTED_API_VERSION, SUPPORTED_SCHEMA_VERSIONS,
 };
 
@@ -29,16 +29,15 @@ pub fn validate_manifest(manifest: &TabManifest) -> TabFindings {
     validate_paths(manifest, &mut findings);
     validate_permissions(&manifest.permissions, &mut findings);
     validate_replaces(manifest.replaces(), &mut findings);
-    if let Some(network) = &manifest.network {
-        network::validate(network, &mut findings);
-    }
-    configuration::validate(&manifest.configuration, &mut findings);
-    execution::validate_commands(&manifest.commands, &mut findings);
+    network::validate(manifest, &mut findings);
+    configuration::validate(manifest, &mut findings);
+    execution::validate_commands(&manifest.commands, manifest.page().is_some(), &mut findings);
     if let Some(backend) = &manifest.backend {
         execution::validate_backend(backend, &mut findings);
     }
     shortcuts::validate(&manifest.shortcuts, &mut findings);
     contributions::validate(manifest, &mut findings);
+    page::validate(manifest, &mut findings);
     findings
 }
 
@@ -110,6 +109,21 @@ fn validate_text(manifest: &TabManifest, findings: &mut TabFindings) {
                 format!("must be at most {MAX_DESCRIPTION_CHARS} characters"),
             );
         }
+    }
+    validate_label(manifest, findings);
+}
+
+fn validate_label(manifest: &TabManifest, findings: &mut TabFindings) {
+    // A page is listed under its own label, whatever its name's length.
+    if let Some(page) = manifest.page() {
+        if !text_within(&page.label, MAX_LABEL_CHARS) {
+            findings.error(
+                Code::PageContributionInvalid,
+                "contributes.page.label",
+                format!("must be 1–{MAX_LABEL_CHARS} characters"),
+            );
+        }
+        return;
     }
     let label = manifest.tab.as_ref().and_then(|tab| tab.label.as_deref());
     if let Some(label) = label {
@@ -336,7 +350,11 @@ mod tests {
             ["PERMISSION_UNKNOWN", "PERMISSION_DUPLICATE"]
         );
         assert_eq!(findings.errors[1].field.as_deref(), Some("permissions[2]"));
-        let all = validate_manifest(&manifest(json!({ "permissions": SCOPES })));
+        let of_tabs: Vec<&str> = SCOPES
+            .into_iter()
+            .filter(|scope| *scope == "workspace:read" || !crate::tab::PAGE_SCOPES.contains(scope))
+            .collect();
+        let all = validate_manifest(&manifest(json!({ "permissions": of_tabs })));
         assert!(all.is_valid(), "{all:?}");
     }
 

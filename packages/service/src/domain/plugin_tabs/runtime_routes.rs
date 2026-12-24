@@ -50,7 +50,8 @@ pub fn plugin_tab_runtime_router() -> Router<AppState> {
         )
 }
 
-/// Run one of the tab's declared `commands` in its conversation's folder,
+/// Run one of the tab's declared `commands` in its conversation's folder (a page:
+/// its own),
 /// without a shell (plugin token). A non-zero exit is a 200 result. 403
 /// `PLUGIN_EXEC_DENIED` for an undeclared program, 422
 /// `PLUGIN_EXEC_NOT_FOUND`, 429 `PLUGIN_EXEC_BUSY`, 504 `PLUGIN_EXEC_TIMEOUT`,
@@ -126,7 +127,7 @@ async fn reusable_backend(state: &AppState, principal: &PluginPrincipal) -> Opti
         .plugin_tab_backends
         .running(
             &principal.plugin_id,
-            principal.feature_id,
+            principal.place.require_conversation().ok()?.feature_id,
             &principal.permissions_hash,
         )
         .await?;
@@ -177,7 +178,8 @@ pub(super) async fn backend_launch(
     } else {
         None
     };
-    let worktree = get_feature_cwd(&state.read_pool, principal.feature_id).await?;
+    let conversation = principal.place.require_conversation()?;
+    let worktree = get_feature_cwd(&state.read_pool, conversation.feature_id).await?;
     let (managed, lease) = tab
         .managed
         .map(|managed| (managed.facts, managed.lease))
@@ -185,8 +187,8 @@ pub(super) async fn backend_launch(
     Ok(BackendLaunch {
         plugin_id: principal.plugin_id.clone(),
         plugin_version: manifest.version.clone(),
-        project_id: principal.project_id,
-        feature_id: principal.feature_id,
+        project_id: conversation.project_id,
+        feature_id: conversation.feature_id,
         plugin_dir: tab.report.directory,
         state_dir: super::paths::state_dir(&principal.plugin_id),
         worktree: worktree.into(),
@@ -200,11 +202,11 @@ pub(super) async fn backend_launch(
     })
 }
 
-/// `?feature_id=` of the conversation whose activity is shown.
+/// `?feature_id=` of the conversation whose activity is shown; none for a page.
 #[derive(Debug, Deserialize, IntoParams)]
 #[into_params(parameter_in = Query)]
 pub struct PluginTabActivityQuery {
-    pub feature_id: i64,
+    pub feature_id: Option<i64>,
 }
 
 /// What a tab ran in one conversation since Cadencr started.
@@ -227,12 +229,13 @@ pub async fn plugin_tab_activity_handler(
     Path(id): Path<String>,
     Query(query): Query<PluginTabActivityQuery>,
 ) -> Json<PluginTabActivity> {
+    let backend = match query.feature_id {
+        Some(feature_id) => state.plugin_tab_backends.status(&id, feature_id).await,
+        None => None,
+    };
     Json(PluginTabActivity {
         commands: state.plugin_tab_activity.recent(&id, query.feature_id),
-        backend: state
-            .plugin_tab_backends
-            .status(&id, query.feature_id)
-            .await,
+        backend,
     })
 }
 

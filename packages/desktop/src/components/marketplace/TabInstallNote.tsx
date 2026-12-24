@@ -2,6 +2,7 @@ import { useUiTranslation, type UiTranslator } from "@/lib/i18n/ui";
 import { platformList, reasonClause } from "@/components/plugin-tabs/plugin-tab-access";
 import { apiErrorCode, apiErrorMessage } from "@/lib/api-errors";
 import { PLUGIN_TAB_ERROR } from "@/lib/plugin-tabs/error-codes";
+import { isTabKind } from "@/lib/marketplace-listing-base";
 import type { MarketplaceListing } from "@/lib/marketplace-listings";
 import { useMarketplaceState } from "./MarketplaceContext";
 
@@ -36,7 +37,7 @@ export function TabInstallNote({
 }): React.JSX.Element | null {
   const { t } = useUiTranslation();
   const { tabs } = useMarketplaceState();
-  if (listing.kind !== "tab") return null;
+  if (!isTabKind(listing.kind)) return null;
   const mutation = tabs.mutation;
   const ours = mutation.variables?.id === listing.id && mutation.variables.kind !== "remove";
   const code = ours ? apiErrorCode(mutation.error) : null;

@@ -1,11 +1,15 @@
-# Custom tabs — guide
+# Custom tabs and pages — guide
 
 Custom tabs let you put any web UI next to Agent, Terminal, Git, Editor and
 Browser in a conversation: a graph of what the feature changed, your team's CI
 dashboard, a bridge to an in-house tool. You build them; Cadencr hosts them,
 themes them and hands them the conversation's context.
 
-This guide covers using and building them. The contract every part follows is
+A **page** is the same kind of plugin with an entry of its own in the sidebar, for
+the whole workspace instead of one conversation: your tickets, a team
+dashboard. See [Pages](#pages).
+
+This guide covers using and building both. The contract every part follows is
 [Custom tabs](./CUSTOM_TABS.md); API details live in the
 [`@cadencr/tab-sdk`](../packages/tab-sdk/README.md) and
 [`@cadencr/tab-kit`](../packages/tab-kit/README.md) READMEs. Working examples
@@ -62,14 +66,15 @@ available on this device.
 
 ## Creating a custom tab
 
-**Settings → Custom tabs → Create custom tab**, or **Create custom tab…** in the
-**+** menu. Give it a name. Cadencr then:
+**Settings → Custom tabs → Create tab or page**, or **Create custom tab…** in the
+**+** menu. Choose **Tab in conversations** or **Page in the sidebar**, and give
+it a name. Cadencr then:
 
 - creates `~/.cadencr/plugins/tabs/<id>/`, a Git repository with a starter tab
   (Vite, React, TypeScript, Tailwind v4, the tab SDK and kit);
 - creates a project for it with an agent conversation, and places the new tab in
   that conversation;
-- turns the tab on for that project.
+- turns the tab on for that project (a page: puts it in the sidebar).
 
 Ask the agent what the tab should show. The starter's `INSTRUCTION.md`
 (mirrored in `AGENTS.md`/`CLAUDE.md`) teaches it the contract, the SDK, the
@@ -243,6 +248,14 @@ runners (`bash`, `node`, `python`, `npx`…) cannot be listed. That is not a
 sandbox: the tab chooses the arguments, and most programs can run any code
 from them (`git -c alias…`, `find -exec`, `ssh -o ProxyCommand`), so users are
 asked to trust a tab that runs commands exactly as they trust native code.
+
+Say which arguments you need with `allowed_args`: the beginnings Cadencr accepts,
+word for word. Users read that list instead of "With any arguments", and a bug in
+your code cannot run anything else:
+
+```json
+{ "program": "git", "reasoning": "Reads the history.", "allowed_args": [["log"], ["show"]] }
+```
 
 ### Shipping a native backend
 
@@ -434,6 +447,119 @@ Cadencr makes the request, substitutes the secret on its side and returns the
 response. The tab code never sees the token. Requests to other origins, and to
 private network addresses, are refused.
 
+When every user has their own address (a hosted site, a self-hosted tool), use a
+field of type `origin` instead of `allowed_origins`, and bind the secret to it
+with `"origin": "<field key>"`. The user agrees to the address when saving it. For
+HTTP Basic, send `Basic {{basic:<field>:<secret>}}`: Cadencr encodes it, the tab
+never sees the secret. Contract: [§11.4](./CUSTOM_TABS.md#114-origins-the-user-chooses).
+
+## Pages
+
+A page replaces `tab` in the manifest with a contribution:
+
+```json
+"schema_version": 2,
+"contributes": { "page": { "label": "Tickets" } },
+"permissions": ["projects:read", "conversations:prepare"]
+```
+
+What changes compared with a tab:
+
+- **No conversation.** Reading `client.context` throws. A page cannot read files, Git,
+  agents or what a conversation says; it can list projects (`projects:read`), read
+  the issues of their GitHub repositories (`issues:read`) and prepare a
+  conversation. `workspace:read` gives the names and status of all conversations:
+  leave it out unless the page is about them.
+- **It keeps running.** It starts when first opened and lives until Cadencr quits
+  or the page is turned off. Stop polling while `client.visible` is false.
+- **Commands run in the page's own folder**, not in a project, and may be left
+  running (below). A page has no native backend.
+
+Preparing a conversation opens a composer with your draft and the ticket. The user
+edits it, then sends or cancels; you cannot send for them:
+
+```ts
+await client.conversations.prepare({
+  projectId: project.id,
+  draft: `Work on ${ticket.key}.`,
+  ticket: { key: ticket.key, title: ticket.title, url: ticket.url, body: ticket.body },
+});
+```
+
+Put text other people wrote in `ticket`, never in `draft`: Cadencr marks it as
+external for the agent.
+
+[`plugins/pages`](../plugins/pages) holds the official GitHub Issues page. It uses
+nothing but this public contract, so it is a complete example. To start small, create a page from Settings.
+
+### Try a page against a local server
+
+A debug build of the service (`pnpm dev`, a QA run) can answer for chosen hosts
+from your computer, so a page meets fake accounts with its real addresses. Set both
+variables in `packages/service/.env` (`pnpm dev` does not pass them on from your shell):
+
+```sh
+CADENCR_DEV_HOSTS="127.0.0.1:9443 api.example.com"
+CADENCR_DEV_HOSTS_CA=/path/to/ca.pem
+```
+
+The server on that port speaks TLS with a certificate for those names, signed by
+that CA. Release builds ignore both variables.
+
+### Commands and tunnels from a page
+
+A page can drive your infrastructure with the command-line tools already on your
+computer. This one lists EC2 instances and opens a database through SSM:
+
+```json
+"commands": [
+  {
+    "program": "aws",
+    "reasoning": "Lists the servers and opens tunnels to them.",
+    "allowed_args": [
+      ["ec2", "describe-instances", "--profile", "ops-page"],
+      ["ssm", "start-session", "--profile", "ops-page"]
+    ],
+    "long_running": true
+  }
+]
+```
+
+```ts
+const profile = ["--profile", "ops-page"];
+const { success, stdout, stderr } = await client.exec.run("aws", [
+  "ec2", "describe-instances", ...profile, "--output", "json",
+]);
+
+const tunnel = await client.exec.start("aws", [
+  "ssm", "start-session", ...profile,
+  "--target", instanceId,
+  "--document-name", "AWS-StartPortForwardingSession",
+  "--parameters", JSON.stringify({ portNumber: ["5432"], localPortNumber: ["15432"] }),
+]);
+// Now, then at every change: started, new output, ended.
+const stopWatching = client.exec.watch((processes) => render(processes));
+await client.exec.stop(tunnel.id);
+```
+
+- `exec.start` resolves when the program is started, not when the tunnel is open:
+  look for the tool's own message in `output` ("Waiting for connections…").
+- The process outlives your page's reloads. Read `exec.list` (or `exec.watch`)
+  first, and do not open the same tunnel twice.
+- Nobody can answer a prompt. With `ssh`, pass `-N -o BatchMode=yes -o
+  ExitOnForwardFailure=yes -L 15432:db.internal:5432 host`, so a missing key or a
+  taken port ends it with a message.
+- Keep the program in the foreground: never `ssh -f`, and add `-o ControlMaster=no
+  -o ControlPath=none`, or the user's own `~/.ssh/config` may share the connection
+  with a process Cadencr does not know and cannot stop.
+- The user sees what runs in the sidebar and on the page's title bar, and can stop
+  it there. Turning the page off or quitting Cadencr closes the tunnels too.
+- The commands run with the user's credentials. Create a profile limited to the
+  actions and instances the page needs: that is the real limit, `allowed_args`
+  only narrows what the page can ask.
+
+Contract: [§11.5](./CUSTOM_TABS.md#115-commands-left-running).
+
 ## Limits in this version
 
 - Native backends are not sandboxed. They run with your user rights; only their
@@ -506,6 +632,25 @@ cadencr registry pack-tab --directory ./staging --output ./tab.tar.gz
 
 For release preparation, add `--package ./marketplace-package.json` to bind the
 compiled manifest's identity, version and API version to reviewed schema-2 metadata.
+
+### Publish a page
+
+A page follows the same steps with `"kind": "page"` in the metadata; its body is
+still under `package.tab`. Set `min_app_version` to `0.18.0` or later: an older
+Cadencr does not know pages.
+
+```sh
+npm run build
+cadencr plugin validate . --kind page
+mkdir staging && cp -R tab.json icon.svg dist staging/
+cadencr registry pack-tab --directory staging \
+  --package marketplace-package.json --output page.tar.gz
+```
+
+The page appears under **Pages** in the marketplace. Installing turns nothing on:
+**Enable** shows its permissions and sites first. An update that asks for more
+waits for the user's review while the current version keeps running. Removing the
+page keeps its settings. A revoked version stops at once, with the reason shown.
 
 ### Publishing a tab with a native backend
 

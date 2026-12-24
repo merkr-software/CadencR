@@ -1,5 +1,6 @@
 import { useUiTranslation } from "@/lib/i18n/ui";
-import { Loader2, Power } from "lucide-react";
+import { Link } from "@tanstack/react-router";
+import { ArrowRight, Loader2, Power } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CustomTabConsentDialog } from "@/components/settings/custom-tabs/CustomTabConsentDialog";
 import { CustomTabUpdateNotice } from "@/components/settings/custom-tabs/CustomTabUpdateNotice";
@@ -11,7 +12,13 @@ import { useMarketplaceState } from "./MarketplaceContext";
  * An installed tab's switch, the consent it needs, and a staged update
  * waiting for review (on its own row of the install panel's wrapping strip).
  */
-export function TabActivation({ id }: { id: string }): React.JSX.Element {
+export function TabActivation({
+  id,
+  openVariant = "default",
+}: {
+  id: string;
+  openVariant?: "default" | "outline";
+}): React.JSX.Element {
   const { t } = useUiTranslation();
   const { tabs } = useMarketplaceState();
   const enablement = useCustomTabEnablement();
@@ -20,6 +27,14 @@ export function TabActivation({ id }: { id: string }): React.JSX.Element {
     enablement.pendingKey !== null || enablement.accepting || tabs.summaries.isPending;
   return (
     <>
+      {tab?.page && tab.enablement.effective ? (
+        <Button asChild variant={openVariant}>
+          <Link to="/pages/$pluginId" params={{ pluginId: id }}>
+            {t("marketplace.tabActivation.openPage", "Open page")}
+            <ArrowRight aria-hidden />
+          </Link>
+        </Button>
+      ) : null}
       <Button
         variant="outline"
         disabled={!tab || pending || (!canTurnOn(tab) && !tab.enablement.global)}

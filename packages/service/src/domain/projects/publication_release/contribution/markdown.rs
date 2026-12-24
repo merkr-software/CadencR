@@ -7,8 +7,8 @@ pub(super) fn render(
     publisher: &str,
 ) -> Vec<u8> {
     let plan = &local.plan;
-    if local.declared_metadata["kind"] == "tab" {
-        return format!("# Custom tab version contribution\n\n- Tab: `{}`\n- Version: `{}`\n- Publisher: `{}`\n- Source: `https://github.com/{}` at `{}`\n- Archive: `{}`\n- SHA-256: `{}`\n\n## Files\n\n- `packages/{filename}`\n- `submissions/{filename}`\n\n## Changes\n\n{}\n\nReview tab.json permissions, network origins and compiled web assets. The host requires consent before activation.\n", literal(&plan.plugin_id), literal(&plan.version), literal(publisher), plan.repository, plan.source_commit, literal(&plan.archive_name), plan.archive_sha256, literal(&plan.release_notes)).into_bytes();
+    if let Some(noun @ ("tab" | "page")) = local.declared_metadata["kind"].as_str() {
+        return format!("# Custom {noun} version contribution\n\n- Id: `{}`\n- Version: `{}`\n- Publisher: `{}`\n- Source: `https://github.com/{}` at `{}`\n- Archive: `{}`\n- SHA-256: `{}`\n\n## Files\n\n- `packages/{filename}`\n- `submissions/{filename}`\n\n## Changes\n\n{}\n\nReview tab.json permissions, network origins and compiled web assets. The host requires consent before activation.\n", literal(&plan.plugin_id), literal(&plan.version), literal(publisher), plan.repository, plan.source_commit, literal(&plan.archive_name), plan.archive_sha256, literal(&plan.release_notes)).into_bytes();
     }
     if plan.target.is_empty() {
         return format!("# Theme version contribution\n\n## Identity\n\n- Theme: `{}`\n- Version: `{}`\n- Publisher: `{}`\n- GitHub account: `{}`\n- Source: `https://github.com/{}` at `{}`\n- Tag: `{}`\n\n## Files\n\n- `packages/{filename}`\n- `submissions/{filename}`\n\n## Declarative archive\n\n- Asset: `{}`\n- SHA-256: `{}`\n- One platform-independent theme document and declared raster assets; no ACP command, executable, or lifecycle hook.\n\n## Changes\n\n{}\n", literal(&plan.plugin_id), literal(&plan.version), literal(publisher), literal(account), plan.repository, plan.source_commit, literal(&plan.tag), literal(&plan.archive_name), plan.archive_sha256, literal(&plan.release_notes)).into_bytes();

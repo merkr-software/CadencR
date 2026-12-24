@@ -6,8 +6,8 @@
 //! Each operation carries `x-cadencr-scope` (the scopes that admit it),
 //! `x-cadencr-binding` and `x-cadencr-tier`; operation ids lose their
 //! `_handler` suffix so generated names read `getFeature`, `getGitStatus`….
-//! Grant, `self` and socket routes are host plumbing reached through the SDK's
-//! own methods and are left out.
+//! Grant, unscoped `self` and socket routes are host plumbing reached through
+//! the SDK's own methods and are left out; a page's scoped `self` routes stay.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -123,6 +123,7 @@ fn binding_label(binding: Binding) -> String {
         Binding::ProjectPath(param) => format!("project:path:{param}"),
         Binding::ProjectQuery(param) => format!("project:query:{param}"),
         Binding::SelfPlugin => "self".into(),
+        Binding::Page => "page".into(),
         Binding::Unbound => "none".into(),
     }
 }
@@ -193,7 +194,10 @@ mod tests {
             .as_object()
             .unwrap()
             .keys()
-            .any(|p| p.contains("/self/") || p.contains("grants")));
+            .any(|p| p.contains("grants")
+                || (p.contains("/self/")
+                    && !p.ends_with("/self/projects")
+                    && !p.contains("/self/issues"))));
         let features = &surface["paths"]["/api/features"]["get"]["x-cadencr-scope"];
         assert_eq!(features, &json!(["features:read", "workspace:read"]));
     }

@@ -4,6 +4,7 @@ import { BackendStreams } from "./backend-streams.js";
 import { Emitter } from "./emitter.js";
 import { CadencrError } from "./errors.js";
 import { createBackend, createExec, type CadencrBackend, type CadencrExec } from "./execution.js";
+import { createConversations, type CadencrConversations } from "./conversations.js";
 import { releaseDefaultClient } from "./fetcher.js";
 import {
   createConfig,
@@ -28,6 +29,7 @@ import type {
   ThemeSnapshot,
   SurfaceIdentity,
 } from "./protocol.js";
+import { createProcesses } from "./processes.js";
 import type { Requester } from "./requester.js";
 import { StreamRegistry, type CadencrStreams } from "./streams.js";
 import { applyTheme } from "./theme.js";
@@ -58,6 +60,8 @@ export class CadencrClient {
   readonly exec: CadencrExec;
   /** The tab's native `backend`, when it declares one. */
   readonly backend: CadencrBackend;
+  /** Opening a conversation prepared for the user: pages only. */
+  readonly conversations: CadencrConversations;
   readonly ui: CadencrUi;
   readonly capabilities: CadencrCapabilities;
 
@@ -71,6 +75,7 @@ export class CadencrClient {
   private readonly themeChanges = new Emitter<ThemeSnapshot>();
   private readonly visibilityChanges = new Emitter<boolean>();
   private readonly shortcutPresses = new Emitter<string>();
+  private readonly configChanges = new Emitter<void>();
   private readonly connectionChanges = new Emitter<boolean>();
   private readonly errors = new Emitter<CadencrError>();
 
@@ -102,13 +107,17 @@ export class CadencrClient {
     this.state = createState(send);
     this.config = createConfig(send);
     this.net = createNet(send);
-    this.exec = createExec(send);
+    this.exec = createExec(
+      send,
+      createProcesses(send, this.registry, (error) => this.reportError(error)),
+    );
     this.backendStreams = new BackendStreams(
       send,
       () => this.capabilities.isSupported("backend.subscribe"),
       (error) => this.reportError(error),
     );
     this.backend = createBackend(send, this.backendStreams);
+    this.conversations = createConversations(send);
     this.ui = createUi(send);
     const capabilities = (): readonly string[] => this.hello?.capabilities ?? [];
     this.capabilities = {
@@ -129,8 +138,13 @@ export class CadencrClient {
     return this.hello;
   }
 
+  /** The conversation this tab belongs to. A page has none: reading it throws. */
   get context(): TabContext {
-    return this.current.context;
+    const { context } = this.current;
+    if (!context) {
+      throw new CadencrError("BAD_REQUEST", "A page belongs to no conversation: it has no context");
+    }
+    return context;
   }
 
   get theme(): ThemeSnapshot {
@@ -204,6 +218,11 @@ export class CadencrClient {
     return this.shortcutPresses.on(listener);
   }
 
+  /** The user saved the page's settings: read `config.get()` again. */
+  onConfigChange(listener: () => void): () => void {
+    return this.configChanges.on(listener);
+  }
+
   /** `false` when the host port is lost, `true` once a new one handshakes. */
   onConnectionChange(listener: (connected: boolean) => void): () => void {
     return this.connectionChanges.on(listener);
@@ -238,6 +257,7 @@ export class CadencrClient {
       this.themeChanges,
       this.visibilityChanges,
       this.shortcutPresses,
+      this.configChanges,
       this.connectionChanges,
       this.errors,
     ]) {
@@ -275,7 +295,7 @@ export class CadencrClient {
       this.visibilityChanges.emit(hello.visible);
     }
     if (!reconnected || !previous) return;
-    if (!sameContext) this.contextChanges.emit(hello.context);
+    if (!sameContext && hello.context) this.contextChanges.emit(hello.context);
     if (!sameTheme) this.themeChanges.emit(hello.theme);
     this.registry.resubscribeAll();
     this.backendStreams.resubscribeAll();
@@ -311,6 +331,9 @@ export class CadencrClient {
       }
       case "shortcut":
         this.shortcutPresses.emit((payload as EventMap["shortcut"]).id);
+        return;
+      case "config.changed":
+        this.configChanges.emit();
         return;
       case "stream.event":
       case "stream.resync":

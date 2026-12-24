@@ -6,7 +6,22 @@
  * the renderer broker imports the same types for the host side. It must stay
  * dependency-free and side-effect-free.
  */
+import type { PrepareConversationParams } from "./conversations.js";
+import type {
+  ExecProcess,
+  ExecRunParams,
+  ExecRunResult,
+  ExecStartParams,
+} from "./exec-protocol.js";
 import type { EditorAppearance, SurfaceIdentity } from "./surface-protocol.js";
+export type { ConversationTicket, PrepareConversationParams } from "./conversations.js";
+export type {
+  ExecProcess,
+  ExecProcessEnd,
+  ExecRunParams,
+  ExecRunResult,
+  ExecStartParams,
+} from "./exec-protocol.js";
 export type {
   EditorAppearance,
   EditorOpenFileParams,
@@ -131,7 +146,9 @@ export type StreamTopic =
   | "files.changes"
   | "forge.status"
   | "feature.events"
-  | "session.status";
+  | "session.status"
+  /** A page's own long-running commands changed (docs/CUSTOM_TABS.md §11.5). */
+  | "exec.processes";
 
 export type ToastVariant = "default" | "success" | "error";
 
@@ -156,7 +173,8 @@ export interface HelloResult {
   apiVersion: number;
   instanceId: string;
   plugin: { id: string; version: string };
-  context: TabContext;
+  /** `null` for a page: it belongs to no conversation. */
+  context: TabContext | null;
   theme: ThemeSnapshot;
   capabilities: string[];
   /** Whether the tab is shown right now; later changes arrive as `visibility.changed`. */
@@ -193,25 +211,6 @@ export interface NetFetchResult {
   status: number;
   headers: Record<string, string>;
   body: ArrayBuffer;
-}
-
-/** `exec.run`: one of the programs listed in `tab.json` `commands`. */
-export interface ExecRunParams {
-  program: string;
-  args?: string[];
-  /** 1 ms – 120 s; 30 s when omitted. */
-  timeoutMs?: number;
-}
-
-/** A finished command. A non-zero exit is a result, not an error. */
-export interface ExecRunResult {
-  /** `null` when the process was ended by a signal. */
-  exitCode: number | null;
-  success: boolean;
-  /** UTF-8, at most 1 MiB per stream. */
-  stdout: string;
-  stderr: string;
-  durationMs: number;
 }
 
 /** `backend.request`: a call to the tab's own native backend. */
@@ -257,6 +256,11 @@ export interface MethodMap {
   "config.get": { params: NoParams; result: Record<string, unknown> };
   "net.fetch": { params: NetFetchParams; result: NetFetchResult };
   "exec.run": { params: ExecRunParams; result: ExecRunResult };
+  /** A page only, like `exec.list` and `exec.stop`. */
+  "exec.start": { params: ExecStartParams; result: ExecProcess };
+  "exec.list": { params: NoParams; result: ExecProcess[] };
+  /** Resolves once the process is gone. */
+  "exec.stop": { params: { id: string }; result: null };
   "backend.request": { params: BackendRequestParams; result: BackendRequestResult };
   "backend.subscribe": {
     params: { topic: string; ackResync?: boolean };
@@ -267,9 +271,13 @@ export interface MethodMap {
     params: { subscriptionId: string } & ({ seq: number } | { resyncId: number });
     result: null;
   };
+  /** A page only. Resolves once the prepared conversation is on screen. */
+  "conversations.prepare": { params: PrepareConversationParams; result: null };
   "ui.toast": { params: ToastParams; result: null };
   "ui.openExternal": { params: { url: string }; result: null };
   "ui.setBadge": { params: { text: string | null }; result: null };
+  /** A page only: shows its settings form over it. */
+  "ui.openSettings": { params: NoParams; result: null };
 }
 
 export type MethodName = keyof MethodMap;
@@ -290,13 +298,18 @@ export const METHOD_NAMES = [
   "config.get",
   "net.fetch",
   "exec.run",
+  "exec.start",
+  "exec.list",
+  "exec.stop",
   "backend.request",
   "backend.subscribe",
   "backend.unsubscribe",
   "backend.ack",
+  "conversations.prepare",
   "ui.toast",
   "ui.openExternal",
   "ui.setBadge",
+  "ui.openSettings",
 ] as const satisfies readonly MethodName[];
 
 /** A request narrowed to one method. */
@@ -328,6 +341,8 @@ export interface EventMap {
   "backend.error": { subscriptionId: string; error: WireError };
   /** One of the manifest's `shortcuts` was pressed while the tab had focus. */
   shortcut: { id: string };
+  /** The user saved the page's settings: read `config.get` again. */
+  "config.changed": Record<string, never>;
 }
 
 export type EventName = keyof EventMap;
@@ -345,6 +360,7 @@ export const EVENT_NAMES = [
   "backend.resync",
   "backend.error",
   "shortcut",
+  "config.changed",
 ] as const satisfies readonly EventName[];
 
 /** An event narrowed to one name. */

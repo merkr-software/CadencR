@@ -87,14 +87,15 @@ Themes have exact closed `theme.json` trees. Explicit readme/license/icon blobs
 are included. Author scripts, tests and dependencies are not payload.
 Changing a mapped byte or source mode requires a reviewed policy digest update.
 
-Custom tabs use the same mechanism with **already compiled**, reviewed tracked
-web assets and a `tab.json`; no production tab identity/source is selected or
-allowlisted here. Any necessary arbitrary compilation must happen separately in
+Custom tabs and pages use the same mechanism with **already compiled**, reviewed
+tracked web assets and a `tab.json`. The official pages (`plugins/pages`) track
+their `dist/`, which `pnpm check:plugin:pages` rebuilds and compares; no tab
+identity is allowlisted here. Any necessary arbitrary compilation must happen separately in
 an isolated unprivileged job, without signing/publication credentials. Build-job
 artifacts are not publication authority and are never downloaded by author jobs.
 The reviewed compiled blobs must be source-bound before trusted reconstruction.
 
-All three kinds pack twice through the shared Rust CLI; exact archive bytes and
+Every kind packs twice through the shared Rust CLI; exact archive bytes and
 receipts must match. Providers support all explicitly declared target archives.
 `pack-tab --package` additionally binds the compiled runtime manifest to the full
 marketplace identity. Final schema-2 `package.json` and `submission.json` pass

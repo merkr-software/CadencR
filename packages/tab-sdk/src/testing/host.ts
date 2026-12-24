@@ -10,12 +10,14 @@ import {
   type ApiVersionRange,
   type EventMap,
   type EventName,
+  type ExecProcess,
   type HostToGuest,
   type HttpMethod,
   type JsonValue,
   type MethodName,
   type MethodParams,
   type MethodResult,
+  type PrepareConversationParams,
   type StreamEnvelope,
   type TabContext,
   type ThemeSnapshot,
@@ -23,7 +25,7 @@ import {
   type WireHttpResponse,
 } from "../protocol.js";
 import type { PortSource } from "../transport.js";
-import { createDefaultHandlers, type HostState } from "./defaults.js";
+import { createDefaultHandlers, createProcessHandlers, type HostState } from "./defaults.js";
 import { DEFAULT_TEST_CONTEXT, DEFAULT_TEST_THEME } from "./fixtures.js";
 
 export interface RecordedRequest {
@@ -42,6 +44,7 @@ export type ApiRouteHandler = (
 ) => WireHttpResponse | Promise<WireHttpResponse>;
 
 export interface TestHostOptions {
+  /** Ignored when `surface.kind` is `"page"`: a page has no context. */
   context?: TabContext;
   theme?: ThemeSnapshot;
   capabilities?: string[];
@@ -58,6 +61,8 @@ export interface TestHostOptions {
   apiVersions?: ApiVersionRange;
   config?: Record<string, unknown>;
   storage?: Record<string, JsonValue>;
+  /** What `exec.list` answers at first. Default: none. */
+  processes?: ExecProcess[];
 }
 
 export interface TestHost {
@@ -73,6 +78,11 @@ export interface TestHost {
   readonly storage: Map<string, JsonValue>;
   readonly state: { value: JsonValue };
   readonly badge: string | null;
+  /** What the page passed to `conversations.prepare`, in order. */
+  readonly prepared: readonly PrepareConversationParams[];
+  /** What `exec.list` answers; change it with `setProcesses`. */
+  readonly processes: readonly ExecProcess[];
+  /** Throws for a page. */
   readonly context: TabContext;
   readonly theme: ThemeSnapshot;
   /** Replaces the handler for `method`. Throw a `CadencrError` to answer with
@@ -81,6 +91,10 @@ export interface TestHost {
   /** Answers `api.request` for `method path` (exact path match). */
   route(method: HttpMethod, path: string, response: ApiRouteHandler | WireHttpResponse): void;
   setContext(context: TabContext): void;
+  /** Changes what `config.get` answers and sends `config.changed`. */
+  setConfig(config: Record<string, unknown>): void;
+  /** Changes what `exec.list` answers and tells `exec.watch`. */
+  setProcesses(processes: ExecProcess[]): void;
   setTheme(theme: ThemeSnapshot): void;
   setVisible(visible: boolean): void;
   /** Sends `shortcut`, as when the user presses the manifest shortcut `id`. */
@@ -113,7 +127,7 @@ class FakeHost implements TestHost {
 
   constructor(options: TestHostOptions) {
     this.host = {
-      context: options.context ?? DEFAULT_TEST_CONTEXT,
+      context: options.surface?.kind === "page" ? null : (options.context ?? DEFAULT_TEST_CONTEXT),
       theme: options.theme ?? DEFAULT_TEST_THEME,
       capabilities: options.capabilities ?? [],
       visible: options.visible ?? true,
@@ -128,13 +142,18 @@ class FakeHost implements TestHost {
       storage: new Map(Object.entries(options.storage ?? {})),
       instanceState: { value: null },
       badge: null,
+      prepared: [],
+      processes: options.processes ?? [],
       routes: new Map(),
       subscriptions: new Map(),
       seqs: new Map(),
       subscriptionCounter: 0,
     };
     this.handlers = new Map(
-      Object.entries(createDefaultHandlers(this.host)) as [string, AnyHandler][],
+      Object.entries({
+        ...createDefaultHandlers(this.host),
+        ...createProcessHandlers(this.host, (processes) => this.setProcesses(processes)),
+      }) as [string, AnyHandler][],
     );
     this.transport = {
       subscribe: (listener) => {
@@ -161,7 +180,14 @@ class FakeHost implements TestHost {
   get badge(): string | null {
     return this.host.badge;
   }
+  get prepared(): readonly PrepareConversationParams[] {
+    return this.host.prepared;
+  }
+  get processes(): readonly ExecProcess[] {
+    return this.host.processes;
+  }
   get context(): TabContext {
+    if (!this.host.context) throw new Error("A page has no context");
     return this.host.context;
   }
   get theme(): ThemeSnapshot {
@@ -182,6 +208,20 @@ class FakeHost implements TestHost {
   setContext(context: TabContext): void {
     this.host.context = context;
     this.emit("context.changed", { context });
+  }
+
+  setConfig(config: Record<string, unknown>): void {
+    this.host.config = config;
+    this.emit("config.changed", {});
+  }
+
+  setProcesses(processes: ExecProcess[]): void {
+    this.host.processes = processes;
+    this.pushStream("exec.processes", {
+      domain: "exec",
+      action: "processes.changed",
+      payload: {},
+    });
   }
 
   setTheme(theme: ThemeSnapshot): void {

@@ -244,3 +244,35 @@ describe("editor surfaces", () => {
     host.close();
   });
 });
+
+describe("a page", () => {
+  it("has no context, prepares conversations and hears its settings change", async () => {
+    const surface = { kind: "page", instanceId: "page:tickets" } as const;
+    const { host, client } = await connected({ surface, config: { site: "a" } });
+    expect(client.surface).toEqual(surface);
+    expect(() => client.context).toThrow("no context");
+    const changed = vi.fn();
+    client.onConfigChange(changed);
+    host.setConfig({ site: "b" });
+    await flush();
+    expect(changed).toHaveBeenCalledOnce();
+    await expect(client.config.get()).resolves.toEqual({ site: "b" });
+    const ticket = { key: "ABC-1", title: "Crash", url: "https://jira.test/ABC-1" };
+    await client.conversations.prepare({ projectId: 1, draft: "Fix it", ticket });
+    expect(host.prepared).toEqual([{ projectId: 1, draft: "Fix it", ticket }]);
+    await expect(
+      client.conversations.prepare({ projectId: 1, ticket: { ...ticket, url: "file:///x" } }),
+    ).rejects.toThrow("https:");
+    client.close();
+    host.close();
+  });
+
+  it("is the only surface that prepares a conversation", async () => {
+    const { host, client } = await connected();
+    await expect(client.conversations.prepare({ projectId: 1 })).rejects.toMatchObject({
+      code: "CAPABILITY_DENIED",
+    });
+    client.close();
+    host.close();
+  });
+});

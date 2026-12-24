@@ -196,6 +196,7 @@ pub(super) fn read_trusted_directory(
     }
     let files = cadencr_registry_core::read_tab_archive_bytes(&archive).map_err(invalid)?;
     let (manifest, signed) = verify_package(&package, &files)?;
+    verify_entry_kind(&receipt.index, &manifest)?;
     let backend = backend::verify_installed(revision, dir, &receipt, signed.as_ref())?;
     let name = revision_id(
         &archive_sha256,
@@ -230,6 +231,17 @@ pub fn verify_package(
     files: &BTreeMap<String, Vec<u8>>,
 ) -> Result<(TabManifest, Option<SignedTabBackend>), AppError> {
     cadencr_registry_core::validate_tab_package_binding(package, files).map_err(invalid)
+}
+
+/// The catalog listed the plugin as what it is: a page as a page, a tab as a
+/// tab. Otherwise the listing the user read described something else.
+pub fn verify_entry_kind(
+    index: &SignedMixedCatalog,
+    manifest: &TabManifest,
+) -> Result<(), AppError> {
+    let entry = catalog::find_entry(index, &manifest.id, &manifest.version, "tab")?;
+    let kind = entry["kind"].as_str().unwrap_or_default();
+    cadencr_registry_core::validate_tab_entry_kind(kind, manifest).map_err(invalid)
 }
 
 #[cfg(test)]
