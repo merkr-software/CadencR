@@ -1,7 +1,9 @@
 //! A `session/prompt` the agent went quiet on: shown as a degraded stream
 //! (see [`StallWatch`]) once no `session/update` arrived for the threshold,
 //! except while one of its tool calls runs or a permission request waits on
-//! the user. Display only; the prompt keeps waiting for its response.
+//! the user. A provider that knows why its agent is quiet (`provider_retries`)
+//! has its reason shown instead. Display only; the prompt keeps waiting for its
+//! response.
 
 use std::collections::HashSet;
 
@@ -13,18 +15,23 @@ use crate::domain::agents::adapter::{
     stall_check_interval, RuntimeEvent, StallWatch, STALL_THRESHOLD,
 };
 
+/// Why the agent is waiting to call its model again; `None` once it is not.
+pub(crate) type ProviderRetries = watch::Receiver<Option<String>>;
+
 /// The event loop's side of the watch: when to look again.
 pub(super) struct PromptStallLoop {
     pub(super) stall: PromptStall,
     prompts: watch::Receiver<usize>,
+    retries: Option<ProviderRetries>,
     tick: Interval,
 }
 
 impl PromptStallLoop {
-    pub(super) fn new(prompts: watch::Receiver<usize>) -> Self {
+    pub(super) fn new(prompts: watch::Receiver<usize>, retries: Option<ProviderRetries>) -> Self {
         Self {
             stall: PromptStall::new(),
             prompts,
+            retries,
             tick: stall_check_interval(),
         }
     }
@@ -36,8 +43,8 @@ impl PromptStallLoop {
         self.stall.prompts(outstanding)
     }
 
-    /// Resolves when the count changes, or at the next check while a prompt
-    /// is outstanding: an idle runtime never wakes.
+    /// Resolves when the count or the provider's retry changes, or at the next
+    /// check while a prompt is outstanding: an idle runtime never wakes.
     pub(super) async fn wake(
         &mut self,
         waiting_on_user: impl FnOnce() -> bool,
@@ -47,10 +54,23 @@ impl PromptStallLoop {
             // A count change first: a check must not measure a settled turn.
             biased;
             Ok(()) = self.prompts.changed() => self.sync(),
-            _ = self.tick.tick(), if prompting => self.stall.check(waiting_on_user()),
+            Some(retry) = next_retry(&mut self.retries) => self.stall.retrying(retry),
+            _ = self.tick.tick(), if prompting => {
+                let retry = self.retries.as_ref().and_then(|retry| retry.borrow().clone());
+                match retry {
+                    Some(reason) => self.stall.still_retrying(reason),
+                    None => self.stall.check(waiting_on_user()),
+                }
+            }
             else => std::future::pending().await,
         }
     }
+}
+
+async fn next_retry(retries: &mut Option<ProviderRetries>) -> Option<Option<String>> {
+    let retries = retries.as_mut()?;
+    retries.changed().await.ok()?;
+    Some(retries.borrow_and_update().clone())
 }
 
 pub(super) struct PromptStall {
@@ -99,6 +119,20 @@ impl PromptStall {
         self.watch.activity(Instant::now())
     }
 
+    /// The provider waits to retry, or no longer does. A retry outside a prompt
+    /// (a background sub-agent's) holds nothing the user waits for.
+    pub(super) fn retrying(&mut self, reason: Option<String>) -> Option<RuntimeEvent> {
+        match reason {
+            Some(reason) => self.is_prompting().then(|| self.watch.explain(reason)),
+            None => self.watch.activity(Instant::now()),
+        }
+    }
+
+    /// A periodic check while the provider waits to retry.
+    fn still_retrying(&mut self, reason: String) -> Option<RuntimeEvent> {
+        self.watch.explain_again(Instant::now(), reason)
+    }
+
     /// A periodic check while a prompt awaits its response.
     pub(super) fn check(&mut self, waiting_on_user: bool) -> Option<RuntimeEvent> {
         let owes_output = !waiting_on_user && self.open_tools.is_empty();
@@ -131,6 +165,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+    use crate::domain::agents::adapter::RuntimeStreamStatus;
 
     fn update(kind: &str, status: Option<&str>) -> Value {
         let mut update = json!({ "sessionUpdate": kind, "toolCallId": "t1" });
@@ -183,5 +218,46 @@ mod tests {
         assert!(stall.prompts(1).is_none());
         assert!(stall.prompts(1).is_none(), "an unchanged count is no event");
         assert!(stall.check(false).is_none(), "measured from the prompt");
+    }
+
+    fn degraded(event: Option<RuntimeEvent>) -> Option<String> {
+        match event?.stream_status()? {
+            RuntimeStreamStatus::Degraded { reason } => Some(reason.clone()),
+            RuntimeStreamStatus::Recovered => None,
+        }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_provider_s_reason_holds_until_it_stops_retrying() {
+        let limited = "OpenCode is retrying: Rate limit reached (attempt 1)";
+        let (retries, watched) = watch::channel(None);
+        let (prompts, outstanding) = watch::channel(0);
+        let mut stall = PromptStallLoop::new(outstanding, Some(watched));
+        // The clock is paused: it jumps to the next check whenever all is quiet.
+        let next = async |stall: &mut PromptStallLoop| loop {
+            if let Some(event) = stall.wake(|| false).await {
+                return degraded(Some(event));
+            }
+        };
+
+        // Known before the prompt went out, so nothing was shown then.
+        retries.send_replace(Some(limited.to_string()));
+        assert!(stall.wake(|| false).await.is_none());
+        prompts.send_replace(1);
+        assert_eq!(next(&mut stall).await.as_deref(), Some(limited));
+
+        // The user picks another model: an event, but no output.
+        let setting = update("config_option_update", None);
+        assert!(stall.stall.activity(Some(&setting)).is_some());
+        assert_eq!(next(&mut stall).await.as_deref(), Some(limited));
+
+        // The provider asked to wait for an hour: the generic reason stays out.
+        let hour = STALL_THRESHOLD * 40;
+        assert!(tokio::time::timeout(hour, next(&mut stall)).await.is_err());
+
+        retries.send_replace(None);
+        assert_eq!(next(&mut stall).await, None, "recovered");
+        let generic = next(&mut stall).await.unwrap();
+        assert!(generic.starts_with("No response"), "{generic}");
     }
 }

@@ -11,6 +11,8 @@
 //!   emits usage at turn end over the ACP wire).
 //! - `list_permissions` / `reply_permission` — surface and answer
 //!   sub-agent permission prompts that never reach the ACP wire.
+//! - `list_active_sessions` — sessions running a turn, and the model requests
+//!   they wait to retry, which the ACP wire never mentions.
 //! - `delete_session` — remove a session Cadencr opened and never prompted.
 //!
 //! HTTP is limited to loopback IPs. Other endpoints require HTTPS.
@@ -18,9 +20,11 @@
 mod endpoint;
 mod session_delete;
 mod session_move;
+mod session_status;
 mod shell;
 
 pub use session_move::SessionMoveOutcome;
+pub use session_status::{ActiveSession, SessionRetry};
 
 use std::path::Path;
 

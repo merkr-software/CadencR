@@ -15,7 +15,7 @@ use super::upstream_workaround::{
 };
 use crate::domain::agents::acp::runtime::events_stream_blocks::EventIndexer;
 use crate::domain::agents::acp::runtime::provider_hooks::{
-    AcpProviderHooks, PermissionFallbackOutcome,
+    AcpProviderHooks, PermissionFallbackOutcome, ProviderRetries,
 };
 use crate::domain::agents::adapter::{
     is_subagent_tool_name, RuntimeError, RuntimeEvent, RuntimeEventMetadata,
@@ -32,7 +32,7 @@ use serde_json::Value;
 use std::collections::HashMap;
 use std::path::Path;
 use std::sync::{Arc, Mutex as StdMutex};
-use tokio::sync::{mpsc, RwLock};
+use tokio::sync::{mpsc, watch, RwLock};
 use tokio::task::JoinHandle;
 pub struct OpenCodeAcpAdapter {
     question_sidecar: QuestionSidecar,
@@ -45,6 +45,8 @@ pub struct OpenCodeAcpAdapter {
     permissions: PermissionRegistry,
     /// When the side channel polls root usage: around turns only.
     usage_window: Arc<UsagePollWindow>,
+    /// Why OpenCode waits to call its model again, from the side channel.
+    retries: watch::Sender<Option<String>>,
     live_commands: LiveCommandCatalog,
     mcp_tool_names: McpToolNameResolver,
     resolved_mcp: ResolvedMcpConfig,
@@ -66,6 +68,7 @@ impl OpenCodeAcpAdapter {
             pending_subagent_calls: Arc::new(StdMutex::new(PendingSubagentState::default())),
             permissions: Arc::new(RwLock::new(HashMap::new())),
             usage_window: Arc::default(),
+            retries: watch::Sender::new(None),
             live_commands: LiveCommandCatalog::default(),
             mcp_tool_names: McpToolNameResolver::default(),
             resolved_mcp: ResolvedMcpConfig::default(),
@@ -278,9 +281,13 @@ impl AcpProviderHooks for OpenCodeAcpAdapter {
                 .permissions(Arc::clone(&self.permissions))
                 .browser_trust(browser_trust)
                 .usage_window(Arc::clone(&self.usage_window))
+                .retries(self.retries.clone())
                 .runtime_tx(tx)
                 .call(),
         )
+    }
+    fn provider_retries(&self) -> Option<ProviderRetries> {
+        Some(self.retries.subscribe())
     }
     async fn discard_unprompted_session(&self, session_id: &str) -> Result<(), RuntimeError> {
         super::discard_unprompted(&self.http, session_id, &self.cwd).await
