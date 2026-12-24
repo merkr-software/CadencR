@@ -19,7 +19,11 @@ function observer(): ResizeObserver | null {
   return sharedObserver;
 }
 
-function watch(element: Element, listener: Listener): () => void {
+/**
+ * Calls back after layout whenever the element changes size, and once at first.
+ * One watcher per element: a second one replaces the first.
+ */
+export function watchSize(element: Element, listener: Listener): () => void {
   const shared = observer();
   if (!shared) return () => {};
   listeners.set(element, listener);
@@ -80,9 +84,9 @@ export function useContentOverflow(enabled: boolean): ContentOverflow & {
         setOverflow((previous) => measureOverflow(target, previous));
       }
     };
-    const stops = [watch(element, measure)];
+    const stops = [watchSize(element, measure)];
     const content = element.firstElementChild;
-    if (content) stops.push(watch(content, measure));
+    if (content) stops.push(watchSize(content, measure));
     return () => stops.forEach((stop) => stop());
   }, [element, enabled]);
 

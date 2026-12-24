@@ -131,6 +131,7 @@ fn catalog_entry(scope: Scope, key: &'static str) -> CatalogEntry {
         Some(
             ValueKind::LspLanguages
             | ValueKind::StringArray
+            | ValueKind::StringMap
             | ValueKind::TabReplacements
             | ValueKind::MachineId
             | ValueKind::VirtualSkillConfig,
@@ -239,6 +240,7 @@ fn expected_shape(kind: ValueKind) -> String {
             "expected a language map with primary server ids or null, and linter id arrays".into()
         }
         ValueKind::StringArray => "expected a JSON array of nonempty strings".into(),
+        ValueKind::StringMap => "expected a JSON object of nonempty strings".into(),
         ValueKind::Enum(values) => format!("expected one of {}", values.join(", ")),
         ValueKind::Number => "expected a number".into(),
         ValueKind::IntegerRange { min, max } => format!("expected an integer from {min} to {max}"),

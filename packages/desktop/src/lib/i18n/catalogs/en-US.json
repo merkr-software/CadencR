@@ -11100,6 +11100,11 @@
         "reached": "Limit reached",
         "unavailable": "unavailable"
       },
+      "sidebar": {
+        "label": "Shown in the sidebar",
+        "lowest": "Lowest",
+        "readFailed": "Couldn't read which limit you chose."
+      },
       "pause": {
         "title": "Usage limit reached",
         "failed": "Couldn't save your choice. Try again.",
@@ -11113,7 +11118,11 @@
       },
       "settings": {
         "title": "Plan limits",
-        "description": "What each account has left, as its provider reports it. A limit is shared by every conversation on that account.",
+        "accounts": "What each account has left, as its provider reports it. A limit is shared by every conversation on that account. Turn an account off to hide it from the sidebar.",
+        "hidden": "Hidden from the sidebar.",
+        "hiddenFailed": "Couldn't read which accounts are hidden.",
+        "profilesFailed": "Couldn't list the profiles of {{provider}}.",
+        "show": "Show the limits of {{account}}",
         "catalogFailed": "Couldn't list the providers.",
         "none": "No provider is available on this machine."
       }

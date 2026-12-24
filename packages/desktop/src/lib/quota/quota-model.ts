@@ -60,6 +60,26 @@ export function tightestWindow(windows: QuotaWindowView[]): QuotaWindowView | nu
   return tightest;
 }
 
+export interface ShownWindow {
+  shown: QuotaWindowView | null;
+  /** Another limit on the same models is reached, which the figure of the shown one hides. */
+  blocked: QuotaWindowView | null;
+}
+
+/**
+ * The window that stands for an account: the one the user chose, even while
+ * its figure is unknown, else the tightest.
+ */
+export function shownWindow(windows: QuotaWindowView[], chosen: string | null): ShownWindow {
+  const shown = windows.find(({ window }) => window.id === chosen);
+  if (!shown) return { shown: tightestWindow(windows), blocked: null };
+  const blocked = windows.find(
+    ({ window, level }) =>
+      level === "reached" && (window.scope == null || window.scope === shown.window.scope),
+  );
+  return { shown, blocked: shown.level === "reached" ? null : (blocked ?? null) };
+}
+
 /** Work goes on with paid usage once a window is full. */
 export function hasCredits(snapshot: QuotaSnapshot): boolean {
   return Boolean(snapshot.credits?.available || snapshot.credits?.unlimited);

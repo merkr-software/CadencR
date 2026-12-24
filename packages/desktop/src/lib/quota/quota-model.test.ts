@@ -5,6 +5,7 @@ import {
   describeQuotaWindows,
   isQuotaStale,
   nextReset,
+  shownWindow,
   tightestWindow,
 } from "./quota-model";
 
@@ -55,6 +56,50 @@ describe("tightestWindow", () => {
   it("is null when no figure is known", () => {
     const windows = describeQuotaWindows({ windows: [quotaWindow({ used_percent: null })] }, NOW);
     expect(tightestWindow(windows)).toBeNull();
+  });
+});
+
+describe("shownWindow", () => {
+  const read = (chosen: string | null, ...windows: QuotaWindow[]) => {
+    const { shown, blocked } = shownWindow(describeQuotaWindows({ windows }, NOW), chosen);
+    return [shown?.window.id, blocked?.window.id];
+  };
+  const session = quotaWindow({ id: "session", used_percent: 10 });
+  const weekly = quotaWindow({ id: "weekly", used_percent: 60 });
+  const full = { used_percent: 100, reached: true };
+
+  it("stands on the chosen limit, else on the tightest", () => {
+    expect(read("session", session, weekly)).toEqual(["session", undefined]);
+    expect(read(null, session, weekly)).toEqual(["weekly", undefined]);
+    expect(read("gone", session, weekly)).toEqual(["weekly", undefined]);
+  });
+
+  it("keeps the chosen limit while its figure is unknown", () => {
+    const reset = quotaWindow({ id: "session", resets_at: NOW - 5 });
+    expect(read("session", reset, weekly)).toEqual(["session", undefined]);
+  });
+
+  it("tells when another limit on the same models is reached", () => {
+    const models = (id: string, scope: string, fields = {}) =>
+      quotaWindow({ id, scope, model_keys: [scope], ...fields });
+    expect(read("session", session, { ...weekly, ...full })).toEqual(["session", "weekly"]);
+    expect(read("session", { ...session, ...full }, { ...weekly, ...full })).toEqual([
+      "session",
+      undefined,
+    ]);
+    expect(read("session", session, models("big-weekly", "big", full))).toEqual([
+      "session",
+      undefined,
+    ]);
+    const big = models("big-5h", "big");
+    expect(read("big-5h", big, models("big-weekly", "big", full))).toEqual([
+      "big-5h",
+      "big-weekly",
+    ]);
+    expect(read("big-5h", big, models("small-weekly", "small", full))).toEqual([
+      "big-5h",
+      undefined,
+    ]);
   });
 });
 

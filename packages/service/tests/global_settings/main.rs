@@ -104,6 +104,29 @@ async fn competing_language_invitations_preserve_the_first_confirmed_choice() {
 }
 
 #[tokio::test]
+async fn a_malformed_sidebar_limits_map_is_never_overwritten() {
+    use cadencr_service::domain::settings_store::{
+        global_read, global_set_if_current, global_write_content,
+    };
+
+    let _settings = isolated_settings().await;
+    let key = "quota_sidebar_limits";
+    let content = r#"{"quota_sidebar_limits":"{\"claude_code\":\"five_hour\",\"codex\":1}"}"#;
+    global_write_content(content).await.unwrap();
+    assert!(global_read(key).is_err());
+    // What a client sends that saw the bulk list, where the key reads as unset.
+    let write = global_set_if_current(key.into(), None, r#"{"codex":"codex:primary"}"#.into());
+    assert!(write.await.is_err());
+    let path = settings_store::global_dir().join("settings.json");
+    let stored: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    assert_eq!(
+        stored[key], r#"{"claude_code":"five_hour","codex":1}"#,
+        "the readable entries must survive"
+    );
+}
+
+#[tokio::test]
 async fn conditional_create_preserves_the_first_virtual_skill_preference_and_allows_merge() {
     use cadencr_service::domain::settings_store::{global_read, global_set_if_current};
 
