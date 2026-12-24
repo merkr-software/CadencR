@@ -247,6 +247,15 @@ test("the matcher stays behind the file search contract", () => {
   assert.ok(!lockedDependencies("cadencr-file-search-api").has("nucleo-matcher"));
 });
 
+// Cargo.lock includes dev-dependencies. With this one, every engine edit would
+// rebuild the host's unit tests.
+test("host unit tests do not build the file search engine", () => {
+  assert.ok(
+    !lockedDependencies("cadencr-host").has("cadencr-file-search"),
+    "test host and engine together in packages/service/tests/integration/editor_search.rs",
+  );
+});
+
 for (const name of engines) {
   test(`only the service links ${name}, independent of host, peers and storage`, () => {
     const engine = `cadencr-${name}`;

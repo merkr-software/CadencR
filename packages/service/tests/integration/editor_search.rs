@@ -5,6 +5,10 @@ use tempfile::TempDir;
 
 use cadencr_service::domain::editor::service;
 
+#[cfg(unix)]
+#[path = "../fixtures/locked.rs"]
+mod locked;
+
 fn set_modified(path: &Path, seconds: u64) {
     fs::File::open(path)
         .unwrap()
@@ -31,6 +35,12 @@ fn setup_test_dir() -> TempDir {
 
 fn canonical_root(dir: &TempDir) -> std::path::PathBuf {
     fs::canonicalize(dir.path()).unwrap()
+}
+
+fn write(root: &Path, relative: &str, content: &str) {
+    let path = root.join(relative);
+    fs::create_dir_all(path.parent().unwrap()).unwrap();
+    fs::write(path, content).unwrap();
 }
 
 #[test]
@@ -179,4 +189,67 @@ fn unicode_positions_are_character_offsets_in_the_relative_path() {
         assert_eq!(file.positions, positions);
         assert!(!file.is_dir);
     }
+}
+
+#[test]
+fn ranks_the_file_named_like_the_query_first() {
+    let dir = TempDir::new().unwrap();
+    let root = canonical_root(&dir);
+    for path in [
+        "src/invoices/api.ts",
+        "src/api/invoices.ts",
+        "src/InvoicesTable.tsx",
+    ] {
+        write(&root, path, "x");
+    }
+    let results = service::fuzzy_search_files(&root, "invoices", 10, false).unwrap();
+    let paths: Vec<&str> = results.matches.iter().map(|m| m.path.as_str()).collect();
+    assert_eq!(paths[0], "src/api/invoices.ts");
+    assert_eq!(paths[1], "src/InvoicesTable.tsx");
+}
+
+/// Both searches say how many ignore rules they could not apply.
+#[test]
+fn both_searches_report_ignore_rules_they_could_not_parse() {
+    let dir = TempDir::new().unwrap();
+    let root = canonical_root(&dir);
+    fs::create_dir_all(root.join(".git")).unwrap();
+    write(&root, "app.ts", "x");
+    write(&root, ".gitignore", "{unclosed\n");
+
+    let recent = service::recent_files(&root, 20, false).unwrap();
+    let fuzzy = service::fuzzy_search_files(&root, "app", 50, false).unwrap();
+
+    assert_eq!(
+        (recent.skipped_entries, recent.invalid_ignore_rules),
+        (0, 1)
+    );
+    assert_eq!((fuzzy.skipped_entries, fuzzy.invalid_ignore_rules), (0, 1));
+    assert_eq!(fuzzy.matches[0].path, "app.ts");
+}
+
+/// Both searches list the readable rest of the tree and say how much
+/// they left out, instead of failing the request.
+#[cfg(unix)]
+#[test]
+fn recent_and_fuzzy_search_report_an_unlistable_directory_as_skipped() {
+    let dir = TempDir::new().unwrap();
+    let root = canonical_root(&dir);
+    for path in ["src/app.ts", "build/out/app.js"] {
+        write(&root, path, "x");
+    }
+    let Some(_locked) = locked::Locked::new(&root.join("build/out")) else {
+        return;
+    };
+
+    let recent = service::recent_files(&root, 20, false).unwrap();
+    let fuzzy = service::fuzzy_search_files(&root, "app", 50, true).unwrap();
+
+    let recent_paths: Vec<&str> = recent.matches.iter().map(|m| m.path.as_str()).collect();
+    assert_eq!(recent_paths, ["src/app.ts"]);
+    assert_eq!(recent.skipped_entries, 1);
+    assert_eq!(recent.invalid_ignore_rules, 0);
+    assert_eq!(fuzzy.matches[0].path, "src/app.ts");
+    assert!(fuzzy.matches.iter().all(|m| m.path != "build/out/app.js"));
+    assert_eq!(fuzzy.skipped_entries, 1);
 }
