@@ -288,6 +288,11 @@ def run():
                     update("agent_message_chunk", content={"type": "text", "text": "New instruction received."})
                     send(id=request_id, result={"stopReason": "end_turn"})
                 continue
+            if scenario == "failed-turn":
+                update("agent_message_chunk", messageId="step-1",
+                       content={"type": "text", "text": "\n⚠ agent executor error: quota exhausted\n"})
+                send(id=request_id, result={"stopReason": "end_turn"})
+                continue
             if scenario == "background-wake":
                 name = params["prompt"][0]["text"]
                 update("tool_call", toolCallId="task", name=name, status="in_progress")

@@ -11,6 +11,7 @@ import {
   isUiSubmissionMessage,
   isRestartInterruptionMarker,
 } from "@/lib/agent-message-origin";
+import { agentErrorMessage } from "@/lib/agent-error-text";
 import { spaceRows } from "@/lib/stream-rhythm";
 import {
   EMPTY_VISUAL_CARRIER_INDEX,
@@ -200,15 +201,23 @@ function isHiddenByRenderer(block: AgentBlockData): boolean {
   return !rendersStandaloneToolResult(block);
 }
 
+/** Whether `block` tells everything `previous`, the row above it, says. */
+function repeatsPreviousRow(previous: AgentBlockData, block: AgentBlockData): boolean {
+  // The resume divider tells the whole story, its interruption marker included.
+  if (isRestartContinuationMessage(block)) return isRestartInterruptionMarker(previous);
+  // A CLI may give its failure as a last reply, then end the turn with it: the
+  // error row leads with the same words and adds what to do next.
+  if (block.type !== "error" || previous.type !== "text") return false;
+  const message = agentErrorMessage(block.content);
+  return message !== "" && agentErrorMessage(previous.content) === message;
+}
+
 export function filterRenderableBlocks(blocks: AgentBlockData[]): AgentBlockData[] {
   const visible: AgentBlockData[] = [];
   for (const block of blocks) {
     if (isHiddenByRenderer(block)) continue;
-    // The resume divider tells the whole story; the marker above it would repeat it.
     const previous = visible.at(-1);
-    if (isRestartContinuationMessage(block) && previous && isRestartInterruptionMarker(previous)) {
-      visible.pop();
-    }
+    if (previous && repeatsPreviousRow(previous, block)) visible.pop();
     visible.push(block);
   }
   return visible;

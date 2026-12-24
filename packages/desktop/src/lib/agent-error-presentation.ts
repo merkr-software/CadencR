@@ -1,32 +1,59 @@
 /**
- * Plain-language framing for errors that end an agent turn. Provider-neutral:
- * it reads the backend's stable error code plus generic wording that any CLI
- * may use (rate limits, sign-in, context size), never a provider id. The raw
- * message is always kept for the details disclosure.
+ * How an error that ended an agent turn reads. The provider's own words lead:
+ * they name the actual problem (which limit, when it resets, which model). A
+ * title of ours takes over only where they don't: a failure in Cadencr's or the
+ * CLI's plumbing, or a message that says nothing; the provider's words then
+ * follow as its cause, never hidden.
  *
- * A code the backend already classified wins over the wording: a rejected
- * request's message can quote anything (Codex lists every method it knows,
- * `account/rateLimits/read` included), so it must never read as an overload.
+ * Provider-neutral: it reads the backend's stable error code plus generic
+ * wording that any CLI may use, never a provider id. A code the backend already
+ * classified wins over the wording: a rejected request's message can quote
+ * anything (Codex lists every method it knows, `account/rateLimits/read`
+ * included), so it must never read as an overload.
  */
 import { translateUi, type UiTranslator } from "@/lib/i18n/ui";
 import { isSettingsRepairError } from "@/lib/api-errors";
+import { agentErrorMessage, isOpaqueErrorMessage } from "@/lib/agent-error-text";
 
 export type AgentErrorAction = "continue" | "switchModel" | "openSettings";
 
 export interface AgentErrorPresentation {
+  /** What happened: the provider's words, or ours over its `cause`. */
   title: string;
-  hint: string;
+  /** The provider's words, when the title is ours. */
+  cause?: string;
+  /** What to do next, only where neither the message nor the actions say it. */
+  hint?: string;
   actions: AgentErrorAction[];
-  /** Show the raw message up front: it is the cause the user acts on. */
-  showCause?: boolean;
+}
+
+interface Framing {
+  /** Leads in place of the provider's words. */
+  title?: string;
+  hint?: string;
+  actions: AgentErrorAction[];
 }
 
 interface Rule {
-  test: (code: string, content: string) => boolean;
-  presentation: (t: UiTranslator) => AgentErrorPresentation;
+  /** `content` is the raw text `message` was taken from. */
+  test: (code: string, message: string, content: string) => boolean;
+  framing: (t: UiTranslator, message: string) => Framing;
 }
 
-/** Failures the backend classified; their message is never matched. */
+/** The service's own words for a process that ended without a reason: the title says it all. */
+const STOPPED_WITHOUT_REASON = "The agent stopped unexpectedly before finishing its turn.";
+
+/**
+ * The service's wording of a lost pipe to the CLI, letter case included: a CLI
+ * words a lost connection almost the same ("write: broken pipe", "IO error: Broken pipe").
+ */
+const PROCESS_ENDED =
+  /\b(?:io|I\/O) error: Broken pipe\b|\bstdin is closed\b|\b(?:[Pp]rocess|app-server) (?:exited|terminated|stdout closed)\b/;
+
+/** JSON-RPC's codes for a request turned down unread: parse error, invalid request, method or params. */
+const REQUEST_REJECTED = /^[\w-]+ app-server returned error -32(?:700|60[0-2]): /;
+
+/** Failures in the plumbing: their message is never matched for wording. */
 const CLASSIFIED_RULES: Rule[] = [
   {
     // Not an agent failure: nothing reached the agent, so there is no turn to
@@ -34,7 +61,7 @@ const CLASSIFIED_RULES: Rule[] = [
     // Settings has no page per project (they open from the project's menu),
     // so the link goes to the global page and the hint points at the menu.
     test: isSettingsRepairError,
-    presentation: (t) => ({
+    framing: (t) => ({
       title: t(
         "conversation.stream.error.settingsRead.title",
         "Cadencr couldn't read a setting this conversation needs",
@@ -44,135 +71,107 @@ const CLASSIFIED_RULES: Rule[] = [
         "Nothing was sent to the agent. Fix the setting or file below, then try again. A project's own settings are under Project Settings in its sidebar menu.",
       ),
       actions: ["openSettings"],
-      showCause: true,
     }),
   },
   {
-    test: (code) => code === "PROVIDER_REQUEST_REJECTED",
-    presentation: (t) => ({
+    test: (code, _message, content) =>
+      code === "PROVIDER_REQUEST_REJECTED" || REQUEST_REJECTED.test(content),
+    framing: (t) => ({
       title: t(
         "conversation.stream.error.requestRejected.title",
         "The agent's CLI rejected a request from Cadencr",
-      ),
-      hint: t(
-        "conversation.stream.error.requestRejected.hint",
-        "The request didn't fit the CLI's version or the conversation's state. The exact error is in the details below.",
       ),
       actions: ["continue"],
     }),
   },
   {
     test: (code) => code === "BRANCH_SURGERY_FAILED" || code === "UNSUPPORTED_BRANCHING",
-    presentation: (t) => ({
+    framing: (t) => ({
       title: t(
         "conversation.stream.error.branch.title",
         "The conversation couldn't be rewound or forked",
       ),
-      hint: t(
-        "conversation.stream.error.branch.hint",
-        "Nothing was changed. The exact error is in the details below.",
-      ),
+      hint: t("conversation.stream.error.branch.unchanged", "Nothing was changed."),
       actions: [],
     }),
   },
   {
-    test: (code) => code === "AGENT_STOPPED",
-    presentation: (t) => ({
+    test: (code, message) =>
+      code === "AGENT_STOPPED" || message === STOPPED_WITHOUT_REASON || PROCESS_ENDED.test(message),
+    framing: (t) => ({
       title: t("conversation.stream.error.stopped.title", "The agent process stopped unexpectedly"),
-      hint: t(
-        "conversation.stream.error.stopped.hint",
-        "Its work so far is kept. Continue to pick up where it left off.",
-      ),
       actions: ["continue"],
     }),
   },
-  {
-    test: (code) => code === "UNKNOWN_MESSAGE",
-    presentation: (t) => ({
-      title: t(
-        "conversation.stream.error.unknownEvent.title",
-        "Cadencr received an event it doesn't recognize",
-      ),
-      hint: t(
-        "conversation.stream.error.unknownEvent.hint",
-        "The turn may be incomplete. The raw event is in the details below.",
-      ),
-      actions: ["continue"],
-    }),
-  },
+];
+
+const ANOTHER_MODEL_MAY_ANSWER = [
+  /overload|\b529\b|at capacity|high (?:demand|traffic)/i,
+  /rate.?limit|\b429\b|too many requests|quota|usage limit|\blimit\b.{0,200}\breset/i,
+  /more credits|credit balance/i,
+  /(?:selected|different|another) model/i,
+  /\bmodel\b.{0,80}\b(?:not (?:supported|available|exist|found)|unavailable)\b/i,
 ];
 
 const RULES: Rule[] = [
   ...CLASSIFIED_RULES,
   {
-    test: (_code, text) =>
-      /overload|\b529\b|rate.?limit|\b429\b|quota|too many requests/i.test(text),
-    presentation: (t) => ({
-      title: t(
-        "conversation.stream.error.overloaded.title",
-        "The provider is overloaded or rate-limited",
-      ),
-      hint: t(
-        "conversation.stream.error.overloaded.hint",
-        "Wait a moment and continue, or switch to another model.",
-      ),
-      actions: ["continue", "switchModel"],
-    }),
+    // Another model may answer now: this one is overloaded, out of quota or refused.
+    test: (_code, message) => ANOTHER_MODEL_MAY_ANSWER.some((wording) => wording.test(message)),
+    framing: () => ({ actions: ["continue", "switchModel"] }),
   },
   {
-    test: (_code, text) =>
-      /not (signed|logged) in|log ?in required|unauthori[sz]ed|\b401\b|invalid api key|credential/i.test(
-        text,
+    test: (_code, message) =>
+      /not (signed|logged) in|log ?in required|authentication required|unauthori[sz]ed|\b401\b|(?:invalid|incorrect) api key|credential|(?:session|login) expired/i.test(
+        message,
       ),
-    presentation: (t) => ({
-      title: t("conversation.stream.error.signedOut.title", "The agent's CLI isn't signed in"),
-      hint: t(
-        "conversation.stream.error.signedOut.hint",
-        "Sign in with the provider's CLI in a terminal, then continue.",
-      ),
+    framing: (t, message) => ({
+      hint: /\bsign in with\b/i.test(message)
+        ? undefined
+        : t(
+            "conversation.stream.error.signedOut.hint",
+            "Sign in with the provider's CLI in a terminal, then continue.",
+          ),
       actions: ["continue"],
     }),
   },
   {
-    test: (_code, text) =>
-      /context (window|length)|prompt is too long|too many tokens|maximum context|token limit/i.test(
-        text,
+    test: (_code, message) =>
+      /context (window|length|exceeds)|prompt is too long|too many tokens|maximum context|token limit/i.test(
+        message,
       ),
-    presentation: (t) => ({
-      title: t(
-        "conversation.stream.error.contextLength.title",
-        "The conversation no longer fits the model's context",
-      ),
-      hint: t(
-        "conversation.stream.error.contextLength.hint",
-        "Compact the conversation, or continue with a larger-context model.",
-      ),
+    framing: (t, message) => ({
+      // The CLI may say it itself, or that compacting already failed.
+      hint: /\bcompact|\bnew thread\b/i.test(message)
+        ? undefined
+        : t(
+            "conversation.stream.error.contextLength.hint",
+            "Compact the conversation, or continue with a larger-context model.",
+          ),
       actions: ["switchModel"],
     }),
   },
 ];
 
-function fallback(t: UiTranslator): AgentErrorPresentation {
-  return {
-    title: t(
-      "conversation.stream.error.unknown.title",
-      "The agent hit an error and ended its turn",
-    ),
-    hint: t(
-      "conversation.stream.error.unknown.hint",
-      "Its work so far is kept. Continue to retry from where it stopped.",
-    ),
-    actions: ["continue"],
-  };
-}
+const UNRECOGNIZED: Framing = { actions: ["continue"] };
 
 export function presentAgentError(
   code: string | undefined,
   content: string,
   t: UiTranslator = translateUi,
 ): AgentErrorPresentation {
-  const normalized = code ?? "";
-  return RULES.find((rule) => rule.test(normalized, content))?.presentation(t) ?? fallback(t);
+  const message = agentErrorMessage(content);
+  const rule = RULES.find(({ test }) => test(code ?? "", message, content));
+  const { title, hint, actions } = rule?.framing(t, message) ?? UNRECOGNIZED;
+  if (!title && message && !isOpaqueErrorMessage(message)) return { title: message, hint, actions };
+  return {
+    title:
+      title ??
+      t("conversation.stream.error.unknown.title", "The agent hit an error and ended its turn"),
+    cause: message === STOPPED_WITHOUT_REASON ? undefined : message || undefined,
+    hint,
+    actions,
+  };
 }
 
 /** The message sent by every "continue"/"resume" affordance. */

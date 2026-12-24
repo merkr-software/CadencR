@@ -309,29 +309,34 @@ mod tests {
 
     #[test]
     fn deserializes_api_error_markers_on_assistant() {
-        let msg: SdkMessage = serde_json::from_value(json!({
-            "type": "assistant",
-            "uuid": "u",
-            "session_id": "s",
-            "message": { "id": "syn", "model": "<synthetic>", "content": [] },
-            "error": "server_error",
-            "isApiErrorMessage": true,
-            "apiErrorStatus": 529
-        }))
-        .expect("valid assistant");
+        // stdout spells them in snake_case, the transcripts in camelCase.
+        for (marker, status) in [
+            ("is_api_error_message", "api_error_status"),
+            ("isApiErrorMessage", "apiErrorStatus"),
+        ] {
+            let mut raw = json!({
+                "type": "assistant",
+                "uuid": "u",
+                "session_id": "s",
+                "message": { "id": "syn", "model": "<synthetic>", "content": [] },
+                "error": "server_error"
+            });
+            raw[marker] = json!(true);
+            raw[status] = json!(529);
 
-        match msg {
-            SdkMessage::Assistant {
-                is_api_error_message,
-                api_error_status,
-                error,
-                ..
-            } => {
-                assert!(is_api_error_message);
-                assert_eq!(api_error_status, Some(529));
-                assert_eq!(error.as_deref(), Some("server_error"));
+            match serde_json::from_value(raw).expect("valid assistant") {
+                SdkMessage::Assistant {
+                    is_api_error_message,
+                    api_error_status,
+                    error,
+                    ..
+                } => {
+                    assert!(is_api_error_message, "{marker}");
+                    assert_eq!(api_error_status, Some(529), "{status}");
+                    assert_eq!(error.as_deref(), Some("server_error"));
+                }
+                other => panic!("expected assistant, got {other:?}"),
             }
-            other => panic!("expected assistant, got {other:?}"),
         }
     }
 

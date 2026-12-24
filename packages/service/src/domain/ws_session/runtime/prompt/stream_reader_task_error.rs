@@ -58,6 +58,7 @@ impl StreamReaderTask {
         if shown.len() < payload.len() {
             shown.push_str("\n… (truncated)");
         }
+        // The desktop cuts the payload by this wording (`agent-error-text.ts`).
         let message = format!(
             "Claude Code sent a message Cadencr doesn't recognize yet (type: \"{message_type}\"). \
              Raw payload:\n{shown}"

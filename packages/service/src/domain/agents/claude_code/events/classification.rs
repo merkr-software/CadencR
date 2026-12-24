@@ -1,6 +1,7 @@
 use serde_json::Value;
 use tracing::warn;
 
+use super::api_retry::api_error_code;
 use super::mapping::{
     api_error_text, map_content_block, map_stream_event, map_user_message, raw_type,
 };
@@ -28,11 +29,7 @@ pub(super) fn classify_message(
             ..
         } if is_api_error_message => RuntimeEventKind::ProviderError {
             message: api_error_text(&message.content, error.as_deref()),
-            code: Some(
-                api_error_status
-                    .map(|status| format!("API_ERROR_{status}"))
-                    .unwrap_or_else(|| "API_ERROR".to_string()),
-            ),
+            code: Some(api_error_code(api_error_status, error.as_deref())),
             parent_tool_use_id,
         },
         claude_agent_sdk_rs::SdkMessage::Assistant {
@@ -250,9 +247,9 @@ fn classify_unknown_message(raw: Value) -> RuntimeEventKind {
 }
 
 /// Assemble a [`RuntimeResultError`] from a failing Claude Code `Result`.
-/// `code` is the upper-cased subtype (e.g. `ERROR_DURING_EXECUTION`) so the
-/// failure mode is identifiable; the message prefers the CLI's human-readable
-/// `result` text, then any `errors`, and appends a `stop_reason` when present.
+/// `code` is the upper-cased subtype (e.g. `ERROR_DURING_EXECUTION`); the message
+/// prefers the CLI's `result` text, then any `errors`, and appends a `stop_reason`
+/// when present: framing the desktop takes off (`agent-error-text.ts`).
 pub(super) fn build_result_error(
     subtype: &str,
     result: Option<&str>,

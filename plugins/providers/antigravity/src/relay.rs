@@ -2,6 +2,7 @@
 
 mod journal;
 mod pending_requests;
+mod prompt_failures;
 mod unprompted;
 
 use std::cell::RefCell;
@@ -26,6 +27,7 @@ use crate::config::ConfigMapper;
 use crate::events::{native_brain, EventMapper};
 use journal::{JournalPoller, JournalTracker, JOURNAL_POLL_INTERVAL};
 use pending_requests::PendingRequests;
+use prompt_failures::PromptFailures;
 use unprompted::{ConversationCleaner, UnpromptedSessions};
 
 const STOP_GRACE: Duration = Duration::from_secs(1);
@@ -34,6 +36,7 @@ struct FrameMapper {
     config: ConfigMapper,
     events: EventMapper,
     pending: PendingRequests,
+    failures: PromptFailures,
     unprompted: UnpromptedSessions,
 }
 
@@ -43,6 +46,7 @@ impl FrameMapper {
             config: ConfigMapper::default(),
             events: EventMapper::new(brain),
             pending: PendingRequests::default(),
+            failures: PromptFailures::default(),
             unprompted: UnpromptedSessions::default(),
         }
     }
@@ -83,6 +87,7 @@ pub async fn run(binary: &Path, args: &[OsString]) -> Result<ExitCode, ProviderE
         result = relay_lines(tokio::io::stdin(), child_input, "Cadencr", |message| {
             let mut state = state.borrow_mut();
             state.pending.observe_host(message);
+            state.failures.observe_host(message);
             state.unprompted.observe_host(message);
             state.config.map_host(message);
             state.events.map_host(message);
@@ -115,7 +120,12 @@ async fn agent_ended_error(
         (Ok(()), Ok(status)) => format!("Antigravity CLI exited ({status})"),
         (Ok(()), Err(_)) => "Antigravity CLI exited".to_owned(),
     };
-    let replies = state.borrow_mut().pending.fail_all(&reason);
+    let replies = {
+        let mut state = state.borrow_mut();
+        let mut replies = state.failures.take_held();
+        replies.extend(state.pending.fail_all(&reason));
+        replies
+    };
     let mut answered = Ok(());
     for reply in &replies {
         answered = write_message(host_output, reply).await;
@@ -225,19 +235,23 @@ async fn forward_agent_line(
     if line.trim().is_empty() {
         return Ok(());
     }
-    let mut message = parse_message(line, "Antigravity")?;
-    let discard = {
-        let mut state = state.borrow_mut();
-        state.pending.observe_agent(&message);
-        state.config.map_agent(&mut message);
-        state.events.map_agent(&mut message);
-        state.unprompted.observe_agent(&message)
-    };
-    // Before the reply: once the host has it, it stops this connector.
-    if let Some(discard) = discard {
-        cleaner.discard(&discard).await;
+    let message = parse_message(line, "Antigravity")?;
+    let messages = state.borrow_mut().failures.observe_agent(message);
+    for mut message in messages {
+        let discard = {
+            let mut state = state.borrow_mut();
+            state.pending.observe_agent(&message);
+            state.config.map_agent(&mut message);
+            state.events.map_agent(&mut message);
+            state.unprompted.observe_agent(&message)
+        };
+        // Before the reply: once the host has it, it stops this connector.
+        if let Some(discard) = discard {
+            cleaner.discard(&discard).await;
+        }
+        write_message(writer, &message).await?;
     }
-    write_message(writer, &message).await
+    Ok(())
 }
 
 enum AgentInput {

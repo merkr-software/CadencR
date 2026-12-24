@@ -1509,19 +1509,13 @@
         },
         "error": {
           "branch": {
-            "hint": "Nenhuma alteração foi feita. Consulte a mensagem exata do erro nos detalhes abaixo.",
-            "title": "Não foi possível voltar a um ponto anterior nem criar uma bifurcação"
+            "title": "Não foi possível voltar a um ponto anterior nem criar uma bifurcação",
+            "unchanged": "Nada foi alterado."
           },
           "contextLength": {
-            "hint": "Compacte a conversa ou continue com um modelo de contexto maior.",
-            "title": "A conversa excede a janela de contexto do modelo"
-          },
-          "overloaded": {
-            "hint": "Aguarde um momento e retome a sessão ou troque de modelo.",
-            "title": "O provedor está sobrecarregado ou atingiu o limite de solicitações"
+            "hint": "Compacte a conversa ou continue com um modelo de contexto maior."
           },
           "requestRejected": {
-            "hint": "A solicitação é incompatível com a versão da CLI ou com o estado da conversa. Consulte a mensagem exata do erro nos detalhes abaixo.",
             "title": "A CLI do agente rejeitou uma solicitação do Cadencr"
           },
           "settingsRead": {
@@ -1529,20 +1523,13 @@
             "title": "O Cadencr não conseguiu ler uma configuração necessária para esta conversa"
           },
           "signedOut": {
-            "hint": "Entre na sua conta pela CLI do provedor no terminal e continue.",
-            "title": "Não há uma conta conectada na CLI do agente"
+            "hint": "Entre na sua conta pela CLI do provedor no terminal e continue."
           },
           "stopped": {
-            "hint": "O trabalho feito até agora foi preservado. Continue de onde o agente parou.",
             "title": "O processo do agente parou inesperadamente."
           },
           "unknown": {
-            "hint": "O trabalho feito até agora foi preservado. Continue para tentar novamente de onde o agente parou.",
             "title": "O agente encontrou um erro e encerrou o turno"
-          },
-          "unknownEvent": {
-            "hint": "O turno pode estar incompleto. O evento original está nos detalhes abaixo.",
-            "title": "Cadencr recebeu um evento que não reconhece."
           }
         },
         "errorBlock": {

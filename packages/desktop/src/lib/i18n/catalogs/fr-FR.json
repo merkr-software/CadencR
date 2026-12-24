@@ -1509,19 +1509,13 @@
         },
         "error": {
           "branch": {
-            "hint": "Aucune modification n’a été effectuée. Le message d’erreur exact figure dans les détails ci-dessous.",
-            "title": "La conversation n'a pas pu être reprise ou fourchue"
+            "title": "La conversation n'a pas pu être reprise ou fourchue",
+            "unchanged": "Rien n’a été modifié."
           },
           "contextLength": {
-            "hint": "Compactez la conversation, ou continuez avec un modèle de contexte plus large.",
-            "title": "La conversation ne correspond plus au contexte du modèle"
-          },
-          "overloaded": {
-            "hint": "Attendez un moment et continuez, ou passez à un autre modèle.",
-            "title": "Le fournisseur est surchargé ou limité aux taux"
+            "hint": "Compactez la conversation, ou continuez avec un modèle de contexte plus large."
           },
           "requestRejected": {
-            "hint": "La requête ne correspondait pas à la version du CLI ou à l'état de la conversation. L'erreur exacte se trouve dans les détails ci-dessous.",
             "title": "La CLI de l'agent a rejeté une demande de Cadencr"
           },
           "settingsRead": {
@@ -1529,20 +1523,13 @@
             "title": "Cadencr n'a pas pu lire un réglage de cette conversation"
           },
           "signedOut": {
-            "hint": "Connectez-vous avec le CLI du fournisseur dans un terminal, puis continuez.",
-            "title": "Le CLI de l’agent n’est pas connecté"
+            "hint": "Connectez-vous avec le CLI du fournisseur dans un terminal, puis continuez."
           },
           "stopped": {
-            "hint": "Son travail est maintenu jusqu'à présent. Continuez à reprendre là où il a laissé.",
             "title": "Le processus d'agent s'est arrêté de façon inattendue"
           },
           "unknown": {
-            "hint": "Son travail est conservé jusqu'ici. Continuez à essayer d'où il s'est arrêté.",
             "title": "L’agent a rencontré une erreur et terminé son tour"
-          },
-          "unknownEvent": {
-            "hint": "Le tour peut être incomplet. L'événement brut est dans les détails ci-dessous.",
-            "title": "Cadencr a reçu un événement non reconnu"
           }
         },
         "errorBlock": {

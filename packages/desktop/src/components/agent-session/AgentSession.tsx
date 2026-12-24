@@ -35,7 +35,6 @@ import { AgentSessionComposer } from "./AgentSessionComposer";
 import { AgentSessionPersistenceNotice } from "./AgentSessionPersistenceNotice";
 import { ContentCompactedNotice } from "./ContentCompactedNotice";
 import { AgentSessionHistoryFailure } from "./AgentSessionHistoryFailure";
-import { AgentSessionStreamNotice } from "./AgentSessionStreamNotice";
 import { AgentSessionFrame } from "./AgentSessionFrame";
 import { AgentSessionStreamContent } from "./AgentSessionStreamContent";
 import { AgentSessionScope } from "./AgentSessionScope";
@@ -334,7 +333,6 @@ export const AgentSession = memo(
           <AgentSessionHistoryFailure sessionId={props.wsSessionId} variant="notice" />
         )}
         <AgentSessionPersistenceNotice sessionId={props.wsSessionId} />
-        <AgentSessionStreamNotice sessionId={props.wsSessionId} />
         <UiAskGate featureId={props.featureId} />
         <AgentSessionComposer
           sessionProps={props}

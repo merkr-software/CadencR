@@ -92,7 +92,8 @@ pub fn spawn_event_loop(
 ) -> JoinHandle<()> {
     tokio::spawn(async move {
         let mut deferred = JoinSet::new();
-        let mut stall = PromptStallLoop::new(config.prompt_turn_lock.watch_outstanding());
+        let outstanding = config.prompt_turn_lock.watch_outstanding();
+        let mut stall = PromptStallLoop::new(outstanding, config.hooks.provider_retries());
         loop {
             send_status(&tx, stall.sync()).await;
             let event = tokio::select! {

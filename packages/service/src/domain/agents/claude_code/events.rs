@@ -405,7 +405,7 @@ mod tests {
     #[test]
     fn normalize_event_maps_api_error_assistant_to_provider_error() {
         // Regression: a 529 arrives as a synthetic assistant message
-        // (`model: "<synthetic>"`, `isApiErrorMessage: true`). It used to be
+        // (`model: "<synthetic>"`, `is_api_error_message: true`). It used to be
         // dropped because the full-assistant-message path only reconciles
         // ToolUse blocks. It must now surface as a ProviderError carrying the
         // human-readable text and an HTTP-status-derived code.
@@ -420,8 +420,8 @@ mod tests {
                 "content": [{ "type": "text", "text": "API Error: 529 Overloaded." }]
             },
             "error": "server_error",
-            "isApiErrorMessage": true,
-            "apiErrorStatus": 529
+            "is_api_error_message": true,
+            "api_error_status": 529
         }))
         .expect("valid api error assistant");
 
@@ -443,7 +443,7 @@ mod tests {
             "session_id": "s-err",
             "message": { "id": "syn", "model": "<synthetic>", "content": [] },
             "error": "server_error",
-            "isApiErrorMessage": true
+            "is_api_error_message": true
         }))
         .expect("valid api error assistant");
 

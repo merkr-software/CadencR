@@ -339,6 +339,18 @@ For mid-session sends, `stream_input` writes to the CLI's stdin:
 The CLI routes by `session_id`. There is no separate "target detection"
 step — the adapter holds a single live session per slot.
 
+### 17. API failures
+
+The CLI retries a failed API call itself and reports each attempt as
+`system/api_retry` (a degraded stream). When it gives up it sends an assistant
+message with `is_api_error_message: true`, `api_error_status` (absent when no
+HTTP response came back) and `error`, a category; its transcripts spell the two
+markers in camelCase. `events/api_retry.rs` turns them into the error's code. A
+lost connection or a server failure (5xx, overloaded) is transient: Cadencr
+resumes the turn on its own after a delay (`restart_continuations::live`), at
+most three times in a row without an answer from the model. Anything the API or
+the CLI refuses (login, quota, an invalid prompt) is left to the user.
+
 ## Current defaults, profiles, and context
 
 - New Claude conversations default to `Auto`. A model known not to support Auto
