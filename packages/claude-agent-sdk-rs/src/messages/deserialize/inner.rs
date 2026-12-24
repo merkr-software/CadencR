@@ -99,9 +99,9 @@ pub(super) enum SdkMessageInner {
         message: AssistantMessageBody,
         parent_tool_use_id: Option<String>,
         error: Option<String>,
-        #[serde(default, rename = "isApiErrorMessage")]
+        #[serde(default, alias = "isApiErrorMessage")]
         is_api_error_message: bool,
-        #[serde(default, rename = "apiErrorStatus")]
+        #[serde(default, alias = "apiErrorStatus")]
         api_error_status: Option<u16>,
     },
     #[serde(rename = "user")]
