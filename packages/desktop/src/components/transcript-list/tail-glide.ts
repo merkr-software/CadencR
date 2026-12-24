@@ -1,4 +1,5 @@
-import { findStreamItemList } from "./agent-session-scroll-utils";
+import { animationsDisabled } from "@/lib/animations/animations-disabled";
+import type { KeyedRow, RowHeights } from "./row-range";
 
 /**
  * Angular frequency (1/s) of the critically damped spring that carries the
@@ -18,62 +19,73 @@ const MAX_FRAME_S = 0.1;
 const MAX_GLIDE_VIEWPORT_SHARE = 0.5;
 
 /**
- * Whether the list is on screen. Behind the opening tail preview it is laid out
- * but unpainted (`visibility: hidden`), as in a hidden pooled workspace: a glide
- * started there would still be under way, the rows held down, when the list
- * shows, and the reader would see them slide.
+ * Whether the list is on screen. In a hidden pooled workspace it is laid out
+ * but unpainted (`visibility: hidden`): a glide started there would still be
+ * under way, the rows held down, when the workspace shows.
  */
 function isPainted(list: HTMLElement): boolean {
   // Visibility inherits: the list's own computed value tells.
   return getComputedStyle(list).visibility !== "hidden";
 }
 
+/** How many of the last rows a chunk may change; the row before them measures their growth. */
+const TAIL_ROWS = 2;
+
 /**
- * Bottom-stick's visible motion: the rows glide up toward where the bottom
- * pin has already put them, instead of jumping there.
+ * The visible motion of a reply streaming in while the view follows the end:
+ * the rows glide up to their new place instead of jumping there.
  *
- * The pin itself is untouched — `scrollTop` lands on the bottom in the same
- * frame the content grows, so every layout read (Virtuoso, the at-bottom
- * checks, the anchor guard) sees the settled geometry. The glide is purely
- * visual: the rows are translated back down by the distance the pin moved,
- * then a spring brings the translation to zero. The list's footer (the working
- * cursor and its timer) is not translated, so it does not move at all.
+ * The scroll itself is untouched: the view is anchored to the transcript's
+ * end, so the rows are already in place in the frame the content grows, and
+ * every layout read sees the settled geometry. The glide is purely visual: the
+ * rows are translated back down by what the tail grew, then a spring brings the
+ * translation to zero. The footer (the working cursor and its timer) is not
+ * translated, so it does not move at all. With `overflow-y: clip` on the list,
+ * the newest line rises out from the footer's top edge instead of being drawn
+ * over the timer.
  *
- * The rows are translated, not the list: a transformed box still counts toward
- * the scroller's scrollable overflow, so a list pushed past the footer would
- * inflate `scrollHeight` and every bottom pin would overshoot, then settle back
- * as the glide decays — moving the timer. With `overflow-y: clip` on the list,
- * the rows' overflow neither scrolls nor paints: the newest line rises out
- * from the footer's top edge instead of being drawn over the timer.
- *
- * Owns the rows' `transform` and the list's `overflow-y` only while
- * bottom-stick holds. `ScrollAnchorGuard` (which transforms the list) is idle
- * then, and `release` hands the remaining offset to the scroll position before
- * it wakes.
+ * Runs only while the view follows the end; `release` hands the remaining
+ * offset to the scroll position when it stops.
  */
-export class StreamFollowGlide {
-  private list: HTMLElement | null = null;
+export class TailGlide {
   private offset = 0;
   private velocity = 0;
   private frame = 0;
   private lastTime = 0;
 
-  constructor(private readonly scroller: HTMLElement) {}
+  /** The row before the tail, and its distance from the end when last seen. */
+  private reference: { key: string; distance: number } | null = null;
+
+  constructor(
+    private readonly scroller: HTMLElement,
+    private readonly list: HTMLElement,
+  ) {}
+
+  /** Rows were measured: glides over what the tail grew by, when it is `live` output. */
+  follow<Row extends KeyedRow>(
+    rows: readonly Row[],
+    heights: RowHeights<Row>,
+    live: boolean,
+  ): void {
+    const { reference } = this;
+    const from = reference ? rows.findLastIndex((row) => row.key === reference.key) : -1;
+    const grown = reference && from >= 0 ? heights.below(rows, from) - reference.distance : 0;
+    const next = rows.length - 1 - TAIL_ROWS;
+    this.reference =
+      next >= 0 ? { key: rows[next].key, distance: heights.below(rows, next) } : null;
+    if (animationsDisabled()) this.stop();
+    else if (live && grown > 0) this.absorb(grown);
+  }
 
   /**
-   * The pin just moved the view `delta` px down: show that move as a glide.
-   * Returns false when the move is too large to glide (it then snaps).
+   * The tail just grew by `delta` px: show it as a glide. Returns false when
+   * that is too much to glide (it then snaps).
    */
   absorb(delta: number): boolean {
     const viewport = this.scroller.clientHeight;
-    const list = findStreamItemList(this.scroller);
-    if (!list || delta <= 0 || delta > viewport * MAX_GLIDE_VIEWPORT_SHARE || !isPainted(list)) {
+    if (delta <= 0 || delta > viewport * MAX_GLIDE_VIEWPORT_SHARE || !isPainted(this.list)) {
       this.stop();
       return false;
-    }
-    if (list !== this.list) {
-      this.stop();
-      this.list = list;
     }
     // A kick displaces the spring without touching its velocity, so a glide
     // already under way carries on smoothly instead of restarting.
@@ -98,6 +110,7 @@ export class StreamFollowGlide {
 
   /** Drops the glide at once. */
   stop(): void {
+    if (!this.frame && this.offset === 0) return;
     if (this.frame) cancelAnimationFrame(this.frame);
     this.frame = 0;
     this.offset = 0;
@@ -133,18 +146,11 @@ export class StreamFollowGlide {
   }
 
   private apply(): void {
-    const list = this.list;
-    if (!list) return;
-    // Every frame, not once: Virtuoso mounts rows as the range moves, and a
-    // row mounted mid-glide must ride with the others.
+    // Every frame, not once: a row mounted mid-glide must ride with the others.
     const transform = this.offset > 0 ? `translateY(${this.offset}px)` : "";
-    for (const row of list.children) {
+    for (const row of this.list.children) {
       if (row instanceof HTMLElement) row.style.transform = transform;
     }
-    // Only on change: the anchor guard observes the list's style attribute,
-    // and an unchanged write still queues it a mutation record.
-    const overflowY = this.offset > 0 ? "clip" : "";
-    if (list.style.overflowY !== overflowY) list.style.overflowY = overflowY;
-    if (this.offset === 0) this.list = null;
+    this.list.style.overflowY = this.offset > 0 ? "clip" : "";
   }
 }

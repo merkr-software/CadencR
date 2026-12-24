@@ -65,9 +65,7 @@ export async function loadSessionPromptTurn(
     if (now && (now.afterId !== gap.afterId || now.beforeId !== gap.beforeId)) continue;
     if (!now) return holdsPrompt(ctx, sessionId, messageDbId);
     const to = Math.max(messageDbId, page.to);
-    // The turn lands far above the reader, who jumps to it next.
     const merged = mergeHistoryBlocks(ctx, sessionId, page.blocks, displayMode, {
-      shiftsRowsBelow: true,
       historyGaps: markPageLoaded(current.historyGaps, page.blocks, messageDbId, to),
       seamFromId: to + 1,
     });

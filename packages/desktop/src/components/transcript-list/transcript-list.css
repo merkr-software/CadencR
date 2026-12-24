@@ -1,0 +1,41 @@
+/*
+ * The transcript's scroller (`TranscriptList`): a reversed column, whose
+ * scroll offset counts from its end. Its one child keeps the usual order.
+ */
+.transcript-scroller {
+  display: flex;
+  flex-direction: column-reverse;
+  height: 100%;
+  overflow-x: hidden;
+  overflow-y: auto;
+  /* `ViewHold` keeps the reader's place, the same way in every engine: two of
+     them correcting one change would move the view. */
+  overflow-anchor: none;
+  outline: none;
+}
+
+.transcript-content {
+  flex: none;
+  min-width: 0;
+}
+
+/* Shorter than the view: the rows start at the top, the free space is under them. */
+.transcript-content-from-top {
+  margin-bottom: auto;
+}
+
+/* A row keeps its margins inside its box, by which it is measured: a tool
+ * card's own margin would otherwise be room no measure counts. */
+.transcript-rows > [data-row-key] {
+  display: flow-root;
+}
+
+/* A jump to a far message cuts there, then the rows fade in. */
+.transcript-rows {
+  transition: opacity 140ms var(--ease-fluid);
+}
+
+[data-nav-jumping] .transcript-rows {
+  opacity: 0;
+  transition-duration: 0ms;
+}

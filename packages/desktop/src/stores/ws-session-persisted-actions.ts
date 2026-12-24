@@ -265,9 +265,6 @@ export function applyPersistedState(
   ctx.set(
     updateSession(ctx.get(), sessionId, {
       ...sessionMetaPatch,
-      // Empty sessions start fresh; the merge branch above keeps the existing
-      // prepend offset so Virtuoso's `firstItemIndex` does not jump.
-      historyPrependDisplayOffset: 0,
       ...blocksPatchWithDerived(session.streamingState, orderedBlocks),
       ...(todos ? { todos } : {}),
     }),

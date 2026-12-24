@@ -121,7 +121,7 @@ describe("FullContentPreview", () => {
     await user.click(screen.getByRole("button", { name: "Show all" }));
     expect(await screen.findByTestId("full")).toHaveTextContent("complete content");
 
-    // Virtuoso remounts every row when a loaded message makes one much taller.
+    // The row is unmounted once scrolled away, and mounted again on the way back.
     first.unmount();
     render(row);
     expect(await screen.findByTestId("full")).toHaveTextContent("complete content");

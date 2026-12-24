@@ -4,8 +4,7 @@ import type { AgentBlockData } from "@/types/agent-block";
 
 /**
  * Which long session replies the reader opened in full, owned outside the
- * stream rows: Virtuoso remounts rows whose height jumps or that scroll away,
- * and a fold held in component state would close again under the reader.
+ * stream rows: a row that scrolls away is unmounted, and a fold held in component state would close again under the reader.
  */
 interface SessionReplyExpansionState {
   expanded: ReadonlySet<string>;

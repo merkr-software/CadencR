@@ -74,11 +74,6 @@ export interface UseSessionTabsArgs {
    * an embedded unified-grid card shows built-ins only.
    */
   pluginTabsEnabled: boolean;
-  /**
-   * Paint the transcript's tail in the workspace's first commit. Only the
-   * feature route: a grid of embedded cards mounts many transcripts at once.
-   */
-  openingPreview: boolean;
 }
 
 export function useSessionTabs(args: UseSessionTabsArgs): FeatureTabs {

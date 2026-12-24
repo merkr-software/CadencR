@@ -9,7 +9,7 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
-import { streamScrollWriterFor } from "@/components/agent-session/stream-scroll-writer";
+import { transcriptScrollOf } from "@/components/transcript-list/transcript-registry";
 import { isInteractiveTarget } from "@/components/agent-prompt-focus";
 import { Markdown } from "@/components/Markdown";
 import { Button } from "@/components/ui/button";
@@ -92,22 +92,14 @@ function FoldableReply({ body, foldKey }: { body: string; foldKey: string }): Re
     setExpanded(foldKey, true);
   };
   const foldBack = (): void => {
-    const fold = (): void => {
-      suppressAutoScrollPin();
-      setExpanded(foldKey, false);
-    };
     const card = rootRef.current;
-    const holdRows = card && topOutOfView(card) === "above" ? revealTop(card) : null;
-    if (!holdRows) {
-      fold();
-      return;
+    if (card && topOutOfView(card) === "above") {
+      revealTop(card);
+      // Folding then takes room from under the card, not from over the button.
+      transcriptScrollOf(card)?.holdElement(card);
     }
-    // Next frame, the list can hold the reply where the scroll put it. Folded
-    // before that, it would hold the row below, and the reply would leave the view.
-    requestAnimationFrame(() => {
-      holdRows();
-      fold();
-    });
+    suppressAutoScrollPin();
+    setExpanded(foldKey, false);
   };
   // Nothing scrolls the folded clip but the browser, bringing a link focused
   // past the fold into view: the reply opens rather than lose its first lines,
@@ -190,24 +182,19 @@ function useIsLongReply(contentRef: RefObject<HTMLElement | null>, body: string)
   return isLong;
 }
 
-function streamScrollerOf(element: Element): HTMLElement | null {
-  return element.closest<HTMLElement>("[data-virtuoso-scroller]");
-}
-
 /** Which side of the transcript's view the element's top is on, null when in it. */
 function topOutOfView(element: Element): "above" | "below" | null {
-  const view = streamScrollerOf(element)?.getBoundingClientRect();
+  const view = transcriptScrollOf(element)?.scroller?.getBoundingClientRect();
   if (!view) return null;
   const { top } = element.getBoundingClientRect();
   if (top < view.top) return "above";
   return top >= view.bottom ? "below" : null;
 }
 
-/** Scrolls the element's top to a quarter of the view (`revealBeforeResize`). */
-function revealTop(element: Element): (() => void) | null {
-  const scroller = streamScrollerOf(element);
-  if (!scroller) return null;
-  const view = scroller.getBoundingClientRect();
-  const delta = element.getBoundingClientRect().top - view.top - view.height / 4;
-  return streamScrollWriterFor(scroller).revealBeforeResize(delta);
+/** Scrolls the element's top to a quarter of the view. */
+function revealTop(element: Element): void {
+  const transcript = transcriptScrollOf(element);
+  const view = transcript?.scroller?.getBoundingClientRect();
+  if (!transcript || !view) return;
+  transcript.scrollBy(element.getBoundingClientRect().top - view.top - view.height / 4);
 }

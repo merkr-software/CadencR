@@ -5,11 +5,10 @@ import type { HistoryGapFillDirection } from "@/stores/ws-history-gaps";
 import type { HistoryGap } from "@/types/agent-stream";
 import { useWorkspaceActivity } from "@/components/workspace-pool/workspace-activity";
 import {
-  findStreamItemList,
   HISTORY_GAP_ATTRIBUTE,
   HISTORY_GAP_HAS_ABOVE_ATTRIBUTE,
-  readerFocusRow,
-} from "./agent-session-scroll-utils";
+} from "@/components/transcript-list/gap-rows";
+import type { TranscriptScroll } from "@/components/transcript-list/transcript-scroll";
 
 /** `shouldContinue` is read before each page lands; false stops the fill there. */
 export type FillHistoryGap = (
@@ -24,7 +23,7 @@ export interface HistoryGapStatus {
   /** Why each failed gap did not load, by gap id. */
   failures: ReadonlyMap<string, string>;
   retry: () => void;
-  /** A gap row mounted (it entered Virtuoso's rendered range); returns its unmount. */
+  /** A gap row mounted (it entered the mounted rows); returns its unmount. */
   trackRow: (row: HTMLElement) => () => void;
 }
 
@@ -34,23 +33,20 @@ interface Target {
 }
 
 /**
- * The mounted gap row nearest the viewport (Virtuoso renders a screen or so
- * past each edge), and the side to fill it from: the reader's
- * (`readerFocusRow`). Before the reader has scrolled or jumped, only a row
- * actually on screen counts: a conversation being opened does not prefetch.
- * While the view follows the bottom, the reader is the bottom: every gap fills
- * from below, so the rows it adds push it up and away, and the fill stops.
+ * The mounted gap row nearest the viewport (rows are mounted a screen or so
+ * past each edge), and the side to fill it from: the reader's (the row holding
+ * their place). Before the reader has scrolled or jumped, only a row actually
+ * on screen counts: a conversation being opened does not prefetch. While the
+ * view follows the bottom, the reader is the bottom: every gap fills from
+ * below, so the rows it adds push it up and away, and the fill stops.
  */
 function pickTarget(
-  scroller: HTMLElement,
+  transcript: TranscriptScroll,
   rows: ReadonlySet<HTMLElement>,
-  {
-    failed,
-    prefetch,
-    following,
-  }: { failed: ReadonlyMap<string, string>; prefetch: boolean; following: boolean },
+  { failed, prefetch }: { failed: ReadonlyMap<string, string>; prefetch: boolean },
 ): Target | null {
-  const viewport = scroller.getBoundingClientRect();
+  const viewport = transcript.scroller?.getBoundingClientRect();
+  if (!viewport) return null;
   if (viewport.height === 0) return null;
   let best: { row: HTMLElement; gapId: string; rect: DOMRect; distance: number } | null = null;
   for (const row of rows) {
@@ -62,24 +58,19 @@ function pickTarget(
     best = { row, gapId, rect, distance };
   }
   if (!best) return null;
-  if (following || !best.row.hasAttribute(HISTORY_GAP_HAS_ABOVE_ATTRIBUTE)) {
+  if (transcript.isFollowing() || !best.row.hasAttribute(HISTORY_GAP_HAS_ABOVE_ATTRIBUTE)) {
     return { gapId: best.gapId, direction: "older" };
   }
-  const list = findStreamItemList(scroller);
-  const focus = list ? readerFocusRow(list, viewport.top, viewport.bottom) : null;
-  const below = focus !== null && best.rect.top > focus.rect.top;
+  const place = transcript.readerRow()?.getBoundingClientRect();
+  const below = place !== undefined && best.rect.top > place.top;
   return { gapId: best.gapId, direction: below ? "newer" : "older" };
 }
 
 interface GapFillerOptions {
-  scrollerElRef: React.MutableRefObject<HTMLElement | null>;
+  transcript: TranscriptScroll;
   conversationKey: string | null;
   historyGaps: readonly HistoryGap[];
   onFillGap: FillHistoryGap | undefined;
-  /** Milliseconds before rows may land around the view (an index scroll still settling). */
-  delayBeforeFill?: () => number;
-  /** Bottom-stick engaged: the view follows the end of the conversation. */
-  isFollowing?: () => boolean;
 }
 
 /**
@@ -89,33 +80,23 @@ interface GapFillerOptions {
 interface FillerState {
   onFillGap: FillHistoryGap | undefined;
   gaps: readonly HistoryGap[];
-  delayBeforeFill: (() => number) | undefined;
-  isFollowing: (() => boolean) | undefined;
   rows: Set<HTMLElement>;
   filling: string | null;
   /** Failed gaps (id → why), skipped until `retry` or until another load closes them. */
   failed: Map<string, string>;
-  /** The jump holding the view: 0 when none, else its hold's token. */
+  /** A prompt's turn is loading: 0 when none, else its hold's token. */
   paused: number;
   holdCount: number;
-  /** The reader scrolled or jumped since the conversation opened. */
+  /** The view moved since the conversation opened. */
   engaged: boolean;
   generation: number;
   frame: number;
-  delayTimer: ReturnType<typeof setTimeout> | null;
 }
 
-function useFillerState({
-  historyGaps,
-  onFillGap,
-  delayBeforeFill,
-  isFollowing,
-}: GapFillerOptions): FillerState {
+function useFillerState({ historyGaps, onFillGap }: GapFillerOptions): FillerState {
   const [state] = useState<FillerState>(() => ({
     onFillGap,
     gaps: historyGaps,
-    delayBeforeFill,
-    isFollowing,
     rows: new Set(),
     filling: null,
     failed: new Map(),
@@ -124,12 +105,9 @@ function useFillerState({
     engaged: false,
     generation: 0,
     frame: 0,
-    delayTimer: null,
   }));
   state.onFillGap = onFillGap;
   state.gaps = historyGaps;
-  state.delayBeforeFill = delayBeforeFill;
-  state.isFollowing = isFollowing;
   return state;
 }
 
@@ -137,17 +115,15 @@ function useFillerState({
  * Fills history gaps as they come near the viewport, one page run at a time.
  * Nothing waits for a click: whenever the reader scrolls, a gap row mounts, a
  * fill lands or a jump settles, the nearest mounted gap row is filled from the
- * reader's side, until none is left in Virtuoso's rendered range. A reader
+ * reader's side, until none is left among the mounted rows. A reader
  * therefore never reaches a gap they can't see past, whichever way they came.
  *
- * Stands down while a programmatic jump settles (`holdForJump`: a page landing
- * above the jump's target would move it), while Virtuoso still re-aims an
- * index scroll (`delayBeforeFill`) and while its workspace is hidden — a fill
- * in flight stops at its next page then. A gap that failed is skipped until
- * `retry`; the others go on.
+ * Stands down while a prompt's turn loads (`hold`) and while its workspace is
+ * hidden — a fill in flight stops at its next page then. A gap that failed is
+ * skipped until `retry`; the others go on.
  */
 export function useHistoryGapFiller(options: GapFillerOptions) {
-  const { scrollerElRef, conversationKey, historyGaps } = options;
+  const { transcript, conversationKey, historyGaps } = options;
   const activity = useWorkspaceActivity();
   const work = useFillerState(options);
   const [fillingGapId, setFillingGapId] = useState<string | null>(null);
@@ -202,25 +178,15 @@ export function useHistoryGapFiller(options: GapFillerOptions) {
     work.frame = requestAnimationFrame(() => {
       work.frame = 0;
       const run = work.onFillGap;
-      const scroller = scrollerElRef.current;
-      if (!run || !scroller || work.filling !== null) return;
+      if (!run || work.filling !== null) return;
       if (work.paused || !activity.isActive()) return;
-      const delay = work.delayBeforeFill?.() ?? 0;
-      if (delay > 0) {
-        work.delayTimer ??= setTimeout(() => {
-          work.delayTimer = null;
-          schedule();
-        }, delay);
-        return;
-      }
-      const target = pickTarget(scroller, work.rows, {
+      const target = pickTarget(transcript, work.rows, {
         failed: work.failed,
         prefetch: work.engaged,
-        following: work.isFollowing?.() ?? false,
       });
       if (target) fill(target, run, schedule);
     });
-  }, [activity, fill, work, scrollerElRef]);
+  }, [activity, fill, transcript, work]);
 
   const controls = useFillerControls(work, schedule, publishFailures);
   useFillerLifecycle({
@@ -240,16 +206,16 @@ export function useHistoryGapFiller(options: GapFillerOptions) {
   return useMemo(
     () => ({
       status,
-      schedule,
-      /** Holds the filler (a jump, a prompt's turn loading); returns the release. */
-      holdForJump: controls.holdForJump,
-      resumeFromInput: controls.resumeFromInput,
+      /** Holds the filler while a prompt's turn loads; returns the release. */
+      hold: controls.hold,
+      /** The view moved: a gap may have come near it. */
+      onScroll: controls.onScroll,
     }),
-    [controls.holdForJump, controls.resumeFromInput, schedule, status],
+    [controls.hold, controls.onScroll, status],
   );
 }
 
-/** What the gap rows, the jump owner and the reader's input call. */
+/** What the gap rows, a loading turn and the transcript's scroll call. */
 function useFillerControls(work: FillerState, schedule: () => void, publishFailures: () => void) {
   const retry = useCallback((): void => {
     work.failed.clear();
@@ -266,29 +232,24 @@ function useFillerControls(work: FillerState, schedule: () => void, publishFailu
     },
     [work, schedule],
   );
-  // A jump, or a prompt's turn loading ahead of one, holds the filler until
-  // it settles (or the reader's input does). A newer hold outlives an older
-  // one's release.
-  const holdForJump = useCallback((): (() => void) => {
+  // A prompt's turn loading splits the gap it is in: no page may move that gap
+  // meanwhile. A newer hold outlives an older one's release.
+  const hold = useCallback((): (() => void) => {
     work.holdCount += 1;
-    const hold = work.holdCount;
-    work.paused = hold;
+    const token = work.holdCount;
+    work.paused = token;
     work.engaged = true;
     return () => {
-      if (work.paused !== hold) return;
+      if (work.paused !== token) return;
       work.paused = 0;
       schedule();
     };
   }, [work, schedule]);
-  const resumeFromInput = useCallback((): void => {
+  const onScroll = useCallback((): void => {
     work.engaged = true;
-    work.paused = 0;
     schedule();
   }, [work, schedule]);
-  return useMemo(
-    () => ({ retry, trackRow, holdForJump, resumeFromInput }),
-    [holdForJump, resumeFromInput, retry, trackRow],
-  );
+  return useMemo(() => ({ retry, trackRow, hold, onScroll }), [hold, onScroll, retry, trackRow]);
 }
 
 interface LifecycleArgs {
@@ -336,8 +297,6 @@ function useFillerLifecycle({
       work.generation += 1;
       cancelAnimationFrame(work.frame);
       work.frame = 0;
-      if (work.delayTimer !== null) clearTimeout(work.delayTimer);
-      work.delayTimer = null;
     },
     [work],
   );

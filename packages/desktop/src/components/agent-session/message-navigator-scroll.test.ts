@@ -1,12 +1,14 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, vi } from "vitest";
+import { TranscriptScroll } from "@/components/transcript-list/transcript-scroll";
 import { focusLineOffset, forwardWheel } from "./message-navigator-scroll";
 
-function scroller(scrollTop: number, scrollHeight: number, clientHeight: number): HTMLElement {
+/** A transcript scrolled `fromEnd` px above its end, where its offset is 0. */
+function scroller(fromEnd: number, clientHeight: number): HTMLElement {
   const element = document.createElement("div");
+  element.dataset.transcriptScroller = "";
   Object.defineProperties(element, {
-    scrollTop: { value: scrollTop, writable: true },
-    scrollHeight: { value: scrollHeight },
+    scrollTop: { value: -fromEnd, writable: true },
     clientHeight: { value: clientHeight },
   });
   return element;
@@ -14,52 +16,49 @@ function scroller(scrollTop: number, scrollHeight: number, clientHeight: number)
 
 describe("focusLineOffset", () => {
   it("reads at the top probe while more than a viewport is left below", () => {
-    expect(focusLineOffset(scroller(0, 5000, 600), 28, 41)).toBe(28);
-    expect(focusLineOffset(scroller(3800, 5000, 600), 28, 41)).toBe(28);
+    expect(focusLineOffset(scroller(4400, 600), 28, 41)).toBe(28);
+    expect(focusLineOffset(scroller(600, 600), 28, 41)).toBe(28);
   });
 
   it("slides down to the last row as the bottom nears, so the last turn is lit there", () => {
     // At the bottom: the line sits on the last row above the footer's gap.
-    expect(focusLineOffset(scroller(4400, 5000, 600), 28, 41)).toBe(559);
+    expect(focusLineOffset(scroller(0, 600), 28, 41)).toBe(559);
     // Half a viewport left: halfway between the probe and that line.
-    expect(focusLineOffset(scroller(4100, 5000, 600), 28, 41)).toBeCloseTo(293.5);
+    expect(focusLineOffset(scroller(300, 600), 28, 41)).toBeCloseTo(293.5);
   });
 
   it("stays on the probe for a viewport not laid out yet", () => {
-    expect(focusLineOffset(scroller(0, 0, 0), 28, 41)).toBe(28);
+    expect(focusLineOffset(scroller(0, 0), 28, 41)).toBe(28);
   });
 });
 
 describe("forwardWheel", () => {
-  function wheelTarget(clientHeight = 600) {
-    const element = scroller(1000, 5000, clientHeight);
-    const heard = vi.fn();
-    element.addEventListener("wheel", heard);
-    return { element, heard };
+  function wheelTarget() {
+    const transcript = new TranscriptScroll();
+    vi.spyOn(transcript, "scroller", "get").mockReturnValue(scroller(1000, 600));
+    return { transcript, scrollBy: vi.spyOn(transcript, "scrollBy") };
   }
 
-  it("lets the transcript hear the wheel, then scrolls it by the same pixels", () => {
-    const { element, heard } = wheelTarget();
-    expect(forwardWheel(element, new WheelEvent("wheel", { deltaY: -120 }))).toBe(true);
-    expect(heard).toHaveBeenCalledWith(expect.objectContaining({ deltaY: -120 }));
-    expect(element.scrollTop).toBe(880);
+  it("scrolls the transcript by the same pixels", () => {
+    const { transcript, scrollBy } = wheelTarget();
+    expect(forwardWheel(transcript, new WheelEvent("wheel", { deltaY: -120 }))).toBe(true);
+    expect(scrollBy).toHaveBeenCalledWith(-120);
   });
 
   it("turns lines and pages into pixels", () => {
-    const { element } = wheelTarget(600);
-    forwardWheel(element, new WheelEvent("wheel", { deltaY: 3, deltaMode: 1 }));
-    expect(element.scrollTop).toBe(1048);
-    forwardWheel(element, new WheelEvent("wheel", { deltaY: 1, deltaMode: 2 }));
-    expect(element.scrollTop).toBe(1648);
+    const { transcript, scrollBy } = wheelTarget();
+    forwardWheel(transcript, new WheelEvent("wheel", { deltaY: 3, deltaMode: 1 }));
+    expect(scrollBy).toHaveBeenLastCalledWith(48);
+    forwardWheel(transcript, new WheelEvent("wheel", { deltaY: 1, deltaMode: 2 }));
+    expect(scrollBy).toHaveBeenLastCalledWith(600);
   });
 
   it("leaves a pinch to the page's zoom", () => {
-    const { element, heard } = wheelTarget();
+    const { transcript, scrollBy } = wheelTarget();
     const pinch = new WheelEvent("wheel", { deltaY: 10 });
     // happy-dom drops a WheelEvent's modifier keys from its init.
     Object.defineProperty(pinch, "ctrlKey", { value: true });
-    expect(forwardWheel(element, pinch)).toBe(false);
-    expect(heard).not.toHaveBeenCalled();
-    expect(element.scrollTop).toBe(1000);
+    expect(forwardWheel(transcript, pinch)).toBe(false);
+    expect(scrollBy).not.toHaveBeenCalled();
   });
 });

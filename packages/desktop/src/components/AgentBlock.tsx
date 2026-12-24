@@ -96,7 +96,7 @@ function AgentBlockBody({
   const loadedFullContent = contentMode === "loaded-full";
   const actions = contentMode !== "preview";
   // Cache the rendered markdown tree for STABLE blocks (keyed by block id) so
-  // Virtuoso recycling reuses it across mounts. The actively streaming block is
+  // a row scrolling back reuses it across mounts. The actively streaming block is
   // deliberately NOT cached: its content changes every batch, so caching each
   // partial snapshot would churn the LRU with entries never read again. Its
   // re-parse is instead bounded by `useStreamingMarkdownReveal` in the leaf

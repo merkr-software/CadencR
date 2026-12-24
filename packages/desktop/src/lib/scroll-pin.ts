@@ -19,8 +19,3 @@ export function pinToBottom(el: HTMLElement): boolean {
   el.scrollTop = target;
   return true;
 }
-
-/** Whether `el` shows the end of its content (see `PIN_EPSILON_PX`). */
-export function isPinnedToBottom(el: HTMLElement): boolean {
-  return el.scrollHeight - el.clientHeight - el.scrollTop <= PIN_EPSILON_PX;
-}

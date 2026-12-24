@@ -146,7 +146,7 @@ function gapCursor(
 }
 
 function groupDisplayItems(blocks: AgentBlockData[], options: GroupOptions): DisplayItem[] {
-  // Keys must be unique across the whole Virtuoso list — duplicate block ids
+  // Keys must be unique across the whole list — duplicate block ids
   // (e.g. re-prepended history batches) get suffixed deterministically so
   // re-renders stay stable.
   const seenCounts = new Map<string, number>();
@@ -161,7 +161,7 @@ function groupDisplayItems(blocks: AgentBlockData[], options: GroupOptions): Dis
   let buffer: AgentBlockData[] = [];
   const flushBuffer = (): void => {
     // A run with nothing to draw (todo updates only) would be a zero-height
-    // Virtuoso row; its blocks render nothing in this mode anyway.
+    // row; its blocks render nothing in this mode anyway.
     if (buffer.some(hasCompactLine)) {
       items.push({ kind: "flow", key: nextKey(`flow:${buffer[0].id}`), blocks: buffer });
     }
@@ -249,11 +249,10 @@ export function compactFlowBlockFrom(
 }
 
 /**
- * Number of Virtuoso rows `AgentStream` renders for `blocks` under the given
- * display mode. Follows the AgentStream pipeline (filter → optional summary
- * collapse → buildDisplayItems) because it drives Virtuoso's `firstItemIndex`
- * prepend anchoring — a mismatch shifts every row key and jumps the scroll on
- * history load. It intentionally omits `activeStreaming`: callers diff two
+ * Number of rows `AgentStream` renders for `blocks` under the given display
+ * mode, by the AgentStream pipeline (filter → optional summary collapse →
+ * buildDisplayItems): it tells whether a history page added anything to read.
+ * It intentionally omits `activeStreaming`: callers diff two
  * counts (merged − current), so the in-flight tail turn cancels out either way.
  * `blocks` hold their tool results, so the visual call index is the stream's.
  */

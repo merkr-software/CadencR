@@ -14,8 +14,8 @@ function lastLines(text: string, max: number): string {
 /**
  * One occurrence of the query inside the conversation, in document order.
  *
- * `rowIndex` is the index into the Virtuoso `data` (the display-item list) so
- * navigation can `scrollToIndex` straight to the (possibly off-screen) row.
+ * `rowIndex` is the index into the display items, whose row navigation goes
+ * straight to, mounted or not.
  * `occurrenceInBlock` lets the highlighter pick the right occurrence inside a
  * block that contains the query more than once.
  */

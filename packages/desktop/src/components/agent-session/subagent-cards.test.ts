@@ -57,7 +57,7 @@ describe("SubagentCards", () => {
   it("counts a card off screen until the observer reports it", () => {
     const { cards, listener, observer } = setup();
     const card = document.createElement("section");
-    // Virtuoso mounts rows up to a screen ahead: a card just mounted is not
+    // Rows are mounted more than a screen ahead: a card just mounted is not
     // on screen yet, and must not pull a listed agent out for a frame.
     cards.track(card, "toolu_a");
     expect(cards.getVisible().size).toBe(0);

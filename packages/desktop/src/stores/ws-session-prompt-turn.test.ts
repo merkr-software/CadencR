@@ -35,7 +35,6 @@ function anchoredSession(): SessionEntry {
     ],
     featureId: 7,
     sessionDbId: 42,
-    historyPrependDisplayOffset: 3,
   };
 }
 
@@ -72,8 +71,6 @@ describe("loadSessionPromptTurn", () => {
       "msg-500",
       "msg-501",
     ]);
-    // Three rows, and the gap row the turn splits off below it.
-    expect(session.historyPrependDisplayOffset).toBe(7);
     // The turn is an island: a gap on each side, each filling on its own.
     expect(session.historyGaps.map(({ afterId, beforeId }) => [afterId, beforeId])).toEqual([
       [null, 10],

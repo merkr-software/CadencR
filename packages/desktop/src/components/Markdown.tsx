@@ -40,7 +40,7 @@ interface MarkdownProps {
   className?: string;
   /**
    * When set, the rendered markdown tree is cached at module level so repeated
-   * mounts (e.g. Virtuoso recycling items as the user scrolls) skip the parse +
+   * mounts (e.g. rows coming back as the user scrolls) skip the parse +
    * AST walk. Leave `undefined` for the actively streaming block so
    * partial-content states are not cached.
    */

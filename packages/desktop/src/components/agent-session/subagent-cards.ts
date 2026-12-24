@@ -21,17 +21,17 @@ const EDGE_MARGIN = "-48px 0px -48px 0px";
  * which sub-agent cards are on screen right now (the list leaves those out,
  * they already show) and how to bring one that is not into view.
  *
- * Cards report themselves (`track`) as Virtuoso mounts them; the transcript
+ * Cards report themselves (`track`) as their rows mount; the transcript
  * attaches while mounted. Nothing here re-renders the transcript: the list
  * subscribes to `getVisible`, which changes only when a card enters or
  * leaves the screen.
  *
  * A card counts off screen until the observer's first report, a frame after
  * it mounts. Counting it on screen meanwhile was wrong for every card
- * Virtuoso mounts in its overscan, up to a screen away: its agent left the
+ * mounted ahead of the view, up to a screen away: its agent left the
  * list for two frames and came back, the list's height changed twice and the
  * whole transcript jumped with it — over and over where a scroll position
- * sat on the edge of Virtuoso's rendered range. The list only adds an agent
+ * sat on the edge of the mounted rows. The list only adds an agent
  * after it has stayed off screen for a moment (`useSettledOffScreen`), so a
  * card mounting on screen reports in before its agent could show there.
  */
@@ -48,7 +48,7 @@ export class SubagentCards {
   attach(stream: SubagentCardsStream): () => void {
     this.stream = stream;
     this.observe();
-    // The scroller may only be set after this commit (Virtuoso's own effects).
+    // The scroller may only be set after this commit (the list's own effects).
     const frame = requestAnimationFrame(() => {
       if (this.stream === stream && this.rootChanged()) this.observe();
     });

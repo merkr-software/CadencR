@@ -1,10 +1,17 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
-import {
-  canScroll,
-  isVerticalScrollbarPointer,
-} from "@/components/agent-session/agent-session-scroll-utils";
 import { isResizing } from "@/lib/resize-coordinator";
 import { pinToBottom } from "@/lib/scroll-pin";
+
+const SCROLLBAR_HIT_TARGET_PX = 20;
+
+function canScroll(el: HTMLElement): boolean {
+  return el.scrollHeight > el.clientHeight;
+}
+
+function isVerticalScrollbarPointer(el: HTMLElement, e: PointerEvent): boolean {
+  const rect = el.getBoundingClientRect();
+  return e.clientX >= rect.right - SCROLLBAR_HIT_TARGET_PX && e.clientX <= rect.right + 1;
+}
 
 /** Distance from the bottom (px) still counted as "at the bottom". */
 const BOTTOM_THRESHOLD_PX = 16;

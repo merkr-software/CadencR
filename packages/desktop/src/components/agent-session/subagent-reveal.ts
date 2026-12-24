@@ -6,24 +6,22 @@ import {
   useRef,
   useSyncExternalStore,
   type RefCallback,
-  type RefObject,
 } from "react";
-import type { VirtuosoHandle } from "react-virtuoso";
 import type { AgentBlockData } from "@/types/agent-block";
 import type { DisplayItem } from "@/types/agent-stream";
-import type { StartJump } from "./agent-session-scroll-utils";
+import type { TranscriptScroll } from "@/components/transcript-list/transcript-scroll";
 import { jumpToRow } from "./message-navigator-scroll";
 import type { SubagentCards } from "./subagent-cards";
 
 /**
  * What links a session's transcript and its composer's agent list, provided
- * by `AgentSession`: the cards' bridge, and the session's one jump owner for
- * the transcript's revealer. Absent outside a session: the list then shows
+ * by `AgentSession`: the cards' bridge, and the transcript's scroll owner for
+ * its revealer. Absent outside a session: the list then shows
  * every running agent and a reveal reports false.
  */
 export interface SubagentLink {
   cards: SubagentCards;
-  startJump: StartJump;
+  transcript: TranscriptScroll;
 }
 
 export const SubagentLinkContext = createContext<SubagentLink | null>(null);
@@ -34,20 +32,13 @@ function holdsCarrier(block: AgentBlockData, toolUseId: string): boolean {
 }
 
 /**
- * Row holding a sub-agent's card: its own for a top-level carrier, its root
+ * Key of the row holding a sub-agent's card: its own for a top-level carrier, its root
  * ancestor's for a nested one (nested cards render inside their parent's).
  * Carriers never fold into a compact flow, so only block rows are searched.
  */
-export function findSubagentRow(
-  items: readonly DisplayItem[],
-  toolUseId: string,
-): { rowIndex: number; blockId: string } | null {
-  for (const [rowIndex, item] of items.entries()) {
-    if (item.kind === "block" && holdsCarrier(item.block, toolUseId)) {
-      return { rowIndex, blockId: item.block.id };
-    }
-  }
-  return null;
+export function findSubagentRow(items: readonly DisplayItem[], toolUseId: string): string | null {
+  const row = items.find((item) => item.kind === "block" && holdsCarrier(item.block, toolUseId));
+  return row?.key ?? null;
 }
 
 /**
@@ -56,45 +47,31 @@ export function findSubagentRow(
  * to the top and flashes the card itself (its root card when it is nested in
  * a closed parent).
  */
-export function useSubagentCardsStream(
-  items: readonly DisplayItem[],
-  virtuosoRef: RefObject<VirtuosoHandle | null>,
-  scrollerRef: RefObject<HTMLElement | null>,
-): void {
+export function useSubagentCardsStream(items: readonly DisplayItem[]): void {
   const link = useContext(SubagentLinkContext);
   // Read at click time: `items` changes on every streaming delta.
   const itemsRef = useRef(items);
   itemsRef.current = items;
-  // The stream can unmount while the session stays: stop its jump then.
-  const cancelRef = useRef<(() => void) | null>(null);
-  useEffect(() => () => cancelRef.current?.(), []);
 
   useEffect(() => {
     if (!link) return;
-    const { cards, startJump } = link;
+    const { cards, transcript } = link;
     return cards.attach({
-      getScroller: () => scrollerRef.current,
+      getScroller: () => transcript.scroller,
       reveal: (toolUseId) => {
-        const scroller = scrollerRef.current;
-        const row = findSubagentRow(itemsRef.current, toolUseId);
-        if (!scroller || !row) return false;
-        cancelRef.current = startJump((settled) =>
-          jumpToRow({
-            onSettled: settled,
-            scroller,
-            virtuoso: virtuosoRef.current,
-            blockId: row.blockId,
-            rowIndex: row.rowIndex,
-            flashSelectors: [
-              `[data-subagent-id="${CSS.escape(toolUseId)}"]`,
-              '[data-tool-family="task"]',
-            ],
-          }),
-        );
-        return true;
+        const rowKey = findSubagentRow(itemsRef.current, toolUseId);
+        if (rowKey === null) return false;
+        return jumpToRow({
+          transcript,
+          rowKey,
+          flashSelectors: [
+            `[data-subagent-id="${CSS.escape(toolUseId)}"]`,
+            '[data-tool-family="task"]',
+          ],
+        });
       },
     });
-  }, [link, scrollerRef, virtuosoRef]);
+  }, [link]);
 }
 
 /** Ref for a sub-agent's card: reports it to the bridge while mounted. */

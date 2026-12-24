@@ -25,8 +25,6 @@ export interface SessionTranscriptState {
   /** Map from a tool_call's `toolUseId` to its `tool_result` block, also
    *  maintained incrementally by the store. */
   toolResultMap: Map<string, AgentBlockData>;
-  /** Rendered Virtuoso row count prepended by older-history pagination. */
-  historyPrependDisplayOffset: number;
   /** Saved history not loaded yet: each gap is a row of the transcript. */
   historyGaps: HistoryGap[];
   lifecycle: TurnLifecycle;
@@ -37,7 +35,6 @@ export function selectTranscriptState(entry: SessionEntry | undefined): SessionT
     blocks: entry?.blocks ?? NO_BLOCKS,
     rootBlocks: entry?.rootBlocks ?? NO_BLOCKS,
     toolResultMap: entry?.toolResultMap ?? NO_TOOL_RESULTS,
-    historyPrependDisplayOffset: entry?.historyPrependDisplayOffset ?? 0,
     historyGaps: entry?.historyGaps ?? NO_HISTORY_GAPS,
     lifecycle: entry?.lifecycle ?? IDLE_LIFECYCLE,
   };

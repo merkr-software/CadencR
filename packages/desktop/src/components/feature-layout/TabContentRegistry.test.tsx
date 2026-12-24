@@ -6,15 +6,16 @@ import {
   TerminalIcon,
 } from "lucide-react";
 import { AgentIcon } from "@/components/AgentIcon";
-import { Profiler } from "react";
+import { Profiler, useLayoutEffect, useRef } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, render } from "@testing-library/react";
 
-import { flatLayoutState, type TabKind } from "@/stores/feature-layout-schema";
+import { flatLayoutState, ROOT_LEAF_ID, type TabKind } from "@/stores/feature-layout-schema";
 import { useFeatureLayoutStore } from "@/stores/feature-layout-store";
 import { makeTabHostKey, requestTabMount, useTabHostRegistry } from "@/stores/tab-host-registry";
 
 import { TabContentRegistry } from "./TabContentRegistry";
+import { announceTabMove, whenTabMoved } from "./tab-moves";
 import type { FeatureTabs } from "./types";
 
 const FEATURE_ID = 3;
@@ -63,6 +64,38 @@ describe("TabContentRegistry", () => {
     // Terminal became visible; agent stays mounted so its live session (xterm,
     // WS) survives the switch.
     expect(mountedTabs().sort()).toEqual(["agent", "terminal"]);
+  });
+
+  it("tells what a tab holds that it was put in a pane, then in another", () => {
+    const layoutState = flatLayoutState("agent");
+    const key = makeTabHostKey(FEATURE_ID, ROOT_LEAF_ID);
+    const host = (): HTMLElement => document.body.appendChild(document.createElement("div"));
+    const [from, to] = [host(), host()];
+    useTabHostRegistry.setState({ hosts: { [key]: from } });
+    const panes: (Element | null | undefined)[] = [];
+    function Content() {
+      const ref = useRef<HTMLDivElement>(null);
+      useLayoutEffect(() => {
+        const element = ref.current;
+        return element
+          ? whenTabMoved(element, () => panes.push(element.parentElement?.parentElement))
+          : undefined;
+      }, []);
+      return <div ref={ref} />;
+    }
+    const { unmount } = render(
+      <TabContentRegistry
+        featureId={FEATURE_ID}
+        tabs={{ ...tabs, agent: { ...tabs.agent, content: <Content /> } }}
+        layoutState={layoutState}
+      />,
+    );
+    expect(panes).toEqual([from]);
+    act(() => useTabHostRegistry.setState({ hosts: { [key]: to } }));
+    expect(panes).toEqual([from, to]);
+    unmount();
+    announceTabMove(document.body);
+    expect(panes).toHaveLength(2);
   });
 
   it("mounts every tab when mountVisibleOnly is off", () => {

@@ -27,9 +27,8 @@ interface FullContentPreviewProps {
 }
 
 /**
- * How long a requested payload outlives its last mounted row. Virtuoso remounts
- * every row when a load makes one much taller, and rows scroll away and back;
- * neither may download the payload again. Finite so a request nothing releases
+ * How long a requested payload outlives its last mounted row. Rows scroll away
+ * and back, which may not download the payload again. Finite so a request nothing releases
  * (its conversation closed, a revision un-truncated it) cannot pin it forever.
  */
 const FULL_CONTENT_GC_MS = 5 * 60_000;

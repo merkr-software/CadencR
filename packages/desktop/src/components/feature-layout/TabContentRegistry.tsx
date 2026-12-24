@@ -21,6 +21,7 @@ import {
 
 import { tabIdsKey, useStableTabIds } from "./feature-tabs";
 import { restoreTabFocus, useTabFocusMemory } from "./tab-focus-preservation";
+import { announceTabMove } from "./tab-moves";
 import type { FeatureTabs } from "./types";
 
 interface TabContentRegistryProps {
@@ -135,7 +136,7 @@ export function TabContentRegistry({
   // back on screen, so we don't need to force RO to fire here.
   useLayoutEffect(() => {
     if (typeof document === "undefined") return;
-    let moved = false;
+    const moved: HTMLDivElement[] = [];
     for (const [tab, mount] of Object.entries(tabMounts) as Array<[TabKind, HTMLDivElement]>) {
       const placement = placements.get(tab) ?? UNPLACED;
       const host = placement.paneId
@@ -150,12 +151,13 @@ export function TabContentRegistry({
       const desiredParent = host ?? document.body;
       if (mount.parentNode !== desiredParent) {
         desiredParent.appendChild(mount);
-        moved = true;
+        moved.push(mount);
       }
       mount.style.display = willBeVisible ? "" : "none";
     }
     // A split re-parents the pane the user was typing in; keep their focus.
-    if (moved) restoreTabFocus(focusMemory.current);
+    if (moved.length > 0) restoreTabFocus(focusMemory.current);
+    for (const mount of moved) announceTabMove(mount);
   }, [featureId, focusMemory, hosts, mountVisibleOnly, placements, tabMounts, visitedTabs]);
 
   return (

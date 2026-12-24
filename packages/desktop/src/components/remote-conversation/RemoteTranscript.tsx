@@ -57,7 +57,6 @@ export const RemoteTranscript = memo(function RemoteTranscript({
   );
   const isAgentWorking = status === "agent";
   const scroll = useAgentSessionScroll({
-    blocks: transcript.blocks,
     conversationKey: sessionId,
     liveOutput: isAgentWorking,
     historyGaps: transcript.historyGaps,
@@ -88,16 +87,11 @@ export const RemoteTranscript = memo(function RemoteTranscript({
             workingLabel={STATUS_BADGE.agent.label}
             workingClock={workingClock}
             scroll={scroll}
-            historyPrependDisplayOffset={transcript.historyPrependDisplayOffset}
             historyGaps={transcript.historyGaps}
             verbosityMode={verbosityMode}
             summaryMode={summaryMode}
             searchEnabled={false}
             messageNavigator={null}
-            // A full-page conversation, as a local one: its first rows paint
-            // in the commit that mounts it, without waiting for the list's
-            // animation frames (none run while the window is occluded).
-            openingPreview
           />
         </StreamSessionProvider>
       </div>

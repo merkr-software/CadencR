@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { StreamFollowGlide } from "./stream-follow-glide";
+import { RowHeights } from "./row-range";
+import { TailGlide } from "./tail-glide";
 
 const VIEWPORT = 600;
 
@@ -17,7 +18,6 @@ function stepFrame(time: number): void {
 function stream() {
   const scroller = document.createElement("div");
   const list = document.createElement("div");
-  list.setAttribute("data-testid", "virtuoso-item-list");
   scroller.appendChild(list);
   document.body.appendChild(scroller);
   Object.defineProperty(scroller, "clientHeight", { configurable: true, get: () => VIEWPORT });
@@ -27,10 +27,10 @@ function stream() {
     const match = /translateY\((-?[\d.]+)px\)/.exec(row.style.transform);
     return match ? Number(match[1]) : 0;
   };
-  return { scroller, list, row, offset, glide: new StreamFollowGlide(scroller) };
+  return { scroller, list, row, offset, glide: new TailGlide(scroller, list) };
 }
 
-describe("StreamFollowGlide", () => {
+describe("TailGlide", () => {
   beforeEach(() => {
     frames.clear();
     vi.spyOn(performance, "now").mockReturnValue(0);
@@ -48,7 +48,7 @@ describe("StreamFollowGlide", () => {
     document.body.innerHTML = "";
   });
 
-  it("holds the rows where they were, then glides them up to the pinned position", () => {
+  it("holds the rows where they were, then glides them up to their new place", () => {
     const { list, row, offset, glide } = stream();
 
     expect(glide.absorb(32)).toBe(true);
@@ -121,5 +121,36 @@ describe("StreamFollowGlide", () => {
     stepFrame(1_000);
     expect(row.style.transform).toBe("");
     expect(frames.size).toBe(0);
+  });
+
+  describe("follow", () => {
+    const keys = (...names: string[]) => names.map((key) => ({ key }));
+    const heights = new RowHeights<{ key: string }>(() => 100);
+    afterEach(() => heights.clear());
+
+    it("glides over what the live tail grew by, a new row and its spacing included", () => {
+      const { offset, glide } = stream();
+      glide.follow(keys("a", "b", "c", "d"), heights, true);
+      expect(offset()).toBe(0);
+      heights.set("d", 124);
+      heights.set("e", 30);
+      glide.follow(keys("a", "b", "c", "d", "e"), heights, true);
+      expect(offset()).toBe(54);
+    });
+
+    it("sees no growth in a row that only changed key, nor in history landing above", () => {
+      const { offset, glide } = stream();
+      glide.follow(keys("a", "b", "c", "live"), heights, true);
+      glide.follow(keys("older", "a", "b", "c", "saved"), heights, true);
+      expect(offset()).toBe(0);
+    });
+
+    it("stays still for rows settling while no agent writes", () => {
+      const { offset, glide } = stream();
+      glide.follow(keys("a", "b", "c", "d"), heights, false);
+      heights.set("d", 300);
+      glide.follow(keys("a", "b", "c", "d"), heights, false);
+      expect(offset()).toBe(0);
+    });
   });
 });

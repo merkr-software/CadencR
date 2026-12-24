@@ -2,6 +2,8 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SessionReplyBody, SessionReplyFoldProvider } from "@/components/SessionReplyBody";
+import { registerTranscript } from "@/components/transcript-list/transcript-registry";
+import { TranscriptScroll } from "@/components/transcript-list/transcript-scroll";
 import {
   sessionReplyKey,
   useSessionReplyExpansionStore,
@@ -154,44 +156,42 @@ describe("SessionReplyBody", () => {
 });
 
 describe("folding a reply back from its foot", () => {
-  let frames: FrameRequestCallback[] = [];
-  const nextFrame = (): void => frames.splice(0).forEach((callback) => callback(0));
-
   beforeEach(() => {
     height = 900;
-    frames = [];
-    vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) =>
-      frames.push(callback),
-    );
   });
 
-  /** Folds a reply sitting at `top..bottom` of a 0..800 view, scrolled to 5000. */
-  function foldAt(place: { top: number; bottom: number }): HTMLElement {
+  /** Folds a reply sitting at `top..bottom` of a 0..800 view. */
+  function foldAt(place: { top: number; bottom: number }) {
     useSessionReplyExpansionStore.setState({ expanded: new Set([sessionReplyKey(null, block)]) });
-    render(<div data-virtuoso-scroller>{reply(LONG)}</div>);
+    render(<div data-transcript-scroller>{reply(LONG)}</div>);
     const button = screen.getByRole("button", { name: "Show less" });
-    const scroller = button.closest<HTMLElement>("[data-virtuoso-scroller]");
+    const scroller = button.closest<HTMLElement>("[data-transcript-scroller]");
     const card = button.parentElement;
     if (!scroller || !card) throw new Error("the reply is not in a scroller");
-    scroller.scrollTop = 5000;
+    const transcript = new TranscriptScroll();
+    vi.spyOn(transcript, "scroller", "get").mockReturnValue(scroller);
+    const moves: string[] = [];
+    vi.spyOn(transcript, "scrollBy").mockImplementation((delta) => {
+      moves.push(`scroll ${delta}`);
+    });
+    vi.spyOn(transcript, "holdElement").mockImplementation((element) => {
+      moves.push(element === card ? "hold the card" : "hold something else");
+    });
+    registerTranscript(scroller, transcript);
     scroller.getBoundingClientRect = () => new DOMRect(0, 0, 600, 800);
     card.getBoundingClientRect = () => new DOMRect(0, place.top, 600, place.bottom - place.top);
     fireEvent.click(button);
-    return scroller;
+    return moves;
   }
 
-  it("brings a hidden top into view, and folds once the list took the scroll in", () => {
-    const scroller = foldAt({ top: -100, bottom: 1500 });
-    expect(scroller.scrollTop).toBe(4700);
-    expect(toggle()).toHaveTextContent("Show less");
-    act(nextFrame);
+  it("brings a hidden top into view, and holds it there while the reply folds", () => {
+    // To a quarter of the view.
+    expect(foldAt({ top: -100, bottom: 1500 })).toEqual(["scroll -300", "hold the card"]);
     expect(toggle()).toHaveTextContent("Show all");
   });
 
   it("folds in place a reply whose top is on screen", () => {
-    const scroller = foldAt({ top: 40, bottom: 700 });
+    expect(foldAt({ top: 40, bottom: 700 })).toEqual([]);
     expect(toggle()).toHaveTextContent("Show all");
-    expect(scroller.scrollTop).toBe(5000);
-    expect(frames).toHaveLength(0);
   });
 });
