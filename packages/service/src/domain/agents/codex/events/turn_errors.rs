@@ -14,7 +14,9 @@ use std::collections::{HashMap, HashSet};
 use serde_json::{json, Value};
 
 use super::super::event_json::{metadata, thread_id};
-use crate::domain::agents::adapter::{RuntimeEvent, RuntimeEventKind, RuntimeStreamStatus};
+use crate::domain::agents::adapter::{
+    non_empty_str as text, RuntimeEvent, RuntimeEventKind, RuntimeStreamStatus,
+};
 
 pub(in crate::domain::agents::codex) const CODEX_TURN_FAILED: &str = "CODEX_TURN_FAILED";
 
@@ -81,10 +83,9 @@ pub(super) fn error_notification_events(
     if params.get("willRetry").and_then(Value::as_bool) == Some(true) {
         tracing::info!(thread, %message, "Codex is retrying after a stream error");
         state.retrying_threads.insert(thread.to_string());
+        let reason = retry_reason(&params["error"]);
         return vec![RuntimeEvent::stream_status_event(
-            RuntimeStreamStatus::Degraded {
-                reason: format!("Codex is retrying: {message}"),
-            },
+            RuntimeStreamStatus::Degraded { reason },
         )];
     }
     if let Some(turn_id) = params.get("turnId").and_then(Value::as_str) {
@@ -110,19 +111,72 @@ pub(in crate::domain::agents::codex) fn provider_error_event(
     )
 }
 
+/// Why Codex retries. Its message only counts ("Reconnecting... 2/5"): the
+/// cause is the HTTP status and what the provider answered with it.
+fn retry_reason(error: &Value) -> String {
+    let message = text(&error["message"]).unwrap_or_else(|| "Reconnecting".into());
+    let status = error["codexErrorInfo"].as_object().and_then(|info| {
+        info.values()
+            .find_map(|kind| kind["httpStatusCode"].as_u64())
+    });
+    let details = text(&error["additionalDetails"]);
+    let cause = match (status, details) {
+        (Some(status), details) => {
+            let answer = details.as_deref().and_then(provider_answer);
+            let answer = answer.map_or_else(String::new, |answer| format!(": {answer}"));
+            format!("the model provider answered {status}{answer}")
+        }
+        (None, Some(details)) => details,
+        (None, None) => return format!("Codex is retrying: {message}"),
+    };
+    let cause = cause.trim_end_matches('.');
+    let attempts = message
+        .strip_prefix("Reconnecting... ")
+        .and_then(|count| count.split_once('/'));
+    match attempts {
+        Some((attempt, max)) => {
+            format!("Codex is retrying: {cause} (attempt {attempt} of {max})")
+        }
+        None => format!("Codex is retrying: {cause}"),
+    }
+}
+
+/// The provider's sentence in `unexpected status 429 Too Many Requests: <body>,
+/// url: …`; `None` when the body has none (a gateway's HTML page).
+fn provider_answer(details: &str) -> Option<String> {
+    let body = match details.strip_prefix("unexpected status ") {
+        Some(rest) => rest.split_once(": ")?.1,
+        None => details,
+    };
+    if body.starts_with('<') {
+        return None;
+    }
+    if body.starts_with('{') {
+        // Codex appends the URL and request ids after the body.
+        let body = serde_json::Deserializer::from_str(body)
+            .into_iter::<Value>()
+            .next()?
+            .ok()?;
+        return [
+            &body["error"]["message"],
+            &body["message"],
+            &body["detail"],
+            &body["error"],
+        ]
+        .into_iter()
+        .find_map(text);
+    }
+    let sentence = body.split_once(", url: ").map_or(body, |(body, _)| body);
+    (!sentence.is_empty()).then(|| sentence.to_string())
+}
+
 /// `TurnError.message`, followed by `additionalDetails` when Codex has any.
 fn turn_error_message(error: &Value) -> String {
-    let text = |key: &str| {
-        error
-            .get(key)
-            .and_then(Value::as_str)
-            .map(str::trim)
-            .filter(|text| !text.is_empty())
-    };
-    let message = text("message").unwrap_or("Codex reported an error without details");
-    match text("additionalDetails") {
+    let message =
+        text(&error["message"]).unwrap_or_else(|| "Codex reported an error without details".into());
+    match text(&error["additionalDetails"]) {
         Some(details) => format!("{message}\n\n{details}"),
-        None => message.to_string(),
+        None => message,
     }
 }
 
@@ -175,6 +229,43 @@ mod tests {
         let delta = json!({ "threadId": "root", "itemId": "msg", "delta": "!" });
         let events = notification_events("item/agentMessage/delta", delta, None, &mut indexes);
         assert!(!events.iter().any(is_recovered), "recovered is sent once");
+    }
+
+    #[test]
+    fn a_retry_names_its_cause_rather_than_only_the_count() {
+        for (info, details, reason) in [
+            (
+                json!({ "responseStreamDisconnected": { "httpStatusCode": 502 } }),
+                "unexpected status 502 Bad Gateway: <html>…</html>, url: http://x/responses",
+                "Codex is retrying: the model provider answered 502 (attempt 1 of 5)",
+            ),
+            (
+                json!({ "httpConnectionFailed": { "httpStatusCode": 429 } }),
+                "unexpected status 429 Too Many Requests: {\"error\":{\"message\":\"Rate limit \
+                 reached for gpt-x. Try again in 20s.\"}}, url: http://x/responses",
+                "Codex is retrying: the model provider answered 429: Rate limit reached for \
+                 gpt-x. Try again in 20s (attempt 1 of 5)",
+            ),
+            (
+                json!({ "httpConnectionFailed": { "httpStatusCode": 503 } }),
+                "unexpected status 503 Service Unavailable: no healthy upstream, url: http://x",
+                "Codex is retrying: the model provider answered 503: no healthy upstream \
+                 (attempt 1 of 5)",
+            ),
+            (
+                json!({ "responseStreamDisconnected": { "httpStatusCode": null } }),
+                "We’re currently experiencing high demand, which may cause temporary errors.",
+                "Codex is retrying: We’re currently experiencing high demand, which may cause \
+                 temporary errors (attempt 1 of 5)",
+            ),
+        ] {
+            let mut indexes = IndexState::for_root_thread("root");
+            let mut retry = error(true, "root", "Reconnecting... 1/5");
+            retry["error"]["codexErrorInfo"] = info;
+            retry["error"]["additionalDetails"] = json!(details);
+            let events = notification_events("error", retry, None, &mut indexes);
+            assert_eq!(degraded_reason(&events[0]), Some(reason));
+        }
     }
 
     #[test]
