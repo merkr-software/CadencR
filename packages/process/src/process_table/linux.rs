@@ -117,7 +117,7 @@ fn member_is_live(stat: &[u8], pgid: libc::pid_t) -> Option<bool> {
 /// Fields 3 onward of `/proc/<pid>/stat`. The command name (field 2) is in
 /// parentheses and may itself contain spaces and parentheses, so fields are
 /// counted from the last `)`.
-pub(super) fn stat_fields(stat: &[u8]) -> Option<std::str::SplitWhitespace<'_>> {
+pub(crate) fn stat_fields(stat: &[u8]) -> Option<std::str::SplitWhitespace<'_>> {
     // The kernel does not require the command name itself to be UTF-8.
     let end_of_comm = stat.iter().rposition(|byte| *byte == b')')?;
     Some(

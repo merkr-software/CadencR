@@ -5882,6 +5882,16 @@
           },
           "label": "Uso"
         },
+        "processes": {
+          "description": "Todos os processos que suas conversas executam nesta máquina, com a CPU e a memória que usam agora. 100% de CPU equivale a um núcleo inteiro. O próprio Cadencr não é contado, mas os processos auxiliares que ele inicia para cada agente são.",
+          "entries": {
+            "cpu-and-memory": {
+              "keywords": "RAM, desempenho, lento, recursos, PID, monitor de atividade, gerenciador de tarefas, terminal, servidor",
+              "label": "CPU e memória"
+            }
+          },
+          "label": "Processos"
+        },
         "storage": {
           "description": "O Cadencr sempre remove saídas duplicadas do terminal e move imagens coladas para o disco. Nenhum conteúdo se perde nessas operações. Apenas a compactação encurta o conteúdo e fica desativada até você ativá-la.",
           "entries": {
@@ -7714,6 +7724,21 @@
         "noConversationYet": "Ainda não há conversas.",
         "recent": "Recentes"
       },
+      "resources": {
+        "allConversations": "Todas as conversas",
+        "cpu": "CPU",
+        "detached": "independente",
+        "loadError": "Não foi possível medir a CPU e a memória",
+        "loading": "Medindo a CPU e a memória",
+        "memory": "Memória",
+        "none": "Nenhum processo em execução",
+        "others_one": "mais {{count}}",
+        "others_many": "mais {{count}}",
+        "others_other": "mais {{count}}",
+        "process": "Processo",
+        "terminal": "terminal",
+        "total": "Total"
+      },
       "row": {
         "archive": "Arquivar",
         "browserDownload_many": "{{count}} downloads ativos no navegador",
@@ -8037,6 +8062,20 @@
       },
       "postUpdateChangelogDialog": {
         "dismiss": "Fechar"
+      },
+      "processes": {
+        "byConversation": "Por conversa",
+        "collapse": "Recolher {{title}}",
+        "collapseAll": "Recolher todas as conversas",
+        "conversation": "Conversa",
+        "count_one": "{{count}} processo",
+        "count_many": "{{count}} processos",
+        "count_other": "{{count}} processos",
+        "empty": "Nada em execução. Os agentes, seus comandos e seus terminais aparecem aqui enquanto estão em execução.",
+        "expand": "Expandir {{title}}",
+        "expandAll": "Expandir todas as conversas",
+        "pid": "PID",
+        "runningNow": "Em execução"
       },
       "recovery": {
         "actionFailure": "A ação de recuperação falhou: {{message}}",

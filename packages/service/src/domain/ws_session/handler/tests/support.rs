@@ -43,6 +43,7 @@ pub(super) use super::reader_spawn::{
 
 pub(crate) struct InPlaceEffortSession {
     message_rx: Option<RuntimeMessageRx>,
+    pub(crate) pid: Option<u32>,
 }
 
 pub(crate) struct BlockingFollowUpSession {
@@ -59,6 +60,7 @@ impl InPlaceEffortSession {
         let (_tx, rx) = mpsc::channel(1);
         Self {
             message_rx: Some(rx),
+            pid: None,
         }
     }
 }
@@ -121,7 +123,7 @@ impl AgentRuntimeSession for InPlaceEffortSession {
     }
 
     fn pid(&self) -> Option<u32> {
-        None
+        self.pid
     }
 }
 

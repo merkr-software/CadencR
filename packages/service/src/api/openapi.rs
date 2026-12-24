@@ -50,6 +50,8 @@ use crate::domain::quotas::models as quotas_models;
 use crate::domain::quotas::routes as quotas_routes;
 use crate::domain::remote::models as remote_models;
 use crate::domain::remote::routes as remote_routes;
+use crate::domain::resources::models as resources_models;
+use crate::domain::resources::routes as resources_routes;
 use crate::domain::restart_continuations::routes as restart_routes;
 use crate::domain::schedules::models as schedules_models;
 use crate::domain::schedules::recurrence as schedules_recurrence;
@@ -144,6 +146,7 @@ use crate::domain::ws_session::routes as ws_routes;
         features_routes::get_archived_feature_count_handler,
         features_routes::list_feature_labels_handler,
         ports_routes::list_feature_ports_handler,
+        resources_routes::list_feature_resources_handler,
         features_routes::list_pinned_features_handler,
         features_recent_routes::list_recent_features_handler,
         features_recent_routes::list_active_features_handler,
@@ -725,6 +728,9 @@ use crate::domain::ws_session::routes as ws_routes;
         ports_models::AllocatedPort,
         ports_models::FeaturePorts,
         ports_models::PortSource,
+        resources_models::FeatureResources,
+        resources_models::ProcessResources,
+        resources_models::ResourceSource,
         crate::domain::features::pending_gate::FeaturePendingGateResponse,
         crate::domain::features::pending_gate::FeatureRespondGateRequest,
         crate::domain::features::pending_gate::FeatureRespondGateResponse,

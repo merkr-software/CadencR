@@ -1,4 +1,4 @@
-import { BarChart3, HardDrive, Info, Server } from "lucide-react";
+import { BarChart3, Cpu, HardDrive, Info, Server } from "lucide-react";
 import { SETTINGS_ANCHORS as A } from "./settings-anchor-ids";
 import {
   settingsIcon,
@@ -12,7 +12,7 @@ import {
 export function systemSettings(t: SettingsTranslator): SettingsNavGroup {
   return {
     ...settingsLabel(t, "settings.nav.groups.system", "System"),
-    pages: [machinesPage(t), statsPage(t), storagePage(t), aboutPage(t)],
+    pages: [machinesPage(t), statsPage(t), processesPage(t), storagePage(t), aboutPage(t)],
   };
 }
 
@@ -112,6 +112,30 @@ function statsPage(t: SettingsTranslator): SettingsPageMeta {
           t,
           "settings.nav.stats.entries.usage-stats.keywords",
           "tokens, messages, chart",
+        ),
+      },
+    ],
+  };
+}
+
+function processesPage(t: SettingsTranslator): SettingsPageMeta {
+  return {
+    id: "processes",
+    label: "Processes",
+    icon: settingsIcon(Cpu),
+    description:
+      "Every process your conversations run on this machine, with the CPU and memory it uses now. 100% CPU is one full core. Cadencr itself is not counted, but the helpers it starts for each agent are.",
+    entries: [
+      {
+        ...settingsLabel(
+          t,
+          "settings.nav.processes.entries.cpu-and-memory.label",
+          "CPU and memory",
+        ),
+        keywords: settingsKeywords(
+          t,
+          "settings.nav.processes.entries.cpu-and-memory.keywords",
+          "RAM, performance, slow, resources, PID, activity monitor, task manager, terminal, server",
         ),
       },
     ],

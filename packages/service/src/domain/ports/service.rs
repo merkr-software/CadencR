@@ -82,7 +82,7 @@ fn scan_error(context: &str, error: anyhow::Error) -> AppError {
 /// Every pid that names a feature outright. Terminals are registered last so a
 /// shell keeps its own feature even when an agent started it — the terminal is
 /// the more specific claim.
-async fn process_roots(state: &AppState) -> ProcessRoots {
+pub(crate) async fn process_roots(state: &AppState) -> ProcessRoots {
     let mut roots: ProcessRoots = state
         .active_turns
         .agent_process_owners()

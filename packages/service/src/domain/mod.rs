@@ -25,6 +25,7 @@ pub mod prompt_queue;
 pub mod push;
 pub mod quotas;
 pub mod remote;
+pub mod resources;
 pub mod restart_continuations;
 pub mod runtime_stream;
 pub mod schedules;

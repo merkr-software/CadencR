@@ -1,7 +1,9 @@
 import { memo, type CSSProperties, type ReactElement } from "react";
 import { useUiTranslation } from "@/lib/i18n/ui";
 import { AgentIcon } from "@/components/AgentIcon";
+import { ConversationResources } from "@/components/ConversationResources";
 import { ShortcutTooltip } from "@/components/ShortcutTooltip";
+import { isRemoteRowId } from "@/lib/mesh/remote-row-ids";
 import { useProviderMetadata } from "@/lib/provider-icons";
 import { cn } from "@/lib/utils";
 import { thinkingEffortLabel, parseThinkingEffort } from "@/shared/thinking-effort";
@@ -33,13 +35,19 @@ export function ProviderMonoMark({
 }
 
 interface SidebarProviderBadgeProps {
+  /** The conversation whose CPU and memory the tooltip measures; without one it only names the agent. */
+  featureId?: number;
   providerId?: string | null;
   modelId?: string | null;
   thinkingEffort?: string | null;
 }
 
-/** Identity only: live status belongs to the leading status indicator. */
+/**
+ * Identity only: live status belongs to the leading status indicator. Its
+ * tooltip also says what the conversation's processes cost this machine.
+ */
 export const SidebarProviderBadge = memo(function SidebarProviderBadge({
+  featureId,
   providerId,
   modelId,
   thinkingEffort,
@@ -55,9 +63,24 @@ export const SidebarProviderBadge = memo(function SidebarProviderBadge({
     modelId?.trim() || t("sidebar.provider.defaultModel", "Default"),
     effort ? thinkingEffortLabel(effort) : t("sidebar.provider.defaultEffort", "Default"),
   ].join(" · ");
+  // This service measures its own machine only; preview samples share the
+  // negative ids of other machines' conversations.
+  const isMeasured = featureId !== undefined && !isRemoteRowId(featureId);
 
   return (
-    <ShortcutTooltip label={detail} toRight className="sidebar-provider-logo shrink-0">
+    <ShortcutTooltip
+      label={detail}
+      content={
+        isMeasured ? (
+          <div className="flex min-w-60 flex-col gap-1.5 py-1">
+            <p className="text-foreground">{detail}</p>
+            <ConversationResources featureId={featureId} />
+          </div>
+        ) : undefined
+      }
+      toRight
+      className="sidebar-provider-logo shrink-0"
+    >
       <span
         role="img"
         aria-label={detail}

@@ -65,6 +65,7 @@ impl AppState {
             git_watcher: Arc::new(GitWatcherRegistry::new()),
             forge_status: Arc::new(ForgeStatusCache::default()),
             port_scan: Arc::new(PortScanCache::default()),
+            resource_monitor: Arc::default(),
             forge_http: Arc::new(ForgeHttp::default()),
             forge_auth: Arc::new(ForgeAuthStore::default()),
             forge_events_tx,

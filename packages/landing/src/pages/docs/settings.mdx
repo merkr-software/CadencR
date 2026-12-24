@@ -40,6 +40,7 @@ Settings shows one page at a time, picked from a rail grouped by what it configu
 | Tools → Browser               | Auto layout, default mode, search engine, and links opened in Cadencr's browser           | [Browser](../browser/)                          |
 | Tools → Custom tabs / actions | Your custom tabs, and commands you run from a conversation                                | Below                                           |
 | System → Usage                | Durable token/message activity and daily details                                          | [Usage Stats](../usage-stats/)                  |
+| System → Processes            | CPU and memory of every process your conversations run on this machine, live              | Below                                           |
 | System → Storage              | Optional archived-output retention and manual maintenance                                 | Below                                           |
 | System → About                | Version, updates, privacy and telemetry, and diagnostic exports                           | [Privacy and telemetry](#privacy-and-telemetry) |
 
@@ -90,6 +91,16 @@ Paired browser/PWA clients can enable Web Push. Push depends on the host running
 **Conversation names** (Agents page) lets you select a naming model and edit its system prompt. The editor starts with the built-in instructions and offers a reset. Adjust the language, length, or naming conventions you want for new tasks.
 
 The naming model is separate from the provider/model used for task prompts. New task conversations follow your last accepted manual prompt across projects, with conversation overrides taking priority.
+
+## Processes
+
+**Settings → Processes** lists every process your conversations run on this machine: agents, the commands and MCP servers they start, and your terminals. They are grouped by conversation, each with its total; select a title to open the conversation, or fold the groups to compare totals only. Select **CPU** or **Memory** in the header to sort by it, or **Flat list** to rank all processes together. The bars compare each figure with the largest one listed.
+
+- **100% CPU** is one full core, so a parallel build can go past it.
+- **terminal** marks what runs in one of the conversation's terminals, **detached** what still runs in its worktree after whatever started it exited, such as a forgotten dev server.
+- CadencR itself is not counted, but the helpers it starts for each agent are, under the name `cadencr-service`. Nothing is measured while the page is closed.
+
+To check a single conversation, hover its provider logo in the sidebar.
 
 ## Storage maintenance
 

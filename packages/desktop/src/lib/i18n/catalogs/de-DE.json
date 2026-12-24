@@ -5774,6 +5774,16 @@
           },
           "label": "Nutzung"
         },
+        "processes": {
+          "description": "Alle Prozesse, die deine Unterhaltungen auf diesem Rechner ausführen, mit der CPU und dem Arbeitsspeicher, die sie gerade nutzen. 100 % CPU entsprechen einem ganzen Kern. Cadencr selbst wird nicht mitgezählt, die Hilfsprozesse, die es für jeden Agenten startet, dagegen schon.",
+          "entries": {
+            "cpu-and-memory": {
+              "keywords": "RAM, Leistung, langsam, Ressourcen, PID, Aktivitätsanzeige, Task-Manager, Terminal, Server",
+              "label": "CPU und Arbeitsspeicher"
+            }
+          },
+          "label": "Prozesse"
+        },
         "storage": {
           "description": "Cadencr entfernt doppelte Terminalausgaben und speichert eingefügte Bilder auf dem Datenträger. Dabei bleiben die Inhalte erhalten. Nur die Komprimierung kürzt Inhalte. Sie bleibt ausgeschaltet, bis du sie aktivierst.",
           "entries": {
@@ -7578,6 +7588,20 @@
         "noConversationYet": "Noch kein Gespräch",
         "recent": "Jüngste"
       },
+      "resources": {
+        "allConversations": "Alle Unterhaltungen",
+        "cpu": "CPU",
+        "detached": "losgelöst",
+        "loadError": "CPU und Arbeitsspeicher konnten nicht gemessen werden",
+        "loading": "CPU und Arbeitsspeicher werden gemessen",
+        "memory": "Speicher",
+        "none": "Kein laufender Prozess",
+        "others_one": "{{count}} weiterer",
+        "others_other": "{{count}} weitere",
+        "process": "Prozess",
+        "terminal": "Terminal",
+        "total": "Gesamt"
+      },
       "row": {
         "archive": "Archivieren",
         "browserDownload_one": "{{count}} aktiver Browser-Download",
@@ -7885,6 +7909,19 @@
       },
       "postUpdateChangelogDialog": {
         "dismiss": "Schließen"
+      },
+      "processes": {
+        "byConversation": "Nach Unterhaltung",
+        "collapse": "{{title}} einklappen",
+        "collapseAll": "Alle Unterhaltungen einklappen",
+        "conversation": "Unterhaltung",
+        "count_one": "{{count}} Prozess",
+        "count_other": "{{count}} Prozesse",
+        "empty": "Es läuft nichts. Agenten, ihre Befehle und deine Terminals erscheinen hier, solange sie laufen.",
+        "expand": "{{title}} ausklappen",
+        "expandAll": "Alle Unterhaltungen ausklappen",
+        "pid": "PID",
+        "runningNow": "Läuft gerade"
       },
       "recovery": {
         "actionFailure": "Rückforderungsmaßnahme fehlgeschlagen: {{message}}",

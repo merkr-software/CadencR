@@ -44,6 +44,7 @@ const UNPERSISTED_FEATURE_ROUTES: ReadonlySet<string> = new Set([
   "/api/features/activity",
   "/api/features/labels",
   "/api/features/ports",
+  "/api/features/resources",
 ]);
 
 function isPersistedRoute(url: string): boolean {

@@ -144,7 +144,7 @@ fn matches_session(pid: i32, leader: i32) -> io::Result<bool> {
     session_id(pid).map(|sid| sid == Some(leader))
 }
 
-fn session_id(pid: i32) -> io::Result<Option<i32>> {
+pub(super) fn session_id(pid: i32) -> io::Result<Option<i32>> {
     // SAFETY: getsid only looks up an integer PID.
     let sid = unsafe { libc::getsid(pid) };
     if sid != -1 {

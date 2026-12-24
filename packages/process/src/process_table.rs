@@ -61,6 +61,18 @@ pub async fn cwds(pids: &[i32]) -> io::Result<HashMap<i32, PathBuf>> {
         .map_err(io::Error::other)?
 }
 
+/// The POSIX session `pid` runs in, by its leader's pid; `None` when there is no
+/// such process. A process keeps it when its parent exits.
+pub fn session_id(pid: i32) -> Option<i32> {
+    #[cfg(any(target_os = "macos", target_os = "linux"))]
+    return owned_session::session_id(pid).ok().flatten();
+    #[cfg(not(any(target_os = "macos", target_os = "linux")))]
+    {
+        let _ = pid;
+        None
+    }
+}
+
 /// When `pid` started, or `None` when there is no such process: a pid with
 /// the same start time is the same process. macOS only answers for this
 /// user's processes, so another user's reads as `None` there.
@@ -305,6 +317,8 @@ mod platform {
 #[cfg(target_os = "linux")]
 #[path = "process_table/linux.rs"]
 mod platform;
+#[cfg(target_os = "linux")]
+pub(crate) use platform::stat_fields;
 
 #[cfg(not(any(target_os = "macos", target_os = "linux")))]
 mod platform {

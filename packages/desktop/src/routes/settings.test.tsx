@@ -1,6 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { screen, within } from "@/test-utils";
-import type { BinaryDiscoveryResponse, ProviderUpdatesResponse } from "@/api/generated";
+import type {
+  BinaryDiscoveryResponse,
+  FeatureResources,
+  ProviderUpdatesResponse,
+} from "@/api/generated";
 import React from "react";
 import { LanguageProvider } from "@/lib/i18n/LanguageProvider";
 import { FORGE_SETTINGS_ANCHOR } from "@/lib/settings-anchors";
@@ -168,6 +172,7 @@ vi.mock("../api/generated", async (importOriginal) => ({
   useGetWorkspaceSetting: mocks.mockGetWorkspaceSetting,
   useGetProviderUpdates: () => ({ data: { providers: [] } satisfies ProviderUpdatesResponse }),
   useBinaryDiscovery: () => ({ data: { providers: {} } satisfies BinaryDiscoveryResponse }),
+  useListFeatureResources: () => ({ data: [] satisfies FeatureResources[] }),
   useSetWorkspaceSetting: mocks.mockSetWorkspaceSetting,
 }));
 

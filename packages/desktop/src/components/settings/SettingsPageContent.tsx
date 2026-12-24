@@ -11,6 +11,7 @@ import { GitSection } from "./GitSection";
 import { MachinesPage } from "./MachinesPage";
 import { McpSection } from "./McpSection";
 import { NotificationsSection } from "./NotificationsSection";
+import { ProcessesSection } from "./ProcessesSection";
 import { ProvidersSection } from "./ProvidersSection";
 import { SidebarSection } from "./SidebarSection";
 import { StatsSection } from "./StatsSection";
@@ -33,6 +34,7 @@ const PAGES: Record<SettingsPageId, ComponentType> = {
   actions: CustomActionsSettingsSection,
   machines: MachinesPage,
   stats: StatsSection,
+  processes: ProcessesSection,
   storage: StorageSection,
   about: AboutSection,
 };
