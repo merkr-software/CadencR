@@ -48,6 +48,10 @@ describe("persistedQueries", () => {
     expect(shouldDehydrateQuery(makeQuery("/api/features/ports"))).toBe(false);
   });
 
+  it("does NOT persist CPU and memory (a restored measure would be another run's)", () => {
+    expect(shouldDehydrateQuery(makeQuery("/api/features/resources"))).toBe(false);
+  });
+
   it("does NOT persist the label suggestions as if they were a feature detail", () => {
     expect(shouldDehydrateQuery(makeQuery("/api/features/labels"))).toBe(false);
   });

@@ -1,12 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen } from "@/test-utils";
+import { fireEvent, render, screen } from "@/test-utils";
 import { setProviderCatalogMetadata } from "@/lib/provider-catalog-registry";
 import { DEFAULT_SIDEBAR_CONFIG } from "@/lib/sidebar-config";
 import { useSidebarConfigStore } from "@/stores/sidebar-config-store";
 import { SidebarProviderBadge } from "./SidebarProviderBadge";
 
-vi.mock("@/components/ShortcutTooltip", () => ({
-  ShortcutTooltip: ({ children }: { children: unknown }) => children,
+vi.mock("@/components/ConversationResources", () => ({
+  ConversationResources: ({ featureId }: { featureId: number }) => (
+    <div data-testid="resources">{featureId}</div>
+  ),
 }));
 
 describe("SidebarProviderBadge", () => {
@@ -71,5 +73,20 @@ describe("SidebarProviderBadge", () => {
   it("does not invent a provider for an unconfigured conversation", () => {
     render(<SidebarProviderBadge />);
     expect(screen.queryByRole("img")).not.toBeInTheDocument();
+  });
+
+  it("measures a conversation of this machine while hovered, and never another machine's", () => {
+    const hover = (): void => {
+      const mark = screen.getByRole("img", { name: /Codex/ });
+      fireEvent.pointerEnter(mark.parentElement!, { pointerType: "mouse" });
+    };
+    const { rerender } = render(<SidebarProviderBadge providerId="codex_cli" featureId={5} />);
+    expect(screen.queryByTestId("resources")).not.toBeInTheDocument();
+    hover();
+    expect(screen.getAllByTestId("resources")[0]).toHaveTextContent("5");
+
+    rerender(<SidebarProviderBadge providerId="codex_cli" featureId={-3} />);
+    hover();
+    expect(screen.queryByTestId("resources")).not.toBeInTheDocument();
   });
 });

@@ -157,6 +157,7 @@ function RowIdentitySlot({
       className="relative inline-flex size-4 shrink-0 items-center justify-center"
     >
       <SidebarProviderBadge
+        featureId={feature.id}
         providerId={feature.runtime_provider}
         modelId={feature.model_session}
         thinkingEffort={feature.thinking_effort}

@@ -5832,6 +5832,16 @@
           },
           "label": "Usage"
         },
+        "processes": {
+          "description": "Every process your conversations run on this machine, with the CPU and memory it uses now. 100% CPU is one full core. Cadencr itself is not counted, but the helpers it starts for each agent are.",
+          "entries": {
+            "cpu-and-memory": {
+              "keywords": "RAM, performance, slow, resources, PID, activity monitor, task manager, terminal, server",
+              "label": "CPU and memory"
+            }
+          },
+          "label": "Processes"
+        },
         "storage": {
           "description": "Cadencr always de-duplicates terminal output and moves pasted images to disk; neither loses anything. Compaction is the one pass that shortens content, and it is off until you turn it on.",
           "entries": {
@@ -7564,6 +7574,20 @@
         "noConversationYet": "No conversation yet",
         "recent": "Recent"
       },
+      "resources": {
+        "allConversations": "All conversations",
+        "cpu": "CPU",
+        "detached": "detached",
+        "loadError": "Failed to measure CPU and memory",
+        "loading": "Measuring CPU and memory",
+        "memory": "Memory",
+        "none": "No running process",
+        "others_one": "{{count}} other",
+        "others_other": "{{count}} others",
+        "process": "Process",
+        "terminal": "terminal",
+        "total": "Total"
+      },
       "row": {
         "archive": "Archive",
         "browserDownload_one": "{{count}} browser download active",
@@ -7871,6 +7895,19 @@
       },
       "postUpdateChangelogDialog": {
         "dismiss": "Dismiss"
+      },
+      "processes": {
+        "byConversation": "By conversation",
+        "collapse": "Collapse {{title}}",
+        "collapseAll": "Collapse all conversations",
+        "conversation": "Conversation",
+        "count_one": "{{count}} process",
+        "count_other": "{{count}} processes",
+        "empty": "Nothing is running. Agents, their commands and your terminals show up here while they run.",
+        "expand": "Expand {{title}}",
+        "expandAll": "Expand all conversations",
+        "pid": "PID",
+        "runningNow": "Running now"
       },
       "recovery": {
         "actionFailure": "Recovery action failed: {{message}}",

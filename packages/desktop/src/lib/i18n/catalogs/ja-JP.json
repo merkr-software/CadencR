@@ -5652,6 +5652,16 @@
           },
           "label": "使用状況"
         },
+        "processes": {
+          "description": "会話がこのマシンで実行しているすべてのプロセスと、現在使用中の CPU とメモリを表示します。CPU 100% はコア 1 つ分です。Cadencr 本体は含まれませんが、エージェントごとに起動する補助プロセスは含まれます。",
+          "entries": {
+            "cpu-and-memory": {
+              "keywords": "RAM, パフォーマンス, 遅い, リソース, PID, アクティビティモニタ, タスクマネージャー, ターミナル, サーバー",
+              "label": "CPU とメモリ"
+            }
+          },
+          "label": "プロセス"
+        },
         "storage": {
           "description": "Cadencr は常にターミナル出力の重複を取り除き、貼り付けた画像をディスクへ移します。これらの処理でデータは失われません。内容が短縮されるのは圧縮処理のみで、初期状態では無効です。",
           "entries": {
@@ -7428,6 +7438,19 @@
         "noConversationYet": "会話はまだありません",
         "recent": "最近の投稿"
       },
+      "resources": {
+        "allConversations": "すべての会話",
+        "cpu": "CPU",
+        "detached": "独立実行",
+        "loadError": "CPU とメモリを計測できませんでした",
+        "loading": "CPU とメモリを計測中",
+        "memory": "メモリ",
+        "none": "実行中のプロセスはありません",
+        "others_other": "他 {{count}} 件",
+        "process": "プロセス",
+        "terminal": "ターミナル",
+        "total": "合計"
+      },
       "row": {
         "archive": "アーカイブ",
         "browserDownload_other": "{{count}} ブラウザがアクティブにダウンロード",
@@ -7719,6 +7742,18 @@
       },
       "postUpdateChangelogDialog": {
         "dismiss": "閉じる"
+      },
+      "processes": {
+        "byConversation": "会話別",
+        "collapse": "{{title}}を折りたたむ",
+        "collapseAll": "すべての会話を折りたたむ",
+        "conversation": "会話",
+        "count_other": "{{count}} 個のプロセス",
+        "empty": "実行中のものはありません。エージェント、そのコマンド、ターミナルは、実行中にここに表示されます。",
+        "expand": "{{title}}を展開",
+        "expandAll": "すべての会話を展開",
+        "pid": "PID",
+        "runningNow": "実行中"
       },
       "recovery": {
         "actionFailure": "復旧操作に失敗しました：{{message}}",

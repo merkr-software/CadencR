@@ -5868,6 +5868,16 @@
           },
           "label": "Utilisation"
         },
+        "processes": {
+          "description": "Tous les processus que vos conversations font tourner sur cette machine, avec le CPU et la mémoire qu’ils utilisent en ce moment. 100 % de CPU correspond à un cœur entier. Cadencr lui-même n’est pas compté, mais les processus auxiliaires qu’il lance pour chaque agent le sont.",
+          "entries": {
+            "cpu-and-memory": {
+              "keywords": "RAM, performances, lent, ressources, PID, moniteur d’activité, gestionnaire des tâches, terminal, serveur",
+              "label": "CPU et mémoire"
+            }
+          },
+          "label": "Processus"
+        },
         "storage": {
           "description": "Cadencr supprime les doublons des sorties de terminal et conserve les images collées sur le disque. Ces opérations conservent le contenu. Seule la compression le raccourcit, et elle reste désactivée tant que vous ne l’activez pas.",
           "entries": {
@@ -7700,6 +7710,21 @@
         "noConversationYet": "Pas encore de conversation",
         "recent": "Récent"
       },
+      "resources": {
+        "allConversations": "Toutes les conversations",
+        "cpu": "CPU",
+        "detached": "détaché",
+        "loadError": "Impossible de mesurer le CPU et la mémoire",
+        "loading": "Mesure du CPU et de la mémoire",
+        "memory": "Mémoire",
+        "none": "Aucun processus en cours",
+        "others_one": "{{count}} autre",
+        "others_many": "{{count}} autres",
+        "others_other": "{{count}} autres",
+        "process": "Processus",
+        "terminal": "terminal",
+        "total": "Total"
+      },
       "row": {
         "archive": "Archiver",
         "browserDownload_many": "{{count}} téléchargements du navigateur en cours",
@@ -8023,6 +8048,20 @@
       },
       "postUpdateChangelogDialog": {
         "dismiss": "Fermer"
+      },
+      "processes": {
+        "byConversation": "Par conversation",
+        "collapse": "Replier {{title}}",
+        "collapseAll": "Replier toutes les conversations",
+        "conversation": "Conversation",
+        "count_one": "{{count}} processus",
+        "count_many": "{{count}} processus",
+        "count_other": "{{count}} processus",
+        "empty": "Rien ne tourne. Les agents, leurs commandes et vos terminaux apparaissent ici tant qu’ils tournent.",
+        "expand": "Déplier {{title}}",
+        "expandAll": "Déplier toutes les conversations",
+        "pid": "PID",
+        "runningNow": "En cours"
       },
       "recovery": {
         "actionFailure": "L'action en recouvrement a échoué: {{message}}",

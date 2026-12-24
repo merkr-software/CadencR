@@ -19,6 +19,7 @@ export type SettingsPageId =
   | "actions"
   | "machines"
   | "stats"
+  | "processes"
   | "storage"
   | "about";
 
