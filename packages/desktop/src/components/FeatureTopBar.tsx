@@ -10,7 +10,6 @@ import { GitActionButton } from "./git-actions/GitActionButton";
 import { BranchChip } from "./branch-chip/BranchChip";
 import { FeatureSettingsPopover } from "./FeatureSettingsPopover";
 import { FeatureLabelChip } from "@/components/FeatureLabelChip";
-import { Skeleton } from "@/components/ui/skeleton";
 import { useFeatureTitle } from "@/hooks/useFeatureTitle";
 import type { WorktreeStatus } from "@/types/workflow";
 import { WorktreeSetupDetailsPanel } from "./WorktreeSetupSection";
@@ -24,7 +23,10 @@ import { SidebarCollapsedChrome } from "@/components/SidebarCollapsedChrome";
 import { useFeatureSettingsShortcuts } from "./useFeatureSettingsShortcuts";
 import { HAS_MAC_WINDOW_CONTROLS } from "@/lib/mac-window-controls";
 import { autoNameErrorMessage } from "@/lib/auto-name-errors";
-import { FeatureTitleMenu } from "./FeatureTitleMenu";
+import { FeatureTitle, type FeatureTitleProps } from "./FeatureTitleMenu";
+import { apiErrorMessage } from "@/lib/api-errors";
+import { useUiTranslation } from "@/lib/i18n/ui";
+import { lookupFeature } from "@/stores/session-status-handlers";
 
 interface FeatureTopBarProps {
   featureId: number;
@@ -54,7 +56,7 @@ export function FeatureTopBar({
   showCustomActions = true,
   showSidebarChrome = true,
   ...props
-}: FeatureTopBarProps): ReactElement | null {
+}: FeatureTopBarProps): ReactElement {
   if (!showCustomActions && !showSidebarChrome && props.titleOverride) {
     return (
       <EmbeddedFeatureTopBar
@@ -130,11 +132,15 @@ function StandardFeatureTopBar({
   draggable = true,
   titleOverride,
   labelOverride,
-}: FeatureTopBarProps): ReactElement | null {
+}: FeatureTopBarProps): ReactElement {
+  const { t } = useUiTranslation();
   const isSession = mode === "session";
   const { collapsed: sidebarCollapsed, setCollapsed: setSidebarCollapsed } = useSidebarCollapsed();
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const { data: feature } = useGetFeature(featureId);
+  // Loading or failed, the header never goes away: it would move the
+  // conversation under it. The sidebar's list usually knows the title already.
+  const { data, error } = useGetFeature(featureId);
+  const feature = data ?? lookupFeature(featureId);
   // Live WS-pushed title from auto-naming (falls back to null).
   const { title: wsTitle, isAutoNaming } = useFeatureTitle(featureId);
   useFeatureSettingsShortcuts(isSession, setSettingsOpen);
@@ -149,18 +155,15 @@ function StandardFeatureTopBar({
     onRetrySetup: onRetryWorktreeSetup,
   });
 
-  const title = wsTitle ?? feature?.title ?? titleOverride;
   const autoNameMutation = useAutoNameFeature({
     mutation: {
       onError: (error) => toast.error(autoNameErrorMessage(error)),
     },
   });
 
-  if (!feature) return null;
   // Auto-rename is allowed even when the title is still default ("Session N",
   // "Untitled Feature") — that's exactly the case where the implicit naming
   // silently failed and the user wants to retry from the title context menu.
-  const canAutoRename = title != null;
   const handleAutoRename = (): void => {
     if (autoNameMutation.isPending) return;
     autoNameMutation.mutate({ id: featureId });
@@ -171,13 +174,21 @@ function StandardFeatureTopBar({
       featureId={featureId}
       projectId={projectId}
       className={className}
-      featureTitle={title ?? feature.title}
-      featureLabel={labelOverride !== undefined ? labelOverride : feature.label}
+      title={{
+        featureId,
+        title: wsTitle ?? feature?.title ?? titleOverride,
+        loadError:
+          error &&
+          apiErrorMessage(
+            error,
+            t("sidebar.shortcuts.couldNotLoadThisConversation", "Could not load this conversation"),
+          ),
+        isAutoNaming: isAutoNaming || autoNameMutation.isPending,
+        isAutoRenamePending: autoNameMutation.isPending,
+        onAutoRename: handleAutoRename,
+      }}
+      featureLabel={labelOverride !== undefined ? labelOverride : feature?.label}
       isSession={isSession}
-      isAutoNaming={isAutoNaming || autoNameMutation.isPending}
-      canAutoRename={canAutoRename}
-      isAutoRenamePending={autoNameMutation.isPending}
-      onAutoRename={handleAutoRename}
       draggable={draggable}
       showCustomActions={showCustomActions}
       showSidebarChrome={showSidebarChrome}
@@ -194,13 +205,9 @@ interface FeatureHeaderChromeProps {
   featureId: number;
   projectId: number;
   className?: string;
-  featureTitle: string;
+  title: FeatureTitleProps;
   featureLabel?: string | null;
   isSession: boolean;
-  isAutoNaming: boolean;
-  canAutoRename: boolean;
-  isAutoRenamePending: boolean;
-  onAutoRename: () => void;
   draggable: boolean;
   showCustomActions: boolean;
   showSidebarChrome: boolean;
@@ -262,7 +269,11 @@ function FeatureHeaderChrome(props: FeatureHeaderChromeProps): ReactElement {
             currentFeatureId={featureId}
           />
         )}
-        {phone ? <PhoneFeatureTitle {...props} /> : <DesktopFeatureTitle {...props} />}
+        {phone ? (
+          <PhoneFeatureTitle projectId={projectId} title={props.title} />
+        ) : (
+          <DesktopFeatureTitle {...props} />
+        )}
         {/* Triggerless on phones: only its sheet, opened on an action's
             details from "…", the palette or a run's toast. */}
         {showCustomActions && <CustomActionsLauncher featureId={featureId} projectId={projectId} />}
@@ -307,14 +318,9 @@ function FeatureHeaderChrome(props: FeatureHeaderChromeProps): ReactElement {
 
 /** The desktop title block: badge, title and label, the worktree summary as a subtitle. */
 function DesktopFeatureTitle({
-  featureId,
   projectId,
-  featureTitle,
+  title,
   featureLabel,
-  isAutoNaming,
-  canAutoRename,
-  isAutoRenamePending,
-  onAutoRename,
   worktreeSetup,
 }: FeatureHeaderChromeProps): ReactElement {
   return (
@@ -323,17 +329,7 @@ function DesktopFeatureTitle({
     <div className="grid min-w-0 flex-1 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3">
       <ProjectBadge projectId={projectId} size="md" className="justify-self-center" />
       <div className="flex min-w-0 items-center gap-3">
-        {isAutoNaming ? (
-          <Skeleton className="h-5 w-40" />
-        ) : (
-          <FeatureTitleMenu
-            featureId={featureId}
-            title={featureTitle}
-            canAutoRename={canAutoRename}
-            isAutoRenamePending={isAutoRenamePending}
-            onAutoRename={onAutoRename}
-          />
-        )}
+        <FeatureTitle {...title} />
         <FeatureLabelChip label={featureLabel} />
       </div>
       {worktreeSetup && (

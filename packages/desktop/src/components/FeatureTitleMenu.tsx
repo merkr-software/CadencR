@@ -6,21 +6,54 @@ import { copyToClipboard } from "@/lib/clipboard";
 import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from "@/components/ui/context-menu";
 import { ContextMenuActionItem } from "@/components/ContextMenuActionItem";
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover";
+import { Skeleton } from "@/components/ui/skeleton";
 import { FeatureRenameForm } from "./FeatureRenamePopover";
 
 interface FeatureTitleMenuProps {
   featureId: number;
   title: string;
-  canAutoRename: boolean;
   isAutoRenamePending: boolean;
   onAutoRename: () => void;
   className?: string;
 }
 
-export function FeatureTitleMenu({
+export interface FeatureTitleProps extends Omit<FeatureTitleMenuProps, "title"> {
+  /** Undefined until a record of the feature, or its live title, is known. */
+  title: string | undefined;
+  /** Why the feature could not be loaded; shown when no title is known. */
+  loadError: string | null;
+  isAutoNaming: boolean;
+}
+
+/**
+ * The header's title, or what holds its place. Each is as tall as the desktop
+ * title's 28px line, which sets that header's height: one that grew later would
+ * move the conversation under it. (The phone header's height is fixed.)
+ */
+export function FeatureTitle({
+  title,
+  loadError,
+  isAutoNaming,
+  ...menu
+}: FeatureTitleProps): ReactElement {
+  if (title !== undefined && !isAutoNaming) return <FeatureTitleMenu title={title} {...menu} />;
+  if (loadError !== null && !isAutoNaming) {
+    return (
+      <p
+        role="alert"
+        title={loadError}
+        className="min-w-0 truncate text-sm leading-7 text-destructive"
+      >
+        {loadError}
+      </p>
+    );
+  }
+  return <Skeleton className="my-1 h-5 w-40" />;
+}
+
+function FeatureTitleMenu({
   featureId,
   title,
-  canAutoRename,
   isAutoRenamePending,
   onAutoRename,
   className,
@@ -73,15 +106,13 @@ export function FeatureTitleMenu({
           >
             {t("conversation.featureTopBar.rename", "Rename…")}
           </ContextMenuActionItem>
-          {canAutoRename && (
-            <ContextMenuActionItem
-              icon={WandSparklesIcon}
-              disabled={isAutoRenamePending}
-              onSelect={onAutoRename}
-            >
-              {t("conversation.featureTopBar.autoRename", "Auto-rename")}
-            </ContextMenuActionItem>
-          )}
+          <ContextMenuActionItem
+            icon={WandSparklesIcon}
+            disabled={isAutoRenamePending}
+            onSelect={onAutoRename}
+          >
+            {t("conversation.featureTopBar.autoRename", "Auto-rename")}
+          </ContextMenuActionItem>
         </ContextMenuContent>
       </ContextMenu>
       <PopoverContent align="start" className="w-80">
