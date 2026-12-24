@@ -295,8 +295,8 @@ spacing:
     pane_right_default: 380px
     pane_right_wide: 460px
     pane_right_stacked: 520px
-    sidebar_header_height: 56px
-    topbar_min_height: 52px
+    sidebar_header_height: 64px # 72px on macOS, below the traffic lights
+    topbar_height: 64px # always the sidebar header's: 72px on macOS
     explorer: 200px
 
 # ─── Radii ────────────────────────────────────────────────────────────────
@@ -650,7 +650,7 @@ Supported text hunks offer `Accept Current branch` and `Accept Incoming branch` 
 
 ### TopBar
 
-52px-min-height bar above the split. Owns the feature title, the theme switcher, the new-action button, and the settings gear.
+Bar above the split, as tall as the sidebar header on every chassis: 64px, 72px on macOS; 44px on phones (see "Form factor"). The height is fixed, whatever loads into it later. Owns the feature title, the theme switcher, the new-action button, and the settings gear.
 
 - **Structure:** `.cds-topbar > [.feat-title, .cds-top-actions]`.
 - **Tokens:** `--background`, `--border`.

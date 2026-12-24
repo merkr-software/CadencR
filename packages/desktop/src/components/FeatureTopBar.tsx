@@ -245,20 +245,19 @@ function FeatureHeaderChrome(props: FeatureHeaderChromeProps): ReactElement {
   return (
     <>
       <div
-        // Hooks for theme CSS (the CadencR chassis matches this header's
-        // height to the sidebar header; `data-mac-controls` mirrors the same
-        // platform constant `SidebarHeader` keys its height on).
         data-feature-header
         data-phone-feature-header={phone || undefined}
-        data-mac-controls={!phone && HAS_MAC_WINDOW_CONTROLS ? "true" : undefined}
         data-window-control-safe
         className={cn(
           draggable && "titlebar-drag",
-          // Same height collapsed or not: the traffic lights move onto this
-          // row (`SidebarCollapsedChrome`), the row never moves to them.
+          // A fixed height, the sidebar header's on desktop: what loads later
+          // (title, worktree line) must not push the conversation down. It is
+          // the same with the sidebar collapsed: the traffic lights move onto
+          // this row (`SidebarCollapsedChrome`), the row never moves to them.
           phone
             ? "flex h-11 min-w-0 items-center gap-3 pr-1 pl-3"
-            : "flex items-center gap-3 px-3 py-3 desktop:px-6",
+            : "flex items-center gap-3 px-3 desktop:px-6",
+          !phone && (HAS_MAC_WINDOW_CONTROLS ? "h-18" : "h-16"),
           className,
         )}
       >

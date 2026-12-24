@@ -48,9 +48,12 @@ function RemoteConversationHeader({
   return (
     <header
       data-feature-header
-      data-mac-controls={HAS_MAC_WINDOW_CONTROLS ? "true" : undefined}
       data-window-control-safe
-      className="titlebar-drag flex min-h-12 shrink-0 items-center gap-3 border-b border-border px-4"
+      className={cn(
+        "titlebar-drag flex shrink-0 items-center gap-3 border-b border-border px-4",
+        // On desktop, the height of a local conversation's header (`FeatureTopBar`).
+        phone ? "min-h-12" : HAS_MAC_WINDOW_CONTROLS ? "h-18" : "h-16",
+      )}
     >
       {/* Phone: the drawer's menu button; desktop: room for the window controls. */}
       <SidebarCollapsedChrome

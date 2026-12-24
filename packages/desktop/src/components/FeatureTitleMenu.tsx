@@ -27,8 +27,7 @@ export interface FeatureTitleProps extends Omit<FeatureTitleMenuProps, "title"> 
 
 /**
  * The header's title, or what holds its place. Each is as tall as the desktop
- * title's 28px line, which sets that header's height: one that grew later would
- * move the conversation under it. (The phone header's height is fixed.)
+ * title's 28px line, so the title block does not shift once the title is known.
  */
 export function FeatureTitle({
   title,

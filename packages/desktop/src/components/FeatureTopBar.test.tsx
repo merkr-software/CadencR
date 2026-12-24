@@ -428,6 +428,17 @@ describe("FeatureTopBar", () => {
     expect(screen.getByText("Settings")).toBeInTheDocument();
   });
 
+  // The classes of `SidebarHeader`. A height left to the content grew when the
+  // worktree line arrived, and pushed the conversation down.
+  it.each([
+    { controls: "macOS", hasMacWindowControls: true, height: "h-18" },
+    { controls: "other", hasMacWindowControls: false, height: "h-16" },
+  ])("is as tall as the sidebar header with $controls window controls", (platform) => {
+    platformMock.hasMacWindowControls = platform.hasMacWindowControls;
+    const { container } = render(<FeatureTopBar featureId={1} projectId={1} />);
+    expect(container.querySelector("[data-feature-header]")).toHaveClass(platform.height);
+  });
+
   it("keeps the Mac header's expanded height when the sidebar collapses", () => {
     platformMock.hasMacWindowControls = true;
     hideRail();
