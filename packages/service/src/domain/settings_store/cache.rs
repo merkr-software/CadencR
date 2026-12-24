@@ -225,6 +225,20 @@ pub(crate) fn is_cached(path: &Path) -> bool {
     })
 }
 
+/// Run the test at `test_path` alone in a child process and return true, or
+/// return false in that child (tests only). `CacheStore::generation` is
+/// process-wide, so a test that expects a cold load to be cached cannot share
+/// its process with tests that invalidate other settings files.
+#[cfg(test)]
+pub(super) fn passed_in_child(test_path: &str) -> bool {
+    use crate::shared::test_env::{is_rerun_child, rerun_in_child};
+    if is_rerun_child() {
+        return false;
+    }
+    rerun_in_child(test_path, &[], &[]);
+    true
+}
+
 /// Read the parsed JSON document for `path` through the watcher-invalidated
 /// cache when watched (or directly from disk when unwatched). Returns `Ok(None)`
 /// if missing, `Err(BadRequest)` if malformed JSON, and `Err(SETTINGS_READ_FAILED)`
@@ -334,6 +348,12 @@ mod tests {
 
     #[tokio::test]
     async fn cached_reads_preserve_corrupt_and_unreadable_behavior() {
+        if passed_in_child(concat!(
+            module_path!(),
+            "::cached_reads_preserve_corrupt_and_unreadable_behavior"
+        )) {
+            return;
+        }
         let dir = tempfile::tempdir().unwrap();
         let corrupt = dir.path().join("settings.json");
         std::fs::write(&corrupt, "{ broken json").unwrap();
@@ -369,6 +389,9 @@ mod tests {
                 .as_deref(),
             Some("aurora")
         );
+        // Not `is_cached`: the malformed entry had the same key.
+        let hit = get_or_load_with(&corrupt, |_| panic!("the valid document must be cached"));
+        assert!(matches!(hit.as_ref(), CachedEntry::Present(doc) if doc.parsed_doc.is_ok()));
 
         // Unreadable directory surfaces SETTINGS_READ_FAILED with cause on every read.
         for _ in 0..2 {
@@ -392,6 +415,12 @@ mod tests {
     #[cfg(unix)]
     #[tokio::test]
     async fn a_dangling_symlink_is_not_a_cached_missing_file() {
+        if passed_in_child(concat!(
+            module_path!(),
+            "::a_dangling_symlink_is_not_a_cached_missing_file"
+        )) {
+            return;
+        }
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("settings.json");
         let _guard = silent_watcher(dir.path());

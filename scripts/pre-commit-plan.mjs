@@ -258,6 +258,8 @@ export function buildPrecommitPlan(entries, { full = false, complexityBase = "HE
   if (byArea.has("complexityTool"))
     steps.push(complexityStep({ withTests: true, base: complexityBase }));
   else if (byArea.has("complexity")) steps.push(complexityStep({ base: complexityBase }));
+  // Before the root script tests, which take longer: a format error stops the plan sooner.
+  if (byArea.has("rust")) steps.push(step(STEP.rustFormat));
   steps.push(step(STEP.rootTests));
   // Workspace Rust checks already cover the remaining Cursor connector.
   if (byArea.has("providerPlugins") && !byArea.has("rust")) {
@@ -265,7 +267,6 @@ export function buildPrecommitPlan(entries, { full = false, complexityBase = "HE
   }
   if (byArea.has("themePlugins")) steps.push(step(STEP.themePluginTests));
   if (byArea.has("release")) steps.push(step(STEP.releaseTests));
-  if (byArea.has("rust")) steps.push(step(STEP.rustFormat));
 
   const jsAreas = ["desktop", "landing", "brand", "tab-sdk", "tab-kit"].filter((area) =>
     byArea.has(area),

@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Deterministic Codex app-server fixture. No model, tool execution or user files.
 Appends each request's method to $CADENCR_FAKE_CODEX_METHODS when it is set,
-followed by the thread an MCP status listing names (`-` for none)."""
+followed by the thread an MCP status listing names (`-` for none).
+The `child-turn-completion` checkpoint can hold a child's turn after its text."""
 import json
 import os
 import signal
@@ -67,6 +68,13 @@ def read_tool(suffix):
            "contentItems": [{"type": "inputText", "text": "fixture"}], "success": True})
 
 
+def pause_at(name):
+    # Loaded on demand: most tests that run this fixture arm no checkpoint.
+    from runpy import run_path
+    helper = os.path.join(os.path.dirname(__file__), "provider_gate.py")
+    run_path(helper)["pause_at"](name)
+
+
 def scenario(current_mode):
     boundary(root, "started")
     notify("item/completed", threadId=root, item={"type": "userMessage",
@@ -113,9 +121,12 @@ def scenario(current_mode):
     text(root, f"ROOT_FINAL_{current_mode}_{generation}", "final")
     boundary(root, "completed")
     if current_mode in ("upward", "sibling", "resumed", "burst"):
-        if current_mode != "burst":
+        if current_mode == "resumed":
+            # No timer may end the session during this silence. This child is
+            # the easiest to lose: only thread/read says that it works.
             time.sleep(2)
         text(child, "CHILD_FINAL", "child")
+        pause_at("child-turn-completion")
         boundary(child, "completed")
         notify("thread/status/changed", threadId=child, status={"type": "idle"})
     if current_mode != "legacy":

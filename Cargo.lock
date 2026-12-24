@@ -970,7 +970,6 @@ dependencies = [
  "cadencr-app-paths",
  "cadencr-claude-code",
  "cadencr-codex",
- "cadencr-file-search",
  "cadencr-file-search-api",
  "cadencr-git-status",
  "cadencr-git-status-api",
