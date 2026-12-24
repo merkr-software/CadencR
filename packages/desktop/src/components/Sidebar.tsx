@@ -123,7 +123,6 @@ export const Sidebar = memo(function Sidebar({ onSearch }: { onSearch: () => voi
                     <SchedulesSidebarLink />
                     <PluginPageSidebarLinks />
                   </div>
-                  <SidebarQuotas />
                   <SidebarSampleBanner />
                   {!showsSamples && <SidebarFilterInput />}
                   <ActiveAttentionShortcuts>
@@ -373,6 +372,8 @@ function SidebarFooter({ anchorsToasts }: { anchorsToasts: boolean }): ReactElem
       <SidebarPushButton />
       <SidebarUpdateButton />
       <StorageMaintenanceProgress />
+      {/* In the footer, so that toasts, anchored to its top edge, stack above it. */}
+      <SidebarQuotas />
       <div
         ref={settingsRowRef}
         data-sidebar-settings-row

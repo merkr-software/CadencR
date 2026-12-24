@@ -38,8 +38,8 @@ import { QUOTA_TONE } from "./quota-tone";
 import { useHoverPanels, type HoverPanels } from "./useHoverPanels";
 
 /**
- * What the accounts of the installed providers have left, on one line under the
- * sidebar's links, centered: a quiet mark and a share each, the details on hover. A
+ * What the accounts of the installed providers have left, on one line above
+ * the sidebar's Settings row, centered: a quiet mark and a share each, the details on hover. A
  * provider that reports no limits is left out; Settings says why, and is where
  * an account is hidden from here.
  */
@@ -152,9 +152,10 @@ function ProviderQuotaMark({
         </AdaptivePopoverTrigger>
         <AdaptivePopoverContent
           align="start"
-          side="bottom"
+          side="top"
           sideOffset={6}
-          className="max-h-[var(--radix-popover-content-available-height)] w-80 overflow-y-auto p-3"
+          // The toasts stack where it opens: over Sonner's own 999999999.
+          className="z-[1000000000] max-h-[var(--radix-popover-content-available-height)] w-80 overflow-y-auto p-3"
           aria-label={title}
           sheetTitle={title}
           sheetClassName="px-4 pb-4"

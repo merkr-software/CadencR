@@ -362,6 +362,8 @@ describe("SidebarQuotas", () => {
         expect(screen.getByRole("radiogroup")).toHaveAttribute("aria-busy", "false"),
       );
       expect(screen.getByRole("radio", { name: "Lowest" })).toBeChecked();
+      // In the panel itself, which covers the toast.
+      expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't save your choice");
     });
 
     it("takes a change back while it is being saved", async () => {
