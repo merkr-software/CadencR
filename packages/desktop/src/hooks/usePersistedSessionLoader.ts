@@ -1,11 +1,12 @@
 import { useEffect } from "react";
 import { useGetFeatureAgentState } from "@/api/generated";
 import type { UseWebSocketSessionOptions } from "@/hooks/useWebSocketSession";
+import { rememberServedImageSizes } from "@/components/markdown-image-size";
 import { apiErrorMessage } from "@/lib/api-errors";
 import { CONVERSATION_SNAPSHOT_PARAMS, takeSnapshotHydration } from "@/lib/conversation-preload";
 import { conversationSnapshot } from "@/lib/conversation-snapshot";
 import { useWsSessionStore } from "@/stores/ws-session-store";
-import { sessionAgentStateQuery } from "@/stores/ws-session-targets";
+import { isRemoteSessionId, sessionAgentStateQuery } from "@/stores/ws-session-targets";
 import type { SessionEntry } from "@/stores/ws-session-types";
 
 /**
@@ -49,6 +50,8 @@ export function usePersistedSessionLoader(
       return;
     }
     if (!data) return;
+    // Another machine's feature ids name other conversations on this one.
+    if (!isRemoteSessionId(sessionId)) rememberServedImageSizes(featureId, data.imageSizes);
     const snapshot = conversationSnapshot(data, featureId);
     if (snapshot) store.setPersistedState(sessionId, snapshot);
     else store.markPersistedLoaded(sessionId);

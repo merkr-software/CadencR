@@ -2081,7 +2081,9 @@
           "writingHtml": "Visuelles Schreiben...",
           "interactiveUi": "Interaktive Oberfläche",
           "writingInteractiveUi": "Interaktive Oberfläche wird geschrieben…",
-          "loadingInteractiveUi": "Interaktive Oberfläche wird geladen…"
+          "loadingInteractiveUi": "Interaktive Oberfläche wird geladen…",
+          "heightsReset": "Die auf diesem Gerät gespeicherten Höhen der Visualisierungen waren unlesbar und wurden zurückgesetzt.",
+          "heightsSaveFailed": "Höhen der Visualisierungen konnten auf diesem Gerät nicht gespeichert werden"
         },
         "visualChrome": {
           "copySource": "Kopierquelle",

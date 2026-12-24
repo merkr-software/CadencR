@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { act, render, screen } from "@/test-utils";
 
 type Callback = (entries: { target: Element }[]) => void;
@@ -66,6 +66,17 @@ describe("useContentOverflow", () => {
     setBox(clip, { scrollWidth: 600, clientWidth: 400 });
     resize(clip);
     expect(clip).toHaveAttribute("data-wide", "true");
+  });
+
+  it("answers in the commit that mounts the block, before any resize is reported", async () => {
+    const box = { scrollWidth: 600, clientWidth: 400, scrollHeight: 10, clientHeight: 10 };
+    for (const [name, value] of Object.entries(box)) {
+      Object.defineProperty(HTMLDivElement.prototype, name, { configurable: true, value });
+      onTestFinished(() => void Reflect.deleteProperty(HTMLDivElement.prototype, name));
+    }
+    await renderProbe();
+    // Nothing was delivered yet: a wide block never paints whole, then shrinks.
+    expect(screen.getByTestId("clip")).toHaveAttribute("data-wide", "true");
   });
 
   it("watches the content too, which grows without resizing its box", async () => {

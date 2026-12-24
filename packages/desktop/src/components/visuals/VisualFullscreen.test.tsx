@@ -120,7 +120,7 @@ describe("VisualFullscreenHost", () => {
     await waitFor(() => expect(dialog.querySelector("svg.marks")).not.toBeNull());
     const chartSvg = dialog.querySelector("svg.marks");
 
-    // Simulate Virtuoso recycling the inline message row while fullscreen stays mounted.
+    // The message is scrolled away, which unmounts its row, while fullscreen stays mounted.
     rerender(
       <>
         {null}

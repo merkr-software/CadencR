@@ -2025,7 +2025,9 @@
           "writingHtml": "ビジュアルを書く...",
           "interactiveUi": "インタラクティブ UI",
           "writingInteractiveUi": "インタラクティブ UI を作成中…",
-          "loadingInteractiveUi": "インタラクティブ UI を読み込み中…"
+          "loadingInteractiveUi": "インタラクティブ UI を読み込み中…",
+          "heightsReset": "このデバイスに保存されたビジュアルの高さを読み取れなかったため、リセットしました。",
+          "heightsSaveFailed": "このデバイスにビジュアルの高さを保存できませんでした"
         },
         "visualChrome": {
           "copySource": "コピーソース",

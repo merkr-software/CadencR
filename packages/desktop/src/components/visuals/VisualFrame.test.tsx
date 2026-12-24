@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { act, render, screen, waitFor } from "@/test-utils";
 import type { VisualTheme } from "@/lib/visuals/live-theme";
+import { rememberedHeight } from "@/lib/visuals/height-cache";
 import { loadVisualAssets } from "@/lib/visuals/visual-assets";
 import { VisualFrame } from "./VisualFrame";
 
@@ -249,6 +250,15 @@ describe("VisualFrame", () => {
     postFrom(stubFrameWindow(), { type: "cadencr-visual:size", height: 2400 });
     expect(screen.getByTitle("Agent visual")).toHaveStyle({ height: "2400px" });
     expect(screen.queryByRole("button", { name: "Show the whole visual" })).not.toBeInTheDocument();
+  });
+
+  it("holds the room of an expanded version before its source is fetched again", async () => {
+    const alias = "visual-artifact:v:1";
+    const { user } = render(<VisualFrame html="<p>v</p>" theme={THEME} heightAlias={alias} />);
+    postFrom(stubFrameWindow(), { type: "cadencr-visual:size", height: 2400 });
+    expect(rememberedHeight(alias)).toBe(1600);
+    await user.click(screen.getByRole("button", { name: "Show the whole visual" }));
+    expect(rememberedHeight(alias)).toBe(2400);
   });
 
   it("plays entrance motion on the first paint only", async () => {

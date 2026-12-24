@@ -16,20 +16,24 @@ interface VisualLoadingProps {
   detail?: string;
   /** Cover the (still blank) visual instead of standing in for it. */
   overlay?: boolean;
+  /** The height the visual had last time (`rememberedHeight`): its place is held at once. */
+  height?: number;
 }
 
 /**
  * Holds a visual's place until it has painted and says which step it is at,
  * since visuals have no frame of their own to show that something is coming.
  */
-export function VisualLoading({ label, detail, overlay = false }: VisualLoadingProps) {
+export function VisualLoading({ label, detail, overlay = false, height }: VisualLoadingProps) {
   return (
     <div
       role="status"
       className={cn(
-        "flex min-h-24 items-center justify-center gap-2 rounded-md bg-muted/40 px-3 text-xs text-muted-foreground",
+        "flex items-center justify-center gap-2 rounded-md bg-muted/40 px-3 text-xs text-muted-foreground",
+        height === undefined && "min-h-24",
         overlay ? "absolute inset-0" : VISUAL_BLOCK_MARGIN,
       )}
+      style={height === undefined ? undefined : { height }}
     >
       <Loader2Icon className="size-3 shrink-0 animate-spin" />
       <span>{label}</span>

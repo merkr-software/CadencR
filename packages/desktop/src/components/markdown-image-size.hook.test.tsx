@@ -10,16 +10,16 @@ import {
 
 describe("useKnownImageSize", () => {
   it("hands a learned size to every mounted renderer of the image", () => {
-    // The opening tail preview and the list behind it render the same rows.
-    const preview = renderHook(() => useKnownImageSize("agent-image:7:/tmp/qa/shared.png"));
-    const list = renderHook(() => useKnownImageSize("agent-image:7:/tmp/qa/shared.png"));
+    // The same screenshot posted twice in a conversation.
+    const first = renderHook(() => useKnownImageSize("agent-image:7:/tmp/qa/shared.png"));
+    const second = renderHook(() => useKnownImageSize("agent-image:7:/tmp/qa/shared.png"));
     const other = renderHook(() => useKnownImageSize("agent-image:7:/tmp/qa/other.png"));
-    expect(preview.result.current).toBeUndefined();
+    expect(first.result.current).toBeUndefined();
 
     act(() => rememberImageSize("agent-image:7:/tmp/qa/shared.png", { width: 1280, height: 800 }));
 
-    expect(preview.result.current).toEqual({ width: 1280, height: 800 });
-    expect(list.result.current).toEqual({ width: 1280, height: 800 });
+    expect(first.result.current).toEqual({ width: 1280, height: 800 });
+    expect(second.result.current).toEqual({ width: 1280, height: 800 });
     expect(other.result.current).toBeUndefined();
   });
 
@@ -58,15 +58,15 @@ describe("useImageSize", () => {
       },
     );
     const key = "agent-image:7:/tmp/qa/probe.png";
-    // The tail preview and the list each hold their own object URL.
-    const preview = renderHook(() => useImageSize(key, "blob:preview"));
-    const list = renderHook(() => useImageSize(key, "blob:list"));
+    // Each place that shows it holds its own object URL.
+    const first = renderHook(() => useImageSize(key, "blob:first"));
+    const second = renderHook(() => useImageSize(key, "blob:second"));
     expect(probes).toBe(1);
-    expect(preview.result.current).toEqual({ status: "decoding" });
+    expect(first.result.current).toEqual({ status: "decoding" });
 
     // Scrolled away before the decode finished.
-    preview.unmount();
-    list.unmount();
+    first.unmount();
+    second.unmount();
     await act(async () => finishDecode());
 
     expect(knownImageSize(key)).toEqual({ width: 1280, height: 800 });
