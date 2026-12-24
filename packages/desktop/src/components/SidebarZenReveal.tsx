@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from "react";
 import { SidebarContext, useSidebarCollapsed } from "@/components/SidebarContext";
+import { useSuppressBrowserView } from "@/lib/browser-suppression";
 import { HAS_MAC_WINDOW_CONTROLS } from "@/lib/mac-window-controls";
 import { isRecordingShortcut } from "@/lib/shortcuts/recording";
 
@@ -26,6 +27,7 @@ export function SidebarZenReveal({
 }): ReactNode {
   const docked = useSidebarCollapsed();
   const { shown, hide, onPointerEnter, onPointerLeave } = useEdgeReveal(enabled);
+  useSuppressBrowserView(enabled && shown);
   const setCollapsed = useCallback(
     (collapsed: boolean): void => {
       if (collapsed) hide();

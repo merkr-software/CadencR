@@ -12,7 +12,11 @@ import {
 import { apiErrorMessage } from "@/lib/api-errors";
 import { PROJECT_COLORS } from "@/lib/project-colors";
 import { useSidebarWorkspaces } from "@/hooks/useSidebarWorkspaces";
-import { DEFAULT_SIDEBAR_WORKSPACE_ID } from "@/lib/sidebar-workspaces";
+import {
+  DEFAULT_SIDEBAR_WORKSPACE_ID,
+  findSidebarWorkspace,
+  sidebarWorkspaceLabel,
+} from "@/lib/sidebar-workspaces";
 
 /** A project's default name: its folder's name. */
 export function projectNameFromPath(folder: string): string {
@@ -50,27 +54,41 @@ export function useAssignProjectColor(): (project: Project) => Promise<void> {
 
 /**
  * Adds `folder` as a project in the active workspace and assigns a palette
- * color. The sidebar handles its own onboarding; the palette and `cadencr add`
- * go straight to the project.
+ * color. An unconfirmed workspace assignment rejects with a partial-failure
+ * message after updating the project list and saving the color.
  */
 export function useAddProjectAtPath(): (folder: string) => Promise<Project> {
   const queryClient = useQueryClient();
   const { mutateAsync: createProject } = useCreateProject();
   const assignColor = useAssignProjectColor();
-  const { activeWorkspace, moveProject } = useSidebarWorkspaces();
-  const workspaceId = activeWorkspace.id;
+  const configuration = useSidebarWorkspaces();
+  const { activeWorkspace, moveProject } = configuration;
+  const defaultWorkspace = findSidebarWorkspace(configuration, DEFAULT_SIDEBAR_WORKSPACE_ID);
   return useCallback(
     async (folder: string) => {
       const project = await createProject({
         data: { name: projectNameFromPath(folder), path: folder },
       });
-      if (workspaceId !== DEFAULT_SIDEBAR_WORKSPACE_ID) {
-        await moveProject(project.id, workspaceId);
-      }
+      const assigned =
+        activeWorkspace.id === DEFAULT_SIDEBAR_WORKSPACE_ID ||
+        (await moveProject(project.id, activeWorkspace.id));
       await queryClient.invalidateQueries({ queryKey: getListProjectsQueryKey() });
       await assignColor(project);
+      if (!assigned) {
+        throw new Error(
+          translateUi(
+            "project.addAtPath.workspaceAssignmentFailed",
+            "Created {{project}}. Could not assign it to {{workspace}}. Unassigned projects appear in {{defaultWorkspace}}.",
+            {
+              project: project.name,
+              workspace: sidebarWorkspaceLabel(activeWorkspace, translateUi),
+              defaultWorkspace: sidebarWorkspaceLabel(defaultWorkspace, translateUi),
+            },
+          ),
+        );
+      }
       return project;
     },
-    [assignColor, createProject, moveProject, queryClient, workspaceId],
+    [activeWorkspace, assignColor, createProject, defaultWorkspace, moveProject, queryClient],
   );
 }

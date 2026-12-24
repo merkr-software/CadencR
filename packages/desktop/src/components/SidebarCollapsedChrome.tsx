@@ -6,11 +6,11 @@ import { PhoneMenuAttentionDot } from "@/components/PhoneMenuAttentionDot";
 import { SeasonModeButton } from "@/components/season/SeasonModeButton";
 import { useDockedSidebar } from "@/hooks/useDockedSidebar";
 import { useIsMobile } from "@/hooks/useIsMobile";
+import { useSidebarRailMode } from "@/hooks/useSidebarRailMode";
 import { useTrafficLightsAnchor } from "@/hooks/useTrafficLightsAnchor";
 import { HAS_MAC_WINDOW_CONTROLS } from "@/lib/mac-window-controls";
 import { useUiTranslation } from "@/lib/i18n/ui";
 import { cn } from "@/lib/utils";
-import { useSidebarOption } from "@/stores/sidebar-config-store";
 import { useShortcutLabel } from "@/hooks/useShortcutLabel";
 
 interface SidebarCollapsedChromeProps {
@@ -41,9 +41,9 @@ export function SidebarCollapsedChrome({
   const phoneLayout = useIsMobile();
   const docked = useDockedSidebar();
   const isMobile = phoneLayout && !docked;
-  const rail = useSidebarOption("rail");
-  const zen = !phoneLayout && rail === "zen";
-  const showTitlebarActions = rail === "none" || (phoneLayout && rail === "zen");
+  const rail = useSidebarRailMode(phoneLayout);
+  const zen = rail === "zen";
+  const showTitlebarActions = rail === "none";
   const hasContent = isMobile || showTitlebarActions || HAS_MAC_WINDOW_CONTROLS;
   const shown = visible && hasContent;
   const ref = useRef<HTMLDivElement>(null);
@@ -121,8 +121,8 @@ function TitlebarActions({ onExpand }: { onExpand: () => void }): ReactElement {
   const actionButtonClass = cn(
     "text-muted-foreground hover:text-foreground",
     !HAS_MAC_WINDOW_CONTROLS && "size-7",
-    // A docked phone sidebar with its rail turned off lands here: thumb-sized.
-    "phone:size-11",
+    // A touch screen with its rail turned off lands here: thumb-sized.
+    "phone:size-11 pointer-coarse:size-11",
   );
   return (
     <>

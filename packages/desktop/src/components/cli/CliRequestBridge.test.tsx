@@ -2,10 +2,13 @@ import { render, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { http, HttpResponse } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { getListProjectsQueryKey } from "@/api/generated";
+import { SidebarWorkspacesContext } from "@/hooks/useSidebarWorkspaces";
 import {
   clearDesktopBridgeOverrideForTests,
   setDesktopBridgeOverrideForTests,
 } from "@/lib/desktop-bridge";
+import { DEFAULT_SIDEBAR_WORKSPACE } from "@/lib/sidebar-workspaces";
 import type { CliRendererItem } from "@/shared/cli-bridge";
 import { useCliFileOpenStore } from "@/stores/cli-file-open-store";
 import { API_BASE_URL, server } from "@/test/msw-server";
@@ -40,13 +43,35 @@ function bridgeWith(batches: CliRendererItem[][]) {
   return { drainCliRequests, ping: () => ping?.() };
 }
 
-function renderBridge() {
+function renderBridge(moveProject?: (projectId: number, workspaceId: string) => Promise<boolean>) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(
-    <QueryClientProvider client={client}>
-      <CliRequestBridge />
-    </QueryClientProvider>,
-  );
+  const workspace = { id: "studio", name: "Studio" };
+  return {
+    client,
+    ...render(
+      <QueryClientProvider client={client}>
+        {moveProject ? (
+          <SidebarWorkspacesContext
+            value={{
+              activeWorkspace: workspace,
+              workspaces: [DEFAULT_SIDEBAR_WORKSPACE, workspace],
+              projectWorkspaceIds: {},
+              isLoading: false,
+              isSaving: false,
+              error: null,
+              saveWorkspace: async () => false,
+              setActiveWorkspace: () => undefined,
+              moveProject,
+            }}
+          >
+            <CliRequestBridge />
+          </SidebarWorkspacesContext>
+        ) : (
+          <CliRequestBridge />
+        )}
+      </QueryClientProvider>,
+    ),
+  };
 }
 
 beforeEach(() => {
@@ -98,6 +123,36 @@ describe("CliRequestBridge", () => {
     );
     expect(mocks.toast.info).toHaveBeenCalledWith("app is already a project");
     expect(mocks.toast.loading).not.toHaveBeenCalled();
+  });
+
+  it("reports the project creation separately when the workspace assignment fails", async () => {
+    const setColor = vi.fn();
+    server.use(
+      http.post(`${API_BASE_URL}/api/projects`, () =>
+        HttpResponse.json({ id: 8, name: "new", path: "/work/new", created_at: "" }),
+      ),
+      http.put(`${API_BASE_URL}/api/projects/8/settings`, async ({ request }) => {
+        setColor(await request.json());
+        return HttpResponse.json({ success: true });
+      }),
+    );
+    bridgeWith([[{ id: "a", kind: "add", path: "/work/new" }]]);
+    const moveProject = vi.fn(async () => false);
+    const { client } = renderBridge(moveProject);
+
+    await waitFor(() =>
+      expect(mocks.toast.error).toHaveBeenCalledWith(
+        "Created new. Could not assign it to Studio. Unassigned projects appear in Default.",
+        { id: "toast-id" },
+      ),
+    );
+    expect(moveProject).toHaveBeenCalledExactlyOnceWith(8, "studio");
+    expect(setColor).toHaveBeenCalledExactlyOnceWith({
+      key: "color",
+      value: expect.any(String),
+    });
+    expect(client.getQueryState(getListProjectsQueryKey())?.isInvalidated).toBe(true);
+    expect(mocks.toast.success).not.toHaveBeenCalled();
   });
 
   it("opens a file in the conversation working in the checkout", async () => {

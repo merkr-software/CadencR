@@ -8,9 +8,9 @@ import { SidebarAttentionProvider } from "@/components/SidebarAttentionProvider"
 import { SidebarRail } from "@/components/SidebarRail";
 import { SidebarZenReveal } from "@/components/SidebarZenReveal";
 import { useIsResizing } from "@/hooks/useIsResizing";
+import { useSidebarRailMode } from "@/hooks/useSidebarRailMode";
 import { SIDEBAR_MAX_WIDTH, SIDEBAR_MIN_WIDTH } from "@/lib/sidebar-width";
 import { cn } from "@/lib/utils";
-import { useSidebarOption } from "@/stores/sidebar-config-store";
 
 interface AppShellProps {
   isMobile: boolean;
@@ -163,8 +163,8 @@ export function AppShell({
   // initiating pointerdown makes react-resizable-panels unregister the only
   // mounted Group before that Group can start its own drag.
   const isDragging = useIsResizing();
-  const rail = useSidebarOption("rail");
-  const zen = !isMobile && collapsed && rail === "zen";
+  const rail = useSidebarRailMode(isMobile);
+  const zen = collapsed && rail === "zen";
   const expand = useCallback(() => setCollapsed(false), [setCollapsed]);
   // One attention resolve shared by the sidebar and the collapsed rail: the
   // sidebar stays mounted (at zero width) while the rail shows.
@@ -172,6 +172,7 @@ export function AppShell({
     <SidebarAttentionProvider>
       <div
         data-app-shell={isMobile ? "phone" : "desktop"}
+        data-app-shell-zen={zen || undefined}
         className={
           isMobile ? "relative flex h-[var(--app-vh)] w-full overflow-hidden" : "flex h-full w-full"
         }
