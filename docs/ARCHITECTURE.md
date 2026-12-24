@@ -98,7 +98,8 @@ The [CLI](../packages/cli/Cargo.toml) shares Rust libraries with the service.
   [host.rs](../packages/service/src/host.rs). The host, [session transport](../packages/session-transport/src/lib.rs),
   [turn engine](../packages/turn-engine/src/lib.rs), ACP runtime, Claude Code, Codex and OpenCode
   are independent production dependencies of the service. Host unit tests link the
-  same assembly through development dependencies. Library clients use `cadencr_service` so
+  same assembly through development dependencies, except file search, which only the
+  service links. Library clients use `cadencr_service` so
   the table is available even before settings initialization.
 - **Editor file search.** The [host](../packages/service/src/domain/editor/file_search.rs)
   walks the authorized root, merges environment files and reports unreadable entries.

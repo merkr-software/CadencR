@@ -242,10 +242,16 @@ fn os_error_code(error: &std::io::Error) -> Option<i32> {
     })
 }
 
+#[cfg(all(test, unix))]
+#[path = "../../../../tests/fixtures/locked.rs"]
+mod locked;
+
 #[cfg(test)]
-pub(super) mod tests {
+mod tests {
     use std::path::{Path, PathBuf};
 
+    #[cfg(unix)]
+    use super::locked::Locked;
     use super::*;
 
     /// The relative paths a full walk lists (sorted), and what it left out.
@@ -287,46 +293,6 @@ pub(super) mod tests {
         ignore::Error::WithDepth {
             depth,
             err: Box::new(ignore::Error::Io(io)),
-        }
-    }
-
-    /// Sets a directory's mode to `000` and back to `755` on drop, so the
-    /// tempdir can be removed even when an assertion fails first.
-    #[cfg(unix)]
-    pub(in crate::domain::editor::file_search) struct Locked(PathBuf);
-
-    #[cfg(unix)]
-    impl Locked {
-        /// `None` when this process reads a `000` directory or file anyway
-        /// (root, `CAP_DAC_READ_SEARCH`): the failure under test cannot happen.
-        pub(in crate::domain::editor::file_search) fn new(path: &Path) -> Option<Self> {
-            use std::os::unix::fs::PermissionsExt;
-            let is_dir = path.is_dir();
-            std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o000)).unwrap();
-            let locked = Self(path.to_path_buf());
-            let readable = if is_dir {
-                std::fs::read_dir(path).is_ok()
-            } else {
-                std::fs::File::open(path).is_ok()
-            };
-            if readable {
-                eprintln!("skipped: {} stays readable at mode 000", path.display());
-                return None;
-            }
-            Some(locked)
-        }
-    }
-
-    #[cfg(unix)]
-    impl Drop for Locked {
-        fn drop(&mut self) {
-            use std::os::unix::fs::PermissionsExt;
-            // No panic here: a drop during unwinding would abort the run.
-            if let Err(error) =
-                std::fs::set_permissions(&self.0, std::fs::Permissions::from_mode(0o755))
-            {
-                eprintln!("couldn't restore {}: {error}", self.0.display());
-            }
         }
     }
 

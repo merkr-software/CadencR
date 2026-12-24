@@ -19,6 +19,8 @@ pub struct FileSearch {
 #[linkme::distributed_slice]
 pub static FILE_SEARCH_ENGINES: [FileSearch];
 
+// Host unit tests don't link an engine: the searches are tested with the real one
+// in `packages/service/tests/integration/editor_search.rs`.
 fn engine() -> &'static FileSearch {
     let [engine] = &FILE_SEARCH_ENGINES[..] else {
         panic!("link exactly one file search engine through cadencr_service");
@@ -163,81 +165,4 @@ pub fn fuzzy_search_files(
         score(relative, false);
     }
     Ok(FileListing::new(search.finish(limit), gaps))
-}
-
-#[cfg(test)]
-mod ranking_tests {
-    use super::*;
-
-    #[test]
-    fn ranks_the_file_named_like_the_query_first() {
-        let dir = tempfile::tempdir().unwrap();
-        for path in [
-            "src/invoices/api.ts",
-            "src/api/invoices.ts",
-            "src/InvoicesTable.tsx",
-        ] {
-            let full = dir.path().join(path);
-            std::fs::create_dir_all(full.parent().unwrap()).unwrap();
-            std::fs::write(full, "x").unwrap();
-        }
-        let root = dir.path().canonicalize().unwrap();
-        let results = fuzzy_search_files(&root, "invoices", 10, false).unwrap();
-        let paths: Vec<&str> = results.matches.iter().map(|m| m.path.as_str()).collect();
-        assert_eq!(paths[0], "src/api/invoices.ts");
-        assert_eq!(paths[1], "src/InvoicesTable.tsx");
-    }
-
-    /// Both searches say how many ignore rules they could not apply.
-    #[test]
-    fn both_searches_report_ignore_rules_they_could_not_parse() {
-        let dir = tempfile::tempdir().unwrap();
-        let root = dir.path().canonicalize().unwrap();
-        std::fs::create_dir_all(root.join(".git")).unwrap();
-        std::fs::write(root.join("app.ts"), "x").unwrap();
-        std::fs::write(root.join(".gitignore"), "{unclosed\n").unwrap();
-
-        let recent = recent_files(&root, 20, false).unwrap();
-        let fuzzy = fuzzy_search_files(&root, "app", 50, false).unwrap();
-
-        assert_eq!(
-            (recent.skipped_entries, recent.invalid_ignore_rules),
-            (0, 1)
-        );
-        assert_eq!((fuzzy.skipped_entries, fuzzy.invalid_ignore_rules), (0, 1));
-        assert_eq!(fuzzy.matches[0].path, "app.ts");
-    }
-}
-
-#[cfg(all(test, unix))]
-mod skipped_entry_tests {
-    use super::listing::tests::Locked;
-    use super::*;
-
-    /// Both searches list the readable rest of the tree and say how much
-    /// they left out, instead of failing the request.
-    #[test]
-    fn recent_and_fuzzy_search_report_an_unlistable_directory_as_skipped() {
-        let tmp = tempfile::tempdir().unwrap();
-        let root = tmp.path().canonicalize().unwrap();
-        for path in ["src/app.ts", "build/out/app.js"] {
-            let full = root.join(path);
-            std::fs::create_dir_all(full.parent().unwrap()).unwrap();
-            std::fs::write(full, "x").unwrap();
-        }
-        let Some(_locked) = Locked::new(&root.join("build/out")) else {
-            return;
-        };
-
-        let recent = recent_files(&root, 20, false).unwrap();
-        let fuzzy = fuzzy_search_files(&root, "app", 50, true).unwrap();
-
-        let recent_paths: Vec<&str> = recent.matches.iter().map(|m| m.path.as_str()).collect();
-        assert_eq!(recent_paths, ["src/app.ts"]);
-        assert_eq!(recent.skipped_entries, 1);
-        assert_eq!(recent.invalid_ignore_rules, 0);
-        assert_eq!(fuzzy.matches[0].path, "src/app.ts");
-        assert!(fuzzy.matches.iter().all(|m| m.path != "build/out/app.js"));
-        assert_eq!(fuzzy.skipped_entries, 1);
-    }
 }
