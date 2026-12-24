@@ -947,6 +947,22 @@ async fn steering_emits_user_message_chunk_when_native_transcript_ingests_the_st
 }
 
 #[tokio::test]
+async fn a_failed_turn_answers_its_prompt_with_the_reason() {
+    let fixture = Fixture::new("failed-turn");
+    let (mut host, session) = session_with_mcp(&fixture).await;
+    let id = host
+        .start_request("session/prompt", prompt(&session, "Hello"))
+        .await;
+    // Nothing of it reaches the conversation as a reply.
+    let reply = host.next().await;
+    assert_eq!(
+        reply,
+        json!({"jsonrpc":"2.0","id":id,"error":{"code":-32603,"message":"quota exhausted"}})
+    );
+    host.close().await;
+}
+
+#[tokio::test]
 async fn command_and_timer_completion_keep_working_until_the_native_wake_finishes() {
     for name in ["run_command", "schedule"] {
         let fixture = Fixture::new("background-wake");
