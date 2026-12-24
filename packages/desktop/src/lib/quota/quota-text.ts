@@ -24,6 +24,12 @@ export function quotaWindowName(t: UiTranslator, window: QuotaWindow, locale: st
   return t("quota.window.minutes", "{{minutes}}-minute limit", { minutes: shown });
 }
 
+/** The window's name with the models it is about: "Weekly limit · Opus". */
+export function quotaWindowLabel(t: UiTranslator, window: QuotaWindow, locale: string): string {
+  const name = quotaWindowName(t, window, locale);
+  return window.scope ? `${name} · ${window.scope}` : name;
+}
+
 /** Rounded towards less: 0.4% left is not shown as spent, nor 99.6% used as room. */
 export function formatLeft(leftPercent: number): number {
   return leftPercent > 0 && leftPercent < 1 ? 1 : Math.floor(leftPercent);

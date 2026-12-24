@@ -23,6 +23,8 @@ pub enum ValueKind {
     Bool,
     LspLanguages,
     StringArray,
+    /// A JSON object of nonempty strings.
+    StringMap,
     /// One of a fixed set of strings.
     Enum(&'static [&'static str]),
     /// Parses as a number.
@@ -62,6 +64,11 @@ impl SettingSpec {
                 json_input::array::<String>(value, json_input::MAX_SETTING_BYTES)
                     .is_ok_and(|ids| ids.iter().all(|id| !id.is_empty()))
             }
+            ValueKind::StringMap => json_input::object(value, json_input::MAX_SETTING_BYTES)
+                .is_ok_and(|map| {
+                    map.values()
+                        .all(|value| value.as_str().is_some_and(|text| !text.is_empty()))
+                }),
             ValueKind::Enum(allowed) => allowed.contains(&value),
             ValueKind::Number => value
                 .trim()
@@ -130,10 +137,21 @@ fn prefixed_workspace_spec(key: &str) -> Option<SettingSpec> {
     None
 }
 
+/// What the sidebar shows of the accounts' plan limits.
+fn quota_spec(key: &str) -> Option<SettingSpec> {
+    match key {
+        "quota_hidden_accounts" => Some(SettingSpec::new(ValueKind::StringArray, Some("[]"))),
+        // Invalid → unset: each provider shows its lowest limit.
+        "quota_sidebar_limits" => Some(SettingSpec::new(ValueKind::StringMap, None)),
+        _ => None,
+    }
+}
+
 /// Spec for a workspace/global key, or `None` for free-form keys.
 pub fn workspace_spec(key: &str) -> Option<SettingSpec> {
     if let Some(spec) = editor_tooling_spec(key)
         .or_else(|| sidebar::sidebar_display_spec(key))
+        .or_else(|| quota_spec(key))
         .or_else(|| prefixed_workspace_spec(key))
     {
         return Some(spec);
@@ -169,7 +187,6 @@ pub fn workspace_spec(key: &str) -> Option<SettingSpec> {
             ValueKind::Enum(super::interface_language::VALUES),
             Some("system"),
         ),
-        "quota_hidden_accounts" => SettingSpec::new(ValueKind::StringArray, Some("[]")),
         "workspace_mcp_max_result_chars" => SettingSpec::new(NUMBER, Some("100000")),
         // Storage retention is the only lossy maintenance pass (it drops tool
         // output images and shortens large tool outputs), so users must
@@ -288,6 +305,26 @@ mod tests {
             .is_valid(r#"{"target":{"providerId":"codex","modelId":"gpt-5"},"worktree":"new"}"#));
         assert!(!spec.is_valid(r#"{"worktree":"invalid"}"#));
         assert!(workspace_spec("virtual_skill_config.Bad Name").is_none());
+    }
+
+    #[test]
+    fn sidebar_limits_accept_only_a_map_of_ids() {
+        let spec = workspace_spec("quota_sidebar_limits").unwrap();
+        for valid in [
+            "{}",
+            r#"{"claude_code":"five_hour","codex":"codex:primary"}"#,
+        ] {
+            assert!(spec.is_valid(valid), "{valid}");
+        }
+        for invalid in [
+            "",
+            "[]",
+            r#"{"codex":null}"#,
+            r#"{"codex":""}"#,
+            r#"{"codex":1}"#,
+        ] {
+            assert!(!spec.is_valid(invalid), "{invalid}");
+        }
     }
 
     #[test]

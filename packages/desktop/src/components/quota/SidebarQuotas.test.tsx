@@ -47,6 +47,32 @@ function hideAccounts(...accounts: string[]): void {
   );
 }
 
+/** The stored choices, as the service keeps them, and every value sent to it. */
+function storeLimits(
+  initial: string | null,
+  options: { writeStatus?: number; beforeWrite?: () => Promise<void> | void } = {},
+): { written: string[]; set: (value: string) => void } {
+  const { writeStatus = 200, beforeWrite } = options;
+  const written: string[] = [];
+  let value = initial;
+  const url = "*/api/workspace/settings/quota_sidebar_limits";
+  server.use(
+    http.get(url, () => HttpResponse.json({ value })),
+    http.put(url, async ({ request }) => {
+      const body = (await request.json()) as { value: string; expected_value?: string | null };
+      written.push(body.value);
+      await beforeWrite?.();
+      if (writeStatus !== 200) {
+        return HttpResponse.json({ error: "disk full" }, { status: writeStatus });
+      }
+      // A conditional write that lost the race answers the value that won.
+      if (body.expected_value === undefined || body.expected_value === value) value = body.value;
+      return HttpResponse.json({ value });
+    }),
+  );
+  return { written, set: (next) => (value = next) };
+}
+
 /** Answers each account (`provider` or `provider/profile`), and records who asked. */
 function serveQuotas(quotas: Record<string, Partial<AccountQuota>>): string[] {
   const asked: string[] = [];
@@ -75,6 +101,7 @@ beforeEach(() => {
   catalog.profiles = {};
   catalog.profilesQuery = {};
   hideAccounts();
+  storeLimits(null);
 });
 
 describe("SidebarQuotas", () => {
@@ -254,6 +281,178 @@ describe("SidebarQuotas", () => {
       await screen.findByRole("button", { name: /50% left/ });
       expect(screen.getAllByRole("listitem")).toHaveLength(1);
       expect(asked).toEqual(["three"]);
+    });
+  });
+
+  describe("with several limits", () => {
+    const session = {
+      id: "five_hour",
+      duration_minutes: 300,
+      used_percent: 10,
+      resets_at: RESET,
+    };
+    const weekly = { ...session, id: "seven_day", duration_minutes: 10080, used_percent: 60 };
+    const limits = (...windows: object[]) =>
+      ({ read_at: RESET - 7200, snapshot: { windows } }) as Partial<AccountQuota>;
+
+    beforeEach(() => {
+      catalog.providers = [provider("one"), provider("two")];
+      serveQuotas({ one: limits(session, weekly), two: limits(session, weekly) });
+    });
+
+    it("shows the lowest until the user chooses another, for that provider alone", async () => {
+      const { written } = storeLimits('{"other":"kept"}');
+      const { user } = render(<SidebarQuotas />);
+      await user.click(
+        await screen.findByRole("button", { name: /^ONE .*Weekly limit, 40% left/ }),
+      );
+      const choice = await screen.findByRole("radiogroup", { name: "Shown in the sidebar" });
+      expect(within(choice).getByRole("radio", { name: "Lowest" })).toBeChecked();
+      await user.click(within(choice).getByRole("radio", { name: "5-hour limit" }));
+      await waitFor(() =>
+        expect(within(choice).getByRole("radio", { name: "5-hour limit" })).toBeChecked(),
+      );
+      expect(JSON.parse(written[0])).toEqual({ other: "kept", one: "five_hour" });
+      await user.keyboard("{Escape}");
+      expect(
+        await screen.findByRole("button", { name: /^ONE .*5-hour limit, 90% left/ }),
+      ).toHaveTextContent("90%");
+      expect(screen.getByRole("button", { name: /^TWO .*40% left/ })).toBeInTheDocument();
+    });
+
+    it("goes back to the lowest", async () => {
+      const { written } = storeLimits('{"one":"five_hour"}');
+      const { user } = render(<SidebarQuotas />);
+      await user.click(await screen.findByRole("button", { name: /^ONE .*90% left/ }));
+      await user.click(await screen.findByRole("radio", { name: "Lowest" }));
+      await waitFor(() => expect(written).toEqual(["{}"]));
+    });
+
+    it("forgets a limit the account no longer has", async () => {
+      const { written } = storeLimits('{"one":"gone"}');
+      const { user } = render(<SidebarQuotas />);
+      await user.click(
+        await screen.findByRole("button", { name: /^ONE .*Weekly limit, 40% left/ }),
+      );
+      const lowest = await screen.findByRole("radio", { name: "Lowest" });
+      expect(lowest).toBeChecked();
+      await user.click(lowest);
+      await waitFor(() => expect(written).toEqual(["{}"]));
+    });
+
+    it("moves with the arrows, and changes only on Enter", async () => {
+      const { written } = storeLimits(null);
+      const { user } = render(<SidebarQuotas />);
+      await user.click(await screen.findByRole("button", { name: /^ONE .*40% left/ }));
+      (await screen.findByRole("radio", { name: "Lowest" })).focus();
+      await user.keyboard("{ArrowRight}");
+      expect(screen.getByRole("radio", { name: "5-hour limit" })).toHaveFocus();
+      expect(written).toEqual([]);
+      await user.keyboard("{Enter}");
+      await waitFor(() => expect(written).toEqual(['{"one":"five_hour"}']));
+    });
+
+    it("keeps the confirmed choice when the write fails", async () => {
+      const { written } = storeLimits(null, { writeStatus: 500 });
+      const { user } = render(<SidebarQuotas />);
+      await user.click(await screen.findByRole("button", { name: /^ONE .*40% left/ }));
+      await user.click(await screen.findByRole("radio", { name: "5-hour limit" }));
+      await waitFor(() => expect(written.length).toBeGreaterThan(0));
+      await waitFor(() =>
+        expect(screen.getByRole("radiogroup")).toHaveAttribute("aria-busy", "false"),
+      );
+      expect(screen.getByRole("radio", { name: "Lowest" })).toBeChecked();
+    });
+
+    it("takes a change back while it is being saved", async () => {
+      let release = (): void => {};
+      const held = new Promise<void>((done) => (release = done));
+      const { written } = storeLimits(null, { beforeWrite: () => held });
+      const { user } = render(<SidebarQuotas />);
+      await user.click(await screen.findByRole("button", { name: /^ONE .*40% left/ }));
+      await user.click(await screen.findByRole("radio", { name: "5-hour limit" }));
+      await waitFor(() => expect(written).toHaveLength(1));
+      await user.click(screen.getByRole("radio", { name: "Lowest" }));
+      release();
+      await waitFor(() => expect(written).toEqual(['{"one":"five_hour"}', "{}"]));
+      await waitFor(() => expect(screen.getByRole("radio", { name: "Lowest" })).toBeChecked());
+    });
+
+    it("keeps what another window chose meanwhile", async () => {
+      let raced = false;
+      const stored = storeLimits(null, {
+        beforeWrite: () => {
+          if (!raced) stored.set('{"two":"five_hour"}');
+          raced = true;
+        },
+      });
+      const { user } = render(<SidebarQuotas />);
+      await user.click(await screen.findByRole("button", { name: /^ONE .*40% left/ }));
+      await user.click(await screen.findByRole("radio", { name: "5-hour limit" }));
+      await waitFor(() => expect(stored.written).toHaveLength(2));
+      expect(JSON.parse(stored.written[1])).toEqual({ one: "five_hour", two: "five_hour" });
+      expect(await screen.findByRole("radio", { name: "5-hour limit" })).toBeChecked();
+    });
+
+    it("waits for the stored choice before it shows a figure or takes a change", async () => {
+      let answer = (): void => {};
+      const held = new Promise<void>((done) => (answer = done));
+      server.use(
+        http.get("*/api/workspace/settings/quota_sidebar_limits", async () => {
+          await held;
+          return HttpResponse.json({ value: '{"one":"five_hour"}' });
+        }),
+      );
+      const { user } = render(<SidebarQuotas />);
+      const mark = await screen.findByRole("button", { name: "ONE limits: Reading limits" });
+      await user.click(mark);
+      const option = await screen.findByRole("radio", { name: "5-hour limit" });
+      expect(option).toBeDisabled();
+      expect(screen.getByRole("radio", { name: "Lowest" })).not.toBeChecked();
+      answer();
+      await waitFor(() => expect(option).toBeChecked());
+      expect(option).toBeEnabled();
+      expect(mark).toHaveTextContent("90%");
+    });
+
+    it("names the chosen limit when its figure is unknown", async () => {
+      storeLimits('{"one":"five_hour"}');
+      serveQuotas({ one: limits({ ...session, used_percent: null }, weekly) });
+      render(<SidebarQuotas />);
+      expect(
+        await screen.findByRole("button", { name: "ONE limits: 5-hour limit, Unknown" }),
+      ).toHaveTextContent("—");
+    });
+
+    it("says so, and offers no change, when the choice can't be read", async () => {
+      server.use(
+        http.get("*/api/workspace/settings/quota_sidebar_limits", () =>
+          HttpResponse.json({ error: "unreadable" }, { status: 500 }),
+        ),
+      );
+      const { user } = render(<SidebarQuotas />);
+      await user.click(await screen.findByRole("button", { name: /^ONE .*40% left/ }));
+      expect(await screen.findByRole("alert")).toHaveTextContent("which limit you chose");
+      expect(screen.getByRole("radio", { name: "5-hour limit" })).toBeDisabled();
+    });
+
+    it("tells when a limit it doesn't show stops the account", async () => {
+      storeLimits('{"one":"five_hour"}');
+      const full = { ...weekly, used_percent: 100, reached: true };
+      serveQuotas({ one: limits(session, full) });
+      render(<SidebarQuotas />);
+      const mark = await screen.findByRole("button", {
+        name: "ONE limits: 5-hour limit, 90% left, Weekly limit, Limit reached",
+      });
+      expect(mark.querySelector("[data-quota-blocked]")).not.toBeNull();
+    });
+
+    it("has nothing to choose with a single limit", async () => {
+      serveQuotas({ one: limits(session) });
+      const { user } = render(<SidebarQuotas />);
+      await user.click(await screen.findByRole("button", { name: /^ONE .*90% left/ }));
+      await screen.findByRole("button", { name: "Refresh" });
+      expect(screen.queryByRole("radiogroup")).not.toBeInTheDocument();
     });
   });
 

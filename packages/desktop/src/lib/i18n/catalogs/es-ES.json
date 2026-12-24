@@ -11338,6 +11338,11 @@
         "reached": "Límite alcanzado",
         "unavailable": "no disponible"
       },
+      "sidebar": {
+        "label": "En la barra lateral",
+        "lowest": "El más bajo",
+        "readFailed": "No se pudo leer qué límite elegiste."
+      },
       "pause": {
         "title": "Límite de uso alcanzado",
         "failed": "No se pudo guardar tu elección. Inténtalo de nuevo.",

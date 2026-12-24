@@ -11100,6 +11100,11 @@
         "reached": "Limit reached",
         "unavailable": "unavailable"
       },
+      "sidebar": {
+        "label": "Shown in the sidebar",
+        "lowest": "Lowest",
+        "readFailed": "Couldn't read which limit you chose."
+      },
       "pause": {
         "title": "Usage limit reached",
         "failed": "Couldn't save your choice. Try again.",

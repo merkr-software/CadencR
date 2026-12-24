@@ -86,6 +86,8 @@ pub const WORKSPACE_ALLOWED_KEYS: &[&str] = &[
     "sidebar_provider_logos",
     // JSON array of `provider` or `provider/profile` accounts.
     "quota_hidden_accounts",
+    // JSON object: provider id → id of the limit its sidebar mark shows.
+    "quota_sidebar_limits",
     "sidebar_collapsed",
     "sidebar_right_collapsed",
     // Sidebar expansion memory, each a JSON array of ids: expanded project ids,

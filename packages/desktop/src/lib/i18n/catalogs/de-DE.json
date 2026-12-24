@@ -11100,6 +11100,11 @@
         "reached": "Limit erreicht",
         "unavailable": "nicht verfügbar"
       },
+      "sidebar": {
+        "label": "In der Seitenleiste",
+        "lowest": "Niedrigstes",
+        "readFailed": "Dein gewähltes Limit konnte nicht gelesen werden."
+      },
       "pause": {
         "title": "Nutzungslimit erreicht",
         "failed": "Deine Auswahl konnte nicht gespeichert werden. Versuche es erneut.",
