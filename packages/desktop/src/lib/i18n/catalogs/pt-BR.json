@@ -4616,7 +4616,8 @@
     },
     "project": {
       "addAtPath": {
-        "settingFailed": "Não foi possível salvar a configuração do projeto: {{error}}"
+        "settingFailed": "Não foi possível salvar a configuração do projeto: {{error}}",
+        "workspaceAssignmentFailed": "{{project}} foi criado. Não foi possível atribuí-lo a {{workspace}}. Projetos sem atribuição aparecem em {{defaultWorkspace}}."
       },
       "archiveSessions": {
         "archived_many": "{{count}} sessões arquivadas",

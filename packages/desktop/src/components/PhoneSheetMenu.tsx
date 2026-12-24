@@ -32,7 +32,8 @@ import { cn } from "@/lib/utils";
  * open state. The sheet takes nothing from the popper (side, align, offsets);
  * it never autofocuses, so the consumer's `onOpenAutoFocus` and
  * `onCloseAutoFocus` are desktop-only: the sheet raises no keyboard on open
- * and gives focus back to its trigger on close.
+ * and gives focus back to its trigger on close unless `sheetOnCloseAutoFocus`
+ * hands it off elsewhere.
  */
 interface AdaptiveRootProps {
   open?: boolean;
@@ -49,6 +50,8 @@ interface SheetProps {
   sheetTitleVisible?: boolean;
   /** Classes for the sheet; `className` styles the desktop popover only. */
   sheetClassName?: string;
+  /** Override the sheet's return focus when the trigger is gone or a dialog opens. */
+  sheetOnCloseAutoFocus?: (event: Event) => void;
 }
 
 /** The popover's own sheet props. */
@@ -58,11 +61,6 @@ interface PopoverSheetProps extends SheetProps {
    * body under the title, which `sheetClassName` then styles.
    */
   sheetRows?: boolean;
-  /**
-   * Where the sheet hands the focus back on close, when its trigger may be
-   * gone by then (the desktop `onCloseAutoFocus` stays desktop-only).
-   */
-  sheetOnCloseAutoFocus?: (event: Event) => void;
 }
 
 function AdaptiveRoot({
@@ -136,11 +134,15 @@ export function AdaptiveMenuContent({
   sheetTitle,
   sheetTitleVisible = false,
   sheetClassName,
+  sheetOnCloseAutoFocus,
   ...props
 }: ComponentProps<typeof DropdownMenuContent> & SheetProps): ReactElement {
   if (!useContext(PhoneSheetModeContext)) return <DropdownMenuContent {...props} />;
   return (
-    <PhoneSheetContent onEscapeKeyDown={props.onEscapeKeyDown}>
+    <PhoneSheetContent
+      onEscapeKeyDown={props.onEscapeKeyDown}
+      onCloseAutoFocus={sheetOnCloseAutoFocus}
+    >
       <PhoneSheetTitle title={sheetTitle} visible={sheetTitleVisible} />
       <div className={cn(PHONE_SHEET_BODY_CLASS, sheetClassName)}>{props.children}</div>
     </PhoneSheetContent>

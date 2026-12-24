@@ -4616,7 +4616,8 @@
     },
     "project": {
       "addAtPath": {
-        "settingFailed": "No se ha podido guardar el ajuste del proyecto: {{error}}"
+        "settingFailed": "No se ha podido guardar el ajuste del proyecto: {{error}}",
+        "workspaceAssignmentFailed": "Se ha creado {{project}}. No se ha podido asignar a {{workspace}}. Los proyectos sin asignar aparecen en {{defaultWorkspace}}."
       },
       "archiveSessions": {
         "archived_many": "Se han archivado {{count}} sesiones",

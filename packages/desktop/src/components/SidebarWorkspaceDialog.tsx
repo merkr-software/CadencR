@@ -10,6 +10,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { useIsMobile } from "@/hooks/useIsMobile";
 import { useSidebarWorkspaces } from "@/hooks/useSidebarWorkspaces";
 import { useUiTranslation } from "@/lib/i18n/ui";
 import {
@@ -103,6 +104,7 @@ export function SidebarWorkspaceDialog({
   onRestoreFocus,
 }: Props): ReactElement {
   const { t } = useUiTranslation();
+  const phone = useIsMobile();
   const { workspaces, saveWorkspace, isSaving } = useSidebarWorkspaces();
   const [draft, setDraft] = useState<SidebarWorkspacePreferences>(workspace ?? { name: "" });
   const icon = draft.icon?.trim() || undefined;
@@ -122,6 +124,9 @@ export function SidebarWorkspaceDialog({
     <Dialog open onOpenChange={(open) => !open && !isSaving && onClose()}>
       <DialogContent
         className="sm:max-w-md"
+        onOpenAutoFocus={(event) => {
+          if (phone) event.preventDefault();
+        }}
         onCloseAutoFocus={(event) => {
           event.preventDefault();
           onRestoreFocus();

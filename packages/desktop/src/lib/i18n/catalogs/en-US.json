@@ -4603,7 +4603,8 @@
     },
     "project": {
       "addAtPath": {
-        "settingFailed": "Could not save project setting: {{error}}"
+        "settingFailed": "Could not save project setting: {{error}}",
+        "workspaceAssignmentFailed": "Created {{project}}. Could not assign it to {{workspace}}. Unassigned projects appear in {{defaultWorkspace}}."
       },
       "archiveSessions": {
         "archived_one": "Archived {{count}} session",

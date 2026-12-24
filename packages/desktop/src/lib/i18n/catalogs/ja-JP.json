@@ -4446,7 +4446,8 @@
     },
     "project": {
       "addAtPath": {
-        "settingFailed": "プロジェクト設定を保存できません: {{error}}"
+        "settingFailed": "プロジェクト設定を保存できません: {{error}}",
+        "workspaceAssignmentFailed": "{{project}} を作成しました。{{workspace}} に割り当てられませんでした。割り当てられていないプロジェクトは {{defaultWorkspace}} に表示されます。"
       },
       "archiveSessions": {
         "archived_other": "{{count}} 件のセッションをアーカイブしました",

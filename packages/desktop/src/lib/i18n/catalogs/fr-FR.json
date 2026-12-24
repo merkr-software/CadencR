@@ -4616,7 +4616,8 @@
     },
     "project": {
       "addAtPath": {
-        "settingFailed": "Impossible d'enregistrer le réglage du projet: {{error}}"
+        "settingFailed": "Impossible d'enregistrer le réglage du projet: {{error}}",
+        "workspaceAssignmentFailed": "Le projet {{project}} a été créé. Son affectation à {{workspace}} a échoué. Les projets sans affectation apparaissent dans {{defaultWorkspace}}."
       },
       "archiveSessions": {
         "archived_many": "Séances archivées {{count}}",

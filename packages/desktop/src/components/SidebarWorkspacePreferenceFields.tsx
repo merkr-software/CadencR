@@ -1,6 +1,12 @@
 import { useId, useMemo, useSyncExternalStore, type ReactElement } from "react";
-import { ChevronsUpDown, LoaderCircle } from "lucide-react";
+import { Check, ChevronDown, ChevronsUpDown, LoaderCircle } from "lucide-react";
 import { useAgentCatalog, useAgentProfiles } from "@/api/agentRuntime";
+import {
+  AdaptiveMenu,
+  AdaptiveMenuContent,
+  AdaptiveMenuItem,
+  AdaptiveMenuTrigger,
+} from "@/components/PhoneSheetMenu";
 import { RuntimeModelPicker } from "@/components/RuntimeModelPicker";
 import { pickerProviderFromCatalog } from "@/components/runtimeModelPickerGroups";
 import { Button } from "@/components/ui/button";
@@ -11,6 +17,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { useIsMobile } from "@/hooks/useIsMobile";
 import { apiErrorMessage } from "@/lib/api-errors";
 import { useUiTranslation } from "@/lib/i18n/ui";
 import { resolveProviderModelAlias } from "@/lib/provider-model-aliases";
@@ -123,44 +130,78 @@ export function SidebarWorkspaceThemeField({
 }: ThemeFieldProps): ReactElement {
   const { t } = useUiTranslation();
   const id = useId();
+  const phone = useIsMobile();
   useSyncExternalStore(subscribeUserThemes, getUserThemesVersion, getUserThemesVersion);
   const themes = allThemes().filter((theme) => theme.appearance === appearance);
   const label =
     appearance === "light"
       ? t("sidebar.workspaces.lightTheme", "Light theme")
       : t("sidebar.workspaces.darkTheme", "Dark theme");
+  const selected = value ?? INHERITED_THEME;
+  const inherit = t("sidebar.workspaces.inherit", "Use global default");
+  const options: { id: string; label: string; disabled?: boolean }[] = [
+    { id: INHERITED_THEME, label: inherit },
+    ...themes.map((theme) => ({ id: theme.id, label: themeDisplayLabel(theme, t) })),
+  ];
+  if (value && !options.some(({ id }) => id === value)) {
+    options.splice(1, 0, {
+      id: value,
+      label: t("sidebar.workspaces.themeUnavailable", "Theme unavailable ({{theme}})", {
+        theme: value,
+      }),
+      disabled: true,
+    });
+  }
+  const choose = (themeId: string): void =>
+    onChange(themeId === INHERITED_THEME ? undefined : themeId);
 
   return (
     <div className="space-y-1.5">
       <label htmlFor={id} className="text-sm font-medium">
         {label}
       </label>
-      <Select
-        value={value ?? INHERITED_THEME}
-        disabled={disabled}
-        onValueChange={(themeId) => onChange(themeId === INHERITED_THEME ? undefined : themeId)}
-      >
-        <SelectTrigger id={id} className="w-full">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent position="popper">
-          <SelectItem value={INHERITED_THEME}>
-            {t("sidebar.workspaces.inherit", "Use global default")}
-          </SelectItem>
-          {value && !themes.some(({ id }) => id === value) && (
-            <SelectItem value={value} disabled>
-              {t("sidebar.workspaces.themeUnavailable", "Theme unavailable ({{theme}})", {
-                theme: value,
-              })}
-            </SelectItem>
-          )}
-          {themes.map((theme) => (
-            <SelectItem key={theme.id} value={theme.id}>
-              {themeDisplayLabel(theme, t)}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+      {phone ? (
+        <AdaptiveMenu>
+          <AdaptiveMenuTrigger asChild>
+            <Button
+              type="button"
+              id={id}
+              variant="outline"
+              className="h-11 w-full justify-between"
+              disabled={disabled}
+            >
+              <span className="truncate">{options.find(({ id }) => id === selected)?.label}</span>
+              <ChevronDown aria-hidden className="text-muted-foreground" />
+            </Button>
+          </AdaptiveMenuTrigger>
+          <AdaptiveMenuContent sheetTitle={label} sheetTitleVisible>
+            {options.map((option) => (
+              <AdaptiveMenuItem
+                key={option.id}
+                aria-current={option.id === selected || undefined}
+                disabled={option.disabled}
+                onSelect={() => choose(option.id)}
+              >
+                <span className="min-w-0 flex-1 truncate">{option.label}</span>
+                {option.id === selected && <Check aria-hidden />}
+              </AdaptiveMenuItem>
+            ))}
+          </AdaptiveMenuContent>
+        </AdaptiveMenu>
+      ) : (
+        <Select value={selected} disabled={disabled} onValueChange={choose}>
+          <SelectTrigger id={id} className="w-full">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent position="popper">
+            {options.map((option) => (
+              <SelectItem key={option.id} value={option.id} disabled={option.disabled}>
+                {option.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      )}
     </div>
   );
 }

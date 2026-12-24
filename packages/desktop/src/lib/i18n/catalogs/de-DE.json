@@ -4531,7 +4531,8 @@
     },
     "project": {
       "addAtPath": {
-        "settingFailed": "Projekteinstellung konnte nicht gespeichert werden: {{error}}"
+        "settingFailed": "Projekteinstellung konnte nicht gespeichert werden: {{error}}",
+        "workspaceAssignmentFailed": "{{project}} wurde erstellt. Das Projekt konnte {{workspace}} nicht zugewiesen werden. Nicht zugewiesene Projekte erscheinen in {{defaultWorkspace}}."
       },
       "archiveSessions": {
         "archived_one": "{{count}} Sitzung archiviert",
