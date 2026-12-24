@@ -471,7 +471,9 @@ describe("AgentSession auto-scroll", () => {
     const onFillHistoryGap = vi
       .fn<() => Promise<void>>()
       .mockRejectedValueOnce(new Error("database is locked"))
-      .mockResolvedValue(undefined);
+      // Still loading: done with its gap left open, it would load again once
+      // the scroll rests.
+      .mockReturnValue(new Promise(() => {}));
     render(
       <AgentSession
         agentType="session"
