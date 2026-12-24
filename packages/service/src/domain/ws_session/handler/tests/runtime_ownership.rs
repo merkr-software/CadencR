@@ -280,3 +280,36 @@ async fn cancelled_compact_start_releases_pending_reservation() {
     assert!(task.await.unwrap_err().is_cancelled());
     assert!(!pending.load(std::sync::atomic::Ordering::SeqCst));
 }
+
+#[tokio::test]
+async fn a_busy_agent_is_waited_for_briefly_and_never_hides_the_others() {
+    let state = make_test_app_state().await;
+    let cell = crate::domain::ws_session::runtime::state::new_sdk_sessions();
+    let mut queries = Vec::new();
+    for (session_id, feature_id, pid) in [(1, 7, 4242), (2, 8, 4243)] {
+        let mut runtime = InPlaceEffortSession::new();
+        runtime.pid = Some(pid);
+        let query: Arc<RwLock<Box<dyn AgentRuntimeSession>>> =
+            Arc::new(RwLock::new(Box::new(runtime)));
+        let mut handle = make_active_handle(feature_id, None);
+        let (permission_tx, _permission_rx) = session_prompt::permission_response_channel();
+        handle.state = QueryState::Active {
+            query: query.clone(),
+            permission_tx,
+        };
+        cell.lock().await.insert(session_id, handle);
+        queries.push(query);
+    }
+    state.active_turns.begin_turn(1, &cell).await;
+
+    let busy = queries[0].write().await;
+    let (owners, ()) = tokio::join!(state.active_turns.agent_process_owners(), async {
+        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+        drop(busy);
+    });
+    assert_eq!(owners, HashMap::from([(4242, 7), (4243, 8)]));
+
+    let _stuck = queries[0].write().await;
+    let owners = state.active_turns.agent_process_owners().await;
+    assert_eq!(owners, HashMap::from([(4243, 8)]));
+}

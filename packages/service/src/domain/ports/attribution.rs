@@ -125,7 +125,7 @@ pub fn attribute(
 /// agent outlives the agent that started it and reparents to init, so refusing
 /// to look at anything but our own descendants would drop it the moment the
 /// session ends.
-pub(super) fn ancestry(pid: i32, parents: &HashMap<i32, i32>, service_pid: i32) -> Vec<i32> {
+pub(crate) fn ancestry(pid: i32, parents: &HashMap<i32, i32>, service_pid: i32) -> Vec<i32> {
     let mut chain = Vec::new();
     let mut current = pid;
     for _ in 0..MAX_ANCESTRY_DEPTH {
@@ -155,15 +155,19 @@ fn owner_by_directory(
         let Some(cwd) = cwds.get(pid) else {
             continue;
         };
-        let best = feature_dirs
-            .iter()
-            .filter(|dir| is_within_dir(cwd, &dir.path))
-            .max_by_key(|dir| dir.path.len());
-        if let Some(dir) = best {
+        if let Some(dir) = deepest_dir(cwd, feature_dirs) {
             return Some((dir.feature_id, PortSource::Workspace));
         }
     }
     None
+}
+
+/// The feature directory `cwd` lies in, the deepest one when they are nested.
+pub(crate) fn deepest_dir<'a>(cwd: &str, feature_dirs: &'a [FeatureDir]) -> Option<&'a FeatureDir> {
+    feature_dirs
+        .iter()
+        .filter(|dir| is_within_dir(cwd, &dir.path))
+        .max_by_key(|dir| dir.path.len())
 }
 
 /// True when `path` is `dir` itself or lives inside it. Used to match a

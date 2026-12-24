@@ -23,6 +23,7 @@ use crate::domain::mcp::loopback::is_loopback_host;
 use crate::domain::neovim::NeovimManager;
 use crate::domain::ports::cache::PortScanCache;
 use crate::domain::push::PushNotifier;
+use crate::domain::resources::monitor::ResourceMonitor;
 use crate::domain::schedules::models::ScheduleRanEvent;
 use crate::domain::session_status::SessionStatusBroadcaster;
 use crate::domain::terminal::service::PtyManager;
@@ -142,6 +143,9 @@ pub struct AppState {
     /// Last machine-wide listening-port scan, shared so concurrent sidebar
     /// pollers coalesce onto one `lsof` sweep.
     pub port_scan: Arc<PortScanCache>,
+    /// Last CPU and memory measurement of the conversations' processes, which
+    /// the next one is compared with. Shared so every client reads one report.
+    pub resource_monitor: Arc<ResourceMonitor>,
     /// Shared conditional-GET/rate-limit transport for all forge adapters.
     pub forge_http: Arc<ForgeHttp>,
     /// Owner-only token-file access for forge authentication.
@@ -317,6 +321,7 @@ impl AppState {
             git_watcher: Arc::new(GitWatcherRegistry::new()),
             forge_status: Arc::new(ForgeStatusCache::default()),
             port_scan: Arc::new(PortScanCache::default()),
+            resource_monitor: Arc::default(),
             forge_http: Arc::new(ForgeHttp::default()),
             forge_auth: Arc::new(ForgeAuthStore::default()),
             forge_events_tx,

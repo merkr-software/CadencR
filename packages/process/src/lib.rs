@@ -10,6 +10,7 @@ use std::panic::Location;
 
 pub mod process_group;
 pub mod process_table;
+pub mod process_usage;
 
 #[cfg(feature = "test-support")]
 pub mod test_env;

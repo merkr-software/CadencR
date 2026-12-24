@@ -30,6 +30,14 @@ pub async fn unambiguous_worktree_dirs(pool: &SqlitePool) -> Result<Vec<FeatureD
     )
     .fetch_all(pool)
     .await?;
+    unambiguous_dirs(rows).await
+}
+
+/// The directories among `rows` (feature, worktree, project path) that
+/// identify a single feature.
+pub(crate) async fn unambiguous_dirs(
+    rows: Vec<(i64, String, String)>,
+) -> Result<Vec<FeatureDir>, AppError> {
     if rows.is_empty() {
         return Ok(Vec::new());
     }

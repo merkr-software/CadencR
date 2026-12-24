@@ -74,7 +74,7 @@ pub mod migrate;
 pub mod no_replace_rename;
 pub mod path_rebase;
 pub mod private_temp;
-pub use cadencr_process::{process_group, process_table};
+pub use cadencr_process::{process_group, process_table, process_usage};
 pub mod quarantine;
 pub mod security;
 pub mod service_log;

@@ -3194,6 +3194,50 @@ export interface FeatureRenamedPayload {
   title: string;
 }
 
+/**
+ * What a process is to its conversation.
+ */
+export type ResourceSource = (typeof ResourceSource)[keyof typeof ResourceSource];
+
+export const ResourceSource = {
+  agent: "agent",
+  agent_child: "agent_child",
+  terminal: "terminal",
+  detached: "detached",
+} as const;
+
+/**
+ * One live process of a conversation.
+ */
+export interface ProcessResources {
+  /** 100 is one core fully used. */
+  cpu_percent: number;
+  /** @minimum 0 */
+  memory_bytes: number;
+  /** The program, with the script an interpreter runs (`node vite.js`). */
+  name: string;
+  pid: number;
+  source: ResourceSource;
+}
+
+/**
+ * What one conversation runs now. It names the conversation: an archived one
+ * can still have a terminal running, and clients only hold the active ones.
+ */
+export interface FeatureResources {
+  feature_id: number;
+  /** Ordered by pid. */
+  processes: ProcessResources[];
+  project_id: number;
+  project_name: string;
+  /**
+   * The provider of its latest agent session, or the one chosen for its first.
+   * @nullable
+   */
+  runtime_provider?: string | null;
+  title: string;
+}
+
 export interface FeatureRespondGateRequest {
   decision: FeatureGateDecision;
   request_id: string;
@@ -19116,6 +19160,132 @@ export function useListRecentFeatures<
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
   const queryOptions = getListRecentFeaturesQueryOptions(params, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+/**
+ * @summary CPU and memory of every live process, by conversation. Global rather than
+project-scoped, so a client can tell which conversation weighs most.
+ */
+export const listFeatureResources = (signal?: AbortSignal) => {
+  return customInstance<FeatureResources[]>({
+    url: `/api/features/resources`,
+    method: "GET",
+    signal,
+  });
+};
+
+export const getListFeatureResourcesQueryKey = () => {
+  return [`/api/features/resources`] as const;
+};
+
+export const getListFeatureResourcesQueryOptions = <
+  TData = Awaited<ReturnType<typeof listFeatureResources>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listFeatureResources>>, TError, TData>>;
+}) => {
+  const { query: queryOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListFeatureResourcesQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listFeatureResources>>> = ({ signal }) =>
+    listFeatureResources(signal);
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listFeatureResources>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type ListFeatureResourcesQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listFeatureResources>>
+>;
+export type ListFeatureResourcesQueryError = ErrorType<unknown>;
+
+/**
+ * @summary CPU and memory of every live process, by conversation. Global rather than
+project-scoped, so a client can tell which conversation weighs most.
+ */
+export function useListFeatureResources<
+  TData = Awaited<ReturnType<typeof listFeatureResources>>,
+  TError = ErrorType<unknown>,
+>(
+  options: {
+    query: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof listFeatureResources>>, TError, TData>
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listFeatureResources>>,
+          TError,
+          Awaited<ReturnType<typeof listFeatureResources>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary CPU and memory of every live process, by conversation. Global rather than
+project-scoped, so a client can tell which conversation weighs most.
+ */
+export function useListFeatureResources<
+  TData = Awaited<ReturnType<typeof listFeatureResources>>,
+  TError = ErrorType<unknown>,
+>(
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof listFeatureResources>>, TError, TData>
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listFeatureResources>>,
+          TError,
+          Awaited<ReturnType<typeof listFeatureResources>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary CPU and memory of every live process, by conversation. Global rather than
+project-scoped, so a client can tell which conversation weighs most.
+ */
+export function useListFeatureResources<
+  TData = Awaited<ReturnType<typeof listFeatureResources>>,
+  TError = ErrorType<unknown>,
+>(
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof listFeatureResources>>, TError, TData>
+    >;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary CPU and memory of every live process, by conversation. Global rather than
+project-scoped, so a client can tell which conversation weighs most.
+ */
+export function useListFeatureResources<
+  TData = Awaited<ReturnType<typeof listFeatureResources>>,
+  TError = ErrorType<unknown>,
+>(
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof listFeatureResources>>, TError, TData>
+    >;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getListFeatureResourcesQueryOptions(options);
 
   const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
     queryKey: DataTag<QueryKey, TData, TError>;

@@ -4,9 +4,16 @@
 
 use std::collections::HashMap;
 use std::sync::Arc;
+use std::time::Duration;
+
+use tokio::time::{timeout_at, Instant};
 
 use super::super::state::{QueryState, SdkSessions};
 use super::ActiveTurnRegistry;
+
+/// How long [`ActiveTurnRegistry::agent_process_owners`] waits in all for
+/// runtimes that are busy.
+const BUSY_WAIT: Duration = Duration::from_millis(200);
 
 impl ActiveTurnRegistry {
     /// How many conversations have a turn running now: a live runtime cell
@@ -63,25 +70,30 @@ impl ActiveTurnRegistry {
     /// Read straight from the authoritative runtime cells rather than from
     /// a registration side-table, so a runtime respawned mid-session (model
     /// change, resume, compaction) is always reported under its current pid. A
-    /// map or runtime that is busy is skipped instead of waited on: this only
-    /// feeds port attribution, which re-runs seconds later.
+    /// busy map or runtime gets a moment to finish, or its agent would drop out
+    /// of one reading; one still busy after that is skipped, since the callers
+    /// poll.
     pub(crate) async fn agent_process_owners(&self) -> HashMap<i32, i64> {
         let owners = self.live_owners().await;
-        let mut pids = HashMap::new();
+        let deadline = Instant::now() + BUSY_WAIT;
+        // Gathered first: a runtime is not waited for with its map locked.
+        let mut runtimes = Vec::new();
         for sessions in owners {
-            let Ok(sessions) = sessions.try_lock() else {
+            let Ok(sessions) = timeout_at(deadline, sessions.lock()).await else {
                 continue;
             };
-            for handle in sessions.values() {
-                let QueryState::Active { query, .. } = &handle.state else {
-                    continue;
-                };
-                let Ok(runtime) = query.try_read() else {
-                    continue;
-                };
-                if let Some(pid) = runtime.pid() {
-                    pids.insert(pid as i32, handle.feature_id);
-                }
+            runtimes.extend(sessions.values().filter_map(|handle| match &handle.state {
+                QueryState::Active { query, .. } => Some((query.clone(), handle.feature_id)),
+                _ => None,
+            }));
+        }
+        let mut pids = HashMap::new();
+        for (query, feature_id) in runtimes {
+            let Ok(runtime) = timeout_at(deadline, query.read()).await else {
+                continue;
+            };
+            if let Some(pid) = runtime.pid() {
+                pids.insert(pid as i32, feature_id);
             }
         }
         pids
