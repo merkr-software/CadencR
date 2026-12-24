@@ -50,7 +50,8 @@ pub fn plugin_tab_runtime_router() -> Router<AppState> {
         )
 }
 
-/// Run one of the tab's declared `commands` in its conversation's folder,
+/// Run one of the tab's declared `commands` in its conversation's folder (a page:
+/// its own),
 /// without a shell (plugin token). A non-zero exit is a 200 result. 403
 /// `PLUGIN_EXEC_DENIED` for an undeclared program, 422
 /// `PLUGIN_EXEC_NOT_FOUND`, 429 `PLUGIN_EXEC_BUSY`, 504 `PLUGIN_EXEC_TIMEOUT`,
@@ -201,11 +202,11 @@ pub(super) async fn backend_launch(
     })
 }
 
-/// `?feature_id=` of the conversation whose activity is shown.
+/// `?feature_id=` of the conversation whose activity is shown; none for a page.
 #[derive(Debug, Deserialize, IntoParams)]
 #[into_params(parameter_in = Query)]
 pub struct PluginTabActivityQuery {
-    pub feature_id: i64,
+    pub feature_id: Option<i64>,
 }
 
 /// What a tab ran in one conversation since Cadencr started.
@@ -228,12 +229,13 @@ pub async fn plugin_tab_activity_handler(
     Path(id): Path<String>,
     Query(query): Query<PluginTabActivityQuery>,
 ) -> Json<PluginTabActivity> {
+    let backend = match query.feature_id {
+        Some(feature_id) => state.plugin_tab_backends.status(&id, feature_id).await,
+        None => None,
+    };
     Json(PluginTabActivity {
         commands: state.plugin_tab_activity.recent(&id, query.feature_id),
-        backend: state
-            .plugin_tab_backends
-            .status(&id, query.feature_id)
-            .await,
+        backend,
     })
 }
 

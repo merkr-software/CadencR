@@ -17,6 +17,19 @@ pub(crate) fn error_code(error: &AppError) -> &'static str {
     }
 }
 
+/// Whether `pid` still runs. A zombie does not: a killed child whose parent
+/// died too waits for init to reap it, and `kill -0` still finds it meanwhile.
+#[cfg(unix)]
+pub(crate) fn is_alive(pid: impl std::fmt::Display) -> bool {
+    std::process::Command::new("ps")
+        .args(["-o", "stat=", "-p", &pid.to_string()])
+        .output()
+        .is_ok_and(|output| {
+            let state = String::from_utf8_lossy(&output.stdout);
+            output.status.success() && !state.trim().is_empty() && !state.trim().starts_with('Z')
+        })
+}
+
 /// Write `<tabs>/<id>/tab.json` (and an icon) in this test's isolated plugins dir.
 pub(crate) fn write_tab(id: &str, overrides: Value) -> PathBuf {
     let dir = paths::tabs_dir().join(id);

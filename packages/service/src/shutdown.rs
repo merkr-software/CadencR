@@ -57,6 +57,18 @@ pub async fn stop_admitting_on_signal(
     drain_started.send_ignore_closed(());
 }
 
+/// What plugins run on this computer: tabs' backends and pages' commands.
+pub struct PluginProcesses {
+    pub backends: crate::domain::plugin_tabs::backend::BackendSupervisor,
+    pub commands: crate::domain::plugin_tabs::processes::ProcessStore,
+}
+
+impl PluginProcesses {
+    async fn shutdown(&self) {
+        tokio::join!(self.backends.shutdown(), self.commands.shutdown());
+    }
+}
+
 /// Serve until shutdown while tearing down background work alongside the
 /// bounded HTTP drain.
 pub async fn serve_then_shutdown<S>(
@@ -64,7 +76,7 @@ pub async fn serve_then_shutdown<S>(
     drain_started: oneshot::Receiver<()>,
     pty_manager: crate::domain::terminal::service::PtyManager,
     remote: std::sync::Arc<crate::remote::RemoteController>,
-    plugin_tab_backends: crate::domain::plugin_tabs::backend::BackendSupervisor,
+    plugin_processes: PluginProcesses,
     write_pool: sqlx::SqlitePool,
     clone_jobs: crate::domain::projects::clone::jobs::CloneJobRegistry,
 ) -> std::io::Result<()>
@@ -77,7 +89,7 @@ where
         stop_background_work(
             pty_manager,
             remote,
-            plugin_tab_backends,
+            plugin_processes,
             write_pool.clone(),
             clone_jobs,
         ),
@@ -120,7 +132,7 @@ fn with_cleanup_result(
 async fn stop_background_work(
     pty_manager: crate::domain::terminal::service::PtyManager,
     remote: std::sync::Arc<crate::remote::RemoteController>,
-    plugin_tab_backends: crate::domain::plugin_tabs::backend::BackendSupervisor,
+    plugin_processes: PluginProcesses,
     write_pool: sqlx::SqlitePool,
     clone_jobs: crate::domain::projects::clone::jobs::CloneJobRegistry,
 ) {
@@ -145,7 +157,7 @@ async fn stop_background_work(
         crate::domain::ws_session::runtime::prompt::close_prewarm_on_shutdown().await;
         crate::domain::agents::shutdown_runtime_servers().await;
         // Their process trees, not just their main processes (bounded).
-        plugin_tab_backends.shutdown().await;
+        plugin_processes.shutdown().await;
     };
     tokio::join!(clones, runtime);
     tracing::info!("Runtime servers stopped.");

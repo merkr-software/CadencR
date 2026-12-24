@@ -156,6 +156,15 @@ Rules (validated by `cadencr-plugin-core::tab`, the service and
   that lists any command is consented to as code running with the user's
   rights (§6.2). It only keeps a manifest from hiding "runs anything" behind
   an honest-looking list.
+  - `allowed_args` (optional): the beginnings a request's arguments may have,
+    word for word, such as `[["ec2", "describe-instances"], ["ssm", "start-session"]]`.
+    Absent, any arguments are accepted. 1–64 distinct beginnings of 1–16 words,
+    each ≤ 256 characters without control characters (`COMMAND_ARGS_INVALID`).
+    What follows an accepted beginning is the plugin's choice, so this narrows
+    a program that has subcommands; it does not make one with powerful options
+    (`ssh`, `git`) safe.
+  - `long_running` (optional, pages only; `COMMAND_LONG_RUNNING_UNAVAILABLE` on
+    a tab): `exec.start` may leave the program running (§11.5).
 - `backend.protocol`: the stdio protocol version, `1` or `2`
   (`BACKEND_PROTOCOL_UNSUPPORTED` otherwise). `backend.binary`: at least one
   entry (`BACKEND_BINARY_REQUIRED`) mapping a platform — `darwin-aarch64`,
@@ -190,7 +199,9 @@ Rules (validated by `cadencr-plugin-core::tab`, the service and
 `"commands":[sorted programs],"trust":1` when `commands` is non-empty and
 `"backend":{"protocol":1,"binary":{<platform>:<path>, sorted by platform}}`
 when a backend is declared (each key omitted otherwise, so a tab declaring
-neither keeps its hash). Consent is recorded against this hash; a widened
+neither keeps its hash). A command with `allowed_args` or `long_running` adds
+`"command_access"`, those commands sorted by program with their sorted
+beginnings and lifetime. Consent is recorded against this hash; a widened
 manifest — a new scope, origin, program, backend, or a platform's binary
 added or moved — requires a new consent. Reasons, labels and
 versions do not. `"trust":1` marks consent to commands given with the
@@ -313,7 +324,9 @@ manifest.
 | `GET /api/plugin-tabs/{id}/assets/{*path}`                | Static bytes from the plugin folder with CSP headers (§5.2). Empty path = `entry`.                                                   |
 | `POST /api/plugin-tabs/{id}/grants`                       | `{feature_id}` → `{token, expires_at, scopes, api_version}`. 403 `PLUGIN_TAB_DISABLED` if not effective for the feature's project.   |
 | `POST /api/plugin-tabs/authoring`                         | `{name, description?}` → `{plugin_id, project_id, feature_id, dir}`. Creates the authoring project (§8).                             |
-| `GET /api/plugin-tabs/{id}/activity?feature_id=`          | What the tab ran in that conversation since launch: `{commands: PluginTabExecRecord[] (newest first, ≤ 50), backend: status\|null}`. |
+| `GET /api/plugin-tabs/{id}/activity?feature_id=`          | What the tab ran in that conversation since launch (a page: without `feature_id`): `{commands: PluginTabExecRecord[] (newest first, ≤ 50), backend: status\|null}`. |
+| `GET /api/plugin-tabs/{id}/processes`                     | What a page keeps running and what recently ended (§11.5).                                                                           |
+| `DELETE /api/plugin-tabs/{id}/processes/{process_id}`     | Stop one of them; answers once it is gone.                                                                                           |
 | `DELETE /api/plugin-tabs/{id}/backends/{feature_id}`      | Stop the tab's backend there and clear its crash history; the tab's next request starts it again.                                    |
 
 Summary shape (`PluginTabSummary`): `id, name, version, description, label,
@@ -350,7 +363,8 @@ revokes the grant on the spot (401 `PLUGIN_TOKEN_INVALID`). Tab ids that equal
 a static `/api/plugin-tabs/<segment>` (`authoring`, `grants`, `self`, `ws`) are
 reserved.
 
-Plugin-only routes (`binding = SelfPlugin`, no scope required):
+Plugin-only routes (no scope required; `binding = SelfPlugin`, or `Page` for the
+processes, which only a page has):
 
 | Method & path                                        | Purpose                                                              |
 | ---------------------------------------------------- | -------------------------------------------------------------------- |
@@ -360,6 +374,8 @@ Plugin-only routes (`binding = SelfPlugin`, no scope required):
 | `POST /api/plugin-tabs/self/net/fetch`               | Egress relay (§4.5).                                                 |
 | `POST /api/plugin-tabs/self/exec`                    | Run one of the tab's `commands` (§4.6).                              |
 | `POST /api/plugin-tabs/self/backend`                 | One request to the tab's native backend (§4.7).                      |
+| `GET/POST /api/plugin-tabs/self/processes`           | A page's long-running commands: list, start (§11.5).                 |
+| `DELETE /api/plugin-tabs/self/processes/{process_id}` | Stop one of them (§11.5).                                           |
 | `GET /api/plugin-tabs/ws`                            | Plugin socket (§4.4); token in subprotocol `cadencr-plugin.<token>`. |
 
 The policy table (`domain/plugin_tabs/policy.rs`) is one ordered list of
@@ -399,6 +415,7 @@ starting at 1; `envelope` is the internal event, forwarded unchanged.
 | `feature.events` | `features:read`  | feature events                                      | filtered to the grant project |
 | `session.status` | `workspace:read` | app session status                                  | none                          |
 | `backend.events` | native consent   | native protocol-v2 events, `params: {topic}`        | grant plugin and feature      |
+| `exec.processes` | —                | the page's long-running commands changed (§11.5)    | grant plugin, pages only      |
 
 A plugin socket never accepts session-control actions (prompt, permission,
 interrupt…). Outbound envelopes not matching a live subscription are dropped.
@@ -465,12 +482,15 @@ allows the request header and exposes both response headers.
 `POST /api/plugin-tabs/self/exec` `{program, args?: string[], timeout_ms?}`
 (plugin token) runs `program` for the tab:
 
-- `program` must equal one of the granted manifest's `commands[].program`
-  (403 `PLUGIN_EXEC_DENIED`), and is resolved on the service's `PATH` — the
+- `program` must equal one of the granted manifest's `commands[].program`, and
+  `args` start like one of its `allowed_args` when it has some
+  (403 `PLUGIN_EXEC_DENIED`). `program` is resolved on the service's `PATH` — the
   user's login-shell `PATH` (422 `PLUGIN_EXEC_NOT_FOUND`).
 - No shell: `args` are passed as is (≤ 256, ≤ 128 KiB in total, no NUL). The
   working directory is the grant's conversation folder (its worktree, or the
-  project folder without one).
+  project folder without one). A page has no conversation: its commands run in
+  a folder of its own, `~/.cadencr/plugins/tab-state/<plugin_id>`, created with
+  mode `0700` and kept across updates.
 - The same direct-exec policy as managed providers: `CADENCR_*` and `VITE_*`
   variables removed, CPU/memory limits, the whole process tree killed when the
   command times out (`timeout_ms` 1–120 000, default 30 000; 504
@@ -890,6 +910,9 @@ name the grant's.
 | POST   | `/api/plugin-tabs/self/net/fetch`            | —                | SelfPlugin               |
 | POST   | `/api/plugin-tabs/self/exec`                 | —                | SelfPlugin               |
 | POST   | `/api/plugin-tabs/self/backend`              | —                | SelfPlugin               |
+| GET    | `/api/plugin-tabs/self/processes`            | —                | Page                     |
+| POST   | `/api/plugin-tabs/self/processes`            | —                | Page                     |
+| DELETE | `/api/plugin-tabs/self/processes/{process_id}` | —              | Page                     |
 | DELETE | `/api/plugin-tabs/grants/current`            | —                | SelfPlugin               |
 
 `changed-files` and `uncommitted-files` list untracked files one by one up to
@@ -909,13 +932,14 @@ names the same way:
 | Level         | `access_level` | Declares                         | What Cadencr enforces                                                                                   | What it does not                                                    |
 | ------------- | -------------- | -------------------------------- | ------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
 | Read-only     | `ui`           | neither `commands` nor `backend` | Everything: the guest has no network or process of its own; every byte goes through the policy table.   | —                                                                   |
-| Runs commands | `commands`     | `commands`                       | Only the listed programs run, without a shell, in the conversation's folder, bounded and logged (§4.6). | What a listed program does with the arguments the tab chooses — most can run any code, so it is trusted like native code. |
+| Runs commands | `commands`     | `commands`                       | Only the listed programs run, with arguments their `allowed_args` accept, without a shell, in the conversation's folder (a page: its own), bounded and logged (§4.6, §11.5). | What a listed program does with the arguments the tab chooses — most can run any code, so it is trusted like native code. |
 | Native code   | `backend`      | `backend`                        | Its Cadencr access (own grant, scopes, binding); its lifecycle (§4.7).                                  | Anything else: it runs with the user's rights, outside any sandbox. |
 
 The user is told at every step:
 
 - **Consent** (Settings): the dialog leads with the level, lists the programs
-  with their reasons and what running them means, and for native code shows
+  with their reasons, the arguments they accept (or that they accept any),
+  whether they may keep running and what running them means, and for native code shows
   the backend's binaries and says it is not sandboxed. For both runs commands
   and native code it requires ticking "I trust this code to run on my computer
   with my rights" before **Allow**, and the service refuses the consent without
@@ -926,7 +950,8 @@ The user is told at every step:
   the tab trigger and in the **+** menu.
 - **Activity** (**+** menu → **Activity…** on a focused commands or native
   tab): every command run or refused in this conversation, and the backend's
-  state, pid, exit reason and stderr tail, with **Stop**.
+  state, pid, exit reason and stderr tail, with **Stop**. A page that lists
+  commands has it on its title bar, with what it keeps running (§11.5).
 - `cadencr plugin validate --kind tab` prints the level, and fails when this
   platform's built backend does not pass the protocol conformance checks
   (§4.7).
@@ -971,6 +996,8 @@ type HostToGuest =
 | `config.get`                                                      | `{}` → `Record<string, unknown>`                                                                                                         |
 | `net.fetch`                                                       | `{url, method?, headers?, body?: ArrayBuffer}` → `{status, headers, body: ArrayBuffer}`                                                  |
 | `exec.run`                                                        | `{program, args?, timeoutMs?}` → `{exitCode: number\|null, success, stdout, stderr, durationMs}` (§4.6)                                  |
+| `exec.start`                                                      | `{program, args?}` → `ExecProcess` — pages only (§11.5)                                                                                  |
+| `exec.list` / `exec.stop`                                         | `{}` → `ExecProcess[]` / `{id}` → `null` once it is gone — pages only (§11.5)                                                            |
 | `backend.request`                                                 | `{method, params?, timeoutMs?}` → `{result?}` or `{error?: {code, message}}` — the backend's own answer (§4.7)                           |
 | `backend.subscribe`                                               | `{topic, ackResync?}` → `{subscriptionId}`; requires native protocol 2                                                                               |
 | `backend.unsubscribe`                                             | `{subscriptionId}` → `null`                                                                                                              |
@@ -1033,7 +1060,8 @@ Error codes: `PLUGIN_API_UNSUPPORTED`, `CAPABILITY_DENIED`,
 `TIMEOUT`, `DISCONNECTED`, `HOST_ERROR` — plus the service codes of §4.6/§4.7
 passed through. `hello.capabilities` lists `net.fetch`, `exec.run` and
 `backend.request` only when the manifest declares origins, commands or a
-backend.
+backend, and `exec.start`, `exec.list` and `exec.stop` only when a command is
+`long_running`.
 
 ```ts
 interface TabContext {
@@ -1168,8 +1196,9 @@ kit); this section is what differs.
 ```
 
 `contributes.page.label` is 1–24 characters. A page is only a page
-(`PAGE_CONTRIBUTION_INVALID`): `tab`, `contributes.editor`, `commands`,
-`backend` and project-scoped `configuration` are refused. A plugin offering both
+(`PAGE_CONTRIBUTION_INVALID`): `tab`, `contributes.editor`, `backend` and
+project-scoped `configuration` are refused. `commands` run in the page's own
+folder (§4.6), and may be left running (§11.5). A plugin offering both
 a tab and a page ships them as two members of a multi-export plugin.
 
 A page belongs to no conversation. `hello.context` is `null`, its grant names no
@@ -1273,3 +1302,82 @@ type `origin` asks for it (tabs may use one too):
 - `{{basic:<field>:<secret>}}` in a header is HTTP Basic credentials, encoded by
   the service from a readable field and a secret, as in
   `Basic {{basic:email:token}}`.
+
+### 11.5 Commands left running
+
+A tunnel to a server (`aws ssm start-session`, `ssh -N -L …`) has to outlive the
+request that opens it. A page declares such a program `long_running` and starts
+it with `exec.start`:
+
+```json
+"commands": [
+  {
+    "program": "aws",
+    "reasoning": "Lists the servers and opens tunnels to them.",
+    "allowed_args": [
+      ["ec2", "describe-instances"],
+      ["ssm", "start-session"]
+    ],
+    "long_running": true
+  }
+]
+```
+
+`POST /api/plugin-tabs/self/processes {program, args?}` makes the checks of
+`exec.run` (§4.6: program, `allowed_args`, no shell, the page's folder, a
+stripped environment), then answers with the process as soon as it is started.
+It has no time limit and no CPU-time limit; its stdin is empty, so it cannot ask
+for a password. `exec.run` accepts the same program for its short uses.
+
+```ts
+interface ExecProcess {
+  id: string;
+  program: string;
+  args: string[];
+  pid: number;
+  state: "running" | "stopping" | "exited";
+  startedAt: string;
+  endedAt: string | null;
+  endReason:
+    | "exited" | "stopped_by_page" | "stopped_by_user" | "revoked" | "quit"
+    | "stop_failed" // part of what it started survived being killed
+    | null;
+  exitCode: number | null;
+  output: string[]; // the last lines of stdout and stderr: ≤ 200, ≤ 2,000 characters each, ≤ 32 KiB in all
+}
+```
+
+- **Cadencr owns the process, not the page.** It keeps running while the user
+  works elsewhere and across a reload of the page or of the window, which finds
+  it again with `exec.list`. An update that asks for nothing new leaves it
+  running.
+- **It ends with the page's permission.** Turning the page off, uninstalling or
+  blocking it, or a manifest that asks for something else stops what it runs
+  (`revoked`). So does quitting Cadencr (`quit`); nothing is started again at the
+  next launch. If the service is killed before it could stop them, the next
+  start does.
+- **The user sees it and has the last word.** The page's sidebar entry and its
+  title bar count what is running; the title bar's button lists it with its
+  arguments, its output and **Stop**. Refused starts are in the page's Activity.
+- Stopping covers the process and what it started in its process group: they are
+  asked to exit, then killed after 3 s. `exec.stop` and the user's **Stop**
+  answer once they are gone, so a local port is free again (504
+  `PLUGIN_EXEC_TIMEOUT` past 8 s, 502 `PLUGIN_EXEC_FAILED` when part of it
+  survived).
+- **A program that puts itself in the background escapes all of this**: it leaves
+  the process group, so Cadencr sees the command end while the rest runs on, out
+  of reach of **Stop**, of turning the page off and of quitting. `ssh -f` does it,
+  and so does an `ssh` that opens a shared connection (`ControlPersist`). Keep
+  programs in the foreground.
+- At most 8 run at once per page (429 `PLUGIN_EXEC_BUSY`); the last 20 that ended
+  stay listed until Cadencr quits. An unknown id is 404 `PLUGIN_PROCESS_NOT_FOUND`.
+- The `exec.processes` topic says when to read the list again, at most every
+  200 ms and with an empty payload: `{domain: "exec", action: "processes.changed"}`,
+  once at first, then when a process starts, writes or ends. `exec.watch` in the
+  SDK does both.
+
+This is not a sandbox. The processes run as the user, with their credentials and
+network: a tunnel's local port is open to every program of the computer, and
+what an `ssm start-session` or an `ssh` may reach is decided by the account
+behind it. Narrow `allowed_args`, and give the page's work an AWS profile (or an
+SSH key) that can do no more than it needs.

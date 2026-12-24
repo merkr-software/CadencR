@@ -110,7 +110,8 @@ pub struct PolicyEntry {
     pub method: &'static str,
     /// The axum route template, e.g. `/api/features/{id}`.
     pub path: &'static str,
-    /// `None` only for `SelfPlugin` routes, which need no scope.
+    /// `None` only for a plugin's own routes (`SelfPlugin`, `Page`) that need
+    /// no scope.
     pub scope: Option<Scope>,
     pub binding: Binding,
     pub tier: Tier,
@@ -133,6 +134,14 @@ const fn own(method: &'static str, path: &'static str) -> PolicyEntry {
         scope: None,
         binding: Binding::SelfPlugin,
         tier: Tier::Proposed,
+    }
+}
+
+/// A page's own, like [`own`], refused to a tab.
+const fn page(method: &'static str, path: &'static str) -> PolicyEntry {
+    PolicyEntry {
+        binding: Binding::Page,
+        ..own(method, path)
     }
 }
 
@@ -239,6 +248,10 @@ pub static POLICY: &[PolicyEntry] = &[
     // `commands`, and `backend` must be declared (§4.6, §4.7).
     own("POST", "/api/plugin-tabs/self/exec"),
     own("POST", "/api/plugin-tabs/self/backend"),
+    // A page's long-running commands (§11.5).
+    page("GET", "/api/plugin-tabs/self/processes"),
+    page("POST", "/api/plugin-tabs/self/processes"),
+    page("DELETE", "/api/plugin-tabs/self/processes/{process_id}"),
     own("DELETE", "/api/plugin-tabs/grants/current"),
 ];
 
@@ -314,14 +327,17 @@ mod tests {
     }
 
     #[test]
-    fn scoped_entries_are_reads_and_self_entries_are_unscoped() {
+    fn scoped_entries_are_reads_and_only_own_routes_are_unscoped() {
         for entry in POLICY {
-            match entry.binding {
-                Binding::SelfPlugin => assert!(entry.scope.is_none(), "{}", entry.path),
-                _ => {
-                    assert!(entry.scope.is_some(), "{}", entry.path);
-                    assert_eq!(entry.method, "GET", "{} must be read-only", entry.path);
-                }
+            let path = entry.path;
+            if entry.scope.is_some() {
+                assert_ne!(entry.binding, Binding::SelfPlugin, "{path}");
+                assert_eq!(entry.method, "GET", "{path} must be read-only");
+            } else {
+                assert!(
+                    matches!(entry.binding, Binding::SelfPlugin | Binding::Page),
+                    "{path}"
+                );
             }
         }
     }

@@ -11,8 +11,8 @@ use super::super::managed::policy::{self, PolicySubject};
 use super::super::managed::storage::{ManagedFacts, RevisionLease};
 use super::super::policy::Scope;
 use super::process::Prepared;
+use crate::domain::plugin_tabs::paths::create_state_dir;
 use crate::error::AppError;
-use crate::remote::secure_fs::create_dir_owner_only;
 
 /// Everything needed to start one tab's backend in one conversation.
 #[derive(Debug, Clone)]
@@ -95,21 +95,13 @@ impl BackendLaunch {
         .map_err(|error| unavailable(format!("the backend's start checks failed: {error}")))?
     }
 
-    /// Create [`Self::state_dir`] and its `tab-state` parent, private to the
-    /// user (0700), so other users cannot list which tabs are installed.
     pub(super) fn prepare_state_dir(&self) -> Result<(), AppError> {
-        let parent = self
-            .state_dir
-            .parent()
-            .map_or(Ok(()), create_dir_owner_only);
-        parent
-            .and_then(|()| create_dir_owner_only(&self.state_dir))
-            .map_err(|error| {
-                unavailable(format!(
-                    "the backend's state folder {} cannot be created: {error:#}",
-                    self.state_dir.display()
-                ))
-            })
+        create_state_dir(&self.state_dir).map_err(|error| {
+            unavailable(format!(
+                "the backend's state folder {} cannot be created: {error:#}",
+                self.state_dir.display()
+            ))
+        })
     }
 
     /// The first stdin line.

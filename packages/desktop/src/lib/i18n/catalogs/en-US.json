@@ -2868,10 +2868,12 @@
       },
       "customTabExecution": {
         "commands": "Commands",
-        "commandWarning": "Cadencr runs these programs for the tab, without a shell, in this conversation's folder, with whatever arguments the tab chooses. Most programs can run any code from their arguments (<git/> aliases, <find/>, <ssh/> options), so the tab can do anything you can.",
         "nativeCodeReach": "Runs native code with your rights",
         "runsCommandsOnYourComputer": "Runs commands on your computer",
-        "thisProgramRunsOnYourComputerAs": "This program runs on your computer as you: it can read and change any of your files, start other programs and use the network. Cadencr does not sandbox it. Only its access to Cadencr data is limited, to the permissions above."
+        "thisProgramRunsOnYourComputerAs": "This program runs on your computer as you: it can read and change any of your files, start other programs and use the network. Cadencr does not sandbox it. Only its access to Cadencr data is limited, to the permissions above.",
+        "commandsWarning": "Cadencr runs these programs for the tab, without a shell, in this conversation's folder. The tab chooses their arguments, within what is shown above. Most programs can run any code from their arguments (<git/> aliases, <find/>, <ssh/> options), so only turn it on if you trust it with what you can do.",
+        "onlyStartingWith": "Only when it starts with:",
+        "anyArguments": "With any arguments."
       },
       "customTabPermissions": {
         "allowedSites": "Allowed sites",
@@ -11158,7 +11160,8 @@
         "offDescription": "Review what this page asks for and turn it on in Settings.",
         "manage": "Manage pages",
         "settings": "Page settings",
-        "reload": "Reload page"
+        "reload": "Reload page",
+        "activity": "What this page runs"
       },
       "create": {
         "description": "A page is a small web app with its own entry in the sidebar, for the whole workspace. Name it and Cadencr sets up everything to build it with an agent.",
@@ -11179,7 +11182,8 @@
         "showDescription": "Turning it off stops the page."
       },
       "consent": {
-        "lead": "This page runs code from <directory/>. Only allow pages you trust: it can do what is listed below."
+        "lead": "This page runs code from <directory/>. Only allow pages you trust: it can do what is listed below.",
+        "commandLead": "This page runs code from <directory/> and asks Cadencr to run the programs below, which can run any code with your user rights. Only allow it if you trust this code as much as an app you install."
       },
       "permissions": {
         "userOrigin": "The site you enter in “{{label}}”",
@@ -11204,6 +11208,38 @@
         "issuesDescription": "Read the issues of your projects' repositories, through the accounts connected to Cadencr. The page never sees the account's token.",
         "prepare": "Prepare conversations",
         "prepareDescription": "Open a new conversation with a draft and a ticket for you to review. It can't send anything or read your conversations."
+      },
+      "activity": {
+        "scope": "Shown since Cadencr started.",
+        "noCommands": "No command has run yet."
+      },
+      "access": {
+        "commandsSummary": "Asks Cadencr to run the programs it lists, in a folder of its own.",
+        "noData": "No access to Cadencr's data. The page only sees its own settings, its own storage and the current theme."
+      },
+      "commands": {
+        "warning": "Cadencr runs these programs for the page, without a shell, in a folder of the page's own. The page chooses their arguments, within what is shown above. Most programs can run any code from their arguments (<git/> aliases, <find/>, <ssh/> options), so only turn it on if you trust it with what you can do.",
+        "longRunning": "Can keep running in the background, until you stop it, turn the page off or quit Cadencr."
+      },
+      "processes": {
+        "title": "In the background",
+        "loading": "Loading what is running…",
+        "loadError": "What is running could not be loaded",
+        "empty": "This page keeps nothing running.",
+        "stopError": "The command could not be stopped",
+        "stopNamed": "Stop {{command}}",
+        "output": "Output of {{command}}",
+        "stopping": "Stopping…",
+        "running": "Running as process {{pid}}, started {{since}}",
+        "stoppedByUser": "Stopped by you {{since}}",
+        "stoppedByPage": "Stopped by the page {{since}}",
+        "revoked": "Stopped {{since}}: the page was turned off or its permissions changed",
+        "quit": "Stopped {{since}}: Cadencr quit",
+        "stopFailed": "Ended {{since}}, but part of it could not be stopped and may still run (process {{pid}})",
+        "endedBySignal": "Ended {{since}} by a signal",
+        "exited": "Ended {{since}}, exit code {{code}}",
+        "count_one": "{{count}} command running in the background",
+        "count_other": "{{count}} commands running in the background"
       }
     }
   }

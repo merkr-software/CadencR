@@ -16,7 +16,7 @@ export function CustomTabPermissions({
   tab,
   added,
 }: {
-  tab: Pick<PluginTabSummary, "permissions" | "network" | "commands" | "backend">;
+  tab: Pick<PluginTabSummary, "permissions" | "network" | "commands" | "backend" | "page">;
   added?: AddedAccess;
 }): React.JSX.Element {
   const { t } = useUiTranslation();
@@ -24,10 +24,15 @@ export function CustomTabPermissions({
     <div className="space-y-3">
       {tab.permissions.length === 0 ? (
         <p className="text-xs text-muted-foreground">
-          {t(
-            "customTabs.customTabPermissions.noDataAccessTheTabOnlySees",
-            "No data access. The tab only sees its own settings, storage and the current theme.",
-          )}
+          {tab.page
+            ? t(
+                "customPages.access.noData",
+                "No access to Cadencr's data. The page only sees its own settings, its own storage and the current theme.",
+              )
+            : t(
+                "customTabs.customTabPermissions.noDataAccessTheTabOnlySees",
+                "No data access. The tab only sees its own settings, storage and the current theme.",
+              )}
         </p>
       ) : (
         <ul

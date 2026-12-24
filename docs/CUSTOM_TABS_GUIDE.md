@@ -249,6 +249,14 @@ sandbox: the tab chooses the arguments, and most programs can run any code
 from them (`git -c alias…`, `find -exec`, `ssh -o ProxyCommand`), so users are
 asked to trust a tab that runs commands exactly as they trust native code.
 
+Say which arguments you need with `allowed_args`: the beginnings Cadencr accepts,
+word for word. Users read that list instead of "With any arguments", and a bug in
+your code cannot run anything else:
+
+```json
+{ "program": "git", "reasoning": "Reads the history.", "allowed_args": [["log"], ["show"]] }
+```
+
 ### Shipping a native backend
 
 When a tab needs a long-running process, its own dependencies or many tools,
@@ -464,7 +472,8 @@ What changes compared with a tab:
   leave it out unless the page is about them.
 - **It keeps running.** It starts when first opened and lives until Cadencr quits
   or the page is turned off. Stop polling while `client.visible` is false.
-- **No commands and no native backend** in this version.
+- **Commands run in the page's own folder**, not in a project, and may be left
+  running (below). A page has no native backend.
 
 Preparing a conversation opens a composer with your draft and the ticket. The user
 edits it, then sends or cancels; you cannot send for them:
@@ -496,6 +505,60 @@ CADENCR_DEV_HOSTS_CA=/path/to/ca.pem
 
 The server on that port speaks TLS with a certificate for those names, signed by
 that CA. Release builds ignore both variables.
+
+### Commands and tunnels from a page
+
+A page can drive your infrastructure with the command-line tools already on your
+computer. This one lists EC2 instances and opens a database through SSM:
+
+```json
+"commands": [
+  {
+    "program": "aws",
+    "reasoning": "Lists the servers and opens tunnels to them.",
+    "allowed_args": [
+      ["ec2", "describe-instances", "--profile", "ops-page"],
+      ["ssm", "start-session", "--profile", "ops-page"]
+    ],
+    "long_running": true
+  }
+]
+```
+
+```ts
+const profile = ["--profile", "ops-page"];
+const { success, stdout, stderr } = await client.exec.run("aws", [
+  "ec2", "describe-instances", ...profile, "--output", "json",
+]);
+
+const tunnel = await client.exec.start("aws", [
+  "ssm", "start-session", ...profile,
+  "--target", instanceId,
+  "--document-name", "AWS-StartPortForwardingSession",
+  "--parameters", JSON.stringify({ portNumber: ["5432"], localPortNumber: ["15432"] }),
+]);
+// Now, then at every change: started, new output, ended.
+const stopWatching = client.exec.watch((processes) => render(processes));
+await client.exec.stop(tunnel.id);
+```
+
+- `exec.start` resolves when the program is started, not when the tunnel is open:
+  look for the tool's own message in `output` ("Waiting for connections…").
+- The process outlives your page's reloads. Read `exec.list` (or `exec.watch`)
+  first, and do not open the same tunnel twice.
+- Nobody can answer a prompt. With `ssh`, pass `-N -o BatchMode=yes -o
+  ExitOnForwardFailure=yes -L 15432:db.internal:5432 host`, so a missing key or a
+  taken port ends it with a message.
+- Keep the program in the foreground: never `ssh -f`, and add `-o ControlMaster=no
+  -o ControlPath=none`, or the user's own `~/.ssh/config` may share the connection
+  with a process Cadencr does not know and cannot stop.
+- The user sees what runs in the sidebar and on the page's title bar, and can stop
+  it there. Turning the page off or quitting Cadencr closes the tunnels too.
+- The commands run with the user's credentials. Create a profile limited to the
+  actions and instances the page needs: that is the real limit, `allowed_args`
+  only narrows what the page can ask.
+
+Contract: [§11.5](./CUSTOM_TABS.md#115-commands-left-running).
 
 ## Limits in this version
 

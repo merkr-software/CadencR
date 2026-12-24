@@ -29,6 +29,27 @@ describe("what a staged update changes", () => {
     expect(hasAdditions(added)).toBe(true);
   });
 
+  it.each([
+    ["other arguments", [["ec2"]], [["ec2"], ["iam"]], true],
+    ["shorter beginnings", [["ec2", "describe-instances"]], [["ec2"]], true],
+    ["any arguments", [["ec2"]], undefined, true],
+    ["narrower beginnings", [["ec2"]], [["ec2", "describe-instances"]], false],
+    ["a first restriction", undefined, [["ec2"]], false],
+  ])("compares what a program may be given: %s", (_name, from, to, widened) => {
+    const aws = (allowed_args: string[][] | undefined) => ({ program: "aws", allowed_args });
+    const added = addedAccess(
+      tabFixture({ commands: [aws(from)] }),
+      pendingUpdateFixture({ commands: [aws(to)] }),
+    );
+    expect(added.commands.has("aws")).toBe(widened);
+  });
+
+  it("marks a program that may now keep running", () => {
+    const tab = tabFixture({ commands: [{ program: "ssh" }] });
+    const update = pendingUpdateFixture({ commands: [{ program: "ssh", long_running: true }] });
+    expect([...addedAccess(tab, update).commands]).toEqual(["ssh"]);
+  });
+
   it("marks a secret that goes somewhere else, or anywhere", () => {
     const network = (secret: { origin?: string; setting?: string }) => ({
       allowed_origins: ["https://a.example", "https://b.example"],

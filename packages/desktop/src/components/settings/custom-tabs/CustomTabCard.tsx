@@ -9,6 +9,7 @@ import {
   blockedCopy,
   unavailableHere,
 } from "@/components/plugin-tabs/plugin-tab-access";
+import { isPage } from "@/hooks/usePluginPages";
 import { cn } from "@/lib/utils";
 import {
   customTabStatus,
@@ -77,7 +78,7 @@ export function CustomTabCard(props: CustomTabCardProps): React.JSX.Element {
               </span>
             ) : null}
             <CustomTabStatusBadge status={status} />
-            <PluginTabAccessBadge level={tab.access_level} />
+            <PluginTabAccessBadge level={tab.access_level} isPage={isPage(tab)} />
           </span>
           <span className="mt-0.5 block truncate text-xs text-muted-foreground">
             {tab.description || tab.id}

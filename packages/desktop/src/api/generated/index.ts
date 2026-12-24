@@ -5852,6 +5852,67 @@ export interface PluginIssuePage {
   repository: string;
 }
 
+/**
+ * Why a process is no longer running.
+ */
+export type PluginPageProcessEnd = (typeof PluginPageProcessEnd)[keyof typeof PluginPageProcessEnd];
+
+export const PluginPageProcessEnd = {
+  exited: "exited",
+  stopped_by_page: "stopped_by_page",
+  stopped_by_user: "stopped_by_user",
+  revoked: "revoked",
+  quit: "quit",
+  stop_failed: "stop_failed",
+} as const;
+
+export type PluginPageProcessEndReason = null | PluginPageProcessEnd;
+
+export type PluginPageProcessState =
+  (typeof PluginPageProcessState)[keyof typeof PluginPageProcessState];
+
+export const PluginPageProcessState = {
+  running: "running",
+  stopping: "stopping",
+  exited: "exited",
+} as const;
+
+/**
+ * A process a page started with `exec.start`, running or recently ended.
+ */
+export interface PluginPageProcess {
+  args: string[];
+  end_reason?: PluginPageProcessEndReason;
+  /** @nullable */
+  ended_at?: string | null;
+  /**
+   * `None` while it runs, and when a signal ended it.
+   * @nullable
+   */
+  exit_code?: number | null;
+  id: string;
+  /**
+   * The last lines it wrote, stdout and stderr together, oldest first: at
+   * most 200, and 32 KiB.
+   */
+  output: string[];
+  /** @minimum 0 */
+  pid: number;
+  program: string;
+  /** RFC 3339. */
+  started_at: string;
+  state: PluginPageProcessState;
+}
+
+/**
+ * `POST /api/plugin-tabs/self/processes`.
+ */
+export interface PluginPageProcessRequest {
+  args?: string[];
+  /** A `commands[].program` of the manifest that declares `long_running`. */
+  program: string;
+}
+
 export interface PluginPageRepository {
   /** `owner/name` (nested groups included). */
   full_name: string;
@@ -6220,6 +6281,14 @@ export const TabAccessLevel = {
  * One program a tab may ask Cadencr to run (`commands[]`).
  */
 export interface TabCommand {
+  /**
+   * The beginnings its arguments may have, word for word; any arguments
+   * when absent ([`TabCommand::allows`]).
+   * @nullable
+   */
+  allowed_args?: string[][] | null;
+  /** Pages: `exec.start` may leave it running, a tunnel for example. */
+  long_running?: boolean;
   /** A bare program name looked up on `PATH`, e.g. `git`. */
   program: string;
   /**
@@ -6326,6 +6395,8 @@ export const TabIssueCode = {
   COMMAND_DUPLICATE: "COMMAND_DUPLICATE",
   COMMAND_NOT_ALLOWED: "COMMAND_NOT_ALLOWED",
   COMMAND_REASONING_REQUIRED: "COMMAND_REASONING_REQUIRED",
+  COMMAND_ARGS_INVALID: "COMMAND_ARGS_INVALID",
+  COMMAND_LONG_RUNNING_UNAVAILABLE: "COMMAND_LONG_RUNNING_UNAVAILABLE",
   BACKEND_COMMAND_REMOVED: "BACKEND_COMMAND_REMOVED",
   BACKEND_PROTOCOL_UNSUPPORTED: "BACKEND_PROTOCOL_UNSUPPORTED",
   BACKEND_BINARY_REQUIRED: "BACKEND_BINARY_REQUIRED",
@@ -10977,7 +11048,7 @@ export type PluginTabGetParams = {
 };
 
 export type PluginTabActivityParams = {
-  feature_id: number;
+  feature_id?: number;
 };
 
 export type PluginTabGetConfigurationParams = {
@@ -33006,7 +33077,8 @@ export function usePluginTabSelfConfiguration<
 }
 
 /**
- * @summary Run one of the tab's declared `commands` in its conversation's folder,
+ * @summary Run one of the tab's declared `commands` in its conversation's folder (a page:
+its own),
 without a shell (plugin token). A non-zero exit is a 200 result. 403
 `PLUGIN_EXEC_DENIED` for an undeclared program, 422
 `PLUGIN_EXEC_NOT_FOUND`, 429 `PLUGIN_EXEC_BUSY`, 504 `PLUGIN_EXEC_TIMEOUT`,
@@ -33067,7 +33139,8 @@ export type PluginTabSelfExecMutationError = ErrorType<unknown>;
 export type PluginTabSelfExecMutationVariables = { data: PluginExecRequest };
 
 /**
- * @summary Run one of the tab's declared `commands` in its conversation's folder,
+ * @summary Run one of the tab's declared `commands` in its conversation's folder (a page:
+its own),
 without a shell (plugin token). A non-zero exit is a 200 result. 403
 `PLUGIN_EXEC_DENIED` for an undeclared program, 422
 `PLUGIN_EXEC_NOT_FOUND`, 429 `PLUGIN_EXEC_BUSY`, 504 `PLUGIN_EXEC_TIMEOUT`,
@@ -33472,6 +33545,285 @@ export const usePluginTabSelfNetFetch = <TError = ErrorType<unknown>, TContext =
   TContext
 > => {
   return useMutation(getPluginTabSelfNetFetchMutationOptions(options), queryClient);
+};
+
+/**
+ * @summary The page's processes, running and recently ended, newest first (plugin token).
+ */
+export const pluginPageSelfProcesses = (signal?: AbortSignal) => {
+  return customInstance<PluginPageProcess[]>({
+    url: `/api/plugin-tabs/self/processes`,
+    method: "GET",
+    signal,
+  });
+};
+
+export const getPluginPageSelfProcessesQueryKey = () => {
+  return [`/api/plugin-tabs/self/processes`] as const;
+};
+
+export const getPluginPageSelfProcessesQueryOptions = <
+  TData = Awaited<ReturnType<typeof pluginPageSelfProcesses>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: Partial<
+    UseQueryOptions<Awaited<ReturnType<typeof pluginPageSelfProcesses>>, TError, TData>
+  >;
+}) => {
+  const { query: queryOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getPluginPageSelfProcessesQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof pluginPageSelfProcesses>>> = ({
+    signal,
+  }) => pluginPageSelfProcesses(signal);
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof pluginPageSelfProcesses>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type PluginPageSelfProcessesQueryResult = NonNullable<
+  Awaited<ReturnType<typeof pluginPageSelfProcesses>>
+>;
+export type PluginPageSelfProcessesQueryError = ErrorType<unknown>;
+
+/** @summary The page's processes, running and recently ended, newest first (plugin token). */
+export function usePluginPageSelfProcesses<
+  TData = Awaited<ReturnType<typeof pluginPageSelfProcesses>>,
+  TError = ErrorType<unknown>,
+>(
+  options: {
+    query: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof pluginPageSelfProcesses>>, TError, TData>
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof pluginPageSelfProcesses>>,
+          TError,
+          Awaited<ReturnType<typeof pluginPageSelfProcesses>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/** @summary The page's processes, running and recently ended, newest first (plugin token). */
+export function usePluginPageSelfProcesses<
+  TData = Awaited<ReturnType<typeof pluginPageSelfProcesses>>,
+  TError = ErrorType<unknown>,
+>(
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof pluginPageSelfProcesses>>, TError, TData>
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof pluginPageSelfProcesses>>,
+          TError,
+          Awaited<ReturnType<typeof pluginPageSelfProcesses>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/** @summary The page's processes, running and recently ended, newest first (plugin token). */
+export function usePluginPageSelfProcesses<
+  TData = Awaited<ReturnType<typeof pluginPageSelfProcesses>>,
+  TError = ErrorType<unknown>,
+>(
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof pluginPageSelfProcesses>>, TError, TData>
+    >;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/** @summary The page's processes, running and recently ended, newest first (plugin token). */
+export function usePluginPageSelfProcesses<
+  TData = Awaited<ReturnType<typeof pluginPageSelfProcesses>>,
+  TError = ErrorType<unknown>,
+>(
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof pluginPageSelfProcesses>>, TError, TData>
+    >;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getPluginPageSelfProcessesQueryOptions(options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+/**
+ * @summary Start one of the page's `long_running` commands and leave it running (plugin
+token). 403 `PLUGIN_EXEC_DENIED` for a program, arguments or a lifetime the
+manifest does not declare, 422 `PLUGIN_EXEC_NOT_FOUND`, 429
+`PLUGIN_EXEC_BUSY`, 502 `PLUGIN_EXEC_FAILED`.
+ */
+export const pluginPageStartProcess = (
+  pluginPageProcessRequest: PluginPageProcessRequest,
+  signal?: AbortSignal,
+) => {
+  return customInstance<PluginPageProcess>({
+    url: `/api/plugin-tabs/self/processes`,
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    data: pluginPageProcessRequest,
+    signal,
+  });
+};
+
+export const getPluginPageStartProcessMutationKey = () => ["pluginPageStartProcess"] as const;
+
+export const getPluginPageStartProcessMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof pluginPageStartProcess>>,
+    TError,
+    PluginPageStartProcessMutationVariables,
+    TContext
+  >;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof pluginPageStartProcess>>,
+  TError,
+  PluginPageStartProcessMutationVariables,
+  TContext
+> => {
+  const mutationKey = getPluginPageStartProcessMutationKey();
+  const { mutation: mutationOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey } };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof pluginPageStartProcess>>,
+    PluginPageStartProcessMutationVariables
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return pluginPageStartProcess(data);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type PluginPageStartProcessMutationResult = NonNullable<
+  Awaited<ReturnType<typeof pluginPageStartProcess>>
+>;
+export type PluginPageStartProcessMutationBody = PluginPageProcessRequest;
+export type PluginPageStartProcessMutationError = ErrorType<unknown>;
+export type PluginPageStartProcessMutationVariables = { data: PluginPageProcessRequest };
+
+/**
+ * @summary Start one of the page's `long_running` commands and leave it running (plugin
+token). 403 `PLUGIN_EXEC_DENIED` for a program, arguments or a lifetime the
+manifest does not declare, 422 `PLUGIN_EXEC_NOT_FOUND`, 429
+`PLUGIN_EXEC_BUSY`, 502 `PLUGIN_EXEC_FAILED`.
+ */
+export const usePluginPageStartProcess = <TError = ErrorType<unknown>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof pluginPageStartProcess>>,
+      TError,
+      PluginPageStartProcessMutationVariables,
+      TContext
+    >;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof pluginPageStartProcess>>,
+  TError,
+  PluginPageStartProcessMutationVariables,
+  TContext
+> => {
+  return useMutation(getPluginPageStartProcessMutationOptions(options), queryClient);
+};
+
+/**
+ * @summary Stop one of the page's processes; answers once it is gone (plugin token).
+ */
+export const pluginPageSelfStopProcess = (processId: string, signal?: AbortSignal) => {
+  return customInstance<void>({
+    url: `/api/plugin-tabs/self/processes/${processId}`,
+    method: "DELETE",
+    signal,
+  });
+};
+
+export const getPluginPageSelfStopProcessMutationKey = () => ["pluginPageSelfStopProcess"] as const;
+
+export const getPluginPageSelfStopProcessMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof pluginPageSelfStopProcess>>,
+    TError,
+    PluginPageSelfStopProcessMutationVariables,
+    TContext
+  >;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof pluginPageSelfStopProcess>>,
+  TError,
+  PluginPageSelfStopProcessMutationVariables,
+  TContext
+> => {
+  const mutationKey = getPluginPageSelfStopProcessMutationKey();
+  const { mutation: mutationOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey } };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof pluginPageSelfStopProcess>>,
+    PluginPageSelfStopProcessMutationVariables
+  > = (props) => {
+    const { processId } = props ?? {};
+
+    return pluginPageSelfStopProcess(processId);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type PluginPageSelfStopProcessMutationResult = NonNullable<
+  Awaited<ReturnType<typeof pluginPageSelfStopProcess>>
+>;
+
+export type PluginPageSelfStopProcessMutationError = ErrorType<unknown>;
+export type PluginPageSelfStopProcessMutationVariables = { processId: string };
+
+/** @summary Stop one of the page's processes; answers once it is gone (plugin token). */
+export const usePluginPageSelfStopProcess = <TError = ErrorType<unknown>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof pluginPageSelfStopProcess>>,
+      TError,
+      PluginPageSelfStopProcessMutationVariables,
+      TContext
+    >;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof pluginPageSelfStopProcess>>,
+  TError,
+  PluginPageSelfStopProcessMutationVariables,
+  TContext
+> => {
+  return useMutation(getPluginPageSelfStopProcessMutationOptions(options), queryClient);
 };
 
 /**
@@ -34103,7 +34455,7 @@ export function usePluginTabGet<
 
 export const pluginTabActivity = (
   id: string,
-  params: PluginTabActivityParams,
+  params?: PluginTabActivityParams,
   signal?: AbortSignal,
 ) => {
   return customInstance<PluginTabActivity>({
@@ -34123,7 +34475,7 @@ export const getPluginTabActivityQueryOptions = <
   TError = ErrorType<unknown>,
 >(
   id: string,
-  params: PluginTabActivityParams,
+  params?: PluginTabActivityParams,
   options?: {
     query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof pluginTabActivity>>, TError, TData>>;
   },
@@ -34155,7 +34507,7 @@ export function usePluginTabActivity<
   TError = ErrorType<unknown>,
 >(
   id: string,
-  params: PluginTabActivityParams,
+  params: undefined | PluginTabActivityParams,
   options: {
     query: Partial<UseQueryOptions<Awaited<ReturnType<typeof pluginTabActivity>>, TError, TData>> &
       Pick<
@@ -34174,7 +34526,7 @@ export function usePluginTabActivity<
   TError = ErrorType<unknown>,
 >(
   id: string,
-  params: PluginTabActivityParams,
+  params?: PluginTabActivityParams,
   options?: {
     query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof pluginTabActivity>>, TError, TData>> &
       Pick<
@@ -34193,7 +34545,7 @@ export function usePluginTabActivity<
   TError = ErrorType<unknown>,
 >(
   id: string,
-  params: PluginTabActivityParams,
+  params?: PluginTabActivityParams,
   options?: {
     query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof pluginTabActivity>>, TError, TData>>;
   },
@@ -34204,7 +34556,7 @@ export function usePluginTabActivity<
   TError = ErrorType<unknown>,
 >(
   id: string,
-  params: PluginTabActivityParams,
+  params?: PluginTabActivityParams,
   options?: {
     query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof pluginTabActivity>>, TError, TData>>;
   },
@@ -35072,6 +35424,206 @@ export const usePluginTabReleasePresence = <TError = ErrorType<unknown>, TContex
   TContext
 > => {
   return useMutation(getPluginTabReleasePresenceMutationOptions(options), queryClient);
+};
+
+/**
+ * @summary What the page keeps running, and what recently ended, newest first.
+ */
+export const pluginPageProcesses = (id: string, signal?: AbortSignal) => {
+  return customInstance<PluginPageProcess[]>({
+    url: `/api/plugin-tabs/${id}/processes`,
+    method: "GET",
+    signal,
+  });
+};
+
+export const getPluginPageProcessesQueryKey = (id: string) => {
+  return [`/api/plugin-tabs/${id}/processes`] as const;
+};
+
+export const getPluginPageProcessesQueryOptions = <
+  TData = Awaited<ReturnType<typeof pluginPageProcesses>>,
+  TError = ErrorType<unknown>,
+>(
+  id: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof pluginPageProcesses>>, TError, TData>
+    >;
+  },
+) => {
+  const { query: queryOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getPluginPageProcessesQueryKey(id);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof pluginPageProcesses>>> = ({ signal }) =>
+    pluginPageProcesses(id, signal);
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: id !== null && id !== undefined,
+    ...queryOptions,
+  } as UseQueryOptions<Awaited<ReturnType<typeof pluginPageProcesses>>, TError, TData> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+};
+
+export type PluginPageProcessesQueryResult = NonNullable<
+  Awaited<ReturnType<typeof pluginPageProcesses>>
+>;
+export type PluginPageProcessesQueryError = ErrorType<unknown>;
+
+/** @summary What the page keeps running, and what recently ended, newest first. */
+export function usePluginPageProcesses<
+  TData = Awaited<ReturnType<typeof pluginPageProcesses>>,
+  TError = ErrorType<unknown>,
+>(
+  id: string,
+  options: {
+    query: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof pluginPageProcesses>>, TError, TData>
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof pluginPageProcesses>>,
+          TError,
+          Awaited<ReturnType<typeof pluginPageProcesses>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/** @summary What the page keeps running, and what recently ended, newest first. */
+export function usePluginPageProcesses<
+  TData = Awaited<ReturnType<typeof pluginPageProcesses>>,
+  TError = ErrorType<unknown>,
+>(
+  id: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof pluginPageProcesses>>, TError, TData>
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof pluginPageProcesses>>,
+          TError,
+          Awaited<ReturnType<typeof pluginPageProcesses>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/** @summary What the page keeps running, and what recently ended, newest first. */
+export function usePluginPageProcesses<
+  TData = Awaited<ReturnType<typeof pluginPageProcesses>>,
+  TError = ErrorType<unknown>,
+>(
+  id: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof pluginPageProcesses>>, TError, TData>
+    >;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/** @summary What the page keeps running, and what recently ended, newest first. */
+export function usePluginPageProcesses<
+  TData = Awaited<ReturnType<typeof pluginPageProcesses>>,
+  TError = ErrorType<unknown>,
+>(
+  id: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof pluginPageProcesses>>, TError, TData>
+    >;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getPluginPageProcessesQueryOptions(id, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+/**
+ * @summary Stop one of the page's processes; answers once it is gone.
+ */
+export const pluginPageStopProcess = (id: string, processId: string, signal?: AbortSignal) => {
+  return customInstance<void>({
+    url: `/api/plugin-tabs/${id}/processes/${processId}`,
+    method: "DELETE",
+    signal,
+  });
+};
+
+export const getPluginPageStopProcessMutationKey = () => ["pluginPageStopProcess"] as const;
+
+export const getPluginPageStopProcessMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof pluginPageStopProcess>>,
+    TError,
+    PluginPageStopProcessMutationVariables,
+    TContext
+  >;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof pluginPageStopProcess>>,
+  TError,
+  PluginPageStopProcessMutationVariables,
+  TContext
+> => {
+  const mutationKey = getPluginPageStopProcessMutationKey();
+  const { mutation: mutationOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey } };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof pluginPageStopProcess>>,
+    PluginPageStopProcessMutationVariables
+  > = (props) => {
+    const { id, processId } = props ?? {};
+
+    return pluginPageStopProcess(id, processId);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type PluginPageStopProcessMutationResult = NonNullable<
+  Awaited<ReturnType<typeof pluginPageStopProcess>>
+>;
+
+export type PluginPageStopProcessMutationError = ErrorType<unknown>;
+export type PluginPageStopProcessMutationVariables = { id: string; processId: string };
+
+/** @summary Stop one of the page's processes; answers once it is gone. */
+export const usePluginPageStopProcess = <TError = ErrorType<unknown>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof pluginPageStopProcess>>,
+      TError,
+      PluginPageStopProcessMutationVariables,
+      TContext
+    >;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof pluginPageStopProcess>>,
+  TError,
+  PluginPageStopProcessMutationVariables,
+  TContext
+> => {
+  return useMutation(getPluginPageStopProcessMutationOptions(options), queryClient);
 };
 
 /**

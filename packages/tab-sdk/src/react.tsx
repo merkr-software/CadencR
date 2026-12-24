@@ -13,7 +13,7 @@ import {
 import type { CadencrClient } from "./client.js";
 import { connect, type ConnectOptions } from "./connect.js";
 import { toCadencrError, type CadencrError } from "./errors.js";
-import type { JsonValue, StreamTopic, TabContext, ThemeSnapshot } from "./protocol.js";
+import type { ExecProcess, JsonValue, StreamTopic, TabContext, ThemeSnapshot } from "./protocol.js";
 import type { StreamEvent, SubscribeOptions } from "./streams.js";
 
 const ClientContext = createContext<CadencrClient | null>(null);
@@ -207,6 +207,27 @@ export function useConfig(): ConfigState {
     };
   }, [client, reload]);
   return useMemo(() => ({ ...state, reload }), [state, reload]);
+}
+
+export interface ProcessesState {
+  /** `null` until the first read answers. */
+  value: ExecProcess[] | null;
+  /** The last read failed; `value` is the one before. */
+  error: CadencrError | null;
+}
+
+/** What the page keeps running and what recently ended, live. Pages only. */
+export function useProcesses(): ProcessesState {
+  const client = useCadencr();
+  const [state, setState] = useState<ProcessesState>({ value: null, error: null });
+  useEffect(
+    () =>
+      client.exec.watch((value) => setState({ value, error: null }), {
+        onError: (error) => setState((previous) => ({ ...previous, error })),
+      }),
+    [client],
+  );
+  return state;
 }
 
 export interface UseStreamOptions extends SubscribeOptions {

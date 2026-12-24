@@ -69,6 +69,35 @@ describe("CustomTabConsentDialog levels", () => {
     }
   });
 
+  it("shows what a page may run, with which arguments and for how long", () => {
+    const { dialog } = renderDialog(
+      tabFixture({
+        name: "Servers",
+        access_level: "commands",
+        page: { label: "Servers" },
+        permissions: [],
+        commands: [
+          {
+            program: "aws",
+            reasoning: "Opens tunnels.",
+            allowed_args: [
+              ["ec2", "describe-instances"],
+              ["ssm", "start-session"],
+            ],
+            long_running: true,
+          },
+          { program: "git", reasoning: "Reads tags." },
+        ],
+      }),
+    );
+    expect(within(dialog).getByText("aws ec2 describe-instances …")).toBeInTheDocument();
+    expect(within(dialog).getByText("aws ssm start-session …")).toBeInTheDocument();
+    expect(within(dialog).getAllByText(/Can keep running in the background/)).toHaveLength(1);
+    expect(within(dialog).getAllByText("With any arguments.")).toHaveLength(1);
+    expect(dialog).toHaveTextContent(/in a folder of the page's own/);
+    expect(dialog).not.toHaveTextContent(/conversation/);
+  });
+
   it("says a read-only tab only reads, with no acknowledgment", async () => {
     const { onAccept, dialog } = renderDialog(tabFixture());
     expect(within(dialog).getByText("Read-only")).toBeInTheDocument();

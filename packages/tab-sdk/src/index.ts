@@ -27,6 +27,7 @@ export type {
   CadencrExec,
   ExecRunOptions,
 } from "./execution.js";
+export type { CadencrProcesses, ExecWatchOptions } from "./processes.js";
 export type { CadencrConversations } from "./conversations.js";
 export { CadencrError, isCadencrError, toCadencrError } from "./errors.js";
 export {

@@ -114,6 +114,13 @@ pub struct TabCommand {
     /// Shown to the user at consent time; required.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reasoning: Option<String>,
+    /// The beginnings its arguments may have, word for word; any arguments
+    /// when absent ([`TabCommand::allows`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub allowed_args: Option<Vec<Vec<String>>>,
+    /// Pages: `exec.start` may leave it running, a tunnel for example.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub long_running: bool,
 }
 
 /// One keyboard shortcut a tab handles while it has focus (`shortcuts[]`),
@@ -289,6 +296,8 @@ mod tests {
         .unwrap();
         assert_eq!(manifest.access_level(), TabAccessLevel::Ui);
         manifest.commands.push(TabCommand {
+            allowed_args: None,
+            long_running: false,
             program: "git".into(),
             reasoning: Some("history".into()),
         });

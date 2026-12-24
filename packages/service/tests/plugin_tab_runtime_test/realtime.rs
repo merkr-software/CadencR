@@ -3,10 +3,21 @@ use super::*;
 use futures::{SinkExt, StreamExt};
 use tokio_tungstenite::tungstenite::{client::IntoClientRequest, Message};
 
-type Socket =
+pub(super) type Socket =
     tokio_tungstenite::WebSocketStream<tokio_tungstenite::MaybeTlsStream<tokio::net::TcpStream>>;
 
-async fn next(ws: &mut Socket) -> Value {
+pub(super) async fn connect(fixture: &Fixture, token: &str) -> Socket {
+    let mut request = format!("ws://127.0.0.1:{}/api/plugin-tabs/ws", fixture.port)
+        .into_client_request()
+        .unwrap();
+    request.headers_mut().insert(
+        "sec-websocket-protocol",
+        format!("cadencr-plugin.{token}").parse().unwrap(),
+    );
+    tokio_tungstenite::connect_async(request).await.unwrap().0
+}
+
+pub(super) async fn next(ws: &mut Socket) -> Value {
     loop {
         let frame = tokio::time::timeout(Duration::from_secs(3), ws.next())
             .await
@@ -21,7 +32,7 @@ async fn next(ws: &mut Socket) -> Value {
     }
 }
 
-async fn send(ws: &mut Socket, id: &str, action: &str, payload: Value) {
+pub(super) async fn send(ws: &mut Socket, id: &str, action: &str, payload: Value) {
     ws.send(Message::Text(
         json!({
             "id":id, "domain":"plugin", "action":action, "payload":payload,
@@ -33,7 +44,7 @@ async fn send(ws: &mut Socket, id: &str, action: &str, payload: Value) {
     .unwrap();
 }
 
-async fn reply(ws: &mut Socket, id: &str) -> Value {
+pub(super) async fn reply(ws: &mut Socket, id: &str) -> Value {
     loop {
         let frame = next(ws).await;
         if frame["ref"] == id {
@@ -81,14 +92,7 @@ async fn emit(ws: &mut Socket, id: &str) -> Value {
 
 pub(super) async fn verify(fixture: &Fixture) {
     let token = fixture.token("events").await;
-    let mut request = format!("ws://127.0.0.1:{}/api/plugin-tabs/ws", fixture.port)
-        .into_client_request()
-        .unwrap();
-    request.headers_mut().insert(
-        "sec-websocket-protocol",
-        format!("cadencr-plugin.{token}").parse().unwrap(),
-    );
-    let (mut ws, _) = tokio_tungstenite::connect_async(request).await.unwrap();
+    let mut ws = connect(fixture, &token).await;
     let id = subscribe(&mut ws, "subscribe").await;
     let event = emit(&mut ws, "first").await;
     assert_eq!(event["payload"]["subscription_id"], id);

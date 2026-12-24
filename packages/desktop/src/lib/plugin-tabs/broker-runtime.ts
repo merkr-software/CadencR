@@ -16,6 +16,8 @@ export interface PluginIdentity {
   networked: boolean;
   /** Whether tab.json lists `commands` (`exec.run`); the service checks which. */
   hasCommands: boolean;
+  /** Whether one of them may be left running (`exec.start`): pages only. */
+  keepsCommandsRunning: boolean;
   /** Whether tab.json declares a `backend` (`backend.request`). */
   hasBackend: boolean;
   /** Native protocol of the declared backend; absent on older summaries. */

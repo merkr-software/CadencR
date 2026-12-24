@@ -26,7 +26,7 @@ use cadencr_service::{
     api,
     app_state::AppState,
     domain::{
-        plugin_tabs::policy::{Binding, POLICY},
+        plugin_tabs::policy::{Binding, PolicyEntry, POLICY},
         settings_store,
     },
     remote::RemoteContext,
@@ -496,7 +496,8 @@ async fn page_routes(app: &Router) {
     .await;
     assert_eq!(minted.status, StatusCode::OK);
     let page = minted.json()["token"].as_str().unwrap().to_string();
-    for entry in POLICY.iter().filter(|entry| entry.binding == Binding::Page) {
+    let scoped = |entry: &&PolicyEntry| entry.binding == Binding::Page && entry.scope.is_some();
+    for entry in POLICY.iter().filter(scoped) {
         let path = format!(
             "{}?project_id={PROJECT}",
             entry.path.replace("{number}", "1")

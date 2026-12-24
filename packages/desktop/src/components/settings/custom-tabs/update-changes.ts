@@ -3,6 +3,7 @@ import type {
   PluginTabPendingUpdate,
   PluginTabSecretOrigin,
   PluginTabSummary,
+  TabCommand,
 } from "@/api/generated";
 
 /** What a staged update asks for that the installed version does not: marked "new". */
@@ -13,7 +14,7 @@ export interface AddedAccess {
   userOrigins: ReadonlySet<string>;
   /** Secrets that go somewhere else than before (`secretOriginKey`). */
   secrets: ReadonlySet<string>;
-  /** Program names. */
+  /** Programs it did not run, or not with such arguments, or not in the background. */
   commands: ReadonlySet<string>;
   /** The update ships a native program; the installed version runs none. */
   backend: boolean;
@@ -45,6 +46,17 @@ export function secretOriginKey({ label, origin, setting }: PluginTabSecretOrigi
   return JSON.stringify([label, origin ?? null, setting ?? null]);
 }
 
+/** Whether `next` accepts arguments, or a lifetime, that `current` does not. */
+function commandWidened(current: TabCommand, next: TabCommand): boolean {
+  if (next.long_running && !current.long_running) return true;
+  const known = current.allowed_args;
+  if (!known) return false;
+  if (!next.allowed_args) return true;
+  return next.allowed_args.some(
+    (words) => !known.some((prefix) => prefix.every((word, index) => word === words[index])),
+  );
+}
+
 export function addedAccess(tab: Installed, update: PluginTabPendingUpdate): AddedAccess {
   return {
     permissions: addedTo(tab.permissions, update.permissions),
@@ -54,9 +66,13 @@ export function addedAccess(tab: Installed, update: PluginTabPendingUpdate): Add
       tab.network.secret_origins.map(secretOriginKey),
       update.network.secret_origins.map(secretOriginKey),
     ),
-    commands: addedTo(
-      tab.commands.map((command) => command.program),
-      update.commands.map((command) => command.program),
+    commands: new Set(
+      update.commands
+        .filter((next) => {
+          const current = tab.commands.find((command) => command.program === next.program);
+          return !current || commandWidened(current, next);
+        })
+        .map((command) => command.program),
     ),
     backend: !tab.backend && !!update.backend,
   };

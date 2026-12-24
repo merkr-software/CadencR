@@ -20,6 +20,10 @@
 //! `"secret_origins":{<secret key>:<origin or field key>, sorted by key}`,
 //! omitted when none is: sending a secret elsewhere, or anywhere, asks again.
 //!
+//! A command that narrows its arguments or may keep running adds
+//! `"command_access":{<program>:{"allowed_args":[sorted],"long_running":true}}`,
+//! each key omitted when absent: changing either asks again.
+//!
 //! `"trust":1` marks consent to commands given with the explicit "I trust this
 //! code" acknowledgment (a listed program runs with arguments the tab picks).
 //! Consents to commands recorded before it was required no longer match, so
@@ -38,6 +42,7 @@ use std::collections::BTreeMap;
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 
+use super::command_access::CanonicalCommandAccess;
 use super::manifest::{TabConfigFieldType, TabManifest};
 use super::{TabEditorContribution, TabPageContribution};
 
@@ -60,6 +65,9 @@ struct Canonical<'a> {
     /// Sorted by secret key (a `BTreeMap` serializes in key order).
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     secret_origins: BTreeMap<&'a str, &'a str>,
+    /// Sorted by program.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    command_access: BTreeMap<&'a str, CanonicalCommandAccess<'a>>,
 }
 
 /// The version of the code-trust acknowledgment consent to commands carries.
@@ -85,6 +93,7 @@ pub(crate) struct Execution<'a> {
     pub page: Option<&'a TabPageContribution>,
     pub user_origins: Vec<&'a str>,
     pub secret_origins: BTreeMap<&'a str, &'a str>,
+    pub command_access: BTreeMap<&'a str, CanonicalCommandAccess<'a>>,
 }
 
 pub(crate) fn permissions_hash(
@@ -111,6 +120,7 @@ pub(crate) fn permissions_hash(
         page: execution.page,
         user_origins,
         secret_origins: execution.secret_origins,
+        command_access: execution.command_access,
     })
     .expect("a struct of string lists always serializes");
     Sha256::digest(&canonical)
@@ -154,6 +164,11 @@ impl TabManifest {
                 .commands
                 .iter()
                 .map(|command| command.program.as_str())
+                .collect(),
+            command_access: self
+                .commands
+                .iter()
+                .filter_map(|command| Some((command.program.as_str(), command.canonical_access()?)))
                 .collect(),
             backend: self.backend.as_ref().map(|backend| CanonicalBackend {
                 protocol: backend.protocol,

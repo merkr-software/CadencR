@@ -31,7 +31,7 @@ pub fn validate_manifest(manifest: &TabManifest) -> TabFindings {
     validate_replaces(manifest.replaces(), &mut findings);
     network::validate(manifest, &mut findings);
     configuration::validate(manifest, &mut findings);
-    execution::validate_commands(&manifest.commands, &mut findings);
+    execution::validate_commands(&manifest.commands, manifest.page().is_some(), &mut findings);
     if let Some(backend) = &manifest.backend {
         execution::validate_backend(backend, &mut findings);
     }

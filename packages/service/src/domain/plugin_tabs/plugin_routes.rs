@@ -55,6 +55,7 @@ pub fn plugin_tabs_loopback_router() -> Router<AppState> {
         )
         .route(socket::SOCKET_PATH, get(socket::plugin_tab_socket_handler))
         .merge(super::page_routes::plugin_page_router())
+        .merge(super::process_routes::plugin_page_process_router())
         .merge(super::runtime_routes::plugin_tab_runtime_router())
 }
 

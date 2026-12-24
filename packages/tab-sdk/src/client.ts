@@ -29,6 +29,7 @@ import type {
   ThemeSnapshot,
   SurfaceIdentity,
 } from "./protocol.js";
+import { createProcesses } from "./processes.js";
 import type { Requester } from "./requester.js";
 import { StreamRegistry, type CadencrStreams } from "./streams.js";
 import { applyTheme } from "./theme.js";
@@ -106,7 +107,10 @@ export class CadencrClient {
     this.state = createState(send);
     this.config = createConfig(send);
     this.net = createNet(send);
-    this.exec = createExec(send);
+    this.exec = createExec(
+      send,
+      createProcesses(send, this.registry, (error) => this.reportError(error)),
+    );
     this.backendStreams = new BackendStreams(
       send,
       () => this.capabilities.isSupported("backend.subscribe"),

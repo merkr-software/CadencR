@@ -99,6 +99,8 @@ pub struct AppState {
     pub plugin_tab_activity: crate::domain::plugin_tabs::activity::ActivityLog,
     /// Custom tabs' native backend processes.
     pub plugin_tab_backends: crate::domain::plugin_tabs::backend::BackendSupervisor,
+    /// The commands custom pages keep running.
+    pub plugin_page_processes: crate::domain::plugin_tabs::processes::ProcessStore,
     /// Open custom tab instances (presence leases); a backend stops with its tab.
     pub plugin_tab_presence: crate::domain::plugin_tabs::presence::PresenceStore,
     /// Broadcast when `alacritty.toml` changes on disk. Drives the frontend
@@ -302,6 +304,7 @@ impl AppState {
             plugin_tab_grants: Default::default(),
             plugin_tab_activity: Default::default(),
             plugin_tab_backends: Default::default(),
+            plugin_page_processes: Default::default(),
             plugin_tab_presence: Default::default(),
             alacritty_config_events_tx,
             remote_events_tx,

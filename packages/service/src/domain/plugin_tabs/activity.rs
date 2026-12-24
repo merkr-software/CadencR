@@ -1,8 +1,9 @@
 //! What custom tabs ran, so the user can see it (`docs/CUSTOM_TABS.md` §4.6).
 //!
 //! Every `exec.run` a tab asks for — run, refused or failed — is recorded per
-//! tab and conversation, newest first, in memory only. The renderer shows it
-//! in the tab's **Activity** dialog; nothing here is ever sent to a tab.
+//! tab and conversation (`None`: a page), newest first, in memory only, with
+//! the `exec.start`s that were refused. The renderer shows it in the tab's
+//! **Activity** dialog; nothing here is ever sent to a tab.
 
 use std::borrow::Cow;
 use std::collections::{HashMap, VecDeque};
@@ -52,17 +53,23 @@ pub struct PluginTabExecRecord {
     pub error: Option<String>,
 }
 
-/// Recent commands per `(plugin, feature)`.
-type ActivityByTab = HashMap<(String, i64), VecDeque<PluginTabExecRecord>>;
+/// The plugin, and its conversation (`None`: a page).
+type ActivityKey = (String, Option<i64>);
+type ActivityByTab = HashMap<ActivityKey, VecDeque<PluginTabExecRecord>>;
 
-/// The recent commands of every tab, keyed by `(plugin, feature)`. Cheap to clone.
+/// The recent commands of every tab and page. Cheap to clone.
 #[derive(Clone, Default)]
 pub struct ActivityLog {
     inner: Arc<Mutex<ActivityByTab>>,
 }
 
 impl ActivityLog {
-    pub fn record(&self, plugin_id: &str, feature_id: i64, mut record: PluginTabExecRecord) {
+    pub fn record(
+        &self,
+        plugin_id: &str,
+        feature_id: Option<i64>,
+        mut record: PluginTabExecRecord,
+    ) {
         record.args = bounded(std::mem::take(&mut record.args));
         if let Cow::Owned(program) = cut(&record.program, MAX_RECORDED_PROGRAM_CHARS) {
             record.program = program;
@@ -81,14 +88,14 @@ impl ActivityLog {
     }
 
     /// Newest first.
-    pub fn recent(&self, plugin_id: &str, feature_id: i64) -> Vec<PluginTabExecRecord> {
+    pub fn recent(&self, plugin_id: &str, feature_id: Option<i64>) -> Vec<PluginTabExecRecord> {
         self.lock()
             .get(&(plugin_id.to_string(), feature_id))
             .map(|records| records.iter().cloned().collect())
             .unwrap_or_default()
     }
 
-    fn lock(&self) -> MutexGuard<'_, HashMap<(String, i64), VecDeque<PluginTabExecRecord>>> {
+    fn lock(&self) -> MutexGuard<'_, ActivityByTab> {
         // Each operation is one push/truncate or read: a panic mid-way leaves
         // the map usable.
         self.inner
@@ -137,17 +144,17 @@ mod tests {
     }
 
     #[test]
-    fn keeps_the_newest_records_per_tab_and_feature() {
+    fn keeps_the_newest_records_per_tab_and_place() {
         let log = ActivityLog::default();
         for n in 0..(MAX_RECORDS + 5) {
-            log.record("graph", 1, record(&format!("p{n}")));
+            log.record("graph", Some(1), record(&format!("p{n}")));
         }
-        log.record("graph", 2, record("other"));
-        let recent = log.recent("graph", 1);
+        log.record("graph", None, record("other"));
+        let recent = log.recent("graph", Some(1));
         assert_eq!(recent.len(), MAX_RECORDS);
         assert_eq!(recent[0].program, format!("p{}", MAX_RECORDS + 4));
-        assert_eq!(log.recent("graph", 2).len(), 1);
-        assert!(log.recent("other", 1).is_empty());
+        assert_eq!(log.recent("graph", None).len(), 1);
+        assert!(log.recent("other", Some(1)).is_empty());
     }
 
     #[test]
@@ -159,16 +166,16 @@ mod tests {
             "x".repeat(MAX_RECORDED_ARGS_CHARS),
             "dropped".into(),
         ];
-        log.record("graph", 1, long);
-        let args = &log.recent("graph", 1)[0].args;
+        log.record("graph", Some(1), long);
+        let args = &log.recent("graph", Some(1))[0].args;
         assert_eq!(args.len(), 2);
         assert_eq!(args[0], "log");
         assert_eq!(args[1].chars().count(), MAX_RECORDED_ARGS_CHARS - 3 + 1);
         assert!(args[1].ends_with('…'));
         let mut huge = record(&"p".repeat(10_000));
         huge.error = Some("e".repeat(10_000));
-        log.record("graph", 1, huge);
-        let kept = &log.recent("graph", 1)[0];
+        log.record("graph", Some(1), huge);
+        let kept = &log.recent("graph", Some(1))[0];
         assert_eq!(kept.program.chars().count(), MAX_RECORDED_PROGRAM_CHARS + 1);
         assert_eq!(
             kept.error.as_ref().unwrap().chars().count(),

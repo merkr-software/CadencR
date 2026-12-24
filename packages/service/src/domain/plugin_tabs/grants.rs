@@ -51,24 +51,38 @@ impl Place {
         })
     }
 
+    pub fn as_conversation(self) -> Option<Conversation> {
+        match self {
+            Self::Conversation(conversation) => Some(conversation),
+            Self::Page => None,
+        }
+    }
+
     /// The conversation, or 403 `PLUGIN_BINDING_DENIED` for a page.
     pub fn require_conversation(self) -> Result<Conversation, AppError> {
+        self.as_conversation()
+            .ok_or_else(|| binding_denied("a page is not in a conversation; this needs one"))
+    }
+
+    /// 403 `PLUGIN_BINDING_DENIED` for anything but a page.
+    pub fn require_page(self) -> Result<(), AppError> {
         match self {
-            Self::Conversation(conversation) => Ok(conversation),
-            Self::Page => Err(AppError::coded(
-                StatusCode::FORBIDDEN,
-                "PLUGIN_BINDING_DENIED",
-                "a page is not in a conversation; this needs one",
-            )),
+            Self::Page => Ok(()),
+            Self::Conversation(_) => Err(binding_denied("only a page can do this")),
         }
     }
 
     pub fn project_id(self) -> Option<i64> {
-        match self {
-            Self::Conversation(conversation) => Some(conversation.project_id),
-            Self::Page => None,
-        }
+        Some(self.as_conversation()?.project_id)
     }
+
+    pub fn feature_id(self) -> Option<i64> {
+        Some(self.as_conversation()?.feature_id)
+    }
+}
+
+fn binding_denied(message: &str) -> AppError {
+    AppError::coded(StatusCode::FORBIDDEN, "PLUGIN_BINDING_DENIED", message)
 }
 
 #[derive(Debug, Clone)]
@@ -80,7 +94,7 @@ pub struct Grant {
     /// and minted under. A manifest whose hash moves away from it revokes the
     /// grant, and every self route re-checks it (`plugin_routes`).
     pub permissions_hash: String,
-    /// `None`: until revoked (a backend's grant, see [`Lifetime`]).
+    /// `None`: until revoked (a process's grant, see [`Lifetime`]).
     pub expires: Option<Instant>,
     /// SHA-256 (hex) of the token: the store key, never the token itself.
     pub key: String,
@@ -104,7 +118,9 @@ pub enum Lifetime {
     /// A tab instance's: the broker mints a fresh one before it lapses.
     Expires(Duration),
     /// A backend's: as long as its process, which revokes it when it stops.
-    /// The backend cannot renew it, and its tab may stay open for days.
+    /// The backend cannot renew it, and its tab may stay open for days. A
+    /// page's long-running command holds one too, only to be stopped by its
+    /// revocation (`processes.rs`).
     UntilRevoked,
 }
 
@@ -175,6 +191,13 @@ impl GrantStore {
         }
         grants.remove(&key).inspect(|grant| grant.revoked.cancel());
         None
+    }
+
+    /// Whether the grant stored under `key` (a token hash) is still live.
+    pub fn holds(&self, key: &str) -> bool {
+        self.lock()
+            .get(key)
+            .is_some_and(|grant| grant.is_live(Instant::now()))
     }
 
     /// Revoke the grant stored under `key` (a token hash).

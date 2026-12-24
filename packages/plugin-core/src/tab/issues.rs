@@ -66,6 +66,9 @@ issue_codes! {
     CommandDuplicate => "COMMAND_DUPLICATE",
     CommandNotAllowed => "COMMAND_NOT_ALLOWED",
     CommandReasoningRequired => "COMMAND_REASONING_REQUIRED",
+    CommandArgsInvalid => "COMMAND_ARGS_INVALID",
+    /// `long_running` outside a page.
+    CommandLongRunningUnavailable => "COMMAND_LONG_RUNNING_UNAVAILABLE",
     /// `backend.command`/`backend.args` (a launch line, possibly a script on
     /// `PATH`) were replaced by `protocol` + per-platform native `binary`.
     BackendCommandRemoved => "BACKEND_COMMAND_REMOVED",

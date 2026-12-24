@@ -110,39 +110,41 @@ Cadencr custom tab).
 
 ### `CadencrClient`
 
-| Member                                                                | Description                                                                                                                                                            |
-| --------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `context`, `onContextChange(cb)`                                      | Project, feature, pull request and session of the tab (`TabContext`).                                                                                                  |
-| `theme`, `onThemeChange(cb)`                                          | The Cadencr theme (`ThemeSnapshot`: `id`, `appearance`, `tokens`).                                                                                                     |
-| `visible`, `onVisibilityChange(cb)`                                   | Whether the tab is shown. Pause expensive work while hidden.                                                                                                           |
-| `shortcuts`, `onShortcut(cb)`                                         | The ids of the manifest's `shortcuts` that can fire (Cadencr's own shortcuts take any on the same keys), and presses of them while the tab has focus.                  |
-| `instanceId`, `plugin`, `apiVersion`                                  | From the handshake.                                                                                                                                                    |
-| `capabilities.list`, `capabilities.isSupported(name)`                 | Capabilities the host announced.                                                                                                                                       |
-| `api.request({ method, path, query?, body? })`                        | Call the plugin surface of the Cadencr service. Resolves an `ApiResponse` for every status.                                                                            |
-| `api.get/post/put/patch/delete<T>(path, …)`                           | JSON helpers: resolve the body, throw `CadencrError` (service `code`, `status`) on non-2xx.                                                                            |
-| `streams.subscribe(topic, handler, { params?, onResync?, onError? })` | Live events. Returns `{ unsubscribe() }`. A `seq` gap, a host resync or a reconnect calls `onResync`: refetch.                                                         |
-| `storage.get/set/delete/list`                                         | The plugin's key/value store, per project (JSON values, ≤ 256 KiB each). Writes to one key run in call order.                                                          |
-| `state.get/set`                                                       | Per-instance state in host memory; survives the view being recreated.                                                                                                  |
-| `config.get()`                                                        | Non-secret configuration from the manifest's `configuration` fields.                                                                                                   |
-| `net.fetch(url, { method?, headers?, body?, timeoutMs? })`            | Fetch from an origin in `network.allowed_origins`. `{{secret:<key>}}` in header values is filled in server-side.                                                       |
-| `exec.run(program, args?, { timeoutMs? })`                            | Run a program listed in `tab.json` `commands`, without a shell, in the conversation's folder. Resolves `{exitCode, success, stdout, stderr, durationMs}` for any exit. |
-| `backend.request<T>(method, params?, { timeoutMs? })`                 | Call the tab's native `backend` (started on first use). Resolves its `result`; its `error` rejects with the backend's own `code`.                                      |
-| `await backend.subscribe(topic, handler, { onResync?, onError? })`    | Native protocol-v2 events; resolves `{ unsubscribe() }` after registration. Topics and payloads are plugin-defined.                                                    |
-| `ui.toast({ title, description?, variant? })`                         | Show a Cadencr toast.                                                                                                                                                  |
-| `ui.openExternal(url)`                                                | Open an `https:` URL in the browser, after the user confirms.                                                                                                          |
-| `ui.setBadge(text \| null)`                                           | Up to 4 characters on the tab trigger.                                                                                                                                 |
-| `ui.openSettings()`                                                   | Show the settings form of a page (its `configuration`), for a "Connect" button. Pages only, while on screen.                                                           |
-| `connected`, `onConnectionChange(cb)`                                 | Port lost (`false`) / re-established (`true`).                                                                                                                         |
-| `onError(cb)`                                                         | Background failures nobody else handled. Without a listener they are re-thrown asynchronously (`window.onerror`).                                                      |
-| `call(method, params, { timeoutMs? })`                                | Raw protocol call.                                                                                                                                                     |
-| `close()`                                                             | Unsubscribe streams and stop talking to the host.                                                                                                                      |
+| Member                                                                | Description                                                                                                                                                                              |
+| --------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `context`, `onContextChange(cb)`                                      | Project, feature, pull request and session of the tab (`TabContext`).                                                                                                                    |
+| `theme`, `onThemeChange(cb)`                                          | The Cadencr theme (`ThemeSnapshot`: `id`, `appearance`, `tokens`).                                                                                                                       |
+| `visible`, `onVisibilityChange(cb)`                                   | Whether the tab is shown. Pause expensive work while hidden.                                                                                                                             |
+| `shortcuts`, `onShortcut(cb)`                                         | The ids of the manifest's `shortcuts` that can fire (Cadencr's own shortcuts take any on the same keys), and presses of them while the tab has focus.                                    |
+| `instanceId`, `plugin`, `apiVersion`                                  | From the handshake.                                                                                                                                                                      |
+| `capabilities.list`, `capabilities.isSupported(name)`                 | Capabilities the host announced.                                                                                                                                                         |
+| `api.request({ method, path, query?, body? })`                        | Call the plugin surface of the Cadencr service. Resolves an `ApiResponse` for every status.                                                                                              |
+| `api.get/post/put/patch/delete<T>(path, …)`                           | JSON helpers: resolve the body, throw `CadencrError` (service `code`, `status`) on non-2xx.                                                                                              |
+| `streams.subscribe(topic, handler, { params?, onResync?, onError? })` | Live events. Returns `{ unsubscribe() }`. A `seq` gap, a host resync or a reconnect calls `onResync`: refetch.                                                                           |
+| `storage.get/set/delete/list`                                         | The plugin's key/value store, per project (JSON values, ≤ 256 KiB each). Writes to one key run in call order.                                                                            |
+| `state.get/set`                                                       | Per-instance state in host memory; survives the view being recreated.                                                                                                                    |
+| `config.get()`                                                        | Non-secret configuration from the manifest's `configuration` fields.                                                                                                                     |
+| `net.fetch(url, { method?, headers?, body?, timeoutMs? })`            | Fetch from an origin in `network.allowed_origins`. `{{secret:<key>}}` in header values is filled in server-side.                                                                         |
+| `exec.run(program, args?, { timeoutMs? })`                            | Run a program listed in `tab.json` `commands`, without a shell, in the conversation's folder (a page: its own). Resolves `{exitCode, success, stdout, stderr, durationMs}` for any exit. |
+| `exec.start(program, args?)`, `exec.list()`, `exec.stop(id)`          | Pages only: leave a command declared `long_running` running (a tunnel), list and stop them. They outlive a reload of the page.                                                           |
+| `exec.watch(listener, { onError? })`                                  | Pages only: calls `listener` with that list now and at every change, output included. Returns the function that stops it.                                                                |
+| `backend.request<T>(method, params?, { timeoutMs? })`                 | Call the tab's native `backend` (started on first use). Resolves its `result`; its `error` rejects with the backend's own `code`.                                                        |
+| `await backend.subscribe(topic, handler, { onResync?, onError? })`    | Native protocol-v2 events; resolves `{ unsubscribe() }` after registration. Topics and payloads are plugin-defined.                                                                      |
+| `ui.toast({ title, description?, variant? })`                         | Show a Cadencr toast.                                                                                                                                                                    |
+| `ui.openExternal(url)`                                                | Open an `https:` URL in the browser, after the user confirms.                                                                                                                            |
+| `ui.setBadge(text \| null)`                                           | Up to 4 characters on the tab trigger.                                                                                                                                                   |
+| `ui.openSettings()`                                                   | Show the settings form of a page (its `configuration`), for a "Connect" button. Pages only, while on screen.                                                                             |
+| `connected`, `onConnectionChange(cb)`                                 | Port lost (`false`) / re-established (`true`).                                                                                                                                           |
+| `onError(cb)`                                                         | Background failures nobody else handled. Without a listener they are re-thrown asynchronously (`window.onerror`).                                                                        |
+| `call(method, params, { timeoutMs? })`                                | Raw protocol call.                                                                                                                                                                       |
+| `close()`                                                             | Unsubscribe streams and stop talking to the host.                                                                                                                                        |
 
 `ApiResponse` mirrors `fetch`'s `Response`: `status`, `ok`, `headers`
 (lower-cased), `json()`, `text()`, `arrayBuffer()`.
 
 Stream topics: `git.status`, `session.stream`, `files.changes`, `forge.status`,
 `feature.events`, `session.status` — each needs the matching manifest
-permission.
+permission. `exec.processes` (pages) is what `exec.watch` follows.
 
 ### Native events
 
@@ -221,6 +223,7 @@ components that already read them. `applyTheme`, `themeVariables` and
 | `useShortcut(id, handler)`                                              | Runs `handler` each time the manifest shortcut `id` is pressed while the tab has focus.                                                                                               |
 | `useStream(topic, handler, { params?, onResync?, onError?, enabled? })` | One subscription for the component's lifetime; inline callbacks are fine.                                                                                                             |
 | `useStorage(key, initial)`                                              | `{ value, loading, error, set(value) }` for one storage key.                                                                                                                          |
+| `useProcesses()`                                                        | `{ value, error }`: the commands a page keeps running and those that ended, live.                                                                                                     |
 
 ### Typed API client (`@cadencr/tab-sdk/api`)
 

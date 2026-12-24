@@ -11,6 +11,8 @@
 mod common;
 #[path = "fixtures/native_tab_backend/install.rs"]
 mod native_tab_backend;
+#[path = "plugin_tab_runtime_test/pages.rs"]
+mod pages;
 #[path = "plugin_tab_runtime_test/realtime.rs"]
 mod realtime;
 
@@ -60,6 +62,7 @@ struct Fixture {
     port: u16,
     repo: std::path::PathBuf,
     tabs: std::path::PathBuf,
+    pool: sqlx::SqlitePool,
     _root: tempfile::TempDir,
 }
 
@@ -98,6 +101,11 @@ impl Fixture {
     }
 
     async fn enable(&self, id: &str) {
+        self.consent(id).await;
+        self.set_enabled(id, true).await;
+    }
+
+    async fn consent(&self, id: &str) {
         let tab = self
             .send(Method::GET, &format!("/api/plugin-tabs/{id}"), None, None)
             .await;
@@ -113,7 +121,6 @@ impl Fixture {
             )
             .await;
         assert_eq!(consent.status, StatusCode::OK);
-        self.set_enabled(id, true).await;
     }
 
     async fn set_enabled(&self, id: &str, enabled: bool) {
@@ -233,6 +240,7 @@ async fn fixture() -> Fixture {
         }}),
     );
     native_tab_backend::install(&tabs.join("events"), "bin/events");
+    pages::write(&tabs);
     let repo = root.path().join("repo");
     std::fs::create_dir(&repo).unwrap();
     common::create_test_repo(&repo);
@@ -275,7 +283,7 @@ async fn fixture() -> Fixture {
     // The backend calls the API over real loopback HTTP.
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let port = listener.local_addr().unwrap().port();
-    let mut state = AppState::with_pool(pool);
+    let mut state = AppState::with_pool(pool.clone());
     state.auth_token = TOKEN.into();
     state.port = port;
     let app = api::build_router(state);
@@ -288,6 +296,7 @@ async fn fixture() -> Fixture {
         port,
         repo: repo.canonicalize().unwrap(),
         tabs: tabs.canonicalize().unwrap(),
+        pool,
         _root: root,
     }
 }
@@ -305,6 +314,7 @@ async fn custom_tab_levels_end_to_end() {
     presence(&fixture).await;
     fixture.enable("events").await;
     realtime::verify(&fixture).await;
+    pages::verify(&fixture).await;
 }
 
 async fn summaries(fixture: &Fixture) {

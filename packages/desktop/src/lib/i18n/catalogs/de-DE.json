@@ -2795,11 +2795,13 @@
         "warnings": "Warnungen"
       },
       "customTabExecution": {
-        "commandWarning": "Cadencr führt diese Programme für den Tab im Ordner der Unterhaltung direkt aus, ohne Shell und mit den Argumenten, die der Tab angibt. Viele Programme können über ihre Argumente beliebigen Code ausführen, etwa über <git/>-Aliasse, <find/> oder <ssh/>-Optionen. Der Tab kann damit dieselben Aktionen ausführen wie du.",
         "commands": "Befehle",
         "nativeCodeReach": "Führt nativen Code mit deinen Rechten aus",
         "runsCommandsOnYourComputer": "Führt Befehle auf deinem Computer aus",
-        "thisProgramRunsOnYourComputerAs": "Dieses Programm läuft auf deinem Computer mit deinen Benutzerrechten. Es kann alle deine Dateien lesen oder ändern, andere Programme starten und das Netzwerk nutzen. Cadencr führt es nicht in einer Sandbox aus. Nur der Zugriff auf Cadencr-Daten ist auf die oben aufgeführten Berechtigungen beschränkt."
+        "thisProgramRunsOnYourComputerAs": "Dieses Programm läuft auf deinem Computer mit deinen Benutzerrechten. Es kann alle deine Dateien lesen oder ändern, andere Programme starten und das Netzwerk nutzen. Cadencr führt es nicht in einer Sandbox aus. Nur der Zugriff auf Cadencr-Daten ist auf die oben aufgeführten Berechtigungen beschränkt.",
+        "commandsWarning": "Cadencr führt diese Programme für den Tab ohne Shell im Ordner dieser Unterhaltung aus. Der Tab wählt die Argumente innerhalb des oben Gezeigten. Die meisten Programme können über ihre Argumente beliebigen Code ausführen (<git/>-Aliasse, <find/>, <ssh/>-Optionen). Aktiviere ihn nur, wenn du ihm alles anvertraust, was du selbst tun kannst.",
+        "onlyStartingWith": "Nur, wenn der Befehl so beginnt:",
+        "anyArguments": "Mit beliebigen Argumenten."
       },
       "customTabPermissions": {
         "allowedSites": "Erlaubte Websites",
@@ -11158,7 +11160,8 @@
         "offDescription": "Prüfe, was diese Seite verlangt, und aktiviere sie in den Einstellungen.",
         "manage": "Seiten verwalten",
         "settings": "Seiteneinstellungen",
-        "reload": "Seite neu laden"
+        "reload": "Seite neu laden",
+        "activity": "Was diese Seite ausführt"
       },
       "create": {
         "description": "Eine Seite ist eine kleine Web-App mit eigenem Eintrag in der Seitenleiste, für den ganzen Arbeitsbereich. Gib ihr einen Namen, und Cadencr richtet alles ein, um sie mit einem Agenten zu bauen.",
@@ -11179,7 +11182,8 @@
         "showDescription": "Beim Deaktivieren wird die Seite beendet."
       },
       "consent": {
-        "lead": "Diese Seite führt Code aus <directory/> aus. Erlaube nur Seiten, denen du vertraust: Sie kann das tun, was unten aufgeführt ist."
+        "lead": "Diese Seite führt Code aus <directory/> aus. Erlaube nur Seiten, denen du vertraust: Sie kann das tun, was unten aufgeführt ist.",
+        "commandLead": "Diese Seite führt Code aus <directory/> aus und lässt Cadencr die unten stehenden Programme ausführen, die beliebigen Code mit deinen Benutzerrechten ausführen können. Erlaube sie nur, wenn du diesem Code so vertraust wie einer App, die du installierst."
       },
       "permissions": {
         "userOrigin": "Die Website, die du bei „{{label}}“ einträgst",
@@ -11204,6 +11208,38 @@
         "issuesDescription": "Die Issues der Repositorys deiner Projekte lesen, über die mit Cadencr verbundenen Konten. Die Seite sieht das Token des Kontos nie.",
         "prepare": "Unterhaltungen vorbereiten",
         "prepareDescription": "Eine neue Unterhaltung mit einem Entwurf und einem Ticket öffnen, die du prüfst. Sie kann nichts senden und deine Unterhaltungen nicht lesen."
+      },
+      "activity": {
+        "scope": "Angezeigt seit dem Start von Cadencr.",
+        "noCommands": "Es wurde noch kein Befehl ausgeführt."
+      },
+      "access": {
+        "commandsSummary": "Lässt Cadencr die aufgeführten Programme in einem eigenen Ordner ausführen.",
+        "noData": "Kein Zugriff auf Daten von Cadencr. Die Seite sieht nur ihre eigenen Einstellungen, ihren eigenen Speicher und das aktuelle Theme."
+      },
+      "commands": {
+        "warning": "Cadencr führt diese Programme für die Seite ohne Shell in einem eigenen Ordner der Seite aus. Die Seite wählt die Argumente innerhalb des oben Gezeigten. Die meisten Programme können über ihre Argumente beliebigen Code ausführen (<git/>-Aliasse, <find/>, <ssh/>-Optionen). Aktiviere sie nur, wenn du ihr alles anvertraust, was du selbst tun kannst.",
+        "longRunning": "Kann im Hintergrund weiterlaufen, bis du den Befehl stoppst, die Seite deaktivierst oder Cadencr beendest."
+      },
+      "processes": {
+        "title": "Im Hintergrund",
+        "loading": "Laufende Befehle werden geladen…",
+        "loadError": "Die laufenden Befehle konnten nicht geladen werden",
+        "empty": "Diese Seite lässt nichts laufen.",
+        "stopError": "Der Befehl konnte nicht gestoppt werden",
+        "stopNamed": "{{command}} stoppen",
+        "output": "Ausgabe von {{command}}",
+        "stopping": "Wird gestoppt…",
+        "running": "Läuft als Prozess {{pid}}, gestartet {{since}}",
+        "stoppedByUser": "Von dir gestoppt {{since}}",
+        "stoppedByPage": "Von der Seite gestoppt {{since}}",
+        "revoked": "Gestoppt {{since}}: Die Seite wurde deaktiviert oder ihre Berechtigungen haben sich geändert",
+        "quit": "Gestoppt {{since}}: Cadencr wurde beendet",
+        "stopFailed": "Beendet {{since}}, aber ein Teil ließ sich nicht stoppen und läuft eventuell noch (Prozess {{pid}})",
+        "endedBySignal": "Durch ein Signal beendet {{since}}",
+        "exited": "Beendet {{since}}, Exit-Code {{code}}",
+        "count_one": "{{count}} Befehl läuft im Hintergrund",
+        "count_other": "{{count}} Befehle laufen im Hintergrund"
       }
     }
   }

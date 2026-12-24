@@ -100,6 +100,7 @@ function createBroker(
         version: "0.1.0",
         networked: (options.origins ?? []).length > 0,
         hasCommands: options.hasCommands ?? false,
+        keepsCommandsRunning: false,
         hasBackend: options.hasBackend ?? false,
         backendProtocol: options.backendProtocol,
         shortcuts: options.shortcuts ?? [],

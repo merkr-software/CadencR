@@ -2857,11 +2857,13 @@
         "warnings": "Avertissements"
       },
       "customTabExecution": {
-        "commandWarning": "Cadencr exécute ces programmes pour l’onglet directement dans le dossier de la conversation, sans shell, avec les arguments choisis par l’onglet. Les arguments de la plupart des programmes permettent d’exécuter du code arbitraire, par exemple les alias de <git/>, <find/> ou les options de <ssh/>. L’onglet peut ainsi effectuer les mêmes actions que vous.",
         "commands": "Commandes",
         "nativeCodeReach": "Exécute du code natif avec vos droits",
         "runsCommandsOnYourComputer": "Exécute des commandes sur votre ordinateur",
-        "thisProgramRunsOnYourComputerAs": "Ce programme s’exécute sur votre ordinateur avec vos droits. Il peut lire et modifier tous vos fichiers, lancer d’autres programmes et accéder au réseau. Cadencr ne l’isole pas dans un bac à sable. Seul son accès aux données de Cadencr est limité aux autorisations ci-dessus."
+        "thisProgramRunsOnYourComputerAs": "Ce programme s’exécute sur votre ordinateur avec vos droits. Il peut lire et modifier tous vos fichiers, lancer d’autres programmes et accéder au réseau. Cadencr ne l’isole pas dans un bac à sable. Seul son accès aux données de Cadencr est limité aux autorisations ci-dessus.",
+        "commandsWarning": "Cadencr exécute ces programmes pour l'onglet, sans shell, dans le dossier de cette conversation. L'onglet choisit leurs arguments, dans les limites affichées ci-dessus. La plupart des programmes peuvent exécuter n'importe quel code à partir de leurs arguments (alias de <git/>, <find/>, options de <ssh/>) : ne l'activez que si vous lui confiez tout ce que vous pouvez faire.",
+        "onlyStartingWith": "Uniquement si la commande commence par :",
+        "anyArguments": "Avec n'importe quels arguments."
       },
       "customTabPermissions": {
         "allowedSites": "Sites autorisés",
@@ -11396,7 +11398,8 @@
         "offDescription": "Vérifiez ce que cette page demande et activez-la dans les réglages.",
         "manage": "Gérer les pages",
         "settings": "Réglages de la page",
-        "reload": "Recharger la page"
+        "reload": "Recharger la page",
+        "activity": "Ce que cette page exécute"
       },
       "create": {
         "description": "Une page est une petite application web avec sa propre entrée dans la barre latérale, pour tout l'espace de travail. Donnez-lui un nom et Cadencr prépare tout pour la construire avec un agent.",
@@ -11417,7 +11420,8 @@
         "showDescription": "La désactiver arrête la page."
       },
       "consent": {
-        "lead": "Cette page exécute du code depuis <directory/>. N'autorisez que les pages auxquelles vous faites confiance : elle peut faire ce qui est indiqué ci-dessous."
+        "lead": "Cette page exécute du code depuis <directory/>. N'autorisez que les pages auxquelles vous faites confiance : elle peut faire ce qui est indiqué ci-dessous.",
+        "commandLead": "Cette page exécute du code depuis <directory/> et demande à Cadencr d'exécuter les programmes ci-dessous, qui peuvent exécuter n'importe quel code avec vos droits. Ne l'autorisez que si vous faites autant confiance à ce code qu'à une application que vous installez."
       },
       "permissions": {
         "userOrigin": "Le site que vous saisissez dans « {{label}} »",
@@ -11442,6 +11446,39 @@
         "issuesDescription": "Lire les issues des dépôts de vos projets, avec les comptes connectés à Cadencr. La page ne voit jamais le jeton du compte.",
         "prepare": "Préparer des conversations",
         "prepareDescription": "Ouvrir une nouvelle conversation avec un brouillon et un ticket à relire. Elle ne peut rien envoyer ni lire vos conversations."
+      },
+      "activity": {
+        "scope": "Affiché depuis le démarrage de Cadencr.",
+        "noCommands": "Aucune commande n'a encore été exécutée."
+      },
+      "access": {
+        "commandsSummary": "Demande à Cadencr d'exécuter les programmes qu'elle déclare, dans un dossier qui lui est propre.",
+        "noData": "Pas d'accès aux données de Cadencr. La page ne voit que ses propres réglages, son propre stockage et le thème actuel."
+      },
+      "commands": {
+        "warning": "Cadencr exécute ces programmes pour la page, sans shell, dans un dossier propre à la page. La page choisit leurs arguments, dans les limites affichées ci-dessus. La plupart des programmes peuvent exécuter n'importe quel code à partir de leurs arguments (alias de <git/>, <find/>, options de <ssh/>) : ne l'activez que si vous lui confiez tout ce que vous pouvez faire.",
+        "longRunning": "Peut continuer en arrière-plan, jusqu'à ce que vous l'arrêtiez, désactiviez la page ou quittiez Cadencr."
+      },
+      "processes": {
+        "title": "En arrière-plan",
+        "loading": "Chargement de ce qui est en cours…",
+        "loadError": "Impossible de charger ce qui est en cours",
+        "empty": "Cette page ne laisse rien tourner.",
+        "stopError": "Impossible d'arrêter la commande",
+        "stopNamed": "Arrêter {{command}}",
+        "output": "Sortie de {{command}}",
+        "stopping": "Arrêt en cours…",
+        "running": "En cours, processus {{pid}}, démarré {{since}}",
+        "stoppedByUser": "Arrêté par vous {{since}}",
+        "stoppedByPage": "Arrêté par la page {{since}}",
+        "revoked": "Arrêté {{since}} : la page a été désactivée ou ses autorisations ont changé",
+        "quit": "Arrêté {{since}} : Cadencr a été quitté",
+        "stopFailed": "Terminé {{since}}, mais une partie n'a pas pu être arrêtée et tourne peut-être encore (processus {{pid}})",
+        "endedBySignal": "Terminé {{since}} par un signal",
+        "exited": "Terminé {{since}}, code de sortie {{code}}",
+        "count_one": "{{count}} commande en arrière-plan",
+        "count_other": "{{count}} commandes en arrière-plan",
+        "count_many": "{{count}} commandes en arrière-plan"
       }
     }
   }

@@ -2,6 +2,7 @@
 //! service's existing broadcaster and bound to the grant's feature/project.
 
 use std::collections::HashMap;
+use std::time::Duration;
 
 use futures::FutureExt;
 use serde_json::json;
@@ -27,10 +28,11 @@ pub enum Topic {
     FeatureEvents,
     SessionStatus,
     BackendEvents,
+    ExecProcesses,
 }
 
 impl Topic {
-    pub const ALL: [Topic; 7] = [
+    pub const ALL: [Topic; 8] = [
         Topic::GitStatus,
         Topic::SessionStream,
         Topic::FilesChanges,
@@ -38,6 +40,7 @@ impl Topic {
         Topic::FeatureEvents,
         Topic::SessionStatus,
         Topic::BackendEvents,
+        Topic::ExecProcesses,
     ];
 
     pub fn parse(name: &str) -> Option<Topic> {
@@ -53,6 +56,7 @@ impl Topic {
             Topic::FeatureEvents => "feature.events",
             Topic::SessionStatus => "session.status",
             Topic::BackendEvents => "backend.events",
+            Topic::ExecProcesses => "exec.processes",
         }
     }
 
@@ -64,7 +68,7 @@ impl Topic {
             Topic::ForgeStatus => Scope::ForgeRead,
             Topic::FeatureEvents => Scope::FeaturesRead,
             Topic::SessionStatus => Scope::WorkspaceRead,
-            Topic::BackendEvents => return None,
+            Topic::BackendEvents | Topic::ExecProcesses => return None,
         })
     }
 }
@@ -122,7 +126,39 @@ pub async fn start(
         Topic::BackendEvents => super::backend::start(state, grant, backend_topic, emitter)
             .await
             .map_err(super::backend::problem),
+        Topic::ExecProcesses => exec_processes(state, grant, emitter),
     }
+}
+
+/// How long changes gather before the page is told: a chatty process writes
+/// many lines at once, and the page reads the whole list each time.
+const PROCESSES_SETTLE: Duration = Duration::from_millis(200);
+
+/// "Read your processes again", for the page's own (§11.5).
+fn exec_processes(
+    state: &AppState,
+    grant: &Grant,
+    emitter: Emitter,
+) -> Result<Started, StartError> {
+    grant
+        .place
+        .require_page()
+        .map_err(|error| ("BINDING_DENIED", error.to_string()))?;
+    let mut changes = state.plugin_page_processes.subscribe_page(&grant.plugin_id);
+    Ok(detached(async move {
+        // The page may have read its list before this subscription was live.
+        if !emitter.emit("exec", "processes.changed", &json!({})) {
+            return;
+        }
+        while changes.changed().await.is_ok() {
+            tokio::time::sleep(PROCESSES_SETTLE).await;
+            // Whatever came meanwhile is covered by the event sent now.
+            changes.mark_unchanged();
+            if !emitter.emit("exec", "processes.changed", &json!({})) {
+                return;
+            }
+        }
+    }))
 }
 
 fn detached(future: impl std::future::Future<Output = ()> + Send + 'static) -> Started {

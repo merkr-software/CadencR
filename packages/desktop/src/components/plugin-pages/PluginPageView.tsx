@@ -1,5 +1,12 @@
 import { useCallback, useEffect, type ReactElement } from "react";
-import { CircleOffIcon, MonitorIcon, PuzzleIcon, RotateCwIcon, SettingsIcon } from "lucide-react";
+import {
+  CircleOffIcon,
+  MonitorIcon,
+  PuzzleIcon,
+  RotateCwIcon,
+  SettingsIcon,
+  TerminalIcon,
+} from "lucide-react";
 
 import { EmptyState } from "@/components/EmptyState";
 import { PluginTabIcon } from "@/components/plugin-tabs/PluginTabIcon";
@@ -13,6 +20,7 @@ import { useOpenCustomTabProject } from "@/components/settings/custom-tabs/useOp
 import { SidebarCollapsedChrome } from "@/components/SidebarCollapsedChrome";
 import { useSidebarCollapsed } from "@/components/SidebarContext";
 import { Button } from "@/components/ui/button";
+import { pageProcessCountLabel, useLivePageProcessCount } from "@/hooks/usePluginPageProcesses";
 import { usePluginPages, type PluginPageSummary } from "@/hooks/usePluginPages";
 import { apiErrorMessage } from "@/lib/api-errors";
 import { useUiTranslation } from "@/lib/i18n/ui";
@@ -23,7 +31,11 @@ import {
   usePluginPageStore,
 } from "@/lib/plugin-pages/page-store";
 import { pluginTabsAvailable } from "@/lib/plugin-tabs/availability";
+import { pluginPageInstanceId } from "@/lib/plugin-tabs/instance-id";
 import { refreshPluginTabsOrToast } from "@/lib/plugin-tabs/live-instances";
+import { setPluginTabActivityOpen } from "@/lib/plugin-tabs/runtime-store";
+
+import { LiveDot } from "./PluginPageProcesses";
 
 /**
  * The route of a custom page: a title bar and the place its native view is laid
@@ -100,6 +112,9 @@ function PageFrame({ summary }: { summary: PluginPageSummary }): ReactElement {
         onSettings={
           runs && summary.configuration.length > 0 ? () => setPluginPageSettingsOpen(id) : undefined
         }
+        activity={
+          runs && summary.commands.length > 0 ? <PageActivityButton summary={summary} /> : null
+        }
         // An installed page refreshes itself; its author reloads a build.
         onReload={summary.managed ? undefined : surface?.reload}
       />
@@ -138,14 +153,43 @@ function PageFrame({ summary }: { summary: PluginPageSummary }): ReactElement {
   );
 }
 
+/** Opens what the page ran and keeps running; counts the latter. */
+function PageActivityButton({ summary }: { summary: PluginPageSummary }): ReactElement {
+  const { t } = useUiTranslation();
+  const count = useLivePageProcessCount(summary);
+  const label =
+    count > 0
+      ? pageProcessCountLabel(count, t)
+      : t("customPages.view.activity", "What this page runs");
+  return (
+    <Button
+      variant="ghost"
+      size={count > 0 ? "xs" : "icon-xs"}
+      title={label}
+      aria-label={label}
+      onClick={() => setPluginTabActivityOpen(pluginPageInstanceId(summary.id))}
+    >
+      <TerminalIcon aria-hidden />
+      {count > 0 ? (
+        <>
+          <LiveDot />
+          <span className="font-mono text-[11px] tabular-nums">{count}</span>
+        </>
+      ) : null}
+    </Button>
+  );
+}
+
 function PageHeader({
   title,
   icon,
+  activity,
   onSettings,
   onReload,
 }: {
   title: string;
   icon?: ReactElement;
+  activity?: ReactElement | null;
   onSettings?: () => void;
   onReload?: () => void;
 }): ReactElement {
@@ -158,6 +202,7 @@ function PageHeader({
       <SidebarCollapsedChrome visible={collapsed} onExpand={() => setCollapsed(false)} />
       {icon}
       <h1 className="min-w-0 flex-1 truncate text-sm font-semibold">{title}</h1>
+      {activity}
       {onReload && (
         <Button
           variant="ghost"

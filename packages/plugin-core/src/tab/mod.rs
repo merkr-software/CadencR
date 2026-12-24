@@ -7,6 +7,7 @@
 //! whether a tab is valid.
 
 mod binary;
+mod command_access;
 mod configuration;
 mod contributions;
 mod elf;

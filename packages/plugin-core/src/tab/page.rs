@@ -55,12 +55,6 @@ pub(super) fn validate(manifest: &TabManifest, findings: &mut TabFindings) {
             "an editor opens in a conversation; a page cannot contribute one",
         );
     }
-    if !manifest.commands.is_empty() {
-        error(
-            "commands",
-            "commands run in a conversation's folder; a page has none",
-        );
-    }
     if manifest.backend.is_some() {
         error("backend", "native backends are not available to pages yet");
     }
@@ -149,7 +143,6 @@ mod tests {
             json!({"schema_version": 1}),
             json!({"contributes": {"page": {"label": " "}}}),
             json!({"tab": {"label": "Tab"}}),
-            json!({"commands": [{"program": "git", "reasoning": "r"}]}),
             json!({"backend": {"protocol": 1, "binary": {"linux-x86_64": "bin/x"}, "reasoning": "r"}}),
             json!({"configuration": [
                 {"key": "x", "type": "string", "label": "X", "scope": "project"}

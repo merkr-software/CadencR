@@ -27,6 +27,7 @@ const PLUGIN = {
   version: "1.0.0",
   networked: true,
   hasCommands: false,
+  keepsCommandsRunning: false,
   hasBackend: false,
   shortcuts: [],
 };

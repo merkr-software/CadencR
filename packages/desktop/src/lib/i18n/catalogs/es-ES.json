@@ -2857,11 +2857,13 @@
         "warnings": "Advertencias"
       },
       "customTabExecution": {
-        "commandWarning": "Cadencr ejecuta estos programas en la carpeta de la conversación en nombre de la pestaña, sin usar un intérprete de comandos y con los argumentos que la pestaña elija. La mayoría de los programas permiten ejecutar código mediante sus argumentos, por ejemplo con alias de <git/>, <find/> u opciones de <ssh/>. La pestaña puede realizar cualquier acción que tú puedas hacer.",
         "commands": "Comandos",
         "nativeCodeReach": "Ejecuta código nativo con tus permisos",
         "runsCommandsOnYourComputer": "Ejecuta comandos en tu ordenador",
-        "thisProgramRunsOnYourComputerAs": "Este programa se ejecuta en tu ordenador con tus permisos. Puede leer y modificar cualquiera de tus archivos, iniciar otros programas y usar la red. Cadencr no lo ejecuta en un entorno aislado. Solo se limita el acceso a los datos de Cadencr según los permisos indicados arriba."
+        "thisProgramRunsOnYourComputerAs": "Este programa se ejecuta en tu ordenador con tus permisos. Puede leer y modificar cualquiera de tus archivos, iniciar otros programas y usar la red. Cadencr no lo ejecuta en un entorno aislado. Solo se limita el acceso a los datos de Cadencr según los permisos indicados arriba.",
+        "commandsWarning": "Cadencr ejecuta estos programas para la pestaña, sin shell, en la carpeta de esta conversación. La pestaña elige sus argumentos, dentro de lo que se muestra arriba. La mayoría de los programas pueden ejecutar cualquier código a partir de sus argumentos (alias de <git/>, <find/>, opciones de <ssh/>), así que actívala solo si le confías todo lo que tú puedes hacer.",
+        "onlyStartingWith": "Solo cuando empieza por:",
+        "anyArguments": "Con cualquier argumento."
       },
       "customTabPermissions": {
         "allowedSites": "Sitios permitidos",
@@ -11396,7 +11398,8 @@
         "offDescription": "Revisa lo que pide esta página y actívala en los ajustes.",
         "manage": "Gestionar páginas",
         "settings": "Ajustes de la página",
-        "reload": "Recargar página"
+        "reload": "Recargar página",
+        "activity": "Lo que ejecuta esta página"
       },
       "create": {
         "description": "Una página es una pequeña aplicación web con su propia entrada en la barra lateral, para todo el espacio de trabajo. Ponle un nombre y Cadencr prepara todo para crearla con un agente.",
@@ -11417,7 +11420,8 @@
         "showDescription": "Al desactivarla, la página se detiene."
       },
       "consent": {
-        "lead": "Esta página ejecuta código desde <directory/>. Permite solo páginas en las que confíes: puede hacer lo que se indica abajo."
+        "lead": "Esta página ejecuta código desde <directory/>. Permite solo páginas en las que confíes: puede hacer lo que se indica abajo.",
+        "commandLead": "Esta página ejecuta código de <directory/> y pide a Cadencr que ejecute los programas de abajo, que pueden ejecutar cualquier código con tus permisos de usuario. Permítela solo si confías en este código tanto como en una aplicación que instalas."
       },
       "permissions": {
         "userOrigin": "El sitio que escribas en «{{label}}»",
@@ -11442,6 +11446,39 @@
         "issuesDescription": "Leer las incidencias de los repositorios de tus proyectos con las cuentas conectadas a Cadencr. La página nunca ve el token de la cuenta.",
         "prepare": "Preparar conversaciones",
         "prepareDescription": "Abrir una conversación nueva con un borrador y un ticket para que los revises. No puede enviar nada ni leer tus conversaciones."
+      },
+      "activity": {
+        "scope": "Se muestra desde que se inició Cadencr.",
+        "noCommands": "Todavía no se ha ejecutado ningún comando."
+      },
+      "access": {
+        "commandsSummary": "Pide a Cadencr que ejecute los programas que declara, en una carpeta propia.",
+        "noData": "Sin acceso a los datos de Cadencr. La página solo ve su propia configuración, su propio almacenamiento y el tema actual."
+      },
+      "commands": {
+        "warning": "Cadencr ejecuta estos programas para la página, sin shell, en una carpeta propia de la página. La página elige sus argumentos, dentro de lo que se muestra arriba. La mayoría de los programas pueden ejecutar cualquier código a partir de sus argumentos (alias de <git/>, <find/>, opciones de <ssh/>), así que actívala solo si le confías todo lo que tú puedes hacer.",
+        "longRunning": "Puede seguir en segundo plano hasta que lo detengas, desactives la página o salgas de Cadencr."
+      },
+      "processes": {
+        "title": "En segundo plano",
+        "loading": "Cargando lo que está en ejecución…",
+        "loadError": "No se pudo cargar lo que está en ejecución",
+        "empty": "Esta página no mantiene nada en ejecución.",
+        "stopError": "No se pudo detener el comando",
+        "stopNamed": "Detener {{command}}",
+        "output": "Salida de {{command}}",
+        "stopping": "Deteniendo…",
+        "running": "En ejecución como proceso {{pid}}, iniciado {{since}}",
+        "stoppedByUser": "Detenido por ti {{since}}",
+        "stoppedByPage": "Detenido por la página {{since}}",
+        "revoked": "Detenido {{since}}: la página se desactivó o cambiaron sus permisos",
+        "quit": "Detenido {{since}}: se salió de Cadencr",
+        "stopFailed": "Terminado {{since}}, pero una parte no se pudo detener y quizá siga en ejecución (proceso {{pid}})",
+        "endedBySignal": "Terminado {{since}} por una señal",
+        "exited": "Terminado {{since}}, código de salida {{code}}",
+        "count_one": "{{count}} comando en segundo plano",
+        "count_other": "{{count}} comandos en segundo plano",
+        "count_many": "{{count}} comandos en segundo plano"
       }
     }
   }

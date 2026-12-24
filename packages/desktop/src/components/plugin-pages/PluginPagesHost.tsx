@@ -6,10 +6,12 @@ import { LazyBoundary } from "@/components/lazy/LazyBoundary";
 import { lazyChunk } from "@/components/lazy/lazy-chunk";
 import { usePluginIdentity } from "@/components/plugin-surfaces/usePluginIdentity";
 import { usePluginSurface } from "@/components/plugin-surfaces/usePluginSurface";
+import { PluginTabActivityDialog } from "@/components/plugin-tabs/PluginTabActivityDialog";
 import { PluginTabExternalOpenDialog } from "@/components/plugin-tabs/PluginTabExternalOpenDialog";
 import { staticOverlayState } from "@/components/plugin-tabs/plugin-tab-static-state";
 import { useActiveTabShortcuts } from "@/components/plugin-tabs/useTabShortcuts";
 import { useDocumentVisible } from "@/hooks/useDocumentVisible";
+import { keepsCommandsRunning } from "@/hooks/usePluginPageProcesses";
 import { usePluginPages, type PluginPageSummary } from "@/hooks/usePluginPages";
 import { useUiTranslation } from "@/lib/i18n/ui";
 import {
@@ -21,6 +23,8 @@ import {
 import { prepareConversation } from "@/lib/plugin-pages/prepare-conversation";
 import { pluginPageInstanceId } from "@/lib/plugin-tabs/instance-id";
 import { clearInstanceState } from "@/lib/plugin-tabs/runtime-store";
+
+import { PluginPageProcesses } from "./PluginPageProcesses";
 
 // Its form is large, and most sessions never open it.
 const PluginPageSettingsDialog = lazyChunk(() =>
@@ -102,9 +106,19 @@ const RunningPage = memo(function RunningPage({
   });
   useEffect(() => setPluginPageSurface(id, guest), [guest, id]);
   useEffect(() => () => setPluginPageSurface(id, null), [id]);
+  const running = useMemo(
+    () => (keepsCommandsRunning(summary) ? <PluginPageProcesses summary={summary} /> : null),
+    [summary],
+  );
   return (
     <>
       <PluginTabExternalOpenDialog instanceId={instanceId} />
+      <PluginTabActivityDialog
+        instanceId={instanceId}
+        featureId={null}
+        summary={summary}
+        running={running}
+      />
       {settingsOpen && (
         <LazyBoundary
           label={t("customPages.view.settings", "Page settings")}

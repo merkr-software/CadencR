@@ -7,8 +7,21 @@
  * dependency-free and side-effect-free.
  */
 import type { PrepareConversationParams } from "./conversations.js";
+import type {
+  ExecProcess,
+  ExecRunParams,
+  ExecRunResult,
+  ExecStartParams,
+} from "./exec-protocol.js";
 import type { EditorAppearance, SurfaceIdentity } from "./surface-protocol.js";
 export type { ConversationTicket, PrepareConversationParams } from "./conversations.js";
+export type {
+  ExecProcess,
+  ExecProcessEnd,
+  ExecRunParams,
+  ExecRunResult,
+  ExecStartParams,
+} from "./exec-protocol.js";
 export type {
   EditorAppearance,
   EditorOpenFileParams,
@@ -133,7 +146,9 @@ export type StreamTopic =
   | "files.changes"
   | "forge.status"
   | "feature.events"
-  | "session.status";
+  | "session.status"
+  /** A page's own long-running commands changed (docs/CUSTOM_TABS.md §11.5). */
+  | "exec.processes";
 
 export type ToastVariant = "default" | "success" | "error";
 
@@ -198,25 +213,6 @@ export interface NetFetchResult {
   body: ArrayBuffer;
 }
 
-/** `exec.run`: one of the programs listed in `tab.json` `commands`. */
-export interface ExecRunParams {
-  program: string;
-  args?: string[];
-  /** 1 ms – 120 s; 30 s when omitted. */
-  timeoutMs?: number;
-}
-
-/** A finished command. A non-zero exit is a result, not an error. */
-export interface ExecRunResult {
-  /** `null` when the process was ended by a signal. */
-  exitCode: number | null;
-  success: boolean;
-  /** UTF-8, at most 1 MiB per stream. */
-  stdout: string;
-  stderr: string;
-  durationMs: number;
-}
-
 /** `backend.request`: a call to the tab's own native backend. */
 export interface BackendRequestParams {
   method: string;
@@ -260,6 +256,11 @@ export interface MethodMap {
   "config.get": { params: NoParams; result: Record<string, unknown> };
   "net.fetch": { params: NetFetchParams; result: NetFetchResult };
   "exec.run": { params: ExecRunParams; result: ExecRunResult };
+  /** A page only, like `exec.list` and `exec.stop`. */
+  "exec.start": { params: ExecStartParams; result: ExecProcess };
+  "exec.list": { params: NoParams; result: ExecProcess[] };
+  /** Resolves once the process is gone. */
+  "exec.stop": { params: { id: string }; result: null };
   "backend.request": { params: BackendRequestParams; result: BackendRequestResult };
   "backend.subscribe": {
     params: { topic: string; ackResync?: boolean };
@@ -297,6 +298,9 @@ export const METHOD_NAMES = [
   "config.get",
   "net.fetch",
   "exec.run",
+  "exec.start",
+  "exec.list",
+  "exec.stop",
   "backend.request",
   "backend.subscribe",
   "backend.unsubscribe",

@@ -124,6 +124,11 @@ pub async fn authorize(
             StatusCode::FORBIDDEN,
             "PLUGIN_BINDING_DENIED",
             match grant.place {
+                Place::Conversation(_)
+                    if granted.iter().all(|entry| entry.binding == Binding::Page) =>
+                {
+                    format!("only a page can call {method} {matched}")
+                }
                 Place::Conversation(Conversation {
                     project_id,
                     feature_id,

@@ -53,9 +53,10 @@ permission or an origin makes the user approve the page again before it runs.
 | `network` | optional `{ "allowed_origins": ["https://host"], "reasoning": "why" }` |
 | `configuration` | optional settings form (below), every field with `"scope": "global"` |
 | `shortcuts` | optional keys the page handles while it has focus |
+| `commands` | optional programs Cadencr runs for the page (below) |
 
-Unknown keys are errors. A page has no `tab`, no `contributes.editor`, no
-`commands` and no `backend`: to ship a tab and a page together, publish a plugin
+Unknown keys are errors. A page has no `tab`, no `contributes.editor` and no
+`backend`: to ship a tab and a page together, publish a plugin
 with two members.
 
 ### Permissions (scopes)
@@ -125,6 +126,39 @@ and the service fills it in.
 | `Bearer {{secret:token}}` | `Bearer <the secret>` |
 | `Basic {{basic:email:token}}` | HTTP Basic, from the `email` field and the `token` secret |
 
+### Run commands
+
+List each program with its reason and the beginnings its arguments may have. Without
+`allowed_args` every argument is accepted, and the user is told so: narrow it.
+
+```json
+"commands": [
+  {
+    "program": "aws",
+    "reasoning": "Lists the servers and opens tunnels to them.",
+    "allowed_args": [["ec2", "describe-instances"], ["ssm", "start-session"]],
+    "long_running": true
+  }
+]
+```
+
+- `client.exec.run(program, args, { timeoutMs? })` waits for the end: 30 s by
+  default, 120 s at most. It resolves for any exit status.
+- `client.exec.start(program, args)` leaves a `long_running` program running, a
+  tunnel for example, and resolves with `{ id, state, output, … }` once it is
+  started. `client.exec.stop(id)` resolves when it is gone.
+- Cadencr owns these processes: they survive a reload of the page. Show what the
+  `useProcesses()` hook returns, the list now and at every change, and do not start
+  the same one twice. They end when the page is turned off or Cadencr
+  quits.
+- Keep the program in the foreground: one that detaches (`ssh -f`, or an `ssh`
+  without `-o ControlMaster=no -o ControlPath=none`) cannot be stopped by Cadencr.
+- No shell, no stdin, no prompt: pass `-o BatchMode=yes` to `ssh`. Shells and
+  interpreters (`bash`, `python`, `node`…) cannot be listed.
+- Commands run in the page's own folder with the user's credentials. Never build
+  arguments from text other people wrote, and ask before anything that changes or
+  deletes something.
+
 ## The SDK: `@cadencr/tab-sdk`
 
 ```tsx
@@ -137,6 +171,7 @@ import {
 | --- | --- |
 | `useConfig()` | `{ value, loading, error, reload() }`, read again when the user saves the settings |
 | `useStorage(key, initial)` | `{ value, loading, error, set(value) }`, one key kept for the page |
+| `useProcesses()` | `{ value, error }`: the commands left running and those that ended, live |
 | `useVisibility()` | `true` while the page is shown |
 | `useTheme()` | `{ id, appearance, tokens }` — live |
 | `useShortcut(id, handler)` | runs `handler` when the manifest shortcut `id` is pressed |
@@ -146,6 +181,7 @@ import {
 | --- | --- |
 | `client.conversations.prepare(…)` | above |
 | `client.net.fetch(url, init)` | egress through Cadencr |
+| `client.exec.run/start/list/stop/watch` | the programs of `commands` |
 | `client.storage.get/set/delete/list` | the page's key/value store, JSON values ≤ 256 KiB, ≤ 500 keys |
 | `client.state.get()/set(value)` | kept in Cadencr's memory if the view is recreated, ≤ 1 MiB |
 | `client.ui.setBadge(text \| null)` | up to 4 characters on the sidebar entry |
@@ -168,7 +204,8 @@ host.route("GET", "/api/plugin-tabs/self/projects", jsonResponse(200, []));
 const client = await connect({ transport: host.transport });
 ```
 
-`host.prepared` lists the conversations the page prepared, `host.badge` its
+`host.handle("exec.run", …)` answers a command, `host.setProcesses([…])` changes
+what keeps running. `host.prepared` lists the conversations the page prepared, `host.badge` its
 counter, and `host.setConfig(…)` plays a saved settings form.
 
 ## Design

@@ -19,7 +19,8 @@
 //! - [`exec::run`] / [`backend::BackendSupervisor`] — the tabs that run
 //!   commands or a native backend (§4.6, §4.7), recorded in
 //!   [`activity::ActivityLog`]; [`presence::PresenceStore`] says which tabs
-//!   are open, so a backend stops with its tab.
+//!   are open, so a backend stops with its tab;
+//! - [`processes::ProcessStore`] — the commands a page keeps running (§11.5).
 
 pub mod activity;
 pub mod assets;
@@ -40,6 +41,8 @@ pub mod plugin_routes;
 pub mod policy;
 pub mod presence;
 pub mod principal;
+pub mod process_routes;
+pub mod processes;
 pub mod registry;
 pub mod routes;
 pub mod runtime_routes;

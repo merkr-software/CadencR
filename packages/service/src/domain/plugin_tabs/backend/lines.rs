@@ -1,4 +1,4 @@
-//! Newline-delimited reads with a length cap, so a backend that never writes
+//! Newline-delimited reads with a length cap, so a process that never writes
 //! `\n` cannot make the service buffer without bound.
 
 use std::io;
@@ -6,7 +6,7 @@ use std::io;
 use tokio::io::{AsyncBufRead, AsyncBufReadExt};
 
 #[derive(Debug, PartialEq, Eq)]
-pub(super) enum Line {
+pub(in crate::domain::plugin_tabs) enum Line {
     Text(Vec<u8>),
     /// Longer than the cap; its bytes were discarded up to the next `\n`.
     TooLong,
@@ -14,7 +14,7 @@ pub(super) enum Line {
 
 /// The next line without its `\n` (and without a trailing `\r`, like the
 /// SDK's framing: protocol §3); `None` at end of stream.
-pub(super) async fn next_line<R: AsyncBufRead + Unpin>(
+pub(in crate::domain::plugin_tabs) async fn next_line<R: AsyncBufRead + Unpin>(
     reader: &mut R,
     max: usize,
 ) -> io::Result<Option<Line>> {

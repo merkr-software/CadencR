@@ -5,6 +5,7 @@ import { invalidateChangedDocuments } from "@/lib/document-file";
 import { scheduleSettingsInvalidation } from "@/lib/settingsInvalidation";
 import { scheduleThemeInvalidation } from "@/lib/themeInvalidation";
 import { handlePluginTabChanged } from "@/lib/plugin-tabs/live-instances";
+import { refreshPageProcesses } from "@/hooks/usePluginPageProcesses";
 import {
   getAlacrittyConfigRouteQueryKey,
   getGetFeatureQueryKey,
@@ -175,6 +176,11 @@ function handleRefetchPing(action: string, payload: Record<string, unknown>): bo
       invalidateQuotas(queryClient, { provider, featureId: optionalNumber(payload, "feature_id") });
       return true;
     }
+    case "page_processes_changed":
+      void refreshPageProcesses(
+        typeof payload.plugin_id === "string" ? payload.plugin_id : undefined,
+      );
+      return true;
     case "ui_asks_changed":
       invalidateUiAsks(queryClient, optionalNumber(payload, "feature_id"));
       return true;
