@@ -13,6 +13,7 @@ import { join } from "node:path";
 import { createHash } from "node:crypto";
 
 import { fixture, checkNamespacedTagBinding } from "./official-plugin-fixtures.mjs";
+import { gitCalls } from "./official-plugin-mock-git.mjs";
 const commit = "a".repeat(40);
 const hash = (data) => createHash("sha256").update(data).digest("hex");
 
@@ -375,10 +376,7 @@ test("many-file payload uses one bounded Git batch instead of per-file subproces
   f.save();
   const result = f.run();
   assert.equal(result.status, 0, result.stderr);
-  const calls = readFileSync(join(f.root, "git-calls"), "utf8")
-    .trim()
-    .split("\n")
-    .map((line) => JSON.parse(line));
+  const calls = gitCalls(f.root);
   assert.equal(
     calls.filter((args) => args[0] === "cat-file" && args.includes("--batch")).length,
     1,

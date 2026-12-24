@@ -3,6 +3,7 @@ import { mkdirSync, readFileSync, writeFileSync, cpSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
+import { trackFiles, writeMockGit } from "./official-plugin-mock-git.mjs";
 import { testTempDir } from "./test-temp-dir.mjs";
 
 const commit = "a".repeat(40);
@@ -48,39 +49,7 @@ function packageMetadata(kind, id, version, targets) {
 }
 
 function writeTools(root, realCli) {
-  writeFileSync(
-    join(root, "mock/git"),
-    `#!/usr/bin/env python3
-import json,sys,os,hashlib,pathlib,base64
-args=sys.argv[3:]; data=json.load(open('${root}/files.json')); files=data['files']; modes=data['modes']
-with open('${root}/git-calls','a') as log: log.write(json.dumps(args)+'\\n')
-def content(path):
- value=files[path]; return base64.b64decode(value['base64']) if isinstance(value,dict) else value.encode()
-def object_id(path):
- b=content(path); return hashlib.sha1(b'blob '+str(len(b)).encode()+b'\\0'+b).hexdigest()
-objects={object_id(path):content(path) for path in files}
-if args[0]=='remote': print(os.environ.get('MOCK_ORIGIN','https://github.com/merkr-software/CadencR.git'))
-elif args[0]=='rev-parse': print(os.environ.get('MOCK_TAG_COMMIT' if args[-1].startswith('refs/tags/') else 'MOCK_COMMIT','${commit}'))
-elif args[0]=='ls-tree':
- path=args[-1]
- if '-r' in args:
-  for key in sorted(files):
-   if key.startswith(path): sys.stdout.buffer.write((modes.get(key,'100644')+' blob '+object_id(key)+'\\t'+key+'\\0').encode())
- else: print(modes.get(path,os.environ.get('MOCK_MODE','100644'))+' blob '+object_id(path)+'\\t'+path)
-elif args[0]=='cat-file' and '--batch' in args:
- for line in sys.stdin.buffer:
-  oid=line.strip().decode(); content=objects[oid]; size=str(len(content))
-  override=pathlib.Path('${root}/batch-size')
-  if override.exists(): size=override.read_text()
-  sys.stdout.buffer.write((oid+' blob '+size+'\\n').encode()); sys.stdout.buffer.flush()
-  if override.exists(): sys.exit(0)
-  sys.stdout.buffer.write(content+b'\\n'); sys.stdout.buffer.flush()
-elif args[0]=='cat-file': print(len(content(args[-1].split(':',1)[1])))
-elif args[0]=='show': sys.stdout.buffer.write(content(args[-1].split(':',1)[1]))
-else: sys.exit(1)
-`,
-    { mode: 0o700 },
-  );
+  writeMockGit(root, commit);
   writeFileSync(
     join(root, "cli"),
     `#!/usr/bin/env python3
@@ -199,7 +168,7 @@ export function fixture(t, kind = "theme", realCli) {
   const policy = { schema_version: 2, plugins: { [plugin]: entry }, publication: "PENDING" };
   files["plugins/release-policy.json"] = JSON.stringify(policy);
   files[entry.package] = JSON.stringify(packageMetadata(kind, id, version, targets));
-  const save = () => writeFileSync(join(root, "files.json"), JSON.stringify({ files, modes }));
+  const save = () => trackFiles(root, files, modes);
   save();
   writeTools(root, realCli);
   function run(
