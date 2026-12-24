@@ -120,13 +120,13 @@ async fn transcript_shows(
 }
 
 #[derive(Debug, PartialEq)]
-enum ImagePath {
+pub(super) enum ImagePath {
     Absolute(PathBuf),
     /// Relative to the feature's working directory, where the agent ran.
     Relative(PathBuf),
 }
 
-fn image_path(src: &str, decoded: &str) -> Result<ImagePath, AppError> {
+pub(super) fn image_path(src: &str, decoded: &str) -> Result<ImagePath, AppError> {
     // Paths don't parse as URLs (no base); anything that does is a URL.
     if let Ok(url) = Url::parse(src) {
         if url.scheme() != "file" {
