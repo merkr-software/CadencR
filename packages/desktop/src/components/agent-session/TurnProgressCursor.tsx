@@ -1,8 +1,40 @@
-import { memo } from "react";
+import { memo, type ReactNode } from "react";
+import { Loader2Icon } from "lucide-react";
 import { useTurnWorkingLabel } from "@/components/TurnWorkingLabel";
+import { useUiTranslation } from "@/lib/i18n/ui";
 import type { TurnClock } from "@/lib/turn-clock";
 import { cn } from "@/lib/utils";
+import { useWsSessionStore } from "@/stores/ws-session-store";
 import { isTurnInProgress, type TurnLifecycle } from "@/stores/ws-turn-lifecycle";
+import { useAgentSessionContext } from "./agent-session-context";
+
+/**
+ * The line under the transcript's last row that says what the agent is doing.
+ * No inline padding: it sits on the transcript's left edge. In the transcript
+ * it stands where the turn's closing line will, one gap under the last row
+ * (`cursorSpaceAbove`).
+ */
+function CursorLine({
+  spaceAbove,
+  className,
+  role,
+  children,
+}: {
+  spaceAbove: number | undefined;
+  className: string;
+  role?: "status";
+  children: ReactNode;
+}) {
+  return (
+    <div
+      role={role}
+      className={cn("flex gap-2 pb-2 text-xs", spaceAbove === undefined && "pt-2", className)}
+      style={spaceAbove === undefined ? undefined : { paddingTop: spaceAbove }}
+    >
+      {children}
+    </div>
+  );
+}
 
 const StreamingCursor = memo(function StreamingCursor({
   label,
@@ -12,23 +44,42 @@ const StreamingCursor = memo(function StreamingCursor({
   spaceAbove: number | undefined;
 }) {
   return (
-    // No inline padding: the cursor sits on the transcript's left edge. In the
-    // transcript it stands where the turn's closing line will, one gap under
-    // the last row (`cursorSpaceAbove`).
-    <div
-      className={cn(
-        "flex items-center gap-2 pb-2 text-xs text-primary",
-        spaceAbove === undefined && "pt-2",
-      )}
-      style={spaceAbove === undefined ? undefined : { paddingTop: spaceAbove }}
-    >
+    <CursorLine spaceAbove={spaceAbove} className="items-center text-primary">
       <span className="animate-pulse">█</span>
       <span className="font-medium tabular-nums">{label}</span>
-    </div>
+    </CursorLine>
   );
 });
 
-/** The transcript's "working" cursor while a turn is in progress. */
+/** Quiet "Reconnecting…" line while the provider retries a dropped stream. */
+const RetryCursor = memo(function RetryCursor({
+  reason,
+  spaceAbove,
+}: {
+  reason: string | undefined;
+  spaceAbove: number | undefined;
+}) {
+  const { t } = useUiTranslation();
+  return (
+    <CursorLine role="status" spaceAbove={spaceAbove} className="text-muted-foreground">
+      <Loader2Icon className="mt-px size-3.5 shrink-0 animate-spin" aria-hidden />
+      <p className="min-w-0 break-words tabular-nums">
+        <span className="mr-2 font-medium text-foreground">
+          {t("conversation.stream.agentSessionStreamNotice.reconnecting", "Reconnecting…")}
+        </span>
+        {reason}
+      </p>
+    </CursorLine>
+  );
+});
+
+/**
+ * The transcript's "Working" cursor while a turn is in progress. While the
+ * provider's stream is degraded, the retry takes its place: the turn is waiting
+ * on it, or already ended and about to be resumed. Driven by
+ * `session.stream_status`, cleared by `recovered`, the turn's end or error, and
+ * a lost connection.
+ */
 export const TurnProgressCursor = memo(function TurnProgressCursor({
   lifecycle,
   label,
@@ -41,8 +92,15 @@ export const TurnProgressCursor = memo(function TurnProgressCursor({
   /** Padding above the cursor under the transcript's last row; none in an empty one. */
   spaceAbove?: number;
 }) {
+  const { wsSessionId } = useAgentSessionContext();
+  const health = useWsSessionStore((state) =>
+    wsSessionId ? state.sessions[wsSessionId]?.streamHealth : undefined,
+  );
   // The 1 Hz tick lives here, at the leaf (see `useAgentSessionDisplay`).
   const liveLabel = useTurnWorkingLabel(isTurnInProgress(lifecycle) ? clock : null);
+  if (health?.state === "degraded") {
+    return <RetryCursor reason={health.reason} spaceAbove={spaceAbove} />;
+  }
   if (!isTurnInProgress(lifecycle)) return null;
   return <StreamingCursor label={clock ? liveLabel : label} spaceAbove={spaceAbove} />;
 });

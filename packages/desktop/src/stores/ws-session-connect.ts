@@ -13,6 +13,7 @@ import type { StoreAccessors } from "./ws-envelope-types";
 import { appendErrorBlockPatch } from "./ws-session-store-helpers";
 import {
   createSessionEntry,
+  createStreamHealth,
   type SessionEntry,
   updateSession,
   WS_RECONNECTING_CODE,
@@ -115,6 +116,9 @@ function handleConnectionDrop(ctx: StoreAccessors, sessionId: string, drop: Sock
       lifecycle: transitionTurn(session?.lifecycle ?? createSessionEntry().lifecycle, {
         type: "connection_lost",
       }),
+      // The lost connection's own row takes its place. A retry still waiting is
+      // told again at its next attempt only.
+      streamHealth: createStreamHealth(),
       ...closedDerived,
     }),
   );

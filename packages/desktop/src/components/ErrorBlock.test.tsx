@@ -13,15 +13,12 @@ describe("ErrorBlock", () => {
   it("retranslates a mounted client error while preserving provider details", async () => {
     const { key, message } = CLIENT_TRANSCRIPT_ERRORS.MALFORMED_MESSAGE;
     const providerMessage = "Unexpected chunk from provider";
-    const { user } = render(
+    render(
       <>
         <ErrorBlock blockId="ws-err-1" code="MALFORMED_MESSAGE" content={message} />
         <ErrorBlock blockId="provider-1" code="MALFORMED_MESSAGE" content={providerMessage} />
       </>,
     );
-    for (const button of screen.getAllByRole("button", { name: /Details/ })) {
-      await user.click(button);
-    }
     expect(screen.getByText(message)).toBeVisible();
 
     uiI18n.addResourceBundle("fr", "ui", { [key]: "Mise à jour illisible." });
@@ -36,20 +33,22 @@ describe("ErrorBlock", () => {
     }
   });
 
-  it("leads a turn-ending error with plain words and keeps the raw text one click away", async () => {
-    const { user } = render(
-      <ErrorBlock
-        blockId="msg-9"
-        code="ERROR_DURING_EXECUTION"
-        content="Claude Code ended the turn with an error (error_during_execution): 529 overloaded"
-      />,
-    );
-    expect(screen.getByText("The provider is overloaded or rate-limited")).toBeInTheDocument();
-    expect(screen.queryByText(/529 overloaded/)).not.toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: /Details · ERROR_DURING_EXECUTION/ }));
-    expect(screen.getByText(/529 overloaded/)).toBeInTheDocument();
+  it("leads with the provider's words and keeps the raw text one click away", async () => {
+    const raw =
+      "Claude Code ended the turn with an error (success): You've hit your 5-hour limit · resets 7pm [stop reason: stop_sequence]";
+    const { user } = render(<ErrorBlock blockId="msg-9" code="SUCCESS" content={raw} />);
+    expect(screen.getByText("You've hit your 5-hour limit · resets 7pm")).toBeVisible();
+    expect(screen.queryByText(/ended the turn with an error/)).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Details" }));
+    expect(screen.getByText(/^SUCCESS Claude Code ended the turn with an error/)).toBeVisible();
     // Outside a live session there is no turn to continue: no recovery buttons.
     expect(screen.queryByRole("button", { name: "Continue" })).not.toBeInTheDocument();
+  });
+
+  it("offers no details when the row already says everything", () => {
+    render(<ErrorBlock blockId="msg-12" content="Selected model is at capacity." />);
+    expect(screen.getByRole("button", { name: "Copy error" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Details" })).not.toBeInTheDocument();
   });
 
   it.each([

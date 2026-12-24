@@ -1124,6 +1124,20 @@ describe("handleEnvelope stream_status", () => {
     expect(ctx.getSession("s1").streamHealth.state).toBe("ok");
   });
 
+  it("clears a retry when the turn ends on an error alone", () => {
+    const session = createSessionEntry();
+    session.streamHealth = { state: "degraded", reason: "Codex is retrying", since: 1 };
+    const ctx = createTestContext(session);
+
+    handleEnvelope(ctx, "s1", {
+      domain: "session",
+      action: "error",
+      payload: { code: "AGENT_STOPPED", message: "The agent stopped unexpectedly." },
+    });
+
+    expect(ctx.getSession("s1").streamHealth.state).toBe("ok");
+  });
+
   it("clears a stale retry when the session is initialized again", () => {
     const session = createSessionEntry();
     session.streamHealth = { state: "degraded", reason: "Codex is retrying", since: 1 };

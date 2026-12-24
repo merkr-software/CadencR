@@ -296,6 +296,7 @@ impl StreamReaderTask {
             self.db_session_id,
             "SDK stream closed mid-turn without a result"
         );
+        // The desktop knows this sentence (`agent-error-presentation.ts`).
         let mut message = "The agent stopped unexpectedly before finishing its turn.".to_string();
         let dump = state
             .diagnostics

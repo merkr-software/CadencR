@@ -87,9 +87,7 @@ describe("TranscriptMarker", () => {
   it("still offers Continue on an error that ended the turn", () => {
     renderLatest({ id: "msg-9", type: "error", content: "boom", errorCode: "SDK_ERROR" });
 
-    expect(screen.getByRole("alert")).toHaveTextContent(
-      "The agent hit an error and ended its turn",
-    );
+    expect(screen.getByRole("alert")).toHaveTextContent("boom");
     expect(screen.getByRole("button", { name: "Continue" })).toBeInTheDocument();
   });
 });

@@ -1538,19 +1538,13 @@
         },
         "error": {
           "branch": {
-            "hint": "Nothing was changed. The exact error is in the details below.",
-            "title": "The conversation couldn't be rewound or forked"
+            "title": "The conversation couldn't be rewound or forked",
+            "unchanged": "Nothing was changed."
           },
           "contextLength": {
-            "hint": "Compact the conversation, or continue with a larger-context model.",
-            "title": "The conversation no longer fits the model's context"
-          },
-          "overloaded": {
-            "hint": "Wait a moment and continue, or switch to another model.",
-            "title": "The provider is overloaded or rate-limited"
+            "hint": "Compact the conversation, or continue with a larger-context model."
           },
           "requestRejected": {
-            "hint": "The request didn't fit the CLI's version or the conversation's state. The exact error is in the details below.",
             "title": "The agent's CLI rejected a request from Cadencr"
           },
           "settingsRead": {
@@ -1558,20 +1552,13 @@
             "title": "Cadencr couldn't read a setting this conversation needs"
           },
           "signedOut": {
-            "hint": "Sign in with the provider's CLI in a terminal, then continue.",
-            "title": "The agent's CLI isn't signed in"
+            "hint": "Sign in with the provider's CLI in a terminal, then continue."
           },
           "stopped": {
-            "hint": "Its work so far is kept. Continue to pick up where it left off.",
             "title": "The agent process stopped unexpectedly"
           },
           "unknown": {
-            "hint": "Its work so far is kept. Continue to retry from where it stopped.",
             "title": "The agent hit an error and ended its turn"
-          },
-          "unknownEvent": {
-            "hint": "The turn may be incomplete. The raw event is in the details below.",
-            "title": "Cadencr received an event it doesn't recognize"
           }
         },
         "errorBlock": {

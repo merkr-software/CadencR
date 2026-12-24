@@ -103,6 +103,7 @@ fn diagnostics_dir() -> PathBuf {
 /// Append a pointer to the saved diagnostics dump — or a note that saving it
 /// failed — to a session error `message`. A failed dump must never hide the
 /// underlying agent error, but it is still surfaced (never swallowed).
+/// The desktop takes both notes off by their wording (`agent-error-text.ts`).
 pub(super) fn append_diagnostics_note(
     message: &mut String,
     db_session_id: i64,
