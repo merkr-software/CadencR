@@ -37,6 +37,8 @@ const RUST = [
   "pnpm --filter @cadencr/service run lint",
   "pnpm --filter @cadencr/service run test",
 ];
+// Scoped Rust plans check the format before the root script tests; clippy and tests come last.
+const RUST_AROUND_ROOT_TESTS = [RUST[0], ROOT_TESTS, ...RUST.slice(1)];
 const FULL = "pnpm turbo run format:check lint ts-check test knip --log-order=stream";
 
 test("an empty or docs-only commit only checks AGENTS.md", () => {
@@ -166,18 +168,29 @@ test("Rust changes anywhere in the workspace run service fmt, clippy and tests",
     "rust-toolchain.toml",
   ]) {
     const result = commands(plan([path]));
-    assert.deepEqual(result.slice(-2), RUST.slice(1), path);
-    assert.ok(result.includes(RUST[0]), path);
+    assert.deepEqual(result.slice(-4), RUST_AROUND_ROOT_TESTS, path);
     assert.ok(!result.some((command) => command.includes("turbo")), path);
   }
 });
 
-test("Rust fmt runs before slow web checks; clippy and tests run last", () => {
-  const result = commands(plan(["packages/service/src/x.rs", "packages/landing/src/a.ts"]));
-  const index = (needle) => result.findIndex((command) => command.includes(needle));
-  assert.ok(index("run format:check") < index("turbo run format:check"));
-  assert.ok(index("turbo run test") < index("service run lint"));
-  assert.equal(result.at(-1), RUST[2]);
+test("Rust fmt runs just before the root script tests; clippy and tests run last", () => {
+  const nonRustPaths = [
+    "scripts/check-complexity.mjs",
+    "scripts/release.sh",
+    "plugins/themes/fjord/theme.json",
+    "packages/desktop/src/lib/foo.ts",
+    "packages/landing/src/a.ts",
+  ];
+  const withoutRust = commands(plan(nonRustPaths));
+  const beforeRootTests = [AGENTS, "pnpm run check:provider-boundaries", COMPLEXITY_WITH_TESTS];
+  assert.deepEqual(withoutRust.slice(0, 4), [...beforeRootTests, ROOT_TESTS]);
+  // Rust adds its three steps and leaves every other one in place.
+  assert.deepEqual(commands(plan(["packages/service/src/x.rs", ...nonRustPaths])), [
+    ...beforeRootTests,
+    RUST[0],
+    ...withoutRust.slice(3),
+    ...RUST.slice(1),
+  ]);
 });
 
 test("agent contracts, adapters and provider SDKs trigger boundaries and Rust checks", () => {
@@ -213,8 +226,7 @@ test("agent contracts, adapters and provider SDKs trigger boundaries and Rust ch
         AGENTS,
         "pnpm run check:provider-boundaries",
         ...(path.endsWith(".rs") ? [COMPLEXITY] : []),
-        ROOT_TESTS,
-        ...RUST,
+        ...RUST_AROUND_ROOT_TESTS,
       ],
       path,
     );
@@ -247,7 +259,7 @@ test("root tooling changes and CADENCR_PRECOMMIT_FULL run everything", () => {
     assert.equal(result.mode, "full", path);
     assert.ok(commands(result).includes(FULL), path);
   }
-  const forced = plan(["README.md"], { full: true });
+  const forced = plan(["README.md", "packages/service/src/x.rs"], { full: true });
   assert.equal(forced.mode, "full");
   assert.deepEqual(commands(forced), [
     AGENTS,
@@ -291,7 +303,7 @@ test("Rust connector sources reuse workspace checks without repeating Cursor che
     ["plugins/providers/cursor/src/proxy/mod.rs", "plugins/providers/cursor/README.md"],
     [{ path: "plugins/providers/cursor/src/proxy/mod.rs", deleted: true }],
   ]) {
-    assert.deepEqual(commands(plan(entries)), [AGENTS, COMPLEXITY, ROOT_TESTS, ...RUST]);
+    assert.deepEqual(commands(plan(entries)), [AGENTS, COMPLEXITY, ...RUST_AROUND_ROOT_TESTS]);
   }
   for (const path of [
     "plugins/providers/cursor/Cargo.toml",
@@ -304,7 +316,7 @@ test("Rust connector sources reuse workspace checks without repeating Cursor che
       [{ path, deleted: true }],
     ]) {
       const result = commands(plan(entries));
-      assert.deepEqual(result, [AGENTS, ROOT_TESTS, ...RUST]);
+      assert.deepEqual(result, [AGENTS, ...RUST_AROUND_ROOT_TESTS]);
     }
   }
   assert.deepEqual(classifyPath("plugins/providers/cursor/README.md"), [
@@ -344,8 +356,7 @@ test("mixed provider scripts and service edits share workspace Rust checks", () 
     AGENTS,
     "pnpm run check:provider-boundaries",
     COMPLEXITY,
-    ROOT_TESTS,
-    ...RUST,
+    ...RUST_AROUND_ROOT_TESTS,
   ]);
 });
 
@@ -390,7 +401,7 @@ test("every Cargo workspace member routes to the Rust checks", () => {
     "packages/plugin-core/Cargo.toml",
   ]) {
     assert.ok(classifyPath(path).includes("rust"), `${path} must run the Rust checks`);
-    assert.deepEqual(commands(plan([path])).slice(-3), RUST, path);
+    assert.deepEqual(commands(plan([path])).slice(-4), RUST_AROUND_ROOT_TESTS, path);
   }
   const manifest = readFileSync(new URL("../Cargo.toml", import.meta.url), "utf8");
   for (const member of parseWorkspaceMembers(manifest)) {
