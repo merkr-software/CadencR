@@ -1,9 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { readFileSync, writeFileSync, existsSync } from "node:fs";
+import { readFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { lspFixture, lspTag } from "./official-plugin-lsp-fixtures.mjs";
+import { trackFiles } from "./official-plugin-mock-git.mjs";
 import { fixture as authorFixture, useRealPreparer } from "./official-plugin-author-fixtures.mjs";
 
 test("official LSP closed archive, tag, policy and packaging boundaries", () => {
@@ -48,10 +49,7 @@ test("LSP Git-blob reconstruction preserves qualified metadata and all three can
   fixture.entry.release_notes += " source-only drift";
   fixture.files["plugins/release-policy.json"] = JSON.stringify(fixture.policy);
   // Candidate Git policy changes while the trusted checkout policy remains fixed.
-  writeFileSync(
-    join(fixture.root, "files.json"),
-    JSON.stringify({ files: fixture.files, modes: fixture.modes }),
-  );
+  trackFiles(fixture.root, fixture.files, fixture.modes);
   const rejected = fixture.run();
   assert.notEqual(rejected.status, 0);
   assert.equal(existsSync(rejected.output), false);
