@@ -9,6 +9,7 @@ use serde_json::{json, Value};
 use tokio_util::sync::CancellationToken;
 
 use crate::domain::features::repository::{persist_tool_call_message, ToolCallMessage};
+use crate::domain::sessions::managed_shell::TOOL_USE_ID_PREFIX;
 use crate::domain::ws_session::protocol::{SessionMessagePayload, WsEnvelope};
 use crate::domain::ws_session::sender_registry::WsFeatureSenderRegistry;
 use crate::shared::terminal_shell::{
@@ -88,7 +89,7 @@ async fn create_transcript(
     request: &LocalUserShellRequest,
     payload: &ManagedShellPayload,
 ) -> Result<ShellTranscript, String> {
-    let tool_use_id = format!("cadencr-user-shell-{}", uuid::Uuid::new_v4());
+    let tool_use_id = format!("{TOOL_USE_ID_PREFIX}{}", uuid::Uuid::new_v4());
     let content = serde_json::to_string(payload)
         .map_err(|error| format!("Failed to encode user shell command: {error}"))?;
     let row_id = persist_tool_call_message(

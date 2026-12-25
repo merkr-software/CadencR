@@ -40,6 +40,7 @@
 @import "./phone-tab-bar.css";
 @import "./phone-side-strip.css";
 @import "./season.css";
+@import "./modal-shield.css";
 
 /* Reveal-on-hover only where hover actually exists. On touch devices (no hover)
  * `can-hover:` rules never apply, so hover-gated affordances stay fully visible
@@ -463,7 +464,7 @@ html[data-animations="off"] .pr-chip-checks-running::after {
 .titlebar-drag select,
 .titlebar-drag [role="button"],
 .titlebar-drag [data-slot="context-menu-trigger"],
-body > :not(#root),
+body > :not(#root):not([data-modal-shield]),
 body > :not(#root) > *,
 [data-sonner-toast],
 [role="dialog"],

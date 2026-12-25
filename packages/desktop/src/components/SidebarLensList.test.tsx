@@ -9,7 +9,8 @@ import { useSidebarLensStore } from "@/stores/sidebar-lens-store";
 import { SidebarLensList } from "./SidebarLensList";
 
 vi.mock("@/hooks/useFeatureRowSummary", () => ({ useFeatureRowSummary: () => undefined }));
-vi.mock("@/hooks/useFeaturePrefetch", () => ({ useFeaturePrefetch: () => vi.fn() }));
+vi.mock("@/hooks/useConversationPreloadIntent", () => ({ useFeaturePrefetch: () => vi.fn() }));
+vi.mock("@/hooks/useRouteFeatureIds", () => ({ useIsRouteFeature: () => false }));
 vi.mock("@/hooks/useCrossProjectNavigate", () => ({ useCrossProjectNavigate: () => vi.fn() }));
 vi.mock("@/components/ProjectBadge", () => ({ ProjectBadge: () => null }));
 vi.mock("@/hooks/useFeaturePorts", async (importOriginal) => ({

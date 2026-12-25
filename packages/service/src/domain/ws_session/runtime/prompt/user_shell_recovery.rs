@@ -2,29 +2,33 @@
 
 use sqlx::{Row, SqlitePool};
 
-use super::user_shell_payload::{ManagedShellPayload, ManagedShellStrategy};
+use crate::domain::sessions::managed_shell::managed_shell_row;
+
+use super::user_shell_payload::ManagedShellPayload;
+
+/// One index lookup per session (`CROSS JOIN` fixes that order): no index holds
+/// every managed shell, and the window opens only once this has run.
+const INTERRUPTED_SHELLS_SQL: &str = concat!(
+    "SELECT m.id, m.session_id, m.content
+     FROM agent_sessions s CROSS JOIN agent_messages m
+     WHERE m.session_id = s.id AND ",
+    managed_shell_row!("m."),
+    " AND (
+         json_extract(m.content, '$.status') = 'running'
+         OR json_extract(m.content, '$.__cadencr_user_shell.context_state') = 'claimed'
+       )
+     ORDER BY m.id"
+);
 
 pub async fn recover_user_shell_context(pool: &SqlitePool) -> Result<u64, String> {
     let mut transaction = pool
         .begin()
         .await
         .map_err(|error| format!("Failed to begin user shell recovery: {error}"))?;
-    let rows = sqlx::query(
-        "SELECT id, session_id, content FROM agent_messages
-         WHERE message_type = 'tool_call'
-           AND tool_name = 'Bash'
-           AND json_valid(content)
-           AND json_extract(content, '$.__cadencr_user_shell.strategy') = ?
-           AND (
-             json_extract(content, '$.status') = 'running'
-             OR json_extract(content, '$.__cadencr_user_shell.context_state') = 'claimed'
-           )
-         ORDER BY id",
-    )
-    .bind(ManagedShellStrategy::CadencrManaged.as_str())
-    .fetch_all(&mut *transaction)
-    .await
-    .map_err(|error| format!("Failed to load user shell recovery rows: {error}"))?;
+    let rows = sqlx::query(INTERRUPTED_SHELLS_SQL)
+        .fetch_all(&mut *transaction)
+        .await
+        .map_err(|error| format!("Failed to load user shell recovery rows: {error}"))?;
 
     let mut recovered = 0;
     for row in rows {
@@ -82,29 +86,21 @@ async fn delivery_was_received(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::domain::sessions::managed_shell::TOOL_USE_ID_PREFIX;
     use crate::domain::ws_session::runtime::prompt::user_shell_context::claim_pending_user_shell_context;
     use crate::domain::ws_session::runtime::prompt::user_shell_payload::ManagedShellPayload;
+    use crate::shared::test_query_plan::{
+        assert_no_full_scan, pools_without_and_with_message_stats, query_plan,
+    };
     use serde_json::{json, Value};
-    use sqlx::sqlite::SqlitePoolOptions;
     use std::borrow::Cow;
 
     async fn test_pool() -> SqlitePool {
-        let pool = SqlitePoolOptions::new()
-            .max_connections(1)
-            .connect("sqlite::memory:")
-            .await
-            .unwrap();
-        sqlx::query(
-            "CREATE TABLE agent_messages (
-                id INTEGER PRIMARY KEY,
-                session_id INTEGER NOT NULL,
-                role TEXT,
-                message_type TEXT NOT NULL,
-                tool_name TEXT,
-                content TEXT NOT NULL,
-                message_uuid TEXT,
-                delivery_state TEXT
-            )",
+        let pool = crate::shared::test_db::single_connection_pool().await;
+        sqlx::raw_sql(
+            "INSERT INTO projects (id, name, path) VALUES (1, 'P', '/tmp/p');
+             INSERT INTO features (id, project_id, title, status) VALUES (1, 1, 'F', 'active');
+             INSERT INTO agent_sessions (id, feature_id, agent_type) VALUES (42, 1, 'session');",
         )
         .execute(&pool)
         .await
@@ -122,12 +118,17 @@ mod tests {
     }
 
     async fn insert_shell(pool: &SqlitePool, id: i64, content: &str) {
+        insert_bash(pool, id, &format!("{TOOL_USE_ID_PREFIX}{id}"), content).await;
+    }
+
+    async fn insert_bash(pool: &SqlitePool, id: i64, tool_use_id: &str, content: &str) {
         sqlx::query(
             "INSERT INTO agent_messages
-             (id, session_id, role, message_type, tool_name, content)
-             VALUES (?, 42, 'assistant', 'tool_call', 'Bash', ?)",
+             (id, session_id, role, message_type, tool_name, tool_use_id, content)
+             VALUES (?, 42, 'assistant', 'tool_call', 'Bash', ?, ?)",
         )
         .bind(id)
+        .bind(tool_use_id)
         .bind(content)
         .execute(pool)
         .await
@@ -157,7 +158,7 @@ mod tests {
         .await;
         insert_shell(&pool, 4, &completed_claimed("retry", "prompt-pending")).await;
         let provider_content = r#"{"status":"running","command":"provider-owned"}"#;
-        insert_shell(&pool, 6, provider_content).await;
+        insert_bash(&pool, 6, "toolu_provider", provider_content).await;
         sqlx::query(
             "INSERT INTO agent_messages
              (id, session_id, role, message_type, content, message_uuid, delivery_state)
@@ -205,5 +206,19 @@ mod tests {
             .await
             .unwrap()
             .is_empty());
+    }
+
+    /// Every launch waits for this query: it used to parse the JSON of every
+    /// `Bash` call ever stored (1 to 2 s on a 7 GB database).
+    #[tokio::test]
+    async fn the_startup_lookup_never_scans_the_messages() {
+        for pool in pools_without_and_with_message_stats().await {
+            let details = query_plan(&pool, INTERRUPTED_SHELLS_SQL).await;
+            assert_no_full_scan(&details, &["s"]);
+            assert!(
+                details.contains("SEARCH m USING INDEX idx_agent_messages_session_tool_use"),
+                "{details}"
+            );
+        }
     }
 }

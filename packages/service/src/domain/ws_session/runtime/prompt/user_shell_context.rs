@@ -9,12 +9,64 @@ use std::borrow::Cow;
 use serde::Serialize;
 use sqlx::{Row, SqlitePool};
 
+use crate::domain::sessions::managed_shell::managed_shell_row;
 use crate::domain::ws_session::runtime::helpers::send_warning;
 use crate::domain::ws_session::runtime::output::OutputTarget;
 
-use super::user_shell_payload::{
-    ManagedShellPayload, ManagedShellStatus, ManagedShellStrategy, ShellContextState,
-};
+use super::user_shell_payload::{ManagedShellPayload, ManagedShellStatus, ShellContextState};
+
+/// The commands of one session (first bind) one delivery (third bind) claimed.
+macro_rules! claimed_by_delivery {
+    () => {
+        concat!(
+            "session_id = ? AND ",
+            managed_shell_row!(""),
+            " AND json_extract(content, '$.__cadencr_user_shell.context_state') = ?
+              AND json_extract(content, '$.__cadencr_user_shell.delivery_id') = ?"
+        )
+    };
+}
+
+/// The finished commands no prompt carried yet go to this one. Every prompt
+/// runs it, and [`LOAD_CLAIMED_SQL`], while it holds the database's only
+/// writer.
+const CLAIM_PENDING_SQL: &str = concat!(
+    "UPDATE agent_messages
+     SET content = json_set(
+         content,
+         '$.__cadencr_user_shell.context_state', ?,
+         '$.__cadencr_user_shell.delivery_id', ?
+     )
+     WHERE session_id = ? AND ",
+    managed_shell_row!(""),
+    " AND json_extract(content, '$.__cadencr_user_shell.context_state') = ?
+      AND json_extract(content, '$.status') IN ('completed', 'failed')"
+);
+
+const LOAD_CLAIMED_SQL: &str = concat!(
+    "SELECT id, content FROM agent_messages WHERE ",
+    claimed_by_delivery!(),
+    // `+`: an index that gives this order would be preferred, and it holds
+    // the whole session.
+    " ORDER BY +id"
+);
+
+const RELEASE_CLAIM_SQL: &str = concat!(
+    "UPDATE agent_messages
+     SET content = json_remove(
+         json_set(content, '$.__cadencr_user_shell.context_state', ?),
+         '$.__cadencr_user_shell.delivery_id'
+     )
+     WHERE ",
+    claimed_by_delivery!()
+);
+
+const SETTLE_CLAIM_SQL: &str = concat!(
+    "UPDATE agent_messages
+     SET content = json_set(content, '$.__cadencr_user_shell.context_state', ?)
+     WHERE ",
+    claimed_by_delivery!()
+);
 
 #[derive(Debug, Clone)]
 struct PendingShellRecord {
@@ -137,49 +189,18 @@ impl PendingUserShellContext {
         if self.records.is_empty() {
             return Ok(());
         }
-        let result = if state == ShellContextState::Pending {
-            sqlx::query(
-                "UPDATE agent_messages
-                 SET content = json_remove(
-                     json_set(content, '$.__cadencr_user_shell.context_state', ?),
-                     '$.__cadencr_user_shell.delivery_id'
-                 )
-                 WHERE session_id = ?
-                   AND message_type = 'tool_call'
-                   AND tool_name = 'Bash'
-                   AND json_valid(content)
-                   AND json_extract(content, '$.__cadencr_user_shell.strategy') = ?
-                   AND json_extract(content, '$.__cadencr_user_shell.context_state') = ?
-                   AND json_extract(content, '$.__cadencr_user_shell.delivery_id') = ?",
-            )
-            .bind(state.as_str())
-            .bind(self.session_id)
-            .bind(ManagedShellStrategy::CadencrManaged.as_str())
-            .bind(ShellContextState::Claimed.as_str())
-            .bind(&self.delivery_id)
-            .execute(pool)
-            .await
+        let sql = if state == ShellContextState::Pending {
+            RELEASE_CLAIM_SQL
         } else {
-            sqlx::query(
-                "UPDATE agent_messages
-                 SET content = json_set(content, '$.__cadencr_user_shell.context_state', ?)
-                 WHERE session_id = ?
-                   AND message_type = 'tool_call'
-                   AND tool_name = 'Bash'
-                   AND json_valid(content)
-                   AND json_extract(content, '$.__cadencr_user_shell.strategy') = ?
-                   AND json_extract(content, '$.__cadencr_user_shell.context_state') = ?
-                   AND json_extract(content, '$.__cadencr_user_shell.delivery_id') = ?",
-            )
+            SETTLE_CLAIM_SQL
+        };
+        let result = sqlx::query(sql)
             .bind(state.as_str())
             .bind(self.session_id)
-            .bind(ManagedShellStrategy::CadencrManaged.as_str())
             .bind(ShellContextState::Claimed.as_str())
             .bind(&self.delivery_id)
             .execute(pool)
             .await
-        };
-        let result = result
             .map_err(|error| format!("Failed to update user shell context state: {error}"))?;
         if result.rows_affected() != self.records.len() as u64 {
             return Err(format!(
@@ -201,48 +222,22 @@ pub(in crate::domain::ws_session) async fn claim_pending_user_shell_context(
         .begin()
         .await
         .map_err(|error| format!("Failed to begin user shell context claim: {error}"))?;
-    sqlx::query(
-        "UPDATE agent_messages
-         SET content = json_set(
-             content,
-             '$.__cadencr_user_shell.context_state', ?,
-             '$.__cadencr_user_shell.delivery_id', ?
-         )
-         WHERE session_id = ?
-           AND message_type = 'tool_call'
-           AND tool_name = 'Bash'
-           AND json_valid(content)
-           AND json_extract(content, '$.__cadencr_user_shell.strategy') = ?
-           AND json_extract(content, '$.__cadencr_user_shell.context_state') = ?
-           AND json_extract(content, '$.status') IN ('completed', 'failed')",
-    )
-    .bind(ShellContextState::Claimed.as_str())
-    .bind(delivery_id)
-    .bind(session_id)
-    .bind(ManagedShellStrategy::CadencrManaged.as_str())
-    .bind(ShellContextState::Pending.as_str())
-    .execute(&mut *transaction)
-    .await
-    .map_err(|error| format!("Failed to claim pending user shell context: {error}"))?;
+    sqlx::query(CLAIM_PENDING_SQL)
+        .bind(ShellContextState::Claimed.as_str())
+        .bind(delivery_id)
+        .bind(session_id)
+        .bind(ShellContextState::Pending.as_str())
+        .execute(&mut *transaction)
+        .await
+        .map_err(|error| format!("Failed to claim pending user shell context: {error}"))?;
 
-    let rows = sqlx::query(
-        "SELECT id, content FROM agent_messages
-         WHERE session_id = ?
-           AND message_type = 'tool_call'
-           AND tool_name = 'Bash'
-           AND json_valid(content)
-           AND json_extract(content, '$.__cadencr_user_shell.strategy') = ?
-           AND json_extract(content, '$.__cadencr_user_shell.context_state') = ?
-           AND json_extract(content, '$.__cadencr_user_shell.delivery_id') = ?
-         ORDER BY id",
-    )
-    .bind(session_id)
-    .bind(ManagedShellStrategy::CadencrManaged.as_str())
-    .bind(ShellContextState::Claimed.as_str())
-    .bind(delivery_id)
-    .fetch_all(&mut *transaction)
-    .await
-    .map_err(|error| format!("Failed to load claimed user shell context: {error}"))?;
+    let rows = sqlx::query(LOAD_CLAIMED_SQL)
+        .bind(session_id)
+        .bind(ShellContextState::Claimed.as_str())
+        .bind(delivery_id)
+        .fetch_all(&mut *transaction)
+        .await
+        .map_err(|error| format!("Failed to load claimed user shell context: {error}"))?;
 
     let mut records = Vec::with_capacity(rows.len());
     for row in rows {
@@ -267,6 +262,8 @@ pub(in crate::domain::ws_session) async fn claim_pending_user_shell_context(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::domain::sessions::managed_shell::TOOL_USE_ID_PREFIX;
+    use crate::shared::test_query_plan::{pools_without_and_with_message_stats, query_plan};
     use sqlx::sqlite::SqlitePoolOptions;
 
     async fn test_pool() -> SqlitePool {
@@ -281,6 +278,7 @@ mod tests {
                 session_id INTEGER NOT NULL,
                 message_type TEXT NOT NULL,
                 tool_name TEXT,
+                tool_use_id TEXT,
                 content TEXT NOT NULL
             )",
         )
@@ -294,9 +292,10 @@ mod tests {
         let mut payload = ManagedShellPayload::running("pwd", "/tmp/project");
         payload.append_output("/tmp/project\n");
         payload.finish(Some(0), None);
-        sqlx::query("INSERT INTO agent_messages VALUES (?, ?, 'tool_call', 'Bash', ?)")
+        sqlx::query("INSERT INTO agent_messages VALUES (?, ?, 'tool_call', 'Bash', ?, ?)")
             .bind(id)
             .bind(session_id)
+            .bind(format!("{TOOL_USE_ID_PREFIX}{id}"))
             .bind(serde_json::to_string(&payload).unwrap())
             .execute(pool)
             .await
@@ -394,5 +393,25 @@ mod tests {
 
         assert_eq!(context_state(&pool, 7).await, "delivered");
         assert_eq!(context_state(&pool, 8).await, "claimed");
+    }
+
+    /// Reading every `Bash` call of a long conversation to find its few `!`
+    /// commands held the writer about 200 ms on each prompt.
+    #[tokio::test]
+    async fn claims_never_read_the_agents_own_bash_calls() {
+        for pool in pools_without_and_with_message_stats().await {
+            for sql in [
+                CLAIM_PENDING_SQL,
+                LOAD_CLAIMED_SQL,
+                RELEASE_CLAIM_SQL,
+                SETTLE_CLAIM_SQL,
+            ] {
+                let details = query_plan(&pool, sql).await;
+                assert!(
+                    details.contains("idx_agent_messages_session_tool_use (session_id=? AND tool_use_id>? AND tool_use_id<?)"),
+                    "{sql}\n{details}"
+                );
+            }
+        }
     }
 }

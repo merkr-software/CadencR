@@ -2,20 +2,21 @@ use std::sync::Arc;
 
 use rmcp::model::CallToolResult;
 use serde_json::json;
-use sqlx::{FromRow, QueryBuilder, Sqlite};
+use sqlx::{FromRow, QueryBuilder, Sqlite, SqlitePool};
 
 use crate::domain::mcp::context::McpContext;
 use crate::domain::mcp::control_grant::McpControlServer;
 use crate::domain::mcp::read_audit::{audited, is_read_tool};
 use crate::domain::mcp::settings_tool::SettingsTool;
 use crate::domain::mcp::tools::helpers::{error_result, require_i64, text_result};
+use crate::domain::mcp::tools::message_search::{SearchScope, MATCHED_ID, MATCHED_MESSAGES};
 use crate::domain::mcp::tools::messages::{
-    cap_message_content, fts_literal_query, messages_json, MessageRow,
+    cap_message_content, fts_literal_query, messages_json, SessionMessages,
     DEFAULT_MAX_RETURNED_MESSAGE_CHARS, TOOL_RESULTS_NOT_INDEXED,
 };
 use crate::domain::mcp::tools::project_control;
 use crate::domain::mcp::tools::workspace_args::{
-    cursor_before_message_id, i64_array, limit_from_args, push_i64_filter, push_string_filter,
+    cursor_before_message_id, i64_array, limit_from_args, push_string_filter,
     snippet_chars_from_args, string_array, trimmed_string,
 };
 use crate::domain::mcp::tools::{session_graph, workspace_activity, workspace_projects};
@@ -120,79 +121,15 @@ async fn read_sessions(
     ctx: &McpContext,
     args: &serde_json::Value,
 ) -> Result<serde_json::Value, String> {
-    let limit = limit_from_args(args);
-    let snippet_chars = snippet_chars_from_args(args);
-    let project_ids = i64_array(args, "project_ids");
-    let roles = string_array(args, "roles");
-    let message_types = string_array(args, "message_types");
-    let providers = string_array(args, "providers");
-    let models = string_array(args, "models");
-    let statuses = string_array(args, "statuses");
-    let tool_names = string_array(args, "tool_names");
-    let mut created_after = trimmed_string(args, "created_after");
-    let created_before = trimmed_string(args, "created_before");
-    let before_message_id = cursor_before_message_id(args);
-    let query = trimmed_string(args, "query").and_then(|value| fts_literal_query(&value));
-    let applied_recent_window_days = if query.is_none() && created_after.is_none() {
-        created_after = Some(
-            (chrono::Utc::now() - chrono::Duration::days(DEFAULT_UNQUERIED_WINDOW_DAYS))
-                .to_rfc3339(),
-        );
-        Some(DEFAULT_UNQUERIED_WINDOW_DAYS)
-    } else {
-        None
-    };
-
-    let mut builder = QueryBuilder::<Sqlite>::new(
-        "SELECT m.id AS message_id, m.role, m.message_type, substr(m.content, 1, ",
-    );
-    builder.push_bind(snippet_chars).push(
-        ") AS snippet, m.created_at, p.id AS project_id, p.name AS project_name,
-         p.path AS project_path, f.id AS feature_id, f.title AS feature_title,
-         s.id AS session_id, s.status, s.runtime_provider, s.model
-         FROM ",
-    );
-    if query.as_deref().is_some() {
-        builder.push("agent_messages_fts JOIN agent_messages m ON m.id = agent_messages_fts.rowid");
-    } else {
-        builder.push("agent_messages m");
-    }
-    builder.push(
-        " JOIN agent_sessions s ON s.id = m.session_id
-          JOIN features f ON f.id = s.feature_id
-          JOIN projects p ON p.id = f.project_id
-          WHERE 1 = 1",
-    );
-    if let Some(query) = query.as_deref() {
-        builder
-            .push(" AND agent_messages_fts MATCH ")
-            .push_bind(query);
-    }
-    if let Some(before_message_id) = before_message_id {
-        builder.push(" AND m.id < ").push_bind(before_message_id);
-    }
-    if let Some(created_after) = created_after {
-        builder
-            .push(" AND m.created_at >= ")
-            .push_bind(created_after);
-    }
-    if let Some(created_before) = created_before {
-        builder
-            .push(" AND m.created_at < ")
-            .push_bind(created_before);
-    }
-    push_i64_filter(&mut builder, "p.id", &project_ids);
-    push_string_filter(&mut builder, "m.role", &roles);
-    push_string_filter(&mut builder, "m.message_type", &message_types);
-    push_string_filter(&mut builder, "m.tool_name", &tool_names);
-    push_string_filter(&mut builder, "s.runtime_provider", &providers);
-    push_string_filter(&mut builder, "s.model", &models);
-    push_string_filter(&mut builder, "s.status", &statuses);
-    builder.push(" ORDER BY m.id DESC LIMIT ").push_bind(limit);
-
-    let rows: Vec<SearchRow> = builder
-        .build_query_as()
-        .fetch_all(&ctx.read_pool)
+    let mut search = SessionSearch::from_args(args);
+    let applied_recent_window_days = (search.query.is_none() && search.created_after.is_none())
+        .then(|| {
+            let window = chrono::Duration::days(DEFAULT_UNQUERIED_WINDOW_DAYS);
+            search.created_after = Some((chrono::Utc::now() - window).to_rfc3339());
+            DEFAULT_UNQUERIED_WINDOW_DAYS
+        });
+    let rows = search
+        .fetch(&ctx.read_pool)
         .await
         .map_err(|e| format!("Failed to search workspace sessions: {e}"))?;
     let next_cursor = rows
@@ -202,8 +139,103 @@ async fn read_sessions(
         "results": rows.into_iter().map(search_json).collect::<Vec<_>>(),
         "applied_recent_window_days": applied_recent_window_days,
         "next_cursor": next_cursor,
-        "search_scope": query.as_deref().map(|_| TOOL_RESULTS_NOT_INDEXED),
+        "search_scope": search.query.as_deref().map(|_| TOOL_RESULTS_NOT_INDEXED),
     }))
+}
+
+/// The messages `workspace_read_sessions` returns, newest first; only those
+/// matching `query` (see [`fts_literal_query`]) when there is one.
+struct SessionSearch {
+    query: Option<String>,
+    scope: SearchScope,
+    roles: Vec<String>,
+    message_types: Vec<String>,
+    tool_names: Vec<String>,
+    created_after: Option<String>,
+    created_before: Option<String>,
+    before_message_id: Option<i64>,
+    limit: i64,
+    snippet_chars: i64,
+}
+
+impl SessionSearch {
+    fn from_args(args: &serde_json::Value) -> Self {
+        Self {
+            query: trimmed_string(args, "query").and_then(|value| fts_literal_query(&value)),
+            scope: SearchScope::builder()
+                .project_ids(i64_array(args, "project_ids"))
+                .providers(string_array(args, "providers"))
+                .models(string_array(args, "models"))
+                .statuses(string_array(args, "statuses"))
+                .build(),
+            roles: string_array(args, "roles"),
+            message_types: string_array(args, "message_types"),
+            tool_names: string_array(args, "tool_names"),
+            created_after: trimmed_string(args, "created_after"),
+            created_before: trimmed_string(args, "created_before"),
+            before_message_id: cursor_before_message_id(args),
+            limit: limit_from_args(args),
+            snippet_chars: snippet_chars_from_args(args),
+        }
+    }
+
+    async fn fetch(&self, pool: &SqlitePool) -> Result<Vec<SearchRow>, sqlx::Error> {
+        let mut builder = self.select(pool).await?;
+        builder.build_query_as().fetch_all(pool).await
+    }
+
+    async fn select(&self, pool: &SqlitePool) -> Result<QueryBuilder<Sqlite>, sqlx::Error> {
+        let mut builder = QueryBuilder::new(
+            "SELECT m.id AS message_id, m.role, m.message_type, substr(m.content, 1, ",
+        );
+        builder.push_bind(self.snippet_chars).push(
+            ") AS snippet, m.created_at, p.id AS project_id, p.name AS project_name,
+             p.path AS project_path, f.id AS feature_id, f.title AS feature_title,
+             s.id AS session_id, s.status, s.runtime_provider, s.model
+             FROM ",
+        );
+        let (messages, join, message_id) = if self.query.is_some() {
+            (MATCHED_MESSAGES, " CROSS JOIN ", MATCHED_ID)
+        } else {
+            ("agent_messages m", " JOIN ", "m.id")
+        };
+        builder.push(messages);
+        for owner in [
+            "agent_sessions s ON s.id = m.session_id",
+            "features f ON f.id = s.feature_id",
+            "projects p ON p.id = f.project_id",
+        ] {
+            builder.push(join).push(owner);
+        }
+        builder.push(" WHERE 1 = 1");
+        self.scope.push_filter(&mut builder);
+        if let Some(query) = self.query.clone() {
+            builder
+                .push(" AND agent_messages_fts MATCH ")
+                .push_bind(query);
+            self.scope.push_messages_if_few(&mut builder, pool).await?;
+        }
+        if let Some(before_message_id) = self.before_message_id {
+            builder.push(" AND ").push(message_id);
+            builder.push(" < ").push_bind(before_message_id);
+        }
+        if let Some(created_after) = self.created_after.clone() {
+            builder
+                .push(" AND m.created_at >= ")
+                .push_bind(created_after);
+        }
+        if let Some(created_before) = self.created_before.clone() {
+            builder
+                .push(" AND m.created_at < ")
+                .push_bind(created_before);
+        }
+        push_string_filter(&mut builder, "m.role", &self.roles);
+        push_string_filter(&mut builder, "m.message_type", &self.message_types);
+        push_string_filter(&mut builder, "m.tool_name", &self.tool_names);
+        builder.push(" ORDER BY ").push(message_id);
+        builder.push(" DESC LIMIT ").push_bind(self.limit);
+        Ok(builder)
+    }
 }
 
 fn search_json(row: SearchRow) -> serde_json::Value {
@@ -250,8 +282,7 @@ async fn read_session(
     .await
     .map_err(|e| format!("Failed to read workspace session: {e}"))?
     .ok_or_else(|| format!("Session {session_id} was not found"))?;
-    let messages = query_session_messages()
-        .ctx(ctx)
+    let messages = SessionMessages::builder()
         .session_id(session_id)
         .after_message_id(after_message_id)
         .maybe_before_message_id(before_message_id)
@@ -259,8 +290,10 @@ async fn read_session(
         .maybe_query(query.as_deref())
         .roles(&roles)
         .message_types(&message_types)
-        .call()
-        .await?;
+        .build()
+        .fetch(&ctx.read_pool)
+        .await
+        .map_err(|e| format!("Failed to read workspace session messages: {e}"))?;
     let (messages, message_chars_returned, content_truncated) =
         cap_message_content(messages, workspace_result_char_cap());
     Ok(json!({
@@ -282,48 +315,32 @@ async fn read_session(
     }))
 }
 
-#[bon::builder]
-async fn query_session_messages(
-    ctx: &McpContext,
-    session_id: i64,
-    after_message_id: i64,
-    before_message_id: Option<i64>,
-    limit: i64,
-    query: Option<&str>,
-    roles: &[String],
-    message_types: &[String],
-) -> Result<Vec<MessageRow>, String> {
-    let mut builder = QueryBuilder::<Sqlite>::new(
-        "SELECT m.id, m.role, m.message_type, m.content, m.tool_name, m.created_at,
-                o.origin_kind, o.source_session_id, o.source_feature_id, o.source_project_id,
-                o.source_message_id, o.note AS origin_note, o.created_at AS origin_created_at
-         FROM ",
-    );
-    if query.is_some() {
-        builder.push("agent_messages_fts JOIN agent_messages m ON m.id = agent_messages_fts.rowid");
-    } else {
-        builder.push("agent_messages m");
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::domain::mcp::tools::message_search::tests::assert_walk_the_text_index;
+    use crate::shared::test_db::migrated_pool;
+
+    #[tokio::test]
+    async fn a_workspace_search_walks_the_text_index_whatever_its_filters() {
+        let pool = migrated_pool().await;
+        let filtered = json!({
+            "query": "needle",
+            "project_ids": [901, 902],
+            "providers": ["codex"],
+            "models": ["m"],
+            "statuses": ["completed"],
+            "roles": ["assistant"],
+            "message_types": ["tool_call"],
+            "tool_names": ["Bash"],
+            "created_after": "2026-01-01",
+            "created_before": "2026-02-01",
+            "cursor": { "before_message_id": 9 },
+        });
+        let mut searches = Vec::new();
+        for args in [json!({ "query": "needle" }), filtered] {
+            searches.push(SessionSearch::from_args(&args).select(&pool).await.unwrap());
+        }
+        assert_walk_the_text_index(&searches).await;
     }
-    builder
-        .push(" LEFT JOIN agent_message_origins o ON o.message_id = m.id")
-        .push(" WHERE m.session_id = ")
-        .push_bind(session_id)
-        .push(" AND m.id > ")
-        .push_bind(after_message_id);
-    if let Some(before_message_id) = before_message_id {
-        builder.push(" AND m.id < ").push_bind(before_message_id);
-    }
-    if let Some(query) = query {
-        builder
-            .push(" AND agent_messages_fts MATCH ")
-            .push_bind(query);
-    }
-    push_string_filter(&mut builder, "m.role", roles);
-    push_string_filter(&mut builder, "m.message_type", message_types);
-    builder.push(" ORDER BY m.id ASC LIMIT ").push_bind(limit);
-    builder
-        .build_query_as()
-        .fetch_all(&ctx.read_pool)
-        .await
-        .map_err(|e| format!("Failed to read workspace session messages: {e}"))
 }

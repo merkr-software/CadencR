@@ -1,6 +1,6 @@
 //! Commit-graph queries: a paginated `git log` that carries each commit's
-//! parents (so the frontend can draw the lane graph), its decorating refs,
-//! and a `--shortstat` summary (files changed / insertions / deletions).
+//! parents (so the frontend can draw the lane graph) and its decorating refs,
+//! completed with the size of each commit ([`super::graph_stats`]).
 //!
 //! Unlike [`super::log`], which compares `base..HEAD`, the graph view passes
 //! the refs as *positive* tips (`git log HEAD <target> …`) so the union of
@@ -14,40 +14,16 @@ use crate::error::AppError;
 use crate::shared::git_cli::{guard_positionals, run_git_background};
 
 use super::graph_refs::parse_refs;
+use super::graph_stats::commit_stats;
 use super::log::get_unpushed_shas;
-use super::util::{revs_after_failed_walk, FIRST_PARENT_MERGES};
-use crate::shared::git_cli::version::{self, GitFeature};
+use super::util::revs_after_failed_walk;
 
 /// Record separator emitted before every commit; field separator between the
 /// `--format` placeholders. Both are control bytes that can't appear in commit
-/// metadata, so splitting on them is unambiguous. The trailing `%x1f` after the
-/// body is what lets us peel the `--shortstat` line (which git appends *after*
-/// the formatted output) off the body field.
-const FORMAT: &str = "%x1e%H%x1f%h%x1f%s%x1f%an%x1f%ai%x1f%P%x1f%D%x1f%b%x1f";
+/// metadata, so splitting on them is unambiguous.
+const FORMAT: &str = "%x1e%H%x1f%h%x1f%s%x1f%an%x1f%ai%x1f%P%x1f%D%x1f%b";
 
-/// Parse a git `--shortstat` summary line such as
-/// `" 3 files changed, 10 insertions(+), 2 deletions(-)"` into
-/// `(files_changed, insertions, deletions)`. An empty commit produces no
-/// summary, yielding `(0, 0, 0)`.
-fn parse_shortstat(tail: &str) -> (i32, i32, i32) {
-    let (mut files, mut adds, mut dels) = (0, 0, 0);
-    for segment in tail.split(',') {
-        let n: i32 = segment
-            .split_whitespace()
-            .next()
-            .and_then(|t| t.parse().ok())
-            .unwrap_or(0);
-        if segment.contains("changed") {
-            files = n;
-        } else if segment.contains("insertion") {
-            adds = n;
-        } else if segment.contains("deletion") {
-            dels = n;
-        }
-    }
-    (files, adds, dels)
-}
-
+/// The commits of the walk, their size still at zero.
 fn parse_graph_log(output: &str) -> Vec<CommitGraphEntry> {
     let mut commits = vec![];
     for record in output.split('\x1e').filter(|s| !s.trim().is_empty()) {
@@ -59,12 +35,6 @@ fn parse_graph_log(output: &str) -> Vec<CommitGraphEntry> {
             .split_whitespace()
             .map(|s| s.to_string())
             .collect();
-        // Field 8 (after the body's closing separator) holds the trailing
-        // `--shortstat` line. Absent for an empty commit → all zeros.
-        let (files_changed, additions, deletions) = fields
-            .get(8)
-            .map(|t| parse_shortstat(t))
-            .unwrap_or((0, 0, 0));
         let decorations = parse_refs(fields[6]);
         commits.push(CommitGraphEntry {
             sha: fields[0].to_string(),
@@ -76,9 +46,9 @@ fn parse_graph_log(output: &str) -> Vec<CommitGraphEntry> {
             refs: decorations.iter().map(|r| r.name.clone()).collect(),
             decorations,
             body: fields[7].trim().to_string(),
-            files_changed,
-            additions,
-            deletions,
+            files_changed: 0,
+            additions: 0,
+            deletions: 0,
             is_pushed: true,
         });
     }
@@ -97,25 +67,15 @@ pub async fn get_commit_graph(
     let format_arg = format!("--format={FORMAT}");
     let skip_arg = format!("--skip={}", skip.max(0));
     let max_arg = format!("--max-count={}", limit.max(1));
-    // A merge summarizes to nothing unless git is told which parent to diff
-    // against, so a merge row used to read "0 files" while the diff pane it
-    // opens shows the first-parent changes. Both sides now follow parent 1.
-    let mut args = vec![
+    let args = [
         "log",
         "--topo-order",
-        "--shortstat",
         // Full ref names, so `parse_refs` can tell local from remote branches.
         "--decorate=full",
         &format_arg,
         &skip_arg,
         &max_arg,
     ];
-    // Older Git has no `diff-tree`-style fallback here: `-m --first-parent`
-    // would also prune the graph to first parents. Merge rows then read
-    // "0 files" while their diff still opens.
-    if version::supports(GitFeature::DiffMerges) {
-        args.push(FIRST_PARENT_MERGES);
-    }
     let mut tip_refs: Vec<&str> = tips.iter().map(String::as_str).collect();
     guard_positionals(&tip_refs)?;
     // `--`: a branch named like a tracked folder (`main/`) is otherwise
@@ -138,9 +98,15 @@ pub async fn get_commit_graph(
     // Painted over every tip drawn, not just the feature's own: the graph shows
     // the target branch too, and a commit sitting unpushed on `main` must not
     // read as pushed merely because it isn't on this feature's branch.
-    let unpushed = get_unpushed_shas(repo_path, &tip_refs).await?;
-    for c in commits.iter_mut() {
-        c.is_pushed = !unpushed.contains(&c.sha);
+    let (unpushed, stats) = tokio::try_join!(
+        get_unpushed_shas(repo_path, &tip_refs),
+        commit_stats(repo_path, &commits),
+    )?;
+    for (commit, stat) in commits.iter_mut().zip(stats) {
+        commit.is_pushed = !unpushed.contains(&commit.sha);
+        commit.files_changed = stat.files_changed;
+        commit.additions = stat.additions;
+        commit.deletions = stat.deletions;
     }
     Ok(commits)
 }
@@ -151,32 +117,8 @@ mod tests {
     use crate::domain::git::models::{CommitRef, CommitRefKind};
 
     #[test]
-    fn parse_shortstat_full_line() {
-        let (f, a, d) = parse_shortstat(" 3 files changed, 10 insertions(+), 2 deletions(-)");
-        assert_eq!((f, a, d), (3, 10, 2));
-    }
-
-    #[test]
-    fn parse_shortstat_insertions_only() {
-        let (f, a, d) = parse_shortstat(" 1 file changed, 5 insertions(+)");
-        assert_eq!((f, a, d), (1, 5, 0));
-    }
-
-    #[test]
-    fn parse_shortstat_deletions_only() {
-        let (f, a, d) = parse_shortstat(" 2 files changed, 4 deletions(-)");
-        assert_eq!((f, a, d), (2, 0, 4));
-    }
-
-    #[test]
-    fn parse_shortstat_empty_for_merge() {
-        assert_eq!(parse_shortstat(""), (0, 0, 0));
-        assert_eq!(parse_shortstat("   \n  "), (0, 0, 0));
-    }
-
-    #[test]
-    fn parse_graph_log_single_commit_with_stats() {
-        let output = "\x1eabc123full\x1fabc123\x1ffix bug\x1fJane\x1f2024-01-01 12:00:00 +0000\x1fparent1 parent2\x1fHEAD -> refs/heads/main\x1fbody text\x1f\n 3 files changed, 10 insertions(+), 2 deletions(-)\n";
+    fn parse_graph_log_single_commit() {
+        let output = "\x1eabc123full\x1fabc123\x1ffix bug\x1fJane\x1f2024-01-01 12:00:00 +0000\x1fparent1 parent2\x1fHEAD -> refs/heads/main\x1fbody text\n";
         let commits = parse_graph_log(output);
         assert_eq!(commits.len(), 1);
         let c = &commits[0];
@@ -187,19 +129,15 @@ mod tests {
         assert_eq!(c.parents, vec!["parent1", "parent2"]);
         assert_eq!(c.refs, vec!["main"]);
         assert_eq!(c.body, "body text");
-        assert_eq!(c.files_changed, 3);
-        assert_eq!(c.additions, 10);
-        assert_eq!(c.deletions, 2);
     }
 
     #[test]
     fn parse_graph_log_root_commit_no_parents() {
-        let output = "\x1eroot\x1froot\x1finit\x1fJane\x1f2024-01-01 12:00:00 +0000\x1f\x1f\x1f\x1f\n 1 file changed, 1 insertion(+)\n";
+        let output = "\x1eroot\x1froot\x1finit\x1fJane\x1f2024-01-01 12:00:00 +0000\x1f\x1f\x1f\n";
         let commits = parse_graph_log(output);
         assert_eq!(commits.len(), 1);
         assert!(commits[0].parents.is_empty());
         assert!(commits[0].refs.is_empty());
-        assert_eq!(commits[0].files_changed, 1);
     }
 
     #[test]

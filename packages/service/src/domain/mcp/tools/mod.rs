@@ -2,6 +2,7 @@ pub mod browser;
 pub mod browser_bridge;
 pub mod browser_bridge_scope;
 pub mod helpers;
+mod message_search;
 pub mod messages;
 pub mod project;
 pub mod project_compare;

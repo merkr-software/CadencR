@@ -10,6 +10,7 @@ use crate::error::{AppError, Origin};
 mod background;
 mod batch_check;
 mod failure;
+mod launcher;
 mod read_only;
 mod redact;
 mod spawn;

@@ -25,7 +25,7 @@ pub(super) struct DiskShas {
 }
 
 impl DiskShas {
-    fn merge(&mut self, other: DiskShas) {
+    pub(super) fn merge(&mut self, other: DiskShas) {
         self.shas.extend(other.shas);
         self.vanished.extend(other.vanished);
         self.relinked.extend(other.relinked);
@@ -104,7 +104,7 @@ async fn hash_tolerating_vanished(
         }
         set_aside.relinked.extend(kinds.symlinks);
         set_aside.vanished.extend(kinds.other);
-        chunk = kinds.regular;
+        chunk = kinds.regular.into_iter().map(|file| file.path).collect();
     }
     Ok(set_aside)
 }

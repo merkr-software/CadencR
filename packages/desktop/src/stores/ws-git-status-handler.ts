@@ -7,6 +7,7 @@ import {
   GIT_STATUS_INVALIDATION_PREFIXES,
   gitQueryFilter,
   queryParamsMatchFeature,
+  renewGitCheckoutQueries,
 } from "./git-status-queries";
 import { notifyGitStatusHealth, statusHealthSchema } from "./git-status-health";
 import {
@@ -135,6 +136,10 @@ function handleStatusEnvelope(
   if (!parsed.success) return;
   const { feature_id: featureId, error, code, watcher_error: watcherError } = parsed.data;
   const previous = useGitStatusStore.getState();
+  const isFirstAnswer =
+    action === "status" &&
+    !previous.byFeature[featureId] &&
+    previous.hydrationEpoch[featureId] != null;
   if (action === "status_error") {
     if (!error) return;
     previous.setStatusError({ feature_id: featureId, error, code }, watcherError);
@@ -147,9 +152,7 @@ function handleStatusEnvelope(
   } else {
     const snapshot = parseGitStatusSnapshot(payload);
     if (!snapshot) return;
-    if (!previous.byFeature[featureId] && previous.hydrationEpoch[featureId] != null) {
-      clearGitCheckoutQueries(queryClient, featureId);
-    }
+    if (isFirstAnswer) renewGitCheckoutQueries(queryClient, featureId);
     previous.setStatus(snapshot, watcherError);
   }
   const next = useGitStatusStore.getState();
@@ -159,7 +162,8 @@ function handleStatusEnvelope(
 
   const snapshot = next.byFeature[featureId];
   const existing = previous.byFeature[featureId];
-  if (action !== "status" || !snapshot || next === previous) return;
+  // The queries a first answer has just renewed are not asked for again.
+  if (action !== "status" || !snapshot || next === previous || isFirstAnswer) return;
   const recovered =
     (before?.statusError && !after?.statusError) || (before?.watcherError && !after?.watcherError);
   const prefixes = recovered

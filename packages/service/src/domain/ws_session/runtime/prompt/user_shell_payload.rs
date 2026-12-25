@@ -13,12 +13,6 @@ pub(in crate::domain::ws_session) enum ManagedShellStrategy {
     CadencrManaged,
 }
 
-impl ManagedShellStrategy {
-    pub const fn as_str(self) -> &'static str {
-        "cadencr_managed"
-    }
-}
-
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub(in crate::domain::ws_session) enum ShellContextState {

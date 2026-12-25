@@ -36,6 +36,11 @@ export function useRouteFeatureId(): number | null {
   });
 }
 
+/** Whether the current route shows this conversation: only the two a switch flips re-render. */
+export function useIsRouteFeature(featureId: number): boolean {
+  return useRouterState({ select: (state) => locationFeatureId(state.location) === featureId });
+}
+
 /** True on the home screen (`/`), where no conversation is open. */
 export function useIsHomeRoute(): boolean {
   return useRouterState({

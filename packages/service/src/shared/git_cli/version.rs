@@ -59,12 +59,16 @@ impl GitFeature {
 
 static DETECTED: OnceLock<Result<VersionKey, String>> = OnceLock::new();
 
-/// Detect the installed Git (blocking; once per process). Startup calls it
-/// off the runtime; later calls return the cached result.
+/// Detect the installed Git, and which one background reads can start
+/// (blocking; once per process). Startup calls it off the runtime; later calls
+/// return the cached result.
 pub fn detect() -> &'static Result<VersionKey, String> {
     DETECTED.get_or_init(|| {
         let detected = probe(super::git_std_command());
         log_detection(&detected);
+        if detected.is_ok() {
+            super::launcher::detect();
+        }
         detected
     })
 }

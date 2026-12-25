@@ -454,23 +454,23 @@ mod tests {
         );
     }
 
+    /// The summary names only what changed, and an empty commit has none.
     #[test]
-    fn test_parse_changed_files_numstat() {
-        // Test parse_stat_line since that's the numstat parser
-        let output = "3 files changed, 5 insertions(+), 3 deletions(-)";
-        let stats = parse_stat_line(output);
-        assert_eq!(stats.files_changed, 3);
-        assert_eq!(stats.insertions, 5);
-        assert_eq!(stats.deletions, 3);
-    }
-
-    #[test]
-    fn test_parse_stat_line_insertions_only() {
-        let output = "1 file changed, 10 insertions(+)";
-        let stats = parse_stat_line(output);
-        assert_eq!(stats.files_changed, 1);
-        assert_eq!(stats.insertions, 10);
-        assert_eq!(stats.deletions, 0);
+    fn a_summary_line_counts_what_it_names() {
+        for (line, counts) in [
+            (
+                " 3 files changed, 5 insertions(+), 3 deletions(-)",
+                (3, 5, 3),
+            ),
+            (" 1 file changed, 10 insertions(+)", (1, 10, 0)),
+            (" 2 files changed, 1 deletion(-)", (2, 0, 1)),
+            (" 1 file changed", (1, 0, 0)),
+            ("", (0, 0, 0)),
+        ] {
+            let stats = parse_stat_line(line);
+            let found = (stats.files_changed, stats.insertions, stats.deletions);
+            assert_eq!(found, counts, "{line:?}");
+        }
     }
 
     /// A refused whole-tree diff points at the per-file view, never at "the

@@ -1,5 +1,6 @@
+import { useSyncExternalStore } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render } from "@/test-utils";
+import { act, render } from "@/test-utils";
 import type { Feature } from "@/api/generated";
 import { ProjectFeatures } from "./ProjectFeatures";
 import { DEFAULT_SIDEBAR_CONFIG } from "@/lib/sidebar-config";
@@ -25,7 +26,20 @@ const mocks = vi.hoisted(() => {
     created_at: `2026-01-0${id}T00:00:00Z`,
   });
   const mutation = { mutate: () => {}, mutateAsync: () => Promise.resolve(), isPending: false };
+  const routeListeners = new Set<() => void>();
+  const route = {
+    location: { pathname: "/", search: {} },
+    subscribe: (listener: () => void) => {
+      routeListeners.add(listener);
+      return () => routeListeners.delete(listener);
+    },
+    show: (featureId: number) => {
+      route.location = { pathname: `/projects/1/features/${featureId}`, search: {} };
+      for (const listener of routeListeners) listener();
+    },
+  };
   return {
+    route,
     navigate: () => Promise.resolve(),
     rowRenders: new Map<number, number>(),
     features: { data: [feature(1, "One"), feature(2, "Two"), feature(3, "Three")] },
@@ -42,7 +56,11 @@ vi.mock("@/components/SidebarRemoteProjects", async (importOriginal) => ({
   RemoteProjectRows: () => null,
 }));
 
-vi.mock("@tanstack/react-router", () => ({ useNavigate: () => mocks.navigate }));
+vi.mock("@tanstack/react-router", () => ({
+  useNavigate: () => mocks.navigate,
+  useRouterState: ({ select }: { select: (state: unknown) => unknown }) =>
+    useSyncExternalStore(mocks.route.subscribe, () => select(mocks.route)),
+}));
 
 vi.mock("@/hooks/usePersistedIdSet", async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -96,12 +114,17 @@ describe("ProjectFeatures on a conversation switch", () => {
   });
 
   it("re-renders only the row that leaves and the row that takes the highlight", () => {
+    mocks.route.show(1);
     const view = render(list(1));
     expect([...mocks.rowRenders.keys()].sort()).toEqual([1, 2, 3]);
     mocks.rowRenders.clear();
 
+    // The highlight moves first, then the route shows the conversation.
     view.rerender(list(2));
+    expect(Object.fromEntries(mocks.rowRenders)).toEqual({ 1: 1, 2: 1 });
+    mocks.rowRenders.clear();
 
+    act(() => mocks.route.show(2));
     expect(Object.fromEntries(mocks.rowRenders)).toEqual({ 1: 1, 2: 1 });
   });
 });

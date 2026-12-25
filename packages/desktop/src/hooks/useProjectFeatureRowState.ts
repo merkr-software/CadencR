@@ -2,9 +2,15 @@ import { useGetStats, type Feature, type GitStats, type PrStatusSnapshot } from 
 import { useSidebarCollapsed } from "@/components/SidebarContext";
 import type { DebouncedCallback } from "@/hooks/useDebouncedCallback";
 import { useProjectGit } from "@/hooks/useProjectGit";
-import { useFeaturePrefetch } from "@/hooks/useFeaturePrefetch";
+import { useFeaturePrefetch } from "@/hooks/useConversationPreloadIntent";
 import { useFeatureAttention } from "@/hooks/useFeatureAttention";
+import { useIsRouteFeature } from "@/hooks/useRouteFeatureIds";
 import type { Attention } from "@/lib/sidebar-attention";
+import {
+  selectGitCheckoutReadable,
+  selectGitWorktreeError,
+  useGitStatusStore,
+} from "@/stores/useGitStatusStore";
 import { selectPrStatus, usePrStatusStore } from "@/stores/usePrStatusStore";
 import { useIsSidebarPointedFeature } from "@/stores/sidebar-pointed-feature-store";
 import { useFeatureRunningSubagentCount } from "@/stores/session-status-selectors";
@@ -49,14 +55,20 @@ export function useProjectFeatureRowState(
   const prStatus = usePrStatusStore(selectPrStatus(feature.id));
   // Inactive rows share the project's last result without starting a request.
   const git = useProjectGit(projectId, !collapsed && (isActive || hasLiveWorktree));
+  const isOpen = useIsRouteFeature(feature.id);
+  const isCheckoutReadable = useGitStatusStore(
+    selectGitCheckoutReadable(isOpen ? feature.id : null),
+  );
+  const isWorktreeGone = useGitStatusStore(selectGitWorktreeError(feature.id)) != null && isOpen;
   const { data: gitStats } = useGetStats(
     { feature_id: feature.id, mode: "worktree" },
     {
       query: {
         // Limit fan-out: fetch only while the sidebar is visible, and only for
-        // live worktrees or the active row (which the Git tab is already
-        // fetching). Other rows reuse the cache.
-        enabled: !collapsed && (hasLiveWorktree || isActive) && git.hasGit === true,
+        // live worktrees or the conversation on screen, whose Git tab makes the
+        // same request once the checkout answers. Other rows reuse the cache.
+        enabled:
+          !collapsed && git.hasGit === true && (isOpen ? isCheckoutReadable : hasLiveWorktree),
         refetchInterval: 5 * 60 * 1000,
         retry: false,
       },
@@ -69,7 +81,7 @@ export function useProjectFeatureRowState(
     attention,
     runningSubagentCount,
     prStatus: git.hasGit === false ? undefined : prStatus,
-    gitStats: git.hasGit === false ? undefined : gitStats,
+    gitStats: git.hasGit === false || isWorktreeGone ? undefined : gitStats,
     isActive,
     isArchived: feature.status === "archived",
     isPinned: feature.is_pinned,

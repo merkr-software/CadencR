@@ -16,6 +16,7 @@ use super::service;
 use crate::error::AppError;
 use crate::shared::env_file;
 use crate::shared::ignore_watch::{editor_tree_walker, GitIgnoreRules};
+use crate::shared::parallel_walk;
 
 /// Build the recursive entry list for the `tree-all` endpoint. Runs the
 /// blocking filesystem walk, so call it from `spawn_blocking`.
@@ -32,7 +33,7 @@ pub fn build_entries(
         // The walk pruned every ignored path. Re-surface the ones sitting at
         // the boundary of the non-ignored tree (issue #41) so they show
         // dimmed instead of disappearing.
-        add_boundary_ignored_entries(&mut entries, project_root)?;
+        add_boundary_ignored_entries(&mut entries, project_root);
     }
 
     append_env_files(&mut entries, project_root, &ignore_rules);
@@ -40,11 +41,9 @@ pub fn build_entries(
     // Directories first, then case-insensitive name. Pierre re-sorts
     // internally, but a stable order avoids hydration jitter and keeps the
     // per-directory `tree` endpoint behaviour consistent across the surface.
-    entries.sort_by(|a, b| {
-        b.is_dir
-            .cmp(&a.is_dir)
-            .then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase()))
-    });
+    // Entries of one name go by path: the walks yield them in any order.
+    entries
+        .sort_by_cached_key(|entry| (!entry.is_dir, entry.name.to_lowercase(), entry.path.clone()));
 
     Ok(entries)
 }
@@ -63,26 +62,27 @@ fn walk_entries(
     let rules_for_walk = (!exclude_gitignored).then_some(ignore_rules);
     let walker = editor_tree_walker(project_root, exclude_gitignored);
 
-    let mut entries: Vec<FileTreeEntry> = Vec::new();
-    for result in walker.build() {
-        let entry = result.map_err(|e| AppError::internal(e.to_string()))?;
+    let walked = parallel_walk::collect(walker, |result| {
+        let entry = match result {
+            Ok(entry) => entry,
+            Err(error) => return Some(Err(AppError::internal(error.to_string()))),
+        };
         // Skip the project root itself.
         if entry.depth() == 0 {
-            continue;
+            return None;
         }
 
         let path = entry.path();
-        let (is_dir, is_symlink) = super::service::classify_entry(entry.file_type(), path);
-        entries.push(make_entry(
+        let (is_dir, is_symlink) = service::classify_entry(entry.file_type(), path);
+        Some(make_entry(
             project_root,
             path,
             is_dir,
             is_symlink,
             rules_for_walk,
-        )?);
-    }
-
-    Ok(entries)
+        ))
+    });
+    walked.into_iter().collect()
 }
 
 /// Re-surface gitignored entries that sit at the boundary of the walked
@@ -91,10 +91,7 @@ fn walk_entries(
 /// add any the walk left out — those are exactly the gitignored ones. Ignored
 /// directories are added but **not** descended into; their contents load
 /// lazily on expand.
-fn add_boundary_ignored_entries(
-    entries: &mut Vec<FileTreeEntry>,
-    project_root: &Path,
-) -> Result<(), AppError> {
+fn add_boundary_ignored_entries(entries: &mut Vec<FileTreeEntry>, project_root: &Path) {
     // Relative paths already in the non-ignored tree.
     let present = existing_paths(entries);
 
@@ -107,13 +104,12 @@ fn add_boundary_ignored_entries(
         }
     }
 
-    let mut additions: Vec<FileTreeEntry> = Vec::new();
-    for dir in dirs {
+    let additions = parallel_walk::flat_map(&dirs, |dir| {
+        let mut additions = Vec::new();
         // A directory may be unreadable (permissions) — skip it rather than
         // failing the whole tree.
-        let read_dir = match std::fs::read_dir(&dir) {
-            Ok(rd) => rd,
-            Err(_) => continue,
+        let Ok(read_dir) = std::fs::read_dir(dir) else {
+            return additions;
         };
         for child in read_dir.flatten() {
             let path = child.path();
@@ -128,8 +124,7 @@ fn add_boundary_ignored_entries(
             if present.contains(&relative) {
                 continue;
             }
-            let (is_dir, is_symlink) =
-                super::service::classify_entry(child.file_type().ok(), &path);
+            let (is_dir, is_symlink) = service::classify_entry(child.file_type().ok(), &path);
             additions.push(FileTreeEntry {
                 name: child.file_name().to_string_lossy().to_string(),
                 path: relative,
@@ -138,10 +133,10 @@ fn add_boundary_ignored_entries(
                 is_symlink,
             });
         }
-    }
+        additions
+    });
 
     entries.extend(additions);
-    Ok(())
 }
 
 /// Env files (`.env`, `.env.local`, `local.env`, …) are almost always

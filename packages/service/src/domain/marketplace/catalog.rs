@@ -4,11 +4,12 @@ use super::invalid;
 use super::kind::entry_invalid;
 use super::models::SignedMixedCatalog;
 use super::storage;
-use super::verified::{Stamp, VerifiedMemo};
+use super::verified::VerifiedMemo;
 use crate::domain::agents::providers::installed::managed::trust::{
     ManagedTrustErrorCode, ManagedTrustStore,
 };
 use crate::error::AppError;
+use crate::shared::file_stamp::Stamp;
 use chrono::Utc;
 use serde_json::Value;
 use std::collections::BTreeMap;

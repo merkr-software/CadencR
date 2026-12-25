@@ -12,7 +12,8 @@ use crate::domain::agents::providers::installed::managed::trust::{
 #[cfg(test)]
 use crate::domain::agents::providers::installed::managed::SignedManagedProviderIndex;
 use crate::domain::agents::providers::installed::managed::SignedProviderCatalog;
-use crate::domain::marketplace::verified::{Stamp, VerifiedMemo};
+use crate::domain::marketplace::verified::VerifiedMemo;
+use crate::shared::file_stamp::Stamp;
 
 static CACHE_WRITE_LOCK: Mutex<()> = Mutex::new(());
 /// Each cached catalog version is verified once (see `marketplace::verified`).

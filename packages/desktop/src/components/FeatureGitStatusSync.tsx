@@ -8,7 +8,7 @@ import {
 } from "@/components/workspace-pool/workspace-activity";
 import { apiErrorCode, apiErrorMessage, WORKTREE_UNAVAILABLE } from "@/lib/api-errors";
 import { translateUi } from "@/lib/i18n/ui";
-import { clearGitCheckoutQueries } from "@/stores/git-status-queries";
+import { clearGitCheckoutQueries, renewGitCheckoutQueries } from "@/stores/git-status-queries";
 import { notifyGitStatusHealth } from "@/stores/git-status-health";
 import { useSessionStatusStore } from "@/stores/session-status-store";
 import { useGitStatusStore } from "@/stores/useGitStatusStore";
@@ -110,7 +110,7 @@ function useInitialGitStatus(featureId: number, enabled: boolean): void {
           const status = await getGitStatus(params, signal);
           if (isCurrent()) {
             if (!useGitStatusStore.getState().byFeature[featureId]) {
-              clearGitCheckoutQueries(queryClient, featureId);
+              renewGitCheckoutQueries(queryClient, featureId);
             }
             before.hydrateStatus(featureId, status);
             if (health?.statusError) {

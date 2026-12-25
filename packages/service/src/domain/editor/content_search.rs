@@ -36,8 +36,8 @@ const CONTEXT_LINES: usize = 5;
 
 struct SharedSearchState {
     project: PathBuf,
-    line_regex: regex_lite::Regex,
-    whole_file_regex: Option<regex_lite::Regex>,
+    line_regex: regex::Regex,
+    whole_file_regex: Option<regex::Regex>,
     needs_crlf_guard: bool,
     limit: usize,
     match_count: AtomicUsize,
@@ -248,11 +248,11 @@ fn supports_whole_file_fast_path(params: &ContentSearchParams) -> bool {
 
 fn build_regexes(
     params: &ContentSearchParams,
-) -> Result<(regex_lite::Regex, Option<regex_lite::Regex>), AppError> {
+) -> Result<(regex::Regex, Option<regex::Regex>), AppError> {
     let mut pattern_str = if params.is_regex {
         params.query.clone()
     } else {
-        regex_lite::escape(&params.query)
+        regex::escape(&params.query)
     };
     if params.whole_word {
         pattern_str = format!(r"\b{pattern_str}\b");
@@ -261,19 +261,24 @@ fn build_regexes(
         pattern_str = format!("(?i){pattern_str}");
     }
 
-    let line_regex = regex_lite::Regex::new(&pattern_str)
-        .map_err(|e| AppError::BadRequest(format!("Invalid regex: {e}")))?;
+    let line_regex = regex::Regex::new(&pattern_str).map_err(invalid_regex)?;
     let whole_file_regex = if !params.is_regex {
         Some(line_regex.clone())
     } else if supports_whole_file_fast_path(params) {
-        Some(
-            regex_lite::Regex::new(&format!("(?m){pattern_str}"))
-                .map_err(|e| AppError::BadRequest(format!("Invalid regex: {e}")))?,
-        )
+        Some(regex::Regex::new(&format!("(?m){pattern_str}")).map_err(invalid_regex)?)
     } else {
         None
     };
     Ok((line_regex, whole_file_regex))
+}
+
+/// The `regex` crate draws a syntax error over several lines, for a terminal:
+/// the last one names the problem.
+fn invalid_regex(error: regex::Error) -> AppError {
+    let drawing = error.to_string();
+    let problem = drawing.lines().last().unwrap_or_default();
+    let problem = problem.strip_prefix("error: ").unwrap_or(problem);
+    AppError::BadRequest(format!("Invalid regex: {problem}"))
 }
 
 fn build_walker(
@@ -439,6 +444,33 @@ mod tests {
         assert_eq!(threads_for(8), 4);
         assert_eq!(threads_for(14), 7);
         assert_eq!(threads_for(32), 8);
+    }
+
+    /// Case and word edges follow Unicode: `É` is `é`, and part of its word.
+    #[test]
+    fn accented_letters_are_letters() {
+        let temp = TempDir::new().unwrap();
+        fs::write(temp.path().join("a.md"), "ÉTÉ\nl'été\nétés\n").unwrap();
+        let lines = |whole_word| {
+            let mut params = default_params("été");
+            params.whole_word = whole_word;
+            let found = content_search(temp.path(), &params).unwrap().matches;
+            found.iter().map(|m| m.line_number).collect::<Vec<_>>()
+        };
+        assert_eq!(lines(false), [1, 2, 3]);
+        assert_eq!(lines(true), [1, 2]);
+    }
+
+    #[test]
+    fn an_invalid_regex_is_named_on_one_line() {
+        let temp = TempDir::new().unwrap();
+        let mut params = default_params("(open");
+        params.is_regex = true;
+        let error = content_search(temp.path(), &params).unwrap_err();
+        assert_eq!(
+            error.to_string(),
+            "Bad request: Invalid regex: unclosed group"
+        );
     }
 
     fn paths(result: &ContentSearchResponse) -> Vec<&str> {

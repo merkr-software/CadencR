@@ -102,9 +102,9 @@ The [CLI](../packages/cli/Cargo.toml) shares Rust libraries with the service.
   service links. Library clients use `cadencr_service` so
   the table is available even before settings initialization.
 - **Editor file search.** The [host](../packages/service/src/domain/editor/file_search.rs)
-  walks the authorized root, merges environment files and reports unreadable entries.
-  The [file search library](../packages/file-search/src/file_search.rs) scores relative paths
-  as they arrive and ranks matches after the walk. Its [contract](../packages/file-search-api/src/lib.rs)
+  walks the authorized root on a few threads, merges environment files, reports unreadable
+  entries and sorts what it found by path. The [file search library](../packages/file-search/src/file_search.rs)
+  then scores the relative paths and ranks the matches. Its [contract](../packages/file-search-api/src/lib.rs)
   lets only the top 200 fuzzy matches request their own modification times. Recent files
   use dates collected during the walk. The host retains content search, link resolution,
   revisions and writes.

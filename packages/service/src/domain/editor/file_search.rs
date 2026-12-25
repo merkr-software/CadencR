@@ -9,7 +9,7 @@ use crate::error::AppError;
 
 mod listing;
 
-use listing::{Listing, ListingGaps};
+use listing::ListingGaps;
 
 pub struct FileSearch {
     pub fuzzy: for<'a> fn(&'a str) -> Box<dyn FuzzySearch<'a> + 'a>,
@@ -56,33 +56,35 @@ fn modified_at(project: &Path, path: &str) -> SystemTime {
         .unwrap_or(SystemTime::UNIX_EPOCH)
 }
 
-/// Stream eligible entries in walk order. Only the recent list needs the
-/// directory entry's metadata while walking.
-fn walk(
+/// An eligible entry, and what `read` took from it on the walker threads.
+struct Found<M> {
+    path: String,
+    is_dir: bool,
+    read: M,
+}
+
+/// The eligible entries sorted by path, so that equal results always come in
+/// the same order. Only the recent list needs the entry's metadata.
+fn walk<M: Send>(
     project: &Path,
     include_dirs: bool,
-    mut visit: impl FnMut(&ignore::DirEntry, String, bool),
-) -> Result<ListingGaps, AppError> {
-    let mut listing = Listing::new(project);
-    for entry in listing.by_ref() {
-        let entry = entry?;
+    read: impl Fn(&ignore::DirEntry) -> M + Sync,
+) -> Result<(Vec<Found<M>>, ListingGaps), AppError> {
+    let (mut entries, gaps) = listing::list(project, |entry| {
         let is_dir = entry.file_type().map(|ft| ft.is_dir()).unwrap_or(true);
-        if is_dir && !include_dirs {
-            continue;
+        if entry.depth() == 0 || (is_dir && !include_dirs) {
+            return None;
         }
-
-        let relative = entry
-            .path()
-            .strip_prefix(project)
-            .map_err(|e| AppError::internal(e.to_string()))?
-            .to_string_lossy()
-            .to_string();
-        if relative.is_empty() {
-            continue; // the project root itself
-        }
-        visit(&entry, relative, is_dir);
-    }
-    Ok(listing.finish())
+        // Every entry is under the root it was walked from.
+        let path = entry.path().strip_prefix(project).ok()?;
+        Some(Found {
+            path: path.to_string_lossy().into_owned(),
+            is_dir,
+            read: read(entry),
+        })
+    })?;
+    entries.sort_unstable_by(|a, b| a.path.cmp(&b.path));
+    Ok((entries, gaps))
 }
 
 /// Return the `limit` most recently modified entries under `project`,
@@ -95,21 +97,21 @@ pub fn recent_files(
     limit: usize,
     include_dirs: bool,
 ) -> Result<FileListing, AppError> {
-    let mut entries = Vec::new();
-
-    let gaps = walk(project, include_dirs, |entry, relative, is_dir| {
-        let mtime = entry
+    let (found, gaps) = walk(project, include_dirs, |entry| {
+        entry
             .metadata()
             .ok()
             .and_then(|m| m.modified().ok())
-            .unwrap_or(SystemTime::UNIX_EPOCH);
-
-        entries.push(RecentFile {
-            path: relative,
-            modified: mtime,
-            is_dir,
-        });
+            .unwrap_or(SystemTime::UNIX_EPOCH)
     })?;
+    let mut entries = found
+        .into_iter()
+        .map(|entry| RecentFile {
+            path: entry.path,
+            modified: entry.read,
+            is_dir: entry.is_dir,
+        })
+        .collect();
 
     merge_env_files(project, &mut entries);
     Ok(FileListing::new((engine().recent)(entries, limit), gaps))
@@ -160,7 +162,10 @@ pub fn fuzzy_search_files(
         );
     };
 
-    let gaps = walk(project, include_dirs, |_, path, is_dir| score(path, is_dir))?;
+    let (found, gaps) = walk(project, include_dirs, |_| ())?;
+    for entry in found {
+        score(entry.path, entry.is_dir);
+    }
     for relative in crate::shared::env_file::find_env_files(project) {
         score(relative, false);
     }

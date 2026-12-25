@@ -25,7 +25,8 @@ vi.mock("@/components/SidebarRemoteProjects", async (importOriginal) => ({
 }));
 
 vi.mock("@/hooks/useFeatureRowSummary", () => ({ useFeatureRowSummary: () => undefined }));
-vi.mock("@/hooks/useFeaturePrefetch", () => ({ useFeaturePrefetch: () => vi.fn() }));
+vi.mock("@/hooks/useConversationPreloadIntent", () => ({ useFeaturePrefetch: () => vi.fn() }));
+vi.mock("@/hooks/useRouteFeatureIds", () => ({ useIsRouteFeature: () => false }));
 
 const mockMoveConversation = vi.hoisted(() => vi.fn(() => Promise.resolve()));
 vi.mock("@/hooks/useManualConversationOrder", async (importOriginal) => ({

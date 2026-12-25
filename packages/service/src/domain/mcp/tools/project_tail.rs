@@ -3,7 +3,7 @@ use sqlx::FromRow;
 
 use crate::domain::mcp::context::McpContext;
 use crate::domain::mcp::tools::messages::{
-    cap_message_content, messages_json, MessageRow, DEFAULT_MAX_RETURNED_MESSAGE_CHARS,
+    cap_message_content, messages_json, SessionMessages, DEFAULT_MAX_RETURNED_MESSAGE_CHARS,
 };
 
 const DEFAULT_LIMIT: i64 = 25;
@@ -34,7 +34,14 @@ pub async fn read_session_tail(
         .get("include_tool_details")
         .and_then(serde_json::Value::as_bool)
         .unwrap_or(false);
-    let messages = query_tail(ctx, session_id, after_message_id(args), limit(args)).await?;
+    let messages = SessionMessages::builder()
+        .session_id(session_id)
+        .after_message_id(after_message_id(args))
+        .limit(limit(args))
+        .build()
+        .fetch(&ctx.read_pool)
+        .await
+        .map_err(|e| format!("Failed to read session tail: {e}"))?;
     let (messages, message_chars_returned, content_truncated) =
         cap_message_content(messages, DEFAULT_MAX_RETURNED_MESSAGE_CHARS);
     Ok(json!({
@@ -80,29 +87,6 @@ async fn ensure_current_project_session(
         ));
     }
     Ok(())
-}
-
-async fn query_tail(
-    ctx: &McpContext,
-    session_id: i64,
-    after_message_id: i64,
-    limit: i64,
-) -> Result<Vec<MessageRow>, String> {
-    sqlx::query_as(
-        "SELECT m.id, m.role, m.message_type, m.content, m.tool_name, m.created_at,
-                o.origin_kind, o.source_session_id, o.source_feature_id, o.source_project_id,
-                o.source_message_id, o.note AS origin_note, o.created_at AS origin_created_at
-         FROM agent_messages m
-         LEFT JOIN agent_message_origins o ON o.message_id = m.id
-         WHERE m.session_id = ? AND m.id > ?
-         ORDER BY m.id ASC LIMIT ?",
-    )
-    .bind(session_id)
-    .bind(after_message_id)
-    .bind(limit)
-    .fetch_all(&ctx.read_pool)
-    .await
-    .map_err(|e| format!("Failed to read session tail: {e}"))
 }
 
 fn after_message_id(args: &serde_json::Value) -> i64 {

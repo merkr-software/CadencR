@@ -31,7 +31,10 @@ beforeEach(() => {
 
 vi.mock("@/components/ProjectBadge", () => ({ ProjectBadge: () => <span>Project</span> }));
 vi.mock("@/hooks/useFeatureRowSummary", () => ({ useFeatureRowSummary: () => undefined }));
-vi.mock("@/hooks/useFeaturePrefetch", () => ({ useFeaturePrefetch: () => mocks.prefetch }));
+vi.mock("@/hooks/useConversationPreloadIntent", () => ({
+  useFeaturePrefetch: () => mocks.prefetch,
+}));
+vi.mock("@/hooks/useRouteFeatureIds", () => ({ useIsRouteFeature: () => false }));
 vi.mock("@/hooks/useFeatureTitle", () => ({
   useFeatureTitle: () => mocks.title,
 }));
