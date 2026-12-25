@@ -62,6 +62,7 @@ errors in analyzed code fail the scan.
 | --------------------- | -------------------------------------------------------------------------------------------------------- | ------------------ |
 | Cyclomatic complexity | One per function or closure plus decisions. Nested functions have independent scores.                    | 20 per function    |
 | Dependency cycles     | Directed imports inside strongly connected components spanning multiple files                            | Zero cyclic edges  |
+| Domain links          | Files of a service layer that use modules of a higher layer, per pair of layers                          | Zero               |
 | Duplication           | Identical function bodies of at least 100 syntax tokens, ignoring comments and whitespace between tokens | One copy per body  |
 | Fragmentation         | Files with 1–20 lines containing token starts, directly in the same directory                            | Five per directory |
 | Change frequency      | Commits touching each current path                                                                       | Informational      |
@@ -79,6 +80,14 @@ declarations and fully qualified references outside imports. A cycle is a
 structural signal and may involve re-exports. Duplication detects entire bodies,
 so partial or renamed copies can escape detection. Review small files together
 with their co-change counts before deciding whether to consolidate them.
+
+### Domain links
+
+`domains.py` orders the layers of the Rust service and assigns each module to one. A
+new module under `packages/service/src/domain/` must be added there. A link counts once
+per file and higher layer, from `use` declarations and from full `crate::` paths in
+code and macros. References from a domain to the server (`AppState`) are not counted yet:
+only the layers in `CLOSED` are held to that.
 
 Git counts cover up to 200 non-merge commits available from HEAD. Renames use
 their current path without following earlier names. A shallow clone may have

@@ -7,6 +7,7 @@ import tempfile
 import unittest
 
 from dependencies import cyclic_edges
+from domains import wrong_way_links
 from metrics import LIMITS
 from source import analyze, production
 
@@ -76,6 +77,39 @@ class SyntaxTests(unittest.TestCase):
     def test_edges_inside_components_only(self):
         graph = {"a": {"b", "c"}, "b": {"a"}, "c": {"d"}, "d": {"c"}}
         self.assertEqual(set(cyclic_edges(graph)), {"a -> b", "b -> a", "c -> d", "d -> c"})
+
+    def test_rust_paths_outside_imports(self):
+        root = "packages/demo/src/"
+        files = {root + p for p in ("a.rs", "b.rs", "c/mod.rs", "d.rs")}
+        source = b"""
+          fn run(x: crate::a::Thing) { crate::b::go(); log!("{}", crate::c::name()); }
+          #[cfg(test)]
+          fn check() { crate::d::go(); }
+        """
+        result = analyze(root + "app.rs", source, files)
+        self.assertEqual(result.paths, {root + p for p in ("a.rs", "b.rs", "c/mod.rs")})
+        self.assertFalse(result.edges)
+
+    def test_domain_links_follow_the_layers(self):
+        root = "packages/service/src/"
+        git, projects, state = (root + p for p in ("domain/git/mod.rs", "domain/projects/mod.rs",
+                                                   "app_state.rs"))
+        error = root + "error.rs"
+        graph = {
+            git: {projects, state, error, root + "domain/mod.rs"},
+            projects: {git, state},
+            error: {state},
+            root + "domain/mod.rs": {git},
+            "packages/demo/src/git.rs": {projects},
+        }
+        self.assertEqual(wrong_way_links(graph), {
+            "git -> projects": [f"{git} uses projects"],
+            "base -> server": [f"{error} uses app_state"],
+        })
+
+    def test_new_domain_module_needs_a_layer(self):
+        with self.assertRaisesRegex(ValueError, "add `novel` to a layer"):
+            wrong_way_links({"packages/service/src/domain/novel/routes.rs": set()})
 
 
 class CommandTests(unittest.TestCase):
@@ -156,6 +190,24 @@ class CommandTests(unittest.TestCase):
             self.assertIn(group, error)
         self.assertEqual(len(report["metrics"]["cycle_edges"]), 2)
         self.assertIn("a.ts:1", error)
+
+    def test_domain_link_rejected_even_against_a_base_without_the_metric(self):
+        source = self.root / "packages/service/src/domain/git/mod.rs"
+        target = self.root / "packages/service/src/domain/projects/mod.rs"
+        for file in (source, target):
+            file.parent.mkdir(parents=True)
+            file.write_text("fn run() {}")
+        old = json.loads(self.baseline.read_text())
+        del old["limits"]["domain_links"]
+        self.baseline.write_text(json.dumps(old))
+        self.commit()
+        self.write_caps({})
+        self.git("add", ".")
+        self.run_tool("--check", "--base", "HEAD")
+        source.write_text("use crate::domain::projects::run;")
+        error, _ = self.run_tool("--check", "--base", "HEAD", status=1)
+        self.assertIn("domain_links grew from 0 to 1: git -> projects", error)
+        self.assertIn("domain/git/mod.rs uses projects", error)
 
     def test_changes_ignore_bulk_pairs_and_preserve_spaces(self):
         for i in range(21):

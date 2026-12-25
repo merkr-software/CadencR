@@ -8,9 +8,10 @@ import subprocess
 import threading
 
 from dependencies import cyclic_edges
+from domains import wrong_way_links
 from source import analyze, production
 
-LIMITS = {"cyclomatic": 20, "cycle_edges": 0, "duplicate_bodies": 1, "tiny_files": 5}
+LIMITS = {"cyclomatic": 20, "cycle_edges": 0, "domain_links": 0, "duplicate_bodies": 1, "tiny_files": 5}
 DIRECTORY = Path("scripts/complexity")
 BASELINE = DIRECTORY / "baseline.json"
 CYCLES = DIRECTORY / "cycle_edges.txt"
@@ -173,6 +174,7 @@ def history(files, head_exists=None):
 
 def measure(files, items=None):
     graph = {}
+    references = {}
     scores = defaultdict(list)
     clones = defaultdict(list)
     small = defaultdict(list)
@@ -183,6 +185,7 @@ def measure(files, items=None):
     for file, data in source_items:
         source = analyze(file, data, files)
         graph[file] = source.edges
+        references[file] = source.edges | source.paths
         lines[file] = len(source.lines)
         if 0 < lines[file] <= 20:
             small[file.rsplit("/", 1)[0]].append(file)
@@ -191,9 +194,11 @@ def measure(files, items=None):
         for digest, line, size in source.clones:
             clones[digest].append(f"{file}:{line} ({size} tokens)")
 
+    links = wrong_way_links(references)
     values = {"cyclomatic": {}, "cycle_edges": cyclic_edges(graph),
+              "domain_links": {pair: len(found) for pair, found in links.items()},
               "duplicate_bodies": {}, "tiny_files": {}}
-    locations = {"cyclomatic": {}, "duplicate_bodies": {}, "tiny_files": small}
+    locations = {"cyclomatic": {}, "domain_links": links, "duplicate_bodies": {}, "tiny_files": small}
     for name, occurrences in scores.items():
         for index, (score, line) in enumerate(sorted(occurrences, reverse=True)):
             key = name if not index else f"{name}#{index + 1}"
@@ -243,6 +248,8 @@ def budgets(metrics):
 
 def regressions(current, baseline):
     for group, limit in LIMITS.items():
+        if group not in baseline:
+            continue
         for key, value in sorted(current[group].items()):
             previous = baseline[group].get(key, limit)
             if value > previous:

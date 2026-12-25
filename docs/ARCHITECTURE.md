@@ -95,6 +95,19 @@ implementations. Faster builds alone do not justify a crate. Code with one calle
 implementation is a module of its domain, called directly rather than through a trait and
 a `linkme` slot.
 
+The service is made of ten domains, over a common base and under the server that assembles
+them. Each layer uses only itself and the layers to its left:
+
+`base` → `git` → `agents` → `projects` → `conversations` → `mesh` → `plugins` →
+`schedules` → `editor` → `terminal` → `mcp` → `server`
+
+[domains.py](../scripts/complexity/domains.py) says which module belongs to which layer. The
+links that still point the wrong way are counted in the
+[complexity baseline](../scripts/complexity/README.md#domain-links), which only shrinks.
+When a lower layer needs something above it, the caller passes it in, or the lower layer
+exposes a hook that the server fills. `git` runs worktree commands; `projects` decides when
+to create, prepare or remove a worktree.
+
 - **Paths.** The CLI and service use [app-paths-rs](../packages/app-paths-rs/)
   for macOS and Linux locations. Keep [Electron's path resolver](../packages/desktop/electron/main/app-paths.ts) in sync.
 - **Service assembly.** Electron starts a single `cadencr-service` sidecar.

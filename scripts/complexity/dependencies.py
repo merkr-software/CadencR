@@ -1,5 +1,6 @@
 """Static file dependencies within the measured source set."""
 import posixpath as path
+import re
 
 
 def typescript_target(file, node, files):
@@ -54,14 +55,28 @@ def rust_targets(file, node, files, inline):
                 base.pop()
             elif part not in ("crate", "self", "*"):
                 base.append(part)
-        # Strip imported symbols until a file-backed module is found.
-        while base:
-            stem = root + "/src/" + "/".join(base)
-            target = next((p for p in (stem + ".rs", stem + "/mod.rs") if p in files), None)
-            if target:
-                yield target
-                break
-            base.pop()
+        target = module_file(root, base, files)
+        if target:
+            yield target
+
+
+def module_file(root, parts, files):
+    """Strip imported symbols until a file-backed module is found."""
+    for end in range(len(parts), 0, -1):
+        stem = root + "/src/" + "/".join(parts[:end])
+        target = next((p for p in (stem + ".rs", stem + "/mod.rs") if p in files), None)
+        if target:
+            return target
+    return None
+
+
+def rust_path_targets(file, text, files):
+    """Modules named by the absolute paths of an expression, a type or a macro call."""
+    root = file.split("/src/", 1)[0]
+    for name in re.findall(r"\bcrate::(\w+(?:::\w+)*)", text):
+        target = module_file(root, name.split("::"), files)
+        if target:
+            yield target
 
 
 def cyclic_edges(graph):
