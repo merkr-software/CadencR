@@ -46,6 +46,10 @@ struct PromptRow {
 /// attachment) — mirrored from `parseUserMessageContent` on the frontend.
 /// Parts are read in SQL so image payloads never leave the database, and the
 /// text is clipped before transfer since only a preview is shown.
+///
+/// `+id`: an order an index already gives makes SQLite walk the whole session
+/// to pick its few prompts out of up to 150,000 messages. Sorting them
+/// afterwards lets it seek them by type.
 const PROMPTS_SQL: &str = r#"
 WITH prompts AS (
     SELECT m.id, m.content, m.created_at,
@@ -71,7 +75,7 @@ SELECT id, created_at,
          WHERE json_extract(j.value, '$.type') = 'attachment')
     ELSE 0 END AS attachment_count
 FROM prompts
-ORDER BY id"#;
+ORDER BY +id"#;
 
 pub async fn list_session_prompts(
     pool: &SqlitePool,
@@ -104,6 +108,7 @@ pub async fn list_session_prompts(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::shared::test_query_plan::{pools_without_and_with_message_stats, query_plan};
 
     async fn setup_pool() -> SqlitePool {
         let pool = SqlitePool::connect(":memory:").await.unwrap();
@@ -175,5 +180,18 @@ mod tests {
             list_session_prompts(&pool, 404).await,
             Err(AppError::NotFound(_))
         ));
+    }
+
+    #[tokio::test]
+    async fn prompts_are_sought_by_type_not_read_out_of_the_whole_session() {
+        for pool in pools_without_and_with_message_stats().await {
+            let details = query_plan(&pool, PROMPTS_SQL).await;
+            assert!(
+                details.contains(
+                    "idx_agent_messages_session_type_tool (session_id=? AND message_type=?)"
+                ),
+                "{details}"
+            );
+        }
     }
 }
