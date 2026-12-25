@@ -368,12 +368,13 @@ function SidebarFooter({ anchorsToasts }: { anchorsToasts: boolean }): ReactElem
   useToastAnchor(settingsRowRef, anchorsToasts);
   return (
     <div data-sidebar-footer className="flex flex-col items-center gap-1 py-2">
-      <SidebarFullscreenButton />
-      <SidebarPushButton />
       <SidebarUpdateButton />
       <StorageMaintenanceProgress />
       {/* In the footer, so that toasts, anchored to its top edge, stack above it. */}
       <SidebarQuotas />
+      {/* This device's own controls stay with Settings, under the plan limits. */}
+      <SidebarFullscreenButton />
+      <SidebarPushButton />
       <div
         ref={settingsRowRef}
         data-sidebar-settings-row

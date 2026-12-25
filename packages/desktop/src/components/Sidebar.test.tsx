@@ -47,6 +47,10 @@ vi.mock("@/components/quota/SidebarQuotas", () => ({
   SidebarQuotas: () => <div data-testid="sidebar-quotas" />,
 }));
 
+vi.mock("@/components/SidebarPushButton", () => ({
+  SidebarPushButton: () => <div data-testid="sidebar-push" />,
+}));
+
 vi.mock("@tanstack/react-hotkeys", () => ({
   useHotkeys: vi.fn(),
 }));
@@ -249,11 +253,13 @@ describe("Sidebar", () => {
   });
 
   // Toasts stack above the footer: inside it, they can't cover the plan limits.
-  it("shows the plan limits in the footer, right above the settings row", () => {
+  it("shows the plan limits above the notifications toggle and the settings row", () => {
     render(<Sidebar onSearch={() => {}} />);
     const quotas = screen.getByTestId("sidebar-quotas");
     expect(quotas.parentElement).toHaveAttribute("data-sidebar-footer");
-    expect(quotas.nextElementSibling).toHaveAttribute("data-sidebar-settings-row");
+    const pushToggle = screen.getByTestId("sidebar-push");
+    expect(quotas.nextElementSibling).toBe(pushToggle);
+    expect(pushToggle.nextElementSibling).toHaveAttribute("data-sidebar-settings-row");
   });
 
   it("calls setCollapsed when collapse button is clicked", async () => {
