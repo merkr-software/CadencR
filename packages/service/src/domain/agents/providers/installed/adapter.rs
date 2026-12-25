@@ -728,6 +728,7 @@ echo ']}]'
             cwd: key,
             model: Some("m".into()),
             permission_mode: Some(auto),
+            validate_restored_permission_mode: true,
             ..Default::default()
         };
         let error = adapter
@@ -830,6 +831,75 @@ JSON
             cwd.join("runtime-started").exists(),
             "legacy seed must not block native resume"
         );
+    }
+
+    #[tokio::test]
+    async fn a_fresh_spawn_falls_back_to_the_provider_default_for_an_unmapped_mode() {
+        let workspace = tempfile::tempdir().unwrap();
+        let cwd = workspace.path();
+        let script = super::super::test_fixtures::write_script(
+            cwd,
+            "provider",
+            r#"#!/bin/sh
+if [ "$1" = "run" ]; then
+  touch ./runtime-started
+  exit 2
+fi
+if [ "$1" != "models" ]; then exit 2; fi
+cat <<'JSON'
+[{"id":"model","name":"Model","category":"model","type":"select","currentValue":"m","options":[{"value":"m","name":"M"}]},
+ {"id":"mode","name":"Mode","category":"mode","type":"select","currentValue":"default","options":[
+   {"value":"default","name":"Default","_meta":{"cadencr":{"permissionMode":"default"}}}
+ ]}]
+JSON
+"#,
+        );
+        let adapter = adapter(script.to_str().unwrap());
+
+        // Auto-naming spawns with validate_restored_permission_mode = false and
+        // permission_mode = Plan. A provider that does not map Plan (like the
+        // Vibe connector) must not fail the spawn; the mode falls back to the
+        // provider default, which is what apply_initial_permission_mode would
+        // have done by no-opping on the unmapped mode.
+        let config = RuntimeSpawnConfig {
+            cwd: cwd.to_path_buf(),
+            model: Some("m".into()),
+            permission_mode: Some(RuntimePermissionMode::Plan),
+            validate_restored_permission_mode: false,
+            ..Default::default()
+        };
+        let error = adapter
+            .spawn(json!("hello"), config.clone())
+            .await
+            .err()
+            .unwrap();
+        assert!(
+            !error
+                .to_string()
+                .contains("saved permission mode is unavailable"),
+            "an unmapped mode on a fresh spawn must not block it: {error}"
+        );
+        assert!(
+            cwd.join("runtime-started").exists(),
+            "the spawn must reach the runtime; the script exits 2 after start"
+        );
+
+        // The strict path is unchanged: a restored session with an unmapped
+        // mode still fails.
+        std::fs::remove_file(cwd.join("runtime-started")).unwrap();
+        let restored = RuntimeSpawnConfig {
+            validate_restored_permission_mode: true,
+            resume_session_id: Some("previous-session".into()),
+            ..config
+        };
+        let error = adapter.spawn(json!("hello"), restored).await.err().unwrap();
+        assert!(
+            error
+                .to_string()
+                .contains("saved permission mode is unavailable"),
+            "{error}"
+        );
+        assert!(!cwd.join("runtime-started").exists());
     }
 
     #[test]

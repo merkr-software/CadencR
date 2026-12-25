@@ -47,19 +47,29 @@ impl GenericAcpAdapter {
             selected_model.clone_from(&discovered.default_model);
         }
         // An offline restore can carry a legacy seed for a provider that has
-        // never mapped modes. All other selections must still exist at spawn.
-        if config.validate_restored_permission_mode && discovered.modes.primary_mode().is_none() {
-            config.permission_mode = None;
+        // never mapped modes. All other restored selections must still exist
+        // at spawn. A fresh spawn (validate_restored_permission_mode = false,
+        // e.g. auto-naming) falls back to the provider default when the
+        // requested mode is not mapped: apply_initial_permission_mode would
+        // have no-opped on it anyway.
+        if config.validate_restored_permission_mode {
+            if discovered.modes.primary_mode().is_none() {
+                config.permission_mode = None;
+            } else if config
+                .permission_mode
+                .as_ref()
+                .is_none_or(|mode| discovered.modes.mode_for(mode).is_none())
+            {
+                return Err(RuntimeError::new(
+                    "saved permission mode is unavailable in this workspace; choose an available mode and resend",
+                ));
+            }
         } else if config
             .permission_mode
             .as_ref()
-            .map_or(config.validate_restored_permission_mode, |mode| {
-                discovered.modes.mode_for(mode).is_none()
-            })
+            .is_some_and(|mode| discovered.modes.mode_for(mode).is_none())
         {
-            return Err(RuntimeError::new(
-                "saved permission mode is unavailable in this workspace; choose an available mode and resend",
-            ));
+            config.permission_mode = None;
         }
         if config
             .access_mode
