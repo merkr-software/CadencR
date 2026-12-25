@@ -2,23 +2,10 @@ use sqlx::{QueryBuilder, Sqlite, SqlitePool, Transaction};
 
 use super::models::{ArchivePreview, ArchiveProjectSessionsResponse, ArchiveRequest};
 use crate::error::AppError;
+use crate::shared::db::busy_session;
 
 mod graph;
 use graph::load_graph;
-
-/// A session that is running an agent turn. Mirrors the session-status
-/// snapshot predicate
-/// (`domain::sessions::repository::queries::get_session_status_snapshot`):
-/// `status = 'running'` or a pending question/permission column set. A macro
-/// so the queries stay static strings.
-macro_rules! busy_session {
-    () => {
-        "(s.status = 'running' \
-         OR s.pending_questions IS NOT NULL \
-         OR s.pending_permission IS NOT NULL)"
-    };
-}
-pub(crate) use busy_session;
 
 pub async fn preview(pool: &SqlitePool, selected_id: i64) -> Result<ArchivePreview, AppError> {
     let mut connection = pool.acquire().await?;

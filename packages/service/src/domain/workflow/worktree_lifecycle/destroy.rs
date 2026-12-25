@@ -11,11 +11,12 @@ use tokio_util::sync::CancellationToken;
 
 use crate::domain::git::commands;
 use crate::domain::git::models::SuccessResponse;
+use crate::domain::git::service::normalize_git_path;
 use crate::domain::workflow::worktree::{
     resolve_destroy_commands, run_destroy_commands, DestroyError,
 };
 
-use super::{dirty_worktree_response, normalize_git_path};
+use super::dirty_worktree_response;
 
 /// `blocked_reason` of a removal stopped by a failing destroy script; only an
 /// explicit `skip_destroy_commands` goes past it.

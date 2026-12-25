@@ -2,9 +2,9 @@ use std::path::Path;
 
 use crate::app_state::AppState;
 use crate::domain::git::commands;
+use crate::domain::git::feature_dir::resolve_project_root;
 use crate::domain::git::file_size::classify_content_bytes;
 use crate::domain::git::models::*;
-use crate::domain::projects::service::resolve_project_root;
 use crate::error::AppError;
 
 use super::{resolve_feature_git_dir, resolve_feature_git_path};

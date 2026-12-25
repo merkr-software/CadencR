@@ -502,7 +502,7 @@ mod tests {
     }
 
     async fn state_with_projects(paths: &[&Path]) -> AppState {
-        let pool = crate::domain::subagents::repository::test_support::migrated_pool().await;
+        let pool = crate::shared::test_db::migrated_pool().await;
         for path in paths {
             let project_id: i64 = sqlx::query_scalar(
                 "INSERT INTO projects (name, path) VALUES ('p', ?) RETURNING id",

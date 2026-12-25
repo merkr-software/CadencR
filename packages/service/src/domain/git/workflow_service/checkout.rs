@@ -21,19 +21,19 @@ use std::path::{Path, PathBuf};
 use axum::extract::{Json, State};
 
 use crate::app_state::AppState;
-use crate::domain::features::service::ensure_belongs_to_project;
-use crate::domain::git::feature_dir::resolve_feature_dir_in_project;
+use crate::domain::git::feature_dir::{
+    ensure_feature_belongs_to_project, resolve_feature_dir_in_project,
+};
 use crate::domain::git::models::{CheckoutBody, CheckoutValidateBody, SuccessResponse};
 use crate::domain::git::mutation_guard::GitMutationPermit;
 use crate::domain::git::porcelain::parse_porcelain_v2_entries;
 use crate::domain::git::repository;
-use crate::domain::workflow::worktree::only_remote_branch;
 use crate::error::AppError;
 use crate::shared::git_cli::{run_git_capture, run_git_safe, run_git_safe_refs};
 use crate::shared::git_z;
 
 use super::checkout_guard::LaunchCheckout;
-use super::{local_branch_exists, remote_branch_exists};
+use super::{local_branch_exists, only_remote_branch, remote_branch_exists};
 
 /// Git refuses a switch that would overwrite an ignored file, as it does an
 /// untracked one. The user's own branch picker keeps Git's default.
@@ -138,7 +138,7 @@ struct Switched {
 async fn switch(state: &AppState, body: CheckoutBody) -> Result<Switched, AppError> {
     let project_path = repository::get_project_path(&state.read_pool, body.project_id).await?;
     let feature_dir = if let Some(feature_id) = body.feature_id {
-        ensure_belongs_to_project(&state.read_pool, feature_id, body.project_id).await?;
+        ensure_feature_belongs_to_project(&state.read_pool, feature_id, body.project_id).await?;
         Some(resolve_feature_dir_in_project(&state.read_pool, feature_id, &project_path).await?)
     } else {
         None

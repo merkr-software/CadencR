@@ -40,7 +40,7 @@ use crate::domain::git::service::{
 use crate::domain::git::workflow_service::{resolve_default_branch, same_branch_identity};
 use crate::error::AppError;
 
-pub use turn_watch::spawn;
+pub use turn_watch::link_turn_checkouts;
 
 /// How a branch came to belong to a conversation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]

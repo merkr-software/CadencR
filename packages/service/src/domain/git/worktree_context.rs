@@ -69,20 +69,11 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn resolves_root_level_config_and_selected_subpath_session_cwd() {
+    async fn keeps_the_selected_folder_inside_the_worktree() {
         let repo = tempfile::tempdir().unwrap();
         init_repo(repo.path()).await;
         let selected = repo.path().join("packages/app");
         tokio::fs::create_dir_all(&selected).await.unwrap();
-        tokio::fs::create_dir_all(repo.path().join(".claude/skills/root-skill"))
-            .await
-            .unwrap();
-        tokio::fs::write(
-            repo.path().join(".claude/skills/root-skill/SKILL.md"),
-            "root skill",
-        )
-        .await
-        .unwrap();
         let worktree_root = tempfile::tempdir().unwrap();
 
         let source_root = resolve_source_git_root(&selected).await.unwrap();
@@ -101,23 +92,6 @@ mod tests {
                 .canonicalize()
                 .unwrap()
                 .join("packages/app")
-        );
-        crate::domain::agents::providers::notify_worktree_created_for_all_providers(
-            &context.source_root,
-            &context.worktree_root,
-        )
-        .await
-        .unwrap();
-
-        assert_eq!(
-            tokio::fs::read_to_string(
-                context
-                    .worktree_root
-                    .join(".claude/skills/root-skill/SKILL.md")
-            )
-            .await
-            .unwrap(),
-            "root skill"
         );
     }
 

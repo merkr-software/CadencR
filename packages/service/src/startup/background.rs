@@ -120,7 +120,7 @@ pub(super) async fn spawn_background_work(state: &AppState) -> anyhow::Result<()
             tracing::error!("could not resume following conversations on other machines: {error}")
         }
     }
-    domain::git::linked_branches::spawn(state.clone());
+    domain::session_status::turn_branches::spawn(state.clone());
     // Fill and refresh each project's git origin (its identity across
     // machines): one `git config` per project, after the listener is up.
     domain::projects::origin::spawn_startup_backfill(state.write_pool.clone());

@@ -11,7 +11,7 @@ use crate::domain::git::commands;
 use crate::domain::git::models::MergeResult;
 use crate::domain::git::repository;
 use crate::domain::git::service::resolve_feature_git_dir;
-use crate::domain::workspace;
+use crate::domain::settings_store;
 use crate::error::AppError;
 use crate::shared::git_cli::run_git_safe_refs;
 
@@ -211,12 +211,8 @@ async fn finish_merge(
         return result;
     }
     if save_as_default {
-        if let Err(error) = workspace::service::set_setting(
-            &state.write_pool,
-            SETTING_GIT_MERGE_MODE,
-            mode.as_setting(),
-        )
-        .await
+        if let Err(error) =
+            settings_store::global_set(SETTING_GIT_MERGE_MODE, mode.as_setting()).await
         {
             attach_cleanup_problem(
                 &mut result,

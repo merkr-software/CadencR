@@ -55,7 +55,7 @@ use std::path::{Component, Path};
 use crate::app_state::AppState;
 use crate::domain::git::mutation_guard::GitMutationGuardError;
 use crate::error::AppError;
-use crate::shared::git_cli::ref_exists_exactly;
+use crate::shared::git_cli::{ref_exists_exactly, run_git_background};
 
 #[track_caller]
 pub(crate) fn mutation_guard_error(error: GitMutationGuardError) -> AppError {
@@ -88,6 +88,26 @@ pub(crate) fn validate_file_mutation_path(file_path: &str) -> Result<(), crate::
         )));
     }
     Ok(())
+}
+
+/// `refs/remotes/<remote>/<branch>` when exactly one remote has `branch`;
+/// `None` when none or several do.
+pub(crate) async fn only_remote_branch(
+    repo: &Path,
+    branch: &str,
+) -> Result<Option<String>, AppError> {
+    let remotes = run_git_background(&["remote"], repo).await?;
+    let mut found = Vec::new();
+    for remote in remotes.lines().filter(|line| !line.is_empty()) {
+        let candidate = format!("refs/remotes/{remote}/{branch}");
+        if ref_exists_exactly(&candidate, repo).await? {
+            found.push(candidate);
+        }
+    }
+    Ok(match found.as_slice() {
+        [only] => Some(only.clone()),
+        _ => None,
+    })
 }
 
 /// True when `refs/heads/<branch>` exists in `repo`, under exactly that name

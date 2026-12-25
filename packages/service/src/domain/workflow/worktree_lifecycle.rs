@@ -1,11 +1,19 @@
+//! A conversation's worktree from its creation to its removal: what the project
+//! wants run around each step. The Git commands themselves belong to `git`.
+
 use std::path::Path;
 
 use tracing::debug;
 
 use crate::app_state::AppState;
+use crate::domain::agents::providers::notify_worktree_created_for_all_providers;
 use crate::domain::git::commands;
+use crate::domain::git::feature_dir::ensure_feature_belongs_to_project;
 use crate::domain::git::models::*;
 use crate::domain::git::repository;
+use crate::domain::git::service::{
+    is_default_worktree_path, SETTING_WORKTREE_BRANCH, SETTING_WORKTREE_PATH,
+};
 use crate::domain::git::worktree_context::{
     build_worktree_context, resolve_source_git_root, WorktreeContext,
 };
@@ -14,14 +22,37 @@ use crate::error::AppError;
 
 use tokio_util::sync::CancellationToken;
 
-use super::worktree_destroy::{
-    run_destroy_script, run_destroy_script_in, BeforeRemoval, RemovalConsent,
-};
-use super::{
-    dirty_worktree_response, ensure_feature_belongs_to_project, error_response,
-    is_dirty_worktree_remove_error, migrate_provider_config_for_context, normalize_git_path,
-    SETTING_WORKTREE_BRANCH, SETTING_WORKTREE_PATH,
-};
+use destroy::{run_destroy_script, run_destroy_script_in, BeforeRemoval};
+pub(crate) use destroy::{RemovalConsent, DESTROY_SCRIPT_FAILED};
+
+mod destroy;
+pub mod routes;
+
+/// `blocked_reason` of a removal that would lose uncommitted changes.
+pub(crate) const DIRTY_WORKTREE: &str = "dirty_worktree";
+
+fn dirty_worktree_response() -> SuccessResponse {
+    SuccessResponse {
+        success: false,
+        error: Some("Worktree has uncommitted or untracked changes".into()),
+        blocked_reason: Some(DIRTY_WORKTREE.into()),
+    }
+}
+
+fn error_response(err: AppError) -> SuccessResponse {
+    SuccessResponse {
+        success: false,
+        error: Some(err.to_string()),
+        blocked_reason: None,
+    }
+}
+
+fn is_dirty_worktree_remove_error(err: &AppError) -> bool {
+    let message = err.to_string();
+    message.contains("contains modified or untracked files")
+        || message.contains("has local modifications")
+        || message.contains("use --force")
+}
 
 pub async fn get_worktree_info(
     state: &AppState,
@@ -354,10 +385,6 @@ fn default_worktree_blocked() -> SuccessResponse {
     }
 }
 
-pub(super) fn is_default_worktree_path(project_path: &str, worktree_path: &str) -> bool {
-    normalize_git_path(project_path) == normalize_git_path(worktree_path)
-}
-
 async fn create_and_migrate_worktree(
     project_path: &str,
     project_name: &str,
@@ -375,6 +402,39 @@ async fn create_and_migrate_worktree(
         Path::new(&worktree_root),
     )
     .map_err(|error| AppError::internal(error))?;
-    migrate_provider_config_for_context(&context).await?;
+    share_agent_configuration(&context.source_root, &context.worktree_root).await?;
     Ok((context, branch))
+}
+
+/// Each provider brings its own configuration into the new worktree.
+async fn share_agent_configuration(
+    source_root: &Path,
+    worktree_root: &Path,
+) -> Result<(), AppError> {
+    notify_worktree_created_for_all_providers(source_root, worktree_root)
+        .await
+        .map_err(|error| AppError::internal(error.to_string()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn a_new_worktree_gets_the_agents_configuration_of_the_repository_root() {
+        let repo = tempfile::tempdir().unwrap();
+        let worktree = tempfile::tempdir().unwrap();
+        let skill = ".claude/skills/root-skill/SKILL.md";
+        std::fs::create_dir_all(repo.path().join(skill).parent().unwrap()).unwrap();
+        std::fs::write(repo.path().join(skill), "root skill").unwrap();
+
+        share_agent_configuration(repo.path(), worktree.path())
+            .await
+            .unwrap();
+
+        assert_eq!(
+            std::fs::read_to_string(worktree.path().join(skill)).unwrap(),
+            "root skill"
+        );
+    }
 }

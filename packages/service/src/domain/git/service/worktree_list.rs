@@ -8,7 +8,7 @@ use crate::domain::git::models::{
 use crate::domain::git::{commands, repository, workflow_service};
 use crate::error::AppError;
 
-use super::worktree::is_default_worktree_path;
+use super::is_default_worktree_path;
 
 pub async fn list_project_worktrees(
     state: &AppState,

@@ -11,7 +11,7 @@ pub async fn get_blame(
     state: &AppState,
     params: GetBlameParams,
 ) -> Result<BlameResponse, AppError> {
-    let project_root = crate::domain::projects::service::resolve_feature_editor_root(
+    let project_root = crate::domain::git::feature_dir::resolve_feature_editor_root(
         &state.read_pool,
         params.project_id,
         params.feature_id,
@@ -20,7 +20,7 @@ pub async fn get_blame(
     // Confirm the file is inside the resolved root — blame is read-only but
     // still runs git from whatever cwd we pass, so contain it.
     let file_canonical =
-        crate::domain::editor::service::validate_path(&project_root, &params.file_path)?;
+        crate::shared::path_scope::validate_path(&project_root, &params.file_path)?;
     let relative = file_canonical
         .strip_prefix(&project_root)
         .map_err(|_| AppError::BadRequest("file outside project root".into()))?

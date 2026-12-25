@@ -42,7 +42,6 @@ pub use db::{
 };
 pub use destroy::{resolve_destroy_commands, run_destroy_commands, DestroyError};
 pub use new_branch::branch_prefix;
-pub(crate) use new_branch::only_remote_branch;
 pub use provisional::{
     adopt_provisional, create_provisional, discard_provisional, head_state, head_state_is,
     provisional_markers_dir, sweep_provisional_markers, ProvisionalWorktree,

@@ -146,23 +146,15 @@ impl From<ForgeError> for IssuesError {
     }
 }
 
-/// The connected forge of a project's `origin` remote, as its folder names it
-/// now. With `expected` (a [`RemoteInfo::web_base`]), it must still be that
+/// The connected forge of the repository at `origin_url`. With `expected` (a [`RemoteInfo::web_base`]), it must still be that
 /// repository: the same number is another issue elsewhere.
-pub async fn for_project(
+pub async fn for_repository(
     state: &AppState,
-    project_id: i64,
+    origin_url: Option<&str>,
     expected: Option<&str>,
 ) -> Result<ForgeContext, IssuesError> {
-    let project = crate::domain::projects::repository::get_project(&state.read_pool, project_id)
-        .await
-        .map_err(IssuesError::Host)?;
-    // Stored when it changed, so the project list says the same.
-    let origin = crate::domain::projects::origin::origin_now(&state.write_pool, &project)
-        .await
-        .map_err(IssuesError::Host)?;
-    let remote = origin
-        .and_then(|origin| detect_remote(&origin.url))
+    let remote = origin_url
+        .and_then(detect_remote)
         .ok_or(IssuesError::NoRepository)?;
     if expected.is_some_and(|expected| expected != remote.web_base) {
         let now = format!("{}/{}", remote.owner, remote.repo);

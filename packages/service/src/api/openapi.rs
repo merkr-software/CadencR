@@ -1061,6 +1061,7 @@ async fn openapi_spec() -> Json<utoipa::openapi::OpenApi> {
 pub fn api_doc() -> utoipa::openapi::OpenApi {
     let mut document = ApiDoc::openapi();
     document.merge(crate::domain::git::openapi::api_doc());
+    document.merge(crate::domain::workflow::worktree_lifecycle::routes::api_doc());
     document
 }
 

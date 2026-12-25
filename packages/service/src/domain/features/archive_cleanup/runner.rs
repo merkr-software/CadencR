@@ -400,7 +400,7 @@ mod tests {
 
     use super::super::journal::SKIPPED_AFTER_FAILURE;
     use super::super::order::WAITING_FOR_WORKTREE;
-    use crate::domain::git::service as git_service;
+    use crate::domain::workflow::worktree_lifecycle;
 
     use serde_json::{json, Value};
 
@@ -591,7 +591,7 @@ mod tests {
         let report = outcome.cleanup;
         assert_eq!(
             status(&report, StepName::Worktree),
-            blocked(git_service::DIRTY_WORKTREE)
+            blocked(worktree_lifecycle::DIRTY_WORKTREE)
         );
         assert_eq!(
             status(&report, StepName::DestroyCommands),
@@ -619,7 +619,7 @@ mod tests {
             .unwrap();
         assert_eq!(
             status(&report, StepName::DestroyCommands),
-            blocked(git_service::DESTROY_SCRIPT_FAILED)
+            blocked(worktree_lifecycle::DESTROY_SCRIPT_FAILED)
         );
         let failure = report.destroy_commands.clone().unwrap().message.unwrap();
         assert!(failure.contains("cleanup failed"), "{failure}");
@@ -632,7 +632,7 @@ mod tests {
             .unwrap();
         assert_eq!(
             status(&report, StepName::DestroyCommands),
-            blocked(git_service::DESTROY_SCRIPT_FAILED)
+            blocked(worktree_lifecycle::DESTROY_SCRIPT_FAILED)
         );
         assert_eq!(run_count(), 2);
         assert!(fx.worktree.exists());

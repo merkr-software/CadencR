@@ -27,7 +27,7 @@ use crate::domain::features::archive::Archiver;
 use crate::domain::features::archive_cleanup::runner::archive_with_cleanup;
 use crate::domain::features::archive_cleanup::{CleanupReport, StepName, StepStatus};
 use crate::domain::features::models::ArchiveRequest;
-use crate::domain::git::service as git_service;
+use crate::domain::workflow::worktree_lifecycle;
 use crate::error::AppError;
 
 const TOOL_NAME: &str = "project_archive_session";
@@ -133,12 +133,12 @@ fn with_force_hints(mut report: CleanupReport) -> CleanupReport {
             continue;
         }
         let hint = match outcome.reason.as_deref() {
-            Some(git_service::DIRTY_WORKTREE) => "Retry with force_remove_worktree=true to discard those changes, after checking they are not needed",
+            Some(worktree_lifecycle::DIRTY_WORKTREE) => "Retry with force_remove_worktree=true to discard those changes, after checking they are not needed",
             Some("unmerged_branch") => "Retry with force_remove_branch=true to delete it anyway, after checking its commits are not needed",
             // Only commands in a step of their own can be gone past; a plan
             // made before they existed runs them with the removal.
-            Some(git_service::DESTROY_SCRIPT_FAILED) if step == StepName::DestroyCommands => "Tell the user: they can fix the project's destroy commands and resume the cleanup, or remove the worktree without them from the archive cleanup; force_remove_worktree does not skip them",
-            Some(git_service::DESTROY_SCRIPT_FAILED) => "Tell the user: they can fix the project's destroy commands and resume the cleanup; force_remove_worktree does not skip them",
+            Some(worktree_lifecycle::DESTROY_SCRIPT_FAILED) if step == StepName::DestroyCommands => "Tell the user: they can fix the project's destroy commands and resume the cleanup, or remove the worktree without them from the archive cleanup; force_remove_worktree does not skip them",
+            Some(worktree_lifecycle::DESTROY_SCRIPT_FAILED) => "Tell the user: they can fix the project's destroy commands and resume the cleanup; force_remove_worktree does not skip them",
             _ => continue,
         };
         let message = outcome.message.take().unwrap_or_default();

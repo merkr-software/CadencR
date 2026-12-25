@@ -1,5 +1,5 @@
 use axum::extract::{Json, Path, Query, State};
-use axum::routing::{delete, get, patch, post};
+use axum::routing::{get, patch, post};
 use axum::Router;
 
 use crate::app_state::AppState;
@@ -12,10 +12,8 @@ use crate::error::AppError;
 
 mod mutations;
 mod paths;
-mod worktree_removal;
 pub use mutations::*;
 pub use paths::*;
-pub use worktree_removal::*;
 
 #[utoipa::path(get, path = "/api/git/branch", params(("project_id" = i64, Query,)), responses((status = 200, body = BranchResponse)))]
 pub async fn get_branch_handler(
@@ -119,30 +117,6 @@ pub async fn list_files_handler(
     Query(params): Query<ListFilesParams>,
 ) -> Result<Json<Vec<String>>, AppError> {
     Ok(Json(service::list_files(&state, params).await?))
-}
-
-#[utoipa::path(get, path = "/api/git/worktree/info", params(("project_id" = i64, Query,), ("feature_id" = i64, Query,)), responses((status = 200, body = Option<WorktreeInfo>)))]
-pub async fn get_worktree_info_handler(
-    State(state): State<AppState>,
-    Query(params): Query<WorktreeInfoParams>,
-) -> Result<Json<Option<WorktreeInfo>>, AppError> {
-    Ok(Json(service::get_worktree_info(&state, params).await?))
-}
-
-#[utoipa::path(post, path = "/api/git/worktree", request_body = CreateWorktreeBody, responses((status = 200, body = CreateWorktreeResponse)))]
-pub async fn create_worktree_handler(
-    State(state): State<AppState>,
-    Json(body): Json<CreateWorktreeBody>,
-) -> Result<Json<CreateWorktreeResponse>, AppError> {
-    Ok(Json(service::create_worktree(&state, body).await?))
-}
-
-#[utoipa::path(post, path = "/api/git/worktree/retry", request_body = RetryWorktreeBody, responses((status = 200, body = SuccessResponse)))]
-pub async fn retry_worktree_setup_handler(
-    State(state): State<AppState>,
-    Json(body): Json<RetryWorktreeBody>,
-) -> Result<Json<SuccessResponse>, AppError> {
-    Ok(Json(service::retry_worktree_setup(&state, body).await?))
 }
 
 #[utoipa::path(get, path = "/api/git/worktrees", params(("project_id" = i64, Query,)), responses((status = 200, body = Vec<ProjectWorktreeInfo>)))]
@@ -334,13 +308,8 @@ pub fn git_router() -> Router<AppState> {
         .route("/api/git/index/stage", post(stage_file_handler))
         .route("/api/git/index/reset", post(reset_file_handler))
         .route("/api/git/files", get(list_files_handler))
-        .route("/api/git/worktree/info", get(get_worktree_info_handler))
-        .route("/api/git/worktree", post(create_worktree_handler).delete(remove_worktree_handler))
-        .route("/api/git/worktree/safe", delete(delete_worktree_handler))
-        .route("/api/git/worktree/retry", post(retry_worktree_setup_handler))
         .route("/api/git/worktrees", get(list_project_worktrees_handler))
         .route("/api/git/feature-worktrees", get(list_feature_worktrees_handler))
-        .route("/api/git/worktree/orphan", delete(remove_orphan_worktree_handler))
         .route("/api/git/original-branch", get(get_original_branch_handler))
         .route("/api/git/merge-conflicts", get(check_merge_conflicts_handler))
         .route("/api/git/merge", post(merge_feature_branch_handler))

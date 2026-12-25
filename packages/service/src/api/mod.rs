@@ -254,6 +254,7 @@ pub fn build_api_routes() -> Router<AppState> {
     Router::new()
         .merge(openapi::routes())
         .merge(git_router())
+        .merge(crate::domain::workflow::worktree_lifecycle::routes::router())
         .merge(workspace_router())
         .merge(crate::domain::telemetry::routes::router())
         .merge(projects_router())

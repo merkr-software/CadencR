@@ -8,14 +8,13 @@ use sqlx::SqlitePool;
 
 use crate::domain::features::title::is_default_title;
 use crate::domain::git::commands;
+use crate::domain::git::workflow_service::only_remote_branch;
 use crate::domain::git::workflow_service::KEEP_IGNORED;
 use crate::domain::git::worktree_context::{
     build_worktree_context, resolve_source_git_root, WorktreeContext,
 };
 use crate::error::AppError;
-use crate::shared::git_cli::{
-    git_ref_resolves_background, ref_exists_exactly, run_git_background, run_git_safe_refs,
-};
+use crate::shared::git_cli::{git_ref_resolves_background, run_git_safe_refs};
 
 use super::branch::{build_branch_name, provisional_branch_title};
 use super::db::{get_setting, set_setting};
@@ -182,26 +181,6 @@ pub(crate) async fn known_fork_point(
         return Ok(Some(base.to_string()));
     }
     only_remote_branch(project_dir, base).await
-}
-
-/// `refs/remotes/<remote>/<branch>` when exactly one remote has `branch`;
-/// `None` when none or several do.
-pub(crate) async fn only_remote_branch(
-    repo: &Path,
-    branch: &str,
-) -> Result<Option<String>, AppError> {
-    let remotes = run_git_background(&["remote"], repo).await?;
-    let mut found = Vec::new();
-    for remote in remotes.lines().filter(|line| !line.is_empty()) {
-        let candidate = format!("refs/remotes/{remote}/{branch}");
-        if ref_exists_exactly(&candidate, repo).await? {
-            found.push(candidate);
-        }
-    }
-    Ok(match found.as_slice() {
-        [only] => Some(only.clone()),
-        _ => None,
-    })
 }
 
 /// [`add_new_worktree`], adopting the worktree an earlier attempt already

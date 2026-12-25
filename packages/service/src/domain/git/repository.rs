@@ -2,6 +2,14 @@ use sqlx::SqlitePool;
 
 use crate::error::AppError;
 
+pub(crate) const SETTING_WORKTREE_PATH: &str = "worktree_path";
+pub(crate) const SETTING_WORKTREE_BRANCH: &str = "worktree_branch";
+/// Branch created by the worktree-free "From branch" flow. Separate from
+/// `worktree_branch` because the UI reads that key as "this feature has a
+/// worktree" — see `git::service::feature_branch`.
+pub const SETTING_FEATURE_BRANCH: &str = "feature_branch";
+pub(crate) const SETTING_TARGET_BRANCH: &str = "target_branch";
+
 /// Get the filesystem path for a project by ID.
 pub async fn get_project_path(pool: &SqlitePool, project_id: i64) -> Result<String, AppError> {
     let row: Option<(String,)> = sqlx::query_as("SELECT path FROM projects WHERE id = ?")

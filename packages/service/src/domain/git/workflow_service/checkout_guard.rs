@@ -15,10 +15,10 @@ use std::sync::{LazyLock, Mutex};
 use axum::http::StatusCode;
 use sqlx::SqlitePool;
 
-use crate::domain::features::archive::busy_session;
 use crate::domain::git::commands::{canonical_dir, get_current_branch, has_uncommitted_changes};
 use crate::domain::git::feature_dir::resolve_feature_dir_in_project;
 use crate::error::AppError;
+use crate::shared::db::busy_session;
 use crate::shared::git_cli::run_git_background;
 
 pub(crate) const UNCOMMITTED_CHANGES: &str = "CHECKOUT_UNCOMMITTED_CHANGES";

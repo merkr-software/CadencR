@@ -10,12 +10,18 @@ use std::path::{Path, PathBuf};
 
 use sqlx::SqlitePool;
 
-use crate::domain::git::service::SETTING_WORKTREE_PATH;
-use crate::domain::git::{commands, repository};
+use crate::domain::git::commands;
+use crate::domain::git::repository::{self, SETTING_WORKTREE_PATH};
 use crate::error::AppError;
 use crate::shared::git_cli::run_git_background;
 
 mod linked_checkout;
+mod roots;
+
+pub(crate) use roots::{canonicalize_project_root, resolve_editor_root_for_project};
+pub use roots::{
+    ensure_feature_belongs_to_project, resolve_feature_editor_root, resolve_project_root,
+};
 
 pub(crate) use linked_checkout::{
     is_worktree_unavailable, require_linked_checkout, worktree_unavailable, WORKTREE_UNAVAILABLE,

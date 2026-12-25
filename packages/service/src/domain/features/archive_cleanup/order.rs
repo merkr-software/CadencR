@@ -3,7 +3,9 @@
 
 use super::journal::PlannedStep;
 use super::{StepName, StepOutcome, StepStatus};
-use crate::domain::git::service::{RemovalConsent, DESTROY_SCRIPT_FAILED, DIRTY_WORKTREE};
+use crate::domain::workflow::worktree_lifecycle::{
+    RemovalConsent, DESTROY_SCRIPT_FAILED, DIRTY_WORKTREE,
+};
 
 pub(super) const WAITING_FOR_WORKTREE: &str = "waiting for the worktree removal";
 const WAITING_FOR_DESTROY_COMMANDS: &str = "waiting for the destroy commands";

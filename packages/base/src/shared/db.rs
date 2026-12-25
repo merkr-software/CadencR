@@ -5,6 +5,21 @@ use std::str::FromStr;
 mod permissions;
 use permissions::prepare_database;
 
+/// A session that is running an agent turn. Mirrors the session-status
+/// snapshot predicate
+/// (`domain::sessions::repository::queries::get_session_status_snapshot`):
+/// `status = 'running'` or a pending question/permission column set. A macro
+/// so the queries stay static strings.
+#[macro_export]
+macro_rules! busy_session {
+    () => {
+        "(s.status = 'running' \
+         OR s.pending_questions IS NOT NULL \
+         OR s.pending_permission IS NOT NULL)"
+    };
+}
+pub use busy_session;
+
 #[derive(Debug)]
 pub enum QuickCheckError {
     Query(sqlx::Error),

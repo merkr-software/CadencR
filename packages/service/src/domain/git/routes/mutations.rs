@@ -151,7 +151,7 @@ pub async fn commit_handler(
 /// Run `operation` in a task of its own: a client that reloads or loses its
 /// connection drops only its wait for the answer, never an operation midway. A
 /// commit whose hooks refuse it still has to put the index back.
-pub(super) async fn detached(
+pub(crate) async fn detached(
     operation: impl Future<Output = Result<SuccessResponse, AppError>> + Send + 'static,
 ) -> Result<Json<SuccessResponse>, AppError> {
     tokio::spawn(operation)

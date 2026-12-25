@@ -1,9 +1,6 @@
-use std::path::Path;
-
 use crate::app_state::AppState;
-use crate::domain::features::service::ensure_belongs_to_project as ensure_feature_belongs_to_project;
+use crate::domain::git::feature_dir::ensure_feature_belongs_to_project;
 use crate::domain::git::repository;
-use crate::domain::git::worktree_context::WorktreeContext;
 use crate::error::AppError;
 
 mod blame;
@@ -14,8 +11,6 @@ mod git_dir;
 mod graph;
 mod image;
 mod stash;
-mod worktree;
-mod worktree_destroy;
 mod worktree_list;
 
 pub use blame::*;
@@ -26,50 +21,20 @@ pub use git_dir::*;
 pub use graph::*;
 pub use image::*;
 pub use stash::*;
-pub use worktree::*;
-pub(crate) use worktree_destroy::{RemovalConsent, DESTROY_SCRIPT_FAILED};
-
-/// `blocked_reason` of a removal that would lose uncommitted changes.
-pub(crate) const DIRTY_WORKTREE: &str = "dirty_worktree";
 pub use worktree_list::*;
 
-// ---------------------------------------------------------------------------
-// Feature-setting key constants
-// ---------------------------------------------------------------------------
-
-pub(crate) const SETTING_WORKTREE_PATH: &str = "worktree_path";
-pub(super) const SETTING_WORKTREE_BRANCH: &str = "worktree_branch";
-/// Branch created by the worktree-free "From branch" flow. Separate from
-/// `worktree_branch` because the UI reads that key as "this feature has a
-/// worktree" — see [`feature_branch`].
-pub const SETTING_FEATURE_BRANCH: &str = "feature_branch";
-pub(super) const SETTING_TARGET_BRANCH: &str = "target_branch";
+pub use repository::SETTING_FEATURE_BRANCH;
+pub(crate) use repository::{
+    SETTING_TARGET_BRANCH, SETTING_WORKTREE_BRANCH, SETTING_WORKTREE_PATH,
+};
 
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
 
-pub(super) async fn migrate_provider_config_for_context(
-    context: &WorktreeContext,
-) -> Result<(), AppError> {
-    notify_provider_config_created(&context.source_root, &context.worktree_root).await
-}
-
-async fn notify_provider_config_created(
-    source_root: &Path,
-    worktree_root: &Path,
-) -> Result<(), AppError> {
-    crate::domain::agents::providers::notify_worktree_created_for_all_providers(
-        source_root,
-        worktree_root,
-    )
-    .await
-    .map_err(|e| AppError::internal(e.to_string()))
-}
-
 /// Canonicalize a path for stable comparison (resolves symlinks, trims a
 /// trailing separator), falling back to the raw path if canonicalization fails.
-pub(super) fn normalize_git_path(path: &str) -> String {
+pub(crate) fn normalize_git_path(path: &str) -> String {
     std::fs::canonicalize(path)
         .unwrap_or_else(|_| std::path::PathBuf::from(path))
         .to_string_lossy()
@@ -77,27 +42,8 @@ pub(super) fn normalize_git_path(path: &str) -> String {
         .to_string()
 }
 
-pub(super) fn dirty_worktree_response() -> crate::domain::git::models::SuccessResponse {
-    crate::domain::git::models::SuccessResponse {
-        success: false,
-        error: Some("Worktree has uncommitted or untracked changes".into()),
-        blocked_reason: Some(DIRTY_WORKTREE.into()),
-    }
-}
-
-pub(super) fn error_response(err: AppError) -> crate::domain::git::models::SuccessResponse {
-    crate::domain::git::models::SuccessResponse {
-        success: false,
-        error: Some(err.to_string()),
-        blocked_reason: None,
-    }
-}
-
-pub(super) fn is_dirty_worktree_remove_error(err: &AppError) -> bool {
-    let message = err.to_string();
-    message.contains("contains modified or untracked files")
-        || message.contains("has local modifications")
-        || message.contains("use --force")
+pub(crate) fn is_default_worktree_path(project_path: &str, worktree_path: &str) -> bool {
+    normalize_git_path(project_path) == normalize_git_path(worktree_path)
 }
 
 /// Resolve the working directory, including for projects without Git. See
