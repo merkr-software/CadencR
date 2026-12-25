@@ -1,10 +1,35 @@
-//! Single record decoder for both file listings and the live summary.
+//! Single record decoder for both file listings and the live summary. File
+//! rows borrow the command output.
 //! Format reference: <https://git-scm.com/docs/git-status>.
 
-use cadencr_git_status_api::{ConflictKind, FileStageState, StatusEntry};
+use crate::domain::git::models::{ConflictKind, FileStageState};
+
+/// A changed path, with the original name and score for a rename or copy.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(in crate::domain::git) struct StatusEntry<'a> {
+    pub(in crate::domain::git) path: &'a str,
+    pub(in crate::domain::git) old_path: Option<&'a str>,
+    pub(in crate::domain::git) status_code: &'a str,
+    pub(in crate::domain::git) change_kind: &'static str,
+    pub(in crate::domain::git) stage_state: FileStageState,
+    pub(in crate::domain::git) conflict_kind: Option<ConflictKind>,
+}
+
+impl<'a> StatusEntry<'a> {
+    pub(in crate::domain::git) fn untracked(path: &'a str) -> Self {
+        Self {
+            path,
+            old_path: None,
+            status_code: "A",
+            change_kind: "untracked",
+            stage_state: FileStageState::Untracked,
+            conflict_kind: None,
+        }
+    }
+}
 
 /// File rows borrow paths and rename/copy scores from Git's output.
-pub fn parse_porcelain_v2_entries(output: &str) -> Vec<StatusEntry<'_>> {
+pub(in crate::domain::git) fn parse_porcelain_v2_entries(output: &str) -> Vec<StatusEntry<'_>> {
     let mut out = Vec::new();
     visit_porcelain_v2_records(output, |record, format| {
         if let Some(entry) = decode_porcelain_v2_record(record, format) {
@@ -166,7 +191,7 @@ fn parse_conflict_kind(xy: &str) -> Option<ConflictKind> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::parse_porcelain_v2;
+    use crate::domain::git::porcelain::parse_porcelain_v2;
 
     #[test]
     fn nul_records_keep_leading_whitespace_after_the_last_field() {

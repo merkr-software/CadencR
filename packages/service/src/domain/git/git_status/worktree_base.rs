@@ -7,13 +7,12 @@ use std::path::Path;
 use super::DETACHED_HEAD;
 use crate::domain::git::host::{self, RemoteInfo};
 use crate::domain::git::models::GitOperationKind;
-use crate::domain::git::porcelain::reader;
+use crate::domain::git::porcelain::{parse_porcelain_v2, ParsedPorcelain};
 use crate::domain::git::workflow_service::detect_active_git_operation;
 use crate::error::AppError;
 use crate::shared::git_cli::{
     head_is_unborn, run_git_background, run_git_background_within, GitReadDeadline,
 };
-use cadencr_git_status_api::ParsedPorcelain;
 
 /// Worktree-level Git state shared across features on the same checkout.
 pub(crate) enum WorktreeStatusBase {
@@ -79,7 +78,7 @@ pub(super) async fn read_porcelain(
         deadline,
     )
     .await?;
-    Ok((reader().summary)(&porcelain))
+    Ok(parse_porcelain_v2(&porcelain))
 }
 
 /// The worktree-level probes that follow `git status`, run concurrently.

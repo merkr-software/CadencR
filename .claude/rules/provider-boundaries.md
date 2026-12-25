@@ -5,8 +5,6 @@ paths:
   - "packages/project-mcp/src/**"
   - "packages/file-search-api/src/**"
   - "packages/file-search/src/**"
-  - "packages/git-status-api/src/**"
-  - "packages/git-status/src/**"
   - "packages/mesh-delivery-api/src/**"
   - "packages/mesh-delivery/src/**"
   - "packages/acp/src/**"

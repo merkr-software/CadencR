@@ -1,10 +1,43 @@
 //! Count changes and read branch headers without materializing a file list.
+//! A summary owns its data: it outlives the command output and is shared across
+//! a checkout's subscriptions.
 
 use std::collections::HashSet;
 
-use cadencr_git_status_api::{FileStageState, ParsedPorcelain};
+use super::entries::{decode_porcelain_v2_record, visit_porcelain_v2_records};
+use crate::domain::git::models::FileStageState;
 
-use crate::porcelain::{decode_porcelain_v2_record, visit_porcelain_v2_records};
+/// Branch headers and counts for a live status snapshot.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub(in crate::domain::git) struct ParsedPorcelain {
+    pub(in crate::domain::git) current_branch: String,
+    /// `branch.ab` ahead — `0` when there's no upstream configured. **Only
+    /// meaningful when `upstream` is present**; without an upstream, git
+    /// omits `branch.ab` and the ahead-of-remote count must be derived
+    /// another way.
+    pub(in crate::domain::git) ahead: u32,
+    pub(in crate::domain::git) behind: u32,
+    /// Exact ref from `# branch.upstream <ref>`, when configured. Keeping the
+    /// value lets the status hot path select an incoming upstream without
+    /// rediscovering data Git already returned.
+    pub(in crate::domain::git) upstream: Option<String>,
+    /// Git printed `branch.ab`: the upstream exists, so `ahead` / `behind`
+    /// are real counts. False without an upstream and for a `[gone]` one,
+    /// whose header Git still prints after the remote branch was deleted.
+    pub(in crate::domain::git) upstream_tracked: bool,
+    pub(in crate::domain::git) staged_count: u32,
+    pub(in crate::domain::git) unstaged_count: u32,
+    pub(in crate::domain::git) untracked_count: u32,
+    pub(in crate::domain::git) conflict_count: u32,
+}
+
+impl ParsedPorcelain {
+    /// The upstream whose divergence `branch.ab` reported, or `None` when
+    /// there is none or it is gone.
+    pub(in crate::domain::git) fn tracked_upstream(&self) -> Option<&str> {
+        self.upstream.as_deref().filter(|_| self.upstream_tracked)
+    }
+}
 
 /// Parse `git status --porcelain=v2 -b --ahead-behind` output.
 ///
@@ -12,7 +45,7 @@ use crate::porcelain::{decode_porcelain_v2_record, visit_porcelain_v2_records};
 /// `2` (renamed/copied), `?` (untracked), or `u` (unmerged). For `1` and `2`
 /// the next two characters are the XY status codes (X = staged, Y = unstaged;
 /// `.` means unchanged on that side in v2).
-pub fn parse_porcelain_v2(output: &str) -> ParsedPorcelain {
+pub(in crate::domain::git) fn parse_porcelain_v2(output: &str) -> ParsedPorcelain {
     let mut p = ParsedPorcelain::default();
 
     let mut conflicts = HashSet::new();

@@ -7,8 +7,8 @@ use crate::shared::git_cli::{git_ref_resolves_background, run_git_background, Gi
 use super::worktree_base::{probe_worktree, read_porcelain, GitWorktreeBase, WorktreeStatusBase};
 use super::{GitStatusSnapshot, SharedFeatureRef};
 use crate::domain::git::host::{self, GitHost, RemoteInfo};
+use crate::domain::git::porcelain::ParsedPorcelain;
 use crate::domain::git::workflow_service::resolve_configured_update_target;
-use cadencr_git_status_api::ParsedPorcelain;
 
 #[derive(Clone, Debug)]
 pub(crate) struct ResolvedTargetMetrics {

@@ -108,13 +108,12 @@ The [CLI](../packages/cli/Cargo.toml) shares Rust libraries with the service.
   lets only the top 200 fuzzy matches request their own modification times. Recent files
   use dates collected during the walk. The host retains content search, link resolution,
   revisions and writes.
-- **Git status.** The service links the [porcelain v2 decoder](../packages/git-status/src/lib.rs)
-  and the [host](../packages/service/src/domain/git/) through a [read-only contract](../packages/git-status-api/src/lib.rs).
-  The decoder counts live changes without building a file list. File listings, checkout
-  validation and index selection borrow paths from the same record format. With `-z`,
-  whitespace in a path is significant, including immediately after the field separator.
-  The host runs Git, resolves repositories and targets, combines line counts, manages
-  the watcher and subscriptions, and guards mutations.
+- **Git status.** The [Git domain](../packages/service/src/domain/git/) runs `git status --porcelain=v2` and decodes
+  its records once, in [porcelain/entries.rs](../packages/service/src/domain/git/porcelain/entries.rs), into rows
+  that borrow the command output. The [live summary](../packages/service/src/domain/git/porcelain/summary.rs) counts
+  changes with the same decoder, without building a file list. File listings, checkout
+  validation and index selection read the same rows. With `-z`, whitespace in a path is
+  significant, including immediately after the field separator.
 - **Queued mesh launches.** The service links the [delivery engine](../packages/mesh-delivery/src/lib.rs)
   and the [host queue](../packages/service/src/domain/mesh/launch_queue/deliver.rs)
   through an [attempt bound to one lease](../packages/mesh-delivery-api/src/lib.rs).

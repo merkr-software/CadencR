@@ -11,8 +11,6 @@ const SCAN_ROOTS = [
   "packages/project-mcp/src",
   "packages/file-search/src",
   "packages/file-search-api/src",
-  "packages/git-status/src",
-  "packages/git-status-api/src",
   "packages/mesh-delivery/src",
   "packages/mesh-delivery-api/src",
   "packages/session-transport-api/src",

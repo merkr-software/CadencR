@@ -792,23 +792,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "cadencr-git-status"
-version = "0.17.3"
-dependencies = [
- "bon",
- "cadencr-git-status-api",
-]
-
-[[package]]
-name = "cadencr-git-status-api"
-version = "0.17.3"
-dependencies = [
- "bon",
- "serde",
- "utoipa",
-]
-
-[[package]]
 name = "cadencr-host"
 version = "0.17.3"
 dependencies = [
@@ -827,8 +810,6 @@ dependencies = [
  "cadencr-claude-code",
  "cadencr-codex",
  "cadencr-file-search-api",
- "cadencr-git-status",
- "cadencr-git-status-api",
  "cadencr-mesh-delivery",
  "cadencr-mesh-delivery-api",
  "cadencr-opencode",
@@ -1094,7 +1075,6 @@ dependencies = [
  "cadencr-claude-code",
  "cadencr-codex",
  "cadencr-file-search",
- "cadencr-git-status",
  "cadencr-host",
  "cadencr-mesh-delivery",
  "cadencr-opencode",

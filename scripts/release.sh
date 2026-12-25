@@ -45,8 +45,6 @@ packages/host/Cargo.toml
 packages/project-mcp/Cargo.toml
 packages/file-search-api/Cargo.toml
 packages/file-search/Cargo.toml
-packages/git-status-api/Cargo.toml
-packages/git-status/Cargo.toml
 packages/mesh-delivery-api/Cargo.toml
 packages/mesh-delivery/Cargo.toml
 packages/session-transport-api/Cargo.toml

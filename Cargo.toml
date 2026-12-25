@@ -7,8 +7,6 @@ members = [
     "packages/cli",
     "packages/file-search",
     "packages/file-search-api",
-    "packages/git-status",
-    "packages/git-status-api",
     "packages/host",
     "packages/mesh-delivery",
     "packages/mesh-delivery-api",

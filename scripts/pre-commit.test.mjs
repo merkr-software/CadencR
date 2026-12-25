@@ -213,8 +213,6 @@ test("agent contracts, adapters and provider SDKs trigger boundaries and Rust ch
     "packages/project-mcp/Cargo.toml",
     "packages/file-search/src/file_search.rs",
     "packages/file-search-api/Cargo.toml",
-    "packages/git-status/src/porcelain.rs",
-    "packages/git-status-api/Cargo.toml",
     "packages/mesh-delivery/src/lib.rs",
     "packages/mesh-delivery-api/Cargo.toml",
     "packages/project-mcp/src/project_schema.rs",
