@@ -254,6 +254,11 @@ export const WorktreeButtonGroup = memo(function WorktreeButtonGroup({
   const { t } = useUiTranslation();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
+  // A search is for one visit: the picker reopens on the whole list.
+  const handleOpenChange = useCallback((next: boolean) => {
+    setOpen(next);
+    if (next) setQuery("");
+  }, []);
   const branchesQuery = useListBranches(
     { project_id: projectId },
     { query: { enabled: open || selectedBranch != null } },
@@ -323,7 +328,7 @@ export const WorktreeButtonGroup = memo(function WorktreeButtonGroup({
         selectedBranch={selectedBranch}
         branchesQuery={branchesQuery}
         branchList={branchList}
-        onOpenChange={setOpen}
+        onOpenChange={handleOpenChange}
         onQueryChange={setQuery}
         onSelectDefault={() => selectBranch(null)}
       />

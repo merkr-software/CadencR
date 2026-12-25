@@ -124,6 +124,14 @@ describe("BranchChip", () => {
     expect(others.className).toContain("--acc-red");
   });
 
+  it("shows the whole name in a phone row, truncated only as a chip", () => {
+    useGitStatusStore.getState().setStatus(status());
+    const { rerender } = render(<BranchChip featureId={7} projectId={3} />);
+    expect(screen.getByText("fix/b")).not.toHaveClass("phone:whitespace-normal");
+    rerender(<BranchChip featureId={7} projectId={3} variant="row" />);
+    expect(screen.getByText("fix/b")).toHaveClass("phone:whitespace-normal", "phone:wrap-anywhere");
+  });
+
   it("lists every branch with its own target and pull request", async () => {
     useGitStatusStore.getState().setStatus(status());
     usePrStatusStore.getState().setStatus(prStatus());

@@ -113,6 +113,23 @@ describe("WorktreeButtonGroup", () => {
     expect(onSelectedBranchChange).toHaveBeenCalledWith("feat/y");
   });
 
+  it("forgets the search once closed", async () => {
+    const { user } = renderGroup({
+      branches: [branch("feat/x"), branch("feat/y")],
+      selectedBranch: null,
+      mode: "on_branch",
+    });
+    await user.click(screen.getByRole("button", { name: "main" }));
+    await user.type(await screen.findByPlaceholderText("Search branches…"), "zzz");
+    expect(screen.getByText("No matching branches.")).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    expect(screen.queryByPlaceholderText("Search branches…")).toBeNull();
+
+    await user.click(screen.getByRole("button", { name: "main" }));
+    expect(await screen.findByPlaceholderText("Search branches…")).toHaveValue("");
+    expect(screen.queryByText("No matching branches.")).toBeNull();
+  });
+
   it("loads branch metadata for an externally selected branch", () => {
     renderGroup({
       branches: [branch("feat/attached", { attached: "/tmp/wt" })],

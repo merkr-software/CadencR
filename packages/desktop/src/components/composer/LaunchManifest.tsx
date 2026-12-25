@@ -3,6 +3,7 @@ import { memo, type ReactElement, type ReactNode } from "react";
 import { useGetProjectSettings } from "@/api/generated";
 import { settingsArrayToMap } from "@/api/settings";
 import { createsBranch } from "@/lib/worktree-mode";
+import { LAUNCH_SENTENCE_CLASS } from "../agent-session/meta-bar-chip-styles";
 import { WorktreeChip, type WorktreeChipProps } from "../agent-session/WorktreeChip";
 
 const DEFAULT_BRANCH_PREFIX = "feature/";
@@ -36,10 +37,7 @@ export const LaunchManifest = memo(function LaunchManifest(
 
   return (
     <>
-      <div
-        data-launch-manifest
-        className="mx-1.5 flex flex-wrap items-center gap-x-1 gap-y-1 border-b border-border/60 px-1.5 pt-2 pb-2 text-[12px] text-muted-foreground"
-      >
+      <div data-launch-manifest className={LAUNCH_SENTENCE_CLASS}>
         {machinePicker ? (
           <>
             <span className="mr-0.5">

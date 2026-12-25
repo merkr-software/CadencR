@@ -30,7 +30,11 @@ export const WORKTREE_SEGMENT_ACTIVE =
 // worktree modes keep their cyan ink. On phone the group dissolves into the
 // sentence, so a long branch name wraps to a line of its own.
 export const WORKTREE_MANIFEST_GROUP = "inline-flex min-w-0 items-center gap-0.5 phone:contents";
-export const WORKTREE_MANIFEST_SEGMENT =
-  "inline-flex h-6 min-w-0 items-center gap-1 rounded-md px-1.5 text-[12px] font-medium text-foreground transition-colors hover:bg-muted data-[state=open]:bg-muted";
-export const WORKTREE_MANIFEST_SEGMENT_ACTIVE =
-  "inline-flex h-6 min-w-0 items-center gap-1 rounded-md px-1.5 text-[12px] font-medium text-[var(--chip-worktree-fg)] transition-colors hover:bg-[var(--chip-worktree-bg)] data-[state=open]:bg-[var(--chip-worktree-bg)]";
+// There a token is 32px tall with a 44px target; `LAUNCH_SENTENCE_CLASS` leaves
+// the gap between wrapped lines that keeps those targets from overlapping.
+const MANIFEST_SEGMENT_BASE =
+  "inline-flex h-6 min-w-0 items-center gap-1 rounded-md px-1.5 text-[12px] font-medium transition-colors phone:h-8 phone:hit-area";
+export const WORKTREE_MANIFEST_SEGMENT = `${MANIFEST_SEGMENT_BASE} text-foreground hover:bg-muted data-[state=open]:bg-muted`;
+export const WORKTREE_MANIFEST_SEGMENT_ACTIVE = `${MANIFEST_SEGMENT_BASE} text-[var(--chip-worktree-fg)] hover:bg-[var(--chip-worktree-bg)] data-[state=open]:bg-[var(--chip-worktree-bg)]`;
+export const LAUNCH_SENTENCE_CLASS =
+  "mx-1.5 flex flex-wrap items-center gap-x-1 gap-y-1 border-b border-border/60 px-1.5 pt-2 pb-2 text-[12px] text-muted-foreground phone:gap-y-3 phone:pt-1.5";

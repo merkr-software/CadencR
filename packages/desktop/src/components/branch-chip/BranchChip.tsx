@@ -27,13 +27,14 @@ import { otherOpenPrs, prForBranch, threadPrs, type ThreadPr } from "@/lib/threa
 import { cn } from "@/lib/utils";
 import { selectGitDisplayStatus, useGitStatusStore } from "@/stores/useGitStatusStore";
 import { selectPrStatus, usePrStatusStore } from "@/stores/usePrStatusStore";
+import { BRANCH_NAME_CLASS } from "./BranchPickerParts";
 import { checkoutOf, threadBranchesOf, type ThreadCheckout } from "./thread-branches";
 import { ThreadBranchesPanel } from "./ThreadBranchesPanel";
 
 interface BranchChipProps {
   featureId: number;
   projectId: number;
-  /** `row`: a full-width 44px row of a phone sheet, the name untruncated up to the row's end. */
+  /** `row`: a full-width 44px row of a phone sheet, a long name wrapped so it shows whole. */
   variant?: "chip" | "row";
 }
 
@@ -72,7 +73,7 @@ export const BranchChip = memo(function BranchChip({
           data-branch-chip
           className={cn(
             "inline-flex min-w-0 items-center gap-1 rounded px-1 py-0.5 text-xs hover:bg-accent",
-            variant === "row" && "min-h-11 w-full gap-2 px-2 text-sm",
+            variant === "row" && "min-h-11 w-full gap-2 px-2 text-left text-sm",
           )}
           title={chipTitle(checkout, t)}
           aria-label={t(
@@ -84,8 +85,7 @@ export const BranchChip = memo(function BranchChip({
           <GitBranch className="size-3 shrink-0 text-muted-foreground" />
           <span
             className={cn(
-              "truncate font-mono",
-              variant === "chip" && "max-w-[160px]",
+              variant === "chip" ? "max-w-[160px] truncate font-mono" : BRANCH_NAME_CLASS,
               !checkout.branch && "text-muted-foreground",
             )}
           >
