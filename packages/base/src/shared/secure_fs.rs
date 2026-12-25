@@ -52,6 +52,22 @@ pub fn try_lock_owner_only(path: &Path) -> std::io::Result<Option<std::fs::File>
     }
 }
 
+/// Take again a lock a test just released. A process another test starts at that
+/// moment shares the lock from its fork to its exec: retry over that short window.
+#[cfg(test)]
+pub(crate) fn retake_lock<T, E: std::fmt::Debug>(mut take: impl FnMut() -> Result<T, E>) -> T {
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    loop {
+        match take() {
+            Ok(lock) => return lock,
+            Err(error) if std::time::Instant::now() >= deadline => {
+                panic!("the released lock is still held: {error:?}")
+            }
+            Err(_) => std::thread::sleep(std::time::Duration::from_millis(5)),
+        }
+    }
+}
+
 /// An `anyhow` failure as an `io::Error` of the same kind, its context kept
 /// in the message.
 pub fn into_io_error(error: anyhow::Error) -> std::io::Error {
@@ -303,7 +319,7 @@ mod tests {
         assert_eq!(mode(&path), 0o600);
         assert!(try_lock_owner_only(&path).unwrap().is_none());
         drop(held);
-        assert!(try_lock_owner_only(&path).unwrap().is_some());
+        retake_lock(|| try_lock_owner_only(&path).unwrap().ok_or("still locked"));
 
         let link = dir.path().join("link.lock");
         std::os::unix::fs::symlink(&path, &link).unwrap();

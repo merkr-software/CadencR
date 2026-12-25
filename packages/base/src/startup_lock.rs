@@ -152,9 +152,7 @@ mod tests {
 
         drop(guard);
 
-        let reacquired =
-            acquire_db_lock(&db_path).expect("re-acquiring after dropping guard must succeed");
-        drop(reacquired);
+        drop(secure_fs::retake_lock(|| acquire_db_lock(&db_path)));
     }
 
     #[cfg(unix)]

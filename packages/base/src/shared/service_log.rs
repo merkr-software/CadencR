@@ -377,9 +377,9 @@ mod tests {
             .is_ok());
         release.join().unwrap();
 
-        let _held = RotatingFile::open(root.path(), RETENTION)
-            .map_err(anyhow::Error::from)
-            .unwrap();
+        let _held = crate::shared::secure_fs::retake_lock(|| {
+            RotatingFile::open(root.path(), RETENTION).map_err(anyhow::Error::from)
+        });
         let refused = open_waiting(root.path(), Duration::from_millis(120)).await;
         assert!(matches!(refused, Err(FileError::InUse(_))));
     }

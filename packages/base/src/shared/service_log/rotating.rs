@@ -256,7 +256,7 @@ mod tests {
         let refused = RotatingFile::open(root.path(), retention).err();
         assert!(matches!(refused, Some(FileError::InUse(_))), "{refused:?}");
         drop(first);
-        assert!(RotatingFile::open(root.path(), retention).is_ok());
+        secure_fs::retake_lock(|| RotatingFile::open(root.path(), retention));
     }
 
     #[cfg(unix)]
