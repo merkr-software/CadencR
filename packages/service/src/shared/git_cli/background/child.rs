@@ -24,7 +24,9 @@ use crate::error::AppError;
 use crate::shared::bounded_command::{feed_capped, read_stream_capped, read_stream_tail};
 use crate::shared::process_group::KillGroupOnDrop;
 
-use super::super::{git_command, linked_checkout_env_for, GitCall};
+use super::super::launcher::background_git_program;
+use super::super::spawn::machine_readable_command;
+use super::super::{linked_checkout_env_for, GitCall};
 
 /// What a capture whose stdout has a cap produced.
 pub(super) enum Captured {
@@ -35,7 +37,8 @@ pub(super) enum Captured {
 /// Read-only / observational Git command whose child dies with its caller's
 /// future (`kill_on_drop`).
 pub(super) fn background_git_command() -> tokio::process::Command {
-    let mut command = git_command();
+    let program = background_git_program();
+    let mut command = tokio::process::Command::from(machine_readable_command(&program));
     command.kill_on_drop(true);
     command
 }

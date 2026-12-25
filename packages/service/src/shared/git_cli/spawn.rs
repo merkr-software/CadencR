@@ -12,7 +12,7 @@
 //! the outputs that cannot (patch headers, messages) then print non-ASCII
 //! names as they are instead of `"caf\303\251"`.
 
-use std::ffi::OsString;
+use std::ffi::{OsStr, OsString};
 
 /// A `tokio` `git` command with the machine-readable environment applied.
 ///
@@ -26,7 +26,12 @@ pub fn git_command() -> tokio::process::Command {
 
 /// Blocking counterpart of [`git_command`] for synchronous call sites.
 pub fn git_std_command() -> std::process::Command {
-    let mut command = std::process::Command::new("git");
+    machine_readable_command(OsStr::new("git"))
+}
+
+/// [`git_std_command`] running the Git at `program`.
+pub(super) fn machine_readable_command(program: &OsStr) -> std::process::Command {
+    let mut command = std::process::Command::new(program);
     command.args(["-c", "core.quotePath=false"]);
     apply_machine_readable_env(
         &mut command,
