@@ -10,8 +10,6 @@ paths:
   - "packages/claude-code/**"
   - "packages/opencode/**"
   - "packages/process/**"
-  - "packages/turn-api/**"
-  - "packages/turn-engine/**"
   - "packages/desktop/src/**"
   - "packages/desktop/electron/**"
   - "packages/desktop/build/**"

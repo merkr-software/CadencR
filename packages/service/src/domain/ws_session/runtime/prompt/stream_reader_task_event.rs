@@ -4,12 +4,12 @@ use super::stream_reader_quota::failure_code;
 use super::stream_reader_resume::runtime_resume_support;
 use super::stream_reader_task::{StreamReaderState, StreamReaderTask};
 use super::stream_reader_task_event_phases::EventObservation;
+use super::stream_reader_turn_state::{Activity, TurnEnd, TurnResult};
 use crate::domain::agents::adapter::{AgentRuntimeAdapter, RuntimeEvent};
 use crate::domain::mcp::control::reply_wait::TurnReplies;
 use crate::domain::runtime_stream::{capture_runtime_session_id, persist_usage};
 use crate::domain::ws_session::persistence::{TranscriptPersistenceError, WsSessionPersistence};
 use axum::extract::ws::Message;
-use cadencr_turn_api::{Activity, TurnEnd, TurnResult};
 use tracing::{error, info};
 
 impl StreamReaderTask {
@@ -309,8 +309,8 @@ impl StreamReaderTask {
                 self.reply_after_result(state, event, replies).await;
             }
             if !retrying {
-                let failure = (result.end == TurnEnd::Failed)
-                    .then(|| failure_code(state.turn_state.as_ref(), event));
+                let failure =
+                    (result.end == TurnEnd::Failed).then(|| failure_code(&state.turn_state, event));
                 self.check_quota_after_turn(failure).await;
             }
             self.after_turn_result(state).await;

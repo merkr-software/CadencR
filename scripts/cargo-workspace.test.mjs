@@ -46,7 +46,7 @@ const runtimes = [
   ["opencode", "opencode-sdk-rs"],
 ];
 
-test("the service links independent host, turn engine and adapter graphs", () => {
+test("the service links independent host, ACP engine and adapter graphs", () => {
   assert.deepEqual(
     adapters.map(({ name }) => name).sort(),
     runtimes.map(([directory]) => "cadencr-" + directory).sort(),
@@ -57,12 +57,10 @@ test("the service links independent host, turn engine and adapter graphs", () =>
     collectPathDependencies(dir(name), (path) => readFileSync(path, "utf8")).map(({ dir }) => dir);
   const service = graph("service");
   assert.ok(service.includes(dir("host")));
-  assert.ok(service.includes(dir("turn-engine")));
   assert.ok(service.includes(dir("acp-runtime")));
   const host = graph("host");
-  assert.ok(host.includes(dir("turn-api")));
   assert.ok(host.includes(dir("acp")));
-  for (const name of ["service", "turn-engine", "acp-runtime", ...runtimes.flat()]) {
+  for (const name of ["service", "acp-runtime", ...runtimes.flat()]) {
     assert.ok(!host.includes(dir(name)), `host depends on ${name}`);
   }
   for (const [adapter, sdk] of runtimes) {
@@ -72,24 +70,6 @@ test("the service links independent host, turn engine and adapter graphs", () =>
     assert.equal(deps.includes(dir("acp")), adapter === "opencode", adapter);
     assert.ok(!deps.includes(dir("acp-runtime")), adapter);
     assert.ok(!deps.includes(dir("host")), `${adapter} depends on the host`);
-  }
-});
-
-test("turns depend only on runtime contracts and never pull in a provider or storage", () => {
-  const api = "cadencr-turn-api";
-  const engine = "cadencr-turn-engine";
-  const contract = isolatedGraph(api);
-  const implementation = isolatedGraph(engine);
-  assert.ok(contract.has("cadencr-agent-api"));
-  assert.ok(implementation.has(api));
-  assert.ok(!contract.has(engine));
-  assert.ok(!lockedDependencies("cadencr-agent-api").has(api));
-  for (const { name } of [...sdk, ...adapters, ...shared]) {
-    const provider = lockedDependencies(name);
-    for (const dependency of [api, engine]) {
-      assert.ok(!provider.has(dependency), `${name} depends on ${dependency}`);
-    }
-    assert.ok(!implementation.has(name), `${engine} depends on ${name}`);
   }
 });
 

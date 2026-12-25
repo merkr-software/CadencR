@@ -24,10 +24,49 @@
 //! (a follow-up handed over, a new runtime), it no longer means that nothing
 //! runs, and a Stop interrupts the runtime as for any running turn.
 
-use cadencr_turn_api::{AcceptedFollowup, HandOff, IdleArrival, RecordedStop, ReservedStart};
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Mutex;
+
+/// Where a follow-up handed to the runtime stands.
+#[derive(Debug, PartialEq, Eq)]
+pub(in crate::domain::ws_session) enum HandOff {
+    /// No Stop since its acceptance: the next Stop withdraws it.
+    Listed,
+    /// A Stop came while it was on its way (no turn barrier, as on Codex):
+    /// the stopped turn's end settles it.
+    AwaitsStoppedTurn,
+    /// That stopped turn already ended: settle it now. Its receipt, if any,
+    /// came before the turn's result.
+    SettleNow,
+}
+
+/// The Stop count a follow-up was accepted under.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(in crate::domain::ws_session) struct AcceptedFollowup(u64);
+
+/// A prompt sent while idle that reserved its turn before reaching the runtime.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(in crate::domain::ws_session) struct ReservedStart(u64);
+
+/// How a prompt that found the session idle when it arrived goes on.
+#[derive(Debug, PartialEq, Eq)]
+pub(in crate::domain::ws_session) enum IdleArrival {
+    /// A turn started meanwhile: the prompt follows it, as a follow-up.
+    Follows(AcceptedFollowup),
+    /// The prompt starts the turn, reserved now.
+    Starts(ReservedStart),
+}
+
+/// What a user Stop found.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub(in crate::domain::ws_session) struct RecordedStop {
+    /// Follow-ups already handed to the runtime, to withdraw.
+    pub(in crate::domain::ws_session) handed_off: Vec<String>,
+    /// A reserved start was cancelled before it reached the runtime: no turn
+    /// runs, and the Stop ends the one reserved.
+    pub(in crate::domain::ws_session) cancelled_start: bool,
+}
 
 #[derive(Default)]
 struct SessionFollowups {
@@ -65,8 +104,9 @@ impl PendingStart {
     }
 }
 
+/// User Stop reservations and follow-ups, scoped to one active-turn registry.
 #[derive(Default)]
-pub(crate) struct FollowupStops {
+pub(in crate::domain::ws_session) struct FollowupStops {
     sessions: Mutex<HashMap<i64, SessionFollowups>>,
     next_start: AtomicU64,
 }
@@ -76,18 +116,20 @@ impl FollowupStops {
         let mut sessions = self.sessions.lock().expect("FollowupStops poisoned");
         f(sessions.entry(session_id).or_default())
     }
-}
 
-impl cadencr_turn_api::FollowupStops for FollowupStops {
     /// Note a follow-up accepted while a turn runs.
-    fn accept(&self, session_id: i64) -> AcceptedFollowup {
+    pub(in crate::domain::ws_session) fn accept(&self, session_id: i64) -> AcceptedFollowup {
         self.with(session_id, |session| AcceptedFollowup(session.stops))
     }
 
     /// A prompt that found the session idle, once persisted. `busy`: whether a
     /// turn runs now. One that started meanwhile, or a start still reserved,
     /// makes it a follow-up of that turn; otherwise it reserves its own start.
-    fn arrive_idle(&self, session_id: i64, busy: bool) -> IdleArrival {
+    pub(in crate::domain::ws_session) fn arrive_idle(
+        &self,
+        session_id: i64,
+        busy: bool,
+    ) -> IdleArrival {
         self.with(session_id, |session| {
             if busy || session.pending_start.is_some() {
                 return IdleArrival::Follows(AcceptedFollowup(session.stops));
@@ -102,7 +144,12 @@ impl cadencr_turn_api::FollowupStops for FollowupStops {
     }
 
     /// The logical turn `start`'s reservation began.
-    fn set_start_generation(&self, session_id: i64, start: ReservedStart, generation: Option<u64>) {
+    pub(in crate::domain::ws_session) fn set_start_generation(
+        &self,
+        session_id: i64,
+        start: ReservedStart,
+        generation: Option<u64>,
+    ) {
         self.with(session_id, |session| {
             if let Some(pending) = session.pending_start.as_mut().filter(|p| p.id == start) {
                 pending.generation = generation;
@@ -111,7 +158,11 @@ impl cadencr_turn_api::FollowupStops for FollowupStops {
     }
 
     /// Whether `start` still waits to reach the runtime (no Stop cancelled it).
-    fn start_pending(&self, session_id: i64, start: ReservedStart) -> bool {
+    pub(in crate::domain::ws_session) fn start_pending(
+        &self,
+        session_id: i64,
+        start: ReservedStart,
+    ) -> bool {
         self.with(session_id, |session| {
             session
                 .pending_start
@@ -122,7 +173,11 @@ impl cadencr_turn_api::FollowupStops for FollowupStops {
     /// Take `start` back from the reserved ones: `true` while it was still
     /// reserved, so its prompt alone settles the turn. `false` once a Stop or a
     /// sleep pause cancelled it and ended that turn.
-    fn take_start(&self, session_id: i64, start: ReservedStart) -> bool {
+    pub(in crate::domain::ws_session) fn take_start(
+        &self,
+        session_id: i64,
+        start: ReservedStart,
+    ) -> bool {
         self.with(session_id, |session| {
             session
                 .pending_start
@@ -135,7 +190,11 @@ impl cadencr_turn_api::FollowupStops for FollowupStops {
     /// with the follow-ups waiting behind it. Returns whether it was the
     /// current turn's (nothing runs then); a stale one leaves a running turn
     /// to interrupt.
-    fn cancel_pending_start(&self, session_id: i64, current_generation: Option<u64>) -> bool {
+    pub(in crate::domain::ws_session) fn cancel_pending_start(
+        &self,
+        session_id: i64,
+        current_generation: Option<u64>,
+    ) -> bool {
         self.with(session_id, |session| {
             let Some(pending) = session.pending_start.take() else {
                 return false;
@@ -146,12 +205,16 @@ impl cadencr_turn_api::FollowupStops for FollowupStops {
     }
 
     /// Whether a user Stop came after `followup` was accepted.
-    fn stopped_since(&self, session_id: i64, followup: AcceptedFollowup) -> bool {
+    pub(in crate::domain::ws_session) fn stopped_since(
+        &self,
+        session_id: i64,
+        followup: AcceptedFollowup,
+    ) -> bool {
         self.with(session_id, |session| session.stops > followup.0)
     }
 
     /// `client_message_id`, accepted as `followup`, reached the runtime.
-    fn handed_off(
+    pub(in crate::domain::ws_session) fn handed_off(
         &self,
         session_id: i64,
         followup: AcceptedFollowup,
@@ -174,7 +237,11 @@ impl cadencr_turn_api::FollowupStops for FollowupStops {
     /// so is a reserved start. One reserved for the current turn
     /// (`current_generation`) leaves no turn running, so no stopped turn will
     /// end.
-    fn record_stop(&self, session_id: i64, current_generation: Option<u64>) -> RecordedStop {
+    pub(in crate::domain::ws_session) fn record_stop(
+        &self,
+        session_id: i64,
+        current_generation: Option<u64>,
+    ) -> RecordedStop {
         self.with(session_id, |session| {
             session.stops += 1;
             let cancelled_start = session
@@ -193,7 +260,11 @@ impl cadencr_turn_api::FollowupStops for FollowupStops {
 
     /// Follow-ups a Stop could not withdraw: the stopped turn's end settles
     /// them.
-    fn await_stopped_turn(&self, session_id: i64, client_message_ids: Vec<String>) {
+    pub(in crate::domain::ws_session) fn await_stopped_turn(
+        &self,
+        session_id: i64,
+        client_message_ids: Vec<String>,
+    ) {
         self.with(session_id, |session| {
             session.awaiting_stop.extend(client_message_ids)
         });
@@ -201,14 +272,14 @@ impl cadencr_turn_api::FollowupStops for FollowupStops {
 
     /// A stopped turn ended after a newer turn began: settle what its Stop
     /// could not withdraw, leaving the newer turn's follow-ups listed.
-    fn stopped_turn_ended(&self, session_id: i64) -> Vec<String> {
+    pub(in crate::domain::ws_session) fn stopped_turn_ended(&self, session_id: i64) -> Vec<String> {
         self.with(session_id, SessionFollowups::stopped_turn_ended)
     }
 
     /// The turn ended: what it was handed was taken in by it or by the turn
     /// the runtime starts for it, which a later Stop stops. Returns the
     /// follow-ups a Stop could not withdraw, for a stopped turn to settle.
-    fn turn_ended(&self, session_id: i64) -> Vec<String> {
+    pub(in crate::domain::ws_session) fn turn_ended(&self, session_id: i64) -> Vec<String> {
         self.with(session_id, |session| {
             session.handed_off.clear();
             session.stopped_turn_ended()
@@ -219,7 +290,6 @@ impl cadencr_turn_api::FollowupStops for FollowupStops {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use cadencr_turn_api::FollowupStops as _;
 
     #[test]
     fn a_follow_up_is_stopped_only_by_a_later_stop() {

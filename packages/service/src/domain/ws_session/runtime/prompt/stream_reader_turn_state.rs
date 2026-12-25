@@ -1,11 +1,41 @@
 //! Stream activity, background agents and terminal events for one reader.
 
-use cadencr_agent_api::adapter::{BackgroundAgentSignal, RuntimeEvent};
-use cadencr_turn_api::{Activity, ReaderTurn, TurnEnd, TurnResult};
 use std::collections::HashSet;
 
+use crate::domain::agents::adapter::{BackgroundAgentSignal, RuntimeEvent};
+
+/// Stream activity controls the running mark, independently of whether
+/// the event itself contributes a transcript block.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Activity {
+    BetweenTurns,
+    Continuing,
+    Started,
+    Resumed,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum TurnEnd {
+    Completed,
+    Failed,
+    Interrupted(u64),
+    Superseded,
+}
+
+/// The provider turn can end while the session stays visibly busy. Use the
+/// same decision for sub-agents, receipts, the terminal frame and the queue.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct TurnResult {
+    pub(super) end: TurnEnd,
+    pub(super) held: bool,
+    pub(super) settles_prompt: bool,
+    pub(super) resume_support: Option<bool>,
+}
+
+/// One stream reader. The registry supplies the generation under its lock
+/// and consumes Stop markers only after validating detached results.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct StreamTurnState {
+pub(super) struct StreamTurnState {
     /// Opaque handles of background (run-in-background) agents that have
     /// started but not yet finished. Non-empty means the session is still
     /// working even though the launching turn's `Result` has arrived, so the
@@ -38,8 +68,12 @@ enum TurnPhase {
     BetweenTurnsAfterResult,
 }
 
+fn is_foreground_result(event: &RuntimeEvent, end: TurnEnd) -> bool {
+    end != TurnEnd::Superseded && !event.is_detached_reply_end()
+}
+
 impl StreamTurnState {
-    pub(crate) fn new() -> Self {
+    pub(super) fn new() -> Self {
         Self {
             live_background_agents: HashSet::new(),
             phase: TurnPhase::AwaitingFirstEvent,
@@ -49,38 +83,32 @@ impl StreamTurnState {
             last_prompt_result_generation: None,
         }
     }
-}
 
-fn is_foreground_result(event: &RuntimeEvent, end: TurnEnd) -> bool {
-    end != TurnEnd::Superseded && !event.is_detached_reply_end()
-}
-
-impl ReaderTurn for StreamTurnState {
-    fn is_between_turns(&self) -> bool {
+    pub(super) fn is_between_turns(&self) -> bool {
         matches!(
             self.phase,
             TurnPhase::AwaitingFirstEvent | TurnPhase::BetweenTurnsAfterResult
         )
     }
 
-    fn has_completed_turn(&self) -> bool {
+    pub(super) fn has_completed_turn(&self) -> bool {
         matches!(self.phase, TurnPhase::BetweenTurnsAfterResult)
     }
 
-    fn has_error_surfaced_this_turn(&self) -> bool {
+    pub(super) fn has_error_surfaced_this_turn(&self) -> bool {
         self.surfaced_error_this_turn
     }
 
-    fn mark_error_surfaced(&mut self, parent_tool_use_id: Option<&str>) {
+    pub(super) fn mark_error_surfaced(&mut self, parent_tool_use_id: Option<&str>) {
         // A descendant failure must not suppress a distinct root failure.
         self.surfaced_error_this_turn |= parent_tool_use_id.is_none();
     }
 
-    fn active_in(&self, generation: Option<u64>) -> bool {
+    pub(super) fn active_in(&self, generation: Option<u64>) -> bool {
         self.phase == TurnPhase::Active(generation)
     }
 
-    fn start_activity(&mut self, generation: Option<u64>) -> Activity {
+    pub(super) fn start_activity(&mut self, generation: Option<u64>) -> Activity {
         let resumed = !self.active_in(generation) && self.phase != TurnPhase::AwaitingFirstEvent;
         if !self.active_in(generation) {
             self.started_at = std::time::Instant::now();
@@ -96,7 +124,7 @@ impl ReaderTurn for StreamTurnState {
     }
 
     /// Remember a provider error the main agent (not a sub-agent) reported.
-    fn note_provider_error(&mut self, event: &RuntimeEvent) {
+    pub(super) fn note_provider_error(&mut self, event: &RuntimeEvent) {
         if let Some(error) = event.provider_error() {
             if error.parent_tool_use_id.is_none() {
                 self.provider_error_code = error.code.map(ToOwned::to_owned);
@@ -104,27 +132,27 @@ impl ReaderTurn for StreamTurnState {
         }
     }
 
-    fn provider_error_code(&self) -> Option<&str> {
+    pub(super) fn provider_error_code(&self) -> Option<&str> {
         self.provider_error_code.as_deref()
     }
 
-    fn elapsed_seconds(&self) -> u64 {
+    pub(super) fn elapsed_seconds(&self) -> u64 {
         self.started_at.elapsed().as_secs()
     }
 
-    fn mark_result(&mut self) {
+    pub(super) fn mark_result(&mut self) {
         self.phase = TurnPhase::BetweenTurnsAfterResult;
     }
 
-    fn detached_result_generation(&self) -> Option<u64> {
+    pub(super) fn detached_result_generation(&self) -> Option<u64> {
         self.last_prompt_result_generation.flatten()
     }
 
-    fn accepts_detached_result(&self, generation: Option<u64>) -> bool {
+    pub(super) fn accepts_detached_result(&self, generation: Option<u64>) -> bool {
         self.last_prompt_result_generation == Some(generation)
     }
 
-    fn classify_result(
+    pub(super) fn classify_result(
         &mut self,
         event: &RuntimeEvent,
         generation: Option<u64>,
@@ -143,7 +171,8 @@ impl ReaderTurn for StreamTurnState {
         end
     }
 
-    fn track_background_agent(&mut self, signal: &BackgroundAgentSignal) -> bool {
+    /// Returns true only when the last live agent finished.
+    pub(super) fn track_background_agent(&mut self, signal: &BackgroundAgentSignal) -> bool {
         match signal {
             BackgroundAgentSignal::Started { agent_id } => {
                 self.live_background_agents.insert(agent_id.clone());
@@ -156,11 +185,12 @@ impl ReaderTurn for StreamTurnState {
         }
     }
 
-    fn has_background_agents(&self) -> bool {
+    pub(super) fn has_background_agents(&self) -> bool {
         !self.live_background_agents.is_empty()
     }
 
-    fn result(
+    /// Called after the event's background signal has been applied.
+    pub(super) fn result(
         &self,
         event: &RuntimeEvent,
         end: TurnEnd,
@@ -180,7 +210,9 @@ impl ReaderTurn for StreamTurnState {
         }
     }
 
-    fn close_needs_running_status(&self) -> bool {
+    /// Whether the reader must check the session status before treating EOF as
+    /// expected.
+    pub(super) fn close_needs_running_status(&self) -> bool {
         !self.surfaced_error_this_turn
             && (!self.is_between_turns() || !self.has_background_agents())
     }
@@ -189,7 +221,7 @@ impl ReaderTurn for StreamTurnState {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use cadencr_agent_api::adapter::{RuntimeEventKind, RuntimeEventMetadata};
+    use crate::domain::agents::adapter::{RuntimeEventKind, RuntimeEventMetadata};
 
     fn result() -> RuntimeEvent {
         RuntimeEvent::new(RuntimeEventMetadata::default(), RuntimeEventKind::Result)

@@ -799,8 +799,6 @@ dependencies = [
  "cadencr-registry-core",
  "cadencr-registry-publisher",
  "cadencr-tab-backend",
- "cadencr-turn-api",
- "cadencr-turn-engine",
  "chrono",
  "chrono-tz",
  "clap",
@@ -1031,8 +1029,6 @@ dependencies = [
  "cadencr-process",
  "cadencr-registry-core",
  "cadencr-tab-backend",
- "cadencr-turn-api",
- "cadencr-turn-engine",
  "chrono",
  "clap",
  "claude-agent-sdk-rs",
@@ -1071,26 +1067,6 @@ dependencies = [
  "reqwest",
  "serde",
  "serde_json",
-]
-
-[[package]]
-name = "cadencr-turn-api"
-version = "0.17.3"
-dependencies = [
- "bon",
- "cadencr-agent-api",
- "linkme",
-]
-
-[[package]]
-name = "cadencr-turn-engine"
-version = "0.17.3"
-dependencies = [
- "bon",
- "cadencr-agent-api",
- "cadencr-turn-api",
- "serde_json",
- "tokio",
 ]
 
 [[package]]

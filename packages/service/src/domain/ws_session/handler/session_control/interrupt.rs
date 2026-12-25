@@ -256,9 +256,9 @@ fn finish_user_stop(
 }
 
 /// A user Stop cancels the follow-ups the agent has not taken in yet (see
-/// `cadencr_turn_api::FollowupStops`): those not handed over yet see the Stop, and the
-/// runtime withdraws those it holds, before the interrupt lets one start a
-/// turn of its own.
+/// `runtime::turns::followup_stops`): those not handed over yet see the Stop,
+/// and the runtime withdraws those it holds, before the interrupt lets one
+/// start a turn of its own.
 async fn withdraw_followups(
     app_state: &AppState,
     runtime: &dyn AgentRuntimeSession,

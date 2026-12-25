@@ -23,7 +23,7 @@ use super::stream_reader_idle::{
     reconcile_provider_completion, should_reconcile_provider, ReaderClock,
 };
 use super::stream_reader_live_resume::{prune_then_resume, LiveResumeLaunch};
-use cadencr_turn_api::ReaderTurn;
+use super::stream_reader_turn_state::StreamTurnState;
 
 pub(super) struct StreamReaderTask {
     pub db_session_id: i64,
@@ -73,7 +73,7 @@ pub(super) struct StreamReaderState {
     pub(super) canonical_projection: crate::domain::agents::canonical::CanonicalSessionProjection,
     pub(super) last_runtime_activity: Instant,
     pub(super) last_provider_reconcile: Instant,
-    pub(super) turn_state: Box<dyn ReaderTurn>,
+    pub(super) turn_state: StreamTurnState,
     /// Work the runtime still owes the agent a resume for (see
     /// [`super::runtime_hold_registry`]). Unlike a live agent it does not
     /// keep the session `running`.

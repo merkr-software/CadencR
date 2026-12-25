@@ -7,14 +7,14 @@
 //! or the timer fires. Closing or respawning the runtime in between kills that
 //! work and the resume never happens — the agent looks stuck until the user
 //! nudges it. Deferred teardown and the prompt-time respawn consult
-//! the same [`RuntimeHold`] through the host’s registry.
+//! the same [`RuntimeHold`] through [`super::runtime_hold_registry`].
 
 use std::time::Duration;
 
 use tokio::time::Instant;
 
-use crate::event_starts_fresh_turn;
-use cadencr_agent_api::adapter::{RuntimeEvent, RuntimeUserContentBlock, ScheduledWakeup};
+use crate::domain::agents::adapter::{RuntimeEvent, RuntimeUserContentBlock, ScheduledWakeup};
+use crate::domain::session_status::event_starts_fresh_turn;
 
 /// How long the runtime stays protected after its last background task
 /// settled or its wake-up came due. The provider starts the resume turn right
@@ -38,8 +38,10 @@ struct PendingWakeup {
     resumed_at: Option<Instant>,
 }
 
+/// Work that survives the reader's current result. The deferred reply itself
+/// stays in the registry, under the same lock as this state.
 #[derive(Debug, Default)]
-pub(crate) struct RuntimeHold {
+pub(super) struct RuntimeHold {
     /// Live task count from the provider's latest snapshot.
     live_tasks: usize,
     /// What that snapshot calls the live tasks it names.
@@ -200,38 +202,37 @@ impl RuntimeHold {
                 .as_ref()
                 .is_some_and(|wakeup| within_grace(wakeup.due))
     }
-}
 
-impl cadencr_turn_api::RuntimeHold for RuntimeHold {
     /// `turn_in_progress`: the reader's view of whether a turn is replying
-    /// when `event` arrives.
-    fn observe(&mut self, event: &RuntimeEvent, turn_in_progress: bool) -> bool {
+    /// when `event` arrives. Returns true on the first new root start after a
+    /// user Stop.
+    pub(super) fn observe(&mut self, event: &RuntimeEvent, turn_in_progress: bool) -> bool {
         let stopped = self.stopped_by_user;
         self.observe_at(event, turn_in_progress, Instant::now());
         stopped && !self.stopped_by_user
     }
 
     /// The user stopped the agent: a restart must not bring back work it was
-    /// going to resume for (see [`cadencr_turn_api::RuntimeHold::owes_resume`]).
-    fn stop_by_user(&mut self) {
+    /// going to resume for (see [`Self::owes_resume`]).
+    pub(super) fn stop_by_user(&mut self) {
         self.stopped_by_user = true;
     }
 
     /// Called only on a result. A timer may already be overdue when the
     /// launching turn ends. Expiry alone cannot stand in for its next turn.
-    fn awaits_reply_turn(&self) -> bool {
+    pub(super) fn awaits_reply_turn(&self) -> bool {
         !self.stopped_by_user
             && (self.live_tasks > 0 || self.awaiting_resume_turn || self.wakeup_unresumed())
     }
 
     /// What the provider calls the background tasks still running.
-    fn live_task_labels(&self) -> &[String] {
+    pub(super) fn live_task_labels(&self) -> &[String] {
         &self.live_task_labels
     }
 
     /// The work settled long ago, nothing else is pending, and the turn that
     /// was to resume the agent never started (see [`RESUME_TURN_DEADLINE`]).
-    fn resume_turn_overdue(&self) -> bool {
+    pub(super) fn resume_turn_overdue(&self) -> bool {
         self.resume_turn_overdue_at(Instant::now())
     }
 
@@ -240,17 +241,17 @@ impl cadencr_turn_api::RuntimeHold for RuntimeHold {
     /// started, settled work whose resume turn has not started yet (within
     /// the grace), or a reply a parent still waits for, which only a later
     /// turn of this agent can answer, however long that turn takes to come.
-    /// Unlike [`cadencr_turn_api::RuntimeHold::holds_runtime`], the work alone stops owing it as soon
+    /// Unlike [`Self::holds_runtime`], the work alone stops owing it as soon
     /// as that turn starts: from then on the turn itself is what a restart
     /// cuts off. A deferred reply lasts until that turn's result, but a
     /// restart captures a running turn as the turn.
-    fn owes_resume(&self, deferred_reply: bool) -> bool {
+    pub(super) fn owes_resume(&self, deferred_reply: bool) -> bool {
         self.owes_resume_at(Instant::now(), deferred_reply)
     }
 
     /// Whether closing the runtime now would lose background work, a pending
     /// wake-up, or the resume turn either is about to trigger.
-    fn holds_runtime(&self, deferred_reply: bool) -> bool {
+    pub(super) fn holds_runtime(&self, deferred_reply: bool) -> bool {
         self.holds_runtime_at(Instant::now(), deferred_reply)
     }
 }
@@ -260,10 +261,9 @@ mod tests {
     use serde_json::Value;
 
     use super::*;
-    use cadencr_agent_api::adapter::{
+    use crate::domain::agents::adapter::{
         RuntimeEventKind, RuntimeEventMetadata, RuntimeTurnStartedSource, RuntimeUserMessage,
     };
-    use cadencr_turn_api::RuntimeHold as _;
 
     fn turn_started() -> RuntimeEvent {
         RuntimeEvent::new(
@@ -315,7 +315,7 @@ mod tests {
 
     #[test]
     fn a_child_message_cannot_undo_a_user_stop() {
-        use cadencr_agent_api::adapter::RuntimeStreamEvent;
+        use crate::domain::agents::adapter::RuntimeStreamEvent;
         let mut hold = RuntimeHold::default();
         hold.observe(&snapshot(1), true);
         hold.stop_by_user();

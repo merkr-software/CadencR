@@ -21,7 +21,6 @@ cadencr-registry-core = { path = "../registry-core" }
 cadencr-registry-publisher = { path = "../registry-publisher" }
 # The stdio protocol's reference types and limits (transport only).
 cadencr-tab-backend = { path = "../tab-backend-sdk-rs" }
-cadencr-turn-api = { path = "../turn-api" }
 cli-discovery = { path = "../cli-discovery" }
 linkme.workspace = true
 tokio = { version = "1", features = ["full"] }
@@ -138,7 +137,6 @@ cadencr-claude-code = { path = "../claude-code", features = ["test-support"] }
 claude-agent-sdk-rs = { path = "../claude-agent-sdk-rs" }
 cadencr-codex = { path = "../codex" }
 cadencr-opencode = { path = "../opencode" }
-cadencr-turn-engine = { path = "../turn-engine" }
 cadencr-agent-api = { path = "../agent-api", features = ["test-support"] }
 cadencr-plugin-core = { path = "../plugin-core", features = ["test-support"] }
 # Unused here: features other workspace members enable. They let `-p cadencr-host`

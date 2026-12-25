@@ -13,8 +13,6 @@ cadencr-claude-code = { path = "../claude-code" }
 cadencr-codex = { path = "../codex" }
 cadencr-host = { path = "../host" }
 cadencr-opencode = { path = "../opencode" }
-cadencr-turn-api = { path = "../turn-api" }
-cadencr-turn-engine = { path = "../turn-engine" }
 clap = { version = "4", features = ["derive"] }
 cli-discovery = { path = "../cli-discovery" }
 linkme.workspace = true

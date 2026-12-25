@@ -11,8 +11,6 @@ members = [
     "packages/registry-core",
     "packages/registry-publisher",
     "packages/service",
-    "packages/turn-api",
-    "packages/turn-engine",
     "packages/claude-agent-sdk-rs",
     "packages/claude-code",
     "packages/cli-discovery",

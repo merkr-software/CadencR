@@ -2,21 +2,21 @@
 //! hand-over: whether a Stop cancelled it, and which turn a withdrawal ends.
 //!
 //! A prompt that arrives while a turn runs follows that turn (see
-//! `cadencr_turn_api::FollowupStops`). One that finds the session idle reserves its own
-//! turn as soon as it is persisted, before its pre-turn checkpoint: every
+//! `runtime::turns::followup_stops`). One that finds the session idle reserves
+//! its own turn as soon as it is persisted, before its pre-turn checkpoint: every
 //! client sees the session working (and its Stop) at once, a prompt sent
 //! meanwhile from another device follows it instead of starting a second turn,
 //! and a Stop in that window cancels it before the runtime has it.
 
 use std::sync::Arc;
 
+use super::super::turns::followup_stops::{AcceptedFollowup, IdleArrival, ReservedStart};
 use super::super::ActiveTurnRegistry;
 use super::followup_withdrawal::end_turn_idle;
 use super::prompt_followup::FollowupPromptContext;
 use super::prompt_status::record_agent_running;
 use crate::domain::session_status::SessionStatusBroadcaster;
 use crate::domain::ws_session::sender_registry::WsFeatureSenderRegistry;
-use cadencr_turn_api::{AcceptedFollowup, IdleArrival, ReservedStart};
 
 /// The turn a prompt sent while idle reserved.
 struct TurnStart {

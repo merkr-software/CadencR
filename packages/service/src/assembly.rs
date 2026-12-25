@@ -1,4 +1,4 @@
-//! The composition root shared by the service and the host's unit tests: turns and providers.
+//! The composition root shared by the service and the host's unit tests: the providers.
 //! Library consumers use the same injected factories.
 
 use crate::domain::agents::acp::runtime::{AcpRuntime, RUNTIMES};
@@ -6,9 +6,6 @@ use crate::domain::agents::providers::{
     claude_metadata_with_discovery, codex_metadata, opencode_metadata, BuiltinProvider,
     ProviderAdapterHandle, ProviderRegistrationMetadata, BUILTIN_TABLES,
 };
-
-#[linkme::distributed_slice(cadencr_turn_api::ENGINES)]
-static TURN_ENGINE: &'static dyn cadencr_turn_api::TurnEngine = &cadencr_turn_engine::Engine;
 
 #[linkme::distributed_slice(RUNTIMES)]
 static ACP_RUNTIME: AcpRuntime = AcpRuntime {
