@@ -1,10 +1,11 @@
 //! What every managed extension kind (themes, custom tabs, LSP servers,
-//! providers) shares to install from the marketplace: the signed mixed
-//! catalog and its verified cache, guarded downloads, private on-disk
-//! storage, the signed revocation feeds and listing media (icons and
-//! galleries). Each kind keeps its own
-//! installer, receipts and policy decisions next to it
-//! (`themes/managed`, `plugin_tabs/managed`, `lsp/managed`,
+//! providers) shares to install from the marketplace: admission of the
+//! signed mixed catalog and its verified cache, guarded downloads, private
+//! on-disk storage, the signed revocation feeds and listing media (icons and
+//! galleries). The catalog's signed contract and its trust belong to
+//! `agents/providers/installed/managed`, which verifies providers on its own.
+//! Each kind keeps its own installer, receipts and policy decisions next to
+//! it (`themes/managed`, `plugin_tabs/managed`, `lsp/managed`,
 //! `agents/providers/installed/managed`).
 pub mod catalog;
 mod download;
@@ -15,7 +16,6 @@ pub(crate) mod policy_feed;
 pub mod revocation;
 pub mod storage;
 pub mod trust;
-pub(crate) mod verified;
 
 use crate::error::AppError;
 

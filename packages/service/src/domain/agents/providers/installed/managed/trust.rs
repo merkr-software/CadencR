@@ -76,6 +76,8 @@ pub struct ManagedTrustStore {
 }
 
 mod mixed;
+#[cfg(test)]
+pub(crate) use mixed::tests::signed_plugin_catalog;
 
 impl ManagedTrustStore {
     pub fn new(keys: impl IntoIterator<Item = TrustedIndexKey>) -> Self {

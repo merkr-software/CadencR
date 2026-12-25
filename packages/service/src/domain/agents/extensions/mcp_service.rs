@@ -14,7 +14,7 @@ use super::types::{
     McpServerSpec, McpTransport,
 };
 use super::{CliRunner, ExtensionCli, ExtensionError, ExtensionSupport, McpDefinition};
-use crate::domain::mcp::trusted::is_reserved_mcp_server_name;
+use crate::domain::agents::builtin_mcp::trusted::is_reserved_mcp_server_name;
 
 /// Everything every CLI has installed, grouped per registry server. Cached:
 /// listing health-checks every server; `refresh` re-lists anyway.
@@ -111,7 +111,7 @@ fn valid_server_name(name: &str) -> bool {
 }
 
 /// A server under a `cadencr-*` name could pass for one Cadencr attaches
-/// to its agents (see `mcp::trusted`).
+/// to its agents (see `builtin_mcp::trusted`).
 fn refuse_reserved_name(name: &str) -> Result<(), ExtensionError> {
     if is_reserved_mcp_server_name(name) {
         return Err(ExtensionError::ReservedName(format!(

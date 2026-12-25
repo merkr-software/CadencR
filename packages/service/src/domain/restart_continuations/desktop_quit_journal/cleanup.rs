@@ -229,4 +229,128 @@ mod tests {
         assert!(quit.is_file());
         assert!(!receipt_path(&directory, &original_key, epoch).exists());
     }
+
+    #[cfg(any(target_os = "macos", target_os = "linux"))]
+    #[tokio::test]
+    async fn cold_quit_stops_both_reparented_runs_without_reopening_the_app() {
+        use crate::domain::agents::process_sessions::test_support::{
+            await_counter, write_launcher, CrashedService, WORKERS,
+        };
+        use crate::shared::atomic_file::write_atomic_private;
+        use crate::shared::process_table::{owned_process_is_live, BootIdentity};
+        use std::time::Duration;
+        use tokio::process::Command;
+
+        let root = tempfile::tempdir().unwrap();
+        let database = root.path().join("database/work.db");
+        fs::create_dir(database.parent().unwrap()).unwrap();
+        fs::File::create(&database).unwrap();
+        let database = fs::canonicalize(database).unwrap();
+        let boot = BootIdentity::fixture();
+        let original_service = acquire_db_lock(&database).unwrap();
+        let epoch = Uuid::new_v4();
+        DesktopQuitJournal::claim(&database, Some(epoch))
+            .await
+            .unwrap()
+            .advance()
+            .await
+            .unwrap();
+        let key = database_key(&database).unwrap();
+        let journal = CrashedService::new(&database, &key, boot.clone()).unwrap();
+        let launcher = root.path().join("fixture-launcher");
+        write_launcher(&launcher);
+        let foreground = journal
+            .orphan_run(&root.path().join("foreground"), &launcher)
+            .await;
+        let background = journal
+            .orphan_run(&root.path().join("background"), &launcher)
+            .await;
+        let mut witness = Command::new("python3")
+            .args(["-c", WORKERS])
+            .arg(root.path())
+            .arg("witness")
+            .kill_on_drop(true)
+            .spawn()
+            .unwrap();
+        let witness_pid = witness.id().unwrap();
+        let witness_count = root.path().join("witness");
+        await_counter(&witness_count, 1).await;
+        drop(original_service);
+
+        let slots = root.path().join("desktop-recovery");
+        let quit = slots.join(format!("{epoch}.quit"));
+        fs::rename(slots.join(format!("{epoch}.armed")), &quit).unwrap();
+        let stale_id = Uuid::new_v4();
+        let stale_path = journal.record_path(stale_id);
+        write_atomic_private(&stale_path, &foreground.proof).unwrap();
+        CrashedService::new(&database, &key, BootIdentity::fixture())
+            .unwrap()
+            .finish(stale_id)
+            .await
+            .unwrap();
+        assert!(!stale_path.exists());
+
+        let mut wrong: serde_json::Value = serde_json::from_str(&foreground.proof).unwrap();
+        wrong["anchor"]["generation"] = serde_json::json!("other generation");
+        write_atomic_private(&foreground.record, &wrong.to_string()).unwrap();
+        let clean = || {
+            finish_cold_quit(&database, epoch, |locked_database, key| {
+                let boot = boot.clone();
+                async move {
+                    assert!(acquire_db_lock(&locked_database).is_err());
+                    CrashedService::reap_for_quit(&locked_database, &key, boot).await
+                }
+            })
+        };
+        let refusal = clean().await.unwrap_err();
+        assert!(refusal.to_string().contains("cannot verify ownership"));
+        assert!(quit.is_file() && foreground.record.is_file());
+        await_counter(
+            &foreground.directory.join("owned"),
+            foreground.writes_before_quit + 2,
+        )
+        .await;
+
+        write_atomic_private(&foreground.record, &foreground.proof).unwrap();
+        clean().await.unwrap();
+        // This is the successful quit acknowledgement. No service is started
+        // to dispatch or stop work after this point.
+        let runs = [foreground, background];
+        let mut settled = Vec::new();
+        for run in &runs {
+            assert!(!run.record.exists());
+            assert!(!owned_process_is_live(run.worker, run.sid).unwrap());
+            assert!(!owned_process_is_live(run.anchor, run.sid).unwrap());
+            let owned = run.directory.join("owned");
+            let detached = run.directory.join("detached");
+            settled.push((
+                fs::read(&owned).unwrap(),
+                await_counter(&detached, 1).await.len(),
+            ));
+        }
+        assert!(
+            quit.is_file(),
+            "normal startup must still consume the quit later"
+        );
+        let witness_ticks = await_counter(&witness_count, 1).await.len();
+        await_counter(&witness_count, witness_ticks + 4).await;
+        for (run, (owned, detached_ticks)) in runs.iter().zip(settled) {
+            await_counter(&run.directory.join("detached"), detached_ticks + 4).await;
+            assert_eq!(fs::read(run.directory.join("owned")).unwrap(), owned);
+            assert!(owned_process_is_live(run.detached, run.detached).unwrap());
+            fs::File::create(run.directory.join("finish")).unwrap();
+        }
+        assert!(owned_process_is_live(witness_pid, witness_pid).unwrap());
+        fs::File::create(root.path().join("finish")).unwrap();
+        assert!(witness.wait().await.unwrap().success());
+        tokio::time::timeout(Duration::from_secs(2), async {
+            for run in &runs {
+                while owned_process_is_live(run.detached, run.detached).unwrap() {
+                    tokio::time::sleep(Duration::from_millis(10)).await;
+                }
+            }
+        })
+        .await
+        .unwrap();
+    }
 }

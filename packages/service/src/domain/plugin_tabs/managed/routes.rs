@@ -4,10 +4,10 @@ use crate::domain::plugin_tabs::consent;
 use crate::shared::discard::IgnoreClosed;
 use crate::{
     app_state::AppState,
-    domain::marketplace::{
-        catalog,
-        models::{ManagedThemeCatalogResponse, SignedMixedCatalog, TabVersionUnavailable},
+    domain::agents::providers::installed::managed::mixed_catalog::{
+        SignedMixedCatalog, TabVersionUnavailable,
     },
+    domain::marketplace::{catalog, models::ManagedThemeCatalogResponse},
     error::AppError,
 };
 use axum::{

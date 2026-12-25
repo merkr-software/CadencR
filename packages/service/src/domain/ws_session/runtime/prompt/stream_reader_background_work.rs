@@ -11,9 +11,8 @@
 
 use chrono::{DateTime, Utc};
 
-use crate::domain::restart_continuations::{
-    end_background_work, is_shutting_down, write_background_work,
-};
+use crate::domain::restart_continuations::{end_background_work, write_background_work};
+use crate::shared::shutdown_flag::is_shutting_down;
 
 use super::stream_reader_task::{StreamReaderState, StreamReaderTask};
 

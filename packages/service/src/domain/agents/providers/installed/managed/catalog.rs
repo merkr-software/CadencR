@@ -9,9 +9,9 @@ use chrono::{DateTime, Utc};
 use futures::StreamExt as _;
 use serde::Serialize;
 
+use super::mixed_catalog::TabVersionUnavailable;
 use super::trust::{ManagedTrustStore, VerifiedManagedProviderIndex};
 use super::SignedProviderCatalog;
-use crate::domain::marketplace::models::TabVersionUnavailable;
 
 mod availability;
 mod cache;

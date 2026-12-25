@@ -1,6 +1,8 @@
 use sqlx::SqlitePool;
 
 use super::control_client::{service_unreachable, McpControlClient};
+#[cfg(unix)]
+use crate::domain::agents::builtin_mcp::connection::Reporter;
 
 /// Why a context built without `.control(...)` cannot reach the service.
 /// `mcp-serve` always sets it, from its environment (see `stdio.rs`).
@@ -21,7 +23,7 @@ const NO_CONTROL_CHANNEL: &str =
 pub struct McpContext {
     #[cfg(unix)]
     #[builder(setters(vis = "pub(crate)"))]
-    pub(super) connection_reporter: Option<super::connection::Reporter>,
+    pub(super) connection_reporter: Option<Reporter>,
     pub read_pool: SqlitePool,
     pub feature_id: i64,
     pub source_session_id: Option<i64>,

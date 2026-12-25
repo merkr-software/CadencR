@@ -256,7 +256,7 @@ impl LiveResumeLaunch {
         state: &AppState,
         waited: bool,
     ) -> Result<Option<&'static str>, AppError> {
-        if continuations::is_shutting_down() {
+        if crate::shared::shutdown_flag::is_shutting_down() {
             return Ok(Some("service shutting down"));
         }
         if self.superseded(state).await? {

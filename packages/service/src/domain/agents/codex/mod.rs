@@ -25,7 +25,7 @@ pub(crate) mod runtime_error {
 mod tests {
     use super::adapter::{adapter, HOST};
     use crate::domain::agents::adapter::{AgentRuntimeAdapter, RuntimeUserShellStrategy};
-    use crate::domain::mcp::trusted::test_support::injected_servers;
+    use crate::domain::agents::builtin_mcp::trusted::test_support::injected_servers;
 
     #[test]
     fn only_attached_unshadowed_servers_get_host_approval() {
@@ -51,7 +51,7 @@ mod tests {
     #[test]
     fn project_calls_outlive_interactive_asks_without_enabling_elicitation() {
         let project = (HOST.mcp_server_options)("cadencr-project");
-        assert!(project.tool_timeout.unwrap() > crate::domain::ui_asks::UI_ASK_TIMEOUT);
+        assert!(project.tool_timeout.unwrap() > crate::domain::agents::builtin_mcp::UI_ASK_TIMEOUT);
         assert!(!project.approval_elicitation);
         for name in ["cadencr-browser", "cadencr-workspace", "custom"] {
             let options = (HOST.mcp_server_options)(name);

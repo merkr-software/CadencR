@@ -12,9 +12,8 @@ use crate::domain::agents::providers::installed::descriptor::{
     LocalExecutableSpec, ProviderDescriptor, SUPPORTED_SCHEMA_VERSION,
 };
 use crate::domain::agents::providers::installed::{descriptors_dir, lifecycle};
-use crate::domain::agents::providers::provider_registry;
-use crate::domain::agents::providers::registry::{
-    builtin_provider_identifiers, provider_identifier_key,
+use crate::domain::agents::providers::{
+    builtin_provider_identifiers, provider_identifier_key, provider_registry,
 };
 use crate::domain::{features, projects, settings_store};
 use crate::error::AppError;

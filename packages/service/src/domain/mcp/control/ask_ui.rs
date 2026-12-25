@@ -15,10 +15,10 @@ use serde::Deserialize;
 use super::schedule_scope::require_conversation;
 use super::scope::resolve_session_scope;
 use crate::app_state::AppState;
+use crate::domain::agents::builtin_mcp::UI_ASK_TIMEOUT;
 use crate::domain::session_status::{AgentStatus, PendingKind, SessionStatusBroadcaster};
 use crate::domain::ui_asks::{
     normalize_title, validate_spec, wait_for_answer, NewUiAsk, UiAskResult, UiAskTicket,
-    UI_ASK_TIMEOUT,
 };
 use crate::error::AppError;
 

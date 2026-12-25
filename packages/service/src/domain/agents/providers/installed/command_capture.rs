@@ -13,8 +13,8 @@ use super::installation::LocalExecutable;
 use super::managed::process_policy::{capture_managed_command_with_spawn, ManagedCommandOutput};
 use super::provider_command::{prepare_provider_command, PreparedProviderCommand};
 use crate::domain::agents::acp::AcpProcessTreePolicy;
+use crate::domain::agents::provider_processes::{ProviderProcess, ProviderProcessScope};
 use crate::domain::agents::updates::display_tail;
-use crate::domain::ports::provider_processes::{ProviderProcess, ProviderProcessScope};
 use crate::shared::bounded_command::{capture_bounded_with_spawn, BoundedCommandError};
 
 /// Failure fragment; callers prefix it with the command they ran, e.g.

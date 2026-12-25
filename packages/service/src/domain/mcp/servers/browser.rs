@@ -11,11 +11,12 @@ use rmcp::{
 };
 use serde_json::json;
 
+use crate::domain::agents::builtin_mcp::tool_names::{
+    BROWSER_OPEN_EXTERNAL_URL, BROWSER_TOOL_NAMES,
+};
 use crate::domain::mcp::context::McpContext;
 use crate::domain::mcp::tools::{
-    browser::{
-        external_open_url_allowed, open_url_allowed, BROWSER_OPEN_EXTERNAL_URL, BROWSER_TOOL_NAMES,
-    },
+    browser::{external_open_url_allowed, open_url_allowed},
     browser_bridge::{BrowserBridgeClient, BrowserBridgeRequest, BrowserBridgeResponse},
     helpers::{error_result, pinned_feature_id, text_result},
 };

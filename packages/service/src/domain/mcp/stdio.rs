@@ -14,6 +14,9 @@ use tracing::info;
 use super::context::McpContext;
 use super::control_client::McpControlClient;
 use super::servers::McpServer;
+#[cfg(unix)]
+use crate::domain::agents::builtin_mcp::connection::Reporter;
+use crate::domain::agents::builtin_mcp::AgentType;
 use crate::shared::db;
 
 pub async fn run_mcp_stdio(
@@ -22,7 +25,7 @@ pub async fn run_mcp_stdio(
     feature_id: i64,
     source_session_id: Option<i64>,
 ) -> anyhow::Result<()> {
-    let agent_type: super::servers::AgentType = agent_type_str
+    let agent_type: AgentType = agent_type_str
         .parse()
         .map_err(|e: String| anyhow::anyhow!(e))?;
 
@@ -37,7 +40,7 @@ pub async fn run_mcp_stdio(
     let read_pool = db::create_mcp_read_pool(db_path).await?;
     let context = McpContext::builder();
     #[cfg(unix)]
-    let context = context.maybe_connection_reporter(super::connection::Reporter::from_env());
+    let context = context.maybe_connection_reporter(Reporter::from_env());
     let ctx = Arc::new(
         context
             .read_pool(read_pool)

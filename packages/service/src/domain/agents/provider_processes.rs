@@ -11,7 +11,7 @@ pub(crate) enum ProviderProcessScope {
 }
 
 impl ProviderProcessScope {
-    pub(super) fn includes(self, depth: usize) -> bool {
+    pub(crate) fn includes(self, depth: usize) -> bool {
         match self {
             Self::CommandTree => true,
             Self::Launcher => depth <= 1,
@@ -19,7 +19,7 @@ impl ProviderProcessScope {
     }
 }
 
-pub(super) type ProviderProcesses = HashMap<i32, ProviderProcessScope>;
+pub(crate) type ProviderProcesses = HashMap<i32, ProviderProcessScope>;
 type Snapshot = Mutex<ProviderProcesses>;
 
 #[derive(Default)]
@@ -63,10 +63,10 @@ impl Drop for ProviderProcess {
 
 /// Retain the roots of processes that overlap a listener scan, even when a
 /// process exits before attribution. Later scans only inherit active roots.
-pub(super) struct ProviderProcessScan(Arc<Snapshot>);
+pub(crate) struct ProviderProcessScan(Arc<Snapshot>);
 
 impl ProviderProcessScan {
-    pub(super) fn begin() -> Self {
+    pub(crate) fn begin() -> Self {
         let mut processes = PROCESSES.lock().unwrap_or_else(PoisonError::into_inner);
         let pids = Arc::new(Mutex::new(processes.active.clone()));
         processes.scans.retain(|scan| scan.strong_count() > 0);
@@ -74,7 +74,7 @@ impl ProviderProcessScan {
         Self(pids)
     }
 
-    pub(super) fn finish(self) -> ProviderProcesses {
+    pub(crate) fn finish(self) -> ProviderProcesses {
         std::mem::take(&mut *self.0.lock().unwrap_or_else(PoisonError::into_inner))
     }
 }

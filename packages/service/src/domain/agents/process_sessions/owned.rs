@@ -250,8 +250,12 @@ mod tests {
         std::fs::File::create(&db).unwrap();
         let registry = Arc::new(Registry {
             processes: Mutex::default(),
-            journal: Journal::for_boot(&db, crate::shared::process_table::BootIdentity::fixture())
-                .unwrap(),
+            journal: Journal::for_boot(
+                &db,
+                "test",
+                crate::shared::process_table::BootIdentity::fixture(),
+            )
+            .unwrap(),
             launcher: std::env::current_exe().unwrap(),
         });
         let tree = registry.tree();

@@ -146,8 +146,11 @@ to create, prepare or remove a worktree.
   [retry policy](../packages/service/src/domain/mesh/launch_queue/retry.rs). See [the offline queue](MESH.md#offline-queue).
 - **Project MCP tools.** The [MCP domain](../packages/service/src/domain/mcp/) owns the project tools end to end:
   transport, source identity, target selection, permissions and effects.
-  [project_schema.rs](../packages/service/src/domain/mcp/servers/project_schema.rs) holds the ordered tool list used
-  for trust and takes each description and input from the `*_schema.rs` modules beside it.
+  [project_schema.rs](../packages/service/src/domain/mcp/servers/project_schema.rs) takes each tool's description and
+  input from the `*_schema.rs` modules beside it.
+  The agents domain holds what a runtime knows of these servers, under
+  [builtin_mcp](../packages/service/src/domain/agents/builtin_mcp/): the ordered tool lists, the trust granted to an
+  attached server and its connection state.
   The spawn schema reads the live provider registry.
   [spawn_arguments.rs](../packages/service/src/domain/mcp/spawn_arguments.rs) decodes what an agent passes to
   `project_spawn_session` and normalizes branch modes.

@@ -7,7 +7,7 @@ use sqlx::SqlitePool;
 
 use super::members::{self, Bundle, Member};
 use super::models::{PluginBundleMember, PluginBundleMemberState as State, PluginBundleSummary};
-use crate::domain::agents::providers::development::part::{self as provider, PartState};
+use super::provider::part::{self as provider, PartState};
 use crate::domain::plugin_tabs::models::PluginTabStatus;
 use crate::domain::plugin_tabs::{registry, summary as tab_summary};
 use crate::domain::projects::authoring_workspace::owned_project;

@@ -8,7 +8,8 @@ mod retention;
 mod write;
 use super::invalid;
 use crate::{
-    domain::marketplace::{catalog, models::SignedMixedCatalog, storage as io},
+    domain::agents::providers::installed::managed::mixed_catalog::SignedMixedCatalog,
+    domain::marketplace::{catalog, storage as io},
     error::AppError,
 };
 pub use backend::{revision_id, BackendPayload, InstalledBackend};

@@ -10,7 +10,6 @@ use crate::domain::agents::discovery::routes as discovery_routes;
 use crate::domain::agents::extensions as agent_extensions;
 use crate::domain::agents::extensions::routes as agent_extension_routes;
 use crate::domain::agents::orchestration_skills::routes as virtual_skills_routes;
-use crate::domain::agents::providers::development::routes as provider_development_routes;
 use crate::domain::agents::providers::installed::managed::routes as managed_provider_routes;
 use crate::domain::agents::providers::installed::routes as installed_provider_routes;
 use crate::domain::agents::updates::routes as provider_update_routes;
@@ -39,6 +38,7 @@ use crate::domain::mesh::{devices as mesh_devices, link_routes as mesh_link_rout
 use crate::domain::neovim::migration as neovim_migration;
 use crate::domain::neovim::protocol as neovim_protocol;
 use crate::domain::neovim::routes as neovim_routes;
+use crate::domain::plugin_bundles::provider::routes as provider_development_routes;
 use crate::domain::ports::models as ports_models;
 use crate::domain::ports::routes as ports_routes;
 use crate::domain::projects::icon as projects_icon;
@@ -437,8 +437,8 @@ use crate::domain::ws_session::routes as ws_routes;
         crate::domain::marketplace::trust::MarketplaceTrustStatus,
         crate::domain::marketplace::trust::MarketplaceTrustState,
         crate::domain::marketplace::trust::MarketplaceTrustRecovery,
-        crate::domain::marketplace::models::SignedMixedCatalog,
-        crate::domain::marketplace::models::MixedCatalogPayload,
+        crate::domain::agents::providers::installed::managed::mixed_catalog::SignedMixedCatalog,
+        crate::domain::agents::providers::installed::managed::mixed_catalog::MixedCatalogPayload,
         crate::domain::themes::managed::models::InstallManagedThemeRequest,
         crate::domain::themes::managed::models::ManagedThemeInventoryEntry,
         crate::domain::themes::managed::models::RemoveManagedThemeRequest,
@@ -446,7 +446,7 @@ use crate::domain::ws_session::routes as ws_routes;
         crate::domain::themes::managed::models::DuplicateManagedThemeRequest,
         crate::domain::themes::managed::models::ManagedThemeDuplicateResponse,
         crate::domain::marketplace::models::ManagedThemeCatalogResponse,
-        crate::domain::marketplace::models::TabVersionUnavailable,
+        crate::domain::agents::providers::installed::managed::mixed_catalog::TabVersionUnavailable,
         themes_models::UserTheme,
         themes_models::ThemeDocument,
         themes_models::ThemeAppearance,
@@ -596,8 +596,8 @@ use crate::domain::ws_session::routes as ws_routes;
         restart_routes::DesktopQuitRequest,
         crate::domain::restart_continuations::RestartContinuationEntry,
         crate::domain::restart_continuations::RestartContinuationOutcome,
-        crate::domain::agents::providers::development::CreateProviderWorkspaceRequest,
-        crate::domain::agents::providers::development::ProviderWorkspace,
+        crate::domain::plugin_bundles::provider::CreateProviderWorkspaceRequest,
+        crate::domain::plugin_bundles::provider::ProviderWorkspace,
         installed_provider_routes::InstalledProvidersResponse,
         installed_provider_routes::InstalledProviderEntry,
         installed_provider_routes::InstalledProviderRejection,

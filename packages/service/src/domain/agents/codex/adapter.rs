@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use super::{child_session, profiles};
-use crate::domain::mcp::{servers, trusted::CadencrMcpTrust};
+use crate::domain::agents::builtin_mcp::{self, trusted::CadencrMcpTrust};
 pub use cadencr_codex::CodexAdapter;
 use cadencr_codex::{CodexHost, McpServerOptions};
 
@@ -12,9 +12,9 @@ pub(super) static HOST: CodexHost = CodexHost {
     ssh_auth_sock_parent: crate::shared::ssh_env::current_ssh_auth_sock_parent,
     private_temp_dir: crate::shared::private_temp::private_temp_dir,
     mcp_server_options: |name| McpServerOptions {
-        tool_timeout: servers::cadencr_mcp_tool_timeout(name),
-        approval_elicitation: servers::cadencr_mcp_uses_approval_elicitation(name),
-        tool_names: servers::cadencr_mcp_tool_names(name),
+        tool_timeout: builtin_mcp::cadencr_mcp_tool_timeout(name),
+        approval_elicitation: builtin_mcp::cadencr_mcp_uses_approval_elicitation(name),
+        tool_names: builtin_mcp::cadencr_mcp_tool_names(name),
     },
     mcp_approval: |injected, foreign| {
         let trust = CadencrMcpTrust::injected_in(injected).shadowed_by(foreign);
@@ -30,19 +30,19 @@ pub(crate) fn adapter() -> CodexAdapter {
 mod tests {
     use std::collections::HashMap;
 
-    use super::{servers, HOST};
+    use super::{builtin_mcp, HOST};
     use crate::domain::agents::adapter::RuntimeMcpServerConfig;
 
     /// Every Cadencr server as the prompt pipeline attaches it. Built here:
     /// this file also compiles in the façade, without the host's test support.
     fn attached_servers() -> HashMap<String, RuntimeMcpServerConfig> {
         let command = std::env::current_exe().expect("test binary path");
-        servers::AgentType::ALL
+        builtin_mcp::AgentType::ALL
             .iter()
             .map(|agent| {
                 let args = [
-                    servers::MCP_SERVE_SUBCOMMAND,
-                    servers::AGENT_TYPE_FLAG,
+                    builtin_mcp::MCP_SERVE_SUBCOMMAND,
+                    builtin_mcp::AGENT_TYPE_FLAG,
                     agent.short_name(),
                 ];
                 let config = RuntimeMcpServerConfig::Stdio {
@@ -50,7 +50,7 @@ mod tests {
                     args: Some(args.map(String::from).to_vec()),
                     env: None,
                 };
-                (servers::mcp_server_name(*agent), config)
+                (builtin_mcp::mcp_server_name(*agent), config)
             })
             .collect()
     }

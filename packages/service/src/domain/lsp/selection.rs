@@ -2,6 +2,7 @@
 mod preferences;
 mod suggestions;
 use super::{catalog::ServerRole, managed, probe::ServerProbe};
+use crate::domain::agents::providers::installed::managed::mixed_catalog::SignedMixedCatalog;
 use crate::{app_state::AppState, domain::settings_store, error::AppError};
 use axum::{
     extract::{Query, State},
@@ -78,7 +79,7 @@ pub async fn resolve_handler(
 fn resolve_language(
     params: &LspResolveParams,
     installed: &[ServerProbe],
-    index: Option<&crate::domain::marketplace::models::SignedMixedCatalog>,
+    index: Option<&SignedMixedCatalog>,
 ) -> String {
     if let Some(language) = params
         .language_id

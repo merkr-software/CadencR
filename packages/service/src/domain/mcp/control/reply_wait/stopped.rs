@@ -4,8 +4,8 @@
 //! user gave up on would hold the others' answers for good.
 use super::{claim_and_deliver, load_armed_waits, ReplyOutcome, ReplyWait};
 use crate::app_state::AppState;
-use crate::domain::restart_continuations::is_shutting_down;
 use crate::error::AppError;
+use crate::shared::shutdown_flag::is_shutting_down;
 use sqlx::types::Json;
 
 const STOPPED: &str = "This session was stopped before it answered. \

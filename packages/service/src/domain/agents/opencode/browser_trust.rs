@@ -6,7 +6,7 @@
 //! browser trust therefore holds only when OpenCode's resolved config has no
 //! server that could answer as `cadencr-browser`.
 
-use crate::domain::mcp::trusted::normalized_server_name;
+use crate::domain::agents::builtin_mcp::trusted::normalized_server_name;
 
 /// The tool-name prefix Cadencr reads as its browser server's as is
 /// (`canonical_cadencr_tool_name` passes `mcp__cadencr-…` names through).
@@ -33,7 +33,7 @@ fn flattens_into_canonical_browser_names(server: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::foreign_servers;
-    use crate::domain::mcp::trusted::test_support::injected_browser_servers;
+    use crate::domain::agents::builtin_mcp::trusted::test_support::injected_browser_servers;
     use cadencr_acp::host::McpApproval;
 
     fn trust_beside(server: &str) -> McpApproval {

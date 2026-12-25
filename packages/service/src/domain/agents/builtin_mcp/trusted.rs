@@ -10,8 +10,8 @@
 
 use std::collections::HashMap;
 
-use super::servers::{mcp_server_name, AgentType, AGENT_TYPE_FLAG, MCP_SERVE_SUBCOMMAND};
-use super::tools::browser::is_auto_trusted_browser_tool;
+use super::tool_names::is_auto_trusted_browser_tool;
+use super::{mcp_server_name, AgentType, AGENT_TYPE_FLAG, MCP_SERVE_SUBCOMMAND};
 use crate::domain::agents::adapter::RuntimeMcpServerConfig;
 
 /// Cadencr owns every MCP server name in this namespace (`cadencr-browser`,
@@ -189,7 +189,7 @@ mod tests {
     use super::test_support::injected_browser_servers;
     use super::{is_reserved_mcp_server_name, CadencrMcpTrust};
     use crate::domain::agents::adapter::RuntimeMcpServerConfig;
-    use crate::domain::mcp::servers::AgentType;
+    use crate::domain::agents::builtin_mcp::AgentType;
 
     fn trusted() -> CadencrMcpTrust {
         CadencrMcpTrust::injected_in(Some(&injected_browser_servers()))

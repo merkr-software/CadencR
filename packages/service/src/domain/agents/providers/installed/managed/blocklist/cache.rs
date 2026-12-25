@@ -9,7 +9,7 @@ use chrono::{DateTime, Utc};
 use super::super::trust::ManagedTrustStore;
 use super::{
     invalid, unavailable, ManagedBlocklistError, ManagedBlocklistErrorCode,
-    SignedManagedProviderBlocklist, VerifiedManagedBlocklist, MAX_BLOCKLIST_BYTES,
+    SignedManagedProviderBlocklist, VerifiedManagedBlocklist, MAX_BLOCKLIST_BYTES, NO_FEED,
 };
 
 static CACHE_WRITE_LOCK: Mutex<()> = Mutex::new(());
@@ -25,8 +25,7 @@ pub fn load_cached_blocklist(
 }
 
 /// The verified policy an install or a launch is checked against; without
-/// one — no feed in this build, or nothing fetched yet — both are refused
-/// (see `marketplace::revocation`).
+/// one — no feed in this build, or nothing fetched yet — both are refused.
 pub fn load_enforced_blocklist(
     path: &Path,
     trust: &ManagedTrustStore,
@@ -34,12 +33,9 @@ pub fn load_enforced_blocklist(
 ) -> Result<VerifiedManagedBlocklist, ManagedBlocklistError> {
     load_cached_blocklist(path, trust, now)?.ok_or_else(|| {
         unavailable(match super::pinned_blocklist_url() {
-            None => crate::domain::marketplace::revocation::no_feed(
-                crate::domain::marketplace::ExtensionKind::Provider,
-            ),
+            None => NO_FEED,
             Some(_) => {
                 "managed blocklist must be fetched and verified before installation or launch"
-                    .into()
             }
         })
     })

@@ -12,7 +12,9 @@ use uuid::Uuid;
 
 use crate::shared::secure_fs;
 use crate::shared::{
-    atomic_file, discard::cleanup, file_digest::sha256_hex, fs_durability::sync_directory,
+    atomic_file::{sync_directory, write_atomic_private},
+    discard::cleanup,
+    file_digest::sha256_hex,
 };
 
 mod cleanup;
@@ -125,7 +127,7 @@ fn recovery_directory(database: &Path) -> Result<PathBuf> {
     Ok(directory)
 }
 
-pub(crate) fn database_key(database: &Path) -> io::Result<String> {
+fn database_key(database: &Path) -> io::Result<String> {
     let mut identity = database.as_os_str().as_encoded_bytes().to_vec();
     let metadata = fs::metadata(database)?;
     #[cfg(unix)]
@@ -144,7 +146,7 @@ pub(crate) fn database_key(database: &Path) -> io::Result<String> {
 }
 
 fn write_private(path: &Path, content: &str) -> Result<()> {
-    atomic_file::write_atomic_private(path, content).map_err(|error| anyhow::anyhow!("{error}"))
+    write_atomic_private(path, content).map_err(|error| anyhow::anyhow!("{error}"))
 }
 
 fn read_epoch(path: &Path) -> Result<Option<Uuid>> {

@@ -1,7 +1,7 @@
 //! Compiled by the service façade and the host unit-test harness only.
 
 use super::{child_session, foreign_servers, storage, OpenCodeBindings, OPENCODE_BINDINGS};
-use crate::domain::mcp::servers::AgentType;
+use crate::domain::agents::builtin_mcp::AgentType;
 use cadencr_opencode::history;
 use cadencr_opencode::host::{Activity, OpenCodeHost, SessionDatabase, OPENCODE_HOSTS};
 use std::{path::Path, sync::Arc};

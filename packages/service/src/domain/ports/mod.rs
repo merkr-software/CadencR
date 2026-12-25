@@ -12,7 +12,6 @@ pub mod attribution;
 pub mod cache;
 mod candidates;
 pub mod models;
-pub(crate) mod provider_processes;
 pub mod repository;
 pub mod routes;
 pub mod scan;

@@ -7,7 +7,7 @@ use super::models::PROVIDER_CODEX_CLI;
 use super::types::{truncate_title, ImportedConversation, ImportedMessage};
 use crate::domain::agents::adapter::AgentRuntimeAdapter;
 use crate::domain::agents::providers::{runtime_adapter, ProviderAdapterHandle};
-use crate::domain::ws_session::auto_name::AUTO_NAME_USER_PROMPT_PREFIX;
+use crate::domain::agents::runtime::AUTO_NAME_USER_PROMPT_PREFIX;
 
 pub(crate) fn codex_sessions_dir() -> Option<PathBuf> {
     resolve_codex_sessions_dir(std::env::var_os("CODEX_HOME"), dirs::home_dir())

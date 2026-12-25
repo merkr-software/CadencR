@@ -12,6 +12,11 @@ pub use super::adapter::catalog::{
 
 pub const AGENT_TYPES: &[&str] = &["session", "auto_name"];
 
+/// Opening of every naming request. Importers match it to recognise (and skip)
+/// Cadencr's own naming sessions — the system prompt is user-editable, so it
+/// cannot serve as that marker.
+pub const AUTO_NAME_USER_PROMPT_PREFIX: &str = "Now name this session. User's first message:";
+
 #[cfg(test)]
 pub const DEFAULT_PROVIDER: &str = crate::domain::agents::claude_code::PROVIDER_ID;
 

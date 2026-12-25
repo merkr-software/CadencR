@@ -23,6 +23,7 @@ pub mod download;
 mod error;
 pub mod history;
 pub mod installer;
+pub mod mixed_catalog;
 pub mod process_policy;
 pub mod quarantine;
 pub mod receipt;
@@ -31,6 +32,7 @@ pub mod routes;
 pub mod service;
 pub mod trust;
 mod validation;
+pub(crate) mod verified_memo;
 
 pub use error::{ManagedContractError, ManagedContractErrorCode};
 

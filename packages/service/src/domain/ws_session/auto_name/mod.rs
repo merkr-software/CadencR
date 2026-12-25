@@ -31,8 +31,8 @@ use drain::drain_title;
 mod error_copy;
 use error_copy::{settings_failure, with_naming_reason, NamingSetting};
 mod prompt;
+pub use prompt::DEFAULT_AUTO_NAME_SYSTEM_PROMPT;
 use prompt::{build_prompt, resolve_system_prompt};
-pub use prompt::{AUTO_NAME_USER_PROMPT_PREFIX, DEFAULT_AUTO_NAME_SYSTEM_PROMPT};
 mod title_state;
 use title_state::{has_default_title, persist_title, TitleOutcome};
 

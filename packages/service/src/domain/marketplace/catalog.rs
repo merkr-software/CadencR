@@ -2,12 +2,12 @@
 //! and entry resolution for any extension kind.
 use super::invalid;
 use super::kind::entry_invalid;
-use super::models::SignedMixedCatalog;
 use super::storage;
-use super::verified::VerifiedMemo;
+use crate::domain::agents::providers::installed::managed::mixed_catalog::SignedMixedCatalog;
 use crate::domain::agents::providers::installed::managed::trust::{
     ManagedTrustErrorCode, ManagedTrustStore,
 };
+use crate::domain::agents::providers::installed::managed::verified_memo::VerifiedMemo;
 use crate::error::AppError;
 use crate::shared::file_stamp::Stamp;
 use chrono::Utc;
@@ -127,13 +127,18 @@ pub(crate) fn load_verified(
 ) -> Result<Arc<SignedMixedCatalog>, AppError> {
     let path = cache();
     let stamp = stamp(&path)?.ok_or_else(|| invalid("catalog has not been fetched yet"))?;
-    if let Some(catalog) = VERIFIED.recall(&path, &stamp, trust, unexpired)? {
+    if let Some(catalog) = VERIFIED
+        .recall(&path, &stamp, trust, unexpired)
+        .map_err(invalid)?
+    {
         return Ok(catalog);
     }
     let index = storage::bounded_json::<SignedMixedCatalog>(&path)?;
     verify(&index, trust, false)?;
     let index = Arc::new(index);
-    VERIFIED.remember(&path, stamp, trust, index.clone())?;
+    VERIFIED
+        .remember(&path, stamp, trust, index.clone())
+        .map_err(invalid)?;
     Ok(index)
 }
 /// The cached catalog already verified under `trust`, if any: an exact replay
@@ -141,7 +146,9 @@ pub(crate) fn load_verified(
 fn remembered(trust: &ManagedTrustStore) -> Result<Option<Arc<SignedMixedCatalog>>, AppError> {
     let path = cache();
     match stamp(&path)? {
-        Some(stamp) => VERIFIED.recall(&path, &stamp, trust, unexpired),
+        Some(stamp) => VERIFIED
+            .recall(&path, &stamp, trust, unexpired)
+            .map_err(invalid),
         None => Ok(None),
     }
 }
@@ -233,7 +240,9 @@ fn admitted(
     let path = cache();
     let admitted = Arc::new(index.clone());
     let stamp = stamp(&path)?.ok_or_else(|| invalid("catalog cache vanished after admission"))?;
-    VERIFIED.remember(&path, stamp, trust, admitted.clone())?;
+    VERIFIED
+        .remember(&path, stamp, trust, admitted.clone())
+        .map_err(invalid)?;
     Ok(admitted)
 }
 /// The id and version of a catalog entry `kind`'s installer handles (see
@@ -294,7 +303,9 @@ pub(crate) mod tests {
     pub(crate) fn signature_checks(root: &std::path::Path) -> usize {
         checks().lock().unwrap().get(root).copied().unwrap_or(0)
     }
-    use crate::domain::agents::providers::installed::managed::trust::TrustedIndexKey;
+    use crate::domain::agents::providers::installed::managed::trust::{
+        signed_plugin_catalog, TrustedIndexKey,
+    };
     use base64::Engine as _;
     use ed25519_dalek::{Signer as _, SigningKey};
     pub(crate) fn signed() -> (SignedMixedCatalog, ManagedTrustStore) {
@@ -465,6 +476,23 @@ pub(crate) mod tests {
         let (code, message) = coded(verify(&legacy, &trust, false).unwrap_err());
         assert_eq!(code, "MARKETPLACE_CATALOG_INVALID");
         assert!(!message.contains("theme"), "{message}");
+    }
+    #[test]
+    fn an_unusable_trust_is_reported_as_its_cause_not_as_a_bad_signature() {
+        let (catalog, _) = signed();
+        assert!(matches!(
+            verify(&catalog, &ManagedTrustStore::test_unusable(), false),
+            Err(AppError::Coded {
+                code: "PINNED_TRUST_CONFIGURATION_INVALID",
+                ..
+            })
+        ));
+    }
+    #[test]
+    fn plugin_members_resolve_like_standalone_entries() {
+        let (_, index) = signed_plugin_catalog();
+        let theme_entry = resolve_kind(&index, "acme-agent-theme", "1.2.3", "theme").unwrap();
+        assert_eq!(theme_entry["theme"]["id"], "acme-agent-theme");
     }
     #[test]
     fn signed_mixed_catalog_rejects_tampering_unknown_keys_expiry_and_acp_payloads() {

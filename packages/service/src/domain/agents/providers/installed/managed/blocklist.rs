@@ -25,6 +25,10 @@ pub fn pinned_blocklist_url() -> Option<&'static str> {
     option_env!("CADENCR_MANAGED_PROVIDER_BLOCKLIST_URL").filter(|value| !value.trim().is_empty())
 }
 
+/// Why the provider policy is unavailable in a build that compiles no feed:
+/// without it the host cannot learn of a revocation, so nothing runs.
+pub(crate) const NO_FEED: &str = "this build has no provider revocation feed, so no marketplace provider can be installed, updated or started";
+
 #[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct SignedManagedProviderBlocklist {

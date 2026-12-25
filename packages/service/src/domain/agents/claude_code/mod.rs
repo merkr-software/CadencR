@@ -34,9 +34,32 @@ pub(crate) fn seed_static_catalog_for_tests(models: Vec<super::runtime::ModelCat
     CLAUDE_CODE_ADAPTER.seed_models_for_tests(models);
 }
 
+/// An adapter whose cached CLI list holds `names`, with the profile `test`
+/// reading `config` as its Claude folder.
+#[cfg(test)]
+pub(crate) async fn adapter_with_cli_commands_for_tests(
+    config: &std::path::Path,
+    names: &[&str],
+) -> cadencr_claude_code::ClaudeCodeAdapter {
+    let env = [("CLAUDE_CONFIG_DIR".into(), config.display().to_string())].into();
+    profiles::upsert_profile("test", &env).await.unwrap();
+    let adapter = adapter::ClaudeCodeAdapter::new(&adapter::HOST);
+    adapter.seed_commands_for_tests(
+        names
+            .iter()
+            .map(|name| claude_agent_sdk_rs::SlashCommand {
+                name: (*name).to_string(),
+                description: Some("from the CLI".to_string()),
+            })
+            .collect(),
+    );
+    adapter
+}
+
 #[cfg(test)]
 mod permission_tests {
     use super::adapter::HOST;
+    use crate::domain::agents::builtin_mcp;
     use cadencr_claude_code::ClaudeCanUseToolAdapter;
     use serde_json::json;
 
@@ -84,7 +107,7 @@ mod permission_tests {
 
     #[tokio::test]
     async fn auto_mode_change_controls_project_approvals_in_the_same_callback() {
-        let injected = crate::domain::mcp::trusted::test_support::injected_servers(&["project"]);
+        let injected = builtin_mcp::trusted::test_support::injected_servers(&["project"]);
         let automatic = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
         let callback = ClaudeCanUseToolAdapter::shared(
             std::sync::Arc::new(DenyPermission),
@@ -150,7 +173,7 @@ mod permission_tests {
 
     #[tokio::test]
     async fn browser_tools_skip_the_prompt_only_when_cadencr_attached_its_server() {
-        let injected = crate::domain::mcp::trusted::test_support::injected_browser_servers();
+        let injected = builtin_mcp::trusted::test_support::injected_browser_servers();
         assert!(matches!(
             browser_tool_decision(Some(&injected)).await,
             claude_agent_sdk_rs::PermissionResult::Allow { .. }
@@ -161,114 +184,5 @@ mod permission_tests {
             browser_tool_decision(None).await,
             claude_agent_sdk_rs::PermissionResult::Deny { .. }
         ));
-    }
-}
-
-#[cfg(test)]
-mod command_tests {
-    use super::adapter::{ClaudeCodeAdapter, HOST};
-    use super::{profiles, PROVIDER_ID};
-    use crate::domain::agents::adapter::AgentRuntimeAdapter;
-    use crate::domain::ws_session::slash_commands::{
-        with_host_commands, SlashCommand, SlashCommandKind,
-    };
-    use std::path::Path;
-
-    fn write(path: &Path, description: &str) {
-        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-        std::fs::write(path, format!("---\ndescription: {description}\n---\nBody")).unwrap();
-    }
-
-    async fn adapter_with_cli_cache(config: &Path, names: &[&str]) -> ClaudeCodeAdapter {
-        let env = [("CLAUDE_CONFIG_DIR".into(), config.display().to_string())].into();
-        profiles::upsert_profile("test", &env).await.unwrap();
-        let adapter = ClaudeCodeAdapter::new(&HOST);
-        adapter.seed_commands_for_tests(
-            names
-                .iter()
-                .map(|name| claude_agent_sdk_rs::SlashCommand {
-                    name: (*name).to_string(),
-                    description: Some("from the CLI".to_string()),
-                })
-                .collect(),
-        );
-        adapter
-    }
-
-    async fn menu(adapter: &ClaudeCodeAdapter, cwd: &Path) -> Vec<SlashCommand> {
-        let native = adapter
-            .runtime_slash_commands_for_profile(cwd.to_str().unwrap(), Some("test"))
-            .await
-            .unwrap();
-        with_host_commands(PROVIDER_ID, native)
-    }
-
-    fn entry<'a>(menu: &'a [SlashCommand], name: &str) -> &'a SlashCommand {
-        let named: Vec<_> = menu.iter().filter(|command| command.name == name).collect();
-        assert_eq!(named.len(), 1, "{name} must be offered exactly once");
-        named[0]
-    }
-
-    #[tokio::test]
-    async fn menu_tells_skills_from_commands_and_keeps_builtins_as_commands() {
-        let root = tempfile::TempDir::new().unwrap();
-        let config = root.path().join("config");
-        let cwd = root.path().join("repo");
-        write(&config.join("skills/user-skill/SKILL.md"), "user skill");
-        write(
-            &cwd.join(".claude/skills/repo-skill/SKILL.md"),
-            "repo skill",
-        );
-        write(
-            &cwd.join(".claude/commands/repo-command.md"),
-            "repo command",
-        );
-        let adapter =
-            adapter_with_cli_cache(&config, &["user-skill", "compact", "unknown-to-the-scan"])
-                .await;
-        let menu = menu(&adapter, &cwd).await;
-        let native: Vec<_> = menu
-            .iter()
-            .filter(|command| command.kind != SlashCommandKind::Cadencr)
-            .map(|command| (command.name.as_str(), command.kind))
-            .collect();
-        assert_eq!(
-            native,
-            [
-                ("user-skill", SlashCommandKind::Skill),
-                ("repo-skill", SlashCommandKind::Skill),
-                ("repo-command", SlashCommandKind::Command),
-                ("compact", SlashCommandKind::Command),
-                ("unknown-to-the-scan", SlashCommandKind::Command),
-            ]
-        );
-        assert_eq!(
-            entry(&menu, "user-skill").description.as_deref(),
-            Some("user skill")
-        );
-    }
-
-    /// The CLI list is cached for the process; the scan runs on every listing.
-    #[tokio::test]
-    async fn a_cached_cli_list_never_turns_a_skill_back_into_a_command() {
-        let cwd = tempfile::TempDir::new().unwrap();
-        let name = "cadencr-test-late-skill";
-        let adapter = adapter_with_cli_cache(&cwd.path().join("config"), &[name]).await;
-        assert_eq!(
-            entry(&menu(&adapter, cwd.path()).await, name).kind,
-            SlashCommandKind::Command,
-            "nobody can classify it before it is on disk"
-        );
-
-        write(
-            &cwd.path().join(format!(".claude/skills/{name}/SKILL.md")),
-            "late",
-        );
-        for _ in 0..2 {
-            assert_eq!(
-                entry(&menu(&adapter, cwd.path()).await, name).kind,
-                SlashCommandKind::Skill
-            );
-        }
     }
 }

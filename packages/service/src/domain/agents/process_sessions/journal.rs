@@ -13,10 +13,13 @@ use uuid::Uuid;
 use crate::shared::process_table::{BootIdentity, SessionAnchor};
 use crate::shared::secure_fs;
 use crate::shared::{
-    atomic_file::write_atomic_private, discard::cleanup, fs_durability::sync_directory,
+    atomic_file::{sync_directory, write_atomic_private},
+    discard::cleanup,
 };
 
 mod reap;
+#[cfg(test)]
+pub(crate) mod test_support;
 
 #[derive(Clone)]
 pub(super) struct Journal {
@@ -45,9 +48,12 @@ impl Journal {
     }
 
     #[cfg(test)]
-    pub(super) fn for_boot(database: &Path, boot: BootIdentity) -> Result<Self> {
-        let key = crate::domain::restart_continuations::database_key(database)?;
-        Ok(Self::new(journal_directory(database, &key)?, boot))
+    pub(super) fn for_boot(
+        database: &Path,
+        database_key: &str,
+        boot: BootIdentity,
+    ) -> Result<Self> {
+        Ok(Self::new(journal_directory(database, database_key)?, boot))
     }
 
     fn new(directory: PathBuf, boot: BootIdentity) -> Self {

@@ -1,4 +1,5 @@
 use super::{invalid, io, platform, shared_catalog, storage, AppError, InstallLspRequest};
+use crate::domain::agents::providers::installed::managed::mixed_catalog::SignedMixedCatalog;
 use crate::domain::agents::providers::installed::managed::trust::ManagedTrustStore;
 use std::path::Path;
 #[bon::builder]
@@ -6,7 +7,7 @@ pub(super) fn commit(
     root: &Path,
     body: InstallLspRequest,
     /// The verified catalog the revision is resolved from.
-    index: crate::domain::marketplace::models::SignedMixedCatalog,
+    index: SignedMixedCatalog,
     bytes: Vec<u8>,
     update: bool,
     /// Authenticates the committed receipt.
@@ -108,7 +109,6 @@ fn write_payload(
 mod tests {
     use super::super::remove_from;
     use super::*;
-    use crate::domain::marketplace::models::SignedMixedCatalog;
     use base64::Engine as _;
     use ed25519_dalek::Signer as _;
     use serde_json::json;

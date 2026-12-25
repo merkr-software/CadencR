@@ -17,4 +17,4 @@ mod wait;
 pub use model::{UiAskAnswerRequest, UiAskCancelReason, UiAskDto, UiAskOutcome, UiAskResult};
 pub use registry::{NewUiAsk, UiAskNotFound, UiAskRegistry, UiAskTicket};
 pub use validate::{normalize_title, validate_spec};
-pub(crate) use wait::{wait_for_answer, UI_ASK_TIMEOUT};
+pub(crate) use wait::wait_for_answer;

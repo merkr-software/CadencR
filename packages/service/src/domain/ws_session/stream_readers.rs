@@ -91,7 +91,8 @@ pub(crate) fn spawn<F>(
 }
 
 async fn clean_up_panicked_reader(pool: &sqlx::SqlitePool, session_id: i64, id: uuid::Uuid) {
-    use crate::domain::restart_continuations::{end_background_work, is_shutting_down};
+    use crate::domain::restart_continuations::end_background_work;
+    use crate::shared::shutdown_flag::is_shutting_down;
 
     if let Err(error) =
         end_background_work(pool, session_id, &id.to_string(), is_shutting_down()).await

@@ -8,6 +8,9 @@ mod journal;
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 mod owned;
 
+#[cfg(all(test, any(target_os = "macos", target_os = "linux")))]
+pub(crate) use journal::test_support;
+
 pub(crate) async fn recover(database: &Path, database_key: &str) -> anyhow::Result<()> {
     #[cfg(any(target_os = "macos", target_os = "linux"))]
     return owned::recover(database, database_key).await;

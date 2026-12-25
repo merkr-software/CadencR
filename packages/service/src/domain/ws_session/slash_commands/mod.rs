@@ -344,3 +344,97 @@ mod tests {
         assert_eq!(resolved[0].description.as_deref(), Some("OpenCode review"));
     }
 }
+
+#[cfg(test)]
+mod claude_menu_tests {
+    use std::path::Path;
+
+    use super::{with_host_commands, SlashCommand, SlashCommandKind};
+    use crate::domain::agents::adapter::AgentRuntimeAdapter;
+    use crate::domain::agents::claude_code::{adapter_with_cli_commands_for_tests, PROVIDER_ID};
+
+    fn write(path: &Path, description: &str) {
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, format!("---\ndescription: {description}\n---\nBody")).unwrap();
+    }
+
+    async fn menu(adapter: &impl AgentRuntimeAdapter, cwd: &Path) -> Vec<SlashCommand> {
+        let native = adapter
+            .runtime_slash_commands_for_profile(cwd.to_str().unwrap(), Some("test"))
+            .await
+            .unwrap();
+        with_host_commands(PROVIDER_ID, native)
+    }
+
+    fn entry<'a>(menu: &'a [SlashCommand], name: &str) -> &'a SlashCommand {
+        let named: Vec<_> = menu.iter().filter(|command| command.name == name).collect();
+        assert_eq!(named.len(), 1, "{name} must be offered exactly once");
+        named[0]
+    }
+
+    #[tokio::test]
+    async fn menu_tells_skills_from_commands_and_keeps_builtins_as_commands() {
+        let root = tempfile::TempDir::new().unwrap();
+        let config = root.path().join("config");
+        let cwd = root.path().join("repo");
+        write(&config.join("skills/user-skill/SKILL.md"), "user skill");
+        write(
+            &cwd.join(".claude/skills/repo-skill/SKILL.md"),
+            "repo skill",
+        );
+        write(
+            &cwd.join(".claude/commands/repo-command.md"),
+            "repo command",
+        );
+        let adapter = adapter_with_cli_commands_for_tests(
+            &config,
+            &["user-skill", "compact", "unknown-to-the-scan"],
+        )
+        .await;
+        let menu = menu(&adapter, &cwd).await;
+        let native: Vec<_> = menu
+            .iter()
+            .filter(|command| command.kind != SlashCommandKind::Cadencr)
+            .map(|command| (command.name.as_str(), command.kind))
+            .collect();
+        assert_eq!(
+            native,
+            [
+                ("user-skill", SlashCommandKind::Skill),
+                ("repo-skill", SlashCommandKind::Skill),
+                ("repo-command", SlashCommandKind::Command),
+                ("compact", SlashCommandKind::Command),
+                ("unknown-to-the-scan", SlashCommandKind::Command),
+            ]
+        );
+        assert_eq!(
+            entry(&menu, "user-skill").description.as_deref(),
+            Some("user skill")
+        );
+    }
+
+    /// The CLI list is cached for the process; the scan runs on every listing.
+    #[tokio::test]
+    async fn a_cached_cli_list_never_turns_a_skill_back_into_a_command() {
+        let cwd = tempfile::TempDir::new().unwrap();
+        let name = "cadencr-test-late-skill";
+        let adapter =
+            adapter_with_cli_commands_for_tests(&cwd.path().join("config"), &[name]).await;
+        assert_eq!(
+            entry(&menu(&adapter, cwd.path()).await, name).kind,
+            SlashCommandKind::Command,
+            "nobody can classify it before it is on disk"
+        );
+
+        write(
+            &cwd.path().join(format!(".claude/skills/{name}/SKILL.md")),
+            "late",
+        );
+        for _ in 0..2 {
+            assert_eq!(
+                entry(&menu(&adapter, cwd.path()).await, name).kind,
+                SlashCommandKind::Skill
+            );
+        }
+    }
+}

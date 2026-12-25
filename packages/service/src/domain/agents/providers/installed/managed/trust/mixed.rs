@@ -1,5 +1,5 @@
+use super::super::mixed_catalog::SignedMixedCatalog;
 use super::*;
-use crate::domain::marketplace::models::SignedMixedCatalog;
 
 impl ManagedTrustStore {
     pub(super) fn verify_mixed(
@@ -38,7 +38,7 @@ impl ManagedTrustStore {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use chrono::{Duration, SecondsFormat, Utc};
     use ed25519_dalek::{Signer as _, SigningKey};
@@ -131,8 +131,10 @@ mod tests {
             "acme-agent"
         );
     }
-    #[test]
-    fn plugin_members_resolve_like_standalone_entries_and_newer_kinds_are_skipped() {
+    /// A catalog whose provider `acme-agent` and theme `acme-agent-theme`
+    /// (both 1.2.3) are members of one plugin, beside an entry of a kind this
+    /// build does not know.
+    pub(crate) fn signed_plugin_catalog() -> (ManagedTrustStore, SignedMixedCatalog) {
         let (trust, mut index) = fixture(true);
         let mut provider = index.signed.packages.remove(0);
         let mut theme = index.signed.packages.remove(0);
@@ -156,14 +158,11 @@ mod tests {
             json!({"kind":"skill","package":{"skill":{"id":"review"}}}),
         ];
         sign(&mut index);
-        let theme_entry = crate::domain::marketplace::catalog::resolve_kind(
-            &index,
-            "acme-agent-theme",
-            "1.2.3",
-            "theme",
-        )
-        .unwrap();
-        assert_eq!(theme_entry["theme"]["id"], "acme-agent-theme");
+        (trust, index)
+    }
+    #[test]
+    fn plugin_members_resolve_like_standalone_entries_and_newer_kinds_are_skipped() {
+        let (trust, index) = signed_plugin_catalog();
         let verified = trust.verify_index(index).unwrap();
         assert_eq!(verified.index().packages.len(), 1);
         assert_eq!(

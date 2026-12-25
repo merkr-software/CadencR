@@ -5,7 +5,7 @@ use super::super::policy::{self, PolicySnapshot, PolicySubject};
 use super::super::{
     invalid, require_host_target, storage, InstallManagedTabRequest, ManagedTabInventoryEntry,
 };
-use crate::domain::marketplace::models::SignedMixedCatalog;
+use crate::domain::agents::providers::installed::managed::mixed_catalog::SignedMixedCatalog;
 use crate::{
     domain::marketplace::{catalog, storage as io},
     error::AppError,

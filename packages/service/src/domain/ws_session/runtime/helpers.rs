@@ -12,9 +12,9 @@ pub(crate) use crate::domain::agents::permission_modes::{
     default_permission_mode, default_permission_mode_wire, parse_permission_mode,
     post_plan_approval_fallback_mode_wire, post_plan_approval_mode_wire,
 };
-use crate::domain::restart_continuations::is_shutting_down;
 use crate::domain::ws_session::persistence::WsSessionPersistence;
 use crate::domain::ws_session::protocol::{RuntimeSessionIdPayload, SessionErrorPayload};
+use crate::shared::shutdown_flag::is_shutting_down;
 
 use super::prompt::mcp_servers::mcp_servers_message_from_servers;
 use super::session_init_resume::persistable_resume_session_id_for_provider;

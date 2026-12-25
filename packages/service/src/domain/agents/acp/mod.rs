@@ -8,8 +8,8 @@ pub mod runtime {
     pub use cadencr_acp_runtime::runtime::{test_support, StandardAcpHooks};
 }
 
-use crate::domain::mcp::trusted::CadencrMcpTrust;
-use crate::domain::ports::provider_processes::{ProviderProcess, ProviderProcessScope};
+use crate::domain::agents::builtin_mcp::trusted::CadencrMcpTrust;
+use crate::domain::agents::provider_processes::{ProviderProcess, ProviderProcessScope};
 use cadencr_acp::host::{AcpHost, HOSTS};
 
 #[linkme::distributed_slice(HOSTS)]
@@ -20,7 +20,7 @@ static HOST: AcpHost = AcpHost {
         ProviderProcess::register(pid, ProviderProcessScope::Launcher)
             .map(|guard| Box::new(guard) as Box<dyn Send>)
     },
-    is_shutting_down: crate::domain::restart_continuations::is_shutting_down,
+    is_shutting_down: crate::shared::shutdown_flag::is_shutting_down,
     mcp_approval: |servers, foreign| {
         let trust =
             CadencrMcpTrust::injected_in(servers).shadowed_by(foreign.iter().map(String::as_str));
@@ -33,7 +33,7 @@ static HOST: AcpHost = AcpHost {
         }
     },
     #[cfg(unix)]
-    observe_mcp: crate::domain::mcp::connection::attach,
+    observe_mcp: crate::domain::agents::builtin_mcp::connection::attach,
 };
 
 #[cfg(test)]
@@ -112,7 +112,7 @@ mod tests {
         use crate::domain::agents::adapter::{
             RuntimeError, RuntimeEvent, RuntimeMcpServerConfig, RuntimeSpawnConfig,
         };
-        use crate::domain::mcp::trusted::test_support::injected_browser_servers;
+        use crate::domain::agents::builtin_mcp::trusted::test_support::injected_browser_servers;
         use cadencr_acp::host::McpApproval;
         use std::path::Path;
         use std::sync::Arc;
@@ -207,7 +207,7 @@ mod tests {
     #[tokio::test]
     async fn attached_mcp_selects_the_native_id_until_the_session_enters_plan() {
         use crate::domain::agents::adapter::RuntimeMcpServerConfig;
-        use crate::domain::mcp::trusted::test_support::injected_servers;
+        use crate::domain::agents::builtin_mcp::trusted::test_support::injected_servers;
         use agent_client_protocol::schema::v1::{SessionConfigOption, SessionConfigSelectOption};
         use cadencr_acp::host::{host, McpApproval};
         use cadencr_acp_runtime::runtime::{

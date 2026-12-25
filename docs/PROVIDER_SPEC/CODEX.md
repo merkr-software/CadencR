@@ -263,7 +263,7 @@ Codex never sends that elicitation under Auto Review (`approvalsReviewer:
 auto_review`): its reviewer model decides on every MCP call first. So the
 thread config also sets `mcp_servers.<server>.tools.<tool>.approval_mode =
 "approve"` for exactly the tools Cadencr's trust policy
-(`domain/mcp/trusted.rs`) allows with the thread's access and permission modes;
+(`domain/agents/builtin_mcp/trusted.rs`) allows with the thread's access and permission modes;
 every other tool keeps Codex's own review. Codex reads this config only when it
 starts or resumes a thread. A change of access mode, or a switch to Plan on a
 thread opened with the automatic approvals, therefore respawns the runtime at

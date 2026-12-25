@@ -18,6 +18,7 @@ use tracing::info;
 
 pub use super::adapter::cli_not_found_message;
 use super::providers::{provider_registry, ProviderDiscoveryMetadata};
+use crate::domain::settings_store;
 
 pub(crate) type BinaryOverrides = HashMap<String, PathBuf>;
 
@@ -57,9 +58,12 @@ pub(crate) async fn read_overrides(read_pool: &SqlitePool) -> BinaryOverrides {
     .collect()
 }
 
-pub(crate) async fn read_override_setting(read_pool: &SqlitePool, key: &str) -> Option<PathBuf> {
-    match crate::domain::workspace::repository::get_nonempty_setting(read_pool, key).await {
-        Ok(value) => value.map(PathBuf::from),
+/// The override stored under `key`; an empty or blank value counts as unset.
+pub(crate) async fn read_override_setting(_read_pool: &SqlitePool, key: &str) -> Option<PathBuf> {
+    match settings_store::global_read(key) {
+        Ok(value) => value
+            .filter(|value| !value.trim().is_empty())
+            .map(PathBuf::from),
         Err(error) => {
             tracing::warn!(key, %error, "failed to read CLI binary override from settings");
             None
@@ -97,7 +101,7 @@ mod tests {
     async fn read_override_setting_returns_none_for_empty_string() {
         let pool = test_pool_with_settings().await;
         // CLI path overrides are workspace settings, stored in the JSON store.
-        crate::domain::workspace::repository::set_setting(&pool, "claude_cli_path", "")
+        settings_store::global_set("claude_cli_path", "")
             .await
             .unwrap();
         assert!(read_override_setting(&pool, "claude_cli_path")
@@ -110,12 +114,10 @@ mod tests {
         let pool = test_pool_with_settings().await;
         // CLI path overrides are workspace settings, which now live in the JSON
         // store — seed them there (not the legacy SQLite `settings` table).
-        let set = crate::domain::workspace::repository::set_setting;
-        set(&pool, "claude_cli_path", "/c/claude").await.unwrap();
-        set(&pool, "opencode_cli_path", "/o/opencode")
-            .await
-            .unwrap();
-        set(&pool, "codex_cli_path", "/x/codex").await.unwrap();
+        let set = settings_store::global_set;
+        set("claude_cli_path", "/c/claude").await.unwrap();
+        set("opencode_cli_path", "/o/opencode").await.unwrap();
+        set("codex_cli_path", "/x/codex").await.unwrap();
         let overrides = read_overrides(&pool).await;
         assert_eq!(overrides.get("claude"), Some(&PathBuf::from("/c/claude")));
         assert_eq!(

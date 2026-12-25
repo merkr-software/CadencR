@@ -7,9 +7,6 @@ use tokio::sync::{broadcast, oneshot};
 use super::model::{UiAskCancelReason, UiAskResult};
 use crate::domain::session_status::{AgentStatus, SessionStatusBroadcaster, SessionStatusEvent};
 
-/// How long an ask waits for the user before the agent gets `timeout`.
-pub(crate) const UI_ASK_TIMEOUT: Duration = Duration::from_secs(30 * 60);
-
 /// Wait for the user's answer, the end of `session_id`'s turn (the agent was
 /// stopped: `interrupted`) or `timeout`, whichever comes first. `status` must
 /// be subscribed before the ask was shown, so a turn ending at once is seen.
@@ -63,6 +60,7 @@ async fn turn_ended(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::domain::agents::builtin_mcp::UI_ASK_TIMEOUT;
     use crate::domain::session_status::PendingKind;
 
     fn broadcaster(capacity: usize) -> SessionStatusBroadcaster {

@@ -199,9 +199,7 @@ fn evaluate_quarantine(agent: &AcpAgentEntry, executable: &LocalExecutable) -> O
 }
 
 /// Shared structural admission check for local imports and runtime quarantine.
-pub(in crate::domain::agents::providers) fn is_executable_file(
-    metadata: &std::fs::Metadata,
-) -> bool {
+pub(crate) fn is_executable_file(metadata: &std::fs::Metadata) -> bool {
     if !metadata.is_file() {
         return false;
     }

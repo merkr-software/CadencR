@@ -15,8 +15,8 @@ use tokio::task::JoinSet;
 
 pub(crate) use reporter::Reporter;
 
-use super::servers::{mcp_server_name, AgentType};
 use super::trusted::is_cadencr_server;
+use super::{mcp_server_name, AgentType};
 use crate::domain::agents::adapter::RuntimeMcpServerConfig;
 use cadencr_acp::connection::{ConnectionState, Connections, ServerStates};
 

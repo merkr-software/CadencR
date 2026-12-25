@@ -19,9 +19,9 @@ use sqlx::SqlitePool;
 
 use super::members::{self, Bundle, Member};
 use super::models::{CreatePluginBundleRequest, PluginBundleWorkspace};
+use super::provider::part as provider;
 use super::scaffold::{self, NewBundle, NewTheme};
 use super::workspace;
-use crate::domain::agents::providers::development::part as provider;
 use crate::domain::plugin_tabs::{authoring as tab_authoring, consent, registry};
 use crate::domain::projects::authoring_workspace::{claim_folder, discard_folder, owned_project};
 use crate::domain::projects::models::ProjectAuthoringTarget;

@@ -203,6 +203,14 @@ fn invalid_with(message: impl fmt::Display, recovery: TrustRecovery) -> PinnedIn
 }
 
 #[cfg(test)]
+impl ManagedTrustStore {
+    /// The store of a build that pins a key id without its public key.
+    pub(crate) fn test_unusable() -> Self {
+        store_for(pinned_index_trust_status_from(Some("registry-1"), None))
+    }
+}
+
+#[cfg(test)]
 mod tests {
     use super::*;
 
@@ -222,16 +230,6 @@ mod tests {
             .unwrap_err();
         assert_eq!(error.code.as_str(), "PINNED_TRUST_CONFIGURATION_INVALID");
         assert!(error.message.contains(&cause), "{}", error.message);
-        // The shared catalog reports the same cause, not a bad signature.
-        let (catalog, _) = crate::domain::marketplace::catalog::tests::signed();
-        let invalid = store_for(pinned_index_trust_status_from(Some("registry-1"), None));
-        assert!(matches!(
-            crate::domain::marketplace::catalog::verify(&catalog, &invalid, false),
-            Err(crate::error::AppError::Coded {
-                code: "PINNED_TRUST_CONFIGURATION_INVALID",
-                ..
-            })
-        ));
         // A build that pins nothing still says so.
         let error = store_for(PinnedIndexTrustStatus::Unconfigured)
             .verify_bytes(b"{}", &signature)

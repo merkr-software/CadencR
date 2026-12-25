@@ -59,7 +59,7 @@
       "packages/registry-publisher/src/pipeline/request.rs::prepare": 29,
       "packages/registry-publisher/src/pipeline/state.rs::preflight": 34,
       "packages/registry-publisher/src/promote.rs::promote_locked": 31,
-      "packages/service/src/domain/agents/providers/development/workspace.rs::create_with_roots": 26,
+      "packages/service/src/domain/plugin_bundles/provider/workspace.rs::create_with_roots": 26,
       "packages/service/src/domain/agents/providers/installed/managed/catalog/cache.rs::persist": 22,
       "packages/git/src/forge/gitlab/merge.rs::readiness": 21,
       "packages/git/src/workflow_service/merge.rs::merge_feature_branch_report": 21,
@@ -86,11 +86,6 @@
       "plugins/providers/cursor/src/proxy/child_messages.rs::Proxy.attached_mcp_approval": 29
     },
     "domain_links": {
-      "agents -> conversations": 2,
-      "agents -> mcp": 6,
-      "agents -> plugins": 6,
-      "agents -> projects": 3,
-      "agents -> terminal": 2,
       "conversations -> mcp": 11,
       "conversations -> mesh": 2,
       "conversations -> schedules": 2,

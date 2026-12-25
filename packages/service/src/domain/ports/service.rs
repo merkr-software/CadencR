@@ -1,13 +1,13 @@
 use std::collections::HashMap;
 
 use crate::app_state::AppState;
+use crate::domain::agents::provider_processes::ProviderProcessScan;
 use crate::domain::terminal::activity::live_shell_pids_by_feature;
 use crate::error::AppError;
 
 use super::attribution::{attribute, resolve, ProcessRoots};
 use super::candidates::candidate_pids;
 use super::models::{FeaturePorts, PortSource};
-use super::provider_processes::ProviderProcessScan;
 use super::repository;
 use super::scan;
 

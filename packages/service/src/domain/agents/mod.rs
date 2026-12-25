@@ -1,6 +1,7 @@
 pub mod acp;
 pub mod adapter;
 pub mod auth_probe;
+pub mod builtin_mcp;
 pub mod canonical;
 pub(crate) use cadencr_agent_api::catalog_cache;
 pub mod claude_code;
@@ -14,6 +15,7 @@ pub mod orchestration_skills;
 pub mod permission_modes;
 pub(crate) mod process_sessions;
 mod profile_error;
+pub(crate) mod provider_processes;
 pub mod providers;
 pub mod relocation;
 pub use cadencr_agent_api::response_style;

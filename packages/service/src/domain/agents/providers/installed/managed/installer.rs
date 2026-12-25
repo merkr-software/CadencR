@@ -16,7 +16,7 @@ use crate::domain::agents::providers::installed::lifecycle::{
     descriptor_path, ensure_descriptor_id_available, lifecycle_lock,
 };
 use crate::error::AppError;
-use crate::shared::fs_durability;
+use crate::shared::atomic_file;
 use axum::http::StatusCode;
 
 mod guard;
@@ -70,7 +70,7 @@ pub fn commit_staged_revision(
         })?;
         return Ok(destination.join("payload"));
     }
-    fs_durability::sync_directory(parent)
+    atomic_file::sync_directory(parent)
         .map_err(|error| AppError::internal(format!("sync managed revision parent: {error}")))?;
     Ok(destination.join("payload"))
 }
@@ -341,6 +341,7 @@ pub(crate) mod tests {
 
     use super::*;
     use crate::domain::agents::providers::installed::managed::conformance::ManagedProbeOutcome;
+    use crate::domain::agents::providers::installed::managed::mixed_catalog::SignedMixedCatalog;
     use crate::domain::agents::providers::installed::managed::quarantine::records;
     use crate::domain::agents::providers::installed::managed::receipt::{
         hash_regular_file, installed_now, payload_manifest, signed_payload_sha256,
@@ -522,7 +523,7 @@ pub(crate) mod tests {
             ));
         }
         let now = Utc::now() - Duration::minutes(1);
-        let mut index: crate::domain::marketplace::models::SignedMixedCatalog = serde_json::from_value(json!({
+        let mut index: SignedMixedCatalog = serde_json::from_value(json!({
             "signed":{"schema_version":2,"generated_at":now.to_rfc3339_opts(SecondsFormat::Secs,true),
                 "expires_at":(now+Duration::days(1)).to_rfc3339_opts(SecondsFormat::Secs,true),"packages":[old,next],
                 "provider_handoffs":[{"provider_id":receipt.agent.id,
@@ -617,7 +618,6 @@ pub(crate) mod tests {
     #[test]
     fn mixed_provider_receipt_keeps_original_signed_proof_through_revision_commit() {
         use super::super::SignedProviderCatalog;
-        use crate::domain::marketplace::models::SignedMixedCatalog;
         let root = tempfile::tempdir().unwrap();
         let storage = ManagedStorage::new(root.path().join("managed"));
         let (staging, mut receipt) = uncommitted_receipt();

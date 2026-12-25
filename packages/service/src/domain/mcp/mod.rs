@@ -1,5 +1,3 @@
-#[cfg(unix)]
-pub(crate) mod connection;
 pub mod context;
 pub mod control;
 pub mod control_client;
@@ -13,6 +11,5 @@ pub(crate) mod settings_tool;
 mod spawn_arguments;
 pub mod stdio;
 pub mod tools;
-pub mod trusted;
 
 pub use context::McpContext;

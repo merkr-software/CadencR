@@ -1,37 +1,9 @@
 use rmcp::model::Tool;
 
+use crate::domain::agents::builtin_mcp::tool_names::PROJECT_TOOL_NAMES;
 use crate::domain::mcp::settings_tool::SettingsTool;
 
 use super::tool_annotations::annotated_tool;
-
-pub(super) const PROJECT_TOOL_NAMES: [&str; 26] = [
-    "project_list_sessions",
-    "project_read_session",
-    "project_read_session_tail",
-    "project_get_session_status",
-    "project_get_worktree_status",
-    "project_find_related_sessions",
-    "project_compare_sessions",
-    "project_link_sessions",
-    "project_list_agent_providers",
-    "project_spawn_session",
-    "project_send_session_message",
-    "project_list_pending_gates",
-    "project_respond_gate",
-    "project_create_schedule",
-    "project_list_schedules",
-    "project_update_schedule",
-    "project_delete_schedule",
-    "project_archive_session",
-    "project_merge_session",
-    "project_get_settings",
-    "project_update_settings",
-    "project_get_ui_catalog",
-    "project_ask_ui",
-    "project_visual_create",
-    "project_visual_edit",
-    "project_visual_read",
-];
 
 pub(super) fn tools() -> Vec<Tool> {
     PROJECT_TOOL_NAMES.into_iter().map(project_tool).collect()

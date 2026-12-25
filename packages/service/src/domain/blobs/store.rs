@@ -167,7 +167,7 @@ fn put_in(root: &Path, bytes: &[u8]) -> Result<BlobHash, AppError> {
             "committed blob {hash} failed integrity verification"
         )));
     }
-    crate::shared::fs_durability::sync_directory(shard)
+    crate::shared::atomic_file::sync_directory(shard)
         .map_err(|e| AppError::internal(format!("failed to sync blob directory: {e}")))?;
     Ok(hash)
 }

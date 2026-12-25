@@ -9,14 +9,14 @@ use super::{invalid, ManagedCatalogError, ManagedCatalogErrorCode, MAX_CATALOG_B
 use crate::domain::agents::providers::installed::managed::trust::{
     ManagedTrustStore, VerifiedManagedProviderIndex,
 };
+use crate::domain::agents::providers::installed::managed::verified_memo::VerifiedMemo;
 #[cfg(test)]
 use crate::domain::agents::providers::installed::managed::SignedManagedProviderIndex;
 use crate::domain::agents::providers::installed::managed::SignedProviderCatalog;
-use crate::domain::marketplace::verified::VerifiedMemo;
 use crate::shared::file_stamp::Stamp;
 
 static CACHE_WRITE_LOCK: Mutex<()> = Mutex::new(());
-/// Each cached catalog version is verified once (see `marketplace::verified`).
+/// Each cached catalog version is verified once (see [`VerifiedMemo`]).
 static VERIFIED: VerifiedMemo<LoadedCatalog> = VerifiedMemo::new();
 // The on-disk wrapper adds `cached_at` and the `index` field around an envelope
 // that is itself allowed to occupy MAX_CATALOG_BYTES.
@@ -252,6 +252,7 @@ mod tests {
     use ed25519_dalek::{Signer as _, SigningKey};
 
     use super::*;
+    use crate::domain::agents::providers::installed::managed::mixed_catalog::SignedMixedCatalog;
     use crate::domain::agents::providers::installed::managed::trust::TrustedIndexKey;
 
     fn trust() -> ManagedTrustStore {
@@ -574,7 +575,7 @@ mod tests {
             ManagedCatalogErrorCode::Expired
         );
     }
-    fn mixed(now: DateTime<Utc>) -> crate::domain::marketplace::models::SignedMixedCatalog {
+    fn mixed(now: DateTime<Utc>) -> SignedMixedCatalog {
         let mut value = serde_json::to_value(signed(now)).unwrap();
         value["signed"]["schema_version"] = serde_json::json!(2);
         value["signed"]["generated_at"] =
@@ -589,12 +590,11 @@ mod tests {
             .map(|package| serde_json::json!({"kind":"provider","package":package}))
             .collect::<Vec<_>>();
         value["signed"]["packages"] = serde_json::json!(packages);
-        let mut index: crate::domain::marketplace::models::SignedMixedCatalog =
-            serde_json::from_value(value).unwrap();
+        let mut index: SignedMixedCatalog = serde_json::from_value(value).unwrap();
         resign_mixed(&mut index);
         index
     }
-    fn resign_mixed(index: &mut crate::domain::marketplace::models::SignedMixedCatalog) {
+    fn resign_mixed(index: &mut SignedMixedCatalog) {
         let bytes = cadencr_registry_core::canonical_json_bytes(
             &serde_json::to_value(&index.signed).unwrap(),
         );

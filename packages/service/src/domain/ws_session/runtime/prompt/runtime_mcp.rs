@@ -13,7 +13,7 @@ pub(crate) use settings::McpSettings;
 mod tests {
     use super::attach_current_cadencr_browser_mcp;
     use crate::domain::agents::adapter::RuntimeSpawnConfig;
-    use crate::domain::mcp::trusted::CadencrMcpTrust;
+    use crate::domain::agents::builtin_mcp::trusted::CadencrMcpTrust;
 
     /// The browser trust recognizes exactly what the prompt pipeline attaches.
     #[test]

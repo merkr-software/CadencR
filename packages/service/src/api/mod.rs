@@ -8,7 +8,6 @@ use crate::app_state::{AppState, BrowserBridgeConfig};
 use crate::domain::agents::claude_code::routes::claude_code_router;
 use crate::domain::agents::codex_profiles::routes::codex_router;
 use crate::domain::agents::discovery::routes::discovery_router;
-use crate::domain::agents::providers::development::routes::provider_development_router;
 use crate::domain::agents::providers::installed::managed::routes::{
     inventory_router as managed_provider_inventory_router,
     lifecycle_router as managed_provider_lifecycle_router,
@@ -39,6 +38,7 @@ use crate::domain::lsp::lsp_router;
 use crate::domain::mcp::control::side_question::side_question_router;
 use crate::domain::neovim::routes::routes as neovim_routes;
 use crate::domain::neovim::ws::ws_routes as neovim_ws_routes;
+use crate::domain::plugin_bundles::provider::routes::provider_development_router;
 use crate::domain::ports::routes::ports_router;
 use crate::domain::projects::routes::projects_router;
 use crate::domain::prompt_queue::routes::prompt_queue_router;

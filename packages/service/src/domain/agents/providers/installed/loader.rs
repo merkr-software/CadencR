@@ -221,10 +221,7 @@ pub(super) fn parse_descriptor(
 /// identity inside. A mismatch means the directory and the payload disagree
 /// about which agent this is, which is exactly the shape a swapped or
 /// mis-copied descriptor takes.
-pub(in crate::domain::agents::providers) fn check_identity(
-    path: &Path,
-    agent_id: &str,
-) -> Result<(), DescriptorError> {
+pub(crate) fn check_identity(path: &Path, agent_id: &str) -> Result<(), DescriptorError> {
     let stem = path
         .file_stem()
         .and_then(|stem| stem.to_str())

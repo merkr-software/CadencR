@@ -7,7 +7,7 @@ use cadencr_plugin_core::plugin::{
     PluginManifest, PluginMember, PluginMemberKind, MANIFEST_FILE_NAME, SUPPORTED_SCHEMA_VERSION,
 };
 
-use crate::domain::agents::providers::development::part as provider;
+use super::provider::part as provider;
 use crate::domain::plugin_tabs::scaffold::{self as tab, ScaffoldInput};
 use crate::domain::themes::models::ThemeDocument;
 use crate::domain::themes::{scaffold as theme_scaffold, store as theme_store};

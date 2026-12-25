@@ -74,9 +74,9 @@ impl<'a> DirIndex<'a> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::domain::agents::provider_processes::ProviderProcesses;
     use crate::domain::ports::attribution::{attribute, resolve};
     use crate::domain::ports::models::PortSource;
-    use crate::domain::ports::provider_processes::ProviderProcesses;
     use crate::domain::ports::scan::ListenSocket;
 
     const SERVICE: i32 = 100;

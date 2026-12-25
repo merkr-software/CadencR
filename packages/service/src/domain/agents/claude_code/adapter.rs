@@ -6,7 +6,7 @@ use super::{
     child_session, config_dir_for_env, config_dir_for_profile, profile_env, profiles,
     transcripts_dir, user_file_for_env, ClaudeProfiles, CliProcesses,
 };
-use crate::domain::{mcp::trusted::CadencrMcpTrust, settings_store};
+use crate::domain::{agents::builtin_mcp::trusted::CadencrMcpTrust, settings_store};
 use crate::shared::atomic_file;
 pub use cadencr_claude_code::ClaudeCodeAdapter;
 use cadencr_claude_code::ClaudeHost;

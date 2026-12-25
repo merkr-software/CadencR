@@ -1,15 +1,14 @@
 //! Recording which turns a restart is about to cut off (or already did).
 
 use crate::shared::discard::KeepFirst;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::OnceLock;
 
 use sqlx::SqlitePool;
 
 use super::store::{self, CaptureScope, Cause, Intent};
 use crate::domain::ws_session::persistence::WsSessionPersistence;
+use crate::shared::shutdown_flag;
 
-static SHUTTING_DOWN: AtomicBool = AtomicBool::new(false);
 static APP_VERSION: OnceLock<String> = OnceLock::new();
 static STARTUP_CAPTURE_ERROR: OnceLock<String> = OnceLock::new();
 
@@ -27,13 +26,6 @@ pub(super) fn startup_capture_error() -> Option<String> {
     STARTUP_CAPTURE_ERROR.get().cloned()
 }
 
-/// True once the service has started shutting down. Stream readers use it to
-/// end a turn that is closing because of the shutdown quietly, instead of
-/// reporting "the agent stopped unexpectedly".
-pub fn is_shutting_down() -> bool {
-    SHUTTING_DOWN.load(Ordering::SeqCst)
-}
-
 /// Capture every turn still running, before shutdown closes their runtimes.
 ///
 /// Runs first in the shutdown teardown: once the runtimes close, their readers
@@ -42,7 +34,7 @@ pub fn is_shutting_down() -> bool {
 /// the write fails) is captured by its reader when shutdown ends it
 /// ([`capture_cut_off_turn`]).
 pub async fn begin_shutdown(pool: &SqlitePool) {
-    SHUTTING_DOWN.store(true, Ordering::SeqCst);
+    shutdown_flag::raise();
     match capture_shutdown(pool, CaptureScope::All).await {
         Ok(0) => {}
         Ok(count) => tracing::info!(count, "captured agent turns interrupted by shutdown"),

@@ -23,8 +23,8 @@ fn provider_keys() -> [(&'static str, String); 2] {
 // Global settings now live in `~/.cadencr/settings/settings.json` rather than
 // the SQLite `settings` table. These functions delegate to `settings_store`;
 // the `_pool` parameter is retained so the many call sites (routes, the
-// resolution cascade, binary-override startup) stay unchanged. The legacy
-// `settings` table is left intact as a backup but is no longer read or written.
+// resolution cascade) stay unchanged. The legacy `settings` table is left
+// intact as a backup but is no longer read or written.
 
 /// A settings file that cannot be read is an error, not "unset": the caller
 /// would otherwise act on a default the user may have changed (re-opening
@@ -48,16 +48,6 @@ pub(crate) fn enabled_by_default_in(
 ) -> Result<bool, AppError> {
     use crate::domain::settings_store::{file, Scope};
     Ok(file::read_scalar(doc, Scope::Workspace, key)?.as_deref() != Some("false"))
-}
-
-/// Like `get_setting` but treats empty/whitespace-only values as unset.
-pub async fn get_nonempty_setting(
-    pool: &SqlitePool,
-    key: &str,
-) -> Result<Option<String>, AppError> {
-    Ok(get_setting(pool, key)
-        .await?
-        .filter(|value| !value.trim().is_empty()))
 }
 
 pub async fn set_setting(_pool: &SqlitePool, key: &str, value: &str) -> Result<(), AppError> {
