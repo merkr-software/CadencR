@@ -423,6 +423,13 @@ pub(crate) async fn make_test_app_state() -> AppState {
             claim_token TEXT,
             revision INTEGER NOT NULL DEFAULT 0
         );
+        CREATE TABLE session_goals (
+            session_id INTEGER PRIMARY KEY NOT NULL,
+            runtime_session_id TEXT NOT NULL,
+            goal TEXT NOT NULL,
+            dismissed INTEGER NOT NULL DEFAULT 0,
+            updated_at TEXT
+        );
         CREATE TABLE quota_pauses (
             feature_id INTEGER PRIMARY KEY NOT NULL,
             schedule_id INTEGER REFERENCES schedules(id) ON DELETE CASCADE

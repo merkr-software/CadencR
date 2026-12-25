@@ -101,35 +101,3 @@ export function QuotaPauseCard({ pause }: { pause: QuotaPause }): ReactElement {
     </StackSection>
   );
 }
-
-/** Whether there is an offer could not be read: say so rather than hide it. */
-export function QuotaPauseUnread({
-  retrying,
-  onRetry,
-}: {
-  retrying: boolean;
-  onRetry: () => void;
-}): ReactElement {
-  const { t } = useUiTranslation();
-  const label = t(
-    "quota.pause.checkFailed",
-    "Couldn't check whether a usage limit stopped this conversation.",
-  );
-  return (
-    <StackSection tone="attention" label={label}>
-      <div role="alert" className="flex items-center gap-3 px-2 py-1 text-xs">
-        <p className="min-w-0 flex-1 text-muted-foreground">{label}</p>
-        <Button
-          variant="ghost"
-          size="xs"
-          className="phone:h-11 phone:px-3"
-          disabled={retrying}
-          onClick={onRetry}
-        >
-          {retrying && <Loader2 className="animate-spin" />}
-          {t("common.retry", "Retry")}
-        </Button>
-      </div>
-    </StackSection>
-  );
-}

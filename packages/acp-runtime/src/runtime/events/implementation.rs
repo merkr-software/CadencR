@@ -9,7 +9,7 @@ use tokio::sync::RwLock;
 
 use cadencr_agent_api::adapter::{
     QuotaSnapshot, RuntimeCompactMetadata, RuntimeContentDelta, RuntimeEvent, RuntimeEventKind,
-    RuntimeEventMetadata, RuntimeUsage,
+    RuntimeEventMetadata, RuntimeGoal, RuntimeUsage,
 };
 
 use super::super::events_config_option::map_config_option_update;
@@ -87,6 +87,7 @@ pub fn session_update_to_events(
             let quota = quota_update(body, session_id);
             let mut events = vec![map_session_info_update(body, metadata)];
             events.extend(quota);
+            events.extend(goal_update(body, session_id));
             MappedUpdate { events }
         }
         "config_option_update" => MappedUpdate {
@@ -115,6 +116,22 @@ fn quota_update(body: &Value, session_id: Option<&str>) -> Option<RuntimeEvent> 
         Err(reason) => {
             // The last valid reading stays on screen.
             tracing::warn!(%reason, "ACP agent sent an invalid quota update");
+            None
+        }
+    }
+}
+
+/// The conversation's goal, as a connector reports it
+/// (`_meta.cadencr.goal`, `null` once there is none).
+fn goal_update(body: &Value, session_id: Option<&str>) -> Option<RuntimeEvent> {
+    match RuntimeGoal::from_wire(body.pointer("/_meta/cadencr/goal")?) {
+        Ok(goal) => Some(RuntimeEvent::goal_updated_event(
+            session_id.map(ToOwned::to_owned),
+            goal,
+        )),
+        Err(reason) => {
+            // The last valid state stays on screen.
+            tracing::warn!(%reason, "ACP agent sent an invalid goal update");
             None
         }
     }

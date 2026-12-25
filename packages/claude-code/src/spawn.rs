@@ -45,6 +45,11 @@ impl ClaudeCodeAdapter {
             tool_barrier,
         } = spawn_options(self.host, config, &cli_models);
         let owns_session = options.child_session.is_some();
+        // A naming run leaves no transcript.
+        let transcripts = config_dir
+            .as_deref()
+            .filter(|_| !options.no_session_persistence)
+            .map(|config_dir| (self.host.transcripts_dir)(config_dir, &cwd));
         let query = match first_prompt {
             Some(content) => claude_agent_sdk_rs::query(content, options).await,
             None => claude_agent_sdk_rs::query_idle(options).await,
@@ -66,6 +71,7 @@ impl ClaudeCodeAdapter {
             known_subagents: Vec::new(),
             stop_escalation: None,
             tool_barrier,
+            transcripts,
         }))
     }
 }

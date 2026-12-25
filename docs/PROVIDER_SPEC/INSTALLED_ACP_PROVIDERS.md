@@ -352,6 +352,15 @@ so it has one account: the native CLI's. `GET /api/quotas?provider=<id>` returns
 the last reading, `POST /api/quotas/refresh` reads again, and
 `app/quotas_changed` tells viewers that it changed.
 
+## Host conventions for goals
+
+A goal comes from `_meta.cadencr.goal` on a live `session_info_update`
+([`PROVIDER_PACKAGE.md`](./PROVIDER_PACKAGE.md#goals)). The host keeps the last
+one with its native conversation, so it outlives the agent process and the
+service, and hides a reached goal at the next prompt or when the user hides it.
+`GET /api/sessions/{id}/goal` returns it, `POST /api/sessions/{id}/goal/actions`
+changes it, and `app/session_goal_changed` tells viewers to read it again.
+
 ## Attached MCP server status
 
 On macOS and Linux, the host observes its own browser, project and workspace

@@ -75,6 +75,10 @@ impl AgentRuntimeAdapter for CodexAdapter {
         Some(self)
     }
 
+    fn goals(&self) -> Option<&dyn adapter::GoalSource> {
+        Some(self)
+    }
+
     fn parse_permission_request(&self, raw: &Value) -> Option<RuntimePermissionRequest> {
         permissions::parse_permission_request(raw)
     }

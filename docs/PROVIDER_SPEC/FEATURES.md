@@ -71,9 +71,15 @@ types and must not branch on provider identity.
 | 16  | Live follow-up prompt targeting          | ACP baseline                 | ✅          | ✅    | ✅            | ✅       | ✅              |
 | 17  | Durable session restore                  | ACP optional capability      | ✅          | ✅    | ✅            | ✅       | ✅              |
 | 18  | Usage limits of the account              | ACP optional capability      | ✅          | ✅    | ❌            | ❌       | ❌              |
+| 19  | Goals across turns                       | ACP optional capability      | 🟡          | ✅    | ❌            | ❌       | ❌              |
 
 The Antigravity plugin reports usage limits through the optional
 [`quota` command](./PROVIDER_PACKAGE.md#quota-command).
+
+Claude Code's goals can be stopped but not paused, and give their figures only
+once met. Any connector can report goals
+([Goals](./PROVIDER_PACKAGE.md#goals)); the Antigravity CLI has them but
+exposes none to its clients.
 
 OpenCode restoration requires the live CLI to advertise `session/resume` or
 legacy `loadSession`. Configured MCP servers are injected through ACP; observed

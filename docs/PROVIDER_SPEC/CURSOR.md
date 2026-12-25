@@ -194,16 +194,18 @@ Legend: ✅ implemented · 🟡 partial · ❌ missing.
 2. Cursor reports no context occupancy, and neither its CLI nor its ACP server
    exposes the account's usage limits: the connector does not implement
    `quota`, so they read as "unavailable".
-3. A sub-agent's own text is kept only as its summary; Cadencr shows its tool
+3. Cursor's own interface has goals, but its ACP server reports none: the
+   connector sends no [goal](./PROVIDER_PACKAGE.md#goals) and nothing is shown.
+4. A sub-agent's own text is kept only as its summary; Cadencr shows its tool
    calls live, not its messages, and drops its own todo list and plans so they
    don't replace the parent's.
-4. Composer may not emit `cursor/ask_question` for a given turn. A prompt cannot
+5. Composer may not emit `cursor/ask_question` for a given turn. A prompt cannot
    force an unavailable tool.
-5. Native Read/Search starts omit ACP `locations` and raw arguments, so the ACP
+6. Native Read/Search starts omit ACP `locations` and raw arguments, so the ACP
    title is the only trustworthy description.
-6. Cursor does not implement the `SessionBranching` capability for
+7. Cursor does not implement the `SessionBranching` capability for
    [Rewind & Fork](../REWIND_AND_FORK.md).
-7. Team commands and Cursor's "global" commands (`(team)` / `(global)`, e.g.
+8. Team commands and Cursor's "global" commands (`(team)` / `(global)`, e.g.
    `/worktree`, `/best-of-n`, `/simplify`) come from Cursor's dashboard API,
    not the filesystem, so `slash-commands` cannot list them. Cadencr appends
    them from the last live session in that directory (in memory, per service

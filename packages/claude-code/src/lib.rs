@@ -14,6 +14,7 @@ mod cli_model;
 mod context_windows;
 mod env_defaults;
 mod events;
+mod goal;
 mod host;
 mod jsonl_surgery;
 mod model_alias;

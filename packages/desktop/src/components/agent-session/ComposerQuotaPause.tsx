@@ -1,8 +1,10 @@
 import { useEffect, type ReactElement } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { getGetQuotaPauseQueryKey, useGetQuotaPause } from "@/api/generated";
-import { QuotaPauseCard, QuotaPauseUnread } from "@/components/quota/QuotaPauseCard";
+import { StackUnread } from "@/components/composer/StackUnread";
+import { QuotaPauseCard } from "@/components/quota/QuotaPauseCard";
 import { useSettledWorkspaceActive } from "@/components/workspace-pool/workspace-activity";
+import { useUiTranslation } from "@/lib/i18n/ui";
 
 /** The offer to resume this conversation once the limit that stopped it resets. */
 export function ComposerQuotaPause({
@@ -12,6 +14,7 @@ export function ComposerQuotaPause({
   featureId: number | undefined;
   isAgentWorking: boolean;
 }): ReactElement | null {
+  const { t } = useUiTranslation();
   const active = useSettledWorkspaceActive();
   const client = useQueryClient();
   const pause = useGetQuotaPause(featureId ?? 0, {
@@ -27,6 +30,13 @@ export function ComposerQuotaPause({
   if (pause.data) return <QuotaPauseCard pause={pause.data} />;
   // A retry clears the error before it has an answer: keep saying it until then.
   return pause.data === undefined && pause.errorUpdateCount > 0 ? (
-    <QuotaPauseUnread retrying={pause.isFetching} onRetry={() => void pause.refetch()} />
+    <StackUnread
+      label={t(
+        "quota.pause.checkFailed",
+        "Couldn't check whether a usage limit stopped this conversation.",
+      )}
+      retrying={pause.isFetching}
+      onRetry={() => void pause.refetch()}
+    />
   ) : null;
 }

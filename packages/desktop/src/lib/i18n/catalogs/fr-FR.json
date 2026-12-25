@@ -6777,7 +6777,9 @@
         "zoom-in": "Agrandir",
         "zoom-out": "Réduire",
         "zoom-reset": "Rétablir le zoom par défaut",
-        "layout-fullscreen": "Activer ou désactiver le plein écran (onglet actuel uniquement)"
+        "layout-fullscreen": "Activer ou désactiver le plein écran (onglet actuel uniquement)",
+        "agent-goal-toggle": "Mettre en pause ou reprendre l’objectif de l’agent",
+        "agent-goal-stop": "Arrêter l’objectif de l’agent"
       },
       "keyCap": {
         "alt": "Alt",
@@ -11572,6 +11574,45 @@
         "count_one": "{{count}} commande en arrière-plan",
         "count_other": "{{count}} commandes en arrière-plan",
         "count_many": "{{count}} commandes en arrière-plan"
+      }
+    },
+    "goal": {
+      "title": "Objectif",
+      "checkFailed": "Impossible de vérifier si cette conversation a un objectif.",
+      "actionFailed": "Impossible de modifier l’objectif. Réessayez.",
+      "state": {
+        "running": "En cours",
+        "waiting": "En attente",
+        "paused": "En pause",
+        "blocked": "Bloqué",
+        "usageLimited": "Limite d’utilisation atteinte",
+        "budgetLimited": "Budget épuisé",
+        "complete": "Atteint"
+      },
+      "advice": {
+        "waiting": "L’agent ne travaille plus. Il reprendra cet objectif à votre prochain message.",
+        "blocked": "Donnez à l’agent ce qui lui manque, puis reprenez l’objectif.",
+        "blockedReply": "Donnez à l’agent ce qui lui manque.",
+        "usageLimited": "Reprenez l’objectif une fois la limite d’utilisation réinitialisée.",
+        "usageLimitedWait": "L’objectif pourra continuer une fois la limite d’utilisation réinitialisée.",
+        "budgetLimited": "Pour continuer, donnez un nouvel objectif à l’agent."
+      },
+      "usage": {
+        "tokens": "{{tokens}} tokens",
+        "time": "Temps passé sur l’objectif",
+        "ofBudget": "{{used}} tokens sur {{budget}}",
+        "budget": "Budget"
+      },
+      "action": {
+        "pause": "Pause",
+        "pauseHint": "Mettre l’objectif en pause et arrêter l’agent",
+        "resume": "Reprendre",
+        "resumeHint": "Reprendre l’objectif",
+        "stop": "Arrêter",
+        "stopHint": "Arrêter l’objectif et l’agent",
+        "stopGoalHint": "Arrêter l’objectif",
+        "dismiss": "Masquer",
+        "dismissHint": "Masquer cet objectif"
       }
     }
   }

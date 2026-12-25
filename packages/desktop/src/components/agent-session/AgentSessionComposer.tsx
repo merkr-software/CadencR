@@ -18,6 +18,7 @@ import { AgentTodoList } from "../AgentTodoList";
 import { AutoScrollChip } from "./AutoScrollChip";
 import { useComposerSessionInfo } from "./ComposerSessionSlots";
 import { SideConversations } from "../side-conversation/SideConversations";
+import { ComposerGoal } from "./ComposerGoal";
 import { ComposerQuotaPause } from "./ComposerQuotaPause";
 import { composerPropsEqual } from "./composer-props-equal";
 
@@ -116,6 +117,7 @@ export const AgentSessionComposer = memo(function AgentSessionComposer(
       onScheduleRequest={schedules.requestSchedule}
       schedules={
         <>
+          <ComposerGoal {...props} />
           <ComposerQuotaPause
             featureId={props.sessionProps.featureId}
             isAgentWorking={props.isAgentWorking}

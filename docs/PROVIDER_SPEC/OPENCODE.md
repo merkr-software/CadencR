@@ -52,6 +52,7 @@ See [FEATURES.md](./FEATURES.md) for the cross-provider ledger and
 | 15 | Commands/skills | ✅ | ACP command pushes and a cold per-directory probe |
 | 16 | Live follow-up | ✅ | Reuses the active ACP session ID and serializes turns |
 | 17 | Durable restore | ✅ | Requires advertised stable resume or legacy load support |
+| 18 | Goals | ❌ | No goal feature in OpenCode 1.19.6; nothing is shown |
 
 ## Mode, model, and effort reconciliation
 

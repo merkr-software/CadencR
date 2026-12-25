@@ -139,6 +139,26 @@ export const AGENT_SHORTCUTS = [
     aliases: ["worktree", "branch"],
   },
   {
+    // ⌘⌥G is also the editor's "Go to line" alias: another scope, never live
+    // at the same time.
+    id: "agent-goal-toggle",
+    keys: ["mod", "alt", "g"],
+    describe(t) {
+      return t("shortcuts.descriptions.agent-goal-toggle", "Pause or resume the agent's goal");
+    },
+    scope: "agent",
+    aliases: ["goal", "objective"],
+  },
+  {
+    id: "agent-goal-stop",
+    keys: ["mod", "alt", "shift", "g"],
+    describe(t) {
+      return t("shortcuts.descriptions.agent-goal-stop", "Stop the agent's goal");
+    },
+    scope: "agent",
+    aliases: ["goal", "objective"],
+  },
+  {
     // Literal Control on every platform, like a shell's reverse search.
     id: "prompt-history-search",
     keys: ["ctrl", "r"],

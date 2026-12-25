@@ -6,6 +6,7 @@ use std::time::Duration;
 
 struct RefreshingMcpSession {
     observed: bool,
+    refresh_takes: Duration,
 }
 
 fn server(name: &str, status: &str) -> RuntimeMcpServerStatus {
@@ -43,6 +44,7 @@ impl AgentRuntimeSession for RefreshingMcpSession {
     }
 
     async fn refresh_mcp_servers(&self) -> Result<Vec<RuntimeMcpServerStatus>, RuntimeError> {
+        tokio::time::sleep(self.refresh_takes).await;
         Ok(if self.observed {
             observed_servers("connected", "configured")
         } else {
@@ -102,7 +104,6 @@ async fn test_stream_reader_refreshes_mcp_servers_after_turn_result() {
         )))
         .await
         .unwrap();
-    drop(msg_tx);
 
     spawn_test_stream_reader(
         &app_state,
@@ -117,6 +118,63 @@ async fn test_stream_reader_refreshes_mcp_servers_after_turn_result() {
     let payload = recv_mcp_servers_payload(&mut ws_rx).await;
     assert_eq!(payload["mcp_servers"][0]["name"], "chrome-devtools");
     assert_eq!(payload["mcp_servers"][0]["status"], "connected");
+    drop(msg_tx);
+}
+
+/// An agent working towards a goal starts its next turn at once.
+#[tokio::test]
+async fn a_slow_mcp_refresh_does_not_hold_back_the_next_turn() {
+    let mut fixture = ObservedRuntime::start().await;
+    fixture.answer_slowly().await;
+    for text in [None, Some("next turn")] {
+        let event = match text {
+            None => RuntimeEvent::new(Default::default(), RuntimeEventKind::Result),
+            Some(text) => RuntimeEvent::stream_status_event(
+                crate::domain::agents::adapter::RuntimeStreamStatus::Degraded {
+                    reason: text.into(),
+                },
+            ),
+        };
+        fixture.msg_tx.send(Ok(event)).await.unwrap();
+    }
+    tokio::time::timeout(Duration::from_secs(2), async {
+        while let Some(message) = fixture.ws_rx.recv().await {
+            if message.to_text().unwrap().contains("next turn") {
+                return;
+            }
+        }
+        panic!("the viewer channel closed first");
+    })
+    .await
+    .expect("the next turn waited on the refresh");
+}
+
+/// Closing waits for whoever reads the runtime, and prompts for the closing.
+#[tokio::test]
+async fn a_slow_mcp_refresh_does_not_hold_back_the_closing_of_an_unviewed_runtime() {
+    let fixture = ObservedRuntime::start().await;
+    fixture.answer_slowly().await;
+    let viewers = &fixture.app_state.ws_feature_senders;
+    viewers.unregister_sender(&fixture.ws_tx).await;
+    sqlx::query("UPDATE agent_sessions SET status = 'completed' WHERE id = ?")
+        .bind(ObservedRuntime::SESSION)
+        .execute(&fixture.app_state.write_pool)
+        .await
+        .unwrap();
+
+    fixture.msg_tx.send(Ok(result_event())).await.unwrap();
+
+    tokio::time::timeout(Duration::from_secs(5), async {
+        while fixture.sdk_sessions.lock().await[&ObservedRuntime::SESSION]
+            .state
+            .active_query()
+            .is_some()
+        {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    })
+    .await
+    .expect("the runtime is closed");
 }
 
 #[tokio::test]
@@ -238,6 +296,17 @@ impl ObservedRuntime {
         }
     }
 
+    async fn answer_slowly(&self) {
+        let query = self.sdk_sessions.lock().await[&Self::SESSION]
+            .state
+            .active_query()
+            .unwrap();
+        *query.write().await = Box::new(RefreshingMcpSession {
+            observed: true,
+            refresh_takes: Duration::from_secs(60),
+        });
+    }
+
     async fn complete_turn(&mut self) {
         self.msg_tx
             .send(Ok(RuntimeEvent::new(
@@ -268,7 +337,10 @@ fn make_refreshing_mcp_handle(feature_id: i64, observed: bool) -> SdkHandle {
     SdkHandle {
         identity: crate::domain::ws_session::runtime::state::RuntimeHandleIdentity::default(),
         state: QueryState::Active {
-            query: Arc::new(RwLock::new(Box::new(RefreshingMcpSession { observed }))),
+            query: Arc::new(RwLock::new(Box::new(RefreshingMcpSession {
+                observed,
+                refresh_takes: Duration::ZERO,
+            }))),
             permission_tx,
         },
         feature_id,

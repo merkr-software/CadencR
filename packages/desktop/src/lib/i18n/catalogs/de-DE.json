@@ -6659,7 +6659,9 @@
         "zoom-in": "Vergrößern",
         "zoom-out": "Verkleinern",
         "zoom-reset": "Zoom zurücksetzen",
-        "layout-fullscreen": "Vollbild umschalten (nur aktueller Tab)"
+        "layout-fullscreen": "Vollbild umschalten (nur aktueller Tab)",
+        "agent-goal-toggle": "Ziel des Agenten pausieren oder fortsetzen",
+        "agent-goal-stop": "Ziel des Agenten stoppen"
       },
       "keyCap": {
         "alt": "Alt",
@@ -11328,6 +11330,45 @@
         "exited": "Beendet {{since}}, Exit-Code {{code}}",
         "count_one": "{{count}} Befehl läuft im Hintergrund",
         "count_other": "{{count}} Befehle laufen im Hintergrund"
+      }
+    },
+    "goal": {
+      "title": "Ziel",
+      "checkFailed": "Es konnte nicht geprüft werden, ob diese Unterhaltung ein Ziel hat.",
+      "actionFailed": "Das Ziel konnte nicht geändert werden. Versuche es erneut.",
+      "state": {
+        "running": "Läuft",
+        "waiting": "Wartet",
+        "paused": "Pausiert",
+        "blocked": "Blockiert",
+        "usageLimited": "Nutzungslimit erreicht",
+        "budgetLimited": "Budget aufgebraucht",
+        "complete": "Erreicht"
+      },
+      "advice": {
+        "waiting": "Der Agent arbeitet nicht mehr. Mit deiner nächsten Nachricht nimmt er dieses Ziel wieder auf.",
+        "blocked": "Gib dem Agenten, was ihm fehlt, und setze das Ziel dann fort.",
+        "blockedReply": "Gib dem Agenten, was ihm fehlt.",
+        "usageLimited": "Setze das Ziel fort, sobald das Nutzungslimit zurückgesetzt ist.",
+        "usageLimitedWait": "Das Ziel kann weitergehen, sobald das Nutzungslimit zurückgesetzt ist.",
+        "budgetLimited": "Gib dem Agenten ein neues Ziel, um weiterzumachen."
+      },
+      "usage": {
+        "tokens": "{{tokens}} Tokens",
+        "time": "Für das Ziel aufgewendete Zeit",
+        "ofBudget": "{{used}} von {{budget}} Tokens",
+        "budget": "Budget"
+      },
+      "action": {
+        "pause": "Pausieren",
+        "pauseHint": "Ziel pausieren und Agenten stoppen",
+        "resume": "Fortsetzen",
+        "resumeHint": "Ziel fortsetzen",
+        "stop": "Stoppen",
+        "stopHint": "Ziel und Agenten stoppen",
+        "stopGoalHint": "Ziel stoppen",
+        "dismiss": "Ausblenden",
+        "dismissHint": "Dieses Ziel ausblenden"
       }
     }
   }

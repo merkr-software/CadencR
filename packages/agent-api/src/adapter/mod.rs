@@ -13,6 +13,7 @@ mod event_background;
 mod event_mode;
 mod event_prompt;
 mod event_types;
+mod goal;
 mod permission;
 mod permission_preview;
 pub use permission_preview::extract_permission_preview;
@@ -47,6 +48,7 @@ pub use event_types::{
     RuntimeResultError, RuntimeStreamEvent, RuntimeStreamStatus, RuntimeTurnStartedSource,
     RuntimeUserContentBlock, RuntimeUserMessage, ScheduledWakeup,
 };
+pub use goal::{GoalAction, GoalControl, GoalSource, GoalStatus, RuntimeGoal};
 pub use permission::{
     RuntimeCompactionStrategy, RuntimePermissionDecision, RuntimePermissionOption,
     RuntimePermissionRequest, RuntimePermissionResponse, RuntimePermissionResponseKind,

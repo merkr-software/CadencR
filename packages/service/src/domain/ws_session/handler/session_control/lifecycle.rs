@@ -335,6 +335,7 @@ pub(crate) async fn handle_clear(
         );
         return;
     }
+    crate::domain::goals::conversation_left(app_state, db_session_id);
 
     let reply = WsEnvelope::session_reply(
         &envelope.id,

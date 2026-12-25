@@ -5,7 +5,7 @@ import type { AccountQuotaView } from "@/hooks/useAccountQuota";
 import { server } from "@/test/msw-server";
 import { render, screen, waitFor } from "@/test-utils";
 import { QuotaDetails } from "./QuotaDetails";
-import { QuotaPauseCard, QuotaPauseUnread } from "./QuotaPauseCard";
+import { QuotaPauseCard } from "./QuotaPauseCard";
 
 const NOW = Math.floor(Date.now() / 1000);
 
@@ -89,13 +89,5 @@ describe("QuotaPauseCard", () => {
     expect(screen.getByRole("button", { name: "Resume now" })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Not now" }));
     await waitFor(() => expect(requests).toEqual(["dismiss"]));
-  });
-
-  it("says when the offer could not be read, and tries again", async () => {
-    const onRetry = vi.fn();
-    const { user } = render(<QuotaPauseUnread retrying={false} onRetry={onRetry} />);
-    expect(screen.getByRole("alert")).toHaveTextContent(/Couldn't check/);
-    await user.click(screen.getByRole("button", { name: "Retry" }));
-    expect(onRetry).toHaveBeenCalledOnce();
   });
 });

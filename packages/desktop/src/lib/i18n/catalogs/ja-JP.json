@@ -6541,7 +6541,9 @@
         "zoom-in": "拡大",
         "zoom-out": "縮小",
         "zoom-reset": "表示倍率をリセット",
-        "layout-fullscreen": "全画面の切り替え（現在のタブのみ）"
+        "layout-fullscreen": "全画面の切り替え（現在のタブのみ）",
+        "agent-goal-toggle": "エージェントの目標を一時停止または再開",
+        "agent-goal-stop": "エージェントの目標を停止"
       },
       "keyCap": {
         "alt": "Alt",
@@ -11084,6 +11086,45 @@
         "endedBySignal": "{{since}}にシグナルで終了",
         "exited": "{{since}}に終了、終了コード {{code}}",
         "count_other": "バックグラウンドで {{count}} 件のコマンドを実行中"
+      }
+    },
+    "goal": {
+      "title": "目標",
+      "checkFailed": "この会話に目標があるか確認できませんでした。",
+      "actionFailed": "目標を変更できませんでした。もう一度お試しください。",
+      "state": {
+        "running": "進行中",
+        "waiting": "待機中",
+        "paused": "一時停止中",
+        "blocked": "ブロック中",
+        "usageLimited": "使用上限に達しました",
+        "budgetLimited": "予算を使い切りました",
+        "complete": "達成"
+      },
+      "advice": {
+        "waiting": "エージェントは作業を止めています。次のメッセージでこの目標に戻ります。",
+        "blocked": "エージェントに足りないものを伝えてから、目標を再開してください。",
+        "blockedReply": "エージェントに足りないものを伝えてください。",
+        "usageLimited": "使用上限がリセットされたら、目標を再開してください。",
+        "usageLimitedWait": "使用上限がリセットされると、目標を続けられます。",
+        "budgetLimited": "続けるには、エージェントに新しい目標を伝えてください。"
+      },
+      "usage": {
+        "tokens": "{{tokens}} トークン",
+        "time": "目標に費やした時間",
+        "ofBudget": "{{budget}} トークン中 {{used}}",
+        "budget": "予算"
+      },
+      "action": {
+        "pause": "一時停止",
+        "pauseHint": "目標を一時停止してエージェントを停止",
+        "resume": "再開",
+        "resumeHint": "目標を再開",
+        "stop": "停止",
+        "stopHint": "目標とエージェントを停止",
+        "stopGoalHint": "目標を停止",
+        "dismiss": "非表示",
+        "dismissHint": "この目標を非表示"
       }
     }
   }

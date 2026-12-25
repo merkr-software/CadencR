@@ -323,6 +323,9 @@
 [data-stack-tone]:not([data-stack-tone="neutral"]) {
   background-color: color-mix(in oklab, var(--stack-tone) 5%, transparent);
 }
+[data-stack-tone="goal"] {
+  --stack-tone: var(--acc-green);
+}
 /* The blue of a working agent everywhere (sidebar ring, sub-agent card). */
 [data-stack-tone="agents"] {
   --stack-tone: var(--color-blue-500);

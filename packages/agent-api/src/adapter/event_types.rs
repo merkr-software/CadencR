@@ -168,6 +168,8 @@ pub enum RuntimeEventKind {
     /// The limits of the session's account changed: a partial update, merged
     /// into the last reading. It belongs to the account, not the transcript.
     QuotaUpdated(Arc<super::quota::QuotaSnapshot>),
+    /// The conversation's goal changed; `None` once it has none.
+    GoalUpdated(Option<Arc<super::goal::RuntimeGoal>>),
     /// The current runtime MCP status list is available to publish to viewers.
     McpServersChanged,
     /// Runtime accepted a user prompt for delivery to the provider. The

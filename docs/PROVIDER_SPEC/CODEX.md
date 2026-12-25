@@ -324,6 +324,32 @@ changes during a session, merged into the last reading. `primary` and
 reads as "not applicable", a signed-out one as an error. A turn refused by a limit carries `codexErrorInfo:
 "usageLimitExceeded"`.
 
+### Goals
+
+`thread/goal/updated` and `thread/goal/cleared` report the thread's goal: text,
+state, tokens, time, and a budget when it has one (`codex/src/goal.rs`). The
+app-server does not run `/goal` itself, so the adapter does, with the TUI's
+arguments: `/goal <objective>`, `/goal pause`, `/goal resume`, `/goal clear`.
+
+- Codex starts a turn by itself for an active goal on an idle thread, and chains
+  the next ones. A new goal is therefore set paused, then activated once the
+  user's own turn runs, so that turn carries the chosen model and access.
+- The turns of a goal follow each other within milliseconds. The adapter
+  reports them as one, ended by the goal or after a second without a next turn:
+  the user is told once, and a session waiting for the reply gets the last one.
+- Interrupting a turn leaves the goal active, and Codex would start the next
+  one: Stop pauses the goal first, and so does the machine going to sleep.
+- The conversation is at work until the goal ends or pauses: messages queued for
+  the end of the turn, an agent's `next_turn` ones too, wait until then.
+- A goal Codex refuses leaves the one before it. One it takes but does not
+  activate stays paused, and an error in the conversation says why.
+- Pause and stop use `thread/goal/set` and `thread/goal/clear`, which also work
+  beside a conversation no agent runs. Resume is a prompt, since it starts a turn.
+- A goal over its budget stays `budgetLimited` whatever it is told, so only stop
+  is offered.
+- A Codex without these methods answers `/goal` with an error that says to
+  update it.
+
 ### 13. Bash tool calls — see §4.
 
 ### 14. Compaction

@@ -33,6 +33,12 @@ impl StreamReaderTask {
             self.record_quota_update(update).await;
             return;
         }
+        if let Some(goal) = runtime_event.goal_update() {
+            let known_session = state.runtime_session_id.as_deref();
+            self.record_goal_update(known_session, &runtime_event, goal)
+                .await;
+            return;
+        }
         state.last_runtime_activity = tokio::time::Instant::now();
         state.diagnostics.record(runtime_event.raw_json());
         // Follow-ups acquire the runtime before the generation lock. Never
@@ -307,7 +313,7 @@ impl StreamReaderTask {
                     .then(|| failure_code(state.turn_state.as_ref(), event));
                 self.check_quota_after_turn(failure).await;
             }
-            self.after_turn_result().await;
+            self.after_turn_result(state).await;
         }
     }
 }
@@ -523,6 +529,7 @@ mod tests {
         let end = next_envelope(&mut inbox);
         assert_eq!(end.action, "ended");
         assert_eq!(end.payload["reason"], "turn_complete");
+        state.mcp_refresh.join_next().await.unwrap().unwrap();
         assert_eq!(next_envelope(&mut inbox).action, "mcp_servers");
         assert!(inbox.try_recv().is_err());
     }

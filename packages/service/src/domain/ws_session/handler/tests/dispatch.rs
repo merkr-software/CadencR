@@ -143,6 +143,7 @@ async fn session_clear_reports_a_failed_archive() {
     let sdk_sessions: SdkSessions = Arc::new(Mutex::new(HashMap::new()));
     let app_state = make_test_app_state().await;
     let session_id = init_session(&tx, &mut rx, &sdk_sessions, &app_state, 1).await;
+    let mut goals = app_state.goal_events_tx.subscribe();
     sqlx::query(
         "CREATE TRIGGER fail_clear_divider BEFORE INSERT ON agent_messages
          WHEN NEW.message_type = 'clear_divider'
@@ -188,4 +189,17 @@ async fn session_clear_reports_a_failed_archive() {
             .await
             .unwrap();
     assert_eq!(resume.as_deref(), Some("keep-me"));
+    assert!(goals.try_recv().is_err(), "its goal is still the one shown");
+
+    sqlx::query("DROP TRIGGER fail_clear_divider")
+        .execute(&app_state.write_pool)
+        .await
+        .unwrap();
+    let clear = serde_json::json!({ "session_id": session_id });
+    let clear = make_envelope("session", "clear", clear);
+    dispatch_envelope(clear, &tx, &sdk_sessions, &app_state).await;
+    let changed = goals
+        .try_recv()
+        .expect("the goal went with the conversation");
+    assert_eq!(changed.session_id.to_string(), session_id);
 }

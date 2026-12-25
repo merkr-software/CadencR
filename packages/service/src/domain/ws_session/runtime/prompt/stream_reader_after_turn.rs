@@ -2,12 +2,12 @@
 //! refreshed MCP server list.
 
 use super::mcp_servers::refreshed_mcp_servers_message;
-use super::stream_reader_task::StreamReaderTask;
+use super::stream_reader_task::{StreamReaderState, StreamReaderTask};
 
 impl StreamReaderTask {
-    pub(super) async fn after_turn_result(&self) {
+    pub(super) async fn after_turn_result(&self, state: &mut StreamReaderState) {
         self.drain_queued_message_after_result().await;
-        self.refresh_mcp_servers_after_turn().await;
+        self.refresh_mcp_servers_after_turn(state);
     }
 
     /// A stop that closed the turn's gate lets the queue go on once the
@@ -66,15 +66,21 @@ impl StreamReaderTask {
         });
     }
 
-    async fn refresh_mcp_servers_after_turn(&self) {
-        let message = refreshed_mcp_servers_message(
-            &self.sdk_sessions,
-            self.db_session_id,
-            crate::domain::ws_session::stream_readers::closing(),
-        )
-        .await;
-        if let Some(message) = message {
-            self.publish(message).await;
-        }
+    /// Beside the reader: an agent can take seconds to answer, and one
+    /// working towards a goal has started its next turn by then.
+    fn refresh_mcp_servers_after_turn(&self, state: &mut StreamReaderState) {
+        // Gives up the one before, if it is still waiting.
+        state.mcp_refresh = tokio::task::JoinSet::new();
+        let (feature_senders, sender) = (self.feature_senders.clone(), self.sender.clone());
+        let sdk_sessions = self.sdk_sessions.clone();
+        let (feature_id, db_session_id) = (self.feature_id, self.db_session_id);
+        state.mcp_refresh.spawn(async move {
+            let closing = crate::domain::ws_session::stream_readers::closing();
+            if let Some(message) =
+                refreshed_mcp_servers_message(&sdk_sessions, db_session_id, closing).await
+            {
+                feature_senders.publish(feature_id, &sender, message).await;
+            }
+        });
     }
 }

@@ -8,6 +8,7 @@
 mod access_mode;
 mod effort;
 mod fast_mode;
+mod goal;
 mod interrupt;
 mod lifecycle;
 mod mode;
@@ -22,6 +23,7 @@ mod session_config;
 pub(super) use access_mode::handle_access_mode_set;
 pub(super) use effort::handle_effort_set;
 pub(super) use fast_mode::handle_fast_mode_set;
+pub(crate) use goal::change_live_goal;
 pub(super) use interrupt::finish_interruption;
 pub(crate) use interrupt::{owner_sessions, stop_session, AGENT_STARTING, NOTHING_TO_STOP};
 pub(super) use lifecycle::{handle_clear, handle_delete, handle_destroy, handle_interrupt};

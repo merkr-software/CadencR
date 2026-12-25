@@ -6659,7 +6659,9 @@
         "zoom-in": "Zoom in",
         "zoom-out": "Zoom out",
         "zoom-reset": "Reset zoom",
-        "layout-fullscreen": "Toggle fullscreen (current tab only)"
+        "layout-fullscreen": "Toggle fullscreen (current tab only)",
+        "agent-goal-toggle": "Pause or resume the agent's goal",
+        "agent-goal-stop": "Stop the agent's goal"
       },
       "keyCap": {
         "alt": "Alt",
@@ -11328,6 +11330,45 @@
         "exited": "Ended {{since}}, exit code {{code}}",
         "count_one": "{{count}} command running in the background",
         "count_other": "{{count}} commands running in the background"
+      }
+    },
+    "goal": {
+      "title": "Goal",
+      "checkFailed": "Couldn't check whether this conversation has a goal.",
+      "actionFailed": "Couldn't change the goal. Try again.",
+      "state": {
+        "running": "Running",
+        "waiting": "Waiting",
+        "paused": "Paused",
+        "blocked": "Blocked",
+        "usageLimited": "Usage limit reached",
+        "budgetLimited": "Budget used up",
+        "complete": "Reached"
+      },
+      "advice": {
+        "waiting": "The agent has stopped working. It returns to this goal with your next message.",
+        "blocked": "Give the agent what it is missing, then resume the goal.",
+        "blockedReply": "Give the agent what it is missing.",
+        "usageLimited": "Resume the goal once the usage limit has reset.",
+        "usageLimitedWait": "The goal can go on once the usage limit has reset.",
+        "budgetLimited": "To go on, give the agent a new goal."
+      },
+      "usage": {
+        "tokens": "{{tokens}} tokens",
+        "time": "Time spent on the goal",
+        "ofBudget": "{{used}} of {{budget}} tokens",
+        "budget": "Budget"
+      },
+      "action": {
+        "pause": "Pause",
+        "pauseHint": "Pause the goal and stop the agent",
+        "resume": "Resume",
+        "resumeHint": "Resume the goal",
+        "stop": "Stop",
+        "stopHint": "Stop the goal and the agent",
+        "stopGoalHint": "Stop the goal",
+        "dismiss": "Hide",
+        "dismissHint": "Hide this goal"
       }
     }
   }

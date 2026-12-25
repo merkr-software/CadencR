@@ -34,6 +34,7 @@ mod stream_reader_after_turn;
 mod stream_reader_background_work;
 mod stream_reader_catch_up;
 mod stream_reader_forward;
+mod stream_reader_goal;
 mod stream_reader_idle;
 mod stream_reader_live_resume;
 mod stream_reader_mode_change;

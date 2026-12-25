@@ -78,7 +78,7 @@ async fn detached(
         .map_err(app_error)
 }
 
-fn app_error(error: CommandError) -> AppError {
+pub(crate) fn app_error(error: CommandError) -> AppError {
     let status = match error.code {
         "SESSION_NOT_FOUND" => StatusCode::NOT_FOUND,
         NOTHING_TO_STOP | AGENT_STARTING => StatusCode::CONFLICT,

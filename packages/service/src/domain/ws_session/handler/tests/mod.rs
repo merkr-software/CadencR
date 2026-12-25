@@ -20,6 +20,7 @@ mod followup_stop;
 mod gate;
 mod gate_cancellation;
 mod gate_close_durability;
+mod goal;
 mod init;
 mod model_effort;
 mod nonblocking_gate;

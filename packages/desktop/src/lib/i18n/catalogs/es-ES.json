@@ -6777,7 +6777,9 @@
         "zoom-in": "Ampliar",
         "zoom-out": "Reducir",
         "zoom-reset": "Restablecer el zoom",
-        "layout-fullscreen": "Alternar pantalla completa (solo la pestaña actual)"
+        "layout-fullscreen": "Alternar pantalla completa (solo la pestaña actual)",
+        "agent-goal-toggle": "Pausar o reanudar el objetivo del agente",
+        "agent-goal-stop": "Detener el objetivo del agente"
       },
       "keyCap": {
         "alt": "Alt",
@@ -11572,6 +11574,45 @@
         "count_one": "{{count}} comando en segundo plano",
         "count_other": "{{count}} comandos en segundo plano",
         "count_many": "{{count}} comandos en segundo plano"
+      }
+    },
+    "goal": {
+      "title": "Objetivo",
+      "checkFailed": "No se ha podido comprobar si esta conversación tiene un objetivo.",
+      "actionFailed": "No se ha podido cambiar el objetivo. Inténtalo de nuevo.",
+      "state": {
+        "running": "En curso",
+        "waiting": "En espera",
+        "paused": "En pausa",
+        "blocked": "Bloqueado",
+        "usageLimited": "Límite de uso alcanzado",
+        "budgetLimited": "Presupuesto agotado",
+        "complete": "Alcanzado"
+      },
+      "advice": {
+        "waiting": "El agente ha dejado de trabajar. Retomará este objetivo con tu próximo mensaje.",
+        "blocked": "Dale al agente lo que le falta y luego reanuda el objetivo.",
+        "blockedReply": "Dale al agente lo que le falta.",
+        "usageLimited": "Reanuda el objetivo cuando se restablezca el límite de uso.",
+        "usageLimitedWait": "El objetivo podrá continuar cuando se restablezca el límite de uso.",
+        "budgetLimited": "Para continuar, dale al agente un nuevo objetivo."
+      },
+      "usage": {
+        "tokens": "{{tokens}} tokens",
+        "time": "Tiempo dedicado al objetivo",
+        "ofBudget": "{{used}} de {{budget}} tokens",
+        "budget": "Presupuesto"
+      },
+      "action": {
+        "pause": "Pausar",
+        "pauseHint": "Pausar el objetivo y detener el agente",
+        "resume": "Reanudar",
+        "resumeHint": "Reanudar el objetivo",
+        "stop": "Detener",
+        "stopHint": "Detener el objetivo y el agente",
+        "stopGoalHint": "Detener el objetivo",
+        "dismiss": "Ocultar",
+        "dismissHint": "Ocultar este objetivo"
       }
     }
   }

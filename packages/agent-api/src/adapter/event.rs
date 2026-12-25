@@ -158,7 +158,10 @@ impl RuntimeEvent {
     pub fn is_operational_only(&self) -> bool {
         matches!(
             self.kind,
-            RuntimeEventKind::Init(_) | RuntimeEventKind::QuotaUpdated(_) | RuntimeEventKind::Other
+            RuntimeEventKind::Init(_)
+                | RuntimeEventKind::QuotaUpdated(_)
+                | RuntimeEventKind::GoalUpdated(_)
+                | RuntimeEventKind::Other
         )
     }
 

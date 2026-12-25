@@ -170,6 +170,16 @@ pub trait AgentRuntimeSession: Send + Sync {
             "compaction is not supported by this runtime",
         ))
     }
+    /// Apply a goal action the goal offers as native, and return the goal the
+    /// provider confirmed, `None` once it has none.
+    async fn change_goal(
+        &self,
+        _action: super::GoalAction,
+    ) -> Result<Option<super::RuntimeGoal>, RuntimeError> {
+        Err(RuntimeError::new(
+            "goal changes are not supported by this runtime",
+        ))
+    }
     /// Release local resources even when graceful provider shutdown fails.
     /// The message stream should end once the runtime is closed. Callers may
     /// close a runtime twice (the shutdown, then its idle reader): a second

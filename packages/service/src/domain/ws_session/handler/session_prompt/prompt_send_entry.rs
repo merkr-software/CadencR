@@ -1,13 +1,11 @@
 use super::prompt_send_pending::spawn_pending_prompt;
 use crate::app_state::AppState;
+use crate::domain::prompt_queue::acceptance::{defer_if_required, user_prompted};
 use crate::domain::ws_session::protocol::WsEnvelope;
 
 use super::super::{send_error, SdkSessions, WsSender};
-use super::prompt_send::{
-    dispatch_local_phase, dispatch_owner_phase, prepare_prompt, PreparedPrompt,
-};
+use super::prompt_send::{dispatch_local_phase, dispatch_owner_phase, prepare_prompt};
 use crate::domain::ws_session::runtime::prompt::prompt_selection_sync;
-use crate::error::AppError;
 
 /// Handle `session.prompt.send` through local, remote-owner, then spawn phases.
 pub(crate) async fn handle_prompt_send(
@@ -19,13 +17,7 @@ pub(crate) async fn handle_prompt_send(
     let Some(prepared) = prepare_prompt(&envelope, sender, sdk_sessions, app_state).await else {
         return;
     };
-    match crate::domain::prompt_queue::acceptance::defer_if_required(
-        app_state,
-        prepared.db_session_id,
-        &prepared.payload,
-    )
-    .await
-    {
+    match defer_if_required(app_state, prepared.db_session_id, &prepared.payload).await {
         Ok(true) => return,
         Ok(false) => {}
         Err(error) => {
@@ -57,9 +49,11 @@ pub(crate) async fn handle_prompt_send(
         };
     // Before dispatch: a turn that hits the limit again must find no resume
     // still planned, or it would offer none.
-    if let Err(error) = cancel_planned_resume(app_state, &prepared).await {
-        let code = error.coded_error_or("QUOTA_RESUME_CANCEL_FAILED");
-        return send_error(sender, &envelope.id, code, &error.to_string());
+    if let Some(uuid) = prepared.payload.message_uuid.as_deref() {
+        if let Err(error) = user_prompted(app_state, prepared.db_session_id, uuid).await {
+            let code = error.coded_error_or("PROMPT_NOT_SENT");
+            return send_error(sender, &envelope.id, code, &error.to_string());
+        }
     }
     let Some(payload) = dispatch_local_phase()
         .envelope(&envelope)
@@ -97,18 +91,6 @@ pub(crate) async fn handle_prompt_send(
         payload,
     )
     .await;
-}
-
-async fn cancel_planned_resume(
-    app_state: &AppState,
-    prepared: &PreparedPrompt,
-) -> Result<(), AppError> {
-    match prepared.payload.message_uuid.as_deref() {
-        Some(uuid) => {
-            crate::domain::quotas::user_took_over(app_state, prepared.db_session_id, uuid).await
-        }
-        None => Ok(()),
-    }
 }
 
 pub(super) fn report_prompt_result(

@@ -81,7 +81,23 @@ impl CodexSession {
         Ok(input)
     }
 
-    pub(super) async fn stream_converted_input(
+    pub(super) async fn stream_prompt(
+        &self,
+        content: Value,
+        client_message_id: Option<&str>,
+        interrupts_at_entry: u64,
+    ) -> Result<(), RuntimeError> {
+        let mut input = self.convert_input(content).await?;
+        let after = self
+            .apply_goal_command(&mut input, interrupts_at_entry)
+            .await?;
+        let delivered = self
+            .stream_converted_input(input, client_message_id, interrupts_at_entry)
+            .await;
+        self.settle_goal(after, delivered).await
+    }
+
+    async fn stream_converted_input(
         &self,
         input: Vec<Value>,
         client_message_id: Option<&str>,
