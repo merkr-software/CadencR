@@ -127,7 +127,7 @@ pub async fn self_load(state: &AppState) -> NodeLoad {
 
 /// The explicit `CADENCR_MAX_PARALLEL` (the one reader of it); unset, blank,
 /// zero or invalid is none.
-pub fn explicit_max_parallel() -> Option<u32> {
+fn explicit_max_parallel() -> Option<u32> {
     max_parallel(std::env::var(MAX_PARALLEL_ENV).ok().as_deref())
 }
 

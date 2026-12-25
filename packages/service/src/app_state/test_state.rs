@@ -34,8 +34,6 @@ impl AppState {
                 .to_string_lossy()
                 .into_owned(),
             browser_bridge: Arc::new(RwLock::new(None)),
-            max_parallel_agents: 3,
-            agent_timeout_minutes: 30,
             session_status_tx: SessionStatusBroadcaster::new(session_status_tx),
             feature_events_tx: FeatureEventBroadcaster::new(feature_events_tx),
             schedule_events_tx,
