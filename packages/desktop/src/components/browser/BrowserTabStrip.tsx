@@ -22,10 +22,11 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { PROFILE_ID, type CookieMode } from "@/lib/browser-settings";
 import type { BrowserTabMetadata } from "@/lib/desktop-bridge";
+import { scrollStripWithWheel } from "@/lib/scroll-strip-with-wheel";
 import { BrowserTabContextMenu, isAgentSharedTab } from "./BrowserTabContextMenu";
 import { BrowserTabDragSurface, BROWSER_TAB_DRAG_TYPE } from "./BrowserTabDragSurface";
 import { BrowserTabOverflow } from "./BrowserTabOverflow";
-import { scrollBrowserTabs, useRevealActiveBrowserTab } from "./browser-tab-strip-rail";
+import { useRevealActiveBrowserTab } from "./browser-tab-strip-rail";
 import { BrowserPageIcon, BrowserTemporaryTabIcon } from "./BrowserTabIcons";
 import { browserTabActionLabel } from "./useBrowserTabOrganization";
 import type { BrowserWorkspaceModel } from "./useBrowserWorkspaceModel";
@@ -64,7 +65,7 @@ export function BrowserTabStrip({
         <div
           ref={tabScrollerRef}
           className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-          onWheel={scrollBrowserTabs}
+          onWheel={scrollStripWithWheel}
         >
           {visibleTabs.map(({ tab, index }) => (
             <BrowserTabPill
