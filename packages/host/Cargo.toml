@@ -15,7 +15,6 @@ bon.workspace = true
 cadencr-acp = { path = "../acp" }
 cadencr-agent-api = { path = "../agent-api" }
 cadencr-app-paths = { path = "../app-paths-rs" }
-cadencr-file-search-api = { path = "../file-search-api" }
 cadencr-process = { path = "../process" }
 cadencr-plugin-core = { path = "../plugin-core" }
 cadencr-registry-core = { path = "../registry-core" }
@@ -67,6 +66,8 @@ ignore = "0.4"
 # Reads an image's dimensions from its first bytes.
 imagesize = "0.15"
 globset = "0.4.18"
+# Fuzzy file name search in the editor.
+nucleo-matcher = "0.3"
 notify-debouncer-mini = "0.7"
 dotenvy = "0.15"
 tempfile = "3"
@@ -130,9 +131,7 @@ windows-sys = { version = "0.61", features = [
 workspace = true
 
 [dev-dependencies]
-# Unit tests link the same assembly as the service. File search stays out so that
-# engine edits don't rebuild them: `packages/service/tests/integration/editor_search.rs`
-# covers host and engine.
+# Unit tests link the same assembly as the service.
 cadencr-acp-runtime = { path = "../acp-runtime", features = ["test-support"] }
 cadencr-process = { path = "../process", features = ["test-support"] }
 cadencr-claude-code = { path = "../claude-code", features = ["test-support"] }

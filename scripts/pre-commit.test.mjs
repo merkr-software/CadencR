@@ -210,8 +210,6 @@ test("agent contracts, adapters and provider SDKs trigger boundaries and Rust ch
     "packages/codex/src/event_loop.rs",
     "packages/opencode/src/questions.rs",
     "packages/host/Cargo.toml",
-    "packages/file-search/src/file_search.rs",
-    "packages/file-search-api/Cargo.toml",
     "packages/turn-api/Cargo.toml",
     "packages/turn-engine/src/runtime_hold.rs",
     "packages/codex-app-server-sdk-rs/src/lib.rs",

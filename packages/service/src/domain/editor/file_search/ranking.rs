@@ -1,12 +1,30 @@
+//! Matching and ranking of the relative paths the walk found.
+
 use std::cmp::Reverse;
 use std::collections::HashSet;
+use std::time::SystemTime;
 
-use cadencr_file_search_api::{Candidate, FileMatch, FuzzySearch, RecentFile};
 use nucleo_matcher::pattern::{CaseMatching, Normalization, Pattern};
 use nucleo_matcher::{Config, Matcher, Utf32Str};
 
+/// A file match result with path and matched character positions.
+pub struct FileMatch {
+    pub path: String,
+    pub positions: Vec<u32>,
+    /// True when the entry is a directory (only emitted when the caller
+    /// opts in via `include_dirs`).
+    pub is_dir: bool,
+}
+
+/// The recent list uses the dates collected during the walk.
+pub(super) struct RecentFile {
+    pub(super) path: String,
+    pub(super) modified: SystemTime,
+    pub(super) is_dir: bool,
+}
+
 /// Entries with the same modification time keep the order they are given in.
-pub fn recent(mut entries: Vec<RecentFile>, limit: usize) -> Vec<FileMatch> {
+pub(super) fn recent(mut entries: Vec<RecentFile>, limit: usize) -> Vec<FileMatch> {
     entries.sort_by_key(|entry| Reverse(entry.modified));
     entries.truncate(limit);
     entries
@@ -19,13 +37,41 @@ pub fn recent(mut entries: Vec<RecentFile>, limit: usize) -> Vec<FileMatch> {
         .collect()
 }
 
+/// A fuzzy candidate can ask for its own date, never for another path.
+/// Keep both the path and the caller's lookup private and inseparable.
+#[derive(bon::Builder)]
+pub(super) struct Candidate<'a> {
+    path: String,
+    is_dir: bool,
+    lookup: &'a dyn Fn(&str) -> SystemTime,
+}
+
+impl Candidate<'_> {
+    fn path(&self) -> &str {
+        &self.path
+    }
+
+    fn modified(&self) -> SystemTime {
+        (self.lookup)(&self.path)
+    }
+
+    fn into_match(self, positions: Vec<u32>) -> FileMatch {
+        FileMatch {
+            path: self.path,
+            positions,
+            is_dir: self.is_dir,
+        }
+    }
+}
+
 struct Scored<'a> {
     candidate: Candidate<'a>,
     score: u32,
     positions: Vec<u32>,
 }
 
-struct Search<'a> {
+/// One query spans both the normal walk and the supplemental env files.
+pub(super) struct FuzzySearch<'a> {
     query: &'a str,
     pattern: Pattern,
     matcher: Matcher,
@@ -34,12 +80,8 @@ struct Search<'a> {
     scored: Vec<Scored<'a>>,
 }
 
-pub fn fuzzy(query: &str) -> Box<dyn FuzzySearch<'_> + '_> {
-    Box::new(Search::new(query))
-}
-
-impl<'a> Search<'a> {
-    fn new(query: &'a str) -> Self {
+impl<'a> FuzzySearch<'a> {
+    pub(super) fn new(query: &'a str) -> Self {
         Self {
             query,
             pattern: Pattern::parse(query, CaseMatching::Smart, Normalization::Smart),
@@ -49,10 +91,8 @@ impl<'a> Search<'a> {
             scored: Vec::new(),
         }
     }
-}
 
-impl<'a> FuzzySearch<'a> for Search<'a> {
-    fn push(&mut self, candidate: Candidate<'a>) {
+    pub(super) fn push(&mut self, candidate: Candidate<'a>) {
         let haystack = Utf32Str::new(candidate.path(), &mut self.buf);
         let mut positions = Vec::new();
         if let Some(score) = self
@@ -71,7 +111,7 @@ impl<'a> FuzzySearch<'a> for Search<'a> {
         }
     }
 
-    fn finish(mut self: Box<Self>, limit: usize) -> Vec<FileMatch> {
+    pub(super) fn finish(mut self, limit: usize) -> Vec<FileMatch> {
         // Release duplicate path storage before allocating the sort keys.
         drop(self.seen);
         rank_matches(self.query, &mut self.scored);
@@ -135,7 +175,7 @@ fn rank_matches(query: &str, scored: &mut [Scored<'_>]) {
 }
 
 #[cfg(test)]
-mod ranking_tests {
+mod tests {
     use super::*;
 
     #[test]
@@ -154,7 +194,7 @@ mod ranking_tests {
     #[test]
     fn recency_only_reorders_the_first_200_before_truncation() {
         use std::cell::RefCell;
-        use std::time::{Duration, SystemTime};
+        use std::time::Duration;
 
         let reads = RefCell::new(Vec::new());
         let modified = |path: &str| {
@@ -167,7 +207,7 @@ mod ranking_tests {
             SystemTime::UNIX_EPOCH + Duration::from_secs(seconds)
         };
 
-        let mut search = Box::new(Search::new("report"));
+        let mut search = FuzzySearch::new("report");
         for i in (0..202).rev() {
             let path = format!("report-{i:03}.rs");
             search.push(
@@ -195,7 +235,7 @@ mod ranking_tests {
 
     #[test]
     fn recent_keeps_the_given_order_when_dates_tie() {
-        use std::time::{Duration, SystemTime};
+        use std::time::Duration;
         let files = [("z", 1, true), ("a", 1, false), ("b", 2, false)]
             .into_iter()
             .map(|(path, seconds, is_dir)| RecentFile {

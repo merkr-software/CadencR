@@ -42,8 +42,6 @@ packages/claude-code/Cargo.toml
 packages/codex/Cargo.toml
 packages/opencode/Cargo.toml
 packages/host/Cargo.toml
-packages/file-search-api/Cargo.toml
-packages/file-search/Cargo.toml
 packages/turn-api/Cargo.toml
 packages/turn-engine/Cargo.toml
 packages/service/Cargo.toml

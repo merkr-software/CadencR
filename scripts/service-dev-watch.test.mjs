@@ -132,8 +132,6 @@ test("the real watcher covers the host, session transport, turns, agent contract
     "opencode-sdk-rs",
     "turn-api",
     "turn-engine",
-    "file-search",
-    "file-search-api",
   ]) {
     for (const entry of ["src", "Cargo.toml"]) {
       const path = join("..", dependency, entry);

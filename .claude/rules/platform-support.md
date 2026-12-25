@@ -3,8 +3,6 @@ description: macOS and Linux behavior, and per-user paths
 paths:
   - "packages/service/**"
   - "packages/host/**"
-  - "packages/file-search-api/**"
-  - "packages/file-search/**"
   - "packages/agent-api/**"
   - "packages/codex/**"
   - "packages/acp/**"

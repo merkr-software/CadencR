@@ -7,9 +7,6 @@ import { crateDependencies, parseWorkspaceMembers, workspaceMembers } from "./ca
 import { providerBoundaryManifest } from "./check-provider-boundaries.mjs";
 import { collectPathDependencies } from "./service-dev-watch.mjs";
 
-const engines = ["file-search"];
-const engineCrates = engines.flatMap((name) => [name, `${name}-api`]);
-
 test("workspace members are read from [workspace] and globs are refused", () => {
   const manifest = `[package]
 name = "x"
@@ -38,7 +35,6 @@ test("the repository's own members are explicit paths", () => {
   assert.ok(members.includes("packages/opencode"));
   assert.ok(members.includes("packages/host"));
   assert.ok(members.includes("packages/service"));
-  for (const dir of engineCrates) assert.ok(members.includes(`packages/${dir}`), dir);
   assert.ok(members.includes("packages/registry-publisher"));
 });
 
@@ -50,7 +46,7 @@ const runtimes = [
   ["opencode", "opencode-sdk-rs"],
 ];
 
-test("the service links independent host, file search, turn engine and adapter graphs", () => {
+test("the service links independent host, turn engine and adapter graphs", () => {
   assert.deepEqual(
     adapters.map(({ name }) => name).sort(),
     runtimes.map(([directory]) => "cadencr-" + directory).sort(),
@@ -62,13 +58,11 @@ test("the service links independent host, file search, turn engine and adapter g
   const service = graph("service");
   assert.ok(service.includes(dir("host")));
   assert.ok(service.includes(dir("turn-engine")));
-  for (const name of engines) assert.ok(service.includes(dir(name)), name);
   assert.ok(service.includes(dir("acp-runtime")));
   const host = graph("host");
   assert.ok(host.includes(dir("turn-api")));
-  for (const name of engines) assert.ok(host.includes(dir(`${name}-api`)), name);
   assert.ok(host.includes(dir("acp")));
-  for (const name of ["service", ...engines, "turn-engine", "acp-runtime", ...runtimes.flat()]) {
+  for (const name of ["service", "turn-engine", "acp-runtime", ...runtimes.flat()]) {
     assert.ok(!host.includes(dir(name)), `host depends on ${name}`);
   }
   for (const [adapter, sdk] of runtimes) {
@@ -197,39 +191,6 @@ function productionConsumers(crate) {
     .map(({ member }) => member);
 }
 
-test("the matcher stays behind the file search contract", () => {
-  assert.deepEqual(productionConsumers("nucleo-matcher"), ["packages/file-search"]);
-  assert.ok(!lockedDependencies("cadencr-file-search-api").has("nucleo-matcher"));
-});
-
-// Cargo.lock includes dev-dependencies. With this one, every engine edit would
-// rebuild the host's unit tests.
-test("host unit tests do not build the file search engine", () => {
-  assert.ok(
-    !lockedDependencies("cadencr-host").has("cadencr-file-search"),
-    "test host and engine together in packages/service/tests/integration/editor_search.rs",
-  );
-});
-
-for (const name of engines) {
-  test(`only the service links ${name}, independent of host, peers and storage`, () => {
-    const engine = `cadencr-${name}`;
-    const api = `${engine}-api`;
-    assert.deepEqual(productionConsumers(engine), ["packages/service"]);
-    assert.deepEqual(productionConsumers(api).sort(), ["packages/host", `packages/${name}`].sort());
-    const implementation = isolatedGraph(engine);
-    assert.ok(implementation.has(api));
-    assert.ok(!isolatedGraph(api).has(engine));
-    for (const dep of implementation) {
-      if (dep !== api && dep !== engine)
-        assert.doesNotMatch(
-          dep,
-          /^(cadencr-|rmcp$|tokio$|reqwest$|rustls$|libsqlite3-sys$|.*-sdk-rs$)/,
-        );
-    }
-  });
-}
-
 test("the façade links the ACP engine independently of host and adapters", () => {
   assert.deepEqual(productionConsumers("cadencr-acp-runtime"), ["packages/service"]);
   const runtime = isolatedGraph("cadencr-acp-runtime", { allowAcp: true });
@@ -242,16 +203,13 @@ test("the façade links the ACP engine independently of host and adapters", () =
   }
 });
 
-test("ACP crates, adapters, transport SDKs and file search follow the service release version", () => {
+test("ACP crates, adapters and transport SDKs follow the service release version", () => {
   // The provider plugin SDK has its own release train.
   const transports = sdk.filter(({ name }) => name !== "cadencr-provider-sdk");
   const release = readFileSync(new URL("./release.sh", import.meta.url), "utf8")
     .split(/^FILES$/m)[0]
     .split("\n");
-  const manifests = [
-    ...[...shared, ...adapters, ...transports].map(({ manifest }) => manifest),
-    ...engineCrates.map((dir) => `packages/${dir}/Cargo.toml`),
-  ];
+  const manifests = [...shared, ...adapters, ...transports].map(({ manifest }) => manifest);
   const serviceVersion = packages.get("cadencr-service").version;
   for (const manifest of manifests) {
     const cargo = productionDependencies.find(({ member }) => `${member}/Cargo.toml` === manifest);

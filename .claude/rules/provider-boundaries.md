@@ -2,8 +2,6 @@
 description: Where provider-specific code goes (Claude, Codex, OpenCode, ACP)
 paths:
   - "packages/agent-api/src/**"
-  - "packages/file-search-api/src/**"
-  - "packages/file-search/src/**"
   - "packages/acp/src/**"
   - "packages/acp-runtime/src/**"
   - "packages/process/src/**"

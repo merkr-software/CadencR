@@ -43,8 +43,6 @@ test("the repository has no unreviewed provider ids or dependencies", () => {
   assert.deepEqual(scanProviderBoundaries(), []);
 });
 
-const isolatedCrates = ["file-search", "file-search-api"];
-
 function registryFixture(context) {
   const root = mkdtempSync(join(tmpdir(), "cadencr-provider-boundaries-"));
   context.after(() => rmSync(root, { force: true, recursive: true }));
@@ -98,9 +96,6 @@ function registryFixture(context) {
     "packages/turn-api/src/lib.rs",
     "use cadencr_host::app_state::AppState;\nuse cadencr_acp::AcpClient;",
   );
-  for (const dir of isolatedCrates) {
-    write(`packages/${dir}/src/lib.rs`, "use cadencr_host::app_state::AppState;");
-  }
   write("packages/turn-engine/src/lib.rs", 'const PROVIDER: &str = "acme_cli";');
   write(
     "packages/acme-sdk-rs/Cargo.toml",
@@ -131,9 +126,6 @@ test("new registry entries extend id and grouped-import enforcement automaticall
       .map(({ providerId }) => providerId)
       .sort();
   assert.deepEqual(dependencies("packages/turn-api/src/lib.rs"), ["cadencr_acp", "cadencr_host"]);
-  for (const dir of isolatedCrates) {
-    assert.deepEqual(dependencies(`packages/${dir}/src/lib.rs`), ["cadencr_host"]);
-  }
   assert.ok(
     violations.some(
       ({ path, providerId }) =>

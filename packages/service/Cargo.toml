@@ -12,7 +12,6 @@ cadencr-acp-runtime = { path = "../acp-runtime" }
 cadencr-claude-code = { path = "../claude-code" }
 cadencr-codex = { path = "../codex" }
 cadencr-host = { path = "../host" }
-cadencr-file-search = { path = "../file-search" }
 cadencr-opencode = { path = "../opencode" }
 cadencr-turn-api = { path = "../turn-api" }
 cadencr-turn-engine = { path = "../turn-engine" }

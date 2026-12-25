@@ -97,21 +97,19 @@ The [CLI](../packages/cli/Cargo.toml) shares Rust libraries with the service.
   The host compiles HTTP, WebSocket routes, state, persistence and domains from
   [host.rs](../packages/service/src/host.rs). The host, [turn engine](../packages/turn-engine/src/lib.rs),
   ACP runtime, Claude Code, Codex and OpenCode are independent production dependencies of
-  the service. Host unit tests link the same assembly through development dependencies,
-  except file search, which only the service links. Library clients use `cadencr_service`
-  so the table is available even before settings initialization.
+  the service. Host unit tests link the same assembly through development dependencies.
+  Library clients use `cadencr_service` so the table is available even before settings
+  initialization.
 - **Session sockets.** [connection.rs](../packages/service/src/domain/ws_session/handler/connection.rs)
   authenticates and upgrades a session socket, classifies its commands and cuts it when a
   remote device is revoked. It runs on the [socket pump](../packages/service/src/domain/ws_session/handler/transport/mod.rs),
   which owns command order, rate limits, the outbound queue and the final drain. The pump
   reaches the service only through the `SessionHost` trait, so its tests need no `AppState`.
-- **Editor file search.** The [host](../packages/service/src/domain/editor/file_search.rs)
+- **Editor file search.** The [editor domain](../packages/service/src/domain/editor/file_search.rs)
   walks the authorized root on a few threads, merges environment files, reports unreadable
-  entries and sorts what it found by path. The [file search library](../packages/file-search/src/file_search.rs)
-  then scores the relative paths and ranks the matches. Its [contract](../packages/file-search-api/src/lib.rs)
-  lets only the top 200 fuzzy matches request their own modification times. Recent files
-  use dates collected during the walk. The host retains content search, link resolution,
-  revisions and writes.
+  entries and sorts what it found by path. [ranking.rs](../packages/service/src/domain/editor/file_search/ranking.rs)
+  then scores the relative paths and ranks the matches: only the top 200 fuzzy matches read
+  their modification times. Recent files use dates collected during the walk.
 - **Git status.** The [Git domain](../packages/service/src/domain/git/) runs `git status --porcelain=v2` and decodes
   its records once, in [porcelain/entries.rs](../packages/service/src/domain/git/porcelain/entries.rs), into rows
   that borrow the command output. The [live summary](../packages/service/src/domain/git/porcelain/summary.rs) counts
