@@ -3,10 +3,10 @@
 
 use super::stream_reader_forward::{forward_immediate_event, ForwardOutcome};
 use super::stream_reader_task::{StreamReaderState, StreamReaderTask};
+use super::stream_reader_turn_state::{Activity, TurnEnd, TurnResult};
 use crate::domain::agents::adapter::{AgentRuntimeAdapter, RuntimeEvent};
 use crate::domain::session_status::event_starts_fresh_turn;
 use crate::domain::ws_session::persistence::WsSessionPersistence;
-use cadencr_turn_api::{Activity, TurnEnd, TurnResult};
 
 /// Whether an event still has to be forwarded once the reader observed it.
 pub(super) enum EventObservation {

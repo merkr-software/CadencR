@@ -15,17 +15,12 @@ bon.workspace = true
 cadencr-acp = { path = "../acp" }
 cadencr-agent-api = { path = "../agent-api" }
 cadencr-app-paths = { path = "../app-paths-rs" }
-cadencr-file-search-api = { path = "../file-search-api" }
-cadencr-git-status-api = { path = "../git-status-api" }
-cadencr-mesh-delivery-api = { path = "../mesh-delivery-api" }
 cadencr-process = { path = "../process" }
 cadencr-plugin-core = { path = "../plugin-core" }
 cadencr-registry-core = { path = "../registry-core" }
 cadencr-registry-publisher = { path = "../registry-publisher" }
-cadencr-session-transport-api = { path = "../session-transport-api" }
 # The stdio protocol's reference types and limits (transport only).
 cadencr-tab-backend = { path = "../tab-backend-sdk-rs" }
-cadencr-turn-api = { path = "../turn-api" }
 cli-discovery = { path = "../cli-discovery" }
 linkme.workspace = true
 tokio = { version = "1", features = ["full"] }
@@ -70,6 +65,8 @@ ignore = "0.4"
 # Reads an image's dimensions from its first bytes.
 imagesize = "0.15"
 globset = "0.4.18"
+# Fuzzy file name search in the editor.
+nucleo-matcher = "0.3"
 notify-debouncer-mini = "0.7"
 dotenvy = "0.15"
 tempfile = "3"
@@ -133,20 +130,13 @@ windows-sys = { version = "0.61", features = [
 workspace = true
 
 [dev-dependencies]
-# Unit tests link the same assembly as the service. File search stays out so that
-# engine edits don't rebuild them: `packages/service/tests/integration/editor_search.rs`
-# covers host and engine.
-cadencr-project-mcp = { path = "../project-mcp" }
+# Unit tests link the same assembly as the service.
 cadencr-acp-runtime = { path = "../acp-runtime", features = ["test-support"] }
 cadencr-process = { path = "../process", features = ["test-support"] }
 cadencr-claude-code = { path = "../claude-code", features = ["test-support"] }
 claude-agent-sdk-rs = { path = "../claude-agent-sdk-rs" }
 cadencr-codex = { path = "../codex" }
-cadencr-git-status = { path = "../git-status" }
-cadencr-mesh-delivery = { path = "../mesh-delivery" }
 cadencr-opencode = { path = "../opencode" }
-cadencr-session-transport = { path = "../session-transport" }
-cadencr-turn-engine = { path = "../turn-engine" }
 cadencr-agent-api = { path = "../agent-api", features = ["test-support"] }
 cadencr-plugin-core = { path = "../plugin-core", features = ["test-support"] }
 # Unused here: features other workspace members enable. They let `-p cadencr-host`

@@ -6,7 +6,7 @@
 //! come from `super::host` so this module never branches on host identity
 //! itself.
 //!
-//! The live counters and file listings share the linked [`super::porcelain`] reader.
+//! The live counters and file listings share the [`super::porcelain`] decoder.
 
 mod compute;
 mod worktree_base;

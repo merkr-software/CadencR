@@ -8,8 +8,10 @@
 //!   `persist_and_close_query`) shared across handlers.
 //! - [`dispatch`] — domain-level routing of inbound `WsEnvelope`s to the
 //!   matching `session_*` / `workflow` / `app` / `commands` handler.
-//! - [`connection`] — the axum upgrade hook, protocol bindings and viewer
-//!   cleanup for the session transport.
+//! - [`connection`] — the axum upgrade hook, remote revocation, protocol
+//!   bindings and viewer cleanup.
+//! - [`transport`] — the socket pump [`connection`] runs: command lanes, rate
+//!   limit, outbound queue and final drain.
 //!
 //! The dispatch-layer integration tests live in the [`tests`] submodule.
 //! They are grouped by responsibility into thematic files under `tests/`
@@ -41,18 +43,17 @@ pub(crate) use super::runtime::session_profile;
 pub(crate) mod session_prompt;
 pub(crate) use super::runtime::session_runtime_config;
 mod thinking_effort;
+mod transport;
 mod types;
 
-pub(crate) use connection::let_controls_through;
 pub use connection::ws_handler;
-#[doc(hidden)]
-pub use connection::{SessionSocket, TRANSPORTS};
 pub(crate) use session_control::{
     change_live_goal, owner_sessions, stop_session, suspend_session, AGENT_STARTING,
     NOTHING_TO_STOP,
 };
 pub(crate) use session_gate::{close_gate, notify_gate_closed_on_quit, GateCloseRequest};
 pub use session_prompt::user_shell_recovery::recover_user_shell_context;
+pub(in crate::domain::ws_session) use transport::let_controls_through;
 
 #[cfg(test)]
 pub(crate) use session_control::handle_permission_respond;

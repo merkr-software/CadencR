@@ -43,15 +43,6 @@ test("the repository has no unreviewed provider ids or dependencies", () => {
   assert.deepEqual(scanProviderBoundaries(), []);
 });
 
-const isolatedCrates = [
-  "file-search",
-  "file-search-api",
-  "git-status",
-  "git-status-api",
-  "mesh-delivery",
-  "mesh-delivery-api",
-];
-
 function registryFixture(context) {
   const root = mkdtempSync(join(tmpdir(), "cadencr-provider-boundaries-"));
   context.after(() => rmSync(root, { force: true, recursive: true }));
@@ -102,20 +93,6 @@ function registryFixture(context) {
     'use acme_sdk_rs::Client;\nconst PROVIDER: &str = "acme_cli";',
   );
   write(
-    "packages/turn-api/src/lib.rs",
-    "use cadencr_host::app_state::AppState;\nuse cadencr_acp::AcpClient;",
-  );
-  write("packages/project-mcp/src/lib.rs", 'use cadencr_host::State; const ID: &str = "acme_cli";');
-  for (const dir of isolatedCrates) {
-    write(`packages/${dir}/src/lib.rs`, "use cadencr_host::app_state::AppState;");
-  }
-  write("packages/session-transport-api/src/lib.rs", "use cadencr_host::app_state::AppState;");
-  write(
-    "packages/session-transport/src/lib.rs",
-    "use cadencr_acme::Adapter;\nuse cadencr_acp_runtime::runtime;",
-  );
-  write("packages/turn-engine/src/lib.rs", 'const PROVIDER: &str = "acme_cli";');
-  write(
     "packages/acme-sdk-rs/Cargo.toml",
     '[package]\nname = "acme-sdk-rs"\n[dependencies]\ncadencr-service = { path = "../service" }\nrenamed = { package = "cadencr-acme", path = "../acme" }\n',
   );
@@ -143,28 +120,6 @@ test("new registry entries extend id and grouped-import enforcement automaticall
       .filter(({ path, kind }) => path === file && kind === "dependency")
       .map(({ providerId }) => providerId)
       .sort();
-  assert.deepEqual(dependencies("packages/turn-api/src/lib.rs"), ["cadencr_acp", "cadencr_host"]);
-  assert.deepEqual(dependencies("packages/project-mcp/src/lib.rs"), ["cadencr_host"]);
-  assert.ok(
-    violations.some(
-      ({ path, providerId }) =>
-        path === "packages/project-mcp/src/lib.rs" && providerId === "acme_cli",
-    ),
-  );
-  for (const dir of isolatedCrates) {
-    assert.deepEqual(dependencies(`packages/${dir}/src/lib.rs`), ["cadencr_host"]);
-  }
-  assert.deepEqual(dependencies("packages/session-transport-api/src/lib.rs"), ["cadencr_host"]);
-  assert.deepEqual(dependencies("packages/session-transport/src/lib.rs"), [
-    "cadencr_acme",
-    "cadencr_acp_runtime",
-  ]);
-  assert.ok(
-    violations.some(
-      ({ path, providerId }) =>
-        path === "packages/turn-engine/src/lib.rs" && providerId === "acme_cli",
-    ),
-  );
   assert.deepEqual(
     dependencies("packages/acme-sdk-rs/src/lib.rs"),
     ["cadencr_acme", "cadencr_agent_api"],

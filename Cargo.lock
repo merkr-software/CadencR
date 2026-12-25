@@ -776,39 +776,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "cadencr-file-search"
-version = "0.17.3"
-dependencies = [
- "bon",
- "cadencr-file-search-api",
- "nucleo-matcher",
-]
-
-[[package]]
-name = "cadencr-file-search-api"
-version = "0.17.3"
-dependencies = [
- "bon",
-]
-
-[[package]]
-name = "cadencr-git-status"
-version = "0.17.3"
-dependencies = [
- "bon",
- "cadencr-git-status-api",
-]
-
-[[package]]
-name = "cadencr-git-status-api"
-version = "0.17.3"
-dependencies = [
- "bon",
- "serde",
- "utoipa",
-]
-
-[[package]]
 name = "cadencr-host"
 version = "0.17.3"
 dependencies = [
@@ -826,22 +793,12 @@ dependencies = [
  "cadencr-app-paths",
  "cadencr-claude-code",
  "cadencr-codex",
- "cadencr-file-search-api",
- "cadencr-git-status",
- "cadencr-git-status-api",
- "cadencr-mesh-delivery",
- "cadencr-mesh-delivery-api",
  "cadencr-opencode",
  "cadencr-plugin-core",
  "cadencr-process",
- "cadencr-project-mcp",
  "cadencr-registry-core",
  "cadencr-registry-publisher",
- "cadencr-session-transport",
- "cadencr-session-transport-api",
  "cadencr-tab-backend",
- "cadencr-turn-api",
- "cadencr-turn-engine",
  "chrono",
  "chrono-tz",
  "clap",
@@ -864,6 +821,7 @@ dependencies = [
  "libc",
  "linkme",
  "notify-debouncer-mini",
+ "nucleo-matcher",
  "num-traits",
  "nvim-rs",
  "openssl",
@@ -906,26 +864,6 @@ dependencies = [
  "windows-sys 0.61.2",
  "zeroize",
  "zip",
-]
-
-[[package]]
-name = "cadencr-mesh-delivery"
-version = "0.17.3"
-dependencies = [
- "bon",
- "cadencr-mesh-delivery-api",
- "chrono",
- "serde_json",
-]
-
-[[package]]
-name = "cadencr-mesh-delivery-api"
-version = "0.17.3"
-dependencies = [
- "bon",
- "serde",
- "serde_json",
- "utoipa",
 ]
 
 [[package]]
@@ -1017,14 +955,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "cadencr-project-mcp"
-version = "0.17.3"
-dependencies = [
- "bon",
- "serde_json",
-]
-
-[[package]]
 name = "cadencr-provider-sdk"
 version = "0.6.0"
 dependencies = [
@@ -1093,20 +1023,12 @@ dependencies = [
  "cadencr-agent-api",
  "cadencr-claude-code",
  "cadencr-codex",
- "cadencr-file-search",
- "cadencr-git-status",
  "cadencr-host",
- "cadencr-mesh-delivery",
  "cadencr-opencode",
  "cadencr-plugin-core",
  "cadencr-process",
- "cadencr-project-mcp",
  "cadencr-registry-core",
- "cadencr-session-transport",
- "cadencr-session-transport-api",
  "cadencr-tab-backend",
- "cadencr-turn-api",
- "cadencr-turn-engine",
  "chrono",
  "clap",
  "claude-agent-sdk-rs",
@@ -1137,29 +1059,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "cadencr-session-transport"
-version = "0.17.3"
-dependencies = [
- "axum",
- "bon",
- "cadencr-agent-api",
- "cadencr-session-transport-api",
- "futures",
- "tokio",
- "tracing",
-]
-
-[[package]]
-name = "cadencr-session-transport-api"
-version = "0.17.3"
-dependencies = [
- "axum",
- "bon",
- "futures",
- "tokio",
-]
-
-[[package]]
 name = "cadencr-tab-backend"
 version = "0.2.0"
 dependencies = [
@@ -1168,26 +1067,6 @@ dependencies = [
  "reqwest",
  "serde",
  "serde_json",
-]
-
-[[package]]
-name = "cadencr-turn-api"
-version = "0.17.3"
-dependencies = [
- "bon",
- "cadencr-agent-api",
- "linkme",
-]
-
-[[package]]
-name = "cadencr-turn-engine"
-version = "0.17.3"
-dependencies = [
- "bon",
- "cadencr-agent-api",
- "cadencr-turn-api",
- "serde_json",
- "tokio",
 ]
 
 [[package]]

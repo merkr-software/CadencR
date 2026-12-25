@@ -7,10 +7,12 @@
 //! Every change is pushed as `app/mesh_queue_changed`.
 
 pub mod attachments;
+mod attempt;
 mod client_key;
 pub mod deliver;
 pub mod model;
 mod outcome;
+mod retry;
 pub mod routes;
 mod schedule_link;
 pub mod store;
@@ -200,7 +202,7 @@ pub(crate) mod test_support {
     use std::collections::HashMap;
     use std::sync::Mutex;
 
-    use super::deliver::PeerSide;
+    use super::attempt::PeerSide;
     use super::model::{NewLaunch, Requester};
     use super::store::LaunchRow;
     use crate::app_state::AppState;

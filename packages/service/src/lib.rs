@@ -9,17 +9,7 @@
 
 mod assembly;
 
-use crate::domain::editor::file_search::{FileSearch, FILE_SEARCH_ENGINES};
-
 pub use cadencr_host::*;
-
-// Not in `assembly`: the host's unit tests compile that module too, so each
-// edit of the engine would rebuild them.
-#[linkme::distributed_slice(FILE_SEARCH_ENGINES)]
-static FILE_SEARCH: FileSearch = FileSearch {
-    fuzzy: cadencr_file_search::fuzzy,
-    recent: cadencr_file_search::recent,
-};
 
 // The concrete adapters remain available at their original service paths. Their
 // host integrations and every other domain are re-exports of the same host.

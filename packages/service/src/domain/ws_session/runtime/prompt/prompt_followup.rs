@@ -9,6 +9,7 @@ use crate::domain::ws_session::sender_registry::WsFeatureSenderRegistry;
 use std::sync::Arc;
 use tokio::task::JoinHandle;
 
+use super::super::turns::followup_stops::HandOff;
 use super::super::{ActiveTurnRegistry, SdkSessions};
 use super::content::{
     build_content_value_for_provider, build_persist_content, expand_prompt_for_provider,
@@ -23,7 +24,6 @@ use super::followup_turn::{acquire_followup_turn_guard, FollowupTurnGuard};
 use super::followup_withdrawal::{fail_stopped_followups, withdraw_followup, WithdrawnBy};
 use super::prompt_receipt::clear_pending_prompt_receipt;
 use super::prompt_status::{persist_and_publish_prompt, PromptPersistenceOutcome};
-use cadencr_turn_api::HandOff;
 
 /// How long `handle_followup_prompt` waits before returning to its caller.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

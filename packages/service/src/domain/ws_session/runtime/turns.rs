@@ -9,8 +9,11 @@ use crate::domain::agents::adapter::{RuntimeSessionHandle, RuntimeSessionWeakHan
 use crate::shared::keyed_locks::KeyedLocks;
 
 use super::state::{SdkHandle, SdkSessions};
-use cadencr_turn_api::{engine, FollowupStops, LogicalTurn};
+use followup_stops::FollowupStops;
+use logical_turn::LogicalTurn;
 
+pub(in crate::domain::ws_session) mod followup_stops;
+mod logical_turn;
 mod owners;
 
 /// Inner of [`SdkSessions`] (`Arc<Mutex<HashMap<i64, SdkHandle>>>`) — the
@@ -21,33 +24,21 @@ struct ActiveTurn {
     /// Weak handle to the service registry's canonical runtime cell.
     /// Releasing an idle cell makes its logical-turn entry inert.
     owner: Weak<SdkSessionsInner>,
-    state: Box<dyn LogicalTurn>,
+    state: LogicalTurn,
 }
 
 type StopWatchKey = (i64, Option<u64>);
 type StopWatchSet = Arc<StdMutex<HashSet<StopWatchKey>>>;
 
 /// Maps `agent_sessions.id` to its canonical runtime cell and logical turn.
+#[derive(Default)]
 pub struct ActiveTurnRegistry {
     turns: Mutex<HashMap<i64, ActiveTurn>>,
     generation_changes: KeyedLocks<i64>,
     followup_delivery: KeyedLocks<i64>,
     prompt_queue_drain: KeyedLocks<i64>,
     stop_watches: StopWatchSet,
-    followups: Box<dyn FollowupStops>,
-}
-
-impl Default for ActiveTurnRegistry {
-    fn default() -> Self {
-        Self {
-            turns: Default::default(),
-            generation_changes: Default::default(),
-            followup_delivery: Default::default(),
-            prompt_queue_drain: Default::default(),
-            stop_watches: Default::default(),
-            followups: engine().followups(),
-        }
-    }
+    followups: FollowupStops,
 }
 
 /// Drop guard that releases an active stop-watchdog slot for `(session_id, generation)`.
@@ -89,8 +80,8 @@ impl ActiveTurnRegistry {
     }
 
     /// Which follow-ups a user Stop cancels (see [`FollowupStops`]).
-    pub(crate) fn followups(&self) -> &dyn FollowupStops {
-        self.followups.as_ref()
+    pub(in crate::domain::ws_session) fn followups(&self) -> &FollowupStops {
+        &self.followups
     }
 
     /// Serialize queued-prompt drain passes for the same session so two
@@ -134,7 +125,7 @@ impl ActiveTurnRegistry {
             })
             .or_insert_with(|| ActiveTurn {
                 owner: Arc::downgrade(owner),
-                state: engine().logical_turn(),
+                state: LogicalTurn::first(),
             });
     }
 

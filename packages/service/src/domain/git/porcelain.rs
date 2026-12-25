@@ -1,32 +1,19 @@
-//! Host projections of the shared Git status reader. The service and host
-//! unit tests link the same decoder once, outside the per-record loop.
+//! Porcelain v2 output of `git status`: decoded file rows (`entries`), live
+//! counters (`summary`), and the owned rows the Git endpoints return. Decoding
+//! runs no command and resolves no path.
+
+mod entries;
+mod summary;
 
 use std::collections::HashMap;
 
-use cadencr_git_status_api::{ParsedPorcelain, StatusEntry};
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
 use super::models::{ConflictKind, FileStageState};
 
-pub struct StatusReader {
-    pub summary: fn(&str) -> ParsedPorcelain,
-    pub entries: fn(&str) -> Vec<StatusEntry<'_>>,
-}
-
-#[linkme::distributed_slice]
-pub static STATUS_READERS: [StatusReader];
-
-pub(super) fn reader() -> &'static StatusReader {
-    let [reader] = &STATUS_READERS[..] else {
-        panic!("link exactly one Git status reader through cadencr_service");
-    };
-    reader
-}
-
-pub(super) fn parse_porcelain_v2_entries(output: &str) -> Vec<StatusEntry<'_>> {
-    (reader().entries)(output)
-}
+pub(super) use entries::{parse_porcelain_v2_entries, StatusEntry};
+pub(super) use summary::{parse_porcelain_v2, ParsedPorcelain};
 
 /// One row per uncommitted file. `status` is one of `"staged"`, `"unstaged"`,
 /// `"untracked"`, or `"both"` (staged + further unstaged change). `change_kind`

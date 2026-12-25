@@ -57,12 +57,13 @@ impl Page {
     }
 
     /// A tunnel with a child of its own, both waiting for ever, and the
-    /// child's pid.
+    /// child's pid. Its output is written before the pid is published: a stop
+    /// that follows cannot outrun it.
     async fn tunnel(&self) -> (PluginPageProcess, u32, KillOnDrop) {
         let pid_file = self.dir.path().join("child.pid");
         let cleanup = KillOnDrop::default().group_of_pid_in(&pid_file);
         let process = self
-            .start("sleep 600 & echo $! > child.tmp; mv child.tmp child.pid; echo ready; wait")
+            .start("echo ready; sleep 600 & echo $! > child.tmp; mv child.tmp child.pid; wait")
             .ok()
             .expect("started");
         let child = wait_for_published_pid(&pid_file, Duration::from_secs(20))

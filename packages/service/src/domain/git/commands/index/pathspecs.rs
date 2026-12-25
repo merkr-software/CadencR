@@ -1,10 +1,9 @@
 use std::path::Path;
 
 use crate::domain::git::models::FileStageState;
-use crate::domain::git::porcelain::parse_porcelain_v2_entries;
+use crate::domain::git::porcelain::{parse_porcelain_v2_entries, StatusEntry};
 use crate::error::AppError;
 use crate::shared::git_cli::run_git_background;
-use cadencr_git_status_api::StatusEntry;
 
 struct MutationTarget {
     pathspecs: Vec<String>,

@@ -12,15 +12,7 @@ cadencr-acp-runtime = { path = "../acp-runtime" }
 cadencr-claude-code = { path = "../claude-code" }
 cadencr-codex = { path = "../codex" }
 cadencr-host = { path = "../host" }
-cadencr-file-search = { path = "../file-search" }
-cadencr-git-status = { path = "../git-status" }
-cadencr-mesh-delivery = { path = "../mesh-delivery" }
 cadencr-opencode = { path = "../opencode" }
-cadencr-project-mcp = { path = "../project-mcp" }
-cadencr-session-transport = { path = "../session-transport" }
-cadencr-session-transport-api = { path = "../session-transport-api" }
-cadencr-turn-api = { path = "../turn-api" }
-cadencr-turn-engine = { path = "../turn-engine" }
 clap = { version = "4", features = ["derive"] }
 cli-discovery = { path = "../cli-discovery" }
 linkme.workspace = true

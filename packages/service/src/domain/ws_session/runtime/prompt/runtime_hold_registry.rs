@@ -15,8 +15,9 @@ use crate::domain::agents::adapter::{
     RuntimeEvent, RuntimeSessionHandle, RuntimeSessionWeakHandle,
 };
 use crate::domain::mcp::control::reply_wait::TurnReplies;
-use cadencr_turn_api::{engine, RuntimeHold};
 use tokio::time::Instant;
+
+use super::runtime_hold::RuntimeHold;
 
 #[derive(Debug)]
 pub(super) struct DeferredReply {
@@ -25,24 +26,15 @@ pub(super) struct DeferredReply {
     pub(super) deadline: Instant,
 }
 
-/// Keep the reply and the engine's hold under the same lock. Stopping clears
-/// both atomically without exposing delivery or persistence to the engine.
-#[derive(Debug)]
+/// Keep the reply and the runtime's hold under the same lock. Stopping clears
+/// both atomically without exposing delivery or persistence to
+/// [`RuntimeHold`].
+#[derive(Debug, Default)]
 pub(super) struct HeldRuntime {
-    pub(super) work: Box<dyn RuntimeHold>,
+    pub(super) work: RuntimeHold,
     pub(super) deferred_reply: Option<DeferredReply>,
     /// Freeze writes and reply timeouts while a durable Stop can be refused.
     pub(super) stop_pending: bool,
-}
-
-impl Default for HeldRuntime {
-    fn default() -> Self {
-        Self {
-            work: engine().runtime_hold(),
-            deferred_reply: None,
-            stop_pending: false,
-        }
-    }
 }
 
 impl HeldRuntime {

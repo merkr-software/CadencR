@@ -10,6 +10,7 @@ pub(crate) mod read_audit;
 pub(crate) mod send_message_tool;
 pub mod servers;
 pub(crate) mod settings_tool;
+mod spawn_arguments;
 pub mod stdio;
 pub mod tools;
 pub mod trusted;

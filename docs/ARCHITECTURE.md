@@ -89,44 +89,50 @@ membership. The [desktop](../packages/desktop/package.json) calls the
 [service](../packages/service/Cargo.toml) across the process boundary.
 The [CLI](../packages/cli/Cargo.toml) shares Rust libraries with the service.
 
+A Rust crate has a role of its own: a domain, a provider (its adapter, transport SDK
+or shared runtime), a library several programs link, or a contract with several
+implementations. Faster builds alone do not justify a crate. Code with one caller and one
+implementation is a module of its domain, called directly rather than through a trait and
+a `linkme` slot.
+
 - **Paths.** The CLI and service use [app-paths-rs](../packages/app-paths-rs/)
   for macOS and Linux locations. Keep [Electron's path resolver](../packages/desktop/electron/main/app-paths.ts) in sync.
 - **Service assembly.** Electron starts a single `cadencr-service` sidecar.
   Its [library](../packages/service/src/lib.rs) re-exports the
   [host](../packages/host/Cargo.toml) and links the [ordered provider table](../packages/service/src/assembly.rs).
   The host compiles HTTP, WebSocket routes, state, persistence and domains from
-  [host.rs](../packages/service/src/host.rs). The host, [session transport](../packages/session-transport/src/lib.rs),
-  [turn engine](../packages/turn-engine/src/lib.rs), ACP runtime, Claude Code, Codex and OpenCode
-  are independent production dependencies of the service. Host unit tests link the
-  same assembly through development dependencies, except file search, which only the
-  service links. Library clients use `cadencr_service` so
-  the table is available even before settings initialization.
-- **Editor file search.** The [host](../packages/service/src/domain/editor/file_search.rs)
+  [host.rs](../packages/service/src/host.rs). The host, ACP runtime, Claude Code,
+  Codex and OpenCode are independent production dependencies of the service. Host unit
+  tests link the same assembly through development dependencies. Library clients use
+  `cadencr_service` so the table is available even before settings initialization.
+- **Session sockets.** [connection.rs](../packages/service/src/domain/ws_session/handler/connection.rs)
+  authenticates and upgrades a session socket, classifies its commands and cuts it when a
+  remote device is revoked. It runs on the [socket pump](../packages/service/src/domain/ws_session/handler/transport/mod.rs),
+  which owns command order, rate limits, the outbound queue and the final drain. The pump
+  reaches the service only through the `SessionHost` trait, so its tests need no `AppState`.
+- **Editor file search.** The [editor domain](../packages/service/src/domain/editor/file_search.rs)
   walks the authorized root on a few threads, merges environment files, reports unreadable
-  entries and sorts what it found by path. The [file search library](../packages/file-search/src/file_search.rs)
-  then scores the relative paths and ranks the matches. Its [contract](../packages/file-search-api/src/lib.rs)
-  lets only the top 200 fuzzy matches request their own modification times. Recent files
-  use dates collected during the walk. The host retains content search, link resolution,
-  revisions and writes.
-- **Git status.** The service links the [porcelain v2 decoder](../packages/git-status/src/lib.rs)
-  and the [host](../packages/service/src/domain/git/) through a [read-only contract](../packages/git-status-api/src/lib.rs).
-  The decoder counts live changes without building a file list. File listings, checkout
-  validation and index selection borrow paths from the same record format. With `-z`,
-  whitespace in a path is significant, including immediately after the field separator.
-  The host runs Git, resolves repositories and targets, combines line counts, manages
-  the watcher and subscriptions, and guards mutations.
-- **Queued mesh launches.** The service links the [delivery engine](../packages/mesh-delivery/src/lib.rs)
-  and the [host queue](../packages/service/src/domain/mesh/launch_queue/deliver.rs)
-  through an [attempt bound to one lease](../packages/mesh-delivery-api/src/lib.rs).
-  The engine checks the launch UUID before requesting a project, fences the send,
-  and decides whether to settle or retry. The host owns the lease, peer access,
-  request and attachments, conditional writes, notifications and schedule updates.
-  Pending first prompts reuse the same retry policy. See [the offline queue](MESH.md#offline-queue).
-- **Project MCP commands.** The service links [project-mcp](../packages/project-mcp/src/lib.rs)
-  independently of the host. It builds session and UI tool schemas, decodes spawn arguments
-  and normalizes branch modes. The spawn schema reads live provider metadata. The [host](../packages/service/src/domain/mcp/)
-  owns the ordered tool list used for trust, schemas tied to domain settings and limits,
-  MCP transport, source identity, target selection, permissions and all effects.
+  entries and sorts what it found by path. [ranking.rs](../packages/service/src/domain/editor/file_search/ranking.rs)
+  then scores the relative paths and ranks the matches: only the top 200 fuzzy matches read
+  their modification times. Recent files use dates collected during the walk.
+- **Git status.** The [Git domain](../packages/service/src/domain/git/) runs `git status --porcelain=v2` and decodes
+  its records once, in [porcelain/entries.rs](../packages/service/src/domain/git/porcelain/entries.rs), into rows
+  that borrow the command output. The [live summary](../packages/service/src/domain/git/porcelain/summary.rs) counts
+  changes with the same decoder, without building a file list. File listings, checkout
+  validation and index selection read the same rows. With `-z`, whitespace in a path is
+  significant, including immediately after the field separator.
+- **Queued mesh launches.** The [launch queue](../packages/service/src/domain/mesh/launch_queue/deliver.rs) claims a
+  launch under a lease. One [attempt](../packages/service/src/domain/mesh/launch_queue/attempt.rs) bound to that lease
+  checks the launch UUID on the peer before requesting a project, marks the launch sent
+  before the spawn, then settles or retries it. Pending first prompts reuse the same
+  [retry policy](../packages/service/src/domain/mesh/launch_queue/retry.rs). See [the offline queue](MESH.md#offline-queue).
+- **Project MCP tools.** The [MCP domain](../packages/service/src/domain/mcp/) owns the project tools end to end:
+  transport, source identity, target selection, permissions and effects.
+  [project_schema.rs](../packages/service/src/domain/mcp/servers/project_schema.rs) holds the ordered tool list used
+  for trust and takes each description and input from the `*_schema.rs` modules beside it.
+  The spawn schema reads the live provider registry.
+  [spawn_arguments.rs](../packages/service/src/domain/mcp/spawn_arguments.rs) decodes what an agent passes to
+  `project_spawn_session` and normalizes branch modes.
 - **Agent contracts.** [cadencr-agent-api](../packages/agent-api/src/lib.rs) defines runtime
   events, capabilities and sessions, shares catalog caching and CLI error handling,
   decodes question answers and copies missing worktree

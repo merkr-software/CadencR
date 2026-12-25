@@ -25,7 +25,35 @@ pub enum LaunchState {
     Skipped,
 }
 
-pub use cadencr_mesh_delivery_api::{Delivery, LaunchError};
+/// Why a launch failed, or why its last attempt did.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, ToSchema)]
+pub struct LaunchError {
+    /// Stable code (`MESH_PEER_CLONE_FAILED`, `MESH_PEER_REFUSED`, …).
+    pub code: String,
+    pub message: String,
+    /// The error's public details: the peer's `status`/`code`, a
+    /// `clone_error`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub details: Option<serde_json::Value>,
+}
+
+/// How a delivery ended.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Delivery {
+    /// Not waiting (another delivery took it, or it settled), or this
+    /// delivery's lease ran out: what it learnt is left to the next one.
+    NotClaimed,
+    Delivered {
+        conversation_uuid: Option<String>,
+        /// The conversation exists there but its first prompt did not start.
+        warning: Option<LaunchError>,
+    },
+    /// It waits again: the machine could not take it now.
+    Retrying(LaunchError),
+    Failed(LaunchError),
+    /// Cancelled while it was being prepared: nothing was sent.
+    Cancelled,
+}
 
 /// A launch held here for another machine.
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]

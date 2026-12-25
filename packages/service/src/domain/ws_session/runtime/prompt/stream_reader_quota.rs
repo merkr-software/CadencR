@@ -1,15 +1,15 @@
 //! What a conversation tells about its account's usage limits: live figures
 //! from its agent, and turns that ended, some of them on a spent limit.
 
-use cadencr_turn_api::ReaderTurn;
 use tracing::warn;
 
 use super::stream_reader_task::StreamReaderTask;
+use super::stream_reader_turn_state::StreamTurnState;
 use crate::domain::agents::adapter::{QuotaSnapshot, RuntimeEvent};
 use crate::domain::quotas::{after_turn, EndedTurn, QuotaAccount};
 
 /// The error code of a failed turn, from its error event or its result.
-pub(super) fn failure_code(turn: &dyn ReaderTurn, result: &RuntimeEvent) -> Option<String> {
+pub(super) fn failure_code(turn: &StreamTurnState, result: &RuntimeEvent) -> Option<String> {
     turn.provider_error_code()
         .map(ToOwned::to_owned)
         .or_else(|| result.result_error().map(|error| error.code.clone()))

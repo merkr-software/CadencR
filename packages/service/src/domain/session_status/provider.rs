@@ -76,7 +76,11 @@ fn event_kind_implies_turn_started(event: &RuntimeEvent) -> bool {
 /// Only a root start can revive a completed turn or release a user Stop.
 /// Trailing deltas and child messages may still arrive between root turns.
 pub fn event_starts_fresh_turn(event: &RuntimeEvent) -> bool {
-    cadencr_turn_api::engine().starts_fresh_turn(event)
+    event.is_turn_started_signal()
+        || matches!(
+            event.stream_event(),
+            Some(RuntimeStreamEvent::MessageStart { .. })
+        ) && event.parent_tool_use_id().is_none()
 }
 
 #[cfg(test)]

@@ -2,31 +2,14 @@ use std::collections::HashSet;
 use std::path::Path;
 use std::time::SystemTime;
 
-pub use cadencr_file_search_api::FileMatch;
-use cadencr_file_search_api::{Candidate, FuzzySearch, RecentFile};
-
 use crate::error::AppError;
 
 mod listing;
+mod ranking;
 
 use listing::ListingGaps;
-
-pub struct FileSearch {
-    pub fuzzy: for<'a> fn(&'a str) -> Box<dyn FuzzySearch<'a> + 'a>,
-    pub recent: fn(Vec<RecentFile>, usize) -> Vec<FileMatch>,
-}
-
-#[linkme::distributed_slice]
-pub static FILE_SEARCH_ENGINES: [FileSearch];
-
-// Host unit tests don't link an engine: the searches are tested with the real one
-// in `packages/service/tests/integration/editor_search.rs`.
-fn engine() -> &'static FileSearch {
-    let [engine] = &FILE_SEARCH_ENGINES[..] else {
-        panic!("link exactly one file search engine through cadencr_service");
-    };
-    engine
-}
+pub use ranking::FileMatch;
+use ranking::{Candidate, FuzzySearch, RecentFile};
 
 /// What a file search found, and what of the tree it could not cover.
 pub struct FileListing {
@@ -114,7 +97,7 @@ pub fn recent_files(
         .collect();
 
     merge_env_files(project, &mut entries);
-    Ok(FileListing::new((engine().recent)(entries, limit), gaps))
+    Ok(FileListing::new(ranking::recent(entries, limit), gaps))
 }
 
 /// Keep the order of the supplemental walk for equal dates. Index only the
@@ -151,7 +134,7 @@ pub fn fuzzy_search_files(
     include_dirs: bool,
 ) -> Result<FileListing, AppError> {
     let modified = |path: &str| modified_at(project, path);
-    let mut search = (engine().fuzzy)(query);
+    let mut search = FuzzySearch::new(query);
     let mut score = |path, is_dir| {
         search.push(
             Candidate::builder()

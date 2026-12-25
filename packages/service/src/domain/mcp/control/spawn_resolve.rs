@@ -8,7 +8,7 @@ use crate::domain::agents::providers::{
     canonical_provider_or_error, default_provider_id, provider_model_catalog_entry,
     resolve_model_or_error_for_profile, runtime_adapter, ProviderAdapterHandle, CODEX_PROVIDER_ID,
 };
-use crate::domain::mcp::servers::project_commands;
+use crate::domain::mcp::spawn_arguments::local_branch_mode;
 use crate::domain::settings_store::{self, file, Scope};
 use crate::error::AppError;
 
@@ -74,9 +74,8 @@ pub(super) fn branch_worktree_settings(
     let default_branch = SpawnBranch::default();
     let branch = branch.unwrap_or(&default_branch);
     let reuse_branch = trimmed_optional(branch.reuse_branch.as_deref());
-    let worktree_mode =
-        (project_commands().local_branch_mode)(branch.mode.as_deref(), reuse_branch.is_some())
-            .map_err(AppError::BadRequest)?;
+    let worktree_mode = local_branch_mode(branch.mode.as_deref(), reuse_branch.is_some())
+        .map_err(AppError::BadRequest)?;
     let base_branch = if worktree_mode == "new" {
         trimmed_optional(branch.base.as_deref())
     } else {

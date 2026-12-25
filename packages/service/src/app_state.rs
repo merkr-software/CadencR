@@ -53,14 +53,6 @@ pub struct AppState {
     /// service spawn; dev runs register it after the independently-started
     /// service is reachable.
     pub browser_bridge: Arc<RwLock<Option<BrowserBridgeConfig>>>,
-    /// Maximum number of parallel agents. Defaults to 3.
-    /// Overridden by CADENCR_MAX_PARALLEL env var.
-    #[allow(dead_code)]
-    pub max_parallel_agents: usize,
-    /// Agent timeout in minutes. Defaults to 30.
-    /// Overridden by CADENCR_AGENT_TIMEOUT_MINUTES env var.
-    #[allow(dead_code)]
-    pub agent_timeout_minutes: u64,
     /// Single source of truth for live agent status changes (per-session,
     /// 3-value enum). Every status mutation goes through this broadcaster;
     /// it stamps a monotonic `seq` on every event so the frontend can
@@ -238,21 +230,6 @@ pub struct AppState {
 
 #[bon::bon]
 impl AppState {
-    /// Read max_parallel_agents from CADENCR_MAX_PARALLEL env var, defaulting to 3.
-    pub fn max_parallel_from_env() -> usize {
-        crate::domain::mesh::load::explicit_max_parallel()
-            .and_then(|max| usize::try_from(max).ok())
-            .unwrap_or(3)
-    }
-
-    /// Read agent_timeout_minutes from CADENCR_AGENT_TIMEOUT_MINUTES env var, defaulting to 30.
-    pub fn agent_timeout_minutes_from_env() -> u64 {
-        std::env::var("CADENCR_AGENT_TIMEOUT_MINUTES")
-            .ok()
-            .and_then(|v| v.parse::<u64>().ok())
-            .unwrap_or(30)
-    }
-
     /// Production constructor used by `main`. Creates the broadcast channels and
     /// every shared registry. Kept next to the struct (mirroring `with_pool`) so
     /// the entrypoint stays lean (a builder: pools and ports swap positionally).
@@ -298,8 +275,6 @@ impl AppState {
             write_pool,
             db_path,
             browser_bridge: Arc::new(RwLock::new(BrowserBridgeConfig::from_env())),
-            max_parallel_agents: Self::max_parallel_from_env(),
-            agent_timeout_minutes: Self::agent_timeout_minutes_from_env(),
             session_status_tx: SessionStatusBroadcaster::new(session_status_tx),
             feature_events_tx: FeatureEventBroadcaster::new(feature_events_tx),
             schedule_events_tx,

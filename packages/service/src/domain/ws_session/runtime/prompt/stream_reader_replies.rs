@@ -7,11 +7,11 @@ use tokio::time::Instant;
 use super::super::helpers::broadcast_session_error;
 use super::runtime_hold_registry::DeferredReply;
 use super::stream_reader_task::{StreamReaderState, StreamReaderTask};
+use super::stream_reader_turn_state::{TurnEnd, TurnResult};
 use crate::domain::agents::adapter::RuntimeEvent;
 use crate::domain::mcp::control::reply_wait::{TurnReplies, Waiting};
 use crate::domain::restart_continuations::is_shutting_down;
 use crate::error::AppError;
-use cadencr_turn_api::{TurnEnd, TurnResult};
 
 /// Longer than a full scheduled wake-up and long hook chains, but finite
 /// even for servers and monitors. Further wake turns do not reset it.

@@ -19,22 +19,24 @@ finds or creates the session and binds the viewer to the service's
 distinguishes `Pending` (configuration for launch) from `Active` (a runtime handle).
 Neither tells the UI whether the agent is working.
 
-The [service assembly](../packages/service/src/assembly.rs) connects the host
-to the [turn engine](../packages/turn-engine/src/lib.rs) through the internal
-[turn contracts](../packages/turn-api/src/lib.rs). Each registry entry owns its
-generation and interruption markers. Each reader owns its stream state and
-shares its hold with the prompt and Stop paths. The engine makes synchronous
-decisions against those states and synchronizes follow-up reservations.
-The host serializes generation and hold changes and owns runtime handles,
-durable writes, recovery, message UUIDs, sequence numbers and viewer registration.
+Four modules hold the turn decisions and perform no I/O. Each registry entry owns its
+[generation and interruption markers](../packages/service/src/domain/ws_session/runtime/turns/logical_turn.rs).
+Each reader owns its [stream state](../packages/service/src/domain/ws_session/runtime/prompt/stream_reader_turn_state.rs)
+and shares its [hold](../packages/service/src/domain/ws_session/runtime/prompt/runtime_hold.rs)
+with the prompt and Stop paths. [Follow-up reservations](../packages/service/src/domain/ws_session/runtime/turns/followup_stops.rs)
+synchronize their own callers. The registry serializes generation and hold changes; the code
+around it owns runtime handles, durable writes, recovery, message UUIDs, sequence numbers and
+viewer registration.
 
-After authentication and upgrade, the host delegates each session socket to
-the [session transport](../packages/session-transport/src/connection.rs).
-The host decodes and classifies each command, dispatches it and builds replies.
-The transport owns the [command lanes](../packages/session-transport/src/inbound_lanes.rs),
+After authentication and upgrade, the
+[connection handler](../packages/service/src/domain/ws_session/handler/connection.rs)
+runs each session socket on the
+[socket pump](../packages/service/src/domain/ws_session/handler/transport/socket.rs).
+The handler decodes and classifies each command, dispatches it and builds replies.
+The pump owns the [command lanes](../packages/service/src/domain/ws_session/handler/transport/inbound_lanes.rs),
 their ordering barriers, rate limits and delivery to that socket. On disconnect
-the host releases read-only watchers before the transport drains accepted commands.
-The host then detaches the viewer. Revoking a remote device cancels an active
+the handler releases read-only watchers before the pump drains accepted commands.
+The handler then detaches the viewer. Revoking a remote device cancels an active
 connection and its workers. Once a disconnected socket has begun draining,
 accepted commands finish even if the caller stops waiting.
 
@@ -84,7 +86,7 @@ the loaded conversation's presentation. Apply confirmed events as described in
    Wait for the reader to confirm the end. The [watchdog](../packages/service/src/domain/ws_session/handler/session_control/interrupt/watchdog.rs)
    can terminate an unresponsive runtime if that generation is still working.
 2. The [reader](../packages/service/src/domain/ws_session/runtime/prompt/stream_reader_task_event_phases.rs)
-   [classifies results](../packages/turn-engine/src/reader.rs) under the generation lock.
+   [classifies results](../packages/service/src/domain/ws_session/runtime/prompt/stream_reader_turn_state.rs) under the generation lock.
    If A was stopped and B started before A's result,
    A's result is `Superseded`. It cannot acknowledge B's prompt or end B.
    A replacement runtime cannot consume A's interruption either.
@@ -102,7 +104,7 @@ can flag failure on the idle event. A diagnostic alone does not end a turn.
   can keep the session visibly working past the foreground result. The reader
   withholds the terminal event and records `ended_at` even while the row says `running`.
 - A command, monitor or scheduled wake-up can keep an **idle** runtime alive.
-  [`RuntimeHold`](../packages/turn-engine/src/runtime_hold.rs)
+  [`RuntimeHold`](../packages/service/src/domain/ws_session/runtime/prompt/runtime_hold.rs)
   protects it. The reader [records the expected follow-up](../packages/service/src/domain/ws_session/runtime/prompt/stream_reader_background_work.rs)
   in `agent_background_work` so a restart can find it between turns. While
   a parent waits for the agent's reply, the record stays until that reply is

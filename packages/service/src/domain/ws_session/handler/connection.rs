@@ -1,13 +1,12 @@
-//! Upgrade, remote revocation and host bindings for the session WebSocket.
+//! Upgrade, remote revocation and protocol bindings for the session WebSocket.
 
-use std::sync::{Arc, LazyLock};
+use std::sync::Arc;
 
 use axum::extract::ws::{Message, WebSocket};
 use axum::extract::{State, WebSocketUpgrade};
 use axum::http::HeaderMap;
 use axum::response::{IntoResponse, Response};
 use axum::Extension;
-use cadencr_session_transport_api::{Lane, SessionHost, SessionTransport};
 use futures::future::BoxFuture;
 use tracing::debug;
 
@@ -22,28 +21,13 @@ use crate::remote::RemoteContext;
 use crate::shared::discard::IgnoreClosed;
 
 use super::dispatch::dispatch_envelope;
+use super::transport::{self, Lane, SessionHost};
 use super::types::{new_sdk_sessions, WsSender};
 
-pub struct SessionSocket {
+struct SessionSocket {
     state: AppState,
     /// Whose features this socket's commands use.
     source: FeatureSource,
-}
-
-#[linkme::distributed_slice]
-pub static TRANSPORTS: [&'static dyn SessionTransport<SessionSocket>];
-
-fn transport() -> &'static dyn SessionTransport<SessionSocket> {
-    static TRANSPORT: LazyLock<&'static dyn SessionTransport<SessionSocket>> =
-        LazyLock::new(|| match &TRANSPORTS[..] {
-            [transport] => *transport,
-            _ => panic!("link exactly one session transport through cadencr_service"),
-        });
-    *TRANSPORT
-}
-
-pub(crate) fn let_controls_through() {
-    transport().let_controls_through();
 }
 
 pub async fn ws_handler(
@@ -112,9 +96,7 @@ fn record_remote_connect(state: &AppState, device_id: i64) {
 }
 
 async fn handle_connection(socket: WebSocket, state: AppState, source: FeatureSource) {
-    transport()
-        .run(socket, SessionSocket { state, source })
-        .await;
+    transport::run(socket, SessionSocket { state, source }).await;
 }
 
 fn classify(envelope: &WsEnvelope) -> Lane {

@@ -130,17 +130,6 @@ test("the real watcher covers the host, session transport, turns, agent contract
     "codex-app-server-sdk-rs",
     "opencode",
     "opencode-sdk-rs",
-    "session-transport",
-    "session-transport-api",
-    "turn-api",
-    "turn-engine",
-    "project-mcp",
-    "file-search",
-    "file-search-api",
-    "git-status",
-    "git-status-api",
-    "mesh-delivery",
-    "mesh-delivery-api",
   ]) {
     for (const entry of ["src", "Cargo.toml"]) {
       const path = join("..", dependency, entry);

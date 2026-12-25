@@ -5,22 +5,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { PROVIDER_ASSEMBLY, readProviderManifest } from "./provider-boundary-manifest.mjs";
 
 const ROOT = resolve(fileURLToPath(new URL("..", import.meta.url)));
-const SCAN_ROOTS = [
-  "packages/service/src",
-  "packages/agent-api/src",
-  "packages/project-mcp/src",
-  "packages/file-search/src",
-  "packages/file-search-api/src",
-  "packages/git-status/src",
-  "packages/git-status-api/src",
-  "packages/mesh-delivery/src",
-  "packages/mesh-delivery-api/src",
-  "packages/session-transport-api/src",
-  "packages/session-transport/src",
-  "packages/turn-api/src",
-  "packages/turn-engine/src",
-  "packages/desktop/src",
-];
+const SCAN_ROOTS = ["packages/service/src", "packages/agent-api/src", "packages/desktop/src"];
 
 const STATIC_ALLOWED_PREFIXES = [
   PROVIDER_ASSEMBLY,
