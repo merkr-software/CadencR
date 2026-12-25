@@ -241,6 +241,17 @@ pub(crate) async fn mark_error(
 
 const RESTARTED_WHILE_SENDING: &str = "Cadencr restarted while sending this message.";
 
+/// Starts from the queue, which holds a few rows: starting from the messages
+/// read every one of them, on every launch and before the window opens.
+/// `CROSS JOIN` fixes that order.
+const FAIL_INTERRUPTED_MESSAGES_SQL: &str = "
+    UPDATE agent_messages SET delivery_state = 'delivery_unknown'
+    WHERE delivery_state = 'pending_agent' AND id IN (
+        SELECT m.id FROM agent_session_prompt_queue q CROSS JOIN agent_messages m
+        WHERE q.status = 'error' AND q.error = ?
+          AND m.session_id = q.session_id AND m.message_uuid = q.message_uuid
+    )";
+
 /// At startup: a prompt claimed by a process that died mid-delivery may or may
 /// not have reached the agent. Surface it as failed (editing or "send now"
 /// retries it) rather than leaving it stuck in flight, unremovable, and mark
@@ -256,18 +267,10 @@ pub async fn recover_interrupted_deliveries(pool: &sqlx::SqlitePool) -> Result<u
     .execute(&mut *tx)
     .await?
     .rows_affected();
-    sqlx::query(
-        "UPDATE agent_messages SET delivery_state = 'delivery_unknown'
-         WHERE delivery_state = 'pending_agent' AND EXISTS (
-             SELECT 1 FROM agent_session_prompt_queue q
-             WHERE q.session_id = agent_messages.session_id
-               AND q.message_uuid = agent_messages.message_uuid
-               AND q.status = 'error' AND q.error = ?
-         )",
-    )
-    .bind(RESTARTED_WHILE_SENDING)
-    .execute(&mut *tx)
-    .await?;
+    sqlx::query(FAIL_INTERRUPTED_MESSAGES_SQL)
+        .bind(RESTARTED_WHILE_SENDING)
+        .execute(&mut *tx)
+        .await?;
     tx.commit().await?;
     Ok(recovered)
 }
@@ -279,6 +282,9 @@ pub(crate) fn not_editable() -> AppError {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::shared::test_query_plan::{
+        assert_no_full_scan, pools_without_and_with_message_stats, query_plan,
+    };
 
     /// Migrated in-memory DB with two sessions (ids 1 and 2).
     pub(super) async fn pool_with_session() -> (sqlx::SqlitePool, i64) {
@@ -538,6 +544,22 @@ mod tests {
         assert_eq!(open[1].status, QueuedPromptStatus::Pending);
         // The next prompt is deliverable again.
         assert!(claim(&pool, session, Pick::Next).await.unwrap().is_some());
+    }
+
+    /// Every launch waits for it: it used to read all the messages (0.4 s of a
+    /// 7 GB database) to find the few of a queue row.
+    #[tokio::test]
+    async fn restart_looks_interrupted_messages_up_from_the_queue() {
+        for pool in pools_without_and_with_message_stats().await {
+            let details = query_plan(&pool, FAIL_INTERRUPTED_MESSAGES_SQL).await;
+            assert_no_full_scan(&details, &["q"]);
+            assert!(
+                details.contains(
+                    "SEARCH m USING COVERING INDEX idx_agent_messages_session_message_uuid"
+                ),
+                "{details}"
+            );
+        }
     }
 
     #[tokio::test]

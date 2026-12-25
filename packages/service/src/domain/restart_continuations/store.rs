@@ -2,6 +2,8 @@
 
 use sqlx::{FromRow, SqlitePool};
 
+use crate::domain::sessions::managed_shell::managed_shell_row;
+
 use super::{
     transcript, QUIT_BACKGROUND_MARKER_CONTENT, QUIT_MARKER_CONTENT,
     RESTART_BACKGROUND_MARKER_CONTENT, RESTART_MARKER_CONTENT,
@@ -206,7 +208,7 @@ async fn capture(
     // turn forgets it before it is marked `running`. Nor is a turn that ended
     // while background work keeps the session `running`: its `ended_at` is
     // set until the next turn starts.
-    let result = sqlx::query(
+    let result = sqlx::query(concat!(
         "INSERT INTO restart_continuations
              (session_id, cause, intent, app_version, kind, stopped_tasks)
          SELECT id, ?, CASE WHEN mid_turn THEN ? ELSE ? END, ?,
@@ -218,12 +220,9 @@ async fn capture(
                      WHERE w.session_id = s.id) AS tasks,
                     status = 'running' AND ended_at IS NULL AND NOT EXISTS (
                         SELECT 1 FROM agent_messages m
-                        WHERE m.session_id = s.id
-                          AND m.message_type = 'tool_call' AND m.tool_name = 'Bash'
-                          AND json_valid(m.content)
-                          AND json_extract(m.content, '$.__cadencr_user_shell.strategy')
-                              = 'cadencr_managed'
-                          AND json_extract(m.content, '$.status') = 'running'
+                        WHERE m.session_id = s.id AND ",
+        managed_shell_row!("m."),
+        " AND json_extract(m.content, '$.status') = 'running'
                     ) AND NOT EXISTS (
                         SELECT 1 FROM agent_user_stops u WHERE u.session_id = s.id
                     ) AS mid_turn,
@@ -250,8 +249,8 @@ async fn capture(
              kind = excluded.kind,
              stopped_tasks = excluded.stopped_tasks,
              intent = CASE WHEN restart_continuations.intent = 'stop' THEN 'stop' ELSE excluded.intent END
-         WHERE restart_continuations.kind = 'turn' AND excluded.kind = 'background'",
-    )
+         WHERE restart_continuations.kind = 'turn' AND excluded.kind = 'background'"
+    ))
     .bind(cause.as_str())
     .bind(intents.turn.as_str())
     .bind(intents.background.as_str())
@@ -502,8 +501,9 @@ pub(super) mod tests {
         let (pool, _, feature_id) = fixture().await;
         let shell = session(&pool, feature_id, "running").await;
         sqlx::query(
-            r#"INSERT INTO agent_messages (session_id, role, message_type, tool_name, content)
-               VALUES (?, 'assistant', 'tool_call', 'Bash',
+            r#"INSERT INTO agent_messages
+                 (session_id, role, message_type, tool_name, tool_use_id, content)
+               VALUES (?, 'assistant', 'tool_call', 'Bash', 'cadencr-user-shell-1',
                  '{"status":"running","__cadencr_user_shell":{"strategy":"cadencr_managed"}}')"#,
         )
         .bind(shell)
@@ -540,8 +540,9 @@ pub(super) mod tests {
         let (pool, _, feature_id) = fixture().await;
         let shell = session(&pool, feature_id, "running").await;
         sqlx::query(
-            r#"INSERT INTO agent_messages (session_id, role, message_type, tool_name, content)
-               VALUES (?, 'assistant', 'tool_call', 'Bash',
+            r#"INSERT INTO agent_messages
+                 (session_id, role, message_type, tool_name, tool_use_id, content)
+               VALUES (?, 'assistant', 'tool_call', 'Bash', 'cadencr-user-shell-1',
                  '{"status":"running","__cadencr_user_shell":{"strategy":"cadencr_managed"}}')"#,
         )
         .bind(shell)
