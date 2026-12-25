@@ -45,6 +45,9 @@ clap = { version = "4", features = ["derive", "env"] }
 anyhow = "1"
 thiserror = "2"
 agent-client-protocol = "3.4.0"
+# Searches whole projects: `regex-lite`, kept for small fixed patterns, is an
+# order of magnitude slower on them.
+regex = "1"
 regex-lite = "0.1"
 dirs = "6"
 rand = "0.10"

@@ -1014,6 +1014,7 @@ dependencies = [
  "portable-pty",
  "rand 0.10.4",
  "rcgen",
+ "regex",
  "regex-lite",
  "reqwest",
  "ring",
