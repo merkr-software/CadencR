@@ -149,6 +149,11 @@ cadencr-session-transport = { path = "../session-transport" }
 cadencr-turn-engine = { path = "../turn-engine" }
 cadencr-agent-api = { path = "../agent-api", features = ["test-support"] }
 cadencr-plugin-core = { path = "../plugin-core", features = ["test-support"] }
+# Unused here: features other workspace members enable. They let `-p cadencr-host`
+# and `--workspace` builds share one compiled host
+# (scripts/check-cargo-features.mjs).
+cadencr-tab-backend = { path = "../tab-backend-sdk-rs", features = ["conformance"] }
+num-traits = "0.2"
 tower = { version = "0.5", features = ["util"] }
 # `rustls-tls` (with webpki roots) is dev-only: the remote-listener test needs
 # a rustls client to talk to our rustls server (macOS Secure Transport

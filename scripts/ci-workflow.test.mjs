@@ -64,6 +64,7 @@ test("the Rust job runs fmt, clippy and streamed tests under a step timeout", ()
   for (const script of ["format:check", "lint", "test -- --nocapture"]) {
     assert.ok(runs.includes(`pnpm --filter @cadencr/service run ${script}`), script);
   }
+  assert.ok(runs.includes("node scripts/check-cargo-features.mjs"));
   const tests = steps.find((step) => step.run?.includes("run test"));
   assert.ok(tests["timeout-minutes"] > 0);
   assert.ok(steps.some((step) => step.uses?.startsWith("Swatinem/rust-cache@")));
