@@ -157,6 +157,41 @@ describe("VisualFrame", () => {
     expect(frame.postMessage).not.toHaveBeenCalled();
   });
 
+  it("renders again, without entrance motion, in the new window a move gives the frame", async () => {
+    render(<VisualFrame html="<p>moved</p>" theme={THEME} />);
+    const before = stubFrameWindow();
+    expect(await renderedDocument(before)).not.toMatch(MOTION_OFF);
+    postFrom(before, { type: "cadencr-visual:size", height: 200 });
+
+    // Moved in the page: the browser empties the frame and loads the shell in a new window.
+    const after = stubFrameWindow();
+    const moved = await renderedDocument(after);
+    expect(moved).toContain("<p>moved</p>");
+    expect(moved).toMatch(MOTION_OFF);
+    expect(screen.getByTitle("Agent visual")).toHaveStyle({ height: "200px" });
+
+    // Its tab is hidden: no layout to measure, the height it had holds its place.
+    postFrom(after, { type: "cadencr-visual:size", height: 0 });
+    expect(screen.getByTitle("Agent visual")).toHaveStyle({ height: "200px" });
+    expect(rememberedHeight("<p>moved</p>")).toBe(200);
+
+    // That window got its document: navigating it does not get another one.
+    const other = { postMessage: vi.fn(), close: vi.fn() };
+    postFrom(after, { type: "cadencr-visual:port-ready" }, [other]);
+    await act(async () => {});
+    expect(other.postMessage).not.toHaveBeenCalled();
+  });
+
+  it("gives the document to the last window only of a frame moved while it was prepared", async () => {
+    render(<VisualFrame html="<p>early</p>" theme={THEME} />);
+    const before = stubFrameWindow();
+    postFrom(before, { type: "cadencr-visual:port-ready" }, [before.port]);
+    const after = stubFrameWindow();
+    expect(await renderedDocument(after)).toContain("<p>early</p>");
+    expect(before.port.postMessage).not.toHaveBeenCalled();
+    expect(before.port.close).toHaveBeenCalled();
+  });
+
   it("names each loading step: libraries, then the first paint", async () => {
     render(<VisualFrame html={'<script src="cadencr:d3"></script>'} theme={THEME} />);
     const frame = stubFrameWindow();
