@@ -45,6 +45,17 @@ workspace = true
 
 [dev-dependencies]
 axum = { version = "0.8", features = ["ws"] }
+# Most of these are unused here: the host's own dev-dependencies enable these
+# features, so with them `-p cadencr-service`, `-p cadencr-host` and
+# `--workspace` builds share one compiled host
+# (scripts/check-cargo-features.mjs).
+cadencr-acp-runtime = { path = "../acp-runtime", features = ["test-support"] }
+cadencr-agent-api = { path = "../agent-api", features = ["test-support"] }
+cadencr-claude-code = { path = "../claude-code", features = ["test-support"] }
+cadencr-plugin-core = { path = "../plugin-core", features = ["test-support"] }
+cadencr-process = { path = "../process", features = ["test-support"] }
+cadencr-tab-backend = { path = "../tab-backend-sdk-rs", features = ["conformance"] }
+num-traits = "0.2"
 cadencr-registry-core = { path = "../registry-core" }
 chrono = "0.4"
 claude-agent-sdk-rs = { path = "../claude-agent-sdk-rs" }

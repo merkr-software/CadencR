@@ -1,0 +1,94 @@
+// Which files can change the result of a pre-commit check. Pure.
+//
+// `scripts/passed-checks.mjs` skips a check that already passed on the same
+// inputs, so each rule names what a check never reads: a file nobody thought of
+// counts as an input, and the check runs again. The rules were established by
+// running each suite with the files it excludes made unreadable.
+import { dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+import { workspaceMembers } from "./cargo-workspace.mjs";
+import { DESKTOP_ENV, SERVICE_ENV } from "./dev-env.mjs";
+
+const repoRoot = dirname(dirname(fileURLToPath(import.meta.url)));
+const RUST_CRATES = workspaceMembers(repoRoot).map((member) => `${member}/`);
+
+const startsWithAny = (path, prefixes) => prefixes.some((prefix) => path.startsWith(prefix));
+
+// Files outside the Cargo workspace that Rust code embeds or Rust tests read.
+// scripts/pre-commit-inputs.test.mjs looks for others in the sources.
+const READ_BY_RUST = [
+  "docs/TELEMETRY.md",
+  "packages/desktop/src/lib/visuals/visual-icons.ts",
+  "packages/desktop/src/shared/fixtures/renderer-diagnostic.json",
+  "plugins/lsp/native-recipes/",
+  "plugins/themes/ember/theme.json",
+  "tooling/marketplace-registry/",
+];
+
+// What starts the Rust checks decides their flags, environment and arguments.
+const RUST_LAUNCHERS = [
+  ".cargo/",
+  "scripts/captured-process.mjs",
+  "scripts/cargo-env.mjs",
+  "scripts/check-cargo-features.mjs",
+  "scripts/git-test-env.mjs",
+  "scripts/rust-tests.mjs",
+  "scripts/rust-tests/",
+];
+
+/** Whether changing `path`, outside the Cargo workspace, can change the result of a Rust check. */
+export const isReadByRust = (path) => startsWithAny(path, [...READ_BY_RUST, ...RUST_LAUNCHERS]);
+
+const JS_PACKAGES = ["desktop", "landing", "brand", "tab-kit", "tab-sdk"].map(
+  (name) => `packages/${name}/`,
+);
+const PROSE = [".agents/", ".claude/", "docs/", "homebrew/"];
+const NEVER_READ_BY_RUST = [
+  ...PROSE,
+  ...JS_PACKAGES,
+  ".github/",
+  ".husky/",
+  "examples/",
+  "plugins/",
+  "scripts/",
+];
+const JS_LOCKS = new Set(["package.json", "pnpm-lock.yaml", "turbo.json"]);
+const isRootMarkdown = (path) => /^[^/]+\.md$/.test(path);
+
+// The ports and token of one worktree: the debug service that Rust tests start
+// loads its own, and Vitest gives the desktop's to the tests.
+const LOCAL_SETTINGS = [SERVICE_ENV, DESKTOP_ENV];
+
+function rustTests(path) {
+  if (startsWithAny(path, RUST_CRATES) || isReadByRust(path)) return true;
+  return !startsWithAny(path, NEVER_READ_BY_RUST) && !isRootMarkdown(path) && !JS_LOCKS.has(path);
+}
+
+// Files of the service that desktop tests compare with the app's side of a contract.
+const SERVICE_CONTRACTS = [
+  "packages/service/src/domain/agents/orchestration_skills/prompts/ui_catalog.md",
+  "packages/service/tests/fixtures/browser-bridge-vector.json",
+];
+
+function desktopTests(path) {
+  if (SERVICE_CONTRACTS.includes(path)) return true;
+  const excluded = [...PROSE, ...RUST_CRATES, ".github/", "examples/", "packages/landing/"];
+  return !startsWithAny(path, [...excluded, "plugins/", "scripts/", "tooling/", "Cargo."]);
+}
+
+function pluginPublishing(path) {
+  const excluded = [".agents/", "docs/", "examples/", "homebrew/", "packages/"];
+  return !startsWithAny(path, excluded);
+}
+
+/** `name -> whether the check reads this path`; a step names its rule in `inputs`. */
+export const CHECK_INPUTS = {
+  repository: (path) => !LOCAL_SETTINGS.includes(path),
+  // Format, clippy and the features guard run nothing that loads the settings.
+  rustSources: (path) => rustTests(path) && !LOCAL_SETTINGS.includes(path),
+  rustTests,
+  desktopTests,
+  pluginPublishing,
+  // The registry's tests run the CLI built from the Rust sources.
+  registryTooling: (path) => pluginPublishing(path) || rustTests(path),
+};

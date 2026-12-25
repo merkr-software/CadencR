@@ -463,28 +463,30 @@ Run `git log --oneline` in this repo for a large set of real examples.
 ## Pre-commit checks
 
 `.husky/pre-commit` runs `node scripts/pre-commit.mjs`, which reads the staged
-file list and runs only the checks those files can affect, streaming their
-output and stopping at the first failure with the exact command to rerun:
+file list and runs only the checks those files can affect, several at once. It
+prints one line per check, and stops everything at the first failure, with that
+check's output and the exact command to rerun:
 
-| Staged files                                                                                                                                                          | Checks                                                                                   |
-| --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| anything                                                                                                                                                              | `AGENTS.md` is in sync with `.claude/rules/`                                             |
-| docs only (`*.md` outside a package's `src/`, `docs/**`)                                                                                                              | nothing else                                                                             |
-| any other file                                                                                                                                                        | root script tests (`pnpm run test:scripts`, a few seconds)                               |
-| `packages/desktop`, `packages/landing`, `packages/brand`                                                                                                              | that package's `format:check`, `lint`, `ts-check`, `knip` through Turbo, and its tests   |
-| desktop sources                                                                                                                                                       | `vitest related --run` on the staged desktop files only                                  |
-| desktop `vitest.config.*`, `src/test-setup*`, `src/test/**`, `package.json`                                                                                           | the full desktop suite                                                                   |
-| desktop `src/lib/shortcuts/**`, `src/shared/**`                                                                                                                       | landing checks too (it imports the shortcut registry)                                    |
-| `packages/brand/src/**`                                                                                                                                               | desktop and landing checks too, tracing desktop tests that import the brand file         |
-| desktop sources and Rust sources or manifests in [`PROVIDER_BOUNDARY_ROOTS`](scripts/pre-commit-plan.mjs), including the Git status and file search crates            | provider-boundary scan                                                                   |
-| measured `.ts`, `.tsx`, `.rs` sources under `packages/*/{src,electron}`, `plugins/providers/*/src`                                                                    | staged complexity check (`scripts/check-complexity.mjs --staged --base HEAD --quiet`)    |
-| `scripts/complexity/**` (non-docs), `scripts/check-complexity.mjs`, `scripts/complexity-*.mjs`                                                                        | complexity analyzer tests and staged complexity check (`--with-tests`)                   |
-| Rust: any Cargo workspace member (`members` in the root `Cargo.toml`), `Cargo.toml`/`Cargo.lock`, `rust-toolchain.toml`                                               | `@cadencr/service` `format:check`, `lint` (clippy), `test` for the whole Cargo workspace |
-| release scripts, `homebrew/**`, `desktop-release.yml`, `desktop-linux-release.yml`                                                                                    | `pnpm run test:release-scripts`                                                          |
-| root tooling: `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `turbo.json`, `.oxlintrc.json`, `.oxfmtrc.json`, `.npmrc`, `.nvmrc`, `.husky/**`, `patches/**` | everything                                                                               |
+| Staged files                                                                                                                                                                                                                                                                          | Checks                                                                                                                           |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| anything                                                                                                                                                                                                                                                                              | `AGENTS.md` is in sync with `.claude/rules/`                                                                                     |
+| docs only (`*.md` outside a package's `src/`, `docs/**`)                                                                                                                                                                                                                              | nothing else                                                                                                                     |
+| any other file                                                                                                                                                                                                                                                                        | root script tests, in three groups: `pnpm run test:scripts:repository`, `:publishing` and `:registry`                            |
+| `packages/desktop`, `packages/landing`, `packages/brand`                                                                                                                                                                                                                              | that package's `format:check`, `lint`, `ts-check`, `knip` through Turbo, and its tests                                           |
+| desktop sources                                                                                                                                                                                                                                                                       | `vitest related --run` on the staged desktop files only                                                                          |
+| desktop `vitest.config.*`, `src/test-setup*`, `src/test/**`, `package.json`                                                                                                                                                                                                           | the full desktop suite                                                                                                           |
+| desktop `src/lib/shortcuts/**`, `src/shared/**`                                                                                                                                                                                                                                       | landing checks too (it imports the shortcut registry)                                                                            |
+| `packages/brand/src/**`                                                                                                                                                                                                                                                               | desktop and landing checks too, tracing desktop tests that import the brand file                                                 |
+| desktop sources and Rust sources or manifests in [`PROVIDER_BOUNDARY_ROOTS`](scripts/pre-commit-plan.mjs), including the Git status and file search crates                                                                                                                            | provider-boundary scan                                                                                                           |
+| measured `.ts`, `.tsx`, `.rs` sources under `packages/*/{src,electron}`, `plugins/providers/*/src`                                                                                                                                                                                    | staged complexity check (`scripts/check-complexity.mjs --staged --base HEAD --quiet`)                                            |
+| `scripts/complexity/**` (non-docs), `scripts/check-complexity.mjs`, `scripts/complexity-*.mjs`                                                                                                                                                                                        | complexity analyzer tests and staged complexity check (`--with-tests`)                                                           |
+| Rust: any Cargo workspace member (`members` in the root `Cargo.toml`), `Cargo.toml`/`Cargo.lock`, `rust-toolchain.toml`, and the files outside the crates that its checks depend on (`READ_BY_RUST` and `RUST_LAUNCHERS` in [`pre-commit-inputs.mjs`](scripts/pre-commit-inputs.mjs)) | `@cadencr/service` `format:check`, `lint` (clippy), `test` for the whole Cargo workspace, and `scripts/check-cargo-features.mjs` |
+| release scripts, `homebrew/**`, `desktop-release.yml`, `desktop-linux-release.yml`                                                                                                                                                                                                    | `pnpm run test:release-scripts`                                                                                                  |
+| root tooling: `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `turbo.json`, `.oxlintrc.json`, `.oxfmtrc.json`, `.npmrc`, `.nvmrc`, `.husky/**`, `patches/**`                                                                                                                 | everything                                                                                                                       |
 
 Preview the plan without running it, or force the full workspace check (also
-what CI runs):
+what CI runs), which ignores the [checks that already passed](#checks-that-already-passed)
+(Turbo still uses its own cache):
 
 ```bash
 node scripts/pre-commit.mjs --dry-run
@@ -496,6 +498,27 @@ are checked too. The complexity check inspects the staged index (`--staged
 --base HEAD`), so unstaged edits neither mask nor falsely trigger complexity
 regressions. CI always runs everything, so a scoped pass locally is not a
 guarantee.
+
+### Checks that already passed
+
+A check that passed is not repeated while the files it reads stay the same, so
+splitting one change into several commits, or committing again after a later
+check failed, only runs what is left. The hook shows these as `same`. The slow
+checks work this way: Rust format, clippy and tests, the root script tests, and
+`vitest related`, file by file. Turbo does the same for the JavaScript checks.
+
+- Each check has a rule in `scripts/pre-commit-inputs.mjs` that names what it
+  **never** reads; any other file, new folders included, makes it run again. When
+  a Rust test starts reading a file outside its crate, add the file to
+  `READ_BY_RUST` (`scripts/pre-commit-inputs.test.mjs` finds the ones named in the
+  sources).
+- The record is `cadencr-checks/` in Git's common directory, shared by every
+  worktree. The Rust, registry and desktop tests are still repeated in each one:
+  they can load its `.env`, which holds its own ports and token. An entry lasts two
+  weeks; deleting the folder only makes the checks run again.
+- Only the hook and `pnpm verify:commits` use the record. The commands you run
+  yourself always run. `node scripts/pre-commit.mjs` on staged files checks them
+  before you commit, and the commit then has nothing left to repeat.
 
 ### Interpreters
 
@@ -529,6 +552,23 @@ the fix when no compatible Python exists, or when the running Node is outside
 `pnpm doctor` reports the interpreter the hook will use. To run another command
 the same way: `node scripts/toolchain-env.mjs -- <command>`.
 
+### Rust tests
+
+`pnpm --filter @cadencr/service run test` (`scripts/rust-tests.mjs`) builds the
+test binaries with `cargo test --workspace`, then runs several at a time, with the
+doctests beside them. It prints one line per binary and the output of those that
+fail, each with the command to rerun it; `-- --nocapture` prints everything as it
+comes, as CI does. For one crate or one test, use `pnpm rust -- test -p <crate>
+<filter>`.
+
+- Clippy writes to `target/clippy`. Cargo runs one build at a time per target
+  directory, and clippy shares almost nothing with a test build.
+- `node scripts/check-cargo-features.mjs` fails when testing `cadencr-host` or
+  `cadencr-service` alone would build their dependencies with other features than
+  the workspace does: both would then compile the host a second time.
+- Tests commit in scratch repositories, so the test commands turn commit signing
+  off for their children, whatever your Git configuration says.
+
 ### Rust test threads
 
 Many Rust tests spawn processes and bound how long a child may take, so a
@@ -537,8 +577,8 @@ children. Every Cargo command run through `pnpm rust` or the package scripts
 (the hook's Rust tests included) therefore sets `RUST_TEST_THREADS` when you
 have not: every CPU while they are idle, down to half of them (at least four,
 libtest's own default on a 4-CPU CI runner) as the load average takes them.
-The hook prints the value it uses and passes it to every step, Turbo's
-included. Set `RUST_TEST_THREADS` yourself, or pass `--test-threads`, to
+Each test binary gets that many. The hook prints the value it uses and passes it
+to every step, Turbo's included. Set `RUST_TEST_THREADS` yourself, or pass `--test-threads`, to
 override it.
 
 ### Intermittent test failures
@@ -563,8 +603,7 @@ override it.
 
 ### Disk space
 
-Steps that compile the Rust workspace or run every suite (Rust clippy and
-tests, the full workspace check), `pnpm dev:precompile`, `pnpm build`,
+Steps that compile the Rust workspace (Rust clippy and tests), `pnpm dev:precompile`, `pnpm build`,
 `pnpm build:local` and `pnpm test` stop first when less than 10 GiB is free on
 the checkout's volume, and print what to clean (`pnpm rust:storage`,
 `pnpm rust:prune`). Set `CADENCR_MIN_FREE_DISK_GIB` to change the threshold
@@ -586,7 +625,9 @@ It creates one temporary detached worktree (under the system temp directory, or
 `CADENCR_VERIFY_DIR`, for instance when `/tmp` is RAM-backed), checks out each
 commit in turn, installs dependencies when the lockfile changes, routes the
 files the commit changed with this checkout's `scripts/pre-commit.mjs`, runs
-those steps in the commit's tree with its own scripts, prints a summary, and
+those steps in the commit's tree with its own scripts (except the
+[ones that already passed](#checks-that-already-passed), unless you pass
+`--full`), prints a summary, and
 removes the worktree, also after a failure or Ctrl-C. Your checkout, branch,
 index, uncommitted edits and `target/` are never touched: Rust builds go to
 `target/verify-commits`, kept between runs (the first one builds the

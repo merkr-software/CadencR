@@ -58,6 +58,11 @@ incremental = false
 # https://github.com/rust-lang/rust/issues/157750
 strip = "none"
 
+# The bundled C sources otherwise follow `opt-level = 0`. The tests spend a good
+# part of their CPU parsing migrations. `test` inherits this.
+[profile.dev.package.libsqlite3-sys]
+opt-level = 2
+
 [profile.test]
 debug = false
 incremental = false

@@ -70,12 +70,17 @@ jobs:
         timeout-minutes: 5
         run: pnpm --filter @cadencr/service run format:check
 
+      - name: Cargo features shared by crate and workspace builds
+        timeout-minutes: 5
+        run: node scripts/check-cargo-features.mjs
+
       - name: Clippy
         timeout-minutes: 20
         run: pnpm --filter @cadencr/service run lint
 
-      # `--nocapture` streams test output, so a hanging test names itself in
-      # the log; the step timeout fails fast instead of burning the job limit.
+      # `--nocapture` streams test output, each line under its binary's name, so a
+      # hanging test names itself in the log; the step timeout fails fast instead
+      # of burning the job limit.
       - name: Rust tests
         timeout-minutes: 20
         run: pnpm --filter @cadencr/service run test -- --nocapture

@@ -1,18 +1,14 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, readFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
-import {
-  buildPrecommitPlan,
-  checkEnv,
-  classifyPath,
-  formatCommand,
-  parseNameStatus,
-  runPlan,
-} from "./pre-commit.mjs";
+import { checkEnv } from "./git-hook-env.mjs";
+import { buildPrecommitPlan, classifyPath, parseNameStatus } from "./pre-commit-plan.mjs";
+import { formatCommand } from "./pre-commit-run.mjs";
+import { prepareChecks, settleDependencies } from "./pre-commit.mjs";
 import { parseWorkspaceMembers } from "./cargo-workspace.mjs";
 import { providerBoundaryManifest } from "./check-provider-boundaries.mjs";
+import { testTempDir } from "./test-temp-dir.mjs";
 
 const plan = (paths, options) =>
   buildPrecommitPlan(
@@ -26,20 +22,28 @@ const AGENTS = "node scripts/build-agents-md.mjs --check";
 const COMPLEXITY = "node scripts/check-complexity.mjs --staged --base HEAD --quiet";
 const COMPLEXITY_WITH_TESTS =
   "node scripts/check-complexity.mjs --staged --base HEAD --quiet --with-tests";
-const ROOT_TESTS = "pnpm run test:scripts";
+const ROOT_TESTS = "pnpm run test:scripts:repository";
+// Every plan past the docs-only one ends with them.
+const LAST = ["pnpm run test:scripts:publishing", "pnpm run test:scripts:registry"];
 const PLUGINS = [
   "pnpm run check:plugin:cursor",
   "pnpm run test:plugin:cursor",
   "pnpm run test:plugin:themes",
 ];
-const RUST = [
+const RUST_FIRST = [
   "pnpm --filter @cadencr/service run format:check",
+  "node scripts/check-cargo-features.mjs",
+];
+const RUST_LAST = [
   "pnpm --filter @cadencr/service run lint",
   "pnpm --filter @cadencr/service run test",
 ];
-// Scoped Rust plans check the format before the root script tests; clippy and tests come last.
-const RUST_AROUND_ROOT_TESTS = [RUST[0], ROOT_TESTS, ...RUST.slice(1)];
-const FULL = "pnpm turbo run format:check lint ts-check test knip --log-order=stream";
+// Scoped Rust plans start with the quick checks, before the root script tests.
+const RUST_AROUND_ROOT_TESTS = [...RUST_FIRST, ROOT_TESTS, ...RUST_LAST, ...LAST];
+const FULL =
+  "pnpm turbo run format:check lint ts-check test knip --filter=!@cadencr/service --filter=!@cadencr/cli --log-order=stream";
+// `formatCommand` quotes the `!` a shell would expand.
+const quoted = (command) => command.replace(/--filter=!\S+/g, (filter) => `'${filter}'`);
 
 test("an empty or docs-only commit only checks AGENTS.md", () => {
   assert.deepEqual(commands(plan([])), [AGENTS]);
@@ -75,6 +79,7 @@ test("a desktop source change runs desktop static checks and only related tests"
     ROOT_TESTS,
     "pnpm turbo run format:check lint ts-check knip --filter=@cadencr/desktop --log-order=stream",
     "pnpm --filter @cadencr/desktop exec vitest related --run --passWithNoTests src/lib/foo.ts electron/main/bar.test.ts",
+    ...LAST,
   ]);
 });
 
@@ -124,7 +129,7 @@ test("brand changes check brand and both consumers, tracing brand files from des
     ),
   );
   assert.ok(
-    result.at(-1).endsWith("vitest related --run --passWithNoTests ../brand/src/tokens.mjs"),
+    result.at(-3).endsWith("vitest related --run --passWithNoTests ../brand/src/tokens.mjs"),
   );
 });
 
@@ -168,12 +173,12 @@ test("Rust changes anywhere in the workspace run service fmt, clippy and tests",
     "rust-toolchain.toml",
   ]) {
     const result = commands(plan([path]));
-    assert.deepEqual(result.slice(-4), RUST_AROUND_ROOT_TESTS, path);
+    assert.deepEqual(result.slice(-7), RUST_AROUND_ROOT_TESTS, path);
     assert.ok(!result.some((command) => command.includes("turbo")), path);
   }
 });
 
-test("Rust fmt runs just before the root script tests; clippy and tests run last", () => {
+test("Rust adds its quick checks before the root script tests, clippy and tests at the end", () => {
   const nonRustPaths = [
     "scripts/check-complexity.mjs",
     "scripts/release.sh",
@@ -184,12 +189,13 @@ test("Rust fmt runs just before the root script tests; clippy and tests run last
   const withoutRust = commands(plan(nonRustPaths));
   const beforeRootTests = [AGENTS, "pnpm run check:provider-boundaries", COMPLEXITY_WITH_TESTS];
   assert.deepEqual(withoutRust.slice(0, 4), [...beforeRootTests, ROOT_TESTS]);
-  // Rust adds its three steps and leaves every other one in place.
+  // Rust adds its steps and leaves every other one in place.
   assert.deepEqual(commands(plan(["packages/service/src/x.rs", ...nonRustPaths])), [
     ...beforeRootTests,
-    RUST[0],
-    ...withoutRust.slice(3),
-    ...RUST.slice(1),
+    ...RUST_FIRST,
+    ...withoutRust.slice(3, -2),
+    ...RUST_LAST,
+    ...LAST,
   ]);
 });
 
@@ -234,14 +240,14 @@ test("agent contracts, adapters and provider SDKs trigger boundaries and Rust ch
 });
 
 test("scripts and workflow changes run the root tests; release inputs add release tests", () => {
-  assert.deepEqual(commands(plan(["scripts/doctor.mjs"])), [AGENTS, ROOT_TESTS]);
-  assert.deepEqual(commands(plan([".github/workflows/ci.yml"])), [AGENTS, ROOT_TESTS]);
+  assert.deepEqual(commands(plan(["scripts/doctor.mjs"])), [AGENTS, ROOT_TESTS, ...LAST]);
+  assert.deepEqual(commands(plan([".github/workflows/ci.yml"])), [AGENTS, ROOT_TESTS, ...LAST]);
   for (const path of [
     "scripts/release.sh",
     ".github/workflows/desktop-release.yml",
     "homebrew/x.rb",
   ]) {
-    assert.deepEqual(labels(plan([path])).slice(-1), ["release script tests"], path);
+    assert.ok(labels(plan([path])).includes("release script tests"), path);
   }
 });
 
@@ -257,18 +263,23 @@ test("root tooling changes and CADENCR_PRECOMMIT_FULL run everything", () => {
   ]) {
     const result = plan(["README.md", path]);
     assert.equal(result.mode, "full", path);
-    assert.ok(commands(result).includes(FULL), path);
+    assert.equal(result.fresh, false, `${path} may reuse what already passed`);
+    assert.ok(commands(result).includes(quoted(FULL)), path);
   }
   const forced = plan(["README.md", "packages/service/src/x.rs"], { full: true });
   assert.equal(forced.mode, "full");
+  assert.equal(forced.fresh, true, "asked for by name: nothing is taken from the record");
   assert.deepEqual(commands(forced), [
     AGENTS,
     "pnpm run check:provider-boundaries",
     COMPLEXITY_WITH_TESTS,
+    ...RUST_FIRST,
     ROOT_TESTS,
     "pnpm run test:release-scripts",
     PLUGINS[2],
-    FULL,
+    quoted(FULL),
+    ...RUST_LAST,
+    ...LAST,
   ]);
 });
 
@@ -277,17 +288,23 @@ test("official plugin changes run dedicated checks without application tasks", (
     "plugins/providers/cursor/src/provider.mjs",
     "plugins/providers/cursor/README.md",
   ]) {
-    assert.deepEqual(commands(plan([path])), [AGENTS, ROOT_TESTS, ...PLUGINS.slice(0, 2)]);
+    assert.deepEqual(commands(plan([path])), [AGENTS, ROOT_TESTS, ...PLUGINS.slice(0, 2), ...LAST]);
   }
   assert.deepEqual(commands(plan(["plugins/themes/fjord/theme.json"])), [
     AGENTS,
     ROOT_TESTS,
     PLUGINS[2],
+    ...LAST,
   ]);
-  assert.deepEqual(commands(plan(["plugins/README.md"])), [AGENTS, ROOT_TESTS, ...PLUGINS]);
+  assert.deepEqual(commands(plan(["plugins/README.md"])), [
+    AGENTS,
+    ROOT_TESTS,
+    ...PLUGINS,
+    ...LAST,
+  ]);
   assert.deepEqual(
     commands(plan([{ path: "plugins/providers/cursor/src/old.mjs", deleted: true }])),
-    [AGENTS, ROOT_TESTS, ...PLUGINS.slice(0, 2)],
+    [AGENTS, ROOT_TESTS, ...PLUGINS.slice(0, 2), ...LAST],
   );
 });
 
@@ -343,7 +360,7 @@ test("mixed application and plugin edits union checks without duplicate plugin t
   for (const path of ["package.json", "pnpm-workspace.yaml", "pnpm-lock.yaml"]) {
     const full = commands(plan([path]));
     assert.ok(full.includes(PLUGINS[2]));
-    assert.ok(full.includes(FULL));
+    assert.ok(full.includes(quoted(FULL)));
     for (const command of PLUGINS.slice(0, 2)) assert.equal(full.includes(command), false);
   }
 });
@@ -374,23 +391,38 @@ test("the husky hook delegates to this script", () => {
   assert.match(hook, /^node scripts\/pre-commit\.mjs$/m);
 });
 
-test("the runner stops at the first failing step and returns its exit code", () => {
-  const marker = join(mkdtempSync(join(tmpdir(), "cadencr-precommit-")), "ran");
-  const status = runPlan({
-    steps: [
-      { label: "fails", command: [process.execPath, "-e", "process.exit(3)"] },
-      {
-        label: "skipped",
-        command: [
-          process.execPath,
-          "-e",
-          `require("fs").writeFileSync(${JSON.stringify(marker)}, "")`,
-        ],
-      },
-    ],
-  });
-  assert.equal(status, 3);
-  assert.equal(existsSync(marker), false);
+test("files outside the crates that Rust checks depend on run them, documentation included", () => {
+  for (const path of [
+    "docs/TELEMETRY.md",
+    "packages/desktop/src/lib/visuals/visual-icons.ts",
+    "packages/desktop/src/shared/fixtures/renderer-diagnostic.json",
+    "plugins/lsp/native-recipes/tsgo.json",
+    "plugins/themes/ember/theme.json",
+    "tooling/marketplace-registry/examples/lsp/package.node.json",
+    ".cargo/config.toml",
+    "scripts/cargo-env.mjs",
+    "scripts/check-cargo-features.mjs",
+    "scripts/rust-tests/record.sh",
+  ]) {
+    const result = plan([path]);
+    assert.equal(result.mode, "scoped", path);
+    for (const command of RUST_LAST) assert.ok(commands(result).includes(command), path);
+  }
+  for (const path of ["plugins/themes/fjord/theme.json", "scripts/rust-tests.test.mjs"]) {
+    assert.ok(!classifyPath(path).includes("rust"), path);
+  }
+});
+
+test("clippy, the Rust tests and the JavaScript checks each get a lane", () => {
+  const result = plan(["packages/service/src/x.rs", "packages/desktop/src/lib/foo.ts"]);
+  const lanes = Object.fromEntries(result.steps.map(({ label, lane }) => [label, lane]));
+  assert.equal(lanes["Rust clippy"], "clippy");
+  assert.equal(lanes["Rust tests"], "rust tests");
+  assert.equal(lanes["registry tooling tests"], "rust tests", "both build in target/debug");
+  assert.equal(lanes["plugin publishing script tests"], "clippy", "beside the root script tests");
+  assert.equal(lanes["format, lint, types, knip (desktop)"], "js");
+  assert.equal(lanes["desktop tests related to 1 staged file(s)"], "js");
+  assert.equal(lanes["root script tests"], undefined);
 });
 
 test("every Cargo workspace member routes to the Rust checks", () => {
@@ -401,7 +433,7 @@ test("every Cargo workspace member routes to the Rust checks", () => {
     "packages/plugin-core/Cargo.toml",
   ]) {
     assert.ok(classifyPath(path).includes("rust"), `${path} must run the Rust checks`);
-    assert.deepEqual(commands(plan([path])).slice(-4), RUST_AROUND_ROOT_TESTS, path);
+    assert.deepEqual(commands(plan([path])).slice(-7), RUST_AROUND_ROOT_TESTS, path);
   }
   const manifest = readFileSync(new URL("../Cargo.toml", import.meta.url), "utf8");
   for (const member of parseWorkspaceMembers(manifest)) {
@@ -409,4 +441,23 @@ test("every Cargo workspace member routes to the Rust checks", () => {
     assert.ok(classifyPath(source).includes("rust"), `${member} is a workspace member`);
   }
   assert.ok(!classifyPath("packages/clipboard/src/x.ts").includes("rust"), "prefix, not substring");
+});
+
+test("pnpm updates node_modules once, before the steps, and never from one of them", (t) => {
+  const dir = testTempDir(t, "cadencr-precommit-");
+  const log = join(dir, "calls");
+  const fakePnpm = (status) => {
+    const script = `#!/bin/sh\necho "$pnpm_config_verify_deps_before_run $*" >> "${log}"\nexit ${status}\n`;
+    writeFileSync(join(dir, "pnpm"), script, { mode: 0o755 });
+  };
+  const env = { PATH: `${dir}:${process.env.PATH}`, pnpm_config_verify_deps_before_run: "false" };
+  fakePnpm(0);
+  settleDependencies(plan(["README.md"]), env);
+  assert.equal(existsSync(log), false, "no step uses pnpm");
+  settleDependencies(plan(["scripts/doctor.mjs"]), env);
+  assert.equal(readFileSync(log, "utf8"), "install exec node --version\n");
+  fakePnpm(1);
+  assert.throws(() => settleDependencies(plan(["scripts/doctor.mjs"]), env), /run `pnpm install`/);
+  const prepared = prepareChecks(plan(["scripts/doctor.mjs"]), { log: () => {} });
+  assert.equal(prepared.pnpm_config_verify_deps_before_run, "false");
 });
