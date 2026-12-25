@@ -209,7 +209,7 @@ export const EDITOR_SHORTCUTS = [
     describe(t) {
       return t(
         "shortcuts.descriptions.editor-select-next-occurrence",
-        "Add selection to next occurrence",
+        "Add next occurrence to selection",
       );
     },
     scope: "editor-buffer",

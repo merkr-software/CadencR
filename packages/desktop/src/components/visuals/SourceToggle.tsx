@@ -1,4 +1,4 @@
-import { useUiTranslation } from "@/lib/i18n/ui";
+import { inlineLabel, useUiTranslation } from "@/lib/i18n/ui";
 import { CodeIcon, EyeIcon } from "lucide-react";
 import { HEADER_BUTTON_CLASS } from "@/components/CodeBlockHeader";
 
@@ -20,7 +20,7 @@ export function SourceToggle({ showingSource, renderedLabel, onToggle }: SourceT
       title={
         showingSource
           ? t("conversation.stream.sourceToggle.viewRendered", "View {{label}}", {
-              label: renderedLabel.toLocaleLowerCase(),
+              label: inlineLabel(renderedLabel),
             })
           : t("conversation.stream.sourceToggle.viewSource", "View source")
       }

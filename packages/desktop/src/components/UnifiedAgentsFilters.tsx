@@ -1,4 +1,4 @@
-import { useUiTranslation } from "@/lib/i18n/ui";
+import { UiTrans, useUiTranslation } from "@/lib/i18n/ui";
 import { memo, type ReactElement, type Ref } from "react";
 import { Loader2Icon, RefreshCwIcon } from "lucide-react";
 import type { Project } from "@/api/generated";
@@ -116,8 +116,16 @@ function UnifiedAgentsSummary({
   return (
     <div className="flex shrink-0 items-center gap-3 text-xs whitespace-nowrap text-muted-foreground">
       <span>
-        <span className="font-semibold text-foreground tabular-nums">{summary.total}</span>{" "}
-        {summary.total === 1 ? "agent" : "agents"}
+        <UiTrans
+          i18nKey="agents.overview.summary.total"
+          defaults={
+            summary.total === 1
+              ? "<value>{{count, number}}</value> agent"
+              : "<value>{{count, number}}</value> agents"
+          }
+          count={summary.total}
+          components={{ value: <span className="font-semibold text-foreground tabular-nums" /> }}
+        />
       </span>
       <UnifiedAgentsCounterPill state="waiting" count={summary.waiting} />
       <UnifiedAgentsCounterPill state="failed" count={summary.failed} />

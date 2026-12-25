@@ -208,7 +208,9 @@
           "waiting_one": "<value>{{count, number}}</value> waiting",
           "waiting_other": "<value>{{count, number}}</value> waiting",
           "working_one": "<value>{{count, number}}</value> working",
-          "working_other": "<value>{{count, number}}</value> working"
+          "working_other": "<value>{{count, number}}</value> working",
+          "total_one": "<value>{{count, number}}</value> agent",
+          "total_other": "<value>{{count, number}}</value> agents"
         },
         "unknownError": "Unknown error"
       },
@@ -296,7 +298,7 @@
         "enabled": "Enabled",
         "expectedThemeIds": "expected a JSON array of theme ids",
         "export": "Export",
-        "followSystemApplied": "“{{theme}}” is now your {{appearance}} theme. Your system is in {{systemAppearance}} mode, so you'll see it there.",
+        "followSystemApplied": "“{{theme}}” is now your {{appearance}} theme. Your system is in {{systemAppearance}} mode, so you'll see it when the mode changes.",
         "invalidSelection": "Theme \"{{theme}}\" is not valid, so it was not applied — {{error}}",
         "issueCount_zero": "Not applied: {{count, number}} problems",
         "issueCount_one": "Not applied: {{count, number}} problem",
@@ -3215,7 +3217,7 @@
         },
         "agentLibrary": {
           "askingTheAgentClIs": "Asking the agent CLIs",
-          "availableUpdates_one": "{{count, number}} updates available in your agent CLIs. Each one runs the CLI's own command.",
+          "availableUpdates_one": "{{count, number}} update available in your agent CLIs. It runs the CLI's own command.",
           "availableUpdates_other": "{{count, number}} updates available in your agent CLIs. Each one runs the CLI's own command.",
           "emptyHint": "Install one from Discover; it is added with the CLI's own command, so it works in the terminal too.",
           "loadInstalledError": "Could not load what the agent CLIs have installed",
@@ -6564,7 +6566,7 @@
         "editor-replace": "Replace in current file",
         "editor-save": "Save",
         "editor-select-all-occurrences": "Select all occurrences",
-        "editor-select-next-occurrence": "Add selection to next occurrence",
+        "editor-select-next-occurrence": "Add next occurrence to selection",
         "editor-symbol-outline": "Go to symbol in file",
         "editor-toggle-line-comment": "Toggle line comment",
         "editor-toggle-preview": "Toggle preview",
@@ -6780,10 +6782,10 @@
       },
       "block": {
         "collapse": "Collapse {{label}}",
-        "countAndNeedingAction_one": "{{count}}, {{strongCount}} need an action",
-        "countAndNeedingAction_other": "{{count}}, {{strongCount}} need an action",
+        "countAndNeedingAction_one": "{{total}}, {{count}} needs an action",
+        "countAndNeedingAction_other": "{{total}}, {{count}} need an action",
         "expand": "Expand {{label}}",
-        "needingAction_one": ", {{count}} need an action",
+        "needingAction_one": ", {{count}} needs an action",
         "needingAction_other": ", {{count}} need an action"
       },
       "chooseAddToHomeScreen": "Scroll down and choose <action>Add to Home Screen</action>.",
@@ -7790,7 +7792,7 @@
         "years_other": "{{count}}y"
       },
       "todo": {
-        "progress_one": "{{done}} of {{count}} todos done",
+        "progress_one": "{{done}} of {{count}} todo done",
         "progress_other": "{{done}} of {{count}} todos done",
         "unavailable": "Todo progress unavailable: {{error}}"
       },
@@ -8320,7 +8322,7 @@
         "searchingCode": "Searching code",
         "searchingTools": "Searching tools",
         "searchingWeb": "Searching web",
-        "sendCharsToSession_one": "send {{count, number}} chars to session {{session}}",
+        "sendCharsToSession_one": "send {{count, number}} char to session {{session}}",
         "sendCharsToSession_other": "send {{count, number}} chars to session {{session}}",
         "sendEofToSession": "send EOF to session {{session}}",
         "startingTerminalCommand": "Starting terminal command",
@@ -9234,6 +9236,42 @@
         "selectedSurface": {
           "unsavedBeforeReturn": "Save or close unsaved files before returning to the editor.",
           "returnToEditor": "Return to editor"
+        },
+        "editorBackend": {
+          "title": "Editor",
+          "description": "Open files with the built-in editor or an enabled editor plugin.",
+          "codeMirrorDescription": "The built-in code editor.",
+          "unavailableOnMobile": "Unavailable on mobile.",
+          "desktopRequired": "Requires the desktop app on a supported computer.",
+          "providedBy": "Editor provided by {{name}}.",
+          "unavailable": "This editor is unavailable. Choose another editor.",
+          "loadingChoices": "Loading editor choices",
+          "loadingPlugins": "Loading editor plugins…",
+          "pluginsFailed": "Editor plugins could not be loaded.",
+          "choiceFailed": "The editor choice could not be loaded.",
+          "switching": "Switching to the Neovim plugin…",
+          "saving": "Saving editor choice…",
+          "switchFailed": "The editor could not be switched",
+          "sessionsRunning_one": "{{count, number}} full Neovim session still running. Save and quit first.",
+          "sessionsRunning_other": "{{count, number}} full Neovim sessions still running. Save and quit first."
+        },
+        "editorRegistry": {
+          "noEditor": "This plugin does not contribute an editor.",
+          "blocked": "The selected editor plugin is blocked.",
+          "invalid": "The selected editor plugin is invalid.",
+          "disabled": "The selected editor plugin is disabled or needs consent.",
+          "unsupportedPlatform": "The selected editor is unavailable on this platform.",
+          "notBuilt": "The selected editor plugin has not been built.",
+          "unknown": "The selected editor is unknown. Showing CodeMirror.",
+          "mobile": "The selected editor is unavailable on mobile. Showing CodeMirror.",
+          "desktopRequired": "The selected editor requires the desktop app. Showing CodeMirror.",
+          "notInstalled": "The selected editor plugin is not installed. Showing CodeMirror.",
+          "showingCodeMirror": "{{reason}} Showing CodeMirror."
+        },
+        "useEditorBackend": {
+          "settingFailed": "The editor setting could not be loaded. Showing CodeMirror.",
+          "catalogFailed": "The editor catalog could not be loaded. Showing CodeMirror.",
+          "contextFailed": "The editor context could not be loaded. Showing CodeMirror."
         }
       },
       "git": {
@@ -9753,9 +9791,9 @@
           "noReviewThreadsYet": "No review threads yet.",
           "nothingUnresolvedEveryReviewThreadOn": "Nothing unresolved — every review thread on this proposal is resolved.",
           "pickAll": "Pick all",
-          "pickAllCountUnresolvedThreads_one": "Pick all {{count, number}} unresolved threads",
+          "pickAllCountUnresolvedThreads_one": "Pick {{count, number}} unresolved thread",
           "pickAllCountUnresolvedThreads_other": "Pick all {{count, number}} unresolved threads",
-          "pickAllCountUnresolvedThreadsForThe_one": "Pick all {{count, number}} unresolved threads for the agent",
+          "pickAllCountUnresolvedThreadsForThe_one": "Pick {{count, number}} unresolved thread for the agent",
           "pickAllCountUnresolvedThreadsForThe_other": "Pick all {{count, number}} unresolved threads for the agent",
           "retry": "Retry",
           "reviewThreads": "Review threads"
@@ -10189,7 +10227,9 @@
           "pushFailed": "Push failed"
         },
         "useSendPendingComments": {
-          "failedToSendComments": "Failed to send comments"
+          "failedToSendComments": "Failed to send comments",
+          "sendComments_one": "Send {{count, number}} comment",
+          "sendComments_other": "Send {{count, number}} comments"
         },
         "useSendUnresolvedPrComments": {
           "sentReviewThreads_one": "Sent {{count, number}} review thread to the agent.",

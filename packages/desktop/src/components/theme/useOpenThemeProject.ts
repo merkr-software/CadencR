@@ -164,7 +164,7 @@ function useWearTheme(): (theme: UserTheme) => void {
         toast.info(
           translateUi(
             "appearance.library.followSystemApplied",
-            "“{{theme}}” is now your {{appearance}} theme. Your system is in {{systemAppearance}} mode, so you'll see it there.",
+            "“{{theme}}” is now your {{appearance}} theme. Your system is in {{systemAppearance}} mode, so you'll see it when the mode changes.",
             {
               theme: userThemeLabel(theme),
               appearance: themeAppearanceLabel(appearance, translateUi),

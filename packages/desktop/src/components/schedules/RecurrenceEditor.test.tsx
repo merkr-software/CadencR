@@ -27,7 +27,7 @@ it("updates the open date picker and the preview on a regional language change",
 
   expect(screen.getByRole("button", { name: /mois suivant/i })).toBeVisible();
   expect(screen.getByRole("button", { name: "lun. 4 janv. 2027" })).toBeVisible();
-  expect(screen.getByText("Envoi:")).toBeVisible();
+  expect(screen.getByText("Envoi :")).toBeVisible();
   expect(screen.getByText(/10 h 00/)).toBeVisible();
   expect(onChange).not.toHaveBeenCalled();
 });

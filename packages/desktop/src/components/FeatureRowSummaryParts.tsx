@@ -23,9 +23,11 @@ export function FeatureTodoProgress({ summary }: { summary: RowSummary }): React
       ) : (
         <FeatureMetaBadge
           icon={<ListChecksIcon className="size-3" />}
-          label={t("sidebar.todo.progress", "{{done}} of {{count}} todos done", {
+          label={t("sidebar.todo.progress", {
             done: todos.done,
             count: todos.total,
+            defaultValue_one: "{{done}} of {{count}} todo done",
+            defaultValue_other: "{{done}} of {{count}} todos done",
           })}
         >
           <span>
