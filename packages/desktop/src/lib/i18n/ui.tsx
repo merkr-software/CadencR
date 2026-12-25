@@ -10,6 +10,12 @@ export function useUiTranslation() {
 
 export type UiTranslator = ReturnType<typeof useUiTranslation>["t"];
 
+/** Lowers a label quoted inside a sentence, except in German, where nouns keep their capital. */
+export function inlineLabel(label: string): string {
+  const { language } = uiI18n;
+  return language.startsWith("de") ? label : label.toLocaleLowerCase(language);
+}
+
 type UiTransProps = Pick<TransProps<string, "ui">, "components" | "count" | "t" | "values"> & {
   i18nKey: string;
   defaults: string;

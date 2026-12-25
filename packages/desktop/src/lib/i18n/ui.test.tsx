@@ -1,6 +1,6 @@
 import { afterEach, expect, it } from "vitest";
 import { act, render, screen } from "@/test-utils";
-import { translateUi, UiTrans, uiI18n, useUiTranslation } from "./ui";
+import { inlineLabel, translateUi, UiTrans, uiI18n, useUiTranslation } from "./ui";
 
 function ItemCount() {
   const { t } = useUiTranslation();
@@ -41,4 +41,13 @@ it("renders English defaults and updates mounted text and actions together", asy
   expect(action.parentElement).toHaveTextContent("Ada [action]");
   expect(translateUi("test.itemCount", "{{count}} items", { count: 2 })).toBe("[2]");
   expect(translateUi("test.missing", "Hello {{name}}", { name: "Ada" })).toBe("Hello Ada");
+});
+
+it.each([
+  ["en-US", "Diagram", "diagram"],
+  ["fr-FR", "Diagramme", "diagramme"],
+  ["de-DE", "Diagramm", "Diagramm"],
+])("writes a label inside a %s sentence", async (locale, label, expected) => {
+  await uiI18n.changeLanguage(locale);
+  expect(inlineLabel(label)).toBe(expected);
 });

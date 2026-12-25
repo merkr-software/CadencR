@@ -1,4 +1,4 @@
-import { useUiTranslation, type UiTranslator } from "@/lib/i18n/ui";
+import { inlineLabel, useUiTranslation, type UiTranslator } from "@/lib/i18n/ui";
 import { lazy, Suspense, useState, type ReactElement } from "react";
 import { CodeIcon, EyeIcon, XIcon } from "lucide-react";
 import { CopyButton } from "@/components/CopyButton";
@@ -70,7 +70,7 @@ function VisualFullscreenContent({
   const { label, sourceLanguage, loading } = visualMeta(t, visual.kind);
   const toggleLabel = showSource
     ? t("conversation.stream.visualFullscreen.view", "View {{label}}", {
-        label: label.toLocaleLowerCase(),
+        label: inlineLabel(label),
       })
     : t("conversation.stream.visualFullscreen.viewSource", "View source");
 
