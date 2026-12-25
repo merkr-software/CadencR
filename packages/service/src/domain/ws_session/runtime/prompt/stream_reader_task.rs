@@ -112,6 +112,9 @@ pub(super) struct StreamReaderState {
     pub(super) context_window_save_failed: bool,
     /// A failed turn Cadencr resumes, started once its end reached the clients.
     pub(super) live_resume: Option<LiveResumeLaunch>,
+    /// The MCP server list being read again after a turn; it ends with the
+    /// reader, whose runtime it asks.
+    pub(super) mcp_refresh: tokio::task::JoinSet<()>,
 }
 
 #[expect(

@@ -33,6 +33,7 @@ impl StreamReaderState {
             background_work_save_failed: false,
             context_window_save_failed: false,
             live_resume: None,
+            mcp_refresh: tokio::task::JoinSet::new(),
         }
     }
 }

@@ -307,7 +307,7 @@ impl StreamReaderTask {
                     .then(|| failure_code(state.turn_state.as_ref(), event));
                 self.check_quota_after_turn(failure).await;
             }
-            self.after_turn_result().await;
+            self.after_turn_result(state).await;
         }
     }
 }
@@ -523,6 +523,7 @@ mod tests {
         let end = next_envelope(&mut inbox);
         assert_eq!(end.action, "ended");
         assert_eq!(end.payload["reason"], "turn_complete");
+        state.mcp_refresh.join_next().await.unwrap().unwrap();
         assert_eq!(next_envelope(&mut inbox).action, "mcp_servers");
         assert!(inbox.try_recv().is_err());
     }

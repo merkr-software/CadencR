@@ -118,7 +118,7 @@ impl StreamReaderTask {
     /// the runtime was closed and the reader should stop.
     pub(super) async fn retire_if_unobserved(
         &self,
-        state: &StreamReaderState,
+        state: &mut StreamReaderState,
         unobserved: bool,
     ) -> bool {
         // Cheap pre-check before any DB read: never tear down a viewed
@@ -139,7 +139,7 @@ impl StreamReaderTask {
 
     /// Tear down a runtime whose owner connection has gone, but only when the
     /// turn is safely between turns (see [`should_close_orphaned`]).
-    async fn maybe_teardown_orphaned(&self, state: &StreamReaderState) -> bool {
+    async fn maybe_teardown_orphaned(&self, state: &mut StreamReaderState) -> bool {
         let row = match WsSessionPersistence::get_session_row(&self.write_pool, self.db_session_id)
             .await
         {
@@ -163,6 +163,9 @@ impl StreamReaderTask {
         ) {
             return false;
         }
+        // It holds the runtime until the agent answers, and nobody is there to
+        // read the list: closing would wait for it, prompts with it.
+        state.mcp_refresh.shutdown().await;
         retire_unobserved_runtime(self).await
     }
 }
