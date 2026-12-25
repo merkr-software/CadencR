@@ -47,33 +47,66 @@ pub async fn conversation_index(
 /// An FTS5 query where every word must appear, each as a prefix: `"pal"*
 /// "nav"*`. Quotes keep FTS syntax (`OR`, `-`, `:`) literal. `None` when the
 /// text holds no word.
+///
+/// A single ASCII character only matches itself (`step 3`, `plan b`): as a
+/// prefix it is most of the index, which FTS5 merges whole before it returns a
+/// row. Others stay prefixes: a run of Japanese is indexed as one word, and
+/// its first character is how one starts to look for it.
 pub fn fts_prefix_query(text: &str) -> Option<String> {
     let terms: Vec<String> = text
         .split_whitespace()
         .map(|word| word.replace('"', ""))
         .filter(|word| !word.is_empty())
-        .map(|word| format!("\"{word}\"*"))
+        .map(|word| {
+            let prefix = if word.len() == 1 { "" } else { "*" };
+            format!("\"{word}\"{prefix}")
+        })
         .collect();
     (!terms.is_empty()).then(|| terms.join(" "))
 }
 
-// Filters sit inside the FTS query, before the LIMIT, so tool calls and
-// other projects can't crowd out the matches that count. Ordering by the FTS
-// rowid (not `m.id`) keeps SQLite walking the index newest first.
-const MESSAGE_SEARCH_SQL: &str = r#"
-SELECT m.id AS message_id, f.id AS feature_id, f.project_id, f.title AS feature_title,
-       f.status AS feature_status, f.content_compacted_at AS feature_content_compacted_at, m.role,
-       snippet(agent_messages_fts, 0, char(2), char(3), '…', ?) AS snippet, m.created_at
-FROM agent_messages_fts
-JOIN agent_messages m ON m.id = agent_messages_fts.rowid
-JOIN agent_sessions s ON s.id = m.session_id
-JOIN features f ON f.id = s.feature_id
-WHERE agent_messages_fts MATCH ?
-  AND m.message_type IN ('user_message', 'text')
-  AND (? IS NULL OR f.project_id = ?)
-  AND (? = 0 OR f.status = 'active')
-ORDER BY agent_messages_fts.rowid DESC
-LIMIT ?"#;
+/// `$filter`: what else a match must satisfy.
+///
+/// Filters sit inside the FTS query, before the LIMIT, so tool calls and other
+/// projects can't crowd out the matches that count. Ordering by the FTS rowid
+/// (not `m.id`) keeps SQLite walking the index newest first.
+macro_rules! message_search_sql {
+    ($filter:literal) => {
+        concat!(
+            "SELECT m.id AS message_id, f.id AS feature_id, f.project_id, f.title AS feature_title,
+                    f.status AS feature_status,
+                    f.content_compacted_at AS feature_content_compacted_at, m.role,
+                    snippet(agent_messages_fts, 0, char(2), char(3), '…', ?1) AS snippet,
+                    m.created_at
+             FROM agent_messages_fts
+             JOIN agent_messages m ON m.id = agent_messages_fts.rowid
+             JOIN agent_sessions s ON s.id = m.session_id
+             JOIN features f ON f.id = s.feature_id
+             WHERE agent_messages_fts MATCH ?2 AND ",
+            $filter,
+            " ORDER BY agent_messages_fts.rowid DESC LIMIT ?3"
+        )
+    };
+}
+
+/// Matches come newest first and the first ones usually fill the LIMIT, so
+/// each one's type is read from its row.
+const EVERYWHERE_SQL: &str = message_search_sql!("m.message_type IN ('user_message', 'text')");
+
+/// A scope may hold few matches or none, and a common word hundreds of
+/// thousands elsewhere: reading the row of each took 0.4 to 2 s. The ids in
+/// scope are gathered from indexes first (some 50 ms for 400,000, the price
+/// when they are most of the database), and only their rows are read. `+` keeps
+/// FTS5 from looking up every one of these ids instead.
+const IN_SCOPE_SQL: &str = message_search_sql!(
+    "+agent_messages_fts.rowid IN (
+         SELECT scoped.id FROM features scope
+         CROSS JOIN agent_sessions owner ON owner.feature_id = scope.id
+         CROSS JOIN agent_messages scoped ON scoped.session_id = owner.id
+             AND scoped.message_type IN ('user_message', 'text')
+         WHERE (?4 IS NULL OR scope.project_id = ?4) AND (?5 = 0 OR scope.status = 'active')
+     )"
+);
 
 pub struct MessageSearch<'a> {
     pub fts_query: &'a str,
@@ -89,15 +122,16 @@ pub async fn search_messages(
     pool: &SqlitePool,
     search: MessageSearch<'_>,
 ) -> Result<Vec<MessageSearchHit>, AppError> {
-    let rows = sqlx::query_as::<_, MessageSearchHit>(MESSAGE_SEARCH_SQL)
+    let scoped = search.project_id.is_some() || search.active_only;
+    let query = if scoped { IN_SCOPE_SQL } else { EVERYWHERE_SQL };
+    let mut query = sqlx::query_as::<_, MessageSearchHit>(query)
         .bind(SNIPPET_TOKENS)
         .bind(search.fts_query)
-        .bind(search.project_id)
-        .bind(search.project_id)
-        .bind(search.active_only)
-        .bind(CANDIDATE_MESSAGES)
-        .fetch_all(pool)
-        .await?;
+        .bind(CANDIDATE_MESSAGES);
+    if scoped {
+        query = query.bind(search.project_id).bind(search.active_only);
+    }
+    let rows = query.fetch_all(pool).await?;
     let mut seen = HashSet::new();
     Ok(rows
         .into_iter()
@@ -111,6 +145,7 @@ mod tests {
     use super::*;
     use crate::domain::features::models::FeatureStatus;
     use crate::shared::test_db::migrated_pool;
+    use crate::shared::test_query_plan::{pools_without_and_with_message_stats, query_plan};
 
     async fn insert(pool: &SqlitePool, sql: &'static str, binds: &[&str]) -> i64 {
         let mut query = sqlx::query_scalar::<_, i64>(sql);
@@ -181,6 +216,10 @@ mod tests {
             Some(r#""ab"* "OR"* "-c"*"#)
         );
         assert_eq!(fts_prefix_query(" \" "), None);
+        assert_eq!(
+            fts_prefix_query("step 3 型 to").as_deref(),
+            Some(r#""step"* "3" "型"* "to"*"#)
+        );
     }
 
     #[tokio::test]
@@ -312,5 +351,23 @@ mod tests {
             hits.iter().map(|hit| hit.feature_id).collect::<Vec<_>>(),
             vec![old]
         );
+    }
+
+    /// Reading the row of each match of a common word, to learn it belongs to
+    /// another project, took 0.4 to 2 s.
+    #[tokio::test]
+    async fn a_scoped_search_filters_on_indexes_before_reading_any_message() {
+        for pool in pools_without_and_with_message_stats().await {
+            let details = query_plan(&pool, IN_SCOPE_SQL).await;
+            assert!(
+                details.contains("SEARCH scoped USING COVERING INDEX idx_agent_messages_session_type_tool (session_id=? AND message_type=?)"),
+                "{details}"
+            );
+            let (filter, row) = (
+                details.find("LIST SUBQUERY").unwrap(),
+                details.find("SEARCH m USING INTEGER PRIMARY KEY").unwrap(),
+            );
+            assert!(filter < row, "{details}");
+        }
     }
 }

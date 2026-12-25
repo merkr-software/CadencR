@@ -29,7 +29,8 @@ pub struct ConversationIndexEntry {
 
 #[derive(Debug, Deserialize, utoipa::IntoParams)]
 pub struct SearchMessagesParams {
-    /// Words to find; each one matches as a prefix, all of them must appear.
+    /// Words to find; all of them must appear, each as a prefix but for a lone
+    /// letter or digit, which only matches itself.
     pub q: String,
     /// How many conversations to return (1–30, default 8).
     pub limit: Option<i64>,
