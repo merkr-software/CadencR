@@ -78,7 +78,7 @@ export function SidebarCollapsedChrome({
 // collapsed chrome is just a menu button that opens it.
 //
 // `ml-1` keeps the whole tap target to the right of `MobileDrawer`'s 16px
-// edge-swipe strip, which swallows touches to block the browser's back gesture.
+// edge-swipe strip, which lies over the page and swallows taps.
 // 44px square: the smallest comfortable target for a finger. In a narrow macOS
 // Electron window the traffic lights sit on this row (x≈12 to x≈71), so the
 // button starts past them instead: 68px after the row's 12px padding puts its

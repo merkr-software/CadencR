@@ -1,4 +1,5 @@
 import { type ReactElement, type ReactNode } from "react";
+import { useEdgeSwipe } from "@/hooks/useEdgeSwipe";
 import { useSwipeGesture } from "@/hooks/useSwipeGesture";
 import { cn } from "@/lib/utils";
 
@@ -37,18 +38,15 @@ export function MobileDrawer({
   closeLabel,
   children,
 }: MobileDrawerProps): ReactElement {
-  // The edge strip claims the touch before the browser can read it as a
-  // back-navigation gesture (see `blockNativeGesture`), so a swipe in from the
-  // left opens the drawer instead of leaving the session.
-  const edgeRef = useSwipeGesture({
-    enabled: collapsed,
-    direction: "right",
+  // A swipe in from the left opens the drawer instead of leaving the session:
+  // the recognizer covers the whole zone where iOS starts its swipe-back.
+  const edgeRef = useEdgeSwipe({
+    enabled: onOpen != null,
+    armed: collapsed,
     onSwipe: () => onOpen?.(),
-    blockNativeGesture: true,
   });
   const panelRef = useSwipeGesture({
     enabled: !collapsed,
-    direction: "left",
     onSwipe: onClose,
   });
 
@@ -59,9 +57,11 @@ export function MobileDrawer({
           ref={edgeRef}
           data-drawer-edge-swipe
           aria-hidden
-          // Narrow enough that the only chrome it overlaps is empty gutter —
-          // `SidebarCollapsedChrome` insets the mobile menu button clear of it.
-          // Sits under the drawer/backdrop (z-30) so it never eats their touches.
+          // The swipe is read on the document (`useEdgeSwipe`); the strip carries
+          // it over an iframe, whose touches never get there. Narrow enough that
+          // the only chrome it overlaps is empty gutter — `SidebarCollapsedChrome`
+          // insets the mobile menu button clear of it. Sits under the
+          // drawer/backdrop (z-30) so it never eats their touches.
           className="absolute inset-y-0 left-0 z-30 w-4 touch-none"
         />
       )}
