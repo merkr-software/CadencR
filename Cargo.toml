@@ -8,8 +8,6 @@ members = [
     "packages/file-search",
     "packages/file-search-api",
     "packages/host",
-    "packages/mesh-delivery",
-    "packages/mesh-delivery-api",
     "packages/plugin-core",
     "packages/process",
     "packages/registry-core",

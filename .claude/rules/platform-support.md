@@ -5,8 +5,6 @@ paths:
   - "packages/host/**"
   - "packages/file-search-api/**"
   - "packages/file-search/**"
-  - "packages/mesh-delivery-api/**"
-  - "packages/mesh-delivery/**"
   - "packages/agent-api/**"
   - "packages/codex/**"
   - "packages/acp/**"

@@ -2,9 +2,11 @@
 //! that is still syncing after its restart, with a doubling backoff after
 //! any other transient failure, never after a typed refusal.
 
-use cadencr_mesh_delivery_api::{History, LaunchError, Retry};
 use chrono::{DateTime, Utc};
 use serde_json::Value;
+
+use super::model::LaunchError;
+use super::store::{LaunchRow, Retry};
 
 const BASE_BACKOFF_SECS: i64 = 30;
 const MAX_BACKOFF_SECS: i64 = 5 * 60;
@@ -18,13 +20,13 @@ const TIME_FORMAT: &str = "%Y-%m-%dT%H:%M:%SZ";
 
 /// A short-lived sync refusal doesn't count against the launch. Remember
 /// the first one so that a stuck gate eventually backs off too.
-pub(super) fn after_failure(history: History<'_>, error: &mut LaunchError) -> Option<Retry> {
+pub(super) fn after_failure(row: &LaunchRow, error: &mut LaunchError) -> Option<Retry> {
     if !is_transient(&error.code, error.details.as_ref()) {
         return None;
     }
     if refusal_code(error) == Some(GATE_CLOSED) {
         let now = Utc::now();
-        let since = gate_closed_since(&history).unwrap_or(now);
+        let since = gate_closed_since(row).unwrap_or(now);
         if let Some(details) = error.details.as_mut() {
             details["gate_closed_since"] = since.format(TIME_FORMAT).to_string().into();
         }
@@ -36,18 +38,18 @@ pub(super) fn after_failure(history: History<'_>, error: &mut LaunchError) -> Op
         }
     }
     Some(Retry {
-        at: retry_at(history.attempts),
+        at: retry_at(row.attempts),
         counted: true,
     })
 }
 
 /// Since when the launch's machine refuses it with a closed gate, if its
 /// last attempt was such a refusal.
-fn gate_closed_since(row: &History<'_>) -> Option<DateTime<Utc>> {
-    if row.last_error_code != Some("MESH_PEER_REFUSED") {
+fn gate_closed_since(row: &LaunchRow) -> Option<DateTime<Utc>> {
+    if row.last_error_code.as_deref() != Some("MESH_PEER_REFUSED") {
         return None;
     }
-    let details: serde_json::Value = serde_json::from_str(row.last_error_details?).ok()?;
+    let details: Value = serde_json::from_str(row.last_error_details.as_deref()?).ok()?;
     if details["code"].as_str() != Some(GATE_CLOSED) {
         return None;
     }
@@ -65,7 +67,7 @@ fn refusal_code(error: &LaunchError) -> Option<&str> {
 /// Worth trying again later: the machine was out of reach, busy starting,
 /// or answered with a server error; anything it refused for a reason (a
 /// clone error, a signed-out provider, an older CadencR) is final.
-pub fn is_transient(code: &str, details: Option<&Value>) -> bool {
+pub(super) fn is_transient(code: &str, details: Option<&Value>) -> bool {
     match code {
         "MESH_PEER_UNREACHABLE"
         | "MESH_PEER_OUTCOME_UNKNOWN"
@@ -90,7 +92,7 @@ fn backoff_secs(attempts: i64) -> i64 {
     (BASE_BACKOFF_SECS << doublings).min(MAX_BACKOFF_SECS)
 }
 
-pub fn retry_at(attempts: i64) -> String {
+pub(super) fn retry_at(attempts: i64) -> String {
     at(Utc::now() + chrono::Duration::seconds(backoff_secs(attempts)))
 }
 
@@ -100,7 +102,12 @@ fn at(time: DateTime<Utc>) -> String {
 
 #[cfg(test)]
 mod tests {
+    use axum::http::StatusCode;
+    use serde_json::json;
+
+    use super::super::test_support::refused;
     use super::*;
+    use crate::error::AppError;
 
     #[test]
     fn backoff_doubles_from_thirty_seconds_to_five_minutes() {
@@ -110,5 +117,39 @@ mod tests {
         );
         assert_eq!(backoff_secs(0), 30);
         assert_eq!(backoff_secs(10_000), 300);
+    }
+
+    #[test]
+    fn reach_and_server_trouble_retry_while_refusals_fail() {
+        let is_transient = |error: &AppError| is_transient(error.code(), error.public_details());
+        for transient in [
+            AppError::coded(StatusCode::BAD_GATEWAY, "MESH_PEER_UNREACHABLE", "x"),
+            AppError::coded(
+                StatusCode::GATEWAY_TIMEOUT,
+                "MESH_PEER_OUTCOME_UNKNOWN",
+                "x",
+            ),
+            AppError::coded(StatusCode::GATEWAY_TIMEOUT, "MESH_PEER_CLONE_TIMEOUT", "x"),
+            AppError::coded(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "MESH_PEER_CLONE_INTERRUPTED",
+                "x",
+            ),
+            refused(503, "MESH_GATE_CLOSED"),
+            refused(409, "MESH_SPAWN_IN_PROGRESS"),
+            refused(500, "INTERNAL"),
+        ] {
+            assert!(is_transient(&transient), "{transient}");
+        }
+        for typed in [
+            AppError::coded(StatusCode::BAD_GATEWAY, "MESH_PEER_CLONE_FAILED", "x")
+                .with_public_details(json!({ "clone_error": { "code": "auth_failed" } })),
+            refused(400, "PROVIDER_NOT_AUTHENTICATED"),
+            refused(404, "NOT_FOUND"),
+            AppError::coded(StatusCode::NOT_FOUND, "MESH_UNKNOWN_MACHINE", "x"),
+            AppError::BadRequest("bad".into()),
+        ] {
+            assert!(!is_transient(&typed), "{typed}");
+        }
     }
 }

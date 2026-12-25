@@ -114,13 +114,11 @@ The [CLI](../packages/cli/Cargo.toml) shares Rust libraries with the service.
   changes with the same decoder, without building a file list. File listings, checkout
   validation and index selection read the same rows. With `-z`, whitespace in a path is
   significant, including immediately after the field separator.
-- **Queued mesh launches.** The service links the [delivery engine](../packages/mesh-delivery/src/lib.rs)
-  and the [host queue](../packages/service/src/domain/mesh/launch_queue/deliver.rs)
-  through an [attempt bound to one lease](../packages/mesh-delivery-api/src/lib.rs).
-  The engine checks the launch UUID before requesting a project, fences the send,
-  and decides whether to settle or retry. The host owns the lease, peer access,
-  request and attachments, conditional writes, notifications and schedule updates.
-  Pending first prompts reuse the same retry policy. See [the offline queue](MESH.md#offline-queue).
+- **Queued mesh launches.** The [launch queue](../packages/service/src/domain/mesh/launch_queue/deliver.rs) claims a
+  launch under a lease. One [attempt](../packages/service/src/domain/mesh/launch_queue/attempt.rs) bound to that lease
+  checks the launch UUID on the peer before requesting a project, marks the launch sent
+  before the spawn, then settles or retries it. Pending first prompts reuse the same
+  [retry policy](../packages/service/src/domain/mesh/launch_queue/retry.rs). See [the offline queue](MESH.md#offline-queue).
 - **Project MCP tools.** The [MCP domain](../packages/service/src/domain/mcp/) owns the project tools end to end:
   transport, source identity, target selection, permissions and effects.
   [project_schema.rs](../packages/service/src/domain/mcp/servers/project_schema.rs) holds the ordered tool list used

@@ -43,7 +43,7 @@ test("the repository has no unreviewed provider ids or dependencies", () => {
   assert.deepEqual(scanProviderBoundaries(), []);
 });
 
-const isolatedCrates = ["file-search", "file-search-api", "mesh-delivery", "mesh-delivery-api"];
+const isolatedCrates = ["file-search", "file-search-api"];
 
 function registryFixture(context) {
   const root = mkdtempSync(join(tmpdir(), "cadencr-provider-boundaries-"));

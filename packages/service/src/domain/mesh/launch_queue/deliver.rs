@@ -3,47 +3,15 @@
 //! launch's uuid as idempotency key. Transient failures put it back to
 //! waiting with a bounded backoff; typed ones fail it.
 
-use super::model::{Delivery, LaunchError, LaunchState};
+use super::attempt::{Claimed, PeerSide};
+use super::model::{Delivery, LaunchState};
 use super::store::{self, LaunchRow, Lease};
-use super::{attachments, notify, schedule_link};
+use super::{notify, retry, schedule_link};
 use crate::app_state::AppState;
 use crate::domain::mcp::control::{find_or_clone_origin, ProjectOrigin};
-use crate::domain::mesh::peer_api::{refused_with, PeerApi};
+use crate::domain::mesh::peer_api::PeerApi;
 use crate::domain::mesh::session_wire::{PeerSpawnRequest, PeerSpawnResponse};
 use crate::error::AppError;
-use cadencr_mesh_delivery_api::{Attempt, History, Receipt, Retry};
-use futures::future::BoxFuture;
-
-/// Linked once by the service, also for the host's test harness.
-pub struct DeliveryEngine {
-    pub deliver_claimed: for<'a> fn(&'a Claimed<'a>) -> BoxFuture<'a, Result<Delivery, AppError>>,
-    pub is_transient: fn(&str, Option<&serde_json::Value>) -> bool,
-    pub retry_at: fn(i64) -> String,
-}
-
-#[linkme::distributed_slice]
-pub static DELIVERY_ENGINES: [DeliveryEngine];
-
-pub(super) fn engine() -> &'static DeliveryEngine {
-    let [engine] = &DELIVERY_ENGINES[..] else {
-        panic!("link exactly one mesh delivery engine through cadencr_service");
-    };
-    engine
-}
-
-/// The other machine, as a delivery talks to it.
-#[async_trait::async_trait]
-pub(crate) trait PeerSide: Sync {
-    /// What it already made of the launch ([`PeerSpawnRequest::lookup`]).
-    async fn lookup(&self, row: &LaunchRow) -> Result<PeerSpawnResponse, AppError>;
-    /// The project's id there, found by origin or cloned.
-    async fn project(&self, row: &LaunchRow) -> Result<i64, AppError>;
-    async fn spawn(
-        &self,
-        row: &LaunchRow,
-        request: &PeerSpawnRequest,
-    ) -> Result<PeerSpawnResponse, AppError>;
-}
 
 /// The paired machine itself, called with this machine's node token.
 pub(crate) struct LivePeer<'a>(pub(crate) &'a AppState);
@@ -96,8 +64,7 @@ pub(crate) async fn deliver_through(
         Err(error) => {
             // Hand it back now rather than when its lease runs out.
             let released =
-                store::release_lease(&state.write_pool, uuid, &lease, &(engine().retry_at)(1))
-                    .await;
+                store::release_lease(&state.write_pool, uuid, &lease, &retry::retry_at(1)).await;
             match released {
                 Ok(true) => notify(state, uuid, LaunchState::Waiting),
                 Ok(false) => {}
@@ -127,7 +94,7 @@ async fn run(
         lease,
         peer,
     };
-    let delivery = (engine().deliver_claimed)(&claim).await?;
+    let delivery = claim.deliver().await?;
     let status = match &delivery {
         Delivery::Delivered { .. } => LaunchState::Delivered,
         Delivery::Retrying(_) => LaunchState::Waiting,
@@ -141,210 +108,18 @@ async fn run(
     Ok(delivery)
 }
 
-/// Every operation uses the same loaded row and the lease that claimed it.
-pub struct Claimed<'a> {
-    state: &'a AppState,
-    row: LaunchRow,
-    lease: &'a Lease,
-    peer: &'a dyn PeerSide,
-}
-
-impl Attempt for Claimed<'_> {
-    type Request = PeerSpawnRequest;
-    type Error = AppError;
-
-    fn history(&self) -> History<'_> {
-        History {
-            attempts: self.row.attempts,
-            last_error_code: self.row.last_error_code.as_deref(),
-            last_error_details: self.row.last_error_details.as_deref(),
-        }
-    }
-
-    fn upgrade_required(&self) -> LaunchError {
-        let row = &self.row;
-        let machine = row.target_name.as_deref().unwrap_or(&row.target_node_id);
-        LaunchError {
-            code: "MESH_PEER_UPGRADE_REQUIRED".into(),
-            message: format!(
-                "{machine} runs a CadencR too old to take queued launches. Update it, then retry \
-                 the launch."
-            ),
-            details: Some(serde_json::json!({ "node_id": row.target_node_id })),
-        }
-    }
-
-    async fn lookup(&self) -> Result<Option<Receipt>, LaunchError> {
-        match self.peer.lookup(&self.row).await {
-            Ok(answer) => Ok(Some(receipt(answer))),
-            Err(error) if refused_with(&error, "MESH_SPAWN_KEY_UNKNOWN") => Ok(None),
-            Err(error) => Err(launch_error(error)),
-        }
-    }
-
-    async fn prepare(&self) -> Result<PeerSpawnRequest, LaunchError> {
-        prepare(self.peer, &self.row).await.map_err(launch_error)
-    }
-
-    async fn mark_sent(&self) -> Result<bool, LaunchError> {
-        store::mark_sent(&self.state.write_pool, &self.row.uuid, self.lease)
-            .await
-            .map_err(launch_error)
-    }
-
-    async fn spawn(&self, request: PeerSpawnRequest) -> Result<Receipt, LaunchError> {
-        self.peer
-            .spawn(&self.row, &request)
-            .await
-            .map(receipt)
-            .map_err(launch_error)
-    }
-
-    async fn cancelled(&self) -> Result<bool, AppError> {
-        Ok(store::get(&self.state.read_pool, &self.row.uuid)
-            .await?
-            .is_some_and(|row| row.state == LaunchState::Cancelled))
-    }
-
-    async fn delivered(&self, receipt: &Receipt) -> Result<bool, AppError> {
-        let to = store::DeliveredTo {
-            session_uuid: &receipt.session_uuid,
-            conversation_uuid: receipt.conversation_uuid.as_deref(),
-            warning: receipt.warning.as_ref(),
-            outcome_pending: receipt.outcome_pending,
-        };
-        store::delivered(&self.state.write_pool, &self.row.uuid, self.lease, &to).await
-    }
-
-    async fn failed(&self, error: &LaunchError, retry: Option<&Retry>) -> Result<bool, AppError> {
-        let row = &self.row;
-        let message = &error.message;
-        if retry.is_none_or(|retry| retry.counted) {
-            tracing::warn!(
-                uuid = %row.uuid, target = %row.target_node_id, code = %error.code,
-                retrying = retry.is_some(), "queued launch delivery failed: {message}"
-            );
-        } else {
-            tracing::info!(
-                uuid = %row.uuid, target = %row.target_node_id,
-                "queued launch waits for its machine to finish syncing: {message}"
-            );
-        }
-        store::attempt_failed(&self.state.write_pool, &row.uuid, self.lease, error, retry).await
-    }
-}
-
-fn receipt(answer: PeerSpawnResponse) -> Receipt {
-    Receipt {
-        session_uuid: answer.session_uuid,
-        conversation_uuid: answer.feature_uuid,
-        warning: answer.dispatch_error.as_deref().map(prompt_not_started),
-        outcome_pending: answer.dispatch_pending,
-    }
-}
-
-async fn prepare(peer: &dyn PeerSide, row: &LaunchRow) -> Result<PeerSpawnRequest, AppError> {
-    let project_id = peer.project(row).await?;
-    Ok(PeerSpawnRequest {
-        project_id,
-        title: row.title.clone(),
-        initial_message: row.prompt.clone(),
-        branch: row.branch()?,
-        provider: row.provider.clone(),
-        model: row.model.clone(),
-        thinking_level: row.thinking_level.clone(),
-        permission_mode: row.permission_mode.clone(),
-        codex_permission_mode: row.access_mode.clone(),
-        source_session_uuid: None,
-        idempotency_key: Some(row.uuid.clone()),
-        attachments: attachments::restore(row.attachments.as_deref()).await?,
-        placement: row.placement()?,
-        lookup: false,
-    })
-}
-
-pub(super) fn prompt_not_started(message: &str) -> LaunchError {
-    LaunchError {
-        code: "MESH_LAUNCH_PROMPT_NOT_STARTED".into(),
-        message: format!(
-            "The conversation exists there, but its first prompt did not start: {message}"
-        ),
-        details: None,
-    }
-}
-
-fn launch_error(error: AppError) -> LaunchError {
-    LaunchError {
-        code: error.code().to_string(),
-        message: error.to_string(),
-        details: match error {
-            AppError::WithPublicDetails { details, .. } => Some(details),
-            _ => None,
-        },
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use axum::http::StatusCode;
     use serde_json::json;
 
-    use super::*;
-
-    #[test]
-    fn a_typed_error_keeps_its_code_and_details() {
-        let error = launch_error(
-            AppError::coded(
-                StatusCode::BAD_GATEWAY,
-                "MESH_PEER_CLONE_FAILED",
-                "no access",
-            )
-            .with_public_details(json!({ "clone_error": { "code": "auth_failed" } })),
-        );
-        assert_eq!(error.code, "MESH_PEER_CLONE_FAILED");
-        assert_eq!(error.details.unwrap()["clone_error"]["code"], "auth_failed");
-    }
-
+    use super::super::model::LaunchError;
     use super::super::test_support::{
         launch, mesh, queued, refused, FakePeer, Next, OFFLINE, ONLINE,
     };
     use super::super::{outcome, routes, store};
+    use super::*;
     use crate::domain::mesh::wire::RevocationKind;
-
-    #[test]
-    fn reach_and_server_trouble_retry_while_refusals_fail() {
-        let is_transient =
-            |error: &AppError| (engine().is_transient)(error.code(), error.public_details());
-        for transient in [
-            AppError::coded(StatusCode::BAD_GATEWAY, "MESH_PEER_UNREACHABLE", "x"),
-            AppError::coded(
-                StatusCode::GATEWAY_TIMEOUT,
-                "MESH_PEER_OUTCOME_UNKNOWN",
-                "x",
-            ),
-            AppError::coded(StatusCode::GATEWAY_TIMEOUT, "MESH_PEER_CLONE_TIMEOUT", "x"),
-            AppError::coded(
-                StatusCode::SERVICE_UNAVAILABLE,
-                "MESH_PEER_CLONE_INTERRUPTED",
-                "x",
-            ),
-            refused(503, "MESH_GATE_CLOSED"),
-            refused(409, "MESH_SPAWN_IN_PROGRESS"),
-            refused(500, "INTERNAL"),
-        ] {
-            assert!(is_transient(&transient), "{transient}");
-        }
-        for typed in [
-            AppError::coded(StatusCode::BAD_GATEWAY, "MESH_PEER_CLONE_FAILED", "x")
-                .with_public_details(json!({ "clone_error": { "code": "auth_failed" } })),
-            refused(400, "PROVIDER_NOT_AUTHENTICATED"),
-            refused(404, "NOT_FOUND"),
-            AppError::coded(StatusCode::NOT_FOUND, "MESH_UNKNOWN_MACHINE", "x"),
-            AppError::BadRequest("bad".into()),
-        ] {
-            assert!(!is_transient(&typed), "{typed}");
-        }
-    }
 
     async fn state_of(state: &AppState, uuid: &str) -> (LaunchState, i64, bool) {
         let row = store::get(&state.read_pool, uuid).await.unwrap().unwrap();

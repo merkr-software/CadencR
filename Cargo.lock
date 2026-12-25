@@ -810,8 +810,6 @@ dependencies = [
  "cadencr-claude-code",
  "cadencr-codex",
  "cadencr-file-search-api",
- "cadencr-mesh-delivery",
- "cadencr-mesh-delivery-api",
  "cadencr-opencode",
  "cadencr-plugin-core",
  "cadencr-process",
@@ -886,26 +884,6 @@ dependencies = [
  "windows-sys 0.61.2",
  "zeroize",
  "zip",
-]
-
-[[package]]
-name = "cadencr-mesh-delivery"
-version = "0.17.3"
-dependencies = [
- "bon",
- "cadencr-mesh-delivery-api",
- "chrono",
- "serde_json",
-]
-
-[[package]]
-name = "cadencr-mesh-delivery-api"
-version = "0.17.3"
-dependencies = [
- "bon",
- "serde",
- "serde_json",
- "utoipa",
 ]
 
 [[package]]
@@ -1067,7 +1045,6 @@ dependencies = [
  "cadencr-codex",
  "cadencr-file-search",
  "cadencr-host",
- "cadencr-mesh-delivery",
  "cadencr-opencode",
  "cadencr-plugin-core",
  "cadencr-process",

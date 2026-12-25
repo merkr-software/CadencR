@@ -212,8 +212,6 @@ test("agent contracts, adapters and provider SDKs trigger boundaries and Rust ch
     "packages/host/Cargo.toml",
     "packages/file-search/src/file_search.rs",
     "packages/file-search-api/Cargo.toml",
-    "packages/mesh-delivery/src/lib.rs",
-    "packages/mesh-delivery-api/Cargo.toml",
     "packages/session-transport-api/Cargo.toml",
     "packages/session-transport/src/inbound_lanes.rs",
     "packages/turn-api/Cargo.toml",

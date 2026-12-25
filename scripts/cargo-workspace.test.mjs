@@ -8,7 +8,7 @@ import { providerBoundaryManifest } from "./check-provider-boundaries.mjs";
 import { collectPathDependencies } from "./service-dev-watch.mjs";
 
 const socketCrates = ["session-transport-api", "session-transport"];
-const engines = ["file-search", "mesh-delivery"];
+const engines = ["file-search"];
 const engineCrates = engines.flatMap((name) => [name, `${name}-api`]);
 
 test("workspace members are read from [workspace] and globs are refused", () => {
@@ -52,7 +52,7 @@ const runtimes = [
   ["opencode", "opencode-sdk-rs"],
 ];
 
-test("the service links independent host, file search, mesh delivery, session transport, turn engine and adapter graphs", () => {
+test("the service links independent host, file search, session transport, turn engine and adapter graphs", () => {
   assert.deepEqual(
     adapters.map(({ name }) => name).sort(),
     runtimes.map(([directory]) => "cadencr-" + directory).sort(),
@@ -284,7 +284,7 @@ test("the façade links the ACP engine independently of host and adapters", () =
   }
 });
 
-test("ACP crates, adapters, transport SDKs, session transport, file search and mesh delivery follow the service release version", () => {
+test("ACP crates, adapters, transport SDKs, session transport and file search follow the service release version", () => {
   // The provider plugin SDK has its own release train.
   const transports = sdk.filter(({ name }) => name !== "cadencr-provider-sdk");
   const release = readFileSync(new URL("./release.sh", import.meta.url), "utf8")
