@@ -9,10 +9,11 @@
 //
 // This checkout's `scripts/pre-commit.mjs` routes the files each commit changed
 // (`--full`: the whole workspace check); the steps run in the commit's tree,
-// with its own scripts and dependencies. Rust builds go to a target kept for
-// these runs under this checkout's `target/verify-commits`: the first run
-// builds the dependencies, later ones only what the commits change, and your
-// own `target/` artifacts are never touched.
+// with its own scripts and dependencies. A step that already passed on the same
+// files is not repeated (`--full` repeats it). Rust builds go to a target kept
+// for these runs under this checkout's `target/verify-commits`: the first run
+// builds the dependencies, later ones only what the commits change, and your own
+// `target/` artifacts are never touched.
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
@@ -27,6 +28,7 @@ import {
 import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { exitStatus, STOP_SIGNALS } from "./captured-process.mjs";
 import { requireDiskSpace } from "./disk-space.mjs";
 import { runGit } from "./git-worktrees.mts";
 import { listDirOrEmpty } from "./node-requirement.mjs";
@@ -45,8 +47,8 @@ const USAGE =
   "usage: node scripts/verify-commits.mjs [<range>] [--full] [--keep-going] [--dry-run]\n" +
   "  <range> defaults to main..HEAD";
 
-/** Exit statuses of a step that Ctrl-C (130) or SIGTERM (143) ended. */
-const INTERRUPTED = new Set([130, 143]);
+/** Exit statuses of a step that Ctrl-C (130) or another stop signal ended. */
+const INTERRUPTED = new Set(STOP_SIGNALS.map((signal) => exitStatus({ status: null, signal })));
 
 /** Parse the command line. Pure. */
 export function parseArgs(argv) {
@@ -193,11 +195,12 @@ export class Interrupted extends Error {}
 /**
  * Check `commits` one after the other in a temporary worktree at `path`.
  * `prepare(checkout, commit, previous)` readies the checkout (deps),
- * `check(checkout, commit)` returns an exit status. A step ended by Ctrl-C or
- * SIGTERM stops the series, `--keep-going` or not. The worktree is removed
- * whatever happens; a run killed outright leaves it for the next run to clean.
+ * `check(checkout, commit)` returns an exit status, or a promise of one. A step
+ * that a stop signal ended stops the series, `--keep-going` or not. The worktree
+ * is removed whatever happens; a run killed outright leaves it for the next run
+ * to clean.
  */
-export function verifyCommits({
+export async function verifyCommits({
   root,
   commits,
   path,
@@ -210,7 +213,7 @@ export function verifyCommits({
   let interrupted = false;
   // Outside the try: a worktree another run holds must not be removed.
   const checkout = createWorktree(root, path, commits[0].sha);
-  // Ctrl-C reaches the running step too; staying alive lets the cleanup run.
+  // The running step ends on Ctrl-C too; staying alive lets the cleanup run.
   const survive = () => {};
   process.on("SIGINT", survive);
   try {
@@ -222,7 +225,7 @@ export function verifyCommits({
       let status;
       try {
         prepare(checkout, commit, previous);
-        status = check(checkout, commit);
+        status = await check(checkout, commit);
       } catch (error) {
         if (!(error instanceof Interrupted)) throw error;
         status = 130;
@@ -291,6 +294,37 @@ function installDependencies(checkout, commit, previous) {
   if (install.status !== 0) throw new Error(`pnpm install failed at ${commit.sha.slice(0, 10)}`);
 }
 
+/** The names of the root package scripts at the checked-out commit. */
+function rootScripts(checkout) {
+  const manifest = join(checkout, "package.json");
+  if (!existsSync(manifest)) return new Set();
+  return new Set(Object.keys(JSON.parse(readFileSync(manifest, "utf8")).scripts ?? {}));
+}
+
+/**
+ * `steps` as the commit's own scripts can run them. The plan is this checkout's:
+ * a commit older than a check skips it, and one older than the groups of root
+ * script tests runs them all at once.
+ */
+function stepsForScripts(steps, { checkout, commit, log }) {
+  const scripts = rootScripts(checkout);
+  const kept = [];
+  let grouped = true;
+  for (const step of steps) {
+    const [program, target, script] = step.command;
+    if (program === "node" && !existsSync(join(checkout, target))) {
+      log(`  note: skipping ${step.label} at ${commit} (commit predates ${target})`);
+    } else if (target === "run" && script.startsWith("test:scripts:") && !scripts.has(script)) {
+      if (grouped)
+        kept.push({ label: "root script tests", command: ["pnpm", "run", "test:scripts"] });
+      grouped = false;
+    } else {
+      kept.push(step);
+    }
+  }
+  return kept;
+}
+
 /** Build the check plan for a checked-out commit (using its parent as complexity base). */
 export function planForCommit(commitSha, checkout, { full = false, log = console.log } = {}) {
   const base = commitParent(commitSha, checkout);
@@ -298,19 +332,8 @@ export function planForCommit(commitSha, checkout, { full = false, log = console
     full,
     complexityBase: base,
   });
-  if (
-    plan.steps.some(({ command }) => command[1] === "scripts/check-complexity.mjs") &&
-    !existsSync(join(checkout, "scripts/check-complexity.mjs"))
-  ) {
-    log(
-      `  note: skipping code complexity at ${commitSha.slice(0, 10)} (commit predates scripts/check-complexity.mjs)`,
-    );
-    return {
-      ...plan,
-      steps: plan.steps.filter(({ command }) => command[1] !== "scripts/check-complexity.mjs"),
-    };
-  }
-  return plan;
+  const commit = commitSha.slice(0, 10);
+  return { ...plan, steps: stepsForScripts(plan.steps, { checkout, commit, log }) };
 }
 
 function checkCommit(full) {
@@ -323,7 +346,7 @@ function checkCommit(full) {
   };
 }
 
-function main(argv) {
+async function main(argv) {
   const options = parseArgs(argv);
   const commits = listCommits(options.range);
   if (commits.length === 0) {
@@ -350,7 +373,7 @@ function main(argv) {
     path: dirname(path),
   });
   console.log(`verify-commits: ${commits.length} commit(s) of ${options.range} in ${path}`);
-  const outcome = verifyCommits({
+  const outcome = await verifyCommits({
     root: repoRoot,
     commits,
     path,
@@ -365,7 +388,7 @@ function main(argv) {
 
 if (process.argv[1] && resolve(process.argv[1]) === scriptPath) {
   try {
-    process.exitCode = main(process.argv.slice(2));
+    process.exitCode = await main(process.argv.slice(2));
   } catch (error) {
     console.error(`verify-commits: ${error instanceof Error ? error.message : String(error)}`);
     process.exitCode = 1;
