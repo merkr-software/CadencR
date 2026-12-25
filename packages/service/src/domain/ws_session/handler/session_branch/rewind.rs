@@ -100,6 +100,7 @@ pub(crate) async fn handle_rewind(
             return;
         }
     };
+    crate::domain::goals::conversation_left(app_state, db_session_id);
     let (code_restored, code_restore_error) = code_outcome.to_wire();
 
     finish_rewind()

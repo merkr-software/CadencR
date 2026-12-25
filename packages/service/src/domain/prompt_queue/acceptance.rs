@@ -1,10 +1,10 @@
 use axum::http::StatusCode;
 
 use crate::app_state::AppState;
-use crate::domain::quotas::user_took_over;
 use crate::domain::sessions::user_messages::canonical_user_message_uuid;
 use crate::domain::ws_session::protocol::PromptSendPayload;
 use crate::domain::ws_session::runtime::prompt::McpSettings;
+use crate::domain::{goals, quotas};
 use crate::error::AppError;
 
 use super::{delivery, store};
@@ -28,6 +28,17 @@ pub(super) fn validated(content: &str) -> Result<&str, AppError> {
     Ok(trimmed)
 }
 
+/// The user is sending `message_uuid` themselves, now or through the queue:
+/// what was planned or shown for the turn before gives way.
+pub(crate) async fn user_prompted(
+    state: &AppState,
+    session_id: i64,
+    message_uuid: &str,
+) -> Result<(), AppError> {
+    goals::user_moved_on(state, session_id).await?;
+    quotas::user_took_over(state, session_id, message_uuid).await
+}
+
 pub(super) async fn enqueue(
     state: &AppState,
     session_id: i64,
@@ -40,7 +51,7 @@ pub(super) async fn enqueue(
     McpSettings::read()?;
     let uuid_text = uuid.to_string();
     if !already_deferred(state, session_id, &uuid_text).await? {
-        user_took_over(state, session_id, &uuid_text).await?;
+        user_prompted(state, session_id, &uuid_text).await?;
     }
     let (prompt, inserted) =
         store::enqueue_user(&state.write_pool, session_id, content, uuid).await?;
@@ -69,7 +80,7 @@ pub(crate) async fn defer_if_required(
     }
     McpSettings::read()?;
     let text = deferrable_text(payload)?;
-    user_took_over(state, session_id, message_uuid).await?;
+    user_prompted(state, session_id, message_uuid).await?;
     if store::enqueue_deferred(&state.write_pool, session_id, text, message_uuid).await? {
         accepted(state, session_id).await;
     }

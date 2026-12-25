@@ -41,6 +41,7 @@ mod event_turn_state;
 mod event_usage;
 mod event_web;
 mod events;
+mod goal;
 mod host;
 mod input;
 mod instructions;

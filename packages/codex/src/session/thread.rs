@@ -91,6 +91,9 @@ impl CodexSession {
         self.thread.id.keep_first(handle.id);
         *self.mcp_servers.write().await = mcp_status::pending_statuses(&thread.mcp_server_names);
         self.send_init_event().await;
+        if matches!(thread.open, ThreadOpen::Resume(_)) {
+            self.report_goal().await;
+        }
         *self.thread.mcp_listing.lock().await = Some(McpListing {
             startup_events,
             names: thread.mcp_server_names,

@@ -1,5 +1,6 @@
 mod close;
 pub(super) mod compaction;
+mod goal;
 mod input;
 mod interrupt;
 mod options;
@@ -26,6 +27,7 @@ use super::async_questions::PendingAsyncQuestions;
 use super::event_loop::spawn_event_loop;
 use super::event_system::init_event;
 use super::event_turn_state::RootTurnTracker;
+use super::goal::GoalTracker;
 use super::mcp_status::parse_mcp_server_statuses;
 use super::permissions::PendingCodexRequest;
 use super::prompt_receipts::PendingPromptReceipts;
@@ -38,9 +40,9 @@ use super::timeouts::with_probe_timeout;
 use super::turn_commands::SharedTurnCommands;
 use crate::host::McpApproval;
 use cadencr_agent_api::adapter::{
-    AgentRuntimeSession, KnownSubagent, RuntimeAccessMode, RuntimeError, RuntimeEvent,
-    RuntimeMcpServerStatus, RuntimeMessageRx, RuntimePermissionMode, RuntimePermissionResponse,
-    RuntimePermissionResponseKind,
+    AgentRuntimeSession, GoalAction, KnownSubagent, RuntimeAccessMode, RuntimeError, RuntimeEvent,
+    RuntimeGoal, RuntimeMcpServerStatus, RuntimeMessageRx, RuntimePermissionMode,
+    RuntimePermissionResponse, RuntimePermissionResponseKind,
 };
 pub(super) use options::CodexSessionOptions;
 use stream::{error_receiver, spawn_local_forwarder, stream_channel};
@@ -83,6 +85,7 @@ pub(super) struct CodexSession {
     /// Interrupts so far: an input that raced one starts no turn (see `session/input.rs`).
     interrupts: AtomicU64,
     compaction: Arc<compaction::CompactionState>,
+    goal: Arc<GoalTracker>,
     mcp_servers: Arc<RwLock<Vec<RuntimeMcpServerStatus>>>,
     context_window: Option<u64>,
     known_subagents: Vec<KnownSubagent>,
@@ -133,6 +136,7 @@ impl CodexSession {
             closing: Arc::new(AtomicBool::new(false)),
             interrupts: AtomicU64::new(0),
             compaction: Arc::default(),
+            goal: Arc::default(),
             mcp_servers: Arc::new(RwLock::new(Vec::new())),
             context_window: options.context_window,
             known_subagents: Vec::new(),
@@ -154,8 +158,11 @@ impl CodexSession {
     }
 
     pub(super) async fn start_initial_turn(&self, content: Value) -> Result<(), RuntimeError> {
-        let input = self.convert_input(content).await?;
-        self.start_turn(input, None).await
+        let interrupts = self.interrupts.load(Ordering::SeqCst);
+        let mut input = self.convert_input(content).await?;
+        let after = self.apply_goal_command(&mut input, interrupts).await?;
+        let started = self.start_turn(input, None).await;
+        self.settle_goal(after, started).await
     }
 }
 
@@ -197,6 +204,7 @@ impl AgentRuntimeSession for CodexSession {
             .model(Arc::clone(&self.turn_model))
             .closing(Arc::clone(&self.closing))
             .compaction(Arc::clone(&self.compaction))
+            .goal(Arc::clone(&self.goal))
             .known_subagents(std::mem::take(&mut self.known_subagents))
             .automatic_mcp(self.automatic_mcp.clone())
             .mcp_trust(Arc::clone(&self.mcp_trust))
@@ -260,17 +268,9 @@ impl AgentRuntimeSession for CodexSession {
                 .enqueue(client_message_id.clone());
         }
 
-        let result = match self.convert_input(content).await {
-            Ok(input) => {
-                self.stream_converted_input(
-                    input,
-                    client_message_id.as_deref(),
-                    interrupts_at_entry,
-                )
-                .await
-            }
-            Err(error) => Err(error),
-        };
+        let result = self
+            .stream_prompt(content, client_message_id.as_deref(), interrupts_at_entry)
+            .await;
         if result.is_err() {
             if let Some(client_message_id) = client_message_id.as_deref() {
                 self.pending_prompt_receipts.discard(client_message_id);
@@ -293,6 +293,10 @@ impl AgentRuntimeSession for CodexSession {
 
     async fn interrupt(&self) -> Result<(), RuntimeError> {
         self.interrupt_session().await
+    }
+
+    async fn change_goal(&self, action: GoalAction) -> Result<Option<RuntimeGoal>, RuntimeError> {
+        self.change_live_goal(action).await
     }
 
     async fn terminate_unresponsive_stop(&self, reason: String) -> bool {

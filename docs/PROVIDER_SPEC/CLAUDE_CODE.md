@@ -341,6 +341,18 @@ as "not applicable". Extra usage is reported as credits. A turn refused by a
 limit fails with `API_ERROR_429`, which a passing refusal uses too: the windows
 read right after it tell which one it was.
 
+### Goals
+
+The CLI runs `/goal <condition>` itself and checks the condition at the end of
+each turn. Its stream does not report the goal; the conversation's JSONL does,
+as `goal_status` attachments (set, not met yet with the reason, met, cleared).
+`claude-code/src/goal.rs` reads the lines added to it while the session runs.
+
+- The note is the reason of the last check. Tokens and time are known only once
+  the goal is met, and there is no budget: the interface shows no share.
+- `/goal clear` stops it, without a model call. The CLI has no pause, so none is
+  offered.
+
 ### 14. Compaction
 
 The CLI emits `compact_boundary` system messages with

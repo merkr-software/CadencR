@@ -13,6 +13,7 @@ use super::event_subagent_recovery::recover_interacted_routes;
 use super::event_system::request_key;
 use super::event_turn_state::{update_turn_state, RootTurnTracker};
 use super::events::{notification_events, rerouted_model};
+use super::goal::{turn_chain::TurnChain, GoalTracker};
 use super::permissions::PendingCodexRequest;
 use super::prompt_receipts::PendingPromptReceipts;
 use crate::host::McpApproval;
@@ -38,6 +39,7 @@ pub(super) fn spawn_event_loop(
     model: Arc<RwLock<Option<String>>>,
     closing: Arc<AtomicBool>,
     compaction: Arc<super::session::compaction::CompactionState>,
+    goal: Arc<GoalTracker>,
     /// Sub-agents earlier runtimes spawned: a rehydrated child keeps its carrier.
     known_subagents: Vec<KnownSubagent>,
     automatic_mcp: Arc<Mutex<super::trusted_mcp::McpApprovalTurn>>,
@@ -55,6 +57,7 @@ pub(super) fn spawn_event_loop(
         model,
         closing,
         compaction,
+        goal,
         mcp_trust,
         automatic_mcp,
         stderr_secrets,
@@ -72,6 +75,7 @@ struct EventLoop {
     model: Arc<RwLock<Option<String>>>,
     closing: Arc<AtomicBool>,
     compaction: Arc<super::session::compaction::CompactionState>,
+    goal: Arc<GoalTracker>,
     automatic_mcp: Arc<Mutex<super::trusted_mcp::McpApprovalTurn>>,
     mcp_trust: McpApproval,
     stderr_secrets: Vec<String>,
@@ -82,6 +86,7 @@ struct NotificationState {
     lifecycle: SessionLifecycle,
     terminals: background_terminals::BackgroundTerminals,
     stall: TurnStall,
+    chain: TurnChain,
 }
 
 impl EventLoop {
@@ -93,10 +98,12 @@ impl EventLoop {
             lifecycle: SessionLifecycle::default(),
             terminals: Default::default(),
             stall: TurnStall::new(&self.turns.root_thread_id),
+            chain: TurnChain::default(),
         };
         let mut stall_check = stall_check_interval();
         loop {
             let refresh = state.terminals.next_refresh();
+            let chain_end = state.chain.deadline();
             let received = tokio::select! {
                 received = source.recv() => received,
                 () = tokio::time::sleep_until(refresh.unwrap_or_else(tokio::time::Instant::now)),
@@ -104,6 +111,14 @@ impl EventLoop {
                 {
                     let events = self.refresh_background_terminals(&mut state).await;
                     if !self.send_all(events).await {
+                        return;
+                    }
+                    continue;
+                }
+                () = tokio::time::sleep_until(chain_end.unwrap_or_else(tokio::time::Instant::now)),
+                    if chain_end.is_some() =>
+                {
+                    if !self.send_all(state.chain.end()).await {
                         return;
                     }
                     continue;
@@ -126,7 +141,8 @@ impl EventLoop {
                     self.server_request(id, &method, params).await
                 }
                 ended => {
-                    self.stream_ended(ended, &mut source).await;
+                    self.stream_ended(ended, state.chain.end(), &mut source)
+                        .await;
                     false
                 }
             };
@@ -143,16 +159,18 @@ impl EventLoop {
     }
 
     /// The app-server's stream ended (`ended` says how; `None` when it
-    /// closed without a word). Reported unless Cadencr closed it on purpose.
+    /// closed without a word). Reported unless Cadencr closed it on purpose,
+    /// after the turn's end if that one was still held.
     async fn stream_ended(
         &self,
         ended: Option<AppServerEvent>,
+        turn_end: Option<RuntimeEvent>,
         source: &mut AppServerEventReceiver,
     ) {
         if matches!(ended, Some(AppServerEvent::TransportError { .. })) {
             self.pending_prompt_receipts.clear();
         }
-        if self.closing.load(Ordering::SeqCst) {
+        if self.closing.load(Ordering::SeqCst) || !self.send_all(turn_end).await {
             return;
         }
         let error = match ended {
@@ -195,6 +213,15 @@ impl EventLoop {
         if super::event_turn_state::belongs_to_root_thread(&params, &self.turns.root_thread_id) {
             self.compaction.observe(&method, &params);
         }
+        if let Some(event) = self
+            .goal
+            .observe(&method, &params, &self.turns.root_thread_id)
+        {
+            let ended = (!self.goal.is_active())
+                .then(|| state.chain.end())
+                .flatten();
+            return self.send_all([event].into_iter().chain(ended)).await;
+        }
         self.observe_approval_turn(&method, &params).await;
         // Codex multiplexes every thread (root + each sub-agent) onto one
         // stream; item caches are kept per thread so a root turn/started
@@ -219,22 +246,9 @@ impl EventLoop {
                 state.index_state.command_outputs_mut(),
             );
         }
-        if let Some(receipt_event) = self
-            .pending_prompt_receipts
-            .acknowledge_completed_user_message(&method, &params, &self.turns.root_thread_id)
-        {
-            if self.tx.send(Ok(receipt_event)).await.is_err() {
-                return false;
-            }
-        }
-        for dropped in self.pending_prompt_receipts.drop_after_interrupted_turn(
-            &method,
-            &params,
-            &self.turns.root_thread_id,
-        ) {
-            if self.tx.send(Ok(dropped)).await.is_err() {
-                return false;
-            }
+        let receipts = self.prompt_receipts(&method, &params);
+        if !self.send_all(receipts).await {
+            return false;
         }
         // A reroute of the root turn moves the model the rest of it runs on.
         if method == "model/rerouted" && params["threadId"] == self.turns.root_thread_id.as_str() {
@@ -284,12 +298,16 @@ impl EventLoop {
                 &state.index_state,
                 &mut events,
             );
+            state
+                .chain
+                .follow(&method, &params, self.goal.is_active(), &mut events);
             self.turns
                 .child_turn_ids
                 .write()
                 .await
                 .clone_from(&state.lifecycle.children);
         }
+        state.chain.separate(&mut events);
         // Before the turn's `Result`: the reader may retire an unviewed
         // runtime as soon as it sees it, before any listing is answered.
         if let Some(thread) = completed_turn_thread.as_deref() {
@@ -314,6 +332,13 @@ impl EventLoop {
             .observe_background_terminals(completed_turn_thread.as_deref(), state)
             .await;
         self.send_all(terminals).await
+    }
+
+    fn prompt_receipts(&self, method: &str, params: &serde_json::Value) -> Vec<RuntimeEvent> {
+        let (pending, root) = (&self.pending_prompt_receipts, &self.turns.root_thread_id);
+        let read = pending.acknowledge_completed_user_message(method, params, root);
+        let dropped = pending.drop_after_interrupted_turn(method, params, root);
+        read.into_iter().chain(dropped).collect()
     }
 
     async fn send_all(&self, events: impl IntoIterator<Item = RuntimeEvent>) -> bool {

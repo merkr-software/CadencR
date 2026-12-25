@@ -397,6 +397,29 @@ mod tests {
         assert_eq!(update(json!({ "windows": "42%" })).events.len(), 1);
     }
     #[test]
+    fn a_session_info_update_can_carry_the_conversations_goal() {
+        let update = |goal: serde_json::Value| {
+            session_update_to_events(
+                &json!({
+                    "update": {
+                        "sessionUpdate": "session_info_update",
+                        "_meta": { "cadencr": { "goal": goal } }
+                    }
+                }),
+                &mut EventIndexer::default(),
+                None,
+                Some("s-1"),
+                &PlainHooks,
+            )
+        };
+        let mapped = update(json!({ "objective": "ship it", "status": "blocked" }));
+        let goal = mapped.events[1].goal_update().expect("a goal update");
+        assert_eq!(goal.expect("a goal").objective, "ship it");
+        assert_eq!(update(json!(null)).events[1].goal_update(), Some(None));
+        // An invalid one leaves the last state alone.
+        assert_eq!(update(json!({ "status": "active" })).events.len(), 1);
+    }
+    #[test]
     fn current_mode_update_carries_raw_provider_extension_into_metadata() {
         let mut idx = EventIndexer::default();
         let mapped = session_update_to_events(

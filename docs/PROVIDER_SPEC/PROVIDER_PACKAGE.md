@@ -463,6 +463,52 @@ resume the conversation after that reset. A connector only has to end the
 prompt with an error and report the window. Nothing resumes without the user's
 answer.
 
+## Goals
+
+Some agents work towards a goal across turns until it is met. A connector whose
+native agent reports one sends it in a `session_info_update`, under
+`update._meta.cadencr.goal`, each time it changes and once after a session is
+resumed (Rust SDK: `meta::goal_meta`):
+
+```json
+{
+  "objective": "Make every test pass",
+  "status": "active",
+  "tokens_used": 12400,
+  "token_budget": 31000,
+  "time_used_seconds": 65,
+  "note": "Two tests still fail",
+  "controls": [
+    { "action": "pause", "prompt": "/goal pause" },
+    { "action": "stop", "prompt": "/goal clear" }
+  ]
+}
+```
+
+- `status`: `active`, `paused`, `blocked` (needs the user), `usage_limited` (the
+  account's limit stopped it), `budget_limited` (its own token budget is used
+  up) or `complete`. `null` in place of the object says there is no goal any
+  more.
+- `tokens_used`, `token_budget`, `time_used_seconds` and `note` are optional.
+  Leave out what the agent does not report: the interface shows a share only
+  when there is a budget, and no figure it was not given.
+- `controls` lists what the agent takes in this state, out of `pause`, `resume`
+  and `stop`, with the prompt that performs each. The host shows these buttons
+  and no other, sends the prompt when the user presses one, and shows the
+  change once a new goal object reports it. Pausing or stopping an active goal
+  ends the running turn first.
+
+A goal belongs to the native session that reported it: one is shown only for a
+connector whose sessions can be resumed, and no longer after `/clear` or a rewind.
+
+Report the native turns an agent chains for its goal as one: each turn end
+tells the user the agent has finished. A joined turn that opens with text starts
+it with a blank line, as neighbouring texts are read back end to end.
+
+An object that breaks a rule is dropped with a warning in the service log. A
+connector that sends none shows nothing: the host never guesses a goal from
+what the user typed. The update stays out of the transcript.
+
 ## Session-time reconciliation
 
 The pre-session result is necessary for selection but is not trusted forever.

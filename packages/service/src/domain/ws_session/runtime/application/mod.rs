@@ -13,6 +13,8 @@ enum PromptOrigin {
         replay: bool,
     },
     UserQueue,
+    /// The user's click on a button that stands for a prompt.
+    UserAction,
     /// An automatic "continue" (persisted by its caller), admitted only as
     /// the start of its own turn while the conversation still waits for it.
     LiveResume(ResumeAdmission),
@@ -28,7 +30,7 @@ impl PromptOrigin {
     fn resume_admission(self) -> Option<ResumeAdmission> {
         match self {
             Self::LiveResume(admission) => Some(admission),
-            Self::Control { .. } | Self::UserQueue => None,
+            Self::Control { .. } | Self::UserQueue | Self::UserAction => None,
         }
     }
 }
@@ -145,6 +147,26 @@ pub(crate) async fn dispatch_queued_user_prompt(
         session_id,
         payload,
         PromptOrigin::UserQueue,
+    )
+    .await
+}
+
+/// The prompt a button stands for. Returns once the agent took it: whoever
+/// clicked waits for that, not for the turn.
+pub(crate) async fn dispatch_user_action_prompt(
+    state: &AppState,
+    feature_id: i64,
+    session_id: i64,
+    text: &str,
+    message_uuid: uuid::Uuid,
+) -> Result<PromptDispatchOutcome, AppError> {
+    let payload = replay_payload(session_id, text, None, false, Some(message_uuid));
+    control_dispatch::dispatch(
+        state,
+        feature_id,
+        session_id,
+        payload,
+        PromptOrigin::UserAction,
     )
     .await
 }

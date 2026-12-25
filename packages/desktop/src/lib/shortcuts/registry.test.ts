@@ -180,6 +180,16 @@ describe("answer-newest-request shortcut", () => {
   });
 });
 
+describe("goal shortcuts", () => {
+  it("collide with nothing live at the same time in the agent tab", () => {
+    expect(shortcutKeys("agent-goal-toggle")).toEqual(["mod", "alt", "g"]);
+    expect(shortcutKeys("agent-goal-stop")).toEqual(["mod", "alt", "shift", "g"]);
+    for (const id of ["agent-goal-toggle", "agent-goal-stop"]) {
+      expect(clashesWith(id, ["global", "sidebar", "agent"])).toEqual([]);
+    }
+  });
+});
+
 describe("sidebar reorder shortcuts", () => {
   it("add Shift to the focus moves and collide with no global or sidebar chord", () => {
     expect(shortcutKeys("sidebar-reorder-up")).toEqual(["mod", "alt", "shift", "up"]);

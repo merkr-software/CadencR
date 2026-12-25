@@ -21,6 +21,12 @@ pub(super) fn subscribe_notifications(action: &str, sender: &WsSender, app_state
             "quotas_changed",
             OnLag::ResendBare,
         ),
+        "subscribe.goal_events" => forward_app_events(
+            sender,
+            app_state.goal_events_tx.subscribe(),
+            "session_goal_changed",
+            OnLag::ResendBare,
+        ),
         // Clients refetch the processes of the page it names, or of every one.
         "subscribe.page_process_events" => forward_app_events(
             sender,

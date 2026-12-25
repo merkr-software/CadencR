@@ -38,6 +38,7 @@ impl AppState {
             session_status_tx: SessionStatusBroadcaster::new(session_status_tx),
             feature_events_tx: FeatureEventBroadcaster::new(feature_events_tx),
             schedule_events_tx,
+            goal_events_tx: broadcast::channel(64).0,
             quotas: Arc::default(),
             pty_manager: pty_manager.clone(),
             neovim_manager: NeovimManager::new(pty_manager, pool),

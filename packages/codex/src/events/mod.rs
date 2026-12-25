@@ -177,6 +177,8 @@ fn log_unmapped_notification(method: &str) {
             | "thread/status/changed"
             | "thread/closed"
             | "serverRequest/resolved"
+            | "thread/goal/updated"
+            | "thread/goal/cleared"
             | "mcpServer/startupStatus/updated"
     ) {
         return;

@@ -28,6 +28,8 @@ use crate::domain::features::models as features_models;
 use crate::domain::features::recent_routes as features_recent_routes;
 use crate::domain::features::routes as features_routes;
 use crate::domain::features::settings_routes as features_settings_routes;
+use crate::domain::goals::models as goals_models;
+use crate::domain::goals::routes as goals_routes;
 use crate::domain::imports::models as imports_models;
 use crate::domain::imports::routes as imports_routes;
 use crate::domain::lsp::routes as lsp_routes;
@@ -195,6 +197,8 @@ use crate::domain::ws_session::routes as ws_routes;
         quotas_routes::get_quota_pause_handler,
         quotas_routes::schedule_quota_resume_handler,
         quotas_routes::dismiss_quota_pause_handler,
+        goals_routes::get_session_goal_handler,
+        goals_routes::act_on_session_goal_handler,
         schedules_routes::list_schedules_handler,
         schedules_routes::create_schedule_handler,
         schedules_routes::get_schedule_by_id_handler,
@@ -755,6 +759,12 @@ use crate::domain::ws_session::routes as ws_routes;
         quotas_models::QuotaPause,
         quotas_models::ScheduleQuotaResumeRequest,
         quotas_models::QuotaPauseDismissed,
+        goals_models::SessionGoal,
+        goals_models::SessionGoalRequest,
+        goals_models::SessionGoalActionBody,
+        goals_models::SessionGoalActionAck,
+        crate::domain::agents::adapter::GoalStatus,
+        crate::domain::agents::adapter::GoalAction,
         crate::domain::agents::adapter::QuotaSnapshot,
         crate::domain::agents::adapter::QuotaWindow,
         crate::domain::agents::adapter::QuotaCredits,

@@ -6777,7 +6777,9 @@
         "zoom-in": "Ampliar",
         "zoom-out": "Reduzir",
         "zoom-reset": "Redefinir zoom",
-        "layout-fullscreen": "Alternar tela cheia (só a aba atual)"
+        "layout-fullscreen": "Alternar tela cheia (só a aba atual)",
+        "agent-goal-toggle": "Pausar ou retomar o objetivo do agente",
+        "agent-goal-stop": "Interromper o objetivo do agente"
       },
       "keyCap": {
         "alt": "Alt",
@@ -11572,6 +11574,45 @@
         "count_one": "{{count}} comando em segundo plano",
         "count_other": "{{count}} comandos em segundo plano",
         "count_many": "{{count}} comandos em segundo plano"
+      }
+    },
+    "goal": {
+      "title": "Objetivo",
+      "checkFailed": "Não foi possível verificar se esta conversa tem um objetivo.",
+      "actionFailed": "Não foi possível alterar o objetivo. Tente novamente.",
+      "state": {
+        "running": "Em andamento",
+        "waiting": "Em espera",
+        "paused": "Pausado",
+        "blocked": "Bloqueado",
+        "usageLimited": "Limite de uso atingido",
+        "budgetLimited": "Orçamento esgotado",
+        "complete": "Alcançado"
+      },
+      "advice": {
+        "waiting": "O agente parou de trabalhar. Ele retomará este objetivo na sua próxima mensagem.",
+        "blocked": "Dê ao agente o que falta e depois retome o objetivo.",
+        "blockedReply": "Dê ao agente o que falta.",
+        "usageLimited": "Retome o objetivo quando o limite de uso for redefinido.",
+        "usageLimitedWait": "O objetivo poderá continuar quando o limite de uso for redefinido.",
+        "budgetLimited": "Para continuar, dê ao agente um novo objetivo."
+      },
+      "usage": {
+        "tokens": "{{tokens}} tokens",
+        "time": "Tempo gasto no objetivo",
+        "ofBudget": "{{used}} de {{budget}} tokens",
+        "budget": "Orçamento"
+      },
+      "action": {
+        "pause": "Pausar",
+        "pauseHint": "Pausar o objetivo e interromper o agente",
+        "resume": "Retomar",
+        "resumeHint": "Retomar o objetivo",
+        "stop": "Interromper",
+        "stopHint": "Interromper o objetivo e o agente",
+        "stopGoalHint": "Interromper o objetivo",
+        "dismiss": "Ocultar",
+        "dismissHint": "Ocultar este objetivo"
       }
     }
   }

@@ -33,6 +33,7 @@ use crate::domain::feature_layouts::routes::feature_layouts_router;
 use crate::domain::features::recent_routes::recent_routes;
 use crate::domain::features::routes::features_router;
 use crate::domain::git::routes::git_router;
+use crate::domain::goals::routes::goals_router;
 use crate::domain::imports::routes::imports_router;
 use crate::domain::lsp::lsp_router;
 use crate::domain::mcp::control::side_question::side_question_router;
@@ -272,6 +273,7 @@ pub fn build_api_routes() -> Router<AppState> {
         .merge(sessions_router())
         .merge(schedules_router())
         .merge(quotas_router())
+        .merge(goals_router())
         .merge(terminal_router())
         .merge(editor_router().layer(DefaultBodyLimit::max(EDITOR_REQUEST_BODY_BYTES)))
         .merge(format_router().layer(DefaultBodyLimit::max(EDITOR_REQUEST_BODY_BYTES)))

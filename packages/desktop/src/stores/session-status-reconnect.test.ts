@@ -11,6 +11,7 @@ import {
   unregisterReconnector,
   WS_RATE_LIMIT_RETRY_MS,
 } from "@/lib/ws-reconnect";
+import { QueryObserver } from "@tanstack/react-query";
 import { queryClient } from "@/lib/queryClient";
 import { createAppWsConnection } from "./session-status-connection";
 import {
@@ -176,6 +177,26 @@ describe("app socket lifecycle", () => {
     expect(quotaReads()).toBe(before + 1);
     store.getState().disconnect();
     invalidate.mockRestore();
+  });
+
+  it("reads goals again after a reconnect: a change sent meanwhile was missed", async () => {
+    const read = vi.fn(() => Promise.resolve(null));
+    const observer = new QueryObserver(queryClient, {
+      queryKey: ["/api/sessions/7/goal"],
+      queryFn: read,
+      staleTime: Infinity,
+    });
+    const unsubscribe = observer.subscribe(() => {});
+    const store = harness();
+    store.getState().connect();
+    await vi.advanceTimersByTimeAsync(0);
+    read.mockClear();
+    MockWebSocket.instances[0].open();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(read).toHaveBeenCalledOnce();
+    unsubscribe();
+    queryClient.removeQueries({ queryKey: ["/api/sessions/7/goal"] });
+    store.getState().disconnect();
   });
 
   it("retries once for an error and the close that follows it", async () => {

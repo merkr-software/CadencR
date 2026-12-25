@@ -59,6 +59,8 @@ mod rewind_fork_migration_tests;
 #[cfg(test)]
 mod schedules_migration_tests;
 mod seed;
+#[cfg(test)]
+mod session_goals_migration_tests;
 mod support;
 #[cfg(test)]
 mod test_fixtures;

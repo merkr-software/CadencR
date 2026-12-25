@@ -19,6 +19,7 @@ import { invalidateRemoteFollows } from "@/lib/mesh/remote-follow";
 import { invalidateScheduleLists } from "@/lib/schedules/invalidate";
 import { invalidatePromptQueue } from "@/lib/prompt-queue";
 import { invalidateUiAsks } from "@/lib/generative-ui/ui-ask-invalidation";
+import { invalidateGoals } from "@/lib/goal/invalidate";
 import { invalidateQuotas } from "@/lib/quota/invalidate";
 import { optionalNumber } from "@/stores/ws-envelope-payload-primitives";
 import { applyCustomActionEvent } from "@/lib/custom-actions/events";
@@ -176,6 +177,9 @@ function handleRefetchPing(action: string, payload: Record<string, unknown>): bo
       invalidateQuotas(queryClient, { provider, featureId: optionalNumber(payload, "feature_id") });
       return true;
     }
+    case "session_goal_changed":
+      void invalidateGoals(queryClient, optionalNumber(payload, "session_id"));
+      return true;
     case "page_processes_changed":
       void refreshPageProcesses(
         typeof payload.plugin_id === "string" ? payload.plugin_id : undefined,

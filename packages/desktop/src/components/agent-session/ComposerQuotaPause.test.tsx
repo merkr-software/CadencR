@@ -17,7 +17,9 @@ it("says the offer could not be read until a retry answers", async () => {
     }),
   );
   const { user } = render(<ComposerQuotaPause featureId={7} isAgentWorking={false} />);
-  await user.click(await screen.findByRole("button", { name: "Retry" }));
+  const retry = await screen.findByRole("button", { name: "Retry" });
+  expect(screen.getByRole("alert")).toHaveTextContent(/usage limit stopped this conversation/);
+  await user.click(retry);
   await waitFor(() => expect(reads).toBe(2));
   expect(screen.getByRole("button", { name: "Retry" })).toBeDisabled();
   answer();

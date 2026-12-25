@@ -175,3 +175,18 @@ describe("handleAppEnvelope · app/quotas_changed", () => {
     expect(predicate({ queryKey: ["/api/features/9"] })).toBe(false);
   });
 });
+
+describe("handleAppEnvelope · app/session_goal_changed", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it("reads the conversation's goal again, or every goal after a lagged stream", () => {
+    const spy = vi.spyOn(queryClient, "invalidateQueries").mockResolvedValue();
+    handleAppEnvelope("app", "session_goal_changed", { session_id: 7 });
+    expect(spy).toHaveBeenLastCalledWith({ queryKey: ["/api/sessions/7/goal"] });
+
+    handleAppEnvelope("app", "session_goal_changed", {});
+    const predicate = getInvalidatePredicate(spy.mock.calls[1]?.[0]);
+    expect(predicate({ queryKey: ["/api/sessions/9/goal"] })).toBe(true);
+    expect(predicate({ queryKey: ["/api/sessions/9/prompt-queue"] })).toBe(false);
+  });
+});

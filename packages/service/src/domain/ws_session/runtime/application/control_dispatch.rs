@@ -114,7 +114,7 @@ async fn dispatch_to_active_owner(
                 internal_replay: origin.is_replay(),
                 user_selection: origin.is_user().then(|| PromptedSelection::active(handle)),
                 delivery_wait: match origin {
-                    PromptOrigin::UserQueue => DeliveryWait::Submission,
+                    PromptOrigin::UserQueue | PromptOrigin::UserAction => DeliveryWait::Submission,
                     PromptOrigin::Control { .. } | PromptOrigin::LiveResume(_) => {
                         DeliveryWait::Settlement
                     }

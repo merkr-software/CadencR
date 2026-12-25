@@ -7,11 +7,13 @@ use std::process::ExitCode;
 
 use agent_client_protocol::schema::v1::SessionConfigOption;
 
+mod goal;
 mod host_integration;
 pub mod meta;
 mod quota;
 mod slash_commands;
 mod updates;
+pub use goal::{Goal, GoalAction, GoalControl, GoalStatus};
 pub use host_integration::{
     HostIntegration, ResumeCommand, HOST_INTEGRATION_FORMAT, SESSION_ID_PLACEHOLDER,
 };

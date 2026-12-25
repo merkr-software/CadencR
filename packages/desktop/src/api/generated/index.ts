@@ -3966,6 +3966,25 @@ export interface GitVersionResponse {
   version?: string | null;
 }
 
+export type GoalAction = (typeof GoalAction)[keyof typeof GoalAction];
+
+export const GoalAction = {
+  pause: "pause",
+  resume: "resume",
+  stop: "stop",
+} as const;
+
+export type GoalStatus = (typeof GoalStatus)[keyof typeof GoalStatus];
+
+export const GoalStatus = {
+  active: "active",
+  paused: "paused",
+  blocked: "blocked",
+  usage_limited: "usage_limited",
+  budget_limited: "budget_limited",
+  complete: "complete",
+} as const;
+
 export interface HasUncommittedChangesResponse {
   has_changes: boolean;
 }
@@ -8441,6 +8460,60 @@ export interface SessionErrorPayload {
   retry_after_ms?: number | null;
 }
 
+/**
+ * A conversation's goal as its provider last reported it. A figure the
+ * provider did not give is null, not zero.
+ */
+export interface SessionGoal {
+  /** What the provider takes in this state. */
+  actions: GoalAction[];
+  /**
+   * Why it stands where it does, in the provider's words.
+   * @nullable
+   */
+  note?: string | null;
+  objective: string;
+  session_id: number;
+  status: GoalStatus;
+  /**
+   * @minimum 0
+   * @nullable
+   */
+  time_used_seconds?: number | null;
+  /**
+   * Null when the goal has no budget.
+   * @minimum 0
+   * @nullable
+   */
+  token_budget?: number | null;
+  /**
+   * @minimum 0
+   * @nullable
+   */
+  tokens_used?: number | null;
+}
+
+/**
+ * The provider took the change; `app/session_goal_changed` tells when the
+ * goal shown changes.
+ */
+export interface SessionGoalActionAck {
+  accepted: boolean;
+}
+
+export type SessionGoalRequest = (typeof SessionGoalRequest)[keyof typeof SessionGoalRequest];
+
+export const SessionGoalRequest = {
+  pause: "pause",
+  resume: "resume",
+  stop: "stop",
+  dismiss: "dismiss",
+} as const;
+
+export interface SessionGoalActionBody {
+  action: SessionGoalRequest;
+}
+
 export interface SessionInitPayload {
   /** @nullable */
   cwd?: string | null;
@@ -11198,6 +11271,8 @@ export type ListConversationReferencesParams = {
   /** @nullable */
   limit?: number | null;
 };
+
+export type GetSessionGoal200 = null | SessionGoal;
 
 export type KillTerminalSessionsParams = {
   /** Feature whose live terminals to kill */
@@ -41043,6 +41118,200 @@ export const useSaveSessionDraft = <TError = ErrorType<unknown>, TContext = unkn
   TContext
 > => {
   return useMutation(getSaveSessionDraftMutationOptions(options), queryClient);
+};
+
+/**
+ * @summary The goal the conversation's agent works towards, null when it has none.
+ */
+export const getSessionGoal = (sessionId: number, signal?: AbortSignal) => {
+  return customInstance<GetSessionGoal200>({
+    url: `/api/sessions/${sessionId}/goal`,
+    method: "GET",
+    signal,
+  });
+};
+
+export const getGetSessionGoalQueryKey = (sessionId: number) => {
+  return [`/api/sessions/${sessionId}/goal`] as const;
+};
+
+export const getGetSessionGoalQueryOptions = <
+  TData = Awaited<ReturnType<typeof getSessionGoal>>,
+  TError = ErrorType<unknown>,
+>(
+  sessionId: number,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getSessionGoal>>, TError, TData>>;
+  },
+) => {
+  const { query: queryOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetSessionGoalQueryKey(sessionId);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getSessionGoal>>> = ({ signal }) =>
+    getSessionGoal(sessionId, signal);
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: sessionId !== null && sessionId !== undefined,
+    ...queryOptions,
+  } as UseQueryOptions<Awaited<ReturnType<typeof getSessionGoal>>, TError, TData> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+};
+
+export type GetSessionGoalQueryResult = NonNullable<Awaited<ReturnType<typeof getSessionGoal>>>;
+export type GetSessionGoalQueryError = ErrorType<unknown>;
+
+/** @summary The goal the conversation's agent works towards, null when it has none. */
+export function useGetSessionGoal<
+  TData = Awaited<ReturnType<typeof getSessionGoal>>,
+  TError = ErrorType<unknown>,
+>(
+  sessionId: number,
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof getSessionGoal>>, TError, TData>> &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getSessionGoal>>,
+          TError,
+          Awaited<ReturnType<typeof getSessionGoal>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/** @summary The goal the conversation's agent works towards, null when it has none. */
+export function useGetSessionGoal<
+  TData = Awaited<ReturnType<typeof getSessionGoal>>,
+  TError = ErrorType<unknown>,
+>(
+  sessionId: number,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getSessionGoal>>, TError, TData>> &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getSessionGoal>>,
+          TError,
+          Awaited<ReturnType<typeof getSessionGoal>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/** @summary The goal the conversation's agent works towards, null when it has none. */
+export function useGetSessionGoal<
+  TData = Awaited<ReturnType<typeof getSessionGoal>>,
+  TError = ErrorType<unknown>,
+>(
+  sessionId: number,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getSessionGoal>>, TError, TData>>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/** @summary The goal the conversation's agent works towards, null when it has none. */
+export function useGetSessionGoal<
+  TData = Awaited<ReturnType<typeof getSessionGoal>>,
+  TError = ErrorType<unknown>,
+>(
+  sessionId: number,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getSessionGoal>>, TError, TData>>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getGetSessionGoalQueryOptions(sessionId, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+/**
+ * @summary Pause, resume, stop or dismiss the goal. Answers once the provider took it.
+ */
+export const actOnSessionGoal = (
+  sessionId: number,
+  sessionGoalActionBody: SessionGoalActionBody,
+  signal?: AbortSignal,
+) => {
+  return customInstance<SessionGoalActionAck>({
+    url: `/api/sessions/${sessionId}/goal/actions`,
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    data: sessionGoalActionBody,
+    signal,
+  });
+};
+
+export const getActOnSessionGoalMutationKey = () => ["actOnSessionGoal"] as const;
+
+export const getActOnSessionGoalMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof actOnSessionGoal>>,
+    TError,
+    ActOnSessionGoalMutationVariables,
+    TContext
+  >;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof actOnSessionGoal>>,
+  TError,
+  ActOnSessionGoalMutationVariables,
+  TContext
+> => {
+  const mutationKey = getActOnSessionGoalMutationKey();
+  const { mutation: mutationOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey } };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof actOnSessionGoal>>,
+    ActOnSessionGoalMutationVariables
+  > = (props) => {
+    const { sessionId, data } = props ?? {};
+
+    return actOnSessionGoal(sessionId, data);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ActOnSessionGoalMutationResult = NonNullable<
+  Awaited<ReturnType<typeof actOnSessionGoal>>
+>;
+export type ActOnSessionGoalMutationBody = SessionGoalActionBody;
+export type ActOnSessionGoalMutationError = ErrorType<void>;
+export type ActOnSessionGoalMutationVariables = { sessionId: number; data: SessionGoalActionBody };
+
+/** @summary Pause, resume, stop or dismiss the goal. Answers once the provider took it. */
+export const useActOnSessionGoal = <TError = ErrorType<void>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof actOnSessionGoal>>,
+      TError,
+      ActOnSessionGoalMutationVariables,
+      TContext
+    >;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof actOnSessionGoal>>,
+  TError,
+  ActOnSessionGoalMutationVariables,
+  TContext
+> => {
+  return useMutation(getActOnSessionGoalMutationOptions(options), queryClient);
 };
 
 /**

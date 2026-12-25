@@ -33,6 +33,12 @@ impl StreamReaderTask {
             self.record_quota_update(update).await;
             return;
         }
+        if let Some(goal) = runtime_event.goal_update() {
+            let known_session = state.runtime_session_id.as_deref();
+            self.record_goal_update(known_session, &runtime_event, goal)
+                .await;
+            return;
+        }
         state.last_runtime_activity = tokio::time::Instant::now();
         state.diagnostics.record(runtime_event.raw_json());
         // Follow-ups acquire the runtime before the generation lock. Never

@@ -102,6 +102,12 @@ pub trait AgentRuntimeAdapter: Send + Sync {
         None
     }
 
+    /// Goals of conversations at rest; `None` when the provider only takes
+    /// goal changes as prompts, or has no goals.
+    fn goals(&self) -> Option<&dyn super::GoalSource> {
+        None
+    }
+
     fn parse_permission_request(&self, _raw: &Value) -> Option<RuntimePermissionRequest> {
         None
     }

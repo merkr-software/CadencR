@@ -44,6 +44,8 @@ pub struct ClaudeCodeSession {
     pub(super) note_commands: Option<NoteCommands>,
     /// What the CLI's tools wait on (its `PreToolUse` hook), when it has one.
     pub(super) tool_barrier: Option<Arc<RuntimeToolBarrier>>,
+    /// Where the CLI keeps this folder's transcripts, when it keeps any.
+    pub(super) transcripts: Option<std::path::PathBuf>,
 }
 
 impl ClaudeCodeSession {
@@ -61,6 +63,7 @@ impl ClaudeCodeSession {
             stop_escalation: None,
             note_commands: None,
             tool_barrier: None,
+            transcripts: None,
         }
     }
 }
@@ -173,6 +176,14 @@ pub(super) fn map_permission_mode(
     }
 }
 
+fn mcp_statuses(servers: Vec<claude_agent_sdk_rs::McpServerStatus>) -> Vec<RuntimeMcpServerStatus> {
+    let status = |server: claude_agent_sdk_rs::McpServerStatus| RuntimeMcpServerStatus {
+        name: server.name,
+        status: server.status,
+    };
+    servers.into_iter().map(status).collect()
+}
+
 #[async_trait]
 impl AgentRuntimeSession for ClaudeCodeSession {
     fn take_message_rx(&mut self) -> RuntimeMessageRx {
@@ -186,12 +197,14 @@ impl AgentRuntimeSession for ClaudeCodeSession {
             std::mem::take(&mut self.known_subagents),
         );
         let note_commands = self.note_commands.take();
+        let goals = super::goal::GoalWatch::start(self.transcripts.take(), tx.downgrade());
         let mut recovery = super::stream_recovery::StreamRecovery::default();
 
         tokio::spawn(async move {
             'messages: while let Some(msg) = source_rx.recv().await {
                 match msg {
                     Ok(sdk_msg) => {
+                        goals.observe(&sdk_msg).await;
                         let receipts = acknowledge_user_prompt_receipt(&sdk_msg, &prompt_receipts);
                         if !receipts.is_empty() {
                             // The message is only our own prompt echoed back.
@@ -255,31 +268,13 @@ impl AgentRuntimeSession for ClaudeCodeSession {
     }
 
     async fn available_mcp_servers(&self) -> Result<Vec<RuntimeMcpServerStatus>, RuntimeError> {
-        Ok(self
-            .query
-            .available_mcp_servers()
-            .await
-            .map_err(map_sdk_error)?
-            .into_iter()
-            .map(|server| RuntimeMcpServerStatus {
-                name: server.name,
-                status: server.status,
-            })
-            .collect())
+        let servers = self.query.available_mcp_servers().await;
+        servers.map(mcp_statuses).map_err(map_sdk_error)
     }
 
     async fn refresh_mcp_servers(&self) -> Result<Vec<RuntimeMcpServerStatus>, RuntimeError> {
-        Ok(self
-            .query
-            .refresh_mcp_server_status()
-            .await
-            .map_err(map_sdk_error)?
-            .into_iter()
-            .map(|server| RuntimeMcpServerStatus {
-                name: server.name,
-                status: server.status,
-            })
-            .collect())
+        let servers = self.query.refresh_mcp_server_status().await;
+        servers.map(mcp_statuses).map_err(map_sdk_error)
     }
 
     async fn stream_input(&self, content: Value) -> Result<(), RuntimeError> {

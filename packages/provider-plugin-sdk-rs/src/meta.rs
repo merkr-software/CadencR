@@ -11,7 +11,8 @@
 //! - An `available_commands_update` entry carries [`slash_command_kind_meta`]
 //!   when it is a skill, so the live list groups like `slash-commands` output.
 //! - A `session_info_update` carries [`quota_meta`] when the account's limits
-//!   changed during the session.
+//!   changed during the session, and [`goal_meta`] when the goal the agent works
+//!   towards did.
 //!
 //! Each helper returns an ACP [`Meta`] object (`{"cadencr": {…}}`) usable as the
 //! `meta` of typed ACP structs, or merged into raw JSON with [`merge_meta`].
@@ -140,6 +141,12 @@ pub fn background_work_meta(pending: bool) -> Meta {
 /// a field left empty, keeps its last value.
 pub fn quota_meta(quota: &crate::Quota) -> Meta {
     cadencr(json!({ "quota": quota }))
+}
+
+/// `{"cadencr": {"goal": {…}}}` for a `session_info_update`: the whole goal each
+/// time it changes, `None` once the conversation has none.
+pub fn goal_meta(goal: Option<&crate::Goal>) -> Meta {
+    cadencr(json!({ "goal": goal }))
 }
 
 /// `{"cadencr": {"subagent": {"background": true}}}` for the launching call.
