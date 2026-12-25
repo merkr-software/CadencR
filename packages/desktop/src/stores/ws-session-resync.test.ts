@@ -1,6 +1,7 @@
 import { SessionTransportRegistry } from "./ws-session-transport";
 import { AxiosError } from "axios";
 import { describe, expect, it, vi, beforeEach } from "vitest";
+import type { TodoItem } from "@/types/agent";
 import type { AgentBlockData } from "@/types/agent-block";
 import {
   createSessionEntry,
@@ -77,6 +78,82 @@ const afterCursor = (cursor: number, revision = 0) => ({
 describe("resyncMessagesOnReconnect", () => {
   beforeEach(() => {
     apiMocks.getFeatureAgentState.mockReset();
+  });
+
+  it("applies the task updates missed while disconnected to the todo list", async () => {
+    const task = { taskId: "3", content: "Older task", activeForm: "" };
+    const ctx = createCtx({
+      ...createSession([makeBlock("msg-10", "before the drop")], 10),
+      todos: [{ content: "Older task", activeForm: "", status: "in_progress" }],
+      savedTodos: { items: [{ ...task, status: "in_progress" }], fromMessageId: 10 },
+    });
+    const args = JSON.stringify({ taskId: "3", status: "completed" });
+    apiMocks.getFeatureAgentState.mockResolvedValue({
+      sessions: [
+        {
+          sessionDbId: 2586,
+          blocks: [
+            {
+              id: "msg-11",
+              type: "tool_call",
+              toolName: "TaskUpdate",
+              content: args,
+              toolArgs: args,
+            },
+          ],
+          todos: [{ ...task, status: "completed" }],
+          maxMessageId: 11,
+        },
+      ],
+    });
+
+    await resyncMessagesOnReconnect(ctx, "s1");
+
+    expect(ctx.getSession("s1").todos).toEqual([
+      { content: "Older task", activeForm: "", status: "completed" },
+    ]);
+  });
+
+  it.each([
+    ["resync", resyncMessagesOnReconnect],
+    ["turn repair", repairPersistedBlocksAfterTurn],
+  ])("a %s takes the plan its row, above the loaded messages, was edited to", async (_, read) => {
+    const step = (status: string) => ({ content: "Step", activeForm: "", status });
+    const ctx = createCtx({
+      ...createSession([makeBlock("msg-10", "the last message")], 10),
+      todos: [step("in_progress") as TodoItem],
+      savedTodos: { items: [step("in_progress") as TodoItem], fromMessageId: 10 },
+    });
+    apiMocks.getFeatureAgentState.mockResolvedValue({
+      sessions: [
+        {
+          sessionDbId: 2586,
+          blocks: [makeBlock("msg-10", "the last message")],
+          todos: [step("completed")],
+          maxMessageId: 10,
+        },
+      ],
+    });
+
+    await read(ctx, "s1");
+
+    expect(ctx.getSession("s1").todos).toEqual([step("completed")]);
+  });
+
+  it("keeps the list shown when the read reports none", async () => {
+    const live = { content: "Written live", activeForm: "", status: "completed" as const };
+    const ctx = createCtx({
+      ...createSession([makeBlock("msg-10", "the last message")], 10),
+      todos: [live],
+      savedTodos: { items: [{ ...live, content: "At opening" }], fromMessageId: 10 },
+    });
+    apiMocks.getFeatureAgentState.mockResolvedValue({
+      sessions: [{ sessionDbId: 2586, blocks: [], todos: null, maxMessageId: 10 }],
+    });
+
+    await resyncMessagesOnReconnect(ctx, "s1");
+
+    expect(ctx.getSession("s1").todos).toEqual([live]);
   });
 
   it("isolates simultaneous offline reads for the same key in independent stores", async () => {

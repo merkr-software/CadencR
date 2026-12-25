@@ -6,8 +6,7 @@ import type { HistoryReadDetail } from "@/lib/history-read-error";
 import type { AgentBlockData } from "@/types/agent-block";
 import type { HistoryGap } from "@/types/agent-stream";
 import { isCadencrPlanPresentationTool } from "@/lib/tool-call-parser";
-import type { TodoItem } from "@/types/agent";
-import type { ContextUsageState } from "@/types/agent";
+import type { ContextUsageState, TodoItem } from "@/types/agent";
 import type { PendingPermission } from "@/types/agent-permission";
 import type { AgentQuestion } from "@/types/agent-question";
 import type { SlashCommand } from "@/lib/slash-command";
@@ -29,6 +28,7 @@ import type { AccessMode } from "@/types/access-mode";
 import type { PromptAttachmentPayload } from "@/types/agent-types";
 import type { PromptSource, RuntimeSessionConfigSnapshot } from "@/api/generated";
 import type { PersistenceStatus } from "./ws-persistence-status";
+import type { SavedTodos } from "./ws-task-todos";
 
 export type { PermissionMode };
 
@@ -95,6 +95,7 @@ export interface PersistedStatePayload {
   pendingQuestions?: unknown;
   contextUsage?: ContextUsageState | null;
   hasFileChanges?: boolean;
+  savedTodos?: SavedTodos | null;
 }
 
 export interface QueuedPrompt {
@@ -243,6 +244,8 @@ export interface SessionEntry extends SessionConfigState {
   slashCommandsKey: string | null;
   slashCommandsRequestRef: string | null;
   todos: TodoItem[];
+  /** What `todos` builds on: the loaded blocks alone miss older tasks. */
+  savedTodos: SavedTodos | null;
   featureTitle: string | null;
   isAutoNaming: boolean;
   worktreeStatus: WorktreeStatus;
@@ -332,6 +335,7 @@ export function createSessionEntry(): SessionEntry {
     slashCommandsKey: null,
     slashCommandsRequestRef: null,
     todos: [],
+    savedTodos: null,
     featureTitle: null,
     isAutoNaming: false,
     worktreeStatus: "idle",

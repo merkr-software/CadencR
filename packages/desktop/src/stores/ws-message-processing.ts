@@ -18,7 +18,6 @@ export {
   applyMutations,
   blocksPatchWithDerived,
   buildMessagePatch,
-  parseTodosFromBlocks,
   rebuildDerivedAgentStreamState,
 } from "./ws-block-mutations";
-export type { MessagePatch, ParsedTodo } from "./ws-block-mutations";
+export type { MessagePatch } from "./ws-block-mutations";

@@ -165,7 +165,9 @@ emits `ContentBlockStop` for open blocks before the final result.
 1. On reconnect, [rebind with `session.init`](../packages/desktop/src/stores/ws-session-connect.ts),
    flush unsent envelopes, then read history. A viewer joining mid-stream can
    receive a [`content_block_snapshot`](../packages/service/src/domain/ws_session/runtime/prompt/stream_reader_catch_up.rs)
-   including text still buffered on the server.
+   including text still buffered on the server. Tool input is not restated:
+   each input delta carries its `tool_use_id` and `tool_name`, so the viewer can
+   continue a call whose start it never saw.
 2. [`drainResyncPages`](../packages/desktop/src/stores/ws-history-pages.ts) reads
    `GET /api/features/{featureId}/agent-state` for the session. Incremental
    reads use `after` for rows and `after_revisions` for updates to existing rows.

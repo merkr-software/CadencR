@@ -175,8 +175,9 @@ behind `ToolSearch`, so a request only carries their names.
 
 The service and the desktop replay the `Task*` calls into the canonical list
 (`packages/service/src/domain/sessions/repository/task_todos.rs`,
-`packages/desktop/src/stores/ws-task-todos.ts`). Sub-agents share the parent's
-list and its ids.
+`packages/desktop/src/stores/ws-task-todos.ts`). The desktop only holds the end
+of a long conversation, so it replays its calls over the list the service read
+from all of it. Sub-agents share the parent's list and its ids.
 
 Older CLIs use `TodoWrite`, whose input already matches the canonical schema:
 

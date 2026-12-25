@@ -69,6 +69,65 @@ describe("stream resilience — fault injection", () => {
     warn.mockRestore();
   });
 
+  it("opens the tool a delta names when its start was never seen", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const state = createStreamingState();
+    const delta = (partial_json: string) => ({
+      ...streamEvent({
+        type: "content_block_delta",
+        index: 3,
+        delta: { type: "input_json_delta", partial_json },
+      }),
+      agent_message_id: 50,
+      tool_use_id: "plan-1",
+      tool_name: "TodoWrite",
+    });
+
+    const first = processSdkMessage(delta("{}"), state).mutations;
+    expect(first.map((mutation) => mutation.action)).toEqual(["append", "update"]);
+    expect(first[0].block).toMatchObject({
+      id: "msg-50",
+      type: "tool_call",
+      toolName: "TodoWrite",
+      toolUseId: "plan-1",
+    });
+
+    const second = processSdkMessage(delta("{}"), state).mutations;
+    expect(second).toEqual([
+      { action: "update", block: { id: "msg-50", type: "tool_call", content: "{}" } },
+    ]);
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
+  });
+
+  it("continues the tool block the history already holds", () => {
+    const state = createStreamingState();
+    state.toolUseIdToBlock.set("plan-1", {
+      id: "msg-50",
+      type: "tool_call",
+      content: "{}",
+      toolUseId: "plan-1",
+    });
+
+    const { mutations } = processSdkMessage(
+      {
+        ...streamEvent({
+          type: "content_block_delta",
+          index: 3,
+          delta: { type: "input_json_delta", partial_json: "{}" },
+        }),
+        agent_message_id: 50,
+        tool_use_id: "plan-1",
+        tool_name: "TodoWrite",
+      },
+      state,
+    );
+
+    expect(mutations.map(({ action, block }) => [action, block.id])).toEqual([
+      ["update", "msg-50"],
+    ]);
+  });
+
   it("keeps the started block id when a later delta gains a persisted id", () => {
     const state = createStreamingState();
     const started = processSdkMessage(

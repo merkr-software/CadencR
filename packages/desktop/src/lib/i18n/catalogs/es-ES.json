@@ -1364,6 +1364,7 @@
         "saveFailed": "No se ha podido guardar la restauración.",
         "success": "Se ha retrocedido en la conversación. Edita el mensaje y vuelve a enviarlo.",
         "timeout": "No se ha podido retroceder o se ha agotado el tiempo de espera.",
+        "todosNotRead": "Se ha retrocedido en la conversación, pero no se ha podido actualizar la lista de tareas.",
         "unsupported": "No se puede retroceder hasta este mensaje en la conversación."
       },
       "runtime": {

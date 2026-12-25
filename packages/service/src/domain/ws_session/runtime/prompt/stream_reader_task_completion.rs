@@ -77,6 +77,17 @@ impl StreamReaderTask {
                 serde_json::Value::String(model.to_string()),
             );
         }
+        // Likewise the tool a delta continues: a viewer that attached after the
+        // block started would not know which one the input belongs to.
+        if let (Some((id, name)), serde_json::Value::Object(object)) = (
+            state
+                .canonical_projection
+                .tool_for_input_delta(runtime_event),
+            &mut block,
+        ) {
+            object.insert("tool_use_id".to_string(), id.into());
+            object.insert("tool_name".to_string(), name.into());
+        }
         Some(state.next_message_envelope(block))
     }
 

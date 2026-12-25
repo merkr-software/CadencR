@@ -21,7 +21,7 @@ import {
   parseProfilePayload,
 } from "./ws-envelope-payload";
 import { normalizeContextWindow } from "@/types/agent";
-import { truncateBlocksAtMessage } from "./ws-session-branch";
+import { applyRewind } from "./ws-session-branch";
 import {
   handleCompactOk,
   handleCompactStarted,
@@ -265,7 +265,7 @@ function handleBranchRewoundBroadcast(
   payload: unknown,
 ): void {
   if (!isRecord(payload) || typeof payload.messageId !== "number") return;
-  truncateBlocksAtMessage(ctx.get, ctx.set, sessionId, payload.messageId);
+  applyRewind(ctx.get, ctx.set, sessionId, payload.messageId);
 }
 
 function handleProviderSetOk(ctx: StoreAccessors, sessionId: string, payload: unknown): void {

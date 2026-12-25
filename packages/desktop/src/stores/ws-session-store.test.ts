@@ -6,6 +6,8 @@ import { toast } from "sonner";
 import { useWsSessionStore, applyMutations, createStreamingState } from "./ws-session-store";
 import { BLOCK_CONTENT_MAX_CHARS, TRUNCATION_NOTICE } from "@/lib/block-content-budget";
 import { updateSession } from "./ws-session-types";
+import { savedTodosOf } from "./ws-task-todos";
+import { resetRowSummaryRefreshForTest } from "@/lib/row-summary-refresh";
 import { invalidateWorktreeQueries } from "@/lib/worktreeQueries";
 import { forceReconnectAll } from "@/lib/ws-reconnect";
 import { queryClient } from "@/lib/queryClient";
@@ -2911,6 +2913,106 @@ describe("ws-session-store", () => {
     expect(session.todos).toEqual([
       { content: "Restored task", status: "pending", activeForm: "Restoring" },
     ]);
+  });
+
+  it("keeps counting older tasks after a live update, and refreshes the sidebar row", async () => {
+    resetRowSummaryRefreshForTest();
+    const invalidate = vi.spyOn(queryClient, "invalidateQueries");
+    const store = useWsSessionStore.getState();
+    store.connect("s1");
+    await tick();
+    const task = (id: number, status: "completed" | "in_progress") => ({
+      taskId: String(id),
+      content: `Task ${id}`,
+      status,
+      activeForm: "",
+    });
+    store.setPersistedState("s1", {
+      blocks: [{ id: "msg-90", type: "text", content: "the last message" }],
+      lifecycle: { phase: "terminal", reason: "completed" },
+      featureId: 7,
+      sessionDbId: 11,
+      oldestMessageId: 90,
+      savedTodos: {
+        items: [task(1, "completed"), task(2, "in_progress")],
+        fromMessageId: 90,
+      },
+    });
+    const statuses = () =>
+      useWsSessionStore.getState().sessions["s1"].todos.map((todo) => todo.status);
+    expect(statuses()).toEqual(["completed", "in_progress"]);
+
+    const input = { taskId: "2", status: "completed" };
+    getWs().simulateMessage({
+      domain: "session",
+      action: "message",
+      payload: {
+        blocks: [
+          {
+            type: "assistant",
+            message: { content: [{ type: "tool_use", id: "tu-1", name: "TaskUpdate", input }] },
+          },
+        ],
+      },
+    });
+    expect(statuses()).toEqual(["completed", "completed"]);
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["/api/features/7/row-summary"] });
+    invalidate.mockRestore();
+  });
+
+  it("follows a plan whose row is above the loaded messages", async () => {
+    resetRowSummaryRefreshForTest();
+    const invalidate = vi.spyOn(queryClient, "invalidateQueries");
+    const store = useWsSessionStore.getState();
+    store.connect("s1");
+    await tick();
+    const plan = (...statuses: string[]) =>
+      statuses.map((status, step) => ({ content: `Step ${step}`, status, activeForm: "" }));
+    store.setPersistedState("s1", {
+      blocks: [{ id: "msg-100", type: "text", content: "the last message" }],
+      lifecycle: { phase: "active" },
+      featureId: 8,
+      sessionDbId: 11,
+      oldestMessageId: 100,
+      savedTodos: savedTodosOf({
+        todos: plan("in_progress", "pending"),
+        oldestMessageId: 100,
+      }),
+    });
+    const restate = (...statuses: string[]) =>
+      getWs().simulateMessage({
+        domain: "session",
+        action: "message",
+        payload: {
+          blocks: [
+            {
+              type: "stream_event",
+              session_id: "thread",
+              agent_message_id: 50,
+              tool_use_id: "plan-1",
+              tool_name: "TodoWrite",
+              event: {
+                type: "content_block_delta",
+                index: 4,
+                delta: {
+                  type: "input_json_delta",
+                  partial_json: JSON.stringify({ todos: plan(...statuses) }),
+                },
+              },
+            },
+          ],
+        },
+      });
+    const statuses = () =>
+      useWsSessionStore.getState().sessions["s1"].todos.map((todo) => todo.status);
+
+    restate("completed", "in_progress");
+    expect(statuses()).toEqual(["completed", "in_progress"]);
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["/api/features/8/row-summary"] });
+
+    restate("completed", "completed");
+    expect(statuses()).toEqual(["completed", "completed"]);
+    invalidate.mockRestore();
   });
 
   it("setPersistedState extracts todos from child blocks", () => {

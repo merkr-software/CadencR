@@ -1395,6 +1395,7 @@
         "saveFailed": "The rewind couldn't be saved.",
         "success": "Rewound — edit and re-send.",
         "timeout": "Rewind failed or timed out.",
+        "todosNotRead": "Rewound, but the todo list couldn't be updated.",
         "unsupported": "This conversation can't be rewound from this message."
       },
       "runtime": {

@@ -1,5 +1,5 @@
 import type { AgentBlockData } from "@/types/agent-block";
-import { isTaskTodoTool } from "@/lib/tool-adapter";
+import { isTodoTool } from "@/lib/tool-adapter";
 import { shouldHideToolCall } from "@/lib/tool-display-policy";
 import {
   EMPTY_VISUAL_CARRIER_INDEX,
@@ -73,7 +73,7 @@ interface Segment {
  */
 export function isCountableTool(block: AgentBlockData): boolean {
   if (block.type !== "tool_call") return false;
-  if (block.toolName === "TodoWrite" || isTaskTodoTool(block.toolName)) return false;
+  if (isTodoTool(block.toolName)) return false;
   if (shouldHideToolCall(block.toolName)) return false;
   return true;
 }

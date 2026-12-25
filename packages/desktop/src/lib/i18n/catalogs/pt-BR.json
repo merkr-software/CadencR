@@ -1364,6 +1364,7 @@
         "saveFailed": "Não foi possível salvar o retrocesso.",
         "success": "A conversa retrocedeu. Edite e reenvie a mensagem.",
         "timeout": "Não foi possível retroceder ou o tempo limite foi excedido.",
+        "todosNotRead": "A conversa retrocedeu, mas não foi possível atualizar a lista de tarefas.",
         "unsupported": "Não é possível retroceder esta conversa até esta mensagem."
       },
       "runtime": {

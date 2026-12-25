@@ -14,6 +14,7 @@ import { openingClearsForMe } from "@/stores/for-me-ack";
 import { useUnreadStore } from "@/stores/unread-store";
 import { useWsSessionStore } from "@/stores/ws-session-store";
 import { createSessionEntry, type SessionEntry } from "@/stores/ws-session-types";
+import { savedTodosOf } from "@/stores/ws-task-todos";
 import { persistedSessionToLifecycle, type TurnLifecycle } from "@/stores/ws-turn-lifecycle";
 import { normalizeContextWindow } from "@/types/agent";
 import type { ContextUsageState } from "@/types/agent";
@@ -219,6 +220,7 @@ function buildPersistedSnapshot(entry: UnifiedAgentEntry): PersistedSnapshot {
     accessMode: parseAccessMode(entry.session.accessMode),
     contextUsage: buildContextUsage(entry),
     hasFileChanges: entry.session.hasFileChanges,
+    savedTodos: savedTodosOf(entry.session),
     // Raw `agent_sessions` JSON: `setPersistedState` decodes both gates
     // exactly as the feature page does (snake_case permission fields, the
     // AskUserQuestion `tool_input`). Pre-decoding them here dropped every

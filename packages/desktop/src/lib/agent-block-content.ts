@@ -1,7 +1,7 @@
 import type { AgentBlockData } from "@/types/agent-block";
 import { canRenderBashPreview } from "@/lib/bash-content-preview";
 import { isSubagentToolName, shouldHideToolCall } from "@/lib/tool-display-policy";
-import { isTaskTodoTool } from "@/lib/tool-adapter";
+import { isTodoTool } from "@/lib/tool-adapter";
 import { isVisualArtifactCarrier } from "@/lib/visual-artifact";
 
 /**
@@ -26,7 +26,7 @@ export function rendersResultAsProse(block: AgentBlockData): boolean {
 
 /** Whether a tool call draws anything: runtime plumbing and todo updates never do. */
 export function rendersToolCall(block: AgentBlockData): boolean {
-  if (block.toolName === "TodoWrite" || isTaskTodoTool(block.toolName)) return false;
+  if (isTodoTool(block.toolName)) return false;
   return !shouldHideToolCall(block.toolName);
 }
 

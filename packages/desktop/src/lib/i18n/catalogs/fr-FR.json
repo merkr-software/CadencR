@@ -1364,6 +1364,7 @@
         "saveFailed": "Impossible d’enregistrer le retour en arrière.",
         "success": "Conversation restaurée. Vous pouvez modifier votre message et le renvoyer.",
         "timeout": "Le retour en arrière a échoué ou a dépassé le délai imparti.",
+        "todosNotRead": "La conversation a été restaurée, mais la liste des tâches n’a pas pu être actualisée.",
         "unsupported": "Impossible de revenir à ce message dans cette conversation."
       },
       "runtime": {

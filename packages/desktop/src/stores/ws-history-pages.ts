@@ -90,6 +90,8 @@ export interface DrainedResyncPages {
   blocks: AgentBlockData[];
   toolCallUpdates: Record<string, string | null>;
   truncatedToolCallUpdateIds: Set<string>;
+  /** The todo list as last reported; null when no page reported one. */
+  todos: unknown[] | null;
   messageCursor: number;
   revisionCursor: number;
   complete: boolean;
@@ -105,6 +107,7 @@ export async function drainResyncPages(
   let blocks: AgentBlockData[] = [];
   const toolCallUpdates: Record<string, string | null> = {};
   const truncatedToolCallUpdateIds = new Set<string>();
+  let todos: unknown[] | null = null;
   let firstPage = true;
   let settled = true;
   let stalled = false;
@@ -127,6 +130,7 @@ export async function drainResyncPages(
     if (!serverSession) return null;
     settled &&= ["idle", "completed", "error"].includes(serverSession.status);
     incremental &&= serverSession.isIncremental === true;
+    todos = serverSession.todos ?? todos;
     firstPage = false;
 
     blocks = mergeCanonicalBlocks(
@@ -164,6 +168,7 @@ export async function drainResyncPages(
     blocks,
     toolCallUpdates,
     truncatedToolCallUpdateIds,
+    todos,
     messageCursor,
     revisionCursor,
     complete: incremental && !stalled,

@@ -28,6 +28,11 @@ export function isTaskTodoTool(toolName: string | undefined): boolean {
   return toolName != null && TASK_TODO_TOOLS.has(toolName);
 }
 
+/** A tool that writes the agent's todo list: whole (`TodoWrite`) or task by task. */
+export function isTodoTool(toolName: string | undefined): boolean {
+  return toolName === "TodoWrite" || isTaskTodoTool(toolName);
+}
+
 export function extractBashOutput(toolArgs?: string): string | undefined {
   const args = parseToolArgsObject(toolArgs);
   if (!args) return undefined;

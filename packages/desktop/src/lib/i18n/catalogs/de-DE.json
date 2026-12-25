@@ -1323,6 +1323,7 @@
         "saveFailed": "Das Zurückspulen konnte nicht gespeichert werden.",
         "success": "Zurückgespult. Bearbeite die Nachricht und sende sie erneut.",
         "timeout": "Beim Zurückspulen ist ein Fehler aufgetreten oder das Zeitlimit wurde überschritten.",
+        "todosNotRead": "Die Unterhaltung wurde zurückgespult. Die Aufgabenliste konnte nicht aktualisiert werden.",
         "unsupported": "Die Unterhaltung kann nicht zu dieser Nachricht zurückgespult werden."
       },
       "runtime": {

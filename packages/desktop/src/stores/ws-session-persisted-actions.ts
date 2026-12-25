@@ -10,9 +10,10 @@ import {
 import { parseAskUserQuestions } from "@/lib/agent-question-parser";
 import type { AgentQuestion } from "@/types/agent-question";
 import type { PendingPermission } from "@/types/agent-permission";
-import { blocksPatchWithDerived, parseTodosFromBlocks } from "./ws-message-processing";
+import { blocksPatchWithDerived } from "./ws-message-processing";
 import type { StoreAccessors } from "./ws-envelope-types";
 import { parsePermissionPayload } from "./ws-envelope-payload";
+import { todosPatch } from "./ws-task-todos";
 import { trimTailPromptTurnBoundary } from "./ws-pending-prompts";
 import { type PersistedStatePayload, type SessionEntry, updateSession } from "./ws-session-types";
 import { transitionTurn } from "./ws-turn-lifecycle";
@@ -169,6 +170,7 @@ function buildSessionMetaPatch(options: SessionMetaPatchOptions): Partial<Sessio
       : (payload.maxContentRevision ?? null),
     featureId: payload.featureId ?? null,
     sessionDbId: payload.sessionDbId ?? null,
+    savedTodos: payload.savedTodos ?? null,
     lifecycle:
       shouldPreservePromptLifecycle && existing ? existing.lifecycle : lifecycleWithPendingGate,
   };
@@ -245,28 +247,26 @@ export function applyPersistedState(
       blocks,
       existing.promptReceiptsAtSubmission,
     );
-    const todos = parseTodosFromBlocks(mergedBlocks);
     ctx.set(
       updateSession(ctx.get(), sessionId, {
         ...sessionMetaPatch,
         ...(mergedBlocks !== existing.blocks
           ? blocksPatchWithDerived(existing.streamingState, mergedBlocks)
           : {}),
-        ...(todos ? { todos } : {}),
+        ...todosPatch(existing.todos, mergedBlocks, payload.savedTodos ?? null),
       }),
     );
     return;
   }
 
   const orderedBlocks = orderPendingPrompts(blocks, existing?.promptReceiptsAtSubmission);
-  const todos = parseTodosFromBlocks(orderedBlocks);
   const session = ctx.getSession(sessionId);
 
   ctx.set(
     updateSession(ctx.get(), sessionId, {
       ...sessionMetaPatch,
       ...blocksPatchWithDerived(session.streamingState, orderedBlocks),
-      ...(todos ? { todos } : {}),
+      ...todosPatch(session.todos, orderedBlocks, payload.savedTodos ?? null),
     }),
   );
 }
