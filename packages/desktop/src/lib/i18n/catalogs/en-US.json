@@ -9236,6 +9236,42 @@
         "selectedSurface": {
           "unsavedBeforeReturn": "Save or close unsaved files before returning to the editor.",
           "returnToEditor": "Return to editor"
+        },
+        "editorBackend": {
+          "title": "Editor",
+          "description": "Open files with the built-in editor or an enabled editor plugin.",
+          "codeMirrorDescription": "The built-in code editor.",
+          "unavailableOnMobile": "Unavailable on mobile.",
+          "desktopRequired": "Requires the desktop app on a supported computer.",
+          "providedBy": "Editor provided by {{name}}.",
+          "unavailable": "This editor is unavailable. Choose another editor.",
+          "loadingChoices": "Loading editor choices",
+          "loadingPlugins": "Loading editor plugins…",
+          "pluginsFailed": "Editor plugins could not be loaded.",
+          "choiceFailed": "The editor choice could not be loaded.",
+          "switching": "Switching to the Neovim plugin…",
+          "saving": "Saving editor choice…",
+          "switchFailed": "The editor could not be switched",
+          "sessionsRunning_one": "{{count, number}} full Neovim session still running. Save and quit first.",
+          "sessionsRunning_other": "{{count, number}} full Neovim sessions still running. Save and quit first."
+        },
+        "editorRegistry": {
+          "noEditor": "This plugin does not contribute an editor.",
+          "blocked": "The selected editor plugin is blocked.",
+          "invalid": "The selected editor plugin is invalid.",
+          "disabled": "The selected editor plugin is disabled or needs consent.",
+          "unsupportedPlatform": "The selected editor is unavailable on this platform.",
+          "notBuilt": "The selected editor plugin has not been built.",
+          "unknown": "The selected editor is unknown. Showing CodeMirror.",
+          "mobile": "The selected editor is unavailable on mobile. Showing CodeMirror.",
+          "desktopRequired": "The selected editor requires the desktop app. Showing CodeMirror.",
+          "notInstalled": "The selected editor plugin is not installed. Showing CodeMirror.",
+          "showingCodeMirror": "{{reason}} Showing CodeMirror."
+        },
+        "useEditorBackend": {
+          "settingFailed": "The editor setting could not be loaded. Showing CodeMirror.",
+          "catalogFailed": "The editor catalog could not be loaded. Showing CodeMirror.",
+          "contextFailed": "The editor context could not be loaded. Showing CodeMirror."
         }
       },
       "git": {
@@ -10191,7 +10227,9 @@
           "pushFailed": "Push failed"
         },
         "useSendPendingComments": {
-          "failedToSendComments": "Failed to send comments"
+          "failedToSendComments": "Failed to send comments",
+          "sendComments_one": "Send {{count, number}} comment",
+          "sendComments_other": "Send {{count, number}} comments"
         },
         "useSendUnresolvedPrComments": {
           "sentReviewThreads_one": "Sent {{count, number}} review thread to the agent.",

@@ -9050,6 +9050,41 @@
         "selectedSurface": {
           "unsavedBeforeReturn": "エディターに戻る前に、未保存のファイルを保存するか閉じてください。",
           "returnToEditor": "エディターに戻る"
+        },
+        "editorBackend": {
+          "title": "エディター",
+          "description": "内蔵エディターまたは有効なエディタープラグインでファイルを開きます。",
+          "codeMirrorDescription": "内蔵のコードエディターです。",
+          "unavailableOnMobile": "モバイルでは利用できません。",
+          "desktopRequired": "対応するコンピューターのデスクトップアプリが必要です。",
+          "providedBy": "{{name}} が提供するエディターです。",
+          "unavailable": "このエディターは利用できません。別のエディターを選択してください。",
+          "loadingChoices": "エディターの選択肢を読み込み中",
+          "loadingPlugins": "エディタープラグインを読み込み中…",
+          "pluginsFailed": "エディタープラグインを読み込めませんでした。",
+          "choiceFailed": "選択中のエディターを読み込めませんでした。",
+          "switching": "Neovim プラグインに切り替え中…",
+          "saving": "エディターの選択を保存中…",
+          "switchFailed": "エディターを切り替えられませんでした",
+          "sessionsRunning_other": "Neovim セッションが {{count, number}} 件実行中です。先に保存して終了してください。"
+        },
+        "editorRegistry": {
+          "noEditor": "このプラグインにはエディターが含まれていません。",
+          "blocked": "選択したエディタープラグインはブロックされています。",
+          "invalid": "選択したエディタープラグインは無効な形式です。",
+          "disabled": "選択したエディタープラグインはオフになっているか、許可が必要です。",
+          "unsupportedPlatform": "選択したエディターはこのプラットフォームでは利用できません。",
+          "notBuilt": "選択したエディタープラグインはまだビルドされていません。",
+          "unknown": "選択したエディターが見つかりません。CodeMirror を表示しています。",
+          "mobile": "選択したエディターはモバイルでは利用できません。CodeMirror を表示しています。",
+          "desktopRequired": "選択したエディターにはデスクトップアプリが必要です。CodeMirror を表示しています。",
+          "notInstalled": "選択したエディタープラグインはインストールされていません。CodeMirror を表示しています。",
+          "showingCodeMirror": "{{reason}} CodeMirror を表示しています。"
+        },
+        "useEditorBackend": {
+          "settingFailed": "エディターの設定を読み込めませんでした。CodeMirror を表示しています。",
+          "catalogFailed": "エディターの一覧を読み込めませんでした。CodeMirror を表示しています。",
+          "contextFailed": "エディターのコンテキストを読み込めませんでした。CodeMirror を表示しています。"
         }
       },
       "git": {
@@ -9970,7 +10005,8 @@
           "pushed": "プッシュしました"
         },
         "useSendPendingComments": {
-          "failedToSendComments": "コメントを送信できませんでした"
+          "failedToSendComments": "コメントを送信できませんでした",
+          "sendComments_other": "コメント {{count, number}} 件を送信"
         },
         "useSendUnresolvedPrComments": {
           "sentReviewThreads_other": "レビュースレッド {{count, number}} 件をエージェントに送信しました。",

@@ -9422,6 +9422,43 @@
         "selectedSurface": {
           "unsavedBeforeReturn": "Enregistrez ou fermez vos fichiers non enregistrés avant de revenir à l’éditeur.",
           "returnToEditor": "Revenir à l’éditeur"
+        },
+        "editorBackend": {
+          "title": "Éditeur",
+          "description": "Ouvrez les fichiers avec l’éditeur intégré ou un plugin d’éditeur activé.",
+          "codeMirrorDescription": "L’éditeur de code intégré.",
+          "unavailableOnMobile": "Indisponible sur mobile.",
+          "desktopRequired": "Nécessite l’application de bureau sur un ordinateur compatible.",
+          "providedBy": "Éditeur fourni par {{name}}.",
+          "unavailable": "Cet éditeur est indisponible. Choisissez-en un autre.",
+          "loadingChoices": "Chargement des éditeurs disponibles",
+          "loadingPlugins": "Chargement des plugins d’éditeur…",
+          "pluginsFailed": "Impossible de charger les plugins d’éditeur.",
+          "choiceFailed": "Impossible de charger le choix de l’éditeur.",
+          "switching": "Passage au plugin Neovim…",
+          "saving": "Enregistrement du choix de l’éditeur…",
+          "switchFailed": "Impossible de changer d’éditeur",
+          "sessionsRunning_many": "{{count, number}} sessions Neovim complètes sont encore ouvertes. Enregistrez votre travail et quittez-les d’abord.",
+          "sessionsRunning_one": "{{count, number}} session Neovim complète est encore ouverte. Enregistrez votre travail et quittez-la d’abord.",
+          "sessionsRunning_other": "{{count, number}} sessions Neovim complètes sont encore ouvertes. Enregistrez votre travail et quittez-les d’abord."
+        },
+        "editorRegistry": {
+          "noEditor": "Ce plugin ne fournit pas d’éditeur.",
+          "blocked": "Le plugin d’éditeur sélectionné est bloqué.",
+          "invalid": "Le plugin d’éditeur sélectionné n’est pas valide.",
+          "disabled": "Le plugin d’éditeur sélectionné est désactivé ou attend votre autorisation.",
+          "unsupportedPlatform": "L’éditeur sélectionné est indisponible sur cette plateforme.",
+          "notBuilt": "Le plugin d’éditeur sélectionné n’a pas été compilé.",
+          "unknown": "L’éditeur sélectionné est inconnu. CodeMirror est affiché.",
+          "mobile": "L’éditeur sélectionné est indisponible sur mobile. CodeMirror est affiché.",
+          "desktopRequired": "L’éditeur sélectionné nécessite l’application de bureau. CodeMirror est affiché.",
+          "notInstalled": "Le plugin d’éditeur sélectionné n’est pas installé. CodeMirror est affiché.",
+          "showingCodeMirror": "{{reason}} CodeMirror est affiché."
+        },
+        "useEditorBackend": {
+          "settingFailed": "Impossible de charger le réglage de l’éditeur. CodeMirror est affiché.",
+          "catalogFailed": "Impossible de charger la liste des éditeurs. CodeMirror est affiché.",
+          "contextFailed": "Impossible de charger le contexte de l’éditeur. CodeMirror est affiché."
         }
       },
       "git": {
@@ -10412,7 +10449,10 @@
           "pushed": "Envoyé"
         },
         "useSendPendingComments": {
-          "failedToSendComments": "Échec de l'envoi des commentaires"
+          "failedToSendComments": "Échec de l'envoi des commentaires",
+          "sendComments_many": "Envoyer {{count, number}} commentaires",
+          "sendComments_one": "Envoyer {{count, number}} commentaire",
+          "sendComments_other": "Envoyer {{count, number}} commentaires"
         },
         "useSendUnresolvedPrComments": {
           "sentReviewThreads_many": "{{count, number}} discussions de revue envoyées à l’agent.",

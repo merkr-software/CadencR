@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { useUiTranslation } from "@/lib/i18n/ui";
 import { useGetFeature, useGetWorkspaceSetting, usePluginTabList } from "@/api/generated";
 import { pluginTabsAvailable } from "@/lib/plugin-tabs/availability";
 import {
@@ -17,6 +18,7 @@ import { usePluginTabFeatureProjects } from "@/lib/plugin-tabs/feature-projects"
 
 /** Every surface and opener resolves the same setting and project-scoped catalog. */
 export function useEditorBackend(featureId: number, projectId?: number) {
+  const { t } = useUiTranslation();
   const setting = useGetWorkspaceSetting(EDITOR_BACKEND_KEY);
   const vim = useGetWorkspaceSetting("editor_vim_mode_level");
   const vimLevel = vim.data?.value ?? "0";
@@ -61,19 +63,28 @@ export function useEditorBackend(featureId: number, projectId?: number) {
       return {
         kind: "codemirror" as const,
         id,
-        reason: "The editor setting could not be loaded. Showing CodeMirror.",
+        reason: t(
+          "workspace.editor.useEditorBackend.settingFailed",
+          "The editor setting could not be loaded. Showing CodeMirror.",
+        ),
       };
     if (plugins.isError && id.startsWith("plugin:"))
       return {
         kind: "codemirror" as const,
         id,
-        reason: "The editor catalog could not be loaded. Showing CodeMirror.",
+        reason: t(
+          "workspace.editor.useEditorBackend.catalogFailed",
+          "The editor catalog could not be loaded. Showing CodeMirror.",
+        ),
       };
     if (id.startsWith("plugin:") && effectiveProjectId === undefined && feature.isError)
       return {
         kind: "codemirror" as const,
         id,
-        reason: "The editor context could not be loaded. Showing CodeMirror.",
+        reason: t(
+          "workspace.editor.useEditorBackend.contextFailed",
+          "The editor context could not be loaded. Showing CodeMirror.",
+        ),
       };
     return resolveEditorNavigationTarget(target, fallback, hasUnsavedWork, builtinOverride);
   }, [
@@ -92,6 +103,7 @@ export function useEditorBackend(featureId: number, projectId?: number) {
     setting.data?.value,
     setting.isError,
     setting.isLoading,
+    t,
     vim.isError,
     vim.isLoading,
   ]);

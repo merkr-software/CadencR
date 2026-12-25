@@ -9422,6 +9422,43 @@
         "selectedSurface": {
           "unsavedBeforeReturn": "Guarda o cierra los archivos sin guardar antes de volver al editor.",
           "returnToEditor": "Volver al editor"
+        },
+        "editorBackend": {
+          "title": "Editor",
+          "description": "Abre los archivos con el editor integrado o con un plugin de editor activado.",
+          "codeMirrorDescription": "El editor de código integrado.",
+          "unavailableOnMobile": "No disponible en móviles.",
+          "desktopRequired": "Requiere la aplicación de escritorio en un equipo compatible.",
+          "providedBy": "Editor proporcionado por {{name}}.",
+          "unavailable": "Este editor no está disponible. Elige otro.",
+          "loadingChoices": "Cargando los editores disponibles",
+          "loadingPlugins": "Cargando los plugins de editor…",
+          "pluginsFailed": "No se han podido cargar los plugins de editor.",
+          "choiceFailed": "No se ha podido cargar el editor elegido.",
+          "switching": "Cambiando al plugin de Neovim…",
+          "saving": "Guardando el editor elegido…",
+          "switchFailed": "No se ha podido cambiar de editor",
+          "sessionsRunning_many": "{{count, number}} sesiones de Neovim completo siguen abiertas. Guarda los cambios y ciérralas primero.",
+          "sessionsRunning_one": "{{count, number}} sesión de Neovim completo sigue abierta. Guarda los cambios y ciérrala primero.",
+          "sessionsRunning_other": "{{count, number}} sesiones de Neovim completo siguen abiertas. Guarda los cambios y ciérralas primero."
+        },
+        "editorRegistry": {
+          "noEditor": "Este plugin no incluye ningún editor.",
+          "blocked": "El plugin de editor seleccionado está bloqueado.",
+          "invalid": "El plugin de editor seleccionado no es válido.",
+          "disabled": "El plugin de editor seleccionado está desactivado o necesita tu autorización.",
+          "unsupportedPlatform": "El editor seleccionado no está disponible en esta plataforma.",
+          "notBuilt": "El plugin de editor seleccionado no se ha compilado.",
+          "unknown": "El editor seleccionado es desconocido. Se muestra CodeMirror.",
+          "mobile": "El editor seleccionado no está disponible en móviles. Se muestra CodeMirror.",
+          "desktopRequired": "El editor seleccionado requiere la aplicación de escritorio. Se muestra CodeMirror.",
+          "notInstalled": "El plugin de editor seleccionado no está instalado. Se muestra CodeMirror.",
+          "showingCodeMirror": "{{reason}} Se muestra CodeMirror."
+        },
+        "useEditorBackend": {
+          "settingFailed": "No se ha podido cargar el ajuste del editor. Se muestra CodeMirror.",
+          "catalogFailed": "No se ha podido cargar la lista de editores. Se muestra CodeMirror.",
+          "contextFailed": "No se ha podido cargar el contexto del editor. Se muestra CodeMirror."
         }
       },
       "git": {
@@ -10412,7 +10449,10 @@
           "pushed": "Enviado"
         },
         "useSendPendingComments": {
-          "failedToSendComments": "No se han podido enviar los comentarios"
+          "failedToSendComments": "No se han podido enviar los comentarios",
+          "sendComments_many": "Enviar {{count, number}} comentarios",
+          "sendComments_one": "Enviar {{count, number}} comentario",
+          "sendComments_other": "Enviar {{count, number}} comentarios"
         },
         "useSendUnresolvedPrComments": {
           "sentReviewThreads_many": "Se han enviado {{count, number}} hilos de revisión al agente.",

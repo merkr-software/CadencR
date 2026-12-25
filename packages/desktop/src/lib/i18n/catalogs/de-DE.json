@@ -9236,6 +9236,42 @@
         "selectedSurface": {
           "unsavedBeforeReturn": "Speichere oder schließe ungespeicherte Dateien, bevor du zum Editor zurückkehrst.",
           "returnToEditor": "Zurück zum Editor"
+        },
+        "editorBackend": {
+          "title": "Editor",
+          "description": "Öffne Dateien mit dem integrierten Editor oder einem aktivierten Editor-Plugin.",
+          "codeMirrorDescription": "Der integrierte Code-Editor.",
+          "unavailableOnMobile": "Auf Mobilgeräten nicht verfügbar.",
+          "desktopRequired": "Erfordert die Desktop-App auf einem unterstützten Rechner.",
+          "providedBy": "Editor bereitgestellt von {{name}}.",
+          "unavailable": "Dieser Editor ist nicht verfügbar. Wähle einen anderen.",
+          "loadingChoices": "Verfügbare Editoren werden geladen",
+          "loadingPlugins": "Editor-Plugins werden geladen …",
+          "pluginsFailed": "Die Editor-Plugins konnten nicht geladen werden.",
+          "choiceFailed": "Die Editorauswahl konnte nicht geladen werden.",
+          "switching": "Wechsel zum Neovim-Plugin …",
+          "saving": "Editorauswahl wird gespeichert …",
+          "switchFailed": "Der Editor konnte nicht gewechselt werden",
+          "sessionsRunning_one": "{{count, number}} vollständige Neovim-Sitzung läuft noch. Speichere und beende sie zuerst.",
+          "sessionsRunning_other": "{{count, number}} vollständige Neovim-Sitzungen laufen noch. Speichere und beende sie zuerst."
+        },
+        "editorRegistry": {
+          "noEditor": "Dieses Plugin stellt keinen Editor bereit.",
+          "blocked": "Das ausgewählte Editor-Plugin ist blockiert.",
+          "invalid": "Das ausgewählte Editor-Plugin ist ungültig.",
+          "disabled": "Das ausgewählte Editor-Plugin ist deaktiviert oder benötigt deine Zustimmung.",
+          "unsupportedPlatform": "Der ausgewählte Editor ist auf dieser Plattform nicht verfügbar.",
+          "notBuilt": "Das ausgewählte Editor-Plugin wurde noch nicht gebaut.",
+          "unknown": "Der ausgewählte Editor ist unbekannt. CodeMirror wird angezeigt.",
+          "mobile": "Der ausgewählte Editor ist auf Mobilgeräten nicht verfügbar. CodeMirror wird angezeigt.",
+          "desktopRequired": "Der ausgewählte Editor erfordert die Desktop-App. CodeMirror wird angezeigt.",
+          "notInstalled": "Das ausgewählte Editor-Plugin ist nicht installiert. CodeMirror wird angezeigt.",
+          "showingCodeMirror": "{{reason}} CodeMirror wird angezeigt."
+        },
+        "useEditorBackend": {
+          "settingFailed": "Die Editor-Einstellung konnte nicht geladen werden. CodeMirror wird angezeigt.",
+          "catalogFailed": "Die Liste der Editoren konnte nicht geladen werden. CodeMirror wird angezeigt.",
+          "contextFailed": "Der Editorkontext konnte nicht geladen werden. CodeMirror wird angezeigt."
         }
       },
       "git": {
@@ -10191,7 +10227,9 @@
           "pushed": "Gepusht"
         },
         "useSendPendingComments": {
-          "failedToSendComments": "Kommentare konnten nicht gesendet werden"
+          "failedToSendComments": "Kommentare konnten nicht gesendet werden",
+          "sendComments_one": "{{count, number}} Kommentar senden",
+          "sendComments_other": "{{count, number}} Kommentare senden"
         },
         "useSendUnresolvedPrComments": {
           "sentReviewThreads_one": "{{count, number}} Review-Thread an den Agenten gesendet.",
