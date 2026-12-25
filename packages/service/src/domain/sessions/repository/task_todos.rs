@@ -67,7 +67,10 @@ fn task_todos_from_messages(messages: &[AgentMessageRow]) -> Option<Vec<Value>> 
         tasks
             .into_iter()
             .map(|task| {
+                // `taskId` lets a client holding only the end of the transcript
+                // apply later updates to a task created before it.
                 json!({
+                    "taskId": task.id,
                     "content": task.content,
                     "status": task.status,
                     "activeForm": task.active_form,
@@ -109,7 +112,7 @@ fn handle_task_create(
 
 fn handle_task_create_result(
     message: &AgentMessageRow,
-    tasks: &mut [TaskTodo],
+    tasks: &mut Vec<TaskTodo>,
     index_by_id: &mut HashMap<String, usize>,
     create_tool_to_task: &mut HashMap<String, String>,
 ) {
@@ -125,6 +128,9 @@ fn handle_task_create_result(
     if authoritative_id == provisional_id {
         return;
     }
+    // After a `/clear` the agent numbers its tasks from 1 again: the new task
+    // replaces the old one of that number, which no update can reach anymore.
+    remove_task(&authoritative_id, tasks, index_by_id);
     let Some(index) = index_by_id.remove(&provisional_id) else {
         return;
     };
@@ -278,6 +284,20 @@ mod tests {
         json!({ "content": content, "status": status, "activeForm": active_form })
     }
 
+    fn expected_task(
+        task_id: &str,
+        content: &str,
+        status: &str,
+        active_form: &str,
+    ) -> serde_json::Value {
+        json!({
+            "taskId": task_id,
+            "content": content,
+            "status": status,
+            "activeForm": active_form,
+        })
+    }
+
     fn todo_write(id: i64, todos: serde_json::Value) -> AgentMessageRow {
         call(id, "TodoWrite", "todo-write-1", json!({ "todos": todos }))
     }
@@ -302,11 +322,39 @@ mod tests {
 
         assert_eq!(
             super::latest_todos_from_messages(&messages),
-            Some(vec![expected(
+            Some(vec![expected_task(
+                "task-1",
                 "Write replay tests",
                 "in_progress",
                 "Implementing replay",
             )])
+        );
+    }
+
+    #[test]
+    fn a_task_number_handed_out_again_replaces_the_old_task() {
+        let created = |n: i64| json!(format!("Task #{n} created successfully: t"));
+        let messages = vec![
+            call(1, "TaskCreate", "create-1", json!({"subject":"Before"})),
+            result(2, "create-1", created(1)),
+            call(3, "TaskCreate", "create-2", json!({"subject":"Kept"})),
+            result(4, "create-2", created(2)),
+            call(5, "TaskCreate", "create-3", json!({"subject":"After"})),
+            result(6, "create-3", created(1)),
+            call(
+                7,
+                "TaskUpdate",
+                "update-1",
+                json!({"taskId":"1","status":"completed"}),
+            ),
+        ];
+
+        assert_eq!(
+            super::latest_todos_from_messages(&messages),
+            Some(vec![
+                expected_task("2", "Kept", "pending", ""),
+                expected_task("1", "After", "completed", ""),
+            ])
         );
     }
 
@@ -383,7 +431,8 @@ mod tests {
 
             assert_eq!(
                 super::latest_todos_from_messages(&messages),
-                Some(vec![expected(
+                Some(vec![expected_task(
+                    task_id,
                     "Renamed task",
                     "completed",
                     "Finishing renamed task",

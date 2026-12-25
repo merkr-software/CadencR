@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import { BLOCK_CONTENT_MAX_CHARS, TRUNCATION_NOTICE } from "@/lib/block-content-budget";
-import { applyMutations, parseTodosFromBlocks } from "./ws-block-mutations";
+import { applyMutations } from "./ws-block-mutations";
+import { parseTodosFromBlocks } from "./ws-task-todos";
 import { createStreamingState } from "./ws-message-processing";
 import type { AgentBlockData } from "@/types/agent-block";
 

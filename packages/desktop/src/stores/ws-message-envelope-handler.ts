@@ -7,6 +7,7 @@
  */
 
 import { applyBlockContentBudget } from "@/lib/block-content-budget";
+import { refreshRowSummary } from "@/lib/row-summary-refresh";
 import { parseMessageBlocksPayload } from "./ws-envelope-payload";
 import { appendClientTranscriptErrorPatch } from "./ws-session-store-helpers";
 import {
@@ -133,14 +134,11 @@ function processMessageBlocks(
         ? currentSession.blocks.length
         : pendingPromptTailStartIndex(currentSession.blocks),
     );
-    const messagePatch = buildMessagePatch(newBlocks, allMutations, { enterPlanModeRequested });
+    Object.assign(
+      patch,
+      buildMessagePatch(newBlocks, allMutations, { enterPlanModeRequested }, currentSession),
+    );
     if (newBlocks !== currentSession.blocks) patch.blocks = newBlocks;
-    if (messagePatch.hasFileChanges !== undefined) {
-      patch.hasFileChanges = messagePatch.hasFileChanges;
-    }
-    if (messagePatch.todos !== undefined) patch.todos = messagePatch.todos;
-    if (messagePatch.permissionMode !== undefined)
-      patch.permissionMode = messagePatch.permissionMode;
     // applyMutations maintains derived state incrementally (reindexing only the
     // pending suffix for a root append); snapshot fresh refs only for the
     // structures it actually touched.
@@ -179,6 +177,7 @@ function processMessageBlocks(
     patch.pendingManualCompact = false;
   }
 
-  if (Object.keys(patch).length === 0) return;
-  ctx.set(updateSession(ctx.get(), sessionId, patch));
+  if (Object.keys(patch).length > 0) ctx.set(updateSession(ctx.get(), sessionId, patch));
+  // The service saves a call's row before it sends the event.
+  if (patch.todos) refreshRowSummary(sessionId, currentSession.featureId);
 }

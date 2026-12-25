@@ -147,6 +147,7 @@ mod tests {
         assert_eq!(
             todos.get(&session_id),
             Some(&vec![json!({
+                "taskId": "task-1",
                 "content": "Write replay tests",
                 "status": "completed",
                 "activeForm": "Finishing replay tests"

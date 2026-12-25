@@ -93,6 +93,7 @@ export function processStreamEvent(
         stream,
         parentToolUseId,
         blockIdFromAgentMessage(msg),
+        deltaTool(msg),
       );
     // Envelope markers with no renderable content — intentionally ignored.
     case "content_block_stop": {
@@ -295,12 +296,55 @@ function deltaPayload(
   }
 }
 
+interface DeltaTool {
+  id: string;
+  name: string;
+}
+
+/** The tool an input delta continues, as the server names it. */
+function deltaTool(msg: Record<string, unknown>): DeltaTool | null {
+  return typeof msg.tool_use_id === "string" && typeof msg.tool_name === "string"
+    ? { id: msg.tool_use_id, name: msg.tool_name }
+    : null;
+}
+
+/**
+ * Input for a tool whose block started before this client attached. A provider
+ * can keep one call open for a whole turn and restate it (a plan), so its row
+ * may be far above the loaded messages. Continue the block the history holds,
+ * or open the missing one as its start would have.
+ */
+function continueUnseenTool(
+  state: StreamingState,
+  blockId: string,
+  tool: DeltaTool,
+  content: string,
+  parentToolUseId: string | null,
+): BlockMutation[] {
+  const update: BlockMutation = {
+    action: "update",
+    block: { id: blockId, type: "tool_call", content },
+  };
+  if (state.toolUseIdToBlock.has(tool.id)) return [update];
+  const createdAt = new Date().toISOString();
+  const started = createToolUseBlock(
+    state,
+    blockId,
+    { ...tool },
+    parentToolUseId,
+    createdAt,
+    false,
+  );
+  return [{ action: "append", block: started }, update];
+}
+
 function processContentBlockDelta(
   event: Record<string, unknown>,
   state: StreamingState,
   stream: StreamContext,
   parentToolUseId: string | null,
   persistedBlockId: string | null,
+  tool: DeltaTool | null,
 ): BlockMutation[] {
   const index = event.index as number;
   const delta = event.delta as Record<string, unknown> | undefined;
@@ -316,6 +360,12 @@ function processContentBlockDelta(
   }
 
   const knownBlockId = stream.contentBlockIds.get(index);
+  if (!knownBlockId && tool && payload.type === "tool_call") {
+    const blockId =
+      state.toolUseIdToBlock.get(tool.id)?.id ?? persistedBlockId ?? nextSyntheticBlockId(state);
+    stream.contentBlockIds.set(index, blockId);
+    return continueUnseenTool(state, blockId, tool, payload.content, parentToolUseId);
+  }
 
   // Self-heal an orphan delta: if the `content_block_start` for this index was
   // never seen (lost envelope, block type we couldn't render at start),

@@ -2,13 +2,19 @@ import { translateUi } from "@/lib/i18n/ui";
 import { toast } from "sonner";
 
 import { getListFeaturesQueryKey } from "@/api/generated";
+import { apiErrorMessage } from "@/lib/api-errors";
 import { queryClient } from "@/lib/queryClient";
+import { refreshRowSummary } from "@/lib/row-summary-refresh";
 import { createFork, createRewind, type WsEnvelope } from "@/lib/ws-envelope";
 
+import type { AgentBlockData } from "@/types/agent-block";
 import { blocksPatchWithDerived } from "./ws-block-mutations";
+import type { StreamingState } from "./ws-message-processing";
 import { showBranchFailure } from "./ws-session-branch-errors";
 import { isRecord } from "./ws-message-processing";
-import { updateSession, type WsSessionStore } from "./ws-session-types";
+import { fetchSessionAgentState } from "./ws-session-targets";
+import { sameTranscript, updateSession, type WsSessionStore } from "./ws-session-types";
+import { savedTodosOf, todosPatch } from "./ws-task-todos";
 import { blockMessageDbId } from "./ws-user-message-reconciliation";
 
 /**
@@ -79,7 +85,7 @@ export async function rewindToMessage(
     return;
   }
 
-  truncateBlocksAtMessage(deps.get, deps.set, sessionId, messageId);
+  applyRewind(deps.get, deps.set, sessionId, messageId);
   deps.set({
     composerPrefill: {
       sessionId,
@@ -180,9 +186,81 @@ export function resolveBranchConfirm(deps: BranchDeps, confirmed: boolean): void
 }
 
 /**
+ * Show a confirmed rewind: the transcript stops before the cut, and the todo
+ * list goes back to what it was there. Shared by the originating client and
+ * the other-device broadcast handler.
+ */
+export function applyRewind(
+  get: () => WsSessionStore,
+  set: (partial: Partial<WsSessionStore>) => void,
+  sessionId: string,
+  messageId: number,
+): void {
+  truncateBlocksAtMessage(get, set, sessionId, messageId);
+  void reloadTodos(get, set, sessionId);
+}
+
+/** The last todo read of each transcript: an earlier one still in flight is dropped. */
+const todoReads = new WeakMap<StreamingState, symbol>();
+
+/**
+ * Read the todo list again from the service. The one held may count calls the
+ * rewind deleted, and the loaded blocks alone miss the tasks created earlier.
+ * Every message held when the read starts is in the list it returns, or was
+ * deleted: this view keeps deleted ones when it never loaded the cut. So only
+ * the calls that arrive later are replayed over it.
+ */
+async function reloadTodos(
+  get: () => WsSessionStore,
+  set: (partial: Partial<WsSessionStore>) => void,
+  sessionId: string,
+): Promise<void> {
+  const session = get().sessions[sessionId];
+  if (!session?.featureId || !session.sessionDbId) return;
+  const { featureId, sessionDbId, streamingState } = session;
+  const read = Symbol();
+  todoReads.set(streamingState, read);
+  const superseded = () => todoReads.get(streamingState) !== read;
+  const fromMessageId = newestMessageId(session.blocks) + 1;
+  try {
+    const state = await fetchSessionAgentState(sessionId, featureId, {
+      session: sessionDbId,
+      limit: 1,
+    });
+    const saved = state.sessions.find((candidate) => candidate.sessionDbId === sessionDbId);
+    const current = get().sessions[sessionId];
+    if (!saved || superseded() || !sameTranscript(current, session)) return;
+    const savedTodos = savedTodosOf({ todos: saved.todos ?? [], oldestMessageId: fromMessageId });
+    set(
+      updateSession(get(), sessionId, {
+        savedTodos,
+        ...todosPatch(current.todos, current.blocks, savedTodos),
+      }),
+    );
+    refreshRowSummary(sessionId, featureId);
+  } catch (error) {
+    if (superseded()) return;
+    toast.error(
+      translateUi(
+        "conversation.rewind.todosNotRead",
+        "Rewound, but the todo list couldn't be updated.",
+      ),
+      { description: apiErrorMessage(error, "") || undefined },
+    );
+  }
+}
+
+function newestMessageId(blocks: AgentBlockData[]): number {
+  return blocks.reduce(
+    (newest, block) =>
+      Math.max(newest, blockMessageDbId(block) ?? 0, newestMessageId(block.childBlocks ?? [])),
+    0,
+  );
+}
+
+/**
  * Drop the cut message block and everything after it, recomputing the derived
- * `rootBlocks` / `toolResultMap`. Shared by the originating client and the
- * other-device broadcast handler.
+ * `rootBlocks` / `toolResultMap`.
  *
  * We locate the cut block by its canonical `messageDbId` (also encoded in the
  * normal `msg-<id>` key) and keep every

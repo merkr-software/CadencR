@@ -84,6 +84,10 @@ pub struct CanonicalBlock {
 pub struct CanonicalSessionProjection {
     snapshot: CanonicalSessionSnapshot,
     active_message_ids: BTreeMap<RuntimeStreamScope, String>,
+    /// Id and name of the tool open at each index. Kept across a
+    /// `MessageStart`: a provider can start one in the middle of a turn and go
+    /// on updating the plan it opened before.
+    open_tools: BTreeMap<(RuntimeStreamScope, u64), (String, String)>,
 }
 
 impl CanonicalSessionProjection {
@@ -102,6 +106,22 @@ impl CanonicalSessionProjection {
             .and_then(|message| message.model.as_deref())
     }
 
+    /// Id and name of the tool whose input this event continues. A delta only
+    /// carries its block's index, which means nothing to a viewer that
+    /// attached after the block started.
+    pub fn tool_for_input_delta(&self, event: &RuntimeEvent) -> Option<(&str, &str)> {
+        let RuntimeStreamEvent::ContentBlockDelta {
+            index,
+            delta: RuntimeContentDelta::InputJson { .. },
+        } = event.stream_event()?
+        else {
+            return None;
+        };
+        self.open_tools
+            .get(&(RuntimeStreamScope::for_event(event), *index))
+            .map(|(id, name)| (id.as_str(), name.as_str()))
+    }
+
     pub fn finish_turn(&mut self) {
         // This projection is still a migration seam rather than the persisted
         // session source of truth. Retaining complete streamed content across
@@ -110,6 +130,7 @@ impl CanonicalSessionProjection {
         // the snapshot.
         self.snapshot.messages.clear();
         self.active_message_ids.clear();
+        self.open_tools.clear();
     }
 
     pub fn apply_runtime_event(
@@ -138,6 +159,12 @@ impl CanonicalSessionProjection {
                 let message_id = self.ensure_message(event);
                 let block_id = block_id(&message_id, *index);
                 let content = canonical_content(block);
+                let tool_key = (RuntimeStreamScope::for_event(event), *index);
+                if let RuntimeContentBlock::ToolUse { id, name, .. } = block {
+                    self.open_tools.insert(tool_key, (id.clone(), name.clone()));
+                } else {
+                    self.open_tools.remove(&tool_key);
+                }
                 self.message_mut(&message_id).blocks.insert(
                     block_id.clone(),
                     CanonicalBlock {
@@ -178,6 +205,8 @@ impl CanonicalSessionProjection {
                 if let Some(block) = self.message_mut(&message_id).blocks.get_mut(&block_id) {
                     complete_block(block);
                 }
+                self.open_tools
+                    .remove(&(RuntimeStreamScope::for_event(event), *index));
                 Some(CanonicalSessionOperation::ContentBlockCompleted {
                     message_id,
                     block_id,
@@ -365,6 +394,64 @@ mod tests {
             .get(&format!("{message_id}:block:2"))
             .unwrap();
         assert_eq!(block.content, CanonicalContent::Text("ab".into()));
+    }
+
+    #[test]
+    fn an_input_delta_names_the_tool_its_own_scope_opened_at_that_index() {
+        let input_delta = |scope: Option<&str>, index| {
+            let delta = RuntimeContentDelta::InputJson {
+                partial_json: "{}".into(),
+            };
+            scoped_event(
+                "session-1",
+                scope,
+                RuntimeStreamEvent::ContentBlockDelta { index, delta },
+            )
+        };
+        let mut projection = CanonicalSessionProjection::default();
+        for (scope, id, name) in [
+            (None, "plan-1", "TodoWrite"),
+            (Some("agent-1"), "read-1", "Read"),
+        ] {
+            projection.apply_runtime_event(&scoped_event(
+                "session-1",
+                scope,
+                RuntimeStreamEvent::ContentBlockStart {
+                    index: 0,
+                    block: RuntimeContentBlock::ToolUse {
+                        id: id.into(),
+                        name: name.into(),
+                        input: json!({}),
+                    },
+                },
+            ));
+        }
+        // A start this projection never saw leaves the tool unknown.
+        projection.apply_runtime_event(&input_delta(None, 7));
+        // Codex starts a message when it reroutes the model, and goes on with
+        // the plan it opened before.
+        projection.apply_runtime_event(&event(RuntimeStreamEvent::MessageStart {
+            model: Some("model-b".into()),
+            input_tokens: None,
+        }));
+
+        for (scope, index, tool) in [
+            (None, 0, Some(("plan-1", "TodoWrite"))),
+            (Some("agent-1"), 0, Some(("read-1", "Read"))),
+            (None, 7, None),
+        ] {
+            let delta = input_delta(scope, index);
+            assert_eq!(projection.tool_for_input_delta(&delta), tool);
+        }
+        let text = event(RuntimeStreamEvent::ContentBlockDelta {
+            index: 0,
+            delta: RuntimeContentDelta::Text { text: "a".into() },
+        });
+        assert_eq!(projection.tool_for_input_delta(&text), None);
+
+        projection.apply_runtime_event(&event(RuntimeStreamEvent::ContentBlockStop { index: 0 }));
+        let late = input_delta(None, 0);
+        assert_eq!(projection.tool_for_input_delta(&late), None);
     }
 
     #[test]
