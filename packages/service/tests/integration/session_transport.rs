@@ -1,4 +1,4 @@
-//! Wire behavior through the service assembly and the authenticated /ws route.
+//! Wire behavior of session sockets through the authenticated /ws route.
 
 use crate::common::start_migrated_test_server;
 use futures::SinkExt;

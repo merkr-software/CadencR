@@ -10,8 +10,6 @@ const SCAN_ROOTS = [
   "packages/agent-api/src",
   "packages/file-search/src",
   "packages/file-search-api/src",
-  "packages/session-transport-api/src",
-  "packages/session-transport/src",
   "packages/turn-api/src",
   "packages/turn-engine/src",
   "packages/desktop/src",

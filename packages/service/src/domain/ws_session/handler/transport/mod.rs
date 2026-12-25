@@ -1,14 +1,28 @@
-//! Boundary for an authenticated, upgraded session socket. The host supplies
-//! the actual envelope type so a queued command retains its original identity.
+//! Bidirectional pump for authenticated, upgraded session sockets.
+//!
+//! - [`socket`] — one connection's tasks, inbound loop, rate limit and cleanup.
+//! - [`inbound_lanes`] — the order commands and controls run in.
+//! - [`outbound`] — the bounded outbound queue and priority closes.
+//!
+//! The pump knows neither the wire protocol nor `AppState`: it reaches them
+//! through [`SessionHost`], so its tests run without either.
 
-use axum::extract::ws::{Message, WebSocket};
-use futures::future::BoxFuture;
 use std::future::Future;
 use std::sync::Arc;
+
+use axum::extract::ws::Message;
+use futures::future::BoxFuture;
 use tokio::sync::mpsc::UnboundedSender;
 
+mod inbound_lanes;
+mod outbound;
+mod socket;
+
+pub(in crate::domain::ws_session) use inbound_lanes::let_controls_through;
+pub(super) use socket::run;
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum Lane {
+pub(super) enum Lane {
     /// Ordered commands that can start, steer or end a turn.
     Ordered,
     /// Ordered commands that do not hold up controls.
@@ -17,10 +31,12 @@ pub enum Lane {
     ConcurrentRead,
 }
 
-pub trait SessionHost: Send + Sync + 'static {
+/// What a connection does with its commands and subscriptions.
+pub(super) trait SessionHost: Send + Sync + 'static {
+    /// The decoded command, queued as is so it retains its original identity.
     type Envelope: Send;
 
-    /// Decode and classify once. Invalid frames receive the host's wire error.
+    /// Decode and classify once. Invalid frames receive the returned wire error.
     fn decode(text: &str) -> Result<(Lane, Self::Envelope), Message>;
     fn rate_limit_error(retry_after_ms: u64) -> Message;
     /// Keep the full dispatch future out of the lane workers' layout. It is
@@ -38,10 +54,4 @@ pub trait SessionHost: Send + Sync + 'static {
     ) -> impl Future<Output = ()> + Send;
     /// Release all subscriptions after the drain or on cancellation.
     fn detach_viewer(&self, sender: &UnboundedSender<Message>) -> impl Future<Output = ()> + Send;
-}
-
-pub trait SessionTransport<H: SessionHost>: Sync {
-    fn run(&self, socket: WebSocket, host: H) -> BoxFuture<'static, ()>;
-    /// Open the ordered command's barrier from inside its host dispatch.
-    fn let_controls_through(&self);
 }

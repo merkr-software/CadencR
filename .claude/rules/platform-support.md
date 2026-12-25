@@ -12,8 +12,6 @@ paths:
   - "packages/claude-code/**"
   - "packages/opencode/**"
   - "packages/process/**"
-  - "packages/session-transport/**"
-  - "packages/session-transport-api/**"
   - "packages/turn-api/**"
   - "packages/turn-engine/**"
   - "packages/desktop/src/**"

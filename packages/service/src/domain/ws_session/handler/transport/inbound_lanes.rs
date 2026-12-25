@@ -19,7 +19,6 @@
 //!   between the compaction and the Stop, and that record would otherwise
 //!   wait behind the compaction and keep the Stop waiting with it.
 
-use cadencr_agent_api::discard::IgnoreClosed;
 use std::future::Future;
 use std::sync::Arc;
 
@@ -27,7 +26,9 @@ use tokio::sync::{mpsc, watch, Notify};
 use tokio::task::{JoinHandle, JoinSet};
 use tracing::error;
 
-use cadencr_session_transport_api::Lane;
+use crate::shared::discard::IgnoreClosed;
+
+use super::Lane;
 
 /// Commands queued on a lane before reading the socket waits for room again.
 const LANE_CAPACITY: usize = 64;
@@ -43,7 +44,7 @@ tokio::task_local! {
 /// Stop acts on the command (the session reads as working, its runtime launch
 /// is claimed) and what is left of it may take long: a worktree setup, a
 /// runtime spawn.
-pub(crate) fn let_controls_through() {
+pub(in crate::domain::ws_session) fn let_controls_through() {
     // Off a socket's ordered lane (HTTP, MCP, schedules), no control waits.
     #[expect(
         clippy::let_underscore_must_use,

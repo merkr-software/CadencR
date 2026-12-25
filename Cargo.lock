@@ -815,8 +815,6 @@ dependencies = [
  "cadencr-process",
  "cadencr-registry-core",
  "cadencr-registry-publisher",
- "cadencr-session-transport",
- "cadencr-session-transport-api",
  "cadencr-tab-backend",
  "cadencr-turn-api",
  "cadencr-turn-engine",
@@ -1049,8 +1047,6 @@ dependencies = [
  "cadencr-plugin-core",
  "cadencr-process",
  "cadencr-registry-core",
- "cadencr-session-transport",
- "cadencr-session-transport-api",
  "cadencr-tab-backend",
  "cadencr-turn-api",
  "cadencr-turn-engine",
@@ -1081,29 +1077,6 @@ dependencies = [
  "tracing",
  "tracing-subscriber",
  "uuid",
-]
-
-[[package]]
-name = "cadencr-session-transport"
-version = "0.17.3"
-dependencies = [
- "axum",
- "bon",
- "cadencr-agent-api",
- "cadencr-session-transport-api",
- "futures",
- "tokio",
- "tracing",
-]
-
-[[package]]
-name = "cadencr-session-transport-api"
-version = "0.17.3"
-dependencies = [
- "axum",
- "bon",
- "futures",
- "tokio",
 ]
 
 [[package]]

@@ -14,8 +14,6 @@ cadencr-codex = { path = "../codex" }
 cadencr-host = { path = "../host" }
 cadencr-file-search = { path = "../file-search" }
 cadencr-opencode = { path = "../opencode" }
-cadencr-session-transport = { path = "../session-transport" }
-cadencr-session-transport-api = { path = "../session-transport-api" }
 cadencr-turn-api = { path = "../turn-api" }
 cadencr-turn-engine = { path = "../turn-engine" }
 clap = { version = "4", features = ["derive"] }

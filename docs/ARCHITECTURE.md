@@ -95,12 +95,16 @@ The [CLI](../packages/cli/Cargo.toml) shares Rust libraries with the service.
   Its [library](../packages/service/src/lib.rs) re-exports the
   [host](../packages/host/Cargo.toml) and links the [ordered provider table](../packages/service/src/assembly.rs).
   The host compiles HTTP, WebSocket routes, state, persistence and domains from
-  [host.rs](../packages/service/src/host.rs). The host, [session transport](../packages/session-transport/src/lib.rs),
-  [turn engine](../packages/turn-engine/src/lib.rs), ACP runtime, Claude Code, Codex and OpenCode
-  are independent production dependencies of the service. Host unit tests link the
-  same assembly through development dependencies, except file search, which only the
-  service links. Library clients use `cadencr_service` so
-  the table is available even before settings initialization.
+  [host.rs](../packages/service/src/host.rs). The host, [turn engine](../packages/turn-engine/src/lib.rs),
+  ACP runtime, Claude Code, Codex and OpenCode are independent production dependencies of
+  the service. Host unit tests link the same assembly through development dependencies,
+  except file search, which only the service links. Library clients use `cadencr_service`
+  so the table is available even before settings initialization.
+- **Session sockets.** [connection.rs](../packages/service/src/domain/ws_session/handler/connection.rs)
+  authenticates and upgrades a session socket, classifies its commands and cuts it when a
+  remote device is revoked. It runs on the [socket pump](../packages/service/src/domain/ws_session/handler/transport/mod.rs),
+  which owns command order, rate limits, the outbound queue and the final drain. The pump
+  reaches the service only through the `SessionHost` trait, so its tests need no `AppState`.
 - **Editor file search.** The [host](../packages/service/src/domain/editor/file_search.rs)
   walks the authorized root on a few threads, merges environment files, reports unreadable
   entries and sorts what it found by path. The [file search library](../packages/file-search/src/file_search.rs)

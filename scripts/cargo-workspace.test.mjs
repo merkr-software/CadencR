@@ -7,7 +7,6 @@ import { crateDependencies, parseWorkspaceMembers, workspaceMembers } from "./ca
 import { providerBoundaryManifest } from "./check-provider-boundaries.mjs";
 import { collectPathDependencies } from "./service-dev-watch.mjs";
 
-const socketCrates = ["session-transport-api", "session-transport"];
 const engines = ["file-search"];
 const engineCrates = engines.flatMap((name) => [name, `${name}-api`]);
 
@@ -39,8 +38,7 @@ test("the repository's own members are explicit paths", () => {
   assert.ok(members.includes("packages/opencode"));
   assert.ok(members.includes("packages/host"));
   assert.ok(members.includes("packages/service"));
-  for (const dir of [...socketCrates, ...engineCrates])
-    assert.ok(members.includes(`packages/${dir}`), dir);
+  for (const dir of engineCrates) assert.ok(members.includes(`packages/${dir}`), dir);
   assert.ok(members.includes("packages/registry-publisher"));
 });
 
@@ -52,7 +50,7 @@ const runtimes = [
   ["opencode", "opencode-sdk-rs"],
 ];
 
-test("the service links independent host, file search, session transport, turn engine and adapter graphs", () => {
+test("the service links independent host, file search, turn engine and adapter graphs", () => {
   assert.deepEqual(
     adapters.map(({ name }) => name).sort(),
     runtimes.map(([directory]) => "cadencr-" + directory).sort(),
@@ -66,20 +64,11 @@ test("the service links independent host, file search, session transport, turn e
   assert.ok(service.includes(dir("turn-engine")));
   for (const name of engines) assert.ok(service.includes(dir(name)), name);
   assert.ok(service.includes(dir("acp-runtime")));
-  assert.ok(service.includes(dir("session-transport")));
   const host = graph("host");
   assert.ok(host.includes(dir("turn-api")));
   for (const name of engines) assert.ok(host.includes(dir(`${name}-api`)), name);
   assert.ok(host.includes(dir("acp")));
-  assert.ok(host.includes(dir("session-transport-api")));
-  for (const name of [
-    "service",
-    ...engines,
-    "turn-engine",
-    "acp-runtime",
-    "session-transport",
-    ...runtimes.flat(),
-  ]) {
+  for (const name of ["service", ...engines, "turn-engine", "acp-runtime", ...runtimes.flat()]) {
     assert.ok(!host.includes(dir(name)), `host depends on ${name}`);
   }
   for (const [adapter, sdk] of runtimes) {
@@ -89,35 +78,6 @@ test("the service links independent host, file search, session transport, turn e
     assert.equal(deps.includes(dir("acp")), adapter === "opencode", adapter);
     assert.ok(!deps.includes(dir("acp-runtime")), adapter);
     assert.ok(!deps.includes(dir("host")), `${adapter} depends on the host`);
-  }
-});
-
-test("session socket crates request only WebSocket support from Axum", () => {
-  for (const dir of socketCrates) {
-    const manifest = new URL(`../packages/${dir}/Cargo.toml`, import.meta.url);
-    const { axum } = parseToml(readFileSync(manifest, "utf8")).dependencies;
-    assert.equal(axum["default-features"], false, dir);
-    assert.deepEqual(axum.features, ["ws"], dir);
-  }
-});
-
-test("session transport stays independent of storage, turns and providers", () => {
-  const api = "cadencr-session-transport-api";
-  const transport = "cadencr-session-transport";
-  const contract = isolatedGraph(api, { allowAxumWs: true });
-  const implementation = isolatedGraph(transport, { allowAxumWs: true });
-  assert.ok(implementation.has(api));
-  assert.ok(!contract.has(transport));
-  assert.ok(!contract.has("cadencr-agent-api"));
-  assert.ok(!lockedDependencies("cadencr-agent-api").has(api));
-  for (const name of [
-    "cadencr-turn-api",
-    "cadencr-turn-engine",
-    ...[...sdk, ...adapters, ...shared].map(({ name }) => name),
-  ]) {
-    assert.ok(!implementation.has(name), `${transport} depends on ${name}`);
-    const graph = lockedDependencies(name);
-    assert.ok(!graph.has(transport) && !graph.has(api), `${name} depends on session transport`);
   }
 });
 
@@ -139,12 +99,10 @@ test("turns depend only on runtime contracts and never pull in a provider or sto
   }
 });
 
-function isolatedGraph(name, { allowAcp = false, allowAxumWs = false } = {}) {
+function isolatedGraph(name, { allowAcp = false } = {}) {
   assert.equal(packages.get(name).version, packages.get("cadencr-service").version, name);
   const graph = lockedDependencies(name);
   for (const dep of graph) {
-    // The workspace lock includes axum-macros even for the WebSocket-only crates.
-    if (allowAxumWs && ["axum", "axum-core", "axum-macros"].includes(dep)) continue;
     assert.doesNotMatch(dep, /^(cadencr-service|cadencr-host|axum|sqlx|rusqlite)(-|$)/);
     if (!allowAcp) assert.doesNotMatch(dep, /^(agent-client-protocol|cadencr-acp)(-|$)/);
   }
@@ -284,7 +242,7 @@ test("the façade links the ACP engine independently of host and adapters", () =
   }
 });
 
-test("ACP crates, adapters, transport SDKs, session transport and file search follow the service release version", () => {
+test("ACP crates, adapters, transport SDKs and file search follow the service release version", () => {
   // The provider plugin SDK has its own release train.
   const transports = sdk.filter(({ name }) => name !== "cadencr-provider-sdk");
   const release = readFileSync(new URL("./release.sh", import.meta.url), "utf8")
@@ -292,7 +250,7 @@ test("ACP crates, adapters, transport SDKs, session transport and file search fo
     .split("\n");
   const manifests = [
     ...[...shared, ...adapters, ...transports].map(({ manifest }) => manifest),
-    ...[...socketCrates, ...engineCrates].map((dir) => `packages/${dir}/Cargo.toml`),
+    ...engineCrates.map((dir) => `packages/${dir}/Cargo.toml`),
   ];
   const serviceVersion = packages.get("cadencr-service").version;
   for (const manifest of manifests) {

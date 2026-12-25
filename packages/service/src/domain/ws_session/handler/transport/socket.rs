@@ -4,18 +4,19 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use axum::extract::ws::{Message, WebSocket};
-use cadencr_agent_api::discard::IgnoreClosed;
-use cadencr_session_transport_api::SessionHost;
 use futures::StreamExt;
 use tokio::sync::mpsc;
 use tokio::time::Instant;
 use tracing::{debug, warn};
 
-use crate::inbound_lanes::InboundLanes;
-use crate::outbound::{
+use crate::shared::discard::IgnoreClosed;
+
+use super::inbound_lanes::InboundLanes;
+use super::outbound::{
     spawn_outbound_bridge, spawn_socket_sender, OutboundBridgeExit, PriorityShutdown,
     OUTBOUND_SOCKET_CAPACITY, OUTBOUND_SOCKET_SEND_TIMEOUT, RETRY_CLOSE_SEND_TIMEOUT,
 };
+use super::SessionHost;
 
 const MAX_INBOUND_MESSAGES_PER_SECOND: u16 = 120;
 const INBOUND_RATE_RETRY_AFTER_MS: u64 = 5_000;
@@ -113,7 +114,10 @@ async fn finish_graceful_close(
     .await;
 }
 
-pub(super) async fn run<H: SessionHost>(socket: WebSocket, host: H) {
+pub(in crate::domain::ws_session::handler) async fn run<H: SessionHost>(
+    socket: WebSocket,
+    host: H,
+) {
     let host = Arc::new(host);
     let (ws_sink, mut ws_stream) = socket.split();
     let (outbound_tx, outbound_rx) = mpsc::unbounded_channel::<Message>();
@@ -268,6 +272,7 @@ async fn handle_bridge_exit(
 
 #[cfg(test)]
 mod tests {
+    use super::super::Lane;
     use super::*;
 
     #[test]
@@ -286,7 +291,7 @@ mod tests {
 
     impl SessionHost for TestHost {
         type Envelope = ();
-        fn decode(_: &str) -> Result<(cadencr_session_transport_api::Lane, ()), Message> {
+        fn decode(_: &str) -> Result<(Lane, ()), Message> {
             unreachable!()
         }
         fn rate_limit_error(_: u64) -> Message {
