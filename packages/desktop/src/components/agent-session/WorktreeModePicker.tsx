@@ -51,7 +51,7 @@ interface WorktreeModePickerProps {
   /** Future-tense summary of what the first prompt will do — surfaced as a
    *  footer so the deferred-until-send behavior is explicit. `null` hides it. */
   effectHint?: string | null;
-  /** Bind the cycle shortcut. See `WorktreeChipProps.enableModeShortcut`. */
+  /** Bind the cycle shortcut. See `WorktreeChipProps.enableShortcuts`. */
   enableModeShortcut?: boolean;
   /** `manifest`: an inline token of the composer's launch sentence. */
   variant?: "chip" | "manifest";

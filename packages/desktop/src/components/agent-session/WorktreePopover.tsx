@@ -42,6 +42,7 @@ import {
   isWorktreeModeDisabled,
   type WorktreeMode,
 } from "@/lib/worktree-mode";
+import { useBranchPickerOpen } from "./useBranchPickerOpen";
 import { WorktreeModePicker } from "./WorktreeModePicker";
 import {
   WORKTREE_GROUP,
@@ -107,8 +108,8 @@ interface WorktreeButtonGroupProps {
   /** Behaviors to offer. Defaults to all four; the schedule editor drops
    *  "From branch", which its runs can't perform. */
   modes?: readonly WorktreeMode[];
-  /** Bind the cycle shortcut. See `WorktreeChipProps.enableModeShortcut`. */
-  enableModeShortcut?: boolean;
+  /** Bind the line's shortcuts. See `WorktreeChipProps.enableShortcuts`. */
+  enableShortcuts?: boolean;
   /** `manifest`: inline tokens for the composer's launch sentence. */
   variant?: "chip" | "manifest";
 }
@@ -129,6 +130,7 @@ interface BranchPickerProps extends BranchPickerBodyProps {
   branchLabel: string;
   effectHint: string | null;
   onOpenChange: (open: boolean) => void;
+  contentProps: ReturnType<typeof useBranchPickerOpen>["contentProps"];
 }
 
 function BranchPicker({
@@ -137,6 +139,7 @@ function BranchPicker({
   branchLabel,
   effectHint,
   onOpenChange,
+  contentProps,
   ...body
 }: BranchPickerProps): ReactElement {
   const { t } = useUiTranslation();
@@ -174,6 +177,7 @@ function BranchPicker({
         align="start"
         sheetTitle={t("conversation.stream.worktreePopover.sheetTitle", "Choose a branch")}
         sheetTitleVisible
+        {...contentProps}
       >
         <BranchPickerBody {...body} />
       </AdaptivePopoverContent>
@@ -248,17 +252,11 @@ export const WorktreeButtonGroup = memo(function WorktreeButtonGroup({
   selectedBranch,
   onSelectedBranchChange,
   modes,
-  enableModeShortcut,
+  enableShortcuts = true,
   variant = "chip",
 }: WorktreeButtonGroupProps): ReactElement {
   const { t } = useUiTranslation();
-  const [open, setOpen] = useState(false);
-  const [query, setQuery] = useState("");
-  // A search is for one visit: the picker reopens on the whole list.
-  const handleOpenChange = useCallback((next: boolean) => {
-    setOpen(next);
-    if (next) setQuery("");
-  }, []);
+  const { open, setOpen, query, setQuery, contentProps } = useBranchPickerOpen(enableShortcuts);
   const branchesQuery = useListBranches(
     { project_id: projectId },
     { query: { enabled: open || selectedBranch != null } },
@@ -270,7 +268,7 @@ export const WorktreeButtonGroup = memo(function WorktreeButtonGroup({
     selectedBranch,
   );
 
-  const closePicker = useCallback(() => setOpen(false), []);
+  const closePicker = useCallback(() => setOpen(false), [setOpen]);
   const { selectBranch, handlePick } = useBranchSelection({
     branches,
     defaultBranch,
@@ -300,7 +298,7 @@ export const WorktreeButtonGroup = memo(function WorktreeButtonGroup({
       state={state}
       modes={modes}
       effectHint={effectHint}
-      enableModeShortcut={enableModeShortcut}
+      enableModeShortcut={enableShortcuts}
       projectId={projectId}
     />
   );
@@ -328,7 +326,8 @@ export const WorktreeButtonGroup = memo(function WorktreeButtonGroup({
         selectedBranch={selectedBranch}
         branchesQuery={branchesQuery}
         branchList={branchList}
-        onOpenChange={handleOpenChange}
+        onOpenChange={setOpen}
+        contentProps={contentProps}
         onQueryChange={setQuery}
         onSelectDefault={() => selectBranch(null)}
       />

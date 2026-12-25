@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, within } from "@/test-utils";
+import { fireEvent, render, screen, waitFor, within } from "@/test-utils";
 import type { BranchInfo } from "@/api/generated";
 import type { WorktreeMode } from "@/lib/worktree-mode";
 import { WorktreeButtonGroup } from "./WorktreePopover";
@@ -31,7 +31,7 @@ function renderGroup(args: {
   projectPath?: string;
   onModeChange?: () => void;
   onSelectedBranchChange?: () => void;
-  enableModeShortcut?: boolean;
+  enableShortcuts?: boolean;
 }): ReturnType<typeof render> {
   mocks.mockUseListBranches.mockReturnValue({
     data: args.branches,
@@ -48,7 +48,7 @@ function renderGroup(args: {
       onModeChange={args.onModeChange ?? vi.fn()}
       selectedBranch={args.selectedBranch}
       onSelectedBranchChange={args.onSelectedBranchChange ?? vi.fn()}
-      enableModeShortcut={args.enableModeShortcut}
+      enableShortcuts={args.enableShortcuts}
     />,
   );
 }
@@ -59,6 +59,12 @@ function renderGroup(args: {
  */
 function pressCycleShortcut(code = "KeyW"): void {
   fireEvent.keyDown(document.body, { key: "w", metaKey: true, altKey: true, code });
+}
+
+/** ⌘⇧D, from wherever the focus is. */
+function pressBranchShortcut(code = "KeyD"): void {
+  const target = document.activeElement ?? document.body;
+  fireEvent.keyDown(target, { key: "D", metaKey: true, shiftKey: true, code });
 }
 
 describe("WorktreeButtonGroup", () => {
@@ -240,10 +246,32 @@ describe("WorktreeButtonGroup", () => {
       selectedBranch: "feat/x",
       mode: "on_branch",
       onModeChange,
-      enableModeShortcut: false,
+      enableShortcuts: false,
     });
     pressCycleShortcut();
     expect(onModeChange).not.toHaveBeenCalled();
+  });
+
+  it("opens the branch list on ⌘⇧D, its search field focused, and closes it", async () => {
+    renderGroup({ branches: [branch("feat/x")], selectedBranch: null, mode: "on_branch" });
+    pressBranchShortcut();
+    expect(await screen.findByPlaceholderText("Search branches…")).toHaveFocus();
+    pressBranchShortcut();
+    await waitFor(() => expect(screen.queryByPlaceholderText("Search branches…")).toBeNull());
+    // Matched on the labelled D, which other layouts put elsewhere.
+    pressBranchShortcut("KeyH");
+    expect(await screen.findByPlaceholderText("Search branches…")).toHaveFocus();
+  });
+
+  it("does not open the branch list on ⌘⇧D when the host opts out", () => {
+    renderGroup({
+      branches: [],
+      selectedBranch: null,
+      mode: "on_branch",
+      enableShortcuts: false,
+    });
+    pressBranchShortcut();
+    expect(screen.queryByPlaceholderText("Search branches…")).toBeNull();
   });
 
   it("advertises the cycle shortcut in the menu footer, and hides it when opted out", async () => {
@@ -264,7 +292,7 @@ describe("WorktreeButtonGroup", () => {
         onModeChange={vi.fn()}
         selectedBranch={null}
         onSelectedBranchChange={vi.fn()}
-        enableModeShortcut={false}
+        enableShortcuts={false}
       />,
     );
     expect(screen.queryByText("Cycle")).not.toBeInTheDocument();

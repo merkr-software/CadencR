@@ -85,6 +85,11 @@ export function useComposerDraftText(): string {
   return useContext(ComposerDraftContext);
 }
 
+/** Focuses the composer's prompt; null outside an `AgentPromptBar` (the schedule editor). */
+export function useComposerEditorFocus(): (() => void) | null {
+  return useContext(ComposerContext)?.editor.focus ?? null;
+}
+
 /** Composer session facts; throws outside an `AgentPromptBar`. */
 export function useComposerContext(): ComposerContextValue {
   const value = useContext(ComposerContext);

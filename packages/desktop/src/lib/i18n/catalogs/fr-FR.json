@@ -647,6 +647,7 @@
         },
         "composerHelp": {
           "add": "Dans l’éditeur ou le terminal : ajouter la sélection ici",
+          "branch": "Avant le premier message : choisir la branche",
           "command": "Commandes et compétences",
           "composerKeysSyntax": "Raccourcis et syntaxe de la saisie",
           "conversation": "Référencer une autre conversation",
@@ -6625,6 +6626,7 @@
         "agent-stop": "Arrêter l’agent en cours d’exécution (appuyer deux fois)",
         "agent-thinking": "Passer au niveau de raisonnement suivant",
         "agent-use-referenced-worktree": "Réutiliser l’arbre de travail de la conversation référencée",
+        "agent-launch-branch": "Choisir la branche avant le premier message",
         "agent-worktree-mode": "Changer de mode de branche / d’arbre de travail",
         "agents-hide": "Masquer l’agent actif dans cette vue",
         "agents-navigate-down": "Déplacer la sélection vers le bas",
