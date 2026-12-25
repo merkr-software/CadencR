@@ -21,6 +21,7 @@ mod diff_side;
 mod files;
 mod graph;
 mod graph_refs;
+mod graph_stats;
 mod index;
 mod log;
 mod merge;
