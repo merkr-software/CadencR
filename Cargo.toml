@@ -12,7 +12,6 @@ members = [
     "packages/mesh-delivery-api",
     "packages/plugin-core",
     "packages/process",
-    "packages/project-mcp",
     "packages/registry-core",
     "packages/registry-publisher",
     "packages/service",

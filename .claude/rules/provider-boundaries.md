@@ -2,7 +2,6 @@
 description: Where provider-specific code goes (Claude, Codex, OpenCode, ACP)
 paths:
   - "packages/agent-api/src/**"
-  - "packages/project-mcp/src/**"
   - "packages/file-search-api/src/**"
   - "packages/file-search/src/**"
   - "packages/mesh-delivery-api/src/**"

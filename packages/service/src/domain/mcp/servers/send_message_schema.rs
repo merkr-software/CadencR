@@ -1,6 +1,9 @@
+//! The input shared by `project_send_session_message` and
+//! `workspace_send_session_message`.
+
 use serde_json::{json, Value};
 
-pub fn schema(target_session_description: &str) -> Value {
+pub(super) fn schema(target_session_description: &str) -> Value {
     json!({
         "type": "object",
         "properties": {

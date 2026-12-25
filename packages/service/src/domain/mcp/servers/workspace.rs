@@ -123,7 +123,7 @@ fn tool_schema(name: &str) -> serde_json::Value {
                 "snippet_chars": { "type": "number" }
             }
         }),
-        "workspace_send_session_message" => (super::project_commands().send_message_schema)(
+        "workspace_send_session_message" => super::send_message_schema::schema(
             "Target session id in any CadencR project, including a cross-project worker.",
         ),
         "workspace_get_settings" => super::settings_schema::get_schema(SettingsTool::Workspace),

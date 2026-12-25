@@ -54,7 +54,7 @@ const TAB_KIT_READS_DESKTOP =
   /^packages\/desktop\/src\/(components\/ui\/|lib\/utils\.ts$|lib\/themes\/tokens\.ts$|theme-cadencr\.css$)/;
 const MODULE_FILE = /\.(c|m)?[jt]sx?$|\.css$|\.json$/;
 const PROVIDER_BOUNDARY_ROOTS =
-  /^packages\/(?:(?:service|host|file-search(?:-api)?|mesh-delivery(?:-api)?|project-mcp|agent-api|acp|acp-runtime|process|claude-code|codex|opencode|session-transport(?:-api)?|turn-api|turn-engine|[^/]+-sdk-rs)\/(?:src\/|Cargo\.toml$)|desktop\/src\/)/;
+  /^packages\/(?:(?:service|host|file-search(?:-api)?|mesh-delivery(?:-api)?|agent-api|acp|acp-runtime|process|claude-code|codex|opencode|session-transport(?:-api)?|turn-api|turn-engine|[^/]+-sdk-rs)\/(?:src\/|Cargo\.toml$)|desktop\/src\/)/;
 
 // Must match scripts/complexity/source.py `production(file)`.
 const COMPLEXITY_SOURCE_ROOT =

@@ -34,6 +34,7 @@ use cadencr_service::domain::agents::providers::installed::routes::{
 };
 use cadencr_service::domain::agents::providers::provider_registry;
 use cadencr_service::domain::agents::runtime::ProviderStatus;
+use cadencr_service::domain::mcp::servers::project_spawn_session_schema;
 use cadencr_service::domain::ws_session::protocol::{
     CommandsUpdatedPayload, PermissionDecision, PermissionRequestPayload, PermissionRespondPayload,
     PromptSendPayload, SessionActionPayload, SessionConfigSetPayload, SessionConfigSnapshotPayload,
@@ -470,12 +471,7 @@ fn prompt_payload(session_id: &str, text: &str) -> PromptSendPayload {
 }
 
 fn assert_spawn_catalog() {
-    use cadencr_service::domain::mcp::servers::PROJECT_COMMANDS;
-
-    let [commands] = &PROJECT_COMMANDS[..] else {
-        panic!("expected one project MCP implementation");
-    };
-    let (_, schema) = (commands.schema)("project_spawn_session");
+    let schema = project_spawn_session_schema();
     let properties = &schema["properties"];
     let registry = provider_registry();
     assert_eq!(

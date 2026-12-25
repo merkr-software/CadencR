@@ -1,8 +1,11 @@
+//! The arguments of `project_spawn_session`: what the MCP tool relays to the
+//! service, and the branch modes the service accepts on this machine.
+
 use serde_json::{json, Value};
 
 /// Decode only agent-supplied fields. Invalid scalars become null. Keep
 /// nested branch and follow values intact for the service's typed decoder.
-pub fn spawn_arguments(args: &Value) -> Vec<(&'static str, Value)> {
+pub(super) fn spawn_arguments(args: &Value) -> Vec<(&'static str, Value)> {
     let text = |key: &str| json!(args.get(key).and_then(Value::as_str));
     let flag = |key: &str| json!(args.get(key).and_then(Value::as_bool));
     vec![
@@ -33,7 +36,7 @@ pub fn spawn_arguments(args: &Value) -> Vec<(&'static str, Value)> {
 
 /// Peer handoff handles pushed_branch first, then reuses the local modes
 /// and their legacy aliases for every other branch.
-pub fn local_branch_mode(
+pub(super) fn local_branch_mode(
     mode: Option<&str>,
     has_reuse_branch: bool,
 ) -> Result<&'static str, String> {

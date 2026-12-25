@@ -815,7 +815,6 @@ dependencies = [
  "cadencr-opencode",
  "cadencr-plugin-core",
  "cadencr-process",
- "cadencr-project-mcp",
  "cadencr-registry-core",
  "cadencr-registry-publisher",
  "cadencr-session-transport",
@@ -998,14 +997,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "cadencr-project-mcp"
-version = "0.17.3"
-dependencies = [
- "bon",
- "serde_json",
-]
-
-[[package]]
 name = "cadencr-provider-sdk"
 version = "0.6.0"
 dependencies = [
@@ -1080,7 +1071,6 @@ dependencies = [
  "cadencr-opencode",
  "cadencr-plugin-core",
  "cadencr-process",
- "cadencr-project-mcp",
  "cadencr-registry-core",
  "cadencr-session-transport",
  "cadencr-session-transport-api",

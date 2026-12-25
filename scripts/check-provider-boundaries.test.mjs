@@ -98,7 +98,6 @@ function registryFixture(context) {
     "packages/turn-api/src/lib.rs",
     "use cadencr_host::app_state::AppState;\nuse cadencr_acp::AcpClient;",
   );
-  write("packages/project-mcp/src/lib.rs", 'use cadencr_host::State; const ID: &str = "acme_cli";');
   for (const dir of isolatedCrates) {
     write(`packages/${dir}/src/lib.rs`, "use cadencr_host::app_state::AppState;");
   }
@@ -137,13 +136,6 @@ test("new registry entries extend id and grouped-import enforcement automaticall
       .map(({ providerId }) => providerId)
       .sort();
   assert.deepEqual(dependencies("packages/turn-api/src/lib.rs"), ["cadencr_acp", "cadencr_host"]);
-  assert.deepEqual(dependencies("packages/project-mcp/src/lib.rs"), ["cadencr_host"]);
-  assert.ok(
-    violations.some(
-      ({ path, providerId }) =>
-        path === "packages/project-mcp/src/lib.rs" && providerId === "acme_cli",
-    ),
-  );
   for (const dir of isolatedCrates) {
     assert.deepEqual(dependencies(`packages/${dir}/src/lib.rs`), ["cadencr_host"]);
   }

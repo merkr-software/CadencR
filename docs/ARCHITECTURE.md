@@ -121,11 +121,13 @@ The [CLI](../packages/cli/Cargo.toml) shares Rust libraries with the service.
   and decides whether to settle or retry. The host owns the lease, peer access,
   request and attachments, conditional writes, notifications and schedule updates.
   Pending first prompts reuse the same retry policy. See [the offline queue](MESH.md#offline-queue).
-- **Project MCP commands.** The service links [project-mcp](../packages/project-mcp/src/lib.rs)
-  independently of the host. It builds session and UI tool schemas, decodes spawn arguments
-  and normalizes branch modes. The spawn schema reads live provider metadata. The [host](../packages/service/src/domain/mcp/)
-  owns the ordered tool list used for trust, schemas tied to domain settings and limits,
-  MCP transport, source identity, target selection, permissions and all effects.
+- **Project MCP tools.** The [MCP domain](../packages/service/src/domain/mcp/) owns the project tools end to end:
+  transport, source identity, target selection, permissions and effects.
+  [project_schema.rs](../packages/service/src/domain/mcp/servers/project_schema.rs) holds the ordered tool list used
+  for trust and takes each description and input from the `*_schema.rs` modules beside it.
+  The spawn schema reads the live provider registry.
+  [spawn_arguments.rs](../packages/service/src/domain/mcp/spawn_arguments.rs) decodes what an agent passes to
+  `project_spawn_session` and normalizes branch modes.
 - **Agent contracts.** [cadencr-agent-api](../packages/agent-api/src/lib.rs) defines runtime
   events, capabilities and sessions, shares catalog caching and CLI error handling,
   decodes question answers and copies missing worktree

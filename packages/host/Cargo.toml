@@ -135,7 +135,6 @@ workspace = true
 # Unit tests link the same assembly as the service. File search stays out so that
 # engine edits don't rebuild them: `packages/service/tests/integration/editor_search.rs`
 # covers host and engine.
-cadencr-project-mcp = { path = "../project-mcp" }
 cadencr-acp-runtime = { path = "../acp-runtime", features = ["test-support"] }
 cadencr-process = { path = "../process", features = ["test-support"] }
 cadencr-claude-code = { path = "../claude-code", features = ["test-support"] }

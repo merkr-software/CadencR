@@ -2,7 +2,6 @@ use rmcp::model::Tool;
 
 use crate::domain::mcp::settings_tool::SettingsTool;
 
-use super::project_commands;
 use super::tool_annotations::annotated_tool;
 
 pub(super) const PROJECT_TOOL_NAMES: [&str; 26] = [
@@ -59,7 +58,7 @@ fn project_tool(name: &'static str) -> Tool {
             super::settings_schema::update_description(SettingsTool::Project),
             super::settings_schema::update_schema(SettingsTool::Project),
         ),
-        _ => (project_commands().schema)(name),
+        _ => super::project_session_schema::schema(name),
     };
     annotated_tool(name, description, schema)
 }

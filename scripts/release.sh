@@ -42,7 +42,6 @@ packages/claude-code/Cargo.toml
 packages/codex/Cargo.toml
 packages/opencode/Cargo.toml
 packages/host/Cargo.toml
-packages/project-mcp/Cargo.toml
 packages/file-search-api/Cargo.toml
 packages/file-search/Cargo.toml
 packages/mesh-delivery-api/Cargo.toml

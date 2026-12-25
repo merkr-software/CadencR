@@ -3,7 +3,6 @@ description: macOS and Linux behavior, and per-user paths
 paths:
   - "packages/service/**"
   - "packages/host/**"
-  - "packages/project-mcp/**"
   - "packages/file-search-api/**"
   - "packages/file-search/**"
   - "packages/mesh-delivery-api/**"

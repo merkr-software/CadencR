@@ -1,4 +1,4 @@
-//! The composition root shared by the service and the host's unit tests: MCP, mesh delivery, session sockets, turns and providers.
+//! The composition root shared by the service and the host's unit tests: mesh delivery, session sockets, turns and providers.
 //! Library consumers use the same injected factories.
 
 use cadencr_session_transport_api::SessionTransport;
@@ -8,27 +8,8 @@ use crate::domain::agents::providers::{
     claude_metadata_with_discovery, codex_metadata, opencode_metadata, BuiltinProvider,
     ProviderAdapterHandle, ProviderRegistrationMetadata, BUILTIN_TABLES,
 };
-use crate::domain::mcp::servers::{ProjectCommands, PROJECT_COMMANDS};
 use crate::domain::mesh::launch_queue::deliver::{DeliveryEngine, DELIVERY_ENGINES};
 use crate::domain::ws_session::handler::{SessionSocket, TRANSPORTS};
-
-#[linkme::distributed_slice(PROJECT_COMMANDS)]
-static PROJECT_MCP: ProjectCommands = ProjectCommands {
-    schema: |name| cadencr_project_mcp::schema(name, project_providers),
-    send_message_schema: cadencr_project_mcp::send_message_schema,
-    spawn_arguments: cadencr_project_mcp::spawn_arguments,
-    local_branch_mode: cadencr_project_mcp::local_branch_mode,
-};
-
-fn project_providers() -> Vec<cadencr_project_mcp::Provider> {
-    crate::domain::agents::providers::provider_registry()
-        .iter()
-        .map(|provider| cadencr_project_mcp::Provider {
-            provider_id: provider.id(),
-            model_guidance: provider.metadata().model_guidance(),
-        })
-        .collect()
-}
 
 #[linkme::distributed_slice(DELIVERY_ENGINES)]
 static MESH_DELIVERY: DeliveryEngine = DeliveryEngine {

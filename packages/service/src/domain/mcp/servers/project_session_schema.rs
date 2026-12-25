@@ -1,9 +1,18 @@
+//! Descriptions and inputs of the project tools that read, spawn, message and
+//! answer sessions. `project_schema` lists every project tool, in order.
+
 use serde_json::{json, Value};
 
 use super::project_node_schema::on_any_machine;
-use super::{Provider, ProviderCatalog};
+use crate::domain::agents::providers::provider_registry;
 
-pub fn schema(name: &str, providers: ProviderCatalog) -> (&'static str, Value) {
+/// What the spawn schema says about one provider.
+struct Provider {
+    provider_id: &'static str,
+    model_guidance: Option<&'static str>,
+}
+
+pub(super) fn schema(name: &str) -> (&'static str, Value) {
     match name {
         "project_list_sessions" => (
             "List recent sessions in this project. Check it before spawning to avoid duplicate work.",
@@ -43,7 +52,7 @@ pub fn schema(name: &str, providers: ProviderCatalog) -> (&'static str, Value) {
         ),
         "project_spawn_session" => (
             "Create a CadencR session, in your own project unless project_id or project_path selects another (see workspace_list_projects). With follow, the child's <cadencr-gate> and <cadencr-reply> events steer your current turn: do not poll status, tails, or pending gates.",
-            spawn_session_schema(&providers()),
+            project_spawn_session_schema(),
         ),
         "project_send_session_message" => (
             "Send a provenance-tracked message to another session of this project (or another machine's, with node). It steers the active target turn by default.",
@@ -233,6 +242,19 @@ fn respond_gate_schema() -> Value {
     })
 }
 
+/// Read from the live registry on each call: it includes the providers
+/// installed at startup.
+pub fn project_spawn_session_schema() -> Value {
+    let providers: Vec<_> = provider_registry()
+        .iter()
+        .map(|provider| Provider {
+            provider_id: provider.id(),
+            model_guidance: provider.metadata().model_guidance(),
+        })
+        .collect();
+    spawn_session_schema(&providers)
+}
+
 fn spawn_session_schema(providers: &[Provider]) -> Value {
     let ids: Vec<_> = providers
         .iter()
@@ -294,28 +316,25 @@ fn model_description(providers: &[Provider]) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::schema;
-    use crate::Provider;
+    use super::{spawn_session_schema, Provider};
     use serde_json::json;
 
     #[test]
     fn spawn_lists_every_provider_in_order_but_only_available_guidance() {
-        let (_, schema) = schema("project_spawn_session", || {
-            vec![
-                Provider {
-                    provider_id: "second",
-                    model_guidance: Some("two"),
-                },
-                Provider {
-                    provider_id: "installed",
-                    model_guidance: None,
-                },
-                Provider {
-                    provider_id: "first",
-                    model_guidance: Some("one"),
-                },
-            ]
-        });
+        let schema = spawn_session_schema(&[
+            Provider {
+                provider_id: "second",
+                model_guidance: Some("two"),
+            },
+            Provider {
+                provider_id: "installed",
+                model_guidance: None,
+            },
+            Provider {
+                provider_id: "first",
+                model_guidance: Some("one"),
+            },
+        ]);
         let properties = &schema["properties"];
         assert_eq!(
             properties["provider"]["enum"],

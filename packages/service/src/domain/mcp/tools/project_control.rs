@@ -2,7 +2,7 @@ use serde_json::json;
 
 use crate::domain::mcp::context::McpContext;
 pub(crate) use crate::domain::mcp::control_client::McpControlClient;
-use crate::domain::mcp::servers::project_commands;
+use crate::domain::mcp::spawn_arguments::spawn_arguments;
 use crate::domain::mcp::tools::helpers::require_i64;
 
 mod agent_providers;
@@ -111,7 +111,7 @@ pub async fn spawn_session_with_client(
     let fields = request
         .as_object_mut()
         .expect("source request is an object");
-    for (name, value) in (project_commands().spawn_arguments)(args) {
+    for (name, value) in spawn_arguments(args) {
         fields.entry(name).or_insert(value);
     }
     client
