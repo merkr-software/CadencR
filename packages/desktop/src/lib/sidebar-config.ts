@@ -84,6 +84,7 @@ export const SIDEBAR_OPTIONS = {
   pendingRequest: boolOption("sidebar_row_pending_request", true),
   preview: enumOption("sidebar_row_preview", ["none", "last_message"], "none"),
   todos: boolOption("sidebar_row_todos", true),
+  plugins: boolOption("sidebar_row_plugins", true),
   uniformRows: boolOption("sidebar_uniform_rows", true),
   compactRows: boolOption("sidebar_compact_rows", false),
   projectBadges: enumOption("sidebar_project_badges", ["count", "dot", "none"], "count"),

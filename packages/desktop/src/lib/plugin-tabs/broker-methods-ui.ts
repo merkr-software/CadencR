@@ -1,10 +1,13 @@
+import { INDICATOR_ICONS, MAX_INDICATORS } from "@cadencr/tab-sdk/protocol";
 import { toast } from "sonner";
 import { z } from "zod";
 
+import { PluginIndicatorTone } from "@/api/generated";
 import { desktopBridge } from "@/lib/desktop-bridge";
 import { isSafeExternalUrl } from "@/lib/safe-url";
 
 import { BrokerError, badRequest, toBrokerError } from "./broker-errors";
+import { SELF, jsonText } from "./broker-http";
 import {
   NULL_OUTCOME,
   parseParams,
@@ -15,6 +18,9 @@ import {
 import { hasPendingExternalOpen, requestExternalOpen, setPluginTabBadge } from "./runtime-store";
 
 const MAX_BADGE_CHARS = 4;
+const INDICATORS_PATH = `${SELF}/indicators`;
+/** Far over what the service accepts: it checks each text's and sentence's length. */
+const MAX_INDICATORS_BYTES = 8 * 1024;
 
 const toastSchema = z.object({
   title: z.string().trim().min(1).max(200),
@@ -82,8 +88,40 @@ async function setBadge(params: unknown, runtime: BrokerRuntime): Promise<Method
   return NULL_OUTCOME;
 }
 
+const indicatorsSchema = z.object({
+  indicators: z
+    .array(
+      z.strictObject({
+        icon: z.enum(INDICATOR_ICONS),
+        text: z.string().optional(),
+        tone: z.enum(PluginIndicatorTone).optional(),
+        tooltip: z.string().optional(),
+      }),
+    )
+    .max(MAX_INDICATORS),
+});
+
+/**
+ * Kept by the service, not here: it outlives this guest, the conversation's
+ * page and a restart, until the plugin clears it or its tab is closed.
+ */
+async function setIndicators(params: unknown, runtime: BrokerRuntime): Promise<MethodOutcome> {
+  if (runtime.surface !== "tab") {
+    throw new BrokerError("CAPABILITY_DENIED", "Only a tab shows indicators");
+  }
+  const asked = parseParams(indicatorsSchema, params, "ui.setIndicators");
+  await runtime.http.sendOk({
+    method: "PUT",
+    path: INDICATORS_PATH,
+    body: jsonText(asked, MAX_INDICATORS_BYTES, "ui.setIndicators"),
+    contentType: "application/json",
+  });
+  return NULL_OUTCOME;
+}
+
 export const UI_METHODS: Readonly<Record<string, MethodHandler>> = {
   "ui.toast": showToast,
   "ui.openExternal": openExternal,
   "ui.setBadge": setBadge,
+  "ui.setIndicators": setIndicators,
 };

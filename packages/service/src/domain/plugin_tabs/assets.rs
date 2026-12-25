@@ -41,14 +41,14 @@ const MAX_ASSET_BYTES: u64 = 64 * 1024 * 1024;
 /// manifest's `entry` — so the bundle's relative URLs (`./assets/…`) resolve
 /// the way they do on any static host. An empty path serves the entry itself.
 pub async fn serve(id: &str, path: &str) -> Result<Response, AppError> {
-    let local_root = paths::tabs_dir();
+    let local = paths::LocalTabs::current();
     let managed_root = super::managed::storage::root();
     let (id, path) = (id.to_string(), path.to_string());
     let policy = super::managed::policy::current()?;
     let (file, length, lease) = tokio::task::spawn_blocking(move || {
         let selected = paths::resolve_plugin_directory()
             .id(&id)
-            .local_root(&local_root)
+            .local(&local)
             .managed_root(&managed_root)
             .call()?;
         let (file, length) = locate(selected.directory(), &id, &path)?;

@@ -13,8 +13,8 @@ import { toastError } from "@/lib/api-errors";
 import { invalidateByExactUrl, invalidateByUrlPrefix } from "@/lib/queryClient";
 import { downloadJsonFile } from "@/lib/download";
 import { type ThemeDefinition } from "@/lib/themes";
-import { chromeOf } from "@/lib/themes/chrome";
-import { readThemeCssVars, userThemeLabel, userThemeSlug } from "@/lib/themes/user-theme";
+import { copiedTheme } from "@/lib/themes/copy";
+import { userThemeLabel } from "@/lib/themes/user-theme";
 import { useReleaseTheme } from "./useReleaseTheme";
 
 interface ThemeLibraryActions {
@@ -79,9 +79,9 @@ function useDuplicateTheme(queryClient: QueryClient, refresh: () => void) {
       label: string,
       onCreated?: (created: UserTheme, workspace: ThemeWorkspace) => void,
     ): void => {
-      let cssVars;
+      let data;
       try {
-        cssVars = readThemeCssVars(source.id, source.cssVars);
+        data = copiedTheme(source, label);
       } catch (error) {
         toastError(
           error,
@@ -90,22 +90,7 @@ function useDuplicateTheme(queryClient: QueryClient, refresh: () => void) {
         return;
       }
       mutate(
-        {
-          data: {
-            label,
-            appearance: source.appearance,
-            cssVars,
-            xterm: source.xterm,
-            // The shape of the theme, not just its colors: without this a copy
-            // of CadencR Dark loses the rail and its segmented tabs, and a copy
-            // of Frost loses the field drifting behind the app.
-            chrome: chromeOf(source),
-            // A texture's image lives in the source theme's folder, so the file
-            // has to be copied alongside the document that names it. Built-ins
-            // have no folder — and no image — so this is only ever a user theme.
-            copyAssetsFrom: userThemeSlug(source.id),
-          },
-        },
+        { data },
         {
           onSuccess: (created) => {
             refresh();

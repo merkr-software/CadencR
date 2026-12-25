@@ -57,7 +57,9 @@ Invariants:
 
 The root is `settings_store::dir::sibling_dir("plugins").join("tabs")`, the
 sibling of `plugins/themes`. Cadencr rescans it on startup and watches it
-(`tab.json`, `icon.svg`, `dist/**`).
+(`tab.json`, `icon.svg`, `dist/**`). A tab or page can also be one part of a
+plugin of several parts, in `plugins/bundles/<plugin id>/`: same layout, same
+rules (see [MULTI_EXPORT_PLUGINS.md](./MULTI_EXPORT_PLUGINS.md#local-authoring)).
 
 ## 3. Manifest — `tab.json`
 
@@ -291,7 +293,7 @@ Buffer commands such as save remain the editor plugin's responsibility.
 
 ### 4.1 Tables (one migration)
 
-- `projects.authoring_target` CHECK widens to `('theme','provider','tab')`
+- `projects.authoring_target` CHECK widens to `('theme','provider','tab','plugin')`
   (table rebuild — see the `migration-safety` skill).
 - `plugin_tab_enablements(plugin_id TEXT, project_id INTEGER NULL REFERENCES
   projects(id) ON DELETE CASCADE, enabled INTEGER NOT NULL, updated_at TEXT)`.
@@ -307,6 +309,10 @@ Buffer commands such as save remain the editor plugin's responsibility.
   re-declares a secret field as a plain one cannot read the saved secret.
 - `plugin_tab_storage(plugin_id, project_id INTEGER NOT NULL, key, value TEXT,
   updated_at)` — the plugin's own key/value store, per project.
+- `plugin_tab_indicators(feature_id INTEGER REFERENCES features(id) ON DELETE
+  CASCADE, plugin_id, indicators, updated_at)` — what the tab shows on its button
+  and its conversation's sidebar row (§4.8), a JSON list of 1 to 3, one per
+  conversation and plugin.
 
 Effective enablement for a project = project row ?? global row ?? off, **and**
 a consent row whose hash equals the current permissions hash, **and** a valid
@@ -328,11 +334,14 @@ manifest.
 | `GET /api/plugin-tabs/{id}/processes`                     | What a page keeps running and what recently ended (§11.5).                                                                           |
 | `DELETE /api/plugin-tabs/{id}/processes/{process_id}`     | Stop one of them; answers once it is gone.                                                                                           |
 | `DELETE /api/plugin-tabs/{id}/backends/{feature_id}`      | Stop the tab's backend there and clear its crash history; the tab's next request starts it again.                                    |
+| `GET /api/plugin-indicators`                              | Every tab's indicators, with the name of the plugins they come from (§4.8).                                                          |
+| `DELETE /api/plugin-tabs/{id}/indicators/{feature_id}`    | The tab was closed there: its indicators go with it (§4.8).                                                                          |
 
 Summary shape (`PluginTabSummary`): `id, name, version, description, label,
 icon_svg (string|null), api_version, entry, entry_present, revision, permissions,
 network {allowed_origins, user_origins, secret_origins, reasoning}, configuration, permissions_hash, status
 ("valid"|"invalid"), errors[], warnings[], dir, authoring_project_id|null,
+bundle_id|null (the plugin of several parts it belongs to),
 enablement {global: bool|null, project: bool|null, effective: bool,
 consent_required: bool}, commands[], replaces[], backend|null, backend_availability
 ("available"|"unavailable_on_platform"|null), access_level
@@ -374,6 +383,7 @@ processes, which only a page has):
 | `POST /api/plugin-tabs/self/net/fetch`               | Egress relay (§4.5).                                                 |
 | `POST /api/plugin-tabs/self/exec`                    | Run one of the tab's `commands` (§4.6).                              |
 | `POST /api/plugin-tabs/self/backend`                 | One request to the tab's native backend (§4.7).                      |
+| `PUT /api/plugin-tabs/self/indicators`               | Show or clear the tab's indicators (§4.8).                           |
 | `GET/POST /api/plugin-tabs/self/processes`           | A page's long-running commands: list, start (§11.5).                 |
 | `DELETE /api/plugin-tabs/self/processes/{process_id}` | Stop one of them (§11.5).                                           |
 | `GET /api/plugin-tabs/ws`                            | Plugin socket (§4.4); token in subprotocol `cadencr-plugin.<token>`. |
@@ -742,6 +752,55 @@ use `backend.*`, including their consumption acknowledgements.
 The backend is **not sandboxed**: it can do anything the user can. The policy
 table bounds only what it can reach _through Cadencr_.
 
+### 4.8 Indicators (`ui.setIndicators`)
+
+A tab can say up to three things about its conversation, whether or not that
+conversation is on screen: `client.ui.setIndicators([{icon, text?, tone?,
+tooltip?}, …])`, or `[]` to clear them. Its button shows them all; the
+conversation's sidebar row shows the **first**, drawn the same way, and tells
+the others on hover. It needs no permission: it reads nothing, and the user
+hides every plugin's from the sidebar with the "Plugin indicators" display
+option (`sidebar_row_plugins`).
+
+- **Value.** `icon` is one of the names below, drawn by Cadencr so that it
+  follows the theme; a plugin cannot send its own. `text` is at most 4
+  characters; without it, the icon stands alone. `tone` colors both: `neutral`
+  (default), `info`, `success`, `warning` or `error`. `tooltip` is one sentence
+  of at most 200 characters, said on hover with the plugin's name and the
+  list's age. Blank text counts as none. Anything else is refused:
+  `BAD_REQUEST` from the SDK and the broker; from the service, 400
+  `BAD_REQUEST` over a limit and 422 for an unknown icon, tone or field.
+- **Icons.** `check`, `x`, `alert`, `info`, `question`, `clock`, `hourglass`,
+  `play`, `pause`, `stop`, `refresh`, `bug`, `test`, `build`, `rocket`,
+  `package`, `tag`, `commit`, `branch`, `pull-request`, `merge`, `message`,
+  `bell`, `mail`, `user`, `users`, `eye`, `server`, `database`, `cloud`,
+  `globe`, `terminal`, `activity`, `gauge`, `zap`, `file`, `folder`, `list`,
+  `link`, `lock`, `shield`, `star`, `flag`, `calendar`, `money`.
+- **Where.** One list per plugin and conversation; each call replaces the last
+  one. `ui.setBadge` stays on the button only, and takes the indicators' place
+  there while the view sets one. A page and an editor contribution have no
+  conversation row to speak on: the capability is not announced and the call is
+  refused.
+- **Lifetime.** The service keeps the last list: hiding the conversation, which
+  closes the tab's view after 30 s, and restarting Cadencr leave it. It goes
+  when the tab clears it, when the tab is closed (or gives a built-in's place
+  back, §10), and when the plugin may no longer run in the project: turned off,
+  consent lost, blocked, removed. Turning it on again brings nothing back. A
+  local tab's `tab.json` that is broken while its author edits it takes nothing
+  away.
+- **Updating it with the conversation closed** takes a native backend, which
+  runs as long as its tab is open somewhere: it calls
+  `PUT /api/plugin-tabs/self/indicators` `{indicators: […]}` with its own token
+  (§4.7). Once its tab is closed the call answers 409 `PLUGIN_TAB_CLOSED`,
+  unless the list is empty.
+- **How often.** Once per change, and a few times a minute at most: a person
+  reads it. Setting the same list again costs little, it only moves the date
+  once a minute, so a backend that polls can report at every pass. The SDK sends
+  one list at a time and, of those asked for meanwhile, only the last.
+- **Live.** `app/subscribe.plugin_indicator_events` sends
+  `app/plugin_indicators_changed` `{feature_id, plugin_id, shown|null}`; an
+  empty payload means "read the list again" (events were lost).
+
 ## 5. Electron host
 
 ### 5.1 Guest views
@@ -784,7 +843,7 @@ table bounds only what it can reach _through Cadencr_.
   2. The tab's own `shortcuts` (`setTabShortcuts`, per instance) are taken
      from the page too and delivered to it as a `shortcut {id}` event (§7).
      One on the same keys as a Cadencr shortcut never fires: it is left out
-     of `hello.shortcuts`, and Settings → Custom tabs lists it as not
+     of `hello.shortcuts`, and Settings → Plugins lists it as not
      available, naming the Cadencr shortcut. The cheatsheet (`⌘⇧?`) lists
      the active ones of the current project's tabs.
   3. Every other key reaches the page.
@@ -910,6 +969,7 @@ name the grant's.
 | POST   | `/api/plugin-tabs/self/net/fetch`            | —                | SelfPlugin               |
 | POST   | `/api/plugin-tabs/self/exec`                 | —                | SelfPlugin               |
 | POST   | `/api/plugin-tabs/self/backend`              | —                | SelfPlugin               |
+| PUT    | `/api/plugin-tabs/self/indicators`           | —                | SelfPlugin               |
 | GET    | `/api/plugin-tabs/self/processes`            | —                | Page                     |
 | POST   | `/api/plugin-tabs/self/processes`            | —                | Page                     |
 | DELETE | `/api/plugin-tabs/self/processes/{process_id}` | —              | Page                     |
@@ -946,8 +1006,9 @@ The user is told at every step:
   it (`trusts_code`, 422 `PLUGIN_TAB_TRUST_REQUIRED`).
 - **Settings card**: a level badge (Read-only / Runs commands / Native code)
   beside the status badge; the permissions block repeats the consent lists.
-- **Tab strip**: a terminal glyph (commands) or a chip glyph (native code) on
-  the tab trigger and in the **+** menu.
+- **Tab strip**: a terminal glyph (commands) or a chip glyph (native code) in
+  the tab's tooltip and in the **+** menu. Not on the trigger itself, where it
+  would read as one of the tab's own indicators (§4.8).
 - **Activity** (**+** menu → **Activity…** on a focused commands or native
   tab): every command run or refused in this conversation, and the backend's
   state, pid, exit reason and stderr tail, with **Stop**. A page that lists
@@ -1007,6 +1068,7 @@ type HostToGuest =
 | `ui.openSettings`                                                 | `{}` → `null` — pages only, while on screen: the form of the page's `configuration`                                                      |
 | `conversations.prepare`                                           | `{projectId, draft?, ticket?}` → `null` — pages only (§11.2)                                                                             |
 | `ui.setBadge`                                                     | `{text: string\|null}` — ≤ 4 chars, shown on the tab trigger                                                                             |
+| `ui.setIndicators`                                                | `{indicators: {icon, text?, tone?, tooltip?}[]}` → `null` — tabs only, at most 3: the tab trigger, the first on the sidebar row (§4.8)    |
 
 `storage.get`/`state.get` return `null` when empty, `storage.list` returns
 `string[]`; `ui.*`, `storage.set/delete`, `state.set` and
@@ -1060,8 +1122,8 @@ Error codes: `PLUGIN_API_UNSUPPORTED`, `CAPABILITY_DENIED`,
 `TIMEOUT`, `DISCONNECTED`, `HOST_ERROR` — plus the service codes of §4.6/§4.7
 passed through. `hello.capabilities` lists `net.fetch`, `exec.run` and
 `backend.request` only when the manifest declares origins, commands or a
-backend, and `exec.start`, `exec.list` and `exec.stop` only when a command is
-`long_running`.
+backend, `exec.start`, `exec.list` and `exec.stop` only when a command is
+`long_running`, and `ui.setIndicators` only to a tab.
 
 ```ts
 interface TabContext {
@@ -1085,8 +1147,9 @@ interface ThemeSnapshot {
 
 ## 8. Authoring
 
-**Settings → Custom tabs → Create** asks for a kind (tab or page) and a name,
-then the service:
+**Settings → Plugins → Create plugin** asks for a name and what the plugin
+contains. For a tab or a page alone (the rest is a
+[plugin of parts](./MULTI_EXPORT_PLUGINS.md#local-authoring)), the service:
 
 1. derives the id (`slugify`, unique), creates `~/.cadencr/plugins/tabs/<id>/`,
    `git init`, writes the scaffold, commits;
@@ -1130,8 +1193,7 @@ trusted publishing; nothing is published without the maintainer's approval.
 ## 10. Replacing a built-in tab
 
 A tab that declares `tab.replaces` (§3) can stand in for a built-in tab:
-Terminal, Git, Editor or Preview. The user picks it in **Settings → Custom
-tabs → Replace built-in tabs**, which stores the workspace setting
+Terminal, Git, Editor or Preview. The user picks it in **Settings → Plugins → Replace built-in tabs**, which stores the workspace setting
 `custom_tab_replacements`, a JSON object from built-in to tab id
 (`{"git":"my-vcs"}`). Cadencr honors only replaceable built-ins mapped to
 distinct valid ids: the service drops any other value on read (and refuses it

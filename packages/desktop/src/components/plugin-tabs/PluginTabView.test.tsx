@@ -154,7 +154,7 @@ describe("PluginTabView", () => {
     expect(screen.getByText("PERMISSION_UNKNOWN")).toBeInTheDocument();
     expect(screen.getByText("Unknown scope")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Manage custom tabs" }));
-    expect(navigate).toHaveBeenCalledWith({ to: "/settings", search: { section: "custom-tabs" } });
+    expect(navigate).toHaveBeenCalledWith({ to: "/settings", search: { section: "plugins" } });
     expect(mock.bridge.open).not.toHaveBeenCalled();
   });
 

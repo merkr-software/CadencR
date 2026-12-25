@@ -4,13 +4,13 @@ import { isPage } from "@/hooks/usePluginPages";
 import { backendUnavailableHere } from "@/components/plugin-tabs/plugin-tab-access";
 
 /**
- * Pure helpers behind the Custom tabs settings section: what a tab's status,
+ * Pure helpers behind the Plugins settings section: what a tab's status,
  * permissions and switches mean in words. Kept free of React so the wording is
  * tested once and shared by the card, the consent dialog and the summaries.
  */
 
 /** The settings section id — the `?section=` deep link other code points at. */
-export const CUSTOM_TABS_SECTION_ID = "custom-tabs";
+export const PLUGINS_SECTION_ID = "plugins";
 
 /** What each scope of `docs/CUSTOM_TABS.md` §6 lets a tab do, in the user's terms. */
 type ScopeCopy = { title: string; description: string };
@@ -167,4 +167,47 @@ export function isSwitchedOnAnywhere(
   overrides: ReadonlyMap<number, ProjectOverride>,
 ): boolean {
   return tab.enablement.global === true || [...overrides.values()].some((value) => value === true);
+}
+
+/** What a tab's header says, on its own card and in its plugin's. */
+export interface TabGlance {
+  status: CustomTabStatus;
+  /** On nowhere, whatever its switches still say. */
+  off: boolean;
+  /** Switched on, but stopped until the user reviews what it may do. */
+  paused: boolean;
+  /** Where it is on. */
+  where: string;
+}
+
+export function tabGlance(
+  tab: PluginTabSummary,
+  {
+    projects,
+    overridesFor,
+  }: {
+    projects: readonly { id: number }[];
+    overridesFor: (tabId: string) => ReadonlyMap<number, ProjectOverride>;
+  },
+  t: UiTranslator = translateUi,
+): TabGlance {
+  const overrides = overridesFor(tab.id);
+  const projectIds = projects.map((project) => project.id);
+  const status = customTabStatus(tab);
+  // A blocked tab runs nowhere, whatever its switches still say.
+  const off =
+    status === "blocked" ||
+    (tab.enablement.global !== true && !projectIds.some((id) => overrides.get(id) === true));
+  return {
+    status,
+    off,
+    // An invalid tab can't be consented to; its issues say why it is off.
+    paused:
+      tab.status === "valid" &&
+      tab.enablement.consent_required &&
+      isSwitchedOnAnywhere(tab, overrides),
+    where: off
+      ? t("customTabs.enablement.off", "Off")
+      : enablementSummary(tab, overrides, projectIds, t),
+  };
 }

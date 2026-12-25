@@ -7,6 +7,9 @@
 //! would never change. These are the steps every authoring flow shares; the
 //! domain keeps its own naming, conflict code and file setup.
 
+use std::future::Future;
+use std::path::{Path, PathBuf};
+
 use sqlx::SqlitePool;
 
 use super::models::ProjectAuthoringTarget;
@@ -14,6 +17,7 @@ use crate::error::AppError;
 
 const DEFAULT_WORKTREE_MODE: &str = "default_worktree_mode";
 const WORKTREE_SKIP: &str = "skip";
+const MAX_FOLDER_ATTEMPTS: usize = 1000;
 
 /// `(id, path, kind, authoring_target, plugin_id)` of a project.
 type AuthoringProjectRow = (i64, String, String, Option<String>, Option<String>);
@@ -104,6 +108,68 @@ impl AuthoredFolder<'_> {
     fn refuse(&self, reason: &str) -> AppError {
         (self.conflict)(self.plugin_id, reason)
     }
+}
+
+/// Create the first `<root>/<base>`, `<base>-2`, … folder that does not exist
+/// and whose id `is_free` accepts; `None` when every try is taken. `create_dir`
+/// (not `create_dir_all`) is the claim: it fails when the folder exists, so two
+/// concurrent creations can never share one.
+pub async fn claim_folder<Free>(
+    root: &Path,
+    base: &str,
+    is_free: impl Fn(String) -> Free,
+) -> Result<Option<(String, PathBuf)>, AppError>
+where
+    Free: Future<Output = Result<bool, AppError>>,
+{
+    for attempt in 1..=MAX_FOLDER_ATTEMPTS {
+        let id = match attempt {
+            1 => base.to_owned(),
+            _ => format!("{base}-{attempt}"),
+        };
+        if !is_free(id.clone()).await? {
+            continue;
+        }
+        let dir = root.join(&id);
+        match tokio::fs::create_dir(&dir).await {
+            Ok(()) => return Ok(Some((id, dir))),
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(error) => {
+                return Err(AppError::internal(format!(
+                    "cannot create {}: {error}",
+                    dir.display()
+                )))
+            }
+        }
+    }
+    Ok(None)
+}
+
+/// Remove a folder this request claimed and could not fill, reporting a removal
+/// that failed too rather than leaving it unexplained.
+pub async fn discard_folder(dir: &Path, error: AppError) -> AppError {
+    match tokio::fs::remove_dir_all(dir).await {
+        Ok(()) => error,
+        Err(cleanup) => AppError::internal(format!(
+            "{error}; the partial folder {} could not be removed: {cleanup}",
+            dir.display()
+        )),
+    }
+}
+
+/// The project marked as building plugin `plugin_id`, if there is one.
+pub async fn owned_project(
+    pool: &SqlitePool,
+    target: ProjectAuthoringTarget,
+    plugin_id: &str,
+) -> Result<Option<i64>, AppError> {
+    Ok(
+        sqlx::query_scalar("SELECT id FROM projects WHERE authoring_target = ? AND plugin_id = ?")
+            .bind(target.as_str())
+            .bind(plugin_id)
+            .fetch_optional(pool)
+            .await?,
+    )
 }
 
 /// `<prefix>: <label>`. Prefixed because project settings are stored in a file

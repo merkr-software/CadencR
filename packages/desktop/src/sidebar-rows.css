@@ -384,6 +384,7 @@ html[data-animations="off"] :is(.sidebar-status-working, .sidebar-status-dot-wor
 [data-sidebar-highlight="ports"] [data-feature-ports-badge],
 [data-sidebar-highlight="activity"] [data-feature-activity-indicators],
 [data-sidebar-highlight="todos"] [data-feature-todos],
+[data-sidebar-highlight="plugins"] [data-feature-indicator],
 [data-sidebar-highlight="preview"] [data-feature-preview],
 [data-sidebar-highlight="uniformRows"] [data-feature-title-fold],
 [data-sidebar-highlight="compactRows"] .sidebar-row,

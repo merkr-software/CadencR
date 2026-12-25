@@ -102,6 +102,7 @@ pub(super) fn sidebar_display_spec(key: &str) -> Option<SettingSpec> {
         | "sidebar_row_ports"
         | "sidebar_row_activity"
         | "sidebar_row_todos"
+        | "sidebar_row_plugins"
         | "sidebar_row_pending_request"
         | "sidebar_block_for_me"
         | "sidebar_hide_empty_blocks"

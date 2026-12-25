@@ -78,6 +78,23 @@ describe("TabPane", () => {
     expect(useTabHostRegistry.getState().hosts[ROOT_HOST_KEY]).toBeUndefined();
   });
 
+  // A scrollbar drawn over the strip took the clicks of its lower half, close
+  // buttons included; without one, the wheel is how a mouse reaches the end.
+  it("scrolls an overflowing strip with the wheel, without a scrollbar over the tabs", () => {
+    render(
+      <DndContext>
+        <TabPane featureId={FEATURE_ID} leaf={leaf} tabs={tabs} splitsEnabled={false} />
+      </DndContext>,
+    );
+    const strip = screen.getByRole("tablist");
+    expect(strip).toHaveClass("[scrollbar-width:none]");
+
+    fireEvent.wheel(strip, { deltaX: 0, deltaY: 40 });
+    expect(strip.scrollLeft).toBe(40);
+    fireEvent.wheel(strip, { deltaX: 12, deltaY: 40 });
+    expect(strip.scrollLeft).toBe(40);
+  });
+
   it("puts the root pane's tabs in the phone tab bar, driving the same pane state", () => {
     const onTerminalActivate = vi.fn();
     const { container } = render(

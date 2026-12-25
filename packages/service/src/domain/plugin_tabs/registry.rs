@@ -1,4 +1,5 @@
-//! The local tabs on disk: one validated folder report per `<tabs>/<id>/`.
+//! The local tabs on disk: one validated folder report per `<tabs>/<id>/`, and
+//! per tab or page part of a plugin being built (`plugin_bundles`).
 //!
 //! Stateless on purpose — every call rescans. Folders are few and small (the
 //! manifest is bounded at 64 KiB, the icon at 32 KiB), and reading fresh means
@@ -26,6 +27,9 @@ pub struct LocalTab {
     /// The folder name, which a valid manifest's `id` equals.
     pub id: String,
     pub report: TabFolderReport,
+    /// The plugin of several parts it is built in (`plugin_bundles`); `None`
+    /// for a tab with a folder of its own and for a marketplace tab.
+    pub bundle: Option<String>,
     /// The verified marketplace revision `report` describes; `None` for a
     /// local tab or an unreadable revision.
     pub managed: Option<ManagedRevision>,
@@ -167,11 +171,12 @@ impl LocalTab {
         ))
     }
 
-    /// A local tab with no marketplace facts.
-    fn local(id: String, report: TabFolderReport) -> Self {
+    /// A tab with no marketplace facts, in `bundle` when it is a plugin's part.
+    fn local(id: String, report: TabFolderReport, bundle: Option<String>) -> Self {
         Self {
             id,
             report,
+            bundle,
             managed: None,
             pending: None,
             blocked: None,
@@ -182,12 +187,18 @@ impl LocalTab {
 /// Every tab folder, sorted by id. Dot-folders are skipped; anything else that
 /// is a directory is listed, valid or not, so a broken tab is visible.
 pub async fn list() -> Result<Vec<LocalTab>, AppError> {
-    let root = paths::tabs_dir();
+    let local = paths::LocalTabs::current();
     let managed_root = super::managed::storage::root();
     // Read here: every tab is judged by one policy.
     let policy = super::managed::policy::current()?;
     tokio::task::spawn_blocking(move || {
-        let mut tabs = scan(&root)?;
+        let mut tabs = scan(local.own_root())?;
+        for part in local.bundled()? {
+            if !tabs.iter().any(|tab| tab.id == part.id) {
+                let report = inspect_tab_folder(&part.directory);
+                tabs.push(LocalTab::local(part.id, report, Some(part.bundle_id)));
+            }
+        }
         for id in super::managed::storage::ids(&managed_root)? {
             if tabs.iter().any(|tab| tab.id == id) {
                 continue;
@@ -198,12 +209,12 @@ pub async fn list() -> Result<Vec<LocalTab>, AppError> {
                     Ok(revision) => managed_tab(&managed_root, &policy, id, lease, revision.facts),
                     Err(error) => {
                         let report = unavailable_report(lease.directory().to_owned(), error);
-                        LocalTab::local(id, report)
+                        LocalTab::local(id, report, None)
                     }
                 },
                 Err(error) => {
                     let owner = super::managed::storage::owner(&managed_root, &id)?;
-                    LocalTab::local(id, unavailable_report(owner, error))
+                    LocalTab::local(id, unavailable_report(owner, error), None)
                 }
             };
             tabs.push(tab);
@@ -255,6 +266,7 @@ fn installed_tab(
     LocalTab {
         id,
         report,
+        bundle: None,
         managed: Some(ManagedRevision { facts, lease }),
         pending: None,
         blocked,
@@ -318,28 +330,31 @@ enum Staged {
 }
 
 async fn read(id: &str, staged: Staged) -> Result<LocalTab, AppError> {
-    let local_root = paths::tabs_dir();
+    let local = paths::LocalTabs::current();
     let managed_root = super::managed::storage::root();
     let policy = super::managed::policy::current()?;
     let id = id.to_string();
     tokio::task::spawn_blocking(move || {
         let selected = paths::resolve_plugin_directory()
             .id(&id)
-            .local_root(&local_root)
+            .local(&local)
             .managed_root(&managed_root)
             .call()?;
-        if let paths::PluginDirectory::Managed(lease) = selected {
-            let facts = lease.read()?.facts;
-            return Ok(match staged {
-                Staged::Read => managed_tab(&managed_root, &policy, id, lease, facts),
-                Staged::Skip => installed_tab(&policy, id, lease, facts),
-            });
-        }
-        let dir = selected.directory();
-        if !dir.is_dir() {
+        let folder = match selected {
+            paths::PluginDirectory::Local(folder) => folder,
+            paths::PluginDirectory::Managed(lease) => {
+                let facts = lease.read()?.facts;
+                return Ok(match staged {
+                    Staged::Read => managed_tab(&managed_root, &policy, id, lease, facts),
+                    Staged::Skip => installed_tab(&policy, id, lease, facts),
+                });
+            }
+        };
+        if !folder.directory.is_dir() {
             return Err(not_found(&id));
         }
-        Ok(LocalTab::local(id, inspect_tab_folder(dir)))
+        let report = inspect_tab_folder(&folder.directory);
+        Ok(LocalTab::local(id, report, folder.bundle))
     })
     .await
     .map_err(|error| AppError::internal(format!("custom tab read failed: {error}")))?
@@ -375,7 +390,7 @@ fn scan(root: &Path) -> Result<Vec<LocalTab>, AppError> {
         if id.starts_with('.') || !entry.path().is_dir() {
             continue;
         }
-        tabs.push(LocalTab::local(id, inspect_tab_folder(&entry.path())));
+        tabs.push(LocalTab::local(id, inspect_tab_folder(&entry.path()), None));
     }
     tabs.sort_by(|a, b| a.id.cmp(&b.id));
     Ok(tabs)

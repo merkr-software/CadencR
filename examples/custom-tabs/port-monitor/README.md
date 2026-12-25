@@ -100,12 +100,12 @@ is missing).
 The backend runs with the user's rights and Cadencr does not sandbox it. It
 says so at every step:
 
-- **Settings → Custom tabs**: a "Native code" badge; under the permissions,
+- **Settings → Plugins**: a "Native code" badge; under the permissions,
   the backend's binaries, its reason and a warning that it can read and
   change any file and use the network.
 - **Consent**: the dialog leads with the same warning and only allows the tab
   once **I trust this code to run on my computer with my rights** is ticked.
-- **The tab strip**: a chip glyph on the tab and in the **+** menu.
+- **The tab strip**: a chip glyph in the tab's tooltip and in the **+** menu.
 - **+ → Activity…**: whether the backend runs, its pid, why it last stopped,
   its stderr log, and **Stop**.
 

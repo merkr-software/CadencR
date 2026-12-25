@@ -5,6 +5,7 @@ import { useDroppable } from "@dnd-kit/core";
 import { Tabs, TabsList } from "@/components/ui/tabs";
 import type { LayoutLeaf, TabKind } from "@/stores/feature-layout-schema";
 import { useAutoLayoutStore } from "@/stores/auto-layout-store";
+import { scrollStripWithWheel } from "@/lib/scroll-strip-with-wheel";
 import { cn } from "@/lib/utils";
 
 import { AutoLayoutToggle } from "./AutoLayoutToggle";
@@ -275,7 +276,8 @@ function PaneTabs({
         ref={listRef}
         data-season-surface={`pane-tabs-${leaf.id}`}
         data-season-inert={isFocused ? undefined : ""}
-        className="flex-1 overflow-x-auto overflow-y-hidden border-b-0"
+        className="flex-1 overflow-x-auto overflow-y-hidden border-b-0 [scrollbar-width:none]"
+        onWheel={scrollStripWithWheel}
       >
         {leaf.tabIds.length === 0 && (
           <span className="px-3 py-2 text-xs italic text-muted-foreground">

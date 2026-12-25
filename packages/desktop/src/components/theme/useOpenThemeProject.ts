@@ -13,13 +13,14 @@ import {
 import { useSystemAppearance } from "@/hooks/useSystemAppearance";
 import { useTheme } from "@/hooks/useTheme";
 import { apiErrorMessage } from "@/lib/api-errors";
+import { hydratePreloadedConversation, preloadConversation } from "@/lib/conversation-preload";
 import { invalidateByUrlPrefix } from "@/lib/queryClient";
 import { themeAppearanceLabel } from "@/lib/themes/display";
 import { userThemeId, userThemeLabel } from "@/lib/themes/user-theme";
 import { useEditorFileNavigator } from "@/hooks/useOpenEditorFile";
 import { LAYOUT_STATE_KEY, serializeCurrentLayoutState } from "@/stores/feature-layout-schema";
 import { useFeatureLayoutStore } from "@/stores/feature-layout-store";
-import { THEME_FILE_NAME, themeLayoutState } from "./theme-workspace";
+import { themeLayoutState } from "./theme-workspace";
 
 /**
  * Open a theme for editing — which means going to its project.
@@ -61,9 +62,13 @@ export function useOpenThemeProject(): OpenThemeProject {
         .then(async (opened) => {
           wear(theme);
           if (opened.created) await arrangePanes(opened.feature_id);
+          // Showing a file in a conversation not visited since launch would
+          // start it on a flat layout, and its saved one would never be read.
+          await preloadConversation(opened.feature_id);
+          hydratePreloadedConversation(opened.feature_id);
           // Every open, not only the first: editor tabs live for the session,
           // and "edit this theme" has to put the theme in front of the user.
-          openFile(opened.feature_id, { path: THEME_FILE_NAME });
+          openFile(opened.feature_id, { path: opened.file });
           // The project may have just been created; the sidebar is showing a
           // list that predates it.
           await invalidateByUrlPrefix(queryClient, ["/api/projects", "/api/features"]);

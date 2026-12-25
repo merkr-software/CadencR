@@ -121,13 +121,13 @@ describe("PluginTabAddMenu", () => {
     await user.click(screen.getByRole("menuitem", { name: /Create custom tab/ }));
     expect(mocks.navigate).toHaveBeenCalledWith({
       to: "/settings",
-      search: { section: "custom-tabs", action: "create" },
+      search: { section: "plugins", action: "create" },
     });
     await user.click(screen.getByRole("button", { name: "Add custom tab" }));
     await user.click(screen.getByRole("menuitem", { name: /Manage custom tabs/ }));
     expect(mocks.navigate).toHaveBeenLastCalledWith({
       to: "/settings",
-      search: { section: "custom-tabs" },
+      search: { section: "plugins" },
     });
   });
 

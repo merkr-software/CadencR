@@ -17,6 +17,7 @@ import { UnifiedAgentsShortcut } from "@/components/UnifiedAgentsShortcut";
 import { LaunchDialogs } from "@/components/LaunchDialogs";
 import { SeasonEffects } from "@/components/season/SeasonEffects";
 import { ThemeDrawer } from "@/components/theme/ThemeDrawer";
+import { PluginIndicatorKeeper } from "@/components/plugin-tabs/PluginIndicatorKeeper";
 import { PluginTabPresenceKeeper } from "@/components/plugin-tabs/PluginTabPresenceKeeper";
 import { PluginEditorPresenceKeeper } from "@/components/editor/PluginEditorPresenceKeeper";
 import { PluginTabShortcutRelay } from "@/components/plugin-tabs/PluginTabShortcutRelay";
@@ -85,6 +86,7 @@ export const RootOverlays = memo(function RootOverlays({
       <UnifiedAgentsShortcut />
       <SchedulesShortcut />
       <PluginTabPresenceKeeper />
+      <PluginIndicatorKeeper />
       <PluginEditorPresenceKeeper />
       <PluginTabShortcutRelay />
       <ShortcutsHelpHost />

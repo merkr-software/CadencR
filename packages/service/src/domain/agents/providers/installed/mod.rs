@@ -93,7 +93,10 @@ pub fn startup_load() -> Arc<InstalledLoadOutcome> {
         &directory,
     );
     let storage = managed::installer::ManagedStorage::production();
-    let mut outcome = load_descriptors(&directory);
+    let mut outcome = InstalledLoadOutcome {
+        scanned_at: Some(std::time::SystemTime::now()),
+        ..load_descriptors(&directory)
+    };
     let installations = std::mem::take(&mut outcome.installations);
     for installation in installations {
         let failure = if failed_managed.contains(installation.provider_id()) {

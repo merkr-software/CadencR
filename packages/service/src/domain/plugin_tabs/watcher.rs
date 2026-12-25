@@ -25,6 +25,8 @@ const DEBOUNCE: Duration = Duration::from_millis(250);
 
 /// Tab `plugin_id` changed: its manifest, icon or build output on disk, its
 /// switches, or (`configuration`) only the settings the user saved for it.
+/// Also names a plugin of several parts being built here (`plugin_bundles`)
+/// when its `plugin.json` or a part that is no tab changed.
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct PluginTabChangedEvent {
     pub plugin_id: String,
@@ -114,7 +116,7 @@ fn moved_plugin_id(
 
 /// The watched root as given and canonicalized: macOS reports `/private/var/…`
 /// for a `/var/…` watch.
-fn roots_of(dir: &Path) -> Vec<PathBuf> {
+pub fn roots_of(dir: &Path) -> Vec<PathBuf> {
     let mut roots = vec![dir.to_path_buf()];
     if let Ok(canonical) = dir.canonicalize() {
         if canonical != dir {
@@ -149,13 +151,18 @@ fn changed_plugin_id(roots: &[PathBuf], path: &Path) -> Option<String> {
         }
         rest.push(segment);
     }
-    let relevant = rest.first() == Some(&"dist")
+    is_loaded_file(&root.join(id), &rest).then(|| id.to_string())
+}
+
+/// Whether `rest`, inside the tab folder `tab_dir`, is something Cadencr loads:
+/// the manifest, an icon, or the build output.
+pub fn is_loaded_file(tab_dir: &Path, rest: &[&str]) -> bool {
+    rest.first() == Some(&"dist")
         || rest == [MANIFEST_FILE_NAME]
         || rest
             .last()
             .is_some_and(|name| name.to_ascii_lowercase().ends_with(".svg"))
-        || in_web_root(&root.join(id), &rest);
-    relevant.then(|| id.to_string())
+        || in_web_root(tab_dir, rest)
 }
 
 /// Whether `rest` (inside the tab folder `tab_dir`) is the folder holding the

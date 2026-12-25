@@ -9,7 +9,7 @@ import {
   stagedUpdateTab,
   tabFixture,
 } from "./custom-tabs-fixtures";
-import { CustomTabsSection } from "./CustomTabsSection";
+import { PluginsSection } from "./PluginsSection";
 import { renderWithQueries, unsetSettings } from "@/test-fixtures/render-with-queries";
 import { rejectApiRequests } from "@/test/reject-api-requests";
 
@@ -35,10 +35,18 @@ vi.mock("@tanstack/react-router", () => ({
   useSearch: ({ select }: { select: (search: Record<string, unknown>) => unknown }) => select({}),
 }));
 
+// Its tab needs no catalog: an installed tab is listed from the tabs themselves.
+vi.mock("@/hooks/useMarketplaceListings", () => ({
+  useMarketplaceListings: () => ({ listings: [], loading: false, error: null }),
+}));
+
 vi.mock("@/api/generated", async (importOriginal) => {
   const { useMutation, useQuery } = await import("@tanstack/react-query");
   return {
     ...(await importOriginal<typeof import("@/api/generated")>()),
+    // Refetched with the tabs, so a seeded answer would not do.
+    usePluginBundleList: () => useQuery({ queryKey: ["/api/plugin-bundles"], queryFn: () => [] }),
+    useListThemes: () => useQuery({ queryKey: ["/api/themes"], queryFn: () => [] }),
     usePluginTabList: () =>
       useQuery({
         queryKey: ["/api/plugin-tabs"],
@@ -66,7 +74,7 @@ vi.mock("@/api/generated", async (importOriginal) => {
 
 /** The app's own client: custom tab refreshes invalidate it (`refreshPluginTabReads`). */
 function renderSection() {
-  return render(<CustomTabsSection />, { queryClient });
+  return render(<PluginsSection />, { queryClient });
 }
 
 async function openReview() {

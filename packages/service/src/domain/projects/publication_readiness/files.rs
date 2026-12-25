@@ -62,17 +62,7 @@ fn descriptor_check(
         if value.agent.id != plugin_id {
             return Err("host descriptor id does not match the project provider id".into());
         }
-        let expected = root.join("bin").join(if cfg!(windows) {
-            "provider.exe"
-        } else {
-            "provider"
-        });
-        let command = value
-            .installation
-            .executable
-            .as_ref()
-            .map(|item| Path::new(&item.command));
-        (command == Some(expected.as_path()))
+        cadencr_plugin_core::runs_workspace_build(value, root)
             .then_some(())
             .ok_or_else(|| {
                 "host descriptor executable does not match the stable workspace build output".into()
@@ -133,12 +123,8 @@ fn asset_checks(root: &Path) -> Vec<Check> {
 }
 
 fn executable_check(root: &Path) -> Check {
-    let relative = if cfg!(windows) {
-        "bin/provider.exe"
-    } else {
-        "bin/provider"
-    };
-    match contained_regular_path(root, relative) {
+    let relative = cadencr_plugin_core::provider_binary_path();
+    match contained_regular_path(root, &relative.to_string_lossy()) {
         Ok(path) if executable_mode(&path) => pass(
             "executable",
             "Provider executable",

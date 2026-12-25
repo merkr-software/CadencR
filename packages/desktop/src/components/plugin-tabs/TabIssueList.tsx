@@ -82,14 +82,27 @@ export function TabIssueList({
   return (
     <ul className={cn("space-y-1.5 text-left", className)}>
       {issues.map((issue, index) => (
-        <li key={`${issue.code}-${index}`} className="text-[11.5px] leading-snug">
-          <span className="font-mono text-[10.5px] text-foreground/80">{issue.code}</span>
-          {issue.field ? (
-            <span className="font-mono text-[10.5px] text-muted-foreground"> · {issue.field}</span>
-          ) : null}
-          <span className="block text-muted-foreground">{issueMessage(issue, t)}</span>
-        </li>
+        <IssueItem key={`${issue.code}-${index}`} issue={issue} message={issueMessage(issue, t)} />
       ))}
     </ul>
+  );
+}
+
+/** One finding of a manifest, a tab's or a plugin's: its code, its field and what is wrong. */
+export function IssueItem({
+  issue,
+  message,
+}: {
+  issue: { code: string; field?: string | null };
+  message: string;
+}): ReactNode {
+  return (
+    <li className="text-[11.5px] leading-snug">
+      <span className="font-mono text-[10.5px] text-foreground/80">{issue.code}</span>
+      {issue.field ? (
+        <span className="font-mono text-[10.5px] text-muted-foreground"> · {issue.field}</span>
+      ) : null}
+      <span className="block break-words text-muted-foreground">{message}</span>
+    </li>
   );
 }

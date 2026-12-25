@@ -1,9 +1,15 @@
 import { AxiosError, AxiosHeaders, type AxiosResponse } from "axios";
-import type { PluginTabPendingUpdate, PluginTabSummary, Project } from "@/api/generated";
+import type {
+  PluginBundleSummary,
+  PluginTabPendingUpdate,
+  PluginTabSummary,
+  Project,
+} from "@/api/generated";
 import { pluginTabSummary } from "@/components/plugin-tabs/plugin-tab-fixtures";
+import type { ListingKind, MarketplaceListing } from "@/lib/marketplace-listings";
 
 /**
- * Test fixtures shared by the Custom tabs settings tests. The tab is the
+ * Test fixtures shared by the Plugins settings tests. The tab is the
  * plugin-tab fixture, before the user consented to it or switched it on.
  */
 export function tabFixture(overrides: Partial<PluginTabSummary> = {}): PluginTabSummary {
@@ -44,6 +50,42 @@ export function stagedUpdateTab(overrides: Partial<PluginTabSummary> = {}): Plug
     pending_update: pendingUpdateFixture(),
     ...overrides,
   });
+}
+
+/** What the marketplace says of something installed. */
+export function installedListing(
+  kind: ListingKind,
+  id: string,
+  overrides: Partial<MarketplaceListing> = {},
+): MarketplaceListing {
+  return {
+    key: `${kind}:${id}`,
+    kind,
+    id,
+    name: id,
+    description: "",
+    contributes: kind === "plugin" ? [] : [kind],
+    authors: [],
+    versions: [],
+    inCatalog: true,
+    availableHere: true,
+    installed: { version: "1.0.0", active: true, usable: true, restartRequired: false },
+    ...overrides,
+  };
+}
+
+export function bundleFixture(overrides: Partial<PluginBundleSummary> = {}): PluginBundleSummary {
+  return {
+    id: "aurora",
+    name: "Aurora",
+    version: "0.1.0",
+    description: null,
+    dir: "/bundles/aurora",
+    authoring_project_id: 4,
+    errors: [],
+    members: [],
+    ...overrides,
+  };
 }
 
 export function projectFixture(id: number, name: string): Project {

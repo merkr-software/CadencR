@@ -12,6 +12,7 @@ import {
   type MethodResult,
   type PrepareConversationParams,
   type TabContext,
+  type TabIndicator,
   type ThemeSnapshot,
   type WireHttpResponse,
 } from "../protocol.js";
@@ -34,6 +35,7 @@ export interface HostState {
   storage: Map<string, JsonValue>;
   instanceState: { value: JsonValue };
   badge: string | null;
+  indicators: readonly TabIndicator[];
   prepared: PrepareConversationParams[];
   /** What `exec.list` answers. */
   processes: ExecProcess[];
@@ -79,6 +81,30 @@ export function createProcessHandlers(
             : one,
         ),
       );
+      return null;
+    },
+  };
+}
+
+type UiHandlers = Pick<Handlers, Extract<keyof Handlers, `ui.${string}`>>;
+
+function createUiHandlers(state: HostState): UiHandlers {
+  return {
+    "ui.toast": () => null,
+    "ui.openExternal": () => null,
+    "ui.openSettings": () => {
+      requirePage(state, "Only a page can open its settings");
+      return null;
+    },
+    "ui.setBadge": ({ text }) => {
+      state.badge = text;
+      return null;
+    },
+    "ui.setIndicators": ({ indicators }) => {
+      if (state.surface && state.surface.kind !== "tab") {
+        throw new CadencrError("CAPABILITY_DENIED", "Only a tab can show indicators");
+      }
+      state.indicators = indicators;
       return null;
     },
   };
@@ -172,15 +198,6 @@ export function createDefaultHandlers(state: HostState): Omit<Handlers, keyof Pr
       state.prepared.push(params);
       return null;
     },
-    "ui.toast": () => null,
-    "ui.openExternal": () => null,
-    "ui.openSettings": () => {
-      requirePage(state, "Only a page can open its settings");
-      return null;
-    },
-    "ui.setBadge": ({ text }) => {
-      state.badge = text;
-      return null;
-    },
+    ...createUiHandlers(state),
   };
 }

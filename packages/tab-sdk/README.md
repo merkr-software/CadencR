@@ -23,7 +23,7 @@ the optional React 19 peers:
 npm install react@^19 react-dom@^19
 ```
 
-Create a host project with **Settings → Custom tabs → Create**. The page must
+Create a host project with **Settings → Plugins → Create plugin**. The page must
 run inside a Cadencr custom tab; an ordinary browser has no host port and
 `connect()` will time out. For isolated tests, use the [fake host](#testing).
 See the [authoring guide](https://cadencr.com/docs/libraries/#create-your-first-custom-tab)
@@ -132,7 +132,8 @@ Cadencr custom tab).
 | `await backend.subscribe(topic, handler, { onResync?, onError? })`    | Native protocol-v2 events; resolves `{ unsubscribe() }` after registration. Topics and payloads are plugin-defined.                                                                      |
 | `ui.toast({ title, description?, variant? })`                         | Show a Cadencr toast.                                                                                                                                                                    |
 | `ui.openExternal(url)`                                                | Open an `https:` URL in the browser, after the user confirms.                                                                                                                            |
-| `ui.setBadge(text \| null)`                                           | Up to 4 characters on the tab trigger.                                                                                                                                                   |
+| `ui.setBadge(text \| null)`                                           | Up to 4 characters on the tab trigger or the page's sidebar entry. It goes with the view.                                                                                                |
+| `ui.setIndicators([{ icon, text?, tone?, tooltip? }])`                | Tabs only: up to 3 on the tab trigger, the first on the conversation's sidebar row too, kept once the view is gone ([below](#indicators)).                                               |
 | `ui.openSettings()`                                                   | Show the settings form of a page (its `configuration`), for a "Connect" button. Pages only, while on screen.                                                                             |
 | `connected`, `onConnectionChange(cb)`                                 | Port lost (`false`) / re-established (`true`).                                                                                                                                           |
 | `onError(cb)`                                                         | Background failures nobody else handled. Without a listener they are re-thrown asynchronously (`window.onerror`).                                                                        |
@@ -145,6 +146,35 @@ Cadencr custom tab).
 Stream topics: `git.status`, `session.stream`, `files.changes`, `forge.status`,
 `feature.events`, `session.status` — each needs the matching manifest
 permission. `exec.processes` (pages) is what `exec.watch` follows.
+
+### Indicators
+
+`setIndicators` tells the user up to three things about the conversation while
+they work in another one. The tab trigger shows them all, the conversation's
+sidebar row only the first: put the most important first.
+
+```ts
+if (client.capabilities.isSupported("ui.setIndicators")) {
+  await client.ui.setIndicators([
+    // `icon` is one of `INDICATOR_ICONS`; Cadencr draws it in the user's theme.
+    // `text` is at most 4 characters; without it, the icon stands alone.
+    // `tone` is neutral (default), info, success, warning or error.
+    // `tooltip`, at most 200 characters, says on hover what the icon means.
+    { icon: "x", text: "2", tone: "error", tooltip: "2 checks failed" },
+    { icon: "check", text: "14", tone: "success", tooltip: "14 checks passed" },
+  ]);
+}
+await client.ui.setIndicators([]); // Nothing left to say.
+```
+
+Each call replaces the whole list; of the calls made while one is on its way,
+only the last is sent. Cadencr keeps the last one when the view
+closes and after a restart, and shows its age on hover. It goes when you clear
+it, when the user closes the tab, or when the plugin is turned off or removed.
+Read the current state when the tab connects and set the list again, so an old
+one does not outlive its reason. A view stops soon after its conversation leaves
+the screen: only a native `backend` can update the list after that, with
+`PUT /api/plugin-tabs/self/indicators` `{ indicators: [...] }`.
 
 ### Native events
 
@@ -284,15 +314,15 @@ it("reads from the host", async () => {
 });
 ```
 
-| `TestHost` member                                                                | Description                                                  |
-| -------------------------------------------------------------------------------- | ------------------------------------------------------------ |
-| `transport`, `port`                                                              | Pass `transport` to `connect()`.                             |
-| `handle(method, handler)`                                                        | Replace a method's handler; throw `CadencrError` to fail it. |
-| `route(method, path, response \| handler)`                                       | Answer `api.request`.                                        |
-| `setContext`, `setTheme`, `setVisible`, `emit`                                   | Push events.                                                 |
-| `pushStream(idOrTopic, data, { seq? })`, `resync`, `streamError`                 | Drive subscriptions.                                         |
-| `requests`, `nextRequest(method?)`, `subscriptions`, `storage`, `state`, `badge` | Inspect what the tab did.                                    |
-| `reconnect()`, `disconnect()`, `close()`                                         | Host reload, port loss, teardown.                            |
+| `TestHost` member                                                                              | Description                                                  |
+| ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| `transport`, `port`                                                                            | Pass `transport` to `connect()`.                             |
+| `handle(method, handler)`                                                                      | Replace a method's handler; throw `CadencrError` to fail it. |
+| `route(method, path, response \| handler)`                                                     | Answer `api.request`.                                        |
+| `setContext`, `setTheme`, `setVisible`, `emit`                                                 | Push events.                                                 |
+| `pushStream(idOrTopic, data, { seq? })`, `resync`, `streamError`                               | Drive subscriptions.                                         |
+| `requests`, `nextRequest(method?)`, `subscriptions`, `storage`, `state`, `badge`, `indicators` | Inspect what the tab did.                                    |
+| `reconnect()`, `disconnect()`, `close()`                                                       | Host reload, port loss, teardown.                            |
 
 `createTabContext`, `createThemeSnapshot` and `jsonResponse` build fixtures.
 The fake host exercises the transport; service permission enforcement still

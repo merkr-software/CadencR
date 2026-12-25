@@ -77,6 +77,12 @@ impl PresenceStore {
             .retain(|_, lease| !feature_ids.contains(&lease.feature_id));
     }
 
+    /// Release every lease of `plugin_id` in `feature_id`: its tab closed there.
+    pub fn release_tab(&self, plugin_id: &str, feature_id: i64) {
+        self.lock()
+            .retain(|_, lease| lease.plugin_id != plugin_id || lease.feature_id != feature_id);
+    }
+
     /// Whether some instance of `plugin_id` holds a live lease in `feature_id`.
     pub fn is_open(&self, plugin_id: &str, feature_id: i64) -> bool {
         let now = Instant::now();
@@ -138,6 +144,18 @@ mod tests {
         assert!(!store.is_open("ports", 2));
         assert!(!store.is_open("graph", 2));
         assert!(store.is_open("ports", 3), "other conversations keep theirs");
+    }
+
+    #[test]
+    fn closing_a_tab_drops_every_lease_it_holds_in_that_conversation() {
+        let store = PresenceStore::default();
+        store.renew(LEASE, "ports", 2).unwrap();
+        store.renew("other-client", "ports", 2).unwrap();
+        store.renew("other-tab", "graph", 2).unwrap();
+        store.renew("elsewhere", "ports", 3).unwrap();
+        store.release_tab("ports", 2);
+        assert!(!store.is_open("ports", 2));
+        assert!(store.is_open("graph", 2) && store.is_open("ports", 3));
     }
 
     #[test]

@@ -11,6 +11,8 @@ import { useOpenThemeProject } from "./useOpenThemeProject";
 const navigate = vi.hoisted(() => vi.fn());
 const workspace = vi.hoisted(() => vi.fn());
 const setFeatureSetting = vi.hoisted(() => vi.fn());
+const preload = vi.hoisted(() => vi.fn());
+const hydrate = vi.hoisted(() => vi.fn());
 const themeState = vi.hoisted(() => ({
   followSystemTheme: false,
   setTheme: vi.fn(),
@@ -22,6 +24,10 @@ const systemAppearance = vi.hoisted(() => ({ value: "dark" as "light" | "dark" }
 vi.mock("@/hooks/useOpenEditorFile", () => ({
   useEditorFileNavigator: () => (featureId: number, params: { path: string }) =>
     useEditorStore.getState().openFile(featureId, DEFAULT_PANE_ID, params.path),
+}));
+vi.mock("@/lib/conversation-preload", () => ({
+  preloadConversation: preload,
+  hydratePreloadedConversation: hydrate,
 }));
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => navigate }));
 vi.mock("@/api/generated", () => ({
@@ -60,12 +66,15 @@ beforeEach(() => {
   themeState.followSystemTheme = false;
   systemAppearance.value = "dark";
   setFeatureSetting.mockResolvedValue(undefined);
+  preload.mockResolvedValue(undefined);
+  hydrate.mockReset();
   useEditorStore.setState({ features: {} });
   useFeatureLayoutStore.setState({ features: {} });
   workspace.mockResolvedValue({
     project_id: 7,
     feature_id: 12,
     cwd: "/themes/vamp",
+    file: "theme.json",
     created: false,
   });
 });
@@ -93,6 +102,7 @@ describe("useOpenThemeProject", () => {
       project_id: 7,
       feature_id: 12,
       cwd: "/themes/vamp",
+      file: "theme.json",
       created: true,
     });
 
@@ -134,11 +144,39 @@ describe("useOpenThemeProject", () => {
     await waitFor(() => expect(openTabs(12)).toEqual(["theme.json"]));
   });
 
+  it("opens the theme's own file when it is a part of a plugin", async () => {
+    workspace.mockResolvedValue({
+      project_id: 7,
+      feature_id: 12,
+      cwd: "/bundles/vamp",
+      file: "vamp-theme/theme.json",
+      created: false,
+    });
+    const { result } = renderOpen();
+    result.current.open(theme({ id: "vamp-theme", bundle_id: "vamp" }));
+
+    await waitFor(() => expect(openTabs(12)).toEqual(["vamp-theme/theme.json"]));
+  });
+
+  it("puts the saved layout in place before it shows the file", async () => {
+    const opened: string[][] = [];
+    hydrate.mockImplementation((featureId: number) => {
+      expect(preload).toHaveBeenCalledWith(featureId);
+      opened.push(openTabs(featureId));
+    });
+    const { result } = renderOpen();
+    result.current.open(theme());
+
+    await waitFor(() => expect(openTabs(12)).toEqual(["theme.json"]));
+    expect(opened).toEqual([[]]);
+  });
+
   it("splits the first open so the file and the agent sit together", async () => {
     workspace.mockResolvedValue({
       project_id: 7,
       feature_id: 12,
       cwd: "/themes/vamp",
+      file: "theme.json",
       created: true,
     });
     const { result } = renderOpen();

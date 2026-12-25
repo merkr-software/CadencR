@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, onTestFinished } from "vitest";
-import { createEvent, fireEvent, render, screen, waitFor, within } from "@/test-utils";
+import { createEvent, fireEvent, screen, waitFor, within } from "@/test-utils";
+import { noPluginIndicators, renderWithQueries } from "@/test-fixtures/render-with-queries";
 import userEvent from "@testing-library/user-event";
 import { usePrStatusStore } from "@/stores/usePrStatusStore";
 import { useListFeatures } from "@/api/generated";
@@ -14,6 +15,8 @@ import { resetPersistedIdSets } from "@/test/persisted-id-set-mock";
 import { DEFAULT_SIDEBAR_CONFIG } from "@/lib/sidebar-config";
 import { useSidebarConfigStore } from "@/stores/sidebar-config-store";
 import { rejectApiRequests } from "@/test/reject-api-requests";
+
+const render = renderWithQueries(noPluginIndicators);
 
 beforeEach(rejectApiRequests);
 // Row focus opens menus in this suite. Conversation preloading is covered separately.

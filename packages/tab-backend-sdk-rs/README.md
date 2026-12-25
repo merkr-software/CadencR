@@ -187,6 +187,46 @@ fn git_status(cx: &Context) -> Result<Value, Error> {
 
 This request requires `git:read` in the tab manifest.
 
+A backend runs as long as its tab is open, also while the conversation is off
+screen, so it can keep the tab's
+[indicators](https://github.com/merkr-software/CadencR/blob/main/docs/CUSTOM_TABS.md)
+up to date. No permission is needed:
+
+```rust,no_run
+use cadencr_tab_backend::api::{Api, ApiError};
+use serde_json::{json, Value};
+
+/// Up to 3; the first one also shows on the conversation's sidebar row.
+fn show_checks(api: &Api, failed: usize, passed: usize) -> Result<(), ApiError> {
+    let mut indicators = Vec::<Value>::new();
+    if failed > 0 {
+        indicators.push(json!({
+            "icon": "x",                // A name of the tab SDK's INDICATOR_ICONS.
+            "text": failed.to_string(), // At most 4 characters.
+            "tone": "error",            // neutral, info, success, warning or error
+            "tooltip": format!("{failed} checks failed"),
+        }));
+    }
+    if passed > 0 {
+        indicators.push(json!({
+            "icon": "check",
+            "text": passed.to_string(),
+            "tone": "success",
+            "tooltip": format!("{passed} checks passed"),
+        }));
+    }
+    // An empty list clears them.
+    api.put(
+        "/api/plugin-tabs/self/indicators",
+        &json!({ "indicators": indicators }),
+    )
+}
+```
+
+Clone `cx.api()?` into the thread that watches for changes: a request's `Context`
+ends with it. The call answers `PLUGIN_TAB_CLOSED` (409) once the user has
+closed the tab.
+
 ## Testing
 
 `testing::TestHost` drives a handler in-process, without spawning a process:

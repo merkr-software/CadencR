@@ -15,7 +15,7 @@ export type SettingsPageId =
   | "editor"
   | "git"
   | "browser"
-  | "custom-tabs"
+  | "plugins"
   | "actions"
   | "machines"
   | "stats"

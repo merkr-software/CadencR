@@ -204,6 +204,7 @@ async fn settings_saved_before_the_origin_column_carry_no_origin() {
     .await
     .unwrap();
     super::test_fixtures::seed_applied_migrations_before(&pool, ORIGIN_VERSION).await;
+    super::test_fixtures::ensure_project_authoring_marker(&pool).await;
     run_migrations(&MigrationContext::pool_only(&pool))
         .await
         .unwrap();

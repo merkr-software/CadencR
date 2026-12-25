@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, type ReactNode } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import type { TabContext } from "@cadencr/tab-sdk/protocol";
 
 import { usePluginTabList, type PluginTabSummary } from "@/api/generated";
@@ -9,8 +9,9 @@ import {
   type ReplacedTabs,
 } from "@/lib/plugin-tabs/builtin-fallback";
 import { rememberFeatureProject } from "@/lib/plugin-tabs/feature-projects";
+import { clearClosedTabIndicators } from "@/lib/plugin-tabs/indicator-list";
 import { pluginTabInstanceId } from "@/lib/plugin-tabs/instance-id";
-import { clearInstanceState, usePluginTabRuntimeStore } from "@/lib/plugin-tabs/runtime-store";
+import { clearInstanceState } from "@/lib/plugin-tabs/runtime-store";
 import {
   hasTabReplacements,
   NO_TAB_REPLACEMENTS,
@@ -26,8 +27,8 @@ import {
 import { selectFeatureLayout, useFeatureLayoutStore } from "@/stores/feature-layout-store";
 import { getPluginTabs } from "@/stores/feature-layout-tree";
 
-import { PluginTabAccessMark } from "./PluginTabAccess";
 import { PluginTabIcon } from "./PluginTabIcon";
+import { PluginTabDetails, PluginTabSignal } from "./PluginTabSignal";
 import { PluginTabView } from "./PluginTabView";
 import {
   chosenReplacements,
@@ -44,8 +45,6 @@ export interface PluginTabDefs {
 }
 
 const NO_DEFS: PluginTabDefs = { plugin: {}, replacements: {} };
-/** Separates instance id and text in the badge selector's primitive key. */
-const BADGE_SEPARATOR = "\u0000";
 
 /**
  * The project's local custom tabs (shared query with the "+" menu). Never
@@ -75,33 +74,16 @@ export function usePlacedPluginTabsKey(featureId: number, enabled: boolean): str
   );
 }
 
-/**
- * This feature's badges as one primitive (`instanceId \0 text` pairs): a
- * badge written by another feature's tab doesn't re-render this page.
- */
-function useFeatureBadgesKey(featureId: number): string {
-  const prefix = pluginTabInstanceId(featureId, "");
-  return usePluginTabRuntimeStore((state) =>
-    Object.entries(state.badges)
-      .filter(([instanceId]) => instanceId.startsWith(prefix))
-      .flat()
-      .join(BADGE_SEPARATOR),
-  );
-}
-
-function badgesOf(key: string): Map<string, string> {
-  const parts = key === "" ? [] : key.split(BADGE_SEPARATOR);
-  const badges = new Map<string, string>();
-  for (let index = 0; index + 1 < parts.length; index += 2) {
-    badges.set(parts[index]!, parts[index + 1]!);
-  }
-  return badges;
+/** A custom tab closed in a conversation forgets its `state.*` and its indicators. */
+function forgetClosedTab(featureId: number, pluginId: string): void {
+  clearInstanceState(pluginTabInstanceId(featureId, pluginId));
+  clearClosedTabIndicators(featureId, pluginId);
 }
 
 /**
- * A custom tab closed in this feature forgets its `state.*` (it otherwise
- * outlives guests and brokers on purpose). A move between panes keeps the
- * tab placed, so it keeps its state, and so does a tab still shown in place
+ * A custom tab closed in this feature forgets its `state.*` and its indicators
+ * (they otherwise outlive guests and brokers on purpose). A move between panes keeps the
+ * tab placed, so it keeps both, and so does a tab still shown in place
  * of a built-in here: it is the same instance.
  */
 function useForgetClosedTabState(featureId: number, placedKey: string, replacingKey: string): void {
@@ -116,26 +98,9 @@ function useForgetClosedTabState(featureId: number, placedKey: string, replacing
     const kept = new Set(replacing.current.split("|"));
     for (const tab of before.placedKey.split("|") as TabKind[]) {
       const pluginId = pluginIdOfTab(tab);
-      if (pluginId && !placed.has(tab) && !kept.has(pluginId))
-        clearInstanceState(pluginTabInstanceId(featureId, pluginId));
+      if (pluginId && !placed.has(tab) && !kept.has(pluginId)) forgetClosedTab(featureId, pluginId);
     }
   }, [featureId, placedKey]);
-}
-
-function PluginTabBadge({ text }: { text: string }) {
-  return <span className="font-mono text-[11px] tabular-nums text-primary">{text}</span>;
-}
-
-/** The tab's own badge, after the mark of a tab that runs commands or native code. */
-function triggerBadge(summary: PluginTabSummary, text: string | undefined): ReactNode {
-  const level = summary.access_level;
-  if (level === "ui") return text ? <PluginTabBadge text={text} /> : undefined;
-  return (
-    <span className="inline-flex items-center gap-1">
-      <PluginTabAccessMark level={level} />
-      {text ? <PluginTabBadge text={text} /> : null}
-    </span>
-  );
 }
 
 function pluginTabDef(
@@ -143,14 +108,18 @@ function pluginTabDef(
   featureId: number,
   summary: PluginTabSummary,
   context: TabContext,
-  badge: string | undefined,
 ): FeatureTabDef {
   return {
     label: summary.label,
     iconNode: <PluginTabIcon svg={summary.icon_svg} />,
     // A replacement holds a built-in's place, which is never closed.
     closable: isPluginTabKind(tab),
-    badge: triggerBadge(summary, badge),
+    // Each follows what the tab says by itself: a new count must not render
+    // the whole conversation again.
+    badge: <PluginTabSignal featureId={featureId} pluginId={summary.id} />,
+    details: (
+      <PluginTabDetails featureId={featureId} pluginId={summary.id} level={summary.access_level} />
+    ),
     content: <PluginTabView featureId={featureId} summary={summary} context={context} tab={tab} />,
   };
 }
@@ -233,11 +202,8 @@ export function usePluginTabDefs({
     if (needed) rememberFeatureProject(featureId, projectId);
   }, [needed, featureId, projectId]);
   const context = usePluginTabContext(featureId, projectId, contextData, needed);
-  const badgesKey = useFeatureBadgesKey(featureId);
   return useMemo(() => {
     if (!needed || !summaries) return NO_DEFS;
-    const badges = badgesOf(badgesKey);
-    const badgeOf = (pluginId: string) => badges.get(pluginTabInstanceId(featureId, pluginId));
     const defs: PluginTabDefs = { plugin: {}, replacements: {} };
     for (const tab of placedKey === "" ? [] : (placedKey.split("|") as TabKind[])) {
       const pluginId = pluginIdOfTab(tab);
@@ -247,12 +213,12 @@ export function usePluginTabDefs({
       );
       if (!pluginId || !summary || replacing) continue;
       const kind = pluginTabKind(pluginId);
-      defs.plugin[kind] = pluginTabDef(kind, featureId, summary, context, badgeOf(pluginId));
+      defs.plugin[kind] = pluginTabDef(kind, featureId, summary, context);
     }
     for (const [tab, { summary, fallback }] of here) {
       if (fallback) continue;
-      defs.replacements[tab] = pluginTabDef(tab, featureId, summary, context, badgeOf(summary.id));
+      defs.replacements[tab] = pluginTabDef(tab, featureId, summary, context);
     }
     return defs;
-  }, [badgesKey, context, featureId, here, needed, placedKey, summaries]);
+  }, [context, featureId, here, needed, placedKey, summaries]);
 }

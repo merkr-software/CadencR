@@ -1,4 +1,4 @@
-//! **Settings → Custom tabs → Create** (`docs/CUSTOM_TABS.md` §8).
+//! **Settings → Plugins → Create plugin** (`docs/CUSTOM_TABS.md` §8).
 //!
 //! 1. Derive a unique id from the name, create `<tabs>/<id>/`, write the
 //!    scaffold, `git init` and commit it. A failure here removes the folder
@@ -15,24 +15,25 @@
 //! interrupted creation from a folder copied in by hand or a tab the user
 //! switched back to Inherit.
 
-use std::collections::HashSet;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use axum::http::StatusCode;
 use cadencr_plugin_core::tab::{is_valid_tab_id, validate_manifest, TabManifest, RESERVED_IDS};
 use sqlx::SqlitePool;
 
 use super::models::{CreatePluginTabRequest, PluginTabWorkspace};
+use super::paths::LocalTabs;
 use super::registry::LocalTab;
 use super::scaffold::{self, ScaffoldInput};
 use super::workspace::{self, COMMIT_EMAIL, INITIAL_COMMIT_MESSAGE};
 use super::{consent, enablement, paths, registry};
+use crate::domain::projects::authoring_workspace::{claim_folder, discard_folder, owned_project};
+use crate::domain::projects::models::ProjectAuthoringTarget;
 use crate::error::AppError;
 use crate::shared::git_cli::ensure_repository_with_initial_commit;
 use crate::shared::slug::slugify;
 
 const FALLBACK_ID: &str = "custom-tab";
-const MAX_ATTEMPTS: usize = 1000;
 
 pub async fn create(
     pool: &SqlitePool,
@@ -55,7 +56,10 @@ pub async fn create(
     crate::remote::secure_fs::create_dir_owner_only(&root).map_err(|error| {
         AppError::internal(format!("cannot create the custom tabs folder: {error}"))
     })?;
-    let (id, dir) = claim_folder(pool, &root, &base, name).await?;
+    let is_free = |id: String| async move { is_id_free(pool, &id).await };
+    let (id, dir) = claim_folder(&root, &base, is_free)
+        .await?
+        .ok_or_else(|| invalid(format!("too many custom tabs are named like `{name}`")))?;
     let input = ScaffoldInput {
         id: &id,
         name,
@@ -63,7 +67,7 @@ pub async fn create(
         page: request.page,
     };
     if let Err(error) = populate(&dir, &input).await {
-        return Err(discard(&dir, error).await);
+        return Err(discard_folder(&dir, error).await);
     }
     finish(pool, &id).await.map_err(|error| {
         AppError::coded(
@@ -87,7 +91,7 @@ fn base_id(name: &str) -> String {
     }
 }
 
-fn check_manifest(input: &ScaffoldInput<'_>) -> Result<(), AppError> {
+pub fn check_manifest(input: &ScaffoldInput<'_>) -> Result<(), AppError> {
     let manifest: TabManifest =
         serde_json::from_str(&scaffold::manifest(input)).map_err(|error| {
             AppError::internal(format!("the scaffold manifest is invalid: {error}"))
@@ -103,18 +107,6 @@ fn check_manifest(input: &ScaffoldInput<'_>) -> Result<(), AppError> {
 async fn populate(dir: &Path, input: &ScaffoldInput<'_>) -> Result<(), AppError> {
     scaffold::write(dir, input).await?;
     ensure_repository_with_initial_commit(dir, COMMIT_EMAIL, INITIAL_COMMIT_MESSAGE).await
-}
-
-/// Remove a folder this request created and could not finish, reporting a
-/// removal that failed too rather than leaving it unexplained.
-async fn discard(dir: &Path, error: AppError) -> AppError {
-    match tokio::fs::remove_dir_all(dir).await {
-        Ok(()) => error,
-        Err(cleanup) => AppError::internal(format!(
-            "{error}; the partial custom tab folder {} could not be removed: {cleanup}",
-            dir.display()
-        )),
-    }
 }
 
 async fn finish(pool: &SqlitePool, id: &str) -> Result<PluginTabWorkspace, AppError> {
@@ -141,67 +133,35 @@ async fn turn_on(pool: &SqlitePool, tab: &LocalTab, project_id: i64) -> Result<(
 pub async fn open(pool: &SqlitePool, id: &str) -> Result<PluginTabWorkspace, AppError> {
     let tab = registry::get(id).await?;
     let workspace = workspace::ensure_for(pool, &tab).await?;
-    let Ok((_, hash)) = tab.require_valid() else {
-        return Ok(workspace);
-    };
-    if consent::setup_pending(pool, id, &hash).await? {
-        turn_on(pool, &tab, workspace.project_id).await?;
-    }
+    finish_setup(pool, &tab, workspace.project_id).await?;
     Ok(workspace)
 }
 
-/// Create the first free `<base>`, `<base>-2`, … folder. `create_dir` (not
-/// `create_dir_all`) is the claim: it fails when the folder exists, so two
-/// concurrent creations can never share one. Ids an authoring project already
-/// owns are skipped too, even if their folder was removed by hand.
-async fn claim_folder(
+/// Turn `tab` on in the project it is built in, when its creation accepted its
+/// permissions and stopped before that.
+pub async fn finish_setup(
     pool: &SqlitePool,
-    root: &Path,
-    base: &str,
-    name: &str,
-) -> Result<(String, PathBuf), AppError> {
-    let owned = owned_ids(pool, base).await?;
-    for attempt in 1..=MAX_ATTEMPTS {
-        let id = if attempt == 1 {
-            base.to_string()
-        } else {
-            format!("{base}-{attempt}")
-        };
-        if RESERVED_IDS.contains(&id.as_str())
-            || owned.contains(&id)
-            || super::managed::storage::directory(&super::managed::storage::root(), &id)?.is_some()
-        {
-            continue;
+    tab: &LocalTab,
+    project_id: i64,
+) -> Result<(), AppError> {
+    match tab.require_valid() {
+        Ok((_, hash)) if consent::setup_pending(pool, &tab.id, &hash).await? => {
+            turn_on(pool, tab, project_id).await
         }
-        let dir = root.join(&id);
-        match tokio::fs::create_dir(&dir).await {
-            Ok(()) => return Ok((id, dir)),
-            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => continue,
-            Err(error) => {
-                return Err(AppError::internal(format!(
-                    "cannot create {}: {error}",
-                    dir.display()
-                )))
-            }
-        }
+        _ => Ok(()),
     }
-    Err(invalid(format!(
-        "too many custom tabs are named like `{name}`"
-    )))
 }
 
-/// The ids among `<base>` and `<base>-…` that a tab authoring project owns.
-async fn owned_ids(pool: &SqlitePool, base: &str) -> Result<HashSet<String>, AppError> {
-    let rows: Vec<String> = sqlx::query_scalar(
-        "SELECT plugin_id FROM projects WHERE authoring_target = 'tab' \
-         AND (plugin_id = ? OR substr(plugin_id, 1, ?) = ?)",
-    )
-    .bind(base)
-    .bind(base.len() as i64 + 1)
-    .bind(format!("{base}-"))
-    .fetch_all(pool)
-    .await?;
-    Ok(rows.into_iter().collect())
+/// Whether a new tab may be called `id`: no tab, installed or built here, uses
+/// it, nor does a project whose tab folder is gone.
+pub async fn is_id_free(pool: &SqlitePool, id: &str) -> Result<bool, AppError> {
+    let taken = RESERVED_IDS.contains(&id)
+        || LocalTabs::current().find(id)?.is_some()
+        || super::managed::storage::directory(&super::managed::storage::root(), id)?.is_some()
+        || owned_project(pool, ProjectAuthoringTarget::Tab, id)
+            .await?
+            .is_some();
+    Ok(!taken)
 }
 
 fn invalid(message: String) -> AppError {
@@ -363,7 +323,7 @@ mod tests {
         let dir = root.path().join("half");
         std::fs::create_dir_all(dir.join("src")).unwrap();
         std::fs::write(dir.join("tab.json"), "{}").unwrap();
-        let error = discard(&dir, AppError::internal("disk full")).await;
+        let error = discard_folder(&dir, AppError::internal("disk full")).await;
         assert!(matches!(error, AppError::Internal(message) if message == "disk full"));
         assert!(!dir.exists());
     }

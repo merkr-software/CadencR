@@ -27,6 +27,7 @@ pub(super) async fn prepare(
     domain::telemetry::initialize(config.app_version.as_deref());
     domain::agents::providers::installed::managed::trust::initialize_pinned_registry_trust()
         .await?;
+    domain::plugin_bundles::authoring::refresh_providers().await;
     // Load descriptors once at HTTP startup. Short-lived MCP processes only
     // need them when they actually request the provider registry.
     domain::agents::providers::provider_registry();

@@ -26,8 +26,8 @@ tab appears, so you always know what you are allowing.
 | Level             | What the tab can do                                                                                                                                                                                                    | Where you see it                                                                      |
 | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
 | **Read-only**     | Show a page that reads Cadencr data through its permissions, and reach the websites it declares. Nothing else.                                                                                                         | A "Read-only" badge in Settings.                                                      |
-| **Runs commands** | Also ask Cadencr to run the programs it lists (for example `git`) in the conversation's folder, without a shell. The tab picks the arguments, and most programs can run any code from them: treat it like native code. | A "Runs commands" badge, a terminal glyph on the tab, every command in **Activity…**. |
-| **Native code**   | Also run its own program on your computer, **with your user rights**. Cadencr does not sandbox it: it can read and change your files and use the network.                                                              | A "Native code" badge, a chip glyph on the tab, its state and log in **Activity…**.   |
+| **Runs commands** | Also ask Cadencr to run the programs it lists (for example `git`) in the conversation's folder, without a shell. The tab picks the arguments, and most programs can run any code from them: treat it like native code. | A "Runs commands" badge, a terminal glyph in the tab's tooltip and in the **+** menu, every command in **Activity…**. |
+| **Native code**   | Also run its own program on your computer, **with your user rights**. Cadencr does not sandbox it: it can read and change your files and use the network.                                                              | A "Native code" badge, a chip glyph in the tab's tooltip and in the **+** menu, its state and log in **Activity…**.   |
 
 Whatever the level, the tab's access to Cadencr itself stays limited to its
 permissions: even a native backend gets its own scoped token, never yours.
@@ -39,8 +39,8 @@ blocked tab's backend is stopped.
 
 ## Using a custom tab
 
-1. **Turn it on.** Open **Settings → Custom tabs**. Each tab lists what it can
-   read (its permissions) and which websites it may contact. Enable it for every
+1. **Turn it on.** Open **Settings → Plugins** and the plugin that brings the
+   tab. It lists what the tab can read (its permissions) and which websites it may contact. Enable it for every
    project with **Enable in all projects**, or per project with
    **Inherit / On / Off**. The first time, Cadencr asks you to accept its
    permissions, the programs it runs and, for a tab that runs commands or
@@ -66,9 +66,11 @@ available on this device.
 
 ## Creating a custom tab
 
-**Settings → Custom tabs → Create tab or page**, or **Create custom tab…** in the
-**+** menu. Choose **Tab in conversations** or **Page in the sidebar**, and give
-it a name. Cadencr then:
+**Settings → Plugins → Create plugin**, or **Create custom tab…** in the **+**
+menu. Give it a name and choose what it contains: **Conversation tab** or
+**Sidebar page**. (Several parts, a provider or a theme make a
+[plugin of several parts](./MULTI_EXPORT_PLUGINS.md#local-authoring).) Cadencr
+then:
 
 - creates `~/.cadencr/plugins/tabs/<id>/`, a Git repository with a starter tab
   (Vite, React, TypeScript, Tailwind v4, the tab SDK and kit);
@@ -192,7 +194,7 @@ useShortcut("refresh", () => void refresh());
 `mod` is ⌘ on macOS and Ctrl elsewhere, and `mod`, `ctrl` or `alt` must be
 held. Cadencr's own shortcuts — the command palette, the pane switches, Git
 actions and the rest — always win over a focused tab, so a declared shortcut
-on the same keys never fires. Settings → Custom tabs lists such a shortcut as
+on the same keys never fires. Settings → Plugins lists such a shortcut as
 not available and names the Cadencr shortcut that takes it. The keyboard
 shortcuts cheatsheet (⌘⇧?) lists the shortcuts that can fire. The format is
 in [CUSTOM_TABS.md](CUSTOM_TABS.md#3-manifest--tabjson).
@@ -205,7 +207,7 @@ A tab can offer to take the place of Terminal, Git, Editor or Preview:
 "tab": { "label": "VCS", "replaces": ["git"] }
 ```
 
-The user then picks it in Settings → Custom tabs → Replace built-in tabs. It
+The user then picks it in Settings → Plugins → Replace built-in tabs. It
 shows in the built-in's place, with its shortcut, wherever the tab is on, and
 the built-in shows wherever it is not. When Cadencr has something only the
 built-in can show — a file to open, a pull request, a document, a custom action

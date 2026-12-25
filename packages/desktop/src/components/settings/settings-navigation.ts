@@ -2,7 +2,7 @@ import { z } from "zod";
 
 const settingsSearchSchema = z.object({
   section: z.string().optional().catch(undefined),
-  /** `create` opens the Custom tabs create dialog (`section=custom-tabs`). */
+  /** `create` opens the create dialog of Plugins (`section=plugins`). */
   action: z.enum(["create"]).optional().catch(undefined),
   /** Legacy: the marketplace used to be a Settings tab (`?tab=marketplace`). */
   tab: z.string().optional().catch(undefined),

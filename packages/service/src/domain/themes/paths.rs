@@ -2,6 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
+use crate::domain::plugin_bundles::members::{self, LocalFolder};
 use crate::error::AppError;
 use crate::shared::slug::slugify;
 
@@ -18,13 +19,22 @@ pub fn themes_dir() -> PathBuf {
     crate::domain::settings_store::dir::data_sibling_dir("plugins").join("themes")
 }
 
-pub fn theme_dir(id: &str) -> Result<PathBuf, AppError> {
+/// Theme `id`'s folder: its own under [`themes_dir`], else the part of a
+/// plugin being built that is this theme, else where its own would be.
+pub fn theme_folder(id: &str) -> Result<LocalFolder, AppError> {
     if !is_valid_id(id) {
         return Err(AppError::BadRequest(format!(
             "`{id}` is not a valid theme id"
         )));
     }
-    Ok(themes_dir().join(id))
+    let own = themes_dir().join(id);
+    let found =
+        LocalFolder::own_or_part(&own, || members::find_theme(&members::bundles_dir(), id))?;
+    Ok(found.unwrap_or_else(|| LocalFolder::own(own)))
+}
+
+pub fn theme_dir(id: &str) -> Result<PathBuf, AppError> {
+    theme_folder(id).map(|folder| folder.directory)
 }
 
 /// The id a theme folder carries: its directory name, which is what

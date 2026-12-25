@@ -266,6 +266,9 @@ pub async fn create_author_project(
 fn validate_plugin_id(target: ProjectAuthoringTarget, plugin_id: &str) -> Result<(), AppError> {
     let valid = match target {
         ProjectAuthoringTarget::Tab => cadencr_plugin_core::tab::is_valid_tab_id(plugin_id),
+        ProjectAuthoringTarget::Plugin => {
+            cadencr_plugin_core::plugin::is_valid_plugin_id(plugin_id)
+        }
         ProjectAuthoringTarget::Theme | ProjectAuthoringTarget::Provider => {
             !plugin_id.is_empty() && slugify(plugin_id) == plugin_id
         }

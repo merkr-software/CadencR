@@ -1,3 +1,4 @@
+mod bundle;
 mod files;
 mod git;
 
@@ -22,23 +23,16 @@ pub async fn inspect(
     let (root, plugin_id, target) = author_project(pool, project_id).await?;
     let theme = target == ProjectAuthoringTarget::Theme;
     let tab = target == ProjectAuthoringTarget::Tab;
+    let bundle = target == ProjectAuthoringTarget::Plugin;
     // Resolve before spawn_blocking: test settings directories are thread-local.
     let descriptor_dir = descriptors_dir();
     let files_root = root.clone();
     let files_plugin_id = plugin_id.clone();
-    let mut checks = tokio::task::spawn_blocking(move || {
-        if tab {
-            match cadencr_registry_core::snapshot_tab_folder(&files_root) {
-                Ok(_) => vec![pass(
-                    "tab-build",
-                    "Compiled custom tab",
-                    "Manifest and compiled web files are ready for packaging.",
-                )],
-                Err(error) => vec![fail("tab-build", "Compiled custom tab", &error.to_string())],
-            }
-        } else if theme {
-            theme_checks(&files_root)
-        } else {
+    let mut checks = tokio::task::spawn_blocking(move || match target {
+        ProjectAuthoringTarget::Tab => tab_checks(&files_root),
+        ProjectAuthoringTarget::Theme => theme_checks(&files_root),
+        ProjectAuthoringTarget::Plugin => bundle::checks(&files_root),
+        ProjectAuthoringTarget::Provider => {
             files::checks(&files_root, &files_plugin_id, &descriptor_dir)
         }
     })
@@ -51,7 +45,11 @@ pub async fn inspect(
     } else {
         PublicationPreparationStatus::Prepared
     };
-    let summary = if tab {
+    let summary = if bundle && blocked {
+        "At least one part is not ready. Build it and fix what is listed; the plugin is released as a whole."
+    } else if bundle {
+        "Every part passes its local checks. This is not publication approval: pack and submit the plugin with the cadencr command line."
+    } else if tab {
         "Custom tab publication requires a validated manifest, compiled web output, source release, and registry verification. Local checks do not publish anything."
     } else if theme && blocked {
         "Local theme preparation has blocking issues. Strict declarative document and raster validation, source-release, maintainer, and registry verification are required."
@@ -68,7 +66,7 @@ pub async fn inspect(
         local_preparation,
         summary: summary.into(),
         checks,
-        supported_package_targets: if theme || tab {
+        supported_package_targets: if theme || tab || bundle {
             Vec::new()
         } else {
             ACP_BINARY_TARGETS
@@ -97,7 +95,7 @@ pub(super) async fn author_project(
             AppError::coded(
                 StatusCode::BAD_REQUEST,
                 UNSUPPORTED,
-                "publication readiness is supported for authored provider, theme or custom tab projects",
+                "publication readiness is supported for authored provider, theme, custom tab or plugin projects",
             )
         })?;
     let plugin_id = plugin_id.filter(|value| !value.is_empty()).ok_or_else(|| {
@@ -127,6 +125,19 @@ pub(super) async fn provider_project(
         ));
     }
     Ok((root, id))
+}
+
+fn tab_checks(root: &std::path::Path) -> Vec<Check> {
+    const ID: &str = "tab-build";
+    const LABEL: &str = "Compiled custom tab";
+    match cadencr_registry_core::snapshot_tab_folder(root) {
+        Ok(_) => vec![pass(
+            ID,
+            LABEL,
+            "Manifest and compiled web files are ready for packaging.",
+        )],
+        Err(error) => vec![fail(ID, LABEL, &error.to_string())],
+    }
 }
 
 fn theme_checks(root: &std::path::Path) -> Vec<Check> {

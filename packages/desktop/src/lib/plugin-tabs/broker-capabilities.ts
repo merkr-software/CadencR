@@ -21,6 +21,7 @@ export async function brokerCapabilities(
     "backend.ack": plugin.backendProtocol === 2,
     "conversations.prepare": runtime.page !== null,
     "ui.openSettings": runtime.page !== null,
+    "ui.setIndicators": runtime.surface === "tab",
   };
   const available = [
     ...METHOD_NAMES.filter((method) => declared[method] ?? true),

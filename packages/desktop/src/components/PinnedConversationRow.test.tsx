@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, fireEvent, render, screen } from "@/test-utils";
+import { act, fireEvent, screen } from "@/test-utils";
+import { noPluginIndicators, renderWithQueries } from "@/test-fixtures/render-with-queries";
 import type { Feature } from "@/api/generated";
 import { ShortcutHintsProvider } from "@/hooks/useNavShortcutHints";
 import { PLATFORM_IS_MAC } from "@/lib/shortcuts/format";
@@ -7,6 +8,8 @@ import { dispatchSidebarRowAction, type SidebarRowAction } from "@/lib/sidebar-r
 import { useSidebarPointedFeatureStore } from "@/stores/sidebar-pointed-feature-store";
 import { PinnedConversationRow } from "./PinnedConversationRow";
 import { rejectApiRequests } from "@/test/reject-api-requests";
+
+const render = renderWithQueries(noPluginIndicators);
 
 beforeEach(rejectApiRequests);
 

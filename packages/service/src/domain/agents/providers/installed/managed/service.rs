@@ -34,9 +34,10 @@ pub struct ManagedMutation {
 
 impl ManagedProviderService {
     pub fn production() -> Result<Self, AppError> {
-        let client = reqwest::Client::builder()
+        let builder = reqwest::Client::builder()
             .timeout(Duration::from_secs(60))
-            .redirect(reqwest::redirect::Policy::limited(5))
+            .redirect(reqwest::redirect::Policy::limited(5));
+        let client = crate::shared::dev_hosts::apply(builder)
             .build()
             .map_err(|error| AppError::internal(format!("build provider HTTP client: {error}")))?;
         Ok(Self {

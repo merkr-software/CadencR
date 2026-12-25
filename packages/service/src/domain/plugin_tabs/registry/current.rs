@@ -34,13 +34,13 @@ impl CurrentRevision {
 /// Tab `id`'s [`CurrentRevision`]: no validation, icon, staged update,
 /// signed facts or binary probe.
 pub async fn current_revision(id: &str) -> Result<CurrentRevision, AppError> {
-    let local_root = paths::tabs_dir();
+    let local = paths::LocalTabs::current();
     let managed_root = super::super::managed::storage::root();
     let id = id.to_string();
     tokio::task::spawn_blocking(move || {
         let selected = paths::resolve_plugin_directory()
             .id(&id)
-            .local_root(&local_root)
+            .local(&local)
             .managed_root(&managed_root)
             .call()?;
         let directory = selected.directory().canonicalize().map_err(|error| {

@@ -174,4 +174,13 @@ export const ROW_ELEMENTS: readonly SidebarToggle[] = [
         "How many of the agent's todos are done, until it finishes them all.",
       ),
   ),
+  displayToggle(
+    "plugins",
+    () => translateUi("sidebar.display.rowElement.plugins.label", "Plugin indicators"),
+    () =>
+      translateUi(
+        "sidebar.display.rowElement.plugins.description",
+        "What your plugins report about the conversation: an icon and a few characters, in a status color.",
+      ),
+  ),
 ];

@@ -2651,24 +2651,16 @@
         "verifiedUpdate": "バージョン <version/> のダウンロードと検証が完了しました。このバージョンは以下の権限を要求します。"
       },
       "createCustomTabDialog": {
-        "aCustomTabIsASmallWeb": "カスタムタブは、エージェント、ターミナル、Git の横に表示される小さな Web アプリです。名前を付けると、エージェントと一緒に作るための準備を Cadencr がすべて行います。",
         "aProjectForItWithAnAgent": "タブを作る準備ができた、エージェントの会話付きの専用プロジェクト。",
         "cadencrCreates": "Cadencr が作成するもの:",
-        "changedFilesGraph": "変更されたファイルのグラフ",
-        "createCustomTab": "カスタムタブを作成",
-        "createError": "カスタムタブを作成できませんでした",
-        "created": "カスタムタブを作成しました",
         "createdDescription": "タブに何を表示するかをエージェントに伝えてください。エージェントが一緒にタブを作ります。",
         "creating": "作成中…",
-        "creatingStatus": "カスタムタブを作成し、その会話を開いています。",
         "description": "説明",
         "name": "名前",
         "optional": "（任意）",
         "placementError": "新しいタブの配置を保存できませんでした: {{error}}",
-        "retrySetupHint": "「設定」→「カスタムタブ」にあるタブのカードで「セットアップを再試行」を使用してください。",
         "starterFolder": "スタータータブ（Vite、React、Cadencr タブキット）。Cadencr のアプリデータの <path/> フォルダー内にある専用の Git フォルダーに置かれます。",
-        "theTabSwitchedOnInThatProject": "タブ。そのプロジェクトで有効になっているので、作成中の変化を確認できます。",
-        "whatTheTabShowsInOneSentence": "タブに表示する内容を一文で。"
+        "theTabSwitchedOnInThatProject": "タブ。そのプロジェクトで有効になっているので、作成中の変化を確認できます。"
       },
       "customTabAvailability": {
         "authoringProject": "このタブの作成元",
@@ -2718,7 +2710,6 @@
         "folderCopied": "カスタムタブのフォルダーをコピーしました",
         "invalidSettings": "設定を編集するには、上の問題を修正してください。",
         "keyboardShortcuts": "キーボードショートカット",
-        "marketplaceInstallation": "マーケットプレイスからのインストール",
         "notBuiltYet": "まだビルドされていません。",
         "notLoaded": "読み込まれていません",
         "openProject": "プロジェクトを開く",
@@ -2769,9 +2760,6 @@
         "reviewPermissions": "権限を確認"
       },
       "customTabsSection": {
-        "emptyDescription": "会話に欲しかった画面を自分で作れます。変更内容のグラフ、ダッシュボード、チームのツールなどです。Cadencr がスタータータブと、一緒に作業するエージェントを用意します。",
-        "loadingCustomTabs": "カスタムタブを読み込み中…",
-        "noCustomTabsYet": "カスタムタブはまだありません",
         "projectsError": "プロジェクトごとの設定を読み込めなかったため、以下に表示されるプロジェクトは正しくない可能性があります: {{error}}"
       },
       "enablement": {
@@ -2948,10 +2936,7 @@
       },
       "status": {
         "blocked": "ブロック中",
-        "invalid": "不正",
-        "not-built": "未ビルド",
-        "unavailable": "利用不可",
-        "valid": "正常"
+        "unavailable": "利用不可"
       },
       "theme": {
         "syncError": "カスタムタブにテーマを反映できませんでした"
@@ -2977,6 +2962,16 @@
         "keepCurrent": "現在のバージョンを維持",
         "notWaiting": "「{{name}}」の確認待ちのアップデートはもうありません。",
         "ready": "アップデート <version/> の準備ができました — 権限を確認してください。"
+      },
+      "indicator": {
+        "tone": {
+          "info": "情報",
+          "success": "成功",
+          "warning": "警告",
+          "error": "エラー"
+        },
+        "clearError": "タブは閉じられましたが、サイドバーからインジケーターを削除できませんでした",
+        "readError": "プラグインのインジケーターを読み込めませんでした"
       }
     },
     "diagnostics": {
@@ -3648,7 +3643,11 @@
             "repository": "ソースリポジトリ",
             "tab": "ビルド済みのカスタムタブ",
             "theme": "宣言的なテーマ",
-            "workspaceIdentity": "ワークスペースの識別情報"
+            "workspaceIdentity": "ワークスペースの識別情報",
+            "pluginManifest": "プラグインのマニフェスト",
+            "pluginParts": "バージョンと ID",
+            "tabKind": "タブまたはページ",
+            "languageServer": "言語サーバー"
           },
           "checksPass": "ローカルでの準備チェックにすべて合格しました",
           "checksScope": "これらのチェックに合格しても、プラグインが公開されたことやリリースの準備が完全に整ったことを意味するわけではありません。",
@@ -3667,7 +3666,10 @@
           "themeBlocked": "ローカルでのテーマ準備を続けられない問題があります。宣言的なドキュメントとラスター画像の厳密な検証に加え、ソースリリース、メンテナー、レジストリの確認が必要です。",
           "themeDescription": "ローカルのテーマの前提条件を確認します。GitHub への公開、リリースの作成、レジストリへの提出は行いません。",
           "themePrepared": "妨げとなるローカルの問題は見つかりませんでした。これは公開の承認ではありません。宣言的な内容だけに限定したパッケージング、ソースリリース、メンテナー、レジストリの確認が必要です。",
-          "themeTitle": "テーマの公開準備"
+          "themeTitle": "テーマの公開準備",
+          "pluginTitle": "プラグインの公開準備",
+          "pluginDescription": "各パーツのローカルでの前提条件を確認します。GitHub への公開、リリースの作成、レジストリへの送信は行いません。",
+          "pluginSummary": "複数パーツのプラグインは cadencr コマンドラインでパッケージ化し、その後ソースのリリースとレジストリでの検証が必要です。ローカルでのチェックだけでは公開されません。"
         },
         "registry": {
           "account": "GitHub アカウント",
@@ -5447,24 +5449,6 @@
           },
           "label": "ブラウザー"
         },
-        "custom-tabs": {
-          "description": "作成した Web アプリを会話内の「エージェント」「ターミナル」「Git」の横にタブとして開けます。各アプリは、許可した情報にのみアクセスできます。デスクトップ専用です。",
-          "entries": {
-            "create-custom-tab": {
-              "keywords": "プラグイン, 拡張機能",
-              "label": "カスタムタブを作成"
-            },
-            "replace-built-in-tabs": {
-              "keywords": "置換, 上書き, git, ターミナル, エディター, プレビュー",
-              "label": "組み込みタブを置き換える"
-            },
-            "pages": {
-              "label": "サイドバーのページ",
-              "keywords": "ページ, サイドバー, プラグイン, 課題, チケット"
-            }
-          },
-          "label": "カスタムタブ"
-        },
         "editor": {
           "description": "標準のコードエディター、言語サーバー、ファイルツリーを設定します。",
           "entries": {
@@ -5715,6 +5699,24 @@
           },
           "label": "マシン",
           "description": "自分のマシンとデバイス：このマシン、ペアリングしたマシン、それらを操作するスマートフォンとブラウザー。"
+        },
+        "plugins": {
+          "entries": {
+            "replace-built-in-tabs": {
+              "label": "組み込みタブを置換する",
+              "keywords": "置換, 上書き, git, ターミナル, エディター, プレビュー"
+            },
+            "create": {
+              "label": "プラグインを作成する",
+              "keywords": "カスタムタブ, ページ, サイドバー, プロバイダー, テーマ, 拡張機能"
+            },
+            "installed": {
+              "label": "インストール済みのプラグイン",
+              "keywords": "マーケットプレイス, カスタムタブ, ページ, 権限, 使用範囲, 課題"
+            }
+          },
+          "label": "プラグイン",
+          "description": "Cadencr に追加するもの。ここで作成したものもインストールしたものも含みます。会話のタブ、サイドバーのページ、エージェントプロバイダー、テーマなどです。タブとページは許可した情報にのみアクセスし、デスクトップアプリでのみ開きます。"
         }
       },
       "notifications": {
@@ -7036,6 +7038,10 @@
           "worktreeIcon": {
             "description": "会話に専用のワークツリーがある場合、タイトルの前にブランチのアイコンを表示します。",
             "label": "ワークツリーのアイコン"
+          },
+          "plugins": {
+            "label": "プラグインのインジケーター",
+            "description": "プラグインが会話について知らせる内容です。アイコンと数文字を、状態を表す色で表示します。"
           }
         },
         "rowHeight": {
@@ -7526,7 +7532,10 @@
         "spacingScaleReply": "スケールは 4 px と 8 px のどちらから始めますか？",
         "storybookUpgrade": "Storybook をアップグレード",
         "storybookUpgradeReply": "Storybook 8 への移行用 codemod を実行しています。",
-        "stripeSdk": "Stripe SDK を更新"
+        "stripeSdk": "Stripe SDK を更新",
+        "deployPlugin": "デプロイ",
+        "deployDone": "プレビュー v42 が公開されました。",
+        "deployFailed": "プレビューのデプロイに失敗しました。"
       },
       "schedulesSidebarLink": {
         "armedWithNextRun_other": "有効なスケジュール {{count, number}} 件 · 次回 {{next}}",
@@ -11011,15 +11020,7 @@
         "activity": "このページが実行するもの"
       },
       "create": {
-        "description": "ページは、ワークスペース全体で使える小さな Web アプリで、サイドバーに専用の項目を持ちます。名前を付けると、エージェントと一緒に作るための準備を Cadencr がすべて行います。",
-        "kind": "作成するもの",
-        "tab": "会話内のタブ",
-        "page": "サイドバーのページ",
-        "title": "ページを作成",
-        "created": "ページを作成しました",
         "createdDescription": "サイドバーに表示されています。何を表示するかをエージェントに伝えてください。",
-        "namePlaceholder": "リリースチェックリスト",
-        "descriptionPlaceholder": "ページに表示する内容を一文で。",
         "starterFolder": "スターターページ（Vite、React、Cadencr タブキット）。Cadencr のアプリデータの <path/> フォルダー内にある専用の Git フォルダーに置かれます。",
         "project": "ページを作る準備ができた、エージェントの会話付きの専用プロジェクト。",
         "sidebarEntry": "サイドバーの項目。有効になっているので、作成中の変化を確認できます。"
@@ -11038,10 +11039,6 @@
         "secretToUserOrigin": "「{{label}}」は「{{setting}}」に入力したサイトにのみ送信されます",
         "secretToOrigin": "「{{label}}」は {{origin}} にのみ送信されます",
         "secretToAny": "「{{label}}」は上記のどのサイトにも送信される可能性があります"
-      },
-      "section": {
-        "yours": "カスタムタブとページ",
-        "create": "タブまたはページを作成"
       },
       "origin": {
         "title": "「{{name}}」にこのサイトへの接続を許可しますか？",
@@ -11086,6 +11083,79 @@
         "endedBySignal": "{{since}}にシグナルで終了",
         "exited": "{{since}}に終了、終了コード {{code}}",
         "count_other": "バックグラウンドで {{count}} 件のコマンドを実行中"
+      }
+    },
+    "customPlugins": {
+      "partOf": "プラグイン {{plugin}} の一部",
+      "parts": {
+        "tab": "会話のタブ",
+        "page": "サイドバーのページ",
+        "provider": "エージェントプロバイダー",
+        "theme": "テーマ",
+        "lsp": "言語サーバー"
+      },
+      "create": {
+        "title": "プラグインを作成",
+        "description": "プラグインは Cadencr に独自の機能を追加します。名前を付けて含めるものを選ぶと、エージェントと一緒に作るための準備を Cadencr がすべて行います。",
+        "parts": "含めるもの",
+        "tabHint": "エージェント、ターミナル、Git の横に表示されます。",
+        "pageHint": "ワークスペース全体で 1 つの項目です。",
+        "providerHint": "別のコーディングエージェントを Cadencr につなぎます。",
+        "themeHint": "現在使っているテーマのコピーから始まります。",
+        "noPart": "少なくとも 1 つ選んでください。",
+        "namePlaceholder": "デプロイ",
+        "descriptionPlaceholder": "プラグインが追加する内容を 1 文で。",
+        "starterFolder": "プラグイン全体で 1 つの Git フォルダー。パーツごとのスターターが入り、Cadencr のアプリデータの <path/> フォルダー内に置かれます。",
+        "project": "パーツを作る準備ができた、エージェントの会話付きの専用プロジェクト。",
+        "result": "各パーツ。作成しながらここで使えます。エージェントプロバイダーは、ビルドして Cadencr を再起動すると応答します。",
+        "creatingStatus": "プラグインを作成し、その会話を開いています。",
+        "createError": "プラグインを作成できませんでした",
+        "retrySetupHint": "「設定」→「プラグイン」にあるプラグインのカードからセットアップを完了してください。",
+        "created": "プラグインを作成しました",
+        "createdDescription": "各パーツに何をさせるかをエージェントに伝えてください。それぞれに足りないものは「設定」→「プラグイン」で確認できます。",
+        "remoteHint": "その他のプラグインは、Cadencr が動作しているコンピューターで作成します。"
+      },
+      "card": {
+        "setupError": "プラグインのプロジェクトを設定できませんでした",
+        "openError": "プラグインのプロジェクトを開けませんでした",
+        "folderCopied": "プラグインのフォルダーをコピーしました",
+        "revealError": "プラグインのフォルダーを表示できませんでした",
+        "manifestErrors": "plugin.json の問題",
+        "register": "登録",
+        "registered": "「{{provider}}」を登録しました",
+        "registeredDescription": "エージェントとして使うには Cadencr を再起動してください。",
+        "registerError": "プロバイダーを登録できませんでした",
+        "setUpIn": "{{page}} で {{name}} を設定",
+        "viewInMarketplace": "マーケットプレイスで見る"
+      },
+      "state": {
+        "ready": "準備完了",
+        "off": "オフ",
+        "providerOffHint": "「設定」→「プロバイダー」でオンにしてください。",
+        "notBuilt": "未ビルド",
+        "notBuiltHint": "プロジェクトのエージェントにビルドを依頼してください。",
+        "invalid": "不正",
+        "invalidHint": "プロジェクトのエージェントに修正を依頼してください。",
+        "notRegistered": "未登録",
+        "notRegisteredHint": "このコンピューターでエージェントとして使うには登録してください。",
+        "restartRequired": "再起動が必要",
+        "restartRequiredHint": "最新のビルドを使うには Cadencr を再起動してください。",
+        "notSupportedLocally": "インストール後",
+        "notSupportedLocallyHint": "言語サーバーは、プラグインをインストールした後にのみ実行されます。"
+      },
+      "section": {
+        "loadError": "ここで作成したプラグインを読み込めませんでした。",
+        "local": "ここで作成",
+        "localDescription": "このコンピューターで作成しているもの。それぞれに専用のプロジェクトがあります。",
+        "loading": "プラグインを読み込み中…",
+        "empty": "ここで作成したプラグインはまだありません",
+        "emptyDescription": "Cadencr に欲しかったものを追加しましょう。会話のタブ、サイドバーのページ、別のコーディングエージェント、テーマなどです。すぐに動くスターターと、一緒に作るエージェントを Cadencr が用意します。",
+        "installed": "インストール済み",
+        "installedDescription": "マーケットプレイスから追加したもの。更新と削除もそこで行います。",
+        "openMarketplace": "マーケットプレイスを開く",
+        "installedError": "一部のインストール済みプラグインを読み取れませんでした。",
+        "noneInstalled": "まだ何もインストールされていません。",
+        "catalogUnread": "マーケットプレイスのカタログを読み取れなかったため、1つのプラグインの各要素が別々に表示されることがあります。"
       }
     },
     "goal": {

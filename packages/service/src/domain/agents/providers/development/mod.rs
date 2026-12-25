@@ -5,6 +5,7 @@
 //! installs a host-local descriptor whose activation remains restart-gated.
 
 mod models;
+pub mod part;
 pub mod routes;
 mod scaffold;
 mod workspace;

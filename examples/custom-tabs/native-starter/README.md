@@ -57,7 +57,7 @@ mkdir -p ~/.cadencr/plugins/tabs/native-starter
 cp -R tab.json icon.svg dist bin ~/.cadencr/plugins/tabs/native-starter/
 ```
 
-In **Settings → Custom tabs**, review its access (native code runs with your
+In **Settings → Plugins**, review its access (native code runs with your
 rights, so Cadencr asks you to acknowledge it), enable it for a project, then
 add it from the **+** menu of a conversation. **+ → Activity…** shows the
 backend's state and its stderr log. `cadencr plugin validate
@@ -89,5 +89,5 @@ in the workflow to the `CADENCR_RELEASE_VERSION` and `CADENCR_RELEASE_SHA256`
 of that release's `released-cli.env` asset.
 
 To work on the tab with a coding agent, give it the same instructions a
-scaffolded tab gets: create one from **Settings → Custom tabs → Create** and
+scaffolded tab gets: create one from **Settings → Plugins → Create plugin** and
 copy its `INSTRUCTION.md`, `AGENTS.md` and `CLAUDE.md` here.

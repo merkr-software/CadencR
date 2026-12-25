@@ -15,6 +15,9 @@ pub enum ProjectAuthoringTarget {
     Provider,
     /// A custom tab (`docs/CUSTOM_TABS.md`); `plugin_id` is the tab id.
     Tab,
+    /// A plugin of several parts (`docs/MULTI_EXPORT_PLUGINS.md`);
+    /// `plugin_id` is its `plugin.json` id.
+    Plugin,
 }
 
 impl ProjectAuthoringTarget {
@@ -23,6 +26,7 @@ impl ProjectAuthoringTarget {
             Self::Theme => "theme",
             Self::Provider => "provider",
             Self::Tab => "tab",
+            Self::Plugin => "plugin",
         }
     }
 }
@@ -35,6 +39,7 @@ impl TryFrom<&str> for ProjectAuthoringTarget {
             "theme" => Ok(Self::Theme),
             "provider" => Ok(Self::Provider),
             "tab" => Ok(Self::Tab),
+            "plugin" => Ok(Self::Plugin),
             _ => Err(format!("unknown project authoring target {value:?}")),
         }
     }
@@ -181,6 +186,7 @@ mod tests {
             ProjectAuthoringTarget::Theme,
             ProjectAuthoringTarget::Provider,
             ProjectAuthoringTarget::Tab,
+            ProjectAuthoringTarget::Plugin,
         ] {
             assert_eq!(
                 ProjectAuthoringTarget::try_from(target.as_str()),

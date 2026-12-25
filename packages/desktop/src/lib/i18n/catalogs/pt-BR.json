@@ -2777,24 +2777,16 @@
         "verifiedUpdate": "A versão <version/> foi baixada e verificada. Ela solicita as permissões listadas abaixo."
       },
       "createCustomTabDialog": {
-        "aCustomTabIsASmallWeb": "Uma aba personalizada é um pequeno aplicativo web exibido ao lado de Agente, Terminal e Git. Dê um nome à aba e o Cadencr prepara tudo para desenvolvê-la com um agente.",
         "aProjectForItWithAnAgent": "um projeto com uma conversa de agente pronta para desenvolver a aba;",
         "cadencrCreates": "O Cadencr cria:",
-        "changedFilesGraph": "Gráfico de arquivos alterados",
-        "createCustomTab": "Criar aba personalizada",
-        "createError": "Não foi possível criar a aba personalizada",
-        "created": "Aba personalizada criada",
         "createdDescription": "Diga ao agente o que a aba deve mostrar. Ele desenvolverá a aba com você.",
         "creating": "Criando…",
-        "creatingStatus": "Criando a aba personalizada e abrindo sua conversa.",
         "description": "Descrição",
         "name": "Nome",
         "optional": "(opcional)",
         "placementError": "Não foi possível salvar a posição da nova aba: {{error}}",
-        "retrySetupHint": "Use “Tentar configurar novamente” no cartão da aba em Configurações → Abas personalizadas.",
         "starterFolder": "uma aba inicial (Vite, React e o kit de abas do Cadencr) em sua própria pasta Git, dentro de <path/> nos dados do aplicativo;",
-        "theTabSwitchedOnInThatProject": "a aba ativada no projeto para você acompanhar as alterações durante o desenvolvimento.",
-        "whatTheTabShowsInOneSentence": "O que a aba mostra, em uma frase."
+        "theTabSwitchedOnInThatProject": "a aba ativada no projeto para você acompanhar as alterações durante o desenvolvimento."
       },
       "customTabAvailability": {
         "authoringProject": "Onde a aba é desenvolvida",
@@ -2844,7 +2836,6 @@
         "folderCopied": "Pasta da aba personalizada copiada",
         "invalidSettings": "Corrija os problemas acima para editar as configurações da aba.",
         "keyboardShortcuts": "Atalhos de teclado",
-        "marketplaceInstallation": "Instalação pelo marketplace",
         "notBuiltYet": "Ainda não foi compilada.",
         "notLoaded": "Não carregada",
         "openProject": "Abrir projeto",
@@ -2895,9 +2886,6 @@
         "reviewPermissions": "Revisar permissões"
       },
       "customTabsSection": {
-        "emptyDescription": "Crie a visualização que falta nas suas conversas, como um gráfico de alterações, um painel ou as ferramentas da equipe. O Cadencr prepara uma aba inicial e um agente para desenvolvê-la com você.",
-        "loadingCustomTabs": "Carregando abas personalizadas…",
-        "noCustomTabsYet": "Ainda não há abas personalizadas",
         "projectsError": "Não foi possível carregar as escolhas por projeto. A lista abaixo pode estar incorreta: {{error}}"
       },
       "enablement": {
@@ -3080,10 +3068,7 @@
       },
       "status": {
         "blocked": "Bloqueada",
-        "invalid": "Inválida",
-        "not-built": "Não compilada",
-        "unavailable": "Indisponível",
-        "valid": "Válida"
+        "unavailable": "Indisponível"
       },
       "theme": {
         "syncError": "Não foi possível aplicar o tema às abas personalizadas"
@@ -3109,6 +3094,16 @@
         "keepCurrent": "Manter versão atual",
         "notWaiting": "A atualização de “{{name}}” já não estava pendente.",
         "ready": "Atualização <version/> pronta — revise as permissões."
+      },
+      "indicator": {
+        "tone": {
+          "info": "Informação",
+          "success": "Sucesso",
+          "warning": "Aviso",
+          "error": "Erro"
+        },
+        "clearError": "A aba foi fechada, mas não foi possível remover os indicadores dela da barra lateral",
+        "readError": "Não foi possível ler os indicadores dos plugins"
       }
     },
     "diagnostics": {
@@ -3812,7 +3807,11 @@
             "repository": "Repositório de código-fonte",
             "tab": "Aba personalizada compilada",
             "theme": "Tema declarativo",
-            "workspaceIdentity": "Identidade do espaço de trabalho"
+            "workspaceIdentity": "Identidade do espaço de trabalho",
+            "pluginManifest": "Manifesto do plugin",
+            "pluginParts": "Versões e identificadores",
+            "tabKind": "Aba ou página",
+            "languageServer": "Servidor de linguagem"
           },
           "checksPass": "Todas as verificações de preparação local passaram",
           "checksScope": "Passar nestas verificações não significa que o plugin esteja publicado ou inteiramente pronto para lançamento.",
@@ -3831,7 +3830,10 @@
           "themeBlocked": "Há impedimentos para preparar o tema local. É preciso validar rigorosamente o documento declarativo e a imagem raster, assim como verificar a versão do código-fonte, o mantenedor e o registro.",
           "themeDescription": "Revise os pré-requisitos locais do tema. Esta ação não publica no GitHub, não cria uma versão nem envia nada a um registro.",
           "themePrepared": "Nenhum impedimento local encontrado. A publicação ainda não está aprovada. Resta verificar o empacotamento declarativo fechado, a versão do código-fonte, o mantenedor e o registro.",
-          "themeTitle": "Preparação para publicar um tema"
+          "themeTitle": "Preparação para publicar um tema",
+          "pluginTitle": "Preparação para publicar o plugin",
+          "pluginDescription": "Revise os pré-requisitos locais de cada parte. Esta ação não publica no GitHub, não cria uma versão nem envia nada a um registro.",
+          "pluginSummary": "Um plugin de várias partes é empacotado com a linha de comando cadencr e depois precisa de uma versão do código-fonte e da verificação do registro. As verificações locais não publicam nada."
         },
         "registry": {
           "account": "Conta do GitHub",
@@ -5665,24 +5667,6 @@
           },
           "label": "Navegador"
         },
-        "custom-tabs": {
-          "description": "Aplicativos web que você cria e abre em abas de uma conversa, ao lado de Agente, Terminal e Git. Cada um só acessa o que você permite. Disponível apenas no aplicativo para computador.",
-          "entries": {
-            "create-custom-tab": {
-              "keywords": "plugin, extensão",
-              "label": "Criar uma aba personalizada"
-            },
-            "replace-built-in-tabs": {
-              "keywords": "substituir, sobrescrever, git, terminal, editor, visualização",
-              "label": "Substituir abas integradas"
-            },
-            "pages": {
-              "label": "Páginas na barra lateral",
-              "keywords": "página, barra lateral, plugin, issues, tickets"
-            }
-          },
-          "label": "Abas personalizadas"
-        },
         "editor": {
           "description": "Editor de código integrado, servidores de linguagem e árvore de arquivos.",
           "entries": {
@@ -5933,6 +5917,24 @@
           },
           "label": "Máquinas",
           "description": "Suas máquinas e dispositivos: esta máquina, as máquinas pareadas com ela e os celulares e navegadores que as controlam."
+        },
+        "plugins": {
+          "entries": {
+            "replace-built-in-tabs": {
+              "label": "Substituir abas integradas",
+              "keywords": "substituir, sobrescrever, git, terminal, editor, visualização"
+            },
+            "create": {
+              "label": "Criar um plugin",
+              "keywords": "aba personalizada, página, barra lateral, provedor, tema, extensão"
+            },
+            "installed": {
+              "label": "Plugins instalados",
+              "keywords": "marketplace, abas personalizadas, páginas, permissões, disponibilidade, issues"
+            }
+          },
+          "label": "Plugins",
+          "description": "O que você adiciona ao Cadencr, criado aqui ou instalado: abas nas conversas, páginas na barra lateral, provedores de agentes, temas. Abas e páginas só acessam o que você permite e só abrem no aplicativo para computador."
         }
       },
       "notifications": {
@@ -7292,6 +7294,10 @@
           "worktreeIcon": {
             "description": "Ícone de branch antes do título quando a conversa tem uma worktree própria.",
             "label": "Ícone de worktree"
+          },
+          "plugins": {
+            "label": "Indicadores de plugins",
+            "description": "O que seus plugins informam sobre a conversa: um ícone e alguns caracteres, em uma cor de status."
           }
         },
         "rowHeight": {
@@ -7810,7 +7816,10 @@
         "spacingScaleReply": "A escala deve começar em 4 ou 8 px?",
         "storybookUpgrade": "Atualizar o Storybook",
         "storybookUpgradeReply": "Executando o codemod de migração do Storybook 8.",
-        "stripeSdk": "Atualizar o SDK do Stripe"
+        "stripeSdk": "Atualizar o SDK do Stripe",
+        "deployPlugin": "Implantações",
+        "deployDone": "A prévia v42 está no ar.",
+        "deployFailed": "Falha ao implantar a prévia."
       },
       "schedulesSidebarLink": {
         "armedWithNextRun_many": "{{count, number}} agendamentos ativos · próxima execução {{next}}",
@@ -11497,15 +11506,7 @@
         "activity": "O que esta página executa"
       },
       "create": {
-        "description": "Uma página é um pequeno aplicativo web com entrada própria na barra lateral, para todo o espaço de trabalho. Dê um nome e o Cadencr prepara tudo para criá-la com um agente.",
-        "kind": "O que criar",
-        "tab": "Aba nas conversas",
-        "page": "Página na barra lateral",
-        "title": "Criar página",
-        "created": "Página criada",
         "createdDescription": "Ela está na barra lateral. Diga ao agente o que ela deve mostrar.",
-        "namePlaceholder": "Checklist de lançamento",
-        "descriptionPlaceholder": "O que a página mostra, em uma frase.",
         "starterFolder": "uma página inicial (Vite, React e o kit de abas do Cadencr) em sua própria pasta Git, dentro de <path/> nos dados do aplicativo;",
         "project": "um projeto para ela com uma conversa de agente, pronto para criar a página;",
         "sidebarEntry": "a entrada dela na barra lateral, ativada para você vê-la mudar enquanto é criada."
@@ -11524,10 +11525,6 @@
         "secretToUserOrigin": "“{{label}}” é enviado somente ao site que você informar em “{{setting}}”",
         "secretToOrigin": "“{{label}}” é enviado somente a {{origin}}",
         "secretToAny": "“{{label}}” pode ser enviado a qualquer um dos sites acima"
-      },
-      "section": {
-        "yours": "Suas abas e páginas personalizadas",
-        "create": "Criar aba ou página"
       },
       "origin": {
         "title": "Permitir que “{{name}}” acesse este site?",
@@ -11574,6 +11571,79 @@
         "count_one": "{{count}} comando em segundo plano",
         "count_other": "{{count}} comandos em segundo plano",
         "count_many": "{{count}} comandos em segundo plano"
+      }
+    },
+    "customPlugins": {
+      "partOf": "Parte do plugin {{plugin}}",
+      "parts": {
+        "tab": "Aba de conversa",
+        "page": "Página da barra lateral",
+        "provider": "Provedor de agente",
+        "theme": "Tema",
+        "lsp": "Servidor de linguagem"
+      },
+      "create": {
+        "title": "Criar plugin",
+        "description": "Um plugin adiciona algo seu ao Cadencr. Dê um nome, escolha o que ele contém e o Cadencr prepara tudo para criá-lo com um agente.",
+        "parts": "O que ele contém",
+        "tabHint": "Aparece ao lado de Agente, Terminal e Git.",
+        "pageHint": "Uma entrada para todo o espaço de trabalho.",
+        "providerHint": "Conecta outro agente de código ao Cadencr.",
+        "themeHint": "Começa como uma cópia do tema que você usa agora.",
+        "noPart": "Escolha pelo menos uma.",
+        "namePlaceholder": "Implantações",
+        "descriptionPlaceholder": "O que o plugin adiciona, em uma frase.",
+        "starterFolder": "uma única pasta Git para todo o plugin, com um ponto de partida para cada parte, dentro de <path/> nos dados do Cadencr;",
+        "project": "um projeto para ele com uma conversa de agente, pronta para criar as partes;",
+        "result": "cada parte, em uso aqui enquanto é criada. Um provedor de agente responde depois de compilado e de o Cadencr ser reiniciado.",
+        "creatingStatus": "Criando o plugin e abrindo sua conversa.",
+        "createError": "Não foi possível criar o plugin",
+        "retrySetupHint": "Conclua a configuração no cartão do plugin em Configurações → Plugins.",
+        "created": "Plugin criado",
+        "createdDescription": "Diga ao agente o que cada parte deve fazer. Configurações → Plugins mostra o que falta em cada uma.",
+        "remoteHint": "Outros plugins são criados no computador em que o Cadencr é executado."
+      },
+      "card": {
+        "setupError": "Não foi possível configurar o projeto do plugin",
+        "openError": "Não foi possível abrir o projeto do plugin",
+        "folderCopied": "Pasta do plugin copiada",
+        "revealError": "Não foi possível mostrar a pasta do plugin",
+        "manifestErrors": "Problemas em plugin.json",
+        "register": "Registrar",
+        "registered": "“{{provider}}” está registrado",
+        "registeredDescription": "Reinicie o Cadencr para usá-lo como agente.",
+        "registerError": "Não foi possível registrar o provedor",
+        "setUpIn": "Configurar {{name}} em {{page}}",
+        "viewInMarketplace": "Ver no marketplace"
+      },
+      "state": {
+        "ready": "Pronta",
+        "off": "Desativada",
+        "providerOffHint": "Ative-o em Configurações → Provedores.",
+        "notBuilt": "Não compilada",
+        "notBuiltHint": "Peça ao agente do projeto para compilá-la.",
+        "invalid": "Inválida",
+        "invalidHint": "Peça ao agente do projeto para corrigi-la.",
+        "notRegistered": "Não registrado",
+        "notRegisteredHint": "Registre-o para usá-lo como agente neste computador.",
+        "restartRequired": "Requer reinício",
+        "restartRequiredHint": "Reinicie o Cadencr para usar a compilação mais recente.",
+        "notSupportedLocally": "Após a instalação",
+        "notSupportedLocallyHint": "O Cadencr só executa um servidor de linguagem depois que o plugin é instalado."
+      },
+      "section": {
+        "loadError": "Não foi possível carregar os plugins criados aqui.",
+        "local": "Criados aqui",
+        "localDescription": "O que você cria neste computador, cada um com seu próprio projeto.",
+        "loading": "Carregando plugins…",
+        "empty": "Nenhum plugin criado aqui ainda",
+        "emptyDescription": "Adicione o que falta no Cadencr para você: uma aba nas suas conversas, uma página na barra lateral, outro agente de código, um tema. O Cadencr prepara um ponto de partida que funciona e um agente para criá-lo com você.",
+        "installed": "Instalados",
+        "installedDescription": "Pelo marketplace, onde você os atualiza e remove.",
+        "openMarketplace": "Abrir marketplace",
+        "installedError": "Não foi possível ler alguns plugins instalados.",
+        "noneInstalled": "Nada instalado ainda.",
+        "catalogUnread": "Não foi possível ler o catálogo do marketplace; as partes de um plugin podem aparecer separadas."
       }
     },
     "goal": {

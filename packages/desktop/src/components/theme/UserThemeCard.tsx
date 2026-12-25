@@ -77,6 +77,13 @@ export function UserThemeCard({
             {themeDocument ? " · " : null}
             {theme.id}
           </p>
+          {theme.bundle_id ? (
+            <p className="truncate text-xs text-muted-foreground">
+              {t("customPlugins.partOf", "Part of the plugin {{plugin}}", {
+                plugin: theme.bundle_id,
+              })}
+            </p>
+          ) : null}
         </div>
         <div className="flex shrink-0 items-center gap-2">
           <label htmlFor={switchId} className="text-xs text-muted-foreground">
@@ -110,6 +117,8 @@ export function UserThemeCard({
 
       <CardActions
         path={theme.path}
+        // A part goes with its plugin: the service refuses to delete it alone.
+        deletable={!theme.bundle_id}
         isDeleting={isDeleting}
         isOpening={isOpening}
         onEdit={onEdit}
@@ -123,6 +132,7 @@ export function UserThemeCard({
 /** What you can do with a theme file. */
 function CardActions({
   path,
+  deletable,
   isDeleting,
   isOpening,
   onEdit,
@@ -130,6 +140,7 @@ function CardActions({
   onDelete,
 }: Pick<UserThemeCardProps, "isDeleting" | "isOpening" | "onEdit" | "onExport" | "onDelete"> & {
   path: string;
+  deletable: boolean;
 }): React.JSX.Element {
   const { t } = useUiTranslation();
   return (
@@ -160,16 +171,18 @@ function CardActions({
         <Download className="size-3.5" />
         {t("appearance.library.export", "Export")}
       </Button>
-      <Button
-        variant="ghost"
-        size="xs"
-        className="gap-1.5 text-[var(--acc-red)] hover:text-[var(--acc-red)]"
-        disabled={isDeleting}
-        onClick={onDelete}
-      >
-        <Trash2 className="size-3.5" />
-        {t("appearance.library.delete", "Delete")}
-      </Button>
+      {deletable ? (
+        <Button
+          variant="ghost"
+          size="xs"
+          className="gap-1.5 text-[var(--acc-red)] hover:text-[var(--acc-red)]"
+          disabled={isDeleting}
+          onClick={onDelete}
+        >
+          <Trash2 className="size-3.5" />
+          {t("appearance.library.delete", "Delete")}
+        </Button>
+      ) : null}
     </div>
   );
 }

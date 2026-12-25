@@ -19,6 +19,8 @@ Creating a project, exporting a theme, or publishing a GitHub release alone does
 | Custom tab          | Build its web interface; validate `tab.json`, permissions, and allowed origins     | One web archive, plus separate platform archives if it has a native backend |
 | Multi-export plugin | Validate `plugin.json` and every provider, theme, or tab member                    | Each member's archives, all in one author release                           |
 
+A **multi-export plugin** combines several of these, installed, updated, and removed together. Create one in **Settings → Plugins → Create plugin** and choose what it contains: a conversation tab, a sidebar page, an agent provider, a theme. CadencR sets up one project with a starter for each part and runs the parts from that folder while you build them. The plugin's card in the same settings page shows what each part still needs: a build, your approval, or a restart for a provider.
+
 Start with [Themes](../themes/) for a theme project or [Libraries](../libraries/) for custom tabs and providers. A local host descriptor or `tab.json` describes runtime behavior; **marketplace package metadata** additionally declares publisher, version, license, repository, host compatibility, and immutable archive URLs and checksums.
 
 Skills are published through the marketplaces supported by their agent CLI. MCP servers are published through the official MCP Registry. See the separate [skill](../marketplace/#install-skills-in-an-agent-cli) and [MCP server](../marketplace/#add-an-mcp-server) installation workflows; they do not use the CadencR registry submission below.
@@ -37,7 +39,7 @@ The registry records a full source commit, tag, repository, and changelog alongs
 
 ## Publish from the desktop app
 
-The guided workflow is available in **Project settings** for projects marked as a **provider**, **theme**, or **custom tab** author project. It supports web-only tabs; tabs with native backends and multi-export plugins use the CLI workflow below. An ordinary project does not show the bundle preparation controls.
+The guided workflow is available in **Project settings** for projects marked as a **provider**, **theme**, or **custom tab** author project. It supports web-only tabs; tabs with native backends and multi-export plugins use the CLI workflow below. The settings of a multi-export plugin's project list the local checks of every part, without the preparation controls. An ordinary project shows neither.
 
 ### 1. Prepare a local bundle
 

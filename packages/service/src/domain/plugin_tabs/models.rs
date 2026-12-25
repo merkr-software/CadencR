@@ -18,6 +18,9 @@ pub struct PluginTabSummary {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub managed: Option<bool>,
     pub id: String,
+    /// The plugin of several parts this tab is built in (`plugin-bundles`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub bundle_id: Option<String>,
     /// The manifest name, or the id when `tab.json` could not be parsed.
     pub name: String,
     pub version: Option<String>,

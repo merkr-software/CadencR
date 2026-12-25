@@ -2,7 +2,7 @@
 
 Working [custom tabs](../../docs/CUSTOM_TABS.md): web UIs Cadencr shows as a
 tab on a conversation page. Each folder is laid out like the project Cadencr
-scaffolds from **Settings → Custom tabs → Create** (same `package.json`
+scaffolds from **Settings → Plugins → Create plugin** (same `package.json`
 scripts, `tsconfig.json`, Vite config and `src/main.tsx`). What the scaffold
 writes in and this repository keeps once — the `@cadencr/tab-sdk` and
 `@cadencr/tab-kit` tarballs (`vendor/`) and the agent documents
@@ -25,9 +25,9 @@ For a **page** (an entry of the sidebar instead of a tab), see the official
 [GitHub Issues page](../../plugins/pages).
 
 When you try them, check what Cadencr tells you for each level: the badge and
-the permissions block in **Settings → Custom tabs**, the consent dialog (native
-code needs an explicit acknowledgment), the glyph on the tab, and
-**+ → Activity…** for the last two.
+the permissions block in **Settings → Plugins**, the consent dialog (native
+code needs an explicit acknowledgment), then for the last two the glyph in the
+tab's tooltip and in the **+** menu, and **+ → Activity…**.
 
 ## Build one
 
@@ -60,7 +60,7 @@ folder name must match it):
 rsync -a --exclude node_modules examples/custom-tabs/files-graph/ ~/.cadencr/plugins/tabs/files-graph/
 ```
 
-Cadencr picks it up live. In **Settings → Custom tabs**, approve its
+Cadencr picks it up live. In **Settings → Plugins**, approve its
 permissions and network origins, enable it for a project, then add it from the
 **+** menu of any conversation in that project.
 

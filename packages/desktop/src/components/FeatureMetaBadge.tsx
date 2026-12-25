@@ -3,7 +3,7 @@ import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 
 interface FeatureMetaBadgeProps {
-  icon: ReactElement;
+  icon?: ReactElement;
   children: ReactNode;
   /** Accessible label and tooltip. Omit when an ancestor already labels it. */
   label?: string;

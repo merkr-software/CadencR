@@ -19,7 +19,7 @@ import { getPluginTabs } from "@/stores/feature-layout-tree";
 import { staticOverlayState } from "./plugin-tab-static-state";
 import { resolveTabReplacements, useTabReplacementChoices } from "./tab-replacement";
 
-interface Placed {
+export interface Placed {
   featureId: number;
   pluginId: string;
 }

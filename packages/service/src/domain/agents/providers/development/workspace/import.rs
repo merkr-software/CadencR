@@ -1,15 +1,13 @@
 use std::path::{Path, PathBuf};
 
 use axum::http::StatusCode;
+use cadencr_plugin_core::provider_binary_path;
 
 use crate::domain::agents::providers::installed::installation::is_executable_file;
 use crate::domain::git::worktree_context::resolve_source_git_root;
 use crate::error::AppError;
 
-pub(super) async fn validate_directory(
-    value: &str,
-    binary_name: &str,
-) -> Result<PathBuf, AppError> {
+pub(super) async fn validate_directory(value: &str) -> Result<PathBuf, AppError> {
     let supplied = Path::new(value);
     if !supplied.is_absolute() {
         return Err(invalid_directory(
@@ -25,7 +23,7 @@ pub(super) async fn validate_directory(
         ));
     }
     validate_repository_root(&directory).await?;
-    validate_executable(&directory.join("bin").join(binary_name))?;
+    validate_executable(&directory.join(provider_binary_path()))?;
     Ok(directory)
 }
 
@@ -98,7 +96,7 @@ mod tests {
         let file = temp.path().join("file");
         std::fs::write(&file, "not a directory").unwrap();
         assert_code(
-            validate_directory(file.to_str().unwrap(), "provider")
+            validate_directory(file.to_str().unwrap())
                 .await
                 .unwrap_err(),
             "INVALID_PROVIDER_DIRECTORY",
@@ -108,7 +106,7 @@ mod tests {
         let nested = root.join("nested");
         std::fs::create_dir(&nested).unwrap();
         assert_code(
-            validate_directory(nested.to_str().unwrap(), "provider")
+            validate_directory(nested.to_str().unwrap())
                 .await
                 .unwrap_err(),
             "INVALID_PROVIDER_REPOSITORY",
@@ -135,9 +133,7 @@ mod tests {
         let alias = temp.path().join("alias");
         symlink(&root, &alias).unwrap();
 
-        let validated = validate_directory(alias.to_str().unwrap(), "provider")
-            .await
-            .unwrap();
+        let validated = validate_directory(alias.to_str().unwrap()).await.unwrap();
         assert_eq!(validated, root);
     }
 

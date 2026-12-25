@@ -24,10 +24,23 @@ pub(super) fn start_watchers(state: &AppState, settings_dir: &Path) {
         &domain::plugin_tabs::paths::tabs_dir(),
         state.plugin_tab_events_tx.clone(),
     );
+    // The parts of plugins being built here reload like the tabs and themes
+    // they are.
+    domain::plugin_bundles::watcher::start(
+        &domain::plugin_bundles::members::bundles_dir(),
+        state.plugin_tab_events_tx.clone(),
+        state.theme_events_tx.clone(),
+    );
     // Permission changes and revocations revoke live grants (blocked: backends stop first).
     tokio::spawn(domain::plugin_tabs::grants::revoke_on_manifest_change(
         state.plugin_tab_grants.clone(),
         state.plugin_tab_backends.clone(),
+        state.plugin_tab_events_tx.subscribe(),
+    ));
+    // A plugin turned off, blocked or removed leaves no indicator in the sidebar.
+    tokio::spawn(domain::plugin_tabs::indicators::follow_plugins(
+        state.write_pool.clone(),
+        state.plugin_indicator_events_tx.clone(),
         state.plugin_tab_events_tx.subscribe(),
     ));
     state

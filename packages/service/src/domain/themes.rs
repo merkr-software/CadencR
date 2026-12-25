@@ -31,7 +31,7 @@ pub mod watcher;
 pub mod workspace;
 
 #[cfg(test)]
-mod test_support;
+pub(crate) mod test_support;
 
 pub use routes::themes_router;
 pub use watcher::ThemesChangeEvent;

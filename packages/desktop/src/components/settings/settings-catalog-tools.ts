@@ -13,7 +13,7 @@ import {
 export function toolsSettings(t: SettingsTranslator): SettingsNavGroup {
   return {
     ...settingsLabel(t, "settings.nav.groups.tools", "Tools"),
-    pages: [editorPage(t), gitPage(t), browserPage(t), customTabsPage(t), actionsPage(t)],
+    pages: [editorPage(t), gitPage(t), browserPage(t), pluginsPage(t), actionsPage(t)],
   };
 }
 
@@ -185,44 +185,43 @@ function browserPage(t: SettingsTranslator): SettingsPageMeta {
   };
 }
 
-function customTabsPage(t: SettingsTranslator): SettingsPageMeta {
+function pluginsPage(t: SettingsTranslator): SettingsPageMeta {
   return {
-    id: "custom-tabs",
-    label: "Custom tabs",
+    id: "plugins",
+    label: "Plugins",
     icon: settingsIcon(Puzzle),
     description:
-      "Web apps you build that open as tabs in a conversation, next to Agent, Terminal and Git. Each one only sees what you allow. Desktop only.",
+      "What you add to Cadencr, made here or installed: tabs in conversations, pages in the sidebar, agent providers, themes. Tabs and pages only see what you allow, and open in the desktop app only.",
+    // The page was only for custom tabs.
+    aliases: ["custom-tabs"],
     entries: [
       {
-        ...settingsLabel(
-          t,
-          "settings.nav.custom-tabs.entries.create-custom-tab.label",
-          "Create custom tab",
-        ),
+        ...settingsLabel(t, "settings.nav.plugins.entries.create.label", "Create a plugin"),
         keywords: settingsKeywords(
           t,
-          "settings.nav.custom-tabs.entries.create-custom-tab.keywords",
-          "plugin, extension",
+          "settings.nav.plugins.entries.create.keywords",
+          "custom tab, page, sidebar, provider, theme, extension, bundle",
         ),
       },
       {
-        ...settingsLabel(t, "settings.nav.custom-tabs.entries.pages.label", "Pages in the sidebar"),
+        ...settingsLabel(t, "settings.nav.plugins.entries.installed.label", "Installed plugins"),
+        anchor: A.installedPlugins,
         keywords: settingsKeywords(
           t,
-          "settings.nav.custom-tabs.entries.pages.keywords",
-          "page, sidebar, plugin, issues, tickets",
+          "settings.nav.plugins.entries.installed.keywords",
+          "marketplace, custom tabs, pages, permissions, availability, issues",
         ),
       },
       {
         ...settingsLabel(
           t,
-          "settings.nav.custom-tabs.entries.replace-built-in-tabs.label",
+          "settings.nav.plugins.entries.replace-built-in-tabs.label",
           "Replace built-in tabs",
         ),
         anchor: A.tabReplacements,
         keywords: settingsKeywords(
           t,
-          "settings.nav.custom-tabs.entries.replace-built-in-tabs.keywords",
+          "settings.nav.plugins.entries.replace-built-in-tabs.keywords",
           "replace, override, git, terminal, editor, preview",
         ),
       },

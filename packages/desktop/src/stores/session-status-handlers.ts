@@ -5,6 +5,7 @@ import { invalidateChangedDocuments } from "@/lib/document-file";
 import { scheduleSettingsInvalidation } from "@/lib/settingsInvalidation";
 import { scheduleThemeInvalidation } from "@/lib/themeInvalidation";
 import { handlePluginTabChanged } from "@/lib/plugin-tabs/live-instances";
+import { applyPluginIndicatorsEvent } from "@/lib/plugin-tabs/indicators";
 import { refreshPageProcesses } from "@/hooks/usePluginPageProcesses";
 import {
   getAlacrittyConfigRouteQueryKey,
@@ -284,6 +285,10 @@ export function handleAppEnvelope(
   }
   if (domain === "app" && action === "plugin_tab_changed") {
     handlePluginTabChanged(payload);
+    return true;
+  }
+  if (domain === "app" && action === "plugin_indicators_changed") {
+    applyPluginIndicatorsEvent(queryClient, payload);
     return true;
   }
   if (domain === "app" && action === "alacritty_config_event") {

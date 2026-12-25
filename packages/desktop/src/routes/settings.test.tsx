@@ -18,6 +18,7 @@ import {
   seedQuery,
   unsetSettings,
   emptyWorkspaceSettings,
+  noLocalPlugins,
   noUsageStats,
 } from "@/test-fixtures/render-with-queries";
 import { rejectApiRequests } from "@/test/reject-api-requests";
@@ -51,6 +52,7 @@ import {
 const render = renderWithQueries(
   emptyWorkspaceSettings,
   emptyLspCatalog,
+  noLocalPlugins,
   noUsageStats,
   (client) => {
     if (mocks.mockUseSearch().section === "sidebar") unsetSettings(...SIDEBAR_SETTING_KEYS)(client);
@@ -130,6 +132,10 @@ const mocks = vi.hoisted(() => {
   return { mockGetWorkspaceSetting, mockSetWorkspaceSetting, mockUseSearch };
 });
 
+// Settings → Plugins lists what the marketplace installed (PluginsSection.test.tsx).
+vi.mock("@/hooks/useMarketplaceListings", () => ({
+  useMarketplaceListings: () => ({ listings: [], loading: false, error: null }),
+}));
 vi.mock("@tanstack/react-router", () => ({
   // The page is the lazy half of the route (`settings.lazy.tsx`).
   createLazyFileRoute: (_path: string) => (opts: { component: unknown }) => ({

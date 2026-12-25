@@ -32,6 +32,9 @@ pub struct PluginPrincipal {
     pub permissions_hash: String,
     /// The grant's store key (token hash), for `DELETE /grants/current`.
     pub grant_key: String,
+    /// The caller is a process the plugin runs (its backend), not its view:
+    /// it may still speak for a while after its tab closed.
+    pub is_process: bool,
 }
 
 impl From<&Grant> for PluginPrincipal {
@@ -41,6 +44,7 @@ impl From<&Grant> for PluginPrincipal {
             place: grant.place,
             permissions_hash: grant.permissions_hash.clone(),
             grant_key: grant.key.clone(),
+            is_process: grant.expires.is_none(),
         }
     }
 }

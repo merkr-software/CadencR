@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, within } from "@/test-utils";
+import { screen, within } from "@/test-utils";
+import { noPluginIndicators, renderWithQueries } from "@/test-fixtures/render-with-queries";
 import type { Feature } from "@/api/generated";
 import type { PinnedActivity } from "@/hooks/usePinnedActivity";
 import { DEFAULT_SIDEBAR_CONFIG } from "@/lib/sidebar-config";
@@ -7,6 +8,8 @@ import type { LensGroup } from "@/lib/sidebar-lens";
 import { useSidebarConfigStore } from "@/stores/sidebar-config-store";
 import { useSidebarLensStore } from "@/stores/sidebar-lens-store";
 import { SidebarLensList } from "./SidebarLensList";
+
+const render = renderWithQueries(noPluginIndicators);
 
 vi.mock("@/hooks/useFeatureRowSummary", () => ({ useFeatureRowSummary: () => undefined }));
 vi.mock("@/hooks/useConversationPreloadIntent", () => ({ useFeaturePrefetch: () => vi.fn() }));

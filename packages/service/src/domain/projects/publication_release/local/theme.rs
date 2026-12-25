@@ -272,11 +272,17 @@ pub(crate) fn validate_project_kind(
         .get("kind")
         .and_then(serde_json::Value::as_str)
         .unwrap_or("provider");
-    let matches = match kind {
-        // A page is authored in the same project as the tab it is built like.
-        ProjectAuthoringTarget::Tab => cadencr_registry_core::is_tab_package_kind(actual),
-        kind => actual == kind.as_str(),
-    };
+    let matches =
+        match kind {
+            // Packed per part and submitted as one entry with the author CLI.
+            ProjectAuthoringTarget::Plugin => return Err(AppError::BadRequest(
+                "a plugin of several parts is packed with the cadencr command line, not from here"
+                    .into(),
+            )),
+            // A page is authored in the same project as the tab it is built like.
+            ProjectAuthoringTarget::Tab => cadencr_registry_core::is_tab_package_kind(actual),
+            kind => actual == kind.as_str(),
+        };
     if !matches {
         return Err(AppError::BadRequest(
             "publication bundle kind differs from author project".into(),
@@ -296,5 +302,7 @@ mod kind_tests {
         assert!(validate_project_kind(provider, ProjectAuthoringTarget::Provider).is_ok());
         assert!(validate_project_kind(theme, ProjectAuthoringTarget::Provider).is_err());
         assert!(validate_project_kind(provider, ProjectAuthoringTarget::Theme).is_err());
+        let plugin = br#"{"kind":"plugin","package":{"plugin":{"id":"same"}}}"#;
+        assert!(validate_project_kind(plugin, ProjectAuthoringTarget::Plugin).is_err());
     }
 }

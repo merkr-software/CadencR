@@ -67,7 +67,7 @@ pub async fn install(
     let root = storage::root();
     let catalog_root = io::root();
     storage::owner(&root, &body.tab_id)?;
-    let local = super::super::paths::tabs_dir().join(&body.tab_id);
+    let local = super::super::paths::LocalTabs::current().folder(&body.tab_id)?;
     let index = catalog::verified_catalog().await?;
     let package = catalog::resolve_kind(&index, &body.tab_id, &body.version, "tab")?;
     let distribution = &package["tab"]["distribution"];

@@ -6,7 +6,7 @@ shows the three things a tab uses to talk to the outside world.
 
 ## Configuration
 
-`tab.json` declares two settings fields, filled in **Settings → Custom tabs →
+`tab.json` declares two settings fields, filled in **Settings → Plugins →
 Endpoint watcher**:
 
 | Key          | Type     | Scope   | Read by the tab                                                    |

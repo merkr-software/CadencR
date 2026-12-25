@@ -2714,24 +2714,16 @@
         "verifiedUpdate": "Version <version/> wurde heruntergeladen und geprüft. Sie fordert die unten aufgeführten Berechtigungen an."
       },
       "createCustomTabDialog": {
-        "aCustomTabIsASmallWeb": "Ein benutzerdefinierter Tab ist eine kleine Web-App, die neben Agent, Terminal und Git angezeigt wird. Gib ihm einen Namen, und Cadencr richtet alles ein, um ihn mit einem Agenten zu bauen.",
         "aProjectForItWithAnAgent": "ein Projekt dafür mit einer Agentenunterhaltung, bereit, den Tab zu bauen;",
         "cadencrCreates": "Cadencr erstellt:",
-        "changedFilesGraph": "Graph der geänderten Dateien",
-        "createCustomTab": "Benutzerdefinierten Tab erstellen",
-        "createError": "Der benutzerdefinierte Tab konnte nicht erstellt werden",
-        "created": "Benutzerdefinierter Tab erstellt",
         "createdDescription": "Sag dem Agenten, was der Tab zeigen soll. Er baut den Tab mit dir.",
         "creating": "Wird erstellt …",
-        "creatingStatus": "Der benutzerdefinierte Tab wird erstellt und seine Unterhaltung geöffnet.",
         "description": "Beschreibung",
         "name": "Name",
         "optional": "(optional)",
         "placementError": "Die Platzierung des neuen Tabs konnte nicht gespeichert werden: {{error}}",
-        "retrySetupHint": "Verwende „Einrichtung wiederholen“ auf der Karte des Tabs unter Einstellungen → Benutzerdefinierte Tabs.",
         "starterFolder": "einen Vorlagen-Tab (Vite, React und das Cadencr-Tab-Kit) in einem eigenen Git-Ordner unter dem Ordner <path/> der Cadencr-App-Daten;",
-        "theTabSwitchedOnInThatProject": "den Tab, in diesem Projekt eingeschaltet, damit du siehst, wie er sich beim Bauen verändert.",
-        "whatTheTabShowsInOneSentence": "Was der Tab zeigt, in einem Satz."
+        "theTabSwitchedOnInThatProject": "den Tab, in diesem Projekt eingeschaltet, damit du siehst, wie er sich beim Bauen verändert."
       },
       "customTabAvailability": {
         "authoringProject": "Wo dieser Tab gebaut wird",
@@ -2781,7 +2773,6 @@
         "folderCopied": "Ordner des benutzerdefinierten Tabs kopiert",
         "invalidSettings": "Behebe die oben genannten Probleme, um die Einstellungen zu bearbeiten.",
         "keyboardShortcuts": "Tastenkürzel",
-        "marketplaceInstallation": "Marktplatz-Installation",
         "notBuiltYet": "Noch nicht gebaut.",
         "notLoaded": "Nicht geladen",
         "openProject": "Projekt öffnen",
@@ -2832,9 +2823,6 @@
         "reviewPermissions": "Berechtigungen prüfen"
       },
       "customTabsSection": {
-        "emptyDescription": "Baue die Ansicht, die dir in einer Unterhaltung fehlt: ein Diagramm der Änderungen, ein Dashboard oder Werkzeuge für dein Team. Cadencr richtet einen Vorlagen-Tab ein und stellt dir einen Agenten zur Seite.",
-        "loadingCustomTabs": "Benutzerdefinierte Tabs werden geladen …",
-        "noCustomTabsYet": "Noch keine benutzerdefinierten Tabs",
         "projectsError": "Die Einstellungen pro Projekt konnten nicht geladen werden. Die unten angezeigten Projekte stimmen daher möglicherweise nicht: {{error}}"
       },
       "enablement": {
@@ -3014,10 +3002,7 @@
       },
       "status": {
         "blocked": "Blockiert",
-        "invalid": "Ungültig",
-        "not-built": "Nicht gebaut",
-        "unavailable": "Nicht verfügbar",
-        "valid": "Gültig"
+        "unavailable": "Nicht verfügbar"
       },
       "theme": {
         "syncError": "Benutzerdefinierte Tabs konnten das Design nicht übernehmen"
@@ -3043,6 +3028,16 @@
         "keepCurrent": "Aktuelle Version beibehalten",
         "notWaiting": "Es stand kein Update für „{{name}}“ mehr aus.",
         "ready": "Update <version/> bereit – prüfe die Berechtigungen."
+      },
+      "indicator": {
+        "tone": {
+          "info": "Info",
+          "success": "Erfolg",
+          "warning": "Warnung",
+          "error": "Fehler"
+        },
+        "clearError": "Der Tab ist geschlossen, aber seine Anzeigen konnten nicht aus der Seitenleiste entfernt werden",
+        "readError": "Die Plugin-Anzeigen konnten nicht gelesen werden"
       }
     },
     "diagnostics": {
@@ -3730,7 +3725,11 @@
             "repository": "Quell-Repository",
             "tab": "Kompilierter benutzerdefinierter Tab",
             "theme": "Deklaratives Design",
-            "workspaceIdentity": "Arbeitsbereichskennung"
+            "workspaceIdentity": "Arbeitsbereichskennung",
+            "pluginManifest": "Plugin-Manifest",
+            "pluginParts": "Versionen und IDs",
+            "tabKind": "Tab oder Seite",
+            "languageServer": "Sprachserver"
           },
           "checksPass": "Alle lokalen Vorprüfungen bestanden",
           "checksScope": "Die bestandenen Prüfungen bestätigen weder die Veröffentlichung des Plugins noch seine vollständige Freigabereife.",
@@ -3749,7 +3748,10 @@
           "themeBlocked": "Lokale Probleme blockieren die Vorbereitung des Designs. Das deklarative Dokument und die Rastergrafik müssen strikt validiert werden. Quellcode-Release, Maintainer und Registry müssen noch geprüft werden.",
           "themeDescription": "Prüfe die lokalen Voraussetzungen des Designs. Dabei wird weder auf GitHub veröffentlicht noch ein Release erstellt oder etwas bei einer Registry eingereicht.",
           "themePrepared": "Lokal wurden keine blockierenden Probleme gefunden. Die Veröffentlichung ist noch nicht genehmigt. Paketinhalt, Quellcode-Release, Maintainer und Registry müssen noch geprüft werden. Das Paket darf nur die vorgesehenen deklarativen Daten enthalten.",
-          "themeTitle": "Veröffentlichung des Designs vorbereiten"
+          "themeTitle": "Veröffentlichung des Designs vorbereiten",
+          "pluginTitle": "Veröffentlichung des Plugins vorbereiten",
+          "pluginDescription": "Prüfe die lokalen Voraussetzungen jedes Teils. Dabei wird weder auf GitHub veröffentlicht noch ein Release erstellt oder etwas bei einer Registry eingereicht.",
+          "pluginSummary": "Ein Plugin aus mehreren Teilen wird mit der Befehlszeile cadencr gepackt und braucht danach einen Quellcode-Release und eine Prüfung durch die Registry. Bei der lokalen Prüfung wird nichts veröffentlicht."
         },
         "registry": {
           "account": "GitHub-Konto",
@@ -5556,24 +5558,6 @@
           },
           "label": "Browser"
         },
-        "custom-tabs": {
-          "description": "Web-Apps, die in einer Unterhaltung neben Agent, Terminal und Git als Tabs geöffnet werden. Jeder Tab kann nur auf Daten zugreifen, für die du ihm Berechtigungen erteilst. Nur in der Desktop-App verfügbar.",
-          "entries": {
-            "create-custom-tab": {
-              "keywords": "Plugin, Erweiterung",
-              "label": "Benutzerdefinierten Tab erstellen"
-            },
-            "replace-built-in-tabs": {
-              "keywords": "Ersetzen, Überschreiben, Git, Terminal, Editor, Vorschau",
-              "label": "Integrierte Tabs ersetzen"
-            },
-            "pages": {
-              "label": "Seiten in der Seitenleiste",
-              "keywords": "Seite, Seitenleiste, Plugin, Issues, Tickets"
-            }
-          },
-          "label": "Benutzerdefinierte Tabs"
-        },
         "editor": {
           "description": "Der integrierte Code-Editor, seine Sprachserver und der Dateibaum.",
           "entries": {
@@ -5824,6 +5808,24 @@
           },
           "label": "Rechner",
           "description": "Deine Rechner und Geräte: dieser Rechner, die mit ihm gekoppelten Rechner und die Telefone und Browser, die sie steuern."
+        },
+        "plugins": {
+          "entries": {
+            "replace-built-in-tabs": {
+              "label": "Integrierte Tabs ersetzen",
+              "keywords": "Ersetzen, Überschreiben, Git, Terminal, Editor, Vorschau"
+            },
+            "create": {
+              "label": "Ein Plugin erstellen",
+              "keywords": "Benutzerdefinierter Tab, Seite, Seitenleiste, Anbieter, Theme, Erweiterung"
+            },
+            "installed": {
+              "label": "Installierte Plugins",
+              "keywords": "Marktplatz, benutzerdefinierte Tabs, Seiten, Berechtigungen, Verfügbarkeit, Issues"
+            }
+          },
+          "label": "Plugins",
+          "description": "Was du zu Cadencr hinzufügst, hier erstellt oder installiert: Tabs in Unterhaltungen, Seiten in der Seitenleiste, Agentenanbieter, Themes. Tabs und Seiten sehen nur, was du erlaubst, und öffnen sich nur in der Desktop-App."
         }
       },
       "notifications": {
@@ -7164,6 +7166,10 @@
           "worktreeIcon": {
             "description": "Ein Branch-Symbol vor dem Titel, wenn die Unterhaltung einen eigenen Worktree hat.",
             "label": "Worktree-Symbol"
+          },
+          "plugins": {
+            "label": "Plugin-Anzeigen",
+            "description": "Was deine Plugins zur Unterhaltung melden: ein Symbol und ein paar Zeichen in einer Statusfarbe."
           }
         },
         "rowHeight": {
@@ -7668,7 +7674,10 @@
         "spacingScaleReply": "Soll die Skala bei 4 oder 8 px beginnen?",
         "storybookUpgrade": "Storybook aktualisieren",
         "storybookUpgradeReply": "Ich führe den Codemod für die Migration auf Storybook 8 aus.",
-        "stripeSdk": "Stripe SDK aktualisieren"
+        "stripeSdk": "Stripe SDK aktualisieren",
+        "deployPlugin": "Deployments",
+        "deployDone": "Die Vorschau v42 ist online.",
+        "deployFailed": "Die Vorschau konnte nicht bereitgestellt werden."
       },
       "schedulesSidebarLink": {
         "armedWithNextRun_one": "{{count, number}} Zeitplan aktiv · nächster {{next}}",
@@ -11254,15 +11263,7 @@
         "activity": "Was diese Seite ausführt"
       },
       "create": {
-        "description": "Eine Seite ist eine kleine Web-App mit eigenem Eintrag in der Seitenleiste, für den ganzen Arbeitsbereich. Gib ihr einen Namen, und Cadencr richtet alles ein, um sie mit einem Agenten zu bauen.",
-        "kind": "Was erstellt wird",
-        "tab": "Tab in Unterhaltungen",
-        "page": "Seite in der Seitenleiste",
-        "title": "Seite erstellen",
-        "created": "Seite erstellt",
         "createdDescription": "Sie ist in der Seitenleiste. Sag dem Agenten, was sie zeigen soll.",
-        "namePlaceholder": "Release-Checkliste",
-        "descriptionPlaceholder": "Was die Seite zeigt, in einem Satz.",
         "starterFolder": "eine Vorlagenseite (Vite, React und das Cadencr-Tab-Kit) in einem eigenen Git-Ordner unter dem Ordner <path/> der Cadencr-App-Daten;",
         "project": "ein Projekt dafür mit einer Agentenunterhaltung, bereit, die Seite zu bauen;",
         "sidebarEntry": "ihren Eintrag in der Seitenleiste, aktiviert, damit du siehst, wie sie sich beim Bauen verändert."
@@ -11281,10 +11282,6 @@
         "secretToUserOrigin": "„{{label}}“ wird nur an die Website gesendet, die du unter „{{setting}}“ einträgst",
         "secretToOrigin": "„{{label}}“ wird nur an {{origin}} gesendet",
         "secretToAny": "„{{label}}“ kann an jede der oben genannten Websites gesendet werden"
-      },
-      "section": {
-        "yours": "Deine benutzerdefinierten Tabs und Seiten",
-        "create": "Tab oder Seite erstellen"
       },
       "origin": {
         "title": "Darf „{{name}}“ diese Website kontaktieren?",
@@ -11330,6 +11327,79 @@
         "exited": "Beendet {{since}}, Exit-Code {{code}}",
         "count_one": "{{count}} Befehl läuft im Hintergrund",
         "count_other": "{{count}} Befehle laufen im Hintergrund"
+      }
+    },
+    "customPlugins": {
+      "partOf": "Teil des Plugins {{plugin}}",
+      "parts": {
+        "tab": "Tab in Unterhaltungen",
+        "page": "Seite in der Seitenleiste",
+        "provider": "Agentenanbieter",
+        "theme": "Theme",
+        "lsp": "Sprachserver"
+      },
+      "create": {
+        "title": "Plugin erstellen",
+        "description": "Ein Plugin erweitert Cadencr um etwas Eigenes. Gib ihm einen Namen, wähle, was es enthält, und Cadencr richtet alles ein, um es mit einem Agenten zu bauen.",
+        "parts": "Was es enthält",
+        "tabHint": "Erscheint neben Agent, Terminal und Git.",
+        "pageHint": "Ein Eintrag für den ganzen Arbeitsbereich.",
+        "providerHint": "Verbindet einen weiteren Coding-Agenten mit Cadencr.",
+        "themeHint": "Beginnt als Kopie deines aktuellen Themes.",
+        "noPart": "Wähle mindestens einen Teil.",
+        "namePlaceholder": "Deployments",
+        "descriptionPlaceholder": "Was das Plugin hinzufügt, in einem Satz.",
+        "starterFolder": "einen Git-Ordner für das ganze Plugin, mit einer Vorlage für jeden Teil, im Ordner <path/> der Cadencr-App-Daten;",
+        "project": "ein Projekt dafür mit einer Agentenunterhaltung, bereit, die Teile zu bauen;",
+        "result": "jeden Teil, hier in Gebrauch, während er entsteht. Ein Agentenanbieter antwortet, sobald er gebaut ist und Cadencr neu gestartet wurde.",
+        "creatingStatus": "Das Plugin wird erstellt und seine Unterhaltung geöffnet.",
+        "createError": "Das Plugin konnte nicht erstellt werden",
+        "retrySetupHint": "Schließe die Einrichtung auf der Karte des Plugins unter Einstellungen → Plugins ab.",
+        "created": "Plugin erstellt",
+        "createdDescription": "Sag dem Agenten, was jeder Teil tun soll. Unter Einstellungen → Plugins steht, was jedem noch fehlt.",
+        "remoteHint": "Andere Plugins werden auf dem Computer erstellt, auf dem Cadencr läuft."
+      },
+      "card": {
+        "setupError": "Das Projekt des Plugins konnte nicht eingerichtet werden",
+        "openError": "Das Projekt des Plugins konnte nicht geöffnet werden",
+        "folderCopied": "Plugin-Ordner kopiert",
+        "revealError": "Der Ordner des Plugins konnte nicht angezeigt werden",
+        "manifestErrors": "Probleme in plugin.json",
+        "register": "Registrieren",
+        "registered": "„{{provider}}“ ist registriert",
+        "registeredDescription": "Starte Cadencr neu, um ihn als Agenten zu verwenden.",
+        "registerError": "Der Anbieter konnte nicht registriert werden",
+        "setUpIn": "{{name}} unter {{page}} einrichten",
+        "viewInMarketplace": "Im Marktplatz ansehen"
+      },
+      "state": {
+        "ready": "Bereit",
+        "off": "Aus",
+        "providerOffHint": "Aktiviere ihn unter Einstellungen → Anbieter.",
+        "notBuilt": "Nicht gebaut",
+        "notBuiltHint": "Bitte den Agenten in seinem Projekt, ihn zu bauen.",
+        "invalid": "Ungültig",
+        "invalidHint": "Bitte den Agenten in seinem Projekt, ihn zu korrigieren.",
+        "notRegistered": "Nicht registriert",
+        "notRegisteredHint": "Registriere ihn, um ihn auf diesem Computer als Agenten zu verwenden.",
+        "restartRequired": "Neustart nötig",
+        "restartRequiredHint": "Starte Cadencr neu, um den neuesten Build zu verwenden.",
+        "notSupportedLocally": "Nach der Installation",
+        "notSupportedLocallyHint": "Cadencr startet einen Sprachserver erst, wenn sein Plugin installiert ist."
+      },
+      "section": {
+        "loadError": "Die hier erstellten Plugins konnten nicht geladen werden.",
+        "local": "Hier erstellt",
+        "localDescription": "Was du auf diesem Computer baust, jeweils mit eigenem Projekt.",
+        "loading": "Plugins werden geladen …",
+        "empty": "Hier wurde noch kein Plugin erstellt",
+        "emptyDescription": "Ergänze, was dir in Cadencr fehlt: einen Tab in deinen Unterhaltungen, eine Seite in der Seitenleiste, einen weiteren Coding-Agenten, ein Theme. Cadencr richtet eine funktionierende Vorlage und einen Agenten ein, der sie mit dir ausbaut.",
+        "installed": "Installiert",
+        "installedDescription": "Aus dem Marktplatz, wo du sie aktualisierst und entfernst.",
+        "openMarketplace": "Marktplatz öffnen",
+        "installedError": "Einige installierte Plugins konnten nicht gelesen werden.",
+        "noneInstalled": "Noch nichts installiert.",
+        "catalogUnread": "Der Katalog des Marktplatzes konnte nicht gelesen werden. Die Teile eines Plugins erscheinen deshalb möglicherweise einzeln."
       }
     },
     "goal": {

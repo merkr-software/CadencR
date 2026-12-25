@@ -105,6 +105,7 @@ vi.mock("@/api/generated", async () => {
     getManagedTabCatalog: vi.fn(),
     getManagedTabs: vi.fn(),
     getManagedTabPolicy,
+    getPluginIndicatorsQueryKey: () => ["/api/plugin-indicators"],
     useGetManagedTabPolicy: (options?: { query?: { staleTime?: number } }) =>
       useQuery({
         queryKey: ["/api/marketplace/tabs/policy"],

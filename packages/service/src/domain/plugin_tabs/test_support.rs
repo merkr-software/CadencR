@@ -52,6 +52,16 @@ pub(crate) async fn insert_project(pool: &SqlitePool, name: &str) -> i64 {
         .expect("project")
 }
 
+pub(crate) async fn insert_conversation(pool: &SqlitePool, project_id: i64) -> i64 {
+    sqlx::query_scalar(
+        "INSERT INTO features (project_id, title, status) VALUES (?, 'f', 'active') RETURNING id",
+    )
+    .bind(project_id)
+    .fetch_one(pool)
+    .await
+    .expect("conversation")
+}
+
 /// A page's manifest: a site the user names, and a login for that site only.
 pub(crate) fn page_manifest(id: &str) -> TabManifest {
     serde_json::from_value(page_json(id)).expect("page manifest")

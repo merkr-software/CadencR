@@ -8,8 +8,11 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
+use axum::http::StatusCode;
+use cadencr_plugin_core::plugin::PluginMemberKind;
 use tokio::fs;
 
+use crate::domain::plugin_bundles::members;
 use crate::error::AppError;
 
 use super::assets;
@@ -20,8 +23,32 @@ use super::schema;
 use super::validate::validate;
 use crate::shared::slug::slugify;
 
-/// Every theme on disk, id-sorted, each with its validation verdict.
+/// Every theme on disk, id-sorted, each with its validation verdict: those of
+/// the themes folder and the parts of plugins being built.
 pub async fn list() -> Result<Vec<UserTheme>, AppError> {
+    let mut ids = own_ids().await?;
+    for part in members::all(&members::bundles_dir())? {
+        if part.kind == PluginMemberKind::Theme && !ids.contains(&part.id) {
+            ids.push(part.id);
+        }
+    }
+    ids.sort();
+
+    // A directory without a `theme.json` isn't a theme — skip it rather than
+    // failing the whole listing over one stray folder.
+    let mut themes = Vec::with_capacity(ids.len());
+    for id in ids {
+        match get(&id).await {
+            Ok(theme) => themes.push(theme),
+            Err(AppError::NotFound(_)) => continue,
+            Err(e) => return Err(e),
+        }
+    }
+    Ok(themes)
+}
+
+/// The valid theme ids among the folders of the themes folder.
+async fn own_ids() -> Result<Vec<String>, AppError> {
     let dir = paths::themes_dir();
     let mut entries = match fs::read_dir(&dir).await {
         Ok(entries) => entries,
@@ -48,26 +75,19 @@ pub async fn list() -> Result<Vec<UserTheme>, AppError> {
             ids.push(id);
         }
     }
-    ids.sort();
-
-    // A directory without a `theme.json` isn't a theme — skip it rather than
-    // failing the whole listing over one stray folder.
-    let mut themes = Vec::with_capacity(ids.len());
-    for id in ids {
-        match get(&id).await {
-            Ok(theme) => themes.push(theme),
-            Err(AppError::NotFound(_)) => continue,
-            Err(e) => return Err(e),
-        }
-    }
-    Ok(themes)
+    Ok(ids)
 }
 
 /// Read one theme, validating it. A theme whose file is missing is a 404; a
 /// theme whose file is *broken* is not — it is returned with its issues so the
 /// gallery can show the user what to fix.
 pub async fn get(id: &str) -> Result<UserTheme, AppError> {
-    read_at(&paths::theme_dir(id)?).await
+    let folder = paths::theme_folder(id)?;
+    let theme = read_at(&folder.directory).await?;
+    Ok(UserTheme {
+        bundle_id: folder.bundle,
+        ..theme
+    })
 }
 
 /// The same read, addressed by folder rather than by id.
@@ -120,6 +140,7 @@ async fn build(dir: &Path, path: &Path, content: String) -> UserTheme {
 
     UserTheme {
         id: paths::id_of(dir).to_string(),
+        bundle_id: None,
         path: path.display().to_string(),
         content,
         label,
@@ -158,43 +179,60 @@ pub async fn create(
     #[builder(default)] chrome: ThemeChrome,
     copy_assets_from: Option<&str>,
 ) -> Result<UserTheme, AppError> {
-    let document = ThemeDocument {
-        // Written into the file, not just implied: the schema is what tells an
-        // editor — and the agent that will be editing this next — the shape of
-        // everything below it. `scaffold` puts the file it names in the folder.
-        schema: Some(schema::SCHEMA_REFERENCE.to_string()),
-        label: label.trim().to_string(),
+    let document = new_document(ThemeDocument {
+        schema: None,
+        label: label.to_string(),
         appearance,
         css_vars,
         xterm,
         chrome,
-    };
-    let issues = validate(&document);
-    if let Some(first) = issues.first() {
-        return Err(AppError::BadRequest(format!(
-            "theme is not valid: {}",
-            first.describe()
-        )));
-    }
+    })?;
 
     // `slugify` yields "" for a label with no alphanumerics; an id has to be a
     // usable path segment, so fall back rather than fail the create.
     let slug = slugify(&document.label);
     let base = if slug.is_empty() { "theme" } else { &slug };
     let id = next_available_id(base).await?;
-    let content = serde_json::to_string_pretty(&document)
+    write_new(&paths::theme_dir(&id)?, &document, copy_assets_from).await?;
+    get(&id).await
+}
+
+/// `document` as a new theme's file holds it, refused when it is not valid.
+pub fn new_document(document: ThemeDocument) -> Result<ThemeDocument, AppError> {
+    let document = ThemeDocument {
+        // Written into the file, not just implied: the schema is what tells an
+        // editor — and the agent that will be editing this next — the shape of
+        // everything below it. `scaffold` puts the file it names in the folder.
+        schema: Some(schema::SCHEMA_REFERENCE.to_string()),
+        label: document.label.trim().to_string(),
+        ..document
+    };
+    match validate(&document).first() {
+        None => Ok(document),
+        Some(first) => Err(AppError::BadRequest(format!(
+            "theme is not valid: {}",
+            first.describe()
+        ))),
+    }
+}
+
+/// Write `document` into the theme folder `dir`, with the images it shows when
+/// it duplicates user theme `copy_assets_from`.
+pub async fn write_new(
+    dir: &Path,
+    document: &ThemeDocument,
+    copy_assets_from: Option<&str>,
+) -> Result<(), AppError> {
+    let content = serde_json::to_string_pretty(document)
         .map_err(|e| AppError::internal(format!("failed to serialize theme: {e}")))?;
-    write_file(&id, &format!("{content}\n")).await?;
+    write_file(dir, &format!("{content}\n"))?;
     // Best-effort, as before: a source that isn't a theme leaves the new theme
     // carrying the same "no such file" issue the original would have, which is
     // a theme to fix rather than a create to refuse.
-    if let (Some(Ok(source)), Ok(target)) = (
-        copy_assets_from.map(paths::theme_dir),
-        paths::theme_dir(&id),
-    ) {
-        assets::copy_from(&source, &target, &document).await;
+    if let Some(Ok(source)) = copy_assets_from.map(paths::theme_dir) {
+        assets::copy_from(&source, dir, document).await;
     }
-    get(&id).await
+    Ok(())
 }
 
 /// Replace a theme's file with `content` verbatim.
@@ -207,16 +245,25 @@ pub async fn write(id: &str, content: &str) -> Result<UserTheme, AppError> {
     // Read first so an unknown id is a 404 rather than a silent create: `write`
     // replaces an existing theme, `create` makes new ones.
     get(id).await?;
-    write_file(id, content).await?;
+    write_file(&paths::theme_dir(id)?, content)?;
     get(id).await
 }
 
 /// To the trash, not gone. The folder is a git repository the user built a
 /// theme in — the palette, its history and the conversation about it — so a
 /// mis-click has to be recoverable the way it is everywhere else on their
-/// machine.
+/// machine. 409 `THEME_IN_PLUGIN` for a part of a plugin being built, whose
+/// folder is the plugin's.
 pub async fn delete(id: &str) -> Result<(), AppError> {
-    let dir = paths::theme_dir(id)?;
+    let folder = paths::theme_folder(id)?;
+    if let Some(plugin) = folder.bundle {
+        return Err(AppError::coded(
+            StatusCode::CONFLICT,
+            "THEME_IN_PLUGIN",
+            format!("theme `{id}` is a part of the plugin `{plugin}`: remove it from its folder"),
+        ));
+    }
+    let dir = folder.directory;
     // Only a missing directory is a 404 — a folder that is there but can't be
     // read is a failure the user has to hear about, not "no such theme".
     if let Err(e) = fs::metadata(&dir).await {
@@ -245,10 +292,9 @@ async fn next_available_id(base: &str) -> Result<String, AppError> {
 }
 
 /// Atomic write into an owner-only (`0700`) theme directory.
-async fn write_file(id: &str, content: &str) -> Result<(), AppError> {
-    let dir = paths::theme_dir(id)?;
+fn write_file(dir: &Path, content: &str) -> Result<(), AppError> {
     let path = dir.join(THEME_FILE_NAME);
-    crate::remote::secure_fs::create_dir_owner_only(&dir)
+    crate::remote::secure_fs::create_dir_owner_only(dir)
         .map_err(|e| AppError::internal(format!("failed to create {}: {e}", dir.display())))?;
     // Dot-prefixed so the watcher's filter skips it (it only reports
     // `theme.json`), keeping our own write from racing a reload of a partial file.

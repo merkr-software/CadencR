@@ -1,8 +1,10 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { fireEvent, screen } from "@testing-library/react";
-import { render } from "@/test-utils";
+import { noPluginIndicators, renderWithQueries } from "@/test-fixtures/render-with-queries";
 import type { RemoteConversation } from "@/lib/mesh/sidebar-merge";
 import { RemoteConversationRow } from "./RemoteConversationRow";
+
+const render = renderWithQueries(noPluginIndicators);
 
 const navigate = vi.hoisted(() => vi.fn());
 const copied = vi.hoisted(() => vi.fn());

@@ -11,7 +11,7 @@ If your editor is **Full Neovim**, Settings → Editor shows a
 "Move full Neovim to the Neovim plugin" panel.
 
 - Install the `neovim` plugin from the Marketplace, then review its consent
-  and enable it in Settings → Custom tabs. The plugin runs the `nvim` already
+  and enable it in Settings → Plugins. The plugin runs the `nvim` already
   installed on your machine, with your own configuration — CadencR never
   installs or downloads Neovim for you.
 - Choose **Switch to the Neovim plugin**. The switch is refused while a

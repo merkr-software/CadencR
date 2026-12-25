@@ -13,6 +13,7 @@ import {
 import { AgentIcon } from "@/components/AgentIcon";
 import type { Feature } from "@/api/generated";
 import { Button } from "@/components/ui/button";
+import { FeatureIndicatorBadges } from "@/components/FeatureIndicatorBadges";
 import { FeatureLabelChip } from "@/components/FeatureLabelChip";
 import { FeatureMetaBadge } from "@/components/FeatureMetaBadge";
 import { FeaturePortsBadge } from "@/components/FeaturePortsBadge";
@@ -25,6 +26,7 @@ import { useSidebarConfigStore } from "@/stores/sidebar-config-store";
 import { useShallow } from "zustand/react/shallow";
 import type { SidebarConfig } from "@/lib/sidebar-config";
 import {
+  besideTitle,
   hasActivityItems,
   hasCodeItems,
   rowMetaItems,
@@ -47,7 +49,7 @@ interface FeatureRowMetaLineProps extends RowMetaInput {
   inline?: boolean;
   /** One part of the details on a line of its own (a fixed row's code or activity line). */
   part?: RowMetaPart;
-  /** The machine and the todo progress show elsewhere (`RowBeside`, where they never wrap out of sight). */
+  /** The machine, the todo progress and the plugin indicators show elsewhere (`RowBeside`, where they never wrap out of sight). */
   omitBeside?: boolean;
 }
 
@@ -61,8 +63,8 @@ export interface FeatureLabelEditing {
 
 /**
  * A sidebar feature row's details: label, branch, machine, diff stat, pull-request
- * state, todo progress and running-activity badges, each one switchable in the
- * display options. Its own line under the title, or (`inline`) items that sit
+ * state, todo progress, plugin indicators and running-activity badges, each one
+ * switchable in the display options. Its own line under the title, or (`inline`) items that sit
  * beside the title as far as they fit. Renders nothing when the row has none of
  * them to show, so a bare row stays a single line.
  */
@@ -72,7 +74,7 @@ export function FeatureRowMetaLine(props: FeatureRowMetaLineProps): ReactElement
   return (
     <FeatureRowMetaItems
       {...props}
-      items={props.omitBeside ? { ...items, machine: null, todos: null } : items}
+      items={props.omitBeside ? besideTitle(items) : items}
       labelStyle={show.label}
     />
   );
@@ -151,6 +153,7 @@ export function FeatureRowMetaItems({
       )}
       {items.pr && <FeaturePrIndicator snapshot={prStatus} onOpen={onOpenPr} />}
       {todos && <FeatureTodoProgress summary={todos} />}
+      {items.indicators.length > 0 && <FeatureIndicatorBadges indicators={items.indicators} />}
       {items.activity && (
         <FeatureActivityIndicators
           shellCount={shellCount}
