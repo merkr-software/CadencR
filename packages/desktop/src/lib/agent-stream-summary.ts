@@ -81,8 +81,8 @@ export function isCountableTool(block: AgentBlockData): boolean {
 /**
  * Stable synthetic id for a turn's recap block. Anchored on the first tool of
  * the segment so it stays constant while more tools stream in (only its content
- * changes) — Virtuoso keeps the row instead of remounting it mid-turn, and the
- * user's expand toggle survives new chunks.
+ * changes) — the transcript keeps the row instead of remounting it mid-turn, and
+ * the user's expand toggle survives new chunks.
  */
 function toolSummaryId(firstToolId: string): string {
   return `tool-summary-${firstToolId}`;

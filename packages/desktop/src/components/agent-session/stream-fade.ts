@@ -6,7 +6,7 @@ import "./stream-dissolve.css";
  * Height of the strip where the transcript dissolves into the composer.
  *
  * The strip ends ON the scroll container's bottom edge — that edge is where
- * Virtuoso clips, so it is the only line where a message can be sliced in half.
+ * the transcript clips, so it is the only line where a message can be sliced in half.
  * Padding on the stream wrapper would push the clip edge above the strip and the
  * fade would have nothing to act on.
  */
@@ -17,16 +17,13 @@ export const STREAM_FADE_PX = 32;
  *
  * Bigger than the strip so a settled transcript ends clear of it. Because this
  * is scrollable-but-empty it also has to be forgiven by every "are we at the
- * bottom?" check — see `STREAM_AT_BOTTOM_THRESHOLD_PX` and `maybeFillViewport`.
+ * bottom?" check — see `STREAM_AT_BOTTOM_THRESHOLD_PX`.
  */
 export const STREAM_BOTTOM_GAP_PX = 40;
 
 /**
- * Virtuoso's at-bottom slack: the spacer plus the measurement tolerance it used
- * to run with on its own. Resting on the last message *is* the bottom; without
- * the spacer folded in, `scrollToIndex({ align: "end" })` stops one spacer short
- * of `scrollHeight` and the "scroll to bottom" chip shows itself on every cold
- * open on iOS, where the raw follow-up pin is deliberately skipped.
+ * At this distance from the end the view counts as at the bottom: the blank
+ * space above, plus some slack. Resting on the last message *is* the bottom.
  */
 export const STREAM_AT_BOTTOM_THRESHOLD_PX = STREAM_BOTTOM_GAP_PX + 16;
 

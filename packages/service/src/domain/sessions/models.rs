@@ -241,6 +241,21 @@ pub struct SessionState {
 #[derive(Debug, Serialize, ToSchema)]
 pub struct FeatureAgentStateResponse {
     pub sessions: Vec<SessionState>,
+    /// Sizes of the local images the page's messages show, so the client can
+    /// hold their place before it fetches them. An image that is missing here
+    /// (moved, too slow to read) is sized once it loads.
+    #[serde(rename = "imageSizes", skip_serializing_if = "Vec::is_empty")]
+    #[schema(required = false)]
+    pub image_sizes: Vec<AgentImageSize>,
+}
+
+/// The natural size of an image an agent posted by local path.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, ToSchema)]
+pub struct AgentImageSize {
+    /// The image's source as the message writes it.
+    pub src: String,
+    pub width: u32,
+    pub height: u32,
 }
 
 #[derive(Debug, Clone, Default, Deserialize, ToSchema)]

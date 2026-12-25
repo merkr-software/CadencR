@@ -2,7 +2,7 @@ import { createContext, useContext } from "react";
 
 /**
  * Identity of the agent session whose stream is being rendered, provided once
- * by `AgentSession` so deeply-nested, Virtuoso-recycled leaves (e.g. the
+ * by `AgentSession` so deeply-nested leaves of virtualized rows (e.g. the
  * per-block context menu) can dispatch session-scoped actions without threading
  * the id through every prop. The value is stable per session, so consumers
  * memoized on it don't re-render during streaming.

@@ -7,6 +7,7 @@ import {
 } from "@/stores/session-reply-expansion-store";
 import type { AgentBlockData } from "@/types/agent-block";
 import type { DisplayItem } from "@/types/agent-stream";
+import { TranscriptScroll } from "@/components/transcript-list/transcript-scroll";
 import { ConversationSearch } from "./ConversationSearch";
 
 const search = vi.hoisted(() => ({
@@ -31,6 +32,8 @@ const items: DisplayItem[] = [reply, typed].map((block) => ({
   block,
 }));
 
+const transcript = new TranscriptScroll();
+
 function searchOn(rowIndex: number, occurrenceInBlock: number) {
   search.activeMatch = { blockId: items[rowIndex].key, rowIndex, occurrenceInBlock };
   return (
@@ -38,8 +41,7 @@ function searchOn(rowIndex: number, occurrenceInBlock: number) {
       // A new list each time, like a transcript that streams while searched.
       items={[...items]}
       enabled
-      virtuosoRef={{ current: null }}
-      scrollerRef={{ current: null }}
+      transcript={transcript}
     />
   );
 }

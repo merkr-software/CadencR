@@ -264,10 +264,8 @@ function useSessionActions(sessionId: string): SessionActions {
   return useMemo<SessionActions>(() => {
     const s = useWsSessionStore.getState();
     return {
-      // The caller passes the active display mode so a page landing above the
-      // reader is sized to the rows actually rendered (summary/compact collapse
-      // fewer rows than the raw block count), keeping Virtuoso's
-      // `firstItemIndex` aligned and the scroll from jumping.
+      // The caller passes the active display mode: a fill goes on until it adds
+      // a row to read, and summary/compact render fewer rows than there are blocks.
       fillHistoryGap: (
         gapId: string,
         direction: HistoryGapFillDirection,

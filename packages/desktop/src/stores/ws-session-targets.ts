@@ -4,6 +4,7 @@ import {
   type FeatureAgentStateResponse,
   type GetFeatureAgentStateParams,
 } from "@/api/generated";
+import { rememberServedImageSizes } from "@/components/markdown-image-size";
 import { getMachineFeatureAgentState } from "@/lib/mesh/machine-api";
 import { getMachineClient, requireMachineClient } from "@/lib/mesh/machine-registry";
 import type { WebSocketFactory } from "@/lib/ws-connection";
@@ -52,14 +53,16 @@ export function sessionSocketTarget(sessionId: string): SessionSocketTarget | nu
 }
 
 /** A history read of the session, on the machine that holds it. */
-export function fetchSessionAgentState(
+export async function fetchSessionAgentState(
   sessionId: string,
   featureId: number,
   params: GetFeatureAgentStateParams,
 ): Promise<FeatureAgentStateResponse> {
   const nodeId = remoteSessionNode(sessionId);
-  if (nodeId === null) return getFeatureAgentState(featureId, params);
-  return readOnMachine(nodeId, featureId, params);
+  if (nodeId !== null) return readOnMachine(nodeId, featureId, params);
+  const state = await getFeatureAgentState(featureId, params);
+  rememberServedImageSizes(featureId, state.imageSizes);
+  return state;
 }
 
 async function readOnMachine(

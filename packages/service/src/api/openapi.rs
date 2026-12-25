@@ -796,6 +796,7 @@ use crate::domain::ws_session::routes as ws_routes;
         diff_comments_models::DeletedResponse,
         sessions_models::AgentSessionRow,
         sessions_models::AgentBlock,
+        sessions_models::AgentImageSize,
         sessions_models::SessionState,
         sessions_models::FeatureAgentStateResponse,
         sessions_models::UnifiedAgentsMode,

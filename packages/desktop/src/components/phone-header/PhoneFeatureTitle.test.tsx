@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 
-import { PhoneFeatureTitle, type PhoneFeatureTitleProps } from "./PhoneFeatureTitle";
+import type { FeatureTitleProps } from "@/components/FeatureTitleMenu";
+import { PhoneFeatureTitle } from "./PhoneFeatureTitle";
 
 const mocks = vi.hoisted(() => ({ status: "idle" as "idle" | "agent" | "question" }));
 
@@ -12,17 +13,17 @@ vi.mock("@/components/ProjectBadge", () => ({
   ProjectBadge: () => <span data-testid="project-badge" />,
 }));
 
-function props(overrides: Partial<PhoneFeatureTitleProps> = {}): PhoneFeatureTitleProps {
-  return {
+function renderTitle(overrides: Partial<FeatureTitleProps> = {}) {
+  const title: FeatureTitleProps = {
     featureId: 1,
-    projectId: 2,
-    featureTitle: "Fix the inventory",
+    title: "Fix the inventory",
+    loadError: null,
     isAutoNaming: false,
-    canAutoRename: true,
     isAutoRenamePending: false,
     onAutoRename: vi.fn(),
     ...overrides,
   };
+  return render(<PhoneFeatureTitle projectId={2} title={title} />);
 }
 
 describe("PhoneFeatureTitle", () => {
@@ -31,19 +32,40 @@ describe("PhoneFeatureTitle", () => {
   });
 
   it("shows the title after the project badge while the agent is idle", () => {
-    render(<PhoneFeatureTitle {...props()} />);
+    renderTitle();
     expect(screen.getByRole("heading", { name: "Fix the inventory" })).toBeInTheDocument();
     expect(screen.getByTestId("project-badge")).toBeInTheDocument();
   });
 
   it("shows the agent's state in the status dot", () => {
     mocks.status = "agent";
-    const view = render(<PhoneFeatureTitle {...props()} />);
+    const view = renderTitle();
     expect(screen.getByRole("img", { name: "Agent working" })).toBeInTheDocument();
     view.unmount();
 
     mocks.status = "question";
-    render(<PhoneFeatureTitle {...props()} />);
+    renderTitle();
     expect(screen.getByRole("img", { name: "Waiting on you" })).toBeInTheDocument();
+  });
+
+  it("keeps the badge while the title is unknown or being named", () => {
+    const view = renderTitle({ title: undefined });
+    expect(screen.getByTestId("project-badge")).toBeInTheDocument();
+    expect(view.container.querySelector(".animate-pulse")).toBeInTheDocument();
+    expect(screen.queryByRole("heading")).not.toBeInTheDocument();
+    view.unmount();
+
+    renderTitle({ isAutoNaming: true });
+    expect(screen.queryByRole("heading")).not.toBeInTheDocument();
+  });
+
+  it("says why there is no title, and prefers a title it knows", () => {
+    const view = renderTitle({ title: undefined, loadError: "Could not load" });
+    expect(screen.getByRole("alert")).toHaveTextContent("Could not load");
+    view.unmount();
+
+    renderTitle({ loadError: "Could not load" });
+    expect(screen.getByRole("heading", { name: "Fix the inventory" })).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 });

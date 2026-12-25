@@ -52,7 +52,7 @@ Object.defineProperty(navigator, "platform", {
 // jsdom doesn't provide, so it renders zero rows out of the box. We replace
 // it with a flat render of every item so tests can `findByText` content
 // inside virtualized lists. Tests that need to drive Virtuoso-specific
-// callbacks (atBottomStateChange, startReached, etc.) can still call
+// callbacks (atBottomStateChange, rangeChanged, etc.) can still call
 // `vi.mock("react-virtuoso", ...)` locally — the local mock wins.
 vi.mock("react-virtuoso", () => import("./test/react-virtuoso-mock"));
 

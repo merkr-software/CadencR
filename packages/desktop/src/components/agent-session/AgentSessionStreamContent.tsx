@@ -3,7 +3,7 @@ import { AgentStream } from "../AgentStream";
 import type { AgentBlockData } from "@/types/agent-block";
 import type { TurnLifecycle } from "@/stores/ws-turn-lifecycle";
 import type { TurnClock } from "@/lib/turn-clock";
-import type { UseAgentSessionScrollResult } from "./agent-session-scroll-utils";
+import type { UseAgentSessionScrollResult } from "./useAgentSessionScroll";
 
 type AgentStreamProps = ComponentProps<typeof AgentStream>;
 
@@ -20,13 +20,11 @@ interface AgentSessionStreamContentProps {
   projectPath?: string;
   /** The transcript's scroll wiring, history loading included. */
   scroll: UseAgentSessionScrollResult;
-  historyPrependDisplayOffset?: number;
   historyGaps: AgentStreamProps["historyGaps"];
   verbosityMode: AgentStreamProps["verbosityMode"];
   summaryMode: AgentStreamProps["summaryMode"];
   searchEnabled: boolean;
   messageNavigator: AgentStreamProps["messageNavigator"];
-  openingPreview: AgentStreamProps["openingPreview"];
 }
 
 export const AgentSessionStreamContent = memo(function AgentSessionStreamContent({
@@ -40,13 +38,11 @@ export const AgentSessionStreamContent = memo(function AgentSessionStreamContent
   workingClock,
   projectPath,
   scroll,
-  historyPrependDisplayOffset,
   historyGaps,
   verbosityMode,
   summaryMode,
   searchEnabled,
   messageNavigator,
-  openingPreview,
 }: AgentSessionStreamContentProps): ReactElement | null {
   if (blocks.length === 0 && !isAgentWorking) return null;
 
@@ -61,20 +57,13 @@ export const AgentSessionStreamContent = memo(function AgentSessionStreamContent
       workingLabel={workingLabel}
       workingClock={workingClock}
       basePath={projectPath}
-      scrollContainerRef={scroll.scrollContainerRef}
-      virtuosoRef={scroll.virtuosoRef}
-      itemSize={scroll.itemSize}
-      followOutput={scroll.followOutput}
-      onAtBottomStateChange={scroll.onAtBottomStateChange}
-      onTotalListHeightChanged={scroll.onTotalListHeightChanged}
-      historyPrependDisplayOffset={historyPrependDisplayOffset}
+      transcript={scroll.transcript}
       historyGaps={historyGaps}
       historyGapStatus={scroll.historyGapStatus}
       verbosityMode={verbosityMode}
       summaryMode={summaryMode}
       searchEnabled={searchEnabled}
       messageNavigator={messageNavigator}
-      openingPreview={openingPreview}
     />
   );
 });

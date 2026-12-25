@@ -171,8 +171,6 @@ export interface SessionEntry extends SessionConfigState {
    * whole conversation per render.
    */
   toolResultMap: Map<string, AgentBlockData>;
-  /** Rendered Virtuoso row count prepended by older-history pagination. */
-  historyPrependDisplayOffset: number;
   pendingPermission: PendingPermission | null;
   pendingPermissionQueue: PendingPermission[];
   pendingRequestId: string;
@@ -296,7 +294,6 @@ export function createSessionEntry(): SessionEntry {
     blocks: [],
     rootBlocks: [],
     toolResultMap: new Map(),
-    historyPrependDisplayOffset: 0,
     pendingPermission: null,
     pendingPermissionQueue: [],
     pendingRequestId: "",

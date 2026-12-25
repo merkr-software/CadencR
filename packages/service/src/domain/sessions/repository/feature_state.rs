@@ -87,7 +87,10 @@ pub async fn load_feature_agent_state(
         }
     };
     if sessions.is_empty() {
-        return Ok(FeatureAgentStateResponse { sessions: vec![] });
+        return Ok(FeatureAgentStateResponse {
+            sessions: vec![],
+            image_sizes: vec![],
+        });
     }
     let after_map = after_message_ids.unwrap_or_default();
     let after_revision_map = after_content_revisions.unwrap_or_default();
@@ -178,6 +181,7 @@ pub async fn load_feature_agent_state(
         .collect();
     Ok(FeatureAgentStateResponse {
         sessions: session_states,
+        image_sizes: vec![],
     })
 }
 
@@ -206,6 +210,42 @@ mod tests {
         assert_eq!(s.session_db_id, session_id);
         assert_eq!(s.blocks.len(), 1);
         assert_eq!(s.blocks[0].content, "hello");
+    }
+
+    #[tokio::test]
+    async fn a_page_comes_with_the_sizes_of_the_images_its_replies_show() {
+        let pool = setup_test_db().await;
+        let feature_id = insert_feature(&pool).await;
+        let session_id = insert_session(&pool, feature_id, "completed").await;
+        let dir = tempfile::tempdir().unwrap();
+        let shot = |name: &str, width: u32| {
+            let path = dir.path().join(name);
+            let image = cadencr_plugin_core::raster::test_support::png(width, 600);
+            std::fs::write(&path, image).unwrap();
+            path.display().to_string()
+        };
+        let (shown, read) = (shot("shown.png", 1200), shot("read.png", 50));
+        let gone = dir.path().join("gone.png").display().to_string();
+        let reply = format!("![after]({shown}) ![gone]({gone}) ![web](https://example.com/a.png)");
+        let listing = format!("![not shown]({read})");
+        insert_message(&pool, session_id, "text", &reply, None, None, None).await;
+        insert_message(&pool, session_id, "tool_result", &listing, None, None, None).await;
+
+        let state = get_feature_agent_state(&pool, feature_id, None, None, None, None)
+            .await
+            .unwrap();
+        let sizes = crate::domain::sessions::agent_image_sizes::shown_image_sizes(
+            &pool,
+            feature_id,
+            &state.sessions,
+        )
+        .await;
+        let expected = AgentImageSize {
+            src: shown,
+            width: 1200,
+            height: 600,
+        };
+        assert_eq!(sizes, [expected]);
     }
 
     #[tokio::test]

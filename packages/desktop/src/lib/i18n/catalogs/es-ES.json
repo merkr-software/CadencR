@@ -2137,7 +2137,9 @@
           "writingHtml": "Escribiendo visual…",
           "interactiveUi": "Interfaz interactiva",
           "writingInteractiveUi": "Escribiendo la interfaz interactiva…",
-          "loadingInteractiveUi": "Cargando la interfaz interactiva…"
+          "loadingInteractiveUi": "Cargando la interfaz interactiva…",
+          "heightsReset": "Las alturas de las visualizaciones guardadas en este dispositivo no se podían leer y se han restablecido.",
+          "heightsSaveFailed": "No se pudieron guardar las alturas de las visualizaciones en este dispositivo"
         },
         "visualChrome": {
           "copySource": "Fuente de copia",

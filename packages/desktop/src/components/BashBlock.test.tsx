@@ -207,7 +207,7 @@ describe("BashBlock server-truncated output", () => {
 
     expect(await screen.findByText("Loading full output…")).toBeInTheDocument();
     // Do not expand the cached preview while waiting: the height jump can
-    // unmount the row in Virtuoso and cancel the pending request.
+    // unmount the row and cancel the pending request.
     expect(screen.getByText(/line-19/).textContent).toBe(
       truncated.split("\n").slice(-10).join("\n"),
     );

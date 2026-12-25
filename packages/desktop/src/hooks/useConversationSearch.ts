@@ -1,5 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
-import type { VirtuosoHandle } from "react-virtuoso";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { AgentBlockData } from "@/types/agent-block";
 import type { DisplayItem } from "@/types/agent-stream";
 import {
@@ -12,13 +11,13 @@ import {
   paintConversationHighlights,
   activeMatchScrollDelta,
 } from "@/lib/conversation-search/highlight";
-import { streamScrollWriterFor } from "@/components/agent-session/stream-scroll-writer";
+import type { TranscriptScroll } from "@/components/transcript-list/transcript-scroll";
 import { useDebouncedValue } from "./useDebouncedValue";
 import { useConversationSearchNavigation } from "./useConversationSearchNavigation";
 
 const SEARCH_DEBOUNCE_MS = 100;
-// Far off-screen jumps need a few frames for Virtuoso to mount the row and
-// settle variable row heights; we re-center the occurrence on each frame.
+// A match can sit in folded content that opens for it, over a few frames: the
+// occurrence is centered again on each.
 const REPAINT_FRAMES = 8;
 
 export interface ConversationSearchState {
@@ -48,13 +47,12 @@ interface UseConversationSearchArgs {
    * `blockSearchableText` in `lib/conversation-search/matches`.
    */
   toolResultMap?: ReadonlyMap<string, AgentBlockData>;
-  virtuosoRef: RefObject<VirtuosoHandle | null>;
-  scrollerRef: RefObject<HTMLElement | null>;
+  transcript: TranscriptScroll;
 }
 
 interface PaintArgs {
-  scrollerRef: RefObject<HTMLElement | null>;
-  virtuosoRef: RefObject<VirtuosoHandle | null>;
+  items: readonly DisplayItem[];
+  transcript: TranscriptScroll;
   isOpen: boolean;
   query: string;
   matchCount: number;
@@ -63,13 +61,13 @@ interface PaintArgs {
 
 /**
  * Paints search highlights over the virtualized stream and keeps the active
- * match scrolled into view. Highlighting is DOM-driven (only visible rows can
- * be painted), so we repaint on scroll and across the frames Virtuoso needs to
- * mount a freshly-targeted off-screen row.
+ * match scrolled into view. Highlighting is DOM-driven (only mounted rows can
+ * be painted), so we repaint on scroll and across the frames a freshly mounted
+ * row takes to unfold its match.
  */
 function usePaintConversationMatches({
-  scrollerRef,
-  virtuosoRef,
+  items,
+  transcript,
   isOpen,
   query,
   matchCount,
@@ -77,16 +75,18 @@ function usePaintConversationMatches({
 }: PaintArgs): void {
   const stateRef = useRef({ isOpen, query, activeMatch });
   stateRef.current = { isOpen, query, activeMatch };
+  const itemsRef = useRef(items);
+  itemsRef.current = items;
   const targetRow = activeMatch?.rowIndex ?? -1;
   const targetBlock = activeMatch?.blockId ?? "";
   const targetOcc = activeMatch?.occurrenceInBlock ?? -1;
 
   const repaint = useCallback((): void => {
-    const scroller = scrollerRef.current;
+    const { scroller } = transcript;
     if (!scroller) return;
     const { isOpen: open, query: q, activeMatch: active } = stateRef.current;
     paintConversationHighlights(scroller, open ? q : "", active);
-  }, [scrollerRef]);
+  }, [transcript]);
 
   // Repaint on any state change that affects what should be highlighted. Keyed
   // on the match count (not the array) so a fresh `matches` identity on every
@@ -97,63 +97,46 @@ function usePaintConversationMatches({
     [repaint, isOpen, query, matchCount, targetRow, targetBlock, targetOcc],
   );
 
-  // Bring the active match into view, then keep centering the exact occurrence
-  // across the frames Virtuoso needs to mount the row and settle row heights.
-  // `scrollToIndex` only positions the row — a block taller than the viewport
-  // can still hide the occurrence, so we re-center its range every frame.
+  // Bring the active match's row into view, then keep centering the exact
+  // occurrence: a block taller than the viewport can still hide it.
   useEffect(() => {
     if (!isOpen || targetRow < 0) return;
-    const scroller = scrollerRef.current;
+    const { scroller } = transcript;
     if (!scroller) return;
-    // A reveal moving the view lets go of bottom-stick, so the next streamed
-    // chunk does not pin the match back out of sight.
     const rowMounted = scroller.querySelector(`[data-block-id="${CSS.escape(targetBlock)}"]`);
-    if (!rowMounted) {
-      streamScrollWriterFor(scroller).scrollToIndex(virtuosoRef.current, "reveal", {
-        index: targetRow,
-        align: "center",
-        behavior: "auto",
-      });
-    }
-    // A mounted row only needs a frame to center the occurrence; mounting an
-    // off-screen row takes several frames for Virtuoso to settle row heights.
+    const rowKey = itemsRef.current[targetRow]?.key;
+    if (!rowMounted && rowKey !== undefined) transcript.showRow({ key: rowKey, at: "center" });
+    // A mounted row only needs a frame to center the occurrence; a row
+    // just mounted may still be unfolding it.
     const frameTarget = rowMounted ? 2 : REPAINT_FRAMES;
     let frames = 0;
     let raf = requestAnimationFrame(function tick() {
-      const el = scrollerRef.current;
-      if (el) {
+      if (transcript.scroller) {
         const { query, activeMatch } = stateRef.current;
-        streamScrollWriterFor(el).scrollBy(
-          "reveal",
-          activeMatchScrollDelta(el, query, activeMatch),
-        );
+        transcript.scrollBy(activeMatchScrollDelta(transcript.scroller, query, activeMatch));
         repaint();
       }
       frames += 1;
       if (frames < frameTarget) raf = requestAnimationFrame(tick);
     });
     return () => cancelAnimationFrame(raf);
-  }, [isOpen, targetRow, targetBlock, targetOcc, repaint, virtuosoRef, scrollerRef]);
+  }, [isOpen, targetRow, targetBlock, targetOcc, repaint, transcript]);
 
-  // Highlight ranges go stale as Virtuoso recycles rows — repaint on scroll.
+  // Highlight ranges go stale as rows are unmounted — repaint on scroll.
   useEffect(() => {
     if (!isOpen) return;
-    const scroller = scrollerRef.current;
-    if (!scroller) return;
     let raf = 0;
-    const onScroll = (): void => {
-      if (raf) return;
-      raf = requestAnimationFrame(() => {
+    const unsubscribe = transcript.subscribeScroll(() => {
+      raf ||= requestAnimationFrame(() => {
         raf = 0;
         repaint();
       });
-    };
-    scroller.addEventListener("scroll", onScroll, { passive: true });
+    });
     return () => {
-      scroller.removeEventListener("scroll", onScroll);
-      if (raf) cancelAnimationFrame(raf);
+      unsubscribe();
+      cancelAnimationFrame(raf);
     };
-  }, [isOpen, scrollerRef, repaint]);
+  }, [isOpen, repaint, transcript]);
 
   // Clear highlights if the bar unmounts (e.g. tab switch) without closing.
   useEffect(() => () => clearConversationHighlights(), []);
@@ -179,8 +162,7 @@ function useShownMatch(match: ConversationMatch | null): ConversationMatch | nul
 export function useConversationSearch({
   items,
   toolResultMap,
-  virtuosoRef,
-  scrollerRef,
+  transcript,
 }: UseConversationSearchArgs): ConversationSearchState {
   const [isOpen, setIsOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -203,8 +185,8 @@ export function useConversationSearch({
   );
 
   usePaintConversationMatches({
-    scrollerRef,
-    virtuosoRef,
+    items,
+    transcript,
     isOpen,
     query: debouncedQuery,
     matchCount: snapshot.matchCount,

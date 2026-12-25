@@ -88,22 +88,6 @@
   --page-corner: 14px;
 }
 
-/* The feature page header matches the sidebar header band: same height (the
- * `data-mac-controls` variant mirrors SidebarHeader's taller macOS layout),
- * while its content stays centered across the full band. Unified agents opts
- * out — its filter bar wraps and needs bottom breathing room (rule below). */
-:root[data-chassis="rail"]:where(:not([data-shell="phone"]))
-  [data-feature-header]:not([data-unified-agents-header]) {
-  min-height: 4rem;
-  padding-top: 0;
-  padding-bottom: 0;
-}
-:root[data-chassis="rail"]:where(:not([data-shell="phone"]))
-  [data-feature-header][data-mac-controls]:not([data-unified-agents-header]) {
-  min-height: 4.5rem;
-  padding-top: 0;
-}
-
 /* Unified agents shares the chassis color but keeps vertical padding so the
  * filter field (which can wrap to multiple chip lines) doesn't kiss the page
  * card. Mac builds keep the traffic-light clearance on top. */

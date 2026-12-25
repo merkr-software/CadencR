@@ -414,11 +414,10 @@ describe("handleEnvelope canonical user_message", () => {
 });
 
 describe("handleEnvelope cleared", () => {
-  it("keeps the prepend offset: the rows above the clear divider stay", () => {
+  it("keeps the rows above the clear divider", () => {
     const session = createSessionEntry();
     session.blocks = [{ id: "old", type: "text", content: "old content" }];
     session.rootBlocks = session.blocks;
-    session.historyPrependDisplayOffset = 42;
     const ctx = createTestContext(session);
 
     handleEnvelope(ctx, "s1", {
@@ -428,7 +427,6 @@ describe("handleEnvelope cleared", () => {
     });
 
     const updated = ctx.getSession("s1");
-    expect(updated.historyPrependDisplayOffset).toBe(42);
     expect(updated.blocks.map((block) => block.type)).toEqual(["text", "clear_divider"]);
     expect(updated.rootBlocks.map((block) => block.type)).toEqual(["text", "clear_divider"]);
   });

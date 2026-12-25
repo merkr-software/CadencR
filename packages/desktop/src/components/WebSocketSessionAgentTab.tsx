@@ -140,7 +140,6 @@ function AgentTabContent({
           blocks={transcript.blocks}
           rootBlocks={transcript.rootBlocks}
           toolResultMap={transcript.toolResultMap}
-          historyPrependDisplayOffset={transcript.historyPrependDisplayOffset}
           status={transcript.status}
           isCompacting={controls.ws.isCompacting}
           lifecycle={transcript.lifecycle}
@@ -201,7 +200,6 @@ function AgentTabContent({
           onFillHistoryGap={controls.ws.fillHistoryGap}
           onLoadPromptTurn={controls.ws.loadPromptTurn}
           {...worktreeProps(args)}
-          openingPreview={args.openingPreview}
           className="h-full"
         />
       </LazyBoundary>

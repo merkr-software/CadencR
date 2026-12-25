@@ -1,57 +1,9 @@
-import type { ReactNode } from "react";
+import type { ComponentProps } from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen } from "@/test-utils";
-import { AgentStream } from "./AgentStream";
+import { AgentStream as Stream } from "./AgentStream";
+import { TranscriptScroll } from "./transcript-list/transcript-scroll";
 import type { AgentBlockData } from "@/types/agent-block";
-
-const virtuosoState = vi.hoisted(() => ({
-  firstItemIndex: undefined as number | undefined,
-  customScrollParent: undefined as HTMLElement | undefined,
-  hasScrollerRef: false,
-  initialTopMostItemIndex: [] as unknown[],
-}));
-
-// Mock Virtuoso so JSDOM tests render all items synchronously instead of
-// relying on layout/IntersectionObserver. Real virtualization is exercised
-// in the running app; here we just need block content reachable in the DOM.
-vi.mock("react-virtuoso", () => ({
-  Virtuoso: ({
-    data,
-    itemContent,
-    firstItemIndex,
-    computeItemKey,
-    customScrollParent,
-    scrollerRef,
-    components,
-    context,
-    initialTopMostItemIndex,
-  }: {
-    data?: AgentBlockData[];
-    itemContent?: (index: number, block: AgentBlockData, context: unknown) => ReactNode;
-    firstItemIndex?: number;
-    computeItemKey?: (index: number, block: AgentBlockData) => string;
-    customScrollParent?: HTMLElement;
-    scrollerRef?: (ref: HTMLElement | null) => void;
-    components?: { Footer?: (props: { context?: unknown }) => ReactNode };
-    context?: unknown;
-    initialTopMostItemIndex?: unknown;
-  }) => {
-    virtuosoState.initialTopMostItemIndex.push(initialTopMostItemIndex);
-    virtuosoState.firstItemIndex = firstItemIndex;
-    virtuosoState.customScrollParent = customScrollParent;
-    virtuosoState.hasScrollerRef = typeof scrollerRef === "function";
-    return (
-      <div data-testid="virtuoso-mock">
-        {data?.map((item, i) => (
-          <div key={computeItemKey?.((firstItemIndex ?? 0) + i, item) ?? item.id}>
-            {itemContent?.((firstItemIndex ?? 0) + i, item, context)}
-          </div>
-        ))}
-        {components?.Footer ? <components.Footer context={context} /> : null}
-      </div>
-    );
-  },
-}));
 
 // Break the AgentBlock → TaskAgentBlock → AgentStreamItem → AgentBlock import
 // cycle before `importActual("./AgentBlock")` below pulls it: loading the real
@@ -80,6 +32,12 @@ vi.mock("./AgentBlock", async () => {
   };
 });
 
+const transcript = new TranscriptScroll();
+
+function AgentStream(props: Omit<ComponentProps<typeof Stream>, "transcript">) {
+  return <Stream {...props} transcript={transcript} />;
+}
+
 function makeBlock(
   id: string,
   content: string,
@@ -91,10 +49,6 @@ function makeBlock(
 describe("AgentStream", () => {
   beforeEach(() => {
     blockRenderCounts.clear();
-    virtuosoState.firstItemIndex = undefined;
-    virtuosoState.customScrollParent = undefined;
-    virtuosoState.hasScrollerRef = false;
-    virtuosoState.initialTopMostItemIndex = [];
   });
 
   it("renders blocks", () => {
@@ -273,7 +227,7 @@ describe("AgentStream", () => {
     expect(screen.getByTestId("block-2")).toBeInTheDocument();
   });
 
-  it("renders unloaded history as a row between the rows on either side of it", () => {
+  it("renders unloaded history as a row before the rows it leads to", () => {
     const trackRow = vi.fn(() => () => {});
     const { container } = render(
       <AgentStream
@@ -284,8 +238,8 @@ describe("AgentStream", () => {
     );
 
     const rows = [...container.querySelectorAll("[data-testid^='block-'], [data-history-gap-id]")];
+    // The view follows the end: what precedes the gap waits for the reader.
     expect(rows.map((row) => row.getAttribute("data-testid") ?? "gap")).toEqual([
-      "block-msg-10",
       "gap",
       "block-msg-500",
     ]);
@@ -314,47 +268,13 @@ describe("AgentStream", () => {
     expect(retry).toHaveBeenCalledTimes(1);
   });
 
-  it("decrements Virtuoso firstItemIndex by the prepended display-row offset", () => {
-    render(
-      <AgentStream
-        blocks={[makeBlock("1", "Hello"), makeBlock("2", "World")]}
-        historyPrependDisplayOffset={37}
-      />,
-    );
-
-    expect(virtuosoState.firstItemIndex).toBe(999_963);
-  });
-
-  // Virtuoso hides a list it opens on its last row until its scroll there has
-  // rested: a new thread's first prompt and reply must show as they land.
-  it("opens a transcript as short as a first prompt on its top row, and keeps that", () => {
+  it("shows a new conversation's prompt and first steps in the commit they land in", () => {
     const prompt = makeBlock("0", "Hi", "user_message");
-    const { rerender } = render(<AgentStream blocks={[prompt]} isStreaming openingPreview />);
-    const reply = Array.from({ length: 8 }, (_, i) => makeBlock(`r${i}`, `step ${i}`, "tool_call"));
-    rerender(<AgentStream blocks={[prompt, ...reply]} isStreaming openingPreview />);
-    expect(virtuosoState.initialTopMostItemIndex.at(0)).toBeUndefined();
-    expect(virtuosoState.initialTopMostItemIndex.at(-1)).toBeUndefined();
-  });
-
-  it("opens a transcript with rows to skip on its last row", () => {
-    const blocks = Array.from({ length: 5 }, (_, i) =>
-      makeBlock(String(i), `message ${i}`, i % 2 ? "text" : "user_message"),
-    );
-    render(<AgentStream blocks={blocks} openingPreview />);
-    expect(virtuosoState.initialTopMostItemIndex.at(-1)).toEqual({ index: "LAST", align: "end" });
-  });
-
-  // No preview covers an embedded card's opening: its bottom pin would show.
-  it("opens a short transcript without the opening preview on its last row", () => {
-    render(<AgentStream blocks={[makeBlock("0", "Hi", "user_message")]} isStreaming />);
-    expect(virtuosoState.initialTopMostItemIndex.at(-1)).toEqual({ index: "LAST", align: "end" });
-  });
-
-  it("lets Virtuoso own the scroller", () => {
-    render(<AgentStream blocks={[makeBlock("1", "Hello")]} />);
-
-    expect(virtuosoState.customScrollParent).toBeUndefined();
-    expect(virtuosoState.hasScrollerRef).toBe(true);
+    const { rerender } = render(<AgentStream blocks={[prompt]} isStreaming />);
+    expect(screen.getByTestId("block-0")).toBeVisible();
+    rerender(<AgentStream blocks={[prompt, makeBlock("r1", "step")]} isStreaming />);
+    expect(screen.getByTestId("block-0")).toBeVisible();
+    expect(screen.getByTestId("block-r1")).toBeVisible();
   });
 
   it("does not re-render unchanged AgentStreamItem blocks during streaming", () => {
@@ -364,7 +284,6 @@ describe("AgentStream", () => {
 
     const { rerender } = render(<AgentStream blocks={[block1, block2, block3]} isStreaming />);
 
-    // No tail preview here (`openingPreview` is off): each row renders once.
     expect(blockRenderCounts.get("1")).toBe(1);
     expect(blockRenderCounts.get("2")).toBe(1);
     expect(blockRenderCounts.get("3")).toBe(1);

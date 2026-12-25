@@ -6,7 +6,7 @@ import { trackFeature } from "@/lib/feature-usage";
  * The single full-screen visualization (`vega-lite` chart or `cadencr-html`
  * visual), owned globally for the same reason as `mermaid-fullscreen-store`
  * and `image-lightbox-store`: stream rows are virtualized, so a dialog
- * portalled from inside a message dies when Virtuoso recycles that row. Only
+ * portalled from inside a message dies when that row scrolls away. Only
  * `VisualFullscreenHost` subscribes.
  */
 export type FullscreenVisual =

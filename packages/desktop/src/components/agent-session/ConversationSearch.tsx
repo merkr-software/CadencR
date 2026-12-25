@@ -1,5 +1,5 @@
-import { memo, useEffect, type RefObject } from "react";
-import type { VirtuosoHandle } from "react-virtuoso";
+import { memo, useEffect } from "react";
+import type { TranscriptScroll } from "@/components/transcript-list/transcript-scroll";
 import { isAgentSentMessage } from "@/lib/agent-message-origin";
 import type { ConversationMatch } from "@/lib/conversation-search/matches";
 import { useMachineScope } from "@/lib/mesh/machine-scope";
@@ -26,8 +26,7 @@ interface ConversationSearchProps {
   items: readonly DisplayItem[];
   /** Paired tool results — Bash rows are searched on the output they render. */
   toolResultMap?: ReadonlyMap<string, AgentBlockData>;
-  virtuosoRef: RefObject<VirtuosoHandle | null>;
-  scrollerRef: RefObject<HTMLElement | null>;
+  transcript: TranscriptScroll;
   /** Reports the block holding the active match (null when none or closed). */
   onActiveBlockChange?: (blockId: string | null) => void;
 }
@@ -42,11 +41,10 @@ export const ConversationSearch = memo(function ConversationSearch({
   enabled,
   items,
   toolResultMap,
-  virtuosoRef,
-  scrollerRef,
+  transcript,
   onActiveBlockChange,
 }: ConversationSearchProps) {
-  const search = useConversationSearch({ items, toolResultMap, virtuosoRef, scrollerRef });
+  const search = useConversationSearch({ items, toolResultMap, transcript });
   useTrackFeature("conversation_search", search.isOpen);
   useTakeFindRequest(search.openSearch, search.setQuery);
   const activeBlockId = search.activeMatch?.blockId ?? null;

@@ -2137,7 +2137,9 @@
           "writingHtml": "Écriture du visuel…",
           "interactiveUi": "Interface interactive",
           "writingInteractiveUi": "Écriture de l’interface interactive…",
-          "loadingInteractiveUi": "Chargement de l’interface interactive…"
+          "loadingInteractiveUi": "Chargement de l’interface interactive…",
+          "heightsReset": "Les hauteurs des visuels enregistrées sur cet appareil étaient illisibles et ont été réinitialisées.",
+          "heightsSaveFailed": "Impossible d’enregistrer les hauteurs des visuels sur cet appareil"
         },
         "visualChrome": {
           "copySource": "Copier la source",

@@ -10,6 +10,8 @@ import { PromptReferenceLink } from "@/components/markdown/PromptReferenceLink";
 import { LargeCodeBlock, isLargeCodeBlock } from "@/components/markdown/LargeCodeBlock";
 import { MarkdownCodeBlock, MarkdownTable } from "@/components/markdown/RichBlocks";
 import { HtmlVisual, loadHtmlVisual, once } from "@/components/visuals/visual-loaders";
+import { INITIAL_HEIGHT } from "@/components/visuals/visual-frame-height";
+import { rememberedHeight } from "@/lib/visuals/height-cache";
 import { VisualLoading } from "@/components/visuals/VisualStatus";
 
 const loadVegaLiteChart = once(() => import("@/components/visuals/VegaLiteChart"));
@@ -29,7 +31,8 @@ const GenerativeUiFence = lazy(loadGenerativeUi);
  * read-only until the reply settles.
  */
 // The service drops these same fences from a side question's excerpt
-// (`side_question/excerpt.rs`, `RENDERED_FENCES`): keep both lists in step.
+// (`side_question/excerpt.rs`, `RENDERED_FENCES`), and the transcript counts on
+// their height (`estimate-row-height.ts`): keep the three lists in step.
 const RENDERED_FENCES = {
   mermaid: {
     highlight: "text",
@@ -153,7 +156,11 @@ function VisualFallback({
 }): ReactElement {
   const { t } = useUiTranslation();
   const { drafting, loading } = RENDERED_FENCES[language];
-  if (drafting) return <VisualLoading label={loading(t)} />;
+  if (drafting) {
+    const height =
+      rememberedHeight(code) ?? (language === "cadencr-html" ? INITIAL_HEIGHT : undefined);
+    return <VisualLoading label={loading(t)} height={height} />;
+  }
   return (
     <CodeBlockShell language={language} code={code}>
       <div className="p-3 text-xs text-muted-foreground">{loading(t)}</div>

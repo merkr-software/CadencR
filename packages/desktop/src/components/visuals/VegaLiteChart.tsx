@@ -136,7 +136,7 @@ function ChartCanvas({
 
   useLayoutEffect(() => {
     if (!fullscreen && state.status === "ready" && containerRef.current) {
-      rememberHeight(code, containerRef.current.offsetHeight);
+      rememberHeight(code, containerRef.current.offsetHeight, containerRef.current.clientWidth);
     }
   }, [code, fullscreen, state.status]);
 

@@ -112,7 +112,7 @@ describe("rich blocks in a message", () => {
     expect(document.querySelectorAll("[role=dialog]")).toHaveLength(0);
     await user.click(screen.getByRole("button", { name: "Expand table" }));
     await screen.findByRole("dialog");
-    // Virtuoso recycles the row: the message unmounts.
+    // Its row is scrolled away: the message unmounts.
     rerender(withHost(<span />));
     expect(within(screen.getByRole("dialog")).getByText("Second")).toBeInTheDocument();
   });

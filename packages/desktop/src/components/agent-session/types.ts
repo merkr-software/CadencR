@@ -60,8 +60,6 @@ export interface AgentSessionProps {
    * incremental-vs-fallback contract as `rootBlocks`.
    */
   toolResultMap?: Map<string, AgentBlockData>;
-  /** Rendered Virtuoso row count prepended by older-history pagination. */
-  historyPrependDisplayOffset?: number;
   /** Current status of the agent */
   status: AgentStatus;
   /** True while backend-confirmed context compaction is running. */
@@ -233,9 +231,8 @@ export interface AgentSessionProps {
   historyGaps?: HistoryGap[];
   /**
    * Loads a gap's messages from the side the reader is on, as its row nears
-   * the viewport. Rejects with the reason a page failed. Rows landing above
-   * the reader keep their place through `historyPrependDisplayOffset`;
-   * `displayMode` sizes them to what summary/compact actually render.
+   * the viewport. Rejects with the reason a page failed. `displayMode` tells
+   * which of a page's messages summary/compact actually render as rows.
    */
   onFillHistoryGap?: (
     gapId: string,
@@ -269,12 +266,6 @@ export interface AgentSessionProps {
    * ⌘↵, ⇧Tab, ⌘⇧Z) only fire when the agent tab is active. Default: true.
    */
   agentTabActive?: boolean;
-  /**
-   * Paint the last messages in the commit that mounts the conversation, ahead
-   * of the virtualized list (`TranscriptTailPreview`). Set for the full-page
-   * workspace; off by default.
-   */
-  openingPreview?: boolean;
 }
 
 /** Handle exposed by AgentSession via forwardRef */

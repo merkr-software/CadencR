@@ -191,8 +191,11 @@ describe("collectSeasonSurfaces", () => {
     expect(a.group).not.toBe(b.group);
   });
 
-  it("clips a plain overflow scroller marked as one", () => {
-    const scroller = container("data-season-clip", { x: 100, y: 100, w: 500, h: 300 });
+  it.each([
+    ["a plain overflow scroller marked as one", "data-season-clip"],
+    ["the transcript", "data-transcript-scroller"],
+  ])("clips %s", (_name, attribute) => {
+    const scroller = container(attribute, { x: 100, y: 100, w: 500, h: 300 });
     surface({ x: 100, y: 80, w: 500, h: 60 }, { "data-season-surface": "scrolled-away" }, scroller);
     surface({ x: 100, y: 150, w: 500, h: 60 }, { "data-season-surface": "in-view" }, scroller);
     expect(collectSeasonSurfaces().map((s) => s.id)).toEqual(["in-view"]);

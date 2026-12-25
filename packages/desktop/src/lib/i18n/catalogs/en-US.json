@@ -2153,7 +2153,9 @@
           "writingHtml": "Writing visual…",
           "interactiveUi": "Interactive UI",
           "writingInteractiveUi": "Writing interactive UI…",
-          "loadingInteractiveUi": "Loading interactive UI…"
+          "loadingInteractiveUi": "Loading interactive UI…",
+          "heightsReset": "Saved visual heights on this device were unreadable and have been reset.",
+          "heightsSaveFailed": "Could not save visual heights on this device"
         },
         "visualChrome": {
           "copySource": "Copy source",

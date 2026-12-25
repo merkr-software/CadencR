@@ -19,7 +19,7 @@ import { useAgentSessionScroll } from "./useAgentSessionScroll";
 import { useAgentSessionModelAndProfile } from "./useAgentSessionModelAndProfile";
 import { useAgentSessionMetaVisibility } from "./useAgentSessionMetaVisibility";
 import { useAgentSessionDisplay } from "./useAgentSessionDisplay";
-import type { StartJump } from "./agent-session-scroll-utils";
+import type { TranscriptScroll } from "@/components/transcript-list/transcript-scroll";
 import type { MetaBarHandle } from "./MetaBar";
 import { useAutoScrollShortcut } from "./useAutoScrollShortcut";
 import { AgentImageScope } from "@/components/AgentMarkdownImage";
@@ -93,7 +93,6 @@ function useAgentSessionCollapsible(props: AgentSessionProps, ref: Ref<AgentSess
 
 function useAgentSessionScrollAndCatalog(props: AgentSessionProps) {
   const {
-    blocks,
     featureId,
     projectId,
     wsSessionId,
@@ -128,7 +127,6 @@ function useAgentSessionScrollAndCatalog(props: AgentSessionProps) {
         })
     : undefined;
   const scroll = useAgentSessionScroll({
-    blocks,
     conversationKey: wsSessionId ?? null,
     liveOutput: props.status === "agent",
     historyGaps,
@@ -139,7 +137,7 @@ function useAgentSessionScrollAndCatalog(props: AgentSessionProps) {
     onEnableAutoScroll: scroll.scrollToBottom,
   });
 
-  const { startJump, holdHistoryFills } = scroll;
+  const { transcript, holdHistoryFills } = scroll;
   const { onLoadPromptTurn } = props;
   const compactMode = verbosityMode === "compact";
   const messageNavigator = useMemo(() => {
@@ -147,25 +145,15 @@ function useAgentSessionScrollAndCatalog(props: AgentSessionProps) {
     const shown = navigatorDisplay.rail || navigatorDisplay.stickyPrompt;
     if (!shown || !agentTabActive || !onLoadPromptTurn) return null;
     const loadPromptTurn = (messageDbId: number): Promise<boolean> => {
-      // No gap fill may move the prompt's gap while its turn loads. Once it
-      // has, the jump it leads to (a render later) takes over the hold.
+      // No gap fill may move the prompt's gap while its turn loads.
       const release = holdHistoryFills();
-      return onLoadPromptTurn(messageDbId, { summaryMode, compactMode }).then(
-        (found) => {
-          requestAnimationFrame(() => requestAnimationFrame(release));
-          return found;
-        },
-        (error: unknown) => {
-          release();
-          throw error;
-        },
-      );
+      return onLoadPromptTurn(messageDbId, { summaryMode, compactMode }).finally(release);
     };
-    return { startJump, loadPromptTurn, display: navigatorDisplay };
+    return { transcript, loadPromptTurn, display: navigatorDisplay };
   }, [
     navigatorDisplay,
     agentTabActive,
-    startJump,
+    transcript,
     holdHistoryFills,
     onLoadPromptTurn,
     summaryMode,
@@ -182,12 +170,12 @@ function useAgentSessionScrollAndCatalog(props: AgentSessionProps) {
 function useAgentSessionContextValue(
   { wsSessionId, featureId, projectId }: AgentSessionProps,
   metaBarRef: RefObject<MetaBarHandle | null>,
-  startJump: StartJump,
+  transcript: TranscriptScroll,
 ) {
   const projectName = useProjectName(projectId);
   const sendRef = useRef<((text: string) => void) | null>(null);
   const [cards] = useState(() => new SubagentCards());
-  const subagentLink = useMemo<SubagentLink>(() => ({ cards, startJump }), [cards, startJump]);
+  const subagentLink = useMemo<SubagentLink>(() => ({ cards, transcript }), [cards, transcript]);
   const agentSessionContextValue = useMemo(
     () => ({
       wsSessionId: wsSessionId ?? null,
@@ -217,7 +205,7 @@ function useAgentSessionState(props: AgentSessionProps, ref: Ref<AgentSessionHan
   const { sendRef, subagentLink, agentSessionContextValue } = useAgentSessionContextValue(
     props,
     metaBarRef,
-    scroll.startJump,
+    scroll.transcript,
   );
   const {
     isAgentWorking,
@@ -311,13 +299,11 @@ export const AgentSession = memo(
         workingClock={s.workingClock}
         projectPath={s.projectPath}
         scroll={s.scroll}
-        historyPrependDisplayOffset={props.historyPrependDisplayOffset}
         historyGaps={props.historyGaps}
         verbosityMode={s.verbosityMode}
         summaryMode={s.summaryMode}
         searchEnabled={(props.agentTabActive ?? true) && !props.disableShortcuts}
         messageNavigator={s.messageNavigator}
-        openingPreview={props.openingPreview}
       />
     );
 

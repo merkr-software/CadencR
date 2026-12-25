@@ -26,6 +26,7 @@ import {
   type FeatureSetting,
 } from "@/api/generated";
 import { retainWsSession } from "@/hooks/ws-session-retention";
+import { rememberServedImageSizes } from "@/components/markdown-image-size";
 import { AGENT_STATE_INITIAL_MESSAGE_LIMIT } from "@/lib/agent-state-limits";
 import { conversationSnapshot } from "@/lib/conversation-snapshot";
 import { hydrateFeatureLayout } from "@/lib/feature-layout-hydration";
@@ -119,6 +120,7 @@ export function hydratePreloadedConversation(featureId: number): boolean {
     return false;
   }
   const sessionId = wsSessionIdFromFeature(featureId);
+  rememberServedImageSizes(featureId, state.data.imageSizes);
   useWsSessionStore
     .getState()
     .hydratePersistedState(sessionId, conversationSnapshot(state.data, featureId));

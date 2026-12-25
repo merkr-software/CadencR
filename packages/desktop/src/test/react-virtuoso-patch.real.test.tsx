@@ -2,7 +2,6 @@ import { forwardRef, type ComponentPropsWithRef } from "react";
 import { act, render } from "@/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { StateSnapshot, VirtuosoHandle } from "react-virtuoso";
-import { findStreamItemList } from "./agent-session-scroll-utils";
 
 // The shared test setup mocks Virtuoso by rendering every item flat. This
 // regression exercises the real library to guard `patches/react-virtuoso@4.18.24.patch`
@@ -14,6 +13,9 @@ const { Virtuoso } = await import("react-virtuoso");
 const VIEWPORT_HEIGHT = 500;
 const DEFAULT_ITEM_HEIGHT = 120;
 const INITIAL_FIRST_ITEM_INDEX = 999_978;
+
+const findItemList = (scroller: HTMLElement): HTMLElement | null =>
+  scroller.querySelector<HTMLElement>('[data-testid="virtuoso-item-list"]');
 
 const computeItemKey = (_index: number, id: string): string => id;
 const itemContent = (_index: number, id: string) => <div data-row-id={id}>{id}</div>;
@@ -121,7 +123,7 @@ describe("react-virtuoso shiftWith regression (real Virtuoso)", () => {
       Object.defineProperty(el, "scrollHeight", {
         configurable: true,
         get: () => {
-          cachedListEl ??= findStreamItemList(el);
+          cachedListEl ??= findItemList(el);
           if (!cachedListEl) return VIEWPORT_HEIGHT;
           let childrenHeight = 0;
           for (const child of cachedListEl.children) {
@@ -165,7 +167,7 @@ describe("react-virtuoso shiftWith regression (real Virtuoso)", () => {
     );
 
     const { container, rerender } = render(renderList(items, INITIAL_FIRST_ITEM_INDEX));
-    const list = findStreamItemList(container);
+    const list = findItemList(container);
     expect(list).not.toBeNull();
     cachedListEl = list;
     list!.style.rowGap = "0px";

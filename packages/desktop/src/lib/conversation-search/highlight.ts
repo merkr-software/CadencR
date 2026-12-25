@@ -15,7 +15,7 @@
  * fill always reads cleanly) and the active match uses the brand `--primary` so
  * the current occurrence stands apart from the rest.
  *
- * Ranges go stale when Virtuoso recycles rows, so callers repaint on scroll.
+ * Ranges go stale as rows are unmounted, so callers repaint on scroll.
  */
 
 const MATCH_HIGHLIGHT = "cadencr-conversation-match";
@@ -141,9 +141,9 @@ export function paintConversationHighlights(
  * How far to scroll so the active occurrence sits centered, or 0 when it is
  * already in view (or not rendered).
  *
- * `scrollToIndex` only brings the *row* into view, but a single block can be
- * taller than the viewport (long messages, tool output, thinking), so the
- * specific occurrence can still sit off-screen. Without this nudge, stepping
+ * `TranscriptScroll.showRow` only brings the *row* into view, but a single
+ * block can be taller than the viewport (long messages, tool output, thinking),
+ * so the specific occurrence can still sit off-screen. Without this nudge, stepping
  * through matches inside one tall block looks like the highlight vanished.
  */
 export function activeMatchScrollDelta(

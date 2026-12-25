@@ -38,7 +38,6 @@ function renderTabs(pluginTabsReady: boolean): FeatureTabs {
     sendFromGitTab: vi.fn(),
     openAgentFileInEditor: vi.fn(),
     pluginTabsEnabled: true,
-    openingPreview: true,
   } as unknown as UseSessionTabsArgs;
   return renderHook(() => useSessionTabs(args)).result.current;
 }

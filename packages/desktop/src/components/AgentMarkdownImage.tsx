@@ -23,7 +23,7 @@ import {
   ProxiedMarkdownImage,
   type MarkdownImageProps,
 } from "@/components/markdown-image";
-import { inlineImageSizeKey } from "@/components/markdown-image-size";
+import { agentImageKey, inlineImageSizeKey } from "@/components/markdown-image-size";
 import { useInsideMarkdownLink } from "@/components/markdown/markdown-link";
 import { useObjectUrl } from "@/hooks/useObjectUrl";
 import { apiErrorCode, apiErrorMessage } from "@/lib/api-errors";
@@ -157,7 +157,7 @@ function LocalAgentImage({
       )
     : null;
   // Names this image for the lightbox and for its remembered size.
-  const imageKey = `agent-image:${featureId}:${props.src}`;
+  const imageKey = agentImageKey(featureId, props.src);
   const onExpand = useCallback(() => {
     const blob = query.data;
     if (!blob) return;

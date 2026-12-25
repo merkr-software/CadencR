@@ -8,6 +8,7 @@ use crate::app_state::AppState;
 use crate::domain::sessions::activity_digest::{
     load_activity_digest, parse_feature_ids, ActivityDigestParams, AgentActivityDigestResponse,
 };
+use crate::domain::sessions::agent_image_sizes;
 use crate::domain::sessions::agent_images::get_agent_image_handler;
 use crate::domain::sessions::limits::normalize_agent_message_limit;
 use crate::domain::sessions::models::*;
@@ -115,9 +116,12 @@ pub async fn get_feature_agent_state_handler(
         .since_message_ids(parse_session_map("since", params.since.as_deref())?.unwrap_or_default())
         .maybe_session_id(params.session)
         .build();
-    Ok(Json(
-        repository::load_feature_agent_state(&state.read_pool, feature_id, request).await?,
-    ))
+    let mut response =
+        repository::load_feature_agent_state(&state.read_pool, feature_id, request).await?;
+    response.image_sizes =
+        agent_image_sizes::shown_image_sizes(&state.read_pool, feature_id, &response.sessions)
+            .await;
+    Ok(Json(response))
 }
 
 #[utoipa::path(get, path = "/api/agents/unified",

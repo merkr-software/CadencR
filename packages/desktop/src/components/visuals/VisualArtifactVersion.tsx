@@ -4,10 +4,12 @@ import { LayoutDashboardIcon } from "lucide-react";
 import { useGetVisualVersion } from "@/api/generated";
 import { Button } from "@/components/ui/button";
 import { HtmlVisual } from "@/components/visuals/visual-loaders";
+import { INITIAL_HEIGHT } from "@/components/visuals/visual-frame-height";
 import { VisualError, VisualLoading } from "@/components/visuals/VisualStatus";
 import { suppressAutoScrollPin } from "@/lib/agent-scroll-suppression";
 import { apiErrorMessage } from "@/lib/api-errors";
 import type { VisualArtifactRef } from "@/lib/visual-artifact";
+import { rememberedHeight } from "@/lib/visuals/height-cache";
 
 interface VisualArtifactVersionProps {
   visualId: number;
@@ -37,13 +39,18 @@ export function VisualArtifactVersion({
   useLayoutEffect(() => {
     if (holdScroll) suppressAutoScrollPin();
   }, [holdScroll, query.data, query.isError]);
+  // Its source is not here yet to look its height up by: the version stands for it.
+  const heightAlias = `visual-artifact:${visualId}:${version}`;
   const loading = (
-    <VisualLoading label={t("conversation.stream.visual.loadingHtml", "Loading visual…")} />
+    <VisualLoading
+      label={t("conversation.stream.visual.loadingHtml", "Loading visual…")}
+      height={rememberedHeight(heightAlias) ?? INITIAL_HEIGHT}
+    />
   );
   if (query.data) {
     return (
       <Suspense fallback={loading}>
-        <HtmlVisual code={query.data.html} />
+        <HtmlVisual code={query.data.html} heightAlias={heightAlias} />
       </Suspense>
     );
   }

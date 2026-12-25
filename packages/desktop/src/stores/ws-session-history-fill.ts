@@ -80,10 +80,6 @@ async function fillGapPage(
   if (shouldContinue && !shouldContinue()) return null;
   const historyGaps = markPageLoaded(current.historyGaps, page.blocks, page.from, page.to);
   const added = mergeHistoryBlocks(ctx, sessionId, page.blocks, displayMode, {
-    // An older page lands under the gap's row, above the reader: the rows
-    // below it keep their index only if Virtuoso is told they moved down.
-    // A newer page lands below the reader, who must not move.
-    shiftsRowsBelow: !downward,
     historyGaps,
     seamFromId: gap.beforeId,
   });

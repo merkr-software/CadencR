@@ -5,7 +5,7 @@ import { trackFeature } from "@/lib/feature-usage";
  * The single open image viewer, owned globally rather than per call site.
  *
  * Stream rows are virtualized, so an overlay portalled from inside a message
- * bubble dies the moment Virtuoso recycles that row. Hoisting the state here
+ * bubble dies the moment that row scrolls away. Hoisting the state here
  * lets `ImageLightboxHost` mount once next to the other root overlays, and lets
  * openers fire from anywhere — including outside React — through `getState()`.
  * Only the host subscribes, so opening the viewer re-renders nothing else.

@@ -1,7 +1,7 @@
 import type { SessionPrompt } from "@/api/generated";
 import { withoutCutReference } from "@/components/prompt-editor/prompt-syntax";
 import type { AgentBlockData } from "@/types/agent-block";
-import type { DisplayItem } from "@/types/agent-stream";
+import type { DisplayItem, HistoryGap } from "@/types/agent-stream";
 import { parseUserMessageContent } from "@/types/agent-types";
 
 /**
@@ -46,12 +46,8 @@ export interface UserMessageMark {
   /** Stable React key: the DB id once persisted, else the live block id. */
   key: string;
   messageDbId?: number;
-  /** Transcript block rendering this prompt, or null while it isn't loaded. */
-  blockId: string | null;
-  /**
-   * Index into the Virtuoso `data` (the display-item list), or null while the
-   * prompt sits in history that hasn't been paged in yet.
-   */
+  /** Its transcript row (key, and index in the display items), or null while it isn't loaded. */
+  rowKey: string | null;
   rowIndex: number | null;
   /** Prompt text, whitespace-collapsed for the preview. */
   text: string;
@@ -93,12 +89,12 @@ function summarize(block: AgentBlockData): PromptSummary {
   return summary;
 }
 
-function loadedMark(block: AgentBlockData, rowIndex: number): UserMessageMark {
+function loadedMark(block: AgentBlockData, rowKey: string, rowIndex: number): UserMessageMark {
   const summary = summarize(block);
   return {
     key: block.messageDbId === undefined ? block.id : `db:${block.messageDbId}`,
     messageDbId: block.messageDbId,
-    blockId: block.id,
+    rowKey,
     rowIndex,
     createdAt: block.createdAt,
     ...summary,
@@ -111,7 +107,7 @@ export function collectLoadedMarks(items: readonly DisplayItem[]): UserMessageMa
   for (let rowIndex = 0; rowIndex < items.length; rowIndex += 1) {
     const item = items[rowIndex];
     if (item.kind === "block" && isOwnPrompt(item.block)) {
-      marks.push(loadedMark(item.block, rowIndex));
+      marks.push(loadedMark(item.block, item.key, rowIndex));
     }
   }
   return marks;
@@ -138,7 +134,7 @@ export function mergeMarks(
     return {
       key: `db:${prompt.id}`,
       messageDbId: prompt.id,
-      blockId: loadedPrompt?.blockId ?? null,
+      rowKey: loadedPrompt?.rowKey ?? null,
       rowIndex: loadedPrompt?.rowIndex ?? null,
       text: withoutCutReference(prompt.preview),
       createdAt: prompt.created_at ?? undefined,
@@ -156,13 +152,14 @@ export function mergeMarks(
 /**
  * Whether the server list has drifted from the transcript: a persisted prompt
  * it doesn't list (sent after the fetch), or a listed prompt newer than the
- * newest loaded one (removed by a rewind — the newest history is always
- * loaded). Returns a signature of the drift so a refetch is tried once per
+ * newest loaded one that no history gap holds either (removed by a rewind — the
+ * newest history is always loaded). Returns a signature of the drift so a refetch is tried once per
  * distinct drift, or null when the list is current.
  */
 export function promptListDrift(
   prompts: readonly SessionPrompt[] | undefined,
   loaded: readonly UserMessageMark[],
+  gaps: readonly HistoryGap[],
 ): string | null {
   if (!prompts) return null;
   const listed = new Set(prompts.map((prompt) => prompt.id));
@@ -171,8 +168,11 @@ export function promptListDrift(
   );
   const unlisted = loadedIds.filter((id) => !listed.has(id));
   const newestLoaded = loadedIds.length > 0 ? Math.max(...loadedIds) : null;
-  const stale =
-    newestLoaded === null ? [] : prompts.filter((p) => p.id > newestLoaded).map((p) => p.id);
+  const unloaded = (id: number): boolean =>
+    gaps.some(({ afterId, beforeId }) => id < beforeId && (afterId === null || id > afterId));
+  const stale = prompts.flatMap(({ id }) =>
+    newestLoaded !== null && id > newestLoaded && !unloaded(id) ? [id] : [],
+  );
   if (unlisted.length === 0 && stale.length === 0) return null;
   return `${unlisted.join(",")}|${stale.join(",")}`;
 }
@@ -180,7 +180,7 @@ export function promptListDrift(
 function sameMark(a: UserMessageMark, b: UserMessageMark): boolean {
   return (
     a.key === b.key &&
-    a.blockId === b.blockId &&
+    a.rowKey === b.rowKey &&
     a.rowIndex === b.rowIndex &&
     a.text === b.text &&
     a.createdAt === b.createdAt &&

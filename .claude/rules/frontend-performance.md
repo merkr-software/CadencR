@@ -9,7 +9,7 @@ This is an IDE, and users expect IDE-level responsiveness. Treat a performance r
 - **Zustand:** select the slice you read, `useFooStore((s) => s.fieldA)`. A bare `useFooStore()` re-renders on every mutation of every session. Use `useFooStore.getState()` for actions that should not drive renders.
 - **Hook return values:** keep them stable. A hook that returns a fresh object literal on each render breaks every `useMemo` and `React.memo` downstream: wrap the return in `useMemo`, or split state and actions into separate hooks.
 - **Memoization:** there is no React Compiler here. Use `React.memo` for hot-path components, such as anything mounted next to a streaming source or kept alive in a hidden tab, and keep their props stable (`useCallback`, `useMemo`).
-- **Lists:** virtualize any list whose size scales with user data (chat, logs, file trees, diff lines) with `react-virtuoso` or `@tanstack/react-virtual`.
+- **Lists:** virtualize any list whose size scales with user data (chat, logs, file trees, diff lines) with `react-virtuoso` or `@tanstack/react-virtual`. The conversation transcript has its own list, hung from its end (`components/transcript-list/`): read `docs/adr/0004-transcript-hangs-from-its-end.md` before changing it or anything that reads or moves its scroll offset, and give a transcript row its final height in the commit that mounts it.
 - **Main thread:** cache, gate by viewport or offload parsing, highlighting and markdown rendering. Load heavy modules (CodeMirror, grammars, decoders) with a dynamic `import()` or `React.lazy`.
 - **Layout reads** (`scrollHeight`, `getBoundingClientRect`): never on every render or every resize event.
 

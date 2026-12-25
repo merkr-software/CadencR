@@ -328,7 +328,6 @@ function WebSocketSessionFeatureBody(
     sendFromGitTab,
     openAgentFileInEditor,
     pluginTabsEnabled: !embedded,
-    openingPreview: !embedded,
   });
 
   return (

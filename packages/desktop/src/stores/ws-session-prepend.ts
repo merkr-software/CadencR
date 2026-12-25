@@ -26,13 +26,6 @@ function preserveCompactFlowPrependSeam(
 }
 
 interface HistoryMergeOptions {
-  /**
-   * The blocks land above the reader (an older page under a gap's row, a far
-   * prompt's turn): bump `historyPrependDisplayOffset` by the rows added above
-   * the rows below them, so Virtuoso keeps their index — and with it their
-   * measured sizes — aligned. False for blocks landing below the reader.
-   */
-  shiftsRowsBelow: boolean;
   /** The session's gaps once these blocks are in; each gap is a row of its own. */
   historyGaps: HistoryGap[];
   /**
@@ -54,7 +47,7 @@ export function mergeHistoryBlocks(
   sessionId: string,
   fetched: AgentBlockData[],
   displayMode: DisplayRowMode | undefined,
-  { shiftsRowsBelow, historyGaps, seamFromId }: HistoryMergeOptions,
+  { historyGaps, seamFromId }: HistoryMergeOptions,
 ): { addedBlocks: number; addedDisplayRows: number } | null {
   const current = ctx.get().sessions[sessionId];
   if (!current) return null;
@@ -66,18 +59,15 @@ export function mergeHistoryBlocks(
       ? preserveCompactFlowPrependSeam(merged, compactFlowBlockFrom(current.blocks, seamFromId))
       : merged;
   // Use the actual growth in rendered rows, not the fetched chunk's rows in
-  // isolation — under summary/compact mode a segment can span the chunk
-  // boundary, so the net delta is what keeps `firstItemIndex` aligned. Gap
-  // rows count too: one closing (or splitting) above the reader moves the rows
-  // below it like any other row.
+  // isolation: under summary/compact mode a segment can span the chunk
+  // boundary, and a page that only extends it adds no row to read. Gap rows
+  // count too.
   const addedDisplayRows =
     countRenderableDisplayRows(mergedBlocks, displayMode, historyGaps) -
     countRenderableDisplayRows(current.blocks, displayMode, current.historyGaps);
   ctx.set(
     updateSession(ctx.get(), sessionId, {
       ...blocksPatchWithDerived(current.streamingState, mergedBlocks),
-      historyPrependDisplayOffset:
-        current.historyPrependDisplayOffset + (shiftsRowsBelow ? addedDisplayRows : 0),
       historyGaps,
     }),
   );

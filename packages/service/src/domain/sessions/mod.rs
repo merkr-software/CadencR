@@ -1,4 +1,5 @@
 pub mod activity_digest;
+pub mod agent_image_sizes;
 pub mod agent_images;
 pub mod limits;
 pub mod message_dispatch;

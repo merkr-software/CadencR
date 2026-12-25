@@ -52,7 +52,7 @@ function UserMessageActionsImpl({ block, bubbleRef }: UserMessageActionsProps) {
   const retry = useUserMessageRetry(block, wsSessionId, parsedContent, sendPrompt);
   const retryHelpId = useId();
   const needsAttachment = retry.visible && !retry.available;
-  // Virtuoso recycles stream rows, so a row can unmount inside the 1.5s window —
+  // Stream rows are virtualized, so a row can unmount inside the 1.5s window —
   // track the timer and clear it on unmount to avoid a dangling timeout.
   const copiedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 

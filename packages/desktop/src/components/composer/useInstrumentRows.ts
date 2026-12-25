@@ -9,6 +9,7 @@ import {
   type RefObject,
 } from "react";
 import { createPortal } from "react-dom";
+import { whenTabMoved } from "@/components/feature-layout/tab-moves";
 import {
   INSTRUMENT_SLOTS,
   SESSION_SLOTS,
@@ -143,8 +144,8 @@ export function useInstrumentRows(): InstrumentRows {
 
   useLayoutEffect(() => {
     const row = rowRef.current;
-    if (!row || typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(() => {
+    if (!row || !attached) return;
+    const choose = (): void => {
       const measured = measure(row, zones, hosts);
       if (!measured) return;
       const next = chooseSplit(splitRef.current, measured.widths, measured.spacing);
@@ -154,11 +155,22 @@ export function useInstrumentRows(): InstrumentRows {
       // observed host nodes inside a ResizeObserver callback triggers
       // Chromium's "ResizeObserver loop completed with undelivered notifications".
       setSplit(next);
-    });
+    };
+    // The instruments just rendered into their hosts, and nothing is painted
+    // yet: a narrow card opens on its two rows instead of growing one, which
+    // would push the transcript up under the reader.
+    choose();
+    // In a split layout it has no width until its tab is put in its pane.
+    const stopListening = whenTabMoved(row, choose);
+    if (typeof ResizeObserver === "undefined") return stopListening;
+    const observer = new ResizeObserver(choose);
     observer.observe(row);
     for (const host of Object.values(hosts)) observer.observe(host);
-    return () => observer.disconnect();
-  }, [hosts, zones]);
+    return () => {
+      stopListening();
+      observer.disconnect();
+    };
+  }, [attached, hosts, zones]);
 
   const place = useCallback<PlaceInstrument>(
     (slot, node) => (attached ? createPortal(node, hosts[slot]) : null),

@@ -1,12 +1,11 @@
-import { createRef } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { VirtuosoHandle } from "react-virtuoso";
 import { toast } from "sonner";
 import { act, fireEvent, render, screen, waitFor } from "@/test-utils";
 import type { SessionPrompt } from "@/api/generated";
+import { TranscriptScroll } from "@/components/transcript-list/transcript-scroll";
 import type { MessageNavigatorDisplay } from "@/lib/agent-message-navigator";
 import type { AgentBlockData } from "@/types/agent-block";
-import type { DisplayItem } from "@/types/agent-stream";
+import type { DisplayItem, HistoryGap } from "@/types/agent-stream";
 import { useWsSessionStore } from "@/stores/ws-session-store";
 import { createSessionEntry } from "@/stores/ws-session-types";
 import { AgentSessionProvider } from "./agent-session-context";
@@ -15,6 +14,7 @@ import { MessageNavigator } from "./MessageNavigator";
 const promptsQuery = vi.hoisted(() => ({
   data: undefined as { prompts: SessionPrompt[] } | undefined,
   isFetching: false,
+  refetch: vi.fn(),
   calls: [] as Array<{ sessionDbId: number; enabled: boolean | undefined }>,
 }));
 
@@ -27,18 +27,15 @@ vi.mock("@/api/generated", async (importOriginal) => ({
       isFetching: promptsQuery.isFetching,
       isError: false,
       error: null,
-      refetch: vi.fn(),
+      refetch: promptsQuery.refetch,
     };
   },
 }));
 
-// Every jump a test starts, stopped after it so no rAF loop outlives it.
-const jumpCancels: (() => void)[] = [];
-
 afterEach(() => {
-  for (const cancel of jumpCancels.splice(0)) cancel();
   promptsQuery.data = undefined;
   promptsQuery.isFetching = false;
+  promptsQuery.refetch.mockClear();
   promptsQuery.calls.length = 0;
   useWsSessionStore.setState({ sessions: {} });
   vi.restoreAllMocks();
@@ -57,20 +54,15 @@ const ITEMS: DisplayItem[] = [
   item("msg-3", "Third", 3),
 ];
 
-/** A fake Virtuoso scroller whose item list mounts the given block ids. */
+/** A fake transcript scroller with the given blocks' rows mounted. */
 function makeScroller(mountedIds: string[], clientHeight = 0): HTMLElement {
   const scroller = document.createElement("div");
-  const list = document.createElement("div");
-  list.dataset.testid = "virtuoso-item-list";
+  scroller.dataset.transcriptScroller = "";
   for (const id of mountedIds) {
     const row = document.createElement("div");
-    const inner = document.createElement("div");
-    inner.dataset.blockId = id;
-    row.appendChild(inner);
-    list.appendChild(row);
+    row.dataset.rowKey = id;
+    scroller.appendChild(row);
   }
-  scroller.appendChild(list);
-  scroller.scrollTo = vi.fn();
   Object.defineProperty(scroller, "clientHeight", { value: clientHeight });
   document.body.appendChild(scroller);
   return scroller;
@@ -91,18 +83,14 @@ function setup({
   clientHeight = 0,
   display = ALL_AIDS,
 }: SetupOptions = {}) {
-  const scrollerRef = { current: makeScroller(mounted, clientHeight) };
-  const scrollToIndex = vi.fn();
-  const virtuosoRef = createRef<VirtuosoHandle>() as { current: VirtuosoHandle | null };
-  virtuosoRef.current = { scrollToIndex } as unknown as VirtuosoHandle;
+  const scroller = makeScroller(mounted, clientHeight);
+  const transcript = new TranscriptScroll();
+  vi.spyOn(transcript, "scroller", "get").mockReturnValue(scroller);
+  const showRow = vi.spyOn(transcript, "showRow").mockReturnValue("cut");
   // Each turn load stays pending until the test settles it.
   const settleTurn = new Map<number, (found: boolean) => void>();
   const controls = {
-    startJump: vi.fn((run: (settled: () => void) => () => void) => {
-      const cancel = run(() => {});
-      jumpCancels.push(cancel);
-      return cancel;
-    }),
+    transcript,
     loadPromptTurn: vi.fn(
       (messageDbId: number) =>
         new Promise<boolean>((resolve) => settleTurn.set(messageDbId, resolve)),
@@ -110,18 +98,13 @@ function setup({
     display,
   };
   const view = (nextItems: DisplayItem[]) => (
-    <MessageNavigator
-      items={nextItems}
-      virtuosoRef={virtuosoRef}
-      scrollerRef={scrollerRef}
-      controls={controls}
-      shortcutsEnabled
-    />
+    <MessageNavigator items={nextItems} controls={controls} shortcutsEnabled />
   );
   const { rerender } = render(view(items));
   return {
-    scroller: scrollerRef.current,
-    scrollToIndex,
+    scroller,
+    transcript,
+    showRow,
     controls,
     settleTurn: (messageDbId: number, found: boolean) =>
       act(async () => settleTurn.get(messageDbId)?.(found)),
@@ -168,31 +151,22 @@ describe("MessageNavigator", () => {
     expect(screen.queryByTestId("message-navigator-preview")).not.toBeInTheDocument();
   });
 
-  it("glides to a nearby message after handing it the viewport", () => {
-    const { scroller, controls, scrollToIndex } = setup({ clientHeight: 800 });
-    fireEvent.click(mockRailRect(), { clientY: 250, detail: 1 });
-    expect(controls.startJump).toHaveBeenCalledTimes(1);
-    expect(scroller.scrollTo).toHaveBeenCalledWith(expect.objectContaining({ behavior: "smooth" }));
-    expect(scrollToIndex).not.toHaveBeenCalled();
-  });
-
-  it("brings an off-screen message in by index", () => {
-    const { scrollToIndex } = setup({ mounted: ["a2", "msg-3"] });
+  it("brings a clicked message to the top of the view", () => {
+    const { showRow } = setup();
     fireEvent.click(mockRailRect(), { clientY: 10, detail: 1 });
-    expect(scrollToIndex).toHaveBeenCalledWith(
-      expect.objectContaining({ index: 0, align: "start" }),
-    );
+    expect(showRow).toHaveBeenCalledTimes(1);
+    expect(showRow).toHaveBeenCalledWith(expect.objectContaining({ key: "msg-1", smooth: true }));
   });
 
   it("activates a tick from the keyboard by its own index", () => {
-    const { scrollToIndex } = setup({ mounted: ["msg-3"] });
+    const { showRow } = setup({ mounted: ["msg-3"] });
     fireEvent.click(screen.getAllByTestId("message-navigator-tick")[1], { detail: 0 });
-    expect(scrollToIndex).toHaveBeenCalledWith(expect.objectContaining({ index: 2 }));
+    expect(showRow).toHaveBeenCalledWith(expect.objectContaining({ key: "msg-2" }));
   });
 
   it("loads an unloaded prompt's own turn, then jumps once its row exists", async () => {
     promptsQuery.data = { prompts: [prompt(0, "Older"), ...ITEMS.flatMap(toPrompt)] };
-    const { controls, scrollToIndex, rerender, settleTurn } = setup({ mounted: [] });
+    const { controls, showRow, rerender, settleTurn } = setup({ mounted: [] });
     fireEvent.click(screen.getAllByTestId("message-navigator-tick")[0], { detail: 0 });
     expect(controls.loadPromptTurn).toHaveBeenCalledWith(0);
     expect(screen.getAllByTestId("message-navigator-tick")[0]).toHaveAttribute("aria-busy");
@@ -200,18 +174,18 @@ describe("MessageNavigator", () => {
     // The turn lands: the store re-renders with the older prompt in it.
     await settleTurn(0, true);
     rerender([item("msg-0", "Older", 0), ...ITEMS]);
-    expect(scrollToIndex).toHaveBeenCalledWith(expect.objectContaining({ index: 0 }));
+    expect(showRow).toHaveBeenCalledWith(expect.objectContaining({ key: "msg-0" }));
     expect(screen.getAllByTestId("message-navigator-tick")[0]).not.toHaveAttribute("aria-busy");
   });
 
   it("reports a prompt that is no longer in the conversation", async () => {
     const toastError = vi.spyOn(toast, "error");
     promptsQuery.data = { prompts: [prompt(0, "Older"), ...ITEMS.flatMap(toPrompt)] };
-    const { scrollToIndex, settleTurn } = setup({ mounted: [] });
+    const { showRow, settleTurn } = setup({ mounted: [] });
     fireEvent.click(screen.getAllByTestId("message-navigator-tick")[0], { detail: 0 });
     await settleTurn(0, false);
     expect(toastError).toHaveBeenCalledWith("That message is no longer in the conversation.");
-    expect(scrollToIndex).not.toHaveBeenCalled();
+    expect(showRow).not.toHaveBeenCalled();
     expect(screen.getAllByTestId("message-navigator-tick")[0]).not.toHaveAttribute("aria-busy");
   });
 
@@ -234,9 +208,9 @@ describe("MessageNavigator", () => {
 
   it("jumps to the previous message with ⌥↑", () => {
     // jsdom rects are all zero, so the top probe resolves to the last mounted row (msg-3).
-    const { scrollToIndex } = setup({ mounted: ["a2", "msg-3"] });
+    const { showRow } = setup({ mounted: ["a2", "msg-3"] });
     fireEvent.keyDown(document, { key: "ArrowUp", code: "ArrowUp", altKey: true });
-    expect(scrollToIndex).toHaveBeenCalledWith(expect.objectContaining({ index: 2 }));
+    expect(showRow).toHaveBeenCalledWith(expect.objectContaining({ key: "msg-2" }));
   });
 
   it("bands the ticks of the turns on screen", async () => {
@@ -253,7 +227,7 @@ describe("MessageNavigator", () => {
     const { scroller } = setup({ mounted: ["a1", "msg-2", "a2", "msg-3"], clientHeight: 600 });
     const bottoms: Record<string, number> = { a1: 100, "msg-2": 200, a2: 520, "msg-3": 560 };
     for (const [id, bottom] of Object.entries(bottoms)) {
-      const row = scroller.querySelector<HTMLElement>(`[data-block-id="${id}"]`)?.parentElement;
+      const row = scroller.querySelector<HTMLElement>(`[data-row-key="${id}"]`);
       if (!row) throw new Error(`${id} is not mounted`);
       row.getBoundingClientRect = () => ({ top: bottom - 40, bottom }) as DOMRect;
     }
@@ -278,11 +252,11 @@ describe("MessageNavigator", () => {
 
   it("recalls the prompt of the turn being read once it scrolled away, and goes back to it", async () => {
     // The top row is msg-2's reply; msg-2 itself is no longer mounted.
-    const { scrollToIndex } = setup({ mounted: ["a2"] });
+    const { showRow } = setup({ mounted: ["a2"] });
     const sticky = await screen.findByTestId("sticky-prompt");
     expect(sticky).toHaveTextContent("Second question about the login flow");
     fireEvent.click(screen.getByRole("button", { name: /Scroll to your message/ }));
-    expect(scrollToIndex).toHaveBeenCalledWith(expect.objectContaining({ index: 2 }));
+    expect(showRow).toHaveBeenCalledWith(expect.objectContaining({ key: "msg-2" }));
   });
 
   it("names the references of the prompt it recalls", async () => {
@@ -318,7 +292,7 @@ describe("MessageNavigator", () => {
 
   it("recalls nothing while the prompt is still on screen", async () => {
     const { scroller } = setup({ mounted: ["msg-2", "a2"] });
-    const promptRow = scroller.querySelector<HTMLElement>('[data-block-id="msg-2"]')?.parentElement;
+    const promptRow = scroller.querySelector<HTMLElement>('[data-row-key="msg-2"]');
     if (!promptRow) throw new Error("msg-2 is not mounted");
     // Its row still reaches below the line a jump parks a prompt under.
     promptRow.getBoundingClientRect = () => ({ top: 24, bottom: 80 }) as DOMRect;
@@ -329,72 +303,81 @@ describe("MessageNavigator", () => {
   });
 
   it("keeps the sticky prompt without the rail, and leaves ⌥↑ / ⌥↓ alone", async () => {
-    const { scrollToIndex } = setup({
+    const { showRow } = setup({
       mounted: ["a2"],
       display: { rail: false, visibleRange: true, stickyPrompt: true },
     });
     expect(await screen.findByTestId("sticky-prompt")).toBeInTheDocument();
     expect(screen.queryByTestId("message-navigator")).not.toBeInTheDocument();
     fireEvent.keyDown(document, { key: "ArrowUp", code: "ArrowUp", altKey: true });
-    expect(scrollToIndex).not.toHaveBeenCalled();
+    expect(showRow).not.toHaveBeenCalled();
   });
 
   it("scrolls the transcript with a wheel turned over the rail, and nothing behind it", () => {
-    const { scroller } = setup();
-    const heard = vi.fn();
-    scroller.addEventListener("wheel", heard);
+    const { transcript } = setup();
+    const scrollBy = vi.spyOn(transcript, "scrollBy");
     const wheel = new WheelEvent("wheel", { deltaY: 90, bubbles: true, cancelable: true });
     screen.getByTestId("message-navigator").dispatchEvent(wheel);
-    expect(scroller.scrollTop).toBe(90);
-    // The transcript hears it (so reading upward leaves the bottom), and the
-    // page or a grid around the card does not scroll too.
-    expect(heard).toHaveBeenCalledWith(expect.objectContaining({ deltaY: 90 }));
+    expect(scrollBy).toHaveBeenCalledWith(90);
+    // The page or a grid around the card does not scroll too.
     expect(wheel.defaultPrevented).toBe(true);
   });
 
-  it("defers the /prompts query until the user interacts with the rail", () => {
-    useWsSessionStore.setState({
-      sessions: {
-        "ws-feature-1": {
-          ...createSessionEntry(),
-          sessionDbId: 4236,
-          historyGaps: [{ id: "gap-1", afterId: null, beforeId: 100 }],
-        },
-      },
+  describe("with history left to load", () => {
+    function renderSession(historyGaps: HistoryGap[]) {
+      useWsSessionStore.setState({
+        sessions: { "ws-feature-1": { ...createSessionEntry(), sessionDbId: 4236, historyGaps } },
+      });
+      const controls = {
+        transcript: new TranscriptScroll(),
+        loadPromptTurn: vi.fn(() => Promise.resolve(true)),
+        display: ALL_AIDS,
+      };
+      render(
+        <AgentSessionProvider
+          value={{
+            wsSessionId: "ws-feature-1",
+            featureId: 1,
+            sendPrompt: vi.fn(),
+            openModelPicker: vi.fn(),
+          }}
+        >
+          <MessageNavigator items={ITEMS} controls={controls} shortcutsEnabled />
+        </AgentSessionProvider>,
+      );
+    }
+
+    it("asks for every prompt as the conversation shows, without a hover or a scroll", () => {
+      promptsQuery.isFetching = true;
+      renderSession([{ id: "gap-1", afterId: null, beforeId: 100 }]);
+      expect(promptsQuery.calls.at(-1)).toEqual({ sessionDbId: 4236, enabled: true });
+      expect(screen.getByTestId("message-navigator")).toHaveAttribute("aria-busy", "true");
     });
-    const scrollerRef = { current: makeScroller(["msg-1", "a1", "msg-2", "a2", "msg-3"], 0) };
-    const virtuosoRef = createRef<VirtuosoHandle>() as { current: VirtuosoHandle | null };
-    virtuosoRef.current = { scrollToIndex: vi.fn() } as unknown as VirtuosoHandle;
-    const controls = {
-      startJump: vi.fn(() => () => {}),
-      loadPromptTurn: vi.fn(() => Promise.resolve(true)),
-      display: ALL_AIDS,
-    };
-    render(
-      <AgentSessionProvider
-        value={{
-          wsSessionId: "ws-feature-1",
-          featureId: 1,
-          sendPrompt: vi.fn(),
-          openModelPicker: vi.fn(),
-        }}
-      >
-        <MessageNavigator
-          items={ITEMS}
-          virtuosoRef={virtuosoRef}
-          scrollerRef={scrollerRef}
-          controls={controls}
-          shortcutsEnabled
-        />
-      </AgentSessionProvider>,
-    );
 
-    expect(promptsQuery.calls.at(-1)).toEqual({ sessionDbId: 4236, enabled: false });
+    it("does not ask again for the prompts it still has to load", () => {
+      // The last two sit in the gap, under a turn of tool calls that fills the window.
+      const listed = [...ITEMS.flatMap(toPrompt), prompt(40, "Later"), prompt(90, "Last")];
+      promptsQuery.data = { prompts: listed };
+      renderSession([{ id: "gap-1", afterId: 5, beforeId: 100 }]);
+      expect(promptsQuery.refetch).not.toHaveBeenCalled();
+    });
 
-    promptsQuery.isFetching = true;
-    fireEvent.pointerEnter(screen.getByTestId("message-navigator"));
-    expect(promptsQuery.calls.at(-1)).toEqual({ sessionDbId: 4236, enabled: true });
-    expect(screen.getByTestId("message-navigator")).toHaveAttribute("aria-busy", "true");
+    it("asks for nothing when the whole conversation is loaded", () => {
+      renderSession([]);
+      expect(promptsQuery.calls.at(-1)).toEqual({ sessionDbId: 4236, enabled: false });
+    });
+
+    it("keeps the full list once scrolling has loaded the rest", () => {
+      renderSession([{ id: "gap-1", afterId: null, beforeId: 100 }]);
+      act(() =>
+        useWsSessionStore.setState((state) => ({
+          sessions: {
+            "ws-feature-1": { ...state.sessions["ws-feature-1"], historyGaps: [] },
+          },
+        })),
+      );
+      expect(promptsQuery.calls.at(-1)).toEqual({ sessionDbId: 4236, enabled: true });
+    });
   });
 });
 

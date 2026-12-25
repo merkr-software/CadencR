@@ -71,7 +71,7 @@ describe("collectLoadedMarks", () => {
 describe("mergeMarks", () => {
   it("lists every server prompt, placing loaded ones on their row", () => {
     const marks = mergeMarks(PROMPTS, collectLoadedMarks(ITEMS));
-    expect(marks.map((m) => [m.key, m.rowIndex, m.blockId])).toEqual([
+    expect(marks.map((m) => [m.key, m.rowIndex, m.rowKey])).toEqual([
       ["db:10", null, null],
       ["db:20", null, null],
       ["db:30", 1, "msg-30"],
@@ -112,16 +112,25 @@ describe("promptListDrift", () => {
   const loaded = collectLoadedMarks(ITEMS);
 
   it("flags a persisted prompt missing from the list", () => {
-    expect(promptListDrift(PROMPTS, loaded)).toBe("40|");
+    expect(promptListDrift(PROMPTS, loaded, [])).toBe("40|");
   });
 
   it("flags a listed prompt newer than anything loaded (rewound away)", () => {
-    expect(promptListDrift([...PROMPTS, prompt(40, "x"), prompt(50, "gone")], loaded)).toBe("|50");
+    const listed = [...PROMPTS, prompt(40, "x"), prompt(50, "gone")];
+    expect(promptListDrift(listed, loaded, [])).toBe("|50");
+  });
+
+  it("takes a listed prompt in a history gap for unloaded, not rewound away", () => {
+    // A turn of tool calls fills the window: its prompt, and later ones, are not loaded.
+    const listed = [...PROMPTS, prompt(40, "x"), prompt(50, "unloaded"), prompt(70, "gone")];
+    const gap = { id: "gap-60", afterId: 40, beforeId: 60 };
+    expect(promptListDrift(listed.slice(0, 5), loaded, [gap])).toBeNull();
+    expect(promptListDrift(listed, loaded, [gap])).toBe("|70");
   });
 
   it("is null when the list matches the transcript", () => {
-    expect(promptListDrift([...PROMPTS, prompt(40, "Fourth")], loaded)).toBeNull();
-    expect(promptListDrift(undefined, loaded)).toBeNull();
+    expect(promptListDrift([...PROMPTS, prompt(40, "Fourth")], loaded, [])).toBeNull();
+    expect(promptListDrift(undefined, loaded, [])).toBeNull();
   });
 });
 

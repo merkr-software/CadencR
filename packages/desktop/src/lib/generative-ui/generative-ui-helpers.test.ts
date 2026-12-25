@@ -94,7 +94,7 @@ describe("widget state store", () => {
     store.set("/name", "b");
     expect(store.get("/name")).toBe("b");
     expect(calls).toBe(1);
-    // A remount (Virtuoso recycling) reads the same state back.
+    // A remount (its row scrolled away and back) reads the same state back.
     expect(createWidgetStateStore("s", "1", initial).get("/name")).toBe("b");
     expect(createWidgetStateStore("s", "2", initial).get("/name")).toBe("a");
     unsubscribe();

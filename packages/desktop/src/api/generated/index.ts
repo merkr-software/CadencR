@@ -485,6 +485,18 @@ export interface AgentCatalogResponse {
 }
 
 /**
+ * The natural size of an image an agent posted by local path.
+ */
+export interface AgentImageSize {
+  /** @minimum 0 */
+  height: number;
+  /** The image's source as the message writes it. */
+  src: string;
+  /** @minimum 0 */
+  width: number;
+}
+
+/**
  * Where each half of the selection came from. `ProviderDefault` means no level
  * set it and the provider's own default applies — the frontend renders that as
  * an inherited default rather than an override.
@@ -3062,6 +3074,12 @@ export interface SessionState {
 }
 
 export interface FeatureAgentStateResponse {
+  /**
+   * Sizes of the local images the page's messages show, so the client can
+   * hold their place before it fetches them. An image that is missing here
+   * (moved, too slow to read) is sized once it loads.
+   */
+  imageSizes?: AgentImageSize[];
   sessions: SessionState[];
 }
 

@@ -19,6 +19,7 @@ vi.mock("@/components/SidebarContext", () => ({
   // A phone's drawer is closed while a conversation shows.
   useSidebarCollapsed: () => ({ collapsed: mocks.isMobile, setCollapsed: vi.fn() }),
 }));
+vi.mock("@/stores/session-status-handlers", () => ({ lookupFeature: () => undefined }));
 vi.mock("@/stores/session-status-selectors", () => ({
   useFeatureStatus: () => ({ status: "idle", kind: null }),
 }));

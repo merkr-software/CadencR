@@ -1,9 +1,6 @@
 import * as React from "react";
 
 type ItemContent = (index: number, data?: unknown, context?: unknown) => unknown;
-type FollowOutputScalar = "auto" | "smooth" | boolean;
-type FollowOutputCallback = (isAtBottom: boolean) => FollowOutputScalar;
-type FollowOutputProp = FollowOutputCallback | FollowOutputScalar;
 
 interface VirtuosoHandleMock {
   scrollTo: (options: ScrollToOptions) => void;
@@ -20,8 +17,6 @@ interface VirtuosoProps {
   };
   context?: unknown;
   scrollerRef?: (ref: HTMLElement | null) => void;
-  startReached?: () => void;
-  followOutput?: FollowOutputProp;
   atBottomStateChange?: (atBottom: boolean) => void;
   totalListHeightChanged?: (height: number) => void;
   style?: React.CSSProperties;
@@ -34,78 +29,22 @@ interface VirtuosoProps {
   "data-testid"?: string;
 }
 
-interface VirtuosoEventParams {
-  rootRef: React.RefObject<HTMLDivElement | null>;
-  scrollerRef?: (ref: HTMLElement | null) => void;
-  startReached?: () => void;
-  followOutputRef: React.RefObject<FollowOutputProp | undefined>;
-  atBottomChangeRef: React.RefObject<((atBottom: boolean) => void) | undefined>;
-  totalListHeightChangedRef: React.RefObject<((height: number) => void) | undefined>;
-  pinToBottom: () => void;
-}
-
-function useVirtuosoEvents({
-  rootRef,
-  scrollerRef,
-  startReached,
-  followOutputRef,
-  atBottomChangeRef,
-  totalListHeightChangedRef,
-  pinToBottom,
-}: VirtuosoEventParams): void {
+/** Lets a test play a height report of the list, on its root. */
+function useHeightReports(
+  rootRef: React.RefObject<HTMLDivElement | null>,
+  onHeight: ((height: number) => void) | undefined,
+): void {
+  const onHeightRef = React.useRef(onHeight);
+  onHeightRef.current = onHeight;
   React.useEffect(() => {
     const root = rootRef.current;
-    scrollerRef?.(root);
-    if (!root) return () => scrollerRef?.(null);
-    const handleStart = (): void => startReached?.();
-    const handleDataChange = (): void => {
-      const output = followOutputRef.current;
-      const result = typeof output === "function" ? output(true) : output;
-      if (result) pinToBottom();
-    };
-    const handleAtBottomChange = (event: Event): void => {
-      const detail = (event as CustomEvent<{ atBottom: boolean }>).detail;
-      atBottomChangeRef.current?.(detail?.atBottom ?? false);
-    };
-    const handleTotalHeightChange = (event: Event): void => {
+    const report = (event: Event): void => {
       const detail = (event as CustomEvent<{ height: number }>).detail;
-      totalListHeightChangedRef.current?.(detail?.height ?? 0);
+      onHeightRef.current?.(detail?.height ?? 0);
     };
-    root.addEventListener("virtuoso-start-reached", handleStart);
-    root.addEventListener("virtuoso-data-changed", handleDataChange);
-    root.addEventListener("virtuoso-at-bottom-change", handleAtBottomChange);
-    root.addEventListener("virtuoso-total-height-change", handleTotalHeightChange);
-    return () => {
-      root.removeEventListener("virtuoso-start-reached", handleStart);
-      root.removeEventListener("virtuoso-data-changed", handleDataChange);
-      root.removeEventListener("virtuoso-at-bottom-change", handleAtBottomChange);
-      root.removeEventListener("virtuoso-total-height-change", handleTotalHeightChange);
-      scrollerRef?.(null);
-    };
-  }, [
-    atBottomChangeRef,
-    followOutputRef,
-    pinToBottom,
-    rootRef,
-    scrollerRef,
-    startReached,
-    totalListHeightChangedRef,
-  ]);
-}
-
-function useFollowOutputReplay(
-  data: unknown[] | undefined,
-  followOutputRef: React.RefObject<FollowOutputProp | undefined>,
-  pinToBottom: () => void,
-): void {
-  const previousDataRef = React.useRef<unknown[] | undefined>(undefined);
-  React.useEffect(() => {
-    if (previousDataRef.current === data) return;
-    previousDataRef.current = data;
-    const output = followOutputRef.current;
-    const result = typeof output === "function" ? output(true) : output;
-    if (result) pinToBottom();
-  }, [data, followOutputRef, pinToBottom]);
+    root?.addEventListener("virtuoso-total-height-change", report);
+    return () => root?.removeEventListener("virtuoso-total-height-change", report);
+  }, [rootRef]);
 }
 
 function renderRows(
@@ -131,8 +70,6 @@ export const Virtuoso = React.forwardRef<VirtuosoHandleMock, VirtuosoProps>(func
     components,
     context,
     scrollerRef,
-    startReached,
-    followOutput,
     atBottomStateChange,
     totalListHeightChanged,
     style,
@@ -147,12 +84,8 @@ export const Virtuoso = React.forwardRef<VirtuosoHandleMock, VirtuosoProps>(func
   ref,
 ) {
   const rootRef = React.useRef<HTMLDivElement | null>(null);
-  const followOutputRef = React.useRef(followOutput);
   const atBottomChangeRef = React.useRef(atBottomStateChange);
-  const totalListHeightChangedRef = React.useRef(totalListHeightChanged);
-  followOutputRef.current = followOutput;
   atBottomChangeRef.current = atBottomStateChange;
-  totalListHeightChangedRef.current = totalListHeightChanged;
 
   const pinToBottom = React.useCallback((): void => {
     const root = rootRef.current;
@@ -174,16 +107,11 @@ export const Virtuoso = React.forwardRef<VirtuosoHandleMock, VirtuosoProps>(func
     }),
     [pinToBottom],
   );
-  useVirtuosoEvents({
-    rootRef,
-    scrollerRef,
-    startReached,
-    followOutputRef,
-    atBottomChangeRef,
-    totalListHeightChangedRef,
-    pinToBottom,
-  });
-  useFollowOutputReplay(data, followOutputRef, pinToBottom);
+  React.useEffect(() => {
+    scrollerRef?.(rootRef.current);
+    return () => scrollerRef?.(null);
+  }, [scrollerRef]);
+  useHeightReports(rootRef, totalListHeightChanged);
 
   const count = data?.length ?? totalCount ?? 0;
   const header = components?.Header
@@ -206,8 +134,7 @@ export const Virtuoso = React.forwardRef<VirtuosoHandleMock, VirtuosoProps>(func
       onWheel,
     },
     header,
-    // Real Virtuoso renders its rows inside this list; the agent stream's
-    // growth observer pins the bottom from its mutations.
+    // Real Virtuoso renders its rows inside this list.
     React.createElement(
       "div",
       { "data-testid": "virtuoso-item-list" },

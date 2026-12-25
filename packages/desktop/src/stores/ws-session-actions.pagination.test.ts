@@ -44,7 +44,6 @@ function createPaginationSession(blocks: AgentBlockData[]): SessionEntry {
     historyGaps: [{ id: "g1", afterId: null, beforeId: 200 }],
     featureId: 1077,
     sessionDbId: 2586,
-    historyPrependDisplayOffset: 5,
   };
 }
 
@@ -53,7 +52,7 @@ describe("ws session history pagination", () => {
     apiMocks.getFeatureAgentState.mockReset();
   });
 
-  it("increments historyPrependDisplayOffset by rendered display rows, not raw blocks", async () => {
+  it("lands an older page above the loaded rows and closes its gap", async () => {
     const currentBlocks = [
       makeBlock("msg-300", "Current", "text", {
         createdAt: "2026-05-05T10:00:00Z",
@@ -86,8 +85,6 @@ describe("ws session history pagination", () => {
     await fillSessionHistoryGap(ctx, "s1", "g1", "older");
 
     const session = ctx.get().sessions.s1;
-    // Two rows land above msg-300 and the gap row above it closes: +1.
-    expect(session.historyPrependDisplayOffset).toBe(6);
     expect(session.historyGaps).toEqual([]);
     expect(session.blocks.map((block) => block.id)).toEqual([
       "msg-100",
@@ -97,7 +94,7 @@ describe("ws session history pagination", () => {
     ]);
   });
 
-  it("sizes the prepend offset to the collapsed row count in summary mode", async () => {
+  it("keeps raw blocks in summary mode", async () => {
     const currentBlocks = [
       makeBlock("msg-200", "next", "user_message"),
       makeBlock("msg-201", "Current", "text"),
@@ -115,10 +112,7 @@ describe("ws session history pagination", () => {
 
     await fillSessionHistoryGap(ctx, "s1", "g1", "older", { displayMode: { summaryMode: true } });
 
-    // Older chunk renders as [u1, tool_summary, m1] = 3 collapsed rows (vs 4 raw
-    // rows) where the closed gap's row was, so the offset grows by 2 from 5.
     const session = ctx.get().sessions.s1;
-    expect(session.historyPrependDisplayOffset).toBe(7);
     // The store still holds raw blocks; the collapse is display-only.
     expect(session.blocks.map((block) => block.id)).toEqual([
       "msg-100",
@@ -160,7 +154,6 @@ describe("ws session history pagination", () => {
 
       // The failed edit folds with the Read (one compact run, or the recap):
       // [prompt, steps, answer] = 3 rows where the gap's row was, 5 + 2.
-      expect(ctx.get().sessions.s1.historyPrependDisplayOffset).toBe(7);
     },
   );
 
@@ -190,7 +183,6 @@ describe("ws session history pagination", () => {
     const session = ctx.get().sessions.s1;
     // The first page adds a row ([170-199]) under the gap's; the second
     // ([160-169]) takes the place of the gap's row as it closes.
-    expect(session.historyPrependDisplayOffset).toBe(6);
     expect(session.historyGaps).toEqual([]);
     expect(session.blocks.find((block) => block.id === "msg-170")?.compactFlowBreakBefore).toBe(
       true,
@@ -288,7 +280,6 @@ describe("ws session history pagination", () => {
       });
       // Both compact runs stay separate rows; only the closed gap row leaves.
       expect(items.map((item) => item.key)).toEqual(["flow:msg-100", "flow:msg-300"]);
-      expect(session.historyPrependDisplayOffset).toBe(direction === "older" ? 4 : 5);
     },
   );
 
@@ -311,10 +302,9 @@ describe("ws session history pagination", () => {
     const session = ctx.get().sessions.s1;
     expect(session.historyGaps).toEqual([]);
     expect(session.blocks[0]?.compactFlowBreakBefore).toBeUndefined();
-    expect(session.historyPrependDisplayOffset).toBe(4);
   });
 
-  it("resets historyPrependDisplayOffset when persisted state fills an empty session", () => {
+  it("leaves a gap on each side of a first prompt shipped ahead of the page", () => {
     const ctx = createCtx({ ...createPaginationSession([]), historyGaps: [] });
 
     applyPersistedState(ctx, "s1", {
@@ -325,7 +315,6 @@ describe("ws session history pagination", () => {
     });
 
     const session = ctx.get().sessions.s1;
-    expect(session.historyPrependDisplayOffset).toBe(0);
     // The first prompt shipped ahead of the page is an island between two gaps.
     expect(session.historyGaps.map(({ afterId, beforeId }) => [afterId, beforeId])).toEqual([
       [null, 50],
@@ -333,13 +322,12 @@ describe("ws session history pagination", () => {
     ]);
   });
 
-  it("preserves historyPrependDisplayOffset and historyGaps when an overlapping snapshot merges into an already-hydrated session", () => {
+  it("keeps historyGaps when an overlapping snapshot merges into an already-hydrated session", () => {
     const ctx = createCtx({
       ...createPaginationSession([makeBlock("msg-100", "Older"), makeBlock("msg-300", "Current")]),
       persistedLoaded: true,
       lastAppliedMessageId: 300,
       historyGaps: [],
-      historyPrependDisplayOffset: 18,
     });
 
     applyPersistedState(ctx, "s1", {
@@ -351,7 +339,6 @@ describe("ws session history pagination", () => {
     });
 
     const session = ctx.get().sessions.s1;
-    expect(session.historyPrependDisplayOffset).toBe(18);
     expect(session.historyGaps).toEqual([]);
   });
 
@@ -362,7 +349,6 @@ describe("ws session history pagination", () => {
       persistedLoaded: true,
       lastAppliedMessageId: 300,
       historyGaps: [earlierGap],
-      historyPrependDisplayOffset: 18,
     });
 
     applyPersistedState(ctx, "s1", {
@@ -374,7 +360,6 @@ describe("ws session history pagination", () => {
     });
 
     const session = ctx.get().sessions.s1;
-    expect(session.historyPrependDisplayOffset).toBe(18);
     expect(session.lastAppliedMessageId).toBe(600);
     expect(session.historyGaps[0]).toEqual(earlierGap);
     expect(session.historyGaps.map(({ afterId, beforeId }) => [afterId, beforeId])).toEqual([
@@ -497,7 +482,6 @@ describe("ws session history pagination", () => {
     });
     const session = ctx.get().sessions.s1;
     // The page lands below the reader: no row above it moved.
-    expect(session.historyPrependDisplayOffset).toBe(5);
     expect(session.historyGaps).toEqual([{ id: "g2", afterId: 102, beforeId: 300 }]);
     expect(session.blocks.map((block) => block.id)).toEqual([
       "msg-100",

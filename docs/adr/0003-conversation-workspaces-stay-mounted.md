@@ -62,9 +62,8 @@ paints its last messages in the commit that mounts it.
   close is skipped, and tried again a grace period later, while the editor
   holds unsaved work (a dirty tab, an open untitled buffer). There is no timer
   protecting the agent pane.
-- The transcript list cannot render its tail in the commit that mounts it
-  (Virtuoso opens on an empty list, measures, then waits four frames). A plain
-  preview of the last rows stands in for it until it has caught up.
+- The transcript renders its last rows in the commit that mounts it (ADR 0004),
+  so a workspace opened from preloaded data has nothing to wait for.
 
 ## Considered options
 
@@ -75,5 +74,4 @@ from scratch, which measured no faster than half a remount. Keeping one
 workspace and swapping its conversation was rejected for the opposite reason:
 every piece of per-conversation state in the tree would have had to be reset by
 hand. Making the cold mount alone fast enough was not possible either: the
-round trip for the history and the list's own opening frames both sit between
-the click and the first message.
+round trip for the history sits between the click and the first message.

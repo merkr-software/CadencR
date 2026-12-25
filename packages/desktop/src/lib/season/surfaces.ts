@@ -25,6 +25,7 @@ const SEASON_INERT_ATTR = "data-season-inert";
  */
 const CLIP_SELECTOR = [
   "[data-virtuoso-scroller]",
+  "[data-transcript-scroller]",
   "[data-radix-scroll-area-viewport]",
   "[data-season-clip]",
 ].join(", ");

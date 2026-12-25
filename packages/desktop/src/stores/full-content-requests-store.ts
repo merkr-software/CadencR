@@ -4,10 +4,9 @@ import { create } from "zustand";
  * Which truncated messages the user asked to see in full, owned outside the
  * stream rows.
  *
- * Loading a large message makes its row much taller, and Virtuoso answers that
- * jump by briefly rendering an empty range and remounting every row. A request
- * held in component state died with that remount, so "Show all" flashed the
- * full content and fell straight back to the preview. Each request remembers
+ * A row is unmounted once it is far enough from the view. A request held in
+ * component state would die with it, and "Show all" would fall back to the
+ * preview as the reader scrolls away and back. Each request remembers
  * the preview it was made against: a new preview (a content revision) is a new
  * message as far as the user is concerned and starts collapsed again.
  */
