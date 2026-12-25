@@ -19,6 +19,7 @@ import { readSystemLocale } from "./lib/i18n/renderer-language";
 import { applyRendererLanguage } from "./lib/i18n/language-document";
 import { getPhoneShellSnapshot, installShellAttribute } from "./lib/form-factor";
 import { installSideStrip } from "./lib/side-strip";
+import { installModalShield } from "./components/ui/modal-shield";
 import { prefetchAgentSession } from "./components/lazy/agent-session-chunk";
 import { reportFirstFrame } from "./lib/first-frame";
 import "./index.css";
@@ -28,6 +29,8 @@ import "./index.css";
 installShellAttribute();
 // An iPhone Duo's status-bar strip on <html data-side-strip>.
 installSideStrip();
+// What keeps the app behind an open menu or dialog from taking clicks.
+installModalShield();
 
 // iOS caches the status-bar mode when installing a PWA. Seed its viewport
 // before React mounts so both new/default and older/translucent installs fit.

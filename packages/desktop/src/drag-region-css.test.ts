@@ -18,7 +18,7 @@ describe("drag region CSS", () => {
     expect(noDragSelectors).toEqual(
       expect.arrayContaining([
         '.titlebar-drag [data-slot="context-menu-trigger"]',
-        "body > :not(#root)",
+        "body > :not(#root):not([data-modal-shield])",
         "body > :not(#root) > *",
         "[data-sonner-toast]",
         '[role="dialog"]',
