@@ -9,8 +9,8 @@ use tracing::warn;
 
 use super::super::auth::{forge_to_app_error, host_configs};
 use super::{RepoGroup, RepoKey};
-use crate::app_state::AppState;
 use crate::domain::git::host::GitHost;
+use crate::domain::git::state::GitState;
 use crate::error::AppError;
 
 pub(super) const POLL_INTERVAL: Duration = Duration::from_secs(60);
@@ -54,7 +54,7 @@ impl PollSchedule {
     }
 }
 
-pub(super) async fn has_any_configured_auth(state: &AppState) -> Result<bool, AppError> {
+pub(super) async fn has_any_configured_auth(state: &GitState) -> Result<bool, AppError> {
     if state
         .forge_auth
         .has_any_stored_tokens()
@@ -66,7 +66,7 @@ pub(super) async fn has_any_configured_auth(state: &AppState) -> Result<bool, Ap
     Ok(host_configs()?.values().any(|config| config.use_cli_auth))
 }
 
-async fn active_feature_ids_match_cache(state: &AppState) -> Result<bool, AppError> {
+async fn active_feature_ids_match_cache(state: &GitState) -> Result<bool, AppError> {
     let ids = sqlx::query_scalar::<_, i64>("SELECT id FROM features WHERE status = 'active'")
         .fetch_all(&state.read_pool)
         .await?;
@@ -77,7 +77,7 @@ async fn active_feature_ids_match_cache(state: &AppState) -> Result<bool, AppErr
 /// Whether the published snapshots still cover exactly the active features.
 /// A read failure counts as "changed": the sweep it triggers resolves the
 /// features again and reports the failure from there.
-async fn feature_set_unchanged(state: &AppState) -> bool {
+async fn feature_set_unchanged(state: &GitState) -> bool {
     match active_feature_ids_match_cache(state).await {
         Ok(unchanged) => unchanged,
         Err(error) => {
@@ -88,7 +88,7 @@ async fn feature_set_unchanged(state: &AppState) -> bool {
 }
 
 pub(super) async fn should_skip_periodic_tick<A, FutA>(
-    state: &AppState,
+    state: &GitState,
     schedule: &mut PollSchedule,
     has_auth: A,
 ) -> bool
@@ -160,7 +160,7 @@ where
 }
 
 pub(super) async fn compute_next_due<'a>(
-    state: &AppState,
+    state: &GitState,
     groups: impl Iterator<Item = &'a RepoGroup>,
     last_polled: &HashMap<RepoKey, Instant>,
 ) -> Option<Instant> {
@@ -180,7 +180,7 @@ pub(super) async fn compute_next_due<'a>(
 }
 
 pub(super) async fn should_poll(
-    state: &AppState,
+    state: &GitState,
     group: &RepoGroup,
     last_polled: &HashMap<RepoKey, Instant>,
 ) -> bool {
@@ -195,7 +195,7 @@ pub(super) async fn should_poll(
         .is_none_or(|last| last.elapsed() + SCHEDULE_LEEWAY >= interval)
 }
 
-async fn poll_interval(state: &AppState, group: &RepoGroup) -> Duration {
+async fn poll_interval(state: &GitState, group: &RepoGroup) -> Duration {
     if group.kind == GitHost::Bitbucket {
         return BITBUCKET_POLL_INTERVAL;
     }

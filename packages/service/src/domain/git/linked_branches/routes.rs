@@ -10,11 +10,11 @@ use serde::Deserialize;
 use utoipa::ToSchema;
 
 use super::{refresh_after_change, repository, BranchRef};
-use crate::app_state::AppState;
 use crate::domain::git::models::SuccessResponse;
 use crate::domain::git::service::{
     branch_identity, recorded_feature_branch, resolve_feature_git_path,
 };
+use crate::domain::git::state::GitState;
 use crate::domain::git::workflow_service::branch_exists;
 use crate::error::AppError;
 
@@ -31,7 +31,7 @@ pub struct FeatureBranchBody {
     responses((status = 200, body = SuccessResponse))
 )]
 pub async fn link_feature_branch_handler(
-    State(state): State<AppState>,
+    State(state): State<GitState>,
     Path(id): Path<i64>,
     Json(body): Json<FeatureBranchBody>,
 ) -> Result<Json<SuccessResponse>, AppError> {
@@ -61,7 +61,7 @@ pub async fn link_feature_branch_handler(
     responses((status = 200, body = SuccessResponse))
 )]
 pub async fn unlink_feature_branch_handler(
-    State(state): State<AppState>,
+    State(state): State<GitState>,
     Path(id): Path<i64>,
     Json(body): Json<FeatureBranchBody>,
 ) -> Result<Json<SuccessResponse>, AppError> {
@@ -88,7 +88,7 @@ fn parse_branch(raw: &str) -> Result<String, AppError> {
     branch_identity(raw).ok_or_else(|| AppError::BadRequest("branch must name a branch".into()))
 }
 
-pub fn router() -> Router<AppState> {
+pub fn router() -> Router<GitState> {
     Router::new()
         .route(
             "/api/features/{id}/branches/link",

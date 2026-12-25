@@ -53,7 +53,7 @@ impl Source {
         self.task.abort();
         match self.cleanup {
             Cleanup::None => {}
-            Cleanup::GitWatcher(sender) => state.git_watcher.unsubscribe_sender(&sender).await,
+            Cleanup::GitWatcher(sender) => state.git.git_watcher.unsubscribe_sender(&sender).await,
             Cleanup::FeatureObserver(sender) => state.ws_feature_senders.unobserve(&sender),
         }
     }

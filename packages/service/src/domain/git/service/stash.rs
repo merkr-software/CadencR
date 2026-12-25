@@ -2,18 +2,18 @@
 
 use std::path::Path;
 
-use crate::app_state::AppState;
 use crate::domain::git::commands;
 use crate::domain::git::models::{
     GitOperationResponse, ListStashesParams, StashEntry, StashMutationBody, StashPushBody,
 };
 use crate::domain::git::mutation_guard::{GitMutationGuardError, GitMutationPermit};
+use crate::domain::git::state::GitState;
 use crate::error::AppError;
 
 use super::{resolve_feature_git_dir, resolve_feature_git_path, FeatureGitDir};
 
 pub async fn list_stashes(
-    state: &AppState,
+    state: &GitState,
     params: ListStashesParams,
 ) -> Result<Vec<StashEntry>, AppError> {
     let git_path = match resolve_feature_git_path(state, params.feature_id).await? {
@@ -24,7 +24,7 @@ pub async fn list_stashes(
 }
 
 pub async fn push_stash(
-    state: &AppState,
+    state: &GitState,
     body: StashPushBody,
 ) -> Result<GitOperationResponse, AppError> {
     mutate_stash(state, body.feature_id, async |repo| {
@@ -34,7 +34,7 @@ pub async fn push_stash(
 }
 
 pub async fn apply_stash(
-    state: &AppState,
+    state: &GitState,
     body: StashMutationBody,
 ) -> Result<GitOperationResponse, AppError> {
     mutate_stash(state, body.feature_id, async |repo| {
@@ -44,7 +44,7 @@ pub async fn apply_stash(
 }
 
 pub async fn pop_stash(
-    state: &AppState,
+    state: &GitState,
     body: StashMutationBody,
 ) -> Result<GitOperationResponse, AppError> {
     mutate_stash(state, body.feature_id, async |repo| {
@@ -54,7 +54,7 @@ pub async fn pop_stash(
 }
 
 pub async fn drop_stash(
-    state: &AppState,
+    state: &GitState,
     body: StashMutationBody,
 ) -> Result<GitOperationResponse, AppError> {
     mutate_stash(state, body.feature_id, async |repo| {
@@ -64,7 +64,7 @@ pub async fn drop_stash(
 }
 
 async fn mutate_stash(
-    state: &AppState,
+    state: &GitState,
     feature_id: i64,
     operation: impl AsyncFnOnce(&Path) -> Result<GitOperationResponse, AppError>,
 ) -> Result<GitOperationResponse, AppError> {
@@ -86,7 +86,7 @@ struct StashMutationPermits {
 /// global `refs/stash` reflog. Holding both keys prevents sibling linked
 /// worktrees from concurrently acting on moving `stash@{N}` ordinals.
 async fn acquire_stash_permits(
-    state: &AppState,
+    state: &GitState,
     feature_id: i64,
 ) -> Result<(FeatureGitDir, StashMutationPermits), AppError> {
     // Stash commands name no repository-relative paths; they run in the
@@ -130,7 +130,7 @@ mod tests {
     use crate::shared::git_cli::run_git;
     use std::path::PathBuf;
 
-    async fn linked_worktree_state() -> (tempfile::TempDir, PathBuf, PathBuf, AppState) {
+    async fn linked_worktree_state() -> (tempfile::TempDir, PathBuf, PathBuf, GitState) {
         let temp = tempfile::tempdir().unwrap();
         let main = temp.path().join("main");
         let linked = temp.path().join("linked");
@@ -185,7 +185,7 @@ mod tests {
         .execute(&pool)
         .await
         .unwrap();
-        let state = AppState::with_pool(pool);
+        let state = GitState::with_pool(pool);
         (temp, main, linked, state)
     }
 

@@ -8,8 +8,8 @@ mod batch;
 use super::auth::{forge_to_app_error, host_configs, resolve_credentials};
 use super::provider::{ForgeContext, ForgeProvider};
 use super::{api_base_url, effective_kind, provider_for};
-use crate::app_state::AppState;
 use crate::domain::git::host::{detect_origin_remote, GitHost, RemoteInfo};
+use crate::domain::git::state::GitState;
 use crate::error::AppError;
 
 /// A feature's forge, resolved end to end: which provider speaks for it, where
@@ -27,7 +27,7 @@ pub struct FeatureForge {
 /// two to drift, and an image authenticated against a host the comment fetch
 /// rejected would fail in a way neither route could explain.
 pub async fn feature_forge_context(
-    state: &AppState,
+    state: &GitState,
     feature_id: i64,
 ) -> Result<FeatureForge, AppError> {
     let target = resolve_feature_target(state, feature_id).await;
@@ -85,12 +85,12 @@ pub struct TrackedBranch {
     pub stored_pr: Option<(u64, String)>,
 }
 
-pub async fn active_feature_targets(state: &AppState) -> Result<Vec<FeatureForgeTarget>, AppError> {
+pub async fn active_feature_targets(state: &GitState) -> Result<Vec<FeatureForgeTarget>, AppError> {
     batch::active_feature_targets(&state.read_pool).await
 }
 
 /// Resolve one feature's forge target with the same rules as the poller.
-pub async fn resolve_feature_target(state: &AppState, feature_id: i64) -> FeatureForgeTarget {
+pub async fn resolve_feature_target(state: &GitState, feature_id: i64) -> FeatureForgeTarget {
     batch::feature_target(&state.read_pool, feature_id).await
 }
 
@@ -144,7 +144,7 @@ pub(super) fn assemble_tracked(
     tracked
 }
 
-pub async fn detected_project_remotes(state: &AppState) -> Result<Vec<RemoteInfo>, AppError> {
+pub async fn detected_project_remotes(state: &GitState) -> Result<Vec<RemoteInfo>, AppError> {
     let paths = sqlx::query_scalar::<_, String>("SELECT path FROM projects ORDER BY id")
         .fetch_all(&state.read_pool)
         .await?;

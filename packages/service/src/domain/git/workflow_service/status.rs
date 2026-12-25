@@ -5,11 +5,11 @@
 use std::collections::HashMap;
 use std::path::Path;
 
-use crate::app_state::AppState;
 use crate::domain::git::feature_dir::resolve_feature_dir;
 use crate::domain::git::git_status::{self, GitStatusSnapshot, SharedFeatureRef};
 use crate::domain::git::models::{CompareUrlResponse, GetCompareUrlParams, GetGitStatusParams};
 use crate::domain::git::repository;
+use crate::domain::git::state::GitState;
 use crate::error::AppError;
 
 use super::target_branch::resolve_target_branch;
@@ -19,7 +19,7 @@ use super::target_branch::resolve_target_branch;
 // ---------------------------------------------------------------------------
 
 pub async fn get_git_status(
-    state: &AppState,
+    state: &GitState,
     params: GetGitStatusParams,
 ) -> Result<GitStatusSnapshot, AppError> {
     let checkout = resolve_feature_dir(&state.read_pool, params.feature_id)
@@ -36,7 +36,7 @@ pub async fn get_git_status(
 }
 
 pub(crate) async fn compute_feature_status(
-    state: &AppState,
+    state: &GitState,
     feature_id: i64,
     git_path: &Path,
     target: &str,
@@ -51,7 +51,7 @@ pub(crate) async fn compute_feature_status(
 /// Everything a computed snapshot carries beyond what `git status` reports:
 /// the features sharing its worktree, then the conversation's branches (which
 /// need `shared_with` to know whether a checkout can be attributed).
-pub async fn enrich_snapshot(state: &AppState, snapshot: &mut GitStatusSnapshot, path: &str) {
+pub async fn enrich_snapshot(state: &GitState, snapshot: &mut GitStatusSnapshot, path: &str) {
     enrich_with_sharing(state, snapshot, path).await;
     crate::domain::git::linked_branches::enrich_snapshot(state, snapshot, path).await;
 }
@@ -62,7 +62,7 @@ pub async fn enrich_snapshot(state: &AppState, snapshot: &mut GitStatusSnapshot,
 /// dir, and we want the header to surface that. Best-effort: a DB error is
 /// logged but doesn't fail the snapshot.
 async fn enrich_with_sharing(
-    state: &AppState,
+    state: &GitState,
     snapshot: &mut GitStatusSnapshot,
     worktree_path: &str,
 ) {
@@ -155,7 +155,7 @@ fn canonicalize_str(p: &str) -> String {
 // ---------------------------------------------------------------------------
 
 pub async fn get_compare_url(
-    state: &AppState,
+    state: &GitState,
     params: GetCompareUrlParams,
 ) -> Result<CompareUrlResponse, AppError> {
     let snapshot = get_git_status(
@@ -307,7 +307,7 @@ mod tests {
             .await
             .unwrap();
 
-        let state = AppState::with_pool(pool);
+        let state = GitState::with_pool(pool);
         let mut snap = fresh_snapshot(1);
         enrich_with_sharing(&state, &mut snap, &shared_str).await;
 
@@ -333,7 +333,7 @@ mod tests {
             .await
             .unwrap();
 
-        let state = AppState::with_pool(pool);
+        let state = GitState::with_pool(pool);
         let mut snap = fresh_snapshot(1);
         enrich_with_sharing(&state, &mut snap, &p).await;
         assert!(
@@ -365,7 +365,7 @@ mod tests {
             .await
             .unwrap();
 
-        let state = AppState::with_pool(pool);
+        let state = GitState::with_pool(pool);
         let mut snap = fresh_snapshot(1);
         enrich_with_sharing(&state, &mut snap, &p).await;
         assert_eq!(snap.shared_with.len(), 1);

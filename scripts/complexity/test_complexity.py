@@ -94,20 +94,20 @@ class SyntaxTests(unittest.TestCase):
 
     def test_domain_links_follow_the_layers(self):
         root = "packages/service/src/"
-        git, projects, state = (root + p for p in ("domain/git/mod.rs", "domain/projects/mod.rs",
-                                                   "app_state.rs"))
+        agents, projects, state = (root + p for p in ("domain/agents/mod.rs", "domain/projects/mod.rs",
+                                                      "app_state.rs"))
         graph = {
-            git: {projects, state, root + "domain/mod.rs"},
-            projects: {git, state},
-            root + "domain/mod.rs": {git},
-            "packages/demo/src/git.rs": {projects},
+            agents: {projects, state, root + "domain/mod.rs"},
+            projects: {agents, state},
+            root + "domain/mod.rs": {agents},
+            "packages/demo/src/agents.rs": {projects},
         }
-        self.assertEqual(wrong_way_links(graph), {"git -> projects": [f"{git} uses projects"]})
-        with patch.object(domains, "CLOSED", {"git"}):
-            self.assertEqual(wrong_way_links(graph), {
-                "git -> projects": [f"{git} uses projects"],
-                "git -> server": [f"{git} uses app_state"],
-            })
+        upward = {"agents -> projects": [f"{agents} uses projects"]}
+        with patch.object(domains, "CLOSED", set()):
+            self.assertEqual(wrong_way_links(graph), upward)
+        with patch.object(domains, "CLOSED", {"agents"}):
+            self.assertEqual(wrong_way_links(graph),
+                             upward | {"agents -> server": [f"{agents} uses app_state"]})
 
     def test_new_domain_module_needs_a_layer(self):
         with self.assertRaisesRegex(ValueError, "add `novel` to a layer"):

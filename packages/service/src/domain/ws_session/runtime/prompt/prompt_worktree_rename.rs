@@ -34,7 +34,8 @@ pub(in crate::domain::ws_session) async fn rename_provisional_branch(
         Ok(Some(to)) => {
             info!(feature_id, from = provisional, %to, "renamed the provisional worktree branch");
             send_feature_updated_envelope(sender, feature_id, &["settings"]);
-            crate::domain::git::linked_branches::refresh_after_change(app_state, feature_id).await;
+            crate::domain::git::linked_branches::refresh_after_change(&app_state.git, feature_id)
+                .await;
         }
         Ok(None) => {}
         // The branch keeps a working name; nothing blocks on the rename.

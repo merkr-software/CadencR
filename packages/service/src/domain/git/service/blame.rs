@@ -3,12 +3,12 @@ use std::path::Path;
 
 use chrono::DateTime;
 
-use crate::app_state::AppState;
 use crate::domain::git::models::*;
+use crate::domain::git::state::GitState;
 use crate::error::AppError;
 
 pub async fn get_blame(
-    state: &AppState,
+    state: &GitState,
     params: GetBlameParams,
 ) -> Result<BlameResponse, AppError> {
     let project_root = crate::domain::git::feature_dir::resolve_feature_editor_root(

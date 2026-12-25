@@ -9,8 +9,8 @@ use utoipa::ToSchema;
 use super::auth::{host_configs, resolve_credentials};
 use super::provider::{ForgeContext, ForgeError};
 use super::{api_base_url, effective_kind};
-use crate::app_state::AppState;
 use crate::domain::git::host::{detect_remote, GitHost, RemoteInfo};
+use crate::domain::git::state::GitState;
 use crate::error::AppError;
 
 mod github;
@@ -149,7 +149,7 @@ impl From<ForgeError> for IssuesError {
 /// The connected forge of the repository at `origin_url`. With `expected` (a [`RemoteInfo::web_base`]), it must still be that
 /// repository: the same number is another issue elsewhere.
 pub async fn for_repository(
-    state: &AppState,
+    state: &GitState,
     origin_url: Option<&str>,
     expected: Option<&str>,
 ) -> Result<ForgeContext, IssuesError> {
@@ -163,7 +163,7 @@ pub async fn for_repository(
     connect(state, remote).await
 }
 
-async fn connect(state: &AppState, remote: RemoteInfo) -> Result<ForgeContext, IssuesError> {
+async fn connect(state: &GitState, remote: RemoteInfo) -> Result<ForgeContext, IssuesError> {
     let configs = host_configs().map_err(IssuesError::Host)?;
     let config = configs.get(&remote.hostname);
     let kind = effective_kind(remote.host, config);

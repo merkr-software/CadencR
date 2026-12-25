@@ -18,7 +18,7 @@ use tracing::debug;
 use super::filter::is_relevant;
 use super::handle::{RecomputePing, RegistryInner};
 use super::recompute::recompute_for_path;
-use crate::app_state::AppState;
+use crate::domain::git::state::GitState;
 use crate::error::AppError;
 use crate::shared::discard::IgnoreClosed;
 use crate::shared::git_cli::run_git_background;
@@ -147,7 +147,7 @@ pub(super) async fn resolve_git_roots(worktree_path: &Path) -> Result<Vec<PathBu
 pub(super) fn spawn_compute_task(
     registry: Arc<Mutex<RegistryInner>>,
     worktree_path: PathBuf,
-    state: AppState,
+    state: GitState,
     ping_rx: mpsc::UnboundedReceiver<RecomputePing>,
     last_compute_ms: Arc<AtomicI64>,
     last_nudge_ms: Arc<AtomicI64>,

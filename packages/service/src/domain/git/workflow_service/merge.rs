@@ -6,11 +6,11 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
-use crate::app_state::AppState;
 use crate::domain::git::commands;
 use crate::domain::git::models::MergeResult;
 use crate::domain::git::repository;
 use crate::domain::git::service::resolve_feature_git_dir;
+use crate::domain::git::state::GitState;
 use crate::domain::settings_store;
 use crate::error::AppError;
 use crate::shared::git_cli::run_git_safe_refs;
@@ -70,7 +70,7 @@ pub struct MergeFeatureBranchBody {
 }
 
 pub async fn merge_feature_branch(
-    state: &AppState,
+    state: &GitState,
     body: MergeFeatureBranchBody,
 ) -> Result<MergeResult, AppError> {
     merge_feature_branch_report(state, body)
@@ -93,7 +93,7 @@ pub struct MergeReport {
 
 /// [`merge_feature_branch`], also naming the branches and checkouts involved.
 pub async fn merge_feature_branch_report(
-    state: &AppState,
+    state: &GitState,
     body: MergeFeatureBranchBody,
 ) -> Result<MergeReport, AppError> {
     let feature_id = body.feature_id;
@@ -201,7 +201,7 @@ pub async fn merge_feature_branch_report(
 /// watchers the branches moved. A setting that fails to save does not undo a
 /// committed merge, so it is reported as a warning on the merge.
 async fn finish_merge(
-    state: &AppState,
+    state: &GitState,
     feature_id: i64,
     mode: MergeMode,
     save_as_default: bool,
@@ -225,7 +225,7 @@ async fn finish_merge(
 }
 
 async fn resolve_project_id(
-    state: &AppState,
+    state: &GitState,
     feature_id: i64,
     explicit_project_id: Option<i64>,
 ) -> Result<i64, AppError> {
@@ -399,7 +399,7 @@ mod tests {
         tokio::sync::mpsc::unbounded_channel().0
     }
 
-    async fn setup_merge_state(project: &Path, source: &Path) -> AppState {
+    async fn setup_merge_state(project: &Path, source: &Path) -> GitState {
         let pool = crate::shared::test_db::single_connection_pool().await;
         sqlx::query("INSERT INTO projects (id, name, path) VALUES (1, 'repo', ?)")
             .bind(project.to_string_lossy().as_ref())
@@ -416,7 +416,7 @@ mod tests {
         repository::set_feature_setting(&pool, 1, "target_branch", "main")
             .await
             .unwrap();
-        AppState::with_pool(pool)
+        GitState::with_pool(pool)
     }
 
     async fn init_repo() -> tempfile::TempDir {

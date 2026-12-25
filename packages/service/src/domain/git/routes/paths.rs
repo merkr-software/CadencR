@@ -3,18 +3,18 @@
 
 use axum::extract::{Json, Query, State};
 
-use crate::app_state::AppState;
 use crate::domain::git::models::{
     FileBlobSha, GetFileBlobShasParams, GetGitPathPrefixParams, GitPathPrefixResponse,
     GitVersionResponse, UnsupportedGitFeature,
 };
 use crate::domain::git::service;
+use crate::domain::git::state::GitState;
 use crate::error::AppError;
 use crate::shared::git_cli::version;
 
 #[utoipa::path(get, path = "/api/git/file-blob-shas", params(("feature_id" = i64, Query,)), responses((status = 200, body = Vec<FileBlobSha>)))]
 pub async fn get_file_blob_shas_handler(
-    State(state): State<AppState>,
+    State(state): State<GitState>,
     Query(params): Query<GetFileBlobShasParams>,
 ) -> Result<Json<Vec<FileBlobSha>>, AppError> {
     Ok(Json(service::get_file_blob_shas(&state, params).await?))
@@ -22,7 +22,7 @@ pub async fn get_file_blob_shas_handler(
 
 #[utoipa::path(get, path = "/api/git/path-prefix", params(("feature_id" = i64, Query,)), responses((status = 200, body = GitPathPrefixResponse)))]
 pub async fn get_git_path_prefix_handler(
-    State(state): State<AppState>,
+    State(state): State<GitState>,
     Query(params): Query<GetGitPathPrefixParams>,
 ) -> Result<Json<GitPathPrefixResponse>, AppError> {
     Ok(Json(service::get_git_path_prefix(&state, params).await?))

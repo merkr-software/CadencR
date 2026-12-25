@@ -3,11 +3,11 @@
 //! WS broadcast to the watcher. Push lives in its sibling [`super::push`]
 //! module — extracted to keep both files under the 400-line cap.
 
-use crate::app_state::AppState;
 use crate::domain::git::commands;
 use crate::domain::git::models::{CommitBody, GetUncommittedFilesParams, SuccessResponse};
 use crate::domain::git::porcelain::UncommittedFile;
 use crate::domain::git::service::resolve_feature_git_dir;
+use crate::domain::git::state::GitState;
 use crate::error::AppError;
 
 use super::streaming::{broadcast_complete, stream_git_operation, GitStreamOp};
@@ -17,7 +17,7 @@ use super::{broadcast_after_write, mutation_guard_error, validate_file_mutation_
 // POST /api/git/commit
 // ---------------------------------------------------------------------------
 
-pub async fn commit(state: &AppState, body: CommitBody) -> Result<SuccessResponse, AppError> {
+pub async fn commit(state: &GitState, body: CommitBody) -> Result<SuccessResponse, AppError> {
     let CommitBody {
         feature_id,
         message,
@@ -104,7 +104,7 @@ pub async fn commit(state: &AppState, body: CommitBody) -> Result<SuccessRespons
 // ---------------------------------------------------------------------------
 
 pub async fn get_uncommitted_files(
-    state: &AppState,
+    state: &GitState,
     params: GetUncommittedFilesParams,
 ) -> Result<Vec<UncommittedFile>, AppError> {
     let dir =

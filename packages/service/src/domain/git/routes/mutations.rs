@@ -2,11 +2,11 @@ use std::future::Future;
 
 use axum::extract::{Json, State};
 
-use crate::app_state::AppState;
 use crate::domain::git::models::{
     FileMutationBody, GitOperationControlBody, GitOperationResponse, PushBody, PushInputBody,
     StashMutationBody, StashPushBody, SuccessResponse, UpdateBranchBody,
 };
+use crate::domain::git::state::GitState;
 use crate::domain::git::{service, workflow_service};
 use crate::error::AppError;
 
@@ -17,7 +17,7 @@ use crate::error::AppError;
     responses((status = 200, body = SuccessResponse))
 )]
 pub async fn stage_file_handler(
-    State(state): State<AppState>,
+    State(state): State<GitState>,
     Json(body): Json<FileMutationBody>,
 ) -> Result<Json<SuccessResponse>, AppError> {
     Ok(Json(
@@ -32,7 +32,7 @@ pub async fn stage_file_handler(
     responses((status = 200, body = SuccessResponse))
 )]
 pub async fn reset_file_handler(
-    State(state): State<AppState>,
+    State(state): State<GitState>,
     Json(body): Json<FileMutationBody>,
 ) -> Result<Json<SuccessResponse>, AppError> {
     Ok(Json(
@@ -47,7 +47,7 @@ pub async fn reset_file_handler(
     responses((status = 200, body = GitOperationResponse))
 )]
 pub async fn push_stash_handler(
-    State(state): State<AppState>,
+    State(state): State<GitState>,
     Json(body): Json<StashPushBody>,
 ) -> Result<Json<GitOperationResponse>, AppError> {
     Ok(Json(service::push_stash(&state, body).await?))
@@ -60,7 +60,7 @@ pub async fn push_stash_handler(
     responses((status = 200, body = GitOperationResponse))
 )]
 pub async fn apply_stash_handler(
-    State(state): State<AppState>,
+    State(state): State<GitState>,
     Json(body): Json<StashMutationBody>,
 ) -> Result<Json<GitOperationResponse>, AppError> {
     Ok(Json(service::apply_stash(&state, body).await?))
@@ -73,7 +73,7 @@ pub async fn apply_stash_handler(
     responses((status = 200, body = GitOperationResponse))
 )]
 pub async fn pop_stash_handler(
-    State(state): State<AppState>,
+    State(state): State<GitState>,
     Json(body): Json<StashMutationBody>,
 ) -> Result<Json<GitOperationResponse>, AppError> {
     Ok(Json(service::pop_stash(&state, body).await?))
@@ -86,7 +86,7 @@ pub async fn pop_stash_handler(
     responses((status = 200, body = GitOperationResponse))
 )]
 pub async fn drop_stash_handler(
-    State(state): State<AppState>,
+    State(state): State<GitState>,
     Json(body): Json<StashMutationBody>,
 ) -> Result<Json<GitOperationResponse>, AppError> {
     Ok(Json(service::drop_stash(&state, body).await?))
@@ -99,7 +99,7 @@ pub async fn drop_stash_handler(
     responses((status = 200, body = GitOperationResponse))
 )]
 pub async fn update_branch_handler(
-    State(state): State<AppState>,
+    State(state): State<GitState>,
     Json(body): Json<UpdateBranchBody>,
 ) -> Result<Json<GitOperationResponse>, AppError> {
     Ok(Json(workflow_service::update_branch(&state, body).await?))
@@ -112,7 +112,7 @@ pub async fn update_branch_handler(
     responses((status = 200, body = GitOperationResponse))
 )]
 pub async fn continue_update_branch_handler(
-    State(state): State<AppState>,
+    State(state): State<GitState>,
     Json(body): Json<GitOperationControlBody>,
 ) -> Result<Json<GitOperationResponse>, AppError> {
     Ok(Json(
@@ -127,7 +127,7 @@ pub async fn continue_update_branch_handler(
     responses((status = 200, body = GitOperationResponse))
 )]
 pub async fn abort_update_branch_handler(
-    State(state): State<AppState>,
+    State(state): State<GitState>,
     Json(body): Json<GitOperationControlBody>,
 ) -> Result<Json<GitOperationResponse>, AppError> {
     Ok(Json(
@@ -142,7 +142,7 @@ pub async fn abort_update_branch_handler(
     responses((status = 200, body = SuccessResponse))
 )]
 pub async fn commit_handler(
-    State(state): State<AppState>,
+    State(state): State<GitState>,
     Json(body): Json<crate::domain::git::models::CommitBody>,
 ) -> Result<Json<SuccessResponse>, AppError> {
     detached(async move { workflow_service::commit(&state, body).await }).await
@@ -167,7 +167,7 @@ pub(crate) async fn detached(
     responses((status = 200, body = SuccessResponse))
 )]
 pub async fn push_handler(
-    State(state): State<AppState>,
+    State(state): State<GitState>,
     Json(body): Json<PushBody>,
 ) -> Result<Json<SuccessResponse>, AppError> {
     Ok(Json(workflow_service::push(&state, body).await?))
@@ -180,7 +180,7 @@ pub async fn push_handler(
     responses((status = 200, body = SuccessResponse))
 )]
 pub async fn push_input_handler(
-    State(state): State<AppState>,
+    State(state): State<GitState>,
     Json(body): Json<PushInputBody>,
 ) -> Result<Json<SuccessResponse>, AppError> {
     Ok(Json(workflow_service::push_input(&state, body).await?))
@@ -215,7 +215,7 @@ mod tests {
     #[tokio::test]
     async fn mutation_routes_are_registered_as_post_endpoints() {
         let pool = sqlx::SqlitePool::connect("sqlite::memory:").await.unwrap();
-        let app = super::super::git_router().with_state(AppState::with_pool(pool));
+        let app = super::super::git_router().with_state(GitState::with_pool(pool));
         for path in [
             "/api/git/index/stage",
             "/api/git/index/reset",

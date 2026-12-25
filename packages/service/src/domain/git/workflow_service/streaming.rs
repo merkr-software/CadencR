@@ -27,7 +27,7 @@ use std::future::Future;
 use axum::extract::ws::Message;
 use tokio::sync::mpsc;
 
-use crate::app_state::AppState;
+use crate::domain::git::state::GitState;
 use crate::domain::git::watcher::GitWatcherRegistry;
 use crate::error::AppError;
 use crate::shared::ws_envelope::WsEnvelope;
@@ -56,7 +56,7 @@ pub(super) struct StreamedRun<T> {
 /// Run a streamed git operation whose result is only success or failure.
 /// See [`stream_git_run`].
 pub(super) async fn stream_git_operation<F, Fut>(
-    state: &AppState,
+    state: &GitState,
     feature_id: i64,
     op: GitStreamOp,
     header: String,
@@ -88,7 +88,7 @@ where
 /// [`broadcast_complete`] with the returned `senders` to keep the
 /// envelope shape consistent across callers.
 pub(super) async fn stream_git_run<T, F, Fut>(
-    state: &AppState,
+    state: &GitState,
     feature_id: i64,
     op: GitStreamOp,
     header: String,

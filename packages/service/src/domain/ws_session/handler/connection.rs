@@ -174,7 +174,7 @@ impl SessionHost for SessionSocket {
     }
 
     async fn detach_read_only_watchers(&self, sender: &WsSender) {
-        self.state.git_watcher.unsubscribe_sender(sender).await;
+        self.state.git.git_watcher.unsubscribe_sender(sender).await;
         self.state.editor_watchers.unsubscribe_sender(sender).await;
     }
 

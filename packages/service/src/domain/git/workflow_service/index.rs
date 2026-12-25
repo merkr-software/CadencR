@@ -1,10 +1,10 @@
 //! Guarded whole-file stage and unstage orchestration. Route wiring is owned
 //! by the later single-owner API integration barrier.
 
-use crate::app_state::AppState;
 use crate::domain::git::commands;
 use crate::domain::git::models::{FileMutationBody, SuccessResponse};
 use crate::domain::git::service::resolve_feature_git_dir;
+use crate::domain::git::state::GitState;
 use crate::error::AppError;
 
 use super::{broadcast_after_write_at, mutation_guard_error, validate_file_mutation_path};
@@ -16,21 +16,21 @@ enum IndexMutation {
 }
 
 pub async fn stage_file(
-    state: &AppState,
+    state: &GitState,
     body: FileMutationBody,
 ) -> Result<SuccessResponse, AppError> {
     mutate_file(state, body, IndexMutation::Stage).await
 }
 
 pub async fn reset_file(
-    state: &AppState,
+    state: &GitState,
     body: FileMutationBody,
 ) -> Result<SuccessResponse, AppError> {
     mutate_file(state, body, IndexMutation::Reset).await
 }
 
 async fn mutate_file(
-    state: &AppState,
+    state: &GitState,
     body: FileMutationBody,
     mutation: IndexMutation,
 ) -> Result<SuccessResponse, AppError> {
@@ -103,7 +103,7 @@ mod tests {
         git(repo, &["commit", "-q", "-m", "seed"]);
     }
 
-    async fn state_for(project_path: &Path, worktree_path: Option<&Path>) -> AppState {
+    async fn state_for(project_path: &Path, worktree_path: Option<&Path>) -> GitState {
         let pool = SqlitePoolOptions::new()
             .max_connections(1)
             .connect("sqlite::memory:")
@@ -143,7 +143,7 @@ mod tests {
             .await
             .unwrap();
         }
-        AppState::with_pool(pool)
+        GitState::with_pool(pool)
     }
 
     #[tokio::test]

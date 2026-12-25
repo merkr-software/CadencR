@@ -11,14 +11,14 @@ use super::handle::{
 };
 use super::pending::PendingSubscriptions;
 use super::subscription::{push_subscriber_dedup, resolve_checkout, watcher_path};
-use crate::app_state::AppState;
 use crate::domain::git::feature_dir::is_worktree_unavailable;
 use crate::domain::git::git_status::GitStatusSnapshot;
+use crate::domain::git::state::GitState;
 use crate::domain::git::workflow_service;
 use crate::error::AppError;
 use crate::shared::keyed_locks::KeyedLocks;
 
-/// Public registry held by `AppState`. Cheap to clone (it's all an `Arc`).
+/// Public registry held by `GitState`. Cheap to clone (it's all an `Arc`).
 pub struct GitWatcherRegistry {
     pub(super) inner: Arc<Mutex<RegistryInner>>,
     pending: Arc<PendingSubscriptions>,
@@ -55,7 +55,7 @@ impl GitWatcherRegistry {
     /// later unsubscribe or disconnect of `sender` cancels it.
     pub(crate) fn subscribe_in_background<R>(
         &self,
-        state: &AppState,
+        state: &GitState,
         feature_id: i64,
         sender: mpsc::UnboundedSender<Message>,
         respond: R,
@@ -82,7 +82,7 @@ impl GitWatcherRegistry {
     /// delays its own subscribers.
     pub(crate) async fn subscribe<T>(
         &self,
-        state: &AppState,
+        state: &GitState,
         feature_id: i64,
         sender: mpsc::UnboundedSender<Message>,
         respond: impl FnOnce(GitStatusSubscription) -> T,
@@ -93,7 +93,7 @@ impl GitWatcherRegistry {
 
     async fn subscribe_current<T>(
         &self,
-        state: &AppState,
+        state: &GitState,
         feature_id: i64,
         sender: mpsc::UnboundedSender<Message>,
         current: Option<&AtomicBool>,
@@ -372,7 +372,7 @@ mod tests {
             .execute(&pool)
             .await
             .unwrap();
-        let state = AppState::with_pool(pool);
+        let state = GitState::with_pool(pool);
         let (tx, _rx) = mpsc::unbounded_channel::<Message>();
         let snapshot = state
             .git_watcher
@@ -501,7 +501,7 @@ mod tests {
         }
     }
 
-    async fn state_with_projects(paths: &[&Path]) -> AppState {
+    async fn state_with_projects(paths: &[&Path]) -> GitState {
         let pool = crate::shared::test_db::migrated_pool().await;
         for path in paths {
             let project_id: i64 = sqlx::query_scalar(
@@ -517,7 +517,7 @@ mod tests {
                 .await
                 .unwrap();
         }
-        AppState::with_pool(pool)
+        GitState::with_pool(pool)
     }
 
     /// Starting the watcher of a repository whose Git hangs must not hold the
@@ -623,7 +623,7 @@ mod tests {
             .connect(":memory:")
             .await
             .unwrap();
-        let state = AppState::with_pool(pool);
+        let state = GitState::with_pool(pool);
         let handle = spawn_handle(registry.inner.clone(), canonical.clone(), state)
             .await
             .unwrap();

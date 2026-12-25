@@ -8,8 +8,8 @@ use tracing::warn;
 use super::super::provider::{BranchPr, CiRollup, ForgeError, PrStatusSnapshot, PrSummary};
 use super::matching::BranchKey;
 use super::{GroupFeature, RepoGroup};
-use crate::app_state::AppState;
 use crate::domain::git::linked_branches::{self, BranchOrigin, BranchRef};
+use crate::domain::git::state::GitState;
 
 /// Everything one repo poll learned, shared by every conversation in it.
 pub(super) struct PolledPrs<'a> {
@@ -118,7 +118,7 @@ fn other_prs(feature: &GroupFeature, polled: &PolledPrs<'_>) -> Vec<BranchPr> {
 /// Store the proposal of every linked branch whose number or state moved, so
 /// a merged one is still listed after a restart.
 pub(super) async fn persist_prs(
-    state: &AppState,
+    state: &GitState,
     group: &RepoGroup,
     matches: &HashMap<BranchKey, Option<PrSummary>>,
 ) {

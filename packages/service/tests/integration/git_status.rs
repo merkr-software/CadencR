@@ -273,14 +273,14 @@ async fn non_git_project_read_endpoints_return_empty_results() {
     // in particular custom actions, while the Git resolver returns no path.
     let state = cadencr_service::app_state::AppState::with_pool(server.pool.clone());
     assert_eq!(
-        cadencr_service::domain::git::service::resolve_feature_working_path(&state, 1)
+        cadencr_service::domain::git::service::resolve_feature_working_path(&state.git, 1)
             .await
             .unwrap()
             .as_deref(),
         plain.to_str()
     );
     assert!(
-        cadencr_service::domain::git::service::resolve_feature_git_path(&state, 1)
+        cadencr_service::domain::git::service::resolve_feature_git_path(&state.git, 1)
             .await
             .unwrap()
             .is_none()

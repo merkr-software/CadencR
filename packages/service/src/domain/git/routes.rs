@@ -2,11 +2,11 @@ use axum::extract::{Json, Path, Query, State};
 use axum::routing::{get, patch, post};
 use axum::Router;
 
-use crate::app_state::AppState;
 use crate::domain::git::git_status::GitStatusSnapshot;
 use crate::domain::git::models::*;
 use crate::domain::git::porcelain::UncommittedFile;
 use crate::domain::git::service;
+use crate::domain::git::state::GitState;
 use crate::domain::git::workflow_service;
 use crate::error::AppError;
 
@@ -17,7 +17,7 @@ pub use paths::*;
 
 #[utoipa::path(get, path = "/api/git/branch", params(("project_id" = i64, Query,)), responses((status = 200, body = BranchResponse)))]
 pub async fn get_branch_handler(
-    State(state): State<AppState>,
+    State(state): State<GitState>,
     Query(params): Query<GetBranchParams>,
 ) -> Result<Json<BranchResponse>, AppError> {
     Ok(Json(service::get_branch(&state, params).await?))
@@ -25,7 +25,7 @@ pub async fn get_branch_handler(
 
 #[utoipa::path(get, path = "/api/git/stats", params(("feature_id" = i64, Query,), ("mode" = Option<String>, Query,), ("target_branch" = Option<String>, Query,)), responses((status = 200, body = GitStats)))]
 pub async fn get_stats_handler(
-    State(state): State<AppState>,
+    State(state): State<GitState>,
     Query(params): Query<GetStatsParams>,
 ) -> Result<Json<GitStats>, AppError> {
     Ok(Json(service::get_stats(&state, params).await?))
@@ -33,7 +33,7 @@ pub async fn get_stats_handler(
 
 #[utoipa::path(get, path = "/api/git/diff", params(("feature_id" = i64, Query,), ("mode" = String, Query,), ("commit_sha" = Option<String>, Query,), ("target_branch" = Option<String>, Query,)), responses((status = 200, body = DiffResponse), (status = 413, description = "DIFF_TOO_LARGE: the combined diff exceeds 16 MiB")))]
 pub async fn get_diff_handler(
-    State(state): State<AppState>,
+    State(state): State<GitState>,
     Query(params): Query<GetDiffParams>,
 ) -> Result<Json<DiffResponse>, AppError> {
     Ok(Json(service::get_diff(&state, params).await?))
@@ -41,7 +41,7 @@ pub async fn get_diff_handler(
 
 #[utoipa::path(get, path = "/api/git/changed-files", params(("feature_id" = i64, Query,), ("mode" = String, Query,), ("commit_sha" = Option<String>, Query,), ("target_branch" = Option<String>, Query,)), responses((status = 200, body = Vec<ChangedFile>)))]
 pub async fn get_changed_files_handler(
-    State(state): State<AppState>,
+    State(state): State<GitState>,
     Query(params): Query<GetChangedFilesParams>,
 ) -> Result<Json<Vec<ChangedFile>>, AppError> {
     Ok(Json(service::get_changed_files(&state, params).await?))
@@ -49,7 +49,7 @@ pub async fn get_changed_files_handler(
 
 #[utoipa::path(get, path = "/api/git/file-diff", params(("feature_id" = i64, Query,), ("file_path" = String, Query,), ("old_file_path" = Option<String>, Query,), ("mode" = String, Query,), ("commit_sha" = Option<String>, Query,), ("target_branch" = Option<String>, Query,)), responses((status = 200, body = DiffResponse), (status = 413, description = "DIFF_TOO_LARGE: the file's diff exceeds 10 MiB")))]
 pub async fn get_file_diff_handler(
-    State(state): State<AppState>,
+    State(state): State<GitState>,
     Query(params): Query<GetFileDiffParams>,
 ) -> Result<Json<DiffResponse>, AppError> {
     Ok(Json(service::get_file_diff(&state, params).await?))
@@ -57,14 +57,14 @@ pub async fn get_file_diff_handler(
 
 #[utoipa::path(get, path = "/api/git/file-content", params(("feature_id" = i64, Query,), ("file_path" = String, Query,), ("mode" = String, Query,), ("commit_sha" = Option<String>, Query,), ("target_branch" = Option<String>, Query,)), responses((status = 200, body = FileContent), (status = 413, description = "FILE_TOO_LARGE: a side of the file exceeds 16 MiB")))]
 pub async fn get_file_content_handler(
-    State(state): State<AppState>,
+    State(state): State<GitState>,
     Query(params): Query<GetFileContentParams>,
 ) -> Result<Json<FileContent>, AppError> {
     Ok(Json(service::get_file_content(&state, params).await?))
 }
 
 pub async fn get_diff_image_handler(
-    State(state): State<AppState>,
+    State(state): State<GitState>,
     Query(params): Query<GetDiffImageParams>,
 ) -> Result<axum::response::Response, AppError> {
     let image = service::get_diff_image(&state, params).await?;
@@ -73,7 +73,7 @@ pub async fn get_diff_image_handler(
 
 #[utoipa::path(post, path = "/api/git/file-content-batch", request_body = GetFileContentBatchBody, responses((status = 200, body = Vec<FileContentBatchItem>)))]
 pub async fn get_file_content_batch_handler(
-    State(state): State<AppState>,
+    State(state): State<GitState>,
     Json(body): Json<GetFileContentBatchBody>,
 ) -> Result<Json<Vec<FileContentBatchItem>>, AppError> {
     Ok(Json(service::get_file_content_batch(&state, body).await?))
@@ -81,7 +81,7 @@ pub async fn get_file_content_batch_handler(
 
 #[utoipa::path(get, path = "/api/git/commit-log", params(("feature_id" = i64, Query,), ("limit" = Option<i64>, Query,)), responses((status = 200, body = CommitLogResponse)))]
 pub async fn get_commit_log_handler(
-    State(state): State<AppState>,
+    State(state): State<GitState>,
     Query(params): Query<GetCommitLogParams>,
 ) -> Result<Json<CommitLogResponse>, AppError> {
     Ok(Json(service::get_commit_log(&state, params).await?))
@@ -89,7 +89,7 @@ pub async fn get_commit_log_handler(
 
 #[utoipa::path(get, path = "/api/git/commit-graph", params(("feature_id" = i64, Query,), ("branch" = Option<String>, Query,), ("branch_is_local" = Option<bool>, Query,), ("skip" = Option<i64>, Query,), ("limit" = Option<i64>, Query,)), responses((status = 200, body = CommitGraphResponse)))]
 pub async fn get_commit_graph_handler(
-    State(state): State<AppState>,
+    State(state): State<GitState>,
     Query(params): Query<GetCommitGraphParams>,
 ) -> Result<Json<CommitGraphResponse>, AppError> {
     Ok(Json(service::get_commit_graph(&state, params).await?))
@@ -97,7 +97,7 @@ pub async fn get_commit_graph_handler(
 
 #[utoipa::path(get, path = "/api/git/commit-url", params(("feature_id" = i64, Query,), ("sha" = String, Query,)), responses((status = 200, body = CommitUrlResponse)))]
 pub async fn get_commit_url_handler(
-    State(state): State<AppState>,
+    State(state): State<GitState>,
     Query(params): Query<GetCommitUrlParams>,
 ) -> Result<Json<CommitUrlResponse>, AppError> {
     Ok(Json(service::get_commit_url(&state, params).await?))
@@ -105,7 +105,7 @@ pub async fn get_commit_url_handler(
 
 #[utoipa::path(get, path = "/api/git/stashes", params(("feature_id" = i64, Query,)), responses((status = 200, body = Vec<StashEntry>)))]
 pub async fn list_stashes_handler(
-    State(state): State<AppState>,
+    State(state): State<GitState>,
     Query(params): Query<ListStashesParams>,
 ) -> Result<Json<Vec<StashEntry>>, AppError> {
     Ok(Json(service::list_stashes(&state, params).await?))
@@ -113,7 +113,7 @@ pub async fn list_stashes_handler(
 
 #[utoipa::path(get, path = "/api/git/files", params(("feature_id" = i64, Query,)), responses((status = 200, body = Vec<String>)))]
 pub async fn list_files_handler(
-    State(state): State<AppState>,
+    State(state): State<GitState>,
     Query(params): Query<ListFilesParams>,
 ) -> Result<Json<Vec<String>>, AppError> {
     Ok(Json(service::list_files(&state, params).await?))
@@ -121,7 +121,7 @@ pub async fn list_files_handler(
 
 #[utoipa::path(get, path = "/api/git/worktrees", params(("project_id" = i64, Query,)), responses((status = 200, body = Vec<ProjectWorktreeInfo>)))]
 pub async fn list_project_worktrees_handler(
-    State(state): State<AppState>,
+    State(state): State<GitState>,
     Query(params): Query<ListProjectWorktreesParams>,
 ) -> Result<Json<Vec<ProjectWorktreeInfo>>, AppError> {
     Ok(Json(service::list_project_worktrees(&state, params).await?))
@@ -129,7 +129,7 @@ pub async fn list_project_worktrees_handler(
 
 #[utoipa::path(get, path = "/api/git/feature-worktrees", params(("project_id" = i64, Query,)), responses((status = 200, body = Vec<FeatureWorktreeInfo>)))]
 pub async fn list_feature_worktrees_handler(
-    State(state): State<AppState>,
+    State(state): State<GitState>,
     Query(params): Query<ListFeatureWorktreesParams>,
 ) -> Result<Json<Vec<FeatureWorktreeInfo>>, AppError> {
     Ok(Json(service::list_feature_worktrees(&state, params).await?))
@@ -137,7 +137,7 @@ pub async fn list_feature_worktrees_handler(
 
 #[utoipa::path(get, path = "/api/git/original-branch", params(("project_id" = i64, Query,), ("feature_id" = i64, Query,)), responses((status = 200, body = OriginalBranchResponse)))]
 pub async fn get_original_branch_handler(
-    State(state): State<AppState>,
+    State(state): State<GitState>,
     Query(params): Query<GetOriginalBranchParams>,
 ) -> Result<Json<OriginalBranchResponse>, AppError> {
     Ok(Json(service::get_original_branch(&state, params).await?))
@@ -145,7 +145,7 @@ pub async fn get_original_branch_handler(
 
 #[utoipa::path(get, path = "/api/git/merge-conflicts", params(("project_id" = i64, Query,), ("feature_id" = i64, Query,)), responses((status = 200, body = MergeConflictResult)))]
 pub async fn check_merge_conflicts_handler(
-    State(state): State<AppState>,
+    State(state): State<GitState>,
     Query(params): Query<CheckMergeConflictsParams>,
 ) -> Result<Json<MergeConflictResult>, AppError> {
     Ok(Json(service::check_merge_conflicts(&state, params).await?))
@@ -153,7 +153,7 @@ pub async fn check_merge_conflicts_handler(
 
 #[utoipa::path(post, path = "/api/git/merge", request_body = workflow_service::MergeFeatureBranchBody, responses((status = 200, body = MergeResult)))]
 pub async fn merge_feature_branch_handler(
-    State(state): State<AppState>,
+    State(state): State<GitState>,
     Json(body): Json<workflow_service::MergeFeatureBranchBody>,
 ) -> Result<Json<MergeResult>, AppError> {
     Ok(Json(
@@ -163,7 +163,7 @@ pub async fn merge_feature_branch_handler(
 
 #[utoipa::path(delete, path = "/api/git/branch", params(("project_id" = i64, Query,), ("feature_id" = i64, Query,), ("force" = Option<bool>, Query,)), responses((status = 200, body = SuccessResponse)))]
 pub async fn delete_feature_branch_handler(
-    State(state): State<AppState>,
+    State(state): State<GitState>,
     Query(params): Query<DeleteFeatureBranchParams>,
 ) -> Result<Json<SuccessResponse>, AppError> {
     Ok(Json(service::delete_feature_branch(&state, params).await?))
@@ -171,7 +171,7 @@ pub async fn delete_feature_branch_handler(
 
 #[utoipa::path(get, path = "/api/git/branch/delete-check", params(("project_id" = i64, Query,), ("feature_id" = i64, Query,)), responses((status = 200, body = BranchDeleteCheckResponse)))]
 pub async fn check_branch_delete_handler(
-    State(state): State<AppState>,
+    State(state): State<GitState>,
     Query(params): Query<BranchDeleteCheckParams>,
 ) -> Result<Json<BranchDeleteCheckResponse>, AppError> {
     Ok(Json(service::check_branch_delete(&state, params).await?))
@@ -179,7 +179,7 @@ pub async fn check_branch_delete_handler(
 
 #[utoipa::path(get, path = "/api/git/has-uncommitted-changes", params(("project_id" = i64, Query,), ("feature_id" = i64, Query,)), responses((status = 200, body = HasUncommittedChangesResponse)))]
 pub async fn has_uncommitted_changes_handler(
-    State(state): State<AppState>,
+    State(state): State<GitState>,
     Query(params): Query<HasUncommittedChangesParams>,
 ) -> Result<Json<HasUncommittedChangesResponse>, AppError> {
     Ok(Json(
@@ -189,7 +189,7 @@ pub async fn has_uncommitted_changes_handler(
 
 #[utoipa::path(get, path = "/api/git/blame", params(("project_id" = i64, Query,), ("feature_id" = Option<i64>, Query,), ("file_path" = String, Query,)), responses((status = 200, body = BlameResponse)))]
 pub async fn get_blame_handler(
-    State(state): State<AppState>,
+    State(state): State<GitState>,
     Query(params): Query<GetBlameParams>,
 ) -> Result<Json<BlameResponse>, AppError> {
     Ok(Json(service::get_blame(&state, params).await?))
@@ -206,7 +206,7 @@ pub async fn get_blame_handler(
     responses((status = 200, body = Vec<BranchInfo>))
 )]
 pub async fn list_branches_handler(
-    State(state): State<AppState>,
+    State(state): State<GitState>,
     Query(params): Query<ListBranchesParams>,
 ) -> Result<Json<Vec<BranchInfo>>, AppError> {
     Ok(Json(workflow_service::list_branches(&state, params).await?))
@@ -219,7 +219,7 @@ pub async fn list_branches_handler(
     responses((status = 200, body = GitStatusSnapshot))
 )]
 pub async fn get_git_status_handler(
-    State(state): State<AppState>,
+    State(state): State<GitState>,
     Query(params): Query<GetGitStatusParams>,
 ) -> Result<Json<GitStatusSnapshot>, AppError> {
     Ok(Json(
@@ -234,7 +234,7 @@ pub async fn get_git_status_handler(
     responses((status = 200, body = CompareUrlResponse))
 )]
 pub async fn get_compare_url_handler(
-    State(state): State<AppState>,
+    State(state): State<GitState>,
     Query(params): Query<GetCompareUrlParams>,
 ) -> Result<Json<CompareUrlResponse>, AppError> {
     Ok(Json(
@@ -249,7 +249,7 @@ pub async fn get_compare_url_handler(
     responses((status = 200, body = Vec<UncommittedFile>))
 )]
 pub async fn get_uncommitted_files_handler(
-    State(state): State<AppState>,
+    State(state): State<GitState>,
     Query(params): Query<GetUncommittedFilesParams>,
 ) -> Result<Json<Vec<UncommittedFile>>, AppError> {
     Ok(Json(
@@ -269,7 +269,7 @@ pub use workflow_service::checkout::{checkout_branch_handler, validate_checkout_
     responses((status = 200, body = SuccessResponse))
 )]
 pub async fn update_target_branch_handler(
-    State(state): State<AppState>,
+    State(state): State<GitState>,
     Path(id): Path<i64>,
     Json(body): Json<UpdateTargetBranchBody>,
 ) -> Result<Json<SuccessResponse>, AppError> {
@@ -283,7 +283,7 @@ pub async fn update_target_branch_handler(
 // ---------------------------------------------------------------------------
 
 #[rustfmt::skip]
-pub fn git_router() -> Router<AppState> {
+pub fn git_router() -> Router<GitState> {
     Router::new()
         .route("/api/git/branch", get(get_branch_handler).delete(delete_feature_branch_handler))
         .route("/api/git/branch/delete-check", get(check_branch_delete_handler))

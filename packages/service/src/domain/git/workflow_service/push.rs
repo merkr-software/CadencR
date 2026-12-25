@@ -14,17 +14,17 @@
 
 use tokio::sync::mpsc;
 
-use crate::app_state::AppState;
 use crate::domain::git::commands;
 use crate::domain::git::commands::SensitiveInput;
 use crate::domain::git::models::{PushBody, PushForceMode, PushInputBody, SuccessResponse};
+use crate::domain::git::state::GitState;
 use crate::error::AppError;
 
 use super::streaming::{broadcast_complete, stream_git_operation, GitStreamOp};
 use super::{broadcast_after_write, mutation_guard_error};
 use crate::domain::git::service::resolve_feature_git_dir;
 
-pub async fn push(state: &AppState, body: PushBody) -> Result<SuccessResponse, AppError> {
+pub async fn push(state: &GitState, body: PushBody) -> Result<SuccessResponse, AppError> {
     let feature_id = body.feature_id;
     let repo = resolve_feature_git_dir(state, feature_id)
         .await?
@@ -104,7 +104,7 @@ fn push_header_line(force: PushForceMode) -> String {
 /// the active push session's PTY stdin. Always appends `\n` because every
 /// known prompt (passphrase, yes/no, password) reads a line.
 pub async fn push_input(
-    state: &AppState,
+    state: &GitState,
     body: PushInputBody,
 ) -> Result<SuccessResponse, AppError> {
     let delivered = state

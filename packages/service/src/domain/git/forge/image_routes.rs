@@ -31,8 +31,8 @@ use self::target::{ensure_fetchable, is_forge_owned_origin, resolve_image_url};
 use super::auth::forge_to_app_error;
 use super::provider::ForgeError;
 use super::repository::{feature_forge_context, FeatureForge};
-use crate::app_state::AppState;
 use crate::domain::git::host::GitHost;
+use crate::domain::git::state::GitState;
 use crate::error::AppError;
 use crate::shared::http_relay::{self, PinError, ReadError};
 use crate::shared::image_file::image_response;
@@ -66,7 +66,7 @@ pub struct ForgeImageParams {
 }
 
 pub async fn get_forge_image_handler(
-    State(state): State<AppState>,
+    State(state): State<GitState>,
     Query(params): Query<ForgeImageParams>,
 ) -> Result<Response, AppError> {
     let forge = feature_forge_context(&state, params.feature_id).await?;

@@ -94,7 +94,7 @@ async fn project_forge(
     // Stored when it changed, so the project list says the same.
     let origin = projects::origin::origin_now(&state.write_pool, &project).await?;
     let url = origin.as_ref().map(|origin| origin.url.as_str());
-    issues::for_repository(state, url, expected)
+    issues::for_repository(&state.git, url, expected)
         .await
         .map_err(coded)
 }

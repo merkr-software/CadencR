@@ -26,8 +26,8 @@ use super::provider::ForgeHostConfig;
 use super::repository::{
     active_feature_targets, resolve_feature_target, FeatureForgeTarget, TrackedBranch,
 };
-use crate::app_state::AppState;
 use crate::domain::git::host::{GitHost, RemoteInfo};
+use crate::domain::git::state::GitState;
 use crate::error::AppError;
 
 #[derive(Clone, Hash, PartialEq, Eq)]
@@ -54,7 +54,7 @@ struct GroupFeature {
     tracked: Vec<TrackedBranch>,
 }
 
-pub fn spawn(state: AppState) {
+pub fn spawn(state: GitState) {
     info!("starting forge PR status poller");
     tokio::spawn(async move {
         let mut ticker = tokio::time::interval(RUNNING_CI_POLL_INTERVAL);
@@ -69,7 +69,7 @@ pub fn spawn(state: AppState) {
     });
 }
 
-pub async fn refresh_all(state: &AppState) -> Result<(), AppError> {
+pub async fn refresh_all(state: &GitState) -> Result<(), AppError> {
     let result = refresh(state, true, None).await;
     if result.is_ok() {
         state.forge_status.bump_schedule_generation();
@@ -79,7 +79,7 @@ pub async fn refresh_all(state: &AppState) -> Result<(), AppError> {
 
 /// Refresh every active feature, coalescing concurrent HTTP callers onto a
 /// single in-flight sweep.
-pub async fn refresh_all_coalesced(state: &AppState) -> Result<(), AppError> {
+pub async fn refresh_all_coalesced(state: &GitState) -> Result<(), AppError> {
     state
         .forge_status
         .full_refresh
@@ -91,7 +91,7 @@ pub async fn refresh_all_coalesced(state: &AppState) -> Result<(), AppError> {
 /// routes), sharing an in-flight full or per-feature refresh when one is
 /// already running.
 pub async fn refresh_feature_coalesced(
-    state: &AppState,
+    state: &GitState,
     feature_id: i64,
     stale_ms: i64,
 ) -> Result<(), AppError> {
@@ -115,7 +115,7 @@ pub async fn refresh_feature_coalesced(
 }
 
 /// Draw the ticket that orders this target resolution against the others.
-fn resolve_ticket(state: &AppState) -> u64 {
+fn resolve_ticket(state: &GitState) -> u64 {
     state
         .forge_status
         .resolve_tickets
@@ -128,7 +128,7 @@ fn resolve_ticket(state: &AppState) -> u64 {
 /// cannot publish over it, and it does not publish over a poll that resolved
 /// later and covered it.
 async fn refresh_single_feature(
-    state: &AppState,
+    state: &GitState,
     feature_id: i64,
     stale_ms: i64,
 ) -> Result<(), AppError> {
@@ -160,7 +160,7 @@ async fn refresh_single_feature(
 /// Re-poll every repo now, ahead of the next tick. Requests coalesce: those
 /// made while a requested poll runs share one follow-up poll, which resolves
 /// the branches after them.
-pub fn request_refresh(state: &AppState) {
+pub fn request_refresh(state: &GitState) {
     if !state.forge_status.forced.request() {
         return;
     }
@@ -179,7 +179,7 @@ pub fn request_refresh(state: &AppState) {
 }
 
 /// Releases the forced-refresh queue if its worker unwinds.
-struct ForcedWorker<'a>(&'a AppState);
+struct ForcedWorker<'a>(&'a GitState);
 
 impl Drop for ForcedWorker<'_> {
     fn drop(&mut self) {
@@ -190,7 +190,7 @@ impl Drop for ForcedWorker<'_> {
 }
 
 async fn refresh(
-    state: &AppState,
+    state: &GitState,
     force: bool,
     schedule: Option<&mut PollSchedule>,
 ) -> Result<(), AppError> {
@@ -205,7 +205,7 @@ async fn refresh(
 }
 
 async fn refresh_with_hooks<'a, A, FutA, F, Fut>(
-    state: &'a AppState,
+    state: &'a GitState,
     force: bool,
     mut schedule: Option<&mut PollSchedule>,
     has_auth: A,
@@ -214,7 +214,7 @@ async fn refresh_with_hooks<'a, A, FutA, F, Fut>(
 where
     A: FnOnce() -> FutA,
     FutA: Future<Output = Result<bool, AppError>>,
-    F: FnOnce(&'a AppState) -> Fut,
+    F: FnOnce(&'a GitState) -> Fut,
     Fut: Future<Output = Result<Vec<FeatureForgeTarget>, AppError>>,
 {
     if !force {
@@ -307,7 +307,7 @@ where
 /// features that are gone. Those newer features stay: this poll listed the
 /// active features before they were refreshed.
 async fn publish_sweep(
-    state: &AppState,
+    state: &GitState,
     ticket: u64,
     mut publications: Vec<Publication>,
     mut active_ids: HashSet<i64>,
@@ -333,7 +333,7 @@ mod tests {
     use crate::domain::git::forge::repository::failed_target;
     use crate::domain::git::forge::ForgeAuthStore;
 
-    async fn test_state_with_auth(token: Option<&str>) -> (tempfile::TempDir, AppState) {
+    async fn test_state_with_auth(token: Option<&str>) -> (tempfile::TempDir, GitState) {
         let dir = tempfile::tempdir().unwrap();
         let pool = sqlx::sqlite::SqlitePoolOptions::new()
             .max_connections(1)
@@ -350,7 +350,7 @@ mod tests {
             .execute(&pool)
             .await
             .unwrap();
-        let mut state = AppState::with_pool(pool);
+        let mut state = GitState::with_pool(pool);
         let store = ForgeAuthStore::new(dir.path().join("forge/tokens.json"));
         if let Some(token) = token {
             store.save("other.example", token, None).await.unwrap();
@@ -552,7 +552,7 @@ mod tests {
     }
 
     async fn tick(
-        state: &AppState,
+        state: &GitState,
         schedule: &mut PollSchedule,
         auth: bool,
         loads: &Arc<AtomicUsize>,
@@ -700,7 +700,7 @@ mod tests {
             false,
             Some(&mut schedule),
             || async { Ok(true) },
-            |state: &AppState| async move {
+            |state: &GitState| async move {
                 // A per-feature refresh resolves after this poll drew its
                 // ticket and publishes first.
                 let ticket = resolve_ticket(state);
@@ -728,7 +728,7 @@ mod tests {
             true,
             None,
             || async { Ok(true) },
-            |state: &AppState| async move {
+            |state: &GitState| async move {
                 // Feature 2 is created and refreshed after this poll listed
                 // the active features.
                 let ticket = resolve_ticket(state);

@@ -926,7 +926,12 @@ async fn socket(fixture: &Fixture) {
         "PLUGIN_DOMAIN_DENIED"
     );
     assert_eq!(
-        state.git_watcher.snapshot_subscribers(FEATURE).await.len(),
+        state
+            .git
+            .git_watcher
+            .snapshot_subscribers(FEATURE)
+            .await
+            .len(),
         1
     );
     // Revoking the grant closes the socket with 1008 and drops its watchers.
@@ -949,6 +954,7 @@ async fn socket(fixture: &Fixture) {
     assert_eq!(closed, Some(1008));
     for _ in 0..50 {
         if state
+            .git
             .git_watcher
             .snapshot_subscribers(FEATURE)
             .await
@@ -959,6 +965,7 @@ async fn socket(fixture: &Fixture) {
         tokio::time::sleep(Duration::from_millis(20)).await;
     }
     assert!(state
+        .git
         .git_watcher
         .snapshot_subscribers(FEATURE)
         .await

@@ -6,7 +6,6 @@
 
 use std::path::Path;
 
-use crate::app_state::AppState;
 use crate::domain::git::commands;
 use crate::domain::git::linked_branches::{self, BranchOrigin, BranchRef};
 use crate::domain::git::models::{SuccessResponse, UpdateTargetBranchBody};
@@ -14,6 +13,7 @@ use crate::domain::git::service::{
     branch_identity, current_feature_branch, recorded_feature_branch, resolve_feature_branch,
     resolve_feature_git_path,
 };
+use crate::domain::git::state::GitState;
 use crate::error::AppError;
 use crate::shared::git_cli::git_ref_resolves_background;
 
@@ -45,7 +45,7 @@ pub(crate) use reference::branch_exists;
 /// `origin/main` — that pick is stored verbatim and step 1 short-circuits
 /// the rest. The fallback chain only runs for branches nobody picked for.
 pub async fn resolve_target_branch(
-    state: &AppState,
+    state: &GitState,
     feature_id: i64,
     repo: &Path,
 ) -> Result<String, AppError> {
@@ -56,7 +56,7 @@ pub async fn resolve_target_branch(
 /// caller already resolved so it does not spawn `git rev-parse` a second time,
 /// and skipping `has_git_metadata` when `has_git_verified` is `true`.
 pub(crate) async fn resolve_target_branch_with_head(
-    state: &AppState,
+    state: &GitState,
     feature_id: i64,
     repo: &Path,
     checked_out: Option<&str>,
@@ -78,7 +78,7 @@ enum CheckedOut<'a> {
 }
 
 async fn resolve_target_branch_inner(
-    state: &AppState,
+    state: &GitState,
     feature_id: i64,
     repo: &Path,
     checked_out: CheckedOut<'_>,
@@ -107,7 +107,7 @@ async fn resolve_target_branch_inner(
 }
 
 async fn resolve_target_for_branch(
-    state: &AppState,
+    state: &GitState,
     feature_id: i64,
     repo: &Path,
     has_git: bool,
@@ -151,7 +151,7 @@ async fn resolve_target_for_branch(
 }
 
 pub async fn update_target_branch(
-    state: &AppState,
+    state: &GitState,
     feature_id: i64,
     body: UpdateTargetBranchBody,
 ) -> Result<SuccessResponse, AppError> {
@@ -274,7 +274,7 @@ mod tests {
             .unwrap();
 
         let dir = tempfile::tempdir().unwrap();
-        let state = AppState::with_pool(pool);
+        let state = GitState::with_pool(pool);
         let target = resolve_target_branch(&state, 1, dir.path()).await.unwrap();
         assert_eq!(target, "develop");
     }
@@ -292,7 +292,7 @@ mod tests {
 
         // No git repo at this path → all detection paths fail → final fallback.
         let dir = tempfile::tempdir().unwrap();
-        let state = AppState::with_pool(pool);
+        let state = GitState::with_pool(pool);
         let target = resolve_target_branch(&state, 1, dir.path()).await.unwrap();
         assert_eq!(target, "main");
     }
@@ -337,7 +337,7 @@ mod tests {
             ],
         );
 
-        let state = AppState::with_pool(pool);
+        let state = GitState::with_pool(pool);
         let target = resolve_target_branch(&state, 1, dir.path()).await.unwrap();
         assert_eq!(
             target, "origin/main",
@@ -378,7 +378,7 @@ mod tests {
             &["config", "branch.feature/x.merge", "refs/heads/feature/x"],
         );
 
-        let state = AppState::with_pool(pool);
+        let state = GitState::with_pool(pool);
         let target = resolve_target_branch(&state, 1, dir.path()).await.unwrap();
         assert_eq!(target, "origin/main");
     }
@@ -403,7 +403,7 @@ mod tests {
         // fall through to the main/master probes.
         run_git_for_test(dir.path(), &["checkout", "-q", "--detach"]);
 
-        let state = AppState::with_pool(pool);
+        let state = GitState::with_pool(pool);
         let target = resolve_target_branch(&state, 1, dir.path()).await.unwrap();
         assert_eq!(target, "master");
     }
@@ -440,7 +440,7 @@ mod tests {
         repository::set_feature_setting(&pool, 1, "target_branch", "main")
             .await
             .unwrap();
-        let state = AppState::with_pool(pool);
+        let state = GitState::with_pool(pool);
         let pick = |branch: &str, target: &str| UpdateTargetBranchBody {
             target_branch: target.to_string(),
             branch: Some(branch.to_string()),

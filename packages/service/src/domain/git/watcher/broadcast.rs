@@ -12,7 +12,7 @@ use super::handle::RecomputePing;
 use super::recompute;
 use super::registry::GitWatcherRegistry;
 use super::subscription::{broadcast_envelope, watcher_path};
-use crate::app_state::AppState;
+use crate::domain::git::state::GitState;
 
 impl GitWatcherRegistry {
     /// Send an arbitrary envelope to every WS subscriber registered for
@@ -56,7 +56,7 @@ impl GitWatcherRegistry {
     /// Synchronously run `compute_status` for every feature subscribed to
     /// `worktree_path` and broadcast the resulting `git.status` envelopes.
     #[cfg(test)]
-    async fn recompute_now(&self, worktree_path: &Path, state: &AppState) {
+    async fn recompute_now(&self, worktree_path: &Path, state: &GitState) {
         let canonical = watcher_path(worktree_path).await;
         recompute::recompute_for_path(&self.inner, &canonical, state, None).await;
     }
@@ -73,7 +73,7 @@ impl GitWatcherRegistry {
 
     /// Suppress self-induced fs events and synchronously confirm one fresh
     /// status (or status-error) snapshot for a user-initiated write.
-    pub async fn confirm_after_write(&self, worktree_path: &Path, state: &AppState) {
+    pub async fn confirm_after_write(&self, worktree_path: &Path, state: &GitState) {
         let canonical = watcher_path(worktree_path).await;
         self.nudge(&canonical).await;
         recompute::recompute_for_path(&self.inner, &canonical, state, None).await;
@@ -123,7 +123,7 @@ mod tests {
     struct WatchFixture {
         _dir: tempfile::TempDir,
         registry: GitWatcherRegistry,
-        state: AppState,
+        state: GitState,
         canonical: PathBuf,
         rx: mpsc::UnboundedReceiver<Message>,
         fs_event_tx: mpsc::UnboundedSender<RecomputePing>,
@@ -159,7 +159,7 @@ mod tests {
         // The schema a refresh reads the target branch from: resolving it is
         // part of every snapshot, and its failure is reported, not guessed.
         let pool = crate::domain::git::service::test_support::setup_diff_refs_schema().await;
-        let state = AppState::with_pool(pool);
+        let state = GitState::with_pool(pool);
         let registry = GitWatcherRegistry::new();
         let mut handle = spawn_handle(registry.inner.clone(), canonical.clone(), state.clone())
             .await
@@ -397,7 +397,7 @@ mod tests {
             .connect(":memory:")
             .await
             .unwrap();
-        let state = AppState::with_pool(pool);
+        let state = GitState::with_pool(pool);
         let handle = spawn_handle(registry.inner.clone(), canonical.clone(), state)
             .await
             .unwrap();

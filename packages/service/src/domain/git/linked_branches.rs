@@ -30,13 +30,13 @@ use serde::{Deserialize, Serialize};
 use sqlx::SqlitePool;
 use utoipa::ToSchema;
 
-use crate::app_state::AppState;
 use crate::domain::git::forge::{self, PrState};
 use crate::domain::git::git_status::GitStatusSnapshot;
 use crate::domain::git::repository as settings;
 use crate::domain::git::service::{
     current_feature_branch, is_own_worktree, recorded_feature_branch, SETTING_TARGET_BRANCH,
 };
+use crate::domain::git::state::GitState;
 use crate::domain::git::workflow_service::{resolve_default_branch, same_branch_identity};
 use crate::error::AppError;
 
@@ -197,7 +197,7 @@ pub async fn thread_branches(
 /// happened in the conversation's own worktree. Best-effort like the sharing
 /// enrichment: a failure leaves the list empty and the header falls back to
 /// the live branch.
-pub async fn enrich_snapshot(state: &AppState, snapshot: &mut GitStatusSnapshot, path: &str) {
+pub async fn enrich_snapshot(state: &GitState, snapshot: &mut GitStatusSnapshot, path: &str) {
     let feature_id = snapshot.feature_id;
     let live = snapshot.checked_out_branch();
     let current = match observe(state, snapshot, live, Path::new(path)).await {
@@ -226,7 +226,7 @@ pub async fn enrich_snapshot(state: &AppState, snapshot: &mut GitStatusSnapshot,
 /// resolve its current branch. Re-polls the forge when either moved the
 /// current branch: its pull request is now the current one.
 async fn observe(
-    state: &AppState,
+    state: &GitState,
     snapshot: &GitStatusSnapshot,
     live: Option<String>,
     path: &Path,
@@ -259,7 +259,7 @@ async fn observe(
 
 /// Push the new branch list to open views and re-poll the forge, so a newly
 /// linked branch's pull request shows up without waiting for the next tick.
-pub(crate) async fn refresh_after_change(state: &AppState, feature_id: i64) {
+pub(crate) async fn refresh_after_change(state: &GitState, feature_id: i64) {
     crate::domain::git::workflow_service::broadcast_after_write(state, feature_id).await;
     forge::request_refresh(state);
 }
@@ -268,7 +268,7 @@ pub(crate) async fn refresh_after_change(state: &AppState, feature_id: i64) {
 /// else switches branches there. Returns whether a row was written. The
 /// cheap checks run first: this runs on every git status recompute.
 async fn observe_checkout(
-    state: &AppState,
+    state: &GitState,
     feature_id: i64,
     branch: &str,
     path: &Path,

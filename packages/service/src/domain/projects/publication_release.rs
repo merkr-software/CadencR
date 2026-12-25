@@ -291,7 +291,7 @@ async fn prepare_context(
     local.plan.source_commit = source_commit;
     let config = host_configs()?.remove("github.com");
     let credentials = resolve_credentials(
-        &state.forge_auth,
+        &state.git.forge_auth,
         "github.com",
         GitHost::GitHub,
         config.as_ref(),

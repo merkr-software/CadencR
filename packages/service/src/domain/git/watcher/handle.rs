@@ -13,7 +13,7 @@ use tokio::task::JoinHandle;
 use tracing::debug;
 
 use super::debouncer::{build_watcher, resolve_git_roots, spawn_compute_task};
-use crate::app_state::AppState;
+use crate::domain::git::state::GitState;
 use crate::error::AppError;
 use crate::shared::ignore_watch::IgnoreAwareWatcher;
 use crate::shared::keyed_locks::KeyedLocks;
@@ -123,7 +123,7 @@ pub(super) async fn repo_lock(
 pub(super) async fn spawn_handle(
     registry: Arc<Mutex<RegistryInner>>,
     worktree_path: PathBuf,
-    state: AppState,
+    state: GitState,
 ) -> Result<WatcherHandle, AppError> {
     let last_nudge_ms = Arc::new(AtomicI64::new(0));
     let write_generation = Arc::new(AtomicU64::new(0));

@@ -9,7 +9,7 @@ use utoipa::IntoParams;
 use super::auth::forge_to_app_error;
 use super::provider::PrSummary;
 use super::repository::feature_forge_context;
-use crate::app_state::AppState;
+use crate::domain::git::state::GitState;
 use crate::error::AppError;
 
 #[derive(Debug, Deserialize, IntoParams)]
@@ -20,7 +20,7 @@ pub struct PrLookupParams {
 
 #[utoipa::path(get, path = "/api/git/pr/lookup", params(PrLookupParams), responses((status = 200, body = PrSummary)))]
 pub async fn lookup_feature_repo_pr(
-    State(state): State<AppState>,
+    State(state): State<GitState>,
     Query(params): Query<PrLookupParams>,
 ) -> Result<Json<PrSummary>, AppError> {
     let forge = feature_forge_context(&state, params.feature_id).await?;

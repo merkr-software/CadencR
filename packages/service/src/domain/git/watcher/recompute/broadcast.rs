@@ -10,8 +10,8 @@ use tracing::warn;
 use super::super::handle::{spawn_handle, RegistryInner, WatcherHandle};
 use super::super::subscription::{broadcast_envelope, status_error_payload};
 use super::generation_changed;
-use crate::app_state::AppState;
 use crate::domain::git::feature_dir::{is_worktree_unavailable, require_linked_checkout};
+use crate::domain::git::state::GitState;
 use crate::error::AppError;
 use crate::shared::ws_envelope::WsEnvelope;
 
@@ -39,7 +39,7 @@ impl<'a> StatusBroadcast<'a> {
     pub(super) async fn rebind(
         &mut self,
         registry: &Arc<Mutex<RegistryInner>>,
-        state: &AppState,
+        state: &GitState,
         linked_root: Option<&Path>,
     ) -> Option<WatcherHandle> {
         match spawn_handle(

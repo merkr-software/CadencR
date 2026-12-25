@@ -13,12 +13,12 @@ use super::pr_lookup::PrLookupParams;
 use super::provider::PrSummary;
 use super::repository::{feature_forge_context, FeatureForge};
 use super::routes::{conversation_pr, refresh_if_stale, STATUS_STALE_MS};
-use crate::app_state::AppState;
+use crate::domain::git::state::GitState;
 use crate::error::AppError;
 
 #[utoipa::path(get, path = "/api/git/pr/merge-status", params(PrLookupParams), responses((status = 200, body = PrMergeStatus)))]
 pub async fn get_pr_merge_status_handler(
-    State(state): State<AppState>,
+    State(state): State<GitState>,
     Query(params): Query<PrLookupParams>,
 ) -> Result<Json<PrMergeStatus>, AppError> {
     let (forge, pr) = resolve(&state, params.feature_id, params.pr_number, false).await?;
@@ -32,7 +32,7 @@ pub async fn get_pr_merge_status_handler(
 
 #[utoipa::path(post, path = "/api/git/pr/merge", request_body = PrMergeRequest, responses((status = 200, body = PrMergeResponse)))]
 pub async fn post_pr_merge_handler(
-    State(state): State<AppState>,
+    State(state): State<GitState>,
     Json(body): Json<PrMergeRequest>,
 ) -> Result<Json<PrMergeResponse>, AppError> {
     let (forge, pr) = resolve(&state, body.feature_id, body.pr_number, true).await?;
@@ -55,7 +55,7 @@ pub async fn post_pr_merge_handler(
 
 #[utoipa::path(delete, path = "/api/git/pr/merge", params(PrLookupParams), responses((status = 200, body = PrMergeCancelResponse)))]
 pub async fn delete_pr_merge_handler(
-    State(state): State<AppState>,
+    State(state): State<GitState>,
     Query(params): Query<PrLookupParams>,
 ) -> Result<Json<PrMergeCancelResponse>, AppError> {
     let (forge, pr) = resolve(&state, params.feature_id, params.pr_number, true).await?;
@@ -68,7 +68,7 @@ pub async fn delete_pr_merge_handler(
     Ok(Json(PrMergeCancelResponse { cancelled: true }))
 }
 
-pub fn merge_router() -> Router<AppState> {
+pub fn merge_router() -> Router<GitState> {
     Router::new()
         .route("/api/git/pr/merge-status", get(get_pr_merge_status_handler))
         .route(
@@ -83,7 +83,7 @@ pub fn merge_router() -> Router<AppState> {
 /// otherwise trusts the background poller, rather than forcing a refresh of
 /// every repository each time.
 async fn resolve(
-    state: &AppState,
+    state: &GitState,
     feature_id: i64,
     pr_number: u64,
     writes: bool,

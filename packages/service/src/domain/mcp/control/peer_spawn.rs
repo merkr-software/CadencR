@@ -259,7 +259,7 @@ async fn bring_branch_here(
             Ok((Some(base), None))
         }
         PeerBranch::OnBranch { branch } => {
-            let held = checkout_project_branch(state, project.id, branch).await?;
+            let held = checkout_project_branch(&state.git, project.id, branch).await?;
             Ok((None, Some(held)))
         }
         PeerBranch::NewWorktree { base: None }

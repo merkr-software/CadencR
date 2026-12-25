@@ -70,7 +70,7 @@ pub(super) async fn run(
                 feature_id,
                 force: consent.force,
             };
-            git_outcome(git_service::delete_feature_branch(state, params).await)
+            git_outcome(git_service::delete_feature_branch(&state.git, params).await)
         }
     }
 }

@@ -1,8 +1,8 @@
 use std::path::Path;
 
-use crate::app_state::AppState;
 use crate::domain::git::commands;
 use crate::domain::git::models::{DiffImageSide, GetDiffImageParams};
+use crate::domain::git::state::GitState;
 use crate::error::AppError;
 use crate::shared::image_file::{image_mime_for_path, MAX_IMAGE_FILE_SIZE};
 
@@ -30,7 +30,7 @@ fn image_source<'a>(
 
 /// Return one exact image side from the same ref pair used by the text diff.
 pub async fn get_diff_image(
-    state: &AppState,
+    state: &GitState,
     params: GetDiffImageParams,
 ) -> Result<DiffImage, AppError> {
     let git_path = resolve_feature_git_path(state, params.feature_id)

@@ -4,12 +4,12 @@
 
 use std::path::Path;
 
-use crate::app_state::AppState;
 use crate::domain::git::commands;
 use crate::domain::git::host;
 use crate::domain::git::models::{
     CommitGraphResponse, CommitUrlResponse, GetCommitGraphParams, GetCommitUrlParams,
 };
+use crate::domain::git::state::GitState;
 use crate::domain::git::workflow_service::local_branch_exists;
 use crate::error::AppError;
 use crate::shared::git_cli::run_git_background;
@@ -38,7 +38,7 @@ async fn prefer_local_target(repo: &Path, target: &str) -> Result<String, AppErr
 }
 
 pub async fn get_commit_graph(
-    state: &AppState,
+    state: &GitState,
     params: GetCommitGraphParams,
 ) -> Result<CommitGraphResponse, AppError> {
     let git_path = match resolve_feature_git_path(state, params.feature_id).await? {
@@ -138,7 +138,7 @@ struct GraphScope {
 }
 
 async fn default_graph_scope(
-    state: &AppState,
+    state: &GitState,
     feature_id: i64,
     path: &Path,
 ) -> Result<GraphScope, AppError> {
@@ -172,7 +172,7 @@ async fn default_graph_scope(
 /// Resolve the browser URL for a single commit on the feature's remote, so the
 /// frontend's "open commit online" action can link out to GitHub/GitLab/etc.
 pub async fn get_commit_url(
-    state: &AppState,
+    state: &GitState,
     params: GetCommitUrlParams,
 ) -> Result<CommitUrlResponse, AppError> {
     let sha = params.sha.trim();

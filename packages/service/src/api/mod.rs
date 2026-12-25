@@ -250,10 +250,10 @@ fn validate_browser_bridge(
 /// auth layer or state applied. Both the loopback router and the remote router
 /// build on this so the 17-router merge lives in exactly one place; each adds
 /// its own middleware stack (the loopback and remote auth postures differ).
-pub fn build_api_routes() -> Router<AppState> {
+pub fn build_api_routes(state: &AppState) -> Router<AppState> {
     Router::new()
         .merge(openapi::routes())
-        .merge(git_router())
+        .merge(git_router().with_state(state.git.clone()))
         .merge(crate::domain::workflow::worktree_lifecycle::routes::router())
         .merge(workspace_router())
         .merge(crate::domain::telemetry::routes::router())
@@ -319,8 +319,8 @@ pub fn build_api_routes() -> Router<AppState> {
 }
 
 /// Every route of the loopback listener, before its layers and state.
-pub(crate) fn build_loopback_routes(frontend_port: u16) -> Router<AppState> {
-    build_api_routes()
+pub(crate) fn build_loopback_routes(state: &AppState) -> Router<AppState> {
+    build_api_routes(state)
         .route("/api/browser-bridge", put(register_browser_bridge))
         .merge(crate::domain::restart_continuations::loopback_router())
         .merge(provider_development_router())
@@ -340,7 +340,9 @@ pub(crate) fn build_loopback_routes(frontend_port: u16) -> Router<AppState> {
         .merge(crate::domain::plugin_bundles::plugin_bundles_loopback_router())
         // The visual sandbox shell: `auth_middleware` lets it through without
         // the token, which an iframe cannot send.
-        .merge(crate::domain::visual_frame::loopback_router(frontend_port))
+        .merge(crate::domain::visual_frame::loopback_router(
+            state.frontend_port,
+        ))
 }
 
 /// Loopback router for the local Electron renderer. Also hosts the loopback-only
@@ -352,7 +354,7 @@ pub fn build_router(state: AppState) -> Router {
     // Credential-bearing requests have an independent allowance so anonymous
     // local traffic cannot starve the renderer.
     let limiter = std::sync::Arc::new(middleware::RateLimiter::default());
-    build_loopback_routes(state.frontend_port)
+    build_loopback_routes(&state)
         .layer(axum::middleware::from_fn(feature_usage_middleware))
         .layer(axum::middleware::from_fn_with_state(
             state.clone(),
@@ -378,7 +380,7 @@ pub fn build_remote_router(
 ) -> Router {
     // A fresh limiter per listener start; bound to the remote router only.
     let limiter = std::sync::Arc::new(middleware::RateLimiter::default());
-    build_api_routes()
+    build_api_routes(&state)
         .merge(crate::domain::remote::public_router())
         // Machine-to-machine: pairing secret or node token.
         .merge(crate::domain::mesh::remote_routes::router())
@@ -490,8 +492,8 @@ mod tests {
             .execute(&pool)
             .await
             .unwrap();
-        let router =
-            super::build_api_routes().with_state(crate::app_state::AppState::with_pool(pool));
+        let state = crate::app_state::AppState::with_pool(pool);
+        let router = super::build_api_routes(&state).with_state(state);
         let content = "large buffer with spacing  \n".repeat(120_000);
         assert!(content.len() > 2 * 1024 * 1024);
         let payload = serde_json::json!({

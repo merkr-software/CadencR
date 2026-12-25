@@ -1,10 +1,10 @@
 use std::path::Path;
 
-use crate::app_state::AppState;
 use crate::domain::git::commands;
 use crate::domain::git::feature_dir::resolve_feature_dir_in_project;
 use crate::domain::git::models::*;
 use crate::domain::git::repository;
+use crate::domain::git::state::GitState;
 use crate::domain::git::workflow_service;
 use crate::error::AppError;
 use crate::shared::git_cli::run_git_capture;
@@ -12,7 +12,7 @@ use crate::shared::git_cli::run_git_capture;
 use super::{get_project_and_branch, resolve_feature_git_path};
 
 pub async fn get_original_branch(
-    state: &AppState,
+    state: &GitState,
     params: GetOriginalBranchParams,
 ) -> Result<OriginalBranchResponse, AppError> {
     let (project_path, worktree_branch) =
@@ -31,7 +31,7 @@ pub async fn get_original_branch(
 }
 
 pub async fn check_merge_conflicts(
-    state: &AppState,
+    state: &GitState,
     params: CheckMergeConflictsParams,
 ) -> Result<MergeConflictResult, AppError> {
     let (project_path, branch) =
@@ -42,7 +42,7 @@ pub async fn check_merge_conflicts(
 }
 
 async fn resolve_feature_repo_and_target(
-    state: &AppState,
+    state: &GitState,
     feature_id: i64,
     fallback_project_path: &str,
 ) -> Result<(String, String), AppError> {
@@ -55,7 +55,7 @@ async fn resolve_feature_repo_and_target(
 }
 
 pub async fn delete_feature_branch(
-    state: &AppState,
+    state: &GitState,
     params: DeleteFeatureBranchParams,
 ) -> Result<SuccessResponse, AppError> {
     super::ensure_feature_belongs_to_project(
@@ -117,7 +117,7 @@ pub async fn delete_feature_branch(
 }
 
 async fn delete_no_worktree_feature_branch(
-    state: &AppState,
+    state: &GitState,
     project_path: &str,
     branch: &str,
     feature_id: i64,
@@ -199,7 +199,7 @@ async fn delete_branch_after_validation(
 }
 
 pub async fn check_branch_delete(
-    state: &AppState,
+    state: &GitState,
     params: BranchDeleteCheckParams,
 ) -> Result<BranchDeleteCheckResponse, AppError> {
     let ((project_path, branch), feature_git_path) = tokio::try_join!(
@@ -258,7 +258,7 @@ fn branch_delete_blocked(reason: &str, error: impl Into<String>) -> SuccessRespo
 }
 
 pub async fn has_uncommitted_changes(
-    state: &AppState,
+    state: &GitState,
     params: HasUncommittedChangesParams,
 ) -> Result<HasUncommittedChangesResponse, AppError> {
     let wt_path = repository::get_feature_setting(
@@ -294,7 +294,7 @@ mod tests {
             .await
             .unwrap();
 
-        let state = AppState::with_pool(pool);
+        let state = GitState::with_pool(pool);
         let (repo_path, target) = resolve_feature_repo_and_target(&state, 1, "/tmp/project")
             .await
             .unwrap();
@@ -318,7 +318,7 @@ mod tests {
         repository::set_feature_setting(&pool, 1, SETTING_WORKTREE_BRANCH, "feature/test")
             .await
             .unwrap();
-        let state = AppState::with_pool(pool);
+        let state = GitState::with_pool(pool);
         for path in [dir.path().to_path_buf(), dir.path().join("missing")] {
             sqlx::query("UPDATE projects SET path = ? WHERE id = 1")
                 .bind(path.to_string_lossy().as_ref())
@@ -380,7 +380,7 @@ mod tests {
         repository::set_feature_setting(&pool, 1, SETTING_WORKTREE_BRANCH, "feature/test")
             .await
             .unwrap();
-        let state = AppState::with_pool(pool);
+        let state = GitState::with_pool(pool);
         let _busy = state.git_mutations.try_acquire(repo.path()).unwrap();
 
         let error = delete_feature_branch(
@@ -422,7 +422,7 @@ mod tests {
             .unwrap();
 
         let result = delete_feature_branch(
-            &AppState::with_pool(pool),
+            &GitState::with_pool(pool),
             DeleteFeatureBranchParams {
                 project_id: 1,
                 feature_id: 1,
@@ -472,7 +472,7 @@ mod tests {
         repository::set_feature_setting(&pool, 3, SETTING_WORKTREE_BRANCH, "feature/gone")
             .await
             .unwrap();
-        let state = AppState::with_pool(pool);
+        let state = GitState::with_pool(pool);
 
         let unmerged = check_branch_delete(
             &state,

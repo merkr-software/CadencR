@@ -14,6 +14,7 @@ pub mod refs;
 pub mod repository;
 pub mod routes;
 pub mod service;
+pub mod state;
 pub mod watcher;
 pub mod workflow_service;
 pub mod worktree_context;

@@ -103,11 +103,11 @@ pub(super) async fn merge(
     target: &SessionScope,
 ) -> Result<MergeSessionResponse, AppError> {
     let _one_at_a_time = AGENT_MERGES.lock().await;
-    let source_dir = resolve_feature_git_dir(state, target.feature_id)
+    let source_dir = resolve_feature_git_dir(&state.git, target.feature_id)
         .await?
         .map(|dir| dir.root);
     let report = merge_feature_branch_report(
-        state,
+        &state.git,
         MergeFeatureBranchBody {
             feature_id: target.feature_id,
             project_id: Some(target.project_id),

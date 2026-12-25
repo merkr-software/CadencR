@@ -3,15 +3,15 @@
 use std::collections::HashMap;
 use std::path::Path;
 
-use crate::app_state::AppState;
 use crate::domain::git::commands;
 use crate::domain::git::models::{BranchInfo, ListBranchesParams};
 use crate::domain::git::repository;
+use crate::domain::git::state::GitState;
 use crate::error::AppError;
 use crate::shared::git_cli::run_git;
 
 pub async fn list_branches(
-    state: &AppState,
+    state: &GitState,
     params: ListBranchesParams,
 ) -> Result<Vec<BranchInfo>, AppError> {
     let project_path = repository::get_project_path(&state.read_pool, params.project_id).await?;

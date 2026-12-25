@@ -49,7 +49,7 @@ async fn operations_routes_authenticate_and_page_project_bound_results() {
     state.auth_token = "operation-fixture-token".into();
     state.port = 5005;
     let app = api::build_router(state.clone());
-    let shared = api::build_api_routes().with_state(state);
+    let shared = api::build_api_routes(&state).with_state(state);
     for (project, number) in [(1, 1), (1, 2), (1, 3), (2, 4)] {
         operations::execute()
             .project_id(project)

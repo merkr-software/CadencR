@@ -52,8 +52,8 @@ pub use update_branch::{
 
 use std::path::{Component, Path};
 
-use crate::app_state::AppState;
 use crate::domain::git::mutation_guard::GitMutationGuardError;
+use crate::domain::git::state::GitState;
 use crate::error::AppError;
 use crate::shared::git_cli::{ref_exists_exactly, run_git_background};
 
@@ -130,7 +130,7 @@ async fn ref_exists(repo: &Path, refname: &str) -> Result<bool, AppError> {
 /// Best-effort recompute + WS broadcast after a successful write. Errors are
 /// logged and swallowed — the HTTP response already reported success and the
 /// next fs event (or the next subscriber) will refresh the snapshot anyway.
-pub(crate) async fn broadcast_after_write(state: &AppState, feature_id: i64) {
+pub(crate) async fn broadcast_after_write(state: &GitState, feature_id: i64) {
     if let Err(e) = crate::domain::git::watcher::recompute_and_broadcast(state, feature_id).await {
         tracing::warn!(
             feature_id,
@@ -144,7 +144,7 @@ pub(crate) async fn broadcast_after_write(state: &AppState, feature_id: i64) {
 /// A failed recompute is delivered as the existing `git.status_error` WS
 /// envelope, so the successful Git mutation is never turned into a retryable
 /// HTTP failure and the frontend never fails stale without a visible warning.
-pub(crate) async fn broadcast_after_write_at(state: &AppState, worktree_path: &Path) {
+pub(crate) async fn broadcast_after_write_at(state: &GitState, worktree_path: &Path) {
     state
         .git_watcher
         .confirm_after_write(worktree_path, state)

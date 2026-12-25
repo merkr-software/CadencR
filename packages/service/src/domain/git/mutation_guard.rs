@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex};
 
 /// Process-local single-flight boundary for foreground Git mutations.
 ///
-/// `AppState` owns one shared instance. Every later index, stash, and
+/// `GitState` owns one shared instance. Every later index, stash, and
 /// update-branch handler must acquire a permit after resolving the feature's
 /// worktree and before spawning Git. Slots are keyed by the canonical root of
 /// the worktree that owns the path, so linked aliases and the subdirectory a

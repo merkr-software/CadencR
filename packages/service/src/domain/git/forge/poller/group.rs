@@ -12,7 +12,6 @@ use super::matching::{matched_prs, restore_known_prs};
 use super::targets::target_without_repo_snapshot;
 use super::unresolved_threads::unresolved_thread_counts;
 use super::{GroupFeature, RepoGroup, RepoKey};
-use crate::app_state::AppState;
 use crate::domain::git::forge::auth::{invalidate_cli_token, resolve_credentials};
 use crate::domain::git::forge::provider::{
     CiRollup, ForgeAuthSource, ForgeContext, ForgeError, ForgeHostConfig, ForgeProvider, PrState,
@@ -20,6 +19,7 @@ use crate::domain::git::forge::provider::{
 };
 use crate::domain::git::forge::repository::FeatureForgeTarget;
 use crate::domain::git::forge::{api_base_url, effective_kind, provider_for};
+use crate::domain::git::state::GitState;
 use crate::shared::discard::IgnoreClosed;
 
 /// How many per-PR forge lookups a single repo group runs at once.
@@ -100,7 +100,7 @@ pub(super) fn build_single_group(
 }
 
 async fn resolve_group_context(
-    state: &AppState,
+    state: &GitState,
     group: &RepoGroup,
 ) -> Result<(&'static dyn ForgeProvider, ForgeContext), ForgeError> {
     let hostname = &group.remote.hostname;
@@ -137,7 +137,7 @@ async fn resolve_group_context(
 }
 
 /// Poll one repo group and return what to publish for each of its features.
-pub(super) async fn poll_group(state: &AppState, group: &RepoGroup) -> Vec<Publication> {
+pub(super) async fn poll_group(state: &GitState, group: &RepoGroup) -> Vec<Publication> {
     let hostname = &group.remote.hostname;
     let (provider, context) = match resolve_group_context(state, group).await {
         Ok(resolved) => resolved,
@@ -215,7 +215,7 @@ fn group_error(group: &RepoGroup, error: &ForgeError) -> Vec<Publication> {
 }
 
 /// Publish polled snapshots. Callers hold the publish-order lock.
-pub(super) async fn publish_all(state: &AppState, publications: Vec<Publication>) {
+pub(super) async fn publish_all(state: &GitState, publications: Vec<Publication>) {
     for publication in publications {
         if let Some(current) = publication.current_branch {
             state
@@ -227,7 +227,7 @@ pub(super) async fn publish_all(state: &AppState, publications: Vec<Publication>
     }
 }
 
-async fn publish(state: &AppState, snapshot: PrStatusSnapshot) {
+async fn publish(state: &GitState, snapshot: PrStatusSnapshot) {
     if state.forge_status.upsert(snapshot.clone()).await {
         state.forge_events_tx.send(snapshot).ignore_closed();
     }

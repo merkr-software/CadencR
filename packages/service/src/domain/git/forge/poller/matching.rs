@@ -11,8 +11,8 @@ use futures::{stream, StreamExt};
 
 use super::super::provider::{ForgeContext, ForgeProvider, PrSummary};
 use super::{GroupFeature, RepoGroup};
-use crate::app_state::AppState;
 use crate::domain::git::refs::normalize_branch_identity;
+use crate::domain::git::state::GitState;
 
 /// `(feature_id, branch)`.
 pub(super) type BranchKey = (i64, String);
@@ -51,7 +51,7 @@ struct KnownPr {
 /// another branch stays out of the snapshot's `error`, which would paint the
 /// current proposal red.
 pub(super) async fn restore_known_prs(
-    state: &AppState,
+    state: &GitState,
     group: &RepoGroup,
     provider: &dyn ForgeProvider,
     context: &ForgeContext,
@@ -121,7 +121,7 @@ pub(super) async fn restore_known_prs(
 
 /// The proposals the last published snapshot knew for this conversation,
 /// keyed by normalized source branch.
-async fn cached_prs(state: &AppState, feature: &GroupFeature) -> HashMap<String, PrSummary> {
+async fn cached_prs(state: &GitState, feature: &GroupFeature) -> HashMap<String, PrSummary> {
     let Some(snapshot) = state.forge_status.get(feature.feature_id).await else {
         return HashMap::new();
     };

@@ -18,15 +18,15 @@ use super::provider::{
 };
 use super::repository::{detected_project_remotes, feature_forge_context};
 use super::{api_base_url, effective_kind, provider_for};
-use crate::app_state::AppState;
 use crate::domain::git::host::GitHost;
+use crate::domain::git::state::GitState;
 use crate::error::AppError;
 
 pub(super) const STATUS_STALE_MS: i64 = 60_000;
 
 #[utoipa::path(get, path = "/api/git/forge/auth-status", responses((status = 200, body = Vec<ForgeAuthStatus>)))]
 pub async fn get_forge_auth_status_handler(
-    State(state): State<AppState>,
+    State(state): State<GitState>,
 ) -> Result<Json<Vec<ForgeAuthStatus>>, AppError> {
     let configs = host_configs()?;
     let mut hosts = BTreeMap::<String, GitHost>::new();
@@ -53,7 +53,7 @@ pub async fn get_forge_auth_status_handler(
 
 #[utoipa::path(put, path = "/api/git/forge/token", request_body = ForgeTokenRequest, responses((status = 200, body = ForgeAuthStatus)))]
 pub async fn put_forge_token_handler(
-    State(state): State<AppState>,
+    State(state): State<GitState>,
     Json(body): Json<ForgeTokenRequest>,
 ) -> Result<Json<ForgeAuthStatus>, AppError> {
     let hostname = normalize_hostname(&body.hostname).map_err(|error| forge_to_app_error(error))?;
@@ -123,7 +123,7 @@ pub async fn put_forge_token_handler(
 
 #[utoipa::path(delete, path = "/api/git/forge/token", params(ForgeTokenDeleteParams), responses((status = 200, body = ForgeTokenDeleteResponse)))]
 pub async fn delete_forge_token_handler(
-    State(state): State<AppState>,
+    State(state): State<GitState>,
     Query(params): Query<ForgeTokenDeleteParams>,
 ) -> Result<Json<ForgeTokenDeleteResponse>, AppError> {
     let hostname =
@@ -152,7 +152,7 @@ pub async fn delete_forge_token_handler(
 
 #[utoipa::path(get, path = "/api/git/pr-statuses", responses((status = 200, body = Vec<PrStatusSnapshot>)))]
 pub async fn get_pr_statuses_handler(
-    State(state): State<AppState>,
+    State(state): State<GitState>,
 ) -> Result<Json<Vec<PrStatusSnapshot>>, AppError> {
     let mut snapshots = state.forge_status.list().await;
     if snapshots.is_empty() {
@@ -164,7 +164,7 @@ pub async fn get_pr_statuses_handler(
 
 #[utoipa::path(get, path = "/api/git/pr", params(FeaturePrParams), responses((status = 200, body = PrStatusSnapshot)))]
 pub async fn get_pr_handler(
-    State(state): State<AppState>,
+    State(state): State<GitState>,
     Query(params): Query<FeaturePrParams>,
 ) -> Result<Json<PrStatusSnapshot>, AppError> {
     refresh_if_stale(&state, params.feature_id).await?;
@@ -178,7 +178,7 @@ pub async fn get_pr_handler(
 
 #[utoipa::path(get, path = "/api/git/pr/comments", params(PrCommentsParams), responses((status = 200, body = PrCommentsResponse)))]
 pub async fn get_pr_comments_handler(
-    State(state): State<AppState>,
+    State(state): State<GitState>,
     Query(params): Query<PrCommentsParams>,
 ) -> Result<Json<PrCommentsResponse>, AppError> {
     refresh_if_stale(&state, params.feature_id).await?;
@@ -240,7 +240,7 @@ pub(super) fn conversation_pr(
         })
 }
 
-pub fn forge_router() -> Router<AppState> {
+pub fn forge_router() -> Router<GitState> {
     Router::new()
         .route(
             "/api/git/forge/auth-status",
@@ -264,7 +264,7 @@ pub fn forge_router() -> Router<AppState> {
         )
 }
 
-pub(super) async fn refresh_if_stale(state: &AppState, feature_id: i64) -> Result<(), AppError> {
+pub(super) async fn refresh_if_stale(state: &GitState, feature_id: i64) -> Result<(), AppError> {
     if !state
         .forge_status
         .is_fresh(feature_id, STATUS_STALE_MS)
@@ -276,7 +276,7 @@ pub(super) async fn refresh_if_stale(state: &AppState, feature_id: i64) -> Resul
 }
 
 async fn auth_status_for_host(
-    state: &AppState,
+    state: &GitState,
     hostname: String,
     detected_kind: GitHost,
     config: Option<&ForgeHostConfig>,

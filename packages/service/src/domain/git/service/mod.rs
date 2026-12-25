@@ -1,6 +1,6 @@
-use crate::app_state::AppState;
 use crate::domain::git::feature_dir::ensure_feature_belongs_to_project;
 use crate::domain::git::repository;
+use crate::domain::git::state::GitState;
 use crate::error::AppError;
 
 mod blame;
@@ -49,7 +49,7 @@ pub(crate) fn is_default_worktree_path(project_path: &str, worktree_path: &str) 
 /// Resolve the working directory, including for projects without Git. See
 /// [`crate::domain::git::feature_dir`] for the liveness and fallback rules.
 pub async fn resolve_feature_working_path(
-    state: &AppState,
+    state: &GitState,
     feature_id: i64,
 ) -> Result<Option<String>, AppError> {
     crate::domain::git::feature_dir::resolve_feature_dir(&state.read_pool, feature_id)
@@ -66,7 +66,7 @@ pub async fn resolve_feature_working_path(
 /// ("On branch" mode) must keep erroring rather than offering to delete the
 /// branch the user is standing on.
 pub(super) async fn get_project_and_branch(
-    state: &AppState,
+    state: &GitState,
     project_id: i64,
     feature_id: i64,
 ) -> Result<(String, String), AppError> {

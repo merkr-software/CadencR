@@ -14,8 +14,8 @@ use std::sync::Arc;
 use tokio::sync::Mutex;
 
 use super::handle::{repo_lock, RegistryInner};
-use crate::app_state::AppState;
 use crate::domain::git::git_status::{self, WorktreeStatusBase};
+use crate::domain::git::state::GitState;
 use crate::domain::git::workflow_service;
 use crate::error::AppError;
 
@@ -33,7 +33,7 @@ type ReadyFeature = (i64, String);
 pub(super) async fn recompute_for_path(
     registry: &Arc<Mutex<RegistryInner>>,
     worktree_path: &Path,
-    state: &AppState,
+    state: &GitState,
     expected_write_generation: Option<(Arc<AtomicU64>, u64)>,
 ) -> bool {
     recompute_for_path_with_base(
@@ -49,7 +49,7 @@ pub(super) async fn recompute_for_path(
 async fn recompute_for_path_with_base<F, Fut>(
     registry: &Arc<Mutex<RegistryInner>>,
     worktree_path: &Path,
-    state: &AppState,
+    state: &GitState,
     expected_write_generation: Option<(Arc<AtomicU64>, u64)>,
     compute_base: F,
 ) -> bool
@@ -134,7 +134,7 @@ where
 }
 
 async fn resolve_feature_targets(
-    state: &AppState,
+    state: &GitState,
     worktree_path: &Path,
     features: HashSet<i64>,
     base: &WorktreeStatusBase,
@@ -172,7 +172,7 @@ async fn resolve_feature_targets(
 }
 
 async fn resolve_and_broadcast_snapshots(
-    state: &AppState,
+    state: &GitState,
     worktree_path: &Path,
     base: &WorktreeStatusBase,
     ready_features: Vec<ReadyFeature>,
@@ -274,7 +274,7 @@ mod tests {
             .execute(&pool)
             .await
             .unwrap();
-        let state = AppState::with_pool(pool);
+        let state = GitState::with_pool(pool);
         let (sender, mut rx) = mpsc::unbounded_channel();
         let first = state
             .git_watcher
@@ -373,7 +373,7 @@ mod tests {
             .await
             .unwrap();
         }
-        let state = AppState::with_pool(pool);
+        let state = GitState::with_pool(pool);
         let registry = GitWatcherRegistry::new();
         let mut handle = spawn_handle(registry.inner.clone(), canonical.clone(), state.clone())
             .await

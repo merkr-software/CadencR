@@ -1,23 +1,23 @@
 use std::path::Path;
 
-use crate::app_state::AppState;
 use crate::domain::git::commands;
 use crate::domain::git::feature_dir::resolve_project_root;
 use crate::domain::git::file_size::classify_content_bytes;
 use crate::domain::git::models::*;
+use crate::domain::git::state::GitState;
 use crate::error::AppError;
 
 use super::{resolve_feature_git_dir, resolve_feature_git_path};
 
 pub async fn get_branch(
-    state: &AppState,
+    state: &GitState,
     params: GetBranchParams,
 ) -> Result<BranchResponse, AppError> {
     let project_path = resolve_project_root(&state.read_pool, params.project_id).await?;
     commands::project_branch(&project_path).await
 }
 
-pub async fn get_stats(state: &AppState, params: GetStatsParams) -> Result<GitStats, AppError> {
+pub async fn get_stats(state: &GitState, params: GetStatsParams) -> Result<GitStats, AppError> {
     let Some(dir) = resolve_feature_git_dir(state, params.feature_id).await? else {
         return Ok(GitStats::default());
     };
@@ -29,7 +29,7 @@ pub async fn get_stats(state: &AppState, params: GetStatsParams) -> Result<GitSt
     .await
 }
 
-pub async fn get_diff(state: &AppState, params: GetDiffParams) -> Result<DiffResponse, AppError> {
+pub async fn get_diff(state: &GitState, params: GetDiffParams) -> Result<DiffResponse, AppError> {
     let Some(dir) = resolve_feature_git_dir(state, params.feature_id).await? else {
         return Ok(DiffResponse::default());
     };
@@ -52,7 +52,7 @@ pub async fn get_diff(state: &AppState, params: GetDiffParams) -> Result<DiffRes
 }
 
 pub async fn get_changed_files(
-    state: &AppState,
+    state: &GitState,
     params: GetChangedFilesParams,
 ) -> Result<Vec<ChangedFile>, AppError> {
     let Some(dir) = resolve_feature_git_dir(state, params.feature_id).await? else {
@@ -70,7 +70,7 @@ pub async fn get_changed_files(
 /// Per-file unified diff. Backs the diff pane's lazy per-file fetch so opening
 /// the Git tab on a large working tree no longer ships one multi-MB blob.
 pub async fn get_file_diff(
-    state: &AppState,
+    state: &GitState,
     params: GetFileDiffParams,
 ) -> Result<DiffResponse, AppError> {
     let Some(dir) = resolve_feature_git_dir(state, params.feature_id).await? else {
@@ -112,7 +112,7 @@ pub async fn get_file_diff(
 /// diff then used a different base than the stats endpoint and the user saw
 /// inconsistent diffs.
 pub(super) async fn resolve_diff_refs(
-    state: &AppState,
+    state: &GitState,
     feature_id: i64,
     mode: &str,
     target_branch: Option<&str>,
@@ -147,7 +147,7 @@ pub(super) async fn resolve_diff_refs(
 /// single-file endpoint is the explicit "user opted in" path. Binary
 /// content is still suppressed (no useful textual diff to show).
 pub async fn get_file_content(
-    state: &AppState,
+    state: &GitState,
     params: GetFileContentParams,
 ) -> Result<FileContent, AppError> {
     crate::domain::git::workflow_service::validate_file_mutation_path(&params.file_path)?;
@@ -217,7 +217,7 @@ pub async fn get_file_content(
 }
 
 pub async fn get_file_content_batch(
-    state: &AppState,
+    state: &GitState,
     body: GetFileContentBatchBody,
 ) -> Result<Vec<FileContentBatchItem>, AppError> {
     let git_path = resolve_feature_git_path(state, body.feature_id).await?;
@@ -254,7 +254,7 @@ pub async fn get_file_content_batch(
 }
 
 pub async fn get_commit_log(
-    state: &AppState,
+    state: &GitState,
     params: GetCommitLogParams,
 ) -> Result<CommitLogResponse, AppError> {
     let git_path = resolve_feature_git_path(state, params.feature_id).await?;
@@ -312,7 +312,7 @@ pub async fn get_commit_log(
 /// in: a feature whose recorded worktree is gone gets an error, never the main
 /// checkout's SHAs.
 pub async fn get_file_blob_shas(
-    state: &AppState,
+    state: &GitState,
     params: GetFileBlobShasParams,
 ) -> Result<Vec<FileBlobSha>, AppError> {
     let Some(dir) =
@@ -328,7 +328,7 @@ pub async fn get_file_blob_shas(
 }
 
 async fn collect_feature_blob_shas(
-    state: &AppState,
+    state: &GitState,
     feature_id: i64,
     git_path: &Path,
 ) -> Result<Vec<FileBlobSha>, AppError> {
@@ -370,7 +370,7 @@ async fn collect_feature_blob_shas(
 }
 
 pub async fn list_files(
-    state: &AppState,
+    state: &GitState,
     params: ListFilesParams,
 ) -> Result<Vec<String>, AppError> {
     let git_path = resolve_feature_git_path(state, params.feature_id).await?;
@@ -407,7 +407,7 @@ mod tests {
             .await
             .unwrap();
 
-        let state = AppState::with_pool(pool);
+        let state = GitState::with_pool(pool);
         let dir = tempfile::tempdir().unwrap();
 
         let (old_ref, new_ref) =
@@ -432,7 +432,7 @@ mod tests {
             .await
             .unwrap();
 
-        let state = AppState::with_pool(pool);
+        let state = GitState::with_pool(pool);
         let dir = tempfile::tempdir().unwrap();
 
         let (old_ref, new_ref) =
@@ -453,7 +453,7 @@ mod tests {
             .execute(&pool)
             .await
             .unwrap();
-        let state = AppState::with_pool(pool);
+        let state = GitState::with_pool(pool);
         let dir = tempfile::tempdir().unwrap();
 
         for mode in ["worktree", "uncommitted"] {
@@ -498,7 +498,7 @@ mod tests {
         repository::set_feature_setting(&pool, 1, "worktree_path", &residual.to_string_lossy())
             .await
             .unwrap();
-        let state = AppState::with_pool(pool);
+        let state = GitState::with_pool(pool);
 
         let worktree_error = get_file_blob_shas(&state, GetFileBlobShasParams { feature_id: 1 })
             .await

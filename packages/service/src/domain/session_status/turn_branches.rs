@@ -58,7 +58,7 @@ pub fn spawn(state: AppState) {
                         let state = state.clone();
                         tokio::spawn(async move {
                             if let Err(error) =
-                                link_turn_checkouts(&state, turn.feature_id, turn.started_at_ms)
+                                link_turn_checkouts(&state.git, turn.feature_id, turn.started_at_ms)
                                     .await
                             {
                                 tracing::warn!(

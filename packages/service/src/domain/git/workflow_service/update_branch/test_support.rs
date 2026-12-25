@@ -4,8 +4,8 @@ use std::process::{Command, Output};
 use sqlx::sqlite::SqlitePoolOptions;
 use tempfile::TempDir;
 
-use crate::app_state::AppState;
 use crate::domain::git::repository;
+use crate::domain::git::state::GitState;
 
 pub(super) struct RepoFixture {
     pub(super) root: TempDir,
@@ -53,15 +53,15 @@ impl RepoFixture {
         }
     }
 
-    pub(super) async fn state(&self, target: &str) -> AppState {
+    pub(super) async fn state(&self, target: &str) -> GitState {
         self.state_with_worktree(target, true).await
     }
 
-    pub(super) async fn state_without_worktree(&self, target: &str) -> AppState {
+    pub(super) async fn state_without_worktree(&self, target: &str) -> GitState {
         self.state_with_worktree(target, false).await
     }
 
-    async fn state_with_worktree(&self, target: &str, configure_worktree: bool) -> AppState {
+    async fn state_with_worktree(&self, target: &str, configure_worktree: bool) -> GitState {
         let pool = SqlitePoolOptions::new()
             .max_connections(1)
             .connect("sqlite::memory:")
@@ -111,7 +111,7 @@ impl RepoFixture {
         repository::set_feature_setting(&pool, 1, "target_branch", target)
             .await
             .unwrap();
-        AppState::with_pool(pool)
+        GitState::with_pool(pool)
     }
 
     pub(super) fn create_conflicting_histories(&self) {

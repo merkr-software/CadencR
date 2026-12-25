@@ -10,8 +10,8 @@ use axum::extract::ws::Message;
 use tokio::sync::mpsc;
 
 use super::handle::{sender_eq, Subscriber};
-use crate::app_state::AppState;
 use crate::domain::git::feature_dir::{resolve_feature_dir, FeatureDir};
+use crate::domain::git::state::GitState;
 use crate::error::AppError;
 use crate::shared::ws_envelope::WsEnvelope;
 
@@ -59,7 +59,7 @@ pub(super) fn push_subscriber_dedup(
 }
 
 pub(super) async fn resolve_checkout(
-    state: &AppState,
+    state: &GitState,
     feature_id: i64,
 ) -> Result<FeatureDir, AppError> {
     resolve_feature_dir(&state.read_pool, feature_id)
@@ -96,7 +96,7 @@ pub(super) async fn watcher_path(path: &Path) -> PathBuf {
 /// Without #2, a user clicking Push and watching the dialog would see the
 /// "1 commit to push" indicator linger for up to one second after the push
 /// completed — long enough to read as a bug rather than a refresh hop.
-pub async fn recompute_and_broadcast(state: &AppState, feature_id: i64) -> Result<(), AppError> {
+pub async fn recompute_and_broadcast(state: &GitState, feature_id: i64) -> Result<(), AppError> {
     let checkout = resolve_checkout(state, feature_id).await?;
     let worktree_path = watcher_path(Path::new(checkout.cwd()?)).await;
     state

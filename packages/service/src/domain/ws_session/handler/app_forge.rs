@@ -28,15 +28,16 @@ pub(super) async fn subscribe_forge_status(
         .and_then(serde_json::Value::as_bool)
         .unwrap_or(true);
     app_state
+        .git
         .forge_activity
         .register(client_id.clone(), visible)
         .await;
-    let mut rx = app_state.forge_events_tx.subscribe();
-    if send_snapshots(sender, app_state.forge_status.list().await)
+    let mut rx = app_state.git.forge_events_tx.subscribe();
+    if send_snapshots(sender, app_state.git.forge_status.list().await)
         .await
         .is_err()
     {
-        app_state.forge_activity.remove(&client_id).await;
+        app_state.git.forge_activity.remove(&client_id).await;
         return;
     }
     let sender = sender.clone();
@@ -52,7 +53,7 @@ pub(super) async fn subscribe_forge_status(
                         }
                     }
                     Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => {
-                        let snapshots = state.forge_status.list().await;
+                        let snapshots = state.git.forge_status.list().await;
                         if send_snapshots(&sender, snapshots).await.is_err() {
                             break;
                         }
@@ -61,7 +62,7 @@ pub(super) async fn subscribe_forge_status(
                 },
             }
         }
-        state.forge_activity.remove(&client_id).await;
+        state.git.forge_activity.remove(&client_id).await;
     });
 }
 
@@ -92,7 +93,11 @@ pub(super) async fn update_forge_visibility(
         );
         return;
     };
-    app_state.forge_activity.update(&client_id, visible).await;
+    app_state
+        .git
+        .forge_activity
+        .update(&client_id, visible)
+        .await;
 }
 
 fn client_id(envelope: &WsEnvelope) -> Option<String> {

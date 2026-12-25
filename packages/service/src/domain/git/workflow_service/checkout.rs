@@ -20,7 +20,6 @@ use std::path::{Path, PathBuf};
 
 use axum::extract::{Json, State};
 
-use crate::app_state::AppState;
 use crate::domain::git::feature_dir::{
     ensure_feature_belongs_to_project, resolve_feature_dir_in_project,
 };
@@ -28,6 +27,7 @@ use crate::domain::git::models::{CheckoutBody, CheckoutValidateBody, SuccessResp
 use crate::domain::git::mutation_guard::GitMutationPermit;
 use crate::domain::git::porcelain::parse_porcelain_v2_entries;
 use crate::domain::git::repository;
+use crate::domain::git::state::GitState;
 use crate::error::AppError;
 use crate::shared::git_cli::{run_git_capture, run_git_safe, run_git_safe_refs};
 use crate::shared::git_z;
@@ -49,7 +49,7 @@ pub(crate) const KEEP_IGNORED: &str = "--no-overwrite-ignore";
     responses((status = 200, body = SuccessResponse))
 )]
 pub async fn checkout_branch_handler(
-    State(state): State<AppState>,
+    State(state): State<GitState>,
     Json(body): Json<CheckoutBody>,
 ) -> Result<Json<SuccessResponse>, AppError> {
     Ok(Json(checkout(&state, body).await?))
@@ -62,14 +62,14 @@ pub async fn checkout_branch_handler(
     responses((status = 200, body = SuccessResponse))
 )]
 pub async fn validate_checkout_handler(
-    State(state): State<AppState>,
+    State(state): State<GitState>,
     Json(body): Json<CheckoutValidateBody>,
 ) -> Result<Json<SuccessResponse>, AppError> {
     Ok(Json(validate_checkout(&state, body).await?))
 }
 
 async fn validate_checkout(
-    state: &AppState,
+    state: &GitState,
     body: CheckoutValidateBody,
 ) -> Result<SuccessResponse, AppError> {
     let (project_path, resolved) = prepare(state, body.project_id, &body.branch).await?;
@@ -122,7 +122,7 @@ async fn validate_checkout(
 }
 
 pub(super) async fn checkout(
-    state: &AppState,
+    state: &GitState,
     body: CheckoutBody,
 ) -> Result<SuccessResponse, AppError> {
     switch(state, body).await.map(|_| SuccessResponse::ok())
@@ -135,7 +135,7 @@ struct Switched {
     branch: String,
 }
 
-async fn switch(state: &AppState, body: CheckoutBody) -> Result<Switched, AppError> {
+async fn switch(state: &GitState, body: CheckoutBody) -> Result<Switched, AppError> {
     let project_path = repository::get_project_path(&state.read_pool, body.project_id).await?;
     let feature_dir = if let Some(feature_id) = body.feature_id {
         ensure_feature_belongs_to_project(&state.read_pool, feature_id, body.project_id).await?;
@@ -181,7 +181,7 @@ async fn switch(state: &AppState, body: CheckoutBody) -> Result<Switched, AppErr
 /// progress (`checkout_guard`). Hold the [`LaunchCheckout`] until the
 /// conversation's first prompt is taken, taken before the Git permit goes.
 pub(crate) async fn checkout_project_branch(
-    state: &AppState,
+    state: &GitState,
     project_id: i64,
     branch: &str,
 ) -> Result<LaunchCheckout, AppError> {
@@ -199,7 +199,7 @@ pub(crate) async fn checkout_project_branch(
 /// branch name to the local name we'll hand to `git checkout` (DWIM strips
 /// the leading `<remote>/` when the pick is a remote-tracking ref).
 async fn prepare(
-    state: &AppState,
+    state: &GitState,
     project_id: i64,
     branch: &str,
 ) -> Result<(String, String), AppError> {
@@ -345,7 +345,7 @@ mod tests {
             .execute(&pool)
             .await
             .unwrap();
-        let state = AppState::with_pool(pool);
+        let state = GitState::with_pool(pool);
         let _busy = state.git_mutations.try_acquire(repo).unwrap();
 
         let error = checkout(

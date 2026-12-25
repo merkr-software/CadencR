@@ -8,8 +8,8 @@
 use std::path::Path;
 
 use super::{reflog, repository, BranchOrigin, BranchRef};
-use crate::app_state::AppState;
 use crate::domain::git::service::{recorded_feature_branch, resolve_feature_git_path};
+use crate::domain::git::state::GitState;
 use crate::domain::git::workflow_service::{resolve_default_branch, same_branch_identity};
 use crate::error::AppError;
 
@@ -21,7 +21,7 @@ const WINDOW_SLACK_SECS: i64 = 2;
 /// Link to `feature_id` the branches checked out in its directory by the turn
 /// that started at `started_at_ms` and just ended.
 pub async fn link_turn_checkouts(
-    state: &AppState,
+    state: &GitState,
     feature_id: i64,
     started_at_ms: i64,
 ) -> Result<(), AppError> {
@@ -104,7 +104,7 @@ mod tests {
             .execute(&pool)
             .await
             .unwrap();
-        let state = AppState::with_pool(pool.clone());
+        let state = GitState::with_pool(pool.clone());
         let started_at_ms = chrono::Utc::now().timestamp_millis();
         git(repo, &["checkout", "-q", "-b", "qa/agent"]).await;
         git(repo, &["checkout", "-q", "main"]).await;

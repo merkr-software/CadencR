@@ -1,9 +1,9 @@
 use std::path::Path;
 
-use crate::app_state::AppState;
 use crate::domain::git::commands;
 use crate::domain::git::mutation_guard::GitMutationGuardError;
 use crate::domain::git::service::{resolve_feature_git_dir, FeatureGitDir};
+use crate::domain::git::state::GitState;
 use crate::error::AppError;
 use crate::shared::git_cli::{
     git_output_error, git_ref_resolves_background, guard_positionals, run_git_output_with_env,
@@ -14,7 +14,7 @@ use super::{detect_active_git_operation, operation_name};
 
 /// Resolve the feature's checkout before entering an update operation.
 pub(super) async fn resolve_feature_update_path(
-    state: &AppState,
+    state: &GitState,
     feature_id: i64,
 ) -> Result<FeatureGitDir, AppError> {
     // Merge and rebase name no repository-relative paths; they run in the

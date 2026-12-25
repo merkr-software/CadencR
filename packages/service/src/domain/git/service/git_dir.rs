@@ -10,11 +10,11 @@
 use std::future::Future;
 use std::path::PathBuf;
 
-use crate::app_state::AppState;
 use crate::domain::git::feature_dir::{
     require_linked_checkout, resolve_feature_dir, worktree_unavailable,
 };
 use crate::domain::git::models::{GetGitPathPrefixParams, GitPathPrefixResponse};
+use crate::domain::git::state::GitState;
 use crate::error::AppError;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -32,7 +32,7 @@ pub struct FeatureGitDir {
 /// exist or its directory has no Git metadata. Optional read endpoints already
 /// use `None` for empty results; mutations reject it before running Git.
 pub async fn resolve_feature_git_dir(
-    state: &AppState,
+    state: &GitState,
     feature_id: i64,
 ) -> Result<Option<FeatureGitDir>, AppError> {
     let Some(dir) = resolve_feature_dir(&state.read_pool, feature_id).await? else {
@@ -51,7 +51,7 @@ pub async fn resolve_feature_git_dir(
 /// The checkout root of [`resolve_feature_git_dir`]: the directory every Git
 /// read that names repository-relative paths runs in.
 pub async fn resolve_feature_git_path(
-    state: &AppState,
+    state: &GitState,
     feature_id: i64,
 ) -> Result<Option<String>, AppError> {
     Ok(resolve_feature_git_dir(state, feature_id)
@@ -119,7 +119,7 @@ impl FeatureGitDir {
 }
 
 pub async fn get_git_path_prefix(
-    state: &AppState,
+    state: &GitState,
     params: GetGitPathPrefixParams,
 ) -> Result<GitPathPrefixResponse, AppError> {
     let Some(dir) = resolve_feature_git_dir(state, params.feature_id).await? else {
@@ -180,7 +180,7 @@ mod tests {
         checkout: PathBuf,
         /// The feature's own directory.
         cwd: PathBuf,
-        state: AppState,
+        state: GitState,
     }
 
     async fn git(args: &[&str], cwd: &Path) -> String {
@@ -252,7 +252,7 @@ mod tests {
                 _temp: temp,
                 checkout,
                 cwd: recorded.unwrap_or(project),
-                state: AppState::with_pool(pool),
+                state: GitState::with_pool(pool),
             }
         }
 

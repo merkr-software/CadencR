@@ -1,17 +1,17 @@
 use std::path::Path;
 
-use crate::app_state::AppState;
 use crate::domain::git::models::{
     FeatureWorktreeInfo, ListFeatureWorktreesParams, ListProjectWorktreesParams,
     ProjectWorktreeInfo,
 };
+use crate::domain::git::state::GitState;
 use crate::domain::git::{commands, repository, workflow_service};
 use crate::error::AppError;
 
 use super::is_default_worktree_path;
 
 pub async fn list_project_worktrees(
-    state: &AppState,
+    state: &GitState,
     params: ListProjectWorktreesParams,
 ) -> Result<Vec<ProjectWorktreeInfo>, AppError> {
     let project_path = repository::get_project_path(&state.read_pool, params.project_id).await?;
@@ -66,7 +66,7 @@ pub async fn list_project_worktrees(
 }
 
 pub async fn list_feature_worktrees(
-    state: &AppState,
+    state: &GitState,
     params: ListFeatureWorktreesParams,
 ) -> Result<Vec<FeatureWorktreeInfo>, AppError> {
     let rows =

@@ -187,7 +187,7 @@ pub(crate) async fn ignored_file_tracked_by(repo: &Path) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::app_state::AppState;
+    use crate::domain::git::state::GitState;
     use crate::domain::git::workflow_service::checkout::checkout_project_branch;
     use crate::shared::git_cli::run_git;
 
@@ -196,7 +196,7 @@ mod tests {
     }
 
     /// A repository on `main` with a branch `other`, registered as project 1.
-    async fn project() -> (tempfile::TempDir, AppState) {
+    async fn project() -> (tempfile::TempDir, GitState) {
         let dir = tempfile::tempdir().unwrap();
         let repo = dir.path().join("repo");
         std::fs::create_dir(&repo).unwrap();
@@ -221,12 +221,12 @@ mod tests {
             .execute(&pool)
             .await
             .unwrap();
-        (dir, AppState::with_pool(pool))
+        (dir, GitState::with_pool(pool))
     }
 
     /// A conversation of project 1 whose agent is running, in `worktree`
     /// when given, else in the project's folder.
-    async fn running_agent(state: &AppState, worktree: Option<&Path>) {
+    async fn running_agent(state: &GitState, worktree: Option<&Path>) {
         let pool = &state.write_pool;
         let feature: i64 = sqlx::query_scalar(
             "INSERT INTO features (project_id, title, status) VALUES (1, 'f', 'active') RETURNING id",

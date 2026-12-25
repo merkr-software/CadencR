@@ -2,10 +2,10 @@ mod operation;
 mod preconditions;
 mod runner;
 
-use crate::app_state::AppState;
 use crate::domain::git::models::{
     GitOperationControlBody, GitOperationKind, GitOperationResponse, UpdateBranchBody,
 };
+use crate::domain::git::state::GitState;
 use crate::error::AppError;
 
 use self::preconditions::{
@@ -22,7 +22,7 @@ pub(crate) use preconditions::{resolve_configured_update_target, resolve_update_
 /// This may be a configured linked worktree or the project's primary checkout;
 /// unlike finish-branch merge, it never checks out or mutates the target ref.
 pub async fn update_branch(
-    state: &AppState,
+    state: &GitState,
     body: UpdateBranchBody,
 ) -> Result<GitOperationResponse, AppError> {
     let feature_id = body.feature_id;
@@ -86,14 +86,14 @@ pub async fn update_branch(
 }
 
 pub async fn continue_update_branch(
-    state: &AppState,
+    state: &GitState,
     body: GitOperationControlBody,
 ) -> Result<GitOperationResponse, AppError> {
     control_operation(state, body.feature_id, ControlAction::Continue).await
 }
 
 pub async fn abort_update_branch(
-    state: &AppState,
+    state: &GitState,
     body: GitOperationControlBody,
 ) -> Result<GitOperationResponse, AppError> {
     control_operation(state, body.feature_id, ControlAction::Abort).await
@@ -106,7 +106,7 @@ enum ControlAction {
 }
 
 async fn control_operation(
-    state: &AppState,
+    state: &GitState,
     feature_id: i64,
     action: ControlAction,
 ) -> Result<GitOperationResponse, AppError> {
