@@ -529,6 +529,21 @@ the fix when no compatible Python exists, or when the running Node is outside
 `pnpm doctor` reports the interpreter the hook will use. To run another command
 the same way: `node scripts/toolchain-env.mjs -- <command>`.
 
+### Rust tests
+
+`pnpm --filter @cadencr/service run test` (`scripts/rust-tests.mjs`) builds the
+test binaries with `cargo test --workspace`, then runs several at a time, with the
+doctests beside them. It prints one line per binary and the output of those that
+fail, each with the command to rerun it; `-- --nocapture` prints everything as it
+comes, as CI does. For one crate or one test, use `pnpm rust -- test -p <crate>
+<filter>`.
+
+- `node scripts/check-cargo-features.mjs` fails when testing `cadencr-host` or
+  `cadencr-service` alone would build their dependencies with other features than
+  the workspace does: both would then compile the host a second time.
+- Tests commit in scratch repositories, so the test commands turn commit signing
+  off for their children, whatever your Git configuration says.
+
 ### Rust test threads
 
 Many Rust tests spawn processes and bound how long a child may take, so a
@@ -537,8 +552,8 @@ children. Every Cargo command run through `pnpm rust` or the package scripts
 (the hook's Rust tests included) therefore sets `RUST_TEST_THREADS` when you
 have not: every CPU while they are idle, down to half of them (at least four,
 libtest's own default on a 4-CPU CI runner) as the load average takes them.
-The hook prints the value it uses and passes it to every step, Turbo's
-included. Set `RUST_TEST_THREADS` yourself, or pass `--test-threads`, to
+Each test binary gets that many. The hook prints the value it uses and passes it
+to every step, Turbo's included. Set `RUST_TEST_THREADS` yourself, or pass `--test-threads`, to
 override it.
 
 ### Intermittent test failures

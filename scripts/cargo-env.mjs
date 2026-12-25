@@ -3,6 +3,7 @@ import { availableParallelism, loadavg } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { withoutGitSigning } from "./git-test-env.mjs";
 
 const scriptPath = fileURLToPath(import.meta.url);
 const repoRoot = dirname(dirname(scriptPath));
@@ -63,6 +64,11 @@ export function createCargoEnv(baseEnv, options = {}) {
   return env;
 }
 
+/** Whether this is `cargo test`, or its `cargo t` alias. */
+export function isCargoTest(command, args) {
+  return command === "cargo" && ["test", "t"].includes(args.find((arg) => !arg.startsWith("+")));
+}
+
 export function markCargoUse(targetDir) {
   mkdirSync(targetDir, { recursive: true });
   writeFileSync(join(targetDir, CARGO_LAST_USED_FILE), "");
@@ -78,7 +84,9 @@ function main() {
     process.exit(1);
   }
 
-  const env = createCargoEnv(process.env);
+  const cargoEnv = createCargoEnv(process.env);
+  // Only for tests: the app that `cargo run` starts commits for the user.
+  const env = isCargoTest(command, args) ? withoutGitSigning(cargoEnv) : cargoEnv;
   markCargoUse(env.CARGO_TARGET_DIR);
 
   const result = spawnSync(command, args, {

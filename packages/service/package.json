@@ -11,7 +11,7 @@
     "build:sidecars": "node ./scripts/build-sidecars.mjs",
     "build:debug": "node ../../scripts/cargo-env.mjs cargo build && node ../../scripts/cargo-env.mjs pnpm copy:debug",
     "dev": "node ../../scripts/cargo-env.mjs node ../../scripts/service-dev-watch.mjs",
-    "test": "node ../../scripts/cargo-env.mjs cargo test --workspace",
+    "test": "node ../../scripts/rust-tests.mjs",
     "lint": "node ../../scripts/cargo-env.mjs cargo clippy --workspace --all-targets -- -D warnings",
     "format": "node ../../scripts/cargo-env.mjs cargo fmt --all",
     "format:check": "node ../../scripts/cargo-env.mjs cargo fmt --all -- --check",

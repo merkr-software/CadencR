@@ -78,8 +78,9 @@ jobs:
         timeout-minutes: 20
         run: pnpm --filter @cadencr/service run lint
 
-      # `--nocapture` streams test output, so a hanging test names itself in
-      # the log; the step timeout fails fast instead of burning the job limit.
+      # `--nocapture` streams test output, each line under its binary's name, so a
+      # hanging test names itself in the log; the step timeout fails fast instead
+      # of burning the job limit.
       - name: Rust tests
         timeout-minutes: 20
         run: pnpm --filter @cadencr/service run test -- --nocapture

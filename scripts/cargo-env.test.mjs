@@ -6,6 +6,7 @@ import test from "node:test";
 import {
   CARGO_LAST_USED_FILE,
   createCargoEnv,
+  isCargoTest,
   defaultRustTestThreads,
   MACOS_DEPLOYMENT_TARGET,
   markCargoUse,
@@ -118,4 +119,11 @@ test("rustTestThreads says where the value comes from", () => {
     value: "4",
     source: "machine default",
   });
+});
+
+test("only `cargo test` runs with Git signing off: `cargo run` starts the app", () => {
+  assert.equal(isCargoTest("cargo", ["test", "-p", "cadencr-host"]), true);
+  assert.equal(isCargoTest("cargo", ["+nightly", "t"]), true);
+  assert.equal(isCargoTest("cargo", ["run", "--bin", "test"]), false);
+  assert.equal(isCargoTest("turbo", ["test"]), false);
 });

@@ -73,7 +73,7 @@ test("the Rust job runs fmt, clippy and streamed tests under a step timeout", ()
   );
   assert.match(scripts["format:check"], /cargo fmt --all\b/);
   assert.match(scripts.lint, /cargo clippy --workspace --all-targets\b/);
-  assert.match(scripts.test, /cargo test --workspace\b/);
+  assert.equal(scripts.test, "node ../../scripts/rust-tests.mjs");
 });
 
 test("the Web job excludes packages whose checks belong to the Rust workspace", () => {
