@@ -4,7 +4,7 @@ import type { UnifiedAgentEntry } from "@/api/generated";
 import { useUnifiedAgentPinControls } from "@/components/useUnifiedAgentPinControls";
 import { WebSocketSessionFeatureBlock } from "@/components/WebSocketSessionFeatureBlock";
 import { ResolvedModelProvider } from "@/contexts/ResolvedModelContext";
-import { useFeaturePrefetch } from "@/hooks/useFeaturePrefetch";
+import { useFeaturePrefetch } from "@/hooks/useConversationPreloadIntent";
 import { useFeatureAttention } from "@/hooks/useFeatureAttention";
 import { useShortcut } from "@/hooks/useShortcut";
 import { serverBlocksToAgentBlocks } from "@/hooks/useFeatureAgentState";

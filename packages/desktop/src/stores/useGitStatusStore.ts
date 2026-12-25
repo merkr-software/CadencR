@@ -370,6 +370,22 @@ export function selectGitCheckoutPending(featureId: number): (state: GitStatusSt
       state.hydrationEpoch[featureId] != null);
 }
 
+/**
+ * Whether the checkout of the conversation on screen answered and can be read.
+ * Its first answer renews what was read before (`renewGitCheckoutQueries`), so
+ * a query asked for sooner is asked for twice.
+ */
+export function selectGitCheckoutReadable(
+  featureId: number | null | undefined,
+): (state: GitStatusState) => boolean {
+  return (state) => {
+    if (featureId == null) return false;
+    if (state.byFeature[featureId]) return true;
+    const health = state.healthByFeature[featureId];
+    return !!health?.statusError && health.statusErrorCode !== WORKTREE_UNAVAILABLE;
+  };
+}
+
 /** Narrow selector: WS-watcher epoch counter for one feature. Bumped by the
  *  envelope handler on `worktree.created`/`worktree.ready` so the
  *  subscription hook can re-issue subscribe and force the backend to

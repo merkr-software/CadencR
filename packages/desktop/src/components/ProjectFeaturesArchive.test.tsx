@@ -24,6 +24,7 @@ vi.mock("@/components/SidebarRemoteProjects", async (importOriginal) => ({
 }));
 
 vi.mock("@/hooks/useFeatureRowSummary", () => ({ useFeatureRowSummary: () => undefined }));
+vi.mock("@/hooks/useRouteFeatureIds", () => ({ useIsRouteFeature: () => false }));
 vi.mock("@/hooks/usePersistedIdSet", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   ...(await import("@/test/persisted-id-set-mock")),

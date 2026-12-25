@@ -36,7 +36,8 @@ const render = renderWithQueries(
   },
 );
 
-vi.mock("@/hooks/useFeaturePrefetch", () => ({ useFeaturePrefetch: () => vi.fn() }));
+vi.mock("@/hooks/useConversationPreloadIntent", () => ({ useFeaturePrefetch: () => vi.fn() }));
+vi.mock("@/hooks/useRouteFeatureIds", () => ({ useIsRouteFeature: () => false }));
 vi.mock("@/components/ShortcutTooltip", () => ({
   ShortcutTooltip: ({ children }: { children: unknown }) => children,
 }));

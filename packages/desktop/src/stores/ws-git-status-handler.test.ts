@@ -22,7 +22,11 @@ import {
 import { selectPushOutput, selectPushRunning, usePushOutputStore } from "./usePushOutputStore";
 import { mergeOutput, updateOutput } from "./gitRunOutputStores";
 import { queryClient } from "@/lib/queryClient";
-import { getGetFileBlobShasQueryKey, getListStashesQueryKey } from "@/api/generated";
+import {
+  getGetFileBlobShasQueryKey,
+  getGetStatsQueryKey,
+  getListStashesQueryKey,
+} from "@/api/generated";
 import { getInvalidatePredicate } from "@/test-fixtures/query-client";
 import { usePrStatusStore } from "./usePrStatusStore";
 
@@ -127,9 +131,11 @@ describe("handleGitEnvelope", () => {
     const files = ["/api/git/changed-files", { feature_id: 7 }] as const;
     const otherFiles = ["/api/git/changed-files", { feature_id: 8 }] as const;
     const shas = getGetFileBlobShasQueryKey({ feature_id: 7 });
+    const stats = getGetStatsQueryKey({ feature_id: 7, mode: "worktree" });
     const prComments = ["/api/git/pr/comments", { feature_id: 7 }] as const;
     queryClient.setQueryData(files, ["qa-root-only.txt"]);
     queryClient.setQueryData(shas, []);
+    queryClient.setQueryData(stats, { insertions: 3, deletions: 1 });
     queryClient.setQueryData(otherFiles, ["unrelated"]);
     queryClient.setQueryData(prComments, ["a review discussion"]);
     handleGitEnvelope("status", validSnapshot);
@@ -140,6 +146,7 @@ describe("handleGitEnvelope", () => {
     });
     expect(queryClient.getQueryData(files)).toBeUndefined();
     expect(queryClient.getQueryData(shas)).toBeUndefined();
+    expect(queryClient.getQueryData(stats)).toBeUndefined();
     expect(queryClient.getQueryData(otherFiles)).toEqual(["unrelated"]);
     expect(queryClient.getQueryData(prComments)).toEqual(["a review discussion"]);
     expect(useGitStatusStore.getState().byFeature[7]).toBeUndefined();
@@ -153,13 +160,15 @@ describe("handleGitEnvelope", () => {
     queryClient.removeQueries({ queryKey: prComments });
   });
 
-  it("drops stale files and SHAs before accepting a fresh acknowledgement after reactivation", () => {
+  it("drops stale files and SHAs, and marks line counts stale, on the first answer after reactivation", () => {
     const files = ["/api/git/changed-files", { feature_id: 7 }] as const;
     const shas = getGetFileBlobShasQueryKey({ feature_id: 7 });
+    const stats = getGetStatsQueryKey({ feature_id: 7, mode: "worktree" });
     const git = useGitStatusStore.getState();
     handleGitEnvelope("status", validSnapshot);
     queryClient.setQueryData(files, ["before hiding"]);
     queryClient.setQueryData(shas, []);
+    queryClient.setQueryData(stats, { insertions: 3, deletions: 1 });
     git.discardSnapshot(7);
     git.setSubscription(7, "pending");
     git.setSubscription(7, "answered");
@@ -169,6 +178,9 @@ describe("handleGitEnvelope", () => {
     );
     expect(queryClient.getQueryData(files)).toBeUndefined();
     expect(queryClient.getQueryData(shas)).toBeUndefined();
+    expect(queryClient.getQueryData(stats)).toEqual({ insertions: 3, deletions: 1 });
+    expect(queryClient.getQueryState(stats)?.isInvalidated).toBe(true);
+    queryClient.removeQueries({ queryKey: stats });
   });
 
   it("invalidates comments only when the pull request was updated", () => {
