@@ -136,6 +136,46 @@ mod tests {
         );
     }
 
+    /// Seen live: the task's row ended up holding `3`, so the task was gone
+    /// from the todo count.
+    #[tokio::test]
+    async fn a_fragment_that_is_valid_json_alone_does_not_become_the_input() {
+        let pool = setup_test_db().await;
+        let mut persistence = WsSessionPersistence::with_session_id(pool.clone(), 1, Some(1));
+        let start = RuntimeStreamEvent::ContentBlockStart {
+            index: 0,
+            block: RuntimeContentBlock::ToolUse {
+                id: "tool_a".to_string(),
+                name: "TaskCreate".to_string(),
+                input: serde_json::json!({}),
+            },
+        };
+        let deltas = ["", r#"{"subject":"T"#, "3", r#""}"#].map(|fragment| {
+            RuntimeStreamEvent::ContentBlockDelta {
+                index: 0,
+                delta: RuntimeContentDelta::InputJson {
+                    partial_json: fragment.to_string(),
+                },
+            }
+        });
+        let stop = RuntimeStreamEvent::ContentBlockStop { index: 0 };
+
+        for event in std::iter::once(start).chain(deltas).chain([stop]) {
+            persistence
+                .persist_event_then_flush_due(&stream_event("root", None, event))
+                .await
+                .expect("persist runtime event");
+        }
+
+        let content: String = sqlx::query_scalar(
+            "SELECT content FROM agent_messages WHERE session_id = 1 AND tool_use_id = 'tool_a'",
+        )
+        .fetch_one(&pool)
+        .await
+        .expect("fetch tool row");
+        assert_eq!(content, r#"{"subject":"T3"}"#);
+    }
+
     #[tokio::test]
     async fn tool_json_deltas_do_not_collide_between_child_sessions() {
         let pool = setup_test_db().await;

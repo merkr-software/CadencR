@@ -27,17 +27,20 @@ impl RuntimeToolInputBuffer {
     }
 
     pub(crate) fn apply_delta(&mut self, partial_json: &str) -> Option<Value> {
-        if self.merge_object_deltas {
-            if let Some(parsed) = self.apply_object_delta(partial_json) {
+        // While a value is being received, a delta only continues it, even when
+        // it is valid JSON on its own: `3` can be a piece of `{"subject":"T3"}`.
+        if self.replacement_candidate.is_none() {
+            if self.merge_object_deltas {
+                if let Some(parsed) = self.apply_object_delta(partial_json) {
+                    return Some(parsed);
+                }
+            }
+
+            let appended = format!("{}{partial_json}", self.accumulated);
+            if let Ok(parsed) = serde_json::from_str::<Value>(&appended) {
+                self.accumulated = appended;
                 return Some(parsed);
             }
-        }
-
-        let appended = format!("{}{partial_json}", self.accumulated);
-        if let Ok(parsed) = serde_json::from_str::<Value>(&appended) {
-            self.accumulated = appended;
-            self.replacement_candidate = None;
-            return Some(parsed);
         }
 
         if self.replacement_candidate.is_some() || partial_json.trim_start().starts_with('{') {
@@ -127,6 +130,46 @@ mod tests {
             buffer.materialized_value(),
             Some(json!({ "path": "second" }))
         );
+    }
+
+    #[test]
+    fn a_fragment_that_is_valid_json_alone_continues_the_value() {
+        for (tool, fragments, input) in [
+            (
+                "TaskCreate",
+                vec![
+                    "",
+                    r#"{"subject":"T"#,
+                    "3",
+                    r#"","description":"UI T"#,
+                    "3",
+                    r#""}"#,
+                ],
+                json!({ "subject": "T3", "description": "UI T3" }),
+            ),
+            (
+                "TodoWrite",
+                vec![r#"{"todos":[{"content"#, r#"":""#, r#"a"}]}"#],
+                json!({ "todos": [{ "content": "a" }] }),
+            ),
+            (
+                "Write",
+                vec![
+                    r#"{"file_path":"a.ts","content":"const a = "#,
+                    "{}",
+                    r#";"}"#,
+                ],
+                json!({ "file_path": "a.ts", "content": "const a = {};" }),
+            ),
+        ] {
+            let mut buffer = RuntimeToolInputBuffer::new(tool, &json!({}));
+            let (last, first) = fragments.split_last().unwrap();
+            for fragment in first {
+                assert_eq!(buffer.apply_delta(fragment), None, "{tool}: {fragment}");
+            }
+            assert_eq!(buffer.apply_delta(last), Some(input.clone()), "{tool}");
+            assert_eq!(buffer.materialized_value(), Some(input), "{tool}");
+        }
     }
 
     #[test]
