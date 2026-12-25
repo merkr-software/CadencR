@@ -2,8 +2,14 @@ use std::path::Path;
 
 use tower_http::services::{ServeDir, ServeFile};
 
-/// Serve the built SPA, falling back to `index.html` for any unmatched path so
-/// the client-side router (TanStack) can handle deep links. Mounted as the
+/// The app page built for remote browsers: `index.html` without the desktop's
+/// CSP `<meta>` tag (the desktop's `electron/renderer-csp-meta.ts`). A browser
+/// enforces that tag on top of the policy this listener sends, and it only
+/// allows the desktop's loopback service: no `/visual-frame`, no paired machine.
+const REMOTE_PAGE: &str = "remote.html";
+
+/// Serve the built SPA, falling back to its page for `/` and any unmatched path
+/// so the client-side router (TanStack) can handle deep links. Mounted as the
 /// remote router's `fallback_service`, so it only runs for paths the API
 /// routers didn't claim.
 ///
@@ -14,9 +20,17 @@ use tower_http::services::{ServeDir, ServeFile};
 /// without one (or a client without `br`) go through the remote compression
 /// layer as before, which leaves an already-encoded response alone.
 pub fn spa_service(renderer_dir: &Path) -> ServeDir<ServeFile> {
+    let remote_page = renderer_dir.join(REMOTE_PAGE);
+    // A renderer built before `remote.html` existed only has `index.html`.
+    let page = if remote_page.is_file() {
+        remote_page
+    } else {
+        renderer_dir.join("index.html")
+    };
     ServeDir::new(renderer_dir)
+        .append_index_html_on_directories(false)
         .precompressed_br()
-        .fallback(ServeFile::new(renderer_dir.join("index.html")).precompressed_br())
+        .fallback(ServeFile::new(page).precompressed_br())
 }
 
 /// Remote listener only: loopback bandwidth makes compression pure CPU (a
@@ -116,6 +130,17 @@ mod tests {
             assert!(content_type.contains(expected), "{uri}: {content_type}");
             // Not compressed a second time by the remote compression layer.
             assert_eq!(body(response).await, PRECOMPRESSED, "{uri}");
+        }
+    }
+
+    #[tokio::test]
+    async fn serves_the_page_built_for_remote_browsers() {
+        let renderer = renderer(false);
+        std::fs::write(renderer.path().join("remote.html"), "<html>remote</html>").unwrap();
+        for uri in ["/", "/?notifFeature=1", "/ws-session/deep-link"] {
+            let response = get(renderer.path(), uri, "identity").await;
+            assert!(response.status().is_success(), "{uri}");
+            assert_eq!(body(response).await, b"<html>remote</html>", "{uri}");
         }
     }
 

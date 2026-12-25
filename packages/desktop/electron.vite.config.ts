@@ -9,12 +9,7 @@ import { build as viteBuild, loadEnv } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import { TanStackRouterVite } from "@tanstack/router-vite-plugin";
-import {
-  rendererCsp,
-  rendererDevelopmentHeaders,
-  resolveRendererCspDevelopment,
-  type RendererCspDevelopmentEndpoints,
-} from "./electron/main/csp";
+import { rendererDevelopmentHeaders, resolveRendererCspDevelopment } from "./electron/main/csp";
 import {
   electronBundleContractPlugin,
   type ElectronBundleContract,
@@ -27,6 +22,7 @@ import {
 } from "./electron/excalidraw-font-fallback";
 import { rendererBuildInfo } from "./electron/renderer-build-info";
 import { precompressRendererPlugin } from "./electron/precompress-renderer";
+import { rendererCspMetaPlugin } from "./electron/renderer-csp-meta";
 import { startupChunkGroups } from "./electron/renderer-startup-chunks";
 import { visualLucideIconsPlugin } from "./electron/visual-lucide-icons";
 import pkg from "./package.json" with { type: "json" };
@@ -216,25 +212,6 @@ const STATIC_ASSET_DIRS: readonly StaticAssetDir[] = [
   })),
 ];
 
-function cspMetaPlugin(
-  isProduction: boolean,
-  developmentEndpoints: RendererCspDevelopmentEndpoints,
-): Plugin {
-  return {
-    name: "cadencr-csp-meta",
-    transformIndexHtml: () => [
-      {
-        tag: "meta",
-        attrs: {
-          "http-equiv": "Content-Security-Policy",
-          content: rendererCsp(isProduction, developmentEndpoints),
-        },
-        injectTo: "head",
-      },
-    ],
-  };
-}
-
 /**
  * Git branch this bundle is built from, consumed by the sidebar environment
  * badge (see `src/lib/app-environment.ts`): a `vX.Y.Z` integration branch shows
@@ -360,7 +337,7 @@ export default defineConfig(({ mode }) => {
         tailwindcss(),
         staticAssetDirsPlugin(STATIC_ASSET_DIRS),
         excalidrawFontFallbackVitePlugin(),
-        cspMetaPlugin(mode === "production", development),
+        rendererCspMetaPlugin(mode === "production", development),
         TanStackRouterVite({
           routesDirectory: "src/routes",
           generatedRouteTree: "src/routeTree.gen.ts",
