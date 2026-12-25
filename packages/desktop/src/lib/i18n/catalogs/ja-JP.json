@@ -2085,7 +2085,8 @@
           "projectDefaultBranch": "プロジェクトのデフォルト（{{branch}}）",
           "remote": "リモート",
           "searchBranches": "ブランチを検索…",
-          "useTheBranchTheProjectIsCurrently": "プロジェクトの現在のブランチを使用します。"
+          "useTheBranchTheProjectIsCurrently": "プロジェクトの現在のブランチを使用します。",
+          "sheetTitle": "ブランチを選択"
         },
         "toolInterruption": {
           "restart": "中断：処理が完了する前に Cadencr が再起動しました。",

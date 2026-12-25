@@ -27,8 +27,9 @@ export const WORKTREE_SEGMENT_ACTIVE =
 
 // Manifest variant — the same two pickers rendered as inline tokens of the
 // composer's launch sentence ("in a new worktree from main"): no chip chrome,
-// worktree modes keep their cyan ink.
-export const WORKTREE_MANIFEST_GROUP = "inline-flex min-w-0 items-center gap-0.5";
+// worktree modes keep their cyan ink. On phone the group dissolves into the
+// sentence, so a long branch name wraps to a line of its own.
+export const WORKTREE_MANIFEST_GROUP = "inline-flex min-w-0 items-center gap-0.5 phone:contents";
 export const WORKTREE_MANIFEST_SEGMENT =
   "inline-flex h-6 min-w-0 items-center gap-1 rounded-md px-1.5 text-[12px] font-medium text-foreground transition-colors hover:bg-muted data-[state=open]:bg-muted";
 export const WORKTREE_MANIFEST_SEGMENT_ACTIVE =

@@ -19,12 +19,23 @@ export interface BranchListRowContext {
   open: () => boolean;
 }
 
+/**
+ * Height of a branch list in a phone sheet: an estimate of what every branch
+ * needs, with a row to spare for wrapped names, up to what the sheet (85% of
+ * the app viewport, see `PhoneSheet`) leaves under its handle, title, search
+ * field and default row. It ignores the search, so typing never moves the sheet.
+ */
+export function phoneBranchListHeight(branchCount: number): string {
+  const rows = `${(branchCount + 1) * 3.5}rem`;
+  return `min(${rows}, max(6rem, calc(var(--app-vh, 100dvh) * 0.85 - var(--app-inset-bottom, 0px) - 12rem)))`;
+}
+
 interface UseBranchListOptions {
   branches: BranchInfo[];
   query: string;
   onPick: (branch: BranchInfo) => void;
   renderRow: (ctx: BranchListRowContext) => ReactNode;
-  /** Pixel height of the scroll viewport. Defaults to 320. */
+  /** Height of the scroll viewport. Defaults to 320 pixels. */
   height?: CSSProperties["height"];
   /** Rendered when filtering removes every branch. */
   emptyState?: ReactNode;

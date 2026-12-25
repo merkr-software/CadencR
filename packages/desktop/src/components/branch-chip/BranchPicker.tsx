@@ -13,7 +13,7 @@ import { useUiTranslation, translateUi } from "@/lib/i18n/ui";
 import { useCallback, useState, type ReactElement } from "react";
 import { Loader2 } from "lucide-react";
 
-import { Input } from "@/components/ui/input";
+import { useInPhoneSheet } from "@/components/PhoneSheet";
 import {
   useLinkFeatureBranch,
   useListBranches,
@@ -22,7 +22,13 @@ import {
 } from "@/api/generated";
 import { cn } from "@/lib/utils";
 import { apiErrorMessage, toastError } from "@/lib/api-errors";
-import { useBranchList, type BranchListRowContext } from "./BranchList";
+import { phoneBranchListHeight, useBranchList, type BranchListRowContext } from "./BranchList";
+import {
+  BRANCH_PICKER_CLASS,
+  branchRowClass,
+  BranchRowLabel,
+  BranchSearchField,
+} from "./BranchPickerParts";
 
 interface BranchPickerProps {
   projectId: number;
@@ -40,6 +46,7 @@ function BranchPicker({
   errorMessage,
 }: BranchPickerProps): ReactElement {
   const { t } = useUiTranslation();
+  const inSheet = useInPhoneSheet();
   const branchesQuery = useListBranches({ project_id: projectId });
   const [query, setQuery] = useState("");
   const [pendingName, setPendingName] = useState<string | null>(null);
@@ -79,6 +86,7 @@ function BranchPicker({
     query,
     onPick: onPickBranch,
     renderRow,
+    height: inSheet ? phoneBranchListHeight(branches.length) : undefined,
     emptyState: (
       <p className="text-sm text-muted-foreground p-3 text-center">
         {t("workspace.git.branchPicker.noMatchingBranches", "No matching branches.")}
@@ -87,18 +95,13 @@ function BranchPicker({
   });
 
   return (
-    <div className="flex flex-col">
-      <div className="px-2 pt-2 pb-1.5 border-b">
-        <Input
-          variant="ghost"
-          autoFocus
-          placeholder={t("workspace.git.branchPicker.searchBranches", "Search branches…")}
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          onKeyDown={onKeyDown}
-          className="h-7"
-        />
-      </div>
+    <div className={BRANCH_PICKER_CLASS}>
+      <BranchSearchField
+        placeholder={t("workspace.git.branchPicker.searchBranches", "Search branches…")}
+        value={query}
+        onChange={setQuery}
+        onKeyDown={onKeyDown}
+      />
       {branchesQuery.isLoading ? (
         <div className="flex items-center justify-center gap-2 py-6 text-sm text-muted-foreground">
           <Loader2 className="size-4 animate-spin" />
@@ -226,25 +229,22 @@ function BranchRow({
               branch: branch.name,
             })
       }
-      className={cn(
-        "w-full flex items-center gap-2 px-2 py-1.5 text-sm text-left hover:bg-accent disabled:opacity-50",
-        isSelected && "bg-accent/50",
-        isActive && "bg-accent",
-      )}
+      className={cn("px-2 disabled:opacity-50", branchRowClass({ isSelected, isActive }))}
     >
-      <span className="flex-1 truncate font-mono text-xs">{branch.name}</span>
-      {!branch.is_local && (
-        <span className="text-[10px] text-muted-foreground uppercase tracking-wide">
-          {t("workspace.git.branchPicker.remote", "remote")}
-        </span>
-      )}
-      {branch.attached_feature_id != null && (
-        <span className="text-[10px] text-muted-foreground">
-          {t("workspace.git.branchPicker.usedByFeature", "in use by feature #{{number}}", {
-            number: branch.attached_feature_id,
-          })}
-        </span>
-      )}
+      <BranchRowLabel name={branch.name}>
+        {!branch.is_local && (
+          <span className="uppercase tracking-wide">
+            {t("workspace.git.branchPicker.remote", "remote")}
+          </span>
+        )}
+        {branch.attached_feature_id != null && (
+          <span>
+            {t("workspace.git.branchPicker.usedByFeature", "in use by feature #{{number}}", {
+              number: branch.attached_feature_id,
+            })}
+          </span>
+        )}
+      </BranchRowLabel>
       {isPending && <Loader2 className="size-3 animate-spin" />}
     </button>
   );

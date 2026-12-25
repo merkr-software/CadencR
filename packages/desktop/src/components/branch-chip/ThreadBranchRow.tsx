@@ -20,6 +20,7 @@ import { toastError } from "@/lib/api-errors";
 import { openPullRequestExternally } from "@/lib/open-pull-request";
 import type { ThreadPr } from "@/lib/thread-prs";
 import { cn } from "@/lib/utils";
+import { BRANCH_NAME_CLASS } from "./BranchPickerParts";
 
 function originLabel(value: BranchOrigin, t: UiTranslator): string {
   switch (value) {
@@ -83,7 +84,10 @@ export function ThreadBranchRow({
   return (
     <li
       data-thread-branch={branch.name}
-      className={cn("group/row flex flex-col gap-1 px-3 py-2", branch.is_current && "bg-accent/30")}
+      className={cn(
+        "group/row flex flex-col gap-1 px-3 py-2 phone:gap-0 phone:px-4",
+        branch.is_current && "bg-accent/30",
+      )}
     >
       <div className="flex min-w-0 items-center gap-1.5">
         <GitBranchIcon
@@ -93,7 +97,7 @@ export function ThreadBranchRow({
           )}
           aria-hidden
         />
-        <span className="min-w-0 truncate font-mono text-xs" title={branch.name}>
+        <span className={BRANCH_NAME_CLASS} title={branch.name}>
           {branch.name}
         </span>
         {branch.is_current && (
@@ -115,7 +119,7 @@ export function ThreadBranchRow({
           type="button"
           data-thread-branch-target
           onClick={() => onEditTarget(branch)}
-          className="min-w-0 truncate rounded px-1 py-0.5 font-mono hover:bg-accent hover:text-foreground"
+          className="min-w-0 truncate rounded px-1 py-0.5 font-mono hover:bg-accent hover:text-foreground phone:min-h-11 phone:text-left phone:text-xs phone:whitespace-normal phone:wrap-anywhere"
           aria-label={t(
             "workspace.git.threadBranchRow.changeTargetOfBranch",
             "Change target of {{branch}}",
@@ -144,7 +148,7 @@ function BranchPrLine({ pr }: { pr: ThreadPr }): ReactElement {
     <button
       type="button"
       onClick={() => void openPullRequestExternally(pr.pr)}
-      className="ml-5 flex min-w-0 items-center gap-1.5 rounded px-1 py-0.5 text-left text-[11px] text-muted-foreground hover:bg-accent hover:text-foreground"
+      className="ml-5 flex min-w-0 items-center gap-1.5 rounded px-1 py-0.5 text-left text-[11px] text-muted-foreground hover:bg-accent hover:text-foreground phone:min-h-11 phone:text-xs"
       aria-label={t("workspace.git.threadBranchRow.openLabel", "Open {{label}}", { label: label })}
       title={pr.pr.title}
     >
@@ -186,7 +190,7 @@ function UnlinkButton({
       type="button"
       variant="ghost"
       size="icon-xs"
-      className="size-5 shrink-0 text-muted-foreground opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100"
+      className="size-5 shrink-0 text-muted-foreground opacity-0 phone:-mr-2 phone:size-11 group-hover/row:opacity-100 focus-visible:opacity-100"
       aria-label={t("workspace.git.threadBranchRow.unlinkBranch", "Unlink {{branch}}", {
         branch: branch.name,
       })}

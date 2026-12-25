@@ -18,7 +18,11 @@ import { memo, useState, type ReactElement } from "react";
 import { GitBranch } from "lucide-react";
 
 import { prIndicatorTone, PrToneDot } from "@/components/PrStatusIndicators";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import {
+  AdaptivePopover,
+  AdaptivePopoverContent,
+  AdaptivePopoverTrigger,
+} from "@/components/PhoneSheetMenu";
 import { otherOpenPrs, prForBranch, threadPrs, type ThreadPr } from "@/lib/thread-prs";
 import { cn } from "@/lib/utils";
 import { selectGitDisplayStatus, useGitStatusStore } from "@/stores/useGitStatusStore";
@@ -61,8 +65,8 @@ export const BranchChip = memo(function BranchChip({
   const checkoutPr = checkout.branch ? prForBranch(prs, checkout.branch) : undefined;
   const others = branches.filter((branch) => branch.name !== checkout.name).length;
   return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
+    <AdaptivePopover open={open} onOpenChange={setOpen}>
+      <AdaptivePopoverTrigger asChild>
         <button
           type="button"
           data-branch-chip
@@ -90,15 +94,19 @@ export const BranchChip = memo(function BranchChip({
           {checkoutPr && <PrToneDot health={checkoutPr} data-branch-chip-pr />}
           <OtherBranchesCount count={others} prs={prs} shown={checkoutPr} />
         </button>
-      </PopoverTrigger>
-      <PopoverContent
+      </AdaptivePopoverTrigger>
+      <AdaptivePopoverContent
         className="w-[26rem] max-w-[calc(100vw-2rem)] p-0"
         align="end"
         onOpenAutoFocus={focusCurrentTarget}
+        sheetTitle={t(
+          "workspace.git.threadBranchesPanel.conversationBranches",
+          "Conversation branches",
+        )}
       >
         <ThreadBranchesPanel featureId={featureId} projectId={projectId} snapshot={snapshot} />
-      </PopoverContent>
-    </Popover>
+      </AdaptivePopoverContent>
+    </AdaptivePopover>
   );
 });
 

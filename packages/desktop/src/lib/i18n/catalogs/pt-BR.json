@@ -2199,7 +2199,8 @@
           "projectDefaultBranch": "Padrão do projeto ({{branch}})",
           "remote": "remota",
           "searchBranches": "Buscar branches…",
-          "useTheBranchTheProjectIsCurrently": "Usar a branch atual do projeto."
+          "useTheBranchTheProjectIsCurrently": "Usar a branch atual do projeto.",
+          "sheetTitle": "Escolha uma branch"
         },
         "toolInterruption": {
           "restart": "Interrompido: o Cadencr reiniciou antes que a operação terminasse.",

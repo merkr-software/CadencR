@@ -1,12 +1,15 @@
-import { describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@/test-utils";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen, within } from "@/test-utils";
 import type { BranchInfo } from "@/api/generated";
 import type { WorktreeMode } from "@/lib/worktree-mode";
 import { WorktreeButtonGroup } from "./WorktreePopover";
 
 const mocks = vi.hoisted(() => ({
   mockUseListBranches: vi.fn(),
+  phone: false,
 }));
+
+vi.mock("@/hooks/useIsMobile", () => ({ useIsMobile: () => mocks.phone }));
 
 vi.mock("@/api/generated", () => ({
   useListBranches: mocks.mockUseListBranches,
@@ -59,6 +62,57 @@ function pressCycleShortcut(code = "KeyW"): void {
 }
 
 describe("WorktreeButtonGroup", () => {
+  afterEach(() => {
+    mocks.phone = false;
+  });
+
+  it("opens the branch list in a popover on desktop, its search field focused", async () => {
+    const { user } = renderGroup({ branches: [], selectedBranch: null, mode: "on_branch" });
+    await user.click(screen.getByRole("button", { name: "main" }));
+    expect(await screen.findByPlaceholderText("Search branches…")).toHaveFocus();
+    expect(document.querySelector("[data-phone-sheet]")).toBeNull();
+  });
+
+  it("opens the branch list in a bottom sheet on phone, without raising the keyboard", async () => {
+    mocks.phone = true;
+    const onSelectedBranchChange = vi.fn();
+    const { user } = renderGroup({
+      branches: [branch("feat/x")],
+      selectedBranch: null,
+      mode: "on_branch",
+      onSelectedBranchChange,
+    });
+    await user.click(screen.getByRole("button", { name: "main" }));
+
+    const sheet = await screen.findByRole("dialog", { name: "Choose a branch" });
+    expect(sheet).toHaveAttribute("data-phone-sheet");
+    expect(screen.getByPlaceholderText("Search branches…")).not.toHaveFocus();
+    await user.click(within(sheet).getByRole("button", { name: "feat/x" }));
+    expect(onSelectedBranchChange).toHaveBeenCalledWith("feat/x");
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("picks the row the arrow keys reached in the phone sheet's search", async () => {
+    mocks.phone = true;
+    const onSelectedBranchChange = vi.fn();
+    const { user } = renderGroup({
+      branches: [branch("feat/x"), branch("feat/y")],
+      selectedBranch: null,
+      mode: "on_branch",
+      onSelectedBranchChange,
+    });
+    await user.click(screen.getByRole("button", { name: "main" }));
+    await user.click(await screen.findByPlaceholderText("Search branches…"));
+    await user.keyboard("{ArrowDown}");
+    // Enter picks a row, so that row has to show while the field has the focus.
+    expect(screen.getByRole("button", { name: "feat/y" }).className).toContain(
+      "group-has-[input:focus]/branch-picker:bg-accent",
+    );
+    expect(screen.getByRole("button", { name: "feat/x" }).className).not.toContain("group-has");
+    await user.keyboard("{Enter}");
+    expect(onSelectedBranchChange).toHaveBeenCalledWith("feat/y");
+  });
+
   it("loads branch metadata for an externally selected branch", () => {
     renderGroup({
       branches: [branch("feat/attached", { attached: "/tmp/wt" })],

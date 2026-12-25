@@ -2,6 +2,7 @@ import { useUiTranslation } from "@/lib/i18n/ui";
 import { CheckIcon, GitBranchIcon, Loader2 } from "lucide-react";
 import type { ReactElement } from "react";
 import type { BranchInfo } from "@/api/generated";
+import { branchRowClass, BranchRowLabel } from "@/components/branch-chip/BranchPickerParts";
 import { apiErrorMessage } from "@/lib/api-errors";
 import { cn } from "@/lib/utils";
 
@@ -55,11 +56,7 @@ export function BranchRow({
     <button
       type="button"
       onClick={() => onPick(branch)}
-      className={cn(
-        "w-full flex items-center gap-2 px-3 py-1.5 text-sm text-left hover:bg-accent",
-        isSelected && "bg-accent/50",
-        isActive && "bg-accent",
-      )}
+      className={cn("px-3", branchRowClass({ isSelected, isActive }))}
     >
       {/* Leading worktree icon mirrors the sidebar's "has worktree" affordance.
           Picking such a branch steers the mode to reuse its worktree. */}
@@ -71,24 +68,25 @@ export function BranchRow({
       ) : (
         <span className="size-3 shrink-0" aria-hidden="true" />
       )}
-      <span className="flex-1 truncate font-mono text-xs">{branch.name}</span>
-      {isDefault && (
-        <span className="text-[10px] text-muted-foreground uppercase tracking-wide">
-          {t("conversation.stream.worktreePopover.default", "default")}
-        </span>
-      )}
-      {!branch.is_local && (
-        <span className="text-[10px] text-muted-foreground uppercase tracking-wide">
-          {t("conversation.stream.worktreePopover.remote", "remote")}
-        </span>
-      )}
-      {branch.attached_feature_id != null && (
-        <span className="text-[10px] text-muted-foreground">
-          {t("conversation.stream.worktreePopover.inUseByFeature", "in use by feature #{{id}}", {
-            id: branch.attached_feature_id,
-          })}
-        </span>
-      )}
+      <BranchRowLabel name={branch.name}>
+        {isDefault && (
+          <span className="uppercase tracking-wide">
+            {t("conversation.stream.worktreePopover.default", "default")}
+          </span>
+        )}
+        {!branch.is_local && (
+          <span className="uppercase tracking-wide">
+            {t("conversation.stream.worktreePopover.remote", "remote")}
+          </span>
+        )}
+        {branch.attached_feature_id != null && (
+          <span>
+            {t("conversation.stream.worktreePopover.inUseByFeature", "in use by feature #{{id}}", {
+              id: branch.attached_feature_id,
+            })}
+          </span>
+        )}
+      </BranchRowLabel>
       {isSelected && <CheckIcon className="size-3 shrink-0 text-[var(--chip-worktree-fg)]" />}
     </button>
   );
