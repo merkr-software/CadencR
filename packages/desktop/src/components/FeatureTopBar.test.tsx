@@ -333,7 +333,7 @@ describe("FeatureTopBar", () => {
       "SETTINGS_INVALID",
       "settings_prompt",
       "The settings for the auto-naming system prompt are invalid.",
-      "Les réglages concernant l’invite système de renommage automatique sont invalides. Vérifiez-les via Modifier le JSON dans les réglages de l’espace de travail.",
+      "Les réglages concernant le prompt système de renommage automatique sont invalides. Vérifiez-les via Modifier le JSON dans les réglages de l’espace de travail.",
     ],
     [
       "SETTINGS_INVALID",
