@@ -629,6 +629,7 @@
         },
         "composerHelp": {
           "add": "Im Editor oder Terminal die Auswahl hier hinzufügen",
+          "branch": "Vor der ersten Nachricht: Branch wählen",
           "command": "Befehle und Skills",
           "composerKeysSyntax": "Tastenkürzel und Syntax der Eingabe",
           "conversation": "Auf eine andere Unterhaltung verweisen",
@@ -6507,6 +6508,7 @@
         "agent-stop": "Laufenden Agenten stoppen (zweimal drücken)",
         "agent-thinking": "Denkaufwand wechseln",
         "agent-use-referenced-worktree": "Worktree der verknüpften Unterhaltung wiederverwenden",
+        "agent-launch-branch": "Branch vor der ersten Nachricht wählen",
         "agent-worktree-mode": "Zum nächsten Branch- oder Worktree-Modus wechseln",
         "agents-hide": "Aktiven Agenten in dieser Ansicht ausblenden",
         "agents-navigate-down": "Auswahl nach unten verschieben",

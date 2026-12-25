@@ -611,6 +611,7 @@
         },
         "composerHelp": {
           "add": "エディターまたはターミナルで: 選択範囲をここに追加",
+          "branch": "最初のメッセージの前: ブランチを選択",
           "command": "コマンドとスキル",
           "composerKeysSyntax": "入力欄のキーと構文",
           "conversation": "別の会話を参照する",
@@ -6389,6 +6390,7 @@
         "agent-stop": "実行中のエージェントを停止（2 回押す）",
         "agent-thinking": "推論レベルを切り替える",
         "agent-use-referenced-worktree": "参照した会話のワークツリーを再利用",
+        "agent-launch-branch": "最初のメッセージの前にブランチを選択",
         "agent-worktree-mode": "ブランチ / ワークツリーの動作を切り替え",
         "agents-hide": "アクティブなエージェントをこのビューで非表示にする",
         "agents-navigate-down": "選択を下に移動",

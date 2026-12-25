@@ -139,6 +139,21 @@ export const AGENT_SHORTCUTS = [
     aliases: ["worktree", "branch"],
   },
   {
+    // ⌘⇧D: every B chord is taken (sidebar, browser tab, auto layout), and the
+    // terminal's split on this one is another scope, never live at the same time.
+    // Opens the list on its search field; again closes it, back to the prompt.
+    id: "agent-launch-branch",
+    keys: ["mod", "shift", "d"],
+    describe(t) {
+      return t(
+        "shortcuts.descriptions.agent-launch-branch",
+        "Choose the branch before the first message",
+      );
+    },
+    scope: "agent",
+    aliases: ["worktree", "branch", "launch"],
+  },
+  {
     // ⌘⌥G is also the editor's "Go to line" alias: another scope, never live
     // at the same time.
     id: "agent-goal-toggle",

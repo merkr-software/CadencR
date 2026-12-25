@@ -91,6 +91,12 @@ const ROWS: ReadonlyArray<readonly [string, HelpKey, (t: UiTranslator) => string
     (t) => t("conversation.composer.composerHelp.mode", "Change the autonomy mode"),
   ],
   [
+    "branch",
+    { shortcut: "agent-launch-branch" },
+    (t) =>
+      t("conversation.composer.composerHelp.branch", "Before the first message: choose the branch"),
+  ],
+  [
     "stop",
     { shortcut: "agent-stop", twice: true },
     (t) => t("conversation.composer.composerHelp.stop", "Stop the agent"),

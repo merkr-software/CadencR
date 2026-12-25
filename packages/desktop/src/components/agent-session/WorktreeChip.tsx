@@ -17,13 +17,14 @@ export interface WorktreeChipProps {
    *  four, i.e. the full session chip. */
   worktreeModes?: readonly WorktreeMode[];
   /**
-   * Bind the `agent-worktree-mode` cycle shortcut, and advertise it in the mode
-   * popover. On by default for the session chip. The schedule editor turns it
-   * off: it renders outside `FeatureLayoutContext`, where the `"agent"` scope
-   * gate is inert (`useIsTabFocused`), so its chip would answer the key from
-   * anywhere — including over a session chip already bound to it.
+   * Bind the shortcuts that cycle the mode (`agent-worktree-mode`, advertised in
+   * its popover) and open the branch list (`agent-launch-branch`). On by default
+   * for the session chip. The schedule editor turns them off: it renders outside
+   * `FeatureLayoutContext`, where the `"agent"` scope gate is inert
+   * (`useIsTabFocused`), so its chip would answer the keys from anywhere —
+   * including over a session chip already bound to them.
    */
-  enableModeShortcut?: boolean;
+  enableShortcuts?: boolean;
   /** `manifest`: inline tokens of the composer's launch sentence. */
   variant?: "chip" | "manifest";
 }
@@ -42,7 +43,7 @@ export const WorktreeChip = memo(function WorktreeChip({
   worktreeSelectedBranch,
   onWorktreeBranchChange,
   worktreeModes,
-  enableModeShortcut,
+  enableShortcuts,
   variant,
 }: WorktreeChipProps) {
   if (
@@ -63,7 +64,7 @@ export const WorktreeChip = memo(function WorktreeChip({
       selectedBranch={worktreeSelectedBranch ?? null}
       onSelectedBranchChange={onWorktreeBranchChange}
       modes={worktreeModes}
-      enableModeShortcut={enableModeShortcut}
+      enableShortcuts={enableShortcuts}
       variant={variant}
     />
   );

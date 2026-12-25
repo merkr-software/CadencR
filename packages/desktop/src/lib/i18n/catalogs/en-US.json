@@ -701,6 +701,7 @@
         },
         "composerHelp": {
           "add": "In the Editor or Terminal: add the selection here",
+          "branch": "Before the first message: choose the branch",
           "command": "Commands and skills",
           "composerKeysSyntax": "Composer keys & syntax",
           "conversation": "Reference another conversation",
@@ -6507,6 +6508,7 @@
         "agent-stop": "Stop running agent (press twice)",
         "agent-thinking": "Cycle thinking effort",
         "agent-use-referenced-worktree": "Reuse referenced conversation worktree",
+        "agent-launch-branch": "Choose the branch before the first message",
         "agent-worktree-mode": "Cycle branch / worktree behavior",
         "agents-hide": "Hide active agent from this view",
         "agents-navigate-down": "Move selection down",

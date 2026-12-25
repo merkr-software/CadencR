@@ -190,6 +190,22 @@ describe("goal shortcuts", () => {
   });
 });
 
+describe("agent-launch-branch shortcut", () => {
+  it("collides with nothing live at the same time in the agent tab", () => {
+    expect(shortcutKeys("agent-launch-branch")).toEqual(["mod", "shift", "d"]);
+    expect(
+      clashesWith("agent-launch-branch", [
+        "global",
+        "sidebar",
+        "unified-agents",
+        "feature-panes",
+        "feature",
+        "agent",
+      ]),
+    ).toEqual([]);
+  });
+});
+
 describe("sidebar reorder shortcuts", () => {
   it("add Shift to the focus moves and collide with no global or sidebar chord", () => {
     expect(shortcutKeys("sidebar-reorder-up")).toEqual(["mod", "alt", "shift", "up"]);
