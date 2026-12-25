@@ -4,45 +4,10 @@
 use super::invalid;
 use crate::domain::agents::providers::installed::managed::trust::ManagedTrustStore;
 use crate::error::AppError;
+use crate::shared::file_stamp::Stamp;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
-
-/// What identifies one version of a cache file without reading it: a cache
-/// is only ever replaced by an atomic rename, which changes it.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct Stamp {
-    len: u64,
-    modified: Option<std::time::SystemTime>,
-    /// Device, inode and change time: an in-place rewrite moves ctime.
-    #[cfg(unix)]
-    inode: (u64, u64, i64, i64),
-}
-
-impl Stamp {
-    /// The stamp of the file at `path`; `None` when there is none.
-    pub(crate) fn of(path: &Path) -> std::io::Result<Option<Self>> {
-        let metadata = match std::fs::symlink_metadata(path) {
-            Ok(metadata) => metadata,
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
-            Err(error) => return Err(error),
-        };
-        Ok(Some(Self {
-            len: metadata.len(),
-            modified: metadata.modified().ok(),
-            #[cfg(unix)]
-            inode: {
-                use std::os::unix::fs::MetadataExt as _;
-                (
-                    metadata.dev(),
-                    metadata.ino(),
-                    metadata.ctime(),
-                    metadata.ctime_nsec(),
-                )
-            },
-        }))
-    }
-}
 
 struct Entry<T> {
     stamp: Stamp,

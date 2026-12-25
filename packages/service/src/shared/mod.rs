@@ -57,6 +57,7 @@ pub mod disk_space;
 pub mod document_file;
 pub mod env_file;
 pub mod file_digest;
+pub(crate) mod file_stamp;
 pub mod file_watch;
 pub use cadencr_agent_api::frontmatter;
 pub mod fs_durability;

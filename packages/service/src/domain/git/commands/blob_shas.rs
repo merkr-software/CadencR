@@ -4,8 +4,7 @@
 
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
-
-use futures::stream::{self, StreamExt as _, TryStreamExt as _};
+use std::time::SystemTime;
 
 use crate::error::AppError;
 use crate::shared::git_cli::{
@@ -21,8 +20,10 @@ const MISSING_TARGET_BRANCH: &str = "MISSING_TARGET_BRANCH";
 
 mod disk;
 mod head;
+mod known;
 
-const METADATA_CONCURRENCY: usize = 32;
+use known::StampedFile;
+
 const FALLBACK_CONCURRENCY: usize = 16;
 const BATCH_CONCURRENCY: usize = 4;
 const BATCH_CHUNK_SIZE: usize = 500;
@@ -131,7 +132,7 @@ pub async fn get_file_blob_shas(
 
     let kinds = partition_by_kind(worktree_path, candidates).await?;
     let (files, links, head_shas) = tokio::try_join!(
-        disk::hash_regular_files(worktree_path, kinds.regular),
+        known::hash_regular_files(worktree_path, kinds.regular),
         disk::hash_symlinks(worktree_path, kinds.symlinks),
         head::lookup_head_blobs(worktree_path, kinds.other, has_head),
     )?;
@@ -155,47 +156,48 @@ pub async fn get_file_blob_shas(
 
 /// Changed paths by what the working tree holds at each.
 struct PathKinds {
-    regular: Vec<String>,
+    regular: Vec<StampedFile>,
     symlinks: Vec<String>,
     /// Gone, a folder (a submodule, a directory replacing a file), or
     /// anything else that is not a blob on disk: read from `HEAD`.
     other: Vec<String>,
 }
 
-/// Classify paths with bounded concurrency, without following links: a link
-/// is its own blob, whatever it points to.
+/// Classify paths without following links: a link is its own blob, whatever it
+/// points to. Off the runtime in one go: thousands of paths take less time than
+/// handing each to a thread.
 async fn partition_by_kind(
     worktree_path: &Path,
     paths: Vec<String>,
 ) -> Result<PathKinds, AppError> {
-    let inspected: Vec<(String, Option<std::fs::FileType>)> = stream::iter(paths)
-        .map(|file_path| async move {
-            match tokio::fs::symlink_metadata(worktree_path.join(&file_path)).await {
-                Ok(metadata) => Ok((file_path, Some(metadata.file_type()))),
+    let worktree_path = worktree_path.to_path_buf();
+    tokio::task::spawn_blocking(move || {
+        let now = SystemTime::now();
+        let mut kinds = PathKinds {
+            regular: Vec::new(),
+            symlinks: Vec::new(),
+            other: Vec::new(),
+        };
+        for path in paths {
+            match std::fs::symlink_metadata(worktree_path.join(&path)) {
+                Ok(metadata) if metadata.is_file() => {
+                    kinds.regular.push(StampedFile::new(path, &metadata, now));
+                }
+                Ok(metadata) if metadata.is_symlink() => kinds.symlinks.push(path),
+                Ok(_) => kinds.other.push(path),
                 // Gone, or under a folder replaced by a file (`ENOTDIR`): deleted.
-                Err(error) if super::diff_side::is_missing(&error) => Ok((file_path, None)),
-                Err(error) => Err(AppError::internal(format!(
-                    "cannot inspect {file_path}: {error}"
-                ))),
+                Err(error) if super::diff_side::is_missing(&error) => kinds.other.push(path),
+                Err(error) => {
+                    return Err(AppError::internal(format!(
+                        "cannot inspect {path}: {error}"
+                    )))
+                }
             }
-        })
-        .buffer_unordered(METADATA_CONCURRENCY)
-        .try_collect()
-        .await?;
-
-    let mut kinds = PathKinds {
-        regular: Vec::new(),
-        symlinks: Vec::new(),
-        other: Vec::new(),
-    };
-    for (path, file_type) in inspected {
-        match file_type {
-            Some(kind) if kind.is_file() => kinds.regular.push(path),
-            Some(kind) if kind.is_symlink() => kinds.symlinks.push(path),
-            _ => kinds.other.push(path),
         }
-    }
-    Ok(kinds)
+        Ok(kinds)
+    })
+    .await
+    .map_err(|error| AppError::internal(error.to_string()))?
 }
 
 /// Split `items` into chunks of at most `chunk_size`.
@@ -449,6 +451,27 @@ mod tests {
             let mut expected = paths(count);
             expected.sort();
             assert_eq!(all, expected, "{count} paths");
+        }
+    }
+
+    /// The SHAs remembered from one refresh never hide the edits made since,
+    /// even to the same size.
+    #[tokio::test]
+    async fn an_edit_right_after_a_refresh_is_seen() {
+        let repo = repo_on_develop().await;
+        for content in ["one", "two", "six"] {
+            std::fs::write(repo.path().join("base.txt"), content).unwrap();
+            let shas = get_file_blob_shas(repo.path(), "develop")
+                .await
+                .unwrap()
+                .shas;
+            let expected = run_git(&["hash-object", "base.txt"], repo.path())
+                .await
+                .unwrap();
+            assert_eq!(
+                shas.get("base.txt").map(String::as_str),
+                Some(expected.trim())
+            );
         }
     }
 
