@@ -189,10 +189,9 @@ mod tests {
             })
         };
         let length = |value: &Value| canonical_json_bytes(value).len();
-        let mut count = 1;
-        while length(&build(count + 1, 0)) <= size {
-            count += 1;
-        }
+        // Every entry has the same length: serialize two documents, not one per entry.
+        let one = length(&build(1, 0));
+        let count = 1 + (size - one) / (length(&build(2, 0)) - one);
         // Spread what is left over the reasons (each may grow by 24 bytes).
         let mut value = build(count, 0);
         let mut missing = size - length(&value);
