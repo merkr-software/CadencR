@@ -4,7 +4,11 @@ import {
   getGetWorkspaceSettingQueryKey,
   getListProjectsQueryKey,
   getListSchedulesQueryKey,
+  getListThemesQueryKey,
   getListVirtualSkillsQueryKey,
+  getPluginBundleListQueryKey,
+  getPluginIndicatorsQueryKey,
+  type PluginIndicatorList,
   type SettingValueResponse,
   type UsageStatsResponse,
 } from "@/api/generated";
@@ -34,7 +38,8 @@ export function seedQuery<T>(client: QueryClient, key: QueryKey, data: T) {
 // asserting the loading state so no request can outlive the test.
 export function startPendingQuery<T>(client: QueryClient, queryKey: QueryKey) {
   const { promise, resolve } = Promise.withResolvers<T>();
-  const pending = client.fetchQuery({ queryKey, queryFn: () => promise });
+  // Seeded data counts as fresh, and would be the answer instead of a read.
+  const pending = client.fetchQuery({ queryKey, queryFn: () => promise, staleTime: 0 });
   return async (data: T) => {
     resolve(data);
     await pending;
@@ -70,6 +75,20 @@ export function noSessionSchedules(client: QueryClient) {
   // Mirror useSchedules: an empty object also matches filtered keys when
   // TanStack applies query defaults. Both filters must be absent.
   seedQuery(client, getListSchedulesQueryKey({ feature_id: undefined, project_id: undefined }), []);
+}
+
+/** Every sidebar row reads the plugin indicators. */
+export function noPluginIndicators(client: QueryClient) {
+  seedQuery<PluginIndicatorList>(client, getPluginIndicatorsQueryKey(), {
+    plugins: [],
+    shown: [],
+  });
+}
+
+/** Settings → Plugins lists what is built on this computer: here, neither a bundle nor a theme. */
+export function noLocalPlugins(client: QueryClient) {
+  seedQuery(client, getPluginBundleListQueryKey(), []);
+  seedQuery(client, getListThemesQueryKey(), []);
 }
 
 export function noUsageStats(client: QueryClient) {

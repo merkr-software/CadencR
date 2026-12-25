@@ -3,6 +3,7 @@ import { toastError } from "@/lib/api-errors";
 import { createLeadingSettleCoalescer } from "@/lib/coalesceInvalidation";
 import { invalidateByUrlPrefix, queryClient } from "@/lib/queryClient";
 import type { PluginTabSummary } from "@/api/generated";
+import { rereadPluginIndicators } from "./indicator-list";
 
 /** Controls a mounted custom tab exposes to code outside its view. */
 export interface LiveInstanceControls {
@@ -51,9 +52,16 @@ export function reloadLivePluginTab(instanceId: string): boolean {
   return instance !== undefined;
 }
 
-/** Refetch every plugin-tab read: the list, one tab, its configuration. */
+/** Refetch every plugin-tab read: the list, one tab, its configuration, the sidebar's indicators, the plugins built here. */
 export function refreshPluginTabReads(): Promise<void> {
-  return invalidateByUrlPrefix(queryClient, ["/api/plugin-tabs", "/api/marketplace/tabs"]);
+  // They name and draw the plugins on the sidebar's rows.
+  rereadPluginIndicators(queryClient);
+  return invalidateByUrlPrefix(queryClient, [
+    "/api/plugin-tabs",
+    "/api/marketplace/tabs",
+    // What each part of a plugin being built still needs.
+    "/api/plugin-bundles",
+  ]);
 }
 
 /**

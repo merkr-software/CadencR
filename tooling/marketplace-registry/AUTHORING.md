@@ -293,7 +293,9 @@ custom tab, a page, a theme, in any combination of 1 to 6 — as one marketplace
 still a complete provider, tab or theme: it is packed, verified, installed and
 revoked exactly like a standalone one, under its own id.
 
-Keep the members in one author folder with a `plugin.json` at its root:
+Keep the members in one author folder with a `plugin.json` at its root. Cadencr
+creates one, with a working starter for each part, from **Settings → Plugins
+→ Create plugin**, and runs the parts from that folder while you build them:
 
 ```text
 aurora/
@@ -334,8 +336,9 @@ paths are distinct and never nested in one another (compared
 case-insensitively). Provider members, and only they, name their host
 `descriptor` file the same way. Each member keeps its own kind's rules: a tab
 folder is named after its `tab.json` `id`, a descriptor file after its
-`agent.id`, and the descriptor's `installation.executable.command` is the
-absolute path of that member's `bin/provider`.
+`agent.id`, and the descriptor's `installation.executable.command` is
+`bin/provider`, relative to the member's folder (the absolute path of that file
+is accepted too, but only holds on one computer).
 
 ```bash
 cadencr plugin validate ./aurora --kind plugin [--no-run]

@@ -20,6 +20,8 @@
 //!   commands or a native backend (§4.6, §4.7), recorded in
 //!   [`activity::ActivityLog`]; [`presence::PresenceStore`] says which tabs
 //!   are open, so a backend stops with its tab;
+//! - [`indicators::set`] / [`indicators::clear`] — what a tab shows on its
+//!   conversation's sidebar row (§4.8);
 //! - [`processes::ProcessStore`] — the commands a page keeps running (§11.5).
 
 pub mod activity;
@@ -31,6 +33,8 @@ pub mod consent;
 pub mod enablement;
 pub mod exec;
 pub mod grants;
+pub mod indicator_routes;
+pub mod indicators;
 pub mod managed;
 pub mod models;
 pub mod net;
@@ -61,7 +65,7 @@ mod native_tab_backend;
 #[cfg(test)]
 mod revocation_tests;
 #[cfg(test)]
-mod test_support;
+pub(crate) mod test_support;
 
 pub use plugin_routes::plugin_tabs_loopback_router;
 pub use routes::plugin_tabs_router;

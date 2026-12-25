@@ -168,10 +168,30 @@ The helper coalesces triggers from the same turn and runs one refresh at a time,
 | `net.fetch()`                | Host network relay for origins in `network.allowed_origins`.                        |
 | `exec.run()`                 | Run a program listed in `commands`, without a shell.                                |
 | `backend.request()`          | Call the tab's [native backend](/docs/tab-backend/), started on first use.          |
-| `ui`                         | Show toasts, open a confirmed external HTTPS link, or set a tab badge.              |
+| `ui`                         | Show toasts, open a confirmed external HTTPS link, set a tab badge or indicators.   |
 | `capabilities`               | Inspect features announced by the host.                                             |
 
 The guest has no direct network or Node.js access. Secret configuration values stay on the host; use `{{secret:<key>}}` in relay header values. API access requires a declared permission and is bound to the tab's own project/feature unless the route explicitly supports workspace access.
+
+## Show indicators
+
+A tab can report on its conversation while the user works in another one. Its button shows up to three indicators, and the conversation's sidebar row shows the first one, so put the most important first:
+
+```ts
+await client.ui.setIndicators([
+  { icon: "x", text: "2", tone: "error", tooltip: "2 checks failed" },
+  { icon: "check", text: "14", tone: "success", tooltip: "14 checks passed" },
+  { icon: "clock", text: "3", tooltip: "3 checks are waiting" },
+]);
+await client.ui.setIndicators([]); // Clear them.
+```
+
+- `icon` is a name from `INDICATOR_ICONS`. Cadencr draws it, in the user's theme.
+- `text` holds at most 4 characters. Without it, the icon stands alone.
+- `tone` is `neutral` (default), `info`, `success`, `warning` or `error`.
+- `tooltip` is one sentence of at most 200 characters, shown on hover. Always give one: it is what the icon means.
+
+Cadencr keeps the last list when the tab's view closes and after a restart. It goes when you clear it, when the user closes the tab, or when the plugin is turned off or removed. Set it again from the current state each time the tab connects. Check `client.capabilities.isSupported("ui.setIndicators")` first: an older Cadencr rejects the call, and a page has no conversation to report on. To update it while the conversation is off screen, use a [native backend](/docs/tab-backend/).
 
 ## Handle errors
 

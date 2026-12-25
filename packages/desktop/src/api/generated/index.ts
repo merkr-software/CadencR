@@ -1335,6 +1335,7 @@ export const ProjectAuthoringTarget = {
   theme: "theme",
   provider: "provider",
   tab: "tab",
+  plugin: "plugin",
 } as const;
 
 export type ProjectAuthoringTargetProperty = null | ProjectAuthoringTarget;
@@ -2070,45 +2071,6 @@ export interface CreateFolderResponse {
   path: string;
 }
 
-export interface CreatePluginTabGrantRequest {
-  /**
-   * The feature the tab instance is shown in; the grant binds to it and
-   * its project.
-   */
-  feature_id: number;
-}
-
-export interface CreatePluginTabRequest {
-  /** @nullable */
-  description?: string | null;
-  /** Human-readable name; the id is slugified from it. */
-  name: string;
-  /** Start from the page template instead of the tab one. */
-  page?: boolean;
-}
-
-export interface CreateProjectRequest {
-  name: string;
-  path: string;
-}
-
-/**
- * The stable identity and human label for a new provider connector project.
- */
-export interface CreateProviderWorkspaceRequest {
-  /**
-   * Existing connector repository to import instead of scaffolding a new one.
-   * @nullable
-   */
-  directory?: string | null;
-  /** Human-readable name used in the project and scaffold. */
-  display_name: string;
-  /** ACP Registry-compatible provider id, e.g. `pi-connector`. */
-  provider_id: string;
-}
-
-export type CreateThemeRequestCssVars = { [key: string]: string };
-
 /**
  * Light/dark classification. Drives `color-scheme`, the logo variant and the
  * editor's built-in fallback styling.
@@ -2314,6 +2276,8 @@ export interface XtermPalette {
   yellow: string;
 }
 
+export type CreateThemeRequestCssVars = { [key: string]: string };
+
 export interface CreateThemeRequest {
   appearance: ThemeAppearance;
   chrome?: ThemeChrome;
@@ -2328,6 +2292,60 @@ export interface CreateThemeRequest {
   /** Human-readable name; the on-disk id is slugified from it. */
   label: string;
   xterm: XtermPalette;
+}
+
+export type CreatePluginBundleRequestTheme = null | CreateThemeRequest;
+
+/**
+ * A new plugin: its name and which parts to start with (at least one).
+ */
+export interface CreatePluginBundleRequest {
+  /** @nullable */
+  description?: string | null;
+  /** Human-readable name, shared by every part; the ids are slugified from it. */
+  name: string;
+  page?: boolean;
+  /** An agent provider connector. */
+  provider?: boolean;
+  tab?: boolean;
+  theme?: CreatePluginBundleRequestTheme;
+}
+
+export interface CreatePluginTabGrantRequest {
+  /**
+   * The feature the tab instance is shown in; the grant binds to it and
+   * its project.
+   */
+  feature_id: number;
+}
+
+export interface CreatePluginTabRequest {
+  /** @nullable */
+  description?: string | null;
+  /** Human-readable name; the id is slugified from it. */
+  name: string;
+  /** Start from the page template instead of the tab one. */
+  page?: boolean;
+}
+
+export interface CreateProjectRequest {
+  name: string;
+  path: string;
+}
+
+/**
+ * The stable identity and human label for a new provider connector project.
+ */
+export interface CreateProviderWorkspaceRequest {
+  /**
+   * Existing connector repository to import instead of scaffolding a new one.
+   * @nullable
+   */
+  directory?: string | null;
+  /** Human-readable name used in the project and scaffold. */
+  display_name: string;
+  /** ACP Registry-compatible provider id, e.g. `pi-connector`. */
+  provider_id: string;
 }
 
 /**
@@ -2405,6 +2423,12 @@ export interface UserTheme {
    * themes — nearly all of them — that reference no asset.
    */
   assets: UserThemeAssets;
+  /**
+   * The plugin of several parts this theme is built in (`plugin-bundles`);
+   * it goes away with that plugin, not on its own.
+   * @nullable
+   */
+  bundle_id?: string | null;
   /** Raw file text, for the JSON editor and for export-to-file. */
   content: string;
   /**
@@ -2426,8 +2450,8 @@ export interface UserTheme {
 }
 
 /**
- * Where a theme is edited. The renderer needs all three to route to the
- * conversation; the ws session id is derived from `feature_id`.
+ * Where a theme is edited. The renderer routes to the conversation with the
+ * two ids; the ws session id is derived from `feature_id`.
  */
 export interface ThemeWorkspace {
   /**
@@ -2436,9 +2460,14 @@ export interface ThemeWorkspace {
    * layout the user rearranged afterwards is theirs to keep.
    */
   created: boolean;
-  /** The theme directory — the project root, and the agent's cwd. */
+  /**
+   * The project root, and the agent's cwd: the theme directory, or the
+   * plugin's for a theme that is one of its parts.
+   */
   cwd: string;
   feature_id: number;
+  /** The theme document, relative to `cwd`. */
+  file: string;
   project_id: number;
 }
 
@@ -5839,6 +5868,126 @@ export interface PluginBackendResponse {
 }
 
 /**
+ * The single kinds a plugin may contribute.
+ */
+export type PluginMemberKind = (typeof PluginMemberKind)[keyof typeof PluginMemberKind];
+
+export const PluginMemberKind = {
+  provider: "provider",
+  theme: "theme",
+  tab: "tab",
+  page: "page",
+  lsp: "lsp",
+} as const;
+
+export type PluginBundleMemberState =
+  (typeof PluginBundleMemberState)[keyof typeof PluginBundleMemberState];
+
+export const PluginBundleMemberState = {
+  ready: "ready",
+  off: "off",
+  needs_approval: "needs_approval",
+  not_built: "not_built",
+  invalid: "invalid",
+  not_registered: "not_registered",
+  restart_required: "restart_required",
+  not_supported_locally: "not_supported_locally",
+} as const;
+
+/**
+ * One part and what it is on this machine.
+ */
+export interface PluginBundleMember {
+  /**
+   * Why `state` is what it is, when there is more to say.
+   * @nullable
+   */
+  detail?: string | null;
+  /** The id Cadencr runs it under. */
+  id: string;
+  kind: PluginMemberKind;
+  /** Its folder, relative to the plugin's. */
+  path: string;
+  state: PluginBundleMemberState;
+}
+
+export type PluginIssueCode = (typeof PluginIssueCode)[keyof typeof PluginIssueCode];
+
+export const PluginIssueCode = {
+  MANIFEST_UNREADABLE: "MANIFEST_UNREADABLE",
+  MANIFEST_INVALID_JSON: "MANIFEST_INVALID_JSON",
+  SCHEMA_VERSION_UNSUPPORTED: "SCHEMA_VERSION_UNSUPPORTED",
+  KIND_INVALID: "KIND_INVALID",
+  ID_INVALID: "ID_INVALID",
+  NAME_INVALID: "NAME_INVALID",
+  VERSION_INVALID: "VERSION_INVALID",
+  DESCRIPTION_INVALID: "DESCRIPTION_INVALID",
+  MEMBERS_COUNT_INVALID: "MEMBERS_COUNT_INVALID",
+  MEMBER_KIND_INVALID: "MEMBER_KIND_INVALID",
+  MEMBER_PATH_INVALID: "MEMBER_PATH_INVALID",
+  MEMBER_PATH_DUPLICATE: "MEMBER_PATH_DUPLICATE",
+  MEMBER_PATH_NESTED: "MEMBER_PATH_NESTED",
+  MEMBER_FOLDER_INVALID: "MEMBER_FOLDER_INVALID",
+  MEMBER_DESCRIPTOR_REQUIRED: "MEMBER_DESCRIPTOR_REQUIRED",
+  MEMBER_DESCRIPTOR_UNEXPECTED: "MEMBER_DESCRIPTOR_UNEXPECTED",
+  MEMBER_DESCRIPTOR_INVALID: "MEMBER_DESCRIPTOR_INVALID",
+  MEMBER_VERSION_MISMATCH: "MEMBER_VERSION_MISMATCH",
+  MEMBER_ID_COLLISION: "MEMBER_ID_COLLISION",
+} as const;
+
+/**
+ * One finding. `field` is a dotted path into `plugin.json`
+ * (`contributes[1].path`) or `None` for document-level problems.
+ *
+ * The host API already has a `PluginIssue` (an issue of a repository, shown by
+ * a plugin), hence the schema name.
+ */
+export interface PluginManifestIssue {
+  code: PluginIssueCode;
+  /** @nullable */
+  field?: string | null;
+  message: string;
+}
+
+/**
+ * One plugin of several parts being built on this machine.
+ */
+export interface PluginBundleSummary {
+  /** @nullable */
+  authoring_project_id?: number | null;
+  /** @nullable */
+  description?: string | null;
+  dir: string;
+  /**
+   * Problems of `plugin.json`; a part whose folder is wrong is not in
+   * `members`.
+   */
+  errors: PluginManifestIssue[];
+  id: string;
+  members: PluginBundleMember[];
+  /** The manifest name, or the id when `plugin.json` could not be parsed. */
+  name: string;
+  /** @nullable */
+  version?: string | null;
+}
+
+/**
+ * Where a plugin is built. The renderer navigates to the conversation.
+ */
+export interface PluginBundleWorkspace {
+  bundle_id: string;
+  /** The plugin folder: the project root and the agent's cwd. */
+  dir: string;
+  feature_id: number;
+  project_id: number;
+  /**
+   * The first conversation tab among the parts, to show beside the agent.
+   * @nullable
+   */
+  tab_id?: string | null;
+}
+
+/**
  * `POST /api/plugin-tabs/self/exec`.
  */
 export interface PluginExecRequest {
@@ -5868,6 +6017,117 @@ export interface PluginExecResult {
   /** UTF-8, lossily decoded; each stream is at most 1 MiB. */
   stdout: string;
   success: boolean;
+}
+
+/**
+ * What an indicator is about. Cadencr draws it, so it follows the theme and
+ * reads the same from one plugin to another; `INDICATOR_ICONS` of
+ * `@cadencr/tab-sdk` lists the same names.
+ */
+export type PluginIndicatorIcon = (typeof PluginIndicatorIcon)[keyof typeof PluginIndicatorIcon];
+
+export const PluginIndicatorIcon = {
+  check: "check",
+  x: "x",
+  alert: "alert",
+  info: "info",
+  question: "question",
+  clock: "clock",
+  hourglass: "hourglass",
+  play: "play",
+  pause: "pause",
+  stop: "stop",
+  refresh: "refresh",
+  bug: "bug",
+  test: "test",
+  build: "build",
+  rocket: "rocket",
+  package: "package",
+  tag: "tag",
+  commit: "commit",
+  branch: "branch",
+  "pull-request": "pull-request",
+  merge: "merge",
+  message: "message",
+  bell: "bell",
+  mail: "mail",
+  user: "user",
+  users: "users",
+  eye: "eye",
+  server: "server",
+  database: "database",
+  cloud: "cloud",
+  globe: "globe",
+  terminal: "terminal",
+  activity: "activity",
+  gauge: "gauge",
+  zap: "zap",
+  file: "file",
+  folder: "folder",
+  list: "list",
+  link: "link",
+  lock: "lock",
+  shield: "shield",
+  star: "star",
+  flag: "flag",
+  calendar: "calendar",
+  money: "money",
+} as const;
+
+/**
+ * The status color of an indicator.
+ */
+export type PluginIndicatorTone = (typeof PluginIndicatorTone)[keyof typeof PluginIndicatorTone];
+
+export const PluginIndicatorTone = {
+  neutral: "neutral",
+  info: "info",
+  success: "success",
+  warning: "warning",
+  error: "error",
+} as const;
+
+export interface PluginIndicator {
+  icon: PluginIndicatorIcon;
+  /**
+   * At most 4 characters; without it, the icon alone.
+   * @nullable
+   */
+  text?: string | null;
+  tone?: PluginIndicatorTone;
+  /**
+   * One sentence shown on hover, at most 200 characters.
+   * @nullable
+   */
+  tooltip?: string | null;
+}
+
+/**
+ * How the sidebar names a plugin that shows indicators.
+ */
+export interface PluginIndicatorSource {
+  name: string;
+  plugin_id: string;
+}
+
+/**
+ * What one plugin shows on one conversation. Never empty: the sidebar row
+ * shows the first indicator, the tab's button all of them.
+ */
+export interface PluginTabIndicators {
+  feature_id: number;
+  indicators: PluginIndicator[];
+  plugin_id: string;
+  /** When the plugin last set them (RFC 3339, UTC). */
+  updated_at: string;
+}
+
+/**
+ * Every indicator shown on a conversation, and the plugins they come from.
+ */
+export interface PluginIndicatorList {
+  plugins: PluginIndicatorSource[];
+  shown: PluginTabIndicators[];
 }
 
 export interface PluginIssueUser {
@@ -6555,6 +6815,11 @@ export interface PluginTabSummary {
    * @nullable
    */
   blocked_reason?: string | null;
+  /**
+   * The plugin of several parts this tab is built in (`plugin-bundles`).
+   * @nullable
+   */
+  bundle_id?: string | null;
   /** Programs the tab may ask Cadencr to run. */
   commands: TabCommand[];
   configuration: TabConfigField[];
@@ -8767,6 +9032,17 @@ export interface SetManagedProviderEnabledRequest {
 export interface SetModelSettingRequest {
   agent_type: string;
   model_id: string;
+}
+
+/**
+ * What a tab shows from now on.
+ */
+export interface SetPluginIndicatorsRequest {
+  /**
+   * The most important first: it is the one the sidebar row shows. At most
+   * 3; none clears them.
+   */
+  indicators: PluginIndicator[];
 }
 
 export interface SetPluginTabEnablementRequest {
@@ -32860,6 +33136,474 @@ export function useOpenapiSpec<
   return withQueryKey(query, queryOptions.queryKey);
 }
 
+/**
+ * @summary Every plugin of several parts being built on this machine, valid or not.
+ */
+export const pluginBundleList = (signal?: AbortSignal) => {
+  return customInstance<PluginBundleSummary[]>({
+    url: `/api/plugin-bundles`,
+    method: "GET",
+    signal,
+  });
+};
+
+export const getPluginBundleListQueryKey = () => {
+  return [`/api/plugin-bundles`] as const;
+};
+
+export const getPluginBundleListQueryOptions = <
+  TData = Awaited<ReturnType<typeof pluginBundleList>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof pluginBundleList>>, TError, TData>>;
+}) => {
+  const { query: queryOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getPluginBundleListQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof pluginBundleList>>> = ({ signal }) =>
+    pluginBundleList(signal);
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof pluginBundleList>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type PluginBundleListQueryResult = NonNullable<Awaited<ReturnType<typeof pluginBundleList>>>;
+export type PluginBundleListQueryError = ErrorType<unknown>;
+
+/** @summary Every plugin of several parts being built on this machine, valid or not. */
+export function usePluginBundleList<
+  TData = Awaited<ReturnType<typeof pluginBundleList>>,
+  TError = ErrorType<unknown>,
+>(
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof pluginBundleList>>, TError, TData>> &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof pluginBundleList>>,
+          TError,
+          Awaited<ReturnType<typeof pluginBundleList>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/** @summary Every plugin of several parts being built on this machine, valid or not. */
+export function usePluginBundleList<
+  TData = Awaited<ReturnType<typeof pluginBundleList>>,
+  TError = ErrorType<unknown>,
+>(
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof pluginBundleList>>, TError, TData>> &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof pluginBundleList>>,
+          TError,
+          Awaited<ReturnType<typeof pluginBundleList>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/** @summary Every plugin of several parts being built on this machine, valid or not. */
+export function usePluginBundleList<
+  TData = Awaited<ReturnType<typeof pluginBundleList>>,
+  TError = ErrorType<unknown>,
+>(
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof pluginBundleList>>, TError, TData>>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/** @summary Every plugin of several parts being built on this machine, valid or not. */
+export function usePluginBundleList<
+  TData = Awaited<ReturnType<typeof pluginBundleList>>,
+  TError = ErrorType<unknown>,
+>(
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof pluginBundleList>>, TError, TData>>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getPluginBundleListQueryOptions(options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+/**
+ * @summary Create a plugin's folder, parts, project and conversation, turn its tab and
+page on and register its provider. 409 `PLUGIN_BUNDLE_SETUP_FAILED` when the
+folder exists but something after it failed: `…/workspace` retries.
+ */
+export const pluginBundleCreate = (
+  createPluginBundleRequest: CreatePluginBundleRequest,
+  signal?: AbortSignal,
+) => {
+  return customInstance<PluginBundleWorkspace>({
+    url: `/api/plugin-bundles`,
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    data: createPluginBundleRequest,
+    signal,
+  });
+};
+
+export const getPluginBundleCreateMutationKey = () => ["pluginBundleCreate"] as const;
+
+export const getPluginBundleCreateMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof pluginBundleCreate>>,
+    TError,
+    PluginBundleCreateMutationVariables,
+    TContext
+  >;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof pluginBundleCreate>>,
+  TError,
+  PluginBundleCreateMutationVariables,
+  TContext
+> => {
+  const mutationKey = getPluginBundleCreateMutationKey();
+  const { mutation: mutationOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey } };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof pluginBundleCreate>>,
+    PluginBundleCreateMutationVariables
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return pluginBundleCreate(data);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type PluginBundleCreateMutationResult = NonNullable<
+  Awaited<ReturnType<typeof pluginBundleCreate>>
+>;
+export type PluginBundleCreateMutationBody = CreatePluginBundleRequest;
+export type PluginBundleCreateMutationError = ErrorType<unknown>;
+export type PluginBundleCreateMutationVariables = { data: CreatePluginBundleRequest };
+
+/**
+ * @summary Create a plugin's folder, parts, project and conversation, turn its tab and
+page on and register its provider. 409 `PLUGIN_BUNDLE_SETUP_FAILED` when the
+folder exists but something after it failed: `…/workspace` retries.
+ */
+export const usePluginBundleCreate = <TError = ErrorType<unknown>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof pluginBundleCreate>>,
+      TError,
+      PluginBundleCreateMutationVariables,
+      TContext
+    >;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof pluginBundleCreate>>,
+  TError,
+  PluginBundleCreateMutationVariables,
+  TContext
+> => {
+  return useMutation(getPluginBundleCreateMutationOptions(options), queryClient);
+};
+
+/**
+ * @summary Make a provider part one of this machine's agent providers. It answers after
+the next start. 409 `PROVIDER_ALREADY_INSTALLED` when its id is taken.
+ */
+export const pluginBundleRegisterProvider = (
+  id: string,
+  providerId: string,
+  signal?: AbortSignal,
+) => {
+  return customInstance<PluginBundleSummary>({
+    url: `/api/plugin-bundles/${id}/providers/${providerId}`,
+    method: "POST",
+    signal,
+  });
+};
+
+export const getPluginBundleRegisterProviderMutationKey = () =>
+  ["pluginBundleRegisterProvider"] as const;
+
+export const getPluginBundleRegisterProviderMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof pluginBundleRegisterProvider>>,
+    TError,
+    PluginBundleRegisterProviderMutationVariables,
+    TContext
+  >;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof pluginBundleRegisterProvider>>,
+  TError,
+  PluginBundleRegisterProviderMutationVariables,
+  TContext
+> => {
+  const mutationKey = getPluginBundleRegisterProviderMutationKey();
+  const { mutation: mutationOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey } };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof pluginBundleRegisterProvider>>,
+    PluginBundleRegisterProviderMutationVariables
+  > = (props) => {
+    const { id, providerId } = props ?? {};
+
+    return pluginBundleRegisterProvider(id, providerId);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type PluginBundleRegisterProviderMutationResult = NonNullable<
+  Awaited<ReturnType<typeof pluginBundleRegisterProvider>>
+>;
+
+export type PluginBundleRegisterProviderMutationError = ErrorType<unknown>;
+export type PluginBundleRegisterProviderMutationVariables = { id: string; providerId: string };
+
+/**
+ * @summary Make a provider part one of this machine's agent providers. It answers after
+the next start. 409 `PROVIDER_ALREADY_INSTALLED` when its id is taken.
+ */
+export const usePluginBundleRegisterProvider = <TError = ErrorType<unknown>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof pluginBundleRegisterProvider>>,
+      TError,
+      PluginBundleRegisterProviderMutationVariables,
+      TContext
+    >;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof pluginBundleRegisterProvider>>,
+  TError,
+  PluginBundleRegisterProviderMutationVariables,
+  TContext
+> => {
+  return useMutation(getPluginBundleRegisterProviderMutationOptions(options), queryClient);
+};
+
+/**
+ * @summary The plugin's project and conversation, created if missing. Idempotent; also
+the retry of a `PLUGIN_BUNDLE_SETUP_FAILED` creation.
+ */
+export const pluginBundleWorkspace = (id: string, signal?: AbortSignal) => {
+  return customInstance<PluginBundleWorkspace>({
+    url: `/api/plugin-bundles/${id}/workspace`,
+    method: "POST",
+    signal,
+  });
+};
+
+export const getPluginBundleWorkspaceMutationKey = () => ["pluginBundleWorkspace"] as const;
+
+export const getPluginBundleWorkspaceMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof pluginBundleWorkspace>>,
+    TError,
+    PluginBundleWorkspaceMutationVariables,
+    TContext
+  >;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof pluginBundleWorkspace>>,
+  TError,
+  PluginBundleWorkspaceMutationVariables,
+  TContext
+> => {
+  const mutationKey = getPluginBundleWorkspaceMutationKey();
+  const { mutation: mutationOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey } };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof pluginBundleWorkspace>>,
+    PluginBundleWorkspaceMutationVariables
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return pluginBundleWorkspace(id);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type PluginBundleWorkspaceMutationResult = NonNullable<
+  Awaited<ReturnType<typeof pluginBundleWorkspace>>
+>;
+
+export type PluginBundleWorkspaceMutationError = ErrorType<unknown>;
+export type PluginBundleWorkspaceMutationVariables = { id: string };
+
+/**
+ * @summary The plugin's project and conversation, created if missing. Idempotent; also
+the retry of a `PLUGIN_BUNDLE_SETUP_FAILED` creation.
+ */
+export const usePluginBundleWorkspace = <TError = ErrorType<unknown>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof pluginBundleWorkspace>>,
+      TError,
+      PluginBundleWorkspaceMutationVariables,
+      TContext
+    >;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof pluginBundleWorkspace>>,
+  TError,
+  PluginBundleWorkspaceMutationVariables,
+  TContext
+> => {
+  return useMutation(getPluginBundleWorkspaceMutationOptions(options), queryClient);
+};
+
+/**
+ * @summary The indicators plugins show on the sidebar's conversations. Followed live
+with `app/subscribe.plugin_indicator_events`.
+ */
+export const pluginIndicators = (signal?: AbortSignal) => {
+  return customInstance<PluginIndicatorList>({
+    url: `/api/plugin-indicators`,
+    method: "GET",
+    signal,
+  });
+};
+
+export const getPluginIndicatorsQueryKey = () => {
+  return [`/api/plugin-indicators`] as const;
+};
+
+export const getPluginIndicatorsQueryOptions = <
+  TData = Awaited<ReturnType<typeof pluginIndicators>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof pluginIndicators>>, TError, TData>>;
+}) => {
+  const { query: queryOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getPluginIndicatorsQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof pluginIndicators>>> = ({ signal }) =>
+    pluginIndicators(signal);
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof pluginIndicators>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type PluginIndicatorsQueryResult = NonNullable<Awaited<ReturnType<typeof pluginIndicators>>>;
+export type PluginIndicatorsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary The indicators plugins show on the sidebar's conversations. Followed live
+with `app/subscribe.plugin_indicator_events`.
+ */
+export function usePluginIndicators<
+  TData = Awaited<ReturnType<typeof pluginIndicators>>,
+  TError = ErrorType<unknown>,
+>(
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof pluginIndicators>>, TError, TData>> &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof pluginIndicators>>,
+          TError,
+          Awaited<ReturnType<typeof pluginIndicators>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary The indicators plugins show on the sidebar's conversations. Followed live
+with `app/subscribe.plugin_indicator_events`.
+ */
+export function usePluginIndicators<
+  TData = Awaited<ReturnType<typeof pluginIndicators>>,
+  TError = ErrorType<unknown>,
+>(
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof pluginIndicators>>, TError, TData>> &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof pluginIndicators>>,
+          TError,
+          Awaited<ReturnType<typeof pluginIndicators>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary The indicators plugins show on the sidebar's conversations. Followed live
+with `app/subscribe.plugin_indicator_events`.
+ */
+export function usePluginIndicators<
+  TData = Awaited<ReturnType<typeof pluginIndicators>>,
+  TError = ErrorType<unknown>,
+>(
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof pluginIndicators>>, TError, TData>>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary The indicators plugins show on the sidebar's conversations. Followed live
+with `app/subscribe.plugin_indicator_events`.
+ */
+export function usePluginIndicators<
+  TData = Awaited<ReturnType<typeof pluginIndicators>>,
+  TError = ErrorType<unknown>,
+>(
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof pluginIndicators>>, TError, TData>>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getPluginIndicatorsQueryOptions(options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
 export const pluginTabList = (params?: PluginTabListParams, signal?: AbortSignal) => {
   return customInstance<PluginTabSummary[]>({
     url: `/api/plugin-tabs`,
@@ -33429,6 +34173,97 @@ export const usePluginTabSelfExec = <TError = ErrorType<unknown>, TContext = unk
   TContext
 > => {
   return useMutation(getPluginTabSelfExecMutationOptions(options), queryClient);
+};
+
+/**
+ * @summary Show indicators on the tab's button, the first one on its conversation's
+sidebar row too (plugin token). They replace the last ones and stay until
+cleared, the tab is closed, or the plugin is turned off or removed. 403
+`PLUGIN_BINDING_DENIED` for a page, 409 `PLUGIN_TAB_CLOSED` for a backend
+whose tab is closed.
+ */
+export const pluginTabSelfSetIndicators = (
+  setPluginIndicatorsRequest: SetPluginIndicatorsRequest,
+  signal?: AbortSignal,
+) => {
+  return customInstance<void>({
+    url: `/api/plugin-tabs/self/indicators`,
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    data: setPluginIndicatorsRequest,
+    signal,
+  });
+};
+
+export const getPluginTabSelfSetIndicatorsMutationKey = () =>
+  ["pluginTabSelfSetIndicators"] as const;
+
+export const getPluginTabSelfSetIndicatorsMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof pluginTabSelfSetIndicators>>,
+    TError,
+    PluginTabSelfSetIndicatorsMutationVariables,
+    TContext
+  >;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof pluginTabSelfSetIndicators>>,
+  TError,
+  PluginTabSelfSetIndicatorsMutationVariables,
+  TContext
+> => {
+  const mutationKey = getPluginTabSelfSetIndicatorsMutationKey();
+  const { mutation: mutationOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey } };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof pluginTabSelfSetIndicators>>,
+    PluginTabSelfSetIndicatorsMutationVariables
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return pluginTabSelfSetIndicators(data);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type PluginTabSelfSetIndicatorsMutationResult = NonNullable<
+  Awaited<ReturnType<typeof pluginTabSelfSetIndicators>>
+>;
+export type PluginTabSelfSetIndicatorsMutationBody = SetPluginIndicatorsRequest;
+export type PluginTabSelfSetIndicatorsMutationError = ErrorType<unknown>;
+export type PluginTabSelfSetIndicatorsMutationVariables = { data: SetPluginIndicatorsRequest };
+
+/**
+ * @summary Show indicators on the tab's button, the first one on its conversation's
+sidebar row too (plugin token). They replace the last ones and stay until
+cleared, the tab is closed, or the plugin is turned off or removed. 403
+`PLUGIN_BINDING_DENIED` for a page, 409 `PLUGIN_TAB_CLOSED` for a backend
+whose tab is closed.
+ */
+export const usePluginTabSelfSetIndicators = <TError = ErrorType<unknown>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof pluginTabSelfSetIndicators>>,
+      TError,
+      PluginTabSelfSetIndicatorsMutationVariables,
+      TContext
+    >;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof pluginTabSelfSetIndicators>>,
+  TError,
+  PluginTabSelfSetIndicatorsMutationVariables,
+  TContext
+> => {
+  return useMutation(getPluginTabSelfSetIndicatorsMutationOptions(options), queryClient);
 };
 
 /**
@@ -35428,6 +36263,85 @@ export const usePluginTabCreateGrant = <TError = ErrorType<unknown>, TContext = 
   TContext
 > => {
   return useMutation(getPluginTabCreateGrantMutationOptions(options), queryClient);
+};
+
+/**
+ * @summary The tab was closed in this conversation: its indicators go, and a backend
+still winding down can no longer set any.
+ */
+export const pluginTabCloseIndicators = (id: string, featureId: number, signal?: AbortSignal) => {
+  return customInstance<void>({
+    url: `/api/plugin-tabs/${id}/indicators/${featureId}`,
+    method: "DELETE",
+    signal,
+  });
+};
+
+export const getPluginTabCloseIndicatorsMutationKey = () => ["pluginTabCloseIndicators"] as const;
+
+export const getPluginTabCloseIndicatorsMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof pluginTabCloseIndicators>>,
+    TError,
+    PluginTabCloseIndicatorsMutationVariables,
+    TContext
+  >;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof pluginTabCloseIndicators>>,
+  TError,
+  PluginTabCloseIndicatorsMutationVariables,
+  TContext
+> => {
+  const mutationKey = getPluginTabCloseIndicatorsMutationKey();
+  const { mutation: mutationOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey } };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof pluginTabCloseIndicators>>,
+    PluginTabCloseIndicatorsMutationVariables
+  > = (props) => {
+    const { id, featureId } = props ?? {};
+
+    return pluginTabCloseIndicators(id, featureId);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type PluginTabCloseIndicatorsMutationResult = NonNullable<
+  Awaited<ReturnType<typeof pluginTabCloseIndicators>>
+>;
+
+export type PluginTabCloseIndicatorsMutationError = ErrorType<unknown>;
+export type PluginTabCloseIndicatorsMutationVariables = { id: string; featureId: number };
+
+/**
+ * @summary The tab was closed in this conversation: its indicators go, and a backend
+still winding down can no longer set any.
+ */
+export const usePluginTabCloseIndicators = <TError = ErrorType<unknown>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof pluginTabCloseIndicators>>,
+      TError,
+      PluginTabCloseIndicatorsMutationVariables,
+      TContext
+    >;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof pluginTabCloseIndicators>>,
+  TError,
+  PluginTabCloseIndicatorsMutationVariables,
+  TContext
+> => {
+  return useMutation(getPluginTabCloseIndicatorsMutationOptions(options), queryClient);
 };
 
 /**

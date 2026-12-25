@@ -13,6 +13,10 @@ pub struct UserTheme {
     /// Directory slug under `~/.cadencr/plugins/themes/`. The renderer applies it as
     /// `user:<id>`.
     pub id: String,
+    /// The plugin of several parts this theme is built in (`plugin-bundles`);
+    /// it goes away with that plugin, not on its own.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub bundle_id: Option<String>,
     /// Absolute path to `theme.json`, so the gallery can show and copy it.
     pub path: String,
     /// Raw file text, for the JSON editor and for export-to-file.
@@ -48,6 +52,21 @@ pub struct CreateThemeRequest {
     /// see is part of what they picked, so it has to come along.
     #[serde(default)]
     pub copy_assets_from: Option<String>,
+}
+
+impl CreateThemeRequest {
+    /// The theme asked for, and the user theme it duplicates.
+    pub fn into_document(self) -> (ThemeDocument, Option<String>) {
+        let document = ThemeDocument {
+            schema: None,
+            label: self.label,
+            appearance: self.appearance,
+            css_vars: self.css_vars,
+            xterm: self.xterm,
+            chrome: self.chrome,
+        };
+        (document, self.copy_assets_from)
+    }
 }
 
 #[derive(Debug, Serialize, ToSchema)]

@@ -1,5 +1,5 @@
 import { CadencrError } from "./errors.js";
-import type { JsonValue, ToastParams } from "./protocol.js";
+import { MAX_INDICATORS, type JsonValue, type TabIndicator, type ToastParams } from "./protocol.js";
 import type { Requester } from "./requester.js";
 import { createApiResponse, type ApiResponse } from "./response.js";
 
@@ -42,8 +42,16 @@ export interface CadencrUi {
   toast(toast: ToastParams): Promise<void>;
   /** Opens an `https:` URL in the user's browser after a host confirmation. */
   openExternal(url: string): Promise<void>;
-  /** Up to 4 characters on the tab trigger or the page's sidebar entry; `null` clears it. */
+  /** Up to 4 characters on the tab trigger or the page's sidebar entry; `null` clears it.
+   *  It goes with the view: use `setIndicators` for what should stay in the sidebar. */
   setBadge(text: string | null): Promise<void>;
+  /** Shows up to 3 indicators on the tab's button, replacing the last ones; `[]` clears
+   *  them. Put the most important first: it also shows on the conversation's sidebar
+   *  row. Cadencr keeps them after the view is gone, until the tab is closed or the
+   *  plugin turned off. Of the calls made while one is on its way, only the last is
+   *  sent. Tabs only. An older host does not know the call and rejects it: check
+   *  `capabilities.isSupported("ui.setIndicators")` first. */
+  setIndicators(indicators: readonly TabIndicator[]): Promise<void>;
   /** Shows the page's settings form (its `configuration`). Pages only. */
   openSettings(): Promise<void>;
 }
@@ -143,7 +151,55 @@ export function createNet(send: Requester): CadencrNet {
   };
 }
 
+const MAX_BADGE_CHARS = 4;
+const MAX_TOOLTIP_CHARS = 200;
+
+function checkLength(what: string, text: string | null | undefined, max: number): void {
+  if (text != null && [...text].length > max) {
+    throw new CadencrError("BAD_REQUEST", `${what} holds at most ${max} characters`);
+  }
+}
+
+/**
+ * Sends one value at a time: two in flight at once could reach the service in
+ * either order. Of those asked for meanwhile only the last one goes, and every
+ * caller it stands for gets its outcome.
+ */
+function onlyTheLast<T>(send: (value: T) => Promise<void>): (value: T) => Promise<void> {
+  let sending: Promise<void> | null = null;
+  let next: { value: T; sent: Promise<void> } | null = null;
+  const start = (value: T): Promise<void> => {
+    const sent = send(value);
+    const settled = sent.then(
+      () => undefined,
+      () => undefined,
+    );
+    sending = settled;
+    void settled.then(() => {
+      if (sending === settled) sending = null;
+    });
+    return sent;
+  };
+  return (value) => {
+    if (next) {
+      next.value = value;
+      return next.sent;
+    }
+    if (!sending) return start(value);
+    const waiting = { value, sent: sending };
+    waiting.sent = sending.then(() => {
+      next = null;
+      return start(waiting.value);
+    });
+    next = waiting;
+    return waiting.sent;
+  };
+}
+
 export function createUi(send: Requester): CadencrUi {
+  const show = onlyTheLast(async (indicators: TabIndicator[]) => {
+    await send("ui.setIndicators", { indicators });
+  });
   return {
     toast: async (toast) => {
       await send("ui.toast", toast);
@@ -155,10 +211,18 @@ export function createUi(send: Requester): CadencrUi {
       await send("ui.openExternal", { url });
     },
     setBadge: async (text) => {
-      if (text !== null && [...text].length > 4) {
-        throw new CadencrError("BAD_REQUEST", "A tab badge holds at most 4 characters");
-      }
+      checkLength("A tab badge", text, MAX_BADGE_CHARS);
       await send("ui.setBadge", { text });
+    },
+    setIndicators: async (indicators) => {
+      if (indicators.length > MAX_INDICATORS) {
+        throw new CadencrError("BAD_REQUEST", `A tab shows at most ${MAX_INDICATORS} indicators`);
+      }
+      for (const { text, tooltip } of indicators) {
+        checkLength("An indicator's text", text, MAX_BADGE_CHARS);
+        checkLength("An indicator's tooltip", tooltip, MAX_TOOLTIP_CHARS);
+      }
+      await show(indicators.map((indicator) => ({ ...indicator })));
     },
     openSettings: async () => {
       await send("ui.openSettings", {});

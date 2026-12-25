@@ -1,4 +1,6 @@
 import type { CSSProperties, ReactElement, ReactNode, RefObject } from "react";
+import type { Feature } from "@/api/generated";
+import { FeatureIndicatorsBesideTitle } from "@/components/FeatureIndicatorBadges";
 import { FeatureRowLanes } from "@/components/FeatureRowLanes";
 import { FeatureRowTitleLine } from "@/components/FeatureRowTitleLine";
 import { FeatureRowMetaLine, type FeatureLabelEditing } from "@/components/ProjectFeatureRowParts";
@@ -9,6 +11,7 @@ import { useFeatureRowSummary } from "@/hooks/useFeatureRowSummary";
 import { useRowMachine, useSelfMachineName, useUnderMachineHeader } from "@/hooks/useRowMachine";
 import { rowMachineBadge, type RowMachine, type RowMachineBadge } from "@/lib/row-machine";
 import { FeatureMachineBadge } from "@/components/FeatureMachineBadge";
+import { useFeatureIndicators, type PluginIndicators } from "@/lib/plugin-tabs/indicators";
 import type { NextActionKind } from "@/lib/next-actions";
 import type { Attention } from "@/lib/sidebar-attention";
 import type { SidebarConfig } from "@/lib/sidebar-config";
@@ -25,7 +28,7 @@ import { useShallow } from "zustand/react/shallow";
 
 export interface FeatureRowBodyProps extends Omit<
   RowMetaInput,
-  "summary" | "machine" | "selfMachineName" | "underMachineHeader"
+  "summary" | "indicators" | "machine" | "selfMachineName" | "underMachineHeader"
 > {
   liveTitle: string | undefined;
   isAutoNaming: boolean;
@@ -80,25 +83,37 @@ export function FeatureRowBody(props: FeatureRowBodyProps): ReactElement {
     attention.state,
     layout.showsPreview || layout.showsTodos,
   );
-  const machine = useRowMachine(feature);
-  const selfMachineName = useSelfMachineName();
-  const underMachineHeader = useUnderMachineHeader();
+  const where = useRowPlace(feature);
+  // Another machine's plugins run there: this one knows nothing of what they show.
+  const indicators = useFeatureIndicators(
+    feature.id,
+    options.plugins && where.machine === undefined && !layout.compact,
+  );
   // What both the meta line and a fixed row's lines (`FeatureRowLanes`) read their details from.
-  const meta = buildRowMeta(props, summary, { machine, selfMachineName, underMachineHeader });
+  const meta = buildRowMeta(props, summary, indicators, where);
   const details =
     layout.compact || (layout.fixed && !layout.foldMeta) ? null : (
       <FeatureRowMetaLine {...meta} inline={layout.foldMeta} omitBeside={layout.foldMeta} />
     );
   // Beside the title, the details wrap out of sight when they do not fit: the
-  // machine and the todo progress stay out of that fold, on the title's line.
+  // machine, the todo progress and what plugins report stay out of that fold,
+  // on the title's line.
   const machineBadge = layout.foldMeta
-    ? rowMachineBadge(options.machine, machine, selfMachineName, underMachineHeader)
+    ? rowMachineBadge(
+        options.machine,
+        where.machine,
+        where.selfMachineName,
+        where.underMachineHeader,
+      )
     : null;
   const todos = layout.foldMeta && layout.showsTodos && hasTodoChip(summary) ? summary : null;
   return (
     <div
       data-feature-row-body
-      className={cn("flex min-w-0 flex-1 flex-col", !layout.fixed && "gap-0.5")}
+      className={cn(
+        "@container/feature-row flex min-w-0 flex-1 flex-col",
+        !layout.fixed && "gap-0.5",
+      )}
       style={layout.fixed ? fixedRowStyle(layout, nextAction !== undefined) : undefined}
     >
       <FeatureRowTitleLine
@@ -113,9 +128,7 @@ export function FeatureRowBody(props: FeatureRowBodyProps): ReactElement {
         badgeRef={badgeRef}
         onOpenConversation={onOpenConversation}
         details={layout.foldMeta ? details : undefined}
-        beside={
-          machineBadge || todos ? <RowBeside machine={machineBadge} todos={todos} /> : undefined
-        }
+        beside={rowBeside(machineBadge, todos, indicators)}
       >
         {actions}
       </FeatureRowTitleLine>
@@ -152,29 +165,44 @@ export function FeatureRowBody(props: FeatureRowBodyProps): ReactElement {
 }
 
 /** Uniform rows: what stays on the title's line however narrow the sidebar is. */
-function RowBeside({
-  machine,
-  todos,
-}: {
-  machine: RowMachineBadge | null;
-  todos: RowSummary | null;
-}): ReactElement {
+function rowBeside(
+  machine: RowMachineBadge | null,
+  todos: RowSummary | null,
+  indicators: readonly PluginIndicators[],
+): ReactElement | undefined {
+  const crowded = machine !== null || todos !== null;
+  if (!crowded && indicators.length === 0) return undefined;
   return (
     <>
       {machine && <FeatureMachineBadge badge={machine} beside />}
       {todos && <FeatureTodoProgress summary={todos} />}
+      {indicators.length > 0 && (
+        <FeatureIndicatorsBesideTitle indicators={indicators} crowded={crowded} />
+      )}
     </>
   );
+}
+
+/** Where the row's conversation runs, and whether a header above it already says so. */
+interface RowPlace {
+  machine: RowMachine | undefined;
+  selfMachineName: string | undefined;
+  underMachineHeader: boolean;
+}
+
+function useRowPlace(feature: Feature): RowPlace {
+  return {
+    machine: useRowMachine(feature),
+    selfMachineName: useSelfMachineName(),
+    underMachineHeader: useUnderMachineHeader(),
+  };
 }
 
 function buildRowMeta(
   props: FeatureRowBodyProps,
   summary: RowSummary | undefined,
-  where: {
-    machine: RowMachine | undefined;
-    selfMachineName: string | undefined;
-    underMachineHeader: boolean;
-  },
+  indicators: readonly PluginIndicators[],
+  where: RowPlace,
 ) {
   return {
     ...where,
@@ -191,6 +219,7 @@ function buildRowMeta(
     onOpenPort: props.onOpenPort,
     onOpenPr: props.onOpenPr,
     summary,
+    indicators,
   };
 }
 

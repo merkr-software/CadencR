@@ -43,6 +43,19 @@ pub async fn install_descriptor(
     write_descriptor(&path, &descriptor)
 }
 
+/// Rewrite the installed descriptor of `descriptor`'s provider, read at the next
+/// start.
+pub async fn replace_descriptor(
+    directory: &Path,
+    descriptor: ProviderDescriptor,
+) -> Result<(), AppError> {
+    let _guard = lifecycle_lock().lock().await;
+    descriptor.validate().map_err(descriptor_error)?;
+    let path = descriptor_path(directory, &descriptor.agent.id)?;
+    HostInstallation::from_descriptor(descriptor.clone(), &path).map_err(descriptor_error)?;
+    write_descriptor(&path, &descriptor)
+}
+
 /// Refuse a reserved or already-claimed identity before a multi-resource
 /// developer workflow creates a project. Installation checks again while
 /// holding its lifecycle lock, so this is an early validation seam rather than

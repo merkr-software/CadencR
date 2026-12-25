@@ -57,6 +57,7 @@ pub fn plugin_tabs_router() -> Router<AppState> {
             "/api/plugin-tabs/{id}/assets/{*path}",
             get(plugin_tab_asset_handler),
         )
+        .merge(super::indicator_routes::plugin_indicator_router())
 }
 
 #[utoipa::path(

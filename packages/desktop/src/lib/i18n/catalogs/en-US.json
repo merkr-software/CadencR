@@ -2786,24 +2786,16 @@
         "verifiedUpdate": "Version <version/> is downloaded and verified, and asks for what is listed below."
       },
       "createCustomTabDialog": {
-        "aCustomTabIsASmallWeb": "A custom tab is a small web app shown beside Agent, Terminal and Git. Name it and Cadencr sets up everything to build it with an agent.",
         "aProjectForItWithAnAgent": "a project for it with an agent conversation, ready to build the tab;",
         "cadencrCreates": "Cadencr creates:",
-        "changedFilesGraph": "Changed files graph",
-        "createCustomTab": "Create custom tab",
-        "created": "Custom tab created",
         "createdDescription": "Tell the agent what the tab should show. It builds the tab with you.",
-        "createError": "Could not create the custom tab",
         "creating": "Creating…",
-        "creatingStatus": "Creating the custom tab and opening its conversation.",
         "description": "Description",
         "name": "Name",
         "optional": "(optional)",
         "placementError": "Could not save the new tab's placement: {{error}}",
-        "retrySetupHint": "Use “Retry setup” on the tab's card in Settings → Custom tabs.",
         "starterFolder": "a starter tab (Vite, React and the Cadencr tab kit) in its own Git folder under the <path/> folder of Cadencr's app data;",
-        "theTabSwitchedOnInThatProject": "the tab, switched on in that project so you see it change as it is built.",
-        "whatTheTabShowsInOneSentence": "What the tab shows, in one sentence."
+        "theTabSwitchedOnInThatProject": "the tab, switched on in that project so you see it change as it is built."
       },
       "customTabAvailability": {
         "authoringProject": "Where this tab is built",
@@ -2853,7 +2845,6 @@
         "folderCopied": "Custom tab folder copied",
         "invalidSettings": "Fix the issues above to edit its settings.",
         "keyboardShortcuts": "Keyboard shortcuts",
-        "marketplaceInstallation": "Marketplace installation",
         "notBuiltYet": "Not built yet.",
         "notLoaded": "Not loaded",
         "openProject": "Open project",
@@ -2896,9 +2887,6 @@
         "shortcutTaken": "Not available: Cadencr uses these keys for “{{shortcut}}”."
       },
       "customTabsSection": {
-        "emptyDescription": "Build the view you keep wishing a conversation had: a graph of the changes, a dashboard, your team's tools. Cadencr sets up a starter tab and an agent to build it with you.",
-        "loadingCustomTabs": "Loading custom tabs…",
-        "noCustomTabsYet": "No custom tabs yet",
         "projectsError": "Per-project choices could not be loaded, so the projects shown below may be wrong: {{error}}"
       },
       "customTabUpdateChanges": {
@@ -3086,10 +3074,7 @@
       },
       "status": {
         "blocked": "Blocked",
-        "invalid": "Invalid",
-        "not-built": "Not built",
-        "unavailable": "Unavailable",
-        "valid": "Valid"
+        "unavailable": "Unavailable"
       },
       "theme": {
         "syncError": "Custom tabs could not follow the theme"
@@ -3115,6 +3100,16 @@
         "keepCurrent": "Keep current version",
         "notWaiting": "No update to “{{name}}” was waiting anymore.",
         "ready": "Update <version/> ready — review permissions."
+      },
+      "indicator": {
+        "tone": {
+          "info": "Info",
+          "success": "Success",
+          "warning": "Warning",
+          "error": "Error"
+        },
+        "clearError": "The tab was closed, but its indicators could not be removed from the sidebar",
+        "readError": "Could not read the plugin indicators"
       }
     },
     "diagnostics": {
@@ -3801,7 +3796,11 @@
             "repository": "Source repository",
             "tab": "Compiled custom tab",
             "theme": "Declarative theme",
-            "workspaceIdentity": "Workspace identity"
+            "workspaceIdentity": "Workspace identity",
+            "pluginManifest": "Plugin manifest",
+            "pluginParts": "Versions and ids",
+            "tabKind": "Tab or page",
+            "languageServer": "Language server"
           },
           "checksPass": "All local preparation checks pass",
           "checksScope": "Passing these checks does not mean the plugin is published or fully release-ready.",
@@ -3821,7 +3820,10 @@
           "themeBlocked": "Local theme preparation has blocking issues. Strict declarative document and raster validation, source-release, maintainer, and registry verification are required.",
           "themeDescription": "Review local theme prerequisites. This does not publish to GitHub, create a release, or submit to a registry.",
           "themePrepared": "No blocking local issues found. This is not publication approval: closed declarative packaging, source-release, maintainer, and registry verification remain.",
-          "themeTitle": "Theme publication preparation"
+          "themeTitle": "Theme publication preparation",
+          "pluginTitle": "Plugin publication preparation",
+          "pluginDescription": "Review the local prerequisites of every part. This does not publish to GitHub, create a release, or submit to a registry.",
+          "pluginSummary": "A plugin with several parts is packed with the cadencr command line, then needs a source release and registry verification. Local checks do not publish anything."
         },
         "registry": {
           "account": "GitHub account",
@@ -5628,24 +5630,6 @@
           },
           "label": "Browser"
         },
-        "custom-tabs": {
-          "description": "Web apps you build that open as tabs in a conversation, next to Agent, Terminal and Git. Each one only sees what you allow. Desktop only.",
-          "entries": {
-            "create-custom-tab": {
-              "keywords": "plugin, extension",
-              "label": "Create custom tab"
-            },
-            "replace-built-in-tabs": {
-              "keywords": "replace, override, git, terminal, editor, preview",
-              "label": "Replace built-in tabs"
-            },
-            "pages": {
-              "label": "Pages in the sidebar",
-              "keywords": "page, sidebar, plugin, issues, tickets"
-            }
-          },
-          "label": "Custom tabs"
-        },
         "editor": {
           "description": "The built-in code editor, its language servers and the file tree.",
           "entries": {
@@ -5896,6 +5880,24 @@
           },
           "label": "Machines",
           "description": "Your machines and devices: this machine, the machines paired with it, and the phones and browsers that drive them."
+        },
+        "plugins": {
+          "entries": {
+            "replace-built-in-tabs": {
+              "label": "Replace built-in tabs",
+              "keywords": "replace, override, git, terminal, editor, preview"
+            },
+            "create": {
+              "label": "Create a plugin",
+              "keywords": "custom tab, page, sidebar, provider, theme, extension, bundle"
+            },
+            "installed": {
+              "label": "Installed plugins",
+              "keywords": "marketplace, custom tabs, pages, permissions, availability, issues"
+            }
+          },
+          "label": "Plugins",
+          "description": "What you add to Cadencr, made here or installed: tabs in conversations, pages in the sidebar, agent providers, themes. Tabs and pages only see what you allow, and open in the desktop app only."
         }
       },
       "notifications": {
@@ -7164,6 +7166,10 @@
           "worktreeIcon": {
             "description": "A branch glyph before the title when the conversation has its own worktree.",
             "label": "Worktree icon"
+          },
+          "plugins": {
+            "label": "Plugin indicators",
+            "description": "What your plugins report about the conversation: an icon and a few characters, in a status color."
           }
         },
         "rowHeight": {
@@ -7668,7 +7674,10 @@
         "spacingScaleReply": "Should the scale start at 4 or 8 px?",
         "storybookUpgrade": "Upgrade Storybook",
         "storybookUpgradeReply": "Running the Storybook 8 migration codemod.",
-        "stripeSdk": "Bump the Stripe SDK"
+        "stripeSdk": "Bump the Stripe SDK",
+        "deployPlugin": "Deployments",
+        "deployDone": "Preview v42 is online.",
+        "deployFailed": "The preview failed to deploy."
       },
       "schedulesSidebarLink": {
         "armed_one": "{{count, number}} schedule armed",
@@ -11254,15 +11263,7 @@
         "activity": "What this page runs"
       },
       "create": {
-        "description": "A page is a small web app with its own entry in the sidebar, for the whole workspace. Name it and Cadencr sets up everything to build it with an agent.",
-        "kind": "What to create",
-        "tab": "Tab in conversations",
-        "page": "Page in the sidebar",
-        "title": "Create page",
-        "created": "Page created",
         "createdDescription": "It is in the sidebar. Tell the agent what it should show.",
-        "namePlaceholder": "Release checklist",
-        "descriptionPlaceholder": "What the page shows, in one sentence.",
         "starterFolder": "a starter page (Vite, React and the Cadencr tab kit) in its own Git folder under the <path/> folder of Cadencr's app data;",
         "project": "a project for it with an agent conversation, ready to build the page;",
         "sidebarEntry": "its entry in the sidebar, switched on so you see it change as it is built."
@@ -11281,10 +11282,6 @@
         "secretToUserOrigin": "“{{label}}” is sent only to the site you enter in “{{setting}}”",
         "secretToOrigin": "“{{label}}” is sent only to {{origin}}",
         "secretToAny": "“{{label}}” can be sent to any of the sites above"
-      },
-      "section": {
-        "yours": "Your custom tabs and pages",
-        "create": "Create tab or page"
       },
       "origin": {
         "title": "Let “{{name}}” contact this site?",
@@ -11330,6 +11327,79 @@
         "exited": "Ended {{since}}, exit code {{code}}",
         "count_one": "{{count}} command running in the background",
         "count_other": "{{count}} commands running in the background"
+      }
+    },
+    "customPlugins": {
+      "partOf": "Part of the plugin {{plugin}}",
+      "parts": {
+        "tab": "Conversation tab",
+        "page": "Sidebar page",
+        "provider": "Agent provider",
+        "theme": "Theme",
+        "lsp": "Language server"
+      },
+      "create": {
+        "title": "Create plugin",
+        "description": "A plugin adds something of your own to Cadencr. Name it, choose what it contains, and Cadencr sets up everything to build it with an agent.",
+        "parts": "What it contains",
+        "tabHint": "Shown beside Agent, Terminal and Git.",
+        "pageHint": "One entry for the whole workspace.",
+        "providerHint": "Connects another coding agent to Cadencr.",
+        "themeHint": "Starts as a copy of the theme you use now.",
+        "noPart": "Choose at least one.",
+        "namePlaceholder": "Deployments",
+        "descriptionPlaceholder": "What the plugin adds, in one sentence.",
+        "starterFolder": "one Git folder for the whole plugin, with a starter for each part, under the <path/> folder of Cadencr's app data;",
+        "project": "a project for it with an agent conversation, ready to build the parts;",
+        "result": "every part, in use here as it is built. An agent provider answers once it is built and Cadencr has restarted.",
+        "creatingStatus": "Creating the plugin and opening its conversation.",
+        "createError": "Could not create the plugin",
+        "retrySetupHint": "Finish its setup from the plugin's card in Settings → Plugins.",
+        "created": "Plugin created",
+        "createdDescription": "Tell the agent what each part should do. Settings → Plugins says what each one still needs.",
+        "remoteHint": "Other plugins are created on the computer Cadencr runs on."
+      },
+      "card": {
+        "setupError": "Could not set up the plugin's project",
+        "openError": "Could not open the plugin's project",
+        "folderCopied": "Plugin folder copied",
+        "revealError": "Could not reveal the plugin's folder",
+        "manifestErrors": "Problems in plugin.json",
+        "register": "Register",
+        "registered": "“{{provider}}” is registered",
+        "registeredDescription": "Restart Cadencr to use it as an agent.",
+        "registerError": "Could not register the provider",
+        "setUpIn": "Set up {{name}} in {{page}}",
+        "viewInMarketplace": "View in Marketplace"
+      },
+      "state": {
+        "ready": "Ready",
+        "off": "Off",
+        "providerOffHint": "Turn it on in Settings → Providers.",
+        "notBuilt": "Not built",
+        "notBuiltHint": "Ask the agent in its project to build it.",
+        "invalid": "Invalid",
+        "invalidHint": "Ask the agent in its project to fix it.",
+        "notRegistered": "Not registered",
+        "notRegisteredHint": "Register it to use it as an agent on this computer.",
+        "restartRequired": "Restart needed",
+        "restartRequiredHint": "Restart Cadencr to use its latest build.",
+        "notSupportedLocally": "Once installed",
+        "notSupportedLocallyHint": "Cadencr runs a language server only once its plugin is installed."
+      },
+      "section": {
+        "loadError": "Could not load the plugins made here.",
+        "local": "Made here",
+        "localDescription": "What you build on this computer, each with its own project.",
+        "loading": "Loading plugins…",
+        "empty": "No plugin made here yet",
+        "emptyDescription": "Add what you keep wishing Cadencr had: a tab beside your conversations, a page in the sidebar, another coding agent, a theme. Cadencr sets up a working starter and an agent to build it with you.",
+        "installed": "Installed",
+        "installedDescription": "From the Marketplace, where you update and remove them.",
+        "openMarketplace": "Open Marketplace",
+        "installedError": "Some installed plugins could not be read.",
+        "noneInstalled": "Nothing installed yet.",
+        "catalogUnread": "The Marketplace catalog could not be read, so the parts of a plugin may be listed separately."
       }
     },
     "goal": {

@@ -1,7 +1,5 @@
 //! Assemble the `PluginTabSummary` the host API returns for each tab.
 
-use std::collections::HashMap;
-
 use cadencr_plugin_core::tab::{TabAccessLevel, TabConfigFieldType, TabManifest};
 use sqlx::SqlitePool;
 
@@ -12,6 +10,7 @@ use super::models::{
 };
 use super::registry::{self, LocalTab, PendingTab};
 use super::{consent, enablement, workspace};
+use crate::domain::projects::models::ProjectAuthoringTarget;
 use crate::error::AppError;
 
 /// Every local tab, with enablement as seen from `project_id` (global only when
@@ -42,7 +41,14 @@ pub async fn list(
             let stored = stored.remove(&tab.id).unwrap_or_default();
             let consented = consents.get(&tab.id).map(String::as_str);
             let enablement = enablement::from_stored(&tab, stored, consented);
-            let authoring = projects.get(&tab.id).copied();
+            let owner = match &tab.bundle {
+                Some(bundle) => (ProjectAuthoringTarget::Plugin.as_str(), bundle.as_str()),
+                None => (ProjectAuthoringTarget::Tab.as_str(), tab.id.as_str()),
+            };
+            let authoring = projects
+                .iter()
+                .find(|(target, id, _)| (target.as_str(), id.as_str()) == owner)
+                .map(|(_, _, project)| *project);
             let project_overrides = overrides
                 .as_mut()
                 .map(|all| all.remove(&tab.id).unwrap_or_default());
@@ -70,7 +76,7 @@ pub async fn from_tab(
     project_id: Option<i64>,
 ) -> Result<PluginTabSummary, AppError> {
     let enablement = enablement::resolve(pool, &tab, project_id).await?;
-    let authoring = workspace::owner_project(pool, &tab.id).await?;
+    let authoring = workspace::owner_project(pool, &tab).await?;
     Ok(build(tab, enablement, authoring))
 }
 
@@ -146,6 +152,7 @@ fn build(
         authoring_project_id,
         enablement,
         project_overrides: None,
+        bundle_id: tab.bundle,
         id: tab.id,
     }
 }
@@ -219,14 +226,15 @@ fn backend_binary(facts: &ManagedFacts) -> Option<PluginTabBackendBinary> {
         })
 }
 
-/// `plugin_id → project id` for every tab authoring project.
-async fn authoring_projects(pool: &SqlitePool) -> Result<HashMap<String, i64>, AppError> {
-    let rows: Vec<(String, i64)> = sqlx::query_as(
-        "SELECT plugin_id, id FROM projects WHERE authoring_target = 'tab' AND plugin_id IS NOT NULL",
+/// `(target, plugin_id, project id)` of every project a tab is authored in: a
+/// tab's own, or that of the plugin it is a part of.
+async fn authoring_projects(pool: &SqlitePool) -> Result<Vec<(String, String, i64)>, AppError> {
+    Ok(sqlx::query_as(
+        "SELECT authoring_target, plugin_id, id FROM projects \
+         WHERE authoring_target IN ('tab', 'plugin') AND plugin_id IS NOT NULL",
     )
     .fetch_all(pool)
-    .await?;
-    Ok(rows.into_iter().collect())
+    .await?)
 }
 
 #[cfg(test)]

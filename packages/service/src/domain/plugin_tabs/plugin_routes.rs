@@ -57,6 +57,7 @@ pub fn plugin_tabs_loopback_router() -> Router<AppState> {
         .merge(super::page_routes::plugin_page_router())
         .merge(super::process_routes::plugin_page_process_router())
         .merge(super::runtime_routes::plugin_tab_runtime_router())
+        .merge(super::indicator_routes::plugin_indicator_loopback_router())
 }
 
 /// Mint a plugin token for one tab instance in `feature_id`. 404 when the tab

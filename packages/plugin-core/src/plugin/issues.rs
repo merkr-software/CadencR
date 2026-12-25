@@ -56,7 +56,11 @@ impl PluginIssueCode {
 
 /// One finding. `field` is a dotted path into `plugin.json`
 /// (`contributes[1].path`) or `None` for document-level problems.
+///
+/// The host API already has a `PluginIssue` (an issue of a repository, shown by
+/// a plugin), hence the schema name.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, ToSchema)]
+#[schema(as = PluginManifestIssue)]
 pub struct PluginIssue {
     pub code: PluginIssueCode,
     #[serde(skip_serializing_if = "Option::is_none")]

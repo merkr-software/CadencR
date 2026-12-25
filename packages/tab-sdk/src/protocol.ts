@@ -233,6 +233,73 @@ export interface ToastParams {
   variant?: ToastVariant;
 }
 
+export type IndicatorTone = "neutral" | "info" | "success" | "warning" | "error";
+
+/** The icons an indicator can carry: Cadencr draws them, in the user's theme. */
+export const INDICATOR_ICONS = [
+  "check",
+  "x",
+  "alert",
+  "info",
+  "question",
+  "clock",
+  "hourglass",
+  "play",
+  "pause",
+  "stop",
+  "refresh",
+  "bug",
+  "test",
+  "build",
+  "rocket",
+  "package",
+  "tag",
+  "commit",
+  "branch",
+  "pull-request",
+  "merge",
+  "message",
+  "bell",
+  "mail",
+  "user",
+  "users",
+  "eye",
+  "server",
+  "database",
+  "cloud",
+  "globe",
+  "terminal",
+  "activity",
+  "gauge",
+  "zap",
+  "file",
+  "folder",
+  "list",
+  "link",
+  "lock",
+  "shield",
+  "star",
+  "flag",
+  "calendar",
+  "money",
+] as const;
+
+export type IndicatorIcon = (typeof INDICATOR_ICONS)[number];
+
+/** How many indicators a tab shows at once. */
+export const MAX_INDICATORS = 3;
+
+/** One thing a tab says about its conversation: an icon, and a few characters beside it. */
+export interface TabIndicator {
+  icon: IndicatorIcon;
+  /** At most 4 characters; without it, the icon alone. */
+  text?: string;
+  /** Default: `neutral`. */
+  tone?: IndicatorTone;
+  /** One sentence shown on hover, at most 200 characters. */
+  tooltip?: string;
+}
+
 type NoParams = Record<string, never>;
 
 /** Every request method with its params and result. */
@@ -276,6 +343,8 @@ export interface MethodMap {
   "ui.toast": { params: ToastParams; result: null };
   "ui.openExternal": { params: { url: string }; result: null };
   "ui.setBadge": { params: { text: string | null }; result: null };
+  /** A tab only: a page is in no conversation. */
+  "ui.setIndicators": { params: { indicators: TabIndicator[] }; result: null };
   /** A page only: shows its settings form over it. */
   "ui.openSettings": { params: NoParams; result: null };
 }
@@ -309,6 +378,7 @@ export const METHOD_NAMES = [
   "ui.toast",
   "ui.openExternal",
   "ui.setBadge",
+  "ui.setIndicators",
   "ui.openSettings",
 ] as const satisfies readonly MethodName[];
 

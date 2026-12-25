@@ -85,6 +85,7 @@ async fn legacy_pool() -> SqlitePool {
     super::test_fixtures::ensure_subagent_runs_prerequisites(&pool).await;
     super::test_fixtures::ensure_restart_continuations_prerequisites(&pool).await;
     super::test_fixtures::ensure_session_queue_prerequisites(&pool, TARGET_VERSION).await;
+    super::test_fixtures::ensure_project_authoring_marker(&pool).await;
     run_migrations(&MigrationContext::pool_only(&pool))
         .await
         .unwrap();

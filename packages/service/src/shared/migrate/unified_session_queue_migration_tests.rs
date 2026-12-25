@@ -54,6 +54,7 @@ async fn open_agent_messages_move_into_the_session_queue() {
     }
     seed_applied_migrations_before(&pool, 20261122010000).await;
     super::test_fixtures::ensure_custom_action_schedule_prerequisites(&pool).await;
+    super::test_fixtures::ensure_project_authoring_marker(&pool).await;
     sqlx::raw_sql(
         "INSERT INTO agent_session_prompt_queue
              (id, session_id, content, source_message_uuid, message_uuid)

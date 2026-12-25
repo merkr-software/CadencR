@@ -27,6 +27,7 @@ use std::path::Path;
 use sqlx::SqlitePool;
 use tokio::sync::broadcast;
 
+use crate::domain::plugin_bundles;
 use crate::domain::projects::authoring_workspace::{self, AuthoredFolder};
 use crate::domain::projects::models::{ProjectAuthoringTarget, THEME_PROJECT_KIND};
 use crate::error::AppError;
@@ -41,14 +42,17 @@ const COMMIT_EMAIL: &str = "themes@cadencr.local";
 /// is nobody's change.
 const GITIGNORE: &str = ".*.tmp\n";
 
-/// Where a theme is edited. The renderer needs all three to route to the
-/// conversation; the ws session id is derived from `feature_id`.
+/// Where a theme is edited. The renderer routes to the conversation with the
+/// two ids; the ws session id is derived from `feature_id`.
 #[derive(Debug, Clone, serde::Serialize, utoipa::ToSchema)]
 pub struct ThemeWorkspace {
     pub project_id: i64,
     pub feature_id: i64,
-    /// The theme directory — the project root, and the agent's cwd.
+    /// The project root, and the agent's cwd: the theme directory, or the
+    /// plugin's for a theme that is one of its parts.
     pub cwd: String,
+    /// The theme document, relative to `cwd`.
+    pub file: String,
     /// Whether this call created the conversation. The renderer arranges the
     /// panes — the theme file beside the agent — only on that first open, so a
     /// layout the user rearranged afterwards is theirs to keep.
@@ -57,12 +61,25 @@ pub struct ThemeWorkspace {
 
 /// The theme's project, creating it if this is the first time the theme has been
 /// opened. Idempotent: the same theme always resolves to the same project and
-/// conversation, so the work persists across opens.
+/// conversation, so the work persists across opens. A plugin's part is built in
+/// the plugin's project.
 pub async fn ensure(pool: &SqlitePool, theme_id: &str) -> Result<ThemeWorkspace, AppError> {
     // Reading the theme first makes an unknown id a 404 before anything is
     // written, and gives the project the name the user recognizes.
     let theme = super::store::get(theme_id).await?;
     let dir = paths::theme_dir(theme_id)?;
+    if let Some(bundle) = &theme.bundle_id {
+        scaffold::refresh(&dir).await?;
+        let shared = plugin_bundles::workspace::ensure(pool, bundle).await?;
+        return Ok(ThemeWorkspace {
+            project_id: shared.project_id,
+            feature_id: shared.feature_id,
+            file: document_in(&dir, &shared.dir)?,
+            cwd: shared.dir,
+            // The panes are the plugin's to arrange, not one part's.
+            created: false,
+        });
+    }
     let cwd = dir.to_string_lossy().to_string();
     let label = theme_label(&theme).unwrap_or_else(|| theme_id.to_string());
 
@@ -89,9 +106,22 @@ pub async fn ensure(pool: &SqlitePool, theme_id: &str) -> Result<ThemeWorkspace,
     Ok(ThemeWorkspace {
         project_id,
         feature_id,
+        file: document_in(&dir, &cwd)?,
         cwd,
         created,
     })
+}
+
+/// The document of the theme folder `dir`, relative to the project at `cwd`.
+fn document_in(dir: &Path, cwd: &str) -> Result<String, AppError> {
+    let document = dir.join(paths::THEME_FILE_NAME);
+    let relative = document.strip_prefix(cwd).map_err(|_| {
+        AppError::internal(format!(
+            "the theme folder {} is outside its project {cwd}",
+            dir.display()
+        ))
+    })?;
+    Ok(relative.to_string_lossy().into_owned())
 }
 
 /// Rename theme projects for as long as the service runs.
@@ -288,6 +318,7 @@ mod tests {
             "{}",
             workspace.cwd
         );
+        assert_eq!(workspace.file, "theme.json");
         assert_eq!(
             project_name_of(&pool, workspace.project_id).await,
             "Theme: My Theme"

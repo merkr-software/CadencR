@@ -167,6 +167,9 @@ function PublicationSection({
         pluginKind={target}
       />
     </>
+  ) : target === "plugin" ? (
+    // Checked here, packed with the cadencr command line (docs/MULTI_EXPORT_PLUGINS.md).
+    <ProviderPublicationPreparation projectId={projectId} enabled={enabled} pluginKind={target} />
   ) : null;
 }
 

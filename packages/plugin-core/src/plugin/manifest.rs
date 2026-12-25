@@ -50,7 +50,8 @@ impl PluginMember {
 }
 
 /// The single kinds a plugin may contribute.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, ToSchema)]
+#[serde(rename_all = "lowercase")]
 pub enum PluginMemberKind {
     Provider,
     Theme,

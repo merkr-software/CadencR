@@ -22,6 +22,7 @@ import {
 } from "@/lib/sidebar-sample-data";
 import {
   buildSampleGates,
+  buildSampleIndicators,
   buildSampleSummaries,
   SAMPLE_MACHINES,
 } from "@/lib/sidebar-sample-content";
@@ -113,6 +114,7 @@ function useSampleState(enabled: boolean): SidebarSamplePreview | null {
             conversations: buildSampleConversations(now),
             gates: buildSampleGates(),
             summaries: buildSampleSummaries(),
+            indicators: buildSampleIndicators(now),
           }
         : null,
     [enabled, now, t],
@@ -161,6 +163,7 @@ function useSampleState(enabled: boolean): SidebarSamplePreview | null {
         projectIcons: SAMPLE_PROJECT_ICONS,
         gates: copy.gates,
         summaries: copy.summaries,
+        indicators: copy.indicators,
         machines: SAMPLE_MACHINES,
         mostRecentPendingFeatureId: replays > 0 ? SAMPLE_NEWEST_REQUEST_FEATURE_ID : null,
         pendingRequestId: replays > 0 ? `sample-replay-${replays}` : null,

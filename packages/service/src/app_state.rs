@@ -93,6 +93,8 @@ pub struct AppState {
     /// Broadcast when a custom tab's `tab.json`, icon or `dist/` changes on
     /// disk. Drives live reload of open tab instances.
     pub plugin_tab_events_tx: broadcast::Sender<crate::domain::plugin_tabs::PluginTabChangedEvent>,
+    /// Broadcast when a custom tab sets or clears its indicators.
+    pub plugin_indicator_events_tx: crate::domain::plugin_tabs::indicators::IndicatorEvents,
     /// Broadcast when a session's queued-prompt list changes (bare ping).
     pub prompt_queue_events_tx:
         broadcast::Sender<crate::domain::prompt_queue::PromptQueueChangedEvent>,
@@ -272,6 +274,7 @@ impl AppState {
         let (settings_events_tx, _) = broadcast::channel(16);
         let (theme_events_tx, _) = broadcast::channel(16);
         let (plugin_tab_events_tx, _) = broadcast::channel(16);
+        let (plugin_indicator_events_tx, _) = broadcast::channel(64);
         let (prompt_queue_events_tx, _) = broadcast::channel(32);
         let (custom_action_events_tx, _) = broadcast::channel(64);
         let (alacritty_config_events_tx, _) = broadcast::channel(16);
@@ -307,6 +310,7 @@ impl AppState {
             settings_events_tx,
             theme_events_tx,
             plugin_tab_events_tx,
+            plugin_indicator_events_tx,
             prompt_queue_events_tx,
             plugin_tab_grants: Default::default(),
             plugin_tab_activity: Default::default(),

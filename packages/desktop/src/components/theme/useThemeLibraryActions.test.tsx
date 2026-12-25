@@ -194,7 +194,13 @@ describe("duplicating a theme", () => {
         assets: {},
         issues: [],
       },
-      workspace: { project_id: 7, feature_id: 12, cwd: "/themes/mine", created: true },
+      workspace: {
+        project_id: 7,
+        feature_id: 12,
+        cwd: "/themes/mine",
+        file: "theme.json",
+        created: true,
+      },
     };
     result.current.duplicate(DRACULA_THEME, "Mine", onCreated);
     act(() => create.mock.calls[0][1].onSuccess(response));

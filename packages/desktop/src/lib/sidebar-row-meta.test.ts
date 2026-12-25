@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Feature, PrStatusSnapshot } from "@/api/generated";
+import type { PluginIndicators } from "@/lib/plugin-tabs/indicators";
 import {
   hasActivityItems,
   hasCodeItems,
@@ -8,6 +9,14 @@ import {
   type RowMetaInput,
   type RowMetaItems,
 } from "./sidebar-row-meta";
+
+const indicator: PluginIndicators = {
+  pluginId: "deploy",
+  name: "Deployments",
+  first: { icon: "rocket" },
+  all: [{ icon: "rocket" }],
+  updatedAt: "2026-12-25T10:00:00Z",
+};
 
 const items: RowMetaItems = {
   subagents: 2,
@@ -20,6 +29,7 @@ const items: RowMetaItems = {
   activity: true,
   ports: true,
   todos: { preview: null, todos: { done: 1, total: 3 }, error: null },
+  indicators: [indicator],
 };
 
 describe("rowMetaPart", () => {
@@ -29,14 +39,16 @@ describe("rowMetaPart", () => {
     expect(hasActivityItems(code)).toBe(false);
     expect(code.subagents).toBe(0);
     expect(code.machine).toBeNull();
+    expect(code.indicators).toEqual([]);
   });
 
-  it("keeps running sub-agents, label, todos, activity, ports and model on the activity line", () => {
+  it("keeps running sub-agents, label, todos, plugins, activity, ports and model on the activity line", () => {
     const activity = rowMetaPart(items, "activity");
     expect(hasActivityItems(activity)).toBe(true);
     expect(hasCodeItems(activity)).toBe(false);
     expect(activity.subagents).toBe(2);
     expect(activity.machine?.name).toBe("build-box");
+    expect(activity.indicators).toEqual([indicator]);
   });
 
   it("keeps every item without a part", () => {
@@ -55,6 +67,7 @@ describe("rowMetaItems", () => {
     provider: "logo",
     machine: "auto",
     todos: false,
+    plugins: false,
   } as const;
   const input = (prStatus: Partial<PrStatusSnapshot>): RowMetaInput => ({
     feature: { id: 1, label: null, runtime_provider: null } as unknown as Feature,
@@ -91,6 +104,15 @@ describe("rowMetaItems", () => {
     expect(
       rowMetaItems(allOff, { ...input({}), machine: remote, underMachineHeader: true }).machine,
     ).toBeNull();
+  });
+
+  it("shows what plugins report, unless the option hides it", () => {
+    const allOff = { ...show, pr: false };
+    const reported = { ...input({}), indicators: [indicator] };
+    expect(hasActivityItems(rowMetaItems(allOff, reported))).toBe(false);
+    const shown = rowMetaItems({ ...allOff, plugins: true }, reported);
+    expect(shown.indicators).toEqual([indicator]);
+    expect(hasActivityItems(shown)).toBe(true);
   });
 
   it("always includes running sub-agents regardless of display options", () => {

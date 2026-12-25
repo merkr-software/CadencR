@@ -3,6 +3,7 @@ use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
 use axum::http::StatusCode;
+use cadencr_plugin_core::provider_binary_path;
 use serde_json::Map;
 use sqlx::SqlitePool;
 
@@ -61,9 +62,7 @@ async fn create_with_roots(
     let active_provider_ids = provider_registry().provider_ids();
     let provider_key = provider_identifier_key(provider_id);
     let imported_directory = match request.directory.as_deref() {
-        Some(directory) => {
-            Some(import::validate_directory(directory, provider_binary_name()).await?)
-        }
+        Some(directory) => Some(import::validate_directory(directory).await?),
         None => None,
     };
     let importing = imported_directory.is_some();
@@ -99,7 +98,7 @@ async fn create_with_roots(
         Some(directory) => directory.clone(),
         None => ensure_workspace_directory(&roots.workspaces, provider_id)?,
     };
-    let relative_executable = PathBuf::from("bin").join(provider_binary_name());
+    let relative_executable = provider_binary_path();
     let cwd = directory.to_string_lossy().into_owned();
     let executable = directory.join(&relative_executable);
     let expected_descriptor = descriptor(provider_id, &display_name, &directory, &executable);
@@ -182,7 +181,7 @@ fn creation_lock() -> &'static tokio::sync::Mutex<()> {
     LOCK.get_or_init(|| tokio::sync::Mutex::new(()))
 }
 
-fn validate_display_name(value: &str) -> Result<String, AppError> {
+pub(super) fn validate_display_name(value: &str) -> Result<String, AppError> {
     let value = value.trim();
     if value.is_empty() || value.chars().count() > MAX_DISPLAY_NAME_LENGTH {
         return Err(AppError::coded(
@@ -289,7 +288,7 @@ async fn ensure_project_and_feature(
     Ok((project_id, feature_id))
 }
 
-fn descriptor(
+pub(super) fn descriptor(
     provider_id: &str,
     display_name: &str,
     directory: &Path,
@@ -328,18 +327,10 @@ fn descriptor(
     }
 }
 
-fn provider_binary_name() -> &'static str {
-    if cfg!(windows) {
-        "provider.exe"
-    } else {
-        "provider"
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::{
-        create_with_roots, descriptor, provider_binary_name, validate_display_name,
+        create_with_roots, descriptor, provider_binary_path, validate_display_name,
         CreateProviderWorkspaceRequest, WorkspaceRoots,
     };
     use crate::domain::agents::providers::installed::descriptor::ProviderDescriptor;
@@ -398,7 +389,7 @@ mod tests {
         .unwrap();
         let directory =
             std::fs::canonicalize(roots.workspaces.join("workspace-test-provider")).unwrap();
-        let executable = directory.join("bin").join(provider_binary_name());
+        let executable = directory.join(provider_binary_path());
 
         assert!(directory.join("README.md").is_file());
         assert!(directory.join("INSTRUCTION.md").is_file());
@@ -697,7 +688,7 @@ mod tests {
             "claude",
             "Forged Claude",
             &directory,
-            &directory.join("bin").join(provider_binary_name()),
+            &directory.join(provider_binary_path()),
         );
         std::fs::write(
             roots.descriptors.join("claude.json"),
@@ -965,7 +956,7 @@ mod tests {
     async fn existing_connector(temp: &TempDir, name: &str) -> std::path::PathBuf {
         let directory = existing_repository(temp, name).await;
         std::fs::write(directory.join("README.md"), "user-owned source").unwrap();
-        let binary = directory.join("bin").join(provider_binary_name());
+        let binary = directory.join(provider_binary_path());
         std::fs::create_dir_all(binary.parent().unwrap()).unwrap();
         std::fs::write(&binary, "connector").unwrap();
         #[cfg(unix)]

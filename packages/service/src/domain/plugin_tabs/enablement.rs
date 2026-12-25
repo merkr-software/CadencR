@@ -22,6 +22,13 @@ pub struct StoredEnablement {
     pub project: Option<bool>,
 }
 
+impl StoredEnablement {
+    /// The switches alone: the project's, else the global one, else off.
+    pub fn switched_on(self) -> bool {
+        self.project.or(self.global).unwrap_or(false)
+    }
+}
+
 pub async fn stored(
     pool: &SqlitePool,
     plugin_id: &str,
@@ -107,11 +114,10 @@ pub fn from_stored(
     consented: Option<&str>,
 ) -> PluginTabEnablement {
     let consent_current = consent_is_current(tab, consented);
-    let switched_on = stored.project.or(stored.global).unwrap_or(false);
     PluginTabEnablement {
         global: stored.global,
         project: stored.project,
-        effective: switched_on
+        effective: stored.switched_on()
             && consent_current
             && tab.valid_manifest().is_some()
             && tab.blocked.is_none(),

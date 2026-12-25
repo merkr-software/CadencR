@@ -177,6 +177,7 @@ fn render_theme(
     }
     Ok(UserTheme {
         id: format!("managed:{id}"),
+        bundle_id: None,
         path: directory.join("theme.json").display().to_string(),
         content,
         label: Some(validated.document.label.clone()),

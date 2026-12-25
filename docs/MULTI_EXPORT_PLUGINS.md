@@ -109,6 +109,57 @@ submission's source release tag. The registry mirrors it into **one** release,
 The publisher verifies each staged and public archive with its member kind's
 rules. A plugin plan may carry up to `6 × 6` targets.
 
+## Local authoring
+
+**Settings → Plugins → Create plugin** creates a plugin on this machine and runs
+its parts from their folders while they are built
+(`packages/service/src/domain/plugin_bundles/`, where a plugin under
+construction is called a _bundle_). It asks what the plugin contains: a tab or a
+page alone keeps the folder of a [custom tab](./CUSTOM_TABS.md#8-authoring);
+anything else, a single provider or theme included, is a bundle. A folder copied there by hand is listed the
+same way.
+
+```text
+<data>/plugins/bundles/<id>/     # one Git repository, project and conversation
+  plugin.json                    # the author manifest `cadencr plugin validate` reads
+  <id>-tab/                      # the scaffold of a tab (docs/CUSTOM_TABS.md §8)
+  <id>-page/
+  <id>-agent/                    # the scaffold of a provider, `<id>-agent.json` included
+  <id>-theme/                    # a copy of the theme in use at creation
+```
+
+The project has `authoring_target = 'plugin'`. The parts run
+from there: the tab and theme registries read them in place, next to the
+standalone ones, and an id used by a standalone folder wins over the part. A
+provider's descriptor is the exception: this machine keeps a copy in its
+`providers/` that runs the part's build, written when it is registered and
+brought up to date with the part at each start. The copy keeps what belongs to
+this machine: whether the provider is on, and the environment variables that the
+part leaves out or empty, which is how a part asks for a key nobody commits.
+Everything else follows the part, so change it there; a variable removed from
+the part has to be removed from the copy as well.
+Each part keeps the rules of its kind, so each keeps its own consent, switch and
+removal rules; what differs is that a part cannot be deleted alone.
+
+| Part            | While it is built                                                                                                                                          |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Tab, page       | Reloaded after each build. Consented and turned on at creation; a manifest that asks for more waits for the user.                                          |
+| Theme           | Listed with the user's themes, repainted on save.                                                                                                          |
+| Provider        | Runs `bin/provider`. Registered on this machine at creation, or from its button for a part added later; a build or an edited descriptor takes effect at the next start of Cadencr. |
+| Language server | Listed only: Cadencr runs one once its plugin is installed.                                                                                                |
+
+| Endpoint                                                | Purpose                                                                                                                                                                                                             |
+| ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/plugin-bundles`                               | Every plugin being built, the problems of its `plugin.json`, and the state of each part: `ready`, `off`, `needs_approval`, `not_built`, `invalid`, `not_registered`, `restart_required` or `not_supported_locally`. |
+| `POST /api/plugin-bundles`                              | Create one: `{name, description?, tab, page, provider, theme?}`, at least one part. 409 `PLUGIN_BUNDLE_SETUP_FAILED` when the folder exists but its setup did not finish.                                           |
+| `POST /api/plugin-bundles/{id}/workspace`               | Its project and conversation, created if missing. Also finishes a setup that stopped.                                                                                                                               |
+| `POST /api/plugin-bundles/{id}/providers/{provider_id}` | Register a provider part on this machine.                                                                                                                                                                           |
+
+Creating a plugin and registering a provider are on the loopback listener only:
+both can make this machine run a program as an agent. A change to `plugin.json`,
+to a provider's build or to its descriptor is announced as `app/plugin_tab_changed` with the
+plugin's id.
+
 ## Rollout and open items
 
 - **Registry cutover.** The registry workflows run a pinned released `cadencr`
@@ -118,9 +169,8 @@ rules. A plugin plan may carry up to `6 × 6` targets.
 - **Official plugins.** `scripts/official-plugin-prepare.py`,
   `official_plugin_pack.py` and the tag globs know the three single kinds only.
   An official multi-kind plugin needs them extended.
-- **Local authoring.** A Cadencr authoring project targets one kind
-  (`projects.authoring_target`). Authoring a plugin from the app, and local
-  (non-marketplace) multi-kind folders, are not covered.
+- **Packing from the app.** Project settings check a plugin built here, but do
+  not pack or release it: each part is packed with the `cadencr` command line.
 - **Atomicity.** A plugin install is a sequence of member installs. A failure
   leaves earlier members installed and reports the failing member. Retrying is
   idempotent.

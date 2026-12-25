@@ -10,10 +10,15 @@ import { clearProjectAutoExpandSkip, skipProjectAutoExpand } from "@/lib/project
 import { resetPersistedIdSets } from "@/test/persisted-id-set-mock";
 import { DEFAULT_SIDEBAR_CONFIG } from "@/lib/sidebar-config";
 import { useSidebarConfigStore } from "@/stores/sidebar-config-store";
-import { renderWithQueries, unsetSettings } from "@/test-fixtures/render-with-queries";
+import {
+  noPluginIndicators,
+  renderWithQueries,
+  unsetSettings,
+} from "@/test-fixtures/render-with-queries";
 import { rejectApiRequests } from "@/test/reject-api-requests";
 
 const renderWithProviders = renderWithQueries(
+  noPluginIndicators,
   unsetSettings(SIDEBAR_VIEWS_KEY, SIDEBAR_ACTIVE_VIEW_KEY),
 );
 beforeEach(rejectApiRequests);

@@ -250,6 +250,29 @@ describe("fixedRowLines", () => {
     });
   });
 
+  it("holds no line for plugins, and borrows a spare reply line once one reports", () => {
+    const noActivity = rowLayout(
+      {
+        ...options,
+        rowHeight: "fixed",
+        uniformRows: false,
+        preview: "last_message",
+        ports: false,
+        activity: false,
+        label: "hidden",
+      },
+      "idle",
+      false,
+    );
+    expect(noActivity.holdsActivityLane).toBe(false);
+    const reported = { ...bare, activity: true, showsIndicators: true };
+    expect(fixedRowLines(noActivity, reported)).toMatchObject({ activity: true, replyLines: 1 });
+    expect(fixedRowLines(noActivity, { ...reported, asks: true, code: true })).toMatchObject({
+      asks: true,
+      activity: false,
+    });
+  });
+
   it("borrows a spare reply line for another machine's name under Auto", () => {
     const noActivity = rowLayout(
       {

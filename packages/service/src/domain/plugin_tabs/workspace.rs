@@ -11,6 +11,7 @@ use sqlx::SqlitePool;
 use super::models::PluginTabWorkspace;
 use super::paths;
 use super::registry::{self, LocalTab};
+use crate::domain::plugin_bundles;
 use crate::domain::projects::authoring_workspace::{self, AuthoredFolder};
 use crate::domain::projects::models::ProjectAuthoringTarget;
 use crate::error::AppError;
@@ -28,9 +29,19 @@ pub async fn ensure(pool: &SqlitePool, plugin_id: &str) -> Result<PluginTabWorks
 
 /// [`ensure`] for a tab the caller already inspected. Also makes the folder a
 /// repository when it is not one yet (a folder created or copied by hand), so
-/// the Git tab can show what the agent changed.
+/// the Git tab can show what the agent changed. A plugin's part is built in
+/// the plugin's project.
 pub async fn ensure_for(pool: &SqlitePool, tab: &LocalTab) -> Result<PluginTabWorkspace, AppError> {
     let plugin_id = tab.id.as_str();
+    if let Some(bundle) = &tab.bundle {
+        let shared = plugin_bundles::workspace::ensure(pool, bundle).await?;
+        return Ok(PluginTabWorkspace {
+            plugin_id: plugin_id.to_string(),
+            project_id: shared.project_id,
+            feature_id: shared.feature_id,
+            dir: shared.dir,
+        });
+    }
     if !paths::tabs_dir().join(plugin_id).is_dir() {
         return Err(AppError::BadRequest(
             "marketplace tabs are immutable; author a separate local tab to modify one".into(),
@@ -62,14 +73,17 @@ pub async fn ensure_for(pool: &SqlitePool, tab: &LocalTab) -> Result<PluginTabWo
     })
 }
 
-/// The project authoring tab `plugin_id`, if Cadencr created one.
-pub async fn owner_project(pool: &SqlitePool, plugin_id: &str) -> Result<Option<i64>, AppError> {
-    Ok(sqlx::query_scalar(
-        "SELECT id FROM projects WHERE authoring_target = 'tab' AND plugin_id = ?",
-    )
-    .bind(plugin_id)
-    .fetch_optional(pool)
-    .await?)
+/// The project `tab` is authored in, if Cadencr created one: its own, or the
+/// one of the plugin it is a part of.
+pub async fn owner_project(pool: &SqlitePool, tab: &LocalTab) -> Result<Option<i64>, AppError> {
+    match &tab.bundle {
+        Some(bundle) => {
+            authoring_workspace::owned_project(pool, ProjectAuthoringTarget::Plugin, bundle).await
+        }
+        None => {
+            authoring_workspace::owned_project(pool, ProjectAuthoringTarget::Tab, &tab.id).await
+        }
+    }
 }
 
 fn conflict(plugin_id: &str, reason: &str) -> AppError {
@@ -133,7 +147,9 @@ mod tests {
             first.project_id
         );
         assert_eq!(
-            owner_project(&pool, "graph").await.unwrap(),
+            owner_project(&pool, &registry::get("graph").await.unwrap())
+                .await
+                .unwrap(),
             Some(first.project_id)
         );
         let marker: (String, String, Option<String>, Option<String>) = sqlx::query_as(

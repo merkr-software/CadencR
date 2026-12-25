@@ -2777,24 +2777,16 @@
         "verifiedUpdate": "Se ha descargado y verificado la versión <version/>. Solicita los permisos indicados abajo."
       },
       "createCustomTabDialog": {
-        "aCustomTabIsASmallWeb": "Una pestaña personalizada es una pequeña aplicación web que se muestra junto a Agente, Terminal y Git. Ponle un nombre y Cadencr prepara todo para crearla con un agente.",
         "aProjectForItWithAnAgent": "un proyecto para ella con una conversación de agente, listo para crear la pestaña;",
         "cadencrCreates": "Cadencr crea:",
-        "changedFilesGraph": "Gráfico de archivos modificados",
-        "createCustomTab": "Crear pestaña personalizada",
-        "createError": "No se ha podido crear la pestaña personalizada",
-        "created": "Pestaña personalizada creada",
         "createdDescription": "Dile al agente qué debe mostrar la pestaña. La creará contigo.",
         "creating": "Creando…",
-        "creatingStatus": "Creando la pestaña personalizada y abriendo su conversación.",
         "description": "Descripción",
         "name": "Nombre",
         "optional": "(opcional)",
         "placementError": "No se ha podido guardar la ubicación de la nueva pestaña: {{error}}",
-        "retrySetupHint": "Usa «Reintentar la configuración» en la tarjeta de la pestaña en Ajustes → Pestañas personalizadas.",
         "starterFolder": "una pestaña inicial (Vite, React y el kit de pestañas de Cadencr) en su propia carpeta Git, dentro de la carpeta <path/> de los datos de Cadencr;",
-        "theTabSwitchedOnInThatProject": "la pestaña, activada en ese proyecto para que la veas cambiar mientras se crea.",
-        "whatTheTabShowsInOneSentence": "Qué muestra la pestaña, en una frase."
+        "theTabSwitchedOnInThatProject": "la pestaña, activada en ese proyecto para que la veas cambiar mientras se crea."
       },
       "customTabAvailability": {
         "authoringProject": "Donde se crea esta pestaña",
@@ -2844,7 +2836,6 @@
         "folderCopied": "Carpeta de la pestaña personalizada copiada",
         "invalidSettings": "Corrige los problemas anteriores para editar sus ajustes.",
         "keyboardShortcuts": "Atajos de teclado",
-        "marketplaceInstallation": "Instalación desde el catálogo",
         "notBuiltYet": "Aún no se ha compilado.",
         "notLoaded": "No cargada",
         "openProject": "Abrir el proyecto",
@@ -2895,9 +2886,6 @@
         "reviewPermissions": "Revisar permisos"
       },
       "customTabsSection": {
-        "emptyDescription": "Crea la vista que siempre has echado en falta en una conversación: un gráfico de los cambios, un panel de control, las herramientas de tu equipo. Cadencr prepara una pestaña inicial y un agente para crearla contigo.",
-        "loadingCustomTabs": "Cargando pestañas personalizadas…",
-        "noCustomTabsYet": "Aún no hay pestañas personalizadas",
         "projectsError": "No se han podido cargar las opciones por proyecto, así que los proyectos que se muestran abajo pueden ser incorrectos: {{error}}"
       },
       "enablement": {
@@ -3080,10 +3068,7 @@
       },
       "status": {
         "blocked": "Bloqueada",
-        "invalid": "No válida",
-        "not-built": "Sin compilar",
-        "unavailable": "No disponible",
-        "valid": "Válida"
+        "unavailable": "No disponible"
       },
       "theme": {
         "syncError": "No se ha podido aplicar el tema a las pestañas personalizadas"
@@ -3109,6 +3094,16 @@
         "keepCurrent": "Conservar la versión actual",
         "notWaiting": "Ya no había ninguna actualización de «{{name}}» pendiente.",
         "ready": "Actualización <version/> lista. Revisa los permisos."
+      },
+      "indicator": {
+        "tone": {
+          "info": "Información",
+          "success": "Correcto",
+          "warning": "Advertencia",
+          "error": "Error"
+        },
+        "clearError": "La pestaña está cerrada, pero no se han podido quitar sus indicadores de la barra lateral",
+        "readError": "No se han podido leer los indicadores de los plugins"
       }
     },
     "diagnostics": {
@@ -3812,7 +3807,11 @@
             "repository": "Repositorio del código fuente",
             "tab": "Pestaña personalizada compilada",
             "theme": "Tema declarativo",
-            "workspaceIdentity": "Identidad del espacio de trabajo"
+            "workspaceIdentity": "Identidad del espacio de trabajo",
+            "pluginManifest": "Manifiesto del plugin",
+            "pluginParts": "Versiones e identificadores",
+            "tabKind": "Pestaña o página",
+            "languageServer": "Servidor de lenguaje"
           },
           "checksPass": "Se han superado todas las comprobaciones de preparación locales",
           "checksScope": "Superar estas comprobaciones no significa que el plugin esté publicado ni completamente listo para su lanzamiento.",
@@ -3831,7 +3830,10 @@
           "themeBlocked": "Hay problemas que impiden preparar el tema local. Se requieren la validación estricta del documento declarativo y de la imagen, la publicación del código fuente y las comprobaciones del mantenedor y del registro.",
           "themeDescription": "Revisa los requisitos locales del tema. Esta acción no publica en GitHub, no crea ninguna versión ni envía nada a un registro.",
           "themePrepared": "No se han encontrado problemas locales que impidan continuar. Aún no se ha aprobado la publicación. Quedan pendientes el empaquetado declarativo cerrado, la publicación del código fuente y las comprobaciones del mantenedor y del registro.",
-          "themeTitle": "Preparación de la publicación del tema"
+          "themeTitle": "Preparación de la publicación del tema",
+          "pluginTitle": "Preparación de la publicación del plugin",
+          "pluginDescription": "Revisa los requisitos locales de cada parte. Esto no publica nada en GitHub, no crea una versión ni envía nada a un registro.",
+          "pluginSummary": "Un plugin de varias partes se empaqueta con la línea de comandos cadencr y después necesita una versión publicada del código fuente y la verificación del registro. Las comprobaciones locales no publican nada."
         },
         "registry": {
           "account": "Cuenta de GitHub",
@@ -5665,24 +5667,6 @@
           },
           "label": "Navegador"
         },
-        "custom-tabs": {
-          "description": "Aplicaciones web que se abren como pestañas en una conversación junto a Agente, Terminal y Git. Cada una solo puede acceder a lo que le permitas. Disponible en la aplicación de escritorio.",
-          "entries": {
-            "create-custom-tab": {
-              "keywords": "plugin, extensión",
-              "label": "Crear pestaña personalizada"
-            },
-            "replace-built-in-tabs": {
-              "keywords": "reemplazar, sustituir, git, terminal, editor, vista previa",
-              "label": "Reemplazar las pestañas integradas"
-            },
-            "pages": {
-              "label": "Páginas en la barra lateral",
-              "keywords": "página, barra lateral, plugin, incidencias, tickets"
-            }
-          },
-          "label": "Pestañas personalizadas"
-        },
         "editor": {
           "description": "Editor de código integrado, servidores de lenguaje y árbol de archivos.",
           "entries": {
@@ -5933,6 +5917,24 @@
           },
           "label": "Máquinas",
           "description": "Tus máquinas y dispositivos: esta máquina, las máquinas emparejadas con ella y los teléfonos y navegadores que las controlan."
+        },
+        "plugins": {
+          "entries": {
+            "replace-built-in-tabs": {
+              "label": "Reemplazar las pestañas incorporadas",
+              "keywords": "reemplazar, sustituir, git, terminal, editor, vista previa"
+            },
+            "create": {
+              "label": "Crear un plugin",
+              "keywords": "pestaña personalizada, página, barra lateral, proveedor, tema, extensión"
+            },
+            "installed": {
+              "label": "Plugins instalados",
+              "keywords": "catálogo, pestañas personalizadas, páginas, permisos, disponibilidad, incidencias"
+            }
+          },
+          "label": "Plugins",
+          "description": "Lo que añades a Cadencr, creado aquí o instalado: pestañas en las conversaciones, páginas en la barra lateral, proveedores de agentes, temas. Las pestañas y las páginas solo acceden a lo que permites y solo se abren en la aplicación de escritorio."
         }
       },
       "notifications": {
@@ -7292,6 +7294,10 @@
           "worktreeIcon": {
             "description": "Icono de rama delante del título cuando la conversación tiene su propio árbol de trabajo.",
             "label": "Icono del árbol de trabajo"
+          },
+          "plugins": {
+            "label": "Indicadores de plugins",
+            "description": "Lo que tus plugins indican sobre la conversación: un icono y unos pocos caracteres, en un color de estado."
           }
         },
         "rowHeight": {
@@ -7810,7 +7816,10 @@
         "spacingScaleReply": "¿La escala debería empezar en 4 u 8 px?",
         "storybookUpgrade": "Actualizar Storybook",
         "storybookUpgradeReply": "Ejecutando el codemod de migración a Storybook 8.",
-        "stripeSdk": "Actualizar el SDK de Stripe"
+        "stripeSdk": "Actualizar el SDK de Stripe",
+        "deployPlugin": "Despliegues",
+        "deployDone": "La vista previa v42 está en línea.",
+        "deployFailed": "No se ha podido desplegar la vista previa."
       },
       "schedulesSidebarLink": {
         "armedWithNextRun_many": "{{count, number}} programaciones activas · próxima: {{next}}",
@@ -11497,15 +11506,7 @@
         "activity": "Lo que ejecuta esta página"
       },
       "create": {
-        "description": "Una página es una pequeña aplicación web con su propia entrada en la barra lateral, para todo el espacio de trabajo. Ponle un nombre y Cadencr prepara todo para crearla con un agente.",
-        "kind": "Qué crear",
-        "tab": "Pestaña en las conversaciones",
-        "page": "Página en la barra lateral",
-        "title": "Crear página",
-        "created": "Página creada",
         "createdDescription": "Está en la barra lateral. Dile al agente qué debe mostrar.",
-        "namePlaceholder": "Lista de publicación",
-        "descriptionPlaceholder": "Lo que muestra la página, en una frase.",
         "starterFolder": "una página inicial (Vite, React y el kit de pestañas de Cadencr) en su propia carpeta Git, dentro de la carpeta <path/> de los datos de Cadencr;",
         "project": "un proyecto para ella con una conversación de agente, lista para crear la página;",
         "sidebarEntry": "su entrada en la barra lateral, activada para que la veas cambiar mientras se crea."
@@ -11524,10 +11525,6 @@
         "secretToUserOrigin": "«{{label}}» solo se envía al sitio que escribas en «{{setting}}»",
         "secretToOrigin": "«{{label}}» solo se envía a {{origin}}",
         "secretToAny": "«{{label}}» se puede enviar a cualquiera de los sitios anteriores"
-      },
-      "section": {
-        "yours": "Tus pestañas y páginas personalizadas",
-        "create": "Crear pestaña o página"
       },
       "origin": {
         "title": "¿Permitir que «{{name}}» contacte con este sitio?",
@@ -11574,6 +11571,79 @@
         "count_one": "{{count}} comando en segundo plano",
         "count_other": "{{count}} comandos en segundo plano",
         "count_many": "{{count}} comandos en segundo plano"
+      }
+    },
+    "customPlugins": {
+      "partOf": "Parte del plugin {{plugin}}",
+      "parts": {
+        "tab": "Pestaña de conversación",
+        "page": "Página de la barra lateral",
+        "provider": "Proveedor de agente",
+        "theme": "Tema",
+        "lsp": "Servidor de lenguaje"
+      },
+      "create": {
+        "title": "Crear plugin",
+        "description": "Un plugin añade a Cadencr algo tuyo. Ponle un nombre, elige qué contiene y Cadencr prepara todo para crearlo con un agente.",
+        "parts": "Qué contiene",
+        "tabHint": "Se muestra junto a Agente, Terminal y Git.",
+        "pageHint": "Una entrada para todo el espacio de trabajo.",
+        "providerHint": "Conecta otro agente de código a Cadencr.",
+        "themeHint": "Empieza como una copia del tema que usas ahora.",
+        "noPart": "Elige al menos una.",
+        "namePlaceholder": "Despliegues",
+        "descriptionPlaceholder": "Lo que añade el plugin, en una frase.",
+        "starterFolder": "una sola carpeta Git para todo el plugin, con un punto de partida para cada parte, dentro de la carpeta <path/> de los datos de Cadencr;",
+        "project": "un proyecto para él con una conversación de agente, lista para crear las partes;",
+        "result": "cada parte, en uso aquí a medida que se crea. Un proveedor de agente responde una vez compilado y reiniciado Cadencr.",
+        "creatingStatus": "Creando el plugin y abriendo su conversación.",
+        "createError": "No se ha podido crear el plugin",
+        "retrySetupHint": "Termina la configuración desde la tarjeta del plugin en Ajustes → Plugins.",
+        "created": "Plugin creado",
+        "createdDescription": "Dile al agente qué debe hacer cada parte. Ajustes → Plugins indica lo que le falta a cada una.",
+        "remoteHint": "Los demás plugins se crean en el ordenador donde se ejecuta Cadencr."
+      },
+      "card": {
+        "setupError": "No se ha podido configurar el proyecto del plugin",
+        "openError": "No se ha podido abrir el proyecto del plugin",
+        "folderCopied": "Carpeta del plugin copiada",
+        "revealError": "No se ha podido mostrar la carpeta del plugin",
+        "manifestErrors": "Problemas en plugin.json",
+        "register": "Registrar",
+        "registered": "«{{provider}}» está registrado",
+        "registeredDescription": "Reinicia Cadencr para usarlo como agente.",
+        "registerError": "No se ha podido registrar el proveedor",
+        "setUpIn": "Configurar {{name}} en {{page}}",
+        "viewInMarketplace": "Ver en el catálogo"
+      },
+      "state": {
+        "ready": "Lista",
+        "off": "Desactivada",
+        "providerOffHint": "Actívalo en Ajustes → Proveedores.",
+        "notBuilt": "Sin compilar",
+        "notBuiltHint": "Pide al agente de su proyecto que la compile.",
+        "invalid": "No válida",
+        "invalidHint": "Pide al agente de su proyecto que la corrija.",
+        "notRegistered": "Sin registrar",
+        "notRegisteredHint": "Regístralo para usarlo como agente en este ordenador.",
+        "restartRequired": "Requiere reinicio",
+        "restartRequiredHint": "Reinicia Cadencr para usar su última compilación.",
+        "notSupportedLocally": "Tras instalarlo",
+        "notSupportedLocallyHint": "Cadencr solo ejecuta un servidor de lenguaje cuando su plugin está instalado."
+      },
+      "section": {
+        "loadError": "No se han podido cargar los plugins creados aquí.",
+        "local": "Creados aquí",
+        "localDescription": "Lo que creas en este ordenador, cada uno con su propio proyecto.",
+        "loading": "Cargando los plugins…",
+        "empty": "Aún no hay plugins creados aquí",
+        "emptyDescription": "Añade lo que echas en falta en Cadencr: una pestaña en tus conversaciones, una página en la barra lateral, otro agente de código, un tema. Cadencr prepara un punto de partida que funciona y un agente para crearlo contigo.",
+        "installed": "Instalados",
+        "installedDescription": "Desde el catálogo, donde los actualizas y los quitas.",
+        "openMarketplace": "Abrir el catálogo",
+        "installedError": "No se han podido leer algunos plugins instalados.",
+        "noneInstalled": "Aún no hay nada instalado.",
+        "catalogUnread": "No se ha podido leer el catálogo, así que las partes de un plugin pueden aparecer por separado."
       }
     },
     "goal": {

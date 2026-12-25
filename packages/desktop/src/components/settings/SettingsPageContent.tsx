@@ -4,7 +4,7 @@ import { AgentsPage } from "./AgentsPage";
 import { AppearancePage } from "./AppearancePage";
 import { BrowserSection } from "./BrowserSection";
 import { CustomActionsSettingsSection } from "./CustomActionsSettingsSection";
-import { CustomTabsSection } from "./custom-tabs/CustomTabsSection";
+import { PluginsSection } from "./custom-tabs/PluginsSection";
 import { EditorPage } from "./EditorPage";
 import { GeneralPage } from "./GeneralPage";
 import { GitSection } from "./GitSection";
@@ -30,7 +30,7 @@ const PAGES: Record<SettingsPageId, ComponentType> = {
   editor: EditorPage,
   git: GitSection,
   browser: BrowserSection,
-  "custom-tabs": CustomTabsSection,
+  plugins: PluginsSection,
   actions: CustomActionsSettingsSection,
   machines: MachinesPage,
   stats: StatsSection,

@@ -208,6 +208,12 @@ describe("ProjectSettingsDialog", () => {
 
     expect(screen.queryByText("Provider publication preparation")).not.toBeInTheDocument();
     expect(screen.queryByText("Prepare a local provider bundle")).not.toBeInTheDocument();
+
+    // A plugin of several parts is checked here and packed with the command line.
+    rerender(<ProjectSettingsDialog {...props} authoringTarget="plugin" />);
+
+    expect(screen.getByText("Plugin publication preparation")).toBeInTheDocument();
+    expect(screen.queryByText(/^Prepare a local/)).not.toBeInTheDocument();
   });
 
   it("closes dialog when escape is pressed", async () => {

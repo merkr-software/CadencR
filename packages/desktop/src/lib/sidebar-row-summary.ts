@@ -26,7 +26,7 @@ export interface RowLayout {
   holdsNowLine: boolean;
   /** Fixed: a line for the code (branch, then diff and pull request). */
   holdsCodeLane: boolean;
-  /** Fixed: a line for what goes on around it (label, machine, todos, shells and tabs, ports, model). */
+  /** Fixed: a line for what goes on around it (label, machine, todos, plugins, shells and tabs, ports, model). */
   holdsActivityLane: boolean;
 }
 
@@ -122,6 +122,8 @@ export interface FixedRowContent {
   hasSubagents?: boolean;
   /** Names another machine (Auto holds no line for it): borrows a reply line like sub-agents. */
   namesMachine?: boolean;
+  /** A plugin shows an indicator: borrows a reply line like sub-agents, so no line waits for a plugin. */
+  showsIndicators?: boolean;
 }
 
 /** How a fixed row spends its lines: each kind of content on its own, the reply on the rest. */
@@ -164,14 +166,12 @@ export function fixedRowLines(layout: RowLayout, content: FixedRowContent): Fixe
     ? fixedRowLineCount(layout, content.namesNextAction) - taken
     : 0;
   // Folded details (uniform rows) carry the editor beside the title.
-  // Label editing may displace a pending request; running sub-agents and
-  // another machine's name only borrow a spare reply line so pending requests
+  // Label editing may displace a pending request; running sub-agents, another
+  // machine's name and plugin indicators only borrow a spare reply line so pending requests
   // and fixed row height stay intact.
   const canBorrowActivityLine = !lines.activity && layout.holdsNowLine && !layout.foldMeta;
-  if (
-    canBorrowActivityLine &&
-    (content.editingLabel || ((content.hasSubagents || content.namesMachine) && replyLines > 0))
-  ) {
+  const borrowsSpareLine = content.hasSubagents || content.namesMachine || content.showsIndicators;
+  if (canBorrowActivityLine && (content.editingLabel || (borrowsSpareLine && replyLines > 0))) {
     if (replyLines > 0) replyLines -= 1;
     else lines.asks = false;
     lines.activity = true;

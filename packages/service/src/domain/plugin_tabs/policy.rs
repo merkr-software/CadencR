@@ -244,6 +244,8 @@ pub static POLICY: &[PolicyEntry] = &[
     own("PUT", "/api/plugin-tabs/self/storage/{key}"),
     own("DELETE", "/api/plugin-tabs/self/storage/{key}"),
     own("POST", "/api/plugin-tabs/self/net/fetch"),
+    // What the tab shows on its button and its conversation's row (§4.8).
+    own("PUT", "/api/plugin-tabs/self/indicators"),
     // Gated by the manifest instead of a scope: the program must be listed in
     // `commands`, and `backend` must be declared (§4.6, §4.7).
     own("POST", "/api/plugin-tabs/self/exec"),

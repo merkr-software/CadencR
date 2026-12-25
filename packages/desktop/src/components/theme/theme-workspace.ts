@@ -5,9 +5,6 @@ import {
   type LayoutLeaf,
 } from "@/stores/feature-layout-schema";
 
-/** The theme document, at the root of the project the theme is edited in. */
-export const THEME_FILE_NAME = "theme.json";
-
 const THEME_FILE_PANE_ID = "theme-file";
 
 /**

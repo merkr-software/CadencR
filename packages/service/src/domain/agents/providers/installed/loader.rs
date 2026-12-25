@@ -9,6 +9,7 @@
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::time::SystemTime;
 
 use super::super::registry::provider_identifier_key;
 use super::descriptor::ProviderDescriptor;
@@ -25,6 +26,9 @@ pub struct InstalledLoadOutcome {
     /// can still see them; only enabled ones join the registry.
     pub installations: Vec<Arc<HostInstallation>>,
     pub rejections: Vec<DescriptorRejection>,
+    /// When this process read the directory for its registry (`startup_load`);
+    /// `None` for any other scan. A build newer than this is not loaded.
+    pub scanned_at: Option<SystemTime>,
 }
 
 impl InstalledLoadOutcome {
@@ -217,7 +221,10 @@ pub(super) fn parse_descriptor(
 /// identity inside. A mismatch means the directory and the payload disagree
 /// about which agent this is, which is exactly the shape a swapped or
 /// mis-copied descriptor takes.
-fn check_identity(path: &Path, agent_id: &str) -> Result<(), DescriptorError> {
+pub(in crate::domain::agents::providers) fn check_identity(
+    path: &Path,
+    agent_id: &str,
+) -> Result<(), DescriptorError> {
     let stem = path
         .file_stem()
         .and_then(|stem| stem.to_str())

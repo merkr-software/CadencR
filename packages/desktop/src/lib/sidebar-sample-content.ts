@@ -1,5 +1,6 @@
-import type { FeaturePendingGateResponse } from "@/api/generated";
+import type { FeaturePendingGateResponse, PluginIndicator } from "@/api/generated";
 import { translateUi } from "@/lib/i18n/ui";
+import type { PluginIndicators } from "@/lib/plugin-tabs/indicators";
 import type { RowMachine } from "@/lib/row-machine";
 import type { RowSummary } from "@/lib/sidebar-row-summary";
 
@@ -147,6 +148,39 @@ export function buildSampleSummaries(): ReadonlyMap<number, RowSummary> {
       { preview, todos: todos && { done: todos[0], total: todos[1] }, error: null },
     ]),
   );
+}
+
+/** What a made-up plugin reports on two samples: one deployed, one that failed to. */
+export function buildSampleIndicators(
+  now: number,
+): ReadonlyMap<number, readonly PluginIndicators[]> {
+  const deploy = {
+    pluginId: "sample-deploy",
+    name: translateUi("sidebar.samples.deployPlugin", "Deployments"),
+    updatedAt: new Date(now - 12 * 60_000).toISOString(),
+  };
+  const report = (indicator: PluginIndicator): PluginIndicators[] => [
+    { ...deploy, first: indicator, all: [indicator] },
+  ];
+  return new Map([
+    [
+      -11,
+      report({
+        icon: "rocket",
+        text: "v42",
+        tone: "success",
+        tooltip: translateUi("sidebar.samples.deployDone", "Preview v42 is online."),
+      }),
+    ],
+    [
+      -21,
+      report({
+        icon: "rocket",
+        tone: "error",
+        tooltip: translateUi("sidebar.samples.deployFailed", "The preview failed to deploy."),
+      }),
+    ],
+  ]);
 }
 
 const BUILD_BOX: RowMachine = {

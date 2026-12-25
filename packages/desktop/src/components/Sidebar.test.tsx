@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, onTestFinished } from "vitest";
-import { act, render, screen, waitFor, fireEvent } from "@/test-utils";
+import { act, screen, waitFor, fireEvent } from "@/test-utils";
+import { noPluginIndicators, renderWithQueries } from "@/test-fixtures/render-with-queries";
 import { rejectApiRequests } from "@/test/reject-api-requests";
 import { DEFAULT_SIDEBAR_CONFIG } from "@/lib/sidebar-config";
 import { useSidebarConfigStore } from "@/stores/sidebar-config-store";
@@ -11,6 +12,8 @@ import { collectSidebarNavItems } from "@/hooks/useSidebarKeyboardNavigation";
 
 import type { Feature, RemoteStatus } from "@/api/generated";
 import { PLATFORM_IS_MAC } from "@/lib/shortcuts/format";
+
+const render = renderWithQueries(noPluginIndicators);
 
 const mockNavigate = vi.fn();
 let mockPinnedFeatures: Feature[] = [];

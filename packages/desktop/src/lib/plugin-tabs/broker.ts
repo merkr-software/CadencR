@@ -111,6 +111,7 @@ export class PluginTabBroker {
       http: createPluginHttp(grant, deps.fetch),
       streams,
       nativeDelivery: new NativeDelivery((name, payload) => this.emit(name, payload)),
+      surface: this.surface.kind,
       page: this.surface.kind === "page" ? pageRuntime(() => this.visible, deps.page) : null,
     };
     // A Map, not an object: a guest naming `constructor` or `toString` must

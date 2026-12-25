@@ -26,6 +26,13 @@ pub(super) async fn handle_app_action(
             "plugin_tab_changed",
             OnLag::ResendBare,
         ),
+        // A bare ping after a lag: the client lists every indicator again.
+        "subscribe.plugin_indicator_events" => forward_app_events(
+            sender,
+            app_state.plugin_indicator_events_tx.subscribe(),
+            "plugin_indicators_changed",
+            OnLag::ResendBare,
+        ),
         "subscribe.prompt_queue_events" => forward_app_events(
             sender,
             app_state.prompt_queue_events_tx.subscribe(),

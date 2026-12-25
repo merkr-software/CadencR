@@ -420,10 +420,11 @@ pub(crate) async fn ensure_agent_session_context_window(pool: &SqlitePool) {
     .await;
 }
 
-/// The plugin-tabs migration (20261017090000) moves the authoring-marker
-/// columns aside and re-adds them, so fixtures baselined after the marker
-/// migration (20260912090000) need its era-accurate shape: both columns, their
-/// CHECKs and the partial identity index.
+/// The plugin-tabs and plugin-bundle migrations (20261017090000,
+/// 20261225100000) move the authoring-marker columns aside and re-add them, so
+/// fixtures baselined after the marker migration (20260912090000) need its
+/// era-accurate shape: both columns, their CHECKs and the partial identity
+/// index.
 pub(crate) async fn ensure_project_authoring_marker(pool: &SqlitePool) {
     if !support::table_exists(pool, "projects").await.unwrap()
         || support::table_has_column(pool, "projects", "authoring_target")

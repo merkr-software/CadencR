@@ -1,7 +1,6 @@
-import { translateUi, UiTrans, useUiTranslation } from "@/lib/i18n/ui";
-import { useState, type ReactNode } from "react";
-import { Code2, Copy, FolderOpen, Loader2, RotateCcw } from "lucide-react";
-import type { TabIssue } from "@/api/generated";
+import { UiTrans, useUiTranslation } from "@/lib/i18n/ui";
+import type { ReactNode } from "react";
+import type { PluginTabSummary, TabIssue } from "@/api/generated";
 import { TabIssueList } from "@/components/plugin-tabs/TabIssueList";
 import {
   backendPlatforms,
@@ -12,55 +11,38 @@ import {
 } from "@/components/plugin-tabs/plugin-tab-access";
 import { SettingsBanner, WARNING_BANNER_CLASS } from "@/components/settings/SettingsWarningsBanner";
 import { Button } from "@/components/ui/button";
-import { toastError } from "@/lib/api-errors";
-import { copyToClipboard } from "@/lib/clipboard";
-import { desktopBridge, isDesktopShell } from "@/lib/desktop-bridge";
+import { isPage } from "@/hooks/usePluginPages";
 import { declaredReplacements } from "@/lib/plugin-tabs/tab-replacements";
 import { cn } from "@/lib/utils";
+import { AuthoringActions, MarketplaceActions } from "./AuthoringActions";
 import { CustomTabAvailability } from "./CustomTabAvailability";
-import { customTabStatus } from "./custom-tab-model";
-import type { CustomTabCardProps } from "./CustomTabCard";
+import { customTabStatus, type ProjectOverride } from "./custom-tab-model";
+import type { TabControls } from "./CustomTabCard";
 import { CustomTabConfiguration } from "./CustomTabConfiguration";
 import { CustomTabPermissions } from "./CustomTabPermissions";
 import { CustomTabReplaces } from "./CustomTabReplaces";
 import { CustomTabShortcuts } from "./CustomTabShortcuts";
 import { CustomTabUpdateNotice } from "./CustomTabUpdateNotice";
 
-/** The expanded half of a custom tab card. */
+/** What a tab or a page may do, where it is on and its settings. */
 export function CustomTabDetails({
   tab,
-  projects,
   overrides,
-  enablement,
-  opener,
+  controls: { projects, enablement, opener },
   paused,
-}: CustomTabCardProps & { paused: boolean }): React.JSX.Element {
+  alone,
+}: {
+  tab: PluginTabSummary;
+  overrides: ReadonlyMap<number, ProjectOverride>;
+  controls: TabControls;
+  paused: boolean;
+  /** Not a part of a plugin, whose own card says where its folder is. */
+  alone: boolean;
+}): React.JSX.Element {
   const { t } = useUiTranslation();
-  const hasIssues = tab.errors.length > 0 || tab.warnings.length > 0;
-  const notBuilt = tab.status === "valid" && !tab.entry_present;
-  const unavailable = customTabStatus(tab) === "unavailable" ? tab.backend : null;
-  const blocked = tab.status === "blocked";
   return (
     <>
-      {hasIssues || notBuilt || paused || unavailable || blocked || tab.pending_update ? (
-        <div className="space-y-2 px-4 pt-4">
-          {blocked ? <BlockedNote reason={tab.blocked_reason ?? null} /> : null}
-          <IssueBanner
-            tone="blocking"
-            title={t("customTabs.customTabDetails.notLoaded", "Not loaded")}
-            issues={tab.errors}
-          />
-          <IssueBanner
-            tone="warning"
-            title={t("customTabs.customTabDetails.warnings", "Warnings")}
-            issues={tab.warnings}
-          />
-          {unavailable ? <UnavailableNote platforms={backendPlatforms(unavailable, t)} /> : null}
-          {notBuilt ? <NotBuiltNote dir={tab.dir} entry={tab.entry ?? "dist/index.html"} /> : null}
-          {paused ? <PausedNote onReview={() => enablement.review(tab)} /> : null}
-          <CustomTabUpdateNotice tab={tab} onReview={() => enablement.reviewUpdate(tab)} />
-        </div>
-      ) : null}
+      <TabNotices tab={tab} paused={paused} enablement={enablement} />
       <DetailBlock
         title={t("customTabs.customTabDetails.permissions", "Permissions")}
         divided={false}
@@ -93,7 +75,7 @@ export function CustomTabDetails({
             <CustomTabConfiguration tab={tab} projects={projects} />
           ) : (
             <p className="text-xs text-muted-foreground">
-              {blocked
+              {tab.status === "blocked"
                 ? t(
                     "customTabs.customTabDetails.blockedSettings",
                     "A blocked tab's settings can't be changed.",
@@ -106,8 +88,66 @@ export function CustomTabDetails({
           )}
         </DetailBlock>
       ) : null}
-      <CardActions tab={tab} opener={opener} />
+      {alone ? <TabActions tab={tab} opener={opener} /> : null}
     </>
+  );
+}
+
+/** Everything that keeps the tab from running, or that the user has to review. */
+function TabNotices({
+  tab,
+  paused,
+  enablement,
+}: {
+  tab: PluginTabSummary;
+  paused: boolean;
+  enablement: TabControls["enablement"];
+}): React.JSX.Element | null {
+  const { t } = useUiTranslation();
+  const hasIssues = tab.errors.length > 0 || tab.warnings.length > 0;
+  const notBuilt = tab.status === "valid" && !tab.entry_present;
+  const unavailable = customTabStatus(tab) === "unavailable" ? tab.backend : null;
+  const blocked = tab.status === "blocked";
+  if (!(hasIssues || notBuilt || paused || unavailable || blocked || tab.pending_update)) {
+    return null;
+  }
+  return (
+    <div className="space-y-2 px-4 pt-4">
+      {blocked ? <BlockedNote reason={tab.blocked_reason ?? null} /> : null}
+      <IssueBanner
+        tone="blocking"
+        title={t("customTabs.customTabDetails.notLoaded", "Not loaded")}
+        issues={tab.errors}
+      />
+      <IssueBanner
+        tone="warning"
+        title={t("customTabs.customTabDetails.warnings", "Warnings")}
+        issues={tab.warnings}
+      />
+      {unavailable ? <UnavailableNote platforms={backendPlatforms(unavailable, t)} /> : null}
+      {notBuilt ? <NotBuiltNote dir={tab.dir} entry={tab.entry ?? "dist/index.html"} /> : null}
+      {paused ? <PausedNote onReview={() => enablement.review(tab)} /> : null}
+      <CustomTabUpdateNotice tab={tab} onReview={() => enablement.reviewUpdate(tab)} />
+    </div>
+  );
+}
+
+function TabActions({
+  tab,
+  opener,
+}: {
+  tab: PluginTabSummary;
+  opener: TabControls["opener"];
+}): React.JSX.Element {
+  if (tab.managed) return <MarketplaceActions kind={isPage(tab) ? "page" : "tab"} id={tab.id} />;
+  return (
+    <AuthoringActions
+      id={tab.id}
+      dir={tab.dir}
+      kind="tab"
+      hasProject={tab.authoring_project_id != null}
+      opener={opener}
+    />
   );
 }
 
@@ -214,90 +254,5 @@ function PausedNote({ onReview }: { onReview: () => void }): React.JSX.Element {
         {t("customTabs.customTabDetails.reviewPermissions", "Review permissions")}
       </Button>
     </div>
-  );
-}
-
-function CardActions({
-  tab,
-  opener,
-}: Pick<CustomTabCardProps, "tab" | "opener">): React.JSX.Element {
-  const { t } = useUiTranslation();
-  const opening = opener.openingId === tab.id;
-  const hasProject = tab.authoring_project_id != null;
-  return (
-    <div className="flex flex-wrap items-center gap-2 border-t border-border/50 px-4 py-3">
-      <Button
-        variant="outline"
-        size="xs"
-        className="gap-1.5"
-        disabled={opening || tab.managed === true}
-        onClick={() => opener.open(tab.id, hasProject ? "open" : "setup")}
-      >
-        {opening ? (
-          <Loader2 className="size-3.5 animate-spin" aria-hidden />
-        ) : hasProject ? (
-          <Code2 className="size-3.5" aria-hidden />
-        ) : (
-          <RotateCcw className="size-3.5" aria-hidden />
-        )}
-        {tab.managed
-          ? t("customTabs.customTabDetails.marketplaceInstallation", "Marketplace installation")
-          : hasProject
-            ? t("customTabs.customTabDetails.openProject", "Open project")
-            : t("customTabs.customTabDetails.retrySetup", "Retry setup")}
-      </Button>
-      {isDesktopShell() ? <RevealButton dir={tab.dir} /> : null}
-      <Button
-        variant="ghost"
-        size="xs"
-        className="gap-1.5"
-        onClick={() =>
-          void copyToClipboard(
-            tab.dir,
-            translateUi("customTabs.customTabDetails.folderCopied", "Custom tab folder copied"),
-          )
-        }
-      >
-        <Copy className="size-3.5" aria-hidden />
-        {t("customTabs.customTabDetails.copyPath", "Copy path")}
-      </Button>
-    </div>
-  );
-}
-
-function RevealButton({ dir }: { dir: string }): React.JSX.Element {
-  const { t } = useUiTranslation();
-  const [pending, setPending] = useState(false);
-  const reveal = async (): Promise<void> => {
-    setPending(true);
-    try {
-      await desktopBridge.revealInFinder(dir);
-    } catch (error: unknown) {
-      toastError(
-        error,
-        translateUi(
-          "customTabs.customTabDetails.revealError",
-          "Could not reveal the custom tab's folder",
-        ),
-      );
-    } finally {
-      setPending(false);
-    }
-  };
-  return (
-    <Button
-      variant="ghost"
-      size="xs"
-      className="gap-1.5"
-      disabled={pending}
-      onClick={() => void reveal()}
-    >
-      {pending ? (
-        <Loader2 className="size-3.5 animate-spin" aria-hidden />
-      ) : (
-        <FolderOpen className="size-3.5" aria-hidden />
-      )}
-      {t("customTabs.customTabDetails.revealFolder", "Reveal folder")}
-    </Button>
   );
 }

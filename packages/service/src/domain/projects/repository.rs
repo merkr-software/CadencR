@@ -275,7 +275,7 @@ mod tests {
                 model_session TEXT,
                 agent_runtime_session TEXT,
                 kind TEXT NOT NULL DEFAULT 'user',
-                authoring_target TEXT CHECK (authoring_target IN ('theme', 'provider', 'tab')),
+                authoring_target TEXT CHECK (authoring_target IN ('theme', 'provider', 'tab', 'plugin')),
                 plugin_id TEXT CHECK ((authoring_target IS NULL) = (plugin_id IS NULL)),
                 origin_url TEXT,
                 origin_identity TEXT

@@ -1,5 +1,5 @@
 import { createMockApiFeature } from "@/test-fixtures";
-import { startPendingQuery } from "@/test-fixtures/render-with-queries";
+import { noPluginIndicators, startPendingQuery } from "@/test-fixtures/render-with-queries";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, render, screen, waitFor, within } from "@/test-utils";
 import {
@@ -65,6 +65,7 @@ function seededClient() {
   const client = createTestQueryClient();
   client.setDefaultOptions({ queries: { staleTime: Infinity, retry: false } });
   client.setQueryData(["/api/projects"], []);
+  noPluginIndicators(client);
   client.setQueryData(getGetProjectSettingsQueryKey(9), []);
   client.setQueryData(getGetBranchQueryKey({ project_id: 9 }), { has_git: true, branch: "main" });
   client.setQueryData(getGetStatsQueryKey({ feature_id: 1, mode: "worktree" }), {

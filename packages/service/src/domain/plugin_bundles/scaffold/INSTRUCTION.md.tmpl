@@ -1,0 +1,62 @@
+# Building the plugin “{{NAME}}”
+
+You are working in one **Cadencr plugin**. It ships several parts together: they
+are installed, updated and removed as one, and each still works like a plugin of
+its own kind. Do not modify Cadencr itself.
+
+## The parts
+
+{{PARTS}}
+
+Each folder has its own instructions, written as if it were alone: where they
+say “this folder” or “this repository”, read “the part's folder”. Run a part's
+commands from there. The whole plugin is one Git repository.
+
+## The manifest: `plugin.json`
+
+| Key | Rule |
+| --- | --- |
+| `schema_version` | `1` |
+| `kind` | `"plugin"` |
+| `id` | lowercase letters and digits joined by single hyphens, at most 64. Never change it. |
+| `name` | 1–64 characters |
+| `version` | semver, equal to the version of every part |
+| `description` | optional, at most 280 characters |
+| `contributes` | 1 to 6 parts: `{ "kind", "path" }`, and `"descriptor"` for a provider |
+
+- `kind` is `tab`, `page`, `provider`, `theme` or `lsp`.
+- `path` is the part's folder, relative, without `..`. Parts are never inside
+  one another.
+- A tab or page folder has the name of its `tab.json` `id`, a theme is known by
+  its folder name, a provider's descriptor is named `<id>.json`. Every id differs
+  from the others and from the plugin's.
+- Unknown keys are errors.
+
+## How each part runs while you build it
+
+| Part | What Cadencr does |
+| --- | --- |
+| `tab`, `page` | Loads `dist/` and reloads after each build. New permissions wait for the user's approval. |
+| `theme` | Applies `theme.json` on save, once the user picked the theme. |
+| `provider` | Runs `bin/provider`. The user registers it once, and restarts Cadencr after each build. |
+| `lsp` | Checked here, run only once installed from the marketplace. |
+
+The user sees the state of every part in **Settings → Plugins**.
+
+## Add or remove a part
+
+1. Create its folder with everything its kind needs. For a tab or a page, start
+   from the ones here if there is one, `vendor/` included.
+2. Add it to `contributes`. Cadencr reads `plugin.json` again on save.
+3. Tell the user what they have to do: approve and turn on a tab or a page,
+   register a provider.
+
+## Before you finish
+
+- Build every part you changed and fix every error.
+- Bump `version` everywhere at once when the user prepares a release.
+- `cadencr plugin validate . --kind plugin` must pass. Without that command,
+  the same checks are in this project's settings, under **Plugin publication
+  preparation**.
+- A provider's descriptor names its program as `bin/provider`, never with a path
+  of this computer.

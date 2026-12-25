@@ -32,7 +32,7 @@ npm run build   # tsc --noEmit && vite build — must pass before you finish
 
 Cadencr watches `tab.json`, `icon.svg` and `dist/`: keep `npm run dev`
 running and every rebuild reloads the open tab. Manifest problems show in
-**Settings → Custom tabs**. Adding a permission or a network origin makes the
+**Settings → Plugins**. Adding a permission or a network origin makes the
 user approve the tab again before it runs.
 
 ## The manifest: `tab.json`
@@ -168,7 +168,7 @@ lowercase letter, a digit, `f1`–`f12`, `enter`, `escape`, `space`, an arrow
 `lbracket` or `rbracket` — and `mod`, `ctrl` or `alt` must be held. Handle a
 press with `useShortcut("refresh", () => …)`, not a `keydown` listener.
 Cadencr's own shortcuts always win: one on the same keys never fires (Settings
-→ Custom tabs says which Cadencr shortcut takes it; `client.shortcuts` lists
+→ Plugins says which Cadencr shortcut takes it; `client.shortcuts` lists
 the ids that can fire), so prefer `mod`+`alt` or `mod`+`shift`+`alt` chords.
 
 ## The SDK: `@cadencr/tab-sdk`
@@ -241,7 +241,34 @@ treat any event as "something changed" and refetch, debounced.
 | `client.backend.request(method, params?, options?)` | call the tab's backend (above) |
 | `client.ui.toast({ title, description?, variant? })` | `variant`: `"default"`, `"success"`, `"error"` |
 | `client.ui.openExternal(url)` | opens an `https:` URL in the browser after the user confirms |
-| `client.ui.setBadge(text \| null)` | up to 4 characters on the tab trigger |
+| `client.ui.setBadge(text \| null)` | up to 4 characters on the tab trigger, while the tab's view is open |
+| `client.ui.setIndicators([{ icon, text?, tone?, tooltip? }])` | the tab trigger **and** the conversation's sidebar row (below) |
+
+`setIndicators` tells the user up to three things about the conversation while
+they work in another one. The tab trigger shows them all, the sidebar row only
+the first, so put the most important first; each call replaces the whole list
+and `[]` clears it. Per indicator:
+
+- `icon`: `check`, `x`, `alert`, `info`, `question`, `clock`, `hourglass`,
+  `play`, `pause`, `stop`, `refresh`, `bug`, `test`, `build`, `rocket`,
+  `package`, `tag`, `commit`, `branch`, `pull-request`, `merge`, `message`,
+  `bell`, `mail`, `user`, `users`, `eye`, `server`, `database`, `cloud`,
+  `globe`, `terminal`, `activity`, `gauge`, `zap`, `file`, `folder`, `list`,
+  `link`, `lock`, `shield`, `star`, `flag`, `calendar`, `money`. Cadencr draws
+  it; there is no other.
+- `text`: at most 4 characters, a count or a short word; without it, the icon
+  stands alone.
+- `tone`: `"neutral"`, `"info"`, `"success"`, `"warning"` or `"error"`.
+- `tooltip`: one sentence of at most 200 characters, shown on hover. Always give
+  one: it is what the icon means.
+
+Use it for what deserves attention from afar, and `setBadge` for the rest.
+Cadencr keeps the last list once the view is gone and after a restart, until you
+clear it or the user closes the tab: set it again from the current state each
+time the tab connects. The view stops soon after its conversation leaves the
+screen, so only a native backend can update the list after that
+(`PUT /api/plugin-tabs/self/indicators` `{"indicators": [...]}` with its own
+token).
 
 Every failure is a `CadencrError` with a `code` (`PLUGIN_SCOPE_DENIED`,
 `PLUGIN_BINDING_DENIED`, `PLUGIN_NETWORK_DENIED`, `NOT_FOUND`, `BAD_REQUEST`,
@@ -270,8 +297,8 @@ host.pushStream("git.status", { domain: "git", action: "status", payload: {} });
 ```
 
 `<CadencrProvider connectOptions={{ transport: host.transport }}>` renders the
-React app against it. `host.requests`, `host.storage` and `host.badge` show
-what the tab did.
+React app against it. `host.requests`, `host.storage`, `host.badge` and
+`host.indicators` show what the tab did.
 
 ## Design
 

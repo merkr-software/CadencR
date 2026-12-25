@@ -19,12 +19,18 @@ import { SidebarSampleRail } from "./SidebarSampleRail";
 import { SidebarSampleRow } from "./SidebarSampleRow";
 import { SidebarSampleTree } from "./SidebarSampleTree";
 import { getGetStatsQueryKey, getGetProjectSettingsQueryKey, type GitStats } from "@/api/generated";
-import { renderWithQueries, unsetSettings, seedQuery } from "@/test-fixtures/render-with-queries";
+import {
+  noPluginIndicators,
+  renderWithQueries,
+  seedQuery,
+  unsetSettings,
+} from "@/test-fixtures/render-with-queries";
 import { rejectApiRequests } from "@/test/reject-api-requests";
 
 beforeEach(rejectApiRequests);
 
 const render = renderWithQueries(
+  noPluginIndicators,
   unsetSettings(SIDEBAR_VIEWS_KEY, SIDEBAR_ACTIVE_VIEW_KEY),
   (client) => {
     seedQuery(client, getGetProjectSettingsQueryKey(-2), []);

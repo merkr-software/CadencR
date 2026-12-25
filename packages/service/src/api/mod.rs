@@ -297,6 +297,7 @@ pub fn build_api_routes() -> Router<AppState> {
         .merge(crate::domain::marketplace::media::routes::router())
         .merge(crate::domain::plugin_tabs::plugin_tabs_router())
         .merge(crate::domain::plugin_tabs::managed::routes::router())
+        .merge(crate::domain::plugin_bundles::plugin_bundles_router())
         .merge(prompt_commands_router())
         .merge(session_control_router())
         .merge(crate::domain::agents::orchestration_skills::routes::virtual_skills_router())
@@ -335,6 +336,7 @@ pub(crate) fn build_loopback_routes(frontend_port: u16) -> Router<AppState> {
         // Custom tab grants, plugin-token routes and the plugin socket: a
         // desktop feature, never on the remote listener.
         .merge(crate::domain::plugin_tabs::plugin_tabs_loopback_router())
+        .merge(crate::domain::plugin_bundles::plugin_bundles_loopback_router())
         // The visual sandbox shell: `auth_middleware` lets it through without
         // the token, which an iframe cannot send.
         .merge(crate::domain::visual_frame::loopback_router(frontend_port))

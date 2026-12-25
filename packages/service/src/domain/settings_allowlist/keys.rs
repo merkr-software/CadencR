@@ -360,6 +360,7 @@ pub const SIDEBAR_DISPLAY_KEYS: &[&str] = &[
     "sidebar_sticky_headers",
     "sidebar_row_preview",
     "sidebar_row_todos",
+    "sidebar_row_plugins",
     "sidebar_uniform_rows",
     "sidebar_compact_rows",
     "sidebar_block_order",

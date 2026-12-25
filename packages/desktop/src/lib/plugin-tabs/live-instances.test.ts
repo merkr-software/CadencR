@@ -4,12 +4,15 @@ import { QueryObserver } from "@tanstack/react-query";
 import { getPluginTabListQueryKey } from "@/api/generated";
 import { queryClient } from "@/lib/queryClient";
 
+import { rereadPluginIndicators } from "./indicator-list";
 import {
   handlePluginTabChanged,
   registerLivePluginTab,
   reloadLivePluginTab,
   resyncLivePluginTabs,
 } from "./live-instances";
+
+vi.mock("./indicator-list", () => ({ rereadPluginIndicators: vi.fn() }));
 
 const cleanups: Array<() => void> = [];
 
@@ -41,6 +44,7 @@ describe("handlePluginTabChanged", () => {
     handlePluginTabChanged({ plugin_id: "graph" });
 
     expect(invalidate).toHaveBeenCalledOnce();
+    expect(rereadPluginIndicators).toHaveBeenCalledWith(queryClient);
     expect(graph1.refresh).toHaveBeenCalledOnce();
     expect(graph2.refresh).toHaveBeenCalledOnce();
     expect(other.refresh).not.toHaveBeenCalled();

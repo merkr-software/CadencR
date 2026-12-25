@@ -43,10 +43,10 @@ reads three files at a time (`useReviewers.ts`).
 
 ## What the user sees
 
-- **Settings → Custom tabs**: a "Runs commands" badge, and `git` with its
+- **Settings → Plugins**: a "Runs commands" badge, and `git` with its
   reason under the permissions. The consent dialog says the tab asks Cadencr
   to run programs on the computer.
-- **The tab strip**: a terminal glyph on the tab and in the **+** menu.
+- **The tab strip**: a terminal glyph in the tab's tooltip and in the **+** menu.
 - **+ → Activity…**: every `git` command the tab ran here, with its arguments,
   exit code and duration — and any command Cadencr refused.
 

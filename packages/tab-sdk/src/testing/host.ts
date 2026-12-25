@@ -20,6 +20,7 @@ import {
   type PrepareConversationParams,
   type StreamEnvelope,
   type TabContext,
+  type TabIndicator,
   type ThemeSnapshot,
   type WireError,
   type WireHttpResponse,
@@ -78,6 +79,8 @@ export interface TestHost {
   readonly storage: Map<string, JsonValue>;
   readonly state: { value: JsonValue };
   readonly badge: string | null;
+  /** What `ui.setIndicators` last showed. */
+  readonly indicators: readonly TabIndicator[];
   /** What the page passed to `conversations.prepare`, in order. */
   readonly prepared: readonly PrepareConversationParams[];
   /** What `exec.list` answers; change it with `setProcesses`. */
@@ -142,6 +145,7 @@ class FakeHost implements TestHost {
       storage: new Map(Object.entries(options.storage ?? {})),
       instanceState: { value: null },
       badge: null,
+      indicators: [],
       prepared: [],
       processes: options.processes ?? [],
       routes: new Map(),
@@ -179,6 +183,10 @@ class FakeHost implements TestHost {
   }
   get badge(): string | null {
     return this.host.badge;
+  }
+
+  get indicators(): readonly TabIndicator[] {
+    return this.host.indicators;
   }
   get prepared(): readonly PrepareConversationParams[] {
     return this.host.prepared;

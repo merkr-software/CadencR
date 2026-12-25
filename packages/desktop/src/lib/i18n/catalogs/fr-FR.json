@@ -2777,24 +2777,16 @@
         "verifiedUpdate": "La version <version/> a été téléchargée et vérifiée. Elle demande les autorisations ci-dessous."
       },
       "createCustomTabDialog": {
-        "aCustomTabIsASmallWeb": "Un onglet personnalisé est une petite application web qui s’affiche aux côtés d’Agent, Terminal et Git. Donnez-lui un nom : Cadencr prépare tout le nécessaire pour le développer avec un agent.",
         "aProjectForItWithAnAgent": "un projet contenant une conversation avec un agent pour développer l’onglet ;",
         "cadencrCreates": "Cadencr crée :",
-        "changedFilesGraph": "Graphique des fichiers modifiés",
-        "createCustomTab": "Créer un onglet personnalisé",
-        "createError": "Impossible de créer l'onglet personnalisé",
-        "created": "Onglet personnalisé créé",
         "createdDescription": "Dites à l’agent ce que l’onglet doit afficher. Il construira l’onglet avec vous.",
         "creating": "Création…",
-        "creatingStatus": "Création de l’onglet personnalisé et ouverture de sa conversation.",
         "description": "Description",
         "name": "Nom",
         "optional": "(facultatif)",
         "placementError": "Impossible d’enregistrer l’emplacement du nouvel onglet : {{error}}",
-        "retrySetupHint": "Utilisez « Réessayer la configuration » sur la carte de l’onglet dans Réglages → Onglets personnalisés.",
         "starterFolder": "un onglet de démarrage (Vite, React et le kit d’onglets Cadencr) dans son propre dossier Git, sous le dossier <path/> des données de Cadencr ;",
-        "theTabSwitchedOnInThatProject": "l’onglet, activé dans ce projet pour que vous le voyiez évoluer pendant sa construction.",
-        "whatTheTabShowsInOneSentence": "Ce que l’onglet affiche, en une phrase."
+        "theTabSwitchedOnInThatProject": "l’onglet, activé dans ce projet pour que vous le voyiez évoluer pendant sa construction."
       },
       "customTabAvailability": {
         "authoringProject": "Projet où cet onglet est construit",
@@ -2844,7 +2836,6 @@
         "folderCopied": "Dossier de l'onglet personnalisé copié",
         "invalidSettings": "Corrigez les problèmes ci-dessus pour modifier ses réglages.",
         "keyboardShortcuts": "Raccourcis clavier",
-        "marketplaceInstallation": "Installation depuis la Marketplace",
         "notBuiltYet": "Pas encore compilé.",
         "notLoaded": "Non chargé",
         "openProject": "Ouvrir le projet",
@@ -2895,9 +2886,6 @@
         "reviewPermissions": "Vérifier les autorisations"
       },
       "customTabsSection": {
-        "emptyDescription": "Créez la vue qui manque à votre conversation : un graphique des changements, un tableau de bord ou les outils de votre équipe. Cadencr prépare un onglet de départ et un agent pour vous aider à le développer.",
-        "loadingCustomTabs": "Chargement des onglets personnalisés…",
-        "noCustomTabsYet": "Aucun onglet personnalisé pour le moment",
         "projectsError": "Les choix par projet n’ont pas pu être chargés ; les projets affichés ci-dessous peuvent donc être incorrects : {{error}}"
       },
       "enablement": {
@@ -3080,10 +3068,7 @@
       },
       "status": {
         "blocked": "Bloqué",
-        "invalid": "Invalide",
-        "not-built": "Non compilé",
-        "unavailable": "Indisponible",
-        "valid": "Valide"
+        "unavailable": "Indisponible"
       },
       "theme": {
         "syncError": "Les onglets personnalisés n’ont pas pu suivre le thème"
@@ -3109,6 +3094,16 @@
         "keepCurrent": "Garder la version actuelle",
         "notWaiting": "Aucune mise à jour de « {{name}} » n’était encore en attente.",
         "ready": "Mise à jour <version/> prête — vérifiez les autorisations."
+      },
+      "indicator": {
+        "tone": {
+          "info": "Information",
+          "success": "Succès",
+          "warning": "Attention",
+          "error": "Erreur"
+        },
+        "clearError": "L'onglet est fermé, mais ses indicateurs n'ont pas pu être retirés de la barre latérale",
+        "readError": "Impossible de lire les indicateurs des plugins"
       }
     },
     "diagnostics": {
@@ -3812,7 +3807,11 @@
             "repository": "Dépôt source",
             "tab": "Onglet personnalisé compilé",
             "theme": "Thème déclaratif",
-            "workspaceIdentity": "Identité de l'espace de travail"
+            "workspaceIdentity": "Identité de l'espace de travail",
+            "pluginManifest": "Manifeste du plugin",
+            "pluginParts": "Versions et identifiants",
+            "tabKind": "Onglet ou page",
+            "languageServer": "Serveur de langage"
           },
           "checksPass": "Toutes les vérifications de préparation locale ont réussi",
           "checksScope": "La réussite de ces vérifications ne signifie pas que le plugin est publié ou prêt à être distribué.",
@@ -3831,7 +3830,10 @@
           "themeBlocked": "Des problèmes empêchent de préparer le thème localement. Il faut valider le document déclaratif et l’image matricielle, puis vérifier la version source, le responsable de la publication et le registre.",
           "themeDescription": "Vérifiez les prérequis locaux du thème. Cette étape ne publie rien sur GitHub, ne crée pas de version et ne soumet rien à un registre.",
           "themePrepared": "Aucun problème bloquant détecté localement. La publication reste à approuver après vérification du paquet déclaratif et de son contenu, de la version source, du responsable de la publication et du registre.",
-          "themeTitle": "Préparation de la publication du thème"
+          "themeTitle": "Préparation de la publication du thème",
+          "pluginTitle": "Préparation de la publication du plugin",
+          "pluginDescription": "Vérifiez les prérequis locaux de chaque partie. Cette étape ne publie rien sur GitHub, ne crée pas de version et ne soumet rien à un registre.",
+          "pluginSummary": "Un plugin à plusieurs parties est empaqueté avec la ligne de commande cadencr, puis nécessite une version publiée du code source et une vérification par le registre. Les vérifications locales ne publient rien."
         },
         "registry": {
           "account": "Compte GitHub",
@@ -5665,24 +5667,6 @@
           },
           "label": "Navigateur"
         },
-        "custom-tabs": {
-          "description": "Applications web qui s’ouvrent dans une conversation à côté des onglets Agent, Terminal et Git. Chacune accède uniquement à ce que vous autorisez. Disponible dans l’application de bureau.",
-          "entries": {
-            "create-custom-tab": {
-              "keywords": "plugin, extension",
-              "label": "Créer un onglet personnalisé"
-            },
-            "replace-built-in-tabs": {
-              "keywords": "remplacer, surcharger, git, terminal, éditeur, prévisualiser",
-              "label": "Remplacer les onglets intégrés"
-            },
-            "pages": {
-              "label": "Pages de la barre latérale",
-              "keywords": "page, barre latérale, plugin, tickets, issues"
-            }
-          },
-          "label": "Onglets personnalisés"
-        },
         "editor": {
           "description": "Éditeur de code intégré, serveurs de langage et arborescence des fichiers.",
           "entries": {
@@ -5933,6 +5917,24 @@
           },
           "label": "Machines",
           "description": "Vos machines et appareils : cette machine, les machines appairées avec elle, et les téléphones et navigateurs qui les pilotent."
+        },
+        "plugins": {
+          "entries": {
+            "replace-built-in-tabs": {
+              "label": "Remplacer les onglets intégrés",
+              "keywords": "remplacer, surcharger, git, terminal, éditeur, prévisualiser"
+            },
+            "create": {
+              "label": "Créer un plugin",
+              "keywords": "onglet personnalisé, page, barre latérale, fournisseur, thème, extension"
+            },
+            "installed": {
+              "label": "Plugins installés",
+              "keywords": "marketplace, onglets personnalisés, pages, autorisations, disponibilité, tickets"
+            }
+          },
+          "label": "Plugins",
+          "description": "Ce que vous ajoutez à Cadencr, créé ici ou installé : onglets dans les conversations, pages dans la barre latérale, fournisseurs d’agents, thèmes. Les onglets et les pages n’accèdent qu’à ce que vous autorisez et s’ouvrent uniquement dans l’application de bureau."
         }
       },
       "notifications": {
@@ -7292,6 +7294,10 @@
           "worktreeIcon": {
             "description": "Une icône de branche précède le titre quand la conversation possède son propre arbre de travail.",
             "label": "Icône de l’arbre de travail"
+          },
+          "plugins": {
+            "label": "Indicateurs des plugins",
+            "description": "Ce que vos plugins signalent sur la conversation : une icône et quelques caractères, dans une couleur d'état."
           }
         },
         "rowHeight": {
@@ -7810,7 +7816,10 @@
         "spacingScaleReply": "L’échelle doit-elle commencer à 4 ou à 8 px ?",
         "storybookUpgrade": "Mettre à jour Storybook",
         "storybookUpgradeReply": "J’exécute le script de migration vers Storybook 8.",
-        "stripeSdk": "Mettre à jour le SDK Stripe"
+        "stripeSdk": "Mettre à jour le SDK Stripe",
+        "deployPlugin": "Déploiements",
+        "deployDone": "L'aperçu v42 est en ligne.",
+        "deployFailed": "Le déploiement de l'aperçu a échoué."
       },
       "schedulesSidebarLink": {
         "armedWithNextRun_many": "{{count, number}} tâches planifiées actives · prochaine exécution {{next}}",
@@ -11497,15 +11506,7 @@
         "activity": "Ce que cette page exécute"
       },
       "create": {
-        "description": "Une page est une petite application web avec sa propre entrée dans la barre latérale, pour tout l'espace de travail. Donnez-lui un nom et Cadencr prépare tout pour la construire avec un agent.",
-        "kind": "Que créer",
-        "tab": "Onglet dans les conversations",
-        "page": "Page dans la barre latérale",
-        "title": "Créer une page",
-        "created": "Page créée",
         "createdDescription": "Elle est dans la barre latérale. Dites à l'agent ce qu'elle doit montrer.",
-        "namePlaceholder": "Checklist de release",
-        "descriptionPlaceholder": "Ce que montre la page, en une phrase.",
         "starterFolder": "une page de démarrage (Vite, React et le kit d'onglets Cadencr) dans son propre dossier Git, sous le dossier <path/> des données de Cadencr ;",
         "project": "un projet pour elle, avec une conversation d'agent prête à construire la page ;",
         "sidebarEntry": "son entrée dans la barre latérale, activée pour la voir changer pendant sa construction."
@@ -11524,10 +11525,6 @@
         "secretToUserOrigin": "« {{label}} » n'est envoyé qu'au site que vous saisissez dans « {{setting}} »",
         "secretToOrigin": "« {{label}} » n'est envoyé qu'à {{origin}}",
         "secretToAny": "« {{label}} » peut être envoyé à tous les sites ci-dessus"
-      },
-      "section": {
-        "yours": "Vos onglets et pages personnalisés",
-        "create": "Créer un onglet ou une page"
       },
       "origin": {
         "title": "Autoriser « {{name}} » à contacter ce site ?",
@@ -11574,6 +11571,79 @@
         "count_one": "{{count}} commande en arrière-plan",
         "count_other": "{{count}} commandes en arrière-plan",
         "count_many": "{{count}} commandes en arrière-plan"
+      }
+    },
+    "customPlugins": {
+      "partOf": "Partie du plugin {{plugin}}",
+      "parts": {
+        "tab": "Onglet de conversation",
+        "page": "Page de la barre latérale",
+        "provider": "Fournisseur d’agent",
+        "theme": "Thème",
+        "lsp": "Serveur de langage"
+      },
+      "create": {
+        "title": "Créer un plugin",
+        "description": "Un plugin ajoute à Cadencr quelque chose qui vous est propre. Donnez-lui un nom, choisissez ce qu’il contient, et Cadencr prépare tout pour le construire avec un agent.",
+        "parts": "Ce qu’il contient",
+        "tabHint": "Affiché à côté d’Agent, Terminal et Git.",
+        "pageHint": "Une entrée pour tout l’espace de travail.",
+        "providerHint": "Relie un autre agent de code à Cadencr.",
+        "themeHint": "Démarre comme une copie du thème que vous utilisez.",
+        "noPart": "Choisissez-en au moins un.",
+        "namePlaceholder": "Déploiements",
+        "descriptionPlaceholder": "Ce que le plugin ajoute, en une phrase.",
+        "starterFolder": "un seul dossier Git pour tout le plugin, avec un point de départ pour chaque partie, dans le dossier <path/> des données de Cadencr ;",
+        "project": "un projet pour lui, avec une conversation d’agent prête à construire les parties ;",
+        "result": "chaque partie, utilisée ici au fil de sa construction. Un fournisseur d’agent répond une fois compilé et Cadencr redémarré.",
+        "creatingStatus": "Création du plugin et ouverture de sa conversation.",
+        "createError": "Impossible de créer le plugin",
+        "retrySetupHint": "Terminez la configuration depuis la carte du plugin dans Réglages → Plugins.",
+        "created": "Plugin créé",
+        "createdDescription": "Dites à l’agent ce que chaque partie doit faire. Réglages → Plugins indique ce qu’il manque à chacune.",
+        "remoteHint": "Les autres plugins se créent sur l’ordinateur où tourne Cadencr."
+      },
+      "card": {
+        "setupError": "Impossible de configurer le projet du plugin",
+        "openError": "Impossible d’ouvrir le projet du plugin",
+        "folderCopied": "Dossier du plugin copié",
+        "revealError": "Impossible d’afficher le dossier du plugin",
+        "manifestErrors": "Problèmes dans plugin.json",
+        "register": "Enregistrer",
+        "registered": "« {{provider}} » est enregistré",
+        "registeredDescription": "Redémarrez Cadencr pour l’utiliser comme agent.",
+        "registerError": "Impossible d’enregistrer le fournisseur",
+        "setUpIn": "Configurer {{name}} dans {{page}}",
+        "viewInMarketplace": "Voir dans la Marketplace"
+      },
+      "state": {
+        "ready": "Prêt",
+        "off": "Désactivé",
+        "providerOffHint": "Activez-le dans Réglages → Fournisseurs.",
+        "notBuilt": "Non compilé",
+        "notBuiltHint": "Demandez à l’agent de son projet de le compiler.",
+        "invalid": "Invalide",
+        "invalidHint": "Demandez à l’agent de son projet de le corriger.",
+        "notRegistered": "Non enregistré",
+        "notRegisteredHint": "Enregistrez-le pour l’utiliser comme agent sur cet ordinateur.",
+        "restartRequired": "Redémarrage nécessaire",
+        "restartRequiredHint": "Redémarrez Cadencr pour utiliser sa dernière version compilée.",
+        "notSupportedLocally": "Après installation",
+        "notSupportedLocallyHint": "Cadencr ne lance un serveur de langage qu’une fois son plugin installé."
+      },
+      "section": {
+        "loadError": "Impossible de charger les plugins créés ici.",
+        "local": "Créés ici",
+        "localDescription": "Ce que vous construisez sur cet ordinateur, chacun avec son propre projet.",
+        "loading": "Chargement des plugins…",
+        "empty": "Aucun plugin créé ici pour l’instant",
+        "emptyDescription": "Ajoutez ce qui vous manque dans Cadencr : un onglet dans vos conversations, une page dans la barre latérale, un autre agent de code, un thème. Cadencr prépare un point de départ qui fonctionne et un agent pour le construire avec vous.",
+        "installed": "Installés",
+        "installedDescription": "Depuis la Marketplace, où vous les mettez à jour et les désinstallez.",
+        "openMarketplace": "Ouvrir la Marketplace",
+        "installedError": "Certains plugins installés n’ont pas pu être lus.",
+        "noneInstalled": "Rien d’installé pour l’instant.",
+        "catalogUnread": "Le catalogue de la Marketplace n’a pas pu être lu : les éléments d’un même plugin peuvent apparaître séparément."
       }
     },
     "goal": {

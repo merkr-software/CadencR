@@ -38,6 +38,7 @@ export const SETTINGS_ANCHORS = {
   browserMode: "browser-mode",
   browserSearch: "browser-search",
   browserDomains: "browser-domains",
+  installedPlugins: "installed-plugins",
   tabReplacements: "tab-replacements",
   machineName: "machine-name",
   machineCapabilities: "machine-capabilities",

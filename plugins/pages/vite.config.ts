@@ -7,7 +7,7 @@ import { thirdPartyLicenses } from "./scripts/licenses.ts";
 
 // One page per folder; `scripts/build.mjs` builds each with that folder as the
 // root. The output is a plain static site with relative URLs, like the page
-// `Settings → Custom tabs → Create` scaffolds.
+// `Settings → Plugins → Create plugin` scaffolds.
 export default defineConfig({
   base: "./",
   plugins: [react(), tailwindcss(), thirdPartyLicenses()],

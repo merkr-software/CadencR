@@ -12,7 +12,7 @@ import type { PluginPageSummary } from "@/hooks/usePluginPages";
 import { useUiTranslation } from "@/lib/i18n/ui";
 import { setPluginPageSettingsOpen } from "@/lib/plugin-pages/page-store";
 
-/** The page's settings over the page: the form Settings → Custom tabs shows for it. */
+/** The page's settings over the page: the form Settings → Plugins shows for it. */
 export function PluginPageSettingsDialog({
   summary,
 }: {

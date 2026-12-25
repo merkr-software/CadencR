@@ -6,8 +6,11 @@ import {
   useSyncExternalStore,
 } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, render, screen } from "@/test-utils";
+import { act, screen } from "@/test-utils";
+import { noPluginIndicators, renderWithQueries } from "@/test-fixtures/render-with-queries";
 import { useSidebarCollapsed } from "@/components/SidebarContext";
+
+const render = renderWithQueries(noPluginIndicators);
 
 /**
  * Guards the 0.11.3 regression where `Cmd+B` faded the sidebar out but left its

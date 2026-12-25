@@ -80,6 +80,7 @@ const ROUTES: &[(Method, &str, F)] = &[
     (Method::POST, "/api/schedules/{id}/run", F::ScheduleRunNow),
     (Method::POST, "/api/marketplace/tabs", F::CustomTabInstall),
     (Method::POST, "/api/plugin-tabs/authoring", F::CustomTabAuthor),
+    (Method::POST, "/api/plugin-bundles", F::CustomTabAuthor),
     (Method::POST, "/api/themes/managed", F::ThemeInstall),
     (Method::POST, "/api/themes", F::ThemeCreate),
     (Method::POST, "/api/themes/managed/{id}/duplicate", F::ThemeCreate),
@@ -356,6 +357,7 @@ mod tests {
             place: crate::domain::plugin_tabs::grants::Place::conversation(1, 1),
             permissions_hash: String::new(),
             grant_key: String::new(),
+            is_process: false,
         });
         assert_eq!(source_of(&custom_tab), None);
     }

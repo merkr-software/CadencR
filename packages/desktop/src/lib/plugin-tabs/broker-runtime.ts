@@ -1,4 +1,4 @@
-import type { PrepareConversationParams } from "@cadencr/tab-sdk/protocol";
+import type { PrepareConversationParams, SurfaceIdentity } from "@cadencr/tab-sdk/protocol";
 import type { z } from "zod";
 
 import { badRequest } from "./broker-errors";
@@ -47,6 +47,8 @@ export interface BrokerRuntime {
   http: PluginHttp;
   streams: PluginStreamSocket;
   nativeDelivery: NativeDelivery;
+  /** Where the guest shows: only a tab has a conversation row to put an indicator on. */
+  surface: SurfaceIdentity["kind"];
   /** `null` for a tab or an editor. */
   page: PageRuntime | null;
 }

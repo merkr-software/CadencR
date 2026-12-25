@@ -7,11 +7,15 @@ import { useFeatureLayoutStore } from "@/stores/feature-layout-store";
 import { resetPersistedIdSets } from "@/test/persisted-id-set-mock";
 import { DEFAULT_SIDEBAR_CONFIG } from "@/lib/sidebar-config";
 import { useSidebarConfigStore } from "@/stores/sidebar-config-store";
-import { renderWithQueries, seedQuery } from "@/test-fixtures/render-with-queries";
+import {
+  noPluginIndicators,
+  renderWithQueries,
+  seedQuery,
+} from "@/test-fixtures/render-with-queries";
 import { rejectApiRequests } from "@/test/reject-api-requests";
 import { getListArchiveCleanupsQueryKey } from "@/api/generated";
 
-const render = renderWithQueries((client) =>
+const render = renderWithQueries(noPluginIndicators, (client) =>
   seedQuery(client, getListArchiveCleanupsQueryKey(), []),
 );
 beforeEach(rejectApiRequests);
