@@ -194,7 +194,7 @@ class CommandTests(unittest.TestCase):
         self.assertIn("a.ts:1", error)
 
     def test_domain_link_rejected_even_against_a_base_without_the_metric(self):
-        source = self.root / "packages/service/src/domain/git/mod.rs"
+        source = self.root / "packages/service/src/domain/agents/mod.rs"
         target = self.root / "packages/service/src/domain/projects/mod.rs"
         for file in (source, target):
             file.parent.mkdir(parents=True)
@@ -208,8 +208,8 @@ class CommandTests(unittest.TestCase):
         self.run_tool("--check", "--base", "HEAD")
         source.write_text("use crate::domain::projects::run;")
         error, _ = self.run_tool("--check", "--base", "HEAD", status=1)
-        self.assertIn("domain_links grew from 0 to 1: git -> projects", error)
-        self.assertIn("domain/git/mod.rs uses projects", error)
+        self.assertIn("domain_links grew from 0 to 1: agents -> projects", error)
+        self.assertIn("domain/agents/mod.rs uses projects", error)
 
     def test_moved_code_keeps_its_allowances(self):
         big = "function run() {" + "if(x)y();" * 21 + "}\n"

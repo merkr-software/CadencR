@@ -91,6 +91,10 @@ function registryFixture(context) {
     "packages/base/src/error.rs",
     'use cadencr_host::State;\nuse cadencr_acme::Adapter;\nconst ID: &str = "acme_cli";',
   );
+  write(
+    "packages/git/src/lib.rs",
+    "use cadencr_base::error;\nuse cadencr_host::State;\nuse cadencr_acme::Adapter;",
+  );
   write("packages/desktop/src/leak.ts", 'export const provider = "acme_cli";');
   write(
     "packages/agent-api/src/adapter.rs",
@@ -148,6 +152,11 @@ test("new registry entries extend id and grouped-import enforcement automaticall
     dependencies("packages/base/src/error.rs"),
     ["cadencr_acme", "cadencr_host"],
     "the base the domains share may use neither a provider nor the host",
+  );
+  assert.deepEqual(
+    dependencies("packages/git/src/lib.rs"),
+    ["cadencr_acme", "cadencr_host"],
+    "the git domain may use the base only",
   );
   assert.deepEqual(
     violations

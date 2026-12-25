@@ -4,6 +4,7 @@ paths:
   - "packages/service/**"
   - "packages/host/**"
   - "packages/base/**"
+  - "packages/git/**"
   - "packages/agent-api/**"
   - "packages/codex/**"
   - "packages/acp/**"

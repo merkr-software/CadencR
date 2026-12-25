@@ -78,7 +78,7 @@ and `BranchForked`; the originating client navigates to the new feature.
 | Shared validation/context branching | `packages/service/src/domain/ws_session/handler/session_branch/mod.rs` |
 | Rewind sequencing | `session_branch/{rewind,rewind_state}.rs` |
 | Fork and persistence | `session_branch/{fork,fork_db}.rs` |
-| Code snapshots | `packages/service/src/domain/checkpoints/` |
+| Code snapshots | `packages/git/src/checkpoints/` |
 | Native context cuts | `packages/codex/src/branching.rs`, `packages/claude-code/src/branching.rs`, `packages/opencode/src/branching.rs` |
 
 Tests include native cut/ordinal handling, rejection of Codex multi-prompt cuts,

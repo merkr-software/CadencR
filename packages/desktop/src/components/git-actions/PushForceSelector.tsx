@@ -70,7 +70,7 @@ function pushForceOptions(t: UiTranslator): ReadonlyArray<RadioCardOption<PushFo
 
 /**
  * The exact command the backend will run for this mode. Mirrors
- * `push_args` in `packages/service/src/domain/git/commands/pty.rs` — keep
+ * `push_args` in `packages/git/src/commands/pty.rs` — keep
  * the two in step; the backend echoes this same string as the first line of
  * the terminal pane, so a drift is visible the moment a push starts.
  */

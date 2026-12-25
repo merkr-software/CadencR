@@ -10,11 +10,12 @@ paths:
   - "packages/opencode/src/**"
   - "packages/service/src/**"
   - "packages/base/src/**"
+  - "packages/git/src/**"
   - "packages/desktop/src/**"
   - "packages/*-sdk-rs/src/**"
 ---
 
-Cadencr is provider-neutral. When a provider needs special handling, put it in that provider's own file or folder instead of adding a conditional to shared code. `pnpm check:provider-boundaries` (part of `pnpm lint`) scans the service, its base, the agent API and desktop sources for provider-specific code, and the Rust crates for dependencies that cross these layers.
+Cadencr is provider-neutral. When a provider needs special handling, put it in that provider's own file or folder instead of adding a conditional to shared code. `pnpm check:provider-boundaries` (part of `pnpm lint`) scans the service, its base and git crates, the agent API and desktop sources for provider-specific code, and the Rust crates for dependencies that cross these layers.
 
 | Code | Holds |
 | --- | --- |
@@ -25,6 +26,7 @@ Cadencr is provider-neutral. When a provider needs special handling, put it in t
 | `packages/acp-runtime/` | ACP sessions and lifecycle, independent of the host and provider SDKs. Only the service façade links this crate in production. Without host authorization the runtime must request permission. |
 | `packages/process/` | Shared process observation and process group shutdown |
 | `packages/base/` | Errors, database, migrations, settings files and helpers the service domains share. It knows no provider and depends on neither the host nor an adapter |
+| `packages/git/` | The git domain: commands, worktrees, live status, forges, checkpoints, its routes and its state. It uses the base only |
 | `cadencr-host` (`packages/host/`, sources in `packages/service/src/`) | Host integration, profile storage, process ownership, MCP trust checks, extensions, updates and relocation. The host owns the registry and validates installed descriptors. |
 | `cadencr-service` | The only production crate that links the host and the standalone adapters |
 | `packages/service/src/domain/agents/providers/` | The shared registry and provider-neutral resolution |

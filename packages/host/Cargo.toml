@@ -15,6 +15,7 @@ bon.workspace = true
 cadencr-acp = { path = "../acp" }
 cadencr-agent-api = { path = "../agent-api" }
 cadencr-base = { path = "../base" }
+cadencr-git = { path = "../git" }
 cadencr-plugin-core = { path = "../plugin-core" }
 cadencr-registry-core = { path = "../registry-core" }
 cadencr-registry-publisher = { path = "../registry-publisher" }
@@ -121,6 +122,7 @@ workspace = true
 # Unit tests link the same assembly as the service.
 cadencr-acp-runtime = { path = "../acp-runtime", features = ["test-support"] }
 cadencr-base = { path = "../base", features = ["test-support"] }
+cadencr-git = { path = "../git", features = ["test-support"] }
 cadencr-process = { path = "../process", features = ["test-support"] }
 cadencr-claude-code = { path = "../claude-code", features = ["test-support"] }
 claude-agent-sdk-rs = { path = "../claude-agent-sdk-rs" }

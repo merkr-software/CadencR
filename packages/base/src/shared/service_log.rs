@@ -42,7 +42,7 @@ pub use status::{ServiceLogOffReason, ServiceLogStatus};
 
 /// Include runtime diagnostics that used to originate in the service crate.
 pub const DEFAULT_FILTER: &str =
-    "cadencr_service=info,cadencr_host=info,cadencr_base=info,cadencr_agent_api=info,cadencr_claude_code=info,cadencr_codex=info,cadencr_opencode=info,cadencr_acp=info,cadencr_acp_runtime=info,cadencr_process=info";
+    "cadencr_service=info,cadencr_host=info,cadencr_base=info,cadencr_git=info,cadencr_agent_api=info,cadencr_claude_code=info,cadencr_codex=info,cadencr_opencode=info,cadencr_acp=info,cadencr_acp_runtime=info,cadencr_process=info";
 
 /// Up to 10 MiB in `service.log` plus four previous files: about 50 MiB.
 const RETENTION: Retention = Retention::new(10 * 1024 * 1024, 4);

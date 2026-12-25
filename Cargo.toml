@@ -6,6 +6,7 @@ members = [
     "packages/app-paths-rs",
     "packages/base",
     "packages/cli",
+    "packages/git",
     "packages/host",
     "packages/plugin-core",
     "packages/process",

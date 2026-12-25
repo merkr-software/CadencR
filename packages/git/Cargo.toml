@@ -1,0 +1,42 @@
+[package]
+name = "cadencr-git"
+version = "0.17.3"
+edition = "2021"
+license.workspace = true
+publish = false
+
+[dependencies]
+async-trait = "0.1"
+axum = { version = "0.8", features = ["ws"] }
+bon.workspace = true
+cadencr-base = { path = "../base" }
+chrono = { version = "0.4", features = ["serde"] }
+cli-discovery = { path = "../cli-discovery" }
+dirs = "6"
+futures = "0.3"
+libc = "0.2"
+percent-encoding = "2"
+portable-pty = { path = "../service/vendor/portable-pty" }
+rand = "0.10"
+regex-lite = "0.1"
+reqwest = { version = "0.12", features = ["json", "stream"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["raw_value"] }
+sqlx = { version = "0.9.1", default-features = false, features = ["sqlite", "runtime-tokio", "migrate", "macros", "chrono", "uuid", "json"] }
+tempfile = "3"
+tokio = { version = "1", features = ["full"] }
+tracing = "0.1"
+utoipa = { version = "5", features = ["axum_extras"] }
+zeroize = "1.8"
+
+[features]
+# A Git repository the tests of the crates above also need.
+test-support = []
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+cadencr-base = { path = "../base", features = ["test-support"] }
+tokio = { version = "1", features = ["full", "test-util"] }
+tower = { version = "0.5", features = ["util"] }

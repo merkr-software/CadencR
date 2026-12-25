@@ -8,6 +8,7 @@ const ROOT = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const SCAN_ROOTS = [
   "packages/service/src",
   "packages/base/src",
+  "packages/git/src",
   "packages/agent-api/src",
   "packages/desktop/src",
 ];
@@ -236,12 +237,14 @@ export function scanProviderBoundaries(root = ROOT) {
 
   const adapters = manifest.adapters.map((entry) => entry.crate);
   const named = [...adapters, ...manifest.sdk.map((entry) => entry.crate)];
-  const host = ["cadencr_service", "cadencr_host", "cadencr_base"];
+  const host = ["cadencr_service", "cadencr_host", "cadencr_base", "cadencr_git"];
   const acp = ["cadencr_acp", "cadencr_acp_runtime"];
-  const rules = SCAN_ROOTS.map((src) => ({
-    src,
-    forbidden: src === "packages/service/src" ? named : [...named, ...host, ...acp],
-  }));
+  const rules = SCAN_ROOTS.map((src) => {
+    if (src === "packages/service/src") return { src, forbidden: named };
+    // The git domain stands on the common base, and nothing else of the service.
+    const above = src === "packages/git/src" ? host.filter((name) => name !== "cadencr_base") : host;
+    return { src, forbidden: [...named, ...above, ...acp] };
+  });
   for (const shared of manifest.shared) {
     rules.push({ ...shared, checkIds: true, forbidden: [...host, ...named] });
   }

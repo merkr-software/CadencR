@@ -101,8 +101,9 @@ them. Each layer uses only itself and the layers to its left:
 `base` → `git` → `agents` → `projects` → `conversations` → `mesh` → `plugins` →
 `schedules` → `editor` → `terminal` → `mcp` → `server`
 
-The base is the crate [cadencr-base](../packages/base/src/lib.rs): the compiler refuses a link
-from it to a domain. For the others, [domains.py](../scripts/complexity/domains.py) says
+The base is the crate [cadencr-base](../packages/base/src/lib.rs) and `git` the crate
+[cadencr-git](../packages/git/src/lib.rs): the compiler refuses a link from them to a higher
+layer. For the others, [domains.py](../scripts/complexity/domains.py) says
 which module belongs to which layer. The links that still point the wrong way are counted in the
 [complexity baseline](../scripts/complexity/README.md#domain-links), which only shrinks.
 When a lower layer needs something above it, the caller passes it in, or the lower layer
@@ -117,7 +118,8 @@ to create, prepare or remove a worktree.
   The host compiles HTTP, WebSocket routes, state, persistence and domains from
   [host.rs](../packages/service/src/host.rs), over [cadencr-base](../packages/base/src/lib.rs):
   errors, database and migrations, settings files, and the helpers every domain shares. The base knows no
-  domain and no provider. The host, ACP runtime, Claude Code,
+  domain and no provider. [cadencr-git](../packages/git/src/lib.rs) sits between the two, with its own
+  routes and [state](../packages/git/src/state.rs), which `AppState` holds. The host, ACP runtime, Claude Code,
   Codex and OpenCode are independent production dependencies of the service. Host unit
   tests link the same assembly through development dependencies. Library clients use
   `cadencr_service` so the table is available even before settings initialization.
@@ -131,9 +133,9 @@ to create, prepare or remove a worktree.
   entries and sorts what it found by path. [ranking.rs](../packages/service/src/domain/editor/file_search/ranking.rs)
   then scores the relative paths and ranks the matches: only the top 200 fuzzy matches read
   their modification times. Recent files use dates collected during the walk.
-- **Git status.** The [Git domain](../packages/service/src/domain/git/) runs `git status --porcelain=v2` and decodes
-  its records once, in [porcelain/entries.rs](../packages/service/src/domain/git/porcelain/entries.rs), into rows
-  that borrow the command output. The [live summary](../packages/service/src/domain/git/porcelain/summary.rs) counts
+- **Git status.** The [Git domain](../packages/git/src/) runs `git status --porcelain=v2` and decodes
+  its records once, in [porcelain/entries.rs](../packages/git/src/porcelain/entries.rs), into rows
+  that borrow the command output. The [live summary](../packages/git/src/porcelain/summary.rs) counts
   changes with the same decoder, without building a file list. File listings, checkout
   validation and index selection read the same rows. With `-z`, whitespace in a path is
   significant, including immediately after the field separator.

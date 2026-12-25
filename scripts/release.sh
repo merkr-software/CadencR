@@ -42,6 +42,7 @@ packages/claude-code/Cargo.toml
 packages/codex/Cargo.toml
 packages/opencode/Cargo.toml
 packages/base/Cargo.toml
+packages/git/Cargo.toml
 packages/host/Cargo.toml
 packages/service/Cargo.toml
 FILES

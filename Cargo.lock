@@ -815,6 +815,35 @@ dependencies = [
 ]
 
 [[package]]
+name = "cadencr-git"
+version = "0.17.3"
+dependencies = [
+ "async-trait",
+ "axum",
+ "bon",
+ "cadencr-base",
+ "chrono",
+ "cli-discovery",
+ "dirs",
+ "futures",
+ "libc",
+ "percent-encoding",
+ "portable-pty",
+ "rand 0.10.4",
+ "regex-lite",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "sqlx",
+ "tempfile",
+ "tokio",
+ "tower",
+ "tracing",
+ "utoipa",
+ "zeroize",
+]
+
+[[package]]
 name = "cadencr-host"
 version = "0.17.3"
 dependencies = [
@@ -832,6 +861,7 @@ dependencies = [
  "cadencr-base",
  "cadencr-claude-code",
  "cadencr-codex",
+ "cadencr-git",
  "cadencr-opencode",
  "cadencr-plugin-core",
  "cadencr-process",
@@ -1060,6 +1090,7 @@ dependencies = [
  "cadencr-base",
  "cadencr-claude-code",
  "cadencr-codex",
+ "cadencr-git",
  "cadencr-host",
  "cadencr-opencode",
  "cadencr-plugin-core",
