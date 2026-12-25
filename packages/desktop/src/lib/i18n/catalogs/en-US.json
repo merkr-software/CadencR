@@ -856,11 +856,11 @@
         "promptBarActions": {
           "queue": "Queue",
           "queueMessage": "Queue this message for after the turn",
-          "queueTitle": "This agent can't take messages mid-turn: it gets this one when the turn ends (Enter)",
+          "queueTitle": "This agent can't take messages mid-turn: it gets this one when the turn ends",
           "sendMessage": "Send message",
           "steer": "Steer",
           "steerMessage": "Steer the agent with this message",
-          "steerTitle": "Steer: the agent reads it at its next step (Enter)",
+          "steerTitle": "Steer: the agent reads it at its next step",
           "stop": "Stop",
           "stopAgent": "Stop agent",
           "stopping": "Stopping…",
@@ -1092,8 +1092,7 @@
           "loadAgentsFailed": "Could not load the installed agents.",
           "loadingAgents": "Loading agents…",
           "modelTheAgentPicksChooseAModel": "Model: the agent picks. Choose a model",
-          "modeTheAgentPicksChooseAMode": "Mode: the agent picks. Choose a mode",
-          "pickModeHint": "The agent picks the mode. Click or {{shortcut}} to choose one"
+          "modeTheAgentPicksChooseAMode": "Mode: the agent picks. Choose a mode"
         },
         "virtualSkillWizard": {
           "configure": "Configure",

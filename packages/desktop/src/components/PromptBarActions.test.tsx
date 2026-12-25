@@ -13,6 +13,26 @@ const base = {
 };
 
 describe("PromptBarActions", () => {
+  it.each([
+    [{ isRunning: false }, "Send message", /^Send message/],
+    [{ isRunning: true }, "Steer the agent with this message", /reads it at its next step/],
+    [
+      { isRunning: true, queuesOnEnter: true, onQueue: vi.fn() },
+      "Queue this message for after the turn",
+      /when the turn ends/,
+    ],
+  ])("names Enter in the tooltip of its main button (%o)", async (props, name, hint) => {
+    const { user } = render(<PromptBarActions {...base} {...props} />);
+    const button = screen.getByRole("button", { name });
+    // Beyond its name, what the button will do reaches assistive tech too.
+    if (props.isRunning) expect(button).toHaveAccessibleDescription(hint);
+    await user.hover(button);
+    await screen.findByRole("tooltip", { name: `${name} tooltip` });
+    const bubble = document.querySelector('[data-slot="tooltip-content"]');
+    expect(bubble).toHaveTextContent(hint);
+    expect(bubble?.querySelector("kbd")).not.toBeNull();
+  });
+
   it("sends when idle", () => {
     render(<PromptBarActions {...base} isRunning={false} />);
     expect(screen.getByRole("button", { name: "Send message" })).toBeEnabled();

@@ -228,6 +228,7 @@ function MemberRow({
       <MemberLetter letter={letter} />
       <ModelMetaChip
         variant="instrument"
+        showShortcuts={shortcutsActive}
         open={pickerOpen}
         onOpenChange={setPickerOpen}
         selection={member}

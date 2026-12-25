@@ -282,13 +282,14 @@
 }
 [data-shell="phone"]
   [data-composer-instruments]
-  [data-composer-action]:has(+ [data-composer-action-compact]) {
+  :has(+ [data-composer-action-compact])
+  > [data-composer-action] {
   --hit-left: min(0px, calc(100% - 44px));
   --hit-right: 0px;
 }
 [data-shell="phone"]
   [data-composer-instruments]
-  [data-composer-action]
+  :has(> [data-composer-action])
   + [data-composer-action-compact] {
   --hit-left: 0px;
 }

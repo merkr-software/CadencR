@@ -23,6 +23,8 @@ export function ScheduleModelChip({ target, onChange, runtime }: ScheduleChipPro
   return (
     <ModelMetaChip
       variant="instrument"
+      // The model and effort shortcuts drive the session, never this editor.
+      showShortcuts={false}
       open={open}
       onOpenChange={setOpen}
       // No loading label: the instrument row doesn't mount until `isResolving`

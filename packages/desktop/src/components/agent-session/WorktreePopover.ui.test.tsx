@@ -72,6 +72,44 @@ describe("WorktreeButtonGroup", () => {
     mocks.phone = false;
   });
 
+  it.each([true, false])(
+    "names both pickers' shortcuts on hover only where they are bound (%s)",
+    async (enableShortcuts) => {
+      const { user } = renderGroup({
+        branches: [],
+        selectedBranch: null,
+        mode: "on_branch",
+        enableShortcuts,
+      });
+      await user.hover(screen.getByRole("button", { name: "main" }));
+      await screen.findByRole("tooltip", {
+        name: "Base branch: main tooltip",
+      });
+      expect(!!document.querySelector('[data-slot="tooltip-content"] kbd')).toBe(enableShortcuts);
+
+      await user.hover(screen.getByRole("button", { name: "Branch / worktree behavior" }));
+      await screen.findByRole("tooltip", {
+        name: "Branch / worktree behavior tooltip",
+      });
+      expect(!!document.querySelector('[data-slot="tooltip-content"] kbd')).toBe(enableShortcuts);
+    },
+  );
+
+  it("names the branch first, then what the first message will do with it", async () => {
+    const { user } = renderGroup({
+      branches: [],
+      selectedBranch: null,
+      mode: "from_branch_worktree",
+    });
+    const trigger = screen.getByRole("button", { name: "main" });
+    expect(trigger).toHaveAccessibleDescription(/Creates a new branch from main/);
+    await user.hover(trigger);
+    await screen.findByRole("tooltip", { name: "Base branch: main tooltip" });
+    expect(document.querySelector('[data-slot="tooltip-content"]')).toHaveTextContent(
+      /^Base branch: main\s*Creates a new branch from main/,
+    );
+  });
+
   it("opens the branch list in a popover on desktop, its search field focused", async () => {
     const { user } = renderGroup({ branches: [], selectedBranch: null, mode: "on_branch" });
     await user.click(screen.getByRole("button", { name: "main" }));
