@@ -11,7 +11,9 @@ from metrics import (
     batch_check,
     budgets,
     collect,
+    follow,
     regressions,
+    renames,
     stream_blobs,
 )
 
@@ -129,12 +131,16 @@ def main():
         return 0
 
     allowed = read_staged_baseline(staged_baseline) if args.staged else read_working_baseline()
+    if args.tighten:
+        allowed = follow(allowed, renames("HEAD"), report["code_lines"])
     current = budgets(report["metrics"])
     failures = list(regressions(current, allowed))
     if args.base:
         staged_oids = staged_baseline[0] if staged_baseline else None
         base_allowed = read_base_baseline(args.base, staged_oids=staged_oids)
         if base_allowed is not None:
+            base_allowed = follow(
+                base_allowed, renames(args.base, staged=args.staged), report["code_lines"])
             failures.extend(regressions(allowed, base_allowed))
     for group, key, old, new in failures:
         print(f"{group} grew from {old} to {new}: {describe(report, group, key)}", file=sys.stderr)

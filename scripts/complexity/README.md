@@ -97,8 +97,9 @@ less history. The report records the sample size. Neither count affects CI.
 
 `baseline.json` holds thresholds and existing exceptions. `cycle_edges.txt`
 lists individual allowed edges. New exceptions or growth above an existing
-allowance fail `--check` even when another exception disappears. A moved or
-renamed function has a new identity. Inspect the reported path and line, then
+allowance fail `--check` even when another exception disappears. A renamed
+function has a new identity. A file Git sees as moved keeps its allowances: stage the
+move, then run `--tighten` to rewrite its paths in the baseline. Inspect the reported path and line, then
 reduce the score, break the dependency or consolidate the duplicated logic.
 
 After improving a metric, run `python scripts/complexity --tighten` and review

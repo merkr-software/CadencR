@@ -209,6 +209,33 @@ class CommandTests(unittest.TestCase):
         self.assertIn("domain_links grew from 0 to 1: git -> projects", error)
         self.assertIn("domain/git/mod.rs uses projects", error)
 
+    def test_moved_code_keeps_its_allowances(self):
+        big = "function run() {" + "if(x)y();" * 21 + "}\n"
+        self.write_caps({"packages/demo/src/a.ts::run": 22})
+        (self.src / "a.ts").write_text(big)
+        tiny = self.src / "small"
+        tiny.mkdir()
+        for i in range(6):
+            (tiny / f"{i}.ts").write_text(f'export const value{i} = "{i}";\n')
+        budgets = json.loads(self.baseline.read_text())
+        budgets["exceptions"]["tiny_files"] = {"packages/demo/src/small": 6}
+        self.baseline.write_text(json.dumps(budgets))
+        self.commit()
+        self.git("mv", "packages/demo", "packages/moved")
+        self.run_tool("--check", status=1)
+        self.run_tool("--tighten")
+        exceptions = json.loads(self.baseline.read_text())["exceptions"]
+        self.assertEqual(exceptions["cyclomatic"], {"packages/moved/src/a.ts::run": 22})
+        self.assertEqual(exceptions["tiny_files"], {"packages/moved/src/small": 6})
+        self.git("add", ".")
+        self.run_tool("--check", "--base", "HEAD")
+        self.run_tool("--check", "--staged", "--base", "HEAD")
+        budgets = json.loads(self.baseline.read_text())
+        budgets["exceptions"]["cyclomatic"]["packages/moved/src/a.ts::run"] = 23
+        self.baseline.write_text(json.dumps(budgets))
+        error, _ = self.run_tool("--check", "--base", "HEAD", status=1)
+        self.assertIn("22 to 23: packages/moved/src/a.ts", error)
+
     def test_changes_ignore_bulk_pairs_and_preserve_spaces(self):
         for i in range(21):
             (self.src / f"name {i}.ts").write_text("export const foo = 1;")

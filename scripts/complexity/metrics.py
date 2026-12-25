@@ -26,6 +26,43 @@ def empty_history():
     return {"commits": 0, "changes": Counter(), "co_changes": Counter()}
 
 
+def renames(ref, staged=False):
+    """Map each file moved since `ref` to its new path."""
+    if batch_check([f"{ref}^{{commit}}"])[f"{ref}^{{commit}}"] is None:
+        return {}
+    fields = git("diff", *(["--cached"] if staged else []), "--find-renames", "-l0",
+                 "--diff-filter=R", "--name-status", "-z", ref).split("\0")
+    return dict(zip(fields[1::3], fields[2::3]))
+
+
+def follow(baseline, moved, files):
+    """Hand the allowances of moved files, and of directories they emptied, to their new paths."""
+    remaining = set(map(posixpath.dirname, files))
+    destinations = defaultdict(Counter)
+    for old, new in moved.items():
+        if posixpath.dirname(old) not in remaining:
+            destinations[posixpath.dirname(old)][posixpath.dirname(new)] += 1
+
+    def directory(path):
+        return destinations[path].most_common(1)[0][0] if path in destinations else path
+
+    def function(key):
+        file, name = key.split("::", 1)
+        return f"{moved.get(file, file)}::{name}"
+
+    def edge(key):
+        return " -> ".join(moved.get(file, file) for file in key.split(" -> "))
+
+    paths = {"cyclomatic": function, "cycle_edges": edge, "tiny_files": directory}
+    result = {}
+    for group, values in baseline.items():
+        path = paths.get(group, str)
+        result[group] = {}
+        for key, value in values.items():
+            result[group][path(key)] = max(value, result[group].get(path(key), 0))
+    return result
+
+
 def batch_check(specs):
     """Resolve git object specs in one `git cat-file --batch-check` call."""
     payload = "".join(f"{spec}\n" for spec in specs).encode()
