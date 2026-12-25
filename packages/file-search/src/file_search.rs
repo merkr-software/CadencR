@@ -5,7 +5,7 @@ use cadencr_file_search_api::{Candidate, FileMatch, FuzzySearch, RecentFile};
 use nucleo_matcher::pattern::{CaseMatching, Normalization, Pattern};
 use nucleo_matcher::{Config, Matcher, Utf32Str};
 
-/// Keep walk order for entries with the same modification time.
+/// Entries with the same modification time keep the order they are given in.
 pub fn recent(mut entries: Vec<RecentFile>, limit: usize) -> Vec<FileMatch> {
     entries.sort_by_key(|entry| Reverse(entry.modified));
     entries.truncate(limit);
@@ -194,7 +194,7 @@ mod ranking_tests {
     }
 
     #[test]
-    fn recent_keeps_walk_order_when_dates_tie() {
+    fn recent_keeps_the_given_order_when_dates_tie() {
         use std::time::{Duration, SystemTime};
         let files = [("z", 1, true), ("a", 1, false), ("b", 2, false)]
             .into_iter()

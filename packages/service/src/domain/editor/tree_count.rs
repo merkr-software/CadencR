@@ -8,9 +8,11 @@
 //! sorting, or boundary/env-file passes.
 
 use std::path::Path;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use crate::error::AppError;
 use crate::shared::ignore_watch::editor_tree_walker;
+use crate::shared::parallel_walk;
 
 /// Count the entries the editor tree would walk. With `exclude_gitignored`
 /// the walker skips ignored sub-trees wholesale (so `node_modules`, `target`,
@@ -19,17 +21,21 @@ use crate::shared::ignore_watch::editor_tree_walker;
 pub fn count_entries(project_root: &Path, exclude_gitignored: bool) -> Result<u64, AppError> {
     let walker = editor_tree_walker(project_root, exclude_gitignored);
 
-    let mut count: u64 = 0;
-    for result in walker.build() {
-        let entry = result.map_err(|e| AppError::internal(e.to_string()))?;
-        // Skip the project root itself, mirroring `tree_all::walk_entries`.
-        if entry.depth() == 0 {
-            continue;
+    let count = AtomicU64::new(0);
+    let failures = parallel_walk::collect(walker, |result| match result {
+        Ok(entry) => {
+            // Skip the project root itself, mirroring `tree_all::walk_entries`.
+            if entry.depth() > 0 {
+                count.fetch_add(1, Ordering::Relaxed);
+            }
+            None
         }
-        count += 1;
+        Err(error) => Some(AppError::internal(error.to_string())),
+    });
+    match failures.into_iter().next() {
+        Some(failure) => Err(failure),
+        None => Ok(count.into_inner()),
     }
-
-    Ok(count)
 }
 
 #[cfg(test)]

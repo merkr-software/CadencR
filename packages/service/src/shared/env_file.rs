@@ -9,6 +9,8 @@
 
 use std::path::Path;
 
+use super::parallel_walk;
+
 /// Returns true when `file_name` looks like an env file.
 ///
 /// Matches (case-insensitive):
@@ -53,7 +55,7 @@ pub fn env_file_overrides(project: &Path) -> ignore::overrides::Override {
 ///
 /// Errors from individual entries are silently skipped — a transient
 /// `read_dir` failure on a single subtree shouldn't cause the whole
-/// listing to fail.
+/// listing to fail. The paths are sorted.
 pub fn find_env_files(project: &Path) -> Vec<String> {
     let mut walker = ignore::WalkBuilder::new(project);
     walker
@@ -62,25 +64,22 @@ pub fn find_env_files(project: &Path) -> Vec<String> {
         // `.git` is never useful; skip it for speed.
         .filter_entry(|entry| entry.file_name() != ".git");
 
-    let mut out: Vec<String> = Vec::new();
-    for result in walker.build() {
-        let Ok(entry) = result else { continue };
-        if !entry.file_type().map(|ft| ft.is_file()).unwrap_or(false) {
-            continue;
+    let mut out = parallel_walk::collect(walker, |result| {
+        let entry = result.ok()?;
+        if !entry.file_type().is_some_and(|kind| kind.is_file()) {
+            return None;
         }
         // The override's whitelist semantics filter non-env *files* but
         // pass directories through as `Match::None` so the walker keeps
         // descending. Re-check the basename here to make sure callers
         // only see env file paths.
-        let name = entry.file_name().to_string_lossy();
-        if !is_env_file(&name) {
-            continue;
+        if !is_env_file(&entry.file_name().to_string_lossy()) {
+            return None;
         }
-        let Ok(rel) = entry.path().strip_prefix(project) else {
-            continue;
-        };
-        out.push(rel.to_string_lossy().to_string());
-    }
+        let relative = entry.path().strip_prefix(project).ok()?;
+        Some(relative.to_string_lossy().into_owned())
+    });
+    out.sort_unstable();
     out
 }
 

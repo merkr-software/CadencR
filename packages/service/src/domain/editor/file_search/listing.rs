@@ -19,9 +19,9 @@
 //!   [`ListingGaps::invalid_ignore_rules`]: those lines are not applied, so
 //!   files they would hide may be listed, and the user is told so.
 //!
-//! Traversal failures always carry a depth (`ignore` builds them from
-//! `walkdir`'s); ignore-file failures never do. Entries whose own ignore file
-//! failed are still yielded, with the failure in `DirEntry::error`.
+//! Traversal failures always carry a depth; ignore-file failures never do.
+//! Entries whose own ignore file failed are still yielded, with the failure in
+//! `DirEntry::error`.
 
 use std::cell::OnceCell;
 use std::io::ErrorKind;
@@ -30,6 +30,7 @@ use std::path::{Path, PathBuf};
 use axum::http::StatusCode;
 
 use crate::error::AppError;
+use crate::shared::parallel_walk;
 
 /// A file search whose root folder is gone, not a folder, or not readable.
 pub(super) const FILE_SEARCH_ROOT_UNREADABLE: &str = "FILE_SEARCH_ROOT_UNREADABLE";
@@ -54,10 +55,59 @@ pub(super) struct ListingGaps {
     pub(super) invalid_ignore_rules: u32,
 }
 
-/// Every readable entry under a project root, in walk order, the root first.
-/// Iterate it `by_ref()`, then call [`Listing::finish`] for what it left out.
-pub(super) struct Listing {
-    walk: ignore::Walk,
+/// What `keep` makes of every readable entry under `project` (canonical), the
+/// root included, in no particular order, and what the walk left out. `keep`
+/// runs on the walker threads.
+///
+/// Dotfiles are included — the default filter would hide `.env` with
+/// everything else dot-prefixed — and `.git` is skipped for cost. Gitignored
+/// env files are pulled in separately by `env_file::find_env_files` at the
+/// call sites: the `ignore` crate's override matcher can't be used here
+/// without dropping every non-env file.
+pub(super) fn list<T: Send>(
+    project: &Path,
+    keep: impl Fn(&ignore::DirEntry) -> Option<T> + Sync,
+) -> Result<(Vec<T>, ListingGaps), AppError> {
+    let mut walker = ignore::WalkBuilder::new(project);
+    walker
+        .hidden(false)
+        .filter_entry(|entry| entry.file_name() != ".git");
+    let walked = parallel_walk::collect(walker, |result| match result {
+        Ok(entry) => {
+            let (kept, error) = (keep(&entry), entry.error().cloned());
+            (kept.is_some() || error.is_some()).then_some(Walked::Entry(kept, error))
+        }
+        Err(error) => Some(Walked::Failure(error)),
+    });
+
+    let mut tally = Tally::new(project);
+    let mut entries = Vec::with_capacity(walked.len());
+    for item in walked {
+        match item {
+            Walked::Entry(kept, error) => {
+                entries.extend(kept);
+                if let Some(error) = error {
+                    tally.count_ignore_file_error(&error);
+                }
+            }
+            Walked::Failure(error) => match error.depth() {
+                Some(0) => return Err(root_failure(&error)),
+                Some(_) => tally.count_entry_failure(&error),
+                None => tally.count_ignore_file_error(&error),
+            },
+        }
+    }
+    Ok((entries, tally.finish()))
+}
+
+enum Walked<T> {
+    /// An entry, with the failure of the ignore files it holds.
+    Entry(Option<T>, Option<ignore::Error>),
+    Failure(ignore::Error),
+}
+
+/// Counts what a walk could not cover.
+struct Tally {
     project: PathBuf,
     /// The repository the project is in, found on the first ignore-file
     /// failure above the project.
@@ -69,20 +119,9 @@ pub(super) struct Listing {
     first_failure: Option<String>,
 }
 
-impl Listing {
-    /// The walk under `project` (canonical). Dotfiles are included — the
-    /// default filter would hide `.env` with everything else dot-prefixed —
-    /// and `.git` is skipped for cost. Gitignored env files are pulled in
-    /// separately by `env_file::find_env_files` at the call sites: the
-    /// `ignore` crate's override matcher can't be used here without dropping
-    /// every non-env file.
-    pub(super) fn new(project: &Path) -> Self {
-        let mut walker = ignore::WalkBuilder::new(project);
-        walker
-            .hidden(false)
-            .filter_entry(|entry| entry.file_name() != ".git");
+impl Tally {
+    fn new(project: &Path) -> Self {
         Self {
-            walk: walker.build(),
             project: project.to_path_buf(),
             project_repository: OnceCell::new(),
             gaps: ListingGaps::default(),
@@ -93,7 +132,7 @@ impl Listing {
 
     /// What the walk could not cover. The response tells the user; the debug
     /// log keeps the first failure for diagnosis.
-    pub(super) fn finish(self) -> ListingGaps {
+    fn finish(self) -> ListingGaps {
         if let Some(first_failure) = &self.first_failure {
             tracing::debug!(
                 skipped_entries = self.gaps.skipped_entries,
@@ -170,29 +209,6 @@ impl Listing {
     }
 }
 
-impl Iterator for Listing {
-    type Item = Result<ignore::DirEntry, AppError>;
-
-    fn next(&mut self) -> Option<Self::Item> {
-        loop {
-            let error = match self.walk.next()? {
-                Ok(entry) => {
-                    if let Some(error) = entry.error() {
-                        self.count_ignore_file_error(error);
-                    }
-                    return Some(Ok(entry));
-                }
-                Err(error) => error,
-            };
-            match error.depth() {
-                Some(0) => return Some(Err(root_failure(&error))),
-                Some(_) => self.count_entry_failure(&error),
-                None => self.count_ignore_file_error(&error),
-            }
-        }
-    }
-}
-
 fn io_kind(error: &ignore::Error) -> Option<ErrorKind> {
     error.io_error().map(std::io::Error::kind)
 }
@@ -219,7 +235,7 @@ fn root_failure(error: &ignore::Error) -> AppError {
         Some(ErrorKind::NotADirectory) => "the project path is no longer a folder",
         Some(ErrorKind::PermissionDenied) => "permission to read the project folder was denied",
         kind => {
-            let os_error = error.io_error().and_then(os_error_code);
+            let os_error = error.io_error().and_then(std::io::Error::raw_os_error);
             return AppError::internal(format!(
                 "file search could not list its root: {kind:?}, os error {os_error:?}"
             ));
@@ -230,16 +246,6 @@ fn root_failure(error: &ignore::Error) -> AppError {
         FILE_SEARCH_ROOT_UNREADABLE,
         format!("Can't list files: {cause}"),
     )
-}
-
-/// The OS error number behind a walk failure. The `io::Error` the walker
-/// hands out wraps `walkdir`'s error (whose text holds the path); the
-/// original error is its source.
-fn os_error_code(error: &std::io::Error) -> Option<i32> {
-    error.raw_os_error().or_else(|| {
-        let source = std::error::Error::source(error.get_ref()?)?;
-        source.downcast_ref::<std::io::Error>()?.raw_os_error()
-    })
 }
 
 #[cfg(all(test, unix))]
@@ -256,17 +262,12 @@ mod tests {
 
     /// The relative paths a full walk lists (sorted), and what it left out.
     fn walk(root: &Path) -> Result<(Vec<String>, ListingGaps), AppError> {
-        let mut listing = Listing::new(root);
-        let mut paths = Vec::new();
-        for entry in listing.by_ref() {
-            let entry = entry?;
+        let (mut paths, gaps) = list(root, |entry| {
             let relative = entry.path().strip_prefix(root).unwrap();
-            if !relative.as_os_str().is_empty() {
-                paths.push(relative.to_string_lossy().into_owned());
-            }
-        }
+            (entry.depth() > 0).then(|| relative.to_string_lossy().into_owned())
+        })?;
         paths.sort();
-        Ok((paths, listing.finish()))
+        Ok((paths, gaps))
     }
 
     fn gaps(skipped_entries: u32, invalid_ignore_rules: u32) -> ListingGaps {
@@ -288,7 +289,7 @@ mod tests {
         (tmp, root)
     }
 
-    /// A walk failure at `depth`, the way `ignore` builds one from walkdir's.
+    /// A walk failure at `depth`, the way `ignore` builds one.
     fn walk_failure(depth: usize, io: std::io::Error) -> ignore::Error {
         ignore::Error::WithDepth {
             depth,
@@ -321,13 +322,13 @@ mod tests {
     #[test]
     fn an_entry_removed_mid_walk_is_not_counted_as_skipped() {
         let (_tmp, root) = canonical_tempdir();
-        let mut listing = Listing::new(&root);
+        let mut tally = Tally::new(&root);
 
-        listing.count_entry_failure(&walk_failure(2, ErrorKind::NotFound.into()));
-        listing.count_entry_failure(&walk_failure(1, ErrorKind::PermissionDenied.into()));
+        tally.count_entry_failure(&walk_failure(2, ErrorKind::NotFound.into()));
+        tally.count_entry_failure(&walk_failure(1, ErrorKind::PermissionDenied.into()));
 
-        assert_eq!(listing.vanished_entries, 1);
-        assert_eq!(listing.finish(), gaps(1, 0));
+        assert_eq!(tally.vanished_entries, 1);
+        assert_eq!(tally.finish(), gaps(1, 0));
     }
 
     /// An ignore-file line the matcher cannot parse leaves nothing out (the
@@ -483,10 +484,12 @@ mod tests {
     #[test]
     fn any_other_root_failure_is_internal_and_names_no_path() {
         for errno in [libc::EMFILE, libc::ENFILE, libc::EIO] {
-            let os = std::io::Error::from_raw_os_error(errno);
-            let wrapped = std::io::Error::new(os.kind(), WalkdirLike(os));
+            let failure = ignore::Error::WithPath {
+                path: "/secret/path".into(),
+                err: Box::new(walk_failure(0, std::io::Error::from_raw_os_error(errno))),
+            };
 
-            let error = root_failure(&walk_failure(0, wrapped));
+            let error = root_failure(&failure);
 
             assert_eq!(error.code(), "INTERNAL_ERROR");
             let detail = error.to_string();
@@ -495,23 +498,6 @@ mod tests {
                 "{detail}"
             );
             assert!(!detail.contains("/secret/path"), "{detail}");
-        }
-    }
-
-    /// Stands in for `walkdir::Error`: its text holds the path, its source is
-    /// the OS error.
-    #[derive(Debug)]
-    struct WalkdirLike(std::io::Error);
-
-    impl std::fmt::Display for WalkdirLike {
-        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-            write!(f, "IO error for operation on /secret/path: {}", self.0)
-        }
-    }
-
-    impl std::error::Error for WalkdirLike {
-        fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-            Some(&self.0)
         }
     }
 
