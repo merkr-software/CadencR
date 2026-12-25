@@ -63,6 +63,13 @@ embedding to the same origin. On loopback it also allows the packaged desktop's
 creates a one-use message port for the parent to send the document. It ignores
 render requests on the global window message channel.
 
+The renderer build writes its page twice. `index.html` carries the desktop's
+policy in a CSP `<meta>` tag, since Electron loads it from `file:`.
+`remote.html` is the same page without that tag: the remote listener serves it
+for `/` and the app's routes under its own response policy, which allows its
+own `/visual-frame` and the paired machines. A browser enforces both policies
+when both are present, so the desktop tag would block them there.
+
 ## Local credentials and filesystem access
 
 Forge credentials are stored as plaintext in `~/.cadencr/forge/tokens.json`.
