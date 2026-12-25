@@ -1,5 +1,5 @@
 import { useUiTranslation, type UiTranslator } from "@/lib/i18n/ui";
-import type { ReactElement, SetStateAction } from "react";
+import { useState, type ReactElement, type SetStateAction } from "react";
 import {
   Check,
   ChevronDown,
@@ -16,6 +16,8 @@ import {
   DropdownMenuLabel,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { ShortcutTooltip } from "@/components/ShortcutTooltip";
+import { useShortcutKeys } from "@/hooks/useShortcutLabel";
 import { useWizardShortcut } from "./useSkillWizardFocus";
 
 /** Where a spawned session works, as the skill wizard offers it. */
@@ -77,7 +79,14 @@ export function SkillWorktreeControl({
   shortcutsActive: boolean;
 }): ReactElement {
   const { t } = useUiTranslation();
+  const [open, setOpen] = useState(false);
+  const cycleKeys = useShortcutKeys("agent-worktree-mode");
   const active = WORKTREE_OPTIONS[value];
+  const label = t(
+    "conversation.composer.virtualSkillWizard.worktreeLocation",
+    "Where it works: {{location}}",
+    { location: active.label(t) },
+  );
   // The composer's worktree chord, cycling in place like the session's picker.
   useWizardShortcut(
     "agent-worktree-mode",
@@ -85,22 +94,25 @@ export function SkillWorktreeControl({
     shortcutsActive,
   );
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <button
-          type="button"
-          className="composer-instrument min-w-0 gap-1.5 text-foreground"
-          aria-label={t(
-            "conversation.composer.virtualSkillWizard.worktreeLocation",
-            "Where it works: {{location}}",
-            { location: active.label(t) },
-          )}
-        >
-          <active.icon className="size-3.5 shrink-0 text-[var(--chip-worktree-fg)]" aria-hidden />
-          <span className="truncate">{active.label(t)}</span>
-          <ChevronDown className="size-3 shrink-0 opacity-50" aria-hidden />
-        </button>
-      </DropdownMenuTrigger>
+    <DropdownMenu open={open} onOpenChange={setOpen}>
+      <ShortcutTooltip
+        label={label}
+        keys={shortcutsActive ? cycleKeys : undefined}
+        disabled={open}
+        className="min-w-0"
+      >
+        <DropdownMenuTrigger asChild>
+          <button
+            type="button"
+            className="composer-instrument min-w-0 gap-1.5 text-foreground"
+            aria-label={label}
+          >
+            <active.icon className="size-3.5 shrink-0 text-[var(--chip-worktree-fg)]" aria-hidden />
+            <span className="truncate">{active.label(t)}</span>
+            <ChevronDown className="size-3 shrink-0 opacity-50" aria-hidden />
+          </button>
+        </DropdownMenuTrigger>
+      </ShortcutTooltip>
       <DropdownMenuContent side="top" align="start" className="w-72 p-1">
         <DropdownMenuLabel className="text-[11px] font-medium text-muted-foreground">
           {t("conversation.composer.virtualSkillWizard.whereItWorks", "Where it works")}

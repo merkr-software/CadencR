@@ -17,6 +17,8 @@ import {
 } from "@/components/PhoneSheetMenu";
 import { useMutationPending } from "@/hooks/query-activity";
 import { useScopedShortcut } from "@/hooks/useShortcut";
+import { ShortcutTooltip } from "@/components/ShortcutTooltip";
+import { useShortcutKeys } from "@/hooks/useShortcutLabel";
 import { KBD_HINT_PROPS, ResolvedShortcutHint } from "@/components/KbdShortcut";
 import { focusInSkillWizard } from "@/components/composer/skill-wizard-focus";
 import {
@@ -32,6 +34,7 @@ import {
   WORKTREE_MANIFEST_SEGMENT_ACTIVE,
   WORKTREE_SEGMENT,
   WORKTREE_SEGMENT_ACTIVE,
+  WORKTREE_SEGMENT_TOOLTIP,
 } from "./meta-bar-chip-styles";
 import { SlidingText } from "@/components/SlidingText";
 
@@ -72,11 +75,13 @@ export const WorktreeModePicker = memo(function WorktreeModePicker({
   const { t } = useUiTranslation();
   const saving = useMutationPending({ mutationKey: defaultWorktreeModeMutationKey(projectId) });
   const [open, setOpen] = useState(false);
+  const cycleKeys = useShortcutKeys("agent-worktree-mode");
   const active = modeUsesWorktree(mode);
   const label =
     variant === "manifest"
       ? manifestModeLabel(mode, state, t)
       : describeWorktreeMode(mode, state, t).label;
+  const accessibleLabel = worktreePickerLabel(t, variant, label);
   const handlePick = useCallback(
     (next: WorktreeMode) => {
       onModeChange(next);
@@ -101,31 +106,39 @@ export const WorktreeModePicker = memo(function WorktreeModePicker({
 
   return (
     <AdaptivePopover open={open} onOpenChange={setOpen}>
-      <AdaptivePopoverTrigger asChild>
-        <button
-          type="button"
-          className={
-            variant === "manifest"
-              ? active
-                ? WORKTREE_MANIFEST_SEGMENT_ACTIVE
-                : WORKTREE_MANIFEST_SEGMENT
-              : cn(active ? WORKTREE_SEGMENT_ACTIVE : WORKTREE_SEGMENT, "rounded-r-md")
-          }
-          aria-busy={saving}
-          aria-label={worktreePickerLabel(t, variant, label)}
-        >
-          {saving ? (
-            <LoaderCircle
-              aria-label={t("conversation.stream.worktreeModePicker.saving", "Saving")}
-              className="size-3 shrink-0 animate-spin"
-            />
-          ) : (
-            <GitBranchIcon className="size-3 shrink-0" />
-          )}
-          <SlidingText text={label} className="max-w-[140px]" />
-          <ChevronDownIcon className="size-3 shrink-0 opacity-70" />
-        </button>
-      </AdaptivePopoverTrigger>
+      <ShortcutTooltip
+        label={accessibleLabel}
+        keys={enableModeShortcut ? cycleKeys : undefined}
+        disabled={open}
+        above
+        className={WORKTREE_SEGMENT_TOOLTIP}
+      >
+        <AdaptivePopoverTrigger asChild>
+          <button
+            type="button"
+            className={
+              variant === "manifest"
+                ? active
+                  ? WORKTREE_MANIFEST_SEGMENT_ACTIVE
+                  : WORKTREE_MANIFEST_SEGMENT
+                : cn(active ? WORKTREE_SEGMENT_ACTIVE : WORKTREE_SEGMENT, "rounded-r-md")
+            }
+            aria-busy={saving}
+            aria-label={accessibleLabel}
+          >
+            {saving ? (
+              <LoaderCircle
+                aria-label={t("conversation.stream.worktreeModePicker.saving", "Saving")}
+                className="size-3 shrink-0 animate-spin"
+              />
+            ) : (
+              <GitBranchIcon className="size-3 shrink-0" />
+            )}
+            <SlidingText text={label} className="max-w-[140px]" />
+            <ChevronDownIcon className="size-3 shrink-0 opacity-70" />
+          </button>
+        </AdaptivePopoverTrigger>
+      </ShortcutTooltip>
       <AdaptivePopoverContent
         align={variant === "manifest" ? "start" : "end"}
         side="top"

@@ -31,6 +31,8 @@ interface ThinkingEffortSegmentProps {
   trailingSegment: boolean;
   /** Composer instrument row: neutral bars, the effort named beside them. */
   instrument?: boolean;
+  /** Off where the shortcut sets another session's effort. */
+  showShortcut?: boolean;
 }
 
 /**
@@ -46,6 +48,7 @@ export function ThinkingEffortSegment({
   onChange,
   trailingSegment,
   instrument = false,
+  showShortcut = true,
 }: ThinkingEffortSegmentProps): ReactNode {
   const { t } = useUiTranslation();
   const thinkingKeys = useShortcutKeys("agent-thinking");
@@ -75,7 +78,7 @@ export function ThinkingEffortSegment({
             effort: thinkingEffortLabel(displayedThinkingEffort),
           },
         )}
-        keys={thinkingKeys}
+        keys={showShortcut ? thinkingKeys : undefined}
       >
         {phone ? (
           <ThinkingEffortMenu

@@ -784,11 +784,11 @@
         "promptBarActions": {
           "queue": "In Warteschlange stellen",
           "queueMessage": "Diese Nachricht nach der Runde senden",
-          "queueTitle": "Dieser Agent kann während einer Runde keine Nachrichten annehmen. Die Nachricht wird am Ende der Runde gesendet (Enter).",
+          "queueTitle": "Dieser Agent kann während einer Runde keine Nachrichten annehmen. Die Nachricht wird am Ende der Runde gesendet.",
           "sendMessage": "Nachricht senden",
           "steer": "Agenten umlenken",
           "steerMessage": "Agenten mit dieser Nachricht umlenken",
-          "steerTitle": "Agenten umlenken: Er liest die Nachricht im nächsten Schritt (Enter)",
+          "steerTitle": "Agenten umlenken: Er liest die Nachricht im nächsten Schritt",
           "stop": "Stoppen",
           "stopAgent": "Agenten stoppen",
           "stopTheAgent": "Agenten stoppen",
@@ -1020,8 +1020,7 @@
           "loadAgentsFailed": "Installierte Agenten konnten nicht geladen werden.",
           "loadingAgents": "Agenten werden geladen …",
           "modeTheAgentPicksChooseAMode": "Modus: Der Agent entscheidet. Modus auswählen",
-          "modelTheAgentPicksChooseAModel": "Modell: Der Agent entscheidet. Modell auswählen",
-          "pickModeHint": "Der Agent wählt den Modus. Klicke hier oder drücke {{shortcut}}, um selbst einen Modus auszuwählen."
+          "modelTheAgentPicksChooseAModel": "Modell: Der Agent entscheidet. Modell auswählen"
         },
         "virtualSkillWizard": {
           "configure": "Konfigurieren",

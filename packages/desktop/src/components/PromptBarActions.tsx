@@ -108,6 +108,9 @@ export function PromptBarActions({
   );
 }
 
+/** Enter runs the main button's action in the prompt, whatever it is right now. */
+const SEND_KEYS = ["enter"];
+
 type SendActionProps = Pick<
   PromptBarActionsProps,
   "onSend" | "onQueue" | "canSend" | "sending" | "isRunning"
@@ -131,31 +134,40 @@ function SendAction({
 }: SendActionProps) {
   const { t } = useUiTranslation();
   const queued = !isRunning && queueFor !== null;
+  const label = queued ? queueLabel(t, queueFor) : runLabel(t, isRunning, queuesOnEnter);
+  const hint = queued ? queueTitle(t, queueFor) : runTitle(t, isRunning, queuesOnEnter);
   return (
-    <button
-      type="button"
-      data-composer-action="filled"
-      onClick={queuesOnEnter && onQueue ? onQueue : onSend}
-      disabled={!canSend}
-      aria-label={queued ? queueLabel(t, queueFor) : runLabel(t, isRunning, queuesOnEnter)}
-      aria-busy={sending}
-      title={queued ? queueTitle(t, queueFor) : runTitle(t, isRunning, queuesOnEnter)}
-      data-queue-for={queued ? queueFor : undefined}
-      className={cn(
-        PRIMARY,
-        isRunning || queued ? "px-2 text-[12px] font-medium" : "w-(--composer-instrument-size)",
-        joinsMenu ? "rounded-l-md rounded-r-none" : "rounded-md",
-      )}
+    <ShortcutTooltip
+      label={label}
+      content={hint && <span className="inline-block max-w-xs align-middle">{hint}</span>}
+      keys={SEND_KEYS}
+      alignRight
     >
-      <SendActionContent
-        t={t}
-        sending={sending}
-        queued={queued}
-        queueFor={queueFor}
-        isRunning={isRunning}
-        queuesOnEnter={queuesOnEnter}
-      />
-    </button>
+      <button
+        type="button"
+        data-composer-action="filled"
+        onClick={queuesOnEnter && onQueue ? onQueue : onSend}
+        disabled={!canSend}
+        aria-label={label}
+        aria-description={hint}
+        aria-busy={sending}
+        data-queue-for={queued ? queueFor : undefined}
+        className={cn(
+          PRIMARY,
+          isRunning || queued ? "px-2 text-[12px] font-medium" : "w-(--composer-instrument-size)",
+          joinsMenu ? "rounded-l-md rounded-r-none" : "rounded-md",
+        )}
+      >
+        <SendActionContent
+          t={t}
+          sending={sending}
+          queued={queued}
+          queueFor={queueFor}
+          isRunning={isRunning}
+          queuesOnEnter={queuesOnEnter}
+        />
+      </button>
+    </ShortcutTooltip>
   );
 }
 
@@ -268,10 +280,10 @@ function runTitle(t: UiTranslator, isRunning: boolean, queuesOnEnter: boolean): 
   return queuesOnEnter
     ? t(
         "conversation.composer.promptBarActions.queueTitle",
-        "This agent can't take messages mid-turn: it gets this one when the turn ends (Enter)",
+        "This agent can't take messages mid-turn: it gets this one when the turn ends",
       )
     : t(
         "conversation.composer.promptBarActions.steerTitle",
-        "Steer: the agent reads it at its next step (Enter)",
+        "Steer: the agent reads it at its next step",
       );
 }

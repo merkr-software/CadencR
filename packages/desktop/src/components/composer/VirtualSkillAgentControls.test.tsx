@@ -91,6 +91,36 @@ async function pickModel(name: RegExp): Promise<ReturnType<typeof vi.fn>> {
 }
 
 describe("VirtualSkillAgentControls", () => {
+  it.each([true, false])(
+    "names the shortcuts only while the wizard holds the keys (%s)",
+    async (shortcutsActive) => {
+      const user = userEvent.setup();
+      const keysOn = async (name: string | RegExp): Promise<boolean> => {
+        await user.hover(screen.getByRole("button", { name }));
+        await screen.findByRole("tooltip");
+        return document.querySelector('[data-slot="tooltip-content"] kbd') !== null;
+      };
+      const { rerender } = render(
+        <VirtualSkillAgentControls
+          config={{}}
+          onChange={vi.fn()}
+          shortcutsActive={shortcutsActive}
+        />,
+      );
+      expect(await keysOn("Model: the agent picks. Choose a model")).toBe(shortcutsActive);
+
+      rerender(
+        <VirtualSkillAgentControls
+          config={{ target: { providerId: "claude_code", modelId: "sonnet" } }}
+          onChange={vi.fn()}
+          shortcutsActive={shortcutsActive}
+        />,
+      );
+      expect(await keysOn("Mode: the agent picks. Choose a mode")).toBe(shortcutsActive);
+      expect(await keysOn(/thinking effort/i)).toBe(shortcutsActive);
+    },
+  );
+
   it("leaves the mode to the agent until the user picks one", async () => {
     const user = userEvent.setup();
     const onChange = vi.fn();

@@ -803,11 +803,11 @@
         "promptBarActions": {
           "queue": "Mettre en file d’attente",
           "queueMessage": "Mettre ce message en file d’attente pour après le tour",
-          "queueTitle": "Cet agent ne peut pas recevoir de messages en cours de tour : il recevra celui-ci à la fin du tour (Entrée)",
+          "queueTitle": "Cet agent ne peut pas recevoir de messages en cours de tour : il recevra celui-ci à la fin du tour",
           "sendMessage": "Envoyer le message",
           "steer": "Réorienter l’agent",
           "steerMessage": "Réorienter l’agent avec ce message",
-          "steerTitle": "Réorienter : l’agent le lira à sa prochaine étape (Entrée)",
+          "steerTitle": "Réorienter : l’agent le lira à sa prochaine étape",
           "stop": "Arrêter",
           "stopAgent": "Arrêter l’agent",
           "stopTheAgent": "Arrêter l’agent",
@@ -1050,8 +1050,7 @@
           "loadAgentsFailed": "Impossible de charger les agents installés.",
           "loadingAgents": "Chargement des agents…",
           "modeTheAgentPicksChooseAMode": "Mode : l'agent choisit. Choisissez un mode",
-          "modelTheAgentPicksChooseAModel": "Modèle : l'agent choisit. Choisissez un modèle",
-          "pickModeHint": "L’agent choisit le mode. Cliquez ou utilisez {{shortcut}} pour en choisir un"
+          "modelTheAgentPicksChooseAModel": "Modèle : l'agent choisit. Choisissez un modèle"
         },
         "virtualSkillWizard": {
           "configure": "Configurer",

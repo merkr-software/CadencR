@@ -6,7 +6,8 @@ import type { RuntimeProviderOption } from "@/api/agentRuntime";
 import { ModelMetaChip, type Provider } from "@/components/agent-session/ModelMetaChip";
 import { RuntimeModelPicker } from "@/components/RuntimeModelPicker";
 import { useEnabledOptInModes } from "@/hooks/useEnabledOptInModes";
-import { useShortcutLabel } from "@/hooks/useShortcutLabel";
+import { ShortcutTooltip } from "@/components/ShortcutTooltip";
+import { useShortcutKeys } from "@/hooks/useShortcutLabel";
 import { resolveProviderModelAlias } from "@/lib/provider-model-aliases";
 import {
   isValidFlagToken,
@@ -71,6 +72,7 @@ export function VirtualSkillAgentControls({
         onPickerOpenChange={setPickerOpen}
         pickerProviders={pickerProviders}
         onPick={pick}
+        shortcutsActive={shortcutsActive}
       />
     );
   }
@@ -95,42 +97,52 @@ function UnpinnedAgentControl({
   onPickerOpenChange,
   pickerProviders,
   onPick,
+  shortcutsActive,
 }: {
   pickerOpen: boolean;
   onPickerOpenChange: (open: boolean) => void;
   pickerProviders: Provider[];
   onPick: (providerId: string, modelId: string) => void;
+  shortcutsActive: boolean;
 }): ReactElement {
   const { t } = useUiTranslation();
+  const modelPickerKeys = useShortcutKeys("agent-model-picker");
   return (
     <span data-composer-group className="flex items-center">
-      <RuntimeModelPicker
-        open={pickerOpen}
-        onOpenChange={onPickerOpenChange}
-        providers={pickerProviders}
-        resolveSelectedModelId={resolveProviderModelAlias}
-        onSelect={onPick}
-        align="start"
-        trigger={
-          <button
-            type="button"
-            className="composer-instrument min-w-0 gap-1.5 text-muted-foreground hover:text-foreground"
-            aria-label={t(
-              "conversation.composer.virtualSkillAgentControls.modelTheAgentPicksChooseAModel",
-              "Model: the agent picks. Choose a model",
-            )}
-          >
-            <AgentIcon className="size-3.5 shrink-0" aria-hidden />
-            <span className="truncate">
-              {t(
-                "conversation.composer.virtualSkillAgentControls.agentPicksTheModel",
-                "Agent picks the model",
+      <ShortcutTooltip
+        label={t("conversation.stream.modelMetaChip.openModelPicker", "Open model picker")}
+        keys={shortcutsActive ? modelPickerKeys : undefined}
+        disabled={pickerOpen}
+        className="min-w-0"
+      >
+        <RuntimeModelPicker
+          open={pickerOpen}
+          onOpenChange={onPickerOpenChange}
+          providers={pickerProviders}
+          resolveSelectedModelId={resolveProviderModelAlias}
+          onSelect={onPick}
+          align="start"
+          trigger={
+            <button
+              type="button"
+              className="composer-instrument min-w-0 gap-1.5 text-muted-foreground hover:text-foreground"
+              aria-label={t(
+                "conversation.composer.virtualSkillAgentControls.modelTheAgentPicksChooseAModel",
+                "Model: the agent picks. Choose a model",
               )}
-            </span>
-            <ChevronDownIcon className="size-3 shrink-0 opacity-50" aria-hidden />
-          </button>
-        }
-      />
+            >
+              <AgentIcon className="size-3.5 shrink-0" aria-hidden />
+              <span className="truncate">
+                {t(
+                  "conversation.composer.virtualSkillAgentControls.agentPicksTheModel",
+                  "Agent picks the model",
+                )}
+              </span>
+              <ChevronDownIcon className="size-3 shrink-0 opacity-50" aria-hidden />
+            </button>
+          }
+        />
+      </ShortcutTooltip>
     </span>
   );
 }
@@ -193,6 +205,7 @@ function PinnedAgentControls({
       <span data-composer-group className="flex items-center">
         <ModelMetaChip
           variant="instrument"
+          showShortcuts={shortcutsActive}
           open={pickerOpen}
           onOpenChange={onPickerOpenChange}
           selection={target}
@@ -257,7 +270,7 @@ function SkillModeControl({
     [provider?.modes],
   );
   const modes = visibleVirtualSkillModes(provider, providerId, enabledOptInModes);
-  const modeKeys = useShortcutLabel("agent-permission-mode");
+  const modeKeys = useShortcutKeys("agent-permission-mode");
   const cycle = (): void => {
     onChange((currentMode) => {
       if (!currentMode) return modes[0]?.id;
@@ -268,6 +281,10 @@ function SkillModeControl({
   };
   useWizardShortcut("agent-permission-mode", cycle, shortcutsActive && modes.length >= 2);
   if (modes.length < 2) return null;
+  const unsetLabel = t(
+    "conversation.composer.virtualSkillAgentControls.modeTheAgentPicksChooseAMode",
+    "Mode: the agent picks. Choose a mode",
+  );
 
   return (
     <span data-composer-group className="flex items-center">
@@ -278,30 +295,29 @@ function SkillModeControl({
           enabledOptInModes={enabledOptInModes}
           providerModes={filteredProviderModes}
           onSelect={onChange}
+          showShortcut={shortcutsActive}
         />
       ) : (
-        <button
-          type="button"
-          className="composer-instrument min-w-0 gap-1.5 text-muted-foreground hover:text-foreground"
-          onClick={cycle}
-          aria-label={t(
-            "conversation.composer.virtualSkillAgentControls.modeTheAgentPicksChooseAMode",
-            "Mode: the agent picks. Choose a mode",
-          )}
-          title={t(
-            "conversation.composer.virtualSkillAgentControls.pickModeHint",
-            "The agent picks the mode. Click or {{shortcut}} to choose one",
-            { shortcut: modeKeys },
-          )}
+        <ShortcutTooltip
+          label={unsetLabel}
+          keys={shortcutsActive ? modeKeys : undefined}
+          className="min-w-0"
         >
-          <CircleDashedIcon className="size-3.5 shrink-0" aria-hidden />
-          <span className="truncate">
-            {t(
-              "conversation.composer.virtualSkillAgentControls.agentPicksTheMode",
-              "Agent picks the mode",
-            )}
-          </span>
-        </button>
+          <button
+            type="button"
+            className="composer-instrument min-w-0 gap-1.5 text-muted-foreground hover:text-foreground"
+            onClick={cycle}
+            aria-label={unsetLabel}
+          >
+            <CircleDashedIcon className="size-3.5 shrink-0" aria-hidden />
+            <span className="truncate">
+              {t(
+                "conversation.composer.virtualSkillAgentControls.agentPicksTheMode",
+                "Agent picks the mode",
+              )}
+            </span>
+          </button>
+        </ShortcutTooltip>
       )}
     </span>
   );

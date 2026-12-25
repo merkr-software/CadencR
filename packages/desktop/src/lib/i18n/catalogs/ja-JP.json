@@ -765,11 +765,11 @@
         "promptBarActions": {
           "queue": "キューに追加",
           "queueMessage": "ターンの終了後に送信するよう、このメッセージをキューに追加",
-          "queueTitle": "このエージェントはターン中にメッセージを受け取れません。このメッセージはターンの終了後に届きます（Enter）",
+          "queueTitle": "このエージェントはターン中にメッセージを受け取れません。このメッセージはターンの終了後に届きます",
           "sendMessage": "メッセージを送信",
           "steer": "実行中に指示",
           "steerMessage": "実行中のエージェントにこのメッセージを送信",
-          "steerTitle": "実行中に指示：エージェントは次のステップでこのメッセージを読みます（Enter）",
+          "steerTitle": "実行中に指示：エージェントは次のステップでこのメッセージを読みます",
           "stop": "停止",
           "stopAgent": "エージェントを停止",
           "stopTheAgent": "エージェントを停止",
@@ -990,8 +990,7 @@
           "loadAgentsFailed": "インストール済みのエージェントを読み込めませんでした。",
           "loadingAgents": "エージェントを読み込み中…",
           "modeTheAgentPicksChooseAMode": "モード: エージェントが選択します。モードを選ぶ",
-          "modelTheAgentPicksChooseAModel": "モデル: エージェントが選択します。モデルを選ぶ",
-          "pickModeHint": "エージェントがモードを選択します。クリックするか {{shortcut}} を押すと自分で選択できます"
+          "modelTheAgentPicksChooseAModel": "モデル: エージェントが選択します。モデルを選ぶ"
         },
         "virtualSkillWizard": {
           "configure": "設定",

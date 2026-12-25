@@ -24,6 +24,9 @@ export const WORKTREE_SEGMENT =
   "inline-flex h-full min-w-0 items-center gap-1.5 px-2.5 transition-colors text-foreground hover:bg-accent";
 export const WORKTREE_SEGMENT_ACTIVE =
   "inline-flex h-full min-w-0 items-center gap-1.5 px-2.5 transition-colors bg-[var(--chip-worktree-bg)] text-[var(--chip-worktree-fg)] hover:bg-[var(--chip-worktree-bg-hover)]";
+/** A segment's tooltip wrapper: it squeezes like the segment, and has no box of
+ *  its own on phone, where the manifest's tokens wrap with the sentence. */
+export const WORKTREE_SEGMENT_TOOLTIP = "min-w-0 phone:contents";
 
 // Manifest variant — the same two pickers rendered as inline tokens of the
 // composer's launch sentence ("in a new worktree from main"): no chip chrome,

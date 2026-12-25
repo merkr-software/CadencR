@@ -27,7 +27,9 @@ import {
   AdaptivePopoverContent,
   AdaptivePopoverTrigger,
 } from "@/components/PhoneSheetMenu";
+import { ShortcutTooltip } from "@/components/ShortcutTooltip";
 import { useIsMobile } from "@/hooks/useIsMobile";
+import { useShortcutKeys } from "@/hooks/useShortcutLabel";
 import { useListBranches, type BranchInfo } from "@/api/generated";
 import {
   phoneBranchListHeight,
@@ -49,6 +51,7 @@ import {
   WORKTREE_MANIFEST_GROUP,
   WORKTREE_MANIFEST_SEGMENT,
   WORKTREE_SEGMENT_ACTIVE,
+  WORKTREE_SEGMENT_TOOLTIP,
 } from "./meta-bar-chip-styles";
 import { SlidingText } from "@/components/SlidingText";
 
@@ -129,6 +132,8 @@ interface BranchPickerProps extends BranchPickerBodyProps {
   open: boolean;
   branchLabel: string;
   effectHint: string | null;
+  /** The list's shortcut is bound here, so the tooltip may name it. */
+  showShortcut: boolean;
   onOpenChange: (open: boolean) => void;
   contentProps: ReturnType<typeof useBranchPickerOpen>["contentProps"];
 }
@@ -138,40 +143,55 @@ function BranchPicker({
   open,
   branchLabel,
   effectHint,
+  showShortcut,
   onOpenChange,
   contentProps,
   ...body
 }: BranchPickerProps): ReactElement {
   const { t } = useUiTranslation();
+  const branchKeys = useShortcutKeys("agent-launch-branch");
+  const label = t(
+    "conversation.stream.worktreePopover.baseBranch",
+    "Base branch: {{branchLabel}}",
+    { branchLabel },
+  );
   return (
     <AdaptivePopover open={open} onOpenChange={onOpenChange}>
-      <AdaptivePopoverTrigger asChild>
-        <button
-          type="button"
-          className={
-            variant === "manifest"
-              ? WORKTREE_MANIFEST_SEGMENT
-              : cn(WORKTREE_SEGMENT_ACTIVE, "rounded-l-md")
-          }
-          title={effectHint ?? undefined}
-          aria-label={
-            variant === "manifest"
-              ? t(
-                  "conversation.stream.worktreePopover.baseBranch",
-                  "Base branch: {{branchLabel}}",
-                  { branchLabel },
-                )
-              : undefined
-          }
-        >
-          <GitBranchIcon className="size-3 shrink-0" />
-          <SlidingText
-            text={branchLabel}
-            className={cn("max-w-[160px]", variant === "manifest" && "phone:max-w-none")}
-          />
-          <ChevronDownIcon className="size-3 shrink-0 opacity-70" />
-        </button>
-      </AdaptivePopoverTrigger>
+      <ShortcutTooltip
+        label={label}
+        content={
+          effectHint && (
+            <span className="inline-block max-w-xs align-middle">
+              {label}
+              <span className="block">{effectHint}</span>
+            </span>
+          )
+        }
+        keys={showShortcut ? branchKeys : undefined}
+        disabled={open}
+        above
+        className={WORKTREE_SEGMENT_TOOLTIP}
+      >
+        <AdaptivePopoverTrigger asChild>
+          <button
+            type="button"
+            className={
+              variant === "manifest"
+                ? WORKTREE_MANIFEST_SEGMENT
+                : cn(WORKTREE_SEGMENT_ACTIVE, "rounded-l-md")
+            }
+            aria-label={variant === "manifest" ? label : undefined}
+            aria-description={effectHint ?? undefined}
+          >
+            <GitBranchIcon className="size-3 shrink-0" />
+            <SlidingText
+              text={branchLabel}
+              className={cn("max-w-[160px]", variant === "manifest" && "phone:max-w-none")}
+            />
+            <ChevronDownIcon className="size-3 shrink-0 opacity-70" />
+          </button>
+        </AdaptivePopoverTrigger>
+      </ShortcutTooltip>
       <AdaptivePopoverContent
         className="w-[28rem] max-w-[calc(100vw-2rem)] p-0"
         align="start"
@@ -309,7 +329,7 @@ export const WorktreeButtonGroup = memo(function WorktreeButtonGroup({
         variant === "manifest" ? WORKTREE_MANIFEST_GROUP : WORKTREE_GROUP,
         reuseFlash && "worktree-reuse-flash",
         // On phone the manifest group has no box of its own: its tokens flash.
-        reuseFlash && variant === "manifest" && "phone:[&>button]:worktree-reuse-flash",
+        reuseFlash && variant === "manifest" && "phone:[&_button]:worktree-reuse-flash",
       )}
     >
       {variant === "manifest" && modePicker}
@@ -322,6 +342,7 @@ export const WorktreeButtonGroup = memo(function WorktreeButtonGroup({
         query={query}
         branchLabel={branchLabel}
         effectHint={effectHint}
+        showShortcut={enableShortcuts}
         defaultBranch={defaultBranch}
         selectedBranch={selectedBranch}
         branchesQuery={branchesQuery}

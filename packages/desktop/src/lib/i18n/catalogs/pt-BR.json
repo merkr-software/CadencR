@@ -803,11 +803,11 @@
         "promptBarActions": {
           "queue": "Enfileirar",
           "queueMessage": "Enfileirar esta mensagem para depois do turno",
-          "queueTitle": "Este agente só recebe a mensagem quando o turno termina (Enter)",
+          "queueTitle": "Este agente só recebe a mensagem quando o turno termina",
           "sendMessage": "Enviar mensagem",
           "steer": "Orientar",
           "steerMessage": "Orientar o agente com esta mensagem",
-          "steerTitle": "Orientar: o agente lê a mensagem na próxima etapa (Enter)",
+          "steerTitle": "Orientar: o agente lê a mensagem na próxima etapa",
           "stop": "Parar",
           "stopAgent": "Parar o agente",
           "stopTheAgent": "Parar o agente",
@@ -1050,8 +1050,7 @@
           "loadAgentsFailed": "Não foi possível carregar os agentes instalados.",
           "loadingAgents": "Carregando agentes…",
           "modeTheAgentPicksChooseAMode": "Modo: o agente escolhe. Selecione um modo",
-          "modelTheAgentPicksChooseAModel": "Modelo: o agente escolhe. Selecione um modelo",
-          "pickModeHint": "O agente escolhe o modo. Clique ou use {{shortcut}} para escolher um"
+          "modelTheAgentPicksChooseAModel": "Modelo: o agente escolhe. Selecione um modelo"
         },
         "virtualSkillWizard": {
           "configure": "Configurar",

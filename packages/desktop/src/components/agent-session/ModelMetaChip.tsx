@@ -60,6 +60,8 @@ interface ModelMetaChipProps {
   onModelSelected?: () => void;
   /** `instrument`: borderless, for the composer card's instrument row. */
   variant?: "chip" | "instrument";
+  /** Off where the model and effort shortcuts set another session (a skill wizard without the keys). */
+  showShortcuts?: boolean;
 }
 
 export function ModelMetaChip({
@@ -79,6 +81,7 @@ export function ModelMetaChip({
   onFastModeChange,
   onModelSelected,
   variant = "chip",
+  showShortcuts = true,
 }: ModelMetaChipProps): ReactNode {
   const { t } = useUiTranslation();
   const selectedThinkingEffort =
@@ -100,7 +103,7 @@ export function ModelMetaChip({
       {onModelChange ? (
         <ShortcutTooltip
           label={t("conversation.stream.modelMetaChip.openModelPicker", "Open model picker")}
-          keys={modelPickerKeys}
+          keys={showShortcuts ? modelPickerKeys : undefined}
           disabled={open}
         >
           <RuntimeModelPicker
@@ -144,6 +147,7 @@ export function ModelMetaChip({
           onChange={onThinkingEffortChange}
           trailingSegment={supportsFastMode && !!onFastModeChange}
           instrument={variant === "instrument"}
+          showShortcut={showShortcuts}
         />
       )}
       {supportsFastMode && onFastModeChange && (

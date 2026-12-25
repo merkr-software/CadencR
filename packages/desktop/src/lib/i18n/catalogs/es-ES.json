@@ -803,11 +803,11 @@
         "promptBarActions": {
           "queue": "Poner en cola",
           "queueMessage": "Poner este mensaje en cola para después del turno",
-          "queueTitle": "Este agente no admite mensajes a mitad del turno. Recibirá el mensaje al terminar el turno (Intro)",
+          "queueTitle": "Este agente no admite mensajes a mitad del turno. Recibirá el mensaje al terminar el turno",
           "sendMessage": "Enviar mensaje",
           "steer": "Redirigir al agente",
           "steerMessage": "Redirigir al agente con este mensaje",
-          "steerTitle": "Redirigir: el agente leerá el mensaje en el siguiente paso (Intro)",
+          "steerTitle": "Redirigir: el agente leerá el mensaje en el siguiente paso",
           "stop": "Detener",
           "stopAgent": "Detener al agente",
           "stopTheAgent": "Detener al agente",
@@ -1050,8 +1050,7 @@
           "loadAgentsFailed": "No se han podido cargar los agentes instalados.",
           "loadingAgents": "Cargando agentes…",
           "modeTheAgentPicksChooseAMode": "Modo: el agente elige. Elige un modo",
-          "modelTheAgentPicksChooseAModel": "Modelo: el agente elige. Elige un modelo",
-          "pickModeHint": "El agente elige el modo. Haz clic o pulsa {{shortcut}} para elegirlo tú"
+          "modelTheAgentPicksChooseAModel": "Modelo: el agente elige. Elige un modelo"
         },
         "virtualSkillWizard": {
           "configure": "Configurar",
