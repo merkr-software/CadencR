@@ -99,15 +99,19 @@ export function FeatureRowReply({
     <div
       data-feature-preview={placeholder ? "empty" : ""}
       title={summary.error ?? summary.preview ?? undefined}
-      style={{ ...box, WebkitLineClamp: lines }}
+      style={box}
       className={cn(
-        "line-clamp-1 shrink-0 py-0.5 pl-5 text-[11px] leading-4 break-words",
+        "shrink-0 py-0.5 pl-5 text-[11px] leading-4 break-words",
         placeholder ? "text-muted-foreground/60 italic" : "text-muted-foreground",
       )}
     >
-      {summary.error
-        ? t("sidebar.featureRowSummaryParts.previewUnavailable", "Preview unavailable")
-        : summary.preview || t("sidebar.featureRowSummaryParts.noReply", "No reply yet")}
+      {/* The clamp sizes itself, apart from the fixed box: a clamped element taller
+       * than its lines paints the top of the next one in the spare pixels. */}
+      <div className="line-clamp-1" style={{ WebkitLineClamp: lines }}>
+        {summary.error
+          ? t("sidebar.featureRowSummaryParts.previewUnavailable", "Preview unavailable")
+          : summary.preview || t("sidebar.featureRowSummaryParts.noReply", "No reply yet")}
+      </div>
     </div>
   );
 }
