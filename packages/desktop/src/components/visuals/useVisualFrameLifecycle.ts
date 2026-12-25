@@ -46,6 +46,53 @@ async function buildDocument({
   });
 }
 
+interface DocumentDelivery {
+  /** Sends the document through `port`; `animations` can turn its entrance motion off. */
+  sendTo: (port: MessagePort, animations: boolean) => void;
+  cancel: () => void;
+}
+
+/** Hands `source`'s document to the shell, once per window the frame gets. */
+function deliverDocument(
+  source: DocumentSource,
+  onSent: () => void,
+  onError: (message: string) => void,
+): DocumentDelivery {
+  let port: MessagePort | undefined;
+  const build = (animations: boolean): Promise<string | null> =>
+    buildDocument({ ...source, animations }).catch((error: unknown) => {
+      onError(
+        translateUi(
+          "conversation.stream.visualFrame.couldNotPrepareTheVisual",
+          "Could not prepare the visual: {{error}}",
+          { error: apiErrorMessage(error, String(error)) },
+        ),
+      );
+      return null;
+    });
+  // The first document is built while the shell loads.
+  let first: Promise<string | null> | null = build(source.animations);
+  return {
+    sendTo(target, animations) {
+      port?.close();
+      port = target;
+      const built = first ?? build(source.animations && animations);
+      first = null;
+      void built.then((html) => {
+        // Closed meanwhile: the frame unmounted, or moved again.
+        if (html === null || port !== target) return;
+        target.postMessage({ type: VISUAL_MESSAGE.render, html });
+        target.close();
+        onSent();
+      });
+    },
+    cancel() {
+      port?.close();
+      port = undefined;
+    },
+  };
+}
+
 /**
  * How long an action may wait for the user to be inside its frame: the click
  * that triggers it moves focus into the frame, but the parent can receive
@@ -106,39 +153,22 @@ export function useVisualFrameLifecycle({
     const frame = frameRef.current;
     if (!frame) return;
     let cancelled = false;
-    let renderPort: MessagePort | undefined;
-    let assembled: string | null = null;
+    let servedWindow: MessageEventSource | null = null;
+    let painted = false;
     const addError = (message: string) => {
       if (cancelled) return;
       setErrors((current) =>
         current.includes(message) || current.length >= MAX_ERRORS ? current : [...current, message],
       );
     };
-    // The document is built while the shell loads; whichever finishes last sends it.
-    const send = () => {
-      if (cancelled || !renderPort || assembled === null) return;
-      renderPort.postMessage({ type: VISUAL_MESSAGE.render, html: assembled });
-      assembled = null;
-      renderPort.close();
-      setPhase((current) => (current === "painted" ? current : "rendering"));
-    };
-    const { html } = source;
-    buildDocument(source).then(
-      (built) => {
-        assembled = built;
-        send();
-      },
-      (error: unknown) =>
-        addError(
-          translateUi(
-            "conversation.stream.visualFrame.couldNotPrepareTheVisual",
-            "Could not prepare the visual: {{error}}",
-            { error: apiErrorMessage(error, String(error)) },
-          ),
-        ),
+    const delivery = deliverDocument(
+      source,
+      () => setPhase((current) => (current === "painted" ? current : "rendering")),
+      addError,
     );
+    const { html } = source;
     const timeout = window.setTimeout(() => {
-      if (!renderPort)
+      if (!servedWindow)
         addError(
           translateUi(
             "conversation.stream.visualFrame.theVisualSandboxDidNotLoadIs",
@@ -153,11 +183,19 @@ export function useVisualFrameLifecycle({
       if (!message) return;
       if (message.type === VISUAL_MESSAGE.ready) {
         // The opaque shell transfers one port. A later navigation or a
-        // second ready message must never receive the assembled document.
-        if (renderPort || event.origin !== "null" || event.ports.length !== 1) return;
-        renderPort = event.ports[0];
-        send();
+        // second ready message must never receive the assembled document:
+        // both come from the window it went to. Moving the frame in the page
+        // (its tab changed panes) empties it and gives it a new window, which
+        // loads the shell and needs the document again.
+        if (event.source === servedWindow) return;
+        if (event.origin !== "null" || event.ports.length !== 1) return;
+        servedWindow = event.source;
+        delivery.sendTo(event.ports[0], !painted);
       } else if (message.type === VISUAL_MESSAGE.size) {
+        // Moved while its tab is hidden, a frame has no layout: it reports its
+        // height once shown.
+        if (message.height === 0 && frame.clientWidth === 0) return;
+        painted = true;
         setPhase("painted");
         if (!fullscreen) {
           const next = Math.max(message.height, 1);
@@ -179,7 +217,7 @@ export function useVisualFrameLifecycle({
     window.addEventListener("message", onMessage);
     return () => {
       cancelled = true;
-      renderPort?.close();
+      delivery.cancel();
       window.clearTimeout(timeout);
       window.removeEventListener("message", onMessage);
     };

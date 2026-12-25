@@ -69,7 +69,7 @@ function ShowWholeButton({ onClick, hidden }: { onClick: () => void; hidden: boo
 }
 
 interface VisualFrameProps {
-  /** Rendered once per mount, like `theme`: the shell takes one document per load. */
+  /** Fixed for a mount, like `theme`: the shell takes one document per load. */
   html: string;
   theme: VisualTheme;
   /** `fullscreen` fills its parent viewport and forwards Escape out of the iframe. */

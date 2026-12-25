@@ -61,7 +61,10 @@ Agent-generated `cadencr-html` visuals run in a separate, credential-free
 embedding to the same origin. On loopback it also allows the packaged desktop's
 `file:` pages and, in debug builds, the configured local Vite origin. The shell
 creates a one-use message port for the parent to send the document. It ignores
-render requests on the global window message channel.
+render requests on the global window message channel. The parent sends the
+document once per window of the frame: a visual that navigates its frame gets no
+second one, while a frame moved in the page, which the browser reloads in a new
+window, does.
 
 The renderer build writes its page twice. `index.html` carries the desktop's
 policy in a CSP `<meta>` tag, since Electron loads it from `file:`.
