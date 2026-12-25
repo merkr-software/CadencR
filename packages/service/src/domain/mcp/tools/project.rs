@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use rmcp::model::CallToolResult;
 use serde_json::json;
-use sqlx::{FromRow, QueryBuilder, Sqlite};
+use sqlx::FromRow;
 
 use crate::domain::agents::orchestration_skills::UI_CATALOG;
 use crate::domain::mcp::context::McpContext;
@@ -11,7 +11,7 @@ use crate::domain::mcp::read_audit::{audited, is_read_tool};
 use crate::domain::mcp::settings_tool::SettingsTool;
 use crate::domain::mcp::tools::helpers::{error_result, require_i64, text_result};
 use crate::domain::mcp::tools::messages::{
-    cap_message_content, fts_literal_query, messages_json, MessageRow,
+    cap_message_content, fts_literal_query, messages_json, SessionMessages,
     DEFAULT_MAX_RETURNED_MESSAGE_CHARS, TOOL_RESULTS_NOT_INDEXED,
 };
 use crate::domain::mcp::tools::project_compare;
@@ -234,20 +234,6 @@ fn trimmed_string(args: &serde_json::Value, key: &str) -> Option<String> {
         .map(ToString::to_string)
 }
 
-fn push_string_filter(builder: &mut QueryBuilder<Sqlite>, column: &str, values: &[String]) {
-    if values.is_empty() {
-        return;
-    }
-    builder.push(" AND ").push(column).push(" IN (");
-    for (index, value) in values.iter().enumerate() {
-        if index > 0 {
-            builder.push(", ");
-        }
-        builder.push_bind(value.clone());
-    }
-    builder.push(")");
-}
-
 /// `project_read_session` with `node` + `session_uuid`: a session of any
 /// machine of the mesh, read by the service (it holds the machine's token).
 async fn read_session_by_node(
@@ -334,8 +320,7 @@ pub(crate) async fn read_session(
     .await
     .map_err(|e| format!("Failed to read session metadata: {e}"))?;
 
-    let messages = query_session_messages()
-        .ctx(ctx)
+    let messages = SessionMessages::builder()
         .session_id(session_id)
         .after_message_id(after_message_id)
         .maybe_before_message_id(before_message_id)
@@ -343,8 +328,10 @@ pub(crate) async fn read_session(
         .maybe_query(query.as_deref())
         .roles(&roles)
         .message_types(&message_types)
-        .call()
-        .await?;
+        .build()
+        .fetch(&ctx.read_pool)
+        .await
+        .map_err(|e| format!("Failed to read session messages: {e}"))?;
     let (messages, message_chars_returned, content_truncated) =
         cap_message_content(messages, DEFAULT_MAX_RETURNED_MESSAGE_CHARS);
 
@@ -364,52 +351,6 @@ pub(crate) async fn read_session(
         "search_scope": query.as_deref().map(|_| TOOL_RESULTS_NOT_INDEXED),
         "next_cursor": next_after.map(|id| json!({ "after_message_id": id }))
     }))
-}
-
-#[bon::builder]
-async fn query_session_messages(
-    ctx: &McpContext,
-    session_id: i64,
-    after_message_id: i64,
-    before_message_id: Option<i64>,
-    limit: i64,
-    query: Option<&str>,
-    roles: &[String],
-    message_types: &[String],
-) -> Result<Vec<MessageRow>, String> {
-    let mut builder = QueryBuilder::<Sqlite>::new(
-        "SELECT m.id, m.role, m.message_type, m.content, m.tool_name, m.created_at,
-                o.origin_kind, o.source_session_id, o.source_feature_id, o.source_project_id,
-                o.source_message_id, o.note AS origin_note, o.created_at AS origin_created_at
-         FROM ",
-    );
-    if query.is_some() {
-        builder.push("agent_messages_fts JOIN agent_messages m ON m.id = agent_messages_fts.rowid");
-    } else {
-        builder.push("agent_messages m");
-    }
-    builder
-        .push(" LEFT JOIN agent_message_origins o ON o.message_id = m.id")
-        .push(" WHERE m.session_id = ")
-        .push_bind(session_id)
-        .push(" AND m.id > ")
-        .push_bind(after_message_id);
-    if let Some(before_message_id) = before_message_id {
-        builder.push(" AND m.id < ").push_bind(before_message_id);
-    }
-    if let Some(query) = query {
-        builder
-            .push(" AND agent_messages_fts MATCH ")
-            .push_bind(query);
-    }
-    push_string_filter(&mut builder, "m.role", roles);
-    push_string_filter(&mut builder, "m.message_type", message_types);
-    builder.push(" ORDER BY m.id ASC LIMIT ").push_bind(limit);
-    builder
-        .build_query_as()
-        .fetch_all(&ctx.read_pool)
-        .await
-        .map_err(|e| format!("Failed to read session messages: {e}"))
 }
 
 #[cfg(test)]
