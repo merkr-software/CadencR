@@ -10,8 +10,8 @@
 
 use std::time::Duration;
 
-use crate::domain::telemetry::GitSubcommand;
 use crate::error::{AppError, GitFailureKind, GitRejection, Origin};
+use crate::shared::diagnostics::GitSubcommand;
 
 use super::redact::{redact_paths, sanitize_git_stderr, scrub_home_prefix};
 

@@ -53,7 +53,7 @@ pub async fn create(
         page: request.page,
     })?;
     let root = paths::tabs_dir();
-    crate::remote::secure_fs::create_dir_owner_only(&root).map_err(|error| {
+    crate::shared::secure_fs::create_dir_owner_only(&root).map_err(|error| {
         AppError::internal(format!("cannot create the custom tabs folder: {error}"))
     })?;
     let is_free = |id: String| async move { is_id_free(pool, &id).await };

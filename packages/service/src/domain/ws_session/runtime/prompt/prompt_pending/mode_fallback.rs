@@ -5,7 +5,7 @@ use tracing::warn;
 use super::PendingPromptContext;
 use crate::domain::agents::adapter::AgentRuntimeAdapter;
 use crate::domain::agents::permission_modes::permission_mode_wire;
-use crate::domain::ws_session::protocol::{ModeChangedPayload, WsEnvelope};
+use crate::domain::ws_session::protocol::ModeChangedPayload;
 use crate::domain::ws_session::runtime::helpers::send_warning;
 use crate::domain::ws_session::runtime::state::QueryState;
 
@@ -67,10 +67,9 @@ pub(in crate::domain::ws_session) async fn apply_spawn_mode_fallback(
             return;
         }
     }
-    let envelope = WsEnvelope::session_event(&WsSessionEvent::ModeChanged(ModeChangedPayload {
-        mode: wire,
-    }))
-    .expect("mode changed payload should serialize");
+    let envelope = WsSessionEvent::ModeChanged(ModeChangedPayload { mode: wire })
+        .envelope()
+        .expect("mode changed payload should serialize");
     context
         .app_state
         .ws_feature_senders

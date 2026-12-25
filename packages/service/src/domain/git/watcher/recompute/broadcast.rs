@@ -12,8 +12,8 @@ use super::super::subscription::{broadcast_envelope, status_error_payload};
 use super::generation_changed;
 use crate::app_state::AppState;
 use crate::domain::git::feature_dir::{is_worktree_unavailable, require_linked_checkout};
-use crate::domain::ws_session::protocol::WsEnvelope;
 use crate::error::AppError;
+use crate::shared::ws_envelope::WsEnvelope;
 
 pub(super) struct StatusBroadcast<'a> {
     registry: &'a Mutex<RegistryInner>,

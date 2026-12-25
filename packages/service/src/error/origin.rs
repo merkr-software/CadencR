@@ -8,7 +8,7 @@ use std::fmt;
 use std::ops::Deref;
 use std::panic::Location;
 
-use crate::domain::telemetry::{self, models::DiagnosticFrame};
+use crate::shared::diagnostics::{source_frame, DiagnosticFrame};
 
 #[derive(Clone, Copy)]
 pub struct Origin(&'static Location<'static>);
@@ -20,7 +20,7 @@ impl Origin {
     }
 
     pub(crate) fn frame(self) -> Option<DiagnosticFrame> {
-        telemetry::source_frame(self.0)
+        source_frame(self.0)
     }
 }
 

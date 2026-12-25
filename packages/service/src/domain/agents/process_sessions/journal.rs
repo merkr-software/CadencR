@@ -10,8 +10,8 @@ use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use crate::remote::secure_fs;
 use crate::shared::process_table::{BootIdentity, SessionAnchor};
+use crate::shared::secure_fs;
 use crate::shared::{
     atomic_file::write_atomic_private, discard::cleanup, fs_durability::sync_directory,
 };

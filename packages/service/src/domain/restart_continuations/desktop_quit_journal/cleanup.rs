@@ -10,7 +10,7 @@ use uuid::Uuid;
 use super::{current_path, database_key, read_epoch, recovery_directory, slot, write_private};
 #[cfg(any(target_os = "macos", target_os = "linux", test))]
 use super::{DesktopQuitJournal, Phase};
-use crate::remote::secure_fs;
+use crate::shared::secure_fs;
 use crate::startup_lock::{acquire_db_lock, DbLockGuard, StartupLockError};
 
 pub(crate) async fn finish_cold_quit<F>(

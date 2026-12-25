@@ -65,7 +65,7 @@ impl StreamDiagnostics {
         error_detail: Option<&str>,
     ) -> Result<PathBuf> {
         let dir = diagnostics_dir();
-        crate::remote::secure_fs::create_dir_owner_only(&dir)?;
+        crate::shared::secure_fs::create_dir_owner_only(&dir)?;
         let timestamp = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map(|d| d.as_secs())
@@ -89,7 +89,7 @@ impl StreamDiagnostics {
 
         // `write_secret` creates the file `0600` from the first byte (no
         // world-readable window under the default umask).
-        crate::remote::secure_fs::write_secret(&path, content.as_bytes())?;
+        crate::shared::secure_fs::write_secret(&path, content.as_bytes())?;
         Ok(path)
     }
 }

@@ -10,10 +10,10 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 use crate::error::AppError;
-use crate::remote::secure_fs::open_owner_only_read;
 use crate::shared::atomic_file::write_atomic_private;
 use crate::shared::discard::cleanup;
 use crate::shared::no_replace_rename::rename_no_replace;
+use crate::shared::secure_fs::open_owner_only_read;
 
 const FILE_VERSION: u32 = 1;
 const FILE_NAME: &str = "node.json";

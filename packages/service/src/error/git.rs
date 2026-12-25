@@ -20,7 +20,7 @@ use std::fmt;
 use axum::http::StatusCode;
 
 use super::{Detail, Origin};
-use crate::domain::telemetry::GitSubcommand;
+use crate::shared::diagnostics::GitSubcommand;
 
 /// Why git refused the operation. Classification is a best-effort refinement
 /// of the always-available [`GitFailureKind::CommandFailed`].

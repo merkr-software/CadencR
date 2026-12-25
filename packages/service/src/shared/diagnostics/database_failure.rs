@@ -4,7 +4,9 @@
 //! anything else reads as `other`. The driver's message, which can quote SQL,
 //! table and column names, values and paths, never reaches telemetry.
 
-use super::{SQLITE_BUSY, SQLITE_LOCKED};
+// SQLite primary result codes (the low byte of the extended code sqlx reports).
+pub(crate) const SQLITE_BUSY: i32 = 5;
+pub(crate) const SQLITE_LOCKED: i32 = 6;
 
 const OTHER: &str = "other";
 
@@ -58,34 +60,38 @@ impl DatabaseFailure {
     /// error with it too). The name comes from this module, never from
     /// `error`'s text.
     pub(crate) fn of(error: &sqlx::Error, primary: Option<i32>) -> Self {
-        Self(match error {
-            sqlx::Error::Database(_) => primary.map_or(OTHER, sqlite_name),
-            sqlx::Error::Configuration(_) => "configuration",
-            sqlx::Error::InvalidArgument(_) => "invalid_argument",
-            sqlx::Error::Io(_) => "io",
-            sqlx::Error::Tls(_) => "tls",
-            sqlx::Error::Protocol(_) => "protocol",
-            sqlx::Error::RowNotFound => "row_not_found",
-            sqlx::Error::TypeNotFound { .. } => "type_not_found",
-            sqlx::Error::ColumnIndexOutOfBounds { .. } => "column_index_out_of_bounds",
-            sqlx::Error::ColumnNotFound(_) => "column_not_found",
-            sqlx::Error::ColumnDecode { .. } => "column_decode",
-            sqlx::Error::Encode(_) => "encode",
-            sqlx::Error::Decode(_) => "decode",
-            sqlx::Error::AnyDriverError(_) => "any_driver",
-            sqlx::Error::PoolTimedOut => "pool_timed_out",
-            sqlx::Error::PoolClosed => "pool_closed",
-            sqlx::Error::WorkerCrashed => "worker_crashed",
-            sqlx::Error::Migrate(_) => "migrate",
-            sqlx::Error::InvalidSavePointStatement => "invalid_savepoint_statement",
-            sqlx::Error::BeginFailed => "begin_failed",
-            // `ConfigFile` (never returned at runtime) and variants sqlx adds.
-            _ => OTHER,
-        })
+        Self(primary.map_or_else(|| variant_name(error), sqlite_name))
     }
 
     pub fn as_str(self) -> &'static str {
         self.0
+    }
+}
+
+fn variant_name(error: &sqlx::Error) -> &'static str {
+    match error {
+        sqlx::Error::Configuration(_) => "configuration",
+        sqlx::Error::InvalidArgument(_) => "invalid_argument",
+        sqlx::Error::Io(_) => "io",
+        sqlx::Error::Tls(_) => "tls",
+        sqlx::Error::Protocol(_) => "protocol",
+        sqlx::Error::RowNotFound => "row_not_found",
+        sqlx::Error::TypeNotFound { .. } => "type_not_found",
+        sqlx::Error::ColumnIndexOutOfBounds { .. } => "column_index_out_of_bounds",
+        sqlx::Error::ColumnNotFound(_) => "column_not_found",
+        sqlx::Error::ColumnDecode { .. } => "column_decode",
+        sqlx::Error::Encode(_) => "encode",
+        sqlx::Error::Decode(_) => "decode",
+        sqlx::Error::AnyDriverError(_) => "any_driver",
+        sqlx::Error::PoolTimedOut => "pool_timed_out",
+        sqlx::Error::PoolClosed => "pool_closed",
+        sqlx::Error::WorkerCrashed => "worker_crashed",
+        sqlx::Error::Migrate(_) => "migrate",
+        sqlx::Error::InvalidSavePointStatement => "invalid_savepoint_statement",
+        sqlx::Error::BeginFailed => "begin_failed",
+        // `Database` without a readable code, `ConfigFile` (never returned
+        // at runtime) and variants sqlx adds.
+        _ => OTHER,
     }
 }
 
@@ -94,6 +100,17 @@ fn sqlite_name(primary: i32) -> &'static str {
         .iter()
         .find(|(code, _)| *code == primary)
         .map_or(OTHER, |(_, name)| name)
+}
+
+/// The primary result code of an error SQLite returned: the low byte of the
+/// extended code sqlx reports (`SQLITE_BUSY_SNAPSHOT` is `SQLITE_BUSY`).
+/// `None` for any other error. Parsed once per error: the driver allocates
+/// the code's text on each call.
+pub(crate) fn primary_code(error: &sqlx::Error) -> Option<i32> {
+    let sqlx::Error::Database(database) = error else {
+        return None;
+    };
+    Some(database.code()?.parse::<i32>().ok()? & 0xff)
 }
 
 #[cfg(test)]
@@ -150,7 +167,7 @@ mod tests {
     /// primary-code parsing as `from_sqlx`.
     fn sqlite(code: Option<&'static str>) -> &'static str {
         let error = sqlx::Error::Database(Box::new(Coded(code)));
-        DatabaseFailure::of(&error, super::super::primary_code(&error)).as_str()
+        DatabaseFailure::of(&error, primary_code(&error)).as_str()
     }
 
     #[test]

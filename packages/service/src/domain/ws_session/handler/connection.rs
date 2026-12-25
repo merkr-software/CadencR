@@ -125,7 +125,8 @@ fn classify(envelope: &WsEnvelope) -> Lane {
 }
 
 fn error_frame(payload: SessionErrorPayload) -> Message {
-    let envelope = WsEnvelope::session_event(&WsSessionEvent::Error(payload))
+    let envelope = WsSessionEvent::Error(payload)
+        .envelope()
         .expect("session event payload should serialize");
     Message::Text(String::from(envelope).into())
 }

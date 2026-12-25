@@ -8,7 +8,7 @@ use std::fmt;
 use std::fs::File;
 use std::path::{Path, PathBuf};
 
-use crate::remote::secure_fs;
+use crate::shared::secure_fs;
 
 /// Keeps the exclusive advisory lock held until dropped (at process exit).
 #[derive(Debug)]

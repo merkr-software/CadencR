@@ -22,7 +22,7 @@ use super::outbound::Outbound;
 use super::topics::{self, Topic};
 use crate::app_state::AppState;
 use crate::domain::plugin_tabs::grants::Grant;
-use crate::domain::ws_session::protocol::WsEnvelope;
+use crate::shared::ws_envelope::WsEnvelope;
 
 /// A guest has no reason to hold more subscriptions than this at once (they
 /// share at most one source per topic).

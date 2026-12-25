@@ -4,7 +4,7 @@ use crate::shared::discard::IgnoreClosed;
 use axum::extract::ws::Message;
 
 use crate::domain::workflow::ws_sender::WsSender;
-use crate::domain::ws_session::protocol::WsEnvelope;
+use crate::shared::ws_envelope::WsEnvelope;
 
 pub(super) fn send_envelope(
     ws_sender: &WsSender,

@@ -28,7 +28,7 @@ pub fn secure(root: &Path, path: &Path) -> Result<(), AppError> {
             Ok(())
         }
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-            crate::remote::secure_fs::create_dir_owner_only(path).map_err(invalid)
+            crate::shared::secure_fs::create_dir_owner_only(path).map_err(invalid)
         }
         Err(e) => Err(invalid(e)),
     }

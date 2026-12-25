@@ -84,7 +84,7 @@ pub(super) fn advance(
     if let Ok(metadata) = parent.symlink_metadata() {
         validate_owner(&metadata).map_err(environment)?;
     }
-    crate::remote::secure_fs::create_dir_owner_only(parent).map_err(environment)?;
+    crate::shared::secure_fs::create_dir_owner_only(parent).map_err(environment)?;
     inspect_parents(path).map_err(environment)?;
     validate_owner(&parent.symlink_metadata().map_err(environment)?).map_err(environment)?;
     let name = path
@@ -262,7 +262,7 @@ mod tests {
             "-----BEGIN PRIVATE KEY-----\n{}\n-----END PRIVATE KEY-----\n",
             STANDARD.encode(der)
         );
-        crate::remote::secure_fs::write_secret(&secret, pem.as_bytes()).unwrap();
+        crate::shared::secure_fs::write_secret(&secret, pem.as_bytes()).unwrap();
         let bytes = sign_registry_trust_manifest(&payload, &secret, ROOT_ID).unwrap();
         verify_registry_trust_manifest()
             .bytes(&bytes)
@@ -356,7 +356,7 @@ mod tests {
             b"{invalid}".to_vec(),
             vec![b'x'; cadencr_registry_core::MAX_TRUST_MANIFEST_BYTES as usize + 1],
         ] {
-            crate::remote::secure_fs::write_secret(&path, &bytes).unwrap();
+            crate::shared::secure_fs::write_secret(&path, &bytes).unwrap();
             assert!(advance(&path, &next, &root(), ROOT_ID).is_err());
             assert_eq!(std::fs::read(&path).unwrap(), bytes);
         }
@@ -400,7 +400,7 @@ mod tests {
             let (_temporary, directory) = directory();
             let first = profile(&directory, 1, false);
             let protected = directory.join("protected");
-            crate::remote::secure_fs::write_secret(&protected, b"unchanged").unwrap();
+            crate::shared::secure_fs::write_secret(&protected, b"unchanged").unwrap();
             let path = directory.join("state/generation.json");
             std::fs::create_dir(path.parent().unwrap()).unwrap();
             if kind == "floor" {

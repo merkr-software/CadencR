@@ -56,7 +56,7 @@ pub(super) fn ensure_root(root: &Path) -> Result<(), AppError> {
             return Err(storage());
         }
     }
-    crate::remote::secure_fs::create_dir_owner_only(root).map_err(|_| storage())
+    crate::shared::secure_fs::create_dir_owner_only(root).map_err(|_| storage())
 }
 
 fn load(root: &Path, id: &str) -> Result<Option<Stored>, AppError> {

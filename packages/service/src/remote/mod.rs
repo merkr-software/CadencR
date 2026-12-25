@@ -8,7 +8,6 @@ mod net;
 pub mod pairing;
 pub mod paths;
 pub(crate) mod secrets;
-pub(crate) mod secure_fs;
 mod spa;
 pub(crate) mod tls;
 mod tunnel;

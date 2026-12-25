@@ -133,7 +133,6 @@ packages/service/src/domain/ports/cache.rs -> packages/service/src/domain/ports/
 packages/service/src/domain/ports/service.rs -> packages/service/src/app_state.rs
 packages/service/src/domain/prompt_queue/acceptance.rs -> packages/service/src/domain/prompt_queue/delivery.rs
 packages/service/src/domain/prompt_queue/delivery.rs -> packages/service/src/domain/mcp/control/message_queue.rs
-packages/service/src/domain/remote/tokens.rs -> packages/service/src/shared/security.rs
 packages/service/src/domain/schedules/custom_action.rs -> packages/service/src/domain/schedules/fire.rs
 packages/service/src/domain/schedules/fire.rs -> packages/service/src/domain/schedules/custom_action.rs
 packages/service/src/domain/sessions/repository/block_conversion.rs -> packages/service/src/domain/sessions/repository/blocks.rs
@@ -142,7 +141,6 @@ packages/service/src/domain/sessions/repository/blocks.rs -> packages/service/sr
 packages/service/src/domain/sessions/repository/tool_blocks.rs -> packages/service/src/domain/sessions/repository/blocks.rs
 packages/service/src/domain/settings_store/cache.rs -> packages/service/src/domain/settings_store/watcher.rs
 packages/service/src/domain/settings_store/watcher.rs -> packages/service/src/domain/settings_store/cache.rs
-packages/service/src/domain/telemetry/mod.rs -> packages/service/src/error.rs
 packages/service/src/domain/terminal/alacritty_config/watcher/links.rs -> packages/service/src/domain/terminal/alacritty_config/watcher/state.rs
 packages/service/src/domain/terminal/alacritty_config/watcher/state.rs -> packages/service/src/domain/terminal/alacritty_config/watcher/links.rs
 packages/service/src/domain/ws_session/handler/session_control/provider/selection.rs -> packages/service/src/domain/ws_session/handler/session_control/provider/switch.rs
@@ -178,10 +176,7 @@ packages/service/src/domain/ws_session/runtime/prompt/stream_reader_live_resume.
 packages/service/src/domain/ws_session/runtime/prompt/stream_reader_resume.rs -> packages/service/src/domain/ws_session/runtime/prompt/stream_reader_task.rs
 packages/service/src/domain/ws_session/runtime/prompt/stream_reader_task.rs -> packages/service/src/domain/ws_session/runtime/prompt/stream_reader_idle.rs
 packages/service/src/domain/ws_session/runtime/prompt/stream_reader_task.rs -> packages/service/src/domain/ws_session/runtime/prompt/stream_reader_live_resume.rs
-packages/service/src/error.rs -> packages/service/src/domain/telemetry/mod.rs
 packages/service/src/remote/mod.rs -> packages/service/src/app_state.rs
-packages/service/src/remote/mod.rs -> packages/service/src/domain/remote/tokens.rs
-packages/service/src/shared/security.rs -> packages/service/src/app_state.rs
 packages/tab-backend-sdk-rs/src/context.rs -> packages/tab-backend-sdk-rs/src/emitter.rs
 packages/tab-backend-sdk-rs/src/context.rs -> packages/tab-backend-sdk-rs/src/output.rs
 packages/tab-backend-sdk-rs/src/emitter.rs -> packages/tab-backend-sdk-rs/src/output.rs

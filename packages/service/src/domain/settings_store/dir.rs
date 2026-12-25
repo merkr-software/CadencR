@@ -8,12 +8,12 @@ static SETTINGS_DIR: OnceLock<PathBuf> = OnceLock::new();
 
 /// Tighten existing settings documents before any credentials are loaded.
 pub fn secure(dir: &Path) -> anyhow::Result<()> {
-    crate::remote::secure_fs::create_dir_owner_only(dir)?;
+    crate::shared::secure_fs::create_dir_owner_only(dir)?;
     for entry in std::fs::read_dir(dir)? {
         let path = entry?.path();
         let name = path.file_name().unwrap_or_default().to_string_lossy();
         if name == "settings.json" || name.ends_with(".settings.json") {
-            crate::remote::secure_fs::ensure_owner_only(&path)?;
+            crate::shared::secure_fs::ensure_owner_only(&path)?;
         }
     }
     Ok(())

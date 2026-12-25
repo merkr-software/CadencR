@@ -212,11 +212,9 @@ async fn start_runtime_compaction(
 }
 
 fn send_compact_started(sender: &WsSender, envelope_id: &str) -> Result<(), String> {
-    let reply = WsEnvelope::session_reply(
-        envelope_id,
-        &WsSessionEvent::CompactStarted(SessionCompactStartedPayload),
-    )
-    .expect("compact started payload should serialize");
+    let reply = WsSessionEvent::CompactStarted(SessionCompactStartedPayload)
+        .reply_to(envelope_id)
+        .expect("compact started payload should serialize");
     sender
         .send(Message::Text(String::from(reply).into()))
         .map_err(|_| "WebSocket connection closed before compact.started was delivered".to_string())

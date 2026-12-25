@@ -12,8 +12,8 @@ use tokio::sync::mpsc;
 use super::handle::{sender_eq, Subscriber};
 use crate::app_state::AppState;
 use crate::domain::git::feature_dir::{resolve_feature_dir, FeatureDir};
-use crate::domain::ws_session::protocol::WsEnvelope;
 use crate::error::AppError;
+use crate::shared::ws_envelope::WsEnvelope;
 
 /// Serialize `envelope` once and ship a clone to every sender. Shared by
 /// both the locked and lock-free broadcast paths.

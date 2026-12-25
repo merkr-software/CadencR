@@ -13,7 +13,7 @@ use std::time::{Duration, Instant};
 
 use anyhow::Context;
 
-use crate::remote::secure_fs;
+use crate::shared::secure_fs;
 
 pub(super) const CURRENT: &str = "service.log";
 /// Held for the process lifetime, so two services never rotate one file.

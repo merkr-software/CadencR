@@ -46,7 +46,7 @@ pub fn start(
     tabs: broadcast::Sender<PluginTabChangedEvent>,
     themes: broadcast::Sender<ThemesChangeEvent>,
 ) {
-    if let Err(error) = crate::remote::secure_fs::create_dir_owner_only(dir) {
+    if let Err(error) = crate::shared::secure_fs::create_dir_owner_only(dir) {
         warn!(dir = %dir.display(), "failed to create the plugins dir: {error}");
         return;
     }

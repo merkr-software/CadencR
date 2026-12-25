@@ -247,7 +247,7 @@ fn read_document(path: &Path) -> Result<TokenDocument, ForgeError> {
     if !path.exists() {
         return Ok(TokenDocument::default());
     }
-    crate::remote::secure_fs::ensure_owner_only(path)
+    crate::shared::secure_fs::ensure_owner_only(path)
         .map_err(|error| ForgeError::Configuration(format!("secure forge token file: {error}")))?;
     let bytes = std::fs::read(path)
         .map_err(|error| ForgeError::Configuration(format!("read forge token file: {error}")))?;
@@ -259,12 +259,12 @@ fn write_document(path: &Path, document: &TokenDocument) -> Result<(), ForgeErro
     let parent = path.parent().ok_or_else(|| {
         ForgeError::Configuration("Forge token file has no parent directory".into())
     })?;
-    crate::remote::secure_fs::create_dir_owner_only(parent)
+    crate::shared::secure_fs::create_dir_owner_only(parent)
         .map_err(|error| ForgeError::Configuration(format!("create forge token dir: {error}")))?;
     let bytes = serde_json::to_vec_pretty(document).map_err(|error| {
         ForgeError::Configuration(format!("serialize forge token file: {error}"))
     })?;
-    crate::remote::secure_fs::write_secret(path, &bytes)
+    crate::shared::secure_fs::write_secret(path, &bytes)
         .map_err(|error| ForgeError::Configuration(format!("write forge token file: {error}")))
 }
 

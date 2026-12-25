@@ -1,9 +1,7 @@
 //! Where the browser bridge listens, and the token it takes.
 
 use super::*;
-
-pub const BROWSER_BRIDGE_URL_ENV: &str = "CADENCR_BROWSER_BRIDGE_URL";
-pub const BROWSER_BRIDGE_TOKEN_ENV: &str = "CADENCR_BROWSER_BRIDGE_TOKEN";
+use crate::shared::security::{BROWSER_BRIDGE_TOKEN_ENV, BROWSER_BRIDGE_URL_ENV};
 
 #[derive(Clone, Debug)]
 pub struct BrowserBridgeConfig {

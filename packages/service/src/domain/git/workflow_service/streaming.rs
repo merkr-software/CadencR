@@ -29,8 +29,8 @@ use tokio::sync::mpsc;
 
 use crate::app_state::AppState;
 use crate::domain::git::watcher::GitWatcherRegistry;
-use crate::domain::ws_session::protocol::WsEnvelope;
 use crate::error::AppError;
+use crate::shared::ws_envelope::WsEnvelope;
 
 /// Sender half of a run's output channel: `(stream, chunk)` pairs.
 pub(super) type OutputTx = mpsc::UnboundedSender<(String, String)>;

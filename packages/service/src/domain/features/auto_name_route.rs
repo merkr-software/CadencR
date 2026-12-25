@@ -68,8 +68,8 @@ mod tests {
     use tokio::sync::mpsc;
 
     use crate::domain::settings_store;
-    use crate::domain::ws_session::protocol::WsEnvelope;
     use crate::shared::test_db::single_connection_pool as migrated_pool;
+    use crate::shared::ws_envelope::WsEnvelope;
 
     async fn state_with_prompt() -> AppState {
         let pool = migrated_pool().await;

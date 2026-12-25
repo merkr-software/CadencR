@@ -7,7 +7,7 @@ use crate::domain::sessions::models::AgentMessageOrigin;
 use crate::domain::sessions::user_messages::{PersistUserMessageError, PersistedUserMessage};
 use crate::domain::ws_session::persistence::WsSessionPersistence;
 use crate::domain::ws_session::protocol::{
-    UserMessageDeliveryState, UserMessagePayload, WsEnvelope, WsSessionEvent,
+    UserMessageDeliveryState, UserMessagePayload, WsSessionEvent,
 };
 use crate::domain::ws_session::sender_registry::WsFeatureSenderRegistry;
 
@@ -147,7 +147,7 @@ pub(crate) async fn publish_user_message(
     origin: Option<AgentMessageOrigin>,
     pending_agent_receipt: bool,
 ) -> Result<(), UserMessageDeliveryError> {
-    let env = WsEnvelope::session_event(&WsSessionEvent::UserMessage(UserMessagePayload {
+    let env = WsSessionEvent::UserMessage(UserMessagePayload {
         message_id: message.id,
         message_uuid: message.message_uuid.clone(),
         text: message.content.clone(),
@@ -158,7 +158,8 @@ pub(crate) async fn publish_user_message(
             .as_deref()
             .and_then(UserMessageDeliveryState::from_db)
             .or_else(|| pending_agent_receipt.then_some(UserMessageDeliveryState::PendingAgent)),
-    }))
+    })
+    .envelope()
     .expect("session event payload should serialize");
     let ws_message = Message::Text(String::from(env).into());
     if let Some(owner) = owner {

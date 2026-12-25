@@ -13,9 +13,7 @@ use axum::extract::ws::Message;
 use sqlx::SqlitePool;
 
 use crate::domain::sessions::models::AgentBlock;
-use crate::domain::ws_session::protocol::{
-    SessionTranscriptBlockPayload, WsEnvelope, WsSessionEvent,
-};
+use crate::domain::ws_session::protocol::{SessionTranscriptBlockPayload, WsSessionEvent};
 use crate::domain::ws_session::sender_registry::WsFeatureSenderRegistry;
 
 use super::turn_clock::{CompletedTurn, TurnClock};
@@ -139,12 +137,11 @@ async fn record_turn(pool: &SqlitePool, senders: &WsFeatureSenderRegistry, turn:
 
 /// The live event carrying a system row Cadencr wrote to the transcript.
 pub fn transcript_block_message(session_id: i64, block: AgentBlock) -> Message {
-    let envelope = WsEnvelope::session_event(&WsSessionEvent::TranscriptBlock(
-        SessionTranscriptBlockPayload {
-            session_id: session_id.to_string(),
-            block,
-        },
-    ))
+    let envelope = WsSessionEvent::TranscriptBlock(SessionTranscriptBlockPayload {
+        session_id: session_id.to_string(),
+        block,
+    })
+    .envelope()
     .expect("session event payload should serialize");
     Message::Text(String::from(envelope).into())
 }

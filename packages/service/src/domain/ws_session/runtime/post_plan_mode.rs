@@ -15,7 +15,7 @@ use crate::domain::agents::adapter::{
 };
 use crate::domain::agents::permission_modes::permission_mode_wire;
 use crate::domain::ws_session::persistence::WsSessionPersistence;
-use crate::domain::ws_session::protocol::{ModeChangedPayload, WsEnvelope};
+use crate::domain::ws_session::protocol::ModeChangedPayload;
 use crate::domain::ws_session::sender_registry::WsFeatureSenderRegistry;
 
 pub(crate) fn should_transition_after_plan_approval(
@@ -121,9 +121,10 @@ pub(in crate::domain::ws_session) async fn transition_session_to_post_plan_mode(
         )
         .await;
     }
-    let envelope = WsEnvelope::session_event(&WsSessionEvent::ModeChanged(ModeChangedPayload {
+    let envelope = WsSessionEvent::ModeChanged(ModeChangedPayload {
         mode: applied_wire.clone(),
-    }))
+    })
+    .envelope()
     .expect("mode changed payload should serialize");
     // Headless (HTTP, MCP, a schedule), the feature's viewers still learn it.
     feature_senders

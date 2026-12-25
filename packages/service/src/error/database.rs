@@ -11,17 +11,10 @@ use std::fmt;
 use sqlx::error::ErrorKind;
 
 use super::{AppError, Detail, Origin};
-
-mod failure;
-
-pub use failure::DatabaseFailure;
+use crate::shared::diagnostics::{primary_code, DatabaseFailure, SQLITE_BUSY, SQLITE_LOCKED};
 
 pub(super) const BUSY_PUBLIC_MESSAGE: &str = "The database is busy; please retry in a moment";
 pub(super) const CONSTRAINT_PUBLIC_MESSAGE: &str = "The change conflicts with existing data";
-
-// SQLite primary result codes (the low byte of the extended code sqlx reports).
-const SQLITE_BUSY: i32 = 5;
-const SQLITE_LOCKED: i32 = 6;
 
 #[derive(Debug, PartialEq, Eq)]
 enum Class {
@@ -120,21 +113,10 @@ fn classify_database(kind: ErrorKind, primary: Option<i32>) -> Option<Class> {
     }
 }
 
-/// The primary result code of an error SQLite returned: the low byte of the
-/// extended code sqlx reports (`SQLITE_BUSY_SNAPSHOT` is `SQLITE_BUSY`).
-/// `None` for any other error. Parsed once per error: the driver allocates
-/// the code's text on each call.
-fn primary_code(error: &sqlx::Error) -> Option<i32> {
-    let sqlx::Error::Database(database) = error else {
-        return None;
-    };
-    Some(database.code()?.parse::<i32>().ok()? & 0xff)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::domain::telemetry::models::DiagnosticTag;
+    use crate::shared::diagnostics::DiagnosticTag;
     use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions};
     use sqlx::SqlitePool;
     use std::time::Duration;

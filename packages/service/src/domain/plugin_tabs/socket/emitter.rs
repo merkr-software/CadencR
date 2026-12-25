@@ -15,7 +15,7 @@ use serde_json::value::RawValue;
 use uuid::Uuid;
 
 use super::outbound::Outbound;
-use crate::domain::ws_session::protocol::WsEnvelope;
+use crate::shared::ws_envelope::WsEnvelope;
 
 pub struct Member {
     pub id: String,

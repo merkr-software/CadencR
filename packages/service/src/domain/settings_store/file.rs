@@ -103,7 +103,7 @@ pub(crate) fn invalid_settings(message: impl Into<String>) -> AppError {
 /// Read raw file text. Returns `None` when the file does not exist.
 pub fn read_file(path: &Path) -> Result<Option<String>, AppError> {
     use std::io::Read;
-    let file = match crate::remote::secure_fs::open_owner_only_read(path) {
+    let file = match crate::shared::secure_fs::open_owner_only_read(path) {
         Ok(file) => file,
         Err(error)
             if error
@@ -227,7 +227,7 @@ pub fn write_atomic(path: &Path, content: &str) -> Result<(), AppError> {
         return Err(AppError::BadRequest("settings file exceeds 16 MiB".into()));
     }
     if let Some(parent) = path.parent() {
-        crate::remote::secure_fs::create_dir_owner_only(parent)
+        crate::shared::secure_fs::create_dir_owner_only(parent)
             .map_err(|error| AppError::internal(error.to_string()))?;
     }
     crate::shared::atomic_file::write_atomic_private(path, content)

@@ -38,7 +38,7 @@ use crate::remote::{RemoteConfig, RemoteController};
 mod browser_bridge;
 mod test_state;
 
-pub use browser_bridge::{BrowserBridgeConfig, BROWSER_BRIDGE_TOKEN_ENV, BROWSER_BRIDGE_URL_ENV};
+pub use browser_bridge::BrowserBridgeConfig;
 
 #[derive(Clone)]
 pub struct AppState {

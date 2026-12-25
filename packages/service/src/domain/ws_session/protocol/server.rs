@@ -112,7 +112,7 @@ pub fn clear_question_permission_chrome(payload: &mut PermissionRequestPayload) 
 pub fn permission_request_envelope(
     payload: PermissionRequestPayload,
 ) -> serde_json::Result<WsEnvelope> {
-    WsEnvelope::session_event(&WsSessionEvent::PermissionRequest(payload))
+    WsSessionEvent::PermissionRequest(payload).envelope()
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]

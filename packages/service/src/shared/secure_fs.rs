@@ -1,5 +1,5 @@
-//! Filesystem helpers for the remote-access secrets (TLS private key, device
-//! pepper). Both must never be world/group-readable, and must never *briefly*
+//! Filesystem helpers for secrets and private data (TLS private key, device
+//! pepper, settings, logs, database). They must never be world/group-readable, and must never *briefly*
 //! be readable either — so we create them `0600` from the first byte rather
 //! than writing at the umask default and tightening afterwards.
 

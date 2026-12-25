@@ -3,9 +3,9 @@ use hmac::{Hmac, KeyInit, Mac};
 use sha2::Sha256;
 use subtle::ConstantTimeEq;
 
-use crate::app_state::{BROWSER_BRIDGE_TOKEN_ENV, BROWSER_BRIDGE_URL_ENV};
-
 pub const SERVICE_AUTH_TOKEN_ENV: &str = "CADENCR_AUTH_TOKEN";
+pub const BROWSER_BRIDGE_URL_ENV: &str = "CADENCR_BROWSER_BRIDGE_URL";
+pub const BROWSER_BRIDGE_TOKEN_ENV: &str = "CADENCR_BROWSER_BRIDGE_TOKEN";
 
 /// Credentials the desktop hands the service process at launch, which no child
 /// may inherit: the API token, and the Browser bridge that drives every

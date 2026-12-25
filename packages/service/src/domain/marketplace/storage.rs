@@ -71,10 +71,10 @@ pub fn secure(path: &Path) -> Result<(), AppError> {
                 }
             }
         } else {
-            crate::remote::secure_fs::create_dir_owner_only(parent).map_err(io_failure(parent))?;
+            crate::shared::secure_fs::create_dir_owner_only(parent).map_err(io_failure(parent))?;
         }
     }
-    crate::remote::secure_fs::create_dir_owner_only(path).map_err(io_failure(path))
+    crate::shared::secure_fs::create_dir_owner_only(path).map_err(io_failure(path))
 }
 pub fn bounded_json<T: serde::de::DeserializeOwned>(path: &Path) -> Result<T, AppError> {
     let bytes = regular(path, cadencr_registry_core::MAX_CATALOG_BYTES)?;

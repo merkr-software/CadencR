@@ -16,7 +16,7 @@ use crate::domain::mcp::control::reply_wait::report_user_stop;
 use crate::domain::session_status::{AgentStatus, SessionStatusEvent};
 use crate::domain::ws_session::handler::types::SdkSessions;
 use crate::domain::ws_session::persistence::WsSessionPersistence;
-use crate::domain::ws_session::protocol::{SessionEndedPayload, WsEnvelope, WsSessionEvent};
+use crate::domain::ws_session::protocol::{SessionEndedPayload, WsSessionEvent};
 use crate::domain::ws_session::runtime::helpers::{
     broadcast_session_error, report_if_unsaved, AGENT_STOP_ESCALATED,
 };
@@ -283,10 +283,11 @@ impl StopWatch {
             AgentStatus::Idle,
             None,
         );
-        let ended = WsEnvelope::session_event(&WsSessionEvent::Ended(SessionEndedPayload {
+        let ended = WsSessionEvent::Ended(SessionEndedPayload {
             reason: "turn_interrupted".into(),
             received_prompt_message_uuids: Vec::new(),
-        }))
+        })
+        .envelope()
         .expect("session ended payload should serialize");
         let ended_frame = Message::Text(String::from(ended).into());
         self.app_state

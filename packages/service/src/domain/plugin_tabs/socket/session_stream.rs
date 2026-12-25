@@ -101,7 +101,7 @@ fn is_observable_session_frame(text: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::domain::ws_session::protocol::WsEnvelope;
+    use crate::shared::ws_envelope::WsEnvelope;
     use serde_json::json;
 
     #[test]

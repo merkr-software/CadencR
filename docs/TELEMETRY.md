@@ -283,7 +283,7 @@ connection pool that timed out: the retryable `DATABASE_BUSY` (503).
 (`DATABASE_ERROR`). A uniqueness or foreign-key rejection is the user's data
 conflict (`CONSTRAINT_VIOLATION`) and is not sent. Both categories carry a
 `database_failure` tag whose value comes from fixed lists in the service
-(`src/error/database/failure.rs`):
+(`src/shared/diagnostics/database_failure.rs`):
 
 - for an error SQLite returned, the name of its primary result code
   (`SQLITE_BUSY`, `SQLITE_LOCKED`, `SQLITE_IOERR`, `SQLITE_CORRUPT`,

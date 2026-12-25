@@ -11,7 +11,8 @@ use crate::error::AppError;
 use crate::shared::security::constant_time_str_eq;
 
 use super::features::{FeatureSource, FeatureUse, TrackedFeature};
-use super::models::{valid_report, DiagnosticReport, TelemetryConsent, TelemetryPreferences};
+use super::models::{valid_report, TelemetryConsent, TelemetryPreferences};
+use crate::shared::diagnostics::DiagnosticReport;
 
 /// A device/plugin/MCP credential must never grant telemetry preference authority.
 fn desktop_only(state: &AppState, headers: &HeaderMap) -> Result<(), AppError> {

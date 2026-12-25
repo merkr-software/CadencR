@@ -94,14 +94,12 @@ async fn apply_provider_set(
     let snapshot = switch::snapshot(sdk_sessions, db_session_id).await?;
     if snapshot.unchanged(payload) {
         let receipts = snapshot.config.prompt_receipts;
-        let reply = WsEnvelope::session_reply(
-            &envelope.id,
-            &WsSessionEvent::ProviderSetOk(selection::reply(
-                &payload.provider,
-                &snapshot.into_runtime(),
-                receipts,
-            )),
-        )
+        let reply = WsSessionEvent::ProviderSetOk(selection::reply(
+            &payload.provider,
+            &snapshot.into_runtime(),
+            receipts,
+        ))
+        .reply_to(&envelope.id)
         .expect("provider selection serializes");
         sender
             .send(Message::Text(String::from(reply).into()))

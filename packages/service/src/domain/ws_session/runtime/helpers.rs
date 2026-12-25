@@ -14,9 +14,7 @@ pub(crate) use crate::domain::agents::permission_modes::{
 };
 use crate::domain::restart_continuations::is_shutting_down;
 use crate::domain::ws_session::persistence::WsSessionPersistence;
-use crate::domain::ws_session::protocol::{
-    RuntimeSessionIdPayload, SessionErrorPayload, WsEnvelope,
-};
+use crate::domain::ws_session::protocol::{RuntimeSessionIdPayload, SessionErrorPayload};
 
 use super::prompt::mcp_servers::mcp_servers_message_from_servers;
 use super::session_init_resume::persistable_resume_session_id_for_provider;
@@ -189,11 +187,12 @@ pub(in crate::domain::ws_session) fn send_session_error(
 }
 
 fn session_error_message(code: &str, message: String) -> Message {
-    let envelope = WsEnvelope::session_event(&WsSessionEvent::Error(SessionErrorPayload {
+    let envelope = WsSessionEvent::Error(SessionErrorPayload {
         code: code.into(),
         message,
         ..Default::default()
-    }))
+    })
+    .envelope()
     .expect("session error should serialize");
     Message::Text(String::from(envelope).into())
 }
@@ -219,14 +218,14 @@ pub(in crate::domain::ws_session) async fn broadcast_session_warning(
     code: &str,
     message: &str,
 ) {
-    let envelope = WsEnvelope::session_event(&WsSessionEvent::Warning(
-        crate::domain::ws_session::protocol::SessionWarningPayload {
+    let envelope =
+        WsSessionEvent::Warning(crate::domain::ws_session::protocol::SessionWarningPayload {
             code: code.into(),
             message: message.into(),
             auto_name_reason: None,
-        },
-    ))
-    .expect("session warning should serialize");
+        })
+        .envelope()
+        .expect("session warning should serialize");
     let frame = Message::Text(String::from(envelope).into());
     feature_senders.broadcast_all(feature_id, &frame).await;
 }
@@ -364,13 +363,13 @@ pub(in crate::domain::ws_session) fn runtime_session_id_message(
     cli_sid: &str,
     config_ready: bool,
 ) -> Message {
-    let envelope =
-        WsEnvelope::session_event(&WsSessionEvent::RuntimeSessionId(RuntimeSessionIdPayload {
-            session_id: session_id.to_string(),
-            runtime_session_id: cli_sid.to_string(),
-            config_ready,
-        }))
-        .expect("runtime session id payload should serialize");
+    let envelope = WsSessionEvent::RuntimeSessionId(RuntimeSessionIdPayload {
+        session_id: session_id.to_string(),
+        runtime_session_id: cli_sid.to_string(),
+        config_ready,
+    })
+    .envelope()
+    .expect("runtime session id payload should serialize");
     Message::Text(String::from(envelope).into())
 }
 

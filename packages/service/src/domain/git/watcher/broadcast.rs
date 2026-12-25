@@ -21,7 +21,7 @@ impl GitWatcherRegistry {
     pub async fn broadcast_to_feature(
         &self,
         feature_id: i64,
-        envelope: &crate::domain::ws_session::protocol::WsEnvelope,
+        envelope: &crate::shared::ws_envelope::WsEnvelope,
     ) {
         let senders = self.snapshot_subscribers(feature_id).await;
         broadcast_envelope(&senders, envelope);
@@ -48,7 +48,7 @@ impl GitWatcherRegistry {
     /// This is the lock-free path used by streaming chunk emissions.
     pub fn broadcast_to_senders(
         senders: &[mpsc::UnboundedSender<Message>],
-        envelope: &crate::domain::ws_session::protocol::WsEnvelope,
+        envelope: &crate::shared::ws_envelope::WsEnvelope,
     ) {
         broadcast_envelope(senders, envelope);
     }

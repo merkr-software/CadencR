@@ -11,7 +11,7 @@ use crate::domain::agents::adapter::{
 };
 use crate::domain::subagents::repository::{self, SubagentChange};
 use crate::domain::subagents::SubagentRun;
-use crate::domain::ws_session::protocol::{WsEnvelope, WsSessionEvent};
+use crate::domain::ws_session::protocol::WsSessionEvent;
 
 impl StreamReaderTask {
     /// A reader serves one runtime. Runs of this session still marked running
@@ -152,7 +152,8 @@ impl StreamReaderTask {
     }
 
     async fn send_subagent_updated(&self, run: SubagentRun) {
-        let envelope = WsEnvelope::session_event(&WsSessionEvent::SubagentUpdated(run))
+        let envelope = WsSessionEvent::SubagentUpdated(run)
+            .envelope()
             .expect("sub-agent run serializes");
         self.publish(Message::Text(String::from(envelope).into()))
             .await;

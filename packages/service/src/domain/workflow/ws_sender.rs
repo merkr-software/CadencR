@@ -30,7 +30,8 @@ pub fn send_feature_renamed_envelope(sender: &WsSender, feature_id: i64, title: 
         feature_id,
         title: title.to_string(),
     };
-    let envelope = WsEnvelope::session_event(&WsSessionEvent::FeatureRenamed(payload))
+    let envelope = WsSessionEvent::FeatureRenamed(payload)
+        .envelope()
         .expect("session event payload should serialize");
     sender
         .send(Message::Text(String::from(envelope).into()))

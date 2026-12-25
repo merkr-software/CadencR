@@ -53,6 +53,7 @@ pub mod discard {
         }
     }
 }
+pub mod diagnostics;
 pub mod disk_space;
 pub mod document_file;
 pub mod env_file;
@@ -79,6 +80,7 @@ pub mod path_rebase;
 pub mod private_temp;
 pub use cadencr_process::{process_group, process_table, process_usage};
 pub mod quarantine;
+pub mod secure_fs;
 pub mod security;
 pub mod service_log;
 pub mod setup_log;
@@ -103,5 +105,6 @@ pub mod trash;
 pub mod user_shell;
 pub mod watch_limits;
 pub mod worktree_paths;
+pub mod ws_envelope;
 
 pub mod registry_catalog_cache;

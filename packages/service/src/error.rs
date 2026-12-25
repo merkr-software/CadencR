@@ -2,16 +2,15 @@ use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use serde::Serialize;
 
-use crate::domain::telemetry::models::{
-    DiagnosticCategory, DiagnosticFrame, DiagnosticReport, DiagnosticTag,
+use crate::shared::diagnostics::{
+    self, DiagnosticCategory, DiagnosticFrame, DiagnosticReport, DiagnosticTag, GitSubcommand,
 };
-use crate::domain::telemetry::GitSubcommand;
 
 mod database;
 mod git;
 mod origin;
 
-pub use database::{DatabaseDetail, DatabaseFailure};
+pub use database::DatabaseDetail;
 pub use git::{GitCommandErrorDetail, GitFailureKind, GitRejection};
 pub use origin::{Detail, Origin};
 
@@ -116,7 +115,7 @@ impl IntoResponse for AppError {
             error => (error, None),
         };
         let (status, code) = error.status_and_code();
-        error.report(status, code, crate::domain::telemetry::capture_diagnostic);
+        error.report(status, code, diagnostics::report);
         let body = ErrorResponse {
             error: error.public_message(status),
             code: code.to_string(),

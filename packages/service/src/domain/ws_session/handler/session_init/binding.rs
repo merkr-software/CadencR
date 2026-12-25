@@ -5,7 +5,7 @@ use crate::domain::agents::adapter::{access_mode_wire, RuntimeSessionHandle};
 use crate::domain::agents::permission_modes::permission_mode_wire;
 use crate::domain::agents::runtime_adapter;
 use crate::domain::ws_session::persistence::SessionRow;
-use crate::domain::ws_session::protocol::{SessionInitializedPayload, WsEnvelope, WsSessionEvent};
+use crate::domain::ws_session::protocol::{SessionInitializedPayload, WsSessionEvent};
 use crate::shared::discard::IgnoreClosed;
 
 use super::super::{QueryState, SdkHandle, SdkSessions, SessionConfig, WsSender};
@@ -116,7 +116,8 @@ impl Binding<'_> {
     fn send_initialized(&self, mut payload: SessionInitializedPayload, resume_id: Option<&str>) {
         payload.runtime_session_id = resume_id.map(str::to_owned).or(payload.runtime_session_id);
         let config_ready = payload.config_ready;
-        let reply = WsEnvelope::session_reply(self.ref_id, &WsSessionEvent::Initialized(payload))
+        let reply = WsSessionEvent::Initialized(payload)
+            .reply_to(self.ref_id)
             .expect("session event payload should serialize");
         self.sender
             .send(axum::extract::ws::Message::Text(String::from(reply).into()))
@@ -251,6 +252,7 @@ mod tests {
         make_active_handle, make_test_app_state,
     };
     use crate::domain::ws_session::handler::types::new_sdk_sessions;
+    use crate::shared::ws_envelope::WsEnvelope;
 
     #[tokio::test]
     async fn initialized_snapshot_precedes_spawn_publication_and_preserves_the_winning_handle() {

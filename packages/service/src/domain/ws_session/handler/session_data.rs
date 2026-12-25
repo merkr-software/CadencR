@@ -22,11 +22,9 @@ pub(super) async fn handle_history_get(
 
     match workspace_repo::get_prompt_history(&app_state.read_pool, payload.project_id).await {
         Ok(entries) => {
-            let reply = WsEnvelope::session_reply(
-                &envelope.id,
-                &WsSessionEvent::HistoryResult(HistoryResultPayload { entries }),
-            )
-            .expect("session event payload should serialize");
+            let reply = WsSessionEvent::HistoryResult(HistoryResultPayload { entries })
+                .reply_to(&envelope.id)
+                .expect("session event payload should serialize");
             sender
                 .send(Message::Text(String::from(reply).into()))
                 .ignore_closed();
@@ -58,11 +56,9 @@ pub(super) async fn handle_history_add(
     .await
     {
         Ok(added) => {
-            let reply = WsEnvelope::session_reply(
-                &envelope.id,
-                &WsSessionEvent::HistoryAdded(HistoryAddedPayload { added }),
-            )
-            .expect("session event payload should serialize");
+            let reply = WsSessionEvent::HistoryAdded(HistoryAddedPayload { added })
+                .reply_to(&envelope.id)
+                .expect("session event payload should serialize");
             sender
                 .send(Message::Text(String::from(reply).into()))
                 .ignore_closed();
@@ -88,11 +84,9 @@ pub(super) async fn handle_draft_get(
 
     match sessions_repo::get_draft(&app_state.read_pool, payload.session_id).await {
         Ok(draft) => {
-            let reply = WsEnvelope::session_reply(
-                &envelope.id,
-                &WsSessionEvent::DraftResult(DraftResultPayload { draft }),
-            )
-            .expect("session event payload should serialize");
+            let reply = WsSessionEvent::DraftResult(DraftResultPayload { draft })
+                .reply_to(&envelope.id)
+                .expect("session event payload should serialize");
             sender
                 .send(Message::Text(String::from(reply).into()))
                 .ignore_closed();
@@ -124,11 +118,9 @@ pub(super) async fn handle_draft_save(
     .await
     {
         Ok(()) => {
-            let reply = WsEnvelope::session_reply(
-                &envelope.id,
-                &WsSessionEvent::DraftSaved(DraftSavedPayload { success: true }),
-            )
-            .expect("session event payload should serialize");
+            let reply = WsSessionEvent::DraftSaved(DraftSavedPayload { success: true })
+                .reply_to(&envelope.id)
+                .expect("session event payload should serialize");
             sender
                 .send(Message::Text(String::from(reply).into()))
                 .ignore_closed();

@@ -20,15 +20,15 @@ pub(super) fn prepare_database(db_path: &str, create: bool) -> anyhow::Result<()
         .lock()
         .map_err(|_| anyhow::anyhow!("database preparation lock poisoned"))?;
     let path = Path::new(db_path);
-    crate::remote::secure_fs::secure_app_home(path)?;
+    crate::shared::secure_fs::secure_app_home(path)?;
     if let Ok(data_dir) = crate::shared::app_paths::data_dir() {
         let database_dir = data_dir.join("database");
         if path.parent() == Some(database_dir.as_path()) {
-            crate::remote::secure_fs::create_dir_owner_only(&database_dir)?;
+            crate::shared::secure_fs::create_dir_owner_only(&database_dir)?;
         }
     }
     if let Some(parent) = path.parent() {
-        crate::remote::secure_fs::create_missing_dirs(parent)?;
+        crate::shared::secure_fs::create_missing_dirs(parent)?;
     }
     if create {
         create_database_exclusively(path)
@@ -128,7 +128,7 @@ fn private_file_metadata(path: &Path) -> io::Result<std::fs::Metadata> {
 
 #[cfg(not(unix))]
 fn secure_existing_file(path: &Path) -> io::Result<()> {
-    crate::remote::secure_fs::ensure_owner_only(path).map_err(|error| {
+    crate::shared::secure_fs::ensure_owner_only(path).map_err(|error| {
         error
             .downcast::<io::Error>()
             .unwrap_or_else(|error| io::Error::other(error.to_string()))

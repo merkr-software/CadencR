@@ -70,16 +70,16 @@ impl PushNotifier {
         let private_key_b64 = match std::fs::read_to_string(&path) {
             Ok(contents) => {
                 let parsed: VapidFile = serde_json::from_str(&contents)?;
-                crate::remote::secure_fs::ensure_owner_only(&path)?;
+                crate::shared::secure_fs::ensure_owner_only(&path)?;
                 parsed.private_key
             }
             Err(_) => {
                 let encoded = generate_private_key_b64();
-                crate::remote::secure_fs::create_dir_owner_only(dir)?;
+                crate::shared::secure_fs::create_dir_owner_only(dir)?;
                 let body = serde_json::to_vec(&VapidFile {
                     private_key: encoded.clone(),
                 })?;
-                crate::remote::secure_fs::write_secret(&path, &body)?;
+                crate::shared::secure_fs::write_secret(&path, &body)?;
                 encoded
             }
         };

@@ -107,15 +107,12 @@ pub(in crate::domain::ws_session) async fn register_runtime(
 }
 
 async fn publish_prompt_steering(context: &PendingPromptContext, supported: bool) {
-    use crate::domain::ws_session::protocol::{
-        SessionPromptSteeringPayload, WsEnvelope, WsSessionEvent,
-    };
-    let envelope = WsEnvelope::session_event(&WsSessionEvent::PromptSteering(
-        SessionPromptSteeringPayload {
-            session_id: context.db_session_id.to_string(),
-            supported,
-        },
-    ))
+    use crate::domain::ws_session::protocol::{SessionPromptSteeringPayload, WsSessionEvent};
+    let envelope = WsSessionEvent::PromptSteering(SessionPromptSteeringPayload {
+        session_id: context.db_session_id.to_string(),
+        supported,
+    })
+    .envelope()
     .expect("prompt steering capability should serialize");
     context
         .app_state

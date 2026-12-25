@@ -16,8 +16,8 @@ use crate::domain::plugin_tabs::backend::models::PluginBackendRequest;
 use crate::domain::plugin_tabs::grants::Grant;
 use crate::domain::plugin_tabs::principal::PluginPrincipal;
 use crate::domain::plugin_tabs::runtime_routes::{backend_launch, plugin_tab_self_backend_handler};
-use crate::domain::ws_session::protocol::WsEnvelope;
 use crate::error::AppError;
+use crate::shared::ws_envelope::WsEnvelope;
 
 pub fn topic(params: &Value) -> Result<String, AppError> {
     let topic = params
