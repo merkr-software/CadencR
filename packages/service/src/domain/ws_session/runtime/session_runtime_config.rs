@@ -28,7 +28,7 @@ pub(in crate::domain::ws_session) async fn apply_provider_settings(
     let resolved = adapter
         .resolve_profile(stored_profile, &runtime_config.cwd)
         .await
-        .map_err(AppError::from_profile)?;
+        .map_err(crate::domain::agents::profile_selection_error)?;
     if let Some(profile) = resolved {
         runtime_config.profile = Some(profile.identity.clone());
         runtime_config.env = (!profile.env.is_empty()).then_some(profile.env);

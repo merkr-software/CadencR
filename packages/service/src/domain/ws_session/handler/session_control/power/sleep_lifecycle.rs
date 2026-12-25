@@ -6,16 +6,17 @@ use axum::extract::ws::Message;
 
 use crate::app_state::AppState;
 use crate::domain::ws_session::protocol::{
-    SessionLifecycleKind, SessionLifecyclePayload, WsEnvelope, WsSessionEvent,
+    SessionLifecycleKind, SessionLifecyclePayload, WsSessionEvent,
 };
 use crate::domain::ws_session::runtime::output::OutputTarget;
 use crate::shared::discard::IgnoreClosed;
 
 pub(super) fn lifecycle_message(session_id: i64, kind: SessionLifecycleKind) -> Message {
-    let envelope = WsEnvelope::session_event(&WsSessionEvent::Lifecycle(SessionLifecyclePayload {
+    let envelope = WsSessionEvent::Lifecycle(SessionLifecyclePayload {
         session_id: session_id.to_string(),
         kind,
-    }))
+    })
+    .envelope()
     .expect("session event payload should serialize");
     Message::Text(String::from(envelope).into())
 }

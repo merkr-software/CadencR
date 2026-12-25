@@ -42,7 +42,8 @@ pub(super) fn load(
     }
     let archive_path = bundle.join("provider.tar.gz");
     let metadata_path = bundle.join("package.json");
-    let archive_file = super::remote::ArchiveFile::open(&archive_path, MAX_ARCHIVE_BYTES)?;
+    let archive_file = super::remote::ArchiveFile::open(&archive_path, MAX_ARCHIVE_BYTES)
+        .map_err(|error| super::remote::app_error(error))?;
     let metadata = read_regular(&metadata_path, MAX_METADATA_BYTES, "metadata")?;
     let package: ManagedProviderPackage = serde_json::from_slice(&metadata)
         .map_err(|error| invalid(format!("invalid package metadata: {error}")))?;

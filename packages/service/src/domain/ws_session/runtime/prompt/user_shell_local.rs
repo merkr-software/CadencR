@@ -10,7 +10,7 @@ use tokio_util::sync::CancellationToken;
 
 use crate::domain::features::repository::{persist_tool_call_message, ToolCallMessage};
 use crate::domain::sessions::managed_shell::TOOL_USE_ID_PREFIX;
-use crate::domain::ws_session::protocol::{SessionMessagePayload, WsEnvelope};
+use crate::domain::ws_session::protocol::SessionMessagePayload;
 use crate::domain::ws_session::sender_registry::WsFeatureSenderRegistry;
 use crate::shared::terminal_shell::{
     run_terminal_shell_script_cancellable, terminal_output_channel,
@@ -238,10 +238,11 @@ async fn publish_event(
     feature_senders: &WsFeatureSenderRegistry,
     block: Value,
 ) {
-    let envelope = WsEnvelope::session_event(&WsSessionEvent::Message(SessionMessagePayload {
+    let envelope = WsSessionEvent::Message(SessionMessagePayload {
         blocks: vec![block],
         seq: None,
-    }))
+    })
+    .envelope()
     .expect("session event payload should serialize");
     feature_senders
         .send_and_mirror(

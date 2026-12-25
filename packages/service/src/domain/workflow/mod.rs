@@ -4,4 +4,5 @@
 //! all part of ws-feature and have been deleted.
 
 pub mod worktree;
+pub mod worktree_lifecycle;
 pub mod ws_sender;

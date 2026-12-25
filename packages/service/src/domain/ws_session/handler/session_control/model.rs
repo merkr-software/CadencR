@@ -9,7 +9,7 @@ use super::fast_mode::send_fast_mode_set_ok;
 use crate::app_state::AppState;
 use crate::domain::agents::adapter::{RuntimeConfigOverrides, RuntimeSessionHandle};
 use crate::domain::agents::runtime_adapter;
-use crate::domain::settings::target_thinking_effort;
+use crate::domain::agents::target_thinking_effort;
 use crate::domain::ws_session::runtime::detached_runtime::{was_replaced, LIVE_SWITCH_ATTEMPTS};
 
 mod finalize;

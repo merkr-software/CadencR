@@ -85,7 +85,7 @@ impl CheckoutFixture {
                 .unwrap();
         }
         let state = AppState::with_pool(pool);
-        let api = git_router().with_state(state.clone());
+        let api = git_router().with_state(state.git.clone());
         Self {
             _dir: dir,
             parent,
@@ -313,7 +313,7 @@ async fn assigned_checkout_outage_refuses_a_marker_pointing_to_the_parent() {
 #[tokio::test]
 async fn assigned_checkout_outage_rejects_reopen_and_retry_binds_the_restored_checkout() {
     let fixture = CheckoutFixture::new().await;
-    let watcher = &fixture.state.git_watcher;
+    let watcher = &fixture.state.git.git_watcher;
     let checkout = &fixture.checkout;
     let sessions: SdkSessions = Arc::new(Mutex::new(HashMap::new()));
     let (mounted, mut mounted_rx) = mpsc::unbounded_channel();
@@ -325,7 +325,9 @@ async fn assigned_checkout_outage_rejects_reopen_and_retry_binds_the_restored_ch
     assert_eq!(attached.payload.get("watcher_error"), Some(&Value::Null));
 
     std::fs::rename(checkout, checkout.with_extension("offline")).unwrap();
-    watcher.confirm_after_write(checkout, &fixture.state).await;
+    watcher
+        .confirm_after_write(checkout, &fixture.state.git)
+        .await;
     let outage = next_where(&mut mounted_rx, |env| env.action == "status_error").await;
     assert_eq!(outage.action, "status_error");
     assert_eq!(outage.payload["code"], WORKTREE_UNAVAILABLE);
@@ -339,7 +341,7 @@ async fn assigned_checkout_outage_rejects_reopen_and_retry_binds_the_restored_ch
     assert_eq!(unavailable.payload["code"], WORKTREE_UNAVAILABLE);
     assert!(unavailable.payload.get("watcher_error").is_none());
     watcher
-        .confirm_after_write(&fixture.parent, &fixture.state)
+        .confirm_after_write(&fixture.parent, &fixture.state.git)
         .await;
     assert!(
         reopened_rx.try_recv().is_err(),
@@ -347,7 +349,9 @@ async fn assigned_checkout_outage_rejects_reopen_and_retry_binds_the_restored_ch
     );
 
     std::fs::rename(checkout.with_extension("offline"), checkout).unwrap();
-    watcher.confirm_after_write(checkout, &fixture.state).await;
+    watcher
+        .confirm_after_write(checkout, &fixture.state.git)
+        .await;
     let automatic = next_where(&mut mounted_rx, |env| env.action == "status").await;
     assert_eq!(automatic.payload["current_branch"], "topic");
     assert_eq!(
@@ -373,7 +377,11 @@ async fn assert_restored_refresh(
     rx: &mut mpsc::UnboundedReceiver<Message>,
 ) {
     std::fs::write(path.join("another.txt"), "live edit\n").unwrap();
-    state.git_watcher.confirm_after_write(path, state).await;
+    state
+        .git
+        .git_watcher
+        .confirm_after_write(path, &state.git)
+        .await;
     let envelope = next_where(rx, |env| env.payload["untracked_count"] == 2).await;
     assert_eq!(envelope.action, "status");
     assert_eq!(envelope.payload["current_branch"], "topic");

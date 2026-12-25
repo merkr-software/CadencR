@@ -14,33 +14,25 @@ pub(crate) trait OutputTarget: Send + Sync {
     }
 
     fn report_error(&self, code: &'static str, message: &str, correlation_id: &str) {
-        use crate::domain::ws_session::protocol::{
-            SessionErrorPayload, WsEnvelope, WsSessionEvent,
-        };
-        let envelope = WsEnvelope::session_reply(
-            correlation_id,
-            &WsSessionEvent::Error(SessionErrorPayload {
-                code: code.into(),
-                message: message.into(),
-                ..Default::default()
-            }),
-        )
+        use crate::domain::ws_session::protocol::{SessionErrorPayload, WsSessionEvent};
+        let envelope = WsSessionEvent::Error(SessionErrorPayload {
+            code: code.into(),
+            message: message.into(),
+            ..Default::default()
+        })
+        .reply_to(correlation_id)
         .expect("command error should serialize");
         self.send(Message::Text(String::from(envelope).into()))
             .ignore_closed();
     }
     fn report_warning(&self, code: &'static str, message: &str, correlation_id: &str) {
-        use crate::domain::ws_session::protocol::{
-            SessionWarningPayload, WsEnvelope, WsSessionEvent,
-        };
-        let envelope = WsEnvelope::session_reply(
-            correlation_id,
-            &WsSessionEvent::Warning(SessionWarningPayload {
-                code: code.into(),
-                message: message.into(),
-                auto_name_reason: None,
-            }),
-        )
+        use crate::domain::ws_session::protocol::{SessionWarningPayload, WsSessionEvent};
+        let envelope = WsSessionEvent::Warning(SessionWarningPayload {
+            code: code.into(),
+            message: message.into(),
+            auto_name_reason: None,
+        })
+        .reply_to(correlation_id)
         .expect("command warning should serialize");
         self.send(Message::Text(String::from(envelope).into()))
             .ignore_closed();
@@ -122,15 +114,11 @@ impl CommandOutput {
         let Some(recipient) = self.recipient.recipient() else {
             return;
         };
-        use crate::domain::ws_session::protocol::{
-            SessionAcknowledgedPayload, WsEnvelope, WsSessionEvent,
-        };
-        let envelope = WsEnvelope::session_reply(
-            &self.correlation_id,
-            &WsSessionEvent::Acknowledged(SessionAcknowledgedPayload {
-                action: "permission.respond".into(),
-            }),
-        )
+        use crate::domain::ws_session::protocol::{SessionAcknowledgedPayload, WsSessionEvent};
+        let envelope = WsSessionEvent::Acknowledged(SessionAcknowledgedPayload {
+            action: "permission.respond".into(),
+        })
+        .reply_to(&self.correlation_id)
         .expect("permission acknowledgement should serialize");
         recipient
             .send(Message::Text(String::from(envelope).into()))

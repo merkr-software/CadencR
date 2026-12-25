@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 use anyhow::{Context, Result};
 use uuid::Uuid;
 
-use crate::remote::secure_fs;
+use crate::shared::secure_fs;
 use crate::shared::{
     atomic_file, discard::cleanup, file_digest::sha256_hex, fs_durability::sync_directory,
 };

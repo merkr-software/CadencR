@@ -32,7 +32,7 @@ pub struct ThemesChangeEvent {
 /// directory is created first: `notify` can't watch a path that doesn't exist,
 /// and a user's first theme would otherwise never reload live.
 pub fn start(dir: &Path, tx: broadcast::Sender<ThemesChangeEvent>) {
-    if let Err(e) = crate::remote::secure_fs::create_dir_owner_only(dir) {
+    if let Err(e) = crate::shared::secure_fs::create_dir_owner_only(dir) {
         warn!(dir = %dir.display(), "failed to create themes dir: {e}");
         return;
     }

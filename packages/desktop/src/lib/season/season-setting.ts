@@ -9,7 +9,7 @@ import { useSetting, useSettingWriter, type SettingWriter } from "@/hooks/useSet
  *
  * The mode is theme-independent: it layers a canvas overlay + garlands on top
  * of whatever theme is active. Mirrors `season_mode` in
- * `packages/service/src/domain/settings_allowlist/keys.rs`.
+ * `packages/base/src/settings_allowlist/keys.rs`.
  */
 export const SEASON_MODE_SETTING_KEY = "season_mode";
 

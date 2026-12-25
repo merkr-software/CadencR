@@ -20,13 +20,13 @@ use utoipa::ToSchema;
 mod fs_helpers;
 
 use self::fs_helpers::{
-    broken_symlink_app_error, expand_tilde, fallback_candidates, has_parent_dir,
-    normalize_relative_tree_dir, probe_canonical, probe_path_access, resolve_write_target,
-    CanonicalProbe,
+    broken_symlink_app_error, expand_tilde, fallback_candidates, normalize_relative_tree_dir,
+    probe_canonical, probe_path_access, CanonicalProbe,
 };
-pub use self::fs_helpers::{validate_path, validate_path_for_write};
 use crate::domain::projects::service::EditorRoots;
 use crate::error::AppError;
+use crate::shared::path_scope::{has_parent_dir, resolve_write_target};
+pub use crate::shared::path_scope::{validate_path, validate_path_for_write};
 use crate::shared::worktree_paths;
 
 /// Whether a request comes from the authenticated Cadencr user or a sandboxed

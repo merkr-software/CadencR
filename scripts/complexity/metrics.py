@@ -8,9 +8,10 @@ import subprocess
 import threading
 
 from dependencies import cyclic_edges
+from domains import wrong_way_links
 from source import analyze, production
 
-LIMITS = {"cyclomatic": 20, "cycle_edges": 0, "duplicate_bodies": 1, "tiny_files": 5}
+LIMITS = {"cyclomatic": 20, "cycle_edges": 0, "domain_links": 0, "duplicate_bodies": 1, "tiny_files": 5}
 DIRECTORY = Path("scripts/complexity")
 BASELINE = DIRECTORY / "baseline.json"
 CYCLES = DIRECTORY / "cycle_edges.txt"
@@ -23,6 +24,43 @@ def git(*args):
 
 def empty_history():
     return {"commits": 0, "changes": Counter(), "co_changes": Counter()}
+
+
+def renames(ref, staged=False):
+    """Map each file moved since `ref` to its new path."""
+    if batch_check([f"{ref}^{{commit}}"])[f"{ref}^{{commit}}"] is None:
+        return {}
+    fields = git("diff", *(["--cached"] if staged else []), "--find-renames", "-l0",
+                 "--diff-filter=R", "--name-status", "-z", ref).split("\0")
+    return dict(zip(fields[1::3], fields[2::3]))
+
+
+def follow(baseline, moved, files):
+    """Hand the allowances of moved files, and of directories they emptied, to their new paths."""
+    remaining = set(map(posixpath.dirname, files))
+    destinations = defaultdict(Counter)
+    for old, new in moved.items():
+        if posixpath.dirname(old) not in remaining:
+            destinations[posixpath.dirname(old)][posixpath.dirname(new)] += 1
+
+    def directory(path):
+        return destinations[path].most_common(1)[0][0] if path in destinations else path
+
+    def function(key):
+        file, name = key.split("::", 1)
+        return f"{moved.get(file, file)}::{name}"
+
+    def edge(key):
+        return " -> ".join(moved.get(file, file) for file in key.split(" -> "))
+
+    paths = {"cyclomatic": function, "cycle_edges": edge, "tiny_files": directory}
+    result = {}
+    for group, values in baseline.items():
+        path = paths.get(group, str)
+        result[group] = {}
+        for key, value in values.items():
+            result[group][path(key)] = max(value, result[group].get(path(key), 0))
+    return result
 
 
 def batch_check(specs):
@@ -173,6 +211,7 @@ def history(files, head_exists=None):
 
 def measure(files, items=None):
     graph = {}
+    references = {}
     scores = defaultdict(list)
     clones = defaultdict(list)
     small = defaultdict(list)
@@ -183,6 +222,7 @@ def measure(files, items=None):
     for file, data in source_items:
         source = analyze(file, data, files)
         graph[file] = source.edges
+        references[file] = source.edges | source.paths
         lines[file] = len(source.lines)
         if 0 < lines[file] <= 20:
             small[file.rsplit("/", 1)[0]].append(file)
@@ -191,9 +231,11 @@ def measure(files, items=None):
         for digest, line, size in source.clones:
             clones[digest].append(f"{file}:{line} ({size} tokens)")
 
+    links = wrong_way_links(references)
     values = {"cyclomatic": {}, "cycle_edges": cyclic_edges(graph),
+              "domain_links": {pair: len(found) for pair, found in links.items()},
               "duplicate_bodies": {}, "tiny_files": {}}
-    locations = {"cyclomatic": {}, "duplicate_bodies": {}, "tiny_files": small}
+    locations = {"cyclomatic": {}, "domain_links": links, "duplicate_bodies": {}, "tiny_files": small}
     for name, occurrences in scores.items():
         for index, (score, line) in enumerate(sorted(occurrences, reverse=True)):
             key = name if not index else f"{name}#{index + 1}"
@@ -243,6 +285,8 @@ def budgets(metrics):
 
 def regressions(current, baseline):
     for group, limit in LIMITS.items():
+        if group not in baseline:
+            continue
         for key, value in sorted(current[group].items()):
             previous = baseline[group].get(key, limit)
             if value > previous:

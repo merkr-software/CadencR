@@ -7,7 +7,7 @@ import { useSystemReducedMotion } from "./useSystemReducedMotion";
  * "use the OS default" — the frontend falls back to `prefers-reduced-motion`.
  *
  * Mirrors `animations_enabled` in
- * `packages/service/src/domain/settings_allowlist.rs`.
+ * `packages/base/src/settings_allowlist.rs`.
  */
 export const ANIMATIONS_ENABLED_SETTING_KEY = "animations_enabled";
 

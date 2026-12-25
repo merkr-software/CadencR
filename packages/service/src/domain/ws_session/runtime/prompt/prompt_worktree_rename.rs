@@ -18,7 +18,7 @@ use crate::domain::git::linked_branches::repository as linked_branches;
 use crate::domain::git::repository::get_feature_title;
 use crate::domain::workflow::worktree;
 use crate::domain::workflow::ws_sender::{send_feature_updated_envelope, WsSender};
-use crate::domain::ws_session::protocol::{SessionWarningPayload, WsEnvelope, WsSessionEvent};
+use crate::domain::ws_session::protocol::{SessionWarningPayload, WsSessionEvent};
 use crate::shared::discard::IgnoreClosed;
 use crate::shared::git_cli::{run_git_background, run_git_safe_refs};
 
@@ -34,7 +34,8 @@ pub(in crate::domain::ws_session) async fn rename_provisional_branch(
         Ok(Some(to)) => {
             info!(feature_id, from = provisional, %to, "renamed the provisional worktree branch");
             send_feature_updated_envelope(sender, feature_id, &["settings"]);
-            crate::domain::git::linked_branches::refresh_after_change(app_state, feature_id).await;
+            crate::domain::git::linked_branches::refresh_after_change(&app_state.git, feature_id)
+                .await;
         }
         Ok(None) => {}
         // The branch keeps a working name; nothing blocks on the rename.
@@ -139,7 +140,7 @@ fn warn_conversation(sender: &WsSender, error: &str) {
         message: format!("The worktree branch keeps its provisional name: {error}"),
         auto_name_reason: None,
     });
-    match WsEnvelope::session_event(&event) {
+    match event.envelope() {
         Ok(envelope) => sender
             .send(Message::Text(String::from(envelope).into()))
             .ignore_closed(),

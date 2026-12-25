@@ -14,8 +14,9 @@ use super::configuration::Configuration;
 use super::features::{FeatureSource, TrackedFeature};
 #[cfg(test)]
 use super::models::DeliveryStatus;
-use super::models::{status, DiagnosticReport, ProductEvent, TelemetryPreferences};
+use super::models::{status, ProductEvent, TelemetryPreferences};
 use super::{payload, preferences};
+use crate::shared::diagnostics::DiagnosticReport;
 
 pub(super) enum Event {
     Diagnostic(DiagnosticReport),
@@ -401,7 +402,7 @@ mod tests {
     use super::*;
     use crate::domain::settings_store::file::write_atomic;
     use crate::domain::telemetry::configuration::SentryTarget;
-    use crate::domain::telemetry::models::DiagnosticCategory;
+    use crate::shared::diagnostics::DiagnosticCategory;
     use axum::{routing::post, Router};
 
     #[test]

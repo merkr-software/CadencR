@@ -179,7 +179,7 @@ per-worktree policy.
 Use the wrapper for targeted Cargo commands:
 
 ```bash
-pnpm rust -- test -p cadencr-host shared::migrate
+pnpm rust -- test -p cadencr-base shared::migrate
 pnpm rust -- test -p cadencr-service --test installed_acp_provider_test
 pnpm rust -- check -p opencode-sdk-rs
 ```

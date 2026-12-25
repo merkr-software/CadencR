@@ -20,7 +20,7 @@ mod machines;
 mod members;
 pub mod routes;
 
-pub(crate) use config::is_valid_flag_value;
+pub(crate) use crate::domain::settings_store::registry::virtual_skill_config::is_valid_flag_value;
 use config::SkillConfig;
 pub use config::{SkillParameters, SkillWorktree};
 pub use machines::{MachineRef, SkillMachines};

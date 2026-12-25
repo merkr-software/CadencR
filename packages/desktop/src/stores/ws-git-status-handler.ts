@@ -217,7 +217,7 @@ function getGitInvalidationPrefixes(
  * Settle window for coalescing git content-query invalidations.
  *
  * Must exceed the backend watcher's `MIN_RECOMPUTE_GAP_MS` (1000 ms, see
- * `packages/service/src/domain/git/watcher/debouncer.rs`) so that consecutive
+ * `packages/git/src/watcher/debouncer.rs`) so that consecutive
  * snapshots emitted during sustained churn (a rebase, a large agent write)
  * land inside the same window and collapse into a single trailing refetch
  * instead of one per snapshot.

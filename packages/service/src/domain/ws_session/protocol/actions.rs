@@ -123,7 +123,7 @@ mod tests {
             .now("2026-10-31T00:00:00Z")
             .call();
         let event = WsSessionEvent::SubagentUpdated(run.clone());
-        let envelope = WsEnvelope::session_event(&event).unwrap();
+        let envelope = event.envelope().unwrap();
         assert_eq!(envelope.action, WsSessionAction::SubagentUpdated.as_str());
         assert_eq!(envelope.payload["sessionId"], 42);
         assert_eq!(envelope.payload["toolUseId"], "spawn-child");
@@ -147,7 +147,7 @@ mod tests {
             blocks: vec![block.clone()],
             seq: Some(9),
         });
-        let reply = WsEnvelope::session_reply("request-42", &event).unwrap();
+        let reply = event.reply_to("request-42").unwrap();
         assert_eq!(reply.domain, "session");
         assert_eq!(reply.action, "message");
         assert_eq!(reply.r#ref.as_deref(), Some("request-42"));
@@ -160,7 +160,7 @@ mod tests {
         assert_eq!(serialized["action"], reply.action);
         assert_eq!(serialized["payload"], reply.payload);
         let parsed: WsSessionEvent = serde_json::from_value(serialized).unwrap();
-        let broadcast = WsEnvelope::session_event(&parsed).unwrap();
+        let broadcast = parsed.envelope().unwrap();
         assert_eq!(broadcast.r#ref, None);
         assert_eq!(broadcast.payload, reply.payload);
         assert_ne!(broadcast.id, reply.id);
@@ -168,40 +168,39 @@ mod tests {
 
     #[test]
     fn typed_events_preserve_null_omission_and_camel_case_fields() {
-        let compact = WsEnvelope::session_event(&WsSessionEvent::CompactStarted(
-            SessionCompactStartedPayload,
-        ))
-        .unwrap();
+        let compact = WsSessionEvent::CompactStarted(SessionCompactStartedPayload)
+            .envelope()
+            .unwrap();
         assert_eq!(compact.action, "compact.started");
         assert_eq!(compact.payload, serde_json::Value::Null);
-        let cleared = WsEnvelope::session_event(&WsSessionEvent::Cleared(SessionClearedPayload {
+        let cleared = WsSessionEvent::Cleared(SessionClearedPayload {
             session_id: "42".into(),
             previous_session_id: None,
-        }))
+        })
+        .envelope()
         .unwrap();
         assert_eq!(
             cleared.payload,
             serde_json::json!({"session_id": "42", "previous_session_id": null})
         );
-        let draft = WsEnvelope::session_event(&WsSessionEvent::DraftResult(DraftResultPayload {
-            draft: None,
-        }))
-        .unwrap();
+        let draft = WsSessionEvent::DraftResult(DraftResultPayload { draft: None })
+            .envelope()
+            .unwrap();
         assert_eq!(draft.payload, serde_json::json!({"draft": null}));
-        let message = WsEnvelope::session_event(&WsSessionEvent::Message(SessionMessagePayload {
+        let message = WsSessionEvent::Message(SessionMessagePayload {
             blocks: vec![],
             seq: None,
-        }))
+        })
+        .envelope()
         .unwrap();
         assert_eq!(message.payload, serde_json::json!({"blocks": []}));
-        let branch = WsEnvelope::session_event(&WsSessionEvent::BranchNeedsConfirm(
-            BranchNeedsConfirmPayload {
-                session_id: "42".into(),
-                message_id: 7,
-                kind: "rewind".into(),
-                reason: "confirm".into(),
-            },
-        ))
+        let branch = WsSessionEvent::BranchNeedsConfirm(BranchNeedsConfirmPayload {
+            session_id: "42".into(),
+            message_id: 7,
+            kind: "rewind".into(),
+            reason: "confirm".into(),
+        })
+        .envelope()
         .unwrap();
         assert_eq!(branch.action, "branch.needs_confirm");
         assert_eq!(
@@ -215,8 +214,11 @@ mod tests {
         let raw_session =
             regex_lite::Regex::new(r#"WsEnvelope::(?:new|reply)\(\s*(?:[^,]+,\s*)?"session"\s*,"#)
                 .unwrap();
-        let mut directories =
-            vec![std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../service/src")];
+        let sources = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../service/src");
+        // The one file that turns typed events and commands into envelopes.
+        let constructors = sources.join("domain/ws_session/protocol.rs");
+        assert!(raw_session.is_match(&std::fs::read_to_string(&constructors).unwrap()));
+        let mut directories = vec![sources];
         while let Some(directory) = directories.pop() {
             for entry in std::fs::read_dir(&directory).unwrap() {
                 let path = entry.unwrap().path();
@@ -224,7 +226,9 @@ mod tests {
                     if path.file_name().unwrap() != "tests" {
                         directories.push(path);
                     }
-                } else if path.extension().is_some_and(|extension| extension == "rs") {
+                } else if path != constructors
+                    && path.extension().is_some_and(|extension| extension == "rs")
+                {
                     let source = std::fs::read_to_string(&path).unwrap();
                     let production = source.split("#[cfg(test)]").next().unwrap();
                     assert!(

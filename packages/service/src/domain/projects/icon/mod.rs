@@ -26,8 +26,8 @@ mod scoring;
 
 use scoring::score_path;
 
-use crate::domain::editor::service::validate_path;
 use crate::shared::git_cli;
+use crate::shared::path_scope::validate_path;
 // The shared image allowlist plus SVG — the single most common logo format.
 use crate::shared::image_file::image_or_svg_mime_for_path as icon_mime_for_path;
 use crate::shared::image_file::image_response;

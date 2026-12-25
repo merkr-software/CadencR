@@ -302,7 +302,7 @@ mod tests {
             .await
             .unwrap();
         let held =
-            crate::domain::git::workflow_service::checkout_project_branch(&state, 7, "other")
+            crate::domain::git::workflow_service::checkout_project_branch(&state.git, 7, "other")
                 .await
                 .unwrap();
         run_git(&["checkout", "-q", "main"], repo).await.unwrap();

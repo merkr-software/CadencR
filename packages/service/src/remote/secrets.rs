@@ -3,7 +3,7 @@ use std::path::Path;
 use anyhow::{Context, Result};
 use rand::TryRng;
 
-use super::secure_fs;
+use crate::shared::secure_fs;
 
 const PEPPER_LEN: usize = 32;
 

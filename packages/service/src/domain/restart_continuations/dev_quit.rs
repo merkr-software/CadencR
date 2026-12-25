@@ -19,7 +19,7 @@ use crate::domain::session_status::{transcript_block_message, AgentStatus};
 use crate::domain::sessions::models::AgentBlock;
 use crate::domain::sessions::user_messages::resolve_pending_delivery_states;
 use crate::domain::ws_session::handler::notify_gate_closed_on_quit;
-use crate::domain::ws_session::protocol::{SessionEndedPayload, WsEnvelope, WsSessionEvent};
+use crate::domain::ws_session::protocol::{SessionEndedPayload, WsSessionEvent};
 use crate::domain::ws_session::runtime::desktop_quit::close_runtime;
 use crate::domain::ws_session::runtime::prompt;
 use crate::error::AppError;
@@ -206,10 +206,11 @@ async fn settle_session_work(
         .session_status_tx
         .broadcast(session_id, feature_id, AgentStatus::Idle, None);
     if was_busy || continuation.is_some() {
-        let ended = WsEnvelope::session_event(&WsSessionEvent::Ended(SessionEndedPayload {
+        let ended = WsSessionEvent::Ended(SessionEndedPayload {
             reason: "stream_closed".into(),
             received_prompt_message_uuids: Vec::new(),
-        }))
+        })
+        .envelope()
         .expect("session ended payload should serialize");
         state
             .ws_feature_senders

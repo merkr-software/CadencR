@@ -180,8 +180,8 @@ async fn send_gate_closed(
         reason: closed.reason,
     };
     let envelope = match closed.ref_id {
-        Some(id) => WsEnvelope::session_reply(id, &WsSessionEvent::GateClosed(payload)),
-        None => WsEnvelope::session_event(&WsSessionEvent::GateClosed(payload)),
+        Some(id) => WsSessionEvent::GateClosed(payload).reply_to(id),
+        None => WsSessionEvent::GateClosed(payload).envelope(),
     };
     let message =
         Message::Text(String::from(envelope.expect("gate.closed payload should serialize")).into());

@@ -26,7 +26,8 @@ async fn request(app: &Router, builder: Builder, body: Option<Value>, status: St
 async fn profile_edits_preserve_secrets_and_referenced_profiles_cannot_move_or_disappear() {
     let _settings = isolated_settings().await;
     let pool = seeded_control_pool().await;
-    let app = build_api_routes().with_state(AppState::with_pool(pool.clone()));
+    let state = AppState::with_pool(pool.clone());
+    let app = build_api_routes(&state).with_state(state);
     let invalid = request(
         &app,
         Request::post(format!("{PROFILES}/validate")),
@@ -100,7 +101,8 @@ async fn profile_edits_preserve_secrets_and_referenced_profiles_cannot_move_or_d
 #[tokio::test]
 async fn rejected_activation_keeps_the_active_codex_profile_in_agent_profiles_and_catalog() {
     let _settings = isolated_settings().await;
-    let app = build_api_routes().with_state(AppState::with_pool(seeded_control_pool().await));
+    let state = AppState::with_pool(seeded_control_pool().await);
+    let app = build_api_routes(&state).with_state(state);
     let created = request(
         &app,
         Request::post(PROFILES),

@@ -20,6 +20,7 @@ pub use cadencr_agent_api::response_style;
 pub mod runtime;
 pub(crate) mod runtime_overrides;
 pub mod selection;
+mod thinking;
 pub mod updates;
 
 /// Time allowed to close runtimes and again to drain their streams.
@@ -27,9 +28,10 @@ pub(crate) use cadencr_agent_api::adapter::RUNTIME_SHUTDOWN_TIMEOUT;
 
 pub use cadencr_agent_api::{config_migration, question_answers};
 pub use discovery::apply_binary_overrides_from_settings;
-pub(crate) use profile_error::profile_read_error;
+pub(crate) use profile_error::{profile_read_error, profile_selection_error};
 pub use providers::{
     default_provider_id, resolve_effective_provider, runtime_adapter, runtime_session_finished,
     shutdown_runtime_servers, spawn_runtime_startup_warmups,
 };
 pub use selection::{resolve_selection, ResolvedSelection, SelectionError, SelectionOrigin};
+pub use thinking::target_thinking_effort;

@@ -37,7 +37,7 @@ For sqlx migrations, seed `_sqlx_migrations` so only the target migration and la
 Before claiming a migration is safe, run the relevant subset:
 
 ```bash
-pnpm rust -- test -p cadencr-host --lib shared::migrate
+pnpm rust -- test -p cadencr-base --lib shared::migrate
 ```
 
 If a dev or packaged DB exists, verify against a temp copy only:

@@ -294,7 +294,7 @@ async fn next_available_id(base: &str) -> Result<String, AppError> {
 /// Atomic write into an owner-only (`0700`) theme directory.
 fn write_file(dir: &Path, content: &str) -> Result<(), AppError> {
     let path = dir.join(THEME_FILE_NAME);
-    crate::remote::secure_fs::create_dir_owner_only(dir)
+    crate::shared::secure_fs::create_dir_owner_only(dir)
         .map_err(|e| AppError::internal(format!("failed to create {}: {e}", dir.display())))?;
     // Dot-prefixed so the watcher's filter skips it (it only reports
     // `theme.json`), keeping our own write from racing a reload of a partial file.

@@ -196,10 +196,11 @@ impl StreamReaderTask {
     }
 
     fn ended_envelope(state: &mut StreamReaderState, reason: &str) -> WsEnvelope {
-        WsEnvelope::session_event(&WsSessionEvent::Ended(SessionEndedPayload {
+        WsSessionEvent::Ended(SessionEndedPayload {
             reason: reason.into(),
             received_prompt_message_uuids: std::mem::take(&mut state.received_prompt_message_uuids),
-        }))
+        })
+        .envelope()
         .expect("session event payload should serialize")
     }
 
@@ -285,12 +286,13 @@ impl StreamReaderTask {
             parent_tool_use_id,
         )
         .await;
-        let err_env = WsEnvelope::session_event(&WsSessionEvent::Error(SessionErrorPayload {
+        let err_env = WsSessionEvent::Error(SessionErrorPayload {
             code: code.into(),
             message,
             received_prompt_message_uuids,
             ..Default::default()
-        }))
+        })
+        .envelope()
         .expect("session event payload should serialize");
         self.publish(Message::Text(String::from(err_env).into()))
             .await;

@@ -334,10 +334,10 @@ async fn push_input_with_active_session_delivers_to_pty() {
 
     let server = start_test_server().await;
     let mut state = AppState::with_pool(server.pool.clone());
-    state.push_sessions = registry.clone();
+    state.git.push_sessions = registry.clone();
 
     let result = workflow_service::push_input(
-        &state,
+        &state.git,
         cadencr_service::domain::git::models::PushInputBody {
             feature_id: 1,
             text: "secret".into(),

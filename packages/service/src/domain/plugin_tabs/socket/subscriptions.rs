@@ -22,7 +22,7 @@ use super::outbound::Outbound;
 use super::topics::{self, Topic};
 use crate::app_state::AppState;
 use crate::domain::plugin_tabs::grants::Grant;
-use crate::domain::ws_session::protocol::WsEnvelope;
+use crate::shared::ws_envelope::WsEnvelope;
 
 /// A guest has no reason to hold more subscriptions than this at once (they
 /// share at most one source per topic).
@@ -53,7 +53,7 @@ impl Source {
         self.task.abort();
         match self.cleanup {
             Cleanup::None => {}
-            Cleanup::GitWatcher(sender) => state.git_watcher.unsubscribe_sender(&sender).await,
+            Cleanup::GitWatcher(sender) => state.git.git_watcher.unsubscribe_sender(&sender).await,
             Cleanup::FeatureObserver(sender) => state.ws_feature_senders.unobserve(&sender),
         }
     }

@@ -24,22 +24,18 @@ pub(crate) fn profile_read_error(error: AppError) -> RuntimeError {
     })
 }
 
-impl AppError {
-    /// An explicitly selected missing profile is a bad selection. The
-    /// profile-management endpoints still report missing resources as 404.
-    pub(crate) fn from_profile(error: RuntimeError) -> Self {
-        let RuntimeError::Profile(profile) = error else {
-            return Self::BadRequest(error.to_string());
-        };
-        match profile {
-            RuntimeProfileError::NotFound(message) | RuntimeProfileError::Invalid(message) => {
-                Self::BadRequest(message)
-            }
-            RuntimeProfileError::InvalidSettings(message) => file::invalid_settings(message),
-            RuntimeProfileError::SettingsReadFailed(message) => {
-                file::read_failed_from_message(message)
-            }
-            RuntimeProfileError::Internal(message) => Self::internal(message),
+/// An explicitly selected missing profile is a bad selection. The
+/// profile-management endpoints still report missing resources as 404.
+pub(crate) fn profile_selection_error(error: RuntimeError) -> AppError {
+    let RuntimeError::Profile(profile) = error else {
+        return AppError::BadRequest(error.to_string());
+    };
+    match profile {
+        RuntimeProfileError::NotFound(message) | RuntimeProfileError::Invalid(message) => {
+            AppError::BadRequest(message)
         }
+        RuntimeProfileError::InvalidSettings(message) => file::invalid_settings(message),
+        RuntimeProfileError::SettingsReadFailed(message) => file::read_failed_from_message(message),
+        RuntimeProfileError::Internal(message) => AppError::internal(message),
     }
 }

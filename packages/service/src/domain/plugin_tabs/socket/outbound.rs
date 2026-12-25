@@ -18,7 +18,7 @@ use tokio::sync::oneshot::error::RecvError;
 use tokio::sync::{mpsc, oneshot, Notify};
 use tokio_util::sync::CancellationToken;
 
-use crate::domain::ws_session::protocol::WsEnvelope;
+use crate::shared::ws_envelope::WsEnvelope;
 
 /// What the socket owes but has not queued yet.
 #[derive(Default)]

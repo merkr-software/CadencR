@@ -28,7 +28,7 @@ async fn app_git_status_recovers_from_initial_and_later_scan_failures() {
             .await
             .unwrap();
     let state = AppState::with_pool(pool);
-    let http_error = get_git_status(&state, GetGitStatusParams { feature_id })
+    let http_error = get_git_status(&state.git, GetGitStatusParams { feature_id })
         .await
         .unwrap_err();
     assert!(http_error.to_string().contains("index"), "{http_error}");
@@ -52,14 +52,15 @@ async fn app_git_status_recovers_from_initial_and_later_scan_failures() {
 
     std::fs::remove_file(&index).unwrap();
     state
+        .git
         .git_watcher
-        .confirm_after_write(repo.path(), &state)
+        .confirm_after_write(repo.path(), &state.git)
         .await;
     let recovered = next_git_status(&mut rx, Some("status")).await;
     assert_eq!(recovered.payload["current_branch"], "main");
     assert!(recovered.r#ref.is_none());
     assert_eq!(
-        get_git_status(&state, GetGitStatusParams { feature_id })
+        get_git_status(&state.git, GetGitStatusParams { feature_id })
             .await
             .unwrap()
             .current_branch,
@@ -68,8 +69,9 @@ async fn app_git_status_recovers_from_initial_and_later_scan_failures() {
 
     std::fs::write(&index, b"corrupt again").unwrap();
     state
+        .git
         .git_watcher
-        .confirm_after_write(repo.path(), &state)
+        .confirm_after_write(repo.path(), &state.git)
         .await;
     let later = next_git_status(&mut rx, Some("status_error")).await;
     assert_eq!(later.payload["feature_id"], feature_id);
@@ -78,12 +80,13 @@ async fn app_git_status_recovers_from_initial_and_later_scan_failures() {
     std::fs::remove_file(&index).unwrap();
     std::fs::write(repo.path().join("new.txt"), "new\n").unwrap();
     state
+        .git
         .git_watcher
-        .confirm_after_write(repo.path(), &state)
+        .confirm_after_write(repo.path(), &state.git)
         .await;
     let recovered = next_git_status(&mut rx, Some("status")).await;
     assert_eq!(recovered.payload["untracked_count"], 1);
-    state.git_watcher.shutdown().await;
+    state.git.git_watcher.shutdown().await;
 }
 
 async fn next_git_status(
@@ -410,14 +413,14 @@ async fn broadcast_forwarders_exit_immediately_when_socket_closes() {
     .await;
 
     assert!(app_state.alacritty_config_events_tx.receiver_count() >= 1);
-    assert!(app_state.forge_events_tx.receiver_count() >= 1);
+    assert!(app_state.git.forge_events_tx.receiver_count() >= 1);
 
     // Closing the socket receiver must tear down all three forwarders right away
     // (well under the old 15 s forge sleep and without needing a new broadcast).
     drop(rx);
     tokio::time::timeout(std::time::Duration::from_secs(1), async {
         while app_state.alacritty_config_events_tx.receiver_count() > 0
-            || app_state.forge_events_tx.receiver_count() > 0
+            || app_state.git.forge_events_tx.receiver_count() > 0
         {
             tokio::task::yield_now().await;
         }

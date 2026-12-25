@@ -195,7 +195,7 @@ async fn a_launch_into_a_missing_project_folder_fails_once() {
 
 /// `POST /api/features` on `b`, as another machine's composer sends it.
 async fn create(b: &AppState, body: Value) -> (StatusCode, Value) {
-    post_to(build_api_routes(), b, "/api/features", body).await
+    post_to(build_api_routes(b), b, "/api/features", body).await
 }
 
 fn composer_launch(key: &str, launch_branch: Value) -> Value {

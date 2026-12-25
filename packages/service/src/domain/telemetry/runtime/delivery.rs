@@ -80,7 +80,8 @@ mod tests {
 
     #[tokio::test]
     async fn renderer_wire_fixture_reaches_sentry_with_source_map_coordinates() {
-        use crate::domain::telemetry::models::{valid_report, DiagnosticReport};
+        use crate::domain::telemetry::models::valid_report;
+        use crate::shared::diagnostics::DiagnosticReport;
         // The Electron transport test produces this exact wire payload.
         let report: DiagnosticReport = serde_json::from_str(include_str!(
             "../../../../../desktop/src/shared/fixtures/renderer-diagnostic.json"

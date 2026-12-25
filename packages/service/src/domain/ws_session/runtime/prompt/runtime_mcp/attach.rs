@@ -188,8 +188,9 @@ mod tests {
     use super::{
         attach_cadencr_browser_mcp, attach_cadencr_orchestration_mcps, attach_cadencr_workspace_mcp,
     };
-    use crate::app_state::{BrowserBridgeConfig, BROWSER_BRIDGE_TOKEN_ENV, BROWSER_BRIDGE_URL_ENV};
+    use crate::app_state::BrowserBridgeConfig;
     use crate::domain::agents::adapter::{RuntimeMcpServerConfig, RuntimeSpawnConfig};
+    use crate::shared::security::{BROWSER_BRIDGE_TOKEN_ENV, BROWSER_BRIDGE_URL_ENV};
     use std::collections::HashMap;
 
     const COMMAND: &str = "/bin/cadencr-service";

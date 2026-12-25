@@ -1,8 +1,8 @@
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
-use uuid::Uuid;
 
 use crate::domain::agents::adapter::RuntimePermissionDecision;
+pub use crate::shared::ws_envelope::WsEnvelope;
 
 /// Permission decision from the client.
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema, PartialEq, Eq)]
@@ -30,93 +30,23 @@ fn is_allow_for_session_option(option_id: Option<&str>) -> bool {
     matches!(option_id, Some("allow_for_session" | "session"))
 }
 
-/// Envelope — every message in both directions uses this shape.
-#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
-pub struct WsEnvelope {
-    pub id: String,
-    pub domain: String,
-    pub action: String,
-    #[serde(rename = "ref", skip_serializing_if = "Option::is_none")]
-    pub r#ref: Option<String>,
-    pub payload: serde_json::Value,
-}
-
-impl WsEnvelope {
-    pub fn new(
-        domain: impl Into<String>,
-        action: impl Into<String>,
-        payload: serde_json::Value,
-    ) -> Self {
-        Self {
-            id: Uuid::new_v4().to_string(),
-            domain: domain.into(),
-            action: action.into(),
-            r#ref: None,
-            payload,
-        }
-    }
-
-    pub fn reply(
-        original_id: &str,
-        domain: impl Into<String>,
-        action: impl Into<String>,
-        payload: serde_json::Value,
-    ) -> Self {
-        Self {
-            id: Uuid::new_v4().to_string(),
-            domain: domain.into(),
-            action: action.into(),
-            r#ref: Some(original_id.to_string()),
-            payload,
-        }
-    }
-
-    pub fn session_command(command: &WsSessionCommand) -> serde_json::Result<Self> {
-        command
-            .parts()
-            .map(|(action, payload)| Self::new("session", action, payload))
-    }
-
-    pub fn session_event(event: &WsSessionEvent) -> serde_json::Result<Self> {
-        event
-            .parts()
-            .map(|(action, payload)| Self::new("session", action, payload))
-    }
-
-    pub fn session_reply(original_id: &str, event: &WsSessionEvent) -> serde_json::Result<Self> {
-        event
-            .parts()
-            .map(|(action, payload)| Self::reply(original_id, "session", action, payload))
-    }
-
-    pub fn parse_action(&self) -> anyhow::Result<(&str, &str)> {
-        if self.domain.is_empty() {
-            anyhow::bail!("domain is required");
-        }
-        if self.action.is_empty() {
-            anyhow::bail!("action is required");
-        }
-        Ok((&self.domain, &self.action))
-    }
-
-    pub(super) fn decode(text: &str) -> anyhow::Result<Self> {
-        let envelope: Self = serde_json::from_str(text)?;
-        envelope.parse_action()?;
-        Ok(envelope)
+impl WsSessionCommand {
+    pub fn envelope(&self) -> serde_json::Result<WsEnvelope> {
+        self.parts()
+            .map(|(action, payload)| WsEnvelope::new("session", action, payload))
     }
 }
 
-impl TryFrom<String> for WsEnvelope {
-    type Error = anyhow::Error;
-
-    fn try_from(value: String) -> anyhow::Result<Self> {
-        Self::decode(&value)
+impl WsSessionEvent {
+    pub fn envelope(&self) -> serde_json::Result<WsEnvelope> {
+        self.parts()
+            .map(|(action, payload)| WsEnvelope::new("session", action, payload))
     }
-}
 
-impl From<WsEnvelope> for String {
-    fn from(envelope: WsEnvelope) -> Self {
-        serde_json::to_string(&envelope).expect("WsEnvelope should always serialize")
+    /// The envelope that answers the message `original_id` with this event.
+    pub fn reply_to(&self, original_id: &str) -> serde_json::Result<WsEnvelope> {
+        self.parts()
+            .map(|(action, payload)| WsEnvelope::reply(original_id, "session", action, payload))
     }
 }
 
@@ -196,13 +126,13 @@ mod tests {
         assert!(actions.contains(&WsSessionAction::PromptReceived));
         assert!(actions.contains(&WsSessionAction::StreamStatus));
 
-        let env =
-            WsEnvelope::session_event(&WsSessionEvent::RuntimeSessionId(RuntimeSessionIdPayload {
-                session_id: "7".to_string(),
-                runtime_session_id: "runtime-1".to_string(),
-                config_ready: true,
-            }))
-            .unwrap();
+        let env = WsSessionEvent::RuntimeSessionId(RuntimeSessionIdPayload {
+            session_id: "7".to_string(),
+            runtime_session_id: "runtime-1".to_string(),
+            config_ready: true,
+        })
+        .envelope()
+        .unwrap();
 
         assert_eq!(env.domain, "session");
         assert_eq!(env.action, "runtime_session_id");

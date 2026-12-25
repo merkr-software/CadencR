@@ -5,7 +5,7 @@ use crate::domain::runtime_stream::{RuntimeUsageSnapshot, RuntimeUsageState};
 
 use super::stream_reader_task::{StreamReaderState, StreamReaderTask};
 use super::stream_reader_turn_state::StreamTurnState;
-use crate::domain::ws_session::protocol::{SessionUsageUpdatePayload, WsEnvelope, WsSessionEvent};
+use crate::domain::ws_session::protocol::{SessionUsageUpdatePayload, WsSessionEvent};
 use crate::domain::ws_session::runtime::helpers::report_session_write_failure;
 use axum::extract::ws::Message;
 
@@ -180,13 +180,13 @@ impl StreamReaderTask {
         output_tokens: u64,
         context_window: Option<u64>,
     ) {
-        let usage_env =
-            WsEnvelope::session_event(&WsSessionEvent::UsageUpdate(SessionUsageUpdatePayload {
-                input_tokens,
-                output_tokens,
-                context_window,
-            }))
-            .expect("session event payload should serialize");
+        let usage_env = WsSessionEvent::UsageUpdate(SessionUsageUpdatePayload {
+            input_tokens,
+            output_tokens,
+            context_window,
+        })
+        .envelope()
+        .expect("session event payload should serialize");
         self.publish(Message::Text(String::from(usage_env).into()))
             .await;
     }

@@ -60,12 +60,10 @@ pub(crate) async fn handle_suspend(
 }
 
 fn acknowledge_suspend(sender: &WsSender, envelope_id: &str) {
-    let reply = WsEnvelope::session_reply(
-        envelope_id,
-        &WsSessionEvent::Acknowledged(SessionAcknowledgedPayload {
-            action: "suspend".into(),
-        }),
-    )
+    let reply = WsSessionEvent::Acknowledged(SessionAcknowledgedPayload {
+        action: "suspend".into(),
+    })
+    .reply_to(envelope_id)
     .expect("suspend acknowledgement should serialize");
     sender
         .send(Message::Text(String::from(reply).into()))
@@ -354,11 +352,9 @@ pub(crate) async fn handle_retry_worktree_setup(
     let Some(step) = setting_or_report(sender, &envelope.id, "worktree setup step", read) else {
         return;
     };
-    let reply = WsEnvelope::session_reply(
-        &envelope.id,
-        &WsSessionEvent::RetryWorktreeSetupOk(RetryWorktreeSetupOkPayload { feature_id }),
-    )
-    .expect("session event payload should serialize");
+    let reply = WsSessionEvent::RetryWorktreeSetupOk(RetryWorktreeSetupOkPayload { feature_id })
+        .reply_to(&envelope.id)
+        .expect("session event payload should serialize");
     sender
         .send(Message::Text(String::from(reply).into()))
         .ignore_closed();

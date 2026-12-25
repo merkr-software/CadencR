@@ -7,7 +7,7 @@ use cadencr_plugin_core::tab::is_valid_tab_id;
 
 use crate::domain::plugin_bundles::members::{self, LocalFolder};
 use crate::error::AppError;
-use crate::remote::secure_fs::create_dir_owner_only;
+use crate::shared::secure_fs::create_dir_owner_only;
 
 /// `~/.cadencr/plugins/tabs` in production: the sibling of `plugins/themes`,
 /// never inside the app bundle. Per-test isolated in test builds (see

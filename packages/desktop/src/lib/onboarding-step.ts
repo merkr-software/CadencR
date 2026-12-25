@@ -3,7 +3,7 @@
  *
  * The current step is persisted as a workspace setting under
  * `onboarding_step` (see `WORKSPACE_ALLOWED_KEYS` in
- * `packages/service/src/domain/settings_allowlist.rs`). A missing value is
+ * `packages/base/src/settings_allowlist.rs`). A missing value is
  * treated as `"welcome"` so existing installs see the overlay on next open
  * until they either complete it or dismiss it via "Skip onboarding".
  *

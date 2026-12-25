@@ -133,13 +133,11 @@ pub(crate) async fn handle_destroy(
         None,
     );
 
-    let reply = WsEnvelope::session_reply(
-        &envelope.id,
-        &WsSessionEvent::Ended(SessionEndedPayload {
-            reason: "destroyed".into(),
-            ..Default::default()
-        }),
-    )
+    let reply = WsSessionEvent::Ended(SessionEndedPayload {
+        reason: "destroyed".into(),
+        ..Default::default()
+    })
+    .reply_to(&envelope.id)
     .expect("session event payload should serialize");
     sender
         .send(Message::Text(String::from(reply).into()))
@@ -191,12 +189,10 @@ pub(crate) async fn handle_delete(
 
             let _ = agent_type; // agent_type kept for log/symmetry — no further branching.
 
-            let reply = WsEnvelope::session_reply(
-                &envelope.id,
-                &WsSessionEvent::Deleted(SessionDeletedPayload {
-                    session_id: db_session_id.to_string(),
-                }),
-            )
+            let reply = WsSessionEvent::Deleted(SessionDeletedPayload {
+                session_id: db_session_id.to_string(),
+            })
+            .reply_to(&envelope.id)
             .expect("session event payload should serialize");
             sender
                 .send(Message::Text(String::from(reply).into()))
@@ -337,13 +333,11 @@ pub(crate) async fn handle_clear(
     }
     crate::domain::goals::conversation_left(app_state, db_session_id);
 
-    let reply = WsEnvelope::session_reply(
-        &envelope.id,
-        &WsSessionEvent::Cleared(SessionClearedPayload {
-            session_id: db_session_id.to_string(),
-            previous_session_id: cli_sid,
-        }),
-    )
+    let reply = WsSessionEvent::Cleared(SessionClearedPayload {
+        session_id: db_session_id.to_string(),
+        previous_session_id: cli_sid,
+    })
+    .reply_to(&envelope.id)
     .expect("session event payload should serialize");
     sender
         .send(Message::Text(String::from(reply).into()))

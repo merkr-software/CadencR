@@ -254,8 +254,8 @@ mod tests {
         assert!(res.is_err());
     }
 
-    #[test]
-    fn create_file_then_trash_roundtrip() {
+    #[tokio::test]
+    async fn create_file_then_trash_roundtrip() {
         let tmp = TempDir::new().unwrap();
         let root = fs::canonicalize(tmp.path()).unwrap();
 
@@ -267,7 +267,10 @@ mod tests {
         let validated = service::validate_path(&root, "hello.txt").unwrap();
         assert_eq!(validated, target);
 
-        let _ = trash::delete(&validated);
+        crate::shared::trash::move_to_trash(&validated)
+            .await
+            .unwrap();
+        assert!(!target.exists());
     }
 
     #[test]

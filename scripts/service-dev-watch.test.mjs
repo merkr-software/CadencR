@@ -115,7 +115,8 @@ test("the real watcher covers the host, session transport, turns, agent contract
   for (const tool of ["watchexec", "cargo-watch"]) {
     const { args } = buildWatchCommand(tool, paths);
     assert.ok(args.includes(join("..", "host", "Cargo.toml")));
-    assert.ok(args.includes(join("..", "host", "build.rs")));
+    assert.ok(args.includes(join("..", "base", "src")));
+    assert.ok(args.includes(join("..", "base", "build.rs")));
     assert.ok(args.includes("src"));
     assert.ok(args.includes("migrations"));
   }

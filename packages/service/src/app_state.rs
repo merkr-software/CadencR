@@ -9,12 +9,7 @@ use crate::domain::editor::watcher::EditorWatchers;
 use crate::domain::feature_events::FeatureEventBroadcaster;
 use crate::domain::features::run_registry::FeatureRunRegistry;
 use crate::domain::gate_registry::GateRegistry;
-use crate::domain::git::forge::{
-    ForgeActivityTracker, ForgeAuthStore, ForgeHttp, ForgeStatusCache, PrStatusSnapshot,
-};
-use crate::domain::git::mutation_guard::GitMutationGuard;
-use crate::domain::git::push_sessions::PushSessionRegistry;
-use crate::domain::git::watcher::GitWatcherRegistry;
+use crate::domain::git::state::GitState;
 use crate::domain::imports::jobs::ImportJobRegistry;
 use crate::domain::lsp::lifecycle::CrashTracker;
 use crate::domain::lsp::LspRegistry;
@@ -38,7 +33,7 @@ use crate::remote::{RemoteConfig, RemoteController};
 mod browser_bridge;
 mod test_state;
 
-pub use browser_bridge::{BrowserBridgeConfig, BROWSER_BRIDGE_TOKEN_ENV, BROWSER_BRIDGE_URL_ENV};
+pub use browser_bridge::BrowserBridgeConfig;
 
 #[derive(Clone)]
 pub struct AppState {
@@ -132,36 +127,14 @@ pub struct AppState {
     pub custom_action_runs: Arc<CustomActionRunRegistry>,
     /// Broadcast when an action or one of its runs changes (bare hint).
     pub custom_action_events_tx: crate::domain::custom_actions::events::CustomActionEventSender,
-    /// Per-worktree filesystem watchers driving real-time `git.status`
-    /// envelopes. Refcounted by WS subscriptions; see `domain::git::watcher`.
-    pub git_watcher: Arc<GitWatcherRegistry>,
-    /// Process-wide PR/MR detection cache, populated by the forge poller and
-    /// read by both the sidebar bootstrap endpoint and on-demand PR routes.
-    pub forge_status: Arc<ForgeStatusCache>,
+    /// What git keeps in memory: watchers, forge caches, running pushes.
+    pub git: GitState,
     /// Last machine-wide listening-port scan, shared so concurrent sidebar
     /// pollers coalesce onto one `lsof` sweep.
     pub port_scan: Arc<PortScanCache>,
     /// Last CPU and memory measurement of the conversations' processes, which
     /// the next one is compared with. Shared so every client reads one report.
     pub resource_monitor: Arc<ResourceMonitor>,
-    /// Shared conditional-GET/rate-limit transport for all forge adapters.
-    pub forge_http: Arc<ForgeHttp>,
-    /// Owner-only token-file access for forge authentication.
-    pub forge_auth: Arc<ForgeAuthStore>,
-    /// Global PR-status updates. Every app WebSocket subscribes once so the
-    /// sidebar receives status for features whose Git pane was never opened.
-    pub forge_events_tx: broadcast::Sender<PrStatusSnapshot>,
-    /// Tracks focused/visible app sockets so background forge polling can pause.
-    pub forge_activity: Arc<ForgeActivityTracker>,
-    /// Single-flight owner for foreground Git mutations, keyed by canonical
-    /// worktree path. Index, stash, and update-branch handlers share it.
-    #[allow(dead_code)] // Phase 0 ownership boundary; mutation handlers arrive later.
-    pub git_mutations: Arc<GitMutationGuard>,
-    /// Active `git push` sessions keyed by feature_id. Lets the
-    /// `POST /api/git/push-input` handler route user-typed bytes
-    /// (passphrase, `yes`/`no`) into the push's PTY stdin while it's
-    /// running. See `domain::git::push_sessions`.
-    pub push_sessions: Arc<PushSessionRegistry>,
     /// Maps feature_id → active WS senders. Lets HTTP handlers push WS
     /// envelopes (e.g. auto-naming events) without holding a socket ref.
     pub ws_feature_senders: WsFeatureSenderRegistry,
@@ -257,7 +230,6 @@ impl AppState {
         let (alacritty_config_events_tx, _) = broadcast::channel(16);
         let (remote_events_tx, _) = broadcast::channel(16);
         let storage_maintenance_events_tx = StorageMaintenanceBroadcaster::new(16);
-        let (forge_events_tx, _) = broadcast::channel(64);
         // VAPID keys live next to the other remote secrets. Failure here is
         // non-fatal — fall back to an ephemeral key so the loopback server still
         // boots; push just won't survive a restart until the file is writable.
@@ -272,7 +244,7 @@ impl AppState {
             crate::domain::agents::updates::ProviderUpdateService::new(read_pool.clone());
         Self {
             read_pool: read_pool.clone(),
-            write_pool,
+            write_pool: write_pool.clone(),
             db_path,
             browser_bridge: Arc::new(RwLock::new(BrowserBridgeConfig::from_env())),
             session_status_tx: SessionStatusBroadcaster::new(session_status_tx),
@@ -281,7 +253,7 @@ impl AppState {
             goal_events_tx: broadcast::channel(64).0,
             quotas: Arc::default(),
             pty_manager: pty_manager.clone(),
-            neovim_manager: NeovimManager::new(pty_manager, read_pool),
+            neovim_manager: NeovimManager::new(pty_manager, read_pool.clone()),
             settings_events_tx,
             theme_events_tx,
             plugin_tab_events_tx,
@@ -303,16 +275,12 @@ impl AppState {
             port,
             custom_action_runs: Arc::new(CustomActionRunRegistry::new()),
             custom_action_events_tx,
-            git_watcher: Arc::new(GitWatcherRegistry::new()),
-            forge_status: Arc::new(ForgeStatusCache::default()),
+            git: GitState::builder()
+                .read_pool(read_pool)
+                .write_pool(write_pool)
+                .build(),
             port_scan: Arc::new(PortScanCache::default()),
             resource_monitor: Arc::default(),
-            forge_http: Arc::new(ForgeHttp::default()),
-            forge_auth: Arc::new(ForgeAuthStore::default()),
-            forge_events_tx,
-            forge_activity: Arc::new(ForgeActivityTracker::default()),
-            git_mutations: Arc::new(GitMutationGuard::new()),
-            push_sessions: Arc::new(PushSessionRegistry::new()),
             ws_feature_senders: WsFeatureSenderRegistry::new(),
             active_turns: Arc::new(ActiveTurnRegistry::new()),
             persistence_health: Arc::new(SessionPersistenceHealth::default()),

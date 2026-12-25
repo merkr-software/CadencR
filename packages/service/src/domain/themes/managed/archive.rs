@@ -10,7 +10,7 @@ pub fn extract(bytes: &[u8], destination: &Path) -> Result<(), AppError> {
         return Err(invalid("theme archive exceeds byte budget"));
     }
     let files = cadencr_registry_core::read_theme_archive_bytes(bytes).map_err(invalid)?;
-    crate::remote::secure_fs::create_dir_owner_only(destination).map_err(invalid)?;
+    crate::shared::secure_fs::create_dir_owner_only(destination).map_err(invalid)?;
     for (name, bytes) in files {
         let mut options = std::fs::OpenOptions::new();
         options.write(true).create_new(true);

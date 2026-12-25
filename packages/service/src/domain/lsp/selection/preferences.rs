@@ -1,6 +1,5 @@
 //! Field-wise preference inheritance and bounded compatibility with prior saved settings.
 use crate::error::AppError;
-use crate::shared::json_input;
 use serde_json::Value;
 use std::collections::BTreeMap;
 pub(super) struct Preferences {
@@ -95,33 +94,6 @@ fn legacy<'a>(
 ) -> Option<&'a String> {
     project.get(key).or_else(|| global.get(key))
 }
-/// Validate dynamic ids and role fields without fixing the set of marketplace servers.
-pub fn valid_preferences(text: &str) -> bool {
-    let Ok(languages) = json_input::object(text, json_input::MAX_SETTING_BYTES) else {
-        return false;
-    };
-    languages.iter().all(|(id, fields)| {
-        !id.is_empty()
-            && fields.as_object().is_some_and(|fields| {
-                fields.iter().all(|(key, value)| match key.as_str() {
-                    "primary" => {
-                        value.is_null()
-                            || value
-                                .as_str()
-                                .is_some_and(cadencr_registry_core::valid_theme_id)
-                    }
-                    "linters" => value.as_array().is_some_and(|ids| {
-                        ids.iter().all(|id| {
-                            id.as_str()
-                                .is_some_and(cadencr_registry_core::valid_theme_id)
-                        })
-                    }),
-                    _ => false,
-                })
-            })
-    })
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -170,16 +142,5 @@ mod tests {
             Some("tsgo")
         );
         assert!(result.linters.is_empty());
-    }
-    #[test]
-    fn preferences_allow_dynamic_ids_but_reject_unsupported_fields() {
-        assert!(valid_preferences(
-            r#"{"futurelang":{"primary":"custom-server","linters":["custom-lint"]}}"#
-        ));
-        assert!(!valid_preferences(r#"{"futurelang":{"command":"sh"}}"#));
-        assert!(!valid_preferences(
-            r#"{"futurelang":{"primary":"../escape"}}"#
-        ));
-        assert!(!valid_preferences(r#"{"futurelang":{"linters":[null]}}"#));
     }
 }

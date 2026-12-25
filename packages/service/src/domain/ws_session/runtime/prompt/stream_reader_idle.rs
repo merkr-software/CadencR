@@ -22,7 +22,7 @@ use super::stream_reader_resume::pending_options;
 use super::stream_reader_task::{StreamReaderState, StreamReaderTask};
 use crate::domain::session_status::AgentStatus;
 use crate::domain::ws_session::persistence::WsSessionPersistence;
-use crate::domain::ws_session::protocol::{SessionEndedPayload, WsEnvelope, WsSessionEvent};
+use crate::domain::ws_session::protocol::{SessionEndedPayload, WsSessionEvent};
 use crate::domain::ws_session::runtime::helpers::RuntimeCloseContext;
 use axum::extract::ws::Message;
 
@@ -188,10 +188,11 @@ pub(super) async fn reconcile_provider_completion(
     task.record_completed().await;
     task.session_status_tx
         .broadcast(task.db_session_id, task.feature_id, AgentStatus::Idle, None);
-    let end_env = WsEnvelope::session_event(&WsSessionEvent::Ended(SessionEndedPayload {
+    let end_env = WsSessionEvent::Ended(SessionEndedPayload {
         reason: "provider_complete".into(),
         received_prompt_message_uuids: std::mem::take(&mut state.received_prompt_message_uuids),
-    }))
+    })
+    .envelope()
     .expect("session event payload should serialize");
     task.publish(Message::Text(String::from(end_env).into()))
         .await;

@@ -65,7 +65,7 @@ pub async fn create(
     input.theme = theme.as_ref();
 
     let root = members::bundles_dir();
-    crate::remote::secure_fs::create_dir_owner_only(&root).map_err(|error| {
+    crate::shared::secure_fs::create_dir_owner_only(&root).map_err(|error| {
         AppError::internal(format!("cannot create the plugins folder: {error}"))
     })?;
     let is_free = |id: String| async move { is_free(pool, &id, input.kinds).await };

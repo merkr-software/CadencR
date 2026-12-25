@@ -5,8 +5,11 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from dependencies import cyclic_edges
+import domains
+from domains import wrong_way_links
 from metrics import LIMITS
 from source import analyze, production
 
@@ -76,6 +79,39 @@ class SyntaxTests(unittest.TestCase):
     def test_edges_inside_components_only(self):
         graph = {"a": {"b", "c"}, "b": {"a"}, "c": {"d"}, "d": {"c"}}
         self.assertEqual(set(cyclic_edges(graph)), {"a -> b", "b -> a", "c -> d", "d -> c"})
+
+    def test_rust_paths_outside_imports(self):
+        root = "packages/demo/src/"
+        files = {root + p for p in ("a.rs", "b.rs", "c/mod.rs", "d.rs")}
+        source = b"""
+          fn run(x: crate::a::Thing) { crate::b::go(); log!("{}", crate::c::name()); }
+          #[cfg(test)]
+          fn check() { crate::d::go(); }
+        """
+        result = analyze(root + "app.rs", source, files)
+        self.assertEqual(result.paths, {root + p for p in ("a.rs", "b.rs", "c/mod.rs")})
+        self.assertFalse(result.edges)
+
+    def test_domain_links_follow_the_layers(self):
+        root = "packages/service/src/"
+        agents, projects, state = (root + p for p in ("domain/agents/mod.rs", "domain/projects/mod.rs",
+                                                      "app_state.rs"))
+        graph = {
+            agents: {projects, state, root + "domain/mod.rs"},
+            projects: {agents, state},
+            root + "domain/mod.rs": {agents},
+            "packages/demo/src/agents.rs": {projects},
+        }
+        upward = {"agents -> projects": [f"{agents} uses projects"]}
+        with patch.object(domains, "CLOSED", set()):
+            self.assertEqual(wrong_way_links(graph), upward)
+        with patch.object(domains, "CLOSED", {"agents"}):
+            self.assertEqual(wrong_way_links(graph),
+                             upward | {"agents -> server": [f"{agents} uses app_state"]})
+
+    def test_new_domain_module_needs_a_layer(self):
+        with self.assertRaisesRegex(ValueError, "add `novel` to a layer"):
+            wrong_way_links({"packages/service/src/domain/novel/routes.rs": set()})
 
 
 class CommandTests(unittest.TestCase):
@@ -156,6 +192,51 @@ class CommandTests(unittest.TestCase):
             self.assertIn(group, error)
         self.assertEqual(len(report["metrics"]["cycle_edges"]), 2)
         self.assertIn("a.ts:1", error)
+
+    def test_domain_link_rejected_even_against_a_base_without_the_metric(self):
+        source = self.root / "packages/service/src/domain/agents/mod.rs"
+        target = self.root / "packages/service/src/domain/projects/mod.rs"
+        for file in (source, target):
+            file.parent.mkdir(parents=True)
+            file.write_text("fn run() {}")
+        old = json.loads(self.baseline.read_text())
+        del old["limits"]["domain_links"]
+        self.baseline.write_text(json.dumps(old))
+        self.commit()
+        self.write_caps({})
+        self.git("add", ".")
+        self.run_tool("--check", "--base", "HEAD")
+        source.write_text("use crate::domain::projects::run;")
+        error, _ = self.run_tool("--check", "--base", "HEAD", status=1)
+        self.assertIn("domain_links grew from 0 to 1: agents -> projects", error)
+        self.assertIn("domain/agents/mod.rs uses projects", error)
+
+    def test_moved_code_keeps_its_allowances(self):
+        big = "function run() {" + "if(x)y();" * 21 + "}\n"
+        self.write_caps({"packages/demo/src/a.ts::run": 22})
+        (self.src / "a.ts").write_text(big)
+        tiny = self.src / "small"
+        tiny.mkdir()
+        for i in range(6):
+            (tiny / f"{i}.ts").write_text(f'export const value{i} = "{i}";\n')
+        budgets = json.loads(self.baseline.read_text())
+        budgets["exceptions"]["tiny_files"] = {"packages/demo/src/small": 6}
+        self.baseline.write_text(json.dumps(budgets))
+        self.commit()
+        self.git("mv", "packages/demo", "packages/moved")
+        self.run_tool("--check", status=1)
+        self.run_tool("--tighten")
+        exceptions = json.loads(self.baseline.read_text())["exceptions"]
+        self.assertEqual(exceptions["cyclomatic"], {"packages/moved/src/a.ts::run": 22})
+        self.assertEqual(exceptions["tiny_files"], {"packages/moved/src/small": 6})
+        self.git("add", ".")
+        self.run_tool("--check", "--base", "HEAD")
+        self.run_tool("--check", "--staged", "--base", "HEAD")
+        budgets = json.loads(self.baseline.read_text())
+        budgets["exceptions"]["cyclomatic"]["packages/moved/src/a.ts::run"] = 23
+        self.baseline.write_text(json.dumps(budgets))
+        error, _ = self.run_tool("--check", "--base", "HEAD", status=1)
+        self.assertIn("22 to 23: packages/moved/src/a.ts", error)
 
     def test_changes_ignore_bulk_pairs_and_preserve_spaces(self):
         for i in range(21):

@@ -11,16 +11,21 @@ from metrics import (
     batch_check,
     budgets,
     collect,
+    follow,
     regressions,
+    renames,
     stream_blobs,
 )
 
 
-def parse_baseline(baseline_text, cycles_text):
+def parse_baseline(baseline_text, cycles_text, base=False):
     data = json.loads(baseline_text)
-    if data["limits"] != LIMITS:
+    # A base revision may predate a metric, which then has no budget to compare with.
+    expected = {group: limit for group, limit in LIMITS.items() if not base or group in data["limits"]}
+    if data["limits"] != expected:
         raise ValueError("Thresholds differ from the reviewed baseline")
-    return {**data["exceptions"], "cycle_edges": dict.fromkeys(cycles_text.splitlines(), 1)}
+    exceptions = {group: data["exceptions"].get(group, {}) for group in data["limits"]}
+    return {**exceptions, "cycle_edges": dict.fromkeys(cycles_text.splitlines(), 1)}
 
 
 def read_working_baseline():
@@ -58,7 +63,7 @@ def read_base_baseline(ref, staged_oids=None):
     ):
         return None
     blobs = [data for _, data in stream_blobs([base_oid, cycles_oid])]
-    return parse_baseline(blobs[0].decode(), blobs[1].decode())
+    return parse_baseline(blobs[0].decode(), blobs[1].decode(), base=True)
 
 
 def write_baseline(allowed):
@@ -75,6 +80,8 @@ def describe(report, group, key):
         return f"{file}:{location} {name}"
     if group == "duplicate_bodies" and location:
         return ", ".join(location)
+    if group == "domain_links" and location:
+        return "\n    ".join([key, *location])
     return key
 
 
@@ -124,12 +131,16 @@ def main():
         return 0
 
     allowed = read_staged_baseline(staged_baseline) if args.staged else read_working_baseline()
+    if args.tighten:
+        allowed = follow(allowed, renames("HEAD"), report["code_lines"])
     current = budgets(report["metrics"])
     failures = list(regressions(current, allowed))
     if args.base:
         staged_oids = staged_baseline[0] if staged_baseline else None
         base_allowed = read_base_baseline(args.base, staged_oids=staged_oids)
         if base_allowed is not None:
+            base_allowed = follow(
+                base_allowed, renames(args.base, staged=args.staged), report["code_lines"])
             failures.extend(regressions(allowed, base_allowed))
     for group, key, old, new in failures:
         print(f"{group} grew from {old} to {new}: {describe(report, group, key)}", file=sys.stderr)

@@ -51,13 +51,11 @@ pub(in crate::domain::ws_session::handler) async fn handle_session_config_get(
         send_unsupported(sender, &envelope.id);
         return;
     };
-    let reply = WsEnvelope::session_reply(
-        &envelope.id,
-        &WsSessionEvent::ConfigSnapshot(SessionConfigSnapshotPayload {
-            session_id: payload.session_id,
-            config,
-        }),
-    )
+    let reply = WsSessionEvent::ConfigSnapshot(SessionConfigSnapshotPayload {
+        session_id: payload.session_id,
+        config,
+    })
+    .reply_to(&envelope.id)
     .expect("session config snapshot should serialize");
     sender
         .send(Message::Text(String::from(reply).into()))

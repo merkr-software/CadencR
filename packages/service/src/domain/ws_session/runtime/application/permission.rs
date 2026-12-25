@@ -119,10 +119,11 @@ async fn finish_accepted_runtime_permission(
         {
             warnings.push(accepted_persistence_warning(error));
         }
-        let ended = WsEnvelope::session_event(&WsSessionEvent::Ended(SessionEndedPayload {
+        let ended = WsSessionEvent::Ended(SessionEndedPayload {
             reason: "permission_denied".into(),
             ..Default::default()
-        }))
+        })
+        .envelope()
         .expect("session event payload should serialize");
         // Answered over HTTP or MCP, the feature's viewers still learn it.
         context
@@ -803,8 +804,9 @@ mod tests {
     async fn websocket_answer_that_cannot_be_saved_is_a_correlated_error() {
         let (state, sessions, payload, calls) = fixture(true).await;
         let id = payload.session_id.parse::<i64>().unwrap();
-        let envelope =
-            WsEnvelope::session_command(&WsSessionCommand::PermissionRespond(payload)).unwrap();
+        let envelope = WsSessionCommand::PermissionRespond(payload)
+            .envelope()
+            .unwrap();
         let correlation = envelope.id.clone();
         let (sender, mut receiver) = mpsc::unbounded_channel();
         crate::domain::ws_session::handler::handle_permission_respond(

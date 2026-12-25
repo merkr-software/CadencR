@@ -47,7 +47,7 @@ pub(in crate::domain::ws_session) async fn resolve_supported_profile(
     let resolved = adapter
         .resolve_profile(Some(profile), cwd)
         .await
-        .map_err(AppError::from_profile)?;
+        .map_err(crate::domain::agents::profile_selection_error)?;
     Ok(resolved.map(|resolved| SessionProfileUpdate {
         name: resolved.identity,
         env: (!resolved.env.is_empty()).then_some(resolved.env),

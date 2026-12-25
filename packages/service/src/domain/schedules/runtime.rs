@@ -51,7 +51,7 @@ pub async fn resolve(
             Path::new(project_path),
         )
         .await
-        .map_err(AppError::from_profile)?
+        .map_err(crate::domain::agents::profile_selection_error)?
         .map(|resolved| resolved.identity);
     let (model, pinned_model) = resolve_model(
         state,

@@ -11,7 +11,7 @@ use crate::domain::agents::adapter::{
     AgentRuntimeSession, RuntimeEvent, RuntimeMcpServerStatus, RuntimeSessionHandle,
 };
 use crate::domain::ws_session::protocol::{
-    McpServerStatusPayload, SessionMcpServersPayload, WsEnvelope, WsSessionEvent,
+    McpServerStatusPayload, SessionMcpServersPayload, WsSessionEvent,
 };
 use crate::domain::ws_session::stream_readers::process_alive;
 use crate::shared::discard::IgnoreClosed;
@@ -106,7 +106,8 @@ pub(in crate::domain::ws_session) async fn refreshed_mcp_servers_message(
 }
 
 fn message(payload: SessionMcpServersPayload) -> Message {
-    let envelope = WsEnvelope::session_event(&WsSessionEvent::McpServers(payload))
+    let envelope = WsSessionEvent::McpServers(payload)
+        .envelope()
         .expect("session event payload should serialize");
     Message::Text(String::from(envelope).into())
 }
@@ -247,7 +248,7 @@ mod tests {
 
     use super::{
         mcp_servers_message_if_init, mcp_servers_payload_from_runtime, replay_cached_mcp_servers,
-        QueryState, RuntimeSessionHandle, SessionMcpServersPayload, WsEnvelope,
+        QueryState, RuntimeSessionHandle, SessionMcpServersPayload,
     };
     use crate::domain::agents::adapter::{
         AgentRuntimeSession, RuntimeError, RuntimeEvent, RuntimeEventKind, RuntimeEventMetadata,
@@ -257,6 +258,7 @@ mod tests {
         init_session, make_active_handle, make_test_app_state,
     };
     use crate::domain::ws_session::runtime::state::{new_sdk_sessions, SdkHandle};
+    use crate::shared::ws_envelope::WsEnvelope;
     use axum::extract::ws::Message;
     use futures::FutureExt;
     use std::sync::Arc;

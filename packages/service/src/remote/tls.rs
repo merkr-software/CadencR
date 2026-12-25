@@ -37,13 +37,13 @@ pub struct RemoteTls {
 /// always recomputed from the cert so it stays a single source of truth.
 pub async fn load_or_generate(dir: &Path, sans: Vec<String>) -> Result<RemoteTls> {
     ensure_crypto_provider();
-    super::secure_fs::create_dir_owner_only(dir)?;
+    crate::shared::secure_fs::create_dir_owner_only(dir)?;
     let cert_path = dir.join("cert.pem");
     let key_path = dir.join("key.pem");
 
     let (cert_pem, key_pem) = if cert_path.is_file() && key_path.is_file() {
         // Tighten the key's perms on load in case it was restored/copied looser.
-        super::secure_fs::ensure_owner_only(&key_path)?;
+        crate::shared::secure_fs::ensure_owner_only(&key_path)?;
         (
             std::fs::read_to_string(&cert_path).context("read cert.pem")?,
             std::fs::read_to_string(&key_path).context("read key.pem")?,
@@ -51,7 +51,7 @@ pub async fn load_or_generate(dir: &Path, sans: Vec<String>) -> Result<RemoteTls
     } else {
         let (cert_pem, key_pem) = generate(sans)?;
         write_public(&cert_path, &cert_pem)?;
-        super::secure_fs::write_secret(&key_path, key_pem.as_bytes())?;
+        crate::shared::secure_fs::write_secret(&key_path, key_pem.as_bytes())?;
         (cert_pem, key_pem)
     };
 

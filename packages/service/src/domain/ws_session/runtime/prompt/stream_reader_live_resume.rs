@@ -22,7 +22,7 @@ use crate::domain::sessions::user_messages::last_user_message_id;
 use crate::domain::telemetry::models::TurnOutcome;
 use crate::domain::ws_session::persistence::WsSessionPersistence;
 use crate::domain::ws_session::protocol::{
-    SessionStreamStatusPayload, StreamStatusState, WsEnvelope, WsSessionEvent,
+    SessionStreamStatusPayload, StreamStatusState, WsSessionEvent,
 };
 use crate::domain::ws_session::runtime::helpers::broadcast_session_error;
 use crate::error::AppError;
@@ -330,7 +330,8 @@ impl LiveResumeLaunch {
             state: status,
             reason,
         };
-        let envelope = WsEnvelope::session_event(&WsSessionEvent::StreamStatus(payload))
+        let envelope = WsSessionEvent::StreamStatus(payload)
+            .envelope()
             .expect("stream status payload should serialize");
         state
             .ws_feature_senders

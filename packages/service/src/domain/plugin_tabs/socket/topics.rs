@@ -102,7 +102,7 @@ pub async fn start(
         // Broadcast receivers are created here, before `subscribed` is
         // replied, so no event after the reply can be missed.
         Topic::ForgeStatus => {
-            let rx = state.forge_events_tx.subscribe();
+            let rx = state.git.forge_events_tx.subscribe();
             Ok(detached(forge_status(
                 state.clone(),
                 rx,
@@ -175,8 +175,9 @@ async fn git_status(
 ) -> Result<Started, StartError> {
     let (tx, mut rx) = mpsc::unbounded_channel();
     let outcome = state
+        .git
         .git_watcher
-        .subscribe(state, feature_id, tx.clone(), std::convert::identity)
+        .subscribe(&state.git, feature_id, tx.clone(), std::convert::identity)
         .await;
     let snapshot = match outcome
         .status
@@ -195,7 +196,7 @@ async fn git_status(
         }) {
         Ok(snapshot) => snapshot,
         Err(error) => {
-            state.git_watcher.unsubscribe_sender(&tx).await;
+            state.git.git_watcher.unsubscribe_sender(&tx).await;
             return Err(error);
         }
     };
@@ -267,7 +268,7 @@ async fn forge_status(
     let snapshot = |status: Option<PrStatusSnapshot>| {
         status.is_none_or(|status| emitter.emit("git", "pr_status", &status))
     };
-    if !snapshot(state.forge_status.get(feature_id).await) {
+    if !snapshot(state.git.forge_status.get(feature_id).await) {
         return;
     }
     loop {
@@ -277,7 +278,7 @@ async fn forge_status(
             }
             Ok(_) => true,
             Err(broadcast::error::RecvError::Lagged(_)) => {
-                snapshot(state.forge_status.get(feature_id).await)
+                snapshot(state.git.forge_status.get(feature_id).await)
             }
             Err(broadcast::error::RecvError::Closed) => false,
         };

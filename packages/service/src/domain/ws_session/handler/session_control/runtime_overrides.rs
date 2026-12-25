@@ -1,7 +1,7 @@
 use crate::app_state::AppState;
 use crate::domain::agents::adapter::{RuntimeConfigOverrides, RuntimeEffectiveConfig};
 use crate::domain::agents::providers::resolve_model_or_error_for_profile;
-use crate::domain::settings::target_thinking_effort;
+use crate::domain::agents::target_thinking_effort;
 use crate::domain::ws_session::persistence::WsSessionPersistence;
 use crate::domain::ws_session::protocol::WsSessionEvent;
 use crate::domain::ws_session::protocol::{

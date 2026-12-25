@@ -270,10 +270,11 @@ mod tests {
     /// A renamed route would silently read as a feature nobody uses.
     #[tokio::test]
     async fn every_counted_route_is_served_under_exactly_that_pattern() {
-        let app = crate::api::build_loopback_routes(1420)
+        let state = state().await;
+        let app = crate::api::build_loopback_routes(&state)
             .merge(crate::domain::remote::public_router())
             .layer(axum::middleware::from_fn(probe))
-            .with_state(state().await);
+            .with_state(state);
         for (method, path, _) in ROUTES {
             let response = app
                 .clone()

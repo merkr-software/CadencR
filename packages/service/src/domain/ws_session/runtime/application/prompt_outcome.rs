@@ -3,7 +3,7 @@ use axum::extract::ws::Message;
 use super::super::output::{CommandError, SessionOutput};
 use crate::app_state::AppState;
 use crate::domain::ws_session::persistence::WsSessionPersistence;
-use crate::domain::ws_session::protocol::{SessionWarningPayload, WsEnvelope, WsSessionEvent};
+use crate::domain::ws_session::protocol::{SessionWarningPayload, WsSessionEvent};
 
 /// The provider accepted this prompt. Warnings describe subsequent local
 /// bookkeeping and must never turn acceptance into a retryable delivery error.
@@ -64,11 +64,12 @@ async fn publish_warning(
     _session_id: i64,
     warning: &CommandError,
 ) {
-    let envelope = WsEnvelope::session_event(&WsSessionEvent::Warning(SessionWarningPayload {
+    let envelope = WsSessionEvent::Warning(SessionWarningPayload {
         code: warning.code.into(),
         message: warning.message.clone(),
         auto_name_reason: None,
-    }))
+    })
+    .envelope()
     .expect("prompt warning should serialize");
     state
         .ws_feature_senders

@@ -148,7 +148,7 @@ impl PromptedSelection {
             {
                 return Ok(None)
             }
-            Err(error) => return Err(AppError::from_profile(error).into()),
+            Err(error) => return Err(crate::domain::agents::profile_selection_error(error).into()),
         };
         if entry.status != ProviderStatus::Available {
             return Ok(None);

@@ -15,7 +15,6 @@ use super::providers::{
 };
 use super::runtime::{model_setting_key, runtime_setting_key, ProviderCatalogEntry};
 use crate::domain::settings::{self, SettingOrigin};
-use crate::error::AppError;
 
 mod error;
 pub use error::SelectionError;
@@ -166,7 +165,7 @@ async fn provider_is_available(
     };
     let entry = provider_catalog_entry_live_for_models(read_pool, cwd, profile, registered)
         .await
-        .map_err(AppError::from_profile)?;
+        .map_err(crate::domain::agents::profile_selection_error)?;
     Ok(entry.status == crate::domain::agents::runtime::ProviderStatus::Available)
 }
 
@@ -228,7 +227,7 @@ async fn light_default(
     };
     let catalog = provider_catalog_entry_live_for_models(read_pool, cwd, profile, registered)
         .await
-        .map_err(AppError::from_profile)?;
+        .map_err(crate::domain::agents::profile_selection_error)?;
     Ok(listed(light_model.to_string(), &catalog))
 }
 

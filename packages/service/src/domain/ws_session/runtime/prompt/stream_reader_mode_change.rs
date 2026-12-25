@@ -14,7 +14,7 @@ use super::stream_reader_task::StreamReaderTask;
 use crate::domain::agents::adapter::RuntimePermissionMode;
 use crate::domain::agents::permission_modes::permission_mode_wire;
 use crate::domain::ws_session::persistence::WsSessionPersistence;
-use crate::domain::ws_session::protocol::{ModeChangedPayload, WsEnvelope, WsSessionEvent};
+use crate::domain::ws_session::protocol::{ModeChangedPayload, WsSessionEvent};
 use crate::domain::ws_session::runtime::post_plan_mode::apply_post_plan_mode_to_handle;
 
 pub(super) async fn forward_agent_mode_change(
@@ -46,10 +46,9 @@ pub(super) async fn forward_agent_mode_change(
         "the agent's permission mode",
     )
     .await;
-    let envelope = WsEnvelope::session_event(&WsSessionEvent::ModeChanged(ModeChangedPayload {
-        mode: wire,
-    }))
-    .expect("mode changed payload should serialize");
+    let envelope = WsSessionEvent::ModeChanged(ModeChangedPayload { mode: wire })
+        .envelope()
+        .expect("mode changed payload should serialize");
     if task
         .send_and_mirror(Message::Text(String::from(envelope).into()))
         .await

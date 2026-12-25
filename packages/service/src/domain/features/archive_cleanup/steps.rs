@@ -14,6 +14,7 @@ use crate::domain::git::models::{
 use crate::domain::git::service as git_service;
 use crate::domain::mcp::tools::browser::BROWSER_CLOSE_SCOPE_TABS;
 use crate::domain::mcp::tools::browser_bridge::{BrowserBridgeClient, BrowserBridgeRequest};
+use crate::domain::workflow::worktree_lifecycle;
 use crate::error::AppError;
 
 /// Git refusals that mean the option doesn't apply to this conversation (the
@@ -31,7 +32,7 @@ pub(super) async fn run(
     project_id: i64,
     feature_id: i64,
     step: StepName,
-    consent: git_service::RemovalConsent,
+    consent: worktree_lifecycle::RemovalConsent,
     cancellation: &CancellationToken,
 ) -> StepOutcome {
     match step {
@@ -41,7 +42,7 @@ pub(super) async fn run(
         }
         StepName::BrowserTabs => close_browser_tabs(state, feature_id).await,
         StepName::DestroyCommands => git_outcome(
-            git_service::run_worktree_destroy_commands(
+            worktree_lifecycle::run_worktree_destroy_commands(
                 state,
                 project_id,
                 feature_id,
@@ -59,7 +60,7 @@ pub(super) async fn run(
                 skip_destroy_commands: consent.skip_destroy_commands,
             };
             // Also cancels a setup still running in the worktree.
-            git_outcome(git_service::delete_worktree(state, params).await)
+            git_outcome(worktree_lifecycle::delete_worktree(state, params).await)
         }
         StepName::Branch => {
             // Keyed on the recorded branch, not the worktree: a retry comes
@@ -69,7 +70,7 @@ pub(super) async fn run(
                 feature_id,
                 force: consent.force,
             };
-            git_outcome(git_service::delete_feature_branch(state, params).await)
+            git_outcome(git_service::delete_feature_branch(&state.git, params).await)
         }
     }
 }
@@ -171,7 +172,7 @@ mod tests {
         let pool = sqlx::SqlitePool::connect("sqlite::memory:").await.unwrap();
         let state = AppState::with_pool(pool);
         let cancellation = CancellationToken::new();
-        let consent = git_service::RemovalConsent::default();
+        let consent = worktree_lifecycle::RemovalConsent::default();
         let outcome = run(&state, 1, 1, StepName::BrowserTabs, consent, &cancellation).await;
         assert_eq!(outcome.status, StepStatus::Pending);
         assert_eq!(outcome.reason.as_deref(), Some(WAITING_FOR_DESKTOP));

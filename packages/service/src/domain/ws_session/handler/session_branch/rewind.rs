@@ -46,15 +46,13 @@ pub(crate) async fn handle_rewind(
     // since the snapshot. If the worktree is dirty and the user hasn't confirmed,
     // ask first — never discard silently.
     if checkpoint.is_some() && !payload.confirm_discard && worktree_dirty(&inputs).await {
-        let reply = WsEnvelope::session_reply(
-            &envelope.id,
-            &WsSessionEvent::BranchNeedsConfirm(BranchNeedsConfirmPayload {
-                session_id: db_session_id.to_string(),
-                message_id: inputs.message_id,
-                kind: "rewind".into(),
-                reason: "Rewinding will discard uncommitted changes since this message.".into(),
-            }),
-        )
+        let reply = WsSessionEvent::BranchNeedsConfirm(BranchNeedsConfirmPayload {
+            session_id: db_session_id.to_string(),
+            message_id: inputs.message_id,
+            kind: "rewind".into(),
+            reason: "Rewinding will discard uncommitted changes since this message.".into(),
+        })
+        .reply_to(&envelope.id)
         .expect("session event payload should serialize");
         sender
             .send(axum::extract::ws::Message::Text(String::from(reply).into()))

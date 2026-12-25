@@ -1,0 +1,62 @@
+[package]
+name = "cadencr-base"
+version = "0.17.3"
+edition = "2021"
+license.workspace = true
+publish = false
+
+[dependencies]
+anyhow = "1"
+axum = { version = "0.8", features = ["ws"] }
+base64 = "0.23"
+bon.workspace = true
+cadencr-agent-api = { path = "../agent-api" }
+cadencr-app-paths = { path = "../app-paths-rs" }
+# Opens the file `file_digest` hashes without following a swapped path.
+cadencr-plugin-core = { path = "../plugin-core" }
+cadencr-process = { path = "../process" }
+chrono = { version = "0.4", features = ["serde"] }
+cli-discovery = { path = "../cli-discovery" }
+dirs = "6"
+futures = "0.3"
+hmac = "0.13"
+ignore = "0.4"
+libc = "0.2"
+notify-debouncer-mini = "0.7"
+portable-pty = { path = "../service/vendor/portable-pty" }
+reqwest = { version = "0.12", features = ["json", "stream"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["raw_value"] }
+sha2 = "0.11"
+sqlx = { version = "0.9.1", default-features = false, features = ["sqlite", "runtime-tokio", "migrate", "macros", "chrono", "uuid", "json"] }
+subtle = "2.6"
+tempfile = "3"
+thiserror = "2"
+tokio = { version = "1", features = ["full"] }
+tokio-util = { version = "0.7", features = ["compat", "io"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+trash = "5"
+utoipa = { version = "5", features = ["axum_extras"] }
+uuid = { version = "1", features = ["v4", "v5"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_Storage_FileSystem",
+    "Win32_System_JobObjects",
+    "Win32_System_Threading",
+] }
+
+[features]
+# Test databases, folders and query plans for the crates above. Deleted files
+# skip the user's trash: never enable it in a shipped build.
+test-support = ["cadencr-process/test-support"]
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+cadencr-process = { path = "../process", features = ["test-support"] }
+tokio = { version = "1", features = ["full", "test-util"] }

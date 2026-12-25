@@ -51,9 +51,9 @@ flowchart TD
   the shared API and `/ws`. [Code issuance and device revocation](../packages/service/src/domain/remote/routes.rs)
   stay on loopback. See [security boundaries](./SECURITY.md).
 - **Storage.** [`run_server`](../packages/service/src/startup.rs) locks the database,
-  runs [migrations](../packages/service/src/shared/migrate/mod.rs) and builds
+  runs [migrations](../packages/base/src/shared/migrate/mod.rs) and builds
   [`AppState`](../packages/service/src/app_state.rs). [Session history](../packages/service/src/domain/sessions/repository/)
-  lives in SQLite. [Workspace and project settings](../packages/service/src/domain/settings_store/mod.rs)
+  lives in SQLite. [Workspace and project settings](../packages/base/src/settings_store/mod.rs)
   live in JSON files.
 - **Agent tools.** The agent launches a separate [MCP server](../packages/service/src/domain/mcp/stdio.rs)
   for Cadencr tools. It reads SQLite directly and sends mutations through
@@ -78,7 +78,7 @@ Its Axios transport is [`customInstance`](../packages/desktop/src/api/client.ts)
 wires up session effects before React mounts. The [app connection](../packages/desktop/src/stores/session-status-connection.ts)
 and [per-conversation connections](../packages/desktop/src/stores/ws-session-connect.ts)
 both reach [`ws_handler`](../packages/service/src/domain/ws_session/handler/connection.rs)
-at `/ws`. Compare [`WsEnvelope`](../packages/service/src/domain/ws_session/protocol.rs)
+at `/ws`. Compare [`WsEnvelope`](../packages/base/src/shared/ws_envelope.rs)
 with the [renderer codec](../packages/desktop/src/lib/ws-envelope.ts) when changing
 commands or events. Terminal, Neovim and plugin tabs have [separate socket URLs](../packages/desktop/src/lib/ws-url.ts).
 
@@ -95,13 +95,31 @@ implementations. Faster builds alone do not justify a crate. Code with one calle
 implementation is a module of its domain, called directly rather than through a trait and
 a `linkme` slot.
 
+The service is made of ten domains, over a common base and under the server that assembles
+them. Each layer uses only itself and the layers to its left:
+
+`base` → `git` → `agents` → `projects` → `conversations` → `mesh` → `plugins` →
+`schedules` → `editor` → `terminal` → `mcp` → `server`
+
+The base is the crate [cadencr-base](../packages/base/src/lib.rs) and `git` the crate
+[cadencr-git](../packages/git/src/lib.rs): the compiler refuses a link from them to a higher
+layer. For the others, [domains.py](../scripts/complexity/domains.py) says
+which module belongs to which layer. The links that still point the wrong way are counted in the
+[complexity baseline](../scripts/complexity/README.md#domain-links), which only shrinks.
+When a lower layer needs something above it, the caller passes it in, or the lower layer
+exposes a hook that the server fills. `git` runs worktree commands; `projects` decides when
+to create, prepare or remove a worktree.
+
 - **Paths.** The CLI and service use [app-paths-rs](../packages/app-paths-rs/)
   for macOS and Linux locations. Keep [Electron's path resolver](../packages/desktop/electron/main/app-paths.ts) in sync.
 - **Service assembly.** Electron starts a single `cadencr-service` sidecar.
   Its [library](../packages/service/src/lib.rs) re-exports the
   [host](../packages/host/Cargo.toml) and links the [ordered provider table](../packages/service/src/assembly.rs).
   The host compiles HTTP, WebSocket routes, state, persistence and domains from
-  [host.rs](../packages/service/src/host.rs). The host, ACP runtime, Claude Code,
+  [host.rs](../packages/service/src/host.rs), over [cadencr-base](../packages/base/src/lib.rs):
+  errors, database and migrations, settings files, and the helpers every domain shares. The base knows no
+  domain and no provider. [cadencr-git](../packages/git/src/lib.rs) sits between the two, with its own
+  routes and [state](../packages/git/src/state.rs), which `AppState` holds. The host, ACP runtime, Claude Code,
   Codex and OpenCode are independent production dependencies of the service. Host unit
   tests link the same assembly through development dependencies. Library clients use
   `cadencr_service` so the table is available even before settings initialization.
@@ -115,9 +133,9 @@ a `linkme` slot.
   entries and sorts what it found by path. [ranking.rs](../packages/service/src/domain/editor/file_search/ranking.rs)
   then scores the relative paths and ranks the matches: only the top 200 fuzzy matches read
   their modification times. Recent files use dates collected during the walk.
-- **Git status.** The [Git domain](../packages/service/src/domain/git/) runs `git status --porcelain=v2` and decodes
-  its records once, in [porcelain/entries.rs](../packages/service/src/domain/git/porcelain/entries.rs), into rows
-  that borrow the command output. The [live summary](../packages/service/src/domain/git/porcelain/summary.rs) counts
+- **Git status.** The [Git domain](../packages/git/src/) runs `git status --porcelain=v2` and decodes
+  its records once, in [porcelain/entries.rs](../packages/git/src/porcelain/entries.rs), into rows
+  that borrow the command output. The [live summary](../packages/git/src/porcelain/summary.rs) counts
   changes with the same decoder, without building a file list. File listings, checkout
   validation and index selection read the same rows. With `-z`, whitespace in a path is
   significant, including immediately after the field separator.

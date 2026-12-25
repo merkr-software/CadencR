@@ -24,9 +24,7 @@ use crate::domain::workflow::ws_sender::{
 };
 use crate::error::AppError;
 
-use super::protocol::{
-    FeatureAutoNamingPayload, SessionWarningPayload, WsEnvelope, WsSessionEvent,
-};
+use super::protocol::{FeatureAutoNamingPayload, SessionWarningPayload, WsSessionEvent};
 
 mod drain;
 use drain::drain_title;
@@ -41,8 +39,9 @@ use title_state::{has_default_title, persist_title, TitleOutcome};
 const AUTO_NAME_PREPARATION_TIMEOUT: Duration = Duration::from_secs(120);
 
 fn send_session_event(senders: &[mpsc::UnboundedSender<Message>], event: WsSessionEvent) {
-    let envelope =
-        WsEnvelope::session_event(&event).expect("session event payload should serialize");
+    let envelope = event
+        .envelope()
+        .expect("session event payload should serialize");
     let frame = Message::Text(String::from(envelope).into());
     for sender in senders {
         sender.send(frame.clone()).ignore_closed();
@@ -293,7 +292,7 @@ fn runtime_failure(error: RuntimeError, code: &'static str, message: &'static st
     // Provider stderr and RPC errors can echo configuration or credentials.
     match error {
         error @ RuntimeError::Profile(_) => {
-            settings_failure(AppError::from_profile(error), NamingSetting::ActiveProfile)
+            settings_failure(crate::domain::agents::profile_selection_error(error), NamingSetting::ActiveProfile)
         }
         RuntimeError::CliNotFound { .. } => AppError::coded(
             StatusCode::SERVICE_UNAVAILABLE,
@@ -366,6 +365,7 @@ mod tests {
     use crate::domain::features::run_registry::FeatureRunRegistry;
     use crate::domain::settings_store;
     use crate::domain::settings_store::file::{SETTINGS_INVALID, SETTINGS_READ_FAILED};
+    use crate::shared::ws_envelope::WsEnvelope;
     use axum::response::IntoResponse;
     use title_state::title_pool;
 

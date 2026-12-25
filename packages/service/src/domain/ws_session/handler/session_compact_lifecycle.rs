@@ -3,7 +3,7 @@ use std::sync::Arc;
 
 use axum::extract::ws::Message;
 
-use super::super::protocol::{SessionCompactStoppedPayload, WsEnvelope, WsSessionEvent};
+use super::super::protocol::{SessionCompactStoppedPayload, WsSessionEvent};
 use super::{SdkSessions, WsSender};
 use crate::app_state::AppState;
 use crate::domain::session_status::AgentStatus;
@@ -94,11 +94,9 @@ pub(super) async fn report_compact_stopped(
         written,
     )
     .await;
-    let reply = WsEnvelope::session_reply(
-        envelope_id,
-        &WsSessionEvent::CompactStopped(SessionCompactStoppedPayload {}),
-    )
-    .expect("compact stopped payload should serialize");
+    let reply = WsSessionEvent::CompactStopped(SessionCompactStoppedPayload {})
+        .reply_to(envelope_id)
+        .expect("compact stopped payload should serialize");
     if sender
         .send(Message::Text(String::from(reply).into()))
         .is_err()

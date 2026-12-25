@@ -415,11 +415,11 @@ use crate::domain::ws_session::routes as ws_routes;
         crate::domain::telemetry::models::DeliveryStatus,
         crate::shared::service_log::ServiceLogStatus,
         crate::shared::service_log::ServiceLogOffReason,
-        crate::domain::telemetry::models::DiagnosticReport,
+        crate::shared::diagnostics::DiagnosticReport,
         crate::domain::telemetry::FeatureUse,
         crate::domain::telemetry::TrackedFeature,
-        crate::domain::telemetry::models::DiagnosticCategory,
-        crate::domain::telemetry::models::DiagnosticFrame,
+        crate::shared::diagnostics::DiagnosticCategory,
+        crate::shared::diagnostics::DiagnosticFrame,
         prompt_queue_store::QueuedPrompt,
         prompt_queue_store::QueuedPromptStatus,
         crate::domain::subagents::SubagentRun,
@@ -1061,6 +1061,7 @@ async fn openapi_spec() -> Json<utoipa::openapi::OpenApi> {
 pub fn api_doc() -> utoipa::openapi::OpenApi {
     let mut document = ApiDoc::openapi();
     document.merge(crate::domain::git::openapi::api_doc());
+    document.merge(crate::domain::workflow::worktree_lifecycle::routes::api_doc());
     document
 }
 

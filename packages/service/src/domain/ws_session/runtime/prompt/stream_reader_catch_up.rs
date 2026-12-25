@@ -62,10 +62,11 @@ impl StreamReaderState {
     /// gap and resyncs.
     pub(super) fn next_message_envelope(&mut self, block: Value) -> WsEnvelope {
         self.message_seq += 1;
-        WsEnvelope::session_event(&WsSessionEvent::Message(SessionMessagePayload {
+        WsSessionEvent::Message(SessionMessagePayload {
             blocks: vec![block],
             seq: Some(self.message_seq),
-        }))
+        })
+        .envelope()
         .expect("session event payload should serialize")
     }
 }

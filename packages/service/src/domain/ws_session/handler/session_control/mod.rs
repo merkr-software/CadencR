@@ -44,7 +44,7 @@ use axum::extract::ws::Message;
 
 use super::types::WsSender;
 use crate::app_state::AppState;
-use crate::domain::ws_session::protocol::{WsEnvelope, WsSessionEvent};
+use crate::domain::ws_session::protocol::WsSessionEvent;
 
 pub(super) use crate::domain::ws_session::runtime::control_policy::resolve_owner_sessions;
 
@@ -59,7 +59,8 @@ pub(super) async fn broadcast_control_change(
     feature_id: i64,
     event: &WsSessionEvent,
 ) {
-    let env = WsEnvelope::session_event(event)
+    let env = event
+        .envelope()
         .expect("session control broadcast payload should serialize");
     app_state
         .ws_feature_senders
@@ -78,7 +79,8 @@ pub(super) async fn reply_and_broadcast(
     feature_id: i64,
     event: &WsSessionEvent,
 ) {
-    let reply = WsEnvelope::session_reply(envelope_id, event)
+    let reply = event
+        .reply_to(envelope_id)
         .expect("session control reply payload should serialize");
     sender
         .send(Message::Text(String::from(reply).into()))

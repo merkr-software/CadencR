@@ -10,10 +10,11 @@ pub(in crate::domain::ws_session) fn prompt_received_envelope(
     message_uuid: String,
     delivery_state: PromptReceiptState,
 ) -> WsEnvelope {
-    WsEnvelope::session_event(&WsSessionEvent::PromptReceived(PromptReceivedPayload {
+    WsSessionEvent::PromptReceived(PromptReceivedPayload {
         message_uuid,
         delivery_state,
-    }))
+    })
+    .envelope()
     .expect("prompt received payload should serialize")
 }
 

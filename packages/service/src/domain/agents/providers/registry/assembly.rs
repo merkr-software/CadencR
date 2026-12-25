@@ -29,7 +29,7 @@ pub(crate) fn builtin_provider_identifiers() -> &'static [String] {
 /// consume the one startup scan against the uninitialized fallback directory.
 pub fn provider_registry() -> &'static ProviderRegistry {
     let registry = LazyLock::force(&REGISTRY);
-    if settings_store::dir::is_initialized() {
+    if cfg!(test) || settings_store::dir::is_initialized() {
         registry.load_installed(installed::installed_registrations);
     }
     registry

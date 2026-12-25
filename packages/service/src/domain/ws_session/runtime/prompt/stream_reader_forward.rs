@@ -118,7 +118,8 @@ pub(in crate::domain::ws_session) async fn forward_immediate_event(
         return send_envelope(
             task,
             WsSessionAction::StreamStatus.as_str(),
-            WsEnvelope::session_event(&WsSessionEvent::StreamStatus(stream_status_payload(status)))
+            WsSessionEvent::StreamStatus(stream_status_payload(status))
+                .envelope()
                 .expect("stream status payload should serialize"),
             true,
         )

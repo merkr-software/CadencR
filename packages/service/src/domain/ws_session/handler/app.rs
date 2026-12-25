@@ -92,8 +92,8 @@ async fn handle_subscribe_git_status(
     // subscription runs beside this socket's ordered lane so it never holds up
     // the commands after it, other features' subscriptions included.
     let reply = sender.clone();
-    app_state.git_watcher.subscribe_in_background(
-        app_state,
+    app_state.git.git_watcher.subscribe_in_background(
+        &app_state.git,
         feature_id,
         sender.clone(),
         move |result| {
@@ -140,6 +140,7 @@ async fn handle_unsubscribe_git_status(
     // watch the same feature_id, and a global `unsubscribe(feature_id)`
     // would kick all of them.
     app_state
+        .git
         .git_watcher
         .unsubscribe_one(feature_id, sender)
         .await;

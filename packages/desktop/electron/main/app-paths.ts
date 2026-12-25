@@ -1,5 +1,5 @@
 // Cadencr's per-user data/config/cache locations, mirroring the Rust
-// helper in `packages/service/src/shared/app_paths.rs`. The two MUST agree:
+// crate `packages/app-paths-rs`. The two MUST agree:
 // the Electron main process picks the database path here and passes it to
 // the spawned sidecar via `--db-path`, so any drift between the two helpers
 // means the sidecar writes one file and the app reads another.

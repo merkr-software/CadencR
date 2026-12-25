@@ -22,7 +22,6 @@ impl AppState {
         let (alacritty_config_events_tx, _) = broadcast::channel(16);
         let (remote_events_tx, _) = broadcast::channel(16);
         let storage_maintenance_events_tx = StorageMaintenanceBroadcaster::new(16);
-        let (forge_events_tx, _) = broadcast::channel(64);
         let pty_manager = PtyManager::new();
         let provider_updates =
             crate::domain::agents::updates::ProviderUpdateService::new(pool.clone());
@@ -40,7 +39,7 @@ impl AppState {
             goal_events_tx: broadcast::channel(64).0,
             quotas: Arc::default(),
             pty_manager: pty_manager.clone(),
-            neovim_manager: NeovimManager::new(pty_manager, pool),
+            neovim_manager: NeovimManager::new(pty_manager, pool.clone()),
             settings_events_tx,
             theme_events_tx,
             plugin_tab_events_tx,
@@ -63,16 +62,12 @@ impl AppState {
             port: 0,
             custom_action_runs: Arc::new(CustomActionRunRegistry::new()),
             custom_action_events_tx,
-            git_watcher: Arc::new(GitWatcherRegistry::new()),
-            forge_status: Arc::new(ForgeStatusCache::default()),
+            git: GitState::builder()
+                .read_pool(pool.clone())
+                .write_pool(pool)
+                .build(),
             port_scan: Arc::new(PortScanCache::default()),
             resource_monitor: Arc::default(),
-            forge_http: Arc::new(ForgeHttp::default()),
-            forge_auth: Arc::new(ForgeAuthStore::default()),
-            forge_events_tx,
-            forge_activity: Arc::new(ForgeActivityTracker::default()),
-            git_mutations: Arc::new(GitMutationGuard::new()),
-            push_sessions: Arc::new(PushSessionRegistry::new()),
             ws_feature_senders: WsFeatureSenderRegistry::new(),
             active_turns: Arc::new(ActiveTurnRegistry::new()),
             persistence_health: Arc::new(SessionPersistenceHealth::default()),

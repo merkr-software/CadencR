@@ -118,6 +118,22 @@ mod tests {
     use crate::domain::agents::adapter::RuntimePermissionMode;
 
     #[test]
+    fn a_saved_skill_configuration_accepts_the_shared_modes() {
+        use crate::domain::settings_store::registry::virtual_skill_config::PERMISSION_MODES;
+        let shared = [
+            RuntimePermissionMode::Default,
+            RuntimePermissionMode::AcceptEdits,
+            RuntimePermissionMode::BypassPermissions,
+            RuntimePermissionMode::Plan,
+            RuntimePermissionMode::Ask,
+            RuntimePermissionMode::Auto,
+            RuntimePermissionMode::DontAsk,
+        ]
+        .map(|mode| permission_mode_wire(&mode));
+        assert_eq!(shared, PERMISSION_MODES);
+    }
+
+    #[test]
     fn parses_opencode_agent_mode() {
         let mode = parse_permission_mode("opencodeAgent:documentor");
         assert_eq!(

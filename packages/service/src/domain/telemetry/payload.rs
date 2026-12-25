@@ -1,6 +1,7 @@
 use serde_json::{json, Value};
 
-use super::models::{DiagnosticReport, ProductEvent};
+use super::models::ProductEvent;
+use crate::shared::diagnostics::DiagnosticReport;
 
 pub(super) fn product(
     event: &ProductEvent,
@@ -114,9 +115,8 @@ fn os() -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::domain::telemetry::models::{
-        DiagnosticCategory, DiagnosticFrame, TurnOutcome, TurnSummary,
-    };
+    use crate::domain::telemetry::models::{TurnOutcome, TurnSummary};
+    use crate::shared::diagnostics::{DiagnosticCategory, DiagnosticFrame};
 
     #[test]
     fn minimal_protocols_include_no_ambient_metadata() {
@@ -276,8 +276,7 @@ mod tests {
     /// anywhere in the event.
     #[test]
     fn a_git_failure_is_tagged_with_its_curated_subcommand_only() {
-        use crate::domain::telemetry::models::DiagnosticTag;
-        use crate::domain::telemetry::GitSubcommand;
+        use crate::shared::diagnostics::{DiagnosticTag, GitSubcommand};
         let args = [
             "-C",
             "/Users/private/repo",
@@ -327,8 +326,7 @@ mod tests {
     /// table and column names, paths) is not anywhere in the event.
     #[test]
     fn a_database_failure_is_tagged_with_its_curated_kind_only() {
-        use crate::domain::telemetry::models::DiagnosticTag;
-        use crate::error::DatabaseFailure;
+        use crate::shared::diagnostics::{DatabaseFailure, DiagnosticTag};
         let secret = "SELECT secret_column FROM private_table WHERE path = '/Users/private/db'";
         for (category, error, failure) in [
             (

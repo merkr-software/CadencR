@@ -12,6 +12,8 @@ pub use crate::domain::git::forge::issues::{
     Issue as PluginIssue, IssueDetail as PluginIssueDetail, IssueLabel as PluginIssueLabel,
     IssuePage as PluginIssuePage, IssueState as PluginIssueState, IssueUser as PluginIssueUser,
 };
+use crate::domain::git::forge::ForgeContext;
+use crate::domain::projects;
 use crate::error::AppError;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize, ToSchema)]
@@ -69,9 +71,7 @@ pub async fn list(state: &AppState, query: IssueListQuery) -> Result<PluginIssue
         label: query.label,
         cursor: query.cursor,
     };
-    let forge = issues::for_project(state, query.project_id, query.repository.as_deref())
-        .await
-        .map_err(coded)?;
+    let forge = project_forge(state, query.project_id, query.repository.as_deref()).await?;
     issues::list(&forge, &filter).await.map_err(coded)
 }
 
@@ -80,10 +80,23 @@ pub async fn detail(
     query: IssueQuery,
     number: u64,
 ) -> Result<PluginIssueDetail, AppError> {
-    let forge = issues::for_project(state, query.project_id, query.repository.as_deref())
-        .await
-        .map_err(coded)?;
+    let forge = project_forge(state, query.project_id, query.repository.as_deref()).await?;
     issues::detail(&forge, number).await.map_err(coded)
+}
+
+/// The connected forge of a project's `origin` remote, as its folder names it now.
+async fn project_forge(
+    state: &AppState,
+    project_id: i64,
+    expected: Option<&str>,
+) -> Result<ForgeContext, AppError> {
+    let project = projects::repository::get_project(&state.read_pool, project_id).await?;
+    // Stored when it changed, so the project list says the same.
+    let origin = projects::origin::origin_now(&state.write_pool, &project).await?;
+    let url = origin.as_ref().map(|origin| origin.url.as_str());
+    issues::for_repository(&state.git, url, expected)
+        .await
+        .map_err(coded)
 }
 
 fn coded(error: IssuesError) -> AppError {

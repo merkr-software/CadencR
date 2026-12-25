@@ -7151,6 +7151,9 @@ export interface ProjectIconCandidate {
   size_bytes: number;
 }
 
+/**
+ * One project setting, as the API lists it.
+ */
 export interface ProjectSetting {
   key: string;
   /** @nullable */
@@ -9092,6 +9095,9 @@ export interface SetSettingsBatchRequest {
   values: SetSettingsBatchRequestValues;
 }
 
+/**
+ * One workspace setting, as the API lists it.
+ */
 export interface Setting {
   key: string;
   /** @nullable */
