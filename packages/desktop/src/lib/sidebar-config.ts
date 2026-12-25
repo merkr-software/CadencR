@@ -3,7 +3,7 @@ import { z } from "zod";
 /**
  * Sidebar display options: one typed workspace setting per option. The value
  * sets mirror the Rust validators in
- * `packages/service/src/domain/settings_store/registry/sidebar.rs`.
+ * `packages/base/src/settings_store/registry/sidebar.rs`.
  */
 
 interface EnumOption<V extends string> {

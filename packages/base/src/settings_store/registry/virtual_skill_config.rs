@@ -8,18 +8,45 @@
 
 use serde_json::Value;
 
-use crate::domain::agents::orchestration_skills::{is_valid_flag_value, SkillWorktree};
-use crate::domain::agents::permission_modes::parse_permission_mode_wire;
 use crate::shared::json_input;
+
+/// Where a skill's session may run.
+pub const WORKTREES: &[&str] = &["same", "new", "project", "pushed"];
+
+/// The permission modes every provider shares.
+pub const PERMISSION_MODES: &[&str] = &[
+    "default",
+    "acceptEdits",
+    "bypassPermissions",
+    "plan",
+    "ask",
+    "auto",
+    "dontAsk",
+];
+
+/// Whether `value` can follow a flag of a `/cadencr:` command: ids only, so
+/// it needs no quoting.
+pub fn is_valid_flag_value(value: &str) -> bool {
+    !value.is_empty() && value.chars().all(is_id_char)
+}
+
+fn is_id_char(c: char) -> bool {
+    c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-' | ':' | '/' | '@' | '[' | ']')
+}
 
 fn is_token(value: &Value) -> bool {
     value.as_str().is_some_and(is_valid_flag_value)
 }
 
+/// A shared mode, or one a provider defines, written `<kind>:<name>`.
 fn is_valid_permission_mode(value: &Value) -> bool {
-    value
-        .as_str()
-        .is_some_and(|mode| is_valid_flag_value(mode) && parse_permission_mode_wire(mode).is_some())
+    value.as_str().is_some_and(|mode| {
+        PERMISSION_MODES.contains(&mode)
+            || (is_valid_flag_value(mode)
+                && mode
+                    .split_once(':')
+                    .is_some_and(|(kind, name)| !kind.is_empty() && !name.is_empty()))
+    })
 }
 
 fn is_valid_target(value: &Value) -> bool {
@@ -60,7 +87,7 @@ pub(super) fn is_valid(value: &str) -> bool {
         "rounds" => val.as_u64().is_some_and(|rounds| rounds > 0),
         "worktree" => val
             .as_str()
-            .is_some_and(|wt| SkillWorktree::from_flag(wt).is_some()),
+            .is_some_and(|worktree| WORKTREES.contains(&worktree)),
         _ => false,
     })
 }
@@ -114,6 +141,7 @@ mod tests {
             r#"{"permissionMode":"bogusMode"}"#,
             r#"{"permissionMode":"opencodeAgent:"}"#,
             r#"{"permissionMode":"opencodeAgent:code reviewer"}"#,
+            r#"{"permissionMode":":build"}"#,
             r#"{"permissionMode":"plan*now"}"#,
             r#"{"permissionMode":123}"#,
         ] {

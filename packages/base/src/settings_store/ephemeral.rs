@@ -55,7 +55,7 @@ async fn prune(path: &Path) -> Result<bool, AppError> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::domain::settings_store::file;
+    use crate::settings_store::file;
 
     #[test]
     fn matches_exact_and_prefixed_keys() {

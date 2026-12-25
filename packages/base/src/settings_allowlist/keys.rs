@@ -1,5 +1,17 @@
 //! Static setting-key allowlists.
 
+/// Feature setting: where "Auto" placement ran the conversation and why, as JSON.
+pub const PLACEMENT_SETTING_KEY: &str = "placement";
+/// Project setting naming the machine the project's tasks prefer.
+pub const PREFERRED_MACHINE_KEY: &str = "preferred_machine";
+/// Workspace setting listing the self-hosted forges and their kind, as JSON.
+pub const FORGE_HOSTS_SETTING: &str = "forge_hosts";
+/// Workspace setting persisting whether remote access starts at launch.
+pub const REMOTE_ENABLED_SETTING: &str = "remote_access_enabled";
+/// Workspace setting holding an optional tunnel hostname (e.g. Tailscale). When set,
+/// it's added to the `Host`/`Origin` allowlist so tunneled requests aren't 421'd.
+pub const REMOTE_TUNNEL_HOST_SETTING: &str = "remote_tunnel_host";
+
 /// Keys writable via `PUT /api/features/{id}/settings`. Covers the real
 /// columns on the `features` table plus a small set of EAV keys the frontend
 /// writes into `feature_settings`.
@@ -29,7 +41,7 @@ pub const FEATURE_ALLOWED_KEYS: &[&str] = &[
     "git_view_mode",
     // The machine "Auto" placement chose for this conversation and why
     // (JSON `PlacementSummary`, validated on write).
-    crate::domain::placement::PLACEMENT_SETTING_KEY,
+    PLACEMENT_SETTING_KEY,
 ];
 
 /// Keys writable via `PUT /api/projects/{id}/settings`.
@@ -61,7 +73,7 @@ pub const PROJECT_ALLOWED_KEYS: &[&str] = &[
     "editor_language_overrides",
     // Node id of the machine this project's tasks prefer (placement engine);
     // empty for none. Mesh-wide, so it travels with the portable settings.
-    crate::domain::placement::PREFERRED_MACHINE_KEY,
+    PREFERRED_MACHINE_KEY,
 ];
 
 /// Keys writable via `PUT /api/workspace/settings/{key}`.
@@ -156,7 +168,7 @@ pub const WORKSPACE_ALLOWED_KEYS: &[&str] = &[
     "git_diff_tree_display_mode",
     // JSON map of forge hostname → kind/API/auth-source configuration. Tokens
     // never live here; they are stored separately in an owner-only file.
-    crate::domain::git::forge::FORGE_HOSTS_SETTING,
+    FORGE_HOSTS_SETTING,
     // Where agent-finished notifications appear: "native" (system banner),
     // "in_app" (Sonner toast inside Cadencr), "notch" (the macOS notch
     // island), or "off". Mirrors
@@ -298,8 +310,8 @@ pub const WORKSPACE_ALLOWED_KEYS: &[&str] = &[
     // optional tunnel hostname (e.g. Tailscale) added to the Host/Origin
     // allowlist. Both are written via the settings store, so we reference the
     // canonical key constants to keep this allowlist in sync with their source.
-    crate::remote::REMOTE_ENABLED_SETTING,
-    crate::remote::REMOTE_TUNNEL_HOST_SETTING,
+    REMOTE_ENABLED_SETTING,
+    REMOTE_TUNNEL_HOST_SETTING,
     // Neovim Power Mode intensity (Phase 1a). One of "off", "basic", "arcade".
     "editor_vim_mode_level",
     "editor_backend",

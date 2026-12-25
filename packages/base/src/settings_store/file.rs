@@ -24,7 +24,7 @@ fn is_structured_key(key: &str) -> bool {
 }
 
 /// Read a top-level object section (e.g. `profiles`), if present.
-pub(crate) fn object_section<'a>(
+pub fn object_section<'a>(
     doc: &'a Map<String, Value>,
     key: &str,
 ) -> Result<Option<&'a Map<String, Value>>, AppError> {
@@ -35,7 +35,7 @@ pub(crate) fn object_section<'a>(
     }
 }
 
-pub(crate) fn edit_object_section<T>(
+pub fn edit_object_section<T>(
     doc: &mut Map<String, Value>,
     key: &str,
     update: impl FnOnce(&mut Map<String, Value>) -> Result<T, AppError>,
@@ -52,7 +52,7 @@ pub(crate) fn edit_object_section<T>(
     Ok(result)
 }
 
-pub(crate) fn read_scalar(
+pub fn read_scalar(
     doc: &Map<String, Value>,
     scope: Scope,
     key: &str,
@@ -92,7 +92,7 @@ pub(super) fn invalid_document(path: &Path, message: &str) -> AppError {
 
 pub const SETTINGS_INVALID: &str = "SETTINGS_INVALID";
 
-pub(crate) fn invalid_settings(message: impl Into<String>) -> AppError {
+pub fn invalid_settings(message: impl Into<String>) -> AppError {
     AppError::coded(
         axum::http::StatusCode::BAD_REQUEST,
         SETTINGS_INVALID,
@@ -130,14 +130,14 @@ pub const SETTINGS_READ_FAILED: &str = "SETTINGS_READ_FAILED";
 
 /// A settings file that exists but cannot be read. A 4xx with its own code, so
 /// the path and the cause reach the user, who is the one able to fix the file.
-pub(crate) fn read_failed(path: &Path, cause: impl std::fmt::Display) -> AppError {
+pub fn read_failed(path: &Path, cause: impl std::fmt::Display) -> AppError {
     read_failed_from_message(format!(
         "Cadencr could not read the settings file {}: {cause}",
         path.display()
     ))
 }
 
-pub(crate) fn read_failed_from_message(message: String) -> AppError {
+pub fn read_failed_from_message(message: String) -> AppError {
     AppError::coded(
         axum::http::StatusCode::UNPROCESSABLE_ENTITY,
         SETTINGS_READ_FAILED,

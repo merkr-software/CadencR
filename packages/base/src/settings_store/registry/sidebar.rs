@@ -117,7 +117,7 @@ pub(super) fn sidebar_display_spec(key: &str) -> Option<SettingSpec> {
 #[cfg(test)]
 mod tests {
     use super::super::workspace_spec;
-    use crate::domain::settings_allowlist::{is_workspace_key_allowed, SIDEBAR_DISPLAY_KEYS};
+    use crate::settings_allowlist::{is_workspace_key_allowed, SIDEBAR_DISPLAY_KEYS};
 
     #[test]
     fn every_sidebar_display_key_is_writable_and_validated() {

@@ -63,7 +63,7 @@ pub(super) async fn read(path: &Path) -> Result<Option<String>, AppError> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::domain::settings_store::file;
+    use crate::settings_store::file;
 
     #[tokio::test]
     async fn distinguishes_existing_and_new_profiles_once_and_preserves_explicit_choices() {

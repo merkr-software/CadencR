@@ -145,11 +145,7 @@ pub struct UpdateProjectResponse {
     pub original_left_at: Option<String>,
 }
 
-#[derive(Debug, Serialize, ToSchema)]
-pub struct ProjectSetting {
-    pub key: String,
-    pub value: Option<String>,
-}
+pub use crate::domain::settings_store::ProjectSetting;
 
 #[derive(Debug, Deserialize, ToSchema)]
 pub struct SetProjectSettingRequest {

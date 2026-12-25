@@ -91,11 +91,16 @@ impl std::fmt::Display for PluginMemberKind {
     }
 }
 
-/// Lowercase ASCII letters and digits in segments joined by single `-`, at
-/// most [`MAX_ID_BYTES`] — the registry's plugin id grammar.
+/// The registry's plugin id grammar.
 pub fn is_valid_plugin_id(id: &str) -> bool {
+    is_hyphenated_id(id, MAX_ID_BYTES)
+}
+
+/// Lowercase ASCII letters and digits in segments joined by single `-`, at
+/// most `max_bytes`: the grammar of every id in the registry.
+pub fn is_hyphenated_id(id: &str, max_bytes: usize) -> bool {
     !id.is_empty()
-        && id.len() <= MAX_ID_BYTES
+        && id.len() <= max_bytes
         && id.split('-').all(|segment| {
             !segment.is_empty()
                 && segment

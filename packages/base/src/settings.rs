@@ -2,12 +2,8 @@ use std::path::Path;
 
 use sqlx::{AssertSqlSafe, SqlitePool};
 
-use crate::domain::settings_store::{self, paths, store, Scope};
 use crate::error::AppError;
-
-mod thinking;
-
-pub use thinking::target_thinking_effort;
+use crate::settings_store::{self, paths, store, Scope};
 
 /// Workspace setting key holding the last-used thinking effort for a given
 /// provider/model pair. Mirrors the frontend helper in
@@ -91,7 +87,7 @@ async fn resolve_table_column_setting(
         .filter(|value| !value.is_empty()))
 }
 
-pub(crate) async fn feature_setting(
+pub async fn feature_setting(
     pool: &SqlitePool,
     feature_id: i64,
     key: &str,
@@ -132,7 +128,7 @@ pub async fn resolve_setting(
 
 /// Cascade core parameterized on the settings directory so it is unit-testable
 /// against a temp dir. Reports which level supplied the value.
-pub(crate) async fn resolve_in_with_origin(
+pub async fn resolve_in_with_origin(
     dir: &Path,
     pool: &SqlitePool,
     key: &str,
@@ -188,7 +184,7 @@ pub async fn resolve_setting_with_origin(
 
 /// Cascade core parameterized on the settings directory so it is unit-testable
 /// against a temp dir.
-pub(crate) async fn resolve_in(
+pub async fn resolve_in(
     dir: &Path,
     pool: &SqlitePool,
     key: &str,

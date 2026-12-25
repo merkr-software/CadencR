@@ -63,7 +63,7 @@ pub(super) fn load_key(path: &Path, scope: Scope, key: &str) -> Option<String> {
 
 /// Read a setting for a runtime decision. A default is only used by callers
 /// after a successful read with no value.
-pub(crate) fn read_key(path: &Path, scope: Scope, key: &str) -> Result<Option<String>, AppError> {
+pub fn read_key(path: &Path, scope: Scope, key: &str) -> Result<Option<String>, AppError> {
     cache::inspect_document(path, |doc| match doc {
         Some(doc) => file::read_scalar(doc, scope, key),
         None => Ok(None),
@@ -85,7 +85,7 @@ pub(super) fn load_document_for_write(
 }
 
 /// How [`update_document_locked`] handles a missing or unparseable settings file.
-pub(crate) enum ReadPolicy {
+pub enum ReadPolicy {
     /// Missing file starts from `{}`; invalid JSON returns `BadRequest` so a
     /// write never clobbers a file the user is mid-edit on.
     Strict,
@@ -105,7 +105,7 @@ pub(crate) enum ReadPolicy {
 ///
 /// `mutate` returns `Ok((value, true))` to persist the updated document or
 /// `Ok((value, false))` to leave disk untouched.
-pub(crate) async fn update_document_locked<T, F>(
+pub async fn update_document_locked<T, F>(
     path: &Path,
     policy: ReadPolicy,
     task_label: &'static str,

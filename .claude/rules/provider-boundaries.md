@@ -24,7 +24,7 @@ Cadencr is provider-neutral. When a provider needs special handling, put it in t
 | `packages/acp/` | Shared ACP client and adapter hooks, independent of the host and provider SDKs |
 | `packages/acp-runtime/` | ACP sessions and lifecycle, independent of the host and provider SDKs. Only the service façade links this crate in production. Without host authorization the runtime must request permission. |
 | `packages/process/` | Shared process observation and process group shutdown |
-| `packages/base/` | Errors, database, migrations and helpers the service domains share. It knows no provider and depends on neither the host nor an adapter |
+| `packages/base/` | Errors, database, migrations, settings files and helpers the service domains share. It knows no provider and depends on neither the host nor an adapter |
 | `cadencr-host` (`packages/host/`, sources in `packages/service/src/`) | Host integration, profile storage, process ownership, MCP trust checks, extensions, updates and relocation. The host owns the registry and validates installed descriptors. |
 | `cadencr-service` | The only production crate that links the host and the standalone adapters |
 | `packages/service/src/domain/agents/providers/` | The shared registry and provider-neutral resolution |

@@ -7,8 +7,8 @@ use std::path::{Path, PathBuf};
 use sqlx::SqlitePool;
 use tokio::sync::MutexGuard;
 
-use crate::domain::projects::models::ProjectSetting;
 use crate::error::AppError;
+use crate::settings_store::ProjectSetting;
 use crate::shared::no_replace_rename::rename_no_replace;
 
 use super::super::{cache, dir, file, lock, paths, Scope, SettingWarning};
@@ -277,7 +277,7 @@ mod tests {
         assert!(matches!(
             project_get(&pool, 1, "setup_worktree").await,
             Err(AppError::Coded {
-                code: crate::domain::settings_store::file::SETTINGS_READ_FAILED,
+                code: crate::settings_store::file::SETTINGS_READ_FAILED,
                 ..
             })
         ));

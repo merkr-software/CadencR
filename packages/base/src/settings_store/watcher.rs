@@ -50,7 +50,7 @@ pub fn is_running() -> bool {
 
 /// Canonical cache key for `path` if its parent directory is currently watched,
 /// or `None` when reads must bypass the cache and go straight to disk.
-pub(crate) fn watched_cache_key(path: &Path) -> Option<PathBuf> {
+pub fn watched_cache_key(path: &Path) -> Option<PathBuf> {
     if !is_running() {
         return None;
     }
@@ -64,7 +64,7 @@ pub(crate) fn watched_cache_key(path: &Path) -> Option<PathBuf> {
 
 /// Owns an active settings watcher; dropping it stops watching, clears cached
 /// entries for that directory, and updates [`is_running`].
-pub(crate) struct WatcherGuard {
+pub struct WatcherGuard {
     id: u64,
     cache_dir: PathBuf,
     _handle: WatchHandle,
@@ -95,7 +95,7 @@ pub fn start(dir: &Path, tx: broadcast::Sender<SettingsChangeEvent>) {
     }
 }
 
-pub(crate) fn start_guarded_with_debounce(
+pub fn start_guarded_with_debounce(
     dir: &Path,
     debounce: Duration,
     tx: broadcast::Sender<SettingsChangeEvent>,
@@ -142,7 +142,7 @@ pub(crate) fn start_guarded_with_debounce(
 /// The global file may have changed: long-lived consumers re-read it.
 fn announce_global_change() {
     super::generation::bump_global();
-    crate::domain::telemetry::settings_changed();
+    super::announce_global_edit();
 }
 
 /// Changes in `dir` may have gone unreported (event overflow, watcher error,

@@ -10,9 +10,10 @@
 //! validator (super-defensive: a bad value never breaks the app). `None` means
 //! "treat an invalid value as unset" and let the consumer's own fallback apply.
 
+mod lsp_languages;
 mod sidebar;
 mod tab_replacements;
-mod virtual_skill_config;
+pub mod virtual_skill_config;
 
 use crate::shared::json_input;
 
@@ -59,7 +60,7 @@ impl SettingSpec {
     pub fn is_valid(&self, value: &str) -> bool {
         match self.kind {
             ValueKind::Bool => value == "true" || value == "false",
-            ValueKind::LspLanguages => crate::domain::lsp::selection::valid_preferences(value),
+            ValueKind::LspLanguages => lsp_languages::is_valid(value),
             ValueKind::StringArray => {
                 json_input::array::<String>(value, json_input::MAX_SETTING_BYTES)
                     .is_ok_and(|ids| ids.iter().all(|id| !id.is_empty()))
@@ -80,10 +81,16 @@ impl SettingSpec {
                 .is_ok_and(|number| (min..=max).contains(&number)),
             ValueKind::IdList(allowed) => is_id_list(value, allowed),
             ValueKind::TabReplacements => tab_replacements::is_valid(value),
-            ValueKind::MachineId => crate::domain::placement::is_preferred_machine_value(value),
+            ValueKind::MachineId => is_preferred_machine_value(value),
             ValueKind::VirtualSkillConfig => virtual_skill_config::is_valid(value),
         }
     }
+}
+
+/// Whether `value` can be stored as `preferred_machine`: empty (no
+/// preference) or a node id as nodes write theirs.
+pub fn is_preferred_machine_value(value: &str) -> bool {
+    value.is_empty() || crate::shared::cross_machine_id::is_canonical_uuid(value)
 }
 
 fn is_id_list(value: &str, allowed: &[&str]) -> bool {
@@ -125,13 +132,13 @@ fn editor_tooling_spec(key: &str) -> Option<SettingSpec> {
 }
 
 fn prefixed_workspace_spec(key: &str) -> Option<SettingSpec> {
-    if crate::domain::settings_allowlist::is_provider_access_mode_key(key) {
+    if crate::settings_allowlist::is_provider_access_mode_key(key) {
         return Some(SettingSpec::new(
             ValueKind::Enum(&["default", "fullAccess", "autoReview"]),
             Some("default"),
         ));
     }
-    if crate::domain::settings_allowlist::is_virtual_skill_config_key(key) {
+    if crate::settings_allowlist::is_virtual_skill_config_key(key) {
         return Some(SettingSpec::new(ValueKind::VirtualSkillConfig, None));
     }
     None
@@ -252,7 +259,7 @@ pub fn project_spec(key: &str) -> Option<SettingSpec> {
             ValueKind::Enum(&["new", "reuse", "skip"]),
             None,
         )),
-        crate::domain::placement::PREFERRED_MACHINE_KEY => {
+        crate::settings_allowlist::PREFERRED_MACHINE_KEY => {
             Some(SettingSpec::new(ValueKind::MachineId, None))
         }
         _ => None,

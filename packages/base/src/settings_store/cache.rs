@@ -23,7 +23,7 @@ use super::{file, validate, watcher, Scope, SettingWarning};
 use fingerprint::DiskState;
 
 /// Cached parsed/validated view of one settings file on disk.
-pub(crate) enum CachedEntry {
+pub enum CachedEntry {
     /// File does not exist (`NotFound`).
     Missing,
     /// File exists and was read into UTF-8 text.
@@ -44,7 +44,7 @@ impl CachedEntry {
     }
 }
 
-pub(crate) struct CachedDocument {
+pub struct CachedDocument {
     pub raw: String,
     pub parsed_doc: Result<serde_json::Map<String, serde_json::Value>, String>,
     pub parsed_scalars: Result<(BTreeMap<String, String>, Vec<SettingWarning>), String>,
@@ -53,7 +53,7 @@ pub(crate) struct CachedDocument {
 }
 
 impl CachedDocument {
-    pub(crate) fn from_text(raw: String) -> Self {
+    pub fn from_text(raw: String) -> Self {
         let parsed_doc = file::parse_document(&raw);
         let parsed_scalars = match &parsed_doc {
             Ok(doc) => Ok(file::scalars_from_document(doc)),
@@ -76,18 +76,15 @@ impl CachedDocument {
         slot.get_or_init(|| validate_parsed(&self.parsed_scalars, scope))
     }
 
-    pub(crate) fn validated(
-        &self,
-        scope: Scope,
-    ) -> (BTreeMap<String, String>, Vec<SettingWarning>) {
+    pub fn validated(&self, scope: Scope) -> (BTreeMap<String, String>, Vec<SettingWarning>) {
         self.validated_ref(scope).clone()
     }
 
-    pub(crate) fn get_validated(&self, scope: Scope, key: &str) -> Option<String> {
+    pub fn get_validated(&self, scope: Scope, key: &str) -> Option<String> {
         self.validated_ref(scope).0.get(key).cloned()
     }
 
-    pub(crate) fn validated_warnings(&self, scope: Scope) -> Vec<SettingWarning> {
+    pub fn validated_warnings(&self, scope: Scope) -> Vec<SettingWarning> {
         self.validated_ref(scope).1.clone()
     }
 }
@@ -148,7 +145,7 @@ fn matches_disk(entry: &CachedEntry, disk: DiskState) -> bool {
 
 /// Read a settings file through the watcher-invalidated cache when its
 /// directory is actively watched, or directly from disk otherwise.
-pub(crate) fn get_or_load(path: &Path) -> Arc<CachedEntry> {
+pub fn get_or_load(path: &Path) -> Arc<CachedEntry> {
     get_or_load_with(path, load_from_disk)
 }
 
@@ -190,7 +187,7 @@ fn get_or_load_with(path: &Path, load: impl FnOnce(&Path) -> CachedEntry) -> Arc
 
 /// Drop one canonical cache key (called by the watcher before bumping
 /// generations or broadcasting change events).
-pub(crate) fn invalidate_key(key: &Path) {
+pub fn invalidate_key(key: &Path) {
     let mut store = cache().write().unwrap_or_else(|e| e.into_inner());
     store.generation = store.generation.wrapping_add(1);
     store.entries.remove(key);
@@ -200,7 +197,7 @@ pub(crate) fn invalidate_key(key: &Path) {
 /// `WRITE_LOCK`), a project settings rename or undo. The next read reloads
 /// from disk; caching our own text instead could pair it with the stamp of an
 /// external save that landed right after our rename.
-pub(crate) fn invalidate_path(path: &Path) {
+pub fn invalidate_path(path: &Path) {
     let mut store = cache().write().unwrap_or_else(|e| e.into_inner());
     store.generation = store.generation.wrapping_add(1);
     store.entries.remove(path);
@@ -210,7 +207,7 @@ pub(crate) fn invalidate_path(path: &Path) {
 }
 
 /// Drop every cached entry belonging to `dir` when its watcher stops.
-pub(crate) fn invalidate_dir(dir: &Path) {
+pub fn invalidate_dir(dir: &Path) {
     let mut store = cache().write().unwrap_or_else(|e| e.into_inner());
     store.generation = store.generation.wrapping_add(1);
     store.entries.retain(|key, _| key.parent() != Some(dir));
@@ -218,7 +215,7 @@ pub(crate) fn invalidate_dir(dir: &Path) {
 
 /// Whether `path` currently has a cache entry (tests only).
 #[cfg(test)]
-pub(crate) fn is_cached(path: &Path) -> bool {
+pub fn is_cached(path: &Path) -> bool {
     watcher::watched_cache_key(path).is_some_and(|key| {
         let store = cache().read().unwrap_or_else(|e| e.into_inner());
         store.entries.contains_key(&key)
@@ -249,7 +246,7 @@ pub fn read_document(
     inspect_document(path, |document| Ok(document.cloned()))
 }
 
-pub(crate) fn inspect_document<T>(
+pub fn inspect_document<T>(
     path: &Path,
     inspect: impl FnOnce(Option<&serde_json::Map<String, serde_json::Value>>) -> Result<T, AppError>,
 ) -> Result<T, AppError> {
@@ -270,7 +267,7 @@ mod tests {
     use std::time::{Duration, Instant};
     use tokio::sync::broadcast;
 
-    use crate::domain::settings_store::{store, SettingsChangeEvent};
+    use crate::settings_store::{store, SettingsChangeEvent};
 
     #[tokio::test]
     async fn internal_write_updates_cache_immediately_and_watcher_reloads_external_write() {

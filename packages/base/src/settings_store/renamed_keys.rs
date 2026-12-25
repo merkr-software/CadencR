@@ -53,7 +53,7 @@ async fn carry(path: &Path, renamed: &[(&'static str, &'static str)]) -> Result<
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::domain::settings_store::file;
+    use crate::settings_store::file;
 
     fn read(path: &Path) -> serde_json::Map<String, serde_json::Value> {
         file::parse_document(&std::fs::read_to_string(path).unwrap()).unwrap()

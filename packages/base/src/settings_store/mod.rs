@@ -48,7 +48,9 @@ pub use store::{
     project_read_for_edit, project_rename, project_set, project_set_if_current, project_set_many,
     project_write_content,
 };
-pub(crate) use store::{global_inspect_document, global_update_document};
+pub use store::{global_inspect_document, global_update_document};
+
+use std::sync::OnceLock;
 
 use serde::Serialize;
 use tracing::{info, warn};
@@ -73,9 +75,38 @@ pub async fn tidy_global_at_startup() {
     }
 }
 
-pub(crate) async fn interface_language_preference() -> Result<Option<String>, crate::error::AppError>
-{
+pub async fn interface_language_preference() -> Result<Option<String>, crate::error::AppError> {
     interface_language::read(&paths::global_file(&dir::global_dir())).await
+}
+
+static GLOBAL_EDIT_LISTENER: OnceLock<fn()> = OnceLock::new();
+
+/// Call `listener` when the global document was edited as a whole: by the JSON
+/// editor or by another program. The first listener stays.
+pub fn on_global_edit(listener: fn()) {
+    if GLOBAL_EDIT_LISTENER.set(listener).is_err() {
+        warn!("the global settings already have a listener");
+    }
+}
+
+fn announce_global_edit() {
+    if let Some(listener) = GLOBAL_EDIT_LISTENER.get() {
+        listener();
+    }
+}
+
+/// One workspace setting, as the API lists it.
+#[derive(Debug, Serialize, ToSchema)]
+pub struct Setting {
+    pub key: String,
+    pub value: Option<String>,
+}
+
+/// One project setting, as the API lists it.
+#[derive(Debug, Serialize, ToSchema)]
+pub struct ProjectSetting {
+    pub key: String,
+    pub value: Option<String>,
 }
 
 /// Which settings document a key/value lives in.
@@ -90,8 +121,8 @@ impl Scope {
     /// allowlist so the "known key" set has a single source of truth.
     pub fn is_key_known(&self, key: &str) -> bool {
         match self {
-            Scope::Workspace => crate::domain::settings_allowlist::is_workspace_key_allowed(key),
-            Scope::Project => crate::domain::settings_allowlist::is_project_key_allowed(key),
+            Scope::Workspace => crate::settings_allowlist::is_workspace_key_allowed(key),
+            Scope::Project => crate::settings_allowlist::is_project_key_allowed(key),
         }
     }
 

@@ -20,6 +20,7 @@ pub use cadencr_agent_api::response_style;
 pub mod runtime;
 pub(crate) mod runtime_overrides;
 pub mod selection;
+mod thinking;
 pub mod updates;
 
 /// Time allowed to close runtimes and again to drain their streams.
@@ -33,3 +34,4 @@ pub use providers::{
     shutdown_runtime_servers, spawn_runtime_startup_warmups,
 };
 pub use selection::{resolve_selection, ResolvedSelection, SelectionError, SelectionOrigin};
+pub use thinking::target_thinking_effort;

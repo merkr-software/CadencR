@@ -1,3 +1,5 @@
+packages/base/src/settings_store/cache.rs -> packages/base/src/settings_store/watcher.rs
+packages/base/src/settings_store/watcher.rs -> packages/base/src/settings_store/cache.rs
 packages/claude-agent-sdk-rs/src/commands/filesystem.rs -> packages/claude-agent-sdk-rs/src/commands/plugins.rs
 packages/claude-agent-sdk-rs/src/commands/plugins.rs -> packages/claude-agent-sdk-rs/src/commands/filesystem.rs
 packages/cli/src/app/serve.rs -> packages/cli/src/app/service_process.rs
@@ -137,8 +139,6 @@ packages/service/src/domain/sessions/repository/block_conversion.rs -> packages/
 packages/service/src/domain/sessions/repository/blocks.rs -> packages/service/src/domain/sessions/repository/block_conversion.rs
 packages/service/src/domain/sessions/repository/blocks.rs -> packages/service/src/domain/sessions/repository/tool_blocks.rs
 packages/service/src/domain/sessions/repository/tool_blocks.rs -> packages/service/src/domain/sessions/repository/blocks.rs
-packages/service/src/domain/settings_store/cache.rs -> packages/service/src/domain/settings_store/watcher.rs
-packages/service/src/domain/settings_store/watcher.rs -> packages/service/src/domain/settings_store/cache.rs
 packages/service/src/domain/terminal/alacritty_config/watcher/links.rs -> packages/service/src/domain/terminal/alacritty_config/watcher/state.rs
 packages/service/src/domain/terminal/alacritty_config/watcher/state.rs -> packages/service/src/domain/terminal/alacritty_config/watcher/links.rs
 packages/service/src/domain/ws_session/handler/session_control/provider/selection.rs -> packages/service/src/domain/ws_session/handler/session_control/provider/switch.rs

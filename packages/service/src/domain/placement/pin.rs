@@ -10,15 +10,8 @@ use sqlx::SqlitePool;
 use crate::domain::settings_store;
 use crate::error::AppError;
 
-/// Project setting naming the machine the project's tasks prefer.
-pub const PREFERRED_MACHINE_KEY: &str = "preferred_machine";
-
-/// Whether `value` can be stored as `preferred_machine`: empty (no
-/// preference) or a node id as nodes write theirs, so it compares equal to
-/// `NodeInfo::id`.
-pub fn is_preferred_machine_value(value: &str) -> bool {
-    value.is_empty() || crate::shared::cross_machine_id::is_canonical_uuid(value)
-}
+pub use crate::domain::settings_allowlist::PREFERRED_MACHINE_KEY;
+pub use crate::domain::settings_store::registry::is_preferred_machine_value;
 
 /// The project's preferred machine, `None` when unset or empty. A stored
 /// value that is not a node id (a hand-edited settings file) is an error, not

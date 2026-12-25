@@ -53,7 +53,7 @@ flowchart TD
 - **Storage.** [`run_server`](../packages/service/src/startup.rs) locks the database,
   runs [migrations](../packages/base/src/shared/migrate/mod.rs) and builds
   [`AppState`](../packages/service/src/app_state.rs). [Session history](../packages/service/src/domain/sessions/repository/)
-  lives in SQLite. [Workspace and project settings](../packages/service/src/domain/settings_store/mod.rs)
+  lives in SQLite. [Workspace and project settings](../packages/base/src/settings_store/mod.rs)
   live in JSON files.
 - **Agent tools.** The agent launches a separate [MCP server](../packages/service/src/domain/mcp/stdio.rs)
   for Cadencr tools. It reads SQLite directly and sends mutations through
@@ -101,8 +101,9 @@ them. Each layer uses only itself and the layers to its left:
 `base` → `git` → `agents` → `projects` → `conversations` → `mesh` → `plugins` →
 `schedules` → `editor` → `terminal` → `mcp` → `server`
 
-[domains.py](../scripts/complexity/domains.py) says which module belongs to which layer. The
-links that still point the wrong way are counted in the
+The base is the crate [cadencr-base](../packages/base/src/lib.rs): the compiler refuses a link
+from it to a domain. For the others, [domains.py](../scripts/complexity/domains.py) says
+which module belongs to which layer. The links that still point the wrong way are counted in the
 [complexity baseline](../scripts/complexity/README.md#domain-links), which only shrinks.
 When a lower layer needs something above it, the caller passes it in, or the lower layer
 exposes a hook that the server fills. `git` runs worktree commands; `projects` decides when
@@ -115,7 +116,7 @@ to create, prepare or remove a worktree.
   [host](../packages/host/Cargo.toml) and links the [ordered provider table](../packages/service/src/assembly.rs).
   The host compiles HTTP, WebSocket routes, state, persistence and domains from
   [host.rs](../packages/service/src/host.rs), over [cadencr-base](../packages/base/src/lib.rs):
-  errors, database and migrations, and the helpers every domain shares. The base knows no
+  errors, database and migrations, settings files, and the helpers every domain shares. The base knows no
   domain and no provider. The host, ACP runtime, Claude Code,
   Codex and OpenCode are independent production dependencies of the service. Host unit
   tests link the same assembly through development dependencies. Library clients use

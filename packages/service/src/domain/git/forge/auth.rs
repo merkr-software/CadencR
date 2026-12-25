@@ -12,7 +12,7 @@ mod cli;
 use cli::cached_cli_token;
 pub(crate) use cli::invalidate_cli_token;
 
-pub const FORGE_HOSTS_SETTING: &str = "forge_hosts";
+pub use crate::domain::settings_allowlist::FORGE_HOSTS_SETTING;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 struct StoredCredential {

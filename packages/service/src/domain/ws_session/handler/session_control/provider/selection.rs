@@ -6,7 +6,7 @@ use crate::domain::agents::permission_modes::{permission_mode_wire, resolve_perm
 use crate::domain::agents::providers::{
     complete_live_entry, configured_access_mode, requested_or_default, RegisteredProvider,
 };
-use crate::domain::settings::target_thinking_effort;
+use crate::domain::agents::target_thinking_effort;
 use crate::domain::ws_session::protocol::{ProviderSetOkPayload, ProviderSetPayload};
 
 use super::switch::{ProviderSetError, SwitchSnapshot};

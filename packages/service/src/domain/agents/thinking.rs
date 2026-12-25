@@ -1,8 +1,8 @@
 use sqlx::SqlitePool;
 
-use super::thinking_effort_model_default;
 use crate::domain::agents::providers::{model_supports_thinking_level, runtime_adapter};
 use crate::domain::agents::runtime::ModelCatalogEntry;
+use crate::domain::settings::thinking_effort_model_default;
 use crate::error::AppError;
 
 /// Thinking level a provider/model pair should run at when nothing explicit

@@ -1,5 +1,6 @@
 //! Process-wide settings directory, set once at startup.
 
+use crate::shared::app_paths;
 use crate::shared::discard::KeepFirst;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
@@ -26,9 +27,8 @@ pub fn init(dir: PathBuf) {
 }
 
 /// Whether process-wide consumers can safely cache settings-dependent data.
-/// Unit tests always have their own directory, even without calling `init`.
-pub(crate) fn is_initialized() -> bool {
-    cfg!(test) || SETTINGS_DIR.get().is_some()
+pub fn is_initialized() -> bool {
+    SETTINGS_DIR.get().is_some()
 }
 
 /// The active settings directory. In production this is always initialized by
@@ -36,24 +36,16 @@ pub(crate) fn is_initialized() -> bool {
 /// settings dir) so that test code which forgot to initialize reads as empty
 /// instead of silently touching `~/.cadencr/settings`.
 ///
-/// In `cfg(test)` builds every test gets its own isolated settings dir: libtest
-/// spawns a fresh OS thread per test case, so a per-thread directory keeps tests
+/// In test builds (`test-support` for the crates above) every test that did not
+/// call `init` gets its own isolated settings dir: libtest spawns a fresh OS thread per test case, so a per-thread directory keeps tests
 /// that exercise the global store (via `get_setting`/`set_setting`/etc.) from
 /// leaking state into one another through a shared file. There are no
 /// multi-threaded tokio tests, so a `#[tokio::test]` body and any task it spawns
 /// share the one thread and therefore the same isolated dir.
 pub fn global_dir() -> PathBuf {
-    #[cfg(test)]
-    {
-        test_dir()
-    }
-    #[cfg(not(test))]
-    {
-        SETTINGS_DIR
-            .get()
-            .cloned()
-            .unwrap_or_else(|| std::env::temp_dir().join("cadencr-settings-uninitialized"))
-    }
+    SETTINGS_DIR.get().cloned().unwrap_or_else(|| {
+        test_dir().unwrap_or_else(|| std::env::temp_dir().join("cadencr-settings-uninitialized"))
+    })
 }
 
 /// A sibling of the settings dir — `~/.cadencr/<name>` in production, since
@@ -65,12 +57,10 @@ pub fn global_dir() -> PathBuf {
 /// instead: the test settings dir sits directly in the temp dir, so its parent
 /// is `/tmp` — shared between tests and outside the sandbox.
 pub fn sibling_dir(name: &str) -> PathBuf {
-    let settings = global_dir();
-    #[cfg(test)]
-    {
-        settings.join(name)
+    if let Some(settings) = test_dir() {
+        return settings.join(name);
     }
-    #[cfg(not(test))]
+    let settings = global_dir();
     settings
         .parent()
         .map(|parent| parent.join(name))
@@ -98,32 +88,25 @@ enum SiblingRoot {
 }
 
 fn placed_sibling(name: &str, root: SiblingRoot) -> PathBuf {
-    #[cfg(test)]
-    {
-        let _ = root;
-        global_dir().join(name)
+    if let Some(settings) = test_dir() {
+        return settings.join(name);
     }
-    #[cfg(not(test))]
-    {
-        use crate::shared::app_paths;
-        let target = match root {
-            SiblingRoot::Data => app_paths::data_dir(),
-            SiblingRoot::Cache => app_paths::cache_dir(),
-        };
-        relocated_sibling(
-            &global_dir(),
-            app_paths::config_dir()
-                .ok()
-                .map(canonical_or_raw)
-                .as_deref(),
-            target.ok().as_deref(),
-            name,
-        )
-        .unwrap_or_else(|| sibling_dir(name))
-    }
+    let target = match root {
+        SiblingRoot::Data => app_paths::data_dir(),
+        SiblingRoot::Cache => app_paths::cache_dir(),
+    };
+    relocated_sibling(
+        &global_dir(),
+        app_paths::config_dir()
+            .ok()
+            .map(canonical_or_raw)
+            .as_deref(),
+        target.ok().as_deref(),
+        name,
+    )
+    .unwrap_or_else(|| sibling_dir(name))
 }
 
-#[cfg(not(test))]
 fn canonical_or_raw(path: PathBuf) -> PathBuf {
     std::fs::canonicalize(&path).unwrap_or(path)
 }
@@ -144,10 +127,16 @@ fn relocated_sibling(
         .then(|| target_root.join(name))
 }
 
-/// Unique, per-test-thread settings directory (test builds only).
-#[cfg(test)]
-fn test_dir() -> PathBuf {
-    crate::shared::test_dirs::per_thread_dir("cadencr-settings-test-")
+/// This test thread's own settings directory, unless the process set one with
+/// [`init`], as integration tests and the programs they start do.
+#[cfg(any(test, feature = "test-support"))]
+fn test_dir() -> Option<PathBuf> {
+    (!is_initialized()).then(|| crate::shared::test_dirs::per_thread_dir("cadencr-settings-test-"))
+}
+
+#[cfg(not(any(test, feature = "test-support")))]
+fn test_dir() -> Option<PathBuf> {
+    None
 }
 
 /// Resolve the settings directory from CLI/env config, falling back to a layout

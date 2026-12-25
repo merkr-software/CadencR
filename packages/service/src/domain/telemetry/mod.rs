@@ -14,6 +14,7 @@ mod runtime;
 
 use std::sync::{Arc, OnceLock};
 
+use crate::domain::settings_store;
 use crate::error::AppError;
 use crate::shared::diagnostics::{self, DiagnosticCategory, DiagnosticFrame, DiagnosticReport};
 use models::{ProductEvent, TelemetryConsent, TelemetryPreferences, TurnOutcome, TurnSummary};
@@ -34,6 +35,7 @@ pub fn initialize(app_version: Option<&str>) {
     if TELEMETRY.set(runtime.clone()).is_ok() {
         runtime.spawn();
         diagnostics::set_reporter(capture_diagnostic);
+        settings_store::on_global_edit(settings_changed);
         let previous = std::panic::take_hook();
         std::panic::set_hook(Box::new(move |info| {
             let frames = info

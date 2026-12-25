@@ -3,10 +3,9 @@ from collections import defaultdict
 
 ROOT = "packages/service/src/"
 
-# From the bottom up: a layer may use itself and the ones listed before it. The rest of the
-# base is the crate `cadencr-base`, where the compiler refuses a link to a domain.
+# From the bottom up: a layer may use itself and the ones listed before it. Under
+# them, the crate `cadencr-base` knows no domain: the compiler refuses such a link.
 LAYERS = {
-    "base": ["settings", "settings_allowlist", "settings_store"],
     "git": ["checkpoints", "git"],
     "agents": ["agents", "imports", "subagents"],
     "projects": ["custom_actions", "diff_comments", "feature_events", "feature_layouts", "features",
@@ -26,7 +25,7 @@ RANK = {layer: rank for rank, layer in enumerate(LAYERS)}
 LAYER = {module: layer for layer, modules in LAYERS.items() for module in modules}
 # Layers that may not use the server either. The others still reach `AppState`;
 # a domain joins this set once it owns its state.
-CLOSED = {"base"}
+CLOSED = set()
 
 
 def locate(file):

@@ -7,8 +7,8 @@ use utoipa::ToSchema;
 use super::model::ReasonCode;
 use crate::error::AppError;
 
-/// Feature setting holding a [`PlacementSummary`] as JSON.
-pub const PLACEMENT_SETTING_KEY: &str = "placement";
+/// Holds a [`PlacementSummary`] as JSON.
+pub use crate::domain::settings_allowlist::PLACEMENT_SETTING_KEY;
 
 /// The machine "Auto" chose for a conversation, and why.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]

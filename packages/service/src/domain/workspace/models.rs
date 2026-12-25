@@ -5,11 +5,7 @@ use utoipa::ToSchema;
 
 pub use crate::domain::agents::runtime::ProviderSettings as AgentProviderSettings;
 
-#[derive(Debug, Serialize, ToSchema)]
-pub struct Setting {
-    pub key: String,
-    pub value: Option<String>,
-}
+pub use crate::domain::settings_store::Setting;
 
 #[derive(Debug, Serialize, ToSchema)]
 pub struct ModelSettings {

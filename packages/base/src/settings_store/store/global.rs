@@ -4,8 +4,8 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use crate::domain::workspace::models::Setting;
 use crate::error::AppError;
+use crate::settings_store::Setting;
 use serde_json::{Map, Value};
 
 use super::super::cache;
@@ -118,9 +118,9 @@ pub async fn global_set_many(
 }
 
 pub async fn global_write_content(content: &str) -> Result<Vec<SettingWarning>, AppError> {
-    crate::domain::telemetry::settings_changed();
+    super::super::announce_global_edit();
     let result = write_content(&global_path(), Scope::Workspace, content).await;
-    crate::domain::telemetry::settings_changed();
+    super::super::announce_global_edit();
     let warnings = result?;
     super::super::generation::bump_global();
     Ok(warnings)
@@ -141,7 +141,7 @@ pub fn global_read_object(
 }
 
 /// Inspect related settings against the same cached document.
-pub(crate) fn global_inspect_document<T>(
+pub fn global_inspect_document<T>(
     inspect: impl FnOnce(&Map<String, Value>) -> Result<T, AppError>,
 ) -> Result<T, AppError> {
     cache::inspect_document(&global_path(), |doc| match doc {
@@ -151,7 +151,7 @@ pub(crate) fn global_inspect_document<T>(
 }
 
 /// Atomically change several related settings in the same document.
-pub(crate) async fn global_update_document<T, F>(update: F) -> Result<T, AppError>
+pub async fn global_update_document<T, F>(update: F) -> Result<T, AppError>
 where
     T: Send + 'static,
     F: FnOnce(&mut Map<String, Value>) -> Result<T, AppError> + Send + 'static,
@@ -182,7 +182,7 @@ where
 }
 
 /// The path-based variant shares the same write lock and atomic document preservation.
-pub(crate) async fn modify_object_at<F>(path: &Path, key: &str, f: F) -> Result<(), AppError>
+pub async fn modify_object_at<F>(path: &Path, key: &str, f: F) -> Result<(), AppError>
 where
     F: FnOnce(&mut serde_json::Map<String, serde_json::Value>) -> Result<(), AppError>,
 {

@@ -23,7 +23,7 @@ Read what the change needs, not everything below; a typo fix needs none of it.
 
 - `packages/desktop/`: Electron + React (`@cadencr/desktop`); `@` aliases `src/`. Requests to the backend use HTTP (Axios, generated client); updates arrive over WebSocket.
 - `packages/service/`: Rust backend (axum, utoipa), packaged as the Electron sidecar. Its `src/` holds two crates: `cadencr-host` (`host.rs`, manifest in `packages/host/`), with the HTTP, WebSocket and domain code, and `cadencr-service`, which links the host and the providers.
-- `packages/base/` (`cadencr-base`): what every backend domain builds on: `AppError`, database and migrations, `shared/` helpers. It knows no domain; the host re-exports it as `crate::error` and `crate::shared`.
+- `packages/base/` (`cadencr-base`): what every backend domain builds on: `AppError`, database and migrations, settings files, `shared/` helpers. It knows no domain; the host re-exports it as `crate::error`, `crate::shared` and `crate::domain::settings*`.
 - `packages/agent-api/`: runtime contracts for providers. `packages/claude-code/`, `packages/codex/`, `packages/opencode/` hold the standalone runtime adapters.
 - `packages/*-sdk-rs/`: provider transport and protocol only; business behavior belongs in the adapters. `packages/cli-discovery/` detects agent CLIs.
 - `packages/landing/`: Astro marketing site and docs. `packages/brand/`: brand assets. `plugins/`: official marketplace plugins.

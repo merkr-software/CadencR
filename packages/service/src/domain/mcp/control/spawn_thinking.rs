@@ -1,7 +1,7 @@
 use crate::app_state::AppState;
+use crate::domain::agents;
 use crate::domain::agents::providers::validate_thinking_level_or_error;
 use crate::domain::agents::runtime::ModelCatalogEntry;
-use crate::domain::settings;
 use crate::error::AppError;
 
 use super::trimmed_optional;
@@ -23,7 +23,7 @@ pub(super) async fn resolve(
     let Some(model) = model else {
         return Ok(None);
     };
-    settings::target_thinking_effort(&state.read_pool, effective_provider, &model).await
+    agents::target_thinking_effort(&state.read_pool, effective_provider, &model).await
 }
 
 #[cfg(test)]

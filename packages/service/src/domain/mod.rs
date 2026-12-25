@@ -34,9 +34,6 @@ pub mod schedules;
 pub mod search;
 pub mod session_status;
 pub mod sessions;
-pub mod settings;
-pub mod settings_allowlist;
-pub mod settings_store;
 pub mod subagents;
 pub mod telemetry;
 pub mod terminal;
@@ -48,3 +45,5 @@ pub mod visual_frame;
 pub mod workflow;
 pub mod workspace;
 pub mod ws_session;
+
+pub use cadencr_base::{settings, settings_allowlist, settings_store};

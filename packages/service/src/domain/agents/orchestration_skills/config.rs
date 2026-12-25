@@ -9,6 +9,7 @@
 use serde::Serialize;
 use utoipa::ToSchema;
 
+use super::is_valid_flag_value;
 use super::machines::SkillMachines;
 use super::members::{self, SkillMember, SkillMembers};
 
@@ -252,18 +253,22 @@ impl SkillConfig {
     }
 }
 
-/// Whether `value` is a valid non-empty `--key=value` flag token for virtual skills.
-pub(crate) fn is_valid_flag_value(value: &str) -> bool {
-    !value.is_empty() && value.chars().all(is_id_char)
-}
-
-fn is_id_char(c: char) -> bool {
-    c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-' | ':' | '/' | '@' | '[' | ']')
-}
-
 #[cfg(test)]
 mod tests {
     use super::{SkillConfig, SkillMembers, SkillParameters, SkillWorktree};
+
+    #[test]
+    fn a_saved_configuration_accepts_exactly_the_worktrees_a_flag_names() {
+        use crate::domain::settings_store::registry::virtual_skill_config::WORKTREES;
+        let named = [
+            SkillWorktree::Same,
+            SkillWorktree::New,
+            SkillWorktree::Project,
+            SkillWorktree::Pushed,
+        ]
+        .map(SkillWorktree::flag_value);
+        assert_eq!(named, WORKTREES);
+    }
 
     const ALL: SkillParameters = SkillParameters {
         agent: true,

@@ -123,15 +123,11 @@ pub(crate) fn validate_with(value: &Value, label: &str, rules: Rules, errors: &m
     validate_content(content, kind, label, rules, errors);
 }
 
+/// Longest theme or language server id the registry accepts.
+const MAX_CONTENT_ID_BYTES: usize = 128;
+
 pub fn valid_theme_id(id: &str) -> bool {
-    !id.is_empty()
-        && id.len() <= 128
-        && id.split('-').all(|part| {
-            !part.is_empty()
-                && part
-                    .bytes()
-                    .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit())
-        })
+    cadencr_plugin_core::plugin::is_hyphenated_id(id, MAX_CONTENT_ID_BYTES)
 }
 
 /// The descriptor fields every theme and tab declares, beside its version
