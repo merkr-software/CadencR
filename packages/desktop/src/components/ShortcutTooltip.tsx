@@ -1,4 +1,5 @@
 import { type PointerEvent, type ReactNode, useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 
 import { KbdShortcut } from "@/components/KbdShortcut";
 import { focusFollowedKeyboardNavigation } from "@/lib/focus-navigation";
@@ -58,19 +59,34 @@ export function ShortcutTooltip({
   disabled,
 }: ShortcutTooltipProps) {
   const { t } = useUiTranslation();
-  const [visible, setVisible] = useState(false);
+  const [openedBy, setOpenedBy] = useState<"pointer" | "focus" | null>(null);
   const suppressUntilLeaveRef = useRef(false);
   const isMobile = useIsMobile();
 
   useEffect(() => {
     if (!disabled) return;
-    setVisible(false);
+    setOpenedBy(null);
     suppressUntilLeaveRef.current = true;
   }, [disabled]);
 
-  function show(): void {
+  /**
+   * A pointer resting on the trigger must not cost the user an Esc: Radix
+   * consumes the key from a document listener while the bubble is mounted, so a
+   * hovered bubble unmounts just before, and the Esc reaches what it was meant
+   * for (stop the agent, close the dialog).
+   */
+  useEffect(() => {
+    if (openedBy !== "pointer") return undefined;
+    const closeOnEscape = (event: KeyboardEvent): void => {
+      if (event.key === "Escape") flushSync(() => setOpenedBy(null));
+    };
+    window.addEventListener("keydown", closeOnEscape, { capture: true });
+    return () => window.removeEventListener("keydown", closeOnEscape, { capture: true });
+  }, [openedBy]);
+
+  function show(by: "pointer" | "focus"): void {
     if (disabled || isMobile || suppressUntilLeaveRef.current) return;
-    setVisible(true);
+    setOpenedBy(by);
   }
 
   /**
@@ -82,12 +98,12 @@ export function ShortcutTooltip({
    */
   function handlePointerEnter(event: PointerEvent<HTMLDivElement>): void {
     if (event.pointerType === "touch") return;
-    show();
+    show("pointer");
   }
 
   function hide(): void {
     suppressUntilLeaveRef.current = false;
-    setVisible(false);
+    setOpenedBy(null);
   }
 
   /**
@@ -97,7 +113,7 @@ export function ShortcutTooltip({
    */
   function handleFocus(): void {
     if (!focusFollowedKeyboardNavigation()) return;
-    show();
+    show("focus");
   }
 
   const side = toRight ? "right" : toLeft ? "left" : above ? "top" : "bottom";
@@ -105,7 +121,7 @@ export function ShortcutTooltip({
 
   return (
     <TooltipProvider>
-      <Tooltip open={visible && !disabled && !isMobile}>
+      <Tooltip open={openedBy !== null && !disabled && !isMobile}>
         <TooltipTrigger asChild>
           <div
             className={cn("relative inline-flex", className)}
