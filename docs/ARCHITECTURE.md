@@ -89,6 +89,12 @@ membership. The [desktop](../packages/desktop/package.json) calls the
 [service](../packages/service/Cargo.toml) across the process boundary.
 The [CLI](../packages/cli/Cargo.toml) shares Rust libraries with the service.
 
+A Rust crate has a role of its own: a domain, a provider (its adapter, transport SDK
+or shared runtime), a library several programs link, or a contract with several
+implementations. Faster builds alone do not justify a crate. Code with one caller and one
+implementation is a module of its domain, called directly rather than through a trait and
+a `linkme` slot.
+
 - **Paths.** The CLI and service use [app-paths-rs](../packages/app-paths-rs/)
   for macOS and Linux locations. Keep [Electron's path resolver](../packages/desktop/electron/main/app-paths.ts) in sync.
 - **Service assembly.** Electron starts a single `cadencr-service` sidecar.
