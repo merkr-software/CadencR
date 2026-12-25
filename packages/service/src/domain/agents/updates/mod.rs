@@ -85,13 +85,6 @@ pub struct ProviderVersionReport {
     pub check_error: Option<String>,
 }
 
-/// Shared resources handed to updaters on each call.
-#[derive(Clone, Debug)]
-pub struct UpdateContext {
-    pub read_pool: sqlx::SqlitePool,
-    pub http: reqwest::Client,
-}
-
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum UpdateError {
     /// The provider does not manage updates (e.g. a connector without the
@@ -118,15 +111,12 @@ impl std::fmt::Display for UpdateError {
 /// Provider-owned version detection and upgrade.
 #[async_trait]
 pub trait ProviderUpdater: Send + Sync + std::fmt::Debug {
-    async fn check(&self, context: &UpdateContext) -> Result<ProviderVersionReport, UpdateError>;
+    /// `http` is shared by every check, with its timeout and user agent.
+    async fn check(&self, http: &reqwest::Client) -> Result<ProviderVersionReport, UpdateError>;
 
     /// Install `target`, or the latest version when `None`. Returns an
     /// optional human-readable summary of what happened.
-    async fn update(
-        &self,
-        context: &UpdateContext,
-        target: Option<&str>,
-    ) -> Result<Option<String>, UpdateError>;
+    async fn update(&self, target: Option<&str>) -> Result<Option<String>, UpdateError>;
 }
 
 #[cfg(test)]

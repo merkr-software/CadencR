@@ -11,7 +11,7 @@ use serde::Serialize;
 use utoipa::ToSchema;
 
 use super::{OrchestrationSkill, SkillMembers, SkillWorktree, ORCHESTRATION_SKILLS};
-use crate::app_state::AppState;
+use crate::domain::agents::state::AgentsState;
 
 #[derive(Debug, Serialize, ToSchema)]
 pub struct VirtualSkillParametersPayload {
@@ -65,7 +65,7 @@ pub async fn list_virtual_skills() -> Json<Vec<VirtualSkillPayload>> {
     Json(ORCHESTRATION_SKILLS.iter().map(Into::into).collect())
 }
 
-pub fn virtual_skills_router() -> Router<AppState> {
+pub fn virtual_skills_router() -> Router<AgentsState> {
     Router::new().route("/api/virtual-skills", get(list_virtual_skills))
 }
 

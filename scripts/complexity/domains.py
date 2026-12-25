@@ -25,7 +25,7 @@ RANK = {layer: rank for rank, layer in enumerate(LAYERS)}
 LAYER = {module: layer for layer, modules in LAYERS.items() for module in modules}
 # Layers that may not use the server either. The others still reach `AppState`;
 # a domain joins this set once it owns its state.
-CLOSED = set()
+CLOSED = {"agents"}
 
 
 def locate(file):

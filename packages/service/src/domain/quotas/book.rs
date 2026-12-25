@@ -14,6 +14,7 @@ use super::models::{AccountQuota, QuotaChangedEvent};
 use super::QuotaAccount;
 use crate::domain::agents::adapter::{QuotaReading, QuotaSnapshot, QuotaUnavailable, RuntimeError};
 use crate::domain::agents::providers::ProviderAdapterHandle;
+use crate::domain::agents::state::AccountListener;
 use crate::shared::discard::IgnoreClosed;
 use crate::shared::keyed_locks::KeyedLocks;
 
@@ -230,6 +231,12 @@ impl QuotaBook {
         self.announce(provider);
     }
 
+    /// [`Self::account_changed`], for the agents domain to call.
+    pub(crate) fn account_listener(self: &Arc<Self>) -> AccountListener {
+        let book = Arc::clone(self);
+        Arc::new(move |provider, edited| book.account_changed(provider, edited))
+    }
+
     fn announce(&self, provider: &str) {
         self.changes
             .send(QuotaChangedEvent {
@@ -298,6 +305,18 @@ mod tests {
         Ok(QuotaReading::Available(snapshot(vec![window(
             "short", percent, 100,
         )])))
+    }
+
+    #[tokio::test]
+    async fn a_profile_changed_in_the_agents_domain_is_announced() {
+        let pool = sqlx::SqlitePool::connect_lazy("sqlite::memory:").unwrap();
+        let state = crate::app_state::AppState::with_pool(pool);
+        let mut changes = state.quotas.subscribe();
+        state.agents.account_changed("fake", Some("work"));
+        assert_eq!(
+            changes.try_recv().unwrap().provider.as_deref(),
+            Some("fake")
+        );
     }
 
     #[tokio::test(start_paused = true)]

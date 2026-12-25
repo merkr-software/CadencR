@@ -3,7 +3,7 @@ use axum::routing::{get, post};
 use axum::Router;
 use uuid::Uuid;
 
-use crate::app_state::AppState;
+use crate::domain::agents::state::AgentsState;
 use crate::error::AppError;
 
 use super::models::{
@@ -19,7 +19,7 @@ use super::service::{self, ImportOutcome};
     responses((status = 200, body = ListImportConversationsResponse))
 )]
 pub async fn list_claude_code_conversations_handler(
-    State(state): State<AppState>,
+    State(state): State<AgentsState>,
     Path(id): Path<i64>,
 ) -> Result<Json<ListImportConversationsResponse>, AppError> {
     let conversations =
@@ -35,7 +35,7 @@ pub async fn list_claude_code_conversations_handler(
     responses((status = 200, body = ListImportConversationsResponse))
 )]
 pub async fn list_provider_conversations_handler(
-    State(state): State<AppState>,
+    State(state): State<AgentsState>,
     Path((id, provider)): Path<(i64, String)>,
 ) -> Result<Json<ListImportConversationsResponse>, AppError> {
     let provider = service::parse_import_provider(&provider)?;
@@ -52,7 +52,7 @@ pub async fn list_provider_conversations_handler(
     responses((status = 200, body = StartImportResponse))
 )]
 pub async fn start_claude_code_import_handler(
-    State(state): State<AppState>,
+    State(state): State<AgentsState>,
     Path(id): Path<i64>,
     Json(body): Json<StartImportRequest>,
 ) -> Result<Json<StartImportResponse>, AppError> {
@@ -67,7 +67,7 @@ pub async fn start_claude_code_import_handler(
     responses((status = 200, body = StartImportResponse))
 )]
 pub async fn start_provider_import_handler(
-    State(state): State<AppState>,
+    State(state): State<AgentsState>,
     Path((id, provider)): Path<(i64, String)>,
     Json(body): Json<StartImportRequest>,
 ) -> Result<Json<StartImportResponse>, AppError> {
@@ -76,7 +76,7 @@ pub async fn start_provider_import_handler(
 }
 
 async fn start_import_job(
-    state: AppState,
+    state: AgentsState,
     id: i64,
     provider: ImportProvider,
     body: StartImportRequest,
@@ -143,7 +143,7 @@ async fn start_import_job(
     )
 )]
 pub async fn get_import_job_handler(
-    State(state): State<AppState>,
+    State(state): State<AgentsState>,
     Path(job_id): Path<String>,
 ) -> Result<Json<ImportJobState>, AppError> {
     state
@@ -153,7 +153,7 @@ pub async fn get_import_job_handler(
         .ok_or_else(|| AppError::NotFound(format!("import job {job_id} not found")))
 }
 
-pub fn imports_router() -> Router<AppState> {
+pub fn imports_router() -> Router<AgentsState> {
     Router::new()
         .route(
             "/api/projects/{id}/imports/claude-code/conversations",

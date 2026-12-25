@@ -15,10 +15,7 @@ use async_trait::async_trait;
 use cli_discovery::Candidate;
 
 use super::version::is_newer;
-use super::{
-    display_tail, ProviderUpdater, ProviderVersionReport, UpdateContext, UpdateError,
-    UPDATE_TIMEOUT,
-};
+use super::{display_tail, ProviderUpdater, ProviderVersionReport, UpdateError, UPDATE_TIMEOUT};
 use crate::domain::agents::discovery::{best_cli, read_override_setting};
 use crate::domain::agents::providers::ProviderDiscoveryMetadata;
 use crate::shared::bounded_command::capture_bounded;
@@ -48,8 +45,8 @@ impl std::fmt::Debug for NativeCliUpdater {
 }
 
 impl NativeCliUpdater {
-    async fn override_path(&self, context: &UpdateContext) -> Option<PathBuf> {
-        read_override_setting(&context.read_pool, self.discovery.setting_key()).await
+    fn override_path(&self) -> Option<PathBuf> {
+        read_override_setting(self.discovery.setting_key())
     }
 
     /// `Ok(None)`: the CLI is not installed.
@@ -67,8 +64,8 @@ impl NativeCliUpdater {
 
 #[async_trait]
 impl ProviderUpdater for NativeCliUpdater {
-    async fn check(&self, context: &UpdateContext) -> Result<ProviderVersionReport, UpdateError> {
-        let override_path = self.override_path(context).await;
+    async fn check(&self, http: &reqwest::Client) -> Result<ProviderVersionReport, UpdateError> {
+        let override_path = self.override_path();
         let Some(candidate) = self.resolve(override_path.as_deref()).await? else {
             return Ok(ProviderVersionReport::default());
         };
@@ -79,7 +76,7 @@ impl ProviderUpdater for NativeCliUpdater {
             current_version: Some(current.clone()),
             ..ProviderVersionReport::default()
         };
-        match (self.latest_version)(&context.http).await {
+        match (self.latest_version)(http).await {
             Ok(latest) => {
                 report.update_available = is_newer(&latest, &current);
                 report.available_versions = vec![latest.clone()];
@@ -92,12 +89,8 @@ impl ProviderUpdater for NativeCliUpdater {
 
     /// Always installs the latest version: `supports_target_version` is never
     /// reported, so the service refuses explicit targets before calling this.
-    async fn update(
-        &self,
-        context: &UpdateContext,
-        _target: Option<&str>,
-    ) -> Result<Option<String>, UpdateError> {
-        let override_path = self.override_path(context).await;
+    async fn update(&self, _target: Option<&str>) -> Result<Option<String>, UpdateError> {
+        let override_path = self.override_path();
         let candidate = self
             .resolve(override_path.as_deref())
             .await?

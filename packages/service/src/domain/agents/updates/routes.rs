@@ -8,7 +8,7 @@ use axum::routing::{get, post};
 use axum::{Json, Router};
 
 use super::types::{ProviderUpdateRequest, ProviderUpdateStatus, ProviderUpdatesResponse};
-use crate::app_state::AppState;
+use crate::domain::agents::state::AgentsState;
 use crate::error::AppError;
 
 #[utoipa::path(
@@ -17,7 +17,7 @@ use crate::error::AppError;
     responses((status = 200, body = ProviderUpdatesResponse))
 )]
 pub async fn get_provider_updates(
-    State(state): State<AppState>,
+    State(state): State<AgentsState>,
 ) -> Result<Json<ProviderUpdatesResponse>, AppError> {
     Ok(Json(state.provider_updates.snapshot()))
 }
@@ -28,7 +28,7 @@ pub async fn get_provider_updates(
     responses((status = 200, body = ProviderUpdatesResponse))
 )]
 pub async fn check_provider_updates(
-    State(state): State<AppState>,
+    State(state): State<AgentsState>,
 ) -> Result<Json<ProviderUpdatesResponse>, AppError> {
     Ok(Json(state.provider_updates.check_all().await))
 }
@@ -46,7 +46,7 @@ pub async fn check_provider_updates(
     )
 )]
 pub async fn update_provider(
-    State(state): State<AppState>,
+    State(state): State<AgentsState>,
     Path(provider_id): Path<String>,
     Json(request): Json<ProviderUpdateRequest>,
 ) -> Result<(StatusCode, Json<ProviderUpdateStatus>), AppError> {
@@ -56,11 +56,11 @@ pub async fn update_provider(
     Ok((StatusCode::ACCEPTED, Json(status)))
 }
 
-pub fn provider_updates_router() -> Router<AppState> {
+pub fn provider_updates_router() -> Router<AgentsState> {
     Router::new().route("/api/agents/provider-updates", get(get_provider_updates))
 }
 
-pub fn provider_update_actions_router() -> Router<AppState> {
+pub fn provider_update_actions_router() -> Router<AgentsState> {
     Router::new()
         .route(
             "/api/agents/provider-updates/check",

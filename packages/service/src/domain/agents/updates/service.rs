@@ -20,7 +20,7 @@ use super::types::{
     ProviderUpdateActivity, ProviderUpdateEvent, ProviderUpdateOutcome, ProviderUpdateState,
     ProviderUpdateStatus, ProviderUpdatesResponse,
 };
-use super::{ProviderUpdater, ProviderVersionReport, UpdateContext, UpdateError};
+use super::{ProviderUpdater, ProviderVersionReport, UpdateError};
 use crate::domain::agents::providers::provider_registry;
 use crate::domain::agents::providers::RegisteredProvider;
 
@@ -43,7 +43,7 @@ struct Inner {
     tx: broadcast::Sender<ProviderUpdateEvent>,
     /// Held by the running full check; callers arriving meanwhile share it.
     check_lock: Arc<Mutex<()>>,
-    context: UpdateContext,
+    http: reqwest::Client,
 }
 
 #[derive(Debug, Default)]
@@ -72,8 +72,8 @@ impl State {
     }
 }
 
-impl ProviderUpdateService {
-    pub fn new(read_pool: sqlx::SqlitePool) -> Self {
+impl Default for ProviderUpdateService {
+    fn default() -> Self {
         let (tx, _) = broadcast::channel(16);
         let http = reqwest::Client::builder()
             .timeout(HTTP_TIMEOUT)
@@ -85,11 +85,13 @@ impl ProviderUpdateService {
                 state: RwLock::default(),
                 tx,
                 check_lock: Arc::default(),
-                context: UpdateContext { read_pool, http },
+                http,
             }),
         }
     }
+}
 
+impl ProviderUpdateService {
     pub fn subscribe(&self) -> broadcast::Receiver<ProviderUpdateEvent> {
         self.inner.tx.subscribe()
     }
@@ -162,10 +164,10 @@ impl ProviderUpdateService {
         });
         self.emit(snapshot, None);
 
-        let context = &self.inner.context;
+        let http = &self.inner.http;
         let results = futures::future::join_all(checkable.iter().filter_map(|provider| {
             let updater = provider.metadata().updater()?;
-            Some(async move { (provider, run_check(updater.as_ref(), context).await) })
+            Some(async move { (provider, run_check(updater.as_ref(), http).await) })
         }))
         .await;
         let snapshot = self.with_state(|state| {
@@ -207,9 +209,9 @@ impl ProviderUpdateService {
         let service = self.clone();
         let previous_version = previous.current_version.clone();
         tokio::spawn(async move {
-            let context = &service.inner.context;
-            let result = contained(updater.update(context, target.as_deref()), "update").await;
-            let check = run_check(updater.as_ref(), context).await;
+            let http = &service.inner.http;
+            let result = contained(updater.update(target.as_deref()), "update").await;
+            let check = run_check(updater.as_ref(), http).await;
             let (outcome, snapshot) = service.with_state(|state| {
                 let status = state.status(&provider);
                 apply_check(status, check);
@@ -259,11 +261,11 @@ async fn contained<T>(
 
 async fn run_check(
     updater: &dyn ProviderUpdater,
-    context: &UpdateContext,
+    http: &reqwest::Client,
 ) -> Result<ProviderVersionReport, UpdateError> {
     tokio::time::timeout(
         CHECK_TIMEOUT,
-        contained(updater.check(context), "version check"),
+        contained(updater.check(http), "version check"),
     )
     .await
     .unwrap_or_else(|_| {

@@ -10,7 +10,7 @@ use super::service::{
     ManagedMutation, ManagedProviderInventoryEntry, ManagedProviderService,
     ManagedProvidersInventory,
 };
-use crate::app_state::AppState;
+use crate::domain::agents::state::AgentsState;
 use crate::error::AppError;
 
 #[derive(Debug, Clone, Deserialize, Serialize, utoipa::ToSchema)]
@@ -180,7 +180,7 @@ pub async fn refresh_catalog_handler() -> Result<Json<ManagedCatalogResponse>, A
     ))
 }
 
-pub fn inventory_router() -> Router<AppState> {
+pub fn inventory_router() -> Router<AgentsState> {
     Router::new()
         .route("/api/agents/managed-providers", get(inventory_handler))
         .route(
@@ -189,7 +189,7 @@ pub fn inventory_router() -> Router<AppState> {
         )
 }
 
-pub fn lifecycle_router() -> Router<AppState> {
+pub fn lifecycle_router() -> Router<AgentsState> {
     Router::new()
         .route("/api/agents/managed-providers", post(install_handler))
         .route(

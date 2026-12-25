@@ -135,8 +135,12 @@ fn subscribe_settings_events(sender: &WsSender, app_state: &AppState) {
 /// next one; a lost outcome is reconciled from `activity` on the client.
 fn subscribe_provider_update_events(sender: &WsSender, app_state: &AppState) {
     // Subscribe first so a change made while building the snapshot stays queued.
-    let rx = app_state.provider_updates.subscribe();
-    let event = app_state.provider_updates.snapshot().into_event(None);
+    let rx = app_state.agents.provider_updates.subscribe();
+    let event = app_state
+        .agents
+        .provider_updates
+        .snapshot()
+        .into_event(None);
     let payload = serde_json::to_value(event).unwrap_or_else(|_| serde_json::json!({}));
     let update = WsEnvelope::new("app", "provider_updates", payload);
     sender

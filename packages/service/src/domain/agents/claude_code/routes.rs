@@ -7,8 +7,8 @@ use axum::routing::{get, put};
 use axum::{Json, Router};
 use serde::{Deserialize, Serialize};
 
-use crate::app_state::AppState;
 use crate::domain::agents::runtime::ModelCatalogEntry;
+use crate::domain::agents::state::AgentsState;
 use crate::error::AppError;
 
 use super::{custom_models, profiles, PROVIDER_ID};
@@ -93,12 +93,12 @@ pub async fn list_profiles_handler() -> Result<Json<ProfilesResponse>, AppError>
     responses((status = 200, body = ProfileView))
 )]
 pub async fn upsert_profile_handler(
-    State(state): State<AppState>,
+    State(state): State<AgentsState>,
     Path(name): Path<String>,
     Json(body): Json<UpsertProfileRequest>,
 ) -> Result<Json<ProfileView>, AppError> {
     let profile = profiles::upsert_profile(&name, &body.env).await?;
-    state.quotas.account_changed(PROVIDER_ID, Some(&name));
+    state.account_changed(PROVIDER_ID, Some(&name));
     crate::domain::agents::extensions::forget_inventories();
     Ok(Json(ProfileView::from(profile)))
 }
@@ -110,11 +110,11 @@ pub async fn upsert_profile_handler(
     responses((status = 200, body = SuccessResponse))
 )]
 pub async fn delete_profile_handler(
-    State(state): State<AppState>,
+    State(state): State<AgentsState>,
     Path(name): Path<String>,
 ) -> Result<Json<SuccessResponse>, AppError> {
     profiles::delete_profile(&name).await?;
-    state.quotas.account_changed(PROVIDER_ID, Some(&name));
+    state.account_changed(PROVIDER_ID, Some(&name));
     crate::domain::agents::extensions::forget_inventories();
     Ok(Json(SuccessResponse { ok: true }))
 }
@@ -126,11 +126,11 @@ pub async fn delete_profile_handler(
     responses((status = 200, body = SuccessResponse))
 )]
 pub async fn set_active_profile_handler(
-    State(state): State<AppState>,
+    State(state): State<AgentsState>,
     Json(body): Json<SetActiveProfileRequest>,
 ) -> Result<Json<SuccessResponse>, AppError> {
     profiles::set_active_profile(&body.name).await?;
-    state.quotas.account_changed(PROVIDER_ID, None);
+    state.account_changed(PROVIDER_ID, None);
     crate::domain::agents::extensions::forget_inventories();
     Ok(Json(SuccessResponse { ok: true }))
 }
@@ -141,7 +141,7 @@ pub async fn set_active_profile_handler(
     responses((status = 200, body = CustomModelsResponse))
 )]
 pub async fn list_custom_models_handler(
-    State(state): State<AppState>,
+    State(state): State<AgentsState>,
 ) -> Result<Json<CustomModelsResponse>, AppError> {
     let models = custom_models::list_custom_models(&state.read_pool).await?;
     Ok(Json(CustomModelsResponse { models }))
@@ -155,7 +155,7 @@ pub async fn list_custom_models_handler(
     responses((status = 200, body = ModelCatalogEntry))
 )]
 pub async fn upsert_custom_model_handler(
-    State(state): State<AppState>,
+    State(state): State<AgentsState>,
     Path(model_id): Path<String>,
     Json(body): Json<UpsertCustomModelRequest>,
 ) -> Result<Json<ModelCatalogEntry>, AppError> {
@@ -181,14 +181,14 @@ pub async fn upsert_custom_model_handler(
     responses((status = 200, body = SuccessResponse))
 )]
 pub async fn delete_custom_model_handler(
-    State(state): State<AppState>,
+    State(state): State<AgentsState>,
     Path(model_id): Path<String>,
 ) -> Result<Json<SuccessResponse>, AppError> {
     custom_models::delete_custom_model(&state.write_pool, &model_id).await?;
     Ok(Json(SuccessResponse { ok: true }))
 }
 
-pub fn claude_code_router() -> Router<AppState> {
+pub fn claude_code_router() -> Router<AgentsState> {
     Router::new()
         .route("/api/claude-code/profiles", get(list_profiles_handler))
         .route(

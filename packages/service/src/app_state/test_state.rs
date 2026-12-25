@@ -23,8 +23,7 @@ impl AppState {
         let (remote_events_tx, _) = broadcast::channel(16);
         let storage_maintenance_events_tx = StorageMaintenanceBroadcaster::new(16);
         let pty_manager = PtyManager::new();
-        let provider_updates =
-            crate::domain::agents::updates::ProviderUpdateService::new(pool.clone());
+        let quotas = Arc::<crate::domain::quotas::QuotaBook>::default();
         Self {
             read_pool: pool.clone(),
             write_pool: pool.clone(),
@@ -37,7 +36,7 @@ impl AppState {
             feature_events_tx: FeatureEventBroadcaster::new(feature_events_tx),
             schedule_events_tx,
             goal_events_tx: broadcast::channel(64).0,
-            quotas: Arc::default(),
+            quotas: quotas.clone(),
             pty_manager: pty_manager.clone(),
             neovim_manager: NeovimManager::new(pty_manager, pool.clone()),
             settings_events_tx,
@@ -53,7 +52,11 @@ impl AppState {
             alacritty_config_events_tx,
             remote_events_tx,
             storage_maintenance_events_tx,
-            provider_updates,
+            agents: AgentsState::builder()
+                .read_pool(pool.clone())
+                .write_pool(pool.clone())
+                .on_account_change(quotas.account_listener())
+                .build(),
             editor_watchers: Arc::default(),
             auth_token: "test-token".to_string(),
             mcp_control_secret: crate::domain::mcp::control_grant::test_mcp_control_secret()
@@ -81,7 +84,6 @@ impl AppState {
             project_relocations: Arc::new(FeatureRunRegistry::new()),
             lsp_sessions: LspRegistry::new(),
             lsp_crashes: CrashTracker::new(),
-            import_jobs: ImportJobRegistry::new(),
             clone_jobs: crate::domain::projects::clone::jobs::CloneJobRegistry::new(),
             project_origins: crate::domain::projects::origin::OriginRefresher::new(),
             remote: Arc::new(RemoteController::new(RemoteConfig {

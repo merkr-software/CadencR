@@ -166,7 +166,7 @@ impl MeshSelf {
                 .run((), || {
                     let (id, pools) = (id.clone(), flight_pools.clone());
                     async move {
-                        let probed = capabilities::probe(&pools.read).await;
+                        let probed = capabilities::probe().await;
                         repository::set_capabilities(&pools.write, &id, &probed)
                             .await
                             .map_err(|error| error.to_string())

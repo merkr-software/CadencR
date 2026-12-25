@@ -6,7 +6,6 @@ use std::future::Future;
 use std::sync::{Arc, LazyLock, PoisonError};
 use std::time::{Duration, Instant};
 
-use sqlx::SqlitePool;
 use tokio::sync::{Mutex, OwnedMutexGuard};
 
 use super::mcp_registry::{McpRegistry, RegistryEntry};
@@ -140,7 +139,7 @@ pub fn service() -> &'static ExtensionsService {
 
 impl ExtensionsService {
     /// Every provider with extension support, in registry order.
-    pub async fn hosts(&self, read_pool: &SqlitePool) -> Vec<ExtensionHost> {
+    pub async fn hosts(&self) -> Vec<ExtensionHost> {
         let mut cached = self.hosts.lock().await;
         if let Some(hosts) = cached.as_ref().and_then(Cached::fresh) {
             return hosts;
@@ -160,7 +159,7 @@ impl ExtensionsService {
         let hosts = futures::future::join_all(candidates.into_iter().map(
             |(provider_id, label, discovery, extensions)| async move {
                 ExtensionHost {
-                    cli: CliRunner::resolve(read_pool, &discovery).await,
+                    cli: CliRunner::resolve(&discovery).await,
                     provider_id,
                     label,
                     extensions,
@@ -178,12 +177,8 @@ impl ExtensionsService {
         hosts
     }
 
-    pub async fn host(
-        &self,
-        read_pool: &SqlitePool,
-        provider_id: &str,
-    ) -> Result<ExtensionHost, ExtensionError> {
-        self.hosts(read_pool)
+    pub async fn host(&self, provider_id: &str) -> Result<ExtensionHost, ExtensionError> {
+        self.hosts()
             .await
             .into_iter()
             .find(|host| host.provider_id == provider_id)

@@ -18,7 +18,7 @@ use super::installation::LocalExecutable;
 use super::managed::process_policy::ManagedCommandOutput;
 use super::slash_commands::SlashCommandCatalog;
 use crate::domain::agents::updates::{
-    ProviderUpdater, ProviderVersionReport, UpdateContext, UpdateError, UPDATE_TIMEOUT,
+    ProviderUpdater, ProviderVersionReport, UpdateError, UPDATE_TIMEOUT,
 };
 
 pub const UPDATE_REPORT_FORMAT: &str = "cadencr-updates-v1";
@@ -67,7 +67,7 @@ impl PluginUpdater {
 
 #[async_trait]
 impl ProviderUpdater for PluginUpdater {
-    async fn check(&self, _context: &UpdateContext) -> Result<ProviderVersionReport, UpdateError> {
+    async fn check(&self, _http: &reqwest::Client) -> Result<ProviderVersionReport, UpdateError> {
         let output = self
             .run(
                 "updates",
@@ -87,11 +87,7 @@ impl ProviderUpdater for PluginUpdater {
         }
     }
 
-    async fn update(
-        &self,
-        _context: &UpdateContext,
-        target: Option<&str>,
-    ) -> Result<Option<String>, UpdateError> {
+    async fn update(&self, target: Option<&str>) -> Result<Option<String>, UpdateError> {
         let args = match target {
             Some(version) => vec!["--version", version],
             None => Vec::new(),
@@ -200,11 +196,8 @@ mod tests {
         )
     }
 
-    fn context() -> UpdateContext {
-        UpdateContext {
-            read_pool: sqlx::SqlitePool::connect_lazy("sqlite::memory:").unwrap(),
-            http: reqwest::Client::new(),
-        }
+    fn http() -> reqwest::Client {
+        reqwest::Client::new()
     }
 
     #[test]
@@ -253,14 +246,11 @@ case "$1" in
 esac
 "#,
         );
-        let report = updater.check(&context()).await.unwrap();
+        let report = updater.check(&http()).await.unwrap();
         assert!(report.update_available);
+        assert_eq!(updater.update(Some("1.1.0")).await, Ok(Some("done".into())));
         assert_eq!(
-            updater.update(&context(), Some("1.1.0")).await,
-            Ok(Some("done".into()))
-        );
-        assert_eq!(
-            updater.update(&context(), None).await,
+            updater.update(None).await,
             Err(UpdateError::failed("bad target"))
         );
     }
@@ -300,7 +290,7 @@ esac
         let cwd = directory.path().to_str().unwrap();
         catalog.commands(&installation, cwd).await.unwrap();
         catalog.commands(&installation, cwd).await.unwrap();
-        updater.update(&context(), None).await.unwrap();
+        updater.update(None).await.unwrap();
         catalog.commands(&installation, cwd).await.unwrap();
         assert_eq!(std::fs::read_to_string(&runs).unwrap().lines().count(), 2);
     }
@@ -312,10 +302,7 @@ esac
             &directory,
             "#!/bin/sh\necho 'unknown or invalid provider command' >&2\nexit 1\n",
         );
-        assert_eq!(
-            legacy.check(&context()).await,
-            Err(UpdateError::Unsupported)
-        );
+        assert_eq!(legacy.check(&http()).await, Err(UpdateError::Unsupported));
 
         let failing_directory = tempfile::tempdir().unwrap();
         let failing = script_updater(
@@ -323,7 +310,7 @@ esac
             "#!/bin/sh\necho '{\"message\":\"registry unreachable\"}'\nexit 1\n",
         );
         assert_eq!(
-            failing.check(&context()).await,
+            failing.check(&http()).await,
             Err(UpdateError::failed("registry unreachable"))
         );
     }

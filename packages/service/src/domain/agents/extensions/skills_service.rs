@@ -4,8 +4,6 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use sqlx::SqlitePool;
-
 use super::service::{service, Cached, ExtensionHost, FAILED_TTL, SKILLS_TTL};
 use super::types::{
     ExtensionCliError, InstalledSkill, SkillCatalogResponse, SkillInventory, SkillListing,
@@ -101,10 +99,10 @@ async fn refresh_catalogs(hosts: &[ExtensionHost]) -> Vec<ExtensionCliError> {
         .collect()
 }
 
-async fn snapshot(read_pool: &SqlitePool, refresh: bool) -> Arc<SkillSnapshot> {
+async fn snapshot(refresh: bool) -> Arc<SkillSnapshot> {
     let service = service();
     let hosts: Vec<_> = service
-        .hosts(read_pool)
+        .hosts()
         .await
         .into_iter()
         .filter(|host| !host.is_missing() && host.support().skills)
@@ -163,14 +161,13 @@ async fn snapshot(read_pool: &SqlitePool, refresh: bool) -> Arc<SkillSnapshot> {
 }
 
 pub async fn catalog(
-    read_pool: &SqlitePool,
     query: &str,
     filter: SkillFilter,
     offset: usize,
     limit: usize,
     refresh: bool,
 ) -> SkillCatalogResponse {
-    let snapshot = snapshot(read_pool, refresh).await;
+    let snapshot = snapshot(refresh).await;
     let terms: Vec<String> = query.split_whitespace().map(str::to_lowercase).collect();
     let matching: Vec<&SkillListing> = snapshot
         .listings
@@ -212,11 +209,10 @@ fn matches_terms(listing: &SkillListing, terms: &[String]) -> bool {
 
 /// What the CLI reported for `plugin_id`: offered (`installed` false) or installed.
 async fn find(
-    read_pool: &SqlitePool,
     request: &SkillRequest,
     installed: bool,
 ) -> Result<Option<InstalledSkill>, ExtensionError> {
-    let snapshot = snapshot(read_pool, false).await;
+    let snapshot = snapshot(false).await;
     let mut listings = snapshot.listings.iter();
     if installed {
         return Ok(listings
@@ -246,14 +242,9 @@ pub enum SkillAction {
     Update,
 }
 
-pub async fn apply(
-    read_pool: SqlitePool,
-    request: SkillRequest,
-    action: SkillAction,
-) -> Result<(), ExtensionError> {
-    let read_pool = &read_pool;
+pub async fn apply(request: SkillRequest, action: SkillAction) -> Result<(), ExtensionError> {
     let service = service();
-    let host = service.host(read_pool, &request.provider_id).await?;
+    let host = service.host(&request.provider_id).await?;
     if !host.support().skills {
         return Err(ExtensionError::Unsupported(format!(
             "{} has no command that installs skill packs.",
@@ -261,7 +252,7 @@ pub async fn apply(
         )));
     }
     if !matches!(action, SkillAction::Install) {
-        let skill = find(read_pool, &request, true).await?.ok_or_else(|| {
+        let skill = find(&request, true).await?.ok_or_else(|| {
             ExtensionError::Invalid(format!(
                 "{} is not installed in {}",
                 request.plugin_id, host.label
@@ -281,7 +272,7 @@ pub async fn apply(
             )));
         }
     } else {
-        find(read_pool, &request, false).await?;
+        find(&request, false).await?;
     }
     let _guard = service.lock_cli(&host.provider_id).await;
     let cli = host.runner()?;

@@ -16,8 +16,8 @@ use axum::routing::{delete, get, put};
 use axum::{Json, Router};
 use serde::{Deserialize, Serialize};
 
-use crate::app_state::AppState;
 use crate::domain::agents::providers::provider_registry;
+use crate::domain::agents::state::AgentsState;
 use crate::error::AppError;
 
 use super::descriptor::ProviderDescriptor;
@@ -243,7 +243,7 @@ fn rejection(rejection: &DescriptorRejection) -> InstalledProviderRejection {
     }
 }
 
-pub fn installed_providers_router() -> Router<AppState> {
+pub fn installed_providers_router() -> Router<AgentsState> {
     Router::new().route(
         "/api/agents/installed-providers",
         get(installed_providers_handler),
@@ -253,7 +253,7 @@ pub fn installed_providers_router() -> Router<AppState> {
 /// Host-policy mutations are loopback-only. A paired remote client may inspect
 /// provider diagnostics, but it must never be able to install an executable or
 /// change the environment and arguments used to launch one.
-pub fn installed_provider_lifecycle_router() -> Router<AppState> {
+pub fn installed_provider_lifecycle_router() -> Router<AgentsState> {
     Router::new()
         .route(
             "/api/agents/installed-providers",

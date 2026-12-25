@@ -2,7 +2,7 @@
 //! the host (listing included: `mcp list` health-checks servers), so the whole
 //! surface is loopback-only.
 
-use axum::extract::{Query, State};
+use axum::extract::Query;
 use axum::http::StatusCode;
 use axum::routing::{get, post};
 use axum::{Json, Router};
@@ -16,7 +16,7 @@ use super::types::{
     ExtensionClisResponse, McpInstallRequest, McpInventoryResponse, McpRegistryPage,
     McpRegistryServer, McpServerRequest, SkillCatalogResponse, SkillRequest,
 };
-use crate::app_state::AppState;
+use crate::domain::agents::state::AgentsState;
 use crate::error::AppError;
 
 const MAX_SKILLS_PAGE: usize = 1000;
@@ -26,10 +26,8 @@ const MAX_SKILLS_PAGE: usize = 1000;
     path = "/api/agent-extensions/clis",
     responses((status = 200, body = ExtensionClisResponse))
 )]
-pub async fn list_extension_clis(
-    State(state): State<AppState>,
-) -> Result<Json<ExtensionClisResponse>, AppError> {
-    let hosts = service().hosts(&state.read_pool).await;
+pub async fn list_extension_clis() -> Result<Json<ExtensionClisResponse>, AppError> {
+    let hosts = service().hosts().await;
     Ok(Json(ExtensionClisResponse {
         clis: hosts
             .iter()
@@ -98,12 +96,9 @@ pub struct McpInventoryQuery {
     responses((status = 200, body = McpInventoryResponse))
 )]
 pub async fn list_installed_mcp_servers(
-    State(state): State<AppState>,
     Query(query): Query<McpInventoryQuery>,
 ) -> Result<Json<McpInventoryResponse>, AppError> {
-    Ok(Json(
-        mcp_service::inventory(&state.read_pool, query.refresh).await,
-    ))
+    Ok(Json(mcp_service::inventory(query.refresh).await))
 }
 
 #[utoipa::path(
@@ -118,10 +113,9 @@ pub async fn list_installed_mcp_servers(
     )
 )]
 pub async fn install_mcp_server(
-    State(state): State<AppState>,
     Json(request): Json<McpInstallRequest>,
 ) -> Result<StatusCode, AppError> {
-    detached(mcp_service::install(state.read_pool.clone(), request)).await?;
+    detached(mcp_service::install(request)).await?;
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -132,10 +126,9 @@ pub async fn install_mcp_server(
     responses((status = 204), (status = 422, description = "EXTENSION_UNSUPPORTED"), (status = 502, description = "EXTENSION_CLI_FAILED"))
 )]
 pub async fn remove_mcp_server(
-    State(state): State<AppState>,
     Json(request): Json<McpServerRequest>,
 ) -> Result<StatusCode, AppError> {
-    detached(mcp_service::remove(state.read_pool.clone(), request)).await?;
+    detached(mcp_service::remove(request)).await?;
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -151,10 +144,9 @@ pub struct McpUpdateResponse {
     responses((status = 200, body = McpUpdateResponse), (status = 422, description = "EXTENSION_UNSUPPORTED"), (status = 502, description = "EXTENSION_CLI_FAILED"))
 )]
 pub async fn update_mcp_server(
-    State(state): State<AppState>,
     Json(request): Json<McpServerRequest>,
 ) -> Result<Json<McpUpdateResponse>, AppError> {
-    let version = detached(mcp_service::update(state.read_pool.clone(), request)).await?;
+    let version = detached(mcp_service::update(request)).await?;
     Ok(Json(McpUpdateResponse { version }))
 }
 
@@ -188,7 +180,6 @@ pub struct SkillCatalogQuery {
     responses((status = 200, body = SkillCatalogResponse))
 )]
 pub async fn list_skills(
-    State(state): State<AppState>,
     Query(query): Query<SkillCatalogQuery>,
 ) -> Result<Json<SkillCatalogResponse>, AppError> {
     let filter = match query.filter {
@@ -198,29 +189,12 @@ pub async fn list_skills(
     };
     let limit = query.limit.unwrap_or(60).min(MAX_SKILLS_PAGE);
     Ok(Json(
-        skills_service::catalog(
-            &state.read_pool,
-            &query.q,
-            filter,
-            query.offset,
-            limit,
-            query.refresh,
-        )
-        .await,
+        skills_service::catalog(&query.q, filter, query.offset, limit, query.refresh).await,
     ))
 }
 
-async fn skill_action(
-    state: AppState,
-    request: SkillRequest,
-    action: SkillAction,
-) -> Result<StatusCode, AppError> {
-    detached(skills_service::apply(
-        state.read_pool.clone(),
-        request,
-        action,
-    ))
-    .await?;
+async fn skill_action(request: SkillRequest, action: SkillAction) -> Result<StatusCode, AppError> {
+    detached(skills_service::apply(request, action)).await?;
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -230,11 +204,8 @@ async fn skill_action(
     request_body = SkillRequest,
     responses((status = 204), (status = 400, description = "BAD_REQUEST"), (status = 502, description = "EXTENSION_CLI_FAILED"))
 )]
-pub async fn install_skill(
-    State(state): State<AppState>,
-    Json(request): Json<SkillRequest>,
-) -> Result<StatusCode, AppError> {
-    skill_action(state, request, SkillAction::Install).await
+pub async fn install_skill(Json(request): Json<SkillRequest>) -> Result<StatusCode, AppError> {
+    skill_action(request, SkillAction::Install).await
 }
 
 #[utoipa::path(
@@ -243,11 +214,8 @@ pub async fn install_skill(
     request_body = SkillRequest,
     responses((status = 204), (status = 422, description = "EXTENSION_UNSUPPORTED"), (status = 502, description = "EXTENSION_CLI_FAILED"))
 )]
-pub async fn remove_skill(
-    State(state): State<AppState>,
-    Json(request): Json<SkillRequest>,
-) -> Result<StatusCode, AppError> {
-    skill_action(state, request, SkillAction::Remove).await
+pub async fn remove_skill(Json(request): Json<SkillRequest>) -> Result<StatusCode, AppError> {
+    skill_action(request, SkillAction::Remove).await
 }
 
 #[utoipa::path(
@@ -256,14 +224,11 @@ pub async fn remove_skill(
     request_body = SkillRequest,
     responses((status = 204), (status = 422, description = "EXTENSION_UNSUPPORTED"), (status = 502, description = "EXTENSION_CLI_FAILED"))
 )]
-pub async fn update_skill(
-    State(state): State<AppState>,
-    Json(request): Json<SkillRequest>,
-) -> Result<StatusCode, AppError> {
-    skill_action(state, request, SkillAction::Update).await
+pub async fn update_skill(Json(request): Json<SkillRequest>) -> Result<StatusCode, AppError> {
+    skill_action(request, SkillAction::Update).await
 }
 
-pub fn agent_extensions_router() -> Router<AppState> {
+pub fn agent_extensions_router() -> Router<AgentsState> {
     Router::new()
         .route("/api/agent-extensions/clis", get(list_extension_clis))
         .route(

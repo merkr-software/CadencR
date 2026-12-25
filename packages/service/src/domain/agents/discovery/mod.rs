@@ -13,7 +13,6 @@ use std::path::{Path, PathBuf};
 
 use cli_discovery::{Candidate, DiscoveryError};
 
-use sqlx::SqlitePool;
 use tracing::info;
 
 pub use super::adapter::cli_not_found_message;
@@ -22,15 +21,15 @@ use crate::domain::settings_store;
 
 pub(crate) type BinaryOverrides = HashMap<String, PathBuf>;
 
-/// Read both per-provider override paths from the global settings table and
-/// install them into the SDK-level overrides. Called once at app boot, before
-/// any adapter starts spawning processes.
+/// Read the per-provider override paths from the global settings and install
+/// them into the SDK-level overrides. Called once at app boot, before any
+/// adapter starts spawning processes.
 ///
-/// Errors reading settings are swallowed (with a tracing log) so a borked DB
-/// doesn't block startup — discovery still falls through to PATH walking +
+/// Errors reading settings are logged, so a broken settings file doesn't block
+/// startup — discovery still falls through to PATH walking +
 /// well-known dirs, exactly like the no-override case.
-pub async fn apply_binary_overrides_from_settings(read_pool: &SqlitePool) {
-    let overrides = read_overrides(read_pool).await;
+pub fn apply_binary_overrides_from_settings() {
+    let overrides = read_overrides();
     for (provider_id, discovery) in provider_registry().discoveries() {
         if let Some(path) = overrides.get(discovery.discovery_id()).cloned() {
             info!(provider_id, path = %path.display(), "applying provider CLI override from settings");
@@ -39,27 +38,19 @@ pub async fn apply_binary_overrides_from_settings(read_pool: &SqlitePool) {
     }
 }
 
-/// Single-pass read of both override settings. Used by both startup wiring and
-/// the discovery HTTP handler so we don't hit SQLite four times for two values.
-pub(crate) async fn read_overrides(read_pool: &SqlitePool) -> BinaryOverrides {
-    futures::future::join_all(
-        provider_registry()
-            .discoveries()
-            .map(|(_, discovery)| async move {
-                (
-                    discovery.discovery_id().to_string(),
-                    read_override_setting(read_pool, discovery.setting_key()).await,
-                )
-            }),
-    )
-    .await
-    .into_iter()
-    .filter_map(|(id, path)| path.map(|path| (id, path)))
-    .collect()
+/// The override of every provider that has one, by discovery id.
+pub(crate) fn read_overrides() -> BinaryOverrides {
+    provider_registry()
+        .discoveries()
+        .filter_map(|(_, discovery)| {
+            let path = read_override_setting(discovery.setting_key())?;
+            Some((discovery.discovery_id().to_string(), path))
+        })
+        .collect()
 }
 
 /// The override stored under `key`; an empty or blank value counts as unset.
-pub(crate) async fn read_override_setting(_read_pool: &SqlitePool, key: &str) -> Option<PathBuf> {
+pub(crate) fn read_override_setting(key: &str) -> Option<PathBuf> {
     match settings_store::global_read(key) {
         Ok(value) => value
             .filter(|value| !value.trim().is_empty())
@@ -88,37 +79,22 @@ mod tests {
     use super::*;
     use crate::domain::agents::adapter::RuntimeError;
 
-    async fn test_pool_with_settings() -> SqlitePool {
-        let pool = SqlitePool::connect("sqlite::memory:").await.unwrap();
-        sqlx::query("CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT)")
-            .execute(&pool)
-            .await
-            .unwrap();
-        pool
-    }
-
     #[tokio::test]
     async fn read_override_setting_returns_none_for_empty_string() {
-        let pool = test_pool_with_settings().await;
         // CLI path overrides are workspace settings, stored in the JSON store.
         settings_store::global_set("claude_cli_path", "")
             .await
             .unwrap();
-        assert!(read_override_setting(&pool, "claude_cli_path")
-            .await
-            .is_none());
+        assert!(read_override_setting("claude_cli_path").is_none());
     }
 
     #[tokio::test]
     async fn read_overrides_returns_every_registered_discovery_value() {
-        let pool = test_pool_with_settings().await;
-        // CLI path overrides are workspace settings, which now live in the JSON
-        // store — seed them there (not the legacy SQLite `settings` table).
         let set = settings_store::global_set;
         set("claude_cli_path", "/c/claude").await.unwrap();
         set("opencode_cli_path", "/o/opencode").await.unwrap();
         set("codex_cli_path", "/x/codex").await.unwrap();
-        let overrides = read_overrides(&pool).await;
+        let overrides = read_overrides();
         assert_eq!(overrides.get("claude"), Some(&PathBuf::from("/c/claude")));
         assert_eq!(
             overrides.get("opencode"),

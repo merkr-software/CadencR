@@ -3,8 +3,6 @@
 
 use std::collections::BTreeMap;
 
-use sqlx::SqlitePool;
-
 use super::installed_package::with_version;
 use super::mcp_match::{installations, newer_version, package_of, registry_match, update_blocker};
 use super::mcp_spec::build_spec;
@@ -18,7 +16,7 @@ use crate::domain::agents::builtin_mcp::trusted::is_reserved_mcp_server_name;
 
 /// Everything every CLI has installed, grouped per registry server. Cached:
 /// listing health-checks every server; `refresh` re-lists anyway.
-pub async fn inventory(read_pool: &SqlitePool, refresh: bool) -> McpInventoryResponse {
+pub async fn inventory(refresh: bool) -> McpInventoryResponse {
     let service = service();
     // Held while listing, so concurrent requests share one run of each CLI.
     let mut cached = service.mcp.lock().await;
@@ -27,7 +25,7 @@ pub async fn inventory(read_pool: &SqlitePool, refresh: bool) -> McpInventoryRes
             return inventory;
         }
     }
-    let inventory = list_everything(read_pool).await;
+    let inventory = list_everything().await;
     let ttl = if inventory.errors.is_empty() {
         MCP_TTL
     } else {
@@ -37,10 +35,10 @@ pub async fn inventory(read_pool: &SqlitePool, refresh: bool) -> McpInventoryRes
     inventory
 }
 
-async fn list_everything(read_pool: &SqlitePool) -> McpInventoryResponse {
+async fn list_everything() -> McpInventoryResponse {
     let service = service();
     let hosts: Vec<ExtensionHost> = service
-        .hosts(read_pool)
+        .hosts()
         .await
         .into_iter()
         .filter(|host| !host.is_missing() && !host.support().mcp_transports.is_empty())
@@ -161,22 +159,16 @@ fn changeable(definition: &McpDefinition, label: &str) -> Result<(), ExtensionEr
     Ok(())
 }
 
-pub async fn install(
-    read_pool: SqlitePool,
-    request: McpInstallRequest,
-) -> Result<(), ExtensionError> {
+pub async fn install(request: McpInstallRequest) -> Result<(), ExtensionError> {
     let secrets: Vec<String> = request.values.values().cloned().collect();
-    install_server(&read_pool, request)
+    install_server(request)
         .await
         .map_err(|error| error.redacted(secrets.iter().map(String::as_str)))
 }
 
-async fn install_server(
-    read_pool: &SqlitePool,
-    request: McpInstallRequest,
-) -> Result<(), ExtensionError> {
+async fn install_server(request: McpInstallRequest) -> Result<(), ExtensionError> {
     let service = service();
-    let host = service.host(read_pool, &request.provider_id).await?;
+    let host = service.host(&request.provider_id).await?;
     let name = request.server_name.trim();
     if !valid_server_name(name) {
         return Err(ExtensionError::Invalid(
@@ -214,12 +206,9 @@ async fn install_server(
     result
 }
 
-pub async fn remove(
-    read_pool: SqlitePool,
-    request: McpServerRequest,
-) -> Result<(), ExtensionError> {
+pub async fn remove(request: McpServerRequest) -> Result<(), ExtensionError> {
     let service = service();
-    let host = service.host(&read_pool, &request.provider_id).await?;
+    let host = service.host(&request.provider_id).await?;
     let _guard = service.lock_cli(&host.provider_id).await;
     let cli = host.runner()?;
     let definition = host.extensions.get_mcp(&cli, &request.server_name).await?;
@@ -234,12 +223,9 @@ pub async fn remove(
 
 /// Move a pinned package to the registry's newest version: the same launch,
 /// environment and name, re-added through the CLI.
-pub async fn update(
-    read_pool: SqlitePool,
-    request: McpServerRequest,
-) -> Result<String, ExtensionError> {
+pub async fn update(request: McpServerRequest) -> Result<String, ExtensionError> {
     let service = service();
-    let host = service.host(&read_pool, &request.provider_id).await?;
+    let host = service.host(&request.provider_id).await?;
     let _guard = service.lock_cli(&host.provider_id).await;
     let cli = host.runner()?;
     let definition = host.extensions.get_mcp(&cli, &request.server_name).await?;

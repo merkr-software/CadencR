@@ -7,14 +7,13 @@
 use std::collections::HashMap;
 use std::path::PathBuf;
 
-use axum::extract::State;
 use axum::routing::get;
 use axum::{Json, Router};
 use cli_discovery::{Candidate, CandidateSource, DiscoverySpec};
 use serde::Serialize;
 
-use crate::app_state::AppState;
 use crate::domain::agents::providers::provider_registry;
+use crate::domain::agents::state::AgentsState;
 use crate::error::AppError;
 
 use super::read_overrides;
@@ -75,12 +74,10 @@ pub struct BinaryDiscoveryResponse {
     path = "/api/agents/binary-discovery",
     responses((status = 200, body = BinaryDiscoveryResponse))
 )]
-pub async fn binary_discovery_handler(
-    State(state): State<AppState>,
-) -> Result<Json<BinaryDiscoveryResponse>, AppError> {
+pub async fn binary_discovery_handler() -> Result<Json<BinaryDiscoveryResponse>, AppError> {
     // Read overrides once, then run discoveries in parallel — they're
     // independent and each spawns subprocesses we don't want to serialize.
-    let overrides = read_overrides(&state.read_pool).await;
+    let overrides = read_overrides();
     let discoveries: Vec<_> = provider_registry()
         .discoveries()
         .map(|(_, discovery)| {
@@ -132,7 +129,7 @@ fn to_response(candidate: &Candidate) -> DiscoveredCandidate {
     }
 }
 
-pub fn discovery_router() -> Router<AppState> {
+pub fn discovery_router() -> Router<AgentsState> {
     Router::new().route(
         "/api/agents/binary-discovery",
         get(binary_discovery_handler),

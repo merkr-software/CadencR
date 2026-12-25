@@ -8,7 +8,6 @@ use std::time::Duration;
 
 use axum::http::StatusCode;
 use serde::de::DeserializeOwned;
-use sqlx::SqlitePool;
 
 use crate::domain::agents::discovery::{best_cli, read_override_setting};
 use crate::domain::agents::providers::ProviderDiscoveryMetadata;
@@ -125,10 +124,9 @@ impl CliRunner {
     /// The binary agent sessions would spawn. `Ok(None)`: not installed
     /// here; `Err`: the search for it could not finish.
     pub async fn resolve(
-        read_pool: &SqlitePool,
         discovery: &ProviderDiscoveryMetadata,
     ) -> Result<Option<Self>, ExtensionError> {
-        let override_path = read_override_setting(read_pool, discovery.setting_key()).await;
+        let override_path = read_override_setting(discovery.setting_key());
         let candidate = best_cli(discovery, override_path.as_deref())
             .await
             .map_err(|error| {

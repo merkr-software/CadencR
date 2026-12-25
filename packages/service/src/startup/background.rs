@@ -70,9 +70,9 @@ pub(super) async fn spawn_background_work(state: &AppState) -> anyhow::Result<()
     // Push user-selected CLI binary paths into the SDK overrides
     // BEFORE the warmup runs — the opencode warmup spawns the server
     // process, which needs to honor the override on first launch.
-    domain::agents::apply_binary_overrides_from_settings(&state.read_pool).await;
+    domain::agents::apply_binary_overrides_from_settings();
     domain::agents::spawn_runtime_startup_warmups();
-    state.provider_updates.spawn_periodic_checks();
+    state.agents.provider_updates.spawn_periodic_checks();
     domain::agents::providers::installed::managed::service::spawn_startup_blocklist_refresh();
 
     reconcile_orphaned_runs(state).await;

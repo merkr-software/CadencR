@@ -22,6 +22,7 @@ pub use cadencr_agent_api::response_style;
 pub mod runtime;
 pub(crate) mod runtime_overrides;
 pub mod selection;
+pub mod state;
 mod thinking;
 pub mod updates;
 

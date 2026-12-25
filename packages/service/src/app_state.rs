@@ -4,13 +4,13 @@ use reqwest::Url;
 use sqlx::SqlitePool;
 use tokio::sync::broadcast;
 
+use crate::domain::agents::state::AgentsState;
 use crate::domain::custom_actions::run_registry::CustomActionRunRegistry;
 use crate::domain::editor::watcher::EditorWatchers;
 use crate::domain::feature_events::FeatureEventBroadcaster;
 use crate::domain::features::run_registry::FeatureRunRegistry;
 use crate::domain::gate_registry::GateRegistry;
 use crate::domain::git::state::GitState;
-use crate::domain::imports::jobs::ImportJobRegistry;
 use crate::domain::lsp::lifecycle::CrashTracker;
 use crate::domain::lsp::LspRegistry;
 use crate::domain::maintenance::StorageMaintenanceBroadcaster;
@@ -106,8 +106,8 @@ pub struct AppState {
     /// User-visible lifecycle for first-run optimization and later cleanup.
     /// Every app client subscribes so long-running work has explicit progress.
     pub storage_maintenance_events_tx: StorageMaintenanceBroadcaster,
-    /// Cached provider version checks and background provider updates.
-    pub provider_updates: crate::domain::agents::updates::ProviderUpdateService,
+    /// What the agents domain keeps in memory: provider updates, import jobs.
+    pub agents: AgentsState,
     /// Per-client editor file-watcher subscriptions.
     pub editor_watchers: Arc<EditorWatchers>,
     /// Per-launch bearer token required on every HTTP request (via the
@@ -173,11 +173,6 @@ pub struct AppState {
     /// language server from being relaunched on every WS reconnect. See
     /// `domain::lsp::lifecycle`.
     pub lsp_crashes: Arc<CrashTracker>,
-    /// In-flight import-conversation jobs (`POST /api/imports/...`).
-    /// Polled by the frontend via `GET /api/imports/jobs/{id}`. Not
-    /// persisted: a service restart drops jobs, which is fine because
-    /// already-imported sessions are skipped on re-run.
-    pub import_jobs: ImportJobRegistry,
     /// In-flight and recent `POST /api/projects/clone` jobs.
     pub clone_jobs: crate::domain::projects::clone::jobs::CloneJobRegistry,
     /// Shares the origin refresh passes that `by-origin` and clone lookups
@@ -240,8 +235,7 @@ impl AppState {
             }),
         );
         let pty_manager = PtyManager::new();
-        let provider_updates =
-            crate::domain::agents::updates::ProviderUpdateService::new(read_pool.clone());
+        let quotas = Arc::<crate::domain::quotas::QuotaBook>::default();
         Self {
             read_pool: read_pool.clone(),
             write_pool: write_pool.clone(),
@@ -251,7 +245,7 @@ impl AppState {
             feature_events_tx: FeatureEventBroadcaster::new(feature_events_tx),
             schedule_events_tx,
             goal_events_tx: broadcast::channel(64).0,
-            quotas: Arc::default(),
+            quotas: quotas.clone(),
             pty_manager: pty_manager.clone(),
             neovim_manager: NeovimManager::new(pty_manager, read_pool.clone()),
             settings_events_tx,
@@ -267,7 +261,11 @@ impl AppState {
             alacritty_config_events_tx,
             remote_events_tx,
             storage_maintenance_events_tx,
-            provider_updates,
+            agents: AgentsState::builder()
+                .read_pool(read_pool.clone())
+                .write_pool(write_pool.clone())
+                .on_account_change(quotas.account_listener())
+                .build(),
             editor_watchers: Arc::default(),
             auth_token,
             mcp_control_secret: uuid::Uuid::new_v4().to_string(),
@@ -294,7 +292,6 @@ impl AppState {
             project_relocations: Arc::new(FeatureRunRegistry::new()),
             lsp_sessions: LspRegistry::new(),
             lsp_crashes: CrashTracker::new(),
-            import_jobs: ImportJobRegistry::new(),
             clone_jobs: crate::domain::projects::clone::jobs::CloneJobRegistry::new(),
             project_origins: crate::domain::projects::origin::OriginRefresher::new(),
             remote,

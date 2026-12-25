@@ -7,8 +7,6 @@
 
 use std::time::Duration;
 
-use sqlx::SqlitePool;
-
 use super::models::{GitCapability, NodeCapabilities, ProviderCapability};
 use crate::domain::agents::discovery::{best_cli, read_overrides, BinaryOverrides};
 use crate::domain::agents::providers::{provider_registry, RegisteredProvider};
@@ -16,8 +14,8 @@ use crate::domain::agents::providers::{provider_registry, RegisteredProvider};
 /// Upper bound for finding one provider's CLI and reading its version.
 const DISCOVERY_TIMEOUT: Duration = Duration::from_secs(15);
 
-pub async fn probe(read_pool: &SqlitePool) -> NodeCapabilities {
-    let overrides = read_overrides(read_pool).await;
+pub async fn probe() -> NodeCapabilities {
+    let overrides = read_overrides();
     let providers = futures::future::join_all(
         provider_registry()
             .iter()

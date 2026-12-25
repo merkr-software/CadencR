@@ -16,6 +16,7 @@ use crate::domain::agents::providers::installed::routes::{
     installed_provider_lifecycle_router, installed_providers_router,
 };
 use crate::domain::agents::runtime::AgentCatalogResponse;
+use crate::domain::agents::state::AgentsState;
 use crate::domain::agents::updates::routes::{
     provider_update_actions_router, provider_updates_router,
 };
@@ -246,6 +247,30 @@ fn validate_browser_bridge(
     BrowserBridgeConfig::from_raw(&body.url, &body.token).map_err(AppError::BadRequest)
 }
 
+/// The agents domain's routes on both listeners.
+fn agents_routes() -> Router<AgentsState> {
+    Router::new()
+        .merge(claude_code_router())
+        .merge(discovery_router())
+        .merge(provider_updates_router())
+        .merge(installed_providers_router())
+        .merge(imports_router())
+        .merge(subagents_router())
+        .merge(codex_router())
+        .merge(crate::domain::agents::orchestration_skills::routes::virtual_skills_router())
+}
+
+/// Installing, updating and extending providers runs programs on this machine:
+/// loopback only.
+fn agents_loopback_routes() -> Router<AgentsState> {
+    Router::new()
+        .merge(installed_provider_lifecycle_router())
+        .merge(managed_provider_inventory_router())
+        .merge(managed_provider_lifecycle_router())
+        .merge(provider_update_actions_router())
+        .merge(crate::domain::agents::extensions::routes::agent_extensions_router())
+}
+
 /// The shared API surface (every sub-router + `/ws` + agent catalog), with no
 /// auth layer or state applied. Both the loopback router and the remote router
 /// build on this so the 17-router merge lives in exactly one place; each adds
@@ -254,6 +279,7 @@ pub fn build_api_routes(state: &AppState) -> Router<AppState> {
     Router::new()
         .merge(openapi::routes())
         .merge(git_router().with_state(state.git.clone()))
+        .merge(agents_routes().with_state(state.agents.clone()))
         .merge(crate::domain::workflow::worktree_lifecycle::routes::router())
         .merge(workspace_router())
         .merge(crate::domain::telemetry::routes::router())
@@ -267,7 +293,6 @@ pub fn build_api_routes(state: &AppState) -> Router<AppState> {
         .merge(feature_layouts_router())
         .merge(diff_comments_router())
         .merge(prompt_queue_router())
-        .merge(subagents_router())
         .merge(side_question_router())
         .merge(crate::domain::ui_asks::routes::ui_asks_router())
         .merge(crate::domain::visual_artifacts::routes::visuals_router())
@@ -284,12 +309,7 @@ pub fn build_api_routes(state: &AppState) -> Router<AppState> {
         // images). Outside the OpenAPI surface like the other byte routes.
         .merge(crate::domain::blobs::routes::routes())
         .merge(editor_mutation_router())
-        .merge(claude_code_router())
         .merge(custom_actions_router())
-        .merge(discovery_router())
-        .merge(provider_updates_router())
-        .merge(installed_providers_router())
-        .merge(imports_router())
         .merge(lsp_router())
         .merge(usage_stats_router())
         .merge(crate::domain::maintenance::routes::routes())
@@ -301,7 +321,6 @@ pub fn build_api_routes(state: &AppState) -> Router<AppState> {
         .merge(crate::domain::plugin_bundles::plugin_bundles_router())
         .merge(prompt_commands_router())
         .merge(session_control_router())
-        .merge(crate::domain::agents::orchestration_skills::routes::virtual_skills_router())
         .merge(neovim_routes())
         .merge(neovim_ws_routes())
         // VAPID public key — shared, so the frontend can fetch it on either
@@ -314,7 +333,6 @@ pub fn build_api_routes(state: &AppState) -> Router<AppState> {
         .route("/ws", get(ws_handler))
         .route("/api/agent-catalog", get(get_agent_catalog))
         .route("/api/agent-profiles", get(get_agent_profiles))
-        .merge(codex_router())
         .route("/api/agent-runtime/selection", get(get_agent_selection))
 }
 
@@ -324,13 +342,9 @@ pub(crate) fn build_loopback_routes(state: &AppState) -> Router<AppState> {
         .route("/api/browser-bridge", put(register_browser_bridge))
         .merge(crate::domain::restart_continuations::loopback_router())
         .merge(provider_development_router())
+        .merge(agents_loopback_routes().with_state(state.agents.clone()))
         .merge(crate::domain::projects::publication_package::router())
         .merge(crate::domain::projects::publication_release::router())
-        .merge(installed_provider_lifecycle_router())
-        .merge(managed_provider_inventory_router())
-        .merge(managed_provider_lifecycle_router())
-        .merge(provider_update_actions_router())
-        .merge(crate::domain::agents::extensions::routes::agent_extensions_router())
         .merge(crate::domain::mcp::control::control_router())
         .merge(crate::domain::remote::loopback_router())
         .merge(crate::domain::mesh::link_routes::loopback_router())
