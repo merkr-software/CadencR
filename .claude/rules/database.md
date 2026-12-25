@@ -1,8 +1,8 @@
 ---
 description: SQLite migrations and database startup
 paths:
-  - "packages/service/src/shared/db.rs"
-  - "packages/service/src/shared/migrate/**"
+  - "packages/base/src/shared/db.rs"
+  - "packages/base/src/shared/migrate/**"
   - "packages/service/src/startup/database.rs"
   - "packages/service/migrations/**"
 ---

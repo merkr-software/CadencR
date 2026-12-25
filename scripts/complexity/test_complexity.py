@@ -94,17 +94,17 @@ class SyntaxTests(unittest.TestCase):
         root = "packages/service/src/"
         git, projects, state = (root + p for p in ("domain/git/mod.rs", "domain/projects/mod.rs",
                                                    "app_state.rs"))
-        error = root + "error.rs"
+        settings = root + "domain/settings/mod.rs"
         graph = {
-            git: {projects, state, error, root + "domain/mod.rs"},
+            git: {projects, state, settings, root + "domain/mod.rs"},
             projects: {git, state},
-            error: {state},
+            settings: {state},
             root + "domain/mod.rs": {git},
             "packages/demo/src/git.rs": {projects},
         }
         self.assertEqual(wrong_way_links(graph), {
             "git -> projects": [f"{git} uses projects"],
-            "base -> server": [f"{error} uses app_state"],
+            "base -> server": [f"{settings} uses app_state"],
         })
 
     def test_new_domain_module_needs_a_layer(self):

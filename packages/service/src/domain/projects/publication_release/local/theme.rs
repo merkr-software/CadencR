@@ -47,7 +47,8 @@ pub(super) fn load(
     let file = super::super::remote::ArchiveFile::open(
         &bundle.join(format!("{kind}.tar.gz")),
         MAX_ARCHIVE_BYTES,
-    )?;
+    )
+    .map_err(|error| super::super::remote::app_error(error))?;
     if descriptor["distribution"]["sha256"].as_str() != Some(file.sha256.as_str()) {
         return Err(invalid("archive content differs from package checksum"));
     }

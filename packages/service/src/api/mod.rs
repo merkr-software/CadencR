@@ -150,7 +150,7 @@ pub async fn get_agent_profiles(
     let catalog = adapter
         .profile_catalog(query.cwd.as_deref())
         .await
-        .map_err(AppError::from_profile)?
+        .map_err(crate::domain::agents::profile_selection_error)?
         .ok_or_else(|| {
             AppError::NotFound(format!(
                 "provider '{}' does not expose profiles",

@@ -14,8 +14,7 @@ axum = { version = "0.8", features = ["ws"] }
 bon.workspace = true
 cadencr-acp = { path = "../acp" }
 cadencr-agent-api = { path = "../agent-api" }
-cadencr-app-paths = { path = "../app-paths-rs" }
-cadencr-process = { path = "../process" }
+cadencr-base = { path = "../base" }
 cadencr-plugin-core = { path = "../plugin-core" }
 cadencr-registry-core = { path = "../registry-core" }
 cadencr-registry-publisher = { path = "../registry-publisher" }
@@ -70,7 +69,6 @@ nucleo-matcher = "0.3"
 notify-debouncer-mini = "0.7"
 dotenvy = "0.15"
 tempfile = "3"
-trash = "5"
 flate2 = "1"
 sha2 = "0.11"
 hmac = "0.13"
@@ -99,7 +97,6 @@ ring = "0.17"
 # X25519 for the mesh machine key (`domain/mesh/machine_key.rs`): credentials
 # sealed to a machine. Already in the tree through ed25519-dalek.
 curve25519-dalek = "5.0.0"
-subtle = "2.6"
 zeroize = "1.8"
 if-addrs = "0.15"
 # Web Push (PWA/remote background notifications): VAPID signing + RFC 8291
@@ -117,21 +114,13 @@ rmpv = "1"
 # for clones placed under a root that must not be escaped, and editor saves.
 rustix = { version = "1", features = ["fs"] }
 
-[target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.61", features = [
-    "Win32_Foundation",
-    "Win32_Security",
-    "Win32_Storage_FileSystem",
-    "Win32_System_JobObjects",
-    "Win32_System_Threading",
-] }
-
 [lints]
 workspace = true
 
 [dev-dependencies]
 # Unit tests link the same assembly as the service.
 cadencr-acp-runtime = { path = "../acp-runtime", features = ["test-support"] }
+cadencr-base = { path = "../base", features = ["test-support"] }
 cadencr-process = { path = "../process", features = ["test-support"] }
 cadencr-claude-code = { path = "../claude-code", features = ["test-support"] }
 claude-agent-sdk-rs = { path = "../claude-agent-sdk-rs" }

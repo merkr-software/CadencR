@@ -275,7 +275,7 @@ pub async fn provider_default_model(provider_id: &str) -> Result<Option<String>,
     adapter
         .default_model_id()
         .await
-        .map_err(AppError::from_profile)
+        .map_err(crate::domain::agents::profile_selection_error)
 }
 
 /// Resolve the requested model or its default from the same snapshot as the controls.
@@ -307,7 +307,7 @@ pub async fn resolve_requested_model_entry_or_provider_default(
     };
     let catalog = provider_catalog_entry_live_for_models(read_pool, cwd, profile, registered)
         .await
-        .map_err(AppError::from_profile)?;
+        .map_err(crate::domain::agents::profile_selection_error)?;
     Ok(requested_or_default(
         registered.adapter().as_adapter(),
         &catalog,

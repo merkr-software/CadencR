@@ -108,7 +108,10 @@ fn source() -> Option<&'static str> {
     option_env!("CADENCR_MANAGED_THEME_INDEX_URL").filter(|url| !url.is_empty())
 }
 fn cache() -> std::path::PathBuf {
-    crate::shared::registry_catalog_cache::path(&storage::root(), source())
+    crate::domain::agents::providers::installed::managed::registry_catalog_cache::path(
+        &storage::root(),
+        source(),
+    )
 }
 static VERIFIED: VerifiedMemo<Arc<SignedMixedCatalog>> = VerifiedMemo::new();
 fn unexpired(catalog: &Arc<SignedMixedCatalog>) -> bool {

@@ -184,15 +184,15 @@ pub(crate) async fn resolve_profile_model(
     let static_catalog = adapter.catalog_entry();
     let mut catalog = provider_catalog_entry_live_for_models(read_pool, cwd, profile, registered)
         .await
-        .map_err(AppError::from_profile)?;
+        .map_err(crate::domain::agents::profile_selection_error)?;
     if explicit && catalog.deferred() && model_id != super::super::runtime::DEFERRED_DEFAULT {
         adapter
             .load_models(cwd)
             .await
-            .map_err(AppError::from_profile)?;
+            .map_err(crate::domain::agents::profile_selection_error)?;
         catalog = provider_catalog_entry_live_for_models(read_pool, cwd, profile, registered)
             .await
-            .map_err(AppError::from_profile)?;
+            .map_err(crate::domain::agents::profile_selection_error)?;
     }
     let model_id = if model_id == super::super::runtime::DEFERRED_DEFAULT {
         catalog.default_model.as_deref().unwrap_or(model_id)
@@ -274,7 +274,7 @@ pub async fn provider_model_catalog_entry(
     };
     let live_catalog = provider_catalog_entry_live_for_models(read_pool, cwd, profile, registered)
         .await
-        .map_err(AppError::from_profile)?;
+        .map_err(crate::domain::agents::profile_selection_error)?;
     Ok(model_from_catalog(
         registered.adapter().as_adapter(),
         &live_catalog,

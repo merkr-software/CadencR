@@ -22,7 +22,8 @@ Read what the change needs, not everything below; a typo fix needs none of it.
 ## Repository Map
 
 - `packages/desktop/`: Electron + React (`@cadencr/desktop`); `@` aliases `src/`. Requests to the backend use HTTP (Axios, generated client); updates arrive over WebSocket.
-- `packages/service/`: Rust backend (axum, utoipa), packaged as the Electron sidecar. Its `src/` holds two crates: `cadencr-host` (`host.rs`, manifest in `packages/host/`), with the HTTP, WebSocket, persistence and domain code, and `cadencr-service`, which links the host and the providers.
+- `packages/service/`: Rust backend (axum, utoipa), packaged as the Electron sidecar. Its `src/` holds two crates: `cadencr-host` (`host.rs`, manifest in `packages/host/`), with the HTTP, WebSocket and domain code, and `cadencr-service`, which links the host and the providers.
+- `packages/base/` (`cadencr-base`): what every backend domain builds on: `AppError`, database and migrations, `shared/` helpers. It knows no domain; the host re-exports it as `crate::error` and `crate::shared`.
 - `packages/agent-api/`: runtime contracts for providers. `packages/claude-code/`, `packages/codex/`, `packages/opencode/` hold the standalone runtime adapters.
 - `packages/*-sdk-rs/`: provider transport and protocol only; business behavior belongs in the adapters. `packages/cli-discovery/` detects agent CLIs.
 - `packages/landing/`: Astro marketing site and docs. `packages/brand/`: brand assets. `plugins/`: official marketplace plugins.
@@ -35,7 +36,7 @@ Use pnpm and the Node version pinned by `.nvmrc` (`>=22.23.5 <23.0.0`).
 | --- | --- |
 | `pnpm --filter @cadencr/desktop exec vitest related --run src/lib/foo.ts` | Desktop tests covering the files you changed |
 | `pnpm --filter @cadencr/desktop ts-check` / `lint` / `knip` | Desktop types / lint / unused exports |
-| `pnpm rust -- test -p cadencr-host <filter>` | Matching backend unit tests |
+| `pnpm rust -- test -p cadencr-host <filter>` | Matching backend unit tests (`-p cadencr-base` for `packages/base/`) |
 | `pnpm rust -- test -p cadencr-service --test <file>` | One integration test file from `packages/service/tests/` |
 | `pnpm rust -- <args>` | Every other Cargo command, in place of bare `cargo` |
 | `pnpm qa:up` / `pnpm qa:down <run>` | Start / stop an isolated run of the app (see the `qa` skill) |
@@ -102,7 +103,7 @@ Generated from `.claude/rules/*.md`, like the scoped `AGENTS.md` files: edit tho
 | [backend-contracts](.claude/rules/backend-contracts.md) | New endpoints, generated API client, error shape, WebSocket envelope, shared Rust helpers | `**/*.rs`, `packages/desktop/src/api/**`, `packages/desktop/src/stores/ws-*.ts`, `packages/desktop/src/lib/ws-*.ts` |
 | [bon-builders](.claude/rules/bon-builders.md) | Rust builders and constructors use `bon` | `**/*.rs` |
 | [components](.claude/rules/components.md) | Where React components live and which primitives to reuse | `packages/desktop/src/components/**` |
-| [database](.claude/rules/database.md) | SQLite migrations and database startup | `packages/service/src/shared/db.rs`, `packages/service/src/shared/migrate/**`, `packages/service/src/startup/database.rs`, `packages/service/migrations/**` |
+| [database](.claude/rules/database.md) | SQLite migrations and database startup | `packages/base/src/shared/db.rs`, `packages/base/src/shared/migrate/**`, `packages/service/src/startup/database.rs`, `packages/service/migrations/**` |
 | [design-system](.claude/rules/design-system.md) | Visual changes to the desktop UI, and which part of `DESIGN.md` to read | `packages/desktop/src/**`, `packages/desktop/index.html`, `packages/desktop/electron/main/splash*.ts` |
 | [error-handling](.claude/rules/error-handling.md) | Surfacing errors to the user, and dropping a `Result` on purpose | `**/*.rs`, `**/*.ts`, `**/*.tsx`, `**/*.mts`, `**/*.mjs`, `**/*.cjs`, `**/*.js` |
 | [explicit-state](.claude/rules/explicit-state.md) | Loading state for async operations in the UI | `packages/desktop/src/**`, `packages/desktop/index.html`, `packages/desktop/electron/main/splash*.ts`, `packages/desktop/electron/main/startup-splash.ts` |
@@ -113,8 +114,8 @@ Generated from `.claude/rules/*.md`, like the scoped `AGENTS.md` files: edit tho
 | [no-destructive-ops](.claude/rules/no-destructive-ops.md) | Production database, disposable databases, rollbacks | Every task |
 | [no-optimistic-updates](.claude/rules/no-optimistic-updates.md) | State the backend owns follows its events, and the single source of agent status | `packages/desktop/src/**` |
 | [no-session-docs](.claude/rules/no-session-docs.md) | What may be committed as documentation | Every task |
-| [platform-support](.claude/rules/platform-support.md) | macOS and Linux behavior, and per-user paths | `packages/service/**`, `packages/host/**`, `packages/agent-api/**`, `packages/codex/**`, `packages/acp/**`, `packages/acp-runtime/**`, `packages/claude-code/**`, `packages/opencode/**`, `packages/process/**`, `packages/desktop/src/**`, `packages/desktop/electron/**`, `packages/desktop/build/**`, `packages/desktop/native/**`, `packages/desktop/scripts/**`, `packages/desktop/electron-builder*.yml`, `packages/app-paths-rs/**`, `packages/cli/**`, `packages/cli-discovery/**`, `packages/*-sdk-rs/**`, `packages/plugin-core/**`, `packages/registry-core/**`, `packages/registry-publisher/**`, `plugins/**`, `scripts/**` |
-| [provider-boundaries](.claude/rules/provider-boundaries.md) | Where provider-specific code goes (Claude, Codex, OpenCode, ACP) | `packages/agent-api/src/**`, `packages/acp/src/**`, `packages/acp-runtime/src/**`, `packages/process/src/**`, `packages/claude-code/src/**`, `packages/codex/src/**`, `packages/opencode/src/**`, `packages/service/src/**`, `packages/desktop/src/**`, `packages/*-sdk-rs/src/**` |
+| [platform-support](.claude/rules/platform-support.md) | macOS and Linux behavior, and per-user paths | `packages/service/**`, `packages/host/**`, `packages/base/**`, `packages/agent-api/**`, `packages/codex/**`, `packages/acp/**`, `packages/acp-runtime/**`, `packages/claude-code/**`, `packages/opencode/**`, `packages/process/**`, `packages/desktop/src/**`, `packages/desktop/electron/**`, `packages/desktop/build/**`, `packages/desktop/native/**`, `packages/desktop/scripts/**`, `packages/desktop/electron-builder*.yml`, `packages/app-paths-rs/**`, `packages/cli/**`, `packages/cli-discovery/**`, `packages/*-sdk-rs/**`, `packages/plugin-core/**`, `packages/registry-core/**`, `packages/registry-publisher/**`, `plugins/**`, `scripts/**` |
+| [provider-boundaries](.claude/rules/provider-boundaries.md) | Where provider-specific code goes (Claude, Codex, OpenCode, ACP) | `packages/agent-api/src/**`, `packages/acp/src/**`, `packages/acp-runtime/src/**`, `packages/process/src/**`, `packages/claude-code/src/**`, `packages/codex/src/**`, `packages/opencode/src/**`, `packages/service/src/**`, `packages/base/src/**`, `packages/desktop/src/**`, `packages/*-sdk-rs/src/**` |
 | [routes](.claude/rules/routes.md) | TanStack routes, lazy pages, generated route tree | `packages/desktop/src/routes/**`, `packages/desktop/src/routeTree.gen.ts` |
 | [strict-typing](.claude/rules/strict-typing.md) | No `any`, and validating external data in TypeScript | `**/*.ts`, `**/*.tsx`, `**/*.mts` |
 

@@ -7,18 +7,17 @@
     deny(clippy::let_underscore_must_use, clippy::unused_result_ok)
 )]
 
+pub use cadencr_base::{error, shared, startup_lock};
+
 pub mod api;
 pub mod app_state;
 pub mod config;
 pub mod dev_clone;
 pub mod dev_env;
 pub mod domain;
-pub mod error;
 pub mod remote;
-pub mod shared;
 pub mod shutdown;
 pub mod startup;
-pub mod startup_lock;
 
 // The host's unit-test harness has no service binary to supply the built-ins.
 #[cfg(test)]

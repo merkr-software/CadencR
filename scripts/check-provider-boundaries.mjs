@@ -5,7 +5,12 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { PROVIDER_ASSEMBLY, readProviderManifest } from "./provider-boundary-manifest.mjs";
 
 const ROOT = resolve(fileURLToPath(new URL("..", import.meta.url)));
-const SCAN_ROOTS = ["packages/service/src", "packages/agent-api/src", "packages/desktop/src"];
+const SCAN_ROOTS = [
+  "packages/service/src",
+  "packages/base/src",
+  "packages/agent-api/src",
+  "packages/desktop/src",
+];
 
 const STATIC_ALLOWED_PREFIXES = [
   PROVIDER_ASSEMBLY,
@@ -231,7 +236,7 @@ export function scanProviderBoundaries(root = ROOT) {
 
   const adapters = manifest.adapters.map((entry) => entry.crate);
   const named = [...adapters, ...manifest.sdk.map((entry) => entry.crate)];
-  const host = ["cadencr_service", "cadencr_host"];
+  const host = ["cadencr_service", "cadencr_host", "cadencr_base"];
   const acp = ["cadencr_acp", "cadencr_acp_runtime"];
   const rules = SCAN_ROOTS.map((src) => ({
     src,

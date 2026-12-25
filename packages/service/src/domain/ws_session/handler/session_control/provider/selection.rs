@@ -8,7 +8,6 @@ use crate::domain::agents::providers::{
 };
 use crate::domain::settings::target_thinking_effort;
 use crate::domain::ws_session::protocol::{ProviderSetOkPayload, ProviderSetPayload};
-use crate::error::AppError;
 
 use super::switch::{ProviderSetError, SwitchSnapshot};
 
@@ -62,7 +61,7 @@ pub(super) async fn resolve(
         .model_snapshot(Some(&runtime.cwd), runtime.profile.as_deref())
         .await
         .map_err(|error| {
-            let error = AppError::from_profile(error);
+            let error = crate::domain::agents::profile_selection_error(error);
             ProviderSetError::new(error.code(), error.to_string())
         })?;
     let capabilities = snapshot.capabilities.ok_or_else(|| {
@@ -149,7 +148,7 @@ async fn reset_provider(
         .resolve_profile_for_selection(None, &runtime.cwd)
         .await
         .map_err(|error| {
-            let error = AppError::from_profile(error);
+            let error = crate::domain::agents::profile_selection_error(error);
             ProviderSetError::new(error.coded_error_or("PROFILE_ERROR"), error.to_string())
         })?;
     runtime.profile = profile.as_ref().map(|profile| profile.identity.clone());

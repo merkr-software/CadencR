@@ -1,5 +1,6 @@
 use super::remote::{
-    GitHubPublishRequest, GitHubPublishedRelease, GitHubReleaseExpectation, GitHubReleaseInspection,
+    app_error, GitHubPublishRequest, GitHubPublishedRelease, GitHubReleaseExpectation,
+    GitHubReleaseInspection,
 };
 use crate::error::AppError;
 use cadencr_registry_publisher::author_release;
@@ -11,7 +12,7 @@ pub(crate) async fn inspect_publication_release(
 ) -> Result<GitHubReleaseInspection, AppError> {
     author_release::inspect_publication_release(token, repository, tag)
         .await
-        .map_err(|error| error.into())
+        .map_err(|error| app_error(error))
 }
 
 pub(crate) async fn publish_publication_release(
@@ -20,7 +21,7 @@ pub(crate) async fn publish_publication_release(
 ) -> Result<GitHubPublishedRelease, AppError> {
     author_release::publish_publication_release(token, request)
         .await
-        .map_err(|error| error.into())
+        .map_err(|error| app_error(error))
 }
 
 pub(crate) async fn verify_published_publication_release(
@@ -29,5 +30,5 @@ pub(crate) async fn verify_published_publication_release(
 ) -> Result<GitHubPublishedRelease, AppError> {
     author_release::verify_published_publication_release(token, expectation)
         .await
-        .map_err(|error| error.into())
+        .map_err(|error| app_error(error))
 }

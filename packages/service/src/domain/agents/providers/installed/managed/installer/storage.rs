@@ -74,7 +74,7 @@ impl ManagedStorage {
     }
 
     pub fn catalog_cache_path(&self) -> PathBuf {
-        crate::shared::registry_catalog_cache::path(
+        crate::domain::agents::providers::installed::managed::registry_catalog_cache::path(
             &self.root,
             super::super::catalog::pinned_catalog_url(),
         )

@@ -8,4 +8,4 @@ Open the rules below that cover your change, and skip any already in your contex
 
 | Rule | Covers | Applies to (repository-relative) |
 | --- | --- | --- |
-| [database](../../../.claude/rules/database.md) | SQLite migrations and database startup | `packages/service/src/shared/db.rs`, `packages/service/src/shared/migrate/**`, `packages/service/src/startup/database.rs`, `packages/service/migrations/**` |
+| [database](../../../.claude/rules/database.md) | SQLite migrations and database startup | `packages/base/src/shared/db.rs`, `packages/base/src/shared/migrate/**`, `packages/service/src/startup/database.rs`, `packages/service/migrations/**` |

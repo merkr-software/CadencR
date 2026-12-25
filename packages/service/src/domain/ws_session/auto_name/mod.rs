@@ -292,7 +292,7 @@ fn runtime_failure(error: RuntimeError, code: &'static str, message: &'static st
     // Provider stderr and RPC errors can echo configuration or credentials.
     match error {
         error @ RuntimeError::Profile(_) => {
-            settings_failure(AppError::from_profile(error), NamingSetting::ActiveProfile)
+            settings_failure(crate::domain::agents::profile_selection_error(error), NamingSetting::ActiveProfile)
         }
         RuntimeError::CliNotFound { .. } => AppError::coded(
             StatusCode::SERVICE_UNAVAILABLE,

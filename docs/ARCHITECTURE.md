@@ -51,7 +51,7 @@ flowchart TD
   the shared API and `/ws`. [Code issuance and device revocation](../packages/service/src/domain/remote/routes.rs)
   stay on loopback. See [security boundaries](./SECURITY.md).
 - **Storage.** [`run_server`](../packages/service/src/startup.rs) locks the database,
-  runs [migrations](../packages/service/src/shared/migrate/mod.rs) and builds
+  runs [migrations](../packages/base/src/shared/migrate/mod.rs) and builds
   [`AppState`](../packages/service/src/app_state.rs). [Session history](../packages/service/src/domain/sessions/repository/)
   lives in SQLite. [Workspace and project settings](../packages/service/src/domain/settings_store/mod.rs)
   live in JSON files.
@@ -78,7 +78,7 @@ Its Axios transport is [`customInstance`](../packages/desktop/src/api/client.ts)
 wires up session effects before React mounts. The [app connection](../packages/desktop/src/stores/session-status-connection.ts)
 and [per-conversation connections](../packages/desktop/src/stores/ws-session-connect.ts)
 both reach [`ws_handler`](../packages/service/src/domain/ws_session/handler/connection.rs)
-at `/ws`. Compare [`WsEnvelope`](../packages/service/src/domain/ws_session/protocol.rs)
+at `/ws`. Compare [`WsEnvelope`](../packages/base/src/shared/ws_envelope.rs)
 with the [renderer codec](../packages/desktop/src/lib/ws-envelope.ts) when changing
 commands or events. Terminal, Neovim and plugin tabs have [separate socket URLs](../packages/desktop/src/lib/ws-url.ts).
 
@@ -114,7 +114,9 @@ to create, prepare or remove a worktree.
   Its [library](../packages/service/src/lib.rs) re-exports the
   [host](../packages/host/Cargo.toml) and links the [ordered provider table](../packages/service/src/assembly.rs).
   The host compiles HTTP, WebSocket routes, state, persistence and domains from
-  [host.rs](../packages/service/src/host.rs). The host, ACP runtime, Claude Code,
+  [host.rs](../packages/service/src/host.rs), over [cadencr-base](../packages/base/src/lib.rs):
+  errors, database and migrations, and the helpers every domain shares. The base knows no
+  domain and no provider. The host, ACP runtime, Claude Code,
   Codex and OpenCode are independent production dependencies of the service. Host unit
   tests link the same assembly through development dependencies. Library clients use
   `cadencr_service` so the table is available even before settings initialization.

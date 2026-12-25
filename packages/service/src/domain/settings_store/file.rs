@@ -284,6 +284,60 @@ mod tests {
     }
 
     #[test]
+    fn reading_watched_file_emits_zero_events_while_writes_emit() {
+        use crate::shared::file_watch::watch_dir_managed;
+        use notify_debouncer_mini::notify::RecursiveMode;
+        use std::time::{Duration, Instant};
+
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("settings.json");
+        write_atomic(&file, r#"{"theme_current":"aurora"}"#).unwrap();
+
+        let (tx, mut rx) = tokio::sync::broadcast::channel::<String>(32);
+        let _guard = watch_dir_managed(
+            dir.path(),
+            RecursiveMode::NonRecursive,
+            Duration::from_millis(80),
+            tx,
+            |path| {
+                path.file_name()
+                    .and_then(|n| n.to_str())
+                    .filter(|n| *n == "settings.json")
+                    .map(str::to_string)
+            },
+            Vec::new,
+        )
+        .expect("watcher should start");
+
+        // Let OS watch stream settle and drain any startup/initial-write events.
+        std::thread::sleep(Duration::from_millis(250));
+        while rx.try_recv().is_ok() {}
+
+        for _ in 0..10 {
+            let content = read_file(&file).unwrap().unwrap();
+            assert!(content.contains("aurora"));
+        }
+
+        std::thread::sleep(Duration::from_millis(250));
+        assert!(
+            rx.try_recv().is_err(),
+            "reading a watched file must never emit change events"
+        );
+
+        std::fs::write(&file, r#"{"theme_current":"dracula"}"#).unwrap();
+        let deadline = Instant::now() + Duration::from_secs(5);
+        let mut saw_write = false;
+        while Instant::now() < deadline {
+            if rx.try_recv().is_ok() {
+                saw_write = true;
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(25));
+        }
+        assert!(saw_write, "external write must emit a change event");
+    }
+
+    #[test]
     fn missing_file_reads_none() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("nope.json");

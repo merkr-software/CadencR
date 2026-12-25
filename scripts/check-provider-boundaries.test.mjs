@@ -87,6 +87,10 @@ function registryFixture(context) {
     "packages/service/src/domain/agents/shared_relative.rs",
     "fn leak() { let _ = super::acme::Adapter; }",
   );
+  write(
+    "packages/base/src/error.rs",
+    'use cadencr_host::State;\nuse cadencr_acme::Adapter;\nconst ID: &str = "acme_cli";',
+  );
   write("packages/desktop/src/leak.ts", 'export const provider = "acme_cli";');
   write(
     "packages/agent-api/src/adapter.rs",
@@ -139,6 +143,11 @@ test("new registry entries extend id and grouped-import enforcement automaticall
     dependencies("packages/service/src/shared/leak.rs"),
     ["acme", "acme_sdk_rs", "cadencr_acme"],
     "a direct adapter crate import may not bypass the service boundary",
+  );
+  assert.deepEqual(
+    dependencies("packages/base/src/error.rs"),
+    ["cadencr_acme", "cadencr_host"],
+    "the base the domains share may use neither a provider nor the host",
   );
   assert.deepEqual(
     violations

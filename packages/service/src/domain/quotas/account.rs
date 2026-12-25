@@ -30,7 +30,7 @@ impl QuotaAccount {
             (Some(default), None) => Some(
                 adapter
                     .active_profile_id()
-                    .map_err(AppError::from_profile)?
+                    .map_err(crate::domain::agents::profile_selection_error)?
                     .unwrap_or_else(|| default.to_owned()),
             ),
         };

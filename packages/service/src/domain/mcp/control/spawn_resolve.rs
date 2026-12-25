@@ -205,7 +205,7 @@ pub(super) async fn resolve_spawn_runtime(
             std::path::Path::new(&target_project.path),
         )
         .await
-        .map_err(AppError::from_profile)?
+        .map_err(crate::domain::agents::profile_selection_error)?
         .map(|resolved| resolved.identity);
     let (model, model_entry) = match trimmed_optional(body.model) {
         Some(model) => {

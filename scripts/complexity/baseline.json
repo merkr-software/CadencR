@@ -1,6 +1,8 @@
 {
   "exceptions": {
     "cyclomatic": {
+      "packages/base/src/shared/migrate/mod.rs::run_migrations": 21,
+      "packages/base/src/shared/migrate/seed.rs::repair_agent_messages_perf_indexes": 26,
       "packages/claude-agent-sdk-rs/src/messages/sdk_message.rs::SdkMessage.session_id": 22,
       "packages/claude-agent-sdk-rs/src/options.rs::Options.to_cli_args": 21,
       "packages/cli/src/commands.rs::run_registry": 24,
@@ -79,8 +81,6 @@
       "packages/service/src/domain/themes/managed/read.rs::preview_revision_snapshot": 29,
       "packages/service/src/domain/ws_session/handler/dispatch.rs::handle_session_action": 30,
       "packages/service/src/domain/ws_session/handler/session_init.rs::handle_init": 21,
-      "packages/service/src/shared/migrate/mod.rs::run_migrations": 21,
-      "packages/service/src/shared/migrate/seed.rs::repair_agent_messages_perf_indexes": 26,
       "plugins/providers/antigravity/src/events/subagents/journal.rs::ChildJournal.observe_projected_step": 21,
       "plugins/providers/cursor/src/normalize.rs::canonical_tool_name": 23,
       "plugins/providers/cursor/src/proxy/child_messages.rs::Proxy.attached_mcp_approval": 29
@@ -125,6 +125,7 @@
       "f4c4c8e96de4f3ed7cd1": 2
     },
     "tiny_files": {
+      "packages/base/src/shared": 7,
       "packages/desktop/electron/main": 23,
       "packages/desktop/src/components": 22,
       "packages/desktop/src/components/agent-session": 8,
@@ -135,7 +136,6 @@
       "packages/desktop/src/shared": 8,
       "packages/desktop/src/stores": 22,
       "packages/service/src/domain/themes": 6,
-      "packages/service/src/shared": 8,
       "packages/tab-sdk/src": 6
     }
   },

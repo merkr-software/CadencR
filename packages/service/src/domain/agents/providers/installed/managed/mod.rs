@@ -26,6 +26,7 @@ pub mod installer;
 pub mod process_policy;
 pub mod quarantine;
 pub mod receipt;
+pub mod registry_catalog_cache;
 pub mod routes;
 pub mod service;
 pub mod trust;

@@ -4,6 +4,7 @@ members = [
     "packages/acp-runtime",
     "packages/agent-api",
     "packages/app-paths-rs",
+    "packages/base",
     "packages/cli",
     "packages/host",
     "packages/plugin-core",
