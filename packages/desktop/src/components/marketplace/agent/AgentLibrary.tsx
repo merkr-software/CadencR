@@ -367,11 +367,13 @@ function UpdateAllBar({
   return (
     <div className="flex flex-wrap items-center gap-3">
       <p className="min-w-0 flex-1 text-xs text-muted-foreground">
-        {t(
-          "marketplace.agent.agentLibrary.availableUpdates",
-          "{{count, number}} updates available in your agent CLIs. Each one runs the CLI's own command.",
-          { count: actions.length },
-        )}
+        {t("marketplace.agent.agentLibrary.availableUpdates", {
+          count: actions.length,
+          defaultValue_one:
+            "{{count, number}} update available in your agent CLIs. It runs the CLI's own command.",
+          defaultValue_other:
+            "{{count, number}} updates available in your agent CLIs. Each one runs the CLI's own command.",
+        })}
       </p>
       <Button
         size="sm"

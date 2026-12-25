@@ -193,14 +193,12 @@ function writeStdinDetail(args: Record<string, unknown>, t: UiTranslator): strin
     return t("tools.activity.sendEofToSession", "send EOF to session {{session}}", {
       session,
     }).trim();
-  return t(
-    "tools.activity.sendCharsToSession",
-    "send {{count, number}} chars to session {{session}}",
-    {
-      count: chars.length,
-      session,
-    },
-  ).trim();
+  return t("tools.activity.sendCharsToSession", {
+    count: chars.length,
+    session,
+    defaultValue_one: "send {{count, number}} char to session {{session}}",
+    defaultValue_other: "send {{count, number}} chars to session {{session}}",
+  }).trim();
 }
 
 function sessionIdDetail(args: Record<string, unknown>): string | undefined {

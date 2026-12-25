@@ -208,7 +208,9 @@
           "waiting_one": "<value>{{count, number}}</value> waiting",
           "waiting_other": "<value>{{count, number}}</value> waiting",
           "working_one": "<value>{{count, number}}</value> working",
-          "working_other": "<value>{{count, number}}</value> working"
+          "working_other": "<value>{{count, number}}</value> working",
+          "total_one": "<value>{{count, number}}</value> agent",
+          "total_other": "<value>{{count, number}}</value> agents"
         },
         "unknownError": "Unknown error"
       },
@@ -296,7 +298,7 @@
         "enabled": "Enabled",
         "expectedThemeIds": "expected a JSON array of theme ids",
         "export": "Export",
-        "followSystemApplied": "“{{theme}}” is now your {{appearance}} theme. Your system is in {{systemAppearance}} mode, so you'll see it there.",
+        "followSystemApplied": "“{{theme}}” is now your {{appearance}} theme. Your system is in {{systemAppearance}} mode, so you'll see it when the mode changes.",
         "invalidSelection": "Theme \"{{theme}}\" is not valid, so it was not applied — {{error}}",
         "issueCount_zero": "Not applied: {{count, number}} problems",
         "issueCount_one": "Not applied: {{count, number}} problem",
@@ -3215,7 +3217,7 @@
         },
         "agentLibrary": {
           "askingTheAgentClIs": "Asking the agent CLIs",
-          "availableUpdates_one": "{{count, number}} updates available in your agent CLIs. Each one runs the CLI's own command.",
+          "availableUpdates_one": "{{count, number}} update available in your agent CLIs. It runs the CLI's own command.",
           "availableUpdates_other": "{{count, number}} updates available in your agent CLIs. Each one runs the CLI's own command.",
           "emptyHint": "Install one from Discover; it is added with the CLI's own command, so it works in the terminal too.",
           "loadInstalledError": "Could not load what the agent CLIs have installed",
@@ -6564,7 +6566,7 @@
         "editor-replace": "Replace in current file",
         "editor-save": "Save",
         "editor-select-all-occurrences": "Select all occurrences",
-        "editor-select-next-occurrence": "Add selection to next occurrence",
+        "editor-select-next-occurrence": "Add next occurrence to selection",
         "editor-symbol-outline": "Go to symbol in file",
         "editor-toggle-line-comment": "Toggle line comment",
         "editor-toggle-preview": "Toggle preview",
@@ -6780,10 +6782,10 @@
       },
       "block": {
         "collapse": "Collapse {{label}}",
-        "countAndNeedingAction_one": "{{count}}, {{strongCount}} need an action",
-        "countAndNeedingAction_other": "{{count}}, {{strongCount}} need an action",
+        "countAndNeedingAction_one": "{{total}}, {{count}} needs an action",
+        "countAndNeedingAction_other": "{{total}}, {{count}} need an action",
         "expand": "Expand {{label}}",
-        "needingAction_one": ", {{count}} need an action",
+        "needingAction_one": ", {{count}} needs an action",
         "needingAction_other": ", {{count}} need an action"
       },
       "chooseAddToHomeScreen": "Scroll down and choose <action>Add to Home Screen</action>.",
@@ -7790,7 +7792,7 @@
         "years_other": "{{count}}y"
       },
       "todo": {
-        "progress_one": "{{done}} of {{count}} todos done",
+        "progress_one": "{{done}} of {{count}} todo done",
         "progress_other": "{{done}} of {{count}} todos done",
         "unavailable": "Todo progress unavailable: {{error}}"
       },
@@ -8320,7 +8322,7 @@
         "searchingCode": "Searching code",
         "searchingTools": "Searching tools",
         "searchingWeb": "Searching web",
-        "sendCharsToSession_one": "send {{count, number}} chars to session {{session}}",
+        "sendCharsToSession_one": "send {{count, number}} char to session {{session}}",
         "sendCharsToSession_other": "send {{count, number}} chars to session {{session}}",
         "sendEofToSession": "send EOF to session {{session}}",
         "startingTerminalCommand": "Starting terminal command",
@@ -9753,9 +9755,9 @@
           "noReviewThreadsYet": "No review threads yet.",
           "nothingUnresolvedEveryReviewThreadOn": "Nothing unresolved — every review thread on this proposal is resolved.",
           "pickAll": "Pick all",
-          "pickAllCountUnresolvedThreads_one": "Pick all {{count, number}} unresolved threads",
+          "pickAllCountUnresolvedThreads_one": "Pick {{count, number}} unresolved thread",
           "pickAllCountUnresolvedThreads_other": "Pick all {{count, number}} unresolved threads",
-          "pickAllCountUnresolvedThreadsForThe_one": "Pick all {{count, number}} unresolved threads for the agent",
+          "pickAllCountUnresolvedThreadsForThe_one": "Pick {{count, number}} unresolved thread for the agent",
           "pickAllCountUnresolvedThreadsForThe_other": "Pick all {{count, number}} unresolved threads for the agent",
           "retry": "Retry",
           "reviewThreads": "Review threads"

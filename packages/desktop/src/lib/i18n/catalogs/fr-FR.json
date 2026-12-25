@@ -143,7 +143,10 @@
           "waiting_other": "<value>{{count, number}}</value> en attente",
           "working_many": "<value>{{count, number}}</value> en cours",
           "working_one": "<value>{{count, number}}</value> en cours",
-          "working_other": "<value>{{count, number}}</value> en cours"
+          "working_other": "<value>{{count, number}}</value> en cours",
+          "total_one": "<value>{{count, number}}</value> agent",
+          "total_many": "<value>{{count, number}}</value> d’agents",
+          "total_other": "<value>{{count, number}}</value> agents"
         },
         "unknownError": "Erreur inconnue"
       },
@@ -6900,9 +6903,9 @@
       },
       "block": {
         "collapse": "Replier {{label}}",
-        "countAndNeedingAction_many": "{{count}}, {{strongCount}} nécessitent une action",
-        "countAndNeedingAction_one": "{{count}}, {{strongCount}} nécessitent une action",
-        "countAndNeedingAction_other": "{{count}}, {{strongCount}} nécessitent une action",
+        "countAndNeedingAction_many": "{{total}}, dont {{count}} nécessitant une action",
+        "countAndNeedingAction_one": "{{total}}, dont {{count}} nécessitant une action",
+        "countAndNeedingAction_other": "{{total}}, dont {{count}} nécessitant une action",
         "expand": "Déplier {{label}}",
         "needingAction_many": ", {{count}} nécessitent une action",
         "needingAction_one": ", {{count}} nécessite une action",

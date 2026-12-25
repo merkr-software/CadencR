@@ -129,7 +129,8 @@
           "failed_other": "失敗 <value>{{count, number}}</value> 件",
           "unread_other": "未読 <value>{{count, number}}</value> 件",
           "waiting_other": "応答待ち <value>{{count, number}}</value> 件",
-          "working_other": "作業中 <value>{{count, number}}</value> 件"
+          "working_other": "作業中 <value>{{count, number}}</value> 件",
+          "total_other": "エージェント <value>{{count, number}}</value> 件"
         },
         "unknownError": "不明なエラー"
       },
@@ -6660,7 +6661,7 @@
       },
       "block": {
         "collapse": "{{label}}を折りたたむ",
-        "countAndNeedingAction_other": "{{count}}、{{strongCount}}は行為を必要とします",
+        "countAndNeedingAction_other": "{{total}} 件、うち {{count}} 件は対応が必要です",
         "expand": "{{label}}を展開",
         "needingAction_other": "、{{count}} 件は対応が必要です"
       },

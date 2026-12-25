@@ -143,7 +143,10 @@
           "waiting_other": "<value>{{count, number}}</value> aguardando",
           "working_many": "<value>{{count, number}}</value> trabalhando",
           "working_one": "<value>{{count, number}}</value> trabalhando",
-          "working_other": "<value>{{count, number}}</value> trabalhando"
+          "working_other": "<value>{{count, number}}</value> trabalhando",
+          "total_one": "<value>{{count, number}}</value> agente",
+          "total_many": "<value>{{count, number}}</value> de agentes",
+          "total_other": "<value>{{count, number}}</value> agentes"
         },
         "unknownError": "Erro desconhecido"
       },
@@ -6900,9 +6903,9 @@
       },
       "block": {
         "collapse": "Recolher {{label}}",
-        "countAndNeedingAction_many": "{{count}}, {{strongCount}} precisam de uma ação",
-        "countAndNeedingAction_one": "{{count}}, {{strongCount}} precisam de uma ação",
-        "countAndNeedingAction_other": "{{count}}, {{strongCount}} precisam de uma ação",
+        "countAndNeedingAction_many": "{{total}}, {{count}} precisam de uma ação",
+        "countAndNeedingAction_one": "{{total}}, {{count}} precisa de uma ação",
+        "countAndNeedingAction_other": "{{total}}, {{count}} precisam de uma ação",
         "expand": "Expandir {{label}}",
         "needingAction_many": ", {{count}} precisam de uma ação",
         "needingAction_one": ", {{count}} precisa de uma ação",

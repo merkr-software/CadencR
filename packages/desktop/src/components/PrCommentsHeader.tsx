@@ -137,22 +137,22 @@ function SelectAllThreads({
       title={
         allSelected
           ? t("workspace.git.prCommentsHeader.clearEveryThread", "Clear every thread")
-          : t(
-              "workspace.git.prCommentsHeader.pickAllCountUnresolvedThreads",
-              "Pick all {{count, number}} unresolved threads",
-              { count: unresolvedCount },
-            )
+          : t("workspace.git.prCommentsHeader.pickAllCountUnresolvedThreads", {
+              count: unresolvedCount,
+              defaultValue_one: "Pick {{count, number}} unresolved thread",
+              defaultValue_other: "Pick all {{count, number}} unresolved threads",
+            })
       }
     >
       <Checkbox
         id={selectAllId}
         checked={checked}
         onCheckedChange={() => onAllSelectedChange(!allSelected)}
-        aria-label={t(
-          "workspace.git.prCommentsHeader.pickAllCountUnresolvedThreadsForThe",
-          "Pick all {{count, number}} unresolved threads for the agent",
-          { count: unresolvedCount },
-        )}
+        aria-label={t("workspace.git.prCommentsHeader.pickAllCountUnresolvedThreadsForThe", {
+          count: unresolvedCount,
+          defaultValue_one: "Pick {{count, number}} unresolved thread for the agent",
+          defaultValue_other: "Pick all {{count, number}} unresolved threads for the agent",
+        })}
       />
       {t("workspace.git.prCommentsHeader.pickAll", "Pick all")}
     </label>

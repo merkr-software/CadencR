@@ -136,7 +136,9 @@
           "waiting_one": "<value>{{count, number}}</value> wartet",
           "waiting_other": "<value>{{count, number}}</value> warten",
           "working_one": "<value>{{count, number}}</value> arbeitet",
-          "working_other": "<value>{{count, number}}</value> arbeiten"
+          "working_other": "<value>{{count, number}}</value> arbeiten",
+          "total_one": "<value>{{count, number}}</value> Agent",
+          "total_other": "<value>{{count, number}}</value> Agenten"
         },
         "unknownError": "Unbekannter Fehler"
       },
@@ -6780,8 +6782,8 @@
       },
       "block": {
         "collapse": "{{label}} einklappen",
-        "countAndNeedingAction_one": "{{count}}, {{strongCount}} benötigen eine Aktion",
-        "countAndNeedingAction_other": "{{count}}, {{strongCount}} benötigen eine Aktion",
+        "countAndNeedingAction_one": "{{total}}, {{count}} mit Handlungsbedarf",
+        "countAndNeedingAction_other": "{{total}}, {{count}} mit Handlungsbedarf",
         "expand": "{{label}} ausklappen",
         "needingAction_one": ", {{count}} mit Handlungsbedarf",
         "needingAction_other": ", {{count}} mit Handlungsbedarf"
