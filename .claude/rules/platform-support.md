@@ -12,6 +12,7 @@ paths:
   - "packages/plugins/**"
   - "packages/schedules/**"
   - "packages/editor/**"
+  - "packages/terminal/**"
   - "packages/agent-api/**"
   - "packages/codex/**"
   - "packages/acp/**"

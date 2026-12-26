@@ -18,11 +18,12 @@ paths:
   - "packages/plugins/src/**"
   - "packages/schedules/src/**"
   - "packages/editor/src/**"
+  - "packages/terminal/src/**"
   - "packages/desktop/src/**"
   - "packages/*-sdk-rs/src/**"
 ---
 
-Cadencr is provider-neutral. When a provider needs special handling, put it in that provider's own file or folder instead of adding a conditional to shared code. `pnpm check:provider-boundaries` (part of `pnpm lint`) scans the service, its base, git, agents, projects, conversations, plugins, mesh, schedules and editor crates, the agent API and desktop sources for provider-specific code, and the Rust crates for dependencies that cross these layers.
+Cadencr is provider-neutral. When a provider needs special handling, put it in that provider's own file or folder instead of adding a conditional to shared code. `pnpm check:provider-boundaries` (part of `pnpm lint`) scans the service, its base, git, agents, projects, conversations, plugins, mesh, schedules, editor and terminal crates, the agent API and desktop sources for provider-specific code, and the Rust crates for dependencies that cross these layers.
 
 | Code | Holds |
 | --- | --- |
@@ -41,7 +42,8 @@ Cadencr is provider-neutral. When a provider needs special handling, put it in t
 | `packages/mesh/` | The mesh domain: this machine among the others, pairing, sync, revocations, launches queued for another machine, placement, and the listener and tokens of remote devices, its routes and its state. It uses the crates above except `plugins`, and asks the rest of the service through `MeshHost`. It depends on no adapter |
 | `packages/schedules/` | The schedules domain: work started later without the user in front, and the usage limits that pause conversations until their reset, its routes and its state. It uses the crates above except `plugins`. It has no host trait of its own: a run reaches the rest of the service through the contexts of `projects`, `conversations` and `mesh`. It depends on no adapter: only its unit tests link them |
 | `packages/editor/` | The editor domain: the files of a project (reads, writes, searches, tree, previews, formatting, watching) and the language servers, its routes and its state. It uses `base`, `agents`, `projects` and `plugins`, and asks the rest of the service for nothing. It depends on no adapter |
-| `cadencr-host` (`packages/host/`, sources in `packages/service/src/`) | The domains above `editor`, the HTTP and WebSocket server. It re-exports the crates below under `crate::domain` |
+| `packages/terminal/` | The terminal domain: what a conversation runs next to its agent (terminals, the built-in Neovim, the ports its processes listen on, the CPU and memory they use), its routes and its state. It uses the crates above except `mesh` and `schedules`, and asks the rest of the service for nothing. It depends on no adapter |
+| `cadencr-host` (`packages/host/`, sources in `packages/service/src/`) | The domains above `terminal`, the HTTP and WebSocket server. It re-exports the crates below under `crate::domain` |
 | `cadencr-service` | The only production crate that links the host and the standalone adapters, in `packages/service/src/assembly/` |
 | `packages/agents/src/providers/` | The shared registry and provider-neutral resolution |
 | Other service runtime, workflow and API code | Uses the unified adapter interface and provider-neutral types |

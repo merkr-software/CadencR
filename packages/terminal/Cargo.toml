@@ -1,0 +1,47 @@
+[package]
+name = "cadencr-terminal"
+version = "0.17.3"
+edition = "2021"
+license.workspace = true
+publish = false
+
+[dependencies]
+anyhow = "1"
+axum = { version = "0.8", features = ["ws"] }
+cadencr-agents = { path = "../agents" }
+cadencr-base = { path = "../base" }
+cadencr-conversations = { path = "../conversations" }
+cadencr-editor = { path = "../editor" }
+cadencr-git = { path = "../git" }
+cadencr-plugins = { path = "../plugins" }
+cadencr-projects = { path = "../projects" }
+cli-discovery = { path = "../cli-discovery" }
+dashmap = "6"
+dirs = "6"
+futures = "0.3"
+libc = "0.2"
+notify-debouncer-mini = "0.7"
+nvim-rs = { version = "0.10", features = ["use_tokio"] }
+portable-pty = { path = "../service/vendor/portable-pty" }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["raw_value"] }
+sqlx = { version = "0.9.1", default-features = false, features = ["sqlite", "runtime-tokio", "migrate", "macros", "chrono", "uuid", "json"] }
+tempfile = "3"
+tokio = { version = "1", features = ["full"] }
+tokio-util = { version = "0.7", features = ["compat", "io"] }
+toml = "0.8"
+tracing = "0.1"
+utoipa = { version = "5", features = ["axum_extras"] }
+uuid = { version = "1", features = ["v4", "v5"] }
+
+[features]
+# Fixtures the tests of the crates above also need.
+test-support = []
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+cadencr-base = { path = "../base", features = ["test-support"] }
+cadencr-conversations = { path = "../conversations", features = ["test-support"] }
+tokio = { version = "1", features = ["full", "test-util"] }

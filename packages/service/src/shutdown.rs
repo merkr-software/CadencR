@@ -74,7 +74,7 @@ impl PluginProcesses {
 pub async fn serve_then_shutdown<S>(
     server: S,
     drain_started: oneshot::Receiver<()>,
-    pty_manager: crate::domain::terminal::service::PtyManager,
+    pty_manager: crate::domain::terminal::PtyManager,
     remote: std::sync::Arc<crate::domain::remote::RemoteController>,
     plugin_processes: PluginProcesses,
     write_pool: sqlx::SqlitePool,
@@ -130,7 +130,7 @@ fn with_cleanup_result(
 /// reached until the drain starts — an `async fn` body does not run until it is
 /// polled.
 async fn stop_background_work(
-    pty_manager: crate::domain::terminal::service::PtyManager,
+    pty_manager: crate::domain::terminal::PtyManager,
     remote: std::sync::Arc<crate::domain::remote::RemoteController>,
     plugin_processes: PluginProcesses,
     write_pool: sqlx::SqlitePool,

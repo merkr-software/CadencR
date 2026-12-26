@@ -22,21 +22,18 @@ cadencr-plugin-core = { path = "../plugin-core" }
 cadencr-plugins = { path = "../plugins" }
 cadencr-projects = { path = "../projects" }
 cadencr-schedules = { path = "../schedules" }
-cli-discovery = { path = "../cli-discovery" }
+cadencr-terminal = { path = "../terminal" }
 tokio = { version = "1", features = ["full"] }
 tokio-util = { version = "0.7", features = ["compat", "io"] }
 sqlx = { version = "0.9.1", default-features = false, features = ["sqlite", "runtime-tokio", "migrate", "macros", "chrono", "uuid", "json"] }
 serde = { version = "1", features = ["derive"] }
-toml = "0.8"
 serde_json = { version = "1", features = ["raw_value"] }
 utoipa = { version = "5", features = ["axum_extras"] }
 tower-http = { version = "0.7", features = ["cors", "compression-gzip", "compression-br", "fs"] }
 tracing = "0.1"
-tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 clap = { version = "4", features = ["derive", "env"] }
 anyhow = "1"
 thiserror = "2"
-dirs = "6"
 futures = "0.3"
 uuid = { version = "1", features = ["v4", "v5"] }
 async-trait = "0.1"
@@ -44,12 +41,8 @@ base64 = "0.23"
 chrono = { version = "0.4", features = ["serde"] }
 reqwest = { version = "0.12", features = ["json", "stream"] }
 rmcp = { version = "3.11", features = ["server", "transport-streamable-http-server", "transport-io", "elicitation"] }
-dashmap = "6"
 libc = "0.2"
-portable-pty = { path = "../service/vendor/portable-pty" }
-notify-debouncer-mini = "0.7"
 dotenvy = "0.15"
-tempfile = "3"
 # `web-push` depends on `ece -> openssl`. In release builds that previously
 # linked the sidecar against Homebrew's `/opt/homebrew/opt/openssl@3` dylibs,
 # which are not present on user machines. Enable OpenSSL's vendored build so
@@ -61,8 +54,6 @@ openssl = { version = "0.10", features = ["vendored"] }
 # (pure-rust, the same crate web-push uses for ES256) generates the VAPID keypair.
 web-push = { version = "0.11", default-features = false, features = ["hyper-client"] }
 jwt-simple = { version = "0.12", default-features = false, features = ["pure-rust"] }
-nvim-rs = { version = "0.10", features = ["use_tokio"] }
-rmpv = "1"
 
 [lints]
 workspace = true
@@ -78,6 +69,7 @@ cadencr-git = { path = "../git", features = ["test-support"] }
 cadencr-mesh = { path = "../mesh", features = ["test-support"] }
 cadencr-projects = { path = "../projects", features = ["test-support"] }
 cadencr-schedules = { path = "../schedules", features = ["test-support"] }
+cadencr-terminal = { path = "../terminal", features = ["test-support"] }
 cadencr-process = { path = "../process", features = ["test-support"] }
 cadencr-claude-code = { path = "../claude-code", features = ["test-support"] }
 claude-agent-sdk-rs = { path = "../claude-agent-sdk-rs" }
@@ -91,6 +83,7 @@ cadencr-plugins = { path = "../plugins", features = ["test-support"] }
 # (scripts/check-cargo-features.mjs).
 cadencr-tab-backend = { path = "../tab-backend-sdk-rs", features = ["conformance"] }
 num-traits = "0.2"
+tempfile = "3"
 tower = { version = "0.5", features = ["util"] }
 # `rustls-tls` (with webpki roots) is dev-only: the remote-listener test needs
 # a rustls client to talk to our rustls server (macOS Secure Transport

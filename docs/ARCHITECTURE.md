@@ -109,25 +109,27 @@ them. Each layer uses only itself and the layers to its left:
 `base` → `git` → `agents` → `projects` → `conversations` → `plugins` → `mesh` →
 `schedules` → `editor` → `terminal` → `mcp` → `server`
 
-The first nine are the crates [cadencr-base](../packages/base/src/lib.rs),
+The first ten are the crates [cadencr-base](../packages/base/src/lib.rs),
 [cadencr-git](../packages/git/src/lib.rs), [cadencr-agents](../packages/agents/src/lib.rs),
 [cadencr-projects](../packages/projects/src/lib.rs),
 [cadencr-conversations](../packages/conversations/src/lib.rs),
 [cadencr-plugins](../packages/plugins/src/lib.rs),
 [cadencr-mesh](../packages/mesh/src/lib.rs),
-[cadencr-schedules](../packages/schedules/src/lib.rs) and
-[cadencr-editor](../packages/editor/src/lib.rs): the compiler refuses a link from
-them to a higher layer. For the others,
-[domains.py](../scripts/complexity/domains.py) says
-which module belongs to which layer. No link points the wrong way, and the
-[complexity baseline](../scripts/complexity/README.md#domain-links) keeps their count at zero.
+[cadencr-schedules](../packages/schedules/src/lib.rs),
+[cadencr-editor](../packages/editor/src/lib.rs) and
+[cadencr-terminal](../packages/terminal/src/lib.rs): cargo refuses a link from
+them to a higher layer. For what is still in the host,
+[domains.py](../scripts/complexity/domains.py) says which module belongs to which layer, and the
+[complexity check](../scripts/complexity/README.md#domain-links) refuses a link to a higher
+domain. It refuses one to the server only from a layer listed in `CLOSED`.
 When a lower layer needs something above it, the caller passes it in, or the lower layer
 exposes a hook that the server fills: [ProjectsHost](../packages/projects/src/host.rs),
 [ConversationsHost](../packages/conversations/src/host.rs) and
 [MeshHost](../packages/mesh/src/host.rs) are what `projects`, `conversations` and `mesh`
 ask of the domains above them. `schedules` has no such trait: a run goes through the
-contexts of these three. `editor` asks nothing of the domains above it. `git` runs
-worktree commands; `projects` decides when to create, prepare or remove a worktree.
+contexts of these three. `editor` and `terminal` ask nothing of the domains above them.
+`git` runs worktree commands; `projects` decides when to create, prepare or remove a
+worktree.
 
 - **Paths.** The CLI and service use [app-paths-rs](../packages/app-paths-rs/)
   for macOS and Linux locations. Keep [Electron's path resolver](../packages/desktop/electron/main/app-paths.ts) in sync.
@@ -144,8 +146,9 @@ worktree commands; `projects` decides when to create, prepare or remove a worktr
   [cadencr-conversations](../packages/conversations/src/lib.rs), with [ConversationsState](../packages/conversations/src/state.rs),
   [cadencr-plugins](../packages/plugins/src/lib.rs), with [PluginsState](../packages/plugins/src/state.rs),
   [cadencr-mesh](../packages/mesh/src/lib.rs), with [MeshState](../packages/mesh/src/state.rs),
-  [cadencr-schedules](../packages/schedules/src/lib.rs), with [SchedulesState](../packages/schedules/src/state.rs), and
-  [cadencr-editor](../packages/editor/src/lib.rs), with [EditorState](../packages/editor/src/state.rs).
+  [cadencr-schedules](../packages/schedules/src/lib.rs), with [SchedulesState](../packages/schedules/src/state.rs),
+  [cadencr-editor](../packages/editor/src/lib.rs), with [EditorState](../packages/editor/src/state.rs), and
+  [cadencr-terminal](../packages/terminal/src/lib.rs), with [TerminalState](../packages/terminal/src/state.rs).
   The host, ACP runtime, Claude Code, Codex and OpenCode are independent production dependencies of the service. Unit tests of
   the host and of the agents, projects, conversations, plugins and schedules crates link the same assembly through development dependencies. Library clients use
   `cadencr_service` so the table is available even before settings initialization.

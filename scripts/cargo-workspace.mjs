@@ -22,6 +22,7 @@ export const SERVICE_LAYERS = [
   "mesh",
   "schedules",
   "editor",
+  "terminal",
 ];
 
 export function parseCrateManifest(source) {

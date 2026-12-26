@@ -16,7 +16,7 @@ use crate::domain::mcp::tools::browser_bridge::{BrowserBridgeClient, BrowserBrid
 use crate::domain::mesh::project_pins;
 use crate::domain::schedules;
 use crate::domain::telemetry::{self, models::ProductEvent};
-use crate::domain::terminal::activity::foreground_command_counts_by_feature;
+use crate::domain::terminal::foreground_command_counts_by_feature;
 use crate::domain::ws_session::feature_envelopes::{
     send_feature_renamed_envelope, send_feature_updated_envelope,
 };
@@ -352,12 +352,9 @@ mod tests {
         let _shell = crate::shared::test_env::EnvVarGuard::set("SHELL", "/bin/sh");
         let (state, _, feature) = state().await;
         let terminals = &state.terminal.pty_manager;
-        let cwd = std::env::temp_dir().to_string_lossy().into_owned();
-        let (busy, _) = terminals.create_pty(feature, &cwd, 80, 24).unwrap();
         terminals
-            .write_pty(&busy, b"sleep 60\n".to_vec())
-            .await
-            .unwrap();
+            .open_terminal(feature, &std::env::temp_dir(), Some("sleep 60"))
+            .await;
 
         tokio::time::timeout(Duration::from_secs(10), async {
             while state.running_terminals() != HashMap::from([(feature, 1)]) {

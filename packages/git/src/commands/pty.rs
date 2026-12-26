@@ -5,8 +5,8 @@
 //! block-buffered output. Plain `Stdio::piped()` therefore looks frozen.
 //! Allocating a real PTY makes the hooks see a terminal so they stay
 //! line-buffered (or unbuffered for tools that flush per write). Same
-//! pattern as `terminal::service`. The actual `spawn`/IO loop lives in
-//! [`super::pty_spawn`].
+//! pattern as `packages/terminal/src/terminal/service.rs`. The actual
+//! `spawn`/IO loop lives in [`super::pty_spawn`].
 
 use crate::shared::discard::IgnoreClosed;
 use std::path::Path;
@@ -30,9 +30,8 @@ use super::SensitiveInput;
 /// frozen: nothing arrives until the hook either fills its buffer or
 /// exits. Allocating a real PTY makes the hooks see a terminal so they
 /// stay line-buffered (or unbuffered for tools that flush per write).
-/// This mirrors `terminal::service` which uses the same `portable-pty`
-/// pattern for the in-app terminal and is the only approach in this
-/// codebase that streams hook output reliably.
+/// The in-app terminal uses the same `portable-pty` pattern, the only
+/// approach in this codebase that streams hook output reliably.
 ///
 /// **No timeout.** Pre-commit hooks routinely run the full test suite;
 /// wall-clock minutes are normal. The HTTP/WS handler is responsible for

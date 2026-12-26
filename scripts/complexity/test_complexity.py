@@ -1,6 +1,7 @@
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -12,6 +13,11 @@ import domains
 from domains import wrong_way_links
 from metrics import LIMITS
 from source import analyze, production
+
+
+# Layers of an invented service: the real ones leave `domains.py` as they become crates.
+INVENTED_SERVICE = {"RANK": {"low": 0, "high": 1, "server": 2},
+                    "LAYER": {"lamp": "low", "roof": "high"}}
 
 
 class SyntaxTests(unittest.TestCase):
@@ -94,20 +100,20 @@ class SyntaxTests(unittest.TestCase):
 
     def test_domain_links_follow_the_layers(self):
         root = "packages/service/src/"
-        terminal, mcp, state = (root + p for p in ("domain/terminal/mod.rs",
-                                                   "domain/mcp/mod.rs", "app_state.rs"))
+        lamp, roof, state = (root + p for p in ("domain/lamp/mod.rs", "domain/roof/mod.rs",
+                                                "app_state.rs"))
         graph = {
-            terminal: {mcp, state, root + "domain/mod.rs"},
-            mcp: {terminal, state},
-            root + "domain/mod.rs": {terminal},
-            "packages/demo/src/terminal.rs": {mcp},
+            lamp: {roof, state, root + "domain/mod.rs"},
+            roof: {lamp, state},
+            root + "domain/mod.rs": {lamp},
+            "packages/demo/src/lamp.rs": {roof},
         }
-        upward = {"terminal -> mcp": [f"{terminal} uses mcp"]}
-        with patch.object(domains, "CLOSED", set()):
+        upward = {"low -> high": [f"{lamp} uses roof"]}
+        with patch.multiple(domains, **INVENTED_SERVICE, CLOSED=set()):
             self.assertEqual(wrong_way_links(graph), upward)
-        with patch.object(domains, "CLOSED", {"terminal"}):
+        with patch.multiple(domains, **INVENTED_SERVICE, CLOSED={"low"}):
             self.assertEqual(wrong_way_links(graph),
-                             upward | {"terminal -> server": [f"{terminal} uses app_state"]})
+                             upward | {"low -> server": [f"{lamp} uses app_state"]})
 
     def test_new_domain_module_needs_a_layer(self):
         with self.assertRaisesRegex(ValueError, "add `novel` to a layer"):
@@ -128,6 +134,13 @@ class CommandTests(unittest.TestCase):
         self.write_caps({})
         (directory / "cycle_edges.txt").write_text("")
         self.git("init", "-q")
+
+    def use_layers_of_the_invented_service(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.tool = shutil.copytree(self.tool, Path(temp.name) / "tool")
+        with (self.tool / "domains.py").open("a") as file:
+            file.writelines(f"{name} = {value}\n" for name, value in INVENTED_SERVICE.items())
 
     def write_caps(self, caps):
         budgets = {"cyclomatic": caps, "tiny_files": {}, "duplicate_bodies": {}}
@@ -194,8 +207,9 @@ class CommandTests(unittest.TestCase):
         self.assertIn("a.ts:1", error)
 
     def test_domain_link_rejected_even_against_a_base_without_the_metric(self):
-        source = self.root / "packages/service/src/domain/terminal/mod.rs"
-        target = self.root / "packages/service/src/domain/mcp/mod.rs"
+        self.use_layers_of_the_invented_service()
+        source = self.root / "packages/service/src/domain/lamp/mod.rs"
+        target = self.root / "packages/service/src/domain/roof/mod.rs"
         for file in (source, target):
             file.parent.mkdir(parents=True)
             file.write_text("fn run() {}")
@@ -206,10 +220,10 @@ class CommandTests(unittest.TestCase):
         self.write_caps({})
         self.git("add", ".")
         self.run_tool("--check", "--base", "HEAD")
-        source.write_text("use crate::domain::mcp::run;")
+        source.write_text("use crate::domain::roof::run;")
         error, _ = self.run_tool("--check", "--base", "HEAD", status=1)
-        self.assertIn("domain_links grew from 0 to 1: terminal -> mcp", error)
-        self.assertIn("domain/terminal/mod.rs uses mcp", error)
+        self.assertIn("domain_links grew from 0 to 1: low -> high", error)
+        self.assertIn("domain/lamp/mod.rs uses roof", error)
 
     def test_moved_code_keeps_its_allowances(self):
         big = "function run() {" + "if(x)y();" * 21 + "}\n"

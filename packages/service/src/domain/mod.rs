@@ -1,11 +1,7 @@
 pub mod maintenance;
 pub mod mcp;
-pub mod neovim;
-pub mod ports;
 pub mod push;
-pub mod resources;
 pub mod telemetry;
-pub mod terminal;
 
 pub use cadencr_agents::{self as agents, imports, subagents};
 pub use cadencr_base::{settings, settings_allowlist, settings_store};
@@ -23,3 +19,4 @@ pub use cadencr_projects::{
     workflow, workspace,
 };
 pub use cadencr_schedules::{quotas, schedules};
+pub use cadencr_terminal::{neovim, ports, resources, terminal};

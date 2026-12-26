@@ -10,12 +10,12 @@ use crate::domain::mcp::loopback::is_loopback_host;
 use crate::domain::mesh::state::MeshState;
 use crate::domain::push::PushNotifier;
 use crate::domain::remote::{RemoteConfig, RemoteController};
-use crate::domain::terminal::state::TerminalState;
 use cadencr_conversations::state::ConversationsState;
 use cadencr_editor::state::EditorState;
 use cadencr_plugins::state::PluginsState;
 use cadencr_projects::state::ProjectsState;
 use cadencr_schedules::state::SchedulesState;
+use cadencr_terminal::state::TerminalState;
 
 mod browser_bridge;
 mod conversations_host;
@@ -37,8 +37,8 @@ pub struct AppState {
     /// service spawn; dev runs register it after the independently-started
     /// service is reachable.
     pub browser_bridge: Arc<RwLock<Option<BrowserBridgeConfig>>>,
-    /// What terminals keep in memory: every PTY, the built-in Neovim, and the
-    /// last readings of conversations' ports, CPU and memory.
+    /// The PTYs of the terminals and of the built-in Neovim, and the last
+    /// readings of conversations' ports, CPU and memory.
     pub terminal: TerminalState,
     /// User-visible lifecycle for first-run optimization and later cleanup.
     /// Every app client subscribes so long-running work has explicit progress.

@@ -407,11 +407,8 @@ async fn revoking_a_device_closes_its_terminal_and_language_server() {
 
     let state = &listener.state;
     let folder = listener.data.path().to_path_buf();
-    let (pty, _handle) = state
-        .terminal
-        .pty_manager
-        .create_pty(1, &folder.to_string_lossy(), 80, 24)
-        .unwrap();
+    let terminals = &state.terminal.pty_manager;
+    let pty = terminals.open_terminal(1, &folder, None).await;
     let terminal = format!("/api/terminal/ws?feature_id=1&pty_id={pty}");
     // `cat` reads its input until it closes, as an idle language server does.
     let session = state.editor.reserve_lsp_session(folder, "/bin/cat").await;
@@ -427,6 +424,6 @@ async fn revoking_a_device_closes_its_terminal_and_language_server() {
     listener.revoke(device).await;
     assert_server_closes(terminal, "terminal").await;
     assert_server_closes(language_server, "language server").await;
-    state.terminal.pty_manager.kill_all();
+    terminals.kill_all();
     listener.controller.stop().await;
 }

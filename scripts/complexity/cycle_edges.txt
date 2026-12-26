@@ -99,8 +99,6 @@ packages/service/src/domain/mcp/servers/project.rs -> packages/service/src/domai
 packages/service/src/domain/mcp/servers/workspace.rs -> packages/service/src/domain/mcp/servers/mod.rs
 packages/service/src/domain/mcp/tools/project.rs -> packages/service/src/domain/mcp/tools/project_status.rs
 packages/service/src/domain/mcp/tools/project_status.rs -> packages/service/src/domain/mcp/tools/project.rs
-packages/service/src/domain/neovim/migration.rs -> packages/service/src/domain/neovim/service.rs
-packages/service/src/domain/neovim/service.rs -> packages/service/src/domain/neovim/migration.rs
 packages/plugins/src/plugin_tabs/backend.rs -> packages/plugins/src/plugin_tabs/backend/launch.rs
 packages/plugins/src/plugin_tabs/backend.rs -> packages/plugins/src/plugin_tabs/backend/process.rs
 packages/plugins/src/plugin_tabs/backend.rs -> packages/plugins/src/plugin_tabs/backend/request.rs
@@ -132,8 +130,6 @@ packages/conversations/src/sessions/repository/block_conversion.rs -> packages/c
 packages/conversations/src/sessions/repository/blocks.rs -> packages/conversations/src/sessions/repository/block_conversion.rs
 packages/conversations/src/sessions/repository/blocks.rs -> packages/conversations/src/sessions/repository/tool_blocks.rs
 packages/conversations/src/sessions/repository/tool_blocks.rs -> packages/conversations/src/sessions/repository/blocks.rs
-packages/service/src/domain/terminal/alacritty_config/watcher/links.rs -> packages/service/src/domain/terminal/alacritty_config/watcher/state.rs
-packages/service/src/domain/terminal/alacritty_config/watcher/state.rs -> packages/service/src/domain/terminal/alacritty_config/watcher/links.rs
 packages/conversations/src/ws_session/handler/session_control/provider/selection.rs -> packages/conversations/src/ws_session/handler/session_control/provider/switch.rs
 packages/conversations/src/ws_session/handler/session_control/provider/switch.rs -> packages/conversations/src/ws_session/handler/session_control/provider/selection.rs
 packages/conversations/src/ws_session/handler/session_prompt/prompt_send.rs -> packages/conversations/src/ws_session/handler/session_prompt/prompt_send_entry.rs
@@ -212,3 +208,7 @@ plugins/providers/antigravity/src/events/subagents/journal/reports.rs -> plugins
 plugins/providers/antigravity/src/events/subagents/journal/reports.rs -> plugins/providers/antigravity/src/events/subagents/journal/projection.rs
 plugins/providers/antigravity/src/events/subagents/journal/reports.rs -> plugins/providers/antigravity/src/events/subagents/journal/report.rs
 plugins/providers/antigravity/src/events/subagents/store.rs -> plugins/providers/antigravity/src/events/subagents.rs
+packages/terminal/src/neovim/migration.rs -> packages/terminal/src/neovim/service.rs
+packages/terminal/src/neovim/service.rs -> packages/terminal/src/neovim/migration.rs
+packages/terminal/src/terminal/alacritty_config/watcher/links.rs -> packages/terminal/src/terminal/alacritty_config/watcher/state.rs
+packages/terminal/src/terminal/alacritty_config/watcher/state.rs -> packages/terminal/src/terminal/alacritty_config/watcher/links.rs

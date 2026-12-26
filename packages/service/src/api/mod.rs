@@ -56,7 +56,6 @@ use crate::domain::sessions::routes::sessions_router;
 use crate::domain::subagents::routes::subagents_router;
 use crate::domain::telemetry::feature_usage_middleware;
 use crate::domain::terminal::routes::terminal_router;
-use crate::domain::terminal::state::TerminalState;
 use crate::domain::themes::themes_router;
 use crate::domain::usage_stats::routes::usage_stats_router;
 use crate::domain::workspace::routes::workspace_router;
@@ -72,6 +71,7 @@ use cadencr_editor::state::EditorState;
 use cadencr_plugins::state::PluginsState;
 use cadencr_projects::state::ProjectsContext;
 use cadencr_schedules::state::SchedulesContext;
+use cadencr_terminal::state::TerminalState;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
