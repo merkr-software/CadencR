@@ -1207,18 +1207,9 @@
         "deleteArchivedSession": "Excluir sessão arquivada?",
         "deleteSession": "Excluir sessão?"
       },
-      "featureArchiveDialogs": {
-        "thisCannotBeUndone": "Isso não pode ser desfeito."
-      },
       "featureDeleteDialog": {
         "cancel": "Cancelar",
         "delete": "Excluir",
-        "failedToKillTerminals": "Não foi possível forçar o encerramento dos terminais",
-        "killedTerminals_many": "{{count}} terminais encerrados à força.",
-        "killedTerminals_one": "{{count}} terminal encerrado à força.",
-        "killedTerminals_other": "{{count}} terminais encerrados à força.",
-        "killedTerminals_zero": "{{count}} terminais encerrados à força.",
-        "killingTerminals": "Forçando o encerramento dos terminais…",
         "thisCannotBeUndone": "Isso não pode ser desfeito."
       },
       "featureRenamePopover": {

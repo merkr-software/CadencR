@@ -25,10 +25,13 @@ interface UseFeatureRowMutationsOptions {
   projectId: number | null;
 }
 
+/** Deletes a conversation; `onDeleted` runs once it is deleted and, when it was open, left. */
+export type DeleteFeature = (featureId: number, onDeleted?: () => void) => void;
+
 export interface FeatureRowMutations {
   togglePin: (featureId: number, pinned: boolean) => void;
   unarchive: (featureId: number) => void;
-  deleteFeature: (featureId: number) => void;
+  deleteFeature: DeleteFeature;
 }
 
 /**
@@ -73,7 +76,7 @@ export function useFeatureRowMutations({
         ),
     },
   });
-  const { mutate: deleteMutate } = useDeleteFeature({
+  const { mutateAsync: deleteMutate } = useDeleteFeature({
     mutation: {
       onSuccess: (_data, variables) => {
         forgetDeletedFeature(queryClient, variables.id);
@@ -106,20 +109,21 @@ export function useFeatureRowMutations({
   // The neighbour is settled when the delete starts: the dialog closes before
   // the request returns, and the cross-project rows' project goes with it.
   const deleteFeature = useCallback(
-    (featureId: number): void => {
+    (featureId: number, onDeleted?: () => void): void => {
       trackFeature("conversation_delete");
       const open = openRef.current;
       const leaveFor =
         featureId === open.activeFeatureId ? adjacentFeature(open.activeFeatures, featureId) : null;
-      deleteMutate(
-        { id: featureId },
-        {
-          onSuccess: () => {
-            if (leaveFor !== null && projectId !== null) {
-              navigateToFeatureOrHome(navigate, projectId, leaveFor);
-            }
-          },
+      // The promise, not a per-call `onSuccess`: a second delete drops that one.
+      deleteMutate({ id: featureId }).then(
+        () => {
+          if (leaveFor !== null && projectId !== null) {
+            navigateToFeatureOrHome(navigate, projectId, leaveFor);
+          }
+          onDeleted?.();
         },
+        // The mutation's `onError` reports a failure.
+        () => undefined,
       );
     },
     [deleteMutate, navigate, projectId],

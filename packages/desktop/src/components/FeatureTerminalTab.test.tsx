@@ -1,7 +1,9 @@
 import { forwardRef, useImperativeHandle } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, waitFor } from "@/test-utils";
+import { act, render, waitFor } from "@/test-utils";
+import { fetchTerminalSessions } from "@/api/terminal-sessions";
 import { useTerminalStore } from "@/hooks/useTerminalState";
+import { noteFeatureDeleted } from "@/lib/saved-feature";
 import { FeatureTerminalTab } from "./FeatureTerminalTab";
 
 const mocks = vi.hoisted(() => ({
@@ -30,9 +32,9 @@ vi.mock("@/components/terminal/TerminalPanel", () => ({
 
 const FEATURE_ID = 41;
 
-function renderFocusedTerminal() {
+function renderFocusedTerminal(featureId = FEATURE_ID) {
   return render(
-    <FeatureTerminalTab featureId={FEATURE_ID} projectId={1} activeOverride focusedOverride />,
+    <FeatureTerminalTab featureId={featureId} projectId={1} activeOverride focusedOverride />,
   );
 }
 
@@ -60,5 +62,29 @@ describe("FeatureTerminalTab focus on activation", () => {
     await new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)));
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(mocks.focusActivePane).not.toHaveBeenCalled();
+  });
+});
+
+describe("FeatureTerminalTab once its panes are gone", () => {
+  const rootOf = (featureId: number) => useTerminalStore.getState().getFeature(featureId).root;
+
+  async function closePanes(featureId: number): Promise<void> {
+    useTerminalStore.getState().addPane(featureId);
+    renderFocusedTerminal(featureId);
+    vi.mocked(fetchTerminalSessions).mockClear();
+    act(() => useTerminalStore.getState().closePanel(featureId));
+    await waitFor(() => expect(fetchTerminalSessions).toHaveBeenCalledWith(featureId));
+    await act(async () => undefined);
+  }
+
+  it("restarts a shell in a live conversation", async () => {
+    await closePanes(42);
+    expect(rootOf(42)).not.toBeNull();
+  });
+
+  it("starts no shell in a deleted conversation", async () => {
+    noteFeatureDeleted(43);
+    await closePanes(43);
+    expect(rootOf(43)).toBeNull();
   });
 });

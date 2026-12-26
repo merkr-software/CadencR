@@ -1244,17 +1244,9 @@
         "deleteArchivedSession": "Delete archived session?",
         "deleteSession": "Delete session?"
       },
-      "featureArchiveDialogs": {
-        "thisCannotBeUndone": "This cannot be undone."
-      },
       "featureDeleteDialog": {
         "cancel": "Cancel",
         "delete": "Delete",
-        "failedToKillTerminals": "Failed to kill terminals",
-        "killedTerminals_zero": "Killed {{count}} terminals.",
-        "killedTerminals_one": "Killed {{count}} terminal.",
-        "killedTerminals_other": "Killed {{count}} terminals.",
-        "killingTerminals": "Killing terminals…",
         "thisCannotBeUndone": "This cannot be undone."
       },
       "featureRenamePopover": {

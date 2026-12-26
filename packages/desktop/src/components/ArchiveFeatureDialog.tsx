@@ -52,7 +52,7 @@ export function ArchiveFeatureDialog({
   onArchive,
 }: ArchiveFeatureDialogProps): ReactElement {
   const confirmationLock = useConfirmSubmissionLock(open);
-  const killState = useKillTerminalsState(open, feature, { includeBrowserTabs: true });
+  const killState = useKillTerminalsState(open, feature);
   const cleanupState = useArchiveCleanupState({
     open,
     feature,

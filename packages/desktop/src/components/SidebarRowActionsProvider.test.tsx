@@ -11,7 +11,7 @@ interface MutationOptions {
 const mocks = vi.hoisted(() => ({
   pin: vi.fn(),
   status: vi.fn(),
-  deleteFeature: vi.fn(),
+  deleteFeature: vi.fn(async () => undefined),
   navigate: vi.fn(),
   invalidate: vi.fn(),
   pinOptions: null as MutationOptions | null,
@@ -26,7 +26,7 @@ vi.mock("@/api/generated", async (importOriginal) => ({
     return { mutate: mocks.pin };
   },
   useUpdateFeatureStatus: () => ({ mutate: mocks.status }),
-  useDeleteFeature: () => ({ mutate: mocks.deleteFeature }),
+  useDeleteFeature: () => ({ mutateAsync: mocks.deleteFeature }),
   useListFeatures: () => ({ data: mocks.projectFeatures }),
   useListFeatureWorktrees: () => ({ data: [] }),
 }));
@@ -47,7 +47,7 @@ vi.mock("@/components/useFeatureArchiveConfirmation", () => ({
   }),
 }));
 // The dialogs have their own suites: surface which conversation they confirm,
-// and confirm a delete the way ConfirmDialog does (closing in the same click).
+// and confirm a delete the way FeatureDeleteDialog does (closing in the same click).
 vi.mock("@/components/FeatureArchiveDialogs", () => ({
   FeatureArchiveDialogs: ({
     projectId,
@@ -157,12 +157,7 @@ describe("SidebarRowActionsProvider", () => {
     await user.click(screen.getByText("archive"));
     await user.click(screen.getByText("confirm 12 in 3"));
     expect(screen.queryByText(/confirm/)).not.toBeInTheDocument();
-    const [variables, options] = mocks.deleteFeature.mock.calls[0] as [
-      { id: number },
-      { onSuccess: () => void },
-    ];
-    expect(variables).toEqual({ id: 12 });
-    options.onSuccess();
+    expect(mocks.deleteFeature).toHaveBeenCalledWith({ id: 12 });
     expect(mocks.navigate).toHaveBeenCalledWith(
       expect.objectContaining({ params: { projectId: "3", featureId: "13" } }),
     );
