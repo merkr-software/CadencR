@@ -2086,6 +2086,12 @@ export interface SessionEndedPayload {
 }
 
 export interface SessionErrorPayload {
+  /**
+   * The transcript row holding this error, so a client that later reads the
+   * saved transcript does not show it a second time.
+   * @nullable
+   */
+  agent_message_id?: number | null;
   code: string;
   message: string;
   /**
@@ -3119,7 +3125,10 @@ export type PluginPagePullResolvedParams = {
 };
 
 const getHeaders = (
-  ...sources: (RequestInit["headers"] | Record<string, string | undefined>)[]
+  ...sources: (
+    | RequestInit["headers"]
+    | Record<string, string | number | boolean | bigint | readonly string[] | undefined>
+  )[]
 ) => {
   const seen = new Set<string>();
   const layers: [string, string | readonly string[]][][] = [];
@@ -3133,10 +3142,13 @@ const getHeaders = (
               source as Iterable<Iterable<string>>,
               (entry) => Array.from(entry) as [string, string],
             )
-          : Object.entries<string | readonly string[] | undefined>(source);
+          : Object.entries<string | number | boolean | bigint | readonly string[] | undefined>(
+              source,
+            );
     const layer: [string, string | readonly string[]][] = [];
     for (const [name, value] of entries) {
-      if (value !== undefined && !seen.has(name.toLowerCase())) layer.push([name, value]);
+      if (value !== undefined && !seen.has(name.toLowerCase()))
+        layer.push([name, typeof value === "object" ? value : String(value)]);
     }
     for (const [name] of layer) seen.add(name.toLowerCase());
     layers.push(layer);
@@ -3146,6 +3158,16 @@ const getHeaders = (
     Record<string, unknown>
   >;
 };
+
+const jsonRequestOptions = <Method extends string>(
+  method: Method,
+  body: unknown,
+  headers: globalThis.Parameters<typeof getHeaders>[number],
+) => ({
+  method,
+  headers: getHeaders({ "Content-Type": "application/json" }, headers),
+  body: JSON.stringify(body),
+});
 
 export const getContentSearchUrl = (params: ContentSearchParams) => {
   const normalizedParams = new URLSearchParams();
@@ -4138,9 +4160,7 @@ export const pluginPageIssueComment = async (
 ): Promise<PluginComment> => {
   return pluginFetch<PluginComment>(getPluginPageIssueCommentUrl(number, params), {
     ...options,
-    method: "POST",
-    headers: getHeaders({ "Content-Type": "application/json" }, options?.headers),
-    body: JSON.stringify(pluginCommentText),
+    ...jsonRequestOptions("POST", pluginCommentText, options?.headers),
   });
 };
 
@@ -4206,9 +4226,7 @@ export const pluginPageIssueState = async (
 ): Promise<void> => {
   return pluginFetch<void>(getPluginPageIssueStateUrl(number, params), {
     ...options,
-    method: "PUT",
-    headers: getHeaders({ "Content-Type": "application/json" }, options?.headers),
-    body: JSON.stringify(pluginIssueStateChange),
+    ...jsonRequestOptions("PUT", pluginIssueStateChange, options?.headers),
   });
 };
 
@@ -4321,9 +4339,7 @@ export const pluginPagePullComment = async (
 ): Promise<PluginComment> => {
   return pluginFetch<PluginComment>(getPluginPagePullCommentUrl(number, params), {
     ...options,
-    method: "POST",
-    headers: getHeaders({ "Content-Type": "application/json" }, options?.headers),
-    body: JSON.stringify(pluginCommentText),
+    ...jsonRequestOptions("POST", pluginCommentText, options?.headers),
   });
 };
 
@@ -4471,9 +4487,7 @@ export const pluginPagePullFinding = async (
 ): Promise<void> => {
   return pluginFetch<void>(getPluginPagePullFindingUrl(number, findingId), {
     ...options,
-    method: "PUT",
-    headers: getHeaders({ "Content-Type": "application/json" }, options?.headers),
-    body: JSON.stringify(pluginFindingChange),
+    ...jsonRequestOptions("PUT", pluginFindingChange, options?.headers),
   });
 };
 
@@ -4606,9 +4620,7 @@ export const pluginPagePullMerge = async (
 ): Promise<PrMergeResponse> => {
   return pluginFetch<PrMergeResponse>(getPluginPagePullMergeUrl(number, params), {
     ...options,
-    method: "POST",
-    headers: getHeaders({ "Content-Type": "application/json" }, options?.headers),
-    body: JSON.stringify(mergeChoice),
+    ...jsonRequestOptions("POST", mergeChoice, options?.headers),
   });
 };
 
@@ -4640,9 +4652,7 @@ export const pluginPagePullReview = async (
 ): Promise<void> => {
   return pluginFetch<void>(getPluginPagePullReviewUrl(number, params), {
     ...options,
-    method: "POST",
-    headers: getHeaders({ "Content-Type": "application/json" }, options?.headers),
-    body: JSON.stringify(pluginReviewSubmission),
+    ...jsonRequestOptions("POST", pluginReviewSubmission, options?.headers),
   });
 };
 
@@ -4674,9 +4684,7 @@ export const pluginPagePullState = async (
 ): Promise<void> => {
   return pluginFetch<void>(getPluginPagePullStateUrl(number, params), {
     ...options,
-    method: "PUT",
-    headers: getHeaders({ "Content-Type": "application/json" }, options?.headers),
-    body: JSON.stringify(pluginPullChange),
+    ...jsonRequestOptions("PUT", pluginPullChange, options?.headers),
   });
 };
 
@@ -4708,9 +4716,7 @@ export const pluginPagePullReply = async (
 ): Promise<PluginComment> => {
   return pluginFetch<PluginComment>(getPluginPagePullReplyUrl(number, params), {
     ...options,
-    method: "POST",
-    headers: getHeaders({ "Content-Type": "application/json" }, options?.headers),
-    body: JSON.stringify(pluginThreadReply),
+    ...jsonRequestOptions("POST", pluginThreadReply, options?.headers),
   });
 };
 
@@ -4744,9 +4750,7 @@ export const pluginPagePullResolved = async (
 ): Promise<void> => {
   return pluginFetch<void>(getPluginPagePullResolvedUrl(number, params), {
     ...options,
-    method: "PUT",
-    headers: getHeaders({ "Content-Type": "application/json" }, options?.headers),
-    body: JSON.stringify(pluginThreadResolution),
+    ...jsonRequestOptions("PUT", pluginThreadResolution, options?.headers),
   });
 };
 
