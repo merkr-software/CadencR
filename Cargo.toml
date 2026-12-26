@@ -11,6 +11,7 @@ members = [
     "packages/host",
     "packages/plugin-core",
     "packages/process",
+    "packages/projects",
     "packages/registry-core",
     "packages/registry-publisher",
     "packages/service",

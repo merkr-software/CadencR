@@ -43,7 +43,6 @@ use crate::domain::plugin_bundles::provider::routes::provider_development_router
 use crate::domain::ports::routes::ports_router;
 use crate::domain::projects::clone::CloneCaller;
 use crate::domain::projects::routes::projects_router;
-use crate::domain::projects::state::ProjectsContext;
 use crate::domain::prompt_queue::routes::prompt_queue_router;
 use crate::domain::quotas::routes::quotas_router;
 use crate::domain::resources::routes::resources_router;
@@ -64,6 +63,7 @@ use axum::extract::{DefaultBodyLimit, Query, State};
 use axum::routing::{any, get, put};
 use axum::Json;
 use axum::Router;
+use cadencr_projects::state::ProjectsContext;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 

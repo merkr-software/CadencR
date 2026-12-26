@@ -368,7 +368,7 @@ keeps none.
 ### What the file can contain
 
 The file keeps information, warning and error lines from the console. The
-default filter is `cadencr_service=info,cadencr_host=info,cadencr_base=info,cadencr_git=info,cadencr_agents=info,cadencr_agent_api=info,cadencr_claude_code=info,cadencr_codex=info,cadencr_opencode=info,cadencr_acp=info,cadencr_acp_runtime=info,cadencr_process=info`.
+default filter is `cadencr_service=info,cadencr_host=info,cadencr_base=info,cadencr_git=info,cadencr_agents=info,cadencr_projects=info,cadencr_agent_api=info,cadencr_claude_code=info,cadencr_codex=info,cadencr_opencode=info,cadencr_acp=info,cadencr_acp_runtime=info,cadencr_process=info`.
 `RUST_LOG` can add or remove crates. Lines can include error text (database,
 Git, agent CLI and LSP server errors, which can quote paths, command output, an
 agent CLI's stderr when it exits abnormally and an LSP server's error lines),

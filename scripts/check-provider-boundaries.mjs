@@ -10,6 +10,7 @@ const SCAN_ROOTS = [
   "packages/base/src",
   "packages/git/src",
   "packages/agents/src",
+  "packages/projects/src",
   "packages/agent-api/src",
   "packages/desktop/src",
 ];
@@ -245,14 +246,24 @@ export function scanProviderBoundaries(root = ROOT) {
 
   const adapters = manifest.adapters.map((entry) => entry.crate);
   const named = [...adapters, ...manifest.sdk.map((entry) => entry.crate)];
-  const host = ["cadencr_service", "cadencr_host", "cadencr_base", "cadencr_git", "cadencr_agents"];
+  const host = [
+    "cadencr_service",
+    "cadencr_host",
+    "cadencr_base",
+    "cadencr_git",
+    "cadencr_agents",
+    "cadencr_projects",
+  ];
   const acp = ["cadencr_acp", "cadencr_acp_runtime"];
   const rules = SCAN_ROOTS.map((src) => {
     if (src === "packages/service/src") return { src, forbidden: named };
     // Each domain uses the crates below it, and nothing else of the service.
     if (src === "packages/agents/src") {
-      const above = ["cadencr_service", "cadencr_host", "cadencr_acp_runtime"];
+      const above = ["cadencr_service", "cadencr_host", "cadencr_projects", "cadencr_acp_runtime"];
       return { src, forbidden: [...named, ...above] };
+    }
+    if (src === "packages/projects/src") {
+      return { src, forbidden: [...named, "cadencr_service", "cadencr_host", ...acp] };
     }
     const above = src === "packages/git/src" ? host.filter((name) => name !== "cadencr_base") : host;
     return { src, forbidden: [...named, ...above, ...acp] };

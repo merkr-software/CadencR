@@ -1,0 +1,67 @@
+[package]
+name = "cadencr-projects"
+version = "0.17.3"
+edition = "2021"
+license.workspace = true
+publish = false
+
+[dependencies]
+async-trait = "0.1"
+axum = { version = "0.8", features = ["ws"] }
+base64 = "0.23"
+bon.workspace = true
+cadencr-agents = { path = "../agents" }
+cadencr-base = { path = "../base" }
+cadencr-git = { path = "../git" }
+cadencr-plugin-core = { path = "../plugin-core" }
+cadencr-registry-core = { path = "../registry-core" }
+cadencr-registry-publisher = { path = "../registry-publisher" }
+chrono = { version = "0.4", features = ["serde"] }
+cli-discovery = { path = "../cli-discovery" }
+dashmap = "6"
+dirs = "6"
+futures = "0.3"
+libc = "0.2"
+percent-encoding = "2"
+rand = "0.10"
+regex-lite = "0.1"
+reqwest = { version = "0.12", features = ["json", "stream"] }
+semver = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["raw_value"] }
+sha2 = "0.11"
+sqlx = { version = "0.9.1", default-features = false, features = ["sqlite", "runtime-tokio", "migrate", "macros", "chrono", "uuid", "json"] }
+tempfile = "3"
+tokio = { version = "1", features = ["full"] }
+tokio-util = { version = "0.7", features = ["compat", "io"] }
+tracing = "0.1"
+utoipa = { version = "5", features = ["axum_extras"] }
+uuid = { version = "1", features = ["v4", "v5"] }
+
+[target.'cfg(any(target_os = "linux", target_os = "macos"))'.dependencies]
+# Directory-anchored file operations (`openat`, `renameat` without replace)
+# for clones placed under a root that must not be escaped.
+rustix = { version = "1", features = ["fs"] }
+
+[features]
+# Fixtures the tests of the crates above also need.
+test-support = []
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+# Unit tests link the provider table of the service (`packages/service/src/assembly/`).
+cadencr-acp-runtime = { path = "../acp-runtime" }
+cadencr-agent-api = { path = "../agent-api" }
+cadencr-agents = { path = "../agents", features = ["test-support"] }
+cadencr-base = { path = "../base", features = ["test-support"] }
+cadencr-claude-code = { path = "../claude-code" }
+cadencr-codex = { path = "../codex" }
+cadencr-git = { path = "../git", features = ["test-support"] }
+cadencr-opencode = { path = "../opencode" }
+linkme.workspace = true
+tokio = { version = "1", features = ["full", "test-util"] }
+tower = { version = "0.5", features = ["util"] }
+flate2 = "1"
+tar = "0.4.46"

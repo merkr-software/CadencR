@@ -76,7 +76,7 @@ use walk::MESSAGE_BATCH;
 mod tests {
     use super::test_support::*;
     use super::*;
-    use crate::domain::projects::host::test_support::QuietHost;
+    use cadencr_projects::host::test_support::QuietHost;
 
     const BASH_OUTPUT: compaction::ToolRow = compaction::ToolRow::Output { keep_diff: false };
 

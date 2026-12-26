@@ -12,8 +12,8 @@ use sqlx::{QueryBuilder, Sqlite};
 use super::{report, settle_failed, tolerate_missing_table, MergeFollow};
 use crate::app_state::AppState;
 use crate::domain::mcp::control::scope::resolve_session_scope;
-use crate::domain::projects::host::Gone;
 use crate::error::AppError;
+use cadencr_projects::host::Gone;
 
 const RESTARTED: &str = "the service restarted while CadencR was merging it; merge its branch \
                          yourself (it may already be in the base)";

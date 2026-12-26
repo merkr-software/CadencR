@@ -12,11 +12,12 @@ paths:
   - "packages/base/src/**"
   - "packages/git/src/**"
   - "packages/agents/src/**"
+  - "packages/projects/src/**"
   - "packages/desktop/src/**"
   - "packages/*-sdk-rs/src/**"
 ---
 
-Cadencr is provider-neutral. When a provider needs special handling, put it in that provider's own file or folder instead of adding a conditional to shared code. `pnpm check:provider-boundaries` (part of `pnpm lint`) scans the service, its base, git and agents crates, the agent API and desktop sources for provider-specific code, and the Rust crates for dependencies that cross these layers.
+Cadencr is provider-neutral. When a provider needs special handling, put it in that provider's own file or folder instead of adding a conditional to shared code. `pnpm check:provider-boundaries` (part of `pnpm lint`) scans the service, its base, git, agents and projects crates, the agent API and desktop sources for provider-specific code, and the Rust crates for dependencies that cross these layers.
 
 | Code | Holds |
 | --- | --- |
@@ -29,7 +30,8 @@ Cadencr is provider-neutral. When a provider needs special handling, put it in t
 | `packages/base/` | Errors, database, migrations, settings files and helpers the service domains share. It knows no provider and depends on neither the host nor an adapter |
 | `packages/git/` | The git domain: commands, worktrees, live status, forges, checkpoints, its routes and its state. It uses the base only |
 | `packages/agents/` | The agents domain: host integration of each provider, registry, profile storage, process ownership, trust of CadencR's own MCP servers, extensions, updates, relocation, history imports, sub-agents, its routes and its state. It validates installed descriptors, uses the base and the ACP client, and depends on no adapter: only its unit tests link them |
-| `cadencr-host` (`packages/host/`, sources in `packages/service/src/`) | The domains above `agents`, the HTTP and WebSocket server. It re-exports the crates below under `crate::domain` |
+| `packages/projects/` | The projects domain: projects, conversations as records and folders, worktree preparation, layouts, custom actions, search, its routes and its state. It uses the base, `git` and `agents`, and asks the rest of the service through `ProjectsHost`. It depends on no adapter: only its unit tests link them |
+| `cadencr-host` (`packages/host/`, sources in `packages/service/src/`) | The domains above `projects`, the HTTP and WebSocket server. It re-exports the crates below under `crate::domain` |
 | `cadencr-service` | The only production crate that links the host and the standalone adapters, in `packages/service/src/assembly/` |
 | `packages/agents/src/providers/` | The shared registry and provider-neutral resolution |
 | Other service runtime, workflow and API code | Uses the unified adapter interface and provider-neutral types |

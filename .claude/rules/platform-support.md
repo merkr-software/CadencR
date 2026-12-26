@@ -6,6 +6,7 @@ paths:
   - "packages/base/**"
   - "packages/git/**"
   - "packages/agents/**"
+  - "packages/projects/**"
   - "packages/agent-api/**"
   - "packages/codex/**"
   - "packages/acp/**"

@@ -15,8 +15,6 @@ use crate::domain::mcp::control::{merge_follow, reply_wait};
 use crate::domain::mcp::tools::browser::BROWSER_CLOSE_SCOPE_TABS;
 use crate::domain::mcp::tools::browser_bridge::{BrowserBridgeClient, BrowserBridgeRequest};
 use crate::domain::mesh::project_pins;
-use crate::domain::projects::host::{ConversationHold, Gone, ProjectsHost};
-use crate::domain::projects::state::ProjectsContext;
 use crate::domain::schedules;
 use crate::domain::telemetry::{self, models::ProductEvent};
 use crate::domain::terminal::activity::foreground_command_counts_by_feature;
@@ -26,6 +24,8 @@ use crate::domain::ws_session::feature_envelopes::{
 use crate::domain::ws_session::runtime::prompt::release_deleted_prewarm;
 use crate::domain::ws_session::runtime::relocation::{hold_for_relocation, RelocationHold};
 use crate::error::AppError;
+use cadencr_projects::host::{ConversationHold, Gone, ProjectsHost};
+use cadencr_projects::state::ProjectsContext;
 
 #[derive(Deserialize)]
 struct ClosedScopeTabs {

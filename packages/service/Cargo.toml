@@ -51,6 +51,7 @@ cadencr-git = { path = "../git", features = ["test-support"] }
 cadencr-claude-code = { path = "../claude-code", features = ["test-support"] }
 cadencr-plugin-core = { path = "../plugin-core", features = ["test-support"] }
 cadencr-process = { path = "../process", features = ["test-support"] }
+cadencr-projects = { path = "../projects", features = ["test-support"] }
 cadencr-tab-backend = { path = "../tab-backend-sdk-rs", features = ["conformance"] }
 num-traits = "0.2"
 cadencr-registry-core = { path = "../registry-core" }
