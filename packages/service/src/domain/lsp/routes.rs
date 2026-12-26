@@ -3,24 +3,23 @@
 //! - `POST /api/lsp/sessions` — reserve a session for `(workspace, language)`
 //!   and get back an opaque id. utoipa-annotated so the generated TS client
 //!   gets a typed hook.
-//! - `GET  /api/lsp/sessions/:session_id/connect` — WebSocket upgrade. Same
-//!   origin + subprotocol-token auth as the existing `/ws` route; not
-//!   utoipa-annotated, matching the existing `/ws` convention.
+//! - `GET  /api/lsp/sessions/:session_id/connect` — WebSocket upgrade,
+//!   authenticated by the service like `/ws`; not utoipa-annotated, matching
+//!   the existing `/ws` convention.
 
 use std::path::PathBuf;
 
 use axum::extract::{Path, State, WebSocketUpgrade};
-use axum::http::{HeaderMap, StatusCode};
+use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
-use axum::{Extension, Json, Router};
+use axum::{Json, Router};
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
-use crate::api::middleware::authenticate_ws;
-use crate::app_state::AppState;
+use crate::domain::editor::state::EditorState;
 use crate::error::AppError;
-use crate::shared::security::RemoteContext;
+use crate::shared::ws_upgrade::WsClient;
 
 use super::lifecycle::CrashKey;
 use super::managed;
@@ -30,7 +29,7 @@ use super::registry::SessionSpec;
 use super::root::lsp_root_handler;
 use super::spawn::{resolve_server, resolve_server_by_id, spawn_server};
 
-pub fn lsp_router() -> Router<AppState> {
+pub fn lsp_router() -> Router<EditorState> {
     Router::new()
         .route("/api/lsp/sessions", post(open_session_handler))
         .route(
@@ -113,7 +112,7 @@ pub struct OpenLspSessionResponse {
     )
 )]
 pub async fn open_session_handler(
-    State(state): State<AppState>,
+    State(state): State<EditorState>,
     Json(req): Json<OpenLspSessionRequest>,
 ) -> Result<Response, AppError> {
     if req.language_id.is_empty() {
@@ -191,18 +190,10 @@ fn retry_after_response(secs: u64, language_id: &str) -> Response {
 
 pub async fn connect_handler(
     ws: WebSocketUpgrade,
-    State(state): State<AppState>,
+    client: WsClient,
+    State(state): State<EditorState>,
     Path(session_id): Path<String>,
-    headers: HeaderMap,
-    // Present only on the remote listener; its absence means loopback.
-    remote: Option<Extension<RemoteContext>>,
 ) -> Response {
-    let (selected_proto, device_id) =
-        match authenticate_ws(&headers, &state, remote.as_ref().map(|e| &e.0)).await {
-            Ok(resolved) => resolved,
-            Err(resp) => return resp,
-        };
-
     // Claim the reservation BEFORE the upgrade, so an invalid id returns 404
     // rather than completing the handshake and immediately closing — the
     // renderer can show a useful error.
@@ -247,38 +238,23 @@ pub async fn connect_handler(
         }
         None => None,
     };
-    let ws = ws.protocols(selected_proto);
     let display_name = spec.server.display_name.clone();
     let crash_tracker = state.lsp_crashes.clone();
-    let live = state.mesh.remote.live();
-    ws.on_upgrade(move |socket| async move {
-        let proxy = run_proxy()
-            .ws(socket)
-            .child(child)
-            .display_name(&display_name)
-            .crash_tracker(crash_tracker)
-            .crash_key(crash_key)
-            .maybe_runtime_root(runtime_root)
-            .call();
-        match device_id {
-            // Remote session: race the proxy against the device's cancel token so
-            // revoking the device force-closes the LSP socket immediately, like
-            // the agent and terminal sockets.
-            Some(id) => {
-                // Secondary socket for an already-paired device; the "connected"
-                // event is the main WS's job, so ignore the first-socket flag.
-                let (guard, _) = live.register(id);
-                tokio::select! {
-                    _ = proxy => {}
-                    _ = guard.token.cancelled() => {
-                        tracing::debug!(device_id = id, "remote LSP force-closed (device revoked)");
-                    }
-                }
-            }
-            None => proxy.await,
-        }
-    })
-    .into_response()
+    client.accept(
+        ws,
+        move |socket| async move {
+            run_proxy()
+                .ws(socket)
+                .child(child)
+                .display_name(&display_name)
+                .crash_tracker(crash_tracker)
+                .crash_key(crash_key)
+                .maybe_runtime_root(runtime_root)
+                .call()
+                .await
+        },
+        |device_id| tracing::debug!(device_id, "remote LSP force-closed (device revoked)"),
+    )
 }
 
 #[cfg(test)]
@@ -292,10 +268,7 @@ mod tests {
         let pool = sqlx::SqlitePool::connect("sqlite::memory:")
             .await
             .expect("pool");
-        let mut state = AppState::with_pool(pool);
-        state.auth_token = "test-token".into();
-        state.set_port(5005);
-        lsp_router().with_state(state)
+        lsp_router().with_state(EditorState::new(pool))
     }
 
     fn post_open(body: &str) -> HttpRequest<Body> {
@@ -350,12 +323,6 @@ mod tests {
         }
     }
 
-    // Note: there's no unit test here for "GET /connect with unknown session
-    // returns 404", because driving a real WebSocket handshake through
-    // `tower::ServiceExt::oneshot` is brittle — axum's `WebSocketUpgrade`
-    // extractor returns 426 before our handler runs unless the synthetic
-    // request matches its negotiation exactly across axum versions. The
-    // claim-side semantics ("unknown session id is NotFound") are covered by
-    // `super::super::registry::tests::unknown_session_is_not_found`, and the
-    // route↔registry wiring is covered by the manual smoke test.
+    // "GET /connect with an unknown session returns 404" needs a real WebSocket
+    // handshake: `tests/integration/socket_access.rs` covers it.
 }

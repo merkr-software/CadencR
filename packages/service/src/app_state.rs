@@ -5,10 +5,8 @@ use sqlx::SqlitePool;
 use tokio::sync::broadcast;
 
 use crate::domain::agents::state::AgentsState;
-use crate::domain::editor::watcher::EditorWatchers;
+use crate::domain::editor::state::EditorState;
 use crate::domain::git::state::GitState;
-use crate::domain::lsp::lifecycle::CrashTracker;
-use crate::domain::lsp::LspRegistry;
 use crate::domain::maintenance::StorageMaintenanceBroadcaster;
 use crate::domain::mcp::loopback::is_loopback_host;
 use crate::domain::mesh::state::MeshState;
@@ -47,9 +45,6 @@ pub struct AppState {
     pub pty_manager: PtyManager,
     /// Neovim RPC manager (stub — RPC surface removed; awaiting PTY migration).
     pub neovim_manager: NeovimManager,
-    /// Broadcast when a settings JSON file changes on disk (our own writes or an
-    /// external editor). Drives the frontend to re-fetch settings live.
-    pub settings_events_tx: broadcast::Sender<crate::domain::settings_store::SettingsChangeEvent>,
     /// Broadcast when `alacritty.toml` changes on disk. Drives the frontend
     /// to re-fetch `GET /api/terminal/alacritty-config` live.
     pub alacritty_config_events_tx:
@@ -59,8 +54,9 @@ pub struct AppState {
     pub storage_maintenance_events_tx: StorageMaintenanceBroadcaster,
     /// What the agents domain keeps in memory: provider updates, import jobs.
     pub agents: AgentsState,
-    /// Per-client editor file-watcher subscriptions.
-    pub editor_watchers: Arc<EditorWatchers>,
+    /// What the editor and its language servers keep in memory: watched folders,
+    /// reserved sessions, crash backoff.
+    pub editor: EditorState,
     /// Per-launch bearer token required on every HTTP request (via the
     /// `X-Cadencr-Token` header) and WebSocket upgrade (via the
     /// `cadencr-token.<tok>` `Sec-WebSocket-Protocol` entry).
@@ -87,15 +83,6 @@ pub struct AppState {
     /// Last CPU and memory measurement of the conversations' processes, which
     /// the next one is compared with. Shared so every client reads one report.
     pub resource_monitor: Arc<ResourceMonitor>,
-    /// Pending LSP session reservations. The renderer POSTs
-    /// `/api/lsp/sessions` to reserve, then upgrades
-    /// `/api/lsp/sessions/{id}/connect`; this map is the bridge between the
-    /// two requests. See `domain::lsp`.
-    pub lsp_sessions: Arc<LspRegistry>,
-    /// Per-`(workspace, language)` crash backoff. Stops a misconfigured
-    /// language server from being relaunched on every WS reconnect. See
-    /// `domain::lsp::lifecycle`.
-    pub lsp_crashes: Arc<CrashTracker>,
     /// What this machine keeps in memory towards other machines and devices:
     /// its identity and links, the remote-access listener.
     pub mesh: MeshState,
@@ -135,7 +122,6 @@ impl AppState {
         remote_data_dir: &std::path::Path,
         node: Arc<crate::domain::mesh::MeshSelf>,
     ) -> Self {
-        let (settings_events_tx, _) = broadcast::channel(16);
         let (alacritty_config_events_tx, _) = broadcast::channel(16);
         let storage_maintenance_events_tx = StorageMaintenanceBroadcaster::new(16);
         // VAPID keys live next to the other remote secrets. Failure here is
@@ -189,7 +175,6 @@ impl AppState {
             browser_bridge: Arc::new(RwLock::new(BrowserBridgeConfig::from_env())),
             pty_manager: pty_manager.clone(),
             neovim_manager: NeovimManager::new(pty_manager, read_pool.clone()),
-            settings_events_tx,
             alacritty_config_events_tx,
             storage_maintenance_events_tx,
             agents: AgentsState::builder()
@@ -197,7 +182,7 @@ impl AppState {
                 .write_pool(write_pool.clone())
                 .on_account_change(schedules.quotas.account_listener())
                 .build(),
-            editor_watchers: Arc::default(),
+            editor: EditorState::new(read_pool.clone()),
             auth_token,
             mcp_control_secret: uuid::Uuid::new_v4().to_string(),
             frontend_port,
@@ -207,8 +192,6 @@ impl AppState {
             git,
             port_scan: Arc::new(PortScanCache::default()),
             resource_monitor: Arc::default(),
-            lsp_sessions: LspRegistry::new(),
-            lsp_crashes: CrashTracker::new(),
             mesh,
             plugins,
             schedules,

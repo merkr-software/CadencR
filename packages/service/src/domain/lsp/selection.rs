@@ -3,7 +3,8 @@ mod preferences;
 mod suggestions;
 use super::{catalog::ServerRole, managed, probe::ServerProbe};
 use crate::domain::agents::providers::installed::managed::mixed_catalog::SignedMixedCatalog;
-use crate::{app_state::AppState, domain::settings_store, error::AppError};
+use crate::domain::{editor::state::EditorState, settings_store};
+use crate::error::AppError;
 use axum::{
     extract::{Query, State},
     Json,
@@ -39,7 +40,7 @@ pub struct LspResolveResponse {
 }
 #[utoipa::path(get, path="/api/lsp/resolve", params(LspResolveParams), responses((status=200, body=LspResolveResponse)))]
 pub async fn resolve_handler(
-    State(state): State<AppState>,
+    State(state): State<EditorState>,
     Query(params): Query<LspResolveParams>,
 ) -> Result<Json<LspResolveResponse>, AppError> {
     let (_, global, global_warnings) = settings_store::global_map()?;

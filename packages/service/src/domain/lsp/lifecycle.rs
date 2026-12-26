@@ -56,8 +56,8 @@ pub struct CrashKey {
 
 /// Concurrent-safe per-`(workspace, language)` failure tracker.
 ///
-/// Lives in [`AppState`](crate::app_state::AppState) so every request
-/// shares it. Cloning is cheap (`Arc`).
+/// Lives in [`EditorState`](crate::domain::editor::state::EditorState) so
+/// every request shares it. Cloning is cheap (`Arc`).
 #[derive(Debug, Default)]
 pub struct CrashTracker {
     inner: Mutex<HashMap<CrashKey, CrashEntry>>,

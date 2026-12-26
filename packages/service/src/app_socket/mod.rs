@@ -14,20 +14,17 @@ use std::sync::Arc;
 
 use axum::extract::ws::{Message, WebSocket};
 use axum::extract::{State, WebSocketUpgrade};
-use axum::http::HeaderMap;
-use axum::response::{IntoResponse, Response};
-use axum::Extension;
+use axum::response::Response;
 use futures::future::BoxFuture;
 use tracing::debug;
 
-use crate::api::middleware::authenticate_ws;
 use crate::app_state::AppState;
 use crate::domain::telemetry::{self, FeatureSource};
 use crate::domain::ws_session::handler::transport::{self, Lane, SessionHost};
 use crate::domain::ws_session::handler::{command_lane, leave, run_command, WsSender};
 use crate::domain::ws_session::protocol::{SessionErrorPayload, WsEnvelope, WsSessionEvent};
 use crate::shared::discard::IgnoreClosed;
-use crate::shared::security::RemoteContext;
+use crate::shared::ws_upgrade::WsClient;
 
 /// The domain of the subscriptions this module answers.
 const APP_DOMAIN: &str = "app";
@@ -40,26 +37,18 @@ struct AppSocket {
 
 pub async fn ws_handler(
     ws: WebSocketUpgrade,
+    client: WsClient,
     State(state): State<AppState>,
-    headers: HeaderMap,
-    // Present only on the remote listener; its absence means loopback.
-    remote: Option<Extension<RemoteContext>>,
 ) -> Response {
-    let (selected_proto, device_id) =
-        match authenticate_ws(&headers, &state, remote.as_ref().map(|e| &e.0)).await {
-            Ok(resolved) => resolved,
-            Err(resp) => return resp,
-        };
-    let ws = ws.protocols(selected_proto);
-    match device_id {
+    let ws = client.protocols(ws);
+    match client.device_id() {
         Some(device_id) => {
             record_remote_connect(&state, device_id);
             ws.on_upgrade(move |socket| handle_remote_connection(socket, state, device_id))
-                .into_response()
         }
-        None => ws
-            .on_upgrade(move |socket| handle_connection(socket, state, FeatureSource::Desktop))
-            .into_response(),
+        None => {
+            ws.on_upgrade(move |socket| handle_connection(socket, state, FeatureSource::Desktop))
+        }
     }
 }
 
@@ -161,7 +150,7 @@ impl SessionHost for AppSocket {
 
     async fn detach_read_only_watchers(&self, sender: &WsSender) {
         self.state.git.git_watcher.unsubscribe_sender(sender).await;
-        self.state.editor_watchers.unsubscribe_sender(sender).await;
+        self.state.editor.watchers.unsubscribe_sender(sender).await;
     }
 
     async fn detach_viewer(&self, sender: &WsSender) {

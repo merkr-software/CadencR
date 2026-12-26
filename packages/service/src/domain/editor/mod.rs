@@ -12,6 +12,7 @@ mod save;
 pub mod service;
 #[cfg(test)]
 mod service_tests;
+pub mod state;
 pub mod tree_all;
 pub mod tree_count;
 pub mod watcher;

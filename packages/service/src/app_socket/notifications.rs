@@ -11,7 +11,7 @@ use tracing::debug;
 /// `handle_app_action`'s; any other action is unknown and ignored.
 pub(super) fn subscribe_notifications(action: &str, sender: &WsSender, app_state: &AppState) {
     match action {
-        "subscribe.settings_events" => subscribe_settings_events(sender, app_state),
+        "subscribe.settings_events" => subscribe_settings_events(sender),
         "subscribe.agent_archived_events" => subscribe_agent_archived_events(sender, app_state),
         "subscribe.archive_cleanup_events" => subscribe_archive_cleanup_events(sender, app_state),
         "subscribe.remote_events" => subscribe_remote_events(sender, app_state),
@@ -127,10 +127,10 @@ fn subscribe_archive_cleanup_events(sender: &WsSender, app_state: &AppState) {
 }
 
 /// Settings-file changes are cues for the desktop to refetch settings.
-fn subscribe_settings_events(sender: &WsSender, app_state: &AppState) {
+fn subscribe_settings_events(sender: &WsSender) {
     forward_app_events(
         sender,
-        app_state.settings_events_tx.subscribe(),
+        crate::domain::settings_store::subscribe_changes(),
         "settings_event",
         OnLag::ResendBare,
     );

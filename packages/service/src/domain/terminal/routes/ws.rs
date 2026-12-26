@@ -1,24 +1,21 @@
-//! `/api/terminal/ws`: authenticate, then attach to an existing PTY or create
-//! one, and hand the socket to the PTY bridge.
+//! `/api/terminal/ws`: attach to an existing PTY or create one, and hand the
+//! socket to the PTY bridge.
 
 use axum::extract::ws::{Message, WebSocket};
 use axum::extract::{Query, State, WebSocketUpgrade};
-use axum::http::HeaderMap;
-use axum::response::{IntoResponse, Response};
-use axum::Extension;
+use axum::response::Response;
 use futures::SinkExt;
 use futures::StreamExt;
 use serde::Deserialize;
 use tracing::{error, info};
 
 use super::bridge::{run_pty_ws_loop, WsSink};
-use crate::api::middleware::authenticate_ws;
 use crate::app_state::AppState;
 use crate::domain::terminal::cwd::resolve_pty_cwd;
 use crate::domain::terminal::protocol::ServerMessage;
 use crate::domain::terminal::service::PtyManager;
 use crate::shared::discard::IgnoreSocketClosed;
-use crate::shared::security::RemoteContext;
+use crate::shared::ws_upgrade::WsClient;
 
 #[derive(Debug, Deserialize)]
 pub(super) struct TerminalWsParams {
@@ -33,46 +30,15 @@ pub(super) struct TerminalWsParams {
 
 pub(super) async fn terminal_ws_handler(
     ws: WebSocketUpgrade,
+    client: WsClient,
     Query(params): Query<TerminalWsParams>,
     State(state): State<AppState>,
-    headers: HeaderMap,
-    // Present only on the remote listener; its absence means loopback.
-    remote: Option<Extension<RemoteContext>>,
 ) -> Response {
-    let (selected_proto, device_id) =
-        match authenticate_ws(&headers, &state, remote.as_ref().map(|e| &e.0)).await {
-            Ok(resolved) => resolved,
-            Err(resp) => return resp,
-        };
-    let ws = ws.protocols(selected_proto);
-    match device_id {
-        Some(device_id) => ws
-            .on_upgrade(move |socket| handle_remote_terminal_ws(socket, params, state, device_id))
-            .into_response(),
-        None => ws
-            .on_upgrade(move |socket| handle_terminal_ws(socket, params, state))
-            .into_response(),
-    }
-}
-
-/// Remote terminal connection wrapped so a device revoke force-closes it. The
-/// `/ws` handler records the `connect` audit; terminals only register for
-/// force-close to avoid double-counting sessions.
-async fn handle_remote_terminal_ws(
-    socket: WebSocket,
-    params: TerminalWsParams,
-    state: AppState,
-    device_id: i64,
-) {
-    // A terminal socket is a secondary connection for an already-paired device;
-    // the "connected" event fires for the main WS only, so ignore the flag here.
-    let (guard, _) = state.mesh.remote.live().register(device_id);
-    tokio::select! {
-        _ = handle_terminal_ws(socket, params, state) => {}
-        _ = guard.token.cancelled() => {
-            info!(device_id, "remote terminal force-closed (device revoked)");
-        }
-    }
+    client.accept(
+        ws,
+        move |socket| handle_terminal_ws(socket, params, state),
+        |device_id| info!(device_id, "remote terminal force-closed (device revoked)"),
+    )
 }
 
 async fn handle_terminal_ws(socket: WebSocket, params: TerminalWsParams, state: AppState) {

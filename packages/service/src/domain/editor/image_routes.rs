@@ -12,7 +12,7 @@ use axum::Router;
 
 use super::path_resolve::{self, PathAccessScope};
 use super::routes::{resolve_read_roots, ReadFileParams};
-use crate::app_state::AppState;
+use super::state::EditorState;
 use crate::error::AppError;
 use crate::shared::capped_read::read_file_capped;
 use crate::shared::image_file::{image_mime_for_path, image_response, MAX_IMAGE_FILE_SIZE};
@@ -28,11 +28,17 @@ use crate::shared::image_file::{image_mime_for_path, image_response, MAX_IMAGE_F
     )
 )]
 pub async fn read_image_handler(
-    State(state): State<AppState>,
+    State(state): State<EditorState>,
     scope: PathAccessScope,
     Query(params): Query<ReadFileParams>,
 ) -> Result<Response, AppError> {
-    let roots = resolve_read_roots(&state, params.project_id, params.feature_id, scope).await?;
+    let roots = resolve_read_roots(
+        &state.read_pool,
+        params.project_id,
+        params.feature_id,
+        scope,
+    )
+    .await?;
     let file_path = params.file_path;
     let allow_fallback = params.allow_fallback;
     let (path, _) = tokio::task::spawn_blocking(move || {
@@ -47,7 +53,7 @@ pub async fn read_image_handler(
     image_response(bytes, mime)
 }
 
-pub fn image_router() -> Router<AppState> {
+pub fn image_router() -> Router<EditorState> {
     Router::new().route("/api/editor/read-image", get(read_image_handler))
 }
 

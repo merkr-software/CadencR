@@ -7,19 +7,17 @@
 use crate::shared::discard::IgnoreSocketClosed;
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
 use axum::extract::{Query, State};
-use axum::http::HeaderMap;
-use axum::response::{IntoResponse, Response};
+use axum::response::Response;
 use axum::routing::get;
-use axum::{Extension, Router};
+use axum::Router;
 use futures::{Sink, SinkExt, Stream, StreamExt};
 use serde::{Deserialize, Serialize};
 use tokio::sync::broadcast;
 use tracing::info;
 
-use crate::api::middleware::authenticate_ws;
 use crate::app_state::AppState;
 use crate::domain::terminal::input::InputPump;
-use crate::shared::security::RemoteContext;
+use crate::shared::ws_upgrade::WsClient;
 
 /// Client → server messages over the Neovim PTY socket.
 #[derive(Debug, Deserialize)]
@@ -73,41 +71,17 @@ pub struct NeovimWsQuery {
 }
 
 /// GET /api/neovim/ws?feature_id=<id> — upgrade to a Neovim PTY stream.
-///
-/// Authenticated exactly like `/api/terminal/ws`: browsers cannot set headers
-/// on a WebSocket, so the token travels as the `cadencr-token.<token>`
-/// subprotocol. The matched subprotocol MUST be echoed via
-/// `WebSocketUpgrade::protocols` — a 101 without it makes the browser fail the
-/// handshake ("Server did not respond with sent protocols") and reconnect
-/// forever.
 pub async fn neovim_ws_handler(
     ws: WebSocketUpgrade,
+    client: WsClient,
     State(app_state): State<AppState>,
     Query(query): Query<NeovimWsQuery>,
-    headers: HeaderMap,
-    // Present only on the remote listener; its absence means loopback.
-    remote: Option<Extension<RemoteContext>>,
 ) -> Response {
-    let (selected_proto, device_id) =
-        match authenticate_ws(&headers, &app_state, remote.as_ref().map(|e| &e.0)).await {
-            Ok(resolved) => resolved,
-            Err(response) => return response,
-        };
-    ws.protocols(selected_proto)
-        .on_upgrade(move |socket| async move {
-            if let Some(device_id) = device_id {
-                let (guard, _) = app_state.mesh.remote.live().register(device_id);
-                tokio::select! {
-                    _ = handle_socket(socket, app_state, query.feature_id) => {}
-                    _ = guard.token.cancelled() => {
-                        info!(device_id, "remote neovim force-closed (device revoked)");
-                    }
-                }
-            } else {
-                handle_socket(socket, app_state, query.feature_id).await;
-            }
-        })
-        .into_response()
+    client.accept(
+        ws,
+        move |socket| handle_socket(socket, app_state, query.feature_id),
+        |device_id| info!(device_id, "remote neovim force-closed (device revoked)"),
+    )
 }
 
 struct AttachedPty {

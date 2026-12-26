@@ -1,4 +1,5 @@
 use axum::{
+    extract::Request,
     http::{header, HeaderMap},
     response::Response,
 };
@@ -6,9 +7,35 @@ use axum::{
 use super::response::unauthorized;
 use crate::app_state::AppState;
 use crate::shared::security::{constant_time_str_eq, RemoteContext};
-use crate::shared::ws_upgrade::{offered_subprotocols, require_origin, validate_ws_origin};
+use crate::shared::ws_upgrade::{
+    offered_subprotocols, require_origin, validate_ws_origin, WsClient,
+};
 
 const WS_TOKEN_PREFIX: &str = "cadencr-token.";
+
+/// Authenticate an upgrade to a known WebSocket route: the request comes back
+/// with the [`WsClient`] its handler takes. Each listener's auth middleware
+/// calls it in place of its bearer check, which browsers cannot pass (they
+/// can't set custom headers on an upgrade).
+pub(super) async fn admit_ws(
+    state: &AppState,
+    remote: Option<&RemoteContext>,
+    mut request: Request,
+) -> Result<Request, Response> {
+    let (subprotocol, device_id) = authenticate_ws(request.headers(), state, remote).await?;
+    let client = match device_id {
+        None => WsClient::local(subprotocol),
+        Some(id) => {
+            let live = state.mesh.remote.live();
+            WsClient::device(subprotocol, id, move |socket| {
+                let live = live.clone();
+                Box::pin(async move { live.run(id, socket).await })
+            })
+        }
+    };
+    request.extensions_mut().insert(client);
+    Ok(request)
+}
 
 /// Authenticate a WebSocket upgrade for whichever listener it arrived on.
 /// Returns the optional subprotocol to echo back (the browser rejects the handshake
@@ -16,14 +43,11 @@ const WS_TOKEN_PREFIX: &str = "cadencr-token.";
 /// authenticated device id (used for revoke force-close + audit) — `None` on
 /// loopback, which trusts the launch token.
 ///
-/// `remote` is `Some` only on the network listener (its `RemoteContext` is
-/// injected as an extension); its absence means the loopback listener.
-/// **Every** WS route (`/ws`, the terminal, the LSP proxy) must go through this
-/// one helper: the remote auth middleware deliberately lets WS upgrades past the
-/// bearer check (browsers can't set custom headers on an upgrade), so a route
-/// that authenticated WS itself — rather than here — could silently accept the
-/// wrong credential on the wrong listener.
-pub async fn authenticate_ws(
+/// `remote` is `Some` only on the network listener; its absence means the
+/// loopback listener. **Every** WS route goes through this one helper: one that
+/// authenticated WS itself could silently accept the wrong credential on the
+/// wrong listener.
+async fn authenticate_ws(
     headers: &HeaderMap,
     state: &AppState,
     remote: Option<&RemoteContext>,

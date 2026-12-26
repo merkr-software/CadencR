@@ -11,7 +11,7 @@ use crate::{domain, shared};
 pub(super) fn start_watchers(state: &AppState, settings_dir: &Path) {
     // Watch the settings dir so external edits to the JSON files push a
     // live refresh to connected clients.
-    domain::settings_store::watcher::start(settings_dir, state.settings_events_tx.clone());
+    domain::settings_store::watcher::start(settings_dir);
 
     // Same idea for user themes: editing `theme.json` in your own editor
     // re-injects the tokens live, with no reload.

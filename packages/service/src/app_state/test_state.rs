@@ -10,7 +10,6 @@ impl AppState {
     /// `#[allow(dead_code)]` keeps the bin target's `-D dead-code` lint happy.
     #[allow(dead_code)]
     pub fn with_pool(pool: SqlitePool) -> Self {
-        let (settings_events_tx, _) = broadcast::channel(16);
         let (alacritty_config_events_tx, _) = broadcast::channel(16);
         let storage_maintenance_events_tx = StorageMaintenanceBroadcaster::new(16);
         let pty_manager = PtyManager::new();
@@ -75,7 +74,6 @@ impl AppState {
             browser_bridge: Arc::new(RwLock::new(None)),
             pty_manager: pty_manager.clone(),
             neovim_manager: NeovimManager::new(pty_manager, pool.clone()),
-            settings_events_tx,
             alacritty_config_events_tx,
             storage_maintenance_events_tx,
             agents: AgentsState::builder()
@@ -83,7 +81,7 @@ impl AppState {
                 .write_pool(pool.clone())
                 .on_account_change(schedules.quotas.account_listener())
                 .build(),
-            editor_watchers: Arc::default(),
+            editor: EditorState::new(pool.clone()),
             auth_token: "test-token".to_string(),
             mcp_control_secret: crate::domain::mcp::control_grant::test_mcp_control_secret()
                 .to_string(),
@@ -94,8 +92,6 @@ impl AppState {
             git,
             port_scan: Arc::new(PortScanCache::default()),
             resource_monitor: Arc::default(),
-            lsp_sessions: LspRegistry::new(),
-            lsp_crashes: CrashTracker::new(),
             mesh,
             plugins,
             schedules,

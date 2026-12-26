@@ -50,11 +50,14 @@ pub use store::{
 };
 pub use store::{global_inspect_document, global_update_document};
 
-use std::sync::OnceLock;
+use std::sync::{LazyLock, OnceLock};
 
 use serde::Serialize;
+use tokio::sync::broadcast;
 use tracing::{info, warn};
 use utoipa::ToSchema;
+
+use crate::shared::discard::IgnoreClosed;
 
 /// One-time startup adjustments of the global settings file.
 pub async fn tidy_global_at_startup() {
@@ -153,9 +156,29 @@ impl SettingWarning {
 }
 
 /// Emitted when a settings file changes on disk (via our own writes or an
-/// external editor). Broadcast to connected clients so the UI re-fetches.
+/// external editor), or when what clients read beside the settings does.
+/// Broadcast to connected clients so the UI re-fetches.
 #[derive(Clone, Debug, Serialize)]
 pub struct SettingsChangeEvent {
-    /// Changed file name, e.g. `settings.json` or `my-project.settings.json`.
+    /// Changed file name, e.g. `settings.json` or `my-project.settings.json`,
+    /// or the name given to [`announce_change`].
     pub file: String,
+}
+
+/// One feed for the process, like the settings themselves: their folder, their
+/// cache and the watcher's registry are process-wide too.
+static CHANGES: LazyLock<broadcast::Sender<SettingsChangeEvent>> =
+    LazyLock::new(|| broadcast::channel(16).0);
+
+/// Every change from now on: those the watcher sees, and those announced.
+pub fn subscribe_changes() -> broadcast::Receiver<SettingsChangeEvent> {
+    CHANGES.subscribe()
+}
+
+/// Tell clients to re-fetch after a change the watcher cannot see, named `what`.
+pub fn announce_change(what: &str) {
+    // No receivers is expected while no client is connected.
+    CHANGES
+        .send(SettingsChangeEvent { file: what.into() })
+        .ignore_closed();
 }

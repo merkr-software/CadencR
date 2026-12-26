@@ -6,8 +6,7 @@ use super::types::{
     EditorRootParams, EditorRootResponse, MovePathRequest, MovePathResponse, RenamePathRequest,
     RenamePathResponse, TrashPathRequest, TrashPathResponse,
 };
-use crate::app_state::AppState;
-use crate::domain::editor::{save, service};
+use crate::domain::editor::{save, service, state::EditorState};
 use crate::domain::projects::service::resolve_feature_editor_root;
 use crate::error::AppError;
 
@@ -19,7 +18,7 @@ use crate::error::AppError;
     request_body = CreateFileRequest,
     responses((status = 200, body = CreateFileResponse)))]
 pub async fn create_editor_file_handler(
-    State(state): State<AppState>,
+    State(state): State<EditorState>,
     Json(body): Json<CreateFileRequest>,
 ) -> Result<axum::Json<CreateFileResponse>, AppError> {
     let project_root =
@@ -45,7 +44,7 @@ pub async fn create_editor_file_handler(
     request_body = CreateFolderRequest,
     responses((status = 200, body = CreateFolderResponse)))]
 pub async fn create_editor_folder_handler(
-    State(state): State<AppState>,
+    State(state): State<EditorState>,
     Json(body): Json<CreateFolderRequest>,
 ) -> Result<axum::Json<CreateFolderResponse>, AppError> {
     let project_root =
@@ -79,7 +78,7 @@ pub async fn create_editor_folder_handler(
     request_body = RenamePathRequest,
     responses((status = 200, body = RenamePathResponse)))]
 pub async fn rename_editor_path_handler(
-    State(state): State<AppState>,
+    State(state): State<EditorState>,
     Json(body): Json<RenamePathRequest>,
 ) -> Result<axum::Json<RenamePathResponse>, AppError> {
     validate_simple_name(&body.new_name)?;
@@ -129,7 +128,7 @@ pub async fn rename_editor_path_handler(
     request_body = MovePathRequest,
     responses((status = 200, body = MovePathResponse)))]
 pub async fn move_editor_path_handler(
-    State(state): State<AppState>,
+    State(state): State<EditorState>,
     Json(body): Json<MovePathRequest>,
 ) -> Result<axum::Json<MovePathResponse>, AppError> {
     let project_root =
@@ -209,7 +208,7 @@ pub async fn move_editor_path_handler(
     request_body = TrashPathRequest,
     responses((status = 200, body = TrashPathResponse)))]
 pub async fn trash_editor_path_handler(
-    State(state): State<AppState>,
+    State(state): State<EditorState>,
     Json(body): Json<TrashPathRequest>,
 ) -> Result<axum::Json<TrashPathResponse>, AppError> {
     let project_root =
@@ -230,7 +229,7 @@ pub async fn trash_editor_path_handler(
     params(EditorRootParams),
     responses((status = 200, body = EditorRootResponse)))]
 pub async fn get_editor_root_handler(
-    State(state): State<AppState>,
+    State(state): State<EditorState>,
     Query(params): Query<EditorRootParams>,
 ) -> Result<axum::Json<EditorRootResponse>, AppError> {
     let project_root =

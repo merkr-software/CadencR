@@ -189,7 +189,7 @@ impl Inner {
     }
 }
 
-/// Registry held by `AppState`.
+/// Registry held by [`EditorState`](super::state::EditorState).
 #[derive(Default)]
 pub struct EditorWatchers {
     inner: Mutex<Inner>,

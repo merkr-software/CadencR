@@ -10,6 +10,8 @@ use std::time::Duration;
 
 use axum::extract::{Path, State};
 use cadencr_service::app_state::AppState;
+use cadencr_service::domain::lsp::registry::SessionSpec;
+use cadencr_service::domain::lsp::spawn::ServerSpec;
 use cadencr_service::domain::remote::routes::revoke_handler;
 use cadencr_service::domain::remote::{RemoteConfig, RemoteController};
 use cadencr_service::shared::migrate::{run_migrations, MigrationContext};
@@ -354,14 +356,15 @@ async fn failed_http_and_ws_auth_exhaust_a_shared_admission_budget() {
     controller.stop().await;
 }
 
-/// Open a remote `/ws` session for `device_token` and return the raw upgraded
+/// Open the WebSocket at `path` for `device_token` and return the raw upgraded
 /// stream.
 async fn open_remote_ws(
     client: &reqwest::Client,
     base: &str,
+    path: &str,
     device_token: &str,
 ) -> reqwest::Upgraded {
-    let resp = apply_ws_upgrade_headers(client.get(format!("{base}/ws")), base)
+    let resp = apply_ws_upgrade_headers(client.get(format!("{base}{path}")), base)
         .header(
             "sec-websocket-protocol",
             format!("cadencr-token.{device_token}"),
@@ -373,11 +376,10 @@ async fn open_remote_ws(
     resp.upgrade().await.expect("websocket upgrade")
 }
 
-/// Drain the socket until the server closes it. The timeout only bounds a
-/// regression (a socket that stays open) so the test fails instead of hanging.
-async fn assert_server_closes(mut socket: reqwest::Upgraded, why: &str) {
+/// Whether the server closes the socket within `limit`, reading what it sends.
+async fn server_closes(socket: &mut reqwest::Upgraded, limit: Duration) -> bool {
     use tokio::io::AsyncReadExt;
-    let drained = tokio::time::timeout(Duration::from_secs(5), async {
+    let drained = tokio::time::timeout(limit, async {
         let mut buf = [0u8; 1024];
         // EOF or a transport error (no TLS close_notify) both mean closed.
         while let Ok(read) = socket.read(&mut buf).await {
@@ -385,9 +387,20 @@ async fn assert_server_closes(mut socket: reqwest::Upgraded, why: &str) {
                 break;
             }
         }
-    })
-    .await;
-    assert!(drained.is_ok(), "{why}: remote WebSocket stayed open");
+    });
+    drained.await.is_ok()
+}
+
+/// The timeout only bounds a regression (a socket that stays open) so the test
+/// fails instead of hanging.
+async fn assert_server_closes(mut socket: reqwest::Upgraded, why: &str) {
+    let closed = server_closes(&mut socket, Duration::from_secs(5)).await;
+    assert!(closed, "{why}: remote WebSocket stayed open");
+}
+
+async fn assert_stays_open(socket: &mut reqwest::Upgraded, why: &str) {
+    let closed = server_closes(socket, Duration::from_millis(300)).await;
+    assert!(!closed, "{why}: remote WebSocket closed by itself");
 }
 
 async fn pair_device(
@@ -433,8 +446,8 @@ async fn revoke_and_stop_close_open_remote_websockets() {
 
     let revoked_token = pair_device(&client, &base, &controller).await;
     let kept_token = pair_device(&client, &base, &controller).await;
-    let revoked_socket = open_remote_ws(&client, &base, &revoked_token).await;
-    let kept_socket = open_remote_ws(&client, &base, &kept_token).await;
+    let revoked_socket = open_remote_ws(&client, &base, "/ws", &revoked_token).await;
+    let kept_socket = open_remote_ws(&client, &base, "/ws", &kept_token).await;
 
     let revoked_id =
         sqlx::query_scalar::<_, i64>("SELECT id FROM remote_devices ORDER BY id LIMIT 1")
@@ -449,4 +462,78 @@ async fn revoke_and_stop_close_open_remote_websockets() {
 
     controller.stop().await;
     assert_server_closes(kept_socket, "disable").await;
+}
+
+/// A device's terminal and language server close with it, and count as its
+/// connections from their upgrade on: a refused one never did.
+#[tokio::test]
+async fn revoking_a_device_closes_its_terminal_and_language_server() {
+    let pool = pool_with_remote_tables().await;
+    let renderer = tempfile::tempdir().unwrap();
+    std::fs::write(renderer.path().join("index.html"), "<!doctype html>").unwrap();
+    let data = tempfile::tempdir().unwrap();
+    let controller = Arc::new(RemoteController::new(RemoteConfig {
+        renderer_dir: Some(renderer.path().to_path_buf()),
+        remote_port: 0,
+        data_dir: data.path().to_path_buf(),
+    }));
+    let mut state = AppState::with_pool(pool.clone());
+    state.mesh.remote = controller.clone();
+    let info = controller.start(&state.mesh_context()).await.unwrap();
+    let base = format!("https://127.0.0.1:{}", info.port);
+    let client = super::remote_listener::tls_client(data.path());
+    let token = pair_device(&client, &base, &controller).await;
+    let device = sqlx::query_scalar::<_, i64>("SELECT id FROM remote_devices")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    let live = controller.live();
+
+    let refused = apply_ws_upgrade_headers(
+        client.get(format!("{base}/api/lsp/sessions/unknown/connect")),
+        &base,
+    )
+    .header("sec-websocket-protocol", format!("cadencr-token.{token}"))
+    .send()
+    .await
+    .unwrap();
+    assert_eq!(refused.status(), StatusCode::NOT_FOUND);
+    assert!(live.connected_device_ids().is_empty());
+
+    let folder = data.path().to_path_buf();
+    let (pty, _handle) = state
+        .pty_manager
+        .create_pty(1, &folder.to_string_lossy(), 80, 24)
+        .unwrap();
+    let terminal = format!("/api/terminal/ws?feature_id=1&pty_id={pty}");
+    // Reads its input until it closes, as an idle language server does.
+    let server = ServerSpec {
+        command: "/bin/cat".into(),
+        args: vec![],
+        display_name: "cat".into(),
+        managed_revision: None,
+    };
+    let session = state
+        .editor
+        .lsp_sessions
+        .reserve(SessionSpec {
+            workspace_root: folder,
+            language_id: "text".into(),
+            server,
+        })
+        .await;
+    let mut terminal = open_remote_ws(&client, &base, &terminal, &token).await;
+    let language_server = format!("/api/lsp/sessions/{session}/connect");
+    let mut language_server = open_remote_ws(&client, &base, &language_server, &token).await;
+    assert_stays_open(&mut terminal, "terminal").await;
+    assert_stays_open(&mut language_server, "language server").await;
+    assert!(live.connected_device_ids().contains(&device));
+
+    let _ = revoke_handler(State(state.mesh_context()), Path(device))
+        .await
+        .expect("revoke succeeds");
+    assert_server_closes(terminal, "terminal").await;
+    assert_server_closes(language_server, "language server").await;
+    state.pty_manager.kill_all();
+    controller.stop().await;
 }

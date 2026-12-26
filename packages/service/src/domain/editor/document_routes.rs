@@ -15,19 +15,25 @@ use percent_encoding::{utf8_percent_encode, NON_ALPHANUMERIC};
 
 use super::path_resolve::{self, PathAccessScope};
 use super::routes::{resolve_read_roots, ReadFileParams};
+use super::state::EditorState;
 use super::workbook_recalc::{recalculate_workbook, FormulaSummary};
-use crate::app_state::AppState;
 use crate::error::AppError;
 use crate::shared::capped_read::read_file_capped;
 use crate::shared::document_file::{document_mime_for_path, MAX_DOCUMENT_FILE_SIZE, XLSX_MIME};
 use crate::shared::image_file::image_response;
 
 pub async fn read_document_handler(
-    State(state): State<AppState>,
+    State(state): State<EditorState>,
     scope: PathAccessScope,
     Query(params): Query<ReadFileParams>,
 ) -> Result<Response, AppError> {
-    let roots = resolve_read_roots(&state, params.project_id, params.feature_id, scope).await?;
+    let roots = resolve_read_roots(
+        &state.read_pool,
+        params.project_id,
+        params.feature_id,
+        scope,
+    )
+    .await?;
     let file_path = params.file_path;
     let allow_fallback = params.allow_fallback;
     let (path, _) = tokio::task::spawn_blocking(move || {
@@ -83,6 +89,6 @@ fn formulas_header(summary: FormulaSummary) -> String {
     }
 }
 
-pub fn document_router() -> Router<AppState> {
+pub fn document_router() -> Router<EditorState> {
     Router::new().route("/api/editor/read-document", get(read_document_handler))
 }

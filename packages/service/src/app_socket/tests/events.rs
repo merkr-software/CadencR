@@ -322,3 +322,35 @@ async fn broadcast_forwarders_exit_immediately_when_socket_closes() {
     .await
     .expect("all broadcast forwarders should exit immediately on sender.closed()");
 }
+
+/// The settings watcher and a language server install speak on one feed, which
+/// other tests of the process may use too.
+#[tokio::test]
+async fn settings_subscribers_hear_every_announced_change() {
+    let state = app_state().await;
+    let (tx, mut rx) = mpsc::unbounded_channel();
+    let subscribe = WsEnvelope::new("app", "subscribe.settings_events", serde_json::json!({}));
+    handle_app_action(subscribe, &tx, &state).await;
+
+    crate::domain::settings_store::announce_change("announced-by-a-test");
+
+    let heard = async {
+        while let Some(message) = rx.recv().await {
+            let Message::Text(text) = message else {
+                continue;
+            };
+            let event: WsEnvelope = serde_json::from_str(&text).unwrap();
+            assert_eq!(
+                (event.domain.as_str(), event.action.as_str()),
+                ("app", "settings_event")
+            );
+            if event.payload == serde_json::json!({ "file": "announced-by-a-test" }) {
+                return;
+            }
+        }
+        panic!("the subscription ended");
+    };
+    tokio::time::timeout(std::time::Duration::from_secs(5), heard)
+        .await
+        .expect("the change reaches the client");
+}

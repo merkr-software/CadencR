@@ -5,7 +5,7 @@ mod types;
 use axum::routing::{delete, get, patch, post};
 use axum::Router;
 
-use crate::app_state::AppState;
+use super::state::EditorState;
 
 pub use handlers::{
     __path_create_editor_file_handler, __path_create_editor_folder_handler,
@@ -25,7 +25,7 @@ pub use types::{
 // Router
 // ---------------------------------------------------------------------------
 
-pub fn editor_mutation_router() -> Router<AppState> {
+pub fn editor_mutation_router() -> Router<EditorState> {
     Router::new()
         .route("/api/editor/create-file", post(create_editor_file_handler))
         .route(

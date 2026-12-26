@@ -31,6 +31,7 @@ use crate::domain::editor::format::format_router;
 use crate::domain::editor::image_routes::image_router;
 use crate::domain::editor::mutation_routes::editor_mutation_router;
 use crate::domain::editor::routes::editor_router;
+use crate::domain::editor::state::EditorState;
 use crate::domain::feature_layouts::routes::feature_layouts_router;
 use crate::domain::features::recent_routes::recent_routes;
 use crate::domain::features::routes::features_router;
@@ -349,6 +350,18 @@ fn schedules_routes() -> Router<SchedulesContext> {
     schedules_router().merge(quotas_router())
 }
 
+/// The editor domain's routes: files, and the language servers reading them.
+/// Saving and formatting carry a whole buffer.
+fn editor_routes() -> Router<EditorState> {
+    Router::new()
+        .merge(editor_router().layer(DefaultBodyLimit::max(EDITOR_REQUEST_BODY_BYTES)))
+        .merge(format_router().layer(DefaultBodyLimit::max(EDITOR_REQUEST_BODY_BYTES)))
+        .merge(image_router())
+        .merge(document_router())
+        .merge(editor_mutation_router())
+        .merge(lsp_router())
+}
+
 /// The shared API surface (every sub-router + `/ws` + agent catalog), with no
 /// auth layer or state applied. Both the loopback router and the remote router
 /// build on this so the 17-router merge lives in exactly one place; each adds
@@ -367,12 +380,7 @@ pub fn build_api_routes(state: &AppState, caller: CloneCaller) -> Router<AppStat
         .merge(resources_router())
         .merge(schedules_routes().with_state(state.schedules_context()))
         .merge(terminal_router())
-        .merge(editor_router().layer(DefaultBodyLimit::max(EDITOR_REQUEST_BODY_BYTES)))
-        .merge(format_router().layer(DefaultBodyLimit::max(EDITOR_REQUEST_BODY_BYTES)))
-        .merge(image_router())
-        .merge(document_router())
-        .merge(editor_mutation_router())
-        .merge(lsp_router())
+        .merge(editor_routes().with_state(state.editor.clone()))
         .merge(crate::domain::maintenance::routes::routes())
         .merge(plugins_routes().with_state(state.plugins.clone()))
         .merge(neovim_routes())
@@ -415,8 +423,8 @@ pub(crate) fn build_loopback_routes(state: &AppState) -> Router<AppState> {
 /// remote-access control endpoints (enable/disable/status/pairing-code/revoke),
 /// which a remote device can therefore never reach.
 pub fn build_router(state: AppState) -> Router {
-    // Keep a high-ceiling runaway backstop on loopback too: `/ws` is
-    // intentionally upgradeable without the HTTP launch-token middleware.
+    // Keep a high-ceiling runaway backstop on loopback too: anyone on this
+    // machine can send it upgrades and requests without the token.
     // Credential-bearing requests have an independent allowance so anonymous
     // local traffic cannot starve the renderer.
     let limiter = std::sync::Arc::new(middleware::RateLimiter::default());
@@ -438,7 +446,7 @@ pub fn build_router(state: AppState) -> Router {
 /// public `pair` endpoint, and the built SPA as a fallback for client-side
 /// routing. Uses device-token auth + an extended `Host` allowlist (via
 /// `remote_auth_middleware`), with the `RemoteContext` injected as an extension
-/// for the middleware and WebSocket handlers.
+/// for the middleware and the handlers that tell the listeners apart.
 pub fn build_remote_router(
     state: AppState,
     renderer_dir: &Path,

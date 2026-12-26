@@ -25,7 +25,7 @@ use tokio::process::Command;
 use utoipa::ToSchema;
 
 use super::format_catalog;
-use crate::app_state::AppState;
+use super::state::EditorState;
 use crate::domain::projects::service::resolve_feature_editor_root;
 use crate::error::AppError;
 use crate::shared::bounded_command::{capture_with_input, InputCapture};
@@ -80,7 +80,7 @@ impl FormatLimits {
     };
 }
 
-pub fn format_router() -> Router<AppState> {
+pub fn format_router() -> Router<EditorState> {
     Router::new().route("/api/editor/format", post(format_handler))
 }
 
@@ -98,7 +98,7 @@ pub fn format_router() -> Router<AppState> {
     )
 )]
 pub async fn format_handler(
-    State(state): State<AppState>,
+    State(state): State<EditorState>,
     Json(body): Json<FormatRequest>,
 ) -> Result<Json<FormatResponse>, AppError> {
     let entry = format_catalog::lookup(&body.formatter)
@@ -288,7 +288,7 @@ mod tests {
         let pool = sqlx::SqlitePool::connect("sqlite::memory:")
             .await
             .expect("pool");
-        let state = AppState::with_pool(pool);
+        let state = EditorState::new(pool);
         let err = format_handler(
             State(state),
             Json(FormatRequest {

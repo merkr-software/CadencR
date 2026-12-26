@@ -82,6 +82,13 @@ at `/ws`. Compare [`WsEnvelope`](../packages/base/src/shared/ws_envelope.rs)
 with the [renderer codec](../packages/desktop/src/lib/ws-envelope.ts) when changing
 commands or events. Terminal, Neovim and plugin tabs have [separate socket URLs](../packages/desktop/src/lib/ws-url.ts).
 
+The auth middleware of [each listener](../packages/service/src/api/middleware/) checks an
+upgrade before its handler runs, and hands it a
+[`WsClient`](../packages/base/src/shared/ws_upgrade.rs): the handler accepts the socket
+through it, without knowing tokens or devices, and a revoked device's sockets close at once.
+A new socket route accepts its sockets through a `WsClient` and joins `is_known_ws_path`:
+until then, the bearer check refuses browsers. The plugin socket checks its own grant.
+
 ## Package map
 
 Check [Cargo](../Cargo.toml) and [pnpm](../pnpm-workspace.yaml) for workspace

@@ -23,9 +23,8 @@ pub fn constant_time_str_eq(left: &str, right: &str) -> bool {
 }
 
 /// Per-listener context baked into the remote router at `start` and read by the
-/// remote auth middleware and WebSocket handlers. Its presence (via an
-/// `Extension`) is also how shared handlers tell the remote listener apart from
-/// the loopback one.
+/// remote auth middleware. Its presence (via an `Extension`) is also how shared
+/// handlers tell the remote listener apart from the loopback one.
 #[derive(Clone)]
 pub struct RemoteContext {
     /// Exact `Host` values accepted on the remote listener (DNS-rebinding

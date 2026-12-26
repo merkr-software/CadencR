@@ -1,8 +1,10 @@
 use super::response::{misdirected, unauthorized};
+use super::ws::admit_ws;
 use crate::app_state::AppState;
 use crate::domain::editor::path_resolve::PathAccessScope;
 use crate::domain::mcp::control_grant::McpControlGrant;
 use crate::domain::plugin_tabs::principal::{self, PLUGIN_TOKEN_HEADER};
+use crate::domain::plugin_tabs::socket::SOCKET_PATH;
 use crate::domain::visual_frame::VISUAL_FRAME_PATH;
 use crate::error::AppError;
 use crate::shared::security::constant_time_str_eq;
@@ -33,10 +35,22 @@ pub async fn auth_middleware(
         return next.run(request).await;
     }
 
-    // Only known WebSocket routes authenticate inside their upgrade handler.
+    // Only known WebSocket routes read their credential from the upgrade.
     // An Upgrade header on an ordinary API route must not bypass token checks.
-    if is_websocket_upgrade(&request) && is_known_loopback_ws_path(request.uri().path()) {
-        return next.run(request).await;
+    if is_websocket_upgrade(&request) {
+        let path = request.uri().path();
+        if is_known_ws_path(path) {
+            return match admit_ws(&state, None, request).await {
+                Ok(request) => next.run(request).await,
+                Err(response) => response,
+            };
+        }
+        // The plugin socket's handler authenticates its `cadencr-plugin.<token>`
+        // subprotocol. Not in `is_known_ws_path`, which the remote listener
+        // shares: there the path is that of `GET /api/plugin-tabs/{id}`.
+        if path == SOCKET_PATH {
+            return next.run(request).await;
+        }
     }
 
     if request.uri().path().starts_with("/internal/mcp/") {
@@ -130,21 +144,14 @@ pub(crate) fn is_websocket_upgrade(request: &Request) -> bool {
         .is_some_and(|v| v.eq_ignore_ascii_case("websocket"))
 }
 
-/// The routes that self-authenticate via `middleware::authenticate_ws`.
-/// A new socket route must be added deliberately and wired to that check.
+/// The routes whose upgrades [`admit_ws`] authenticates, in place of the bearer
+/// check. A new socket route must be added deliberately, and take the
+/// `WsClient` it hands over.
 pub(super) fn is_known_ws_path(path: &str) -> bool {
     path == "/ws"
         || path == "/api/terminal/ws"
         || path == "/api/neovim/ws"
         || (path.starts_with("/api/lsp/sessions/") && path.ends_with("/connect"))
-}
-
-/// The loopback listener also hosts the plugin socket (self-authenticated by
-/// its `cadencr-plugin.<token>` subprotocol). It is deliberately not in
-/// [`is_known_ws_path`], which the remote listener shares: there the path is
-/// unrouted and would otherwise reach `GET /api/plugin-tabs/{id}` unauthenticated.
-fn is_known_loopback_ws_path(path: &str) -> bool {
-    is_known_ws_path(path) || path == crate::domain::plugin_tabs::socket::SOCKET_PATH
 }
 
 /// DNS-rebinding defense: `Host` must name the loopback interface and carry
@@ -189,6 +196,7 @@ fn split_host_port(host: &str) -> Option<(&str, Option<u16>)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::shared::ws_upgrade::WsClient;
     use axum::{
         body::Body,
         http::{Request as HttpRequest, StatusCode},
@@ -212,7 +220,7 @@ mod tests {
                 "/api/projects/1/publication-release",
                 post(|| async { "ok" }),
             )
-            .route("/ws", get(|| async { "ok" }))
+            .route("/ws", get(|_client: WsClient| async { "ok" }))
             // Reads its source like the real control handlers do.
             .route(
                 "/internal/mcp/project/send-message",
@@ -312,15 +320,24 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn skips_known_ws_upgrades() {
-        let req = req_builder()
-            .uri("/ws")
-            .header(header::UPGRADE, "websocket")
-            .header(header::CONNECTION, "Upgrade")
-            .body(Body::empty())
-            .unwrap();
-        let resp = app_with_token("secret").await.oneshot(req).await.unwrap();
-        assert_eq!(resp.status(), StatusCode::OK);
+    async fn known_ws_upgrades_carry_their_credential_in_a_subprotocol() {
+        let app = app_with_token("secret").await;
+        for (protocol, expected) in [
+            (Some("cadencr-token.secret"), StatusCode::OK),
+            (Some("cadencr-token.wrong"), StatusCode::UNAUTHORIZED),
+            (None, StatusCode::UNAUTHORIZED),
+        ] {
+            let mut builder = req_builder()
+                .uri("/ws")
+                .header(header::UPGRADE, "websocket")
+                .header(header::CONNECTION, "Upgrade");
+            if let Some(protocol) = protocol {
+                builder = builder.header(header::SEC_WEBSOCKET_PROTOCOL, protocol);
+            }
+            let request = builder.body(Body::empty()).unwrap();
+            let response = app.clone().oneshot(request).await.unwrap();
+            assert_eq!(response.status(), expected, "{protocol:?}");
+        }
     }
 
     #[tokio::test]

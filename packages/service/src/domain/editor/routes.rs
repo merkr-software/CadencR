@@ -8,10 +8,10 @@ use tokio_util::sync::CancellationToken;
 
 use super::path_resolve::{self, PathAccessScope};
 use super::service;
+use super::state::EditorState;
 use super::tree_all;
 use super::tree_count;
 use super::{file_size, save};
-use crate::app_state::AppState;
 use crate::domain::projects::service::{
     resolve_feature_editor_root, resolve_feature_editor_roots, EditorRoots,
 };
@@ -39,13 +39,13 @@ fn revision_scope<'a>(
 }
 
 pub(super) async fn resolve_read_roots(
-    state: &AppState,
+    read_pool: &sqlx::SqlitePool,
     project_id: i64,
     feature_id: Option<i64>,
     scope: PathAccessScope,
 ) -> Result<EditorRoots, AppError> {
     resolve_feature_editor_roots(
-        &state.read_pool,
+        read_pool,
         project_id,
         feature_id,
         scope == PathAccessScope::User,
@@ -61,11 +61,17 @@ pub(super) async fn resolve_read_roots(
     params(ReadFileParams),
     responses((status = 200, body = ReadFileResponse)))]
 pub async fn read_file_handler(
-    State(state): State<AppState>,
+    State(state): State<EditorState>,
     scope: PathAccessScope,
     Query(params): Query<ReadFileParams>,
 ) -> Result<axum::Json<ReadFileResponse>, AppError> {
-    let roots = resolve_read_roots(&state, params.project_id, params.feature_id, scope).await?;
+    let roots = resolve_read_roots(
+        &state.read_pool,
+        params.project_id,
+        params.feature_id,
+        scope,
+    )
+    .await?;
     let file_path = params.file_path;
     let allow_fallback = params.allow_fallback;
 
@@ -109,11 +115,17 @@ pub async fn read_file_handler(
     params(ReadFileParams),
     responses((status = 200, body = ResolveEditorPathResponse)))]
 pub async fn resolve_editor_path_handler(
-    State(state): State<AppState>,
+    State(state): State<EditorState>,
     scope: PathAccessScope,
     Query(params): Query<ReadFileParams>,
 ) -> Result<axum::Json<ResolveEditorPathResponse>, AppError> {
-    let roots = resolve_read_roots(&state, params.project_id, params.feature_id, scope).await?;
+    let roots = resolve_read_roots(
+        &state.read_pool,
+        params.project_id,
+        params.feature_id,
+        scope,
+    )
+    .await?;
     let file_path = params.file_path;
     let allow_fallback = params.allow_fallback;
 
@@ -142,7 +154,7 @@ pub async fn resolve_editor_path_handler(
     responses((status = 200, body = WriteFileResponse),
         (status = 409, body = Object, description = "EDITOR_FILE_CONFLICT: changed or deleted. details.revision is the current revision, or missing.")))]
 pub async fn write_file_handler(
-    State(state): State<AppState>,
+    State(state): State<EditorState>,
     scope: PathAccessScope,
     Json(body): Json<WriteFileRequest>,
 ) -> Result<axum::Json<WriteFileResponse>, AppError> {
@@ -183,7 +195,7 @@ pub async fn write_file_handler(
     params(TreeParams),
     responses((status = 200, body = Vec<FileTreeEntry>)))]
 pub async fn tree_handler(
-    State(state): State<AppState>,
+    State(state): State<EditorState>,
     scope: PathAccessScope,
     Query(params): Query<TreeParams>,
 ) -> Result<axum::Json<Vec<FileTreeEntry>>, AppError> {
@@ -272,7 +284,7 @@ pub async fn tree_handler(
     params(TreeAllParams),
     responses((status = 200, body = Vec<FileTreeEntry>)))]
 pub async fn tree_all_handler(
-    State(state): State<AppState>,
+    State(state): State<EditorState>,
     Query(params): Query<TreeAllParams>,
 ) -> Result<axum::Json<Vec<FileTreeEntry>>, AppError> {
     let project_root =
@@ -292,7 +304,7 @@ pub async fn tree_all_handler(
     params(TreeCountParams),
     responses((status = 200, body = TreeCountResponse)))]
 pub async fn tree_count_handler(
-    State(state): State<AppState>,
+    State(state): State<EditorState>,
     Query(params): Query<TreeCountParams>,
 ) -> Result<axum::Json<TreeCountResponse>, AppError> {
     let project_root =
@@ -312,7 +324,7 @@ pub async fn tree_count_handler(
     params(ContentSearchParams),
     responses((status = 200, body = ContentSearchResponse)))]
 pub async fn content_search_handler(
-    State(state): State<AppState>,
+    State(state): State<EditorState>,
     Query(params): Query<ContentSearchParams>,
 ) -> Result<axum::Json<ContentSearchResponse>, AppError> {
     let project_root =
@@ -336,7 +348,7 @@ pub async fn content_search_handler(
         (status = 409, description = "FILE_SEARCH_ROOT_UNREADABLE: the project folder is gone, not a folder, or not readable"),
     ))]
 pub async fn search_handler(
-    State(state): State<AppState>,
+    State(state): State<EditorState>,
     Query(params): Query<SearchParams>,
 ) -> Result<axum::Json<FileSearchResponse>, AppError> {
     let project_root =
@@ -374,7 +386,7 @@ pub async fn search_handler(
 // Router
 // ---------------------------------------------------------------------------
 
-pub fn editor_router() -> Router<AppState> {
+pub fn editor_router() -> Router<EditorState> {
     Router::new()
         .route("/api/editor/read", get(read_file_handler))
         .route("/api/editor/resolve", get(resolve_editor_path_handler))
@@ -393,7 +405,7 @@ mod tests {
     use std::path::PathBuf;
     use tempfile::TempDir;
 
-    async fn setup_worktree_state() -> (TempDir, AppState, i64, i64, PathBuf, PathBuf) {
+    async fn setup_worktree_state() -> (TempDir, EditorState, i64, i64, PathBuf, PathBuf) {
         use tokio::process::Command;
 
         let base = TempDir::new().unwrap();
@@ -454,7 +466,7 @@ mod tests {
 
         (
             base,
-            AppState::with_pool(pool),
+            EditorState::new(pool),
             project_id,
             feature_id,
             main_repo,

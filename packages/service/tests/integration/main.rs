@@ -39,3 +39,4 @@ mod project_mcp_worktree;
 mod remote_auth;
 mod remote_listener;
 mod session_transport;
+mod socket_access;

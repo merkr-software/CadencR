@@ -47,8 +47,8 @@ struct Pending {
 }
 
 /// Reservations keyed by session id. Wrapped in [`Arc`] so it can live in
-/// [`AppState`](crate::app_state::AppState) and be cheaply cloned per handler
-/// invocation.
+/// [`EditorState`](crate::domain::editor::state::EditorState) and be cheaply
+/// cloned per handler invocation.
 #[derive(Debug, Default)]
 pub struct LspRegistry {
     pending: Mutex<HashMap<String, Pending>>,
