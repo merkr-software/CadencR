@@ -1,10 +1,10 @@
-//! How far a conversation's agent has come through its todo list, for the
-//! sidebar row ("3/7"). Reads the same `TodoWrite` / task-tool history as the
+//! A conversation's todo list and how far its agent has come through it, for
+//! the sidebar row ("3/7") and its details. Reads the same `TodoWrite` / task-tool history as the
 //! conversation's own todo list, so both always agree.
 
 use sqlx::{AssertSqlSafe, SqlitePool};
 
-use super::super::models::TodoProgress;
+use super::super::todo_models::{TodoEntry, TodoProgress, TodoStatus};
 use super::latest_todos::fetch_latest_todos;
 use super::latest_todos_query::{TODO_TOOLS_INDEX, TODO_TOOL_NAMES_SQL};
 use crate::error::AppError;
@@ -37,6 +37,16 @@ pub async fn latest_todo_progress(
     pool: &SqlitePool,
     feature_id: i64,
 ) -> Result<Option<TodoProgress>, AppError> {
+    let todos = latest_feature_todos(pool, feature_id).await?;
+    Ok(todos.map(|todos| progress_of(&todos)))
+}
+
+/// The todo list the feature's agents touched last, or `None` when none of
+/// its sessions ever wrote one.
+pub async fn latest_feature_todos(
+    pool: &SqlitePool,
+    feature_id: i64,
+) -> Result<Option<Vec<TodoEntry>>, AppError> {
     // A conversation can hold several sessions; the list that counts is the
     // one written most recently.
     let session_id: Option<i64> = sqlx::query_scalar(AssertSqlSafe(latest_todo_session_sql()))
@@ -47,13 +57,15 @@ pub async fn latest_todo_progress(
         return Ok(None);
     };
     let todos = fetch_latest_todos(pool, &[session_id]).await?;
-    Ok(todos.get(&session_id).map(|todos| progress_of(todos)))
+    Ok(todos
+        .get(&session_id)
+        .map(|todos| todos.iter().map(TodoEntry::from_tool_item).collect()))
 }
 
-fn progress_of(todos: &[serde_json::Value]) -> TodoProgress {
+fn progress_of(todos: &[TodoEntry]) -> TodoProgress {
     let done = todos
         .iter()
-        .filter(|todo| todo.get("status").and_then(|status| status.as_str()) == Some("completed"))
+        .filter(|todo| todo.status == TodoStatus::Completed)
         .count();
     TodoProgress {
         done: done as i64,
@@ -99,6 +111,43 @@ mod tests {
         let progress = latest_todo_progress(&pool, 7).await.unwrap();
 
         assert_eq!(progress, Some(TodoProgress { done: 2, total: 3 }));
+    }
+
+    #[tokio::test]
+    async fn lists_the_latest_todos_as_the_agent_wrote_them() {
+        let pool = setup_test_db().await;
+        let session_id = insert_session(&pool, 7, "idle").await;
+        let list = r#"{"todos":[
+            {"content":"Write tests","status":"completed","activeForm":"Writing tests"},
+            {"content":"Run them","status":"in_progress","activeForm":" "},
+            {"content":"Ship","status":"someday"}]}"#;
+        insert_message(
+            &pool,
+            session_id,
+            "tool_call",
+            list,
+            Some("TodoWrite"),
+            Some("t-1"),
+            None,
+        )
+        .await;
+
+        let todos = latest_feature_todos(&pool, 7).await.unwrap();
+
+        let entry = |content: &str, active_form: Option<&str>, status| TodoEntry {
+            content: content.into(),
+            active_form: active_form.map(Into::into),
+            status,
+        };
+        assert_eq!(
+            todos,
+            Some(vec![
+                entry("Write tests", Some("Writing tests"), TodoStatus::Completed),
+                entry("Run them", None, TodoStatus::InProgress),
+                entry("Ship", None, TodoStatus::Pending),
+            ])
+        );
+        assert_eq!(latest_feature_todos(&pool, 8).await.unwrap(), None);
     }
 
     #[tokio::test]

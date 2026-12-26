@@ -117,7 +117,7 @@ export function PermissionGateBody({
       className={cn("flex flex-col gap-2.5", GATE_BODY_PADDING, touch ? "text-sm" : "text-xs")}
     >
       {context.justification ? <ExpandableText text={context.justification} touch={touch} /> : null}
-      <CommandBlock context={context} />
+      <PermissionCommand context={context} />
       {options.length === 0 ? (
         <GateMessage
           message={t(
@@ -237,7 +237,8 @@ function PermissionActions({
   );
 }
 
-function CommandBlock({
+/** The command or path a permission is about, under the tool that asks for it. */
+export function PermissionCommand({
   context,
 }: {
   context: ReturnType<typeof permissionContext>;

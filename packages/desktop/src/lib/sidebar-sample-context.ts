@@ -9,7 +9,7 @@ import type { SidebarSurface } from "@/stores/sidebar-surface-store";
  * What the display options preview feeds the shared row components in place
  * of live data. The sample conversations and projects don't exist on the
  * service, so the few hooks a row reads by id (project color and logo, pending
- * request, gate popover, last reply and todos, plugin indicators, machine) answer from here instead of
+ * request, gate popover, last message and todos, plugin indicators, machine) answer from here instead of
  * fetching. Null everywhere else.
  */
 export interface SidebarSampleData {

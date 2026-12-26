@@ -16,16 +16,18 @@ describe("refreshRowSummary", () => {
 
   it("reads at once, then once more for the rest of a burst, whichever features changed", () => {
     refreshRowSummary("a", 1);
-    expect(refreshed()).toEqual(["/api/features/1/row-summary"]);
+    expect(refreshed()).toEqual(["/api/features/1/row-summary", "/api/features/1/row-details"]);
 
     for (let call = 0; call < 10; call++) refreshRowSummary("a", 1);
     refreshRowSummary("b", 2);
-    expect(refreshed()).toHaveLength(1);
+    expect(refreshed()).toHaveLength(2);
 
     vi.runAllTimers();
-    expect(refreshed().slice(1)).toEqual([
+    expect(refreshed().slice(2)).toEqual([
       "/api/features/1/row-summary",
+      "/api/features/1/row-details",
       "/api/features/2/row-summary",
+      "/api/features/2/row-details",
     ]);
   });
 

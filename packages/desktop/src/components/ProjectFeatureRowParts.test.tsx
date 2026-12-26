@@ -163,7 +163,7 @@ describe("FeatureRowMetaLine", () => {
     };
     const chips = () => [...document.querySelectorAll("[data-feature-indicator]")];
 
-    it("show their icon and text in a status color, and say who reports what on hover", () => {
+    it("show their icon and text in a status color, and say who reports what", () => {
       const indicators = [
         plugin("a", { icon: "eye", text: "3", tone: "warning", tooltip: "3 to review" }),
       ];
@@ -172,11 +172,10 @@ describe("FeatureRowMetaLine", () => {
       const chip = screen.getByRole("img", { name: "Plugin a: 3 to review · just now" });
       expect(chip).toHaveTextContent("3");
       expect(chip).toHaveAttribute("data-feature-indicator", "warning");
-      expect(chip).toHaveAttribute("title", "Plugin a: 3 to review · just now");
       expect(chip.querySelector("svg")).toHaveAttribute("data-indicator-icon", "eye");
     });
 
-    it("show the first of a plugin's list, and tell the others on hover", () => {
+    it("show the first of a plugin's list, and name the others in its label", () => {
       const indicators = [
         plugin(
           "a",
@@ -191,7 +190,7 @@ describe("FeatureRowMetaLine", () => {
       expect(chips()[0]).toHaveTextContent("2");
       expect(chips()[0].querySelectorAll("svg")).toHaveLength(1);
       expect(chips()[0]).toHaveAttribute(
-        "title",
+        "aria-label",
         "Plugin a · just now\n2 jobs failed\n14 · Success",
       );
     });
@@ -204,7 +203,7 @@ describe("FeatureRowMetaLine", () => {
       ];
       renderLine(undefined, [], 0, { indicators });
 
-      expect(chips().map((chip) => chip.getAttribute("title"))).toEqual([
+      expect(chips().map((chip) => chip.getAttribute("aria-label"))).toEqual([
         "Plugin d: Broken · just now",
         "Plugin e: Success · just now",
         "Plugin a · just now",
@@ -282,7 +281,7 @@ describe("FeatureRowMetaLine display options", () => {
   it("renders the label as a dot or not at all", () => {
     configure({ label: "dot" });
     const { unmount } = renderLine(undefined, [], 0, { feature: feature({ label: "bug" }) });
-    expect(screen.getByRole("img", { name: "Label: bug" })).toHaveAttribute("title", "bug");
+    expect(screen.getByRole("img", { name: "Label: bug" })).toBeInTheDocument();
     unmount();
 
     configure({ label: "hidden" });
@@ -405,7 +404,7 @@ describe("FeatureRowBody plugin indicators", () => {
   it("stay on the title's line, out of the fold, the most urgent first", () => {
     renderRow(null);
 
-    expect(chips().map((chip) => chip.getAttribute("title"))).toEqual(perPlugin);
+    expect(chips().map((chip) => chip.getAttribute("aria-label"))).toEqual(perPlugin);
     expect(chips().map((chip) => chip.textContent)).toEqual(["3", "3", "+1"]);
     for (const chip of chips()) {
       expect(chip.closest("[data-feature-title-line]")).not.toBeNull();
@@ -418,8 +417,8 @@ describe("FeatureRowBody plugin indicators", () => {
 
     const [icon, ...others] = chips();
     expect(icon).toHaveTextContent("");
-    expect(icon.getAttribute("title")).toBe(perPlugin.slice(0, 2).join("\n"));
-    expect(others.map((chip) => chip.getAttribute("title"))).toEqual(perPlugin);
+    expect(icon.getAttribute("aria-label")).toBe(perPlugin.slice(0, 2).join("\n"));
+    expect(others.map((chip) => chip.getAttribute("aria-label"))).toEqual(perPlugin);
   });
 
   it("are not asked for with the option off, nor in a compact row", () => {

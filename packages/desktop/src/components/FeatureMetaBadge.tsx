@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 interface FeatureMetaBadgeProps {
   icon?: ReactElement;
   children: ReactNode;
-  /** Accessible label and tooltip. Omit when an ancestor already labels it. */
+  /** Accessible label. Omit when an ancestor already labels it. */
   label?: string;
   className?: string;
 }
@@ -26,7 +26,6 @@ export function FeatureMetaBadge({
     <Badge
       variant="outline"
       aria-label={label}
-      title={label}
       className={cn(
         "h-5 gap-0.5 rounded border-border/60 bg-background/40 px-1 font-mono text-[10px] leading-none text-muted-foreground",
         className,

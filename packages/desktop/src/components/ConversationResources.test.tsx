@@ -1,5 +1,7 @@
+import { AxiosError } from "axios";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen } from "@/test-utils";
+import { useRowDetailsStore } from "@/stores/row-details-store";
+import { fireEvent, render, screen } from "@/test-utils";
 import {
   useListFeatureResources,
   type FeatureResources,
@@ -42,6 +44,8 @@ function answer(result: { data?: FeatureResources[]; error?: Error }): void {
   } as ReturnType<typeof useListFeatureResources>);
 }
 
+const show = () => render(<ConversationResources featureId={5} agent="Claude" />);
+
 function rowTexts(): (string | null)[][] {
   return screen
     .getAllByRole("row")
@@ -49,9 +53,13 @@ function rowTexts(): (string | null)[][] {
 }
 
 describe("ConversationResources", () => {
-  beforeEach(() => vi.mocked(useListFeatureResources).mockReset());
+  beforeEach(() => {
+    vi.mocked(useListFeatureResources).mockReset();
+    useRowDetailsStore.setState({ processesShown: true });
+  });
 
-  it("lists the total, each process and where it comes from", () => {
+  it("unfolds the total into each process and where it comes from", () => {
+    useRowDetailsStore.setState({ processesShown: false });
     answer({
       data: [
         resources(5, [
@@ -63,11 +71,14 @@ describe("ConversationResources", () => {
         ]),
       ],
     });
-    render(<ConversationResources featureId={5} />);
+    show();
 
+    const total = screen.getByRole("button", { name: "CPU 316% Memory 2.3 GB" });
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+    fireEvent.click(total);
+    expect(total).toHaveAttribute("aria-expanded", "true");
     expect(rowTexts()).toEqual([
       ["Process", "CPU", "Memory"],
-      ["Total", "316%", "2.3 GB"],
       ["rustc ×2", "312%", "1.8 GB"],
       ["claude", "3%", "410 MB"],
       ["node vite.js detached", "0%", "96 MB"],
@@ -75,10 +86,9 @@ describe("ConversationResources", () => {
     ]);
   });
 
-  it("adds a lone process up to nothing more than itself", () => {
+  it("compares it with nothing while no other conversation runs", () => {
     answer({ data: [resources(5, [process("claude", 1, 200, "agent")])] });
-    render(<ConversationResources featureId={5} />);
-    expect(screen.queryByText("Total")).not.toBeInTheDocument();
+    show();
     expect(screen.queryByText("All conversations")).not.toBeInTheDocument();
   });
 
@@ -89,32 +99,45 @@ describe("ConversationResources", () => {
         resources(6, [process("codex", 40, 300, "agent")]),
       ],
     });
-    render(<ConversationResources featureId={5} />);
+    show();
     expect(rowTexts().at(-1)).toEqual(["All conversations", "50%", "500 MB"]);
     expect(screen.queryByText("codex")).not.toBeInTheDocument();
   });
 
   it("says when nothing runs, even if other conversations do", () => {
     answer({ data: [resources(6, [process("codex", 40, 300)])] });
-    render(<ConversationResources featureId={5} />);
+    show();
     expect(screen.getByText("No running process")).toBeInTheDocument();
   });
 
   it("shows a loading state before the first measure", () => {
     answer({});
-    render(<ConversationResources featureId={5} />);
+    show();
     expect(screen.getByRole("status", { name: "Measuring CPU and memory" })).toBeInTheDocument();
   });
 
   it("reports a failed measure instead of the last figures", () => {
     answer({ data: [resources(5, [process("claude", 1, 200)])], error: new Error("no table") });
-    render(<ConversationResources featureId={5} />);
+    show();
     expect(screen.getByText("no table")).toBeInTheDocument();
     expect(screen.queryByText("claude")).not.toBeInTheDocument();
   });
 });
 
 describe("foldGroups", () => {
+  it("keeps the last figures through a lost connection, which the footer reports", () => {
+    const error = new AxiosError("Network Error", "ERR_NETWORK");
+    answer({ data: [resources(5, [process("claude", 1, 200)])], error });
+    const { unmount } = show();
+    expect(screen.getByText("claude")).toBeInTheDocument();
+    expect(screen.queryByText("Network Error")).not.toBeInTheDocument();
+    unmount();
+
+    answer({ error });
+    show();
+    expect(screen.getByRole("status")).toBeInTheDocument();
+  });
+
   it("keeps five groups and folds the lighter ones past that", () => {
     const group = (name: string, count: number): ProcessGroup => ({
       name,

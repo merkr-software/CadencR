@@ -31,16 +31,15 @@ describe("FeatureRowReply", () => {
 
   it("marks a missing reply as a placeholder", () => {
     const element = reply({ ...SUMMARY, preview: null });
-    expect(element).toHaveTextContent("No reply yet");
+    expect(element).toHaveTextContent("No message yet");
     expect(element).toHaveAttribute("data-feature-preview", "empty");
     expect(element).toHaveClass("italic");
   });
 
-  it("marks a reply that couldn't load as a placeholder, naming why on hover", () => {
+  it("marks a reply that couldn't load as a placeholder", () => {
     const element = reply({ ...SUMMARY, error: "summary failed" });
     expect(element).toHaveTextContent("Preview unavailable");
     expect(element).toHaveAttribute("data-feature-preview", "empty");
-    expect(element).toHaveAttribute("title", "summary failed");
     expect(element).toHaveClass("italic");
   });
 

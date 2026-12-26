@@ -4269,13 +4269,13 @@
         "empty": "Nichts ausgewählt",
         "errors": {
           "file": "Die Datei konnte nicht gelesen werden",
-          "reply": "Die letzte Antwort konnte nicht geladen werden"
+          "reply": "Die letzte Nachricht des Agenten konnte nicht geladen werden"
         },
         "label": "Markierung",
         "labelRegion": "Vorschau",
         "largeFile": "Große Datei: Öffne sie, um sie zu lesen.",
-        "lastReply": "Letzte Antwort",
-        "noReply": "Noch keine Antwort.",
+        "lastReply": "Letzte Nachricht des Agenten",
+        "noReply": "Noch keine Nachricht.",
         "openMessage": "Öffnet die Unterhaltung und sucht darin nach diesen Wörtern.",
         "openProject": "Öffnet die neueste Unterhaltung des Projekts. Tab für mehr.",
         "project": "Projekt",
@@ -6971,12 +6971,12 @@
           }
         },
         "gatePopover": {
-          "description": "Legt fest, wie sich die Schnellantwort für eine wartende Unterhaltung öffnet: automatisch bei der neuesten Anfrage, beim Zeigen auf ihr Symbol, per Klick oder gar nicht.",
+          "descriptionByRow": "Legt fest, wie sich die Schnellantwort für eine wartende Unterhaltung öffnet: automatisch bei der neuesten Anfrage, beim Zeigen auf ihre Zeile, per Klick oder gar nicht.",
           "label": "Schnellantwort",
           "option": {
             "auto": {
               "label": "Automatisch",
-              "title": "Öffnet sich automatisch bei der neuesten Anfrage"
+              "titleByRow": "Öffnet sich automatisch bei der neuesten Anfrage und wenn du auf eine wartende Zeile zeigst"
             },
             "click": {
               "label": "Klicken",
@@ -6984,7 +6984,7 @@
             },
             "hover": {
               "label": "Beim Darüberfahren",
-              "title": "Öffnet sich, wenn du mit dem Mauszeiger auf das Anfragesymbol zeigst"
+              "titleByRow": "Öffnet sich, wenn du auf eine wartende Zeile zeigst"
             },
             "off": {
               "label": "Aus",
@@ -7042,11 +7042,11 @@
           "descriptionWithMachine": "Gruppierung unterhalb der Bereiche: nach Projekt oder projektübergreifend nach Status, Worktree-Branch, Anbieter, Rechner, Markierung oder letzter Aktivität. Du kannst auch eine einzelne flache Liste anzeigen."
         },
         "preview": {
-          "description": "Eine Zeile unter dem Titel mit dem Beginn der letzten Antwort des Agenten.",
+          "description": "Eine Zeile unter dem Titel mit dem Beginn der letzten Nachricht des Agenten.",
           "label": "Vorschau",
           "option": {
             "last_message": {
-              "label": "Letzte Antwort"
+              "label": "Letzte Nachricht"
             },
             "none": {
               "label": "Keine"
@@ -7181,7 +7181,7 @@
           }
         },
         "rowHeight": {
-          "description": "Fixiert: Jede Zeile hat dieselbe Höhe und der Titel bleibt einzeilig. Darunter stehen die Anfrage, die letzte Antwort und die Details. Die Antwort kann die übrigen Zeilen nutzen. Ohne Antwortvorschau stehen die Details neben dem Titel und Anfragen erscheinen nur als Status. Beim Darüberfahren ändert sich die Anordnung nicht.",
+          "description": "Fixiert: Jede Zeile hat dieselbe Höhe und der Titel bleibt einzeilig. Darunter stehen die Anfrage, die letzte Nachricht des Agenten und die Details. Die Nachricht kann die übrigen Zeilen nutzen. Ohne Nachrichtenvorschau stehen die Details neben dem Titel und Anfragen erscheinen nur als Status. Beim Darüberfahren ändert sich die Anordnung nicht.",
           "label": "Zeilenhöhe",
           "option": {
             "auto": {
@@ -7293,6 +7293,10 @@
               "label": "Ausgeblendet"
             }
           }
+        },
+        "detailsPr": {
+          "label": "Pull-Requests und Prüfungen",
+          "description": "Jeder Pull- oder Merge-Request mit seinen CI-Prüfungen und Reviews in den Details, die eine Unterhaltung beim Darüberfahren zeigt, auf dem Smartphone durch langes Drücken."
         }
       },
       "displayGroups": {
@@ -7314,6 +7318,9 @@
           },
           "rows": {
             "label": "Zeilen"
+          },
+          "details": {
+            "label": "Unterhaltungsdetails"
           }
         }
       },
@@ -7343,7 +7350,7 @@
         "portsInUse_other": "Ports {{ports}} in Verwendung"
       },
       "featureRowSummaryParts": {
-        "noReply": "Noch keine Antwort",
+        "noReply": "Noch keine Nachricht",
         "previewUnavailable": "Vorschau nicht verfügbar"
       },
       "featureRowTitleLine": {
@@ -7466,8 +7473,7 @@
         "respond": "Reagieren",
         "respondDescription": "Der Agent wartet auf dich",
         "review": "Prüfen",
-        "reviewDescription": "Der Agent ist fertig: Seine Antwort ist ungelesen",
-        "withObject": "{{action}}: {{object}}"
+        "reviewDescription": "Der Agent ist fertig: Seine Antwort ist ungelesen"
       },
       "nextActionLine": {
         "requestDetailsUnavailable": "Anfragedetails nicht verfügbar"
@@ -7531,7 +7537,7 @@
           "tagline": "Ausgewogene Standardwerte"
         },
         "detailed": {
-          "description": "Jeder Eintrag ist vier Zeilen hoch, und jede Zeile ist gefüllt: der Titel, die Anfrage, die letzte Antwort des Agenten in den Zeilen, die die Details frei lassen, der Code (Branch, Diff, PR), dann die Aktivität (Markierung, Aufgaben, Shells, Ports), jedes Detail in einer eigenen Farbe. Absolute Zeiten, ein Bereich „Zuletzt verwendet“.",
+          "description": "Jeder Eintrag ist vier Zeilen hoch, und jede Zeile ist gefüllt: der Titel, die Anfrage, die letzte Nachricht des Agenten in den Zeilen, die die Details frei lassen, der Code (Branch, Diff, PR), dann die Aktivität (Markierung, Aufgaben, Shells, Ports), jedes Detail in einer eigenen Farbe. Absolute Zeiten, ein Bereich „Zuletzt verwendet“.",
           "label": "Ausführlich",
           "tagline": "Alle Details, feste Zeilenhöhe"
         },
@@ -7541,7 +7547,7 @@
           "tagline": "Nur was dich braucht"
         },
         "supervise": {
-          "description": "Modell, letzte Antwort und Aufgabenfortschritt jedes Agenten, oben ein Bereich „In Bearbeitung“, alle nächsten Aktionen unter „Für mich“. Git-Details treten in den Hintergrund.",
+          "description": "Modell, letzte Nachricht und Aufgabenfortschritt jedes Agenten, oben ein Bereich „In Bearbeitung“, alle nächsten Aktionen unter „Für mich“. Git-Details treten in den Hintergrund.",
           "label": "Überwachen",
           "tagline": "Viele Agenten auf einmal"
         }
@@ -7886,6 +7892,19 @@
       },
       "remoteProject": {
         "onMachines": "Auf {{machines}}"
+      },
+      "details": {
+        "todos": "Aufgaben",
+        "loadFailed": "Die Details konnten nicht geladen werden",
+        "code": "Code",
+        "activity": "Aktivität",
+        "agentMessage": "Letzte Nachricht des Agenten",
+        "userMessage": "Deine letzte Nachricht",
+        "todosDone_one": "{{count}} erledigt",
+        "todosDone_other": "{{count}} erledigt",
+        "todosLeft_one": "{{count}} weitere offen",
+        "todosLeft_other": "{{count}} weitere offen",
+        "back": "Zurück"
       }
     },
     "system": {

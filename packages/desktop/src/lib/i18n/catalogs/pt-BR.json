@@ -4356,13 +4356,13 @@
         "empty": "Nenhum item selecionado",
         "errors": {
           "file": "Não foi possível ler o arquivo",
-          "reply": "Não foi possível carregar a última resposta"
+          "reply": "Não foi possível carregar a última mensagem do agente"
         },
         "label": "Etiqueta",
         "labelRegion": "Prévia",
         "largeFile": "Arquivo grande: abra para ler.",
-        "lastReply": "Última resposta",
-        "noReply": "Nenhuma resposta ainda.",
+        "lastReply": "Última mensagem do agente",
+        "noReply": "Ainda não há mensagens.",
         "openMessage": "Abre a conversa e busca estas palavras com Localizar na conversa.",
         "openProject": "Abre a conversa mais recente do projeto. Pressione Tab para mais opções.",
         "project": "Projeto",
@@ -7099,12 +7099,12 @@
           }
         },
         "gatePopover": {
-          "description": "Define como abrir a resposta rápida de uma conversa em espera: automaticamente na solicitação mais recente, ao passar o ponteiro sobre o ícone, ao clicar ou nunca.",
+          "descriptionByRow": "Define como abrir a resposta rápida de uma conversa em espera: automaticamente na solicitação mais recente, ao passar o ponteiro sobre a linha, ao clicar ou nunca.",
           "label": "Resposta rápida",
           "option": {
             "auto": {
               "label": "Automático",
-              "title": "Abre automaticamente na solicitação mais recente"
+              "titleByRow": "Abre automaticamente na solicitação mais recente e enquanto o ponteiro está sobre uma linha em espera"
             },
             "click": {
               "label": "Ao clicar",
@@ -7112,7 +7112,7 @@
             },
             "hover": {
               "label": "Ao passar o ponteiro",
-              "title": "Abre enquanto o ponteiro está sobre o ícone de pendência"
+              "titleByRow": "Abre enquanto o ponteiro está sobre uma linha em espera"
             },
             "off": {
               "label": "Desativado",
@@ -7170,11 +7170,11 @@
           "descriptionWithMachine": "Define como agrupar as conversas abaixo dos blocos: por projeto ou, entre projetos, por status, branch da worktree, provedor, máquina, etiqueta ou última atividade. Também é possível exibir uma única lista."
         },
         "preview": {
-          "description": "Uma linha sob o título com o início da última resposta do agente.",
+          "description": "Uma linha sob o título com o início da última mensagem do agente.",
           "label": "Prévia",
           "option": {
             "last_message": {
-              "label": "Última resposta"
+              "label": "Última mensagem"
             },
             "none": {
               "label": "Nenhuma"
@@ -7309,7 +7309,7 @@
           }
         },
         "rowHeight": {
-          "description": "Fixa: todas as linhas têm a mesma altura e são totalmente preenchidas. Primeiro vem o título em uma linha, depois a solicitação, a última resposta e os detalhes. A resposta ocupa as linhas que os detalhes deixam livres. Sem a resposta (Prévia: Nenhuma), os detalhes ficam ao lado do título e a solicitação aparece apenas como status. Passar o ponteiro por uma linha não desloca nada.",
+          "description": "Fixa: todas as linhas têm a mesma altura e são totalmente preenchidas. Primeiro vem o título em uma linha, depois a solicitação, a última mensagem do agente e os detalhes. A mensagem ocupa as linhas que os detalhes deixam livres. Sem a mensagem (Prévia: Nenhuma), os detalhes ficam ao lado do título e a solicitação aparece apenas como status. Passar o ponteiro por uma linha não desloca nada.",
           "label": "Altura da linha",
           "option": {
             "auto": {
@@ -7421,6 +7421,10 @@
               "label": "Oculta"
             }
           }
+        },
+        "detailsPr": {
+          "label": "Pull requests e verificações",
+          "description": "Cada pull request ou merge request, com suas verificações de CI e revisões, nos detalhes que uma conversa mostra ao passar o ponteiro ou, no celular, ao tocar e segurar."
         }
       },
       "displayGroups": {
@@ -7442,6 +7446,9 @@
           },
           "rows": {
             "label": "Linhas"
+          },
+          "details": {
+            "label": "Detalhes da conversa"
           }
         }
       },
@@ -7472,7 +7479,7 @@
         "portsInUse_other": "Portas {{ports}} em uso"
       },
       "featureRowSummaryParts": {
-        "noReply": "Ainda não há resposta",
+        "noReply": "Ainda não há mensagens",
         "previewUnavailable": "Prévia indisponível"
       },
       "featureRowTitleLine": {
@@ -7597,8 +7604,7 @@
         "respond": "Responder",
         "respondDescription": "O agente aguarda sua resposta",
         "review": "Revisar",
-        "reviewDescription": "O agente terminou e sua resposta ainda não foi lida",
-        "withObject": "{{action}}: {{object}}"
+        "reviewDescription": "O agente terminou e sua resposta ainda não foi lida"
       },
       "nextActionLine": {
         "requestDetailsUnavailable": "Detalhes da solicitação indisponíveis"
@@ -7663,7 +7669,7 @@
           "tagline": "Opções padrão equilibradas"
         },
         "detailed": {
-          "description": "Cada conversa ocupa quatro linhas preenchidas com título, solicitação, resposta do agente, código (branch, diff e pull request) e atividade (etiqueta, tarefas, shells e portas). A resposta ocupa as linhas deixadas pelos detalhes. Cada detalhe tem sua cor. Inclui horários absolutos e o bloco Recentes.",
+          "description": "Cada conversa ocupa quatro linhas preenchidas com título, solicitação, última mensagem do agente, código (branch, diff e pull request) e atividade (etiqueta, tarefas, shells e portas). A mensagem ocupa as linhas deixadas pelos detalhes. Cada detalhe tem sua cor. Inclui horários absolutos e o bloco Recentes.",
           "label": "Detalhado",
           "tagline": "Todos os detalhes, altura fixa"
         },
@@ -7673,7 +7679,7 @@
           "tagline": "Só o que precisa de você"
         },
         "supervise": {
-          "description": "Mostra o modelo, a última resposta e o progresso das tarefas de cada agente. Em andamento fica no topo, e Para mim reúne todas as próximas ações. Os detalhes do Git ficam ocultos.",
+          "description": "Mostra o modelo, a última mensagem e o progresso das tarefas de cada agente. Em andamento fica no topo, e Para mim reúne todas as próximas ações. Os detalhes do Git ficam ocultos.",
           "label": "Supervisão",
           "tagline": "Vários agentes ao mesmo tempo"
         }
@@ -8040,6 +8046,21 @@
       },
       "remoteProject": {
         "onMachines": "Em {{machines}}"
+      },
+      "details": {
+        "todos": "Tarefas",
+        "loadFailed": "Não foi possível carregar os detalhes",
+        "code": "Código",
+        "activity": "Atividade",
+        "agentMessage": "Última mensagem do agente",
+        "userMessage": "Sua última mensagem",
+        "todosDone_one": "{{count}} concluída",
+        "todosDone_other": "{{count}} concluídas",
+        "todosDone_many": "{{count}} concluídas",
+        "todosLeft_one": "mais {{count}} a fazer",
+        "todosLeft_other": "mais {{count}} a fazer",
+        "todosLeft_many": "mais {{count}} a fazer",
+        "back": "Voltar"
       }
     },
     "system": {

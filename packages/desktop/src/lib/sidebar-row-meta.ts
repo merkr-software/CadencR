@@ -9,6 +9,7 @@ import { rowMachineBadge, type RowMachine, type RowMachineBadge } from "@/lib/ro
 import type { PluginIndicators } from "@/lib/plugin-tabs/indicators";
 import type { SidebarConfig } from "@/lib/sidebar-config";
 import { hasOpenTodos, type RowSummary } from "@/lib/sidebar-row-summary";
+import { snapshotError } from "@/lib/thread-prs";
 
 /** The display options a row's details read. */
 export function rowMetaOptions(config: SidebarConfig) {
@@ -98,13 +99,13 @@ export function rowMetaItems(show: RowMetaOptions, input: RowMetaInput): RowMeta
     // `FeaturePrIndicator` also renders for an error with no proposal — a forge
     // auth failure must not be the one thing that keeps the details from
     // mounting — unless the forge is not set up yet, which it leaves to the
-    // Git tab. Any branch's proposal counts: one on another branch of the
+    // Git tab, or out of reach, which is no news about this conversation. Any branch's proposal counts: one on another branch of the
     // conversation still leads the chip while the current branch has none.
     pr:
       show.pr &&
       (prStatus?.pr != null ||
         (prStatus?.other_prs?.length ?? 0) > 0 ||
-        (prStatus?.error != null && !prStatus.setup_required)),
+        (snapshotError(prStatus) !== null && !prStatus?.setup_required)),
     activity:
       show.activity && (input.shellCount > 0 || input.browserCount > 0 || input.downloadCount > 0),
     ports: show.ports && input.ports.length > 0,

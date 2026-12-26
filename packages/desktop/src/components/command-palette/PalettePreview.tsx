@@ -107,7 +107,7 @@ function LastReply({ featureId }: { featureId: number }): ReactElement {
       <p className="text-(--acc-red) text-xs">
         {apiErrorMessage(
           summary.error,
-          t("palette.preview.errors.reply", "Couldn't load the last reply"),
+          t("palette.preview.errors.reply", "Couldn't load the agent's last message"),
         )}
       </p>
     );
@@ -116,7 +116,7 @@ function LastReply({ featureId }: { featureId: number }): ReactElement {
   return preview ? (
     <p className="cp-preview-text">{preview}</p>
   ) : (
-    <p className="cp-preview-sub">{t("palette.preview.noReply", "No reply yet.")}</p>
+    <p className="cp-preview-sub">{t("palette.preview.noReply", "No message yet.")}</p>
   );
 }
 
@@ -192,7 +192,7 @@ function ConversationPreview({
         )}
         <CompactedFact compactedAt={conversation.content_compacted_at} now={now} />
       </dl>
-      <Block label={t("palette.preview.lastReply", "Last reply")}>
+      <Block label={t("palette.preview.lastReply", "Agent's last message")}>
         <LastReply featureId={conversation.id} />
       </Block>
     </div>

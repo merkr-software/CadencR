@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Feature } from "@/api/generated";
 import type { MachineConnection } from "@/lib/mesh/machine-state";
 import {
@@ -6,6 +6,7 @@ import {
   useMachineRegistryStore,
   type RegistryMachine,
 } from "@/stores/machine-registry-store";
+import { queryClient } from "@/lib/queryClient";
 import { useRowMachineStore } from "@/lib/row-machine";
 import { startRowMachineFeeder } from "./row-machine-feeder";
 
@@ -81,5 +82,30 @@ describe("startRowMachineFeeder", () => {
     const next = useRowMachineStore.getState().machines;
     expect(next).not.toBe(first);
     expect(next.get("u-6")?.online).toBe(false);
+  });
+
+  it("stops the rows of a machine that goes away from asking it, and only them", async () => {
+    useMachineRegistryStore.setState(registry());
+    stop = startRowMachineFeeder();
+    const never = () => new Promise<never>(() => {});
+    const keys = {
+      row: ["mesh", "box", "row-summary", 5],
+      gate: ["mesh", "box", "pending-gate", 5],
+      transcript: ["mesh", "box", "agent-state", 5],
+      elsewhere: ["mesh", "nas", "row-summary", 5],
+    };
+    for (const queryKey of Object.values(keys)) {
+      void queryClient.fetchQuery({ queryKey, queryFn: never }).catch(() => undefined);
+    }
+    const asking = () =>
+      Object.entries(keys)
+        .filter(([, queryKey]) => queryClient.getQueryState(queryKey)?.fetchStatus === "fetching")
+        .map(([name]) => name);
+    expect(asking()).toHaveLength(4);
+
+    useMachineRegistryStore.setState(registry("offline"));
+    await vi.waitFor(() => expect(asking()).toEqual(["transcript", "elsewhere"]));
+    expect(queryClient.getQueryState(keys.row)?.error).toBeNull();
+    queryClient.clear();
   });
 });

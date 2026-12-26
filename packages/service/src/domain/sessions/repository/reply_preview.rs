@@ -23,7 +23,37 @@ static RULE: LazyLock<Regex> =
 /// table cells their content. Stops once it holds `max_chars`: a preview never
 /// needs the rest of a long reply.
 pub(super) fn plain_text(markdown: &str, max_chars: usize) -> String {
-    let mut text = String::new();
+    plain_lines(markdown, max_chars).join(" ")
+}
+
+/// [`plain_text`] on the lines the reply was written on, cut at `max_chars`
+/// with an ellipsis.
+pub(super) fn plain_excerpt(markdown: &str, max_chars: usize) -> String {
+    cut(plain_lines(markdown, max_chars).join("\n"), max_chars)
+}
+
+/// The start of a text exactly as it was written, code and markers included,
+/// without its empty lines: what the user typed is not markdown to clean up.
+pub(crate) fn written_excerpt(text: &str, max_chars: usize) -> String {
+    let lines: Vec<&str> = text
+        .lines()
+        .map(str::trim_end)
+        .filter(|line| !line.is_empty())
+        .collect();
+    cut(lines.join("\n"), max_chars)
+}
+
+/// Ends `text` with an ellipsis after `max_chars`, on a char boundary.
+pub(super) fn cut(text: String, max_chars: usize) -> String {
+    match text.char_indices().nth(max_chars) {
+        Some((end, _)) => format!("{}…", text[..end].trim_end()),
+        None => text,
+    }
+}
+
+fn plain_lines(markdown: &str, max_chars: usize) -> Vec<String> {
+    let mut lines = Vec::new();
+    let mut held = 0;
     let mut in_fence = false;
     for line in markdown.lines() {
         let line = line.trim();
@@ -44,13 +74,19 @@ pub(super) fn plain_text(markdown: &str, max_chars: usize) -> String {
         } else {
             line
         };
-        text.push_str(&line);
-        text.push(' ');
-        if text.chars().count() > max_chars {
+        let line = line.trim();
+        if line.is_empty() {
+            continue;
+        }
+        lines.push(line.to_owned());
+        held += line.chars().count();
+        // Past the limit, so that whoever cuts there sees something was left out.
+        if held > max_chars {
             break;
         }
+        held += 1;
     }
-    text
+    lines
 }
 
 #[cfg(test)]
@@ -94,5 +130,29 @@ mod tests {
     fn stops_reading_once_the_preview_is_full() {
         let markdown = format!("{}\nnever read", "word ".repeat(30));
         assert!(!plain_text(&markdown, PREVIEW_MAX_CHARS).contains("never read"));
+    }
+
+    #[test]
+    fn an_excerpt_keeps_the_lines_and_ends_on_an_ellipsis_once_cut() {
+        let markdown = "## Done\n\n- first é\n- second\n\n```\ncode\n```\nand more";
+
+        assert_eq!(
+            plain_excerpt(markdown, 100),
+            "Done\nfirst é\nsecond\nand more"
+        );
+        assert_eq!(plain_excerpt(markdown, 12), "Done\nfirst é…");
+        assert_eq!(plain_excerpt("```\ncode only\n```", 100), "");
+    }
+
+    #[test]
+    fn a_written_excerpt_keeps_the_text_as_it_was_typed() {
+        let text = "# Fix this  \n\n```\n  let é = 1;\n```\n";
+
+        assert_eq!(
+            written_excerpt(text, 100),
+            "# Fix this\n```\n  let é = 1;\n```"
+        );
+        assert_eq!(written_excerpt(text, 22), "# Fix this\n```\n  let é…");
+        assert_eq!(written_excerpt(" \n\n", 100), "");
     }
 }

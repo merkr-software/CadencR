@@ -21,6 +21,15 @@ export const SWITCH_ROWS: readonly SidebarToggle[] = [
       ),
   ),
   displayToggle(
+    "detailsPr",
+    () => translateUi("sidebar.display.detailsPr.label", "Pull requests and checks"),
+    () =>
+      translateUi(
+        "sidebar.display.detailsPr.description",
+        "Each pull or merge request with its CI checks and reviews, in the details a conversation opens on hover, or on a long press on a phone.",
+      ),
+  ),
+  displayToggle(
     "forMe",
     () => translateUi("sidebar.display.forMe.label", "For me block"),
     () =>

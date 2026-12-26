@@ -4356,13 +4356,13 @@
         "empty": "Aucune sélection",
         "errors": {
           "file": "Impossible de lire le fichier",
-          "reply": "Impossible de charger la dernière réponse"
+          "reply": "Impossible de charger le dernier message de l’agent"
         },
         "label": "Étiquette",
         "labelRegion": "Aperçu",
         "largeFile": "Fichier volumineux : ouvrez-le pour le lire.",
-        "lastReply": "Dernière réponse",
-        "noReply": "Pas encore de réponse.",
+        "lastReply": "Dernier message de l’agent",
+        "noReply": "Pas encore de message.",
         "openMessage": "Ouvre la conversation et y recherche ces mots.",
         "openProject": "Ouvre sa conversation la plus récente. Tab pour voir plus d’actions.",
         "project": "Projet",
@@ -7099,12 +7099,12 @@
           }
         },
         "gatePopover": {
-          "description": "Façon dont s’ouvre la réponse rapide d’une conversation en attente : d’elle-même pour la demande la plus récente, au survol de son icône, au clic seulement, ou jamais.",
+          "descriptionByRow": "Façon dont s’ouvre la réponse rapide d’une conversation en attente : d’elle-même pour la demande la plus récente, au survol de sa ligne, au clic seulement, ou jamais.",
           "label": "Réponse rapide",
           "option": {
             "auto": {
               "label": "Automatique",
-              "title": "S’ouvre d’elle-même pour la demande la plus récente"
+              "titleByRow": "S’ouvre d’elle-même pour la demande la plus récente, et tant que le pointeur est sur une ligne en attente"
             },
             "click": {
               "label": "Au clic",
@@ -7112,7 +7112,7 @@
             },
             "hover": {
               "label": "Au survol",
-              "title": "S’ouvre tant que le pointeur est sur l’icône de demande en attente"
+              "titleByRow": "S’ouvre tant que le pointeur est sur une ligne en attente"
             },
             "off": {
               "label": "Désactivée",
@@ -7170,11 +7170,11 @@
           "descriptionWithMachine": "Façon dont les conversations sont regroupées sous les blocs : par projet, ou tous projets confondus par statut, branche d’arbre de travail, fournisseur, machine, étiquette ou dernière activité, ou en une seule liste plate."
         },
         "preview": {
-          "description": "Une ligne sous le titre avec le début de la dernière réponse de l’agent.",
+          "description": "Une ligne sous le titre avec le début du dernier message de l’agent.",
           "label": "Aperçu",
           "option": {
             "last_message": {
-              "label": "Dernière réponse"
+              "label": "Dernier message"
             },
             "none": {
               "label": "Aucun"
@@ -7309,7 +7309,7 @@
           }
         },
         "rowHeight": {
-          "description": "Hauteur fixe : chaque entrée a la même hauteur. Elle affiche le titre sur une ligne, puis la demande, la dernière réponse et les détails. La réponse occupe l’espace laissé par les détails. Sans aperçu de la réponse, les détails s’affichent à côté du titre et une demande en attente est signalée par le seul indicateur de statut. Le survol ne déplace rien.",
+          "description": "Hauteur fixe : chaque entrée a la même hauteur. Elle affiche le titre sur une ligne, puis la demande, le dernier message de l’agent et les détails. Le message occupe l’espace laissé par les détails. Sans aperçu du message, les détails s’affichent à côté du titre et une demande en attente est signalée par le seul indicateur de statut. Le survol ne déplace rien.",
           "label": "Hauteur des entrées",
           "option": {
             "auto": {
@@ -7421,6 +7421,10 @@
               "label": "Masquée"
             }
           }
+        },
+        "detailsPr": {
+          "label": "Pull requests et vérifications",
+          "description": "Chaque pull request ou merge request, avec ses vérifications de CI et ses relectures, dans les détails qu’une conversation affiche au survol, ou par un appui long sur téléphone."
         }
       },
       "displayGroups": {
@@ -7442,6 +7446,9 @@
           },
           "rows": {
             "label": "Lignes"
+          },
+          "details": {
+            "label": "Détails d’une conversation"
           }
         }
       },
@@ -7472,7 +7479,7 @@
         "portsInUse_other": "Ports {{ports}} utilisés"
       },
       "featureRowSummaryParts": {
-        "noReply": "Pas encore de réponse",
+        "noReply": "Pas encore de message",
         "previewUnavailable": "Aperçu non disponible"
       },
       "featureRowTitleLine": {
@@ -7597,8 +7604,7 @@
         "respond": "Répondre",
         "respondDescription": "L’agent vous attend",
         "review": "Examiner",
-        "reviewDescription": "L’agent a terminé : sa réponse n’est pas lue",
-        "withObject": "{{action}} : {{object}}"
+        "reviewDescription": "L’agent a terminé : sa réponse n’est pas lue"
       },
       "nextActionLine": {
         "requestDetailsUnavailable": "Détails de la demande indisponibles"
@@ -7663,7 +7669,7 @@
           "tagline": "Réglages équilibrés"
         },
         "detailed": {
-          "description": "Chaque entrée occupe quatre lignes : le titre, la demande, la dernière réponse de l’agent sur la place disponible, les informations Git (branche, diff, PR) et l’activité (étiquette, tâches, terminaux, ports). Chaque détail a sa couleur. L’heure exacte et une section « Récents » sont affichées.",
+          "description": "Chaque entrée occupe quatre lignes : le titre, la demande, le dernier message de l’agent sur la place disponible, les informations Git (branche, diff, PR) et l’activité (étiquette, tâches, terminaux, ports). Chaque détail a sa couleur. L’heure exacte et une section « Récents » sont affichées.",
           "label": "Détaillé",
           "tagline": "Tous les détails, hauteur fixe"
         },
@@ -7673,7 +7679,7 @@
           "tagline": "Rien que ce qui demande votre intervention"
         },
         "supervise": {
-          "description": "Affiche le modèle, la dernière réponse et l’avancement des tâches de chaque agent. Le bloc « En cours » apparaît en haut et « Pour moi » regroupe toutes les prochaines actions. Les détails Git passent au second plan.",
+          "description": "Affiche le modèle, le dernier message et l’avancement des tâches de chaque agent. Le bloc « En cours » apparaît en haut et « Pour moi » regroupe toutes les prochaines actions. Les détails Git passent au second plan.",
           "label": "Supervision",
           "tagline": "De nombreux agents à la fois"
         }
@@ -8040,6 +8046,21 @@
       },
       "remoteProject": {
         "onMachines": "Sur {{machines}}"
+      },
+      "details": {
+        "todos": "Tâches",
+        "loadFailed": "Impossible de charger les détails",
+        "code": "Code",
+        "activity": "Activité",
+        "agentMessage": "Dernier message de l’agent",
+        "userMessage": "Votre dernier message",
+        "todosDone_one": "{{count}} terminée",
+        "todosDone_other": "{{count}} terminées",
+        "todosDone_many": "{{count}} terminées",
+        "todosLeft_one": "{{count}} autre à faire",
+        "todosLeft_other": "{{count}} autres à faire",
+        "todosLeft_many": "{{count}} autres à faire",
+        "back": "Retour"
       }
     },
     "system": {

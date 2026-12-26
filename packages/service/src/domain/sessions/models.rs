@@ -2,6 +2,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use utoipa::ToSchema;
 
+use super::todo_models::TodoProgress;
 use crate::domain::features::models::FeatureStatus;
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, ToSchema, PartialEq, Eq)]
@@ -338,13 +339,6 @@ pub struct RefreshSessionResponse {
 #[derive(Debug, Serialize, ToSchema)]
 pub struct MessagePreviewResponse {
     pub preview: Option<String>,
-}
-
-/// How many of the agent's todos are done, out of the whole list.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ToSchema)]
-pub struct TodoProgress {
-    pub done: i64,
-    pub total: i64,
 }
 
 /// What a sidebar row previews of a conversation: its last agent reply and

@@ -1,4 +1,6 @@
 import type { ComponentProps, ComponentType, ReactNode } from "react";
+import { useInPhoneSheet } from "@/components/PhoneSheet";
+import { AdaptiveMenuItem } from "@/components/PhoneSheetMenu";
 import {
   ContextMenuItem,
   ContextMenuShortcut,
@@ -97,6 +99,7 @@ function ShortcutKeysHint({
   );
 }
 
+/** An entry of a context menu; in a phone sheet holding that menu's entries, one of its rows. */
 export function ContextMenuActionItem({
   icon: Icon,
   children,
@@ -107,6 +110,14 @@ export function ContextMenuActionItem({
   ...props
 }: ContextMenuActionItemProps): ReactNode {
   const isDestructive = variant === "destructive";
+  if (useInPhoneSheet()) {
+    return (
+      <AdaptiveMenuItem disabled={props.disabled} onSelect={props.onSelect} variant={variant}>
+        {Icon ? <Icon className={cn("size-4", !isDestructive && "text-muted-foreground")} /> : null}
+        <span className="min-w-0 truncate">{children}</span>
+      </AdaptiveMenuItem>
+    );
+  }
   return (
     <ContextMenuItem variant={variant} className={className} {...props}>
       {Icon ? <Icon className="size-4" /> : null}

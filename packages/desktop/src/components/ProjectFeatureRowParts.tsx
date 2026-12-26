@@ -124,7 +124,6 @@ export function FeatureRowMetaItems({
       {branch && (
         <span
           data-feature-branch
-          title={branch}
           className="inline-flex min-w-0 items-center gap-1 text-muted-foreground"
         >
           <GitBranchIcon className="size-3 shrink-0" aria-hidden />
@@ -173,7 +172,6 @@ function MetaLineModel({ feature }: { feature: Feature }): ReactElement {
   return (
     <span
       data-feature-model
-      title={label}
       className="min-w-0 truncate font-mono text-[10.5px] text-muted-foreground"
     >
       {label}
@@ -218,7 +216,7 @@ function MetaLineLabel({
   );
 }
 
-/** The quiet label style: a dot that names the label on hover. */
+/** The quiet label style: a dot, the label itself left to the row's details. */
 function FeatureLabelDot({ label }: { label: string | null | undefined }): ReactElement | null {
   const { t } = useUiTranslation();
   if (!label) return null;
@@ -227,7 +225,6 @@ function FeatureLabelDot({ label }: { label: string | null | undefined }): React
       role="img"
       data-feature-label
       aria-label={t("sidebar.row.label", "Label: {{label}}", { label })}
-      title={label}
       className="size-1.5 shrink-0 rounded-full bg-primary"
     />
   );

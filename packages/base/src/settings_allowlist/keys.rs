@@ -373,6 +373,7 @@ pub const SIDEBAR_DISPLAY_KEYS: &[&str] = &[
     "sidebar_row_preview",
     "sidebar_row_todos",
     "sidebar_row_plugins",
+    "sidebar_details_pr",
     "sidebar_uniform_rows",
     "sidebar_compact_rows",
     "sidebar_block_order",

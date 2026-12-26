@@ -76,7 +76,7 @@ export function buildSampleGates(): ReadonlyMap<number, FeaturePendingGateRespon
   ]);
 }
 
-/** What the preview's rows show as the last reply and the todo progress. */
+/** What the preview's rows show as the last message and the todo progress. */
 export function buildSampleSummaries(): ReadonlyMap<number, RowSummary> {
   return new Map(
     (

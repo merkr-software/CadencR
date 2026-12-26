@@ -211,4 +211,5 @@ export {
   ContextMenuSub,
   ContextMenuSubTrigger,
   ContextMenuSubContent,
+  tickLongPressHaptic,
 };

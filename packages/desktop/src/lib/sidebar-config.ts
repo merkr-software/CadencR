@@ -85,6 +85,8 @@ export const SIDEBAR_OPTIONS = {
   preview: enumOption("sidebar_row_preview", ["none", "last_message"], "none"),
   todos: boolOption("sidebar_row_todos", true),
   plugins: boolOption("sidebar_row_plugins", true),
+  /** Pull requests and their checks in a conversation's details, whatever its row shows. */
+  detailsPr: boolOption("sidebar_details_pr", true),
   uniformRows: boolOption("sidebar_uniform_rows", true),
   compactRows: boolOption("sidebar_compact_rows", false),
   projectBadges: enumOption("sidebar_project_badges", ["count", "dot", "none"], "count"),

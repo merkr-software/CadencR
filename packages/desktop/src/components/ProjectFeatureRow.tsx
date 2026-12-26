@@ -2,18 +2,18 @@ import type { FeatureNavigate } from "@/lib/feature-focus-handoff";
 import {
   memo,
   useCallback,
-  useRef,
   type KeyboardEvent as ReactKeyboardEvent,
   type ReactElement,
   type ReactNode,
   type RefObject,
 } from "react";
-import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from "@/components/ui/context-menu";
 import type { AllocatedPort, Feature, FeatureWorktreeInfo } from "@/api/generated";
 import { ProjectFeatureContextMenu } from "@/components/ProjectFeatureContextMenu";
 import { FeatureRowActions, type FeatureLabelEditing } from "@/components/ProjectFeatureRowParts";
 import { FeatureHierarchyGutter } from "@/components/FeatureHierarchyGutter";
 import { FeatureRowBody } from "@/components/FeatureRowBody";
+import type { RowFacts } from "@/components/row-details/RowDetails";
+import { ConversationRowSurface } from "@/components/row-details/ConversationRowSurface";
 import { useNavShortcutHint } from "@/hooks/useNavShortcutHints";
 import {
   useProjectFeatureRowState,
@@ -22,6 +22,7 @@ import {
 import { useOpenFeaturePort } from "@/hooks/useOpenFeaturePort";
 import { useOpenFeaturePr } from "@/hooks/useOpenFeaturePr";
 import { useSidebarRowActionListener } from "@/hooks/useSidebarRowActionListener";
+import { useLabelEditAfterMenu } from "@/hooks/useRowLabelEditor";
 import { useRowReorder } from "@/hooks/useRowReorder";
 import { useFeatureRowSwipe } from "@/components/useFeatureRowSwipe";
 
@@ -73,6 +74,27 @@ interface ProjectFeatureRowProps {
   hiddenDescendantIds?: readonly number[];
 }
 
+/** What the row knows of its conversation: what it shows, and what its details tell in full. */
+function projectRowFacts(
+  props: ProjectFeatureRowProps,
+  { attention, prStatus, gitStats, runningSubagentCount }: ProjectFeatureRowState,
+): RowFacts {
+  const { feature, liveTitle, worktree, shellCount, browserCount, downloadCount, ports } = props;
+  return {
+    feature,
+    liveTitle,
+    worktree,
+    attention,
+    prStatus,
+    gitStats,
+    runningSubagentCount,
+    shellCount,
+    browserCount,
+    downloadCount,
+    ports,
+  };
+}
+
 interface FeatureRowDetailsProps {
   props: ProjectFeatureRowProps;
   state: ProjectFeatureRowState;
@@ -93,29 +115,13 @@ function FeatureRowDetails({
   badgeRef,
   showHoverActions,
 }: FeatureRowDetailsProps): ReactElement {
-  const {
-    feature,
-    liveTitle,
-    isAutoNaming,
-    hasWorktree,
-    worktree,
-    shellCount,
-    browserCount,
-    downloadCount,
-    ports,
-    labelEditor,
-    onTogglePin,
-    onArchiveOrDelete,
-  } = props;
+  const { feature, isAutoNaming, hasWorktree, labelEditor, onTogglePin, onArchiveOrDelete } = props;
   return (
     <FeatureRowBody
-      feature={feature}
-      liveTitle={liveTitle}
+      {...projectRowFacts(props, state)}
       isAutoNaming={isAutoNaming}
       isArchived={state.isArchived}
       hasWorktree={hasWorktree}
-      worktree={worktree}
-      attention={state.attention}
       isActive={state.isActive}
       badgeRef={badgeRef}
       onOpenConversation={onOpenConversation}
@@ -130,13 +136,6 @@ function FeatureRowDetails({
           />
         ) : undefined
       }
-      prStatus={state.prStatus}
-      gitStats={state.gitStats}
-      runningSubagentCount={state.runningSubagentCount}
-      shellCount={shellCount}
-      browserCount={browserCount}
-      downloadCount={downloadCount}
-      ports={ports}
       labelEditor={labelEditor}
       onOpenPort={onOpenPort}
       onOpenPr={onOpenPr}
@@ -209,7 +208,7 @@ export const ProjectFeatureRow = memo(function ProjectFeatureRow(
     hierarchyDepth = 0,
     hiddenDescendantIds,
   } = props;
-  const startLabelEditOnMenuCloseRef = useRef(false);
+  const labelEdit = useLabelEditAfterMenu(() => onStartLabelEdit(feature));
   const state = useProjectFeatureRowState(
     feature,
     projectId,
@@ -218,17 +217,6 @@ export const ProjectFeatureRow = memo(function ProjectFeatureRow(
     hiddenDescendantIds,
   );
   const { navRef, badgeRef } = useNavShortcutHint<HTMLDivElement>();
-  const markStartLabelEditAfterMenuClose = (): void => {
-    startLabelEditOnMenuCloseRef.current = true;
-  };
-
-  const handleMenuCloseAutoFocus = (event: Event): void => {
-    if (!startLabelEditOnMenuCloseRef.current) return;
-    startLabelEditOnMenuCloseRef.current = false;
-    event.preventDefault();
-    onStartLabelEdit(feature);
-  };
-
   const handleOpenConversation = useCallback((): void => {
     onNavigate(feature);
   }, [feature, onNavigate]);
@@ -244,61 +232,65 @@ export const ProjectFeatureRow = memo(function ProjectFeatureRow(
   const swipe = useProjectRowSwipe(navRef, props, state);
 
   return (
-    <ContextMenu>
-      <ContextMenuTrigger asChild>
-        <div
-          ref={navRef}
-          role="button"
-          tabIndex={0}
-          data-nav-item
-          data-nav-type="feature"
-          data-nav-id={String(feature.id)}
-          data-nav-project-id={String(projectId)}
-          data-feature-depth={hierarchyDepth}
-          data-sidebar-pointed={state.isPointed || undefined}
-          data-season-surface={`feature-${feature.id}`}
-          data-season-inert={state.isActive ? undefined : ""}
-          {...reorder}
-          {...swipe.rowProps}
-          className={`sidebar-row group/feature relative flex min-w-0 cursor-pointer items-center gap-1.5 rounded-md px-1.5 outline-none transition-colors hover:bg-sidebar-accent ${
-            state.isActive ? "bg-sidebar-accent" : ""
-          } ${state.isArchived ? "opacity-50" : ""}`}
-          onClick={(e) => {
-            if (state.isActive || e.detail > 1) return;
-            onNavigate(feature);
-          }}
-          onMouseEnter={state.prefetchFeature}
-          onFocus={state.prefetchFeature}
-          onMouseLeave={state.prefetchFeature.cancel}
-          onBlur={state.prefetchFeature.cancel}
-          onKeyDown={(e) => openFeatureRowOnKey(e, () => onNavigate(feature))}
-        >
-          <FeatureHierarchyGutter depth={hierarchyDepth}>{hierarchyControl}</FeatureHierarchyGutter>
-
-          <FeatureRowDetails
-            props={props}
-            state={state}
-            onOpenConversation={handleOpenConversation}
-            onOpenPort={handleOpenPort}
-            onOpenPr={handleOpenPr}
-            badgeRef={badgeRef}
-            showHoverActions={!swipe.swipes}
-          />
-          {swipe.tray}
-        </div>
-      </ContextMenuTrigger>
-      <ContextMenuContent
-        // Open the label editor after the menu fully closes. Opening directly
-        // from onSelect races with Radix's context-menu focus/pointer teardown.
-        onCloseAutoFocus={handleMenuCloseAutoFocus}
-      >
+    <ConversationRowSurface
+      rowRef={navRef}
+      editing={props.labelEditor !== undefined}
+      details={{
+        ...projectRowFacts(props, state),
+        onOpenPort: handleOpenPort,
+        onOpenPr: handleOpenPr,
+      }}
+      menu={
         <FeatureRowMenu
           props={props}
           state={state}
-          onStartLabelEditAfterMenuClose={markStartLabelEditAfterMenuClose}
+          onStartLabelEditAfterMenuClose={labelEdit.request}
         />
-      </ContextMenuContent>
-    </ContextMenu>
+      }
+      onOpenConversation={handleOpenConversation}
+      onCloseAutoFocus={labelEdit.onCloseAutoFocus}
+    >
+      <div
+        ref={navRef}
+        role="button"
+        tabIndex={0}
+        data-nav-item
+        data-nav-type="feature"
+        data-nav-id={String(feature.id)}
+        data-nav-project-id={String(projectId)}
+        data-feature-depth={hierarchyDepth}
+        data-sidebar-pointed={state.isPointed || undefined}
+        data-season-surface={`feature-${feature.id}`}
+        data-season-inert={state.isActive ? undefined : ""}
+        {...reorder}
+        {...swipe.rowProps}
+        className={`sidebar-row group/feature relative flex min-w-0 cursor-pointer items-center gap-1.5 rounded-md px-1.5 outline-none transition-colors hover:bg-sidebar-accent ${
+          state.isActive ? "bg-sidebar-accent" : ""
+        } ${state.isArchived ? "opacity-50" : ""}`}
+        onClick={(e) => {
+          if (state.isActive || e.detail > 1) return;
+          onNavigate(feature);
+        }}
+        onMouseEnter={state.prefetchFeature}
+        onFocus={state.prefetchFeature}
+        onMouseLeave={state.prefetchFeature.cancel}
+        onBlur={state.prefetchFeature.cancel}
+        onKeyDown={(e) => openFeatureRowOnKey(e, () => onNavigate(feature))}
+      >
+        <FeatureHierarchyGutter depth={hierarchyDepth}>{hierarchyControl}</FeatureHierarchyGutter>
+
+        <FeatureRowDetails
+          props={props}
+          state={state}
+          onOpenConversation={handleOpenConversation}
+          onOpenPort={handleOpenPort}
+          onOpenPr={handleOpenPr}
+          badgeRef={badgeRef}
+          showHoverActions={!swipe.swipes}
+        />
+        {swipe.tray}
+      </div>
+    </ConversationRowSurface>
   );
 });
 

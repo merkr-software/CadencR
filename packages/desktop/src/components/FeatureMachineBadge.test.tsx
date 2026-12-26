@@ -19,10 +19,9 @@ describe("FeatureMachineBadge", () => {
     expect(badge).not.toHaveAttribute("data-machine-offline");
   });
 
-  it("keeps the name for the tooltip when only the glyph shows", () => {
+  it("names the machine to assistive tech when only the glyph shows", () => {
     render(<FeatureMachineBadge badge={{ ...remote, style: "icon" }} />);
     const badge = screen.getByRole("img", { name: "Runs on build-box" });
-    expect(badge).toHaveAttribute("title", "Runs on build-box");
     expect(badge).not.toHaveTextContent("build-box");
   });
 

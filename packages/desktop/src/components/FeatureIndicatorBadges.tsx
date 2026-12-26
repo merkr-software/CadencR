@@ -1,4 +1,4 @@
-import { useReducer, type ReactElement, type ReactNode } from "react";
+import type { ReactElement, ReactNode } from "react";
 import { FeatureMetaBadge } from "@/components/FeatureMetaBadge";
 import { IndicatorGlyph } from "@/components/plugin-tabs/IndicatorGlyph";
 import { useUiTranslation } from "@/lib/i18n/ui";
@@ -18,7 +18,7 @@ const SHOWN = 3;
  * What plugins say about a conversation, on its row: one chip per plugin, the
  * most urgent first. A chip is the plugin's first indicator exactly as its
  * tab's button draws it (an icon and a few characters, in a status color); the
- * hover tells the others.
+ * row's details tell the others.
  */
 export function FeatureIndicatorBadges({
   indicators,
@@ -40,7 +40,7 @@ export function FeatureIndicatorBadges({
  * The same beside the title's fold (uniform rows), where nothing may wrap out
  * of sight: a row under 20rem shows the most urgent chip, then "+N" for the
  * others. Under 16rem and next to something else (`crowded`: the todo
- * progress, the machine), only its icon is left, which names them all on hover.
+ * progress, the machine), only its icon is left.
  */
 export function FeatureIndicatorsBesideTitle({
   indicators,
@@ -119,8 +119,6 @@ function IndicatorChip({
   children: ReactNode;
 }): ReactElement {
   const { t } = useUiTranslation();
-  // Hovering reads the age again: the row itself renders only on a change.
-  const [, refreshAge] = useReducer((count: number) => count + 1, 0);
   const { first } = indicators[0];
   const label = indicators.map((plugin) => indicatorsLabel(plugin, t)).join("\n");
   return (
@@ -128,8 +126,6 @@ function IndicatorChip({
       role="img"
       data-feature-indicator={indicatorTone(first)}
       aria-label={label}
-      title={label}
-      onPointerEnter={refreshAge}
       className={cn("inline-flex shrink-0", className)}
     >
       <FeatureMetaBadge className={indicatorToneClass(first)}>{children}</FeatureMetaBadge>

@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 
 /**
  * Where a row's conversation runs, among its details: the machine glyph and
- * its name, or the glyph alone (the name in its tooltip). An offline machine
+ * its name, or the glyph alone. An offline machine
  * is dimmed and says so. Among the details it starts from 3.5rem and takes only
  * the room the title leaves (`FeatureRowTitleLine`); beside the title it gives
  * up its name before the title gives up its first 6rem. Never wider than 6rem.
@@ -35,7 +35,6 @@ export function FeatureMachineBadge({
     <span
       data-feature-machine={badge.style}
       data-machine-offline={badge.online ? undefined : ""}
-      title={label}
       aria-label={label}
       role="img"
       className={cn(

@@ -44,6 +44,11 @@ function toneName(tone: PluginIndicatorTone, t: UiTranslator): string | null {
   }
 }
 
+/** What an indicator says beside its icon and text: its sentence, else what its color means. */
+export function indicatorMeaning(indicator: PluginIndicator, t: UiTranslator): string | null {
+  return indicator.tooltip ?? toneName(indicatorTone(indicator), t);
+}
+
 /** What one indicator says in words: its sentence, else its text and what its color means. */
 export function indicatorSentence(indicator: PluginIndicator, t: UiTranslator): string {
   const { text, tooltip } = indicator;

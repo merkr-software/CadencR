@@ -159,6 +159,26 @@ describe("usePendingGatePopoverOpen closing", () => {
     expect(result.current.origin).toBe("user");
   });
 
+  it("remembers a request as dismissed by its X, not by a click away from a hovered one", () => {
+    seedPendingGate();
+    const { result } = renderHook(() => usePendingGatePopoverOpen(FEATURE_ID, false, READY));
+    const hover = () =>
+      act(() =>
+        usePendingGatePopoverStore
+          .getState()
+          .openGate({ featureId: FEATURE_ID, surface: "tree", origin: "hover" }),
+      );
+    const dismissed = () => usePendingGatePopoverStore.getState().dismissedRequestIds.size;
+    hover();
+    act(() => result.current.onOpenChange(false));
+    expect(openState()).toBeNull();
+    expect(dismissed()).toBe(0);
+    hover();
+    act(() => result.current.close());
+    expect(openState()).toBeNull();
+    expect(dismissed()).toBe(1);
+  });
+
   it("releases its popover when the row goes away while the request still waits", () => {
     seedPendingGate();
     const { unmount } = renderHook(() => usePendingGatePopoverOpen(FEATURE_ID, true, READY));

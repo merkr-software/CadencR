@@ -1,4 +1,4 @@
-import { getGetFeatureRowSummaryQueryKey } from "@/api/generated";
+import { getGetFeatureRowSummaryQueryKey, getGetFeatureRowDetailsQueryKey } from "@/api/generated";
 import { createLeadingSettleCoalescer } from "@/lib/coalesceInvalidation";
 import { queryClient } from "@/lib/queryClient";
 import { isRemoteSessionId } from "@/stores/ws-session-targets";
@@ -16,6 +16,8 @@ const coalescer = createLeadingSettleCoalescer(() => {
   changedFeatures = new Set();
   for (const featureId of features) {
     void queryClient.invalidateQueries({ queryKey: getGetFeatureRowSummaryQueryKey(featureId) });
+    // The list itself, while its details show.
+    void queryClient.invalidateQueries({ queryKey: getGetFeatureRowDetailsQueryKey(featureId) });
   }
 }, 250);
 

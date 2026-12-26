@@ -1,8 +1,7 @@
-import { type PointerEvent, type ReactNode, useEffect, useRef, useState } from "react";
-import { flushSync } from "react-dom";
+import { type PointerEvent, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 
 import { KbdShortcut } from "@/components/KbdShortcut";
-import { focusFollowedKeyboardNavigation } from "@/lib/focus-navigation";
+import { focusFollowedKeyboardNavigation, useCloseBeforeEscape } from "@/lib/focus-navigation";
 import { useUiTranslation } from "@/lib/i18n/ui";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useIsMobile } from "@/hooks/useIsMobile";
@@ -69,20 +68,8 @@ export function ShortcutTooltip({
     suppressUntilLeaveRef.current = true;
   }, [disabled]);
 
-  /**
-   * A pointer resting on the trigger must not cost the user an Esc: Radix
-   * consumes the key from a document listener while the bubble is mounted, so a
-   * hovered bubble unmounts just before, and the Esc reaches what it was meant
-   * for (stop the agent, close the dialog).
-   */
-  useEffect(() => {
-    if (openedBy !== "pointer") return undefined;
-    const closeOnEscape = (event: KeyboardEvent): void => {
-      if (event.key === "Escape") flushSync(() => setOpenedBy(null));
-    };
-    window.addEventListener("keydown", closeOnEscape, { capture: true });
-    return () => window.removeEventListener("keydown", closeOnEscape, { capture: true });
-  }, [openedBy]);
+  const close = useCallback(() => setOpenedBy(null), []);
+  useCloseBeforeEscape(openedBy === "pointer", close);
 
   function show(by: "pointer" | "focus"): void {
     if (disabled || isMobile || suppressUntilLeaveRef.current) return;

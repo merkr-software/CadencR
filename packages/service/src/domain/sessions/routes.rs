@@ -12,8 +12,11 @@ use crate::domain::sessions::agent_image_sizes;
 use crate::domain::sessions::agent_images::get_agent_image_handler;
 use crate::domain::sessions::limits::normalize_agent_message_limit;
 use crate::domain::sessions::models::*;
-use crate::domain::sessions::prompt_index::{list_session_prompts, SessionPromptsResponse};
+use crate::domain::sessions::prompt_index::{
+    latest_user_excerpt, list_session_prompts, SessionPromptsResponse,
+};
 use crate::domain::sessions::repository;
+use crate::domain::sessions::todo_models::FeatureRowDetailsResponse;
 use crate::domain::sessions::unified_agents::{list_unified_agents, UnifiedAgentsQuery};
 use crate::error::AppError;
 
@@ -262,6 +265,26 @@ pub async fn get_feature_row_summary_handler(
     Ok(Json(FeatureRowSummaryResponse { preview, todos }))
 }
 
+/// What a sidebar row had no room for: the todo list and both sides' last message.
+#[utoipa::path(get, path = "/api/features/{feature_id}/row-details",
+    params(("feature_id" = i64, Path,)),
+    responses((status = 200, body = FeatureRowDetailsResponse)))]
+pub async fn get_feature_row_details_handler(
+    State(state): State<AppState>,
+    Path(feature_id): Path<i64>,
+) -> Result<Json<FeatureRowDetailsResponse>, AppError> {
+    let (agent_message, user_message, todos) = tokio::try_join!(
+        repository::latest_assistant_excerpt(&state.read_pool, feature_id),
+        latest_user_excerpt(&state.read_pool, feature_id),
+        repository::latest_feature_todos(&state.read_pool, feature_id),
+    )?;
+    Ok(Json(FeatureRowDetailsResponse {
+        agent_message,
+        user_message,
+        todos: todos.unwrap_or_default(),
+    }))
+}
+
 pub fn sessions_router() -> Router<AppState> {
     Router::new()
         .route(
@@ -275,6 +298,10 @@ pub fn sessions_router() -> Router<AppState> {
         .route(
             "/api/features/{feature_id}/row-summary",
             get(get_feature_row_summary_handler),
+        )
+        .route(
+            "/api/features/{feature_id}/row-details",
+            get(get_feature_row_details_handler),
         )
         .route(
             "/api/features/{feature_id}/agent-image",

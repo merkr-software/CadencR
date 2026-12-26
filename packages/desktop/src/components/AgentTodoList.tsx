@@ -1,6 +1,6 @@
 import { useUiTranslation } from "@/lib/i18n/ui";
 import { cn } from "@/lib/utils";
-import { CheckIcon, CircleIcon, Loader2Icon } from "lucide-react";
+import { CheckIcon, Loader2Icon } from "lucide-react";
 import {
   forwardRef,
   useEffect,
@@ -10,6 +10,7 @@ import {
   type ReactElement,
 } from "react";
 import type { TodoItem } from "@/types/agent";
+import { TodoItems } from "@/components/TodoItems";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
 interface AgentTodoListProps {
@@ -131,29 +132,7 @@ export function AgentTodoList({
         <p className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
           {t("conversation.stream.agentTodoList.tasks", "Tasks")}
         </p>
-        <ul className="space-y-1">
-          {todos.map((todo, i) => (
-            <li key={i} className="flex items-start gap-2 text-[12px] leading-5">
-              {todo.status === "completed" ? (
-                <CheckIcon className="mt-0.5 size-3 shrink-0 text-green-400" />
-              ) : todo.status === "in_progress" ? (
-                <Loader2Icon className="mt-0.5 size-3 shrink-0 animate-spin text-yellow-400" />
-              ) : (
-                <CircleIcon className="mt-0.5 size-3 shrink-0 text-muted-foreground/40" />
-              )}
-              <span
-                className={cn(
-                  "break-words",
-                  todo.status === "completed" && "text-muted-foreground line-through",
-                  todo.status === "in_progress" && "text-foreground",
-                  todo.status === "pending" && "text-muted-foreground/60",
-                )}
-              >
-                {todo.status === "in_progress" && todo.activeForm ? todo.activeForm : todo.content}
-              </span>
-            </li>
-          ))}
-        </ul>
+        <TodoItems todos={todos} />
       </PopoverContent>
     </Popover>
   );

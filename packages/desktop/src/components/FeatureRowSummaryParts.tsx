@@ -40,7 +40,7 @@ export function FeatureTodoProgress({ summary }: { summary: RowSummary }): React
 }
 
 /**
- * The start of the agent's last reply, under the title. Holds its line while
+ * The start of the agent's last message, under the title. Holds its line while
  * loading and when there is no reply yet, so rows don't jump as previews land.
  */
 export function FeatureRowPreviewLine({
@@ -52,13 +52,13 @@ export function FeatureRowPreviewLine({
   if (!summary) return <Skeleton data-feature-preview className="my-0.5 h-3 w-32" />;
   if (summary.error) {
     return (
-      <span data-feature-preview="empty" title={summary.error} className={LINE_CLASS}>
+      <span data-feature-preview="empty" className={LINE_CLASS}>
         {t("sidebar.featureRowSummaryParts.previewUnavailable", "Preview unavailable")}
       </span>
     );
   }
   return (
-    <span data-feature-preview title={summary.preview ?? undefined} className={LINE_CLASS}>
+    <span data-feature-preview className={LINE_CLASS}>
       {summary.preview ?? " "}
     </span>
   );
@@ -98,7 +98,6 @@ export function FeatureRowReply({
   return (
     <div
       data-feature-preview={placeholder ? "empty" : ""}
-      title={summary.error ?? summary.preview ?? undefined}
       style={box}
       className={cn(
         "shrink-0 py-0.5 pl-5 text-[11px] leading-4 break-words",
@@ -110,7 +109,7 @@ export function FeatureRowReply({
       <div className="line-clamp-1" style={{ WebkitLineClamp: lines }}>
         {summary.error
           ? t("sidebar.featureRowSummaryParts.previewUnavailable", "Preview unavailable")
-          : summary.preview || t("sidebar.featureRowSummaryParts.noReply", "No reply yet")}
+          : summary.preview || t("sidebar.featureRowSummaryParts.noReply", "No message yet")}
       </div>
     </div>
   );

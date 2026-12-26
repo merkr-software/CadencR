@@ -70,8 +70,7 @@ export function FeatureRowTitleLine({
   const { t } = useUiTranslation();
   const showWorktreeIcon = useSidebarOption("worktreeIcon");
   const titleSource = useSidebarOption("titleSource");
-  const conversationTitle = liveTitle ?? feature.title;
-  const title = rowTitle(conversationTitle, worktree, titleSource);
+  const title = rowTitle(liveTitle ?? feature.title, worktree, titleSource);
   // Idle conversations step back; the ones that are working, waiting, failed
   // or unread (and the open one) keep full contrast.
   const tone: TitleTone = isArchived
@@ -111,7 +110,6 @@ export function FeatureRowTitleLine({
               trailing time never squeezes the title out. */}
           <RowTitle
             title={title}
-            conversationTitle={conversationTitle}
             isAutoNaming={isAutoNaming}
             tone={tone}
             className="min-w-0 shrink grow-[9999] basis-24 leading-6"
@@ -124,7 +122,6 @@ export function FeatureRowTitleLine({
         // `min-w-8`: the trailing time never squeezes the title out entirely.
         <RowTitle
           title={title}
-          conversationTitle={conversationTitle}
           isAutoNaming={isAutoNaming}
           tone={tone}
           className="min-w-8 flex-1"
@@ -157,7 +154,6 @@ function RowIdentitySlot({
       className="relative inline-flex size-4 shrink-0 items-center justify-center"
     >
       <SidebarProviderBadge
-        featureId={feature.id}
         providerId={feature.runtime_provider}
         modelId={feature.model_session}
         thinkingEffort={feature.thinking_effort}
@@ -169,17 +165,15 @@ function RowIdentitySlot({
 
 type TitleTone = "normal" | "quiet" | "archived";
 
-/** The title, or a skeleton while auto-naming; names the full title when it shows another. */
+/** The title, or a skeleton while auto-naming. */
 function RowTitle({
   title,
-  conversationTitle,
   isAutoNaming,
   tone,
   className,
   fitText = false,
 }: {
   title: string;
-  conversationTitle: string;
   isAutoNaming: boolean;
   tone: TitleTone;
   className: string;
@@ -193,7 +187,6 @@ function RowTitle({
     <span
       data-feature-title
       data-tone={tone}
-      title={title === conversationTitle ? undefined : conversationTitle}
       className={cn("truncate", className, fitText && "max-w-fit")}
     >
       {title}

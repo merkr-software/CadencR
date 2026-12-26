@@ -239,18 +239,11 @@ function prObject(kind: NextActionKind, prStatus: PrStatusSnapshot | undefined):
 
 function ActionLine({ view, kind }: { view: NextActionView; kind: NextActionKind }): ReactElement {
   const { label, className, detail, object } = view;
-  const { t } = useUiTranslation();
   return (
     <span
       data-feature-next-action-line
-      title={
-        object
-          ? t("sidebar.nextAction.withObject", "{{action}}: {{object}}", {
-              action: label,
-              object,
-            })
-          : detail
-      }
+      // What the line names, the row's details tell in full.
+      title={object ? undefined : detail}
       className="flex min-w-0 items-baseline gap-1 text-[11px] leading-4"
     >
       <span data-feature-next-action={kind} className={cn("shrink-0 whitespace-nowrap", className)}>

@@ -3298,6 +3298,46 @@ export interface FeatureRespondGateResponse {
   warnings?: string[];
 }
 
+export type TodoStatus = (typeof TodoStatus)[keyof typeof TodoStatus];
+
+export const TodoStatus = {
+  pending: "pending",
+  in_progress: "in_progress",
+  completed: "completed",
+} as const;
+
+/**
+ * One line of the agent's todo list.
+ */
+export interface TodoEntry {
+  /**
+   * How the agent words it while it works on it ("Running the tests").
+   * @nullable
+   */
+  active_form?: string | null;
+  content: string;
+  status: TodoStatus;
+}
+
+/**
+ * What a sidebar row's details add to its summary.
+ */
+export interface FeatureRowDetailsResponse {
+  /**
+   * The last text the agent wrote, thinking and tool calls left out: plain
+   * text, longer than the row's preview.
+   * @nullable
+   */
+  agent_message?: string | null;
+  /** The todo list its agents touched last; empty when they never wrote one. */
+  todos: TodoEntry[];
+  /**
+   * The start of the last message the user wrote, as they typed it.
+   * @nullable
+   */
+  user_message?: string | null;
+}
+
 /**
  * How many of the agent's todos are done, out of the whole list.
  */
@@ -21292,6 +21332,131 @@ export const useRefreshSession = <TError = ErrorType<void>, TContext = unknown>(
 > => {
   return useMutation(getRefreshSessionMutationOptions(options), queryClient);
 };
+
+/**
+ * @summary What a sidebar row had no room for: the todo list and both sides' last message.
+ */
+export const getFeatureRowDetails = (featureId: number, signal?: AbortSignal) => {
+  return customInstance<FeatureRowDetailsResponse>({
+    url: `/api/features/${featureId}/row-details`,
+    method: "GET",
+    signal,
+  });
+};
+
+export const getGetFeatureRowDetailsQueryKey = (featureId: number) => {
+  return [`/api/features/${featureId}/row-details`] as const;
+};
+
+export const getGetFeatureRowDetailsQueryOptions = <
+  TData = Awaited<ReturnType<typeof getFeatureRowDetails>>,
+  TError = ErrorType<unknown>,
+>(
+  featureId: number,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getFeatureRowDetails>>, TError, TData>
+    >;
+  },
+) => {
+  const { query: queryOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetFeatureRowDetailsQueryKey(featureId);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getFeatureRowDetails>>> = ({ signal }) =>
+    getFeatureRowDetails(featureId, signal);
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: featureId !== null && featureId !== undefined,
+    ...queryOptions,
+  } as UseQueryOptions<Awaited<ReturnType<typeof getFeatureRowDetails>>, TError, TData> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+};
+
+export type GetFeatureRowDetailsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getFeatureRowDetails>>
+>;
+export type GetFeatureRowDetailsQueryError = ErrorType<unknown>;
+
+/** @summary What a sidebar row had no room for: the todo list and both sides' last message. */
+export function useGetFeatureRowDetails<
+  TData = Awaited<ReturnType<typeof getFeatureRowDetails>>,
+  TError = ErrorType<unknown>,
+>(
+  featureId: number,
+  options: {
+    query: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getFeatureRowDetails>>, TError, TData>
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getFeatureRowDetails>>,
+          TError,
+          Awaited<ReturnType<typeof getFeatureRowDetails>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/** @summary What a sidebar row had no room for: the todo list and both sides' last message. */
+export function useGetFeatureRowDetails<
+  TData = Awaited<ReturnType<typeof getFeatureRowDetails>>,
+  TError = ErrorType<unknown>,
+>(
+  featureId: number,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getFeatureRowDetails>>, TError, TData>
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getFeatureRowDetails>>,
+          TError,
+          Awaited<ReturnType<typeof getFeatureRowDetails>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/** @summary What a sidebar row had no room for: the todo list and both sides' last message. */
+export function useGetFeatureRowDetails<
+  TData = Awaited<ReturnType<typeof getFeatureRowDetails>>,
+  TError = ErrorType<unknown>,
+>(
+  featureId: number,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getFeatureRowDetails>>, TError, TData>
+    >;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/** @summary What a sidebar row had no room for: the todo list and both sides' last message. */
+export function useGetFeatureRowDetails<
+  TData = Awaited<ReturnType<typeof getFeatureRowDetails>>,
+  TError = ErrorType<unknown>,
+>(
+  featureId: number,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getFeatureRowDetails>>, TError, TData>
+    >;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getGetFeatureRowDetailsQueryOptions(featureId, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
 
 /**
  * @summary What the sidebar row previews: the last agent reply and the todo progress.

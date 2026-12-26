@@ -47,6 +47,9 @@ pub use feature_state::{get_feature_agent_state, load_feature_agent_state, Agent
 pub(crate) use origins::{
     get_message_origin, insert_message_origin, origin_matches_session_generated,
 };
-pub use queries::{get_session_status_snapshot, get_sessions, latest_assistant_preview};
-pub(crate) use queries::{parse_turn_models, preview_snippet};
-pub use todo_progress::latest_todo_progress;
+pub use queries::{
+    get_session_status_snapshot, get_sessions, latest_assistant_excerpt, latest_assistant_preview,
+};
+pub(crate) use queries::{parse_turn_models, preview_snippet, EXCERPT_MAX_CHARS};
+pub(crate) use reply_preview::written_excerpt;
+pub use todo_progress::{latest_feature_todos, latest_todo_progress};

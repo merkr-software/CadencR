@@ -1,16 +1,8 @@
 import type { FeatureNavigate } from "@/lib/feature-focus-handoff";
 import { useUiTranslation } from "@/lib/i18n/ui";
-import {
-  memo,
-  useCallback,
-  useRef,
-  type ReactElement,
-  type ReactNode,
-  type RefObject,
-} from "react";
+import { memo, useCallback, type ReactElement, type ReactNode, type RefObject } from "react";
 import { PinOffIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from "@/components/ui/context-menu";
 import { useNavShortcutHint } from "@/hooks/useNavShortcutHints";
 import { ProjectBadge } from "@/components/ProjectBadge";
 import { ProjectFeatureContextMenu } from "@/components/ProjectFeatureContextMenu";
@@ -21,7 +13,7 @@ import {
 import { useFeatureTitle } from "@/hooks/useFeatureTitle";
 import { useOpenFeaturePort } from "@/hooks/useOpenFeaturePort";
 import { useOpenFeaturePr } from "@/hooks/useOpenFeaturePr";
-import { useRowLabelEditor } from "@/hooks/useRowLabelEditor";
+import { useLabelEditAfterMenu, useRowLabelEditor } from "@/hooks/useRowLabelEditor";
 import { useSidebarRowActionListener } from "@/hooks/useSidebarRowActionListener";
 import { useRowReorder, type RowReorderProps } from "@/hooks/useRowReorder";
 import {
@@ -32,6 +24,9 @@ import { NO_PORTS } from "@/hooks/useFeaturePorts";
 import { useBrowserStore } from "@/stores/browser-store";
 import { openFeatureRowOnKey } from "@/components/ProjectFeatureRow";
 import { FeatureRowBody } from "@/components/FeatureRowBody";
+import type { RowDetailsProps, RowFacts } from "@/components/row-details/RowDetails";
+import { ConversationRowSurface } from "@/components/row-details/ConversationRowSurface";
+import { RowDetailsPopover } from "@/components/row-details/RowDetailsPopover";
 import { SidebarForMeDoneAction } from "@/components/SidebarForMeDoneAction";
 import { useCrossProjectRowSwipe } from "@/components/useFeatureRowSwipe";
 import type { AllocatedPort, Feature, FeatureWorktreeInfo } from "@/api/generated";
@@ -78,14 +73,13 @@ export const PinnedConversationRow = memo(function PinnedConversationRow({
 }: PinnedConversationRowProps): ReactElement {
   const { navRef, badgeRef } = useNavShortcutHint<HTMLDivElement>();
   const { title: liveTitle, isAutoNaming } = useFeatureTitle(feature.id);
-  const browserCount = useBrowserStore((store) => store.countsByScope[feature.id] ?? 0);
-  const downloadCount = useBrowserStore(
-    (store) => store.activeDownloadCountsByScope[feature.id] ?? 0,
-  );
   const state = useProjectFeatureRowState(feature, feature.project_id, isActive, hasLiveWorktree);
   const { prefetchFeature } = state;
-  const handleOpenPort = useOpenFeaturePort(feature, onNavigate);
-  const handleOpenPr = useOpenFeaturePr(feature, onNavigate);
+  const facts = useCrossProjectRowFacts(
+    { feature, liveTitle: liveTitle ?? undefined, worktree, shellCount, ports },
+    state,
+    onNavigate,
+  );
   const actions = useSidebarRowActions();
   const label = useRowLabelEditor();
   const reorder = useCrossProjectRowControls(navRef, actions, feature, state, label);
@@ -93,15 +87,12 @@ export const PinnedConversationRow = memo(function PinnedConversationRow({
   const swipe = useCrossProjectRowSwipe(navRef, actions, feature, nextAction, liveTitle);
 
   return (
-    <CrossProjectRowMenu
+    <CrossProjectRowSurface
+      rowRef={navRef}
       actions={actions}
-      feature={feature}
-      liveTitle={liveTitle ?? undefined}
-      worktree={worktree}
+      facts={facts}
       state={state}
-      shellCount={shellCount}
-      browserCount={browserCount}
-      downloadCount={downloadCount}
+      editing={label.editingFeatureId === feature.id}
       onNavigate={onNavigate}
       onStartLabelEdit={() => label.start(feature)}
     >
@@ -137,13 +128,10 @@ export const PinnedConversationRow = memo(function PinnedConversationRow({
         </span>
 
         <FeatureRowBody
-          feature={feature}
-          liveTitle={liveTitle ?? undefined}
+          {...facts}
           isAutoNaming={isAutoNaming}
           isArchived={false}
           hasWorktree={hasLiveWorktree}
-          worktree={worktree}
-          attention={state.attention}
           isActive={isActive}
           badgeRef={badgeRef}
           onOpenConversation={handleOpenConversation}
@@ -151,22 +139,33 @@ export const PinnedConversationRow = memo(function PinnedConversationRow({
             swipe.swipes ? undefined : rowHoverAction(feature.id, nextAction, showUnpin, actions)
           }
           nextAction={nextAction}
-          prStatus={state.prStatus}
-          gitStats={state.gitStats}
-          runningSubagentCount={state.runningSubagentCount}
-          shellCount={shellCount}
-          browserCount={browserCount}
-          downloadCount={downloadCount}
-          ports={ports}
           labelEditor={label.editorFor(feature)}
-          onOpenPort={handleOpenPort}
-          onOpenPr={handleOpenPr}
         />
         {swipe.tray}
       </div>
-    </CrossProjectRowMenu>
+    </CrossProjectRowSurface>
   );
 });
+
+/** What the row knows of its conversation, for its body and its details, with what they open. */
+function useCrossProjectRowFacts(
+  known: Pick<RowFacts, "feature" | "liveTitle" | "worktree" | "shellCount" | "ports">,
+  { attention, prStatus, gitStats, runningSubagentCount }: ProjectFeatureRowState,
+  onNavigate: FeatureNavigate,
+): Omit<RowDetailsProps, "titleId"> {
+  const { feature } = known;
+  return {
+    ...known,
+    attention,
+    prStatus,
+    gitStats,
+    runningSubagentCount,
+    browserCount: useBrowserStore((store) => store.countsByScope[feature.id] ?? 0),
+    downloadCount: useBrowserStore((store) => store.activeDownloadCountsByScope[feature.id] ?? 0),
+    onOpenPort: useOpenFeaturePort(feature, onNavigate),
+    onOpenPr: useOpenFeaturePr(feature, onNavigate),
+  };
+}
 
 /** The row's hover action: "done" for a For me entry, else unpin where offered. */
 function rowHoverAction(
@@ -204,56 +203,53 @@ function useCrossProjectRowControls(
   return useRowReorder(rowRef, feature.id, label.editingFeatureId === feature.id);
 }
 
-interface CrossProjectRowMenuProps {
+interface CrossProjectRowSurfaceProps {
+  rowRef: RefObject<HTMLElement | null>;
   actions: SidebarRowActions | null;
-  feature: Feature;
-  liveTitle: string | undefined;
-  worktree: FeatureWorktreeInfo | undefined;
+  facts: RowDetailsProps;
   state: Pick<ProjectFeatureRowState, "prStatus" | "isArchived" | "isPinned">;
-  shellCount: number;
-  browserCount: number;
-  downloadCount: number;
+  editing: boolean;
   onNavigate: FeatureNavigate;
   onStartLabelEdit: () => void;
   children: ReactElement;
 }
 
 /**
- * The project row's context menu on a row outside its project. Rows rendered
- * outside the sidebar (no actions to run) keep the plain row.
+ * The project row's details and context menu on a row outside its project. Rows
+ * rendered outside the sidebar (no actions to run) have no menu.
  */
-function CrossProjectRowMenu({
+function CrossProjectRowSurface({
+  rowRef,
   actions,
-  feature,
-  liveTitle,
-  worktree,
+  facts,
   state,
-  shellCount,
-  browserCount,
-  downloadCount,
+  editing,
   onNavigate,
   onStartLabelEdit,
   children,
-}: CrossProjectRowMenuProps): ReactNode {
-  const startLabelEditOnCloseRef = useRef(false);
-  if (!actions) return children;
+}: CrossProjectRowSurfaceProps): ReactNode {
+  const labelEdit = useLabelEditAfterMenu(onStartLabelEdit);
+  if (!actions) {
+    return (
+      <>
+        {children}
+        <RowDetailsPopover rowRef={rowRef} disabled={editing} {...facts} />
+      </>
+    );
+  }
+  const { feature, shellCount, browserCount, downloadCount } = facts;
   return (
-    <ContextMenu>
-      <ContextMenuTrigger asChild>{children}</ContextMenuTrigger>
-      <ContextMenuContent
-        // Open the label editor once the menu has closed: opening it from
-        // onSelect races Radix's focus teardown (as on the project row).
-        onCloseAutoFocus={(event) => {
-          if (!startLabelEditOnCloseRef.current) return;
-          startLabelEditOnCloseRef.current = false;
-          event.preventDefault();
-          onStartLabelEdit();
-        }}
-      >
+    <ConversationRowSurface
+      rowRef={rowRef}
+      details={facts}
+      editing={editing}
+      onOpenConversation={() => onNavigate(feature)}
+      onCloseAutoFocus={labelEdit.onCloseAutoFocus}
+      menu={
         <ProjectFeatureContextMenu
           feature={feature}
-          liveTitle={liveTitle}
-          worktree={worktree}
+          liveTitle={facts.liveTitle}
+          worktree={facts.worktree}
           pullRequest={state.prStatus?.pr}
           isArchived={state.isArchived}
           isPinned={state.isPinned}
@@ -263,9 +259,7 @@ function CrossProjectRowMenu({
           downloadCount={downloadCount}
           onNavigate={onNavigate}
           onTogglePin={actions.togglePin}
-          onStartLabelEditAfterMenuClose={() => {
-            startLabelEditOnCloseRef.current = true;
-          }}
+          onStartLabelEditAfterMenuClose={labelEdit.request}
           onCloseActivity={(featureId, shells, browsers, downloads) =>
             actions.closeActivity({
               projectId: feature.project_id,
@@ -278,8 +272,10 @@ function CrossProjectRowMenu({
           onUnarchive={actions.unarchive}
           onArchiveOrDelete={() => actions.archiveOrDelete(feature)}
         />
-      </ContextMenuContent>
-    </ContextMenu>
+      }
+    >
+      {children}
+    </ConversationRowSurface>
   );
 }
 
