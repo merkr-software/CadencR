@@ -10,11 +10,12 @@
 //! Every part runs from there. The tab registry and the theme store look its
 //! folder up through [`members`] and treat it as any local tab or theme; a
 //! provider is a local descriptor pointing at the part's build
-//! (`agents::providers::development::part`).
+//! ([`provider::part`]).
 
 pub mod authoring;
 pub mod members;
 pub mod models;
+pub mod provider;
 pub mod routes;
 mod scaffold;
 pub mod summary;

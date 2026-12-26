@@ -3,8 +3,8 @@
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
+use crate::domain::features::placement::PlacementSummary;
 use crate::domain::mesh::session_wire::PeerBranch;
-use crate::domain::placement::PlacementSummary;
 use crate::domain::ws_session::protocol::PromptAttachmentPayload;
 
 /// Where a queued launch is.

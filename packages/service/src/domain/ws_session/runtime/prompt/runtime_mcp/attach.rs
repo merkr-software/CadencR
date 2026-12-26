@@ -1,6 +1,6 @@
 use crate::app_state::BrowserBridgeConfig;
 use crate::domain::agents::adapter::{RuntimeMcpServerConfig, RuntimeSpawnConfig};
-use crate::domain::mcp::servers::{
+use crate::domain::agents::builtin_mcp::{
     mcp_server_name, AgentType, AGENT_TYPE_FLAG, MCP_SERVE_SUBCOMMAND,
 };
 use crate::domain::mcp::tools::browser_bridge_scope;

@@ -4,13 +4,11 @@ use reqwest::Url;
 use sqlx::SqlitePool;
 use tokio::sync::broadcast;
 
-use crate::domain::custom_actions::run_registry::CustomActionRunRegistry;
+use crate::domain::agents::state::AgentsState;
 use crate::domain::editor::watcher::EditorWatchers;
-use crate::domain::feature_events::FeatureEventBroadcaster;
 use crate::domain::features::run_registry::FeatureRunRegistry;
 use crate::domain::gate_registry::GateRegistry;
 use crate::domain::git::state::GitState;
-use crate::domain::imports::jobs::ImportJobRegistry;
 use crate::domain::lsp::lifecycle::CrashTracker;
 use crate::domain::lsp::LspRegistry;
 use crate::domain::maintenance::StorageMaintenanceBroadcaster;
@@ -23,14 +21,15 @@ use crate::domain::schedules::models::ScheduleRanEvent;
 use crate::domain::session_status::SessionStatusBroadcaster;
 use crate::domain::terminal::service::PtyManager;
 use crate::domain::ui_asks::UiAskRegistry;
-use crate::domain::workflow::worktree::WorktreeSetupRegistry;
 use crate::domain::ws_session::persistence_health::SessionPersistenceHealth;
 use crate::domain::ws_session::runtime::{turns::ActiveTurnRegistry, SessionRuntimeRegistry};
 use crate::domain::ws_session::sender_registry::WsFeatureSenderRegistry;
 use crate::domain::ws_session::user_shell_runs::UserShellRunRegistry;
 use crate::remote::{RemoteConfig, RemoteController};
+use cadencr_projects::state::ProjectsState;
 
 mod browser_bridge;
+mod projects_host;
 mod test_state;
 
 pub use browser_bridge::BrowserBridgeConfig;
@@ -54,10 +53,6 @@ pub struct AppState {
     /// reject out-of-order updates and stale snapshots. See
     /// `domain::session_status` for the wire format and rules.
     pub session_status_tx: SessionStatusBroadcaster,
-    /// Global feature-lifecycle broadcast (create/delete/archive). Every
-    /// connected client subscribes once so a conversation created on one
-    /// device shows up on the others without a manual refresh.
-    pub feature_events_tx: FeatureEventBroadcaster,
     /// Global "a schedule ran" broadcast. Subscribed once per client: a
     /// schedule fires on the server's clock, into a conversation nobody need
     /// have open, so nothing else tells the sidebar its rules moved.
@@ -106,8 +101,8 @@ pub struct AppState {
     /// User-visible lifecycle for first-run optimization and later cleanup.
     /// Every app client subscribes so long-running work has explicit progress.
     pub storage_maintenance_events_tx: StorageMaintenanceBroadcaster,
-    /// Cached provider version checks and background provider updates.
-    pub provider_updates: crate::domain::agents::updates::ProviderUpdateService,
+    /// What the agents domain keeps in memory: provider updates, import jobs.
+    pub agents: AgentsState,
     /// Per-client editor file-watcher subscriptions.
     pub editor_watchers: Arc<EditorWatchers>,
     /// Per-launch bearer token required on every HTTP request (via the
@@ -122,11 +117,9 @@ pub struct AppState {
     pub frontend_port: u16,
     /// Listener port, pinned against the `Host` header for DNS-rebinding defense.
     pub port: u16,
-    /// In-flight custom-action runs keyed by `run_id`, so a `cancel` request can
-    /// interrupt a running command (Ctrl-C) even after the triggering UI closes.
-    pub custom_action_runs: Arc<CustomActionRunRegistry>,
-    /// Broadcast when an action or one of its runs changes (bare hint).
-    pub custom_action_events_tx: crate::domain::custom_actions::events::CustomActionEventSender,
+    /// What the projects domain keeps in memory: conversation events, running
+    /// actions, setups, cleanups, moves and clones.
+    pub projects: ProjectsState,
     /// What git keeps in memory: watchers, forge caches, running pushes.
     pub git: GitState,
     /// Last machine-wide listening-port scan, shared so concurrent sidebar
@@ -145,9 +138,6 @@ pub struct AppState {
     pub persistence_health: Arc<SessionPersistenceHealth>,
     /// In-flight Cadencr-managed `!` commands, keyed by agent session.
     pub user_shell_runs: Arc<UserShellRunRegistry>,
-    /// In-flight worktree setup commands and recovery claims, keyed by feature.
-    /// Active permits order reconnect replay against terminal setup events.
-    pub worktree_setup_runs: WorktreeSetupRegistry,
     /// Process-global pending gate registry. Both human WebSocket responses and
     /// MCP parent responses atomically claim the same entry, so first answer wins.
     pub pending_gates: Arc<GateRegistry>,
@@ -158,12 +148,6 @@ pub struct AppState {
     /// Active explicit auto-rename requests keyed by feature_id. Prevents
     /// duplicate model runs racing to update the same title.
     pub auto_name_runs: Arc<FeatureRunRegistry>,
-    /// The archive cleanup running for a conversation (`features::archive_cleanup`).
-    /// Unarchiving cancels it between two steps.
-    pub archive_cleanup_runs: Arc<FeatureRunRegistry>,
-    /// The folder change running for a project (`projects::relocation`),
-    /// keyed by project id: one at a time per project.
-    pub project_relocations: Arc<FeatureRunRegistry>,
     /// Pending LSP session reservations. The renderer POSTs
     /// `/api/lsp/sessions` to reserve, then upgrades
     /// `/api/lsp/sessions/{id}/connect`; this map is the bridge between the
@@ -173,16 +157,6 @@ pub struct AppState {
     /// language server from being relaunched on every WS reconnect. See
     /// `domain::lsp::lifecycle`.
     pub lsp_crashes: Arc<CrashTracker>,
-    /// In-flight import-conversation jobs (`POST /api/imports/...`).
-    /// Polled by the frontend via `GET /api/imports/jobs/{id}`. Not
-    /// persisted: a service restart drops jobs, which is fine because
-    /// already-imported sessions are skipped on re-run.
-    pub import_jobs: ImportJobRegistry,
-    /// In-flight and recent `POST /api/projects/clone` jobs.
-    pub clone_jobs: crate::domain::projects::clone::jobs::CloneJobRegistry,
-    /// Shares the origin refresh passes that `by-origin` and clone lookups
-    /// start on a miss.
-    pub project_origins: crate::domain::projects::origin::OriginRefresher,
     /// Lifecycle owner for the optional remote-access TLS listener. Shared
     /// (`Arc`) and interior-mutable; the loopback server is unaffected.
     pub remote: Arc<RemoteController>,
@@ -219,14 +193,12 @@ impl AppState {
         mesh: Arc<crate::domain::mesh::MeshSelf>,
     ) -> Self {
         let (session_status_tx, _) = broadcast::channel(64);
-        let (feature_events_tx, _) = broadcast::channel(64);
         let (schedule_events_tx, _) = broadcast::channel(64);
         let (settings_events_tx, _) = broadcast::channel(16);
         let (theme_events_tx, _) = broadcast::channel(16);
         let (plugin_tab_events_tx, _) = broadcast::channel(16);
         let (plugin_indicator_events_tx, _) = broadcast::channel(64);
         let (prompt_queue_events_tx, _) = broadcast::channel(32);
-        let (custom_action_events_tx, _) = broadcast::channel(64);
         let (alacritty_config_events_tx, _) = broadcast::channel(16);
         let (remote_events_tx, _) = broadcast::channel(16);
         let storage_maintenance_events_tx = StorageMaintenanceBroadcaster::new(16);
@@ -240,18 +212,20 @@ impl AppState {
             }),
         );
         let pty_manager = PtyManager::new();
-        let provider_updates =
-            crate::domain::agents::updates::ProviderUpdateService::new(read_pool.clone());
+        let quotas = Arc::<crate::domain::quotas::QuotaBook>::default();
+        let git = GitState::builder()
+            .read_pool(read_pool.clone())
+            .write_pool(write_pool.clone())
+            .build();
         Self {
             read_pool: read_pool.clone(),
             write_pool: write_pool.clone(),
             db_path,
             browser_bridge: Arc::new(RwLock::new(BrowserBridgeConfig::from_env())),
             session_status_tx: SessionStatusBroadcaster::new(session_status_tx),
-            feature_events_tx: FeatureEventBroadcaster::new(feature_events_tx),
             schedule_events_tx,
             goal_events_tx: broadcast::channel(64).0,
-            quotas: Arc::default(),
+            quotas: quotas.clone(),
             pty_manager: pty_manager.clone(),
             neovim_manager: NeovimManager::new(pty_manager, read_pool.clone()),
             settings_events_tx,
@@ -267,36 +241,34 @@ impl AppState {
             alacritty_config_events_tx,
             remote_events_tx,
             storage_maintenance_events_tx,
-            provider_updates,
+            agents: AgentsState::builder()
+                .read_pool(read_pool.clone())
+                .write_pool(write_pool.clone())
+                .on_account_change(quotas.account_listener())
+                .build(),
             editor_watchers: Arc::default(),
             auth_token,
             mcp_control_secret: uuid::Uuid::new_v4().to_string(),
             frontend_port,
             port,
-            custom_action_runs: Arc::new(CustomActionRunRegistry::new()),
-            custom_action_events_tx,
-            git: GitState::builder()
+            projects: ProjectsState::builder()
                 .read_pool(read_pool)
                 .write_pool(write_pool)
+                .git(git.clone())
                 .build(),
+            git,
             port_scan: Arc::new(PortScanCache::default()),
             resource_monitor: Arc::default(),
             ws_feature_senders: WsFeatureSenderRegistry::new(),
             active_turns: Arc::new(ActiveTurnRegistry::new()),
             persistence_health: Arc::new(SessionPersistenceHealth::default()),
             user_shell_runs: Arc::new(UserShellRunRegistry::new()),
-            worktree_setup_runs: WorktreeSetupRegistry::new(),
             pending_gates: Arc::new(GateRegistry::new()),
             ui_asks: Arc::new(UiAskRegistry::new()),
             session_runtimes: Arc::new(SessionRuntimeRegistry::new()),
             auto_name_runs: Arc::new(FeatureRunRegistry::new()),
-            archive_cleanup_runs: Arc::new(FeatureRunRegistry::new()),
-            project_relocations: Arc::new(FeatureRunRegistry::new()),
             lsp_sessions: LspRegistry::new(),
             lsp_crashes: CrashTracker::new(),
-            import_jobs: ImportJobRegistry::new(),
-            clone_jobs: crate::domain::projects::clone::jobs::CloneJobRegistry::new(),
-            project_origins: crate::domain::projects::origin::OriginRefresher::new(),
             remote,
             mesh,
             push,

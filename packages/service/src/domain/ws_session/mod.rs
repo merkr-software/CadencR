@@ -1,5 +1,6 @@
 pub mod auto_name;
 pub mod control_routes;
+pub(crate) mod feature_envelopes;
 pub mod handler;
 pub mod permissions;
 pub mod persistence;

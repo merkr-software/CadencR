@@ -11,11 +11,13 @@ paths:
   - "packages/service/src/**"
   - "packages/base/src/**"
   - "packages/git/src/**"
+  - "packages/agents/src/**"
+  - "packages/projects/src/**"
   - "packages/desktop/src/**"
   - "packages/*-sdk-rs/src/**"
 ---
 
-Cadencr is provider-neutral. When a provider needs special handling, put it in that provider's own file or folder instead of adding a conditional to shared code. `pnpm check:provider-boundaries` (part of `pnpm lint`) scans the service, its base and git crates, the agent API and desktop sources for provider-specific code, and the Rust crates for dependencies that cross these layers.
+Cadencr is provider-neutral. When a provider needs special handling, put it in that provider's own file or folder instead of adding a conditional to shared code. `pnpm check:provider-boundaries` (part of `pnpm lint`) scans the service, its base, git, agents and projects crates, the agent API and desktop sources for provider-specific code, and the Rust crates for dependencies that cross these layers.
 
 | Code | Holds |
 | --- | --- |
@@ -27,13 +29,15 @@ Cadencr is provider-neutral. When a provider needs special handling, put it in t
 | `packages/process/` | Shared process observation and process group shutdown |
 | `packages/base/` | Errors, database, migrations, settings files and helpers the service domains share. It knows no provider and depends on neither the host nor an adapter |
 | `packages/git/` | The git domain: commands, worktrees, live status, forges, checkpoints, its routes and its state. It uses the base only |
-| `cadencr-host` (`packages/host/`, sources in `packages/service/src/`) | Host integration, profile storage, process ownership, MCP trust checks, extensions, updates and relocation. The host owns the registry and validates installed descriptors. |
-| `cadencr-service` | The only production crate that links the host and the standalone adapters |
-| `packages/service/src/domain/agents/providers/` | The shared registry and provider-neutral resolution |
+| `packages/agents/` | The agents domain: host integration of each provider, registry, profile storage, process ownership, trust of CadencR's own MCP servers, extensions, updates, relocation, history imports, sub-agents, its routes and its state. It validates installed descriptors, uses the base and the ACP client, and depends on no adapter: only its unit tests link them |
+| `packages/projects/` | The projects domain: projects, conversations as records and folders, worktree preparation, layouts, custom actions, search, its routes and its state. It uses the base, `git` and `agents`, and asks the rest of the service through `ProjectsHost`. It depends on no adapter: only its unit tests link them |
+| `cadencr-host` (`packages/host/`, sources in `packages/service/src/`) | The domains above `projects`, the HTTP and WebSocket server. It re-exports the crates below under `crate::domain` |
+| `cadencr-service` | The only production crate that links the host and the standalone adapters, in `packages/service/src/assembly/` |
+| `packages/agents/src/providers/` | The shared registry and provider-neutral resolution |
 | Other service runtime, workflow and API code | Uses the unified adapter interface and provider-neutral types |
 | Desktop components, hooks and stores | Use provider-neutral catalog/config data, with no hardcoded provider branches |
 
-**Built-in providers** are added through the ordered `BUILTIN_PROVIDERS` factory table in `packages/service/src/assembly.rs`; registration order is user-visible. Shared code does not derive its own provider list: `provider_registry()` returns the process-wide `&'static ProviderRegistry`, and `runtime_adapter(id)` returns `Option<ProviderAdapterHandle>`, `None` for an unknown provider. The handle is owned, `'static` and dereferences to the adapter trait.
+**Built-in providers** are added through the ordered `BUILTIN_PROVIDERS` factory table in `packages/service/src/assembly/mod.rs`; registration order is user-visible. Shared code does not derive its own provider list: `provider_registry()` returns the process-wide `&'static ProviderRegistry`, and `runtime_adapter(id)` returns `Option<ProviderAdapterHandle>`, `None` for an unknown provider. The handle is owned, `'static` and dereferences to the adapter trait.
 
 **Installed ACP providers** (`providers/installed/`) are data, not code: one `GenericAcpAdapter` parameterized by a descriptor.
 

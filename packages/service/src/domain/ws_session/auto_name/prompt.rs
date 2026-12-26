@@ -4,6 +4,7 @@
 
 use axum::http::StatusCode;
 
+use crate::domain::agents::runtime::AUTO_NAME_USER_PROMPT_PREFIX;
 use crate::domain::settings_store;
 use crate::error::AppError;
 
@@ -14,11 +15,6 @@ use super::error_copy::{settings_failure, NamingSetting};
 const AUTO_NAME_SYSTEM_PROMPT_KEY: &str = "auto_name_system_prompt";
 
 pub const DEFAULT_AUTO_NAME_SYSTEM_PROMPT: &str = "You are a feature naming assistant. Your ONLY job is to output a short name (3-7 words) for a coding session. ALWAYS output a name, even if the input is vague — just pick a reasonable generic name. Examples: 'hi' → 'General Coding Session', 'fix the login bug' → 'Fix Login Bug', 'I want to add dark mode' → 'Add Dark Mode Support'.";
-
-/// Opening of every naming request. Importers match it to recognise (and skip)
-/// Cadencr's own naming sessions — the system prompt is user-editable, so it
-/// cannot serve as that marker.
-pub const AUTO_NAME_USER_PROMPT_PREFIX: &str = "Now name this session. User's first message:";
 
 /// Delimiters the model is asked to wrap the title in.
 pub(super) const NAME_START: &str = "__FEATURE_NAME_START__";

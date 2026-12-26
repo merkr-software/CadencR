@@ -32,6 +32,7 @@ pub mod node_tokens;
 pub mod pairing;
 pub mod peer_api;
 pub mod peers;
+pub mod placement;
 pub mod placement_query;
 pub mod placement_routes;
 mod power;

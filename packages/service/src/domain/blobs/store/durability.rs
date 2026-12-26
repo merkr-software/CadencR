@@ -1,7 +1,7 @@
 use std::path::Path;
 
 pub(super) fn ensure_blob_directories(root: &Path, shard: &Path) -> std::io::Result<()> {
-    ensure_blob_directories_with(root, shard, crate::shared::fs_durability::sync_directory)
+    ensure_blob_directories_with(root, shard, crate::shared::atomic_file::sync_directory)
 }
 
 fn ensure_blob_directories_with(

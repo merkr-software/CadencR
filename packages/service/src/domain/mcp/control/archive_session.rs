@@ -96,11 +96,18 @@ async fn archive_and_clean(
     let archiver = Archiver::Agent {
         caller_id: source.feature_id,
     };
-    let outcome = archive_with_cleanup(state, target.feature_id, &body.archive, archiver).await?;
+    let outcome = archive_with_cleanup(
+        &state.projects_context(),
+        target.feature_id,
+        &body.archive,
+        archiver,
+    )
+    .await?;
     let cleanup = with_force_hints(outcome.cleanup);
     // The Archive dialog's toast, for every open window: the agent's call has
     // no UI of its own to show it.
     state
+        .projects
         .feature_events_tx
         .emit_agent_archived(AgentArchivedEvent {
             project_id: target.project_id,
@@ -260,8 +267,8 @@ mod tests {
         let (pool, _, caller_feature, caller_session, child_feature, child_session) =
             caller_and_child().await;
         let state = AppState::with_pool(pool.clone());
-        let mut events = state.feature_events_tx.subscribe();
-        let mut notices = state.feature_events_tx.subscribe_agent_archived();
+        let mut events = state.projects.feature_events_tx.subscribe();
+        let mut notices = state.projects.feature_events_tx.subscribe_agent_archived();
 
         let (code, body) = post(
             state,

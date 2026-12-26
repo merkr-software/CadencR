@@ -12,7 +12,7 @@ use chrono::{DateTime, Datelike, Utc};
 
 use super::super::revocations::{stamp, stamp_after};
 use super::super::wire::ProjectPinRecord;
-use crate::domain::placement::is_preferred_machine_value;
+use crate::domain::mesh::placement::is_preferred_machine_value;
 use crate::domain::projects::remote_identity;
 use crate::error::AppError;
 use crate::shared::cross_machine_id::is_canonical_uuid;

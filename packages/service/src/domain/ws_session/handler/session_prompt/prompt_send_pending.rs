@@ -7,7 +7,6 @@ use crate::domain::ws_session::runtime::prompt::prompt_followup::handle_followup
 use crate::domain::ws_session::runtime::prompt::prompt_pending::{
     handle_pending_prompt, PendingPromptContext,
 };
-use crate::domain::ws_session::runtime::prompt::user_selection::PromptedSelection;
 use tracing::{debug, info};
 
 /// First prompt (or respawn after a config change): take the stored spawn
@@ -56,7 +55,7 @@ pub(in crate::domain::ws_session) async fn spawn_pending_prompt(
         QueryState::Active { query, .. } => {
             let context = build_followup_context()
                 .query(query.clone())
-                .selection(PromptedSelection::active(handle))
+                .selection(handle.prompted_selection())
                 .delivery_lease(handle.identity.begin_delivery())
                 .feature_id(feature_id)
                 .db_session_id(db_session_id)

@@ -147,6 +147,7 @@ pub(super) async fn deliver_prompt(
     .map_err(|error| AppError::internal(error.to_string()))?;
     if message.inserted {
         state
+            .projects
             .feature_events_tx
             .emit(feature_id, None, FeatureEventAction::Reordered);
     }

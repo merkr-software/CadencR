@@ -14,9 +14,9 @@ Status of the Claude Code adapter against [`FEATURES.md`](./FEATURES.md).
 
 The [Claude Code adapter](../../packages/claude-code/src/lib.rs) speaks to
 the `claude` CLI via the [SDK](../../packages/claude-agent-sdk-rs/).
-The [service assembly](../../packages/service/src/assembly.rs) registers one
+The [service assembly](../../packages/service/src/assembly/mod.rs) registers one
 static instance. Startup warmup, local and mesh requests, and live sessions
-share its catalogs and learned context windows. The [host](../../packages/service/src/domain/agents/claude_code/)
+share its catalogs and learned context windows. The [host](../../packages/agents/src/claude_code/)
 owns profile storage, custom models, CLI updates, process tracking, and MCP trust. The wire protocol is line-delimited
 JSON on the CLI's stdio (`--output-format stream-json
 --include-partial-messages`) plus typed `control_request` /

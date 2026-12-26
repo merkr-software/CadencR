@@ -1,6 +1,7 @@
 //! The theme view of the shared marketplace catalog.
+use crate::domain::agents::providers::installed::managed::mixed_catalog::SignedMixedCatalog;
+use crate::domain::marketplace::catalog;
 use crate::domain::marketplace::models::ManagedThemeCatalogResponse;
-use crate::domain::marketplace::{catalog, models::SignedMixedCatalog};
 use crate::error::AppError;
 use serde_json::Value;
 

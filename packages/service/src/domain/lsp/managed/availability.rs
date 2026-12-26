@@ -1,7 +1,10 @@
 //! One availability decision drives marketplace actions and editor suggestions.
 use super::{invalid, platform, policy};
 use crate::{
-    domain::marketplace::{catalog, models::SignedMixedCatalog},
+    domain::{
+        agents::providers::installed::managed::mixed_catalog::SignedMixedCatalog,
+        marketplace::catalog,
+    },
     error::AppError,
 };
 use serde::Serialize;

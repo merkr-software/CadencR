@@ -66,7 +66,7 @@ function rustTests(path) {
 
 // Files of the service that desktop tests compare with the app's side of a contract.
 const SERVICE_CONTRACTS = [
-  "packages/service/src/domain/agents/orchestration_skills/prompts/ui_catalog.md",
+  "packages/agents/src/orchestration_skills/prompts/ui_catalog.md",
   "packages/service/tests/fixtures/browser-bridge-vector.json",
 ];
 

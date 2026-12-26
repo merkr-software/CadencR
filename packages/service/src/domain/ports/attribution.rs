@@ -10,8 +10,8 @@
 use std::collections::HashMap;
 
 use super::models::{AllocatedPort, FeaturePorts, PortSource};
-use super::provider_processes::ProviderProcesses;
 use super::scan::ListenSocket;
+use crate::domain::agents::provider_processes::ProviderProcesses;
 
 /// Guard against a process table snapshot, read while processes come and go,
 /// producing a parent cycle.
@@ -187,7 +187,7 @@ fn is_within_dir(path: &str, dir: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::domain::ports::provider_processes::ProviderProcessScope;
+    use crate::domain::agents::provider_processes::ProviderProcessScope;
 
     fn socket(pid: i32, port: u16) -> ListenSocket {
         ListenSocket {

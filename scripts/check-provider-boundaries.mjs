@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync } from "node:fs";
-import { extname, join, relative, resolve, sep } from "node:path";
+import { dirname, extname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { PROVIDER_ASSEMBLY, readProviderManifest } from "./provider-boundary-manifest.mjs";
@@ -9,15 +9,18 @@ const SCAN_ROOTS = [
   "packages/service/src",
   "packages/base/src",
   "packages/git/src",
+  "packages/agents/src",
+  "packages/projects/src",
   "packages/agent-api/src",
   "packages/desktop/src",
 ];
 
 const STATIC_ALLOWED_PREFIXES = [
-  PROVIDER_ASSEMBLY,
-  "packages/service/src/domain/agents/providers/registry/builtin_metadata.rs",
+  // The provider table, and the services the host lends each adapter.
+  `${dirname(PROVIDER_ASSEMBLY)}/`,
+  "packages/agents/src/providers/registry/builtin_metadata.rs",
   // Import adapters translate provider-owned history into neutral records.
-  "packages/service/src/domain/imports/",
+  "packages/agents/src/imports/",
   "packages/service/src/domain/usage_stats/history_import/",
   // The desktop has one reviewed built-in metadata table until the deferred UI phase.
   "packages/desktop/src/lib/providers.ts",
@@ -35,7 +38,7 @@ const LEGACY_NAMED_DEPENDENCY_FILES = new Set([
   "packages/service/src/api/openapi.rs",
   "packages/service/src/main.rs",
   // OpenCode agent modes still use their legacy wire codec from shared mode parsing.
-  "packages/service/src/domain/agents/permission_modes.rs",
+  "packages/agents/src/permission_modes.rs",
   "packages/service/src/domain/ws_session/routes.rs",
   "packages/service/src/domain/ws_session/handler/commands.rs",
   "packages/service/src/domain/ws_session/handler/session_compact.rs",
@@ -152,7 +155,7 @@ function escapeRegex(value) {
 }
 
 function dynamicAllowedPrefixes(modules) {
-  return modules.map((module) => `packages/service/src/domain/agents/${module}/`);
+  return modules.map((module) => `packages/agents/src/${module}/`);
 }
 
 function allowed(path, providerId, allowedPrefixes) {
@@ -166,7 +169,8 @@ function allowedNamedDependency(path, allowedPrefixes) {
   return (
     allowedPrefixes.some(
       (prefix) =>
-        prefix.startsWith("packages/service/") && (path === prefix || path.startsWith(prefix)),
+        /^packages\/(?:service|agents)\//.test(prefix) &&
+        (path === prefix || path.startsWith(prefix)),
     ) || LEGACY_NAMED_DEPENDENCY_FILES.has(path)
   );
 }
@@ -194,11 +198,14 @@ function originalLine(offsets, index) {
   return line;
 }
 
+/// The agents domain, by its crate name, from inside its crate, or as the host re-exports it.
+const AGENTS_PATH = "(?:crate::domain::agents|cadencr_agents|crate)";
+
 function namedDependencies(lines, modules, crateNames) {
   const { source, offsets } = sourceWithLineMap(lines);
   const dependencies = [];
   const direct = new RegExp(
-    `crate::domain::agents::(${modules.map(escapeRegex).join("|")})\\b`,
+    `\\b${AGENTS_PATH}::(${modules.map(escapeRegex).join("|")})\\b`,
     "g",
   );
   for (const match of source.matchAll(direct)) {
@@ -211,7 +218,9 @@ function namedDependencies(lines, modules, crateNames) {
   for (const match of source.matchAll(relative)) {
     dependencies.push({ providerId: match[1], line: originalLine(offsets, match.index) });
   }
-  for (const match of source.matchAll(/crate::domain::agents::\{([\s\S]*?)\}/g)) {
+  for (const match of source.matchAll(
+    new RegExp(`\\b${AGENTS_PATH}::\\{([\\s\\S]*?)\\}`, "g"),
+  )) {
     for (const module of modules) {
       const moduleMatch = new RegExp(`\\b${escapeRegex(module)}\\b`).exec(match[1]);
       if (moduleMatch) {
@@ -237,11 +246,25 @@ export function scanProviderBoundaries(root = ROOT) {
 
   const adapters = manifest.adapters.map((entry) => entry.crate);
   const named = [...adapters, ...manifest.sdk.map((entry) => entry.crate)];
-  const host = ["cadencr_service", "cadencr_host", "cadencr_base", "cadencr_git"];
+  const host = [
+    "cadencr_service",
+    "cadencr_host",
+    "cadencr_base",
+    "cadencr_git",
+    "cadencr_agents",
+    "cadencr_projects",
+  ];
   const acp = ["cadencr_acp", "cadencr_acp_runtime"];
   const rules = SCAN_ROOTS.map((src) => {
     if (src === "packages/service/src") return { src, forbidden: named };
-    // The git domain stands on the common base, and nothing else of the service.
+    // Each domain uses the crates below it, and nothing else of the service.
+    if (src === "packages/agents/src") {
+      const above = ["cadencr_service", "cadencr_host", "cadencr_projects", "cadencr_acp_runtime"];
+      return { src, forbidden: [...named, ...above] };
+    }
+    if (src === "packages/projects/src") {
+      return { src, forbidden: [...named, "cadencr_service", "cadencr_host", ...acp] };
+    }
     const above = src === "packages/git/src" ? host.filter((name) => name !== "cadencr_base") : host;
     return { src, forbidden: [...named, ...above, ...acp] };
   });

@@ -127,7 +127,13 @@ pub(super) async fn spawn_into_target(
     // Archived before anything announces the feature, so no sidebar ever
     // lists it in between.
     if body.start_archived {
-        update_status(&state.write_pool, created.id, FeatureStatus::Archived).await?;
+        update_status(
+            &state.write_pool,
+            created.id,
+            FeatureStatus::Archived,
+            state,
+        )
+        .await?;
     }
 
     let session_id = insert_spawned_session(state, created.id, &runtime, &permissions).await?;
@@ -227,7 +233,7 @@ async fn persist_and_announce_spawn(
         )
         .await?;
     }
-    state.feature_events_tx.emit(
+    state.projects.feature_events_tx.emit(
         feature_id,
         Some(target_project_id),
         FeatureEventAction::Created,

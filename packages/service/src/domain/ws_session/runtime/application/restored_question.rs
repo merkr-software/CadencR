@@ -159,7 +159,7 @@ mod tests {
             .active_turns(&state.active_turns)
             .session_status(&state.session_status_tx)
             .feature_senders(&state.ws_feature_senders)
-            .feature_events(&state.feature_events_tx)
+            .feature_events(&state.projects.feature_events_tx)
             .app_state(state)
             .build();
         let payload = serde_json::from_value(serde_json::json!({
@@ -202,7 +202,7 @@ mod tests {
         {
             let mut map = sessions.try_lock().unwrap();
             let handle = map.get_mut(&1).unwrap();
-            handle.runtime_provider = crate::domain::agents::runtime::DEFAULT_PROVIDER.into();
+            handle.runtime_provider = crate::domain::agents::providers::DEFAULT_PROVIDER.into();
             handle.state = QueryState::Active {
                 query: Arc::new(RwLock::new(Box::new(RecordingRuntime { delivered }))),
                 permission_tx: permission_response_channel().0,

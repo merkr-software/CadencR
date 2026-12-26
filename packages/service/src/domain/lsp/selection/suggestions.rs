@@ -1,7 +1,10 @@
 //! Installation prompts are for missing tooling, never for choosing between installed peers.
 use super::{is_primary, managed, LspResolveResponse, LspSuggestion};
 use crate::{
-    domain::marketplace::{catalog, models::SignedMixedCatalog},
+    domain::{
+        agents::providers::installed::managed::mixed_catalog::SignedMixedCatalog,
+        marketplace::catalog,
+    },
     error::AppError,
 };
 

@@ -16,7 +16,7 @@ Status of the Codex adapter against [`FEATURES.md`](./FEATURES.md).
 The [Codex adapter](../../packages/codex/src/lib.rs) implements the agent API
 and speaks to the `codex` app server through the
 [transport SDK](../../packages/codex-app-server-sdk-rs/). The
-[service integration](../../packages/service/src/domain/agents/codex/mod.rs)
+[service integration](../../packages/agents/src/codex/mod.rs)
 supplies local profiles, process tracking, private temporary storage, SSH
 socket access and MCP approval policy. It also owns extensions, CLI updates
 and project relocation. The wire protocol uses JSON-RPC 2.0 over stdio with
@@ -263,7 +263,7 @@ Codex never sends that elicitation under Auto Review (`approvalsReviewer:
 auto_review`): its reviewer model decides on every MCP call first. So the
 thread config also sets `mcp_servers.<server>.tools.<tool>.approval_mode =
 "approve"` for exactly the tools Cadencr's trust policy
-(`domain/mcp/trusted.rs`) allows with the thread's access and permission modes;
+(`packages/agents/src/builtin_mcp/trusted.rs`) allows with the thread's access and permission modes;
 every other tool keeps Codex's own review. Codex reads this config only when it
 starts or resumes a thread. A change of access mode, or a switch to Plan on a
 thread opened with the automatic approvals, therefore respawns the runtime at
@@ -430,7 +430,7 @@ Codex keeps rollouts globally by thread id, and `thread/resume` takes the
 current cwd, so a conversation resumes in a renamed or moved project folder by
 itself. The folder's trust level lives under `[projects."<path>"]` in
 `config.toml`; left behind, Codex treats the moved folder as untrusted. When a
-project folder is renamed or moved, `CodexRelocator` (`packages/service/src/domain/agents/codex/relocation.rs`,
+project folder is renamed or moved, `CodexRelocator` (`packages/agents/src/codex/relocation.rs`,
 registered as the provider's relocator) re-keys the entries of the folder and
 its subfolders in the default `config.toml` and every profile's, editing the
 document in place (`toml_edit`) so comments and layout survive. Entries the new

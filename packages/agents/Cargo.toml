@@ -1,0 +1,67 @@
+[package]
+name = "cadencr-agents"
+version = "0.17.3"
+edition = "2021"
+license.workspace = true
+publish = false
+
+[dependencies]
+agent-client-protocol = "3.4.0"
+anyhow = "1"
+async-trait = "0.1"
+axum = { version = "0.8", features = ["ws"] }
+base64 = "0.23"
+bon.workspace = true
+bzip2 = "0.6.1"
+cadencr-acp = { path = "../acp" }
+cadencr-agent-api = { path = "../agent-api" }
+cadencr-base = { path = "../base" }
+cadencr-plugin-core = { path = "../plugin-core" }
+cadencr-registry-core = { path = "../registry-core" }
+chrono = { version = "0.4", features = ["serde"] }
+cli-discovery = { path = "../cli-discovery" }
+dashmap = "6"
+dirs = "6"
+ed25519-dalek = "3.0.0"
+flate2 = "1"
+futures = "0.3"
+libc = "0.2"
+linkme.workspace = true
+percent-encoding = "2"
+reqwest = { version = "0.12", features = ["json", "stream"] }
+semver = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["raw_value"] }
+sha2 = "0.11"
+sqlx = { version = "0.9.1", default-features = false, features = ["sqlite", "runtime-tokio", "migrate", "macros", "chrono", "uuid", "json"] }
+tar = "0.4.46"
+tempfile = "3"
+thiserror = "2"
+tokio = { version = "1", features = ["full"] }
+toml = "0.8"
+toml_edit = "0.22"
+tracing = "0.1"
+utoipa = { version = "5", features = ["axum_extras"] }
+uuid = { version = "1", features = ["v4", "v5"] }
+zip = { version = "9.0.5", default-features = false, features = ["deflate", "bzip2"] }
+
+[features]
+# Fixtures the tests of the crates above also need.
+test-support = []
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+# Unit tests link the provider table of the service (`packages/service/src/assembly/`).
+cadencr-acp-runtime = { path = "../acp-runtime", features = ["test-support"] }
+cadencr-agent-api = { path = "../agent-api", features = ["test-support"] }
+cadencr-base = { path = "../base", features = ["test-support"] }
+cadencr-claude-code = { path = "../claude-code", features = ["test-support"] }
+cadencr-codex = { path = "../codex" }
+cadencr-opencode = { path = "../opencode" }
+cadencr-plugin-core = { path = "../plugin-core", features = ["test-support"] }
+cadencr-process = { path = "../process", features = ["test-support"] }
+claude-agent-sdk-rs = { path = "../claude-agent-sdk-rs" }
+tokio = { version = "1", features = ["full", "test-util"] }
+tower = { version = "0.5", features = ["util"] }

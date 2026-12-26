@@ -71,7 +71,7 @@ pub(crate) async fn handle_fork(
 
     // A brand-new feature appeared — tell every connected client to refresh its
     // sidebar so the fork shows up (the originating client also navigates to it).
-    app_state.feature_events_tx.emit(
+    app_state.projects.feature_events_tx.emit(
         fork.new_feature_id,
         Some(fork.project_id),
         FeatureEventAction::Created,

@@ -73,12 +73,12 @@ mod tests {
     use serde_json::json;
 
     use super::{capture_runtime_session_id, permission_request_payload, update_context_window};
+    use crate::assembly::claude_code::CLAUDE_CODE_ADAPTER;
     use crate::domain::agents::adapter::{
         RuntimeContentBlock, RuntimeEvent, RuntimeEventKind, RuntimeEventMetadata,
         RuntimeInitEvent, RuntimePermissionDecision, RuntimePermissionOption,
         RuntimePermissionRequest,
     };
-    use crate::domain::agents::claude_code::CLAUDE_CODE_ADAPTER;
 
     #[test]
     fn permission_request_payload_preserves_options() {

@@ -110,7 +110,7 @@ how that CLI was installed and where its releases are published, so it — not
 Cadencr — reports versions and performs upgrades. Cadencr renders the report in
 Settings → Providers → **Versions & updates**, toasts each newly detected
 version once, and runs `update` on request. Built-in providers implement the
-same host interface natively (`domain/agents/updates/`).
+same host interface natively (`packages/agents/src/updates/`).
 
 `updates --format cadencr-updates-v1` prints one JSON object:
 
@@ -663,7 +663,7 @@ contract. No arbitrary executable, argument, or environment form is exposed to
 normal users.
 
 The checked-in authoring template at
-`packages/service/src/domain/agents/providers/development/templates/INSTRUCTION.md`
+`packages/service/src/domain/plugin_bundles/provider/templates/INSTRUCTION.md`
 is the exact file copied into new repositories. Keep changes to the executable
 contract synchronized with that template so provider authors and the public
 specification receive the same requirements.

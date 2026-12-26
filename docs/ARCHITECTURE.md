@@ -64,7 +64,7 @@ flowchart TD
 
 ### HTTP
 
-Start in the owning domain (for example, [project routes](../packages/service/src/domain/projects/routes.rs)).
+Start in the owning domain (for example, [project routes](../packages/projects/src/projects/routes.rs)).
 Choose the audience in the [router](../packages/service/src/api/mod.rs).
 `build_router` and `build_remote_router` both include `build_api_routes`.
 Register paths and schemas in [`ApiDoc`](../packages/service/src/api/openapi.rs)
@@ -101,27 +101,31 @@ them. Each layer uses only itself and the layers to its left:
 `base` → `git` → `agents` → `projects` → `conversations` → `mesh` → `plugins` →
 `schedules` → `editor` → `terminal` → `mcp` → `server`
 
-The base is the crate [cadencr-base](../packages/base/src/lib.rs) and `git` the crate
-[cadencr-git](../packages/git/src/lib.rs): the compiler refuses a link from them to a higher
-layer. For the others, [domains.py](../scripts/complexity/domains.py) says
+The first four are the crates [cadencr-base](../packages/base/src/lib.rs),
+[cadencr-git](../packages/git/src/lib.rs), [cadencr-agents](../packages/agents/src/lib.rs) and
+[cadencr-projects](../packages/projects/src/lib.rs): the compiler refuses a link from them to a higher layer. For the others,
+[domains.py](../scripts/complexity/domains.py) says
 which module belongs to which layer. The links that still point the wrong way are counted in the
 [complexity baseline](../scripts/complexity/README.md#domain-links), which only shrinks.
 When a lower layer needs something above it, the caller passes it in, or the lower layer
-exposes a hook that the server fills. `git` runs worktree commands; `projects` decides when
+exposes a hook that the server fills: [ProjectsHost](../packages/projects/src/host.rs) is what
+`projects` asks of the domains above it. `git` runs worktree commands; `projects` decides when
 to create, prepare or remove a worktree.
 
 - **Paths.** The CLI and service use [app-paths-rs](../packages/app-paths-rs/)
   for macOS and Linux locations. Keep [Electron's path resolver](../packages/desktop/electron/main/app-paths.ts) in sync.
 - **Service assembly.** Electron starts a single `cadencr-service` sidecar.
   Its [library](../packages/service/src/lib.rs) re-exports the
-  [host](../packages/host/Cargo.toml) and links the [ordered provider table](../packages/service/src/assembly.rs).
+  [host](../packages/host/Cargo.toml) and links the [ordered provider table](../packages/service/src/assembly/mod.rs).
   The host compiles HTTP, WebSocket routes, state, persistence and domains from
   [host.rs](../packages/service/src/host.rs), over [cadencr-base](../packages/base/src/lib.rs):
   errors, database and migrations, settings files, and the helpers every domain shares. The base knows no
   domain and no provider. [cadencr-git](../packages/git/src/lib.rs) sits between the two, with its own
-  routes and [state](../packages/git/src/state.rs), which `AppState` holds. The host, ACP runtime, Claude Code,
-  Codex and OpenCode are independent production dependencies of the service. Host unit
-  tests link the same assembly through development dependencies. Library clients use
+  routes and [state](../packages/git/src/state.rs), which `AppState` holds. So does
+  [cadencr-agents](../packages/agents/src/lib.rs), with [AgentsState](../packages/agents/src/state.rs), and
+  [cadencr-projects](../packages/projects/src/lib.rs), with [ProjectsState](../packages/projects/src/state.rs).
+  The host, ACP runtime, Claude Code, Codex and OpenCode are independent production dependencies of the service. Unit tests of
+  the host and of the agents and projects crates link the same assembly through development dependencies. Library clients use
   `cadencr_service` so the table is available even before settings initialization.
 - **Session sockets.** [connection.rs](../packages/service/src/domain/ws_session/handler/connection.rs)
   authenticates and upgrades a session socket, classifies its commands and cuts it when a
@@ -146,8 +150,11 @@ to create, prepare or remove a worktree.
   [retry policy](../packages/service/src/domain/mesh/launch_queue/retry.rs). See [the offline queue](MESH.md#offline-queue).
 - **Project MCP tools.** The [MCP domain](../packages/service/src/domain/mcp/) owns the project tools end to end:
   transport, source identity, target selection, permissions and effects.
-  [project_schema.rs](../packages/service/src/domain/mcp/servers/project_schema.rs) holds the ordered tool list used
-  for trust and takes each description and input from the `*_schema.rs` modules beside it.
+  [project_schema.rs](../packages/service/src/domain/mcp/servers/project_schema.rs) takes each tool's description and
+  input from the `*_schema.rs` modules beside it.
+  The agents domain holds what a runtime knows of these servers, under
+  [builtin_mcp](../packages/agents/src/builtin_mcp/): the ordered tool lists, the trust granted to an
+  attached server and its connection state.
   The spawn schema reads the live provider registry.
   [spawn_arguments.rs](../packages/service/src/domain/mcp/spawn_arguments.rs) decodes what an agent passes to
   `project_spawn_session` and normalizes branch modes.
@@ -156,15 +163,15 @@ to create, prepare or remove a worktree.
   decodes question answers and copies missing worktree
   configuration. The service re-exports these modules under `domain::agents`.
 - **Built-in providers.** The service resolves [`AgentRuntimeAdapter`](../packages/agent-api/src/adapter/adapter_trait.rs)
-  through the [provider registry](../packages/service/src/domain/agents/providers/registry.rs).
+  through the [provider registry](../packages/agents/src/providers/registry.rs).
   The [Claude Code](../packages/claude-code/src/lib.rs) and [Codex](../packages/codex/src/lib.rs)
   runtimes depend on the agent API and their respective transport SDKs.
   The service supplies host callbacks and stored profiles to
-  [Claude Code](../packages/service/src/domain/agents/claude_code/adapter.rs) and
-  [Codex](../packages/service/src/domain/agents/codex/adapter.rs).
+  [Claude Code](../packages/service/src/assembly/claude_code.rs) and
+  [Codex](../packages/service/src/assembly/codex.rs).
   The [OpenCode adapter](../packages/opencode/src/lib.rs) uses the agent API,
   the shared ACP boundary and its transport SDK. Its
-  [service bindings](../packages/service/src/domain/agents/opencode/adapter.rs)
+  [service bindings](../packages/service/src/assembly/opencode.rs)
   supply process ownership, folder comparison, read-only session storage and MCP checks.
   The [Claude](../packages/claude-agent-sdk-rs/), [Codex](../packages/codex-app-server-sdk-rs/)
   and [OpenCode](../packages/opencode-sdk-rs/) SDKs handle protocol details
@@ -172,10 +179,10 @@ to create, prepare or remove a worktree.
 - **Agent Client Protocol.** OpenCode and installed providers use the
   [ACP client and hooks](../packages/acp/src/lib.rs). The service links the
   [session engine](../packages/acp-runtime/src/lib.rs) for prompts, replies,
-  event delivery and shutdown. The [host](../packages/service/src/domain/agents/acp/mod.rs)
+  event delivery and shutdown. The [host](../packages/agents/src/acp/mod.rs)
   supplies process ownership, shutdown state and MCP authorization. The
   engine cannot grant automatic approval without a host decision.
-- **Installed providers.** [`GenericAcpAdapter`](../packages/service/src/domain/agents/providers/installed/adapter.rs)
+- **Installed providers.** [`GenericAcpAdapter`](../packages/agents/src/providers/installed/adapter.rs)
   consumes [ACP descriptors](./PROVIDER_SPEC/INSTALLED_ACP_PROVIDERS.md).
   [In-tree providers](../plugins/providers/) use [provider-plugin-sdk-rs](../packages/provider-plugin-sdk-rs/)
   to implement the [package contract](./PROVIDER_SPEC/PROVIDER_PACKAGE.md).

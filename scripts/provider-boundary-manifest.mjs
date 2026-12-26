@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { crateDependencies, parseCrateManifest } from "./cargo-workspace.mjs";
 
-export const PROVIDER_ASSEMBLY = "packages/service/src/assembly.rs";
+export const PROVIDER_ASSEMBLY = "packages/service/src/assembly/mod.rs";
 
 function crateMetadata(root, directory) {
   const manifest = `packages/${directory}/Cargo.toml`;
@@ -41,13 +41,13 @@ function providerSdkMetadata(root) {
 export function readProviderManifest(root) {
   const registry = readFileSync(join(root, PROVIDER_ASSEMBLY), "utf8");
   const entries = registry.matchAll(
-    /\bid:\s*(crate::domain::agents::|cadencr_)([a-z][a-z0-9_]*)::PROVIDER_ID\b/g,
+    /\bid:\s*(cadencr_agents::|cadencr_)([a-z][a-z0-9_]*)::PROVIDER_ID\b/g,
   );
   const modules = [];
   const adapters = [];
   const ids = Array.from(entries, ([, prefix, module]) => {
     modules.push(module);
-    let path = `packages/service/src/domain/agents/${module}/mod.rs`;
+    let path = `packages/agents/src/${module}/mod.rs`;
     if (prefix === "cadencr_") {
       const adapter = crateMetadata(root, module.replaceAll("_", "-"));
       if (adapter.crate !== prefix + module)

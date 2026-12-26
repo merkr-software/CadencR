@@ -19,7 +19,7 @@ use crate::domain::agents::providers::runtime_adapter;
 use crate::domain::agents::{resolve_selection, SelectionError};
 use crate::domain::features::run_registry::FeatureRunPermit;
 use crate::domain::features::title::{lock_title_updates, GeneratedTitlePolicy};
-use crate::domain::workflow::ws_sender::{
+use crate::domain::ws_session::feature_envelopes::{
     send_feature_renamed_envelope, send_feature_updated_envelope,
 };
 use crate::error::AppError;
@@ -31,8 +31,9 @@ use drain::drain_title;
 mod error_copy;
 use error_copy::{settings_failure, with_naming_reason, NamingSetting};
 mod prompt;
+pub mod routes;
+pub use prompt::DEFAULT_AUTO_NAME_SYSTEM_PROMPT;
 use prompt::{build_prompt, resolve_system_prompt};
-pub use prompt::{AUTO_NAME_USER_PROMPT_PREFIX, DEFAULT_AUTO_NAME_SYSTEM_PROMPT};
 mod title_state;
 use title_state::{has_default_title, persist_title, TitleOutcome};
 

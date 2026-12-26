@@ -22,7 +22,7 @@ pub(super) async fn restore_worktree_state(
     worktree::replay_persisted_state(
         &app_state.read_pool,
         &app_state.write_pool,
-        &app_state.worktree_setup_runs,
+        &app_state.projects.worktree_setup_runs,
         feature_id,
         sender,
     )

@@ -196,7 +196,7 @@ pub(super) async fn persist_compact_command(
     }
     let message = outcome.message;
     if message.inserted {
-        app_state.feature_events_tx.emit(
+        app_state.projects.feature_events_tx.emit(
             feature_id,
             None,
             crate::domain::feature_events::FeatureEventAction::Reordered,

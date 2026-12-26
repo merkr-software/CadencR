@@ -14,8 +14,8 @@ use super::super::wire::ProjectPinRecord;
 use super::rule::{self, Facts, Step};
 use super::store::{self, LocalProject};
 use crate::app_state::AppState;
-use crate::domain::placement::PREFERRED_MACHINE_KEY;
 use crate::domain::projects::remote_identity;
+use crate::domain::settings_allowlist::PREFERRED_MACHINE_KEY;
 use crate::domain::settings_store;
 use crate::error::AppError;
 

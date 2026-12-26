@@ -182,7 +182,7 @@ pub(in crate::domain::ws_session) fn spawn_auto_name_if_needed(
         return;
     };
     let write_pool = app_state.write_pool.clone();
-    let feature_events = app_state.feature_events_tx.clone();
+    let feature_events = app_state.projects.feature_events_tx.clone();
     let sender = app_state
         .ws_feature_senders
         .feature_output_sender(feature_id, owner);
@@ -239,6 +239,7 @@ async fn auto_name_first_prompt(
     .await
     {
         app_state
+            .projects
             .feature_events_tx
             .emit(feature_id, None, FeatureEventAction::Updated);
     }
@@ -316,7 +317,7 @@ async fn ensure_worktree_recording_branch(
     let path = worktree::ensure_worktree(
         pool,
         write_pool,
-        &app_state.worktree_setup_runs,
+        &app_state.projects.worktree_setup_runs,
         feature_id,
         project_id,
         sender,
@@ -339,7 +340,7 @@ async fn maybe_spawn_setup_commands(
     feature_id: i64,
     worktree_path: &std::path::Path,
 ) -> Result<(), String> {
-    if app_state.worktree_setup_runs.is_owned(feature_id) {
+    if app_state.projects.worktree_setup_runs.is_owned(feature_id) {
         return Ok(());
     }
     let setup_step = worktree::get_setting(&app_state.read_pool, feature_id, "worktree_setup_step")
@@ -350,7 +351,7 @@ async fn maybe_spawn_setup_commands(
     }
     let read_pool = app_state.read_pool.clone();
     let write_pool = write_pool.clone();
-    let setup_runs = app_state.worktree_setup_runs.clone();
+    let setup_runs = app_state.projects.worktree_setup_runs.clone();
     let sender = sender.clone();
     let worktree_path = worktree_path.to_path_buf();
     tokio::spawn(async move {

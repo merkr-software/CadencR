@@ -157,7 +157,7 @@ pub(super) async fn backup_database(
     std::fs::File::open(&staging)?.sync_all()?;
     validate_backup(&staging).await?;
     std::fs::rename(&staging, &backup)?;
-    crate::shared::fs_durability::sync_directory(dir)?;
+    crate::shared::atomic_file::sync_directory(dir)?;
     Ok(Some(backup))
 }
 

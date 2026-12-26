@@ -5,7 +5,7 @@
 use super::support::*;
 
 use crate::domain::agents::adapter::{BackgroundAgentSignal, RuntimeEventMetadata};
-use crate::domain::agents::runtime::DEFAULT_PROVIDER;
+use crate::domain::agents::providers::DEFAULT_PROVIDER;
 
 fn bg(signal: BackgroundAgentSignal) -> RuntimeEvent {
     RuntimeEvent::new(RuntimeEventMetadata::default(), RuntimeEventKind::Other)

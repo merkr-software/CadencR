@@ -10,9 +10,10 @@ use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
 use axum::{http::StatusCode, response::IntoResponse, routing::post, Json, Router};
+use cadencr_service::domain::agents::builtin_mcp::AgentType;
 use cadencr_service::domain::mcp::{
     control_grant::McpControlServer,
-    servers::{create_mcp_server, AgentType, McpServer},
+    servers::{create_mcp_server, McpServer},
     McpContext,
 };
 use cadencr_service::shared::security::{BROWSER_BRIDGE_TOKEN_ENV, BROWSER_BRIDGE_URL_ENV};

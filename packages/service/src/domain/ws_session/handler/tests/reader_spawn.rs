@@ -5,7 +5,7 @@
 use super::support::*;
 
 /// Spawn the real stream reader against an in-memory app state. `runtime_provider`
-/// selects the adapter (e.g. [`DEFAULT_PROVIDER`](crate::domain::agents::runtime::DEFAULT_PROVIDER)
+/// selects the adapter (e.g. [`DEFAULT_PROVIDER`](crate::domain::agents::providers::DEFAULT_PROVIDER)
 /// or `"claude_code"`).
 pub(super) fn spawn_test_stream_reader(
     app_state: &AppState,

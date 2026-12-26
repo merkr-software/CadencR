@@ -1,6 +1,7 @@
 use axum::body::{to_bytes, Body};
 use axum::http::{request::Builder, Request, StatusCode};
 use axum::Router;
+use cadencr_service::domain::projects::clone::CloneCaller;
 use cadencr_service::{api::build_api_routes, app_state::AppState};
 use serde_json::{json, Value};
 use tower::ServiceExt;
@@ -27,7 +28,7 @@ async fn profile_edits_preserve_secrets_and_referenced_profiles_cannot_move_or_d
     let _settings = isolated_settings().await;
     let pool = seeded_control_pool().await;
     let state = AppState::with_pool(pool.clone());
-    let app = build_api_routes(&state).with_state(state);
+    let app = build_api_routes(&state, CloneCaller::Local).with_state(state);
     let invalid = request(
         &app,
         Request::post(format!("{PROFILES}/validate")),
@@ -102,7 +103,7 @@ async fn profile_edits_preserve_secrets_and_referenced_profiles_cannot_move_or_d
 async fn rejected_activation_keeps_the_active_codex_profile_in_agent_profiles_and_catalog() {
     let _settings = isolated_settings().await;
     let state = AppState::with_pool(seeded_control_pool().await);
-    let app = build_api_routes(&state).with_state(state);
+    let app = build_api_routes(&state, CloneCaller::Local).with_state(state);
     let created = request(
         &app,
         Request::post(PROFILES),

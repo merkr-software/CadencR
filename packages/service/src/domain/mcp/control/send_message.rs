@@ -172,7 +172,7 @@ async fn send_immediate_message(
     )
     .await?;
     if persisted_message.inserted {
-        request.state.feature_events_tx.emit(
+        request.state.projects.feature_events_tx.emit(
             request.target.feature_id,
             None,
             FeatureEventAction::Reordered,

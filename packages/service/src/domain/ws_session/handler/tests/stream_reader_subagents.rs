@@ -7,7 +7,7 @@ use super::support::*;
 use crate::domain::agents::adapter::{
     RuntimeSubagentPatch, RuntimeSubagentStatus, RuntimeSubagentUpdate,
 };
-use crate::domain::agents::runtime::DEFAULT_PROVIDER;
+use crate::domain::agents::providers::DEFAULT_PROVIDER;
 use crate::domain::subagents::repository::{self, SubagentChange};
 use crate::domain::subagents::SubagentRunStatus;
 

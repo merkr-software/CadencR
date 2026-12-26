@@ -159,7 +159,7 @@ mod tests {
     use super::*;
     use crate::domain::mesh::sync::{apply_payload, build_payload};
     use crate::domain::mesh::wire::SyncPayload;
-    use crate::domain::placement::PREFERRED_MACHINE_KEY;
+    use crate::domain::settings_allowlist::PREFERRED_MACHINE_KEY;
     use crate::domain::settings_store;
 
     const ORIGIN: &str = "github.com/acme/tool";

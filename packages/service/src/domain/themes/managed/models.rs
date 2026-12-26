@@ -1,4 +1,4 @@
-use crate::domain::marketplace::models::SignedMixedCatalog;
+use crate::domain::agents::providers::installed::managed::mixed_catalog::SignedMixedCatalog;
 use crate::domain::themes::models::UserTheme;
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;

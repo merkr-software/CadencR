@@ -30,7 +30,7 @@ pub(super) use crate::domain::agents::adapter::{
     RuntimeMcpServerStatus, RuntimeMessageRx, RuntimePermissionMode, RuntimeSessionHandle,
     RuntimeSessionWeakHandle,
 };
-pub(super) use crate::domain::agents::claude_code::ClaudeCodeSession;
+pub(super) use cadencr_claude_code::ClaudeCodeSession;
 pub(super) use claude_agent_sdk_rs::Query;
 pub(super) use serde_json::Value;
 
@@ -558,7 +558,7 @@ pub(crate) fn make_active_handle(feature_id: i64, session_id: Option<String>) ->
             permission_tx,
         },
         feature_id,
-        runtime_provider: crate::domain::agents::runtime::DEFAULT_PROVIDER.to_string(),
+        runtime_provider: crate::domain::agents::providers::DEFAULT_PROVIDER.to_string(),
         desired_model: Some("sonnet".to_string()),
         spawned_model: Some("sonnet".to_string()),
         desired_permission_mode: None,

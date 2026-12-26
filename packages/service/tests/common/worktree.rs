@@ -9,7 +9,7 @@ use std::path::Path;
 use std::sync::Mutex;
 
 use axum::extract::ws::Message;
-use cadencr_service::domain::workflow::ws_sender::WsSender;
+use cadencr_service::domain::workflow::worktree::WsSender;
 use sqlx::sqlite::SqlitePoolOptions;
 use sqlx::SqlitePool;
 use tokio::sync::mpsc;

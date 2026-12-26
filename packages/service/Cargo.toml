@@ -9,6 +9,8 @@ anyhow = "1"
 async-trait = "0.1"
 bon.workspace = true
 cadencr-acp-runtime = { path = "../acp-runtime" }
+cadencr-agents = { path = "../agents" }
+cadencr-base = { path = "../base" }
 cadencr-claude-code = { path = "../claude-code" }
 cadencr-codex = { path = "../codex" }
 cadencr-host = { path = "../host" }
@@ -43,11 +45,13 @@ axum = { version = "0.8", features = ["ws"] }
 # (scripts/check-cargo-features.mjs).
 cadencr-acp-runtime = { path = "../acp-runtime", features = ["test-support"] }
 cadencr-agent-api = { path = "../agent-api", features = ["test-support"] }
+cadencr-agents = { path = "../agents", features = ["test-support"] }
 cadencr-base = { path = "../base", features = ["test-support"] }
 cadencr-git = { path = "../git", features = ["test-support"] }
 cadencr-claude-code = { path = "../claude-code", features = ["test-support"] }
 cadencr-plugin-core = { path = "../plugin-core", features = ["test-support"] }
 cadencr-process = { path = "../process", features = ["test-support"] }
+cadencr-projects = { path = "../projects", features = ["test-support"] }
 cadencr-tab-backend = { path = "../tab-backend-sdk-rs", features = ["conformance"] }
 num-traits = "0.2"
 cadencr-registry-core = { path = "../registry-core" }

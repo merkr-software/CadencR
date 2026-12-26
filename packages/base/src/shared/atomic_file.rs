@@ -17,6 +17,17 @@ use std::os::unix::fs::{OpenOptionsExt as _, PermissionsExt as _};
 
 use crate::error::AppError;
 
+/// Make a rename or a new entry of the directory at `path` survive a power cut.
+#[cfg(unix)]
+pub fn sync_directory(path: &Path) -> std::io::Result<()> {
+    std::fs::File::open(path)?.sync_all()
+}
+
+#[cfg(not(unix))]
+pub fn sync_directory(_path: &Path) -> std::io::Result<()> {
+    Ok(())
+}
+
 pub fn write_atomic(path: &Path, content: &str) -> Result<(), AppError> {
     write_atomic_with_policy(path, content, WritePermissions::Default)
 }
@@ -85,7 +96,7 @@ fn write_atomic_with_policy(
         cleanup(std::fs::remove_file(&tmp), "remove the temporary file");
         AppError::internal(format!("failed to commit {}: {e}", path.display()))
     })?;
-    crate::shared::fs_durability::sync_directory(parent).map_err(|error| {
+    sync_directory(parent).map_err(|error| {
         AppError::internal(format!("failed to sync {}: {error}", parent.display()))
     })
 }

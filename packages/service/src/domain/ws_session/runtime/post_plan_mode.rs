@@ -427,9 +427,9 @@ mod tests {
         // `post_plan_approval_mode_wire(claude_code, sonnet) == "auto"` —
         // the Sonnet-4.5 production scenario where the catalog optimism
         // and the CLI's actual capability disagree.
-        use crate::domain::agents::claude_code::seed_static_catalog_for_tests;
+        use crate::assembly::claude_code::CLAUDE_CODE_ADAPTER;
         use crate::domain::agents::runtime::ModelCatalogEntry;
-        seed_static_catalog_for_tests(vec![ModelCatalogEntry {
+        CLAUDE_CODE_ADAPTER.seed_models_for_tests(vec![ModelCatalogEntry {
             id: "default".to_string(),
             label: "Default".to_string(),
             description: None,
@@ -644,7 +644,7 @@ mod tests {
         let mut handle = codex_plan_handle(Arc::clone(&modes));
         handle.spawned_permission_mode = Some(RuntimePermissionMode::Default);
         // Its Plan turns are also what new conversations remember.
-        let selection = crate::domain::agents::selection::PromptedSelection::active(&handle);
+        let selection = handle.prompted_selection();
         assert_eq!(selection.permission_mode.as_deref(), Some("plan"));
         sdk_sessions.lock().await.insert(7, handle);
 

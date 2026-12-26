@@ -72,9 +72,11 @@ async fn take_back(state: &AppState, schedule_id: i64, feature_id: i64, project_
         // keep a conversation that no longer exists in their sidebar.
         Ok(()) => {
             state.plugin_tab_presence.release_features(&[feature_id]);
-            state
-                .feature_events_tx
-                .emit(feature_id, Some(project_id), FeatureEventAction::Deleted)
+            state.projects.feature_events_tx.emit(
+                feature_id,
+                Some(project_id),
+                FeatureEventAction::Deleted,
+            )
         }
         Err(cleanup) => warn!(
             error = %cleanup,
@@ -99,9 +101,11 @@ async fn finish(
 
     // Announce before dispatching so the conversation appears in every client's
     // sidebar as the agent starts working in it, not after the first token.
-    state
-        .feature_events_tx
-        .emit(feature_id, Some(project_id), FeatureEventAction::Created);
+    state.projects.feature_events_tx.emit(
+        feature_id,
+        Some(project_id),
+        FeatureEventAction::Created,
+    );
 
     deliver_prompt(state, feature_id, session_id, schedule, occurrence).await
 }

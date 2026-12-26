@@ -20,7 +20,7 @@ use tokio::sync::{broadcast, Mutex};
 use tokio::task::{AbortHandle, JoinHandle};
 
 use super::{start_off_runtime, FileChangeEvent, FileWatcher};
-use crate::domain::workflow::ws_sender::WsSender;
+use crate::domain::workflow::worktree::WsSender;
 use crate::shared::ws_envelope::WsEnvelope;
 
 /// Room for a burst of emissions before a slow relay lags (it then resends a

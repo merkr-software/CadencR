@@ -35,6 +35,7 @@ test("the repository's own members are explicit paths", () => {
   assert.ok(members.includes("packages/opencode"));
   assert.ok(members.includes("packages/base"));
   assert.ok(members.includes("packages/git"));
+  assert.ok(members.includes("packages/agents"));
   assert.ok(members.includes("packages/host"));
   assert.ok(members.includes("packages/service"));
   assert.ok(members.includes("packages/registry-publisher"));
@@ -64,10 +65,22 @@ test("the service links independent host, ACP engine and adapter graphs", () => 
   assert.ok(host.includes(dir("acp")));
   assert.ok(host.includes(dir("base")));
   assert.ok(host.includes(dir("git")));
+  assert.ok(host.includes(dir("agents")));
+  assert.ok(host.includes(dir("projects")));
   assert.ok(!graph("base").includes(dir("git")), "base depends on git");
+  const agents = graph("agents");
+  assert.ok(agents.includes(dir("base")));
+  for (const name of ["host", "service", "projects", "acp-runtime", ...runtimes.flat()]) {
+    assert.ok(!agents.includes(dir(name)), `agents depends on ${name}`);
+  }
+  const projects = graph("projects");
+  for (const below of ["base", "git", "agents"]) assert.ok(projects.includes(dir(below)), below);
+  for (const name of ["host", "service", "acp-runtime", ...runtimes.flat()]) {
+    assert.ok(!projects.includes(dir(name)), `projects depends on ${name}`);
+  }
   for (const below of ["base", "git"]) {
     const deps = graph(below);
-    for (const name of ["host", "service", "acp", "acp-runtime", ...runtimes.flat()]) {
+    for (const name of ["host", "service", "projects", "agents", "acp", "acp-runtime", ...runtimes.flat()]) {
       assert.ok(!deps.includes(dir(name)), `${below} depends on ${name}`);
     }
   }
@@ -90,7 +103,7 @@ function isolatedGraph(name, { allowAcp = false } = {}) {
   for (const dep of graph) {
     assert.doesNotMatch(
       dep,
-      /^(cadencr-service|cadencr-host|cadencr-base|cadencr-git|axum|sqlx|rusqlite)(-|$)/,
+      /^(cadencr-service|cadencr-host|cadencr-base|cadencr-git|cadencr-agents|cadencr-projects|axum|sqlx|rusqlite)(-|$)/,
     );
     if (!allowAcp) assert.doesNotMatch(dep, /^(agent-client-protocol|cadencr-acp)(-|$)/);
   }
@@ -143,7 +156,13 @@ function lockedDependencies(root) {
 
 test("agent contracts and standalone adapters stay independent of the host", () => {
   const crates = [...sdk, ...adapters];
-  for (const name of ["cadencr-base", "cadencr-git", "cadencr-host"]) {
+  for (const name of [
+    "cadencr-base",
+    "cadencr-git",
+    "cadencr-agents",
+    "cadencr-projects",
+    "cadencr-host",
+  ]) {
     assert.equal(packages.get(name).version, packages.get("cadencr-service").version, name);
   }
   const api = isolatedGraph("cadencr-agent-api");
@@ -175,6 +194,8 @@ test("agent contracts and standalone adapters stay independent of the host", () 
       "cadencr-host",
       "cadencr-base",
       "cadencr-git",
+      "cadencr-agents",
+      "cadencr-projects",
     ]) {
       assert.ok(!transport.has(dep), `${sdkName} depends on ${dep}`);
     }

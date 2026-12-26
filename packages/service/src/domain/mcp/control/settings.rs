@@ -250,7 +250,7 @@ async fn write_document(
         Document::Project(project) => {
             let previous =
                 settings_store::project_set_many(&state.write_pool, project.id, &updates).await?;
-            if updates.contains_key(crate::domain::placement::PREFERRED_MACHINE_KEY) {
+            if updates.contains_key(crate::domain::settings_allowlist::PREFERRED_MACHINE_KEY) {
                 crate::domain::mesh::project_pins::note_local_change(state, project.id).await?;
             }
             previous

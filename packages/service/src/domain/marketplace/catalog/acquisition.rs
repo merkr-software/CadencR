@@ -1,10 +1,11 @@
 //! Downloads stay async; catalog-sized verification and private cache IO do not.
 use super::{cache, ingest_trusted, invalid, load_verified, source};
+use crate::domain::agents::providers::installed::managed::mixed_catalog::SignedMixedCatalog;
 use crate::domain::agents::providers::installed::managed::trust::{
     pinned_index_trust_store, ManagedTrustStore,
 };
 use crate::domain::marketplace::download::{download_if_modified, Fetched, Validators};
-use crate::domain::marketplace::{models::*, storage};
+use crate::domain::marketplace::{models::ManagedThemeCatalogResponse, storage};
 use crate::error::AppError;
 use std::{future::Future, path::PathBuf, sync::Arc};
 

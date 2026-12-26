@@ -10,7 +10,6 @@ use crate::domain::agents::discovery::routes as discovery_routes;
 use crate::domain::agents::extensions as agent_extensions;
 use crate::domain::agents::extensions::routes as agent_extension_routes;
 use crate::domain::agents::orchestration_skills::routes as virtual_skills_routes;
-use crate::domain::agents::providers::development::routes as provider_development_routes;
 use crate::domain::agents::providers::installed::managed::routes as managed_provider_routes;
 use crate::domain::agents::providers::installed::routes as installed_provider_routes;
 use crate::domain::agents::updates::routes as provider_update_routes;
@@ -23,7 +22,6 @@ use crate::domain::editor::routes as editor_routes;
 use crate::domain::feature_layouts::models as feature_layouts_models;
 use crate::domain::feature_layouts::routes as feature_layouts_routes;
 use crate::domain::features::archive_routes as features_archive_routes;
-use crate::domain::features::auto_name_route as features_auto_name_route;
 use crate::domain::features::models as features_models;
 use crate::domain::features::recent_routes as features_recent_routes;
 use crate::domain::features::routes as features_routes;
@@ -39,6 +37,7 @@ use crate::domain::mesh::{devices as mesh_devices, link_routes as mesh_link_rout
 use crate::domain::neovim::migration as neovim_migration;
 use crate::domain::neovim::protocol as neovim_protocol;
 use crate::domain::neovim::routes as neovim_routes;
+use crate::domain::plugin_bundles::provider::routes as provider_development_routes;
 use crate::domain::ports::models as ports_models;
 use crate::domain::ports::routes as ports_routes;
 use crate::domain::projects::icon as projects_icon;
@@ -72,6 +71,7 @@ use crate::domain::usage_stats::models as usage_stats_models;
 use crate::domain::usage_stats::routes as usage_stats_routes;
 use crate::domain::workspace::models as workspace_models;
 use crate::domain::workspace::routes as workspace_routes;
+use crate::domain::ws_session::auto_name::routes as auto_name_routes;
 use crate::domain::ws_session::control_routes as ws_control_routes;
 use crate::domain::ws_session::protocol as ws_protocol;
 use crate::domain::ws_session::routes as ws_routes;
@@ -119,7 +119,7 @@ use crate::domain::ws_session::routes as ws_routes;
         workspace_routes::set_model_setting_handler,
         workspace_routes::get_provider_settings_handler,
         workspace_routes::set_provider_setting_handler,
-        workspace_routes::get_auto_name_prompt_handler,
+        auto_name_routes::get_auto_name_prompt_handler,
         projects_routes::list_projects_handler,
         projects_routes::create_project_handler,
         projects_routes::delete_project_handler,
@@ -178,9 +178,9 @@ use crate::domain::ws_session::routes as ws_routes;
         features_settings_routes::get_feature_provider_settings_handler,
         features_settings_routes::set_feature_provider_setting_handler,
         features_routes::get_working_dir_handler,
-        crate::domain::features::pending_gate::get_pending_gate_handler,
-        crate::domain::features::pending_gate::respond_gate_handler,
-        features_auto_name_route::auto_name_feature_handler,
+        crate::domain::mcp::control::gate_routes::get_pending_gate_handler,
+        crate::domain::mcp::control::gate_routes::respond_gate_handler,
+        auto_name_routes::auto_name_feature_handler,
         custom_actions_routes::list_actions_handler,
         custom_actions_routes::create_action_handler,
         custom_actions_routes::update_action_handler,
@@ -437,8 +437,8 @@ use crate::domain::ws_session::routes as ws_routes;
         crate::domain::marketplace::trust::MarketplaceTrustStatus,
         crate::domain::marketplace::trust::MarketplaceTrustState,
         crate::domain::marketplace::trust::MarketplaceTrustRecovery,
-        crate::domain::marketplace::models::SignedMixedCatalog,
-        crate::domain::marketplace::models::MixedCatalogPayload,
+        crate::domain::agents::providers::installed::managed::mixed_catalog::SignedMixedCatalog,
+        crate::domain::agents::providers::installed::managed::mixed_catalog::MixedCatalogPayload,
         crate::domain::themes::managed::models::InstallManagedThemeRequest,
         crate::domain::themes::managed::models::ManagedThemeInventoryEntry,
         crate::domain::themes::managed::models::RemoveManagedThemeRequest,
@@ -446,7 +446,7 @@ use crate::domain::ws_session::routes as ws_routes;
         crate::domain::themes::managed::models::DuplicateManagedThemeRequest,
         crate::domain::themes::managed::models::ManagedThemeDuplicateResponse,
         crate::domain::marketplace::models::ManagedThemeCatalogResponse,
-        crate::domain::marketplace::models::TabVersionUnavailable,
+        crate::domain::agents::providers::installed::managed::mixed_catalog::TabVersionUnavailable,
         themes_models::UserTheme,
         themes_models::ThemeDocument,
         themes_models::ThemeAppearance,
@@ -597,8 +597,8 @@ use crate::domain::ws_session::routes as ws_routes;
         restart_routes::DesktopQuitRequest,
         crate::domain::restart_continuations::RestartContinuationEntry,
         crate::domain::restart_continuations::RestartContinuationOutcome,
-        crate::domain::agents::providers::development::CreateProviderWorkspaceRequest,
-        crate::domain::agents::providers::development::ProviderWorkspace,
+        crate::domain::plugin_bundles::provider::CreateProviderWorkspaceRequest,
+        crate::domain::plugin_bundles::provider::ProviderWorkspace,
         installed_provider_routes::InstalledProvidersResponse,
         installed_provider_routes::InstalledProviderEntry,
         installed_provider_routes::InstalledProviderRejection,
@@ -673,7 +673,7 @@ use crate::domain::ws_session::routes as ws_routes;
         workspace_models::SetModelSettingRequest,
         workspace_models::SetProviderSettingRequest,
         workspace_routes::SettingValueResponse,
-        workspace_routes::AutoNamePromptResponse,
+        auto_name_routes::AutoNamePromptResponse,
         workspace_routes::SettingsFileResponse,
         workspace_routes::WriteSettingsFileRequest,
         workspace_routes::WriteSettingsFileResponse,
@@ -758,12 +758,12 @@ use crate::domain::ws_session::routes as ws_routes;
         resources_models::FeatureResources,
         resources_models::ProcessResources,
         resources_models::ResourceSource,
-        crate::domain::features::pending_gate::FeaturePendingGateResponse,
-        crate::domain::features::pending_gate::FeatureRespondGateRequest,
-        crate::domain::features::pending_gate::FeatureRespondGateResponse,
-        crate::domain::features::pending_gate::FeatureGateDecision,
-        crate::domain::features::pending_gate::FeaturePermissionAction,
-        crate::domain::features::pending_gate::FeaturePlanAction,
+        crate::domain::mcp::control::gate_routes::FeaturePendingGateResponse,
+        crate::domain::mcp::control::gate_routes::FeatureRespondGateRequest,
+        crate::domain::mcp::control::gate_routes::FeatureRespondGateResponse,
+        crate::domain::mcp::control::gate_routes::FeatureGateDecision,
+        crate::domain::mcp::control::gate_routes::FeaturePermissionAction,
+        crate::domain::mcp::control::gate_routes::FeaturePlanAction,
         custom_actions_models::CustomAction,
         custom_actions_models::CustomActionVariable,
         custom_actions_models::CustomActionRun,
@@ -917,9 +917,9 @@ use crate::domain::ws_session::routes as ws_routes;
         crate::domain::mesh::session_wire::PeerBranch,
         crate::domain::mesh::placement_query::PlacementEntry,
         crate::domain::mesh::placement_query::PlacedMachine,
-        crate::domain::placement::ReasonCode,
-        crate::domain::placement::ExclusionCode,
-        crate::domain::placement::PlacementSummary,
+        crate::domain::features::placement::ReasonCode,
+        crate::domain::mesh::placement::ExclusionCode,
+        crate::domain::features::placement::PlacementSummary,
         crate::domain::mesh::pairing::MachinePairingCode,
         crate::domain::mesh::pairing::PairMachineRequest,
         mesh_devices::DeviceBundle,

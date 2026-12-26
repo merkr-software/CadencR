@@ -705,6 +705,57 @@ dependencies = [
 ]
 
 [[package]]
+name = "cadencr-agents"
+version = "0.17.3"
+dependencies = [
+ "agent-client-protocol",
+ "anyhow",
+ "async-trait",
+ "axum",
+ "base64 0.23.1",
+ "bon",
+ "bzip2",
+ "cadencr-acp",
+ "cadencr-acp-runtime",
+ "cadencr-agent-api",
+ "cadencr-base",
+ "cadencr-claude-code",
+ "cadencr-codex",
+ "cadencr-opencode",
+ "cadencr-plugin-core",
+ "cadencr-process",
+ "cadencr-registry-core",
+ "chrono",
+ "claude-agent-sdk-rs",
+ "cli-discovery",
+ "dashmap",
+ "dirs",
+ "ed25519-dalek",
+ "flate2",
+ "futures",
+ "libc",
+ "linkme",
+ "percent-encoding",
+ "reqwest",
+ "semver",
+ "serde",
+ "serde_json",
+ "sha2 0.11.0",
+ "sqlx",
+ "tar",
+ "tempfile",
+ "thiserror 2.0.18",
+ "tokio",
+ "toml",
+ "toml_edit",
+ "tower",
+ "tracing",
+ "utoipa",
+ "uuid",
+ "zip",
+]
+
+[[package]]
 name = "cadencr-app-paths"
 version = "0.17.3"
 dependencies = [
@@ -847,17 +898,15 @@ dependencies = [
 name = "cadencr-host"
 version = "0.17.3"
 dependencies = [
- "agent-client-protocol",
  "anyhow",
  "async-trait",
  "axum",
  "axum-server",
  "base64 0.23.1",
  "bon",
- "bzip2",
- "cadencr-acp",
  "cadencr-acp-runtime",
  "cadencr-agent-api",
+ "cadencr-agents",
  "cadencr-base",
  "cadencr-claude-code",
  "cadencr-codex",
@@ -865,8 +914,8 @@ dependencies = [
  "cadencr-opencode",
  "cadencr-plugin-core",
  "cadencr-process",
+ "cadencr-projects",
  "cadencr-registry-core",
- "cadencr-registry-publisher",
  "cadencr-tab-backend",
  "chrono",
  "chrono-tz",
@@ -919,13 +968,11 @@ dependencies = [
  "tokio-tungstenite 0.30.0",
  "tokio-util",
  "toml",
- "toml_edit",
  "tower",
  "tower-http 0.7.0",
  "tracing",
  "tracing-subscriber",
  "utoipa",
- "utoipa-axum",
  "uuid",
  "web-push",
  "zeroize",
@@ -1021,6 +1068,53 @@ dependencies = [
 ]
 
 [[package]]
+name = "cadencr-projects"
+version = "0.17.3"
+dependencies = [
+ "async-trait",
+ "axum",
+ "base64 0.23.1",
+ "bon",
+ "cadencr-acp-runtime",
+ "cadencr-agent-api",
+ "cadencr-agents",
+ "cadencr-base",
+ "cadencr-claude-code",
+ "cadencr-codex",
+ "cadencr-git",
+ "cadencr-opencode",
+ "cadencr-plugin-core",
+ "cadencr-registry-core",
+ "cadencr-registry-publisher",
+ "chrono",
+ "cli-discovery",
+ "dashmap",
+ "dirs",
+ "flate2",
+ "futures",
+ "libc",
+ "linkme",
+ "percent-encoding",
+ "rand 0.10.4",
+ "regex-lite",
+ "reqwest",
+ "rustix",
+ "semver",
+ "serde",
+ "serde_json",
+ "sha2 0.11.0",
+ "sqlx",
+ "tar",
+ "tempfile",
+ "tokio",
+ "tokio-util",
+ "tower",
+ "tracing",
+ "utoipa",
+ "uuid",
+]
+
+[[package]]
 name = "cadencr-provider-sdk"
 version = "0.6.0"
 dependencies = [
@@ -1087,6 +1181,7 @@ dependencies = [
  "bon",
  "cadencr-acp-runtime",
  "cadencr-agent-api",
+ "cadencr-agents",
  "cadencr-base",
  "cadencr-claude-code",
  "cadencr-codex",
@@ -1095,6 +1190,7 @@ dependencies = [
  "cadencr-opencode",
  "cadencr-plugin-core",
  "cadencr-process",
+ "cadencr-projects",
  "cadencr-registry-core",
  "cadencr-tab-backend",
  "chrono",
@@ -3667,12 +3763,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "paste"
-version = "1.0.15"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "57c0d7b74b563b49d38dae00a0c37d4d6de9b432382b2892f0574ddcae73fd0a"
-
-[[package]]
 name = "pastey"
 version = "0.2.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5835,19 +5925,6 @@ dependencies = [
  "serde",
  "serde_json",
  "utoipa-gen",
-]
-
-[[package]]
-name = "utoipa-axum"
-version = "0.2.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7c25bae5bccc842449ec0c5ddc5cbb6a3a1eaeac4503895dc105a1138f8234a0"
-dependencies = [
- "axum",
- "paste",
- "tower-layer",
- "tower-service",
- "utoipa",
 ]
 
 [[package]]

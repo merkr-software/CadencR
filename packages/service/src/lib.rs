@@ -33,22 +33,17 @@ pub mod domain {
         }
 
         pub mod claude_code {
-            mod adapter;
-            pub use adapter::{ClaudeCodeAdapter, CLAUDE_CODE_ADAPTER};
+            pub use crate::assembly::claude_code::{ClaudeCodeAdapter, CLAUDE_CODE_ADAPTER};
             pub use cadencr_host::domain::agents::claude_code::*;
         }
 
         pub mod opencode {
-            mod adapter;
-            pub use adapter::{model_refs, OpenCodeAdapter};
+            pub use crate::assembly::opencode::OpenCodeAdapter;
             pub use cadencr_host::domain::agents::opencode::*;
         }
-        pub use opencode::model_refs;
 
         pub mod codex {
-            mod adapter;
-            pub(crate) use adapter::adapter;
-            pub use adapter::CodexAdapter;
+            pub use crate::assembly::codex::CodexAdapter;
             pub use cadencr_host::domain::agents::codex::*;
         }
     }

@@ -5,7 +5,7 @@
 use super::support::*;
 
 use crate::domain::agents::adapter::{RuntimeEventMetadata, RuntimeResultError};
-use crate::domain::agents::runtime::DEFAULT_PROVIDER;
+use crate::domain::agents::providers::DEFAULT_PROVIDER;
 
 async fn setup_interrupted_session(
     app_state: &AppState,

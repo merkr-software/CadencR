@@ -4,12 +4,9 @@ from collections import defaultdict
 ROOT = "packages/service/src/"
 
 # From the bottom up: a layer may use itself and the ones listed before it. Under
-# them, the crates `cadencr-base` and `cadencr-git` know no other domain: the compiler
-# refuses such a link.
+# them, the crates `cadencr-base`, `cadencr-git`, `cadencr-agents` and
+# `cadencr-projects` know no domain of the service: the compiler refuses such a link.
 LAYERS = {
-    "agents": ["agents", "imports", "subagents"],
-    "projects": ["custom_actions", "diff_comments", "feature_events", "feature_layouts", "features",
-                 "placement", "projects", "search", "workflow", "workspace"],
     "conversations": ["blobs", "gate_registry", "goals", "permission_bridge", "prompt_queue",
                       "restart_continuations", "runtime_stream", "session_status", "sessions",
                       "ui_asks", "visual_artifacts", "visual_frame", "ws_session"],

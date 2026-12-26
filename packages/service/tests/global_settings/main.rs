@@ -186,7 +186,7 @@ async fn virtual_skill_settings_routes_validate_cas_and_repair_corrupt_values() 
 
     let _guard = isolated_settings().await;
     let pool = support::mcp_control::seeded_control_pool().await;
-    let app = workspace_router().with_state(AppState::with_pool(pool));
+    let app = workspace_router().with_state(AppState::with_pool(pool).projects_context());
 
     let send = |method: &str, uri: &str, body: Option<Value>| {
         let app = app.clone();

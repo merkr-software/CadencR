@@ -52,16 +52,16 @@ function registryFixture(context) {
     writeFileSync(absolute, source);
   };
   write(
-    "packages/service/src/assembly.rs",
+    "packages/service/src/assembly/mod.rs",
     "static BUILTIN_PROVIDERS: &[BuiltinProvider] = &[BuiltinProvider { id: cadencr_acme::PROVIDER_ID }];",
   );
   write(
-    "packages/service/src/domain/agents/providers/registry.rs",
-    "use crate::domain::agents::acme::Adapter;",
+    "packages/agents/src/providers/registry.rs",
+    "use crate::acme::Adapter;",
   );
   write(
-    "packages/service/src/domain/agents/acme/mod.rs",
-    'pub const PROVIDER_ID: &str = "acme_cli";',
+    "packages/agents/src/acme/mod.rs",
+    'use cadencr_agent_api::adapter;\npub const PROVIDER_ID: &str = "acme_cli";',
   );
   write("packages/acme/Cargo.toml", '[package]\nname = "cadencr-acme"');
   write(
@@ -84,16 +84,25 @@ function registryFixture(context) {
     ].join("\n"),
   );
   write(
-    "packages/service/src/domain/agents/shared_relative.rs",
+    "packages/agents/src/shared_relative.rs",
     "fn leak() { let _ = super::acme::Adapter; }",
   );
+  write(
+    "packages/agents/src/lib.rs",
+    "use cadencr_acp::host;\nuse cadencr_base::error;\nuse cadencr_git::state;\nuse cadencr_projects::state;\nuse cadencr_host::State;\nuse cadencr_acme::Adapter;",
+  );
+  write(
+    "packages/projects/src/lib.rs",
+    "use cadencr_acp::host;\nuse cadencr_base::error;\nuse cadencr_git::state;\nuse cadencr_agents::runtime;\nuse cadencr_host::State;\nuse cadencr_acme::Adapter;",
+  );
+  write("packages/service/src/api/agents.rs", "use cadencr_agents::{acme, runtime};");
   write(
     "packages/base/src/error.rs",
     'use cadencr_host::State;\nuse cadencr_acme::Adapter;\nconst ID: &str = "acme_cli";',
   );
   write(
     "packages/git/src/lib.rs",
-    "use cadencr_base::error;\nuse cadencr_host::State;\nuse cadencr_acme::Adapter;",
+    "use cadencr_base::error;\nuse cadencr_agents::runtime;\nuse cadencr_host::State;\nuse cadencr_acme::Adapter;",
   );
   write("packages/desktop/src/leak.ts", 'export const provider = "acme_cli";');
   write(
@@ -155,8 +164,24 @@ test("new registry entries extend id and grouped-import enforcement automaticall
   );
   assert.deepEqual(
     dependencies("packages/git/src/lib.rs"),
-    ["cadencr_acme", "cadencr_host"],
+    ["cadencr_acme", "cadencr_agents", "cadencr_host"],
     "the git domain may use the base only",
+  );
+  assert.deepEqual(
+    dependencies("packages/agents/src/lib.rs"),
+    ["cadencr_acme", "cadencr_host", "cadencr_projects"],
+    "the agents domain may use the layers below it and the ACP client, not an adapter",
+  );
+  assert.deepEqual(
+    dependencies("packages/projects/src/lib.rs"),
+    ["cadencr_acme", "cadencr_acp", "cadencr_host"],
+    "the projects domain may use the layers below it, not an adapter nor the ACP client",
+  );
+  assert.deepEqual(dependencies("packages/agents/src/acme/mod.rs"), []);
+  assert.deepEqual(
+    dependencies("packages/service/src/api/agents.rs"),
+    ["acme"],
+    "a provider module is out of reach through the crate name too",
   );
   assert.deepEqual(
     violations
@@ -176,7 +201,7 @@ test("new registry entries extend id and grouped-import enforcement automaticall
   assert.ok(
     violations.some(
       ({ path, providerId, kind }) =>
-        path.endsWith("domain/agents/shared_relative.rs") &&
+        path.endsWith("agents/src/shared_relative.rs") &&
         providerId === "acme" &&
         kind === "dependency",
     ),

@@ -332,7 +332,7 @@ async fn test_first_prompt_broadcasts_agent_before_runtime_spawn() {
         &sdk_sessions,
         &app_state,
         SessionInitPayload {
-            provider: Some(crate::domain::agents::runtime::DEFAULT_PROVIDER.to_string()),
+            provider: Some(crate::domain::agents::providers::DEFAULT_PROVIDER.to_string()),
             model: None,
             thinking_effort: None,
             permission_mode: None,

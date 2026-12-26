@@ -67,7 +67,7 @@ async fn stream_reader_suppresses_operational_events_without_consuming_message_s
         msg_rx,
         ws_tx,
         sdk_sessions,
-        crate::domain::agents::runtime::DEFAULT_PROVIDER,
+        crate::domain::agents::providers::DEFAULT_PROVIDER,
     );
 
     let mut actions = Vec::new();
@@ -122,7 +122,7 @@ async fn test_stream_reader_transitions_active_to_pending_on_stream_close() {
         msg_rx,
         ws_tx,
         sdk_sessions.clone(),
-        crate::domain::agents::runtime::DEFAULT_PROVIDER,
+        crate::domain::agents::providers::DEFAULT_PROVIDER,
     );
 
     let msg = ws_rx.recv().await.unwrap();
@@ -179,7 +179,7 @@ async fn test_stream_reader_mirrors_to_other_feature_viewers() {
         msg_rx,
         ws_tx,
         sdk_sessions.clone(),
-        crate::domain::agents::runtime::DEFAULT_PROVIDER,
+        crate::domain::agents::providers::DEFAULT_PROVIDER,
     );
 
     // the turn — that's the remote-access conversation mirror.
@@ -237,7 +237,7 @@ async fn test_stream_reader_mirrors_prompt_received_to_other_viewers() {
         msg_rx,
         ws_tx,
         sdk_sessions.clone(),
-        crate::domain::agents::runtime::DEFAULT_PROVIDER,
+        crate::domain::agents::providers::DEFAULT_PROVIDER,
     );
 
     let mut terminal_receipts = None;
@@ -326,7 +326,7 @@ async fn a_receipt_that_comes_with_the_answer_keeps_where_the_answer_starts() {
             msg_rx,
             ws_tx,
             sdk_sessions.clone(),
-            crate::domain::agents::runtime::DEFAULT_PROVIDER,
+            crate::domain::agents::providers::DEFAULT_PROVIDER,
         );
         if confirmed != WithTheAnswer {
             msg_tx
@@ -430,7 +430,7 @@ async fn test_stream_reader_transitions_active_to_pending_on_error() {
         msg_rx,
         ws_tx,
         sdk_sessions.clone(),
-        crate::domain::agents::runtime::DEFAULT_PROVIDER,
+        crate::domain::agents::providers::DEFAULT_PROVIDER,
     );
 
     let error_payload = loop {
@@ -504,7 +504,7 @@ async fn test_stream_reader_no_transition_when_session_removed() {
         msg_rx,
         ws_tx,
         sdk_sessions.clone(),
-        crate::domain::agents::runtime::DEFAULT_PROVIDER,
+        crate::domain::agents::providers::DEFAULT_PROVIDER,
     );
 
     let msg = ws_rx.recv().await.unwrap();
@@ -678,7 +678,7 @@ async fn test_unrecognized_message_is_surfaced_to_the_conversation() {
         msg_rx,
         ws_tx,
         sdk_sessions.clone(),
-        crate::domain::agents::runtime::DEFAULT_PROVIDER,
+        crate::domain::agents::providers::DEFAULT_PROVIDER,
     );
 
     let mut saw_unknown = false;
@@ -741,7 +741,7 @@ async fn read_closed_stream(
         msg_rx,
         ws_tx,
         sdk_sessions,
-        crate::domain::agents::runtime::DEFAULT_PROVIDER,
+        crate::domain::agents::providers::DEFAULT_PROVIDER,
     );
 
     let mut output = tokio::time::timeout(std::time::Duration::from_secs(5), async {
@@ -882,7 +882,7 @@ async fn test_error_result_is_surfaced_and_still_completes_the_turn() {
         msg_rx,
         ws_tx,
         sdk_sessions.clone(),
-        crate::domain::agents::runtime::DEFAULT_PROVIDER,
+        crate::domain::agents::providers::DEFAULT_PROVIDER,
     );
 
     let mut saw_error = false;
@@ -981,7 +981,7 @@ async fn test_error_result_after_provider_error_does_not_double_surface() {
         msg_rx,
         ws_tx,
         sdk_sessions.clone(),
-        crate::domain::agents::runtime::DEFAULT_PROVIDER,
+        crate::domain::agents::providers::DEFAULT_PROVIDER,
     );
 
     let mut error_codes = Vec::new();
@@ -1077,7 +1077,7 @@ async fn test_session_message_envelopes_carry_monotonic_seq() {
         msg_rx,
         ws_tx,
         sdk_sessions.clone(),
-        crate::domain::agents::runtime::DEFAULT_PROVIDER,
+        crate::domain::agents::providers::DEFAULT_PROVIDER,
     );
 
     let mut seqs: Vec<u64> = Vec::new();
@@ -1139,7 +1139,7 @@ async fn test_stream_reader_marks_a_dropped_prompt_not_delivered() {
         msg_rx,
         ws_tx,
         sdk_sessions.clone(),
-        crate::domain::agents::runtime::DEFAULT_PROVIDER,
+        crate::domain::agents::providers::DEFAULT_PROVIDER,
     );
 
     let failed = tokio::time::timeout(std::time::Duration::from_secs(2), async {
@@ -1208,7 +1208,7 @@ async fn stream_reader_mirrors_the_mcp_server_list_to_other_viewers() {
         msg_rx,
         ws_tx,
         sdk_sessions,
-        crate::domain::agents::runtime::DEFAULT_PROVIDER,
+        crate::domain::agents::providers::DEFAULT_PROVIDER,
     );
 
     async fn mcp_payloads(rx: &mut mpsc::UnboundedReceiver<Message>) -> usize {

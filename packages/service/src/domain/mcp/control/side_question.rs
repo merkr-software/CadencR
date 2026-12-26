@@ -171,8 +171,14 @@ pub async fn ask_session_side_question(
     // saying "sent" would leave the user waiting on nothing. It leaves the
     // archive so the user can find it and retry there.
     if let Some(error) = spawned.dispatch_error {
-        update_status(&state.write_pool, spawned.feature_id, FeatureStatus::Active).await?;
-        state.feature_events_tx.emit(
+        update_status(
+            &state.write_pool,
+            spawned.feature_id,
+            FeatureStatus::Active,
+            &state,
+        )
+        .await?;
+        state.projects.feature_events_tx.emit(
             spawned.feature_id,
             Some(source.project_id),
             FeatureEventAction::Updated,

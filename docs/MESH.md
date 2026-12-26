@@ -829,12 +829,12 @@ says where a new task should run:
   parallel, 4 s each), reads the project's `preferred_machine` pin (for a
   project this machine lacks, the pin the mesh holds for its repository: see
   below) and runs
-  `domain::placement::place`. A peer that cannot answer is excluded with
+  `domain::mesh::placement::place`. A peer that cannot answer is excluded with
   `project_unavailable` and the error in `detail`; a project without a git
   remote only runs where it is.
 - Answer: `{chosen: {node_id, name} | null, ranked: [{node_id, name, is_self,
   eligible, reasons, exclusions, detail}], pinned_node_id}`. Ranking rules and
-  codes: `domain/placement/ranking.rs` (pin, project present then cloneable,
+  codes: `domain/mesh/placement/ranking.rs` (pin, project present then cloneable,
   requesting machine, load, AC power over battery, name). A request from a
   device, or from a schedule, has no requesting machine. A machine whose load
   is unknown (an older peer) never ranks as less busy: the load rule ties for

@@ -111,7 +111,7 @@ pub async fn start(
             )))
         }
         Topic::FeatureEvents => {
-            let rx = state.feature_events_tx.subscribe();
+            let rx = state.projects.feature_events_tx.subscribe();
             Ok(detached(feature_events(
                 state.clone(),
                 rx,

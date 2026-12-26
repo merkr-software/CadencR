@@ -94,20 +94,20 @@ class SyntaxTests(unittest.TestCase):
 
     def test_domain_links_follow_the_layers(self):
         root = "packages/service/src/"
-        agents, projects, state = (root + p for p in ("domain/agents/mod.rs", "domain/projects/mod.rs",
-                                                      "app_state.rs"))
+        conversations, mesh, state = (root + p for p in ("domain/sessions/mod.rs", "domain/mesh/mod.rs",
+                                                         "app_state.rs"))
         graph = {
-            agents: {projects, state, root + "domain/mod.rs"},
-            projects: {agents, state},
-            root + "domain/mod.rs": {agents},
-            "packages/demo/src/agents.rs": {projects},
+            conversations: {mesh, state, root + "domain/mod.rs"},
+            mesh: {conversations, state},
+            root + "domain/mod.rs": {conversations},
+            "packages/demo/src/sessions.rs": {mesh},
         }
-        upward = {"agents -> projects": [f"{agents} uses projects"]}
+        upward = {"conversations -> mesh": [f"{conversations} uses mesh"]}
         with patch.object(domains, "CLOSED", set()):
             self.assertEqual(wrong_way_links(graph), upward)
-        with patch.object(domains, "CLOSED", {"agents"}):
+        with patch.object(domains, "CLOSED", {"conversations"}):
             self.assertEqual(wrong_way_links(graph),
-                             upward | {"agents -> server": [f"{agents} uses app_state"]})
+                             upward | {"conversations -> server": [f"{conversations} uses app_state"]})
 
     def test_new_domain_module_needs_a_layer(self):
         with self.assertRaisesRegex(ValueError, "add `novel` to a layer"):
@@ -194,8 +194,8 @@ class CommandTests(unittest.TestCase):
         self.assertIn("a.ts:1", error)
 
     def test_domain_link_rejected_even_against_a_base_without_the_metric(self):
-        source = self.root / "packages/service/src/domain/agents/mod.rs"
-        target = self.root / "packages/service/src/domain/projects/mod.rs"
+        source = self.root / "packages/service/src/domain/sessions/mod.rs"
+        target = self.root / "packages/service/src/domain/mesh/mod.rs"
         for file in (source, target):
             file.parent.mkdir(parents=True)
             file.write_text("fn run() {}")
@@ -206,10 +206,10 @@ class CommandTests(unittest.TestCase):
         self.write_caps({})
         self.git("add", ".")
         self.run_tool("--check", "--base", "HEAD")
-        source.write_text("use crate::domain::projects::run;")
+        source.write_text("use crate::domain::mesh::run;")
         error, _ = self.run_tool("--check", "--base", "HEAD", status=1)
-        self.assertIn("domain_links grew from 0 to 1: agents -> projects", error)
-        self.assertIn("domain/agents/mod.rs uses projects", error)
+        self.assertIn("domain_links grew from 0 to 1: conversations -> mesh", error)
+        self.assertIn("domain/sessions/mod.rs uses mesh", error)
 
     def test_moved_code_keeps_its_allowances(self):
         big = "function run() {" + "if(x)y();" * 21 + "}\n"

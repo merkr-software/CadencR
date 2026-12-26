@@ -2,7 +2,7 @@
 
 > - **Status:** Backend and developer-project substrate implemented; general-purpose desktop installation deliberately withdrawn
 > - **Last reviewed:** 2026-10-13 against v0.13.0 (local creation/import and inactive public marketplace)
-> - **Code:** `packages/service/src/domain/agents/providers/installed/`
+> - **Code:** `packages/agents/src/providers/installed/`
 > - **Executable contract:** [`PROVIDER_PACKAGE.md`](./PROVIDER_PACKAGE.md)
 
 A provider joins the runtime registry through a descriptor, but the descriptor

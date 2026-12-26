@@ -26,8 +26,8 @@ packages/registry-publisher/src/author_release/transport.rs -> packages/registry
 packages/service/src/app_state.rs -> packages/service/src/domain/editor/watcher.rs
 packages/service/src/app_state.rs -> packages/service/src/domain/ports/cache.rs
 packages/service/src/app_state.rs -> packages/service/src/remote/mod.rs
-packages/service/src/domain/agents/extensions/service.rs -> packages/service/src/domain/agents/extensions/skills_service.rs
-packages/service/src/domain/agents/extensions/skills_service.rs -> packages/service/src/domain/agents/extensions/service.rs
+packages/agents/src/extensions/service.rs -> packages/agents/src/extensions/skills_service.rs
+packages/agents/src/extensions/skills_service.rs -> packages/agents/src/extensions/service.rs
 packages/service/src/domain/editor/content_search.rs -> packages/service/src/domain/editor/routes.rs
 packages/service/src/domain/editor/routes.rs -> packages/service/src/app_state.rs
 packages/service/src/domain/editor/routes.rs -> packages/service/src/domain/editor/service.rs
@@ -65,8 +65,8 @@ packages/git/src/workflow_service/merge.rs -> packages/git/src/workflow_service/
 packages/git/src/workflow_service/merge_runner.rs -> packages/git/src/workflow_service/merge.rs
 packages/git/src/workflow_service/update_branch/mod.rs -> packages/git/src/workflow_service/update_branch/preconditions.rs
 packages/git/src/workflow_service/update_branch/preconditions.rs -> packages/git/src/workflow_service/update_branch/mod.rs
-packages/service/src/domain/imports/block_extract.rs -> packages/service/src/domain/imports/claude_code_jsonl.rs
-packages/service/src/domain/imports/claude_code_jsonl.rs -> packages/service/src/domain/imports/block_extract.rs
+packages/agents/src/imports/block_extract.rs -> packages/agents/src/imports/claude_code_jsonl.rs
+packages/agents/src/imports/claude_code_jsonl.rs -> packages/agents/src/imports/block_extract.rs
 packages/service/src/domain/lsp/catalog.rs -> packages/service/src/domain/lsp/probe.rs
 packages/service/src/domain/lsp/probe.rs -> packages/service/src/domain/lsp/catalog.rs
 packages/service/src/domain/maintenance/retention/runner.rs -> packages/service/src/domain/maintenance/retention/walk.rs

@@ -113,7 +113,7 @@ pub(in crate::domain::ws_session) async fn dispatch_local_phase(
     notify_deferred_respawn(sender, &envelope.id, &changes);
 
     if let QueryState::Active { query, .. } = &handle.state {
-        let selection = PromptedSelection::active(handle);
+        let selection = handle.prompted_selection();
         let context = build_followup_context()
             .selection(selection)
             .query(query.clone())
@@ -210,7 +210,7 @@ pub(super) fn build_followup_context(
         session_status_tx: app_state.session_status_tx.clone(),
         sender: sender.clone().into(),
         ws_feature_senders: app_state.ws_feature_senders.clone(),
-        feature_events_tx: app_state.feature_events_tx.clone(),
+        feature_events_tx: app_state.projects.feature_events_tx.clone(),
         envelope_id,
         sdk_sessions: sdk_sessions.clone(),
         active_turns: app_state.active_turns.clone(),
@@ -267,7 +267,7 @@ async fn owner_prompt_target(
                 handle.identity.begin_delivery(),
                 handle.feature_id,
                 handle.runtime_provider.clone(),
-                PromptedSelection::active(handle),
+                handle.prompted_selection(),
             ),
             QueryState::Pending(_) => {
                 drop(sessions);

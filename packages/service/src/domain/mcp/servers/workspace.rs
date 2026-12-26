@@ -11,6 +11,7 @@ use rmcp::{
 };
 use serde_json::json;
 
+use crate::domain::agents::builtin_mcp::tool_names::WORKSPACE_TOOL_NAMES;
 use crate::domain::mcp::context::McpContext;
 use crate::domain::mcp::settings_tool::SettingsTool;
 use crate::domain::mcp::tools::workspace::run_workspace_tool;
@@ -27,17 +28,6 @@ impl WorkspaceServer {
         Self { ctx }
     }
 }
-
-pub(super) const WORKSPACE_TOOL_NAMES: [&str; 8] = [
-    "workspace_list_projects",
-    "workspace_read_session",
-    "workspace_read_sessions",
-    "workspace_session_graph",
-    "workspace_recent_activity",
-    "workspace_send_session_message",
-    "workspace_get_settings",
-    "workspace_update_settings",
-];
 
 pub(super) fn tools() -> Vec<Tool> {
     WORKSPACE_TOOL_NAMES
