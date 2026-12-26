@@ -56,6 +56,7 @@ use crate::domain::sessions::routes::sessions_router;
 use crate::domain::subagents::routes::subagents_router;
 use crate::domain::telemetry::feature_usage_middleware;
 use crate::domain::terminal::routes::terminal_router;
+use crate::domain::terminal::state::TerminalState;
 use crate::domain::themes::themes_router;
 use crate::domain::usage_stats::routes::usage_stats_router;
 use crate::domain::workspace::routes::workspace_router;
@@ -362,6 +363,17 @@ fn editor_routes() -> Router<EditorState> {
         .merge(lsp_router())
 }
 
+/// The terminal domain's routes: terminals, the built-in Neovim, and what the
+/// processes of each conversation hold (ports, CPU, memory).
+fn terminal_routes() -> Router<TerminalState> {
+    Router::new()
+        .merge(terminal_router())
+        .merge(neovim_routes())
+        .merge(neovim_ws_routes())
+        .merge(ports_router())
+        .merge(resources_router())
+}
+
 /// The shared API surface (every sub-router + `/ws` + agent catalog), with no
 /// auth layer or state applied. Both the loopback router and the remote router
 /// build on this so the 17-router merge lives in exactly one place; each adds
@@ -375,16 +387,12 @@ pub fn build_api_routes(state: &AppState, caller: CloneCaller) -> Router<AppStat
         .merge(conversations_routes().with_state(state.conversations_context()))
         .merge(crate::domain::telemetry::routes::router())
         .merge(crate::domain::mcp::control::gate_routes::pending_gate_routes())
-        .merge(ports_router())
         .merge(side_question_router())
-        .merge(resources_router())
         .merge(schedules_routes().with_state(state.schedules_context()))
-        .merge(terminal_router())
+        .merge(terminal_routes().with_state(state.terminal.clone()))
         .merge(editor_routes().with_state(state.editor.clone()))
         .merge(crate::domain::maintenance::routes::routes())
         .merge(plugins_routes().with_state(state.plugins.clone()))
-        .merge(neovim_routes())
-        .merge(neovim_ws_routes())
         // VAPID public key — shared, so the frontend can fetch it on either
         // listener. Subscription management (device-keyed) is remote-only and
         // merged separately in `build_remote_router`.

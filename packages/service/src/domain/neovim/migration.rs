@@ -12,13 +12,14 @@ use axum::extract::State;
 use axum::http::StatusCode;
 use axum::Json;
 use serde::Serialize;
+use sqlx::SqlitePool;
 use utoipa::ToSchema;
 
-use crate::app_state::AppState;
 use crate::domain::plugin_tabs::models::{PluginTabBackendAvailability, PluginTabStatus};
 use crate::domain::plugin_tabs::summary;
 use crate::domain::settings_allowlist;
 use crate::domain::settings_store;
+use crate::domain::terminal::state::TerminalState;
 use crate::error::AppError;
 
 use super::service::NeovimManager;
@@ -186,8 +187,8 @@ pub(crate) fn decide(
     }
 }
 
-async fn load_gate(state: &AppState) -> Result<PluginGate, AppError> {
-    match summary::get(&state.read_pool, NEOVIM_PLUGIN_ID, None).await {
+async fn load_gate(pool: &SqlitePool) -> Result<PluginGate, AppError> {
+    match summary::get(pool, NEOVIM_PLUGIN_ID, None).await {
         Ok(tab) => Ok(PluginGate {
             installed: true,
             blocked: tab.status == PluginTabStatus::Blocked,
@@ -217,9 +218,9 @@ pub(super) fn current_backend() -> Result<Option<String>, AppError> {
     responses((status = 200, body = NeovimMigrationStatus))
 )]
 pub async fn migration_status_route(
-    State(state): State<AppState>,
+    State(state): State<TerminalState>,
 ) -> Result<Json<NeovimMigrationStatus>, AppError> {
-    let gate = load_gate(&state).await?;
+    let gate = load_gate(&state.read_pool).await?;
     let sessions_running = state.neovim_manager.running_features().await;
     Ok(Json(NeovimMigrationStatus {
         plugin: plugin_state(&gate),
@@ -239,9 +240,9 @@ pub async fn migration_status_route(
     )
 )]
 pub async fn migrate_to_plugin_route(
-    State(state): State<AppState>,
+    State(state): State<TerminalState>,
 ) -> Result<Json<NeovimMigrationResponse>, AppError> {
-    let gate = load_gate(&state).await?;
+    let gate = load_gate(&state.read_pool).await?;
     migrate_to_plugin(&state.neovim_manager, &gate).await
 }
 

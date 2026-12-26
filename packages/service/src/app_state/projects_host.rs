@@ -69,15 +69,15 @@ impl ProjectsHost for AppState {
     }
 
     fn close_terminals(&self, feature_id: i64) -> usize {
-        self.pty_manager.kill_feature_ptys(feature_id)
+        self.terminal.pty_manager.kill_feature_ptys(feature_id)
     }
 
     fn running_terminals(&self) -> HashMap<i64, i64> {
-        foreground_command_counts_by_feature(&self.pty_manager)
+        foreground_command_counts_by_feature(&self.terminal.pty_manager)
     }
 
     async fn stop_editor(&self, feature_id: i64) -> Result<(), AppError> {
-        self.neovim_manager.stop(feature_id).await
+        self.terminal.neovim_manager.stop(feature_id).await
     }
 
     fn has_desktop(&self) -> bool {
@@ -342,6 +342,33 @@ mod tests {
             .unwrap();
         assert!(resumed.is_empty());
         assert_eq!(armed(pool, &[schedule]).await, vec![false]);
+    }
+
+    /// What an archive asks about first, then ends when the user says so.
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_command_running_in_a_terminal_is_counted_until_it_is_closed() {
+        let _guard = crate::shared::test_env::async_env_lock().lock().await;
+        let _shell = crate::shared::test_env::EnvVarGuard::set("SHELL", "/bin/sh");
+        let (state, _, feature) = state().await;
+        let terminals = &state.terminal.pty_manager;
+        let cwd = std::env::temp_dir().to_string_lossy().into_owned();
+        let (busy, _) = terminals.create_pty(feature, &cwd, 80, 24).unwrap();
+        terminals
+            .write_pty(&busy, b"sleep 60\n".to_vec())
+            .await
+            .unwrap();
+
+        tokio::time::timeout(Duration::from_secs(10), async {
+            while state.running_terminals() != HashMap::from([(feature, 1)]) {
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+        })
+        .await
+        .expect("the running command is counted");
+
+        assert_eq!(state.close_terminals(feature), 1);
+        assert!(state.running_terminals().is_empty());
     }
 
     #[tokio::test]

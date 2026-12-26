@@ -10,10 +10,10 @@ use serde::Deserialize;
 use tracing::{error, info};
 
 use super::bridge::{run_pty_ws_loop, WsSink};
-use crate::app_state::AppState;
 use crate::domain::terminal::cwd::resolve_pty_cwd;
 use crate::domain::terminal::protocol::ServerMessage;
 use crate::domain::terminal::service::PtyManager;
+use crate::domain::terminal::state::TerminalState;
 use crate::shared::discard::IgnoreSocketClosed;
 use crate::shared::ws_upgrade::WsClient;
 
@@ -32,12 +32,12 @@ pub(super) async fn terminal_ws_handler(
     ws: WebSocketUpgrade,
     client: WsClient,
     Query(params): Query<TerminalWsParams>,
-    State(state): State<AppState>,
+    State(state): State<TerminalState>,
 ) -> Response {
     client.accept(ws, move |socket| handle_terminal_ws(socket, params, state))
 }
 
-async fn handle_terminal_ws(socket: WebSocket, params: TerminalWsParams, state: AppState) {
+async fn handle_terminal_ws(socket: WebSocket, params: TerminalWsParams, state: TerminalState) {
     let pty_manager = &state.pty_manager;
 
     if let (Some(pty_id), Some(feature_id)) = (params.pty_id.as_deref(), params.feature_id) {
@@ -110,7 +110,7 @@ async fn handle_new_pty(
     cols: u16,
     rows: u16,
     requested_cwd: Option<&str>,
-    state: &AppState,
+    state: &TerminalState,
 ) {
     let cwd = match resolve_pty_cwd(&state.read_pool, feature_id, project_id, requested_cwd).await {
         Ok(cwd) => cwd,

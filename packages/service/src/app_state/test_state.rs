@@ -10,9 +10,7 @@ impl AppState {
     /// `#[allow(dead_code)]` keeps the bin target's `-D dead-code` lint happy.
     #[allow(dead_code)]
     pub fn with_pool(pool: SqlitePool) -> Self {
-        let (alacritty_config_events_tx, _) = broadcast::channel(16);
         let storage_maintenance_events_tx = StorageMaintenanceBroadcaster::new(16);
-        let pty_manager = PtyManager::new();
         let git = GitState::builder()
             .read_pool(pool.clone())
             .write_pool(pool.clone())
@@ -72,9 +70,7 @@ impl AppState {
             read_pool: pool.clone(),
             write_pool: pool.clone(),
             browser_bridge: Arc::new(RwLock::new(None)),
-            pty_manager: pty_manager.clone(),
-            neovim_manager: NeovimManager::new(pty_manager, pool.clone()),
-            alacritty_config_events_tx,
+            terminal: TerminalState::new(&conversations),
             storage_maintenance_events_tx,
             agents: AgentsState::builder()
                 .read_pool(pool.clone())
@@ -90,22 +86,10 @@ impl AppState {
             conversations,
             projects,
             git,
-            port_scan: Arc::new(PortScanCache::default()),
-            resource_monitor: Arc::default(),
             mesh,
             plugins,
             schedules,
             push: Arc::new(PushNotifier::ephemeral()),
-            fallback_palette: crate::domain::terminal::alacritty_config::AnsiPalette {
-                black: Some("#1a1b1d".to_string()),
-                red: Some("#ec707b".to_string()),
-                green: Some("#8bcf67".to_string()),
-                yellow: Some("#e2b64d".to_string()),
-                blue: Some("#6d9bec".to_string()),
-                magenta: Some("#de7ca7".to_string()),
-                cyan: Some("#52bfd0".to_string()),
-                white: Some("#c6c8cc".to_string()),
-            },
         }
     }
 

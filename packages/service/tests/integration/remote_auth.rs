@@ -408,6 +408,7 @@ async fn revoking_a_device_closes_its_terminal_and_language_server() {
     let state = &listener.state;
     let folder = listener.data.path().to_path_buf();
     let (pty, _handle) = state
+        .terminal
         .pty_manager
         .create_pty(1, &folder.to_string_lossy(), 80, 24)
         .unwrap();
@@ -426,6 +427,6 @@ async fn revoking_a_device_closes_its_terminal_and_language_server() {
     listener.revoke(device).await;
     assert_server_closes(terminal, "terminal").await;
     assert_server_closes(language_server, "language server").await;
-    state.pty_manager.kill_all();
+    state.terminal.pty_manager.kill_all();
     listener.controller.stop().await;
 }

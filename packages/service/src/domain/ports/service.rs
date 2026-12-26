@@ -1,25 +1,25 @@
 use std::collections::HashMap;
 
-use crate::app_state::AppState;
 use crate::domain::agents::provider_processes::ProviderProcessScan;
 use crate::domain::terminal::activity::live_shell_pids_by_feature;
+use crate::domain::terminal::state::TerminalState;
 use crate::error::AppError;
 
 use super::attribution::{attribute, resolve, ProcessRoots};
 use super::candidates::candidate_pids;
 use super::models::{FeaturePorts, PortSource};
 use super::repository;
-use super::scan;
+use super::scan::{self, PORT_SCAN_TIMEOUT, PORT_SCAN_TOOL_MISSING};
 
 /// Ports currently held by every feature's own processes.
-pub async fn feature_ports(state: &AppState) -> Result<Vec<FeaturePorts>, AppError> {
+pub async fn feature_ports(state: &TerminalState) -> Result<Vec<FeaturePorts>, AppError> {
     state.port_scan.get_or_refresh(|| scan_now(state)).await
 }
 
 /// Read the cheap signals for every process first (parents, live roots,
 /// working directories), and list sockets only for the processes they can
 /// attribute: none at all, the common case at rest, means no `lsof`.
-async fn scan_now(state: &AppState) -> Result<Vec<FeaturePorts>, AppError> {
+async fn scan_now(state: &TerminalState) -> Result<Vec<FeaturePorts>, AppError> {
     let service_pid = std::process::id() as i32;
     let provider_processes = ProviderProcessScan::begin();
     let parents = scan::parent_map()
@@ -46,11 +46,6 @@ async fn scan_now(state: &AppState) -> Result<Vec<FeaturePorts>, AppError> {
     let resolved = resolve(&sockets, &parents, &roots, &provider_processes, service_pid);
     Ok(attribute(resolved, &cwds, &feature_dirs))
 }
-
-/// Stable code of a scan that timed out; the scan cache backs off from it.
-pub(super) const PORT_SCAN_TIMEOUT: &str = "PORT_SCAN_TIMEOUT";
-/// Stable code of a scan whose tool is not installed.
-pub(super) const PORT_SCAN_TOOL_MISSING: &str = "PORT_SCAN_TOOL_MISSING";
 
 /// A missing `lsof` is an install problem the user can fix, so it gets a
 /// stable code and an actionable message; a timeout gets its own retryable
@@ -82,9 +77,8 @@ fn scan_error(context: &str, error: anyhow::Error) -> AppError {
 /// Every pid that names a feature outright. Terminals are registered last so a
 /// shell keeps its own feature even when an agent started it — the terminal is
 /// the more specific claim.
-pub(crate) async fn process_roots(state: &AppState) -> ProcessRoots {
+pub(crate) async fn process_roots(state: &TerminalState) -> ProcessRoots {
     let mut roots: ProcessRoots = state
-        .conversations
         .active_turns
         .agent_process_owners()
         .await
@@ -100,6 +94,25 @@ pub(crate) async fn process_roots(state: &AppState) -> ProcessRoots {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn the_shell_of_a_terminal_names_its_conversation() {
+        let _guard = crate::shared::test_env::async_env_lock().lock().await;
+        let _shell = crate::shared::test_env::EnvVarGuard::set("SHELL", "/bin/sh");
+        let state = TerminalState::quiet(crate::shared::test_db::migrated_pool().await);
+        let cwd = std::env::temp_dir().to_string_lossy().into_owned();
+        let (_, shell) = state.pty_manager.create_pty(7, &cwd, 80, 24).unwrap();
+
+        let roots = process_roots(&state).await;
+        state.pty_manager.kill_all();
+
+        let pid = shell.shell_process_group_leader.unwrap();
+        assert_eq!(
+            roots,
+            ProcessRoots::from([(pid, (7, PortSource::Terminal))])
+        );
+    }
 
     #[test]
     fn missing_tool_maps_to_an_actionable_coded_error() {

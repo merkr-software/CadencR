@@ -330,7 +330,7 @@ fn handle_subscribe_theme_events(sender: &WsSender, app_state: &AppState) {
 /// every [`AlacrittyConfigChangedEvent`] as an `app/alacritty_config_event`
 /// envelope until the socket closes.
 async fn handle_subscribe_alacritty_config_events(sender: &WsSender, app_state: &AppState) {
-    let mut rx = app_state.alacritty_config_events_tx.subscribe();
+    let mut rx = app_state.terminal.alacritty_config_events_tx.subscribe();
     let sender = sender.clone();
     tokio::spawn(async move {
         loop {

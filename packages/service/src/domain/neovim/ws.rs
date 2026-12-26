@@ -15,8 +15,8 @@ use serde::{Deserialize, Serialize};
 use tokio::sync::broadcast;
 use tracing::info;
 
-use crate::app_state::AppState;
 use crate::domain::terminal::input::InputPump;
+use crate::domain::terminal::state::TerminalState;
 use crate::shared::ws_upgrade::WsClient;
 
 /// Client → server messages over the Neovim PTY socket.
@@ -74,11 +74,11 @@ pub struct NeovimWsQuery {
 pub async fn neovim_ws_handler(
     ws: WebSocketUpgrade,
     client: WsClient,
-    State(app_state): State<AppState>,
+    State(state): State<TerminalState>,
     Query(query): Query<NeovimWsQuery>,
 ) -> Response {
     client.accept(ws, move |socket| {
-        handle_socket(socket, app_state, query.feature_id)
+        handle_socket(socket, state, query.feature_id)
     })
 }
 
@@ -104,20 +104,20 @@ where
 }
 
 async fn attach_pty(
-    app_state: &AppState,
+    state: &TerminalState,
     feature_id: i64,
 ) -> Result<(AttachedPty, String), String> {
-    app_state
+    state
         .neovim_manager
         .ensure_started(feature_id)
         .await
         .map_err(|error| error.to_string())?;
-    let id = app_state
+    let id = state
         .neovim_manager
         .pty_id(feature_id)
         .await
         .ok_or_else(|| format!("no neovim process running for feature {feature_id}"))?;
-    let handle = app_state
+    let handle = state
         .pty_manager
         .terminals
         .get(&id)
@@ -127,9 +127,9 @@ async fn attach_pty(
     Ok((AttachedPty { id, handle, data }, scrollback))
 }
 
-async fn handle_socket(socket: WebSocket, app_state: AppState, feature_id: i64) {
+async fn handle_socket(socket: WebSocket, state: TerminalState, feature_id: i64) {
     let (mut sink, stream) = socket.split();
-    let (pty, scrollback) = match attach_pty(&app_state, feature_id).await {
+    let (pty, scrollback) = match attach_pty(&state, feature_id).await {
         Ok(pty) => pty,
         Err(error) => {
             send_error(&mut sink, error).await;
@@ -145,7 +145,7 @@ async fn handle_socket(socket: WebSocket, app_state: AppState, feature_id: i64) 
     {
         return;
     }
-    stream_pty(sink, stream, pty, &app_state.pty_manager).await;
+    stream_pty(sink, stream, pty, &state.pty_manager).await;
     info!(feature_id, "neovim ws client detached");
 }
 
@@ -245,7 +245,7 @@ fn handle_input(
 }
 
 /// Register the Neovim websocket route.
-pub fn ws_routes() -> Router<AppState> {
+pub fn ws_routes() -> Router<TerminalState> {
     Router::new().route("/api/neovim/ws", get(neovim_ws_handler))
 }
 

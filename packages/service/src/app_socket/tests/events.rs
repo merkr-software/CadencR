@@ -306,14 +306,24 @@ async fn broadcast_forwarders_exit_immediately_when_socket_closes() {
     )
     .await;
 
-    assert!(app_state.alacritty_config_events_tx.receiver_count() >= 1);
+    assert!(
+        app_state
+            .terminal
+            .alacritty_config_events_tx
+            .receiver_count()
+            >= 1
+    );
     assert!(app_state.git.forge_events_tx.receiver_count() >= 1);
 
     // Closing the socket receiver must tear down all three forwarders right away
     // (well under the old 15 s forge sleep and without needing a new broadcast).
     drop(rx);
     tokio::time::timeout(std::time::Duration::from_secs(1), async {
-        while app_state.alacritty_config_events_tx.receiver_count() > 0
+        while app_state
+            .terminal
+            .alacritty_config_events_tx
+            .receiver_count()
+            > 0
             || app_state.git.forge_events_tx.receiver_count() > 0
         {
             tokio::task::yield_now().await;

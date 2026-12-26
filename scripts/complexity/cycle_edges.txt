@@ -23,7 +23,6 @@ packages/registry-publisher/src/author_release/remote.rs -> packages/registry-pu
 packages/registry-publisher/src/author_release/state.rs -> packages/registry-publisher/src/author_release/listing.rs
 packages/registry-publisher/src/author_release/transport.rs -> packages/registry-publisher/src/author_release.rs
 packages/registry-publisher/src/author_release/transport.rs -> packages/registry-publisher/src/author_release/remote.rs
-packages/service/src/app_state.rs -> packages/service/src/domain/ports/cache.rs
 packages/agents/src/extensions/service.rs -> packages/agents/src/extensions/skills_service.rs
 packages/agents/src/extensions/skills_service.rs -> packages/agents/src/extensions/service.rs
 packages/editor/src/editor/content_search.rs -> packages/editor/src/editor/routes.rs
@@ -125,8 +124,6 @@ packages/plugins/src/plugin_tabs/socket/session_stream.rs -> packages/plugins/sr
 packages/plugins/src/plugin_tabs/socket/subscriptions.rs -> packages/plugins/src/plugin_tabs/socket/topics.rs
 packages/plugins/src/plugin_tabs/socket/topics.rs -> packages/plugins/src/plugin_tabs/socket/session_stream.rs
 packages/plugins/src/plugin_tabs/socket/topics.rs -> packages/plugins/src/plugin_tabs/socket/subscriptions.rs
-packages/service/src/domain/ports/cache.rs -> packages/service/src/domain/ports/service.rs
-packages/service/src/domain/ports/service.rs -> packages/service/src/app_state.rs
 packages/conversations/src/prompt_queue/acceptance.rs -> packages/conversations/src/prompt_queue/delivery.rs
 packages/conversations/src/prompt_queue/delivery.rs -> packages/service/src/domain/mcp/control/message_queue.rs
 packages/schedules/src/schedules/custom_action.rs -> packages/schedules/src/schedules/fire.rs

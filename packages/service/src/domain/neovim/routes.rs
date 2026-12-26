@@ -7,7 +7,7 @@ use axum::{
     Json, Router,
 };
 
-use crate::app_state::AppState;
+use crate::domain::terminal::state::TerminalState;
 use crate::error::AppError;
 
 use super::protocol::{NeovimDetectResponse, NeovimStartResponse, OpenFileRequest};
@@ -22,7 +22,7 @@ use super::protocol::{NeovimDetectResponse, NeovimStartResponse, OpenFileRequest
     )
 )]
 pub async fn start_route(
-    State(state): State<AppState>,
+    State(state): State<TerminalState>,
     Json(feature_id): Json<i64>,
 ) -> Result<Json<NeovimStartResponse>, AppError> {
     let result = state.neovim_manager.start(feature_id).await?;
@@ -39,7 +39,7 @@ pub async fn start_route(
     )
 )]
 pub async fn stop_route(
-    State(state): State<AppState>,
+    State(state): State<TerminalState>,
     Json(feature_id): Json<i64>,
 ) -> Result<(), AppError> {
     state.neovim_manager.stop(feature_id).await
@@ -50,8 +50,8 @@ pub async fn stop_route(
     path = "/api/neovim/detect",
     responses((status = 200, body = NeovimDetectResponse))
 )]
-pub async fn detect_route(State(_state): State<AppState>) -> Json<NeovimDetectResponse> {
-    let available = crate::domain::neovim::service::nvim_available().await;
+pub async fn detect_route() -> Json<NeovimDetectResponse> {
+    let available = super::service::nvim_available().await;
     Json(NeovimDetectResponse { available })
 }
 
@@ -67,21 +67,21 @@ pub async fn detect_route(State(_state): State<AppState>) -> Json<NeovimDetectRe
     responses((status = 204, description = "File opened successfully")),
 )]
 pub async fn open_file_route(
-    State(app_state): State<AppState>,
+    State(state): State<TerminalState>,
     Path(feature_id): Path<String>,
     axum::Json(request): axum::Json<OpenFileRequest>,
 ) -> Result<StatusCode, AppError> {
     let feature_id: i64 = feature_id
         .parse()
         .map_err(|e: ParseIntError| AppError::BadRequest(format!("Invalid feature_id: {e}")))?;
-    app_state
+    state
         .neovim_manager
         .open_file(feature_id, &request.path, request.line, request.col)
         .await?;
     Ok(StatusCode::NO_CONTENT)
 }
 
-pub fn routes() -> Router<AppState> {
+pub fn routes() -> Router<TerminalState> {
     Router::new()
         .route("/api/neovim/start", axum::routing::post(start_route))
         .route("/api/neovim/stop", axum::routing::post(stop_route))

@@ -460,6 +460,17 @@ pub(crate) mod tests {
             .to_string()
     }
 
+    /// Its socket reads Neovim's PTY there, and quitting kills what is there.
+    #[tokio::test]
+    async fn neovim_runs_among_the_ptys_of_the_service() {
+        let pool = SqlitePool::connect_lazy("sqlite::memory:").unwrap();
+        let state = crate::domain::terminal::state::TerminalState::quiet(pool);
+        assert!(Arc::ptr_eq(
+            &state.neovim_manager.pty_manager.terminals,
+            &state.pty_manager.terminals
+        ));
+    }
+
     #[tokio::test]
     async fn websocket_ensure_started_reuses_the_running_process() {
         if !nvim_available_test().await {

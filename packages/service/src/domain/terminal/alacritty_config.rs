@@ -169,6 +169,24 @@ pub struct AlacrittyConfigResponse {
     pub watch_error: Option<String>,
 }
 
+/// The colors served when no `alacritty.toml` exists or it fails to parse, so
+/// the terminal has consistent defaults whether or not the user has a config
+/// file. They mirror the xterm palette of the CadencR Dark theme
+/// (`packages/desktop/src/lib/themes/cadencr-dark.ts`), and nothing keeps the
+/// two in step: the durable fix is a frontend that sends its palette.
+fn fallback_palette() -> AnsiPalette {
+    AnsiPalette {
+        black: Some("#1a1b1d".to_string()),
+        red: Some("#ec707b".to_string()),
+        green: Some("#8bcf67".to_string()),
+        yellow: Some("#e2b64d".to_string()),
+        blue: Some("#6d9bec".to_string()),
+        magenta: Some("#de7ca7".to_string()),
+        cyan: Some("#52bfd0".to_string()),
+        white: Some("#c6c8cc".to_string()),
+    }
+}
+
 /// Read and parse the config at its default path, collapsing every outcome
 /// (missing file, unresolvable `$HOME`, malformed file) into a response the
 /// caller can always render — see this task's "Technical constraint" for
@@ -177,8 +195,8 @@ pub struct AlacrittyConfigResponse {
 /// The fallback palette is included only when no usable config was loaded.
 /// Parsed configs preserve omitted colors so the renderer can inherit the
 /// currently selected Cadencr theme.
-pub fn read_alacritty_config_response(fallback_palette: AnsiPalette) -> AlacrittyConfigResponse {
-    let fallback = || merge_with_fallback(AlacrittyConfig::default(), &fallback_palette);
+pub fn read_alacritty_config_response() -> AlacrittyConfigResponse {
+    let fallback = || merge_with_fallback(AlacrittyConfig::default(), &fallback_palette());
     let resolved = default_config_path().map(|path| resolve::resolve_alacritty_config(&path));
     let (config, found, parse_error) = match resolved {
         // Preserve omitted colors so the renderer can inherit its current
@@ -197,12 +215,9 @@ pub fn read_alacritty_config_response(fallback_palette: AnsiPalette) -> Alacritt
 
 /// Build a fallback response without touching the filesystem (used when the
 /// blocking config reader task fails to join).
-pub fn fallback_alacritty_config_response(
-    fallback_palette: AnsiPalette,
-    parse_error: Option<String>,
-) -> AlacrittyConfigResponse {
+pub fn fallback_alacritty_config_response(parse_error: Option<String>) -> AlacrittyConfigResponse {
     AlacrittyConfigResponse {
-        config: merge_with_fallback(AlacrittyConfig::default(), &fallback_palette),
+        config: merge_with_fallback(AlacrittyConfig::default(), &fallback_palette()),
         found: false,
         parse_error,
         watch_error: watcher::watch_error(),
@@ -248,17 +263,7 @@ mod tests {
 
     #[test]
     fn response_reports_found_true_only_on_successful_parse() {
-        let fallback = AnsiPalette {
-            black: Some("#1a1b1d".to_string()),
-            red: Some("#ec707b".to_string()),
-            green: Some("#8bcf67".to_string()),
-            yellow: Some("#e2b64d".to_string()),
-            blue: Some("#6d9bec".to_string()),
-            magenta: Some("#de7ca7".to_string()),
-            cyan: Some("#52bfd0".to_string()),
-            white: Some("#c6c8cc".to_string()),
-        };
-        let response = read_alacritty_config_response(fallback);
+        let response = read_alacritty_config_response();
         assert!(
             !(response.found && response.parse_error.is_some()),
             "a successfully parsed file must not also report a parse error"
@@ -266,23 +271,21 @@ mod tests {
     }
 
     #[test]
+    fn a_config_that_cannot_be_used_leaves_no_color_unset() {
+        let response = fallback_alacritty_config_response(Some("unreadable".to_string()));
+        assert!(!response.found);
+        assert_eq!(response.parse_error.as_deref(), Some("unreadable"));
+        assert_eq!(response.config.colors.normal, fallback_palette());
+    }
+
+    #[test]
     fn fallback_fills_only_the_colors_the_user_left_unset() {
-        let fallback = AnsiPalette {
-            black: Some("#1a1b1d".to_string()),
-            red: Some("#ec707b".to_string()),
-            green: Some("#8bcf67".to_string()),
-            yellow: Some("#e2b64d".to_string()),
-            blue: Some("#6d9bec".to_string()),
-            magenta: Some("#de7ca7".to_string()),
-            cyan: Some("#52bfd0".to_string()),
-            white: Some("#c6c8cc".to_string()),
-        };
         let config = fill_palette_missing(
             AnsiPalette {
                 red: Some("#ff0000".to_string()),
                 ..AnsiPalette::default()
             },
-            &fallback,
+            &fallback_palette(),
         );
         assert_eq!(config.red.as_deref(), Some("#ff0000"), "user override wins");
         assert_eq!(

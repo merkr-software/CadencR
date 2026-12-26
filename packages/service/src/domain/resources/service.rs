@@ -1,6 +1,6 @@
-use crate::app_state::AppState;
 use crate::domain::ports::repository::unambiguous_worktree_dirs;
 use crate::domain::ports::{scan, service::process_roots};
+use crate::domain::terminal::state::TerminalState;
 use crate::error::AppError;
 use crate::shared::process_table::session_id;
 
@@ -10,7 +10,7 @@ use super::repository::{archived_worktree_dirs, conversations};
 
 /// Every conversation that runs something, with each of its live processes.
 /// One deleted since the measure has no name left and is not listed.
-pub async fn feature_resources(state: &AppState) -> Result<Vec<FeatureResources>, AppError> {
+pub async fn feature_resources(state: &TerminalState) -> Result<Vec<FeatureResources>, AppError> {
     let report = state
         .resource_monitor
         .report(|| process_owners(state))
@@ -33,7 +33,7 @@ pub async fn feature_resources(state: &AppState) -> Result<Vec<FeatureResources>
         .collect())
 }
 
-async fn process_owners(state: &AppState) -> Result<ProcessOwners, AppError> {
+async fn process_owners(state: &TerminalState) -> Result<ProcessOwners, AppError> {
     let service_pid = std::process::id() as i32;
     let parents = scan::parent_map()
         .await
@@ -96,7 +96,7 @@ mod tests {
         .await
         .unwrap();
 
-        let measured = feature_resources(&AppState::with_pool(pool)).await;
+        let measured = feature_resources(&TerminalState::quiet(pool)).await;
         Command::new("kill").arg(&pid).status().unwrap();
 
         let measured = measured.unwrap();

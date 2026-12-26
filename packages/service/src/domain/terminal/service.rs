@@ -74,7 +74,7 @@ pub(super) struct PtyReconnect {
     pub data_rx: broadcast::Receiver<String>,
 }
 
-/// Manages all PTY sessions. Stored in AppState.
+/// Manages all PTY sessions. Stored in `TerminalState`.
 #[derive(Clone)]
 pub struct PtyManager {
     pub terminals: Arc<DashMap<String, Arc<PtyHandle>>>,

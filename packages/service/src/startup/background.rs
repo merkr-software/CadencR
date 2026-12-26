@@ -57,7 +57,9 @@ pub(super) fn start_watchers(state: &AppState, settings_dir: &Path) {
     // Watch alacritty.toml so external edits push a live refresh to
     // connected clients, the same way the settings watcher above does
     // for the settings directory.
-    domain::terminal::alacritty_config::start_watcher(state.alacritty_config_events_tx.clone());
+    domain::terminal::alacritty_config::start_watcher(
+        state.terminal.alacritty_config_events_tx.clone(),
+    );
 }
 
 pub(super) async fn spawn_background_work(state: &AppState) -> anyhow::Result<()> {

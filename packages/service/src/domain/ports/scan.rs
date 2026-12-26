@@ -23,6 +23,11 @@ pub struct ListenSocket {
     pub port: u16,
 }
 
+/// Stable code of a scan that timed out; the scan cache backs off from it.
+pub(super) const PORT_SCAN_TIMEOUT: &str = "PORT_SCAN_TIMEOUT";
+/// Stable code of a scan whose tool is not installed.
+pub(super) const PORT_SCAN_TOOL_MISSING: &str = "PORT_SCAN_TOOL_MISSING";
+
 /// `lsof` stats every mount it reports on and is known to wedge on an
 /// unreachable network or FUSE mount. Give up after a short timeout and let
 /// the cache's negative backoff protect the service until the next scan.

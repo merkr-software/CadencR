@@ -2,19 +2,15 @@ use std::sync::{Arc, RwLock};
 
 use reqwest::Url;
 use sqlx::SqlitePool;
-use tokio::sync::broadcast;
 
 use crate::domain::agents::state::AgentsState;
 use crate::domain::git::state::GitState;
 use crate::domain::maintenance::StorageMaintenanceBroadcaster;
 use crate::domain::mcp::loopback::is_loopback_host;
 use crate::domain::mesh::state::MeshState;
-use crate::domain::neovim::NeovimManager;
-use crate::domain::ports::cache::PortScanCache;
 use crate::domain::push::PushNotifier;
 use crate::domain::remote::{RemoteConfig, RemoteController};
-use crate::domain::resources::monitor::ResourceMonitor;
-use crate::domain::terminal::service::PtyManager;
+use crate::domain::terminal::state::TerminalState;
 use cadencr_conversations::state::ConversationsState;
 use cadencr_editor::state::EditorState;
 use cadencr_plugins::state::PluginsState;
@@ -41,14 +37,9 @@ pub struct AppState {
     /// service spawn; dev runs register it after the independently-started
     /// service is reachable.
     pub browser_bridge: Arc<RwLock<Option<BrowserBridgeConfig>>>,
-    /// PTY lifecycle manager for terminal sessions.
-    pub pty_manager: PtyManager,
-    /// Neovim RPC manager (stub — RPC surface removed; awaiting PTY migration).
-    pub neovim_manager: NeovimManager,
-    /// Broadcast when `alacritty.toml` changes on disk. Drives the frontend
-    /// to re-fetch `GET /api/terminal/alacritty-config` live.
-    pub alacritty_config_events_tx:
-        broadcast::Sender<crate::domain::terminal::alacritty_config::AlacrittyConfigChangedEvent>,
+    /// What terminals keep in memory: every PTY, the built-in Neovim, and the
+    /// last readings of conversations' ports, CPU and memory.
+    pub terminal: TerminalState,
     /// User-visible lifecycle for first-run optimization and later cleanup.
     /// Every app client subscribes so long-running work has explicit progress.
     pub storage_maintenance_events_tx: StorageMaintenanceBroadcaster,
@@ -77,12 +68,6 @@ pub struct AppState {
     pub conversations: ConversationsState,
     /// What git keeps in memory: watchers, forge caches, running pushes.
     pub git: GitState,
-    /// Last machine-wide listening-port scan, shared so concurrent sidebar
-    /// pollers coalesce onto one `lsof` sweep.
-    pub port_scan: Arc<PortScanCache>,
-    /// Last CPU and memory measurement of the conversations' processes, which
-    /// the next one is compared with. Shared so every client reads one report.
-    pub resource_monitor: Arc<ResourceMonitor>,
     /// What this machine keeps in memory towards other machines and devices:
     /// its identity and links, the remote-access listener.
     pub mesh: MeshState,
@@ -96,13 +81,6 @@ pub struct AppState {
     /// Shared by the subscription endpoints and the push dispatcher. See
     /// `domain::push`.
     pub push: Arc<PushNotifier>,
-    /// Fallback ANSI palette used when no `alacritty.toml` exists or fails to
-    /// parse. Mirrors the Cadencr Dark theme's xterm palette (copied from
-    /// `packages/desktop/src/lib/themes/cadencr-dark.ts` lines 32-39) so the
-    /// terminal has consistent defaults whether or not the user has a config
-    /// file. The durable fix would be for the frontend to send its palette
-    /// with the request — right now the two will drift.
-    pub fallback_palette: crate::domain::terminal::alacritty_config::AnsiPalette,
 }
 
 #[bon::bon]
@@ -122,7 +100,6 @@ impl AppState {
         remote_data_dir: &std::path::Path,
         node: Arc<crate::domain::mesh::MeshSelf>,
     ) -> Self {
-        let (alacritty_config_events_tx, _) = broadcast::channel(16);
         let storage_maintenance_events_tx = StorageMaintenanceBroadcaster::new(16);
         // VAPID keys live next to the other remote secrets. Failure here is
         // non-fatal — fall back to an ephemeral key so the loopback server still
@@ -133,7 +110,6 @@ impl AppState {
                 PushNotifier::ephemeral()
             }),
         );
-        let pty_manager = PtyManager::new();
         let git = GitState::builder()
             .read_pool(read_pool.clone())
             .write_pool(write_pool.clone())
@@ -173,9 +149,7 @@ impl AppState {
             read_pool: read_pool.clone(),
             write_pool: write_pool.clone(),
             browser_bridge: Arc::new(RwLock::new(BrowserBridgeConfig::from_env())),
-            pty_manager: pty_manager.clone(),
-            neovim_manager: NeovimManager::new(pty_manager, read_pool.clone()),
-            alacritty_config_events_tx,
+            terminal: TerminalState::new(&conversations),
             storage_maintenance_events_tx,
             agents: AgentsState::builder()
                 .read_pool(read_pool.clone())
@@ -190,22 +164,10 @@ impl AppState {
             conversations,
             projects,
             git,
-            port_scan: Arc::new(PortScanCache::default()),
-            resource_monitor: Arc::default(),
             mesh,
             plugins,
             schedules,
             push,
-            fallback_palette: crate::domain::terminal::alacritty_config::AnsiPalette {
-                black: Some("#1a1b1d".to_string()),
-                red: Some("#ec707b".to_string()),
-                green: Some("#8bcf67".to_string()),
-                yellow: Some("#e2b64d".to_string()),
-                blue: Some("#6d9bec".to_string()),
-                magenta: Some("#de7ca7".to_string()),
-                cyan: Some("#52bfd0".to_string()),
-                white: Some("#c6c8cc".to_string()),
-            },
         }
     }
 }

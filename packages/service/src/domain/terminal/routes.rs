@@ -9,9 +9,12 @@ use axum::routing::{get, post};
 use axum::{Json, Router};
 use serde::{Deserialize, Serialize};
 
-use crate::app_state::AppState;
+use super::alacritty_config::{
+    fallback_alacritty_config_response, read_alacritty_config_response, AlacrittyConfigResponse,
+};
+use super::state::TerminalState;
 
-pub fn terminal_router() -> Router<AppState> {
+pub fn terminal_router() -> Router<TerminalState> {
     Router::new()
         .route("/api/terminal/ws", get(ws::terminal_ws_handler))
         .route(
@@ -54,7 +57,7 @@ pub struct TerminalSessionsQuery {
 )]
 pub async fn list_terminal_sessions_handler(
     Query(query): Query<TerminalSessionsQuery>,
-    State(state): State<AppState>,
+    State(state): State<TerminalState>,
 ) -> Json<Vec<TerminalSessionInfo>> {
     let sessions = state
         .pty_manager
@@ -93,7 +96,7 @@ pub struct KillTerminalsResponse {
 )]
 pub async fn kill_terminal_sessions_handler(
     Query(query): Query<TerminalSessionsQuery>,
-    State(state): State<AppState>,
+    State(state): State<TerminalState>,
 ) -> Json<KillTerminalsResponse> {
     let killed = state.pty_manager.kill_feature_ptys(query.feature_id);
     Json(KillTerminalsResponse {
@@ -107,22 +110,16 @@ pub async fn kill_terminal_sessions_handler(
 #[utoipa::path(
     get,
     path = "/api/terminal/alacritty-config",
-    responses((status = 200, body = crate::domain::terminal::alacritty_config::AlacrittyConfigResponse))
+    responses((status = 200, body = AlacrittyConfigResponse))
 )]
-pub async fn alacritty_config_route(
-    State(state): State<AppState>,
-) -> Json<crate::domain::terminal::alacritty_config::AlacrittyConfigResponse> {
-    let fallback = state.fallback_palette.clone();
-    let response = tokio::task::spawn_blocking(move || {
-        crate::domain::terminal::alacritty_config::read_alacritty_config_response(fallback)
-    })
-    .await
-    .unwrap_or_else(|error| {
-        tracing::error!(%error, "alacritty config reader task failed");
-        crate::domain::terminal::alacritty_config::fallback_alacritty_config_response(
-            state.fallback_palette.clone(),
-            Some(format!("failed to read Alacritty config: {error}")),
-        )
-    });
+pub async fn alacritty_config_route() -> Json<AlacrittyConfigResponse> {
+    let response = tokio::task::spawn_blocking(read_alacritty_config_response)
+        .await
+        .unwrap_or_else(|error| {
+            tracing::error!(%error, "alacritty config reader task failed");
+            fallback_alacritty_config_response(Some(format!(
+                "failed to read Alacritty config: {error}"
+            )))
+        });
     Json(response)
 }

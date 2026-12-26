@@ -3,7 +3,7 @@ use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use super::models::FeaturePorts;
-use super::service::{PORT_SCAN_TIMEOUT, PORT_SCAN_TOOL_MISSING};
+use super::scan::{PORT_SCAN_TIMEOUT, PORT_SCAN_TOOL_MISSING};
 use crate::error::AppError;
 use crate::shared::singleflight::Singleflight;
 
