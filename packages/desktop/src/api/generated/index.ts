@@ -5767,7 +5767,7 @@ export interface OpenLspSessionRequest {
   /**
    * LSP `TextDocumentItem` language id (e.g. `"typescript"`, `"rust"`,
    * `"python"`). The renderer derives this from the same catalog the
-   * service uses; see `domain/lsp/spawn.rs::resolve_server`.
+   * service uses.
    */
   language_id: string;
   /**

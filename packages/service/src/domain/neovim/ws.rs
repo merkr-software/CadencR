@@ -77,11 +77,9 @@ pub async fn neovim_ws_handler(
     State(app_state): State<AppState>,
     Query(query): Query<NeovimWsQuery>,
 ) -> Response {
-    client.accept(
-        ws,
-        move |socket| handle_socket(socket, app_state, query.feature_id),
-        |device_id| info!(device_id, "remote neovim force-closed (device revoked)"),
-    )
+    client.accept(ws, move |socket| {
+        handle_socket(socket, app_state, query.feature_id)
+    })
 }
 
 struct AttachedPty {

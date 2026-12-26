@@ -16,6 +16,7 @@ members = [
     "packages/plugins",
     "packages/mesh",
     "packages/schedules",
+    "packages/editor",
     "packages/registry-core",
     "packages/registry-publisher",
     "packages/service",

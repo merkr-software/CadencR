@@ -1,5 +1,3 @@
-pub mod editor;
-pub mod lsp;
 pub mod maintenance;
 pub mod mcp;
 pub mod neovim;
@@ -16,6 +14,7 @@ pub use cadencr_conversations::{
     restart_continuations, runtime_stream, session_status, sessions, ui_asks, usage_stats,
     visual_artifacts, visual_frame, ws_session,
 };
+pub use cadencr_editor::{editor, lsp};
 pub use cadencr_git::{self as git, checkpoints};
 pub use cadencr_mesh::{self as mesh, remote};
 pub use cadencr_plugins::{marketplace, plugin_bundles, plugin_tabs, themes};

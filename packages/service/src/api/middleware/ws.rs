@@ -1,8 +1,11 @@
+use std::sync::Arc;
+
 use axum::{
     extract::Request,
     http::{header, HeaderMap},
     response::Response,
 };
+use tracing::info;
 
 use super::response::unauthorized;
 use crate::app_state::AppState;
@@ -27,9 +30,18 @@ pub(super) async fn admit_ws(
         None => WsClient::local(subprotocol),
         Some(id) => {
             let live = state.mesh.remote.live();
+            let path: Arc<str> = request.uri().path().into();
             WsClient::device(subprotocol, id, move |socket| {
-                let live = live.clone();
-                Box::pin(async move { live.run(id, socket).await })
+                let (live, path) = (live.clone(), path.clone());
+                Box::pin(async move {
+                    if !live.run(id, socket).await {
+                        info!(
+                            device_id = id,
+                            %path,
+                            "remote WebSocket force-closed (device revoked or remote access off)"
+                        );
+                    }
+                })
             })
         }
     };
@@ -44,9 +56,10 @@ pub(super) async fn admit_ws(
 /// loopback, which trusts the launch token.
 ///
 /// `remote` is `Some` only on the network listener; its absence means the
-/// loopback listener. **Every** WS route goes through this one helper: one that
-/// authenticated WS itself could silently accept the wrong credential on the
-/// wrong listener.
+/// loopback listener. Every route of
+/// [`is_known_ws_path`](super::auth::is_known_ws_path) goes through this one
+/// helper: one that authenticated WS itself could silently accept the wrong
+/// credential on the wrong listener.
 async fn authenticate_ws(
     headers: &HeaderMap,
     state: &AppState,
@@ -229,8 +242,6 @@ mod tests {
         assert!(validate_ws_origin_remote(&make_headers(&[]), &allowed).is_ok());
     }
 
-    use std::sync::Arc;
-
     async fn test_state(auth_token: &str) -> AppState {
         let pool = sqlx::SqlitePool::connect("sqlite::memory:")
             .await
@@ -271,6 +282,17 @@ mod tests {
             "the bearer must not become WebSocket.protocol"
         );
         assert!(device_id.is_none());
+        let foreign = make_headers(&[
+            ("origin", "https://evil.example"),
+            ("x-cadencr-token", "launch-token"),
+        ]);
+        assert_eq!(
+            authenticate_ws(&foreign, &state, None)
+                .await
+                .unwrap_err()
+                .status(),
+            StatusCode::FORBIDDEN
+        );
         let wrong = make_headers(&[
             ("x-cadencr-token", "wrong"),
             ("sec-websocket-protocol", "cadencr-token.launch-token"),

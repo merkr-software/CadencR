@@ -86,6 +86,7 @@ The auth middleware of [each listener](../packages/service/src/api/middleware/) 
 upgrade before its handler runs, and hands it a
 [`WsClient`](../packages/base/src/shared/ws_upgrade.rs): the handler accepts the socket
 through it, without knowing tokens or devices, and a revoked device's sockets close at once.
+`/ws` is the exception: it asks for the device, to announce it, and closes its socket itself.
 A new socket route accepts its sockets through a `WsClient` and joins `is_known_ws_path`:
 until then, the bearer check refuses browsers. The plugin socket checks its own grant.
 
@@ -108,13 +109,14 @@ them. Each layer uses only itself and the layers to its left:
 `base` → `git` → `agents` → `projects` → `conversations` → `plugins` → `mesh` →
 `schedules` → `editor` → `terminal` → `mcp` → `server`
 
-The first eight are the crates [cadencr-base](../packages/base/src/lib.rs),
+The first nine are the crates [cadencr-base](../packages/base/src/lib.rs),
 [cadencr-git](../packages/git/src/lib.rs), [cadencr-agents](../packages/agents/src/lib.rs),
 [cadencr-projects](../packages/projects/src/lib.rs),
 [cadencr-conversations](../packages/conversations/src/lib.rs),
 [cadencr-plugins](../packages/plugins/src/lib.rs),
-[cadencr-mesh](../packages/mesh/src/lib.rs) and
-[cadencr-schedules](../packages/schedules/src/lib.rs): the compiler refuses a link from
+[cadencr-mesh](../packages/mesh/src/lib.rs),
+[cadencr-schedules](../packages/schedules/src/lib.rs) and
+[cadencr-editor](../packages/editor/src/lib.rs): the compiler refuses a link from
 them to a higher layer. For the others,
 [domains.py](../scripts/complexity/domains.py) says
 which module belongs to which layer. No link points the wrong way, and the
@@ -124,8 +126,8 @@ exposes a hook that the server fills: [ProjectsHost](../packages/projects/src/ho
 [ConversationsHost](../packages/conversations/src/host.rs) and
 [MeshHost](../packages/mesh/src/host.rs) are what `projects`, `conversations` and `mesh`
 ask of the domains above them. `schedules` has no such trait: a run goes through the
-contexts of these three. `git` runs worktree commands; `projects` decides when
-to create, prepare or remove a worktree.
+contexts of these three. `editor` asks nothing of the domains above it. `git` runs
+worktree commands; `projects` decides when to create, prepare or remove a worktree.
 
 - **Paths.** The CLI and service use [app-paths-rs](../packages/app-paths-rs/)
   for macOS and Linux locations. Keep [Electron's path resolver](../packages/desktop/electron/main/app-paths.ts) in sync.
@@ -141,21 +143,22 @@ to create, prepare or remove a worktree.
   [cadencr-projects](../packages/projects/src/lib.rs), with [ProjectsState](../packages/projects/src/state.rs),
   [cadencr-conversations](../packages/conversations/src/lib.rs), with [ConversationsState](../packages/conversations/src/state.rs),
   [cadencr-plugins](../packages/plugins/src/lib.rs), with [PluginsState](../packages/plugins/src/state.rs),
-  [cadencr-mesh](../packages/mesh/src/lib.rs), with [MeshState](../packages/mesh/src/state.rs), and
-  [cadencr-schedules](../packages/schedules/src/lib.rs), with [SchedulesState](../packages/schedules/src/state.rs).
+  [cadencr-mesh](../packages/mesh/src/lib.rs), with [MeshState](../packages/mesh/src/state.rs),
+  [cadencr-schedules](../packages/schedules/src/lib.rs), with [SchedulesState](../packages/schedules/src/state.rs), and
+  [cadencr-editor](../packages/editor/src/lib.rs), with [EditorState](../packages/editor/src/state.rs).
   The host, ACP runtime, Claude Code, Codex and OpenCode are independent production dependencies of the service. Unit tests of
   the host and of the agents, projects, conversations, plugins and schedules crates link the same assembly through development dependencies. Library clients use
   `cadencr_service` so the table is available even before settings initialization.
 - **App and session sockets.** [app_socket](../packages/service/src/app_socket/mod.rs)
-  authenticates and upgrades a `/ws` socket and cuts it when a remote device is revoked. It
-  answers the `app` subscriptions, which relay events of every domain, and hands the other
-  commands to [conversations](../packages/conversations/src/ws_session/handler/dispatch.rs).
+  upgrades a `/ws` socket, announces the remote device that opened it, and cuts it when that
+  device is revoked. It answers the `app` subscriptions, which relay events of every domain,
+  and hands the other commands to [conversations](../packages/conversations/src/ws_session/handler/dispatch.rs).
   It runs on their [socket pump](../packages/conversations/src/ws_session/handler/transport/mod.rs),
   which owns command order, rate limits, the outbound queue and the final drain. The pump
   reaches the service only through the `SessionHost` trait, so its tests need no `AppState`.
-- **Editor file search.** The [editor domain](../packages/service/src/domain/editor/file_search.rs)
+- **Editor file search.** The [editor domain](../packages/editor/src/editor/file_search.rs)
   walks the authorized root on a few threads, merges environment files, reports unreadable
-  entries and sorts what it found by path. [ranking.rs](../packages/service/src/domain/editor/file_search/ranking.rs)
+  entries and sorts what it found by path. [ranking.rs](../packages/editor/src/editor/file_search/ranking.rs)
   then scores the relative paths and ranks the matches: only the top 200 fuzzy matches read
   their modification times. Recent files use dates collected during the walk.
 - **Git status.** The [Git domain](../packages/git/src/) runs `git status --porcelain=v2` and decodes

@@ -78,9 +78,9 @@ pub fn offered_subprotocols(headers: &HeaderMap) -> impl Iterator<Item = &str> {
         .map(str::trim)
 }
 
-/// Runs a device's socket: `true` once it ends by itself, `false` when the
-/// device lost its access first and the socket was dropped.
-type RunSocket = Arc<dyn Fn(BoxFuture<'static, ()>) -> BoxFuture<'static, bool> + Send + Sync>;
+/// Runs a device's socket until it ends by itself, or drops it when the device
+/// loses its access.
+type RunSocket = Arc<dyn Fn(BoxFuture<'static, ()>) -> BoxFuture<'static, ()> + Send + Sync>;
 
 /// Who opened a WebSocket, once the service has checked their credentials.
 ///
@@ -113,7 +113,7 @@ impl WsClient {
     pub fn device(
         subprotocol: Option<String>,
         id: i64,
-        run: impl Fn(BoxFuture<'static, ()>) -> BoxFuture<'static, bool> + Send + Sync + 'static,
+        run: impl Fn(BoxFuture<'static, ()>) -> BoxFuture<'static, ()> + Send + Sync + 'static,
     ) -> Self {
         let run = Arc::new(run);
         Self {
@@ -129,36 +129,33 @@ impl WsClient {
 
     /// Echo the subprotocol that carried the credential: a browser fails the
     /// handshake of a server that does not.
+    ///
+    /// For the one route that upgrades by itself: it must then register a
+    /// device's socket, as `/ws` does to announce the device, or revoking the
+    /// device would leave that socket open. Every other route uses
+    /// [`Self::accept`].
     pub fn protocols(&self, ws: WebSocketUpgrade) -> WebSocketUpgrade {
         ws.protocols(self.subprotocol.clone())
     }
 
     /// Accept the upgrade and `serve` its socket. A device that loses its
-    /// access takes the socket with it: `serve` is dropped where it stands,
-    /// then `on_revoked` gets the device's id.
+    /// access takes the socket with it: `serve` is dropped where it stands.
     pub fn accept<F>(
         self,
         ws: WebSocketUpgrade,
         serve: impl FnOnce(WebSocket) -> F + Send + 'static,
-        on_revoked: impl FnOnce(i64) + Send + 'static,
     ) -> Response
     where
         F: Future<Output = ()> + Send + 'static,
     {
         self.protocols(ws)
-            .on_upgrade(move |socket| self.run(serve(socket), on_revoked))
+            .on_upgrade(move |socket| self.run(serve(socket)))
     }
 
-    async fn run(
-        self,
-        socket: impl Future<Output = ()> + Send + 'static,
-        on_revoked: impl FnOnce(i64),
-    ) {
-        let Some(device) = self.device else {
-            return socket.await;
-        };
-        if !(device.run)(Box::pin(socket)).await {
-            on_revoked(device.id);
+    async fn run(self, socket: impl Future<Output = ()> + Send + 'static) {
+        match self.device {
+            None => socket.await,
+            Some(device) => (device.run)(Box::pin(socket)).await,
         }
     }
 }
@@ -181,35 +178,26 @@ impl<S: Send + Sync> FromRequestParts<S> for WsClient {
 mod tests {
     use super::*;
     use axum::http::HeaderValue;
-    use std::sync::Mutex;
+    use std::sync::atomic::{AtomicBool, Ordering};
 
-    /// The socket of `client` as it runs, and what happened to it.
-    async fn events_of(client: WsClient) -> Vec<String> {
-        let events = Arc::new(Mutex::new(Vec::new()));
-        let (served, revoked) = (events.clone(), events.clone());
+    /// Whether `client` lets its socket run.
+    async fn serves(client: WsClient) -> bool {
+        let served = Arc::new(AtomicBool::new(false));
+        let seen = served.clone();
         client
-            .run(
-                async move { served.lock().unwrap().push("served".into()) },
-                move |id| revoked.lock().unwrap().push(format!("device {id} revoked")),
-            )
+            .run(async move { seen.store(true, Ordering::Relaxed) })
             .await;
-        let events = events.lock().unwrap();
-        events.clone()
+        served.load(Ordering::Relaxed)
     }
 
     #[tokio::test]
-    async fn only_a_device_that_loses_its_access_is_reported_revoked() {
-        assert_eq!(events_of(WsClient::local(None)).await, ["served"]);
-        let kept = WsClient::device(None, 7, |socket| {
-            Box::pin(async move {
-                socket.await;
-                true
-            })
-        });
+    async fn a_device_socket_runs_only_as_its_supervisor_lets_it() {
+        assert!(serves(WsClient::local(None)).await);
+        let kept = WsClient::device(None, 7, |socket| socket);
         assert_eq!(kept.device_id(), Some(7));
-        assert_eq!(events_of(kept).await, ["served"]);
-        let cut = WsClient::device(None, 7, |_socket| Box::pin(async { false }));
-        assert_eq!(events_of(cut).await, ["device 7 revoked"]);
+        assert!(serves(kept).await);
+        let cut = WsClient::device(None, 7, |_socket| Box::pin(async {}));
+        assert!(!serves(cut).await);
     }
 
     #[tokio::test]

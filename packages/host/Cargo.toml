@@ -15,12 +15,12 @@ bon.workspace = true
 cadencr-agents = { path = "../agents" }
 cadencr-base = { path = "../base" }
 cadencr-conversations = { path = "../conversations" }
+cadencr-editor = { path = "../editor" }
 cadencr-git = { path = "../git" }
 cadencr-mesh = { path = "../mesh" }
 cadencr-plugin-core = { path = "../plugin-core" }
 cadencr-plugins = { path = "../plugins" }
 cadencr-projects = { path = "../projects" }
-cadencr-registry-core = { path = "../registry-core" }
 cadencr-schedules = { path = "../schedules" }
 cli-discovery = { path = "../cli-discovery" }
 tokio = { version = "1", features = ["full"] }
@@ -29,7 +29,6 @@ sqlx = { version = "0.9.1", default-features = false, features = ["sqlite", "run
 serde = { version = "1", features = ["derive"] }
 toml = "0.8"
 serde_json = { version = "1", features = ["raw_value"] }
-semver = "1"
 utoipa = { version = "5", features = ["axum_extras"] }
 tower-http = { version = "0.7", features = ["cors", "compression-gzip", "compression-br", "fs"] }
 tracing = "0.1"
@@ -37,8 +36,6 @@ tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 clap = { version = "4", features = ["derive", "env"] }
 anyhow = "1"
 thiserror = "2"
-# Searches whole projects: `regex-lite` is an order of magnitude slower on them.
-regex = "1"
 dirs = "6"
 futures = "0.3"
 uuid = { version = "1", features = ["v4", "v5"] }
@@ -50,21 +47,9 @@ rmcp = { version = "3.11", features = ["server", "transport-streamable-http-serv
 dashmap = "6"
 libc = "0.2"
 portable-pty = { path = "../service/vendor/portable-pty" }
-percent-encoding = "2"
-ignore = "0.4"
-globset = "0.4.18"
-# Fuzzy file name search in the editor.
-nucleo-matcher = "0.3"
 notify-debouncer-mini = "0.7"
 dotenvy = "0.15"
 tempfile = "3"
-sha2 = "0.11"
-zip = { version = "9.0.5", default-features = false, features = ["deflate", "bzip2"] }
-# Document preview: recalculates workbooks saved without formula results
-# (openpyxl / xlsxwriter output). Pinned: the engine is 0.x and its results are
-# written into users' previews.
-ironcalc = "=0.9.1"
-roxmltree = "0.19"
 # `web-push` depends on `ece -> openssl`. In release builds that previously
 # linked the sidecar against Homebrew's `/opt/homebrew/opt/openssl@3` dylibs,
 # which are not present on user machines. Enable OpenSSL's vendored build so
@@ -79,11 +64,6 @@ jwt-simple = { version = "0.12", default-features = false, features = ["pure-rus
 nvim-rs = { version = "0.10", features = ["use_tokio"] }
 rmpv = "1"
 
-[target.'cfg(any(target_os = "linux", target_os = "macos"))'.dependencies]
-# Directory-anchored file operations (`openat`, `renameat` without replace)
-# for clones placed under a root that must not be escaped, and editor saves.
-rustix = { version = "1", features = ["fs"] }
-
 [lints]
 workspace = true
 
@@ -93,6 +73,7 @@ cadencr-acp-runtime = { path = "../acp-runtime", features = ["test-support"] }
 cadencr-agents = { path = "../agents", features = ["test-support"] }
 cadencr-base = { path = "../base", features = ["test-support"] }
 cadencr-conversations = { path = "../conversations", features = ["test-support"] }
+cadencr-editor = { path = "../editor", features = ["test-support"] }
 cadencr-git = { path = "../git", features = ["test-support"] }
 cadencr-mesh = { path = "../mesh", features = ["test-support"] }
 cadencr-projects = { path = "../projects", features = ["test-support"] }
@@ -115,10 +96,8 @@ tower = { version = "0.5", features = ["util"] }
 # a rustls client to talk to our rustls server (macOS Secure Transport
 # mis-negotiates against it). Shipped clients default to native-tls.
 reqwest = { version = "0.12", features = ["rustls-tls"] }
-tokio-tungstenite = "0.30"
 # Paused-clock tests (`start_paused`, `time::advance`) for timer-driven code
 # such as the streaming delta flush window and background git read deadlines.
 # Dev-only, like the feature above.
 tokio = { version = "1", features = ["full", "test-util"] }
 linkme.workspace = true
-ed25519-dalek = "3.0.0"

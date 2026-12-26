@@ -34,11 +34,7 @@ pub(super) async fn terminal_ws_handler(
     Query(params): Query<TerminalWsParams>,
     State(state): State<AppState>,
 ) -> Response {
-    client.accept(
-        ws,
-        move |socket| handle_terminal_ws(socket, params, state),
-        |device_id| info!(device_id, "remote terminal force-closed (device revoked)"),
-    )
+    client.accept(ws, move |socket| handle_terminal_ws(socket, params, state))
 }
 
 async fn handle_terminal_ws(socket: WebSocket, params: TerminalWsParams, state: AppState) {

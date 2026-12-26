@@ -47,6 +47,7 @@ cadencr-acp-runtime = { path = "../acp-runtime", features = ["test-support"] }
 cadencr-agent-api = { path = "../agent-api", features = ["test-support"] }
 cadencr-agents = { path = "../agents", features = ["test-support"] }
 cadencr-base = { path = "../base", features = ["test-support"] }
+cadencr-editor = { path = "../editor", features = ["test-support"] }
 cadencr-git = { path = "../git", features = ["test-support"] }
 cadencr-claude-code = { path = "../claude-code", features = ["test-support"] }
 cadencr-plugin-core = { path = "../plugin-core", features = ["test-support"] }

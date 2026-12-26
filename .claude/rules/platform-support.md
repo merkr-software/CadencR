@@ -11,6 +11,7 @@ paths:
   - "packages/mesh/**"
   - "packages/plugins/**"
   - "packages/schedules/**"
+  - "packages/editor/**"
   - "packages/agent-api/**"
   - "packages/codex/**"
   - "packages/acp/**"

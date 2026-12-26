@@ -13,7 +13,6 @@ mod support;
 
 mod api;
 mod db_coexistence;
-mod editor_search;
 mod editor_tree;
 mod feature_create;
 mod git_branch_cleanup;

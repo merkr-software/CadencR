@@ -90,6 +90,11 @@ impl NeovimManager {
             ));
         }
 
+        // First, so that an unknown feature is refused before the login shell
+        // below runs.
+        let project_id = project_id_for_feature(&self.read_pool, feature_id).await?;
+        let cwd = resolve_cwd(&self.read_pool, feature_id, project_id).await?;
+
         let socket_dir = tempfile::tempdir().map_err(|e| AppError::NeovimSpawnError {
             detail: format!("failed to create control socket directory: {e}"),
         })?;
@@ -113,8 +118,6 @@ impl NeovimManager {
             cmd.env("PATH", login_path);
         }
 
-        let project_id = project_id_for_feature(&self.read_pool, feature_id).await?;
-        let cwd = resolve_cwd(&self.read_pool, feature_id, project_id).await?;
         let pty_manager = self.pty_manager.clone();
         let spawn_cwd = cwd.clone();
         // The kill-on-drop guard is armed inside the blocking task: if this
