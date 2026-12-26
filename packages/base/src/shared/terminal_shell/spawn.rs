@@ -4,6 +4,7 @@ use std::ffi::CStr;
 use std::io;
 use std::os::fd::{AsRawFd, FromRawFd, OwnedFd, RawFd};
 use std::path::{Path, PathBuf};
+use std::sync::{Mutex, PoisonError};
 
 use super::ShellInvocation;
 
@@ -136,6 +137,10 @@ pub(super) fn open_terminal() -> io::Result<Terminal> {
         ws_xpixel: 0,
         ws_ypixel: 0,
     };
+    // On macOS openpty(3) finds the slave through a buffer the whole process
+    // shares: two calls at once can fail, or open each other's.
+    static OPENING: Mutex<()> = Mutex::new(());
+    let opening = OPENING.lock().unwrap_or_else(PoisonError::into_inner);
     // SAFETY: every pointer refers to live storage owned by this frame.
     #[allow(clippy::unnecessary_mut_passed)]
     let result = unsafe {
@@ -150,11 +155,12 @@ pub(super) fn open_terminal() -> io::Result<Terminal> {
     if result != 0 {
         return Err(io::Error::last_os_error());
     }
+    drop(opening);
     // SAFETY: openpty succeeded, so both descriptors are open and ours.
     let (master, slave) = unsafe { (OwnedFd::from_raw_fd(master), OwnedFd::from_raw_fd(slave)) };
     set_close_on_exec(&master)?;
     set_close_on_exec(&slave)?;
-    let path = terminal_path(&slave)?;
+    let path = terminal_path(&master)?;
     Ok(Terminal {
         master,
         slave,
@@ -162,12 +168,29 @@ pub(super) fn open_terminal() -> io::Result<Terminal> {
     })
 }
 
-fn terminal_path(slave: &OwnedFd) -> io::Result<PathBuf> {
+/// The device of the slave end, asked to the master. ttyname_r(3) on the slave
+/// would do, but macOS answers it by listing `/dev`, which fails while another
+/// terminal opens or closes.
+fn terminal_path(master: &OwnedFd) -> io::Result<PathBuf> {
     let mut buffer = [0 as libc::c_char; 128];
-    // SAFETY: ttyname_r writes a NUL-terminated name within `buffer`.
-    let result = unsafe { libc::ttyname_r(slave.as_raw_fd(), buffer.as_mut_ptr(), buffer.len()) };
+    // SAFETY: TIOCPTYGNAME writes a NUL-terminated name of at most 128 bytes.
+    #[cfg(target_os = "macos")]
+    let result = unsafe {
+        libc::ioctl(
+            master.as_raw_fd(),
+            libc::c_ulong::from(libc::TIOCPTYGNAME),
+            buffer.as_mut_ptr(),
+        )
+    };
+    // SAFETY: ptsname_r writes a NUL-terminated name within `buffer`.
+    #[cfg(not(target_os = "macos"))]
+    let result = unsafe { libc::ptsname_r(master.as_raw_fd(), buffer.as_mut_ptr(), buffer.len()) };
     if result != 0 {
-        return Err(io::Error::from_raw_os_error(result));
+        // The ioctl leaves its error in errno, ptsname_r returns it.
+        return Err(match result {
+            -1 => io::Error::last_os_error(),
+            code => io::Error::from_raw_os_error(code),
+        });
     }
     // SAFETY: on success the buffer holds a NUL-terminated string.
     let name = unsafe { CStr::from_ptr(buffer.as_ptr()) };
@@ -185,6 +208,7 @@ fn set_close_on_exec(fd: &OwnedFd) -> io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::os::unix::fs::MetadataExt;
     use std::process::Stdio;
 
     #[tokio::test]
@@ -210,5 +234,24 @@ mod tests {
             assert_eq!(flags & libc::FD_CLOEXEC, libc::FD_CLOEXEC);
         }
         assert!(terminal.path.starts_with("/dev/"), "{:?}", terminal.path);
+    }
+
+    #[test]
+    fn terminals_opened_at_the_same_time_all_open_on_their_own_device() {
+        std::thread::scope(|scope| {
+            for _ in 0..8 {
+                scope.spawn(|| {
+                    for _ in 0..100 {
+                        let terminal = open_terminal().expect("open a terminal");
+                        let device = std::fs::metadata(&terminal.path).expect("its device");
+                        let slave = std::fs::File::from(terminal.slave);
+                        assert_eq!(
+                            device.rdev(),
+                            slave.metadata().expect("its slave end").rdev()
+                        );
+                    }
+                });
+            }
+        });
     }
 }
