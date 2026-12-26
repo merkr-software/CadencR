@@ -197,6 +197,34 @@ pub fn derive_status_from_db(inputs: DbStatusInputs<'_>) -> DerivedSessionStatus
     DerivedSessionStatus::idle()
 }
 
+/// Whether the agent of a persisted session is at work or waits for the user,
+/// from its `agent_sessions` columns. A status naming the request it waits on
+/// counts too, which [`derive_status_from_db`] takes for idle.
+pub fn is_active_db_state(
+    status_col: &str,
+    pending_permission: bool,
+    pending_question: bool,
+) -> bool {
+    if matches!(
+        status_col,
+        "awaiting_permission"
+            | "awaiting_question"
+            | "waiting_for_permission"
+            | "waiting_for_question"
+    ) {
+        return true;
+    }
+    matches!(
+        derive_status_from_db(DbStatusInputs {
+            status_col,
+            pending_permission,
+            pending_question,
+        })
+        .status,
+        AgentStatus::Agent | AgentStatus::Question
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -295,5 +323,13 @@ mod tests {
             derive_broadcast_status(AgentStatus::Question, Some(PendingKind::Permission)),
             DerivedSessionStatus::question(PendingKind::Permission)
         );
+    }
+
+    #[test]
+    fn canonical_pending_gate_is_active_even_when_status_is_paused() {
+        assert!(is_active_db_state("paused", true, false));
+        assert!(is_active_db_state("paused", false, true));
+        assert!(is_active_db_state("awaiting_question", false, false));
+        assert!(!is_active_db_state("completed", false, false));
     }
 }

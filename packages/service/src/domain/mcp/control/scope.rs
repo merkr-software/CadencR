@@ -1,4 +1,4 @@
-use crate::domain::session_status::{derive_status_from_db, AgentStatus, DbStatusInputs};
+use crate::domain::session_status::is_active_db_state;
 use crate::error::AppError;
 
 #[derive(Debug, sqlx::FromRow)]
@@ -22,31 +22,6 @@ impl SessionScope {
     }
 }
 
-pub(crate) fn is_active_db_state(
-    status_col: &str,
-    pending_permission: bool,
-    pending_question: bool,
-) -> bool {
-    if matches!(
-        status_col,
-        "awaiting_permission"
-            | "awaiting_question"
-            | "waiting_for_permission"
-            | "waiting_for_question"
-    ) {
-        return true;
-    }
-    matches!(
-        derive_status_from_db(DbStatusInputs {
-            status_col,
-            pending_permission,
-            pending_question,
-        })
-        .status,
-        AgentStatus::Agent | AgentStatus::Question
-    )
-}
-
 pub(super) async fn resolve_session_scope(
     pool: &sqlx::SqlitePool,
     session_id: i64,
@@ -62,17 +37,4 @@ pub(super) async fn resolve_session_scope(
     .fetch_optional(pool)
     .await?
     .ok_or_else(|| AppError::NotFound(format!("session {session_id}")))
-}
-
-#[cfg(test)]
-mod tests {
-    use super::is_active_db_state;
-
-    #[test]
-    fn canonical_pending_gate_is_active_even_when_status_is_paused() {
-        assert!(is_active_db_state("paused", true, false));
-        assert!(is_active_db_state("paused", false, true));
-        assert!(is_active_db_state("awaiting_question", false, false));
-        assert!(!is_active_db_state("completed", false, false));
-    }
 }

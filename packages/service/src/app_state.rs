@@ -17,7 +17,7 @@ use crate::domain::ports::cache::PortScanCache;
 use crate::domain::push::PushNotifier;
 use crate::domain::remote::{RemoteConfig, RemoteController};
 use crate::domain::resources::monitor::ResourceMonitor;
-use crate::domain::schedules::models::ScheduleRanEvent;
+use crate::domain::schedules::state::SchedulesState;
 use crate::domain::terminal::service::PtyManager;
 use cadencr_conversations::state::ConversationsState;
 use cadencr_plugins::state::PluginsState;
@@ -27,6 +27,7 @@ mod browser_bridge;
 mod conversations_host;
 mod mesh_host;
 mod projects_host;
+mod schedules;
 mod test_state;
 
 pub use browser_bridge::BrowserBridgeConfig;
@@ -42,12 +43,6 @@ pub struct AppState {
     /// service spawn; dev runs register it after the independently-started
     /// service is reachable.
     pub browser_bridge: Arc<RwLock<Option<BrowserBridgeConfig>>>,
-    /// Global "a schedule ran" broadcast. Subscribed once per client: a
-    /// schedule fires on the server's clock, into a conversation nobody need
-    /// have open, so nothing else tells the sidebar its rules moved.
-    pub schedule_events_tx: broadcast::Sender<ScheduleRanEvent>,
-    /// Usage limits of the user's provider accounts, as last read.
-    pub quotas: Arc<crate::domain::quotas::QuotaBook>,
     /// PTY lifecycle manager for terminal sessions.
     pub pty_manager: PtyManager,
     /// Neovim RPC manager (stub — RPC surface removed; awaiting PTY migration).
@@ -107,6 +102,9 @@ pub struct AppState {
     /// What plugins keep in memory: open tabs and their grants, what they run,
     /// theme and tab changes.
     pub plugins: PluginsState,
+    /// What schedules keep in memory: the news of their runs, and the usage
+    /// limits that pause conversations until a reset.
+    pub schedules: SchedulesState,
     /// Web Push (VAPID) keypair + client for PWA/remote background notifications.
     /// Shared by the subscription endpoints and the push dispatcher. See
     /// `domain::push`.
@@ -137,7 +135,6 @@ impl AppState {
         remote_data_dir: &std::path::Path,
         node: Arc<crate::domain::mesh::MeshSelf>,
     ) -> Self {
-        let (schedule_events_tx, _) = broadcast::channel(64);
         let (settings_events_tx, _) = broadcast::channel(16);
         let (alacritty_config_events_tx, _) = broadcast::channel(16);
         let storage_maintenance_events_tx = StorageMaintenanceBroadcaster::new(16);
@@ -151,7 +148,6 @@ impl AppState {
             }),
         );
         let pty_manager = PtyManager::new();
-        let quotas = Arc::<crate::domain::quotas::QuotaBook>::default();
         let git = GitState::builder()
             .read_pool(read_pool.clone())
             .write_pool(write_pool.clone())
@@ -183,12 +179,14 @@ impl AppState {
             .port(port)
             .frontend_port(frontend_port)
             .build();
+        let schedules = SchedulesState::builder()
+            .read_pool(read_pool.clone())
+            .write_pool(write_pool.clone())
+            .build();
         Self {
             read_pool: read_pool.clone(),
             write_pool: write_pool.clone(),
             browser_bridge: Arc::new(RwLock::new(BrowserBridgeConfig::from_env())),
-            schedule_events_tx,
-            quotas: quotas.clone(),
             pty_manager: pty_manager.clone(),
             neovim_manager: NeovimManager::new(pty_manager, read_pool.clone()),
             settings_events_tx,
@@ -197,7 +195,7 @@ impl AppState {
             agents: AgentsState::builder()
                 .read_pool(read_pool.clone())
                 .write_pool(write_pool.clone())
-                .on_account_change(quotas.account_listener())
+                .on_account_change(schedules.quotas.account_listener())
                 .build(),
             editor_watchers: Arc::default(),
             auth_token,
@@ -213,6 +211,7 @@ impl AppState {
             lsp_crashes: CrashTracker::new(),
             mesh,
             plugins,
+            schedules,
             push,
             fallback_palette: crate::domain::terminal::alacritty_config::AnsiPalette {
                 black: Some("#1a1b1d".to_string()),
@@ -232,37 +231,58 @@ impl AppState {
 mod tests {
     use super::*;
 
-    /// Two `u16`s: swapped, tab backends would call the renderer, and its
-    /// pages could not open the plugin socket.
-    #[tokio::test]
-    async fn the_server_ports_reach_the_plugins_each_in_its_place() {
+    /// The service `main` starts, its files in `dir`.
+    async fn server(dir: &std::path::Path) -> AppState {
         let pool = SqlitePool::connect("sqlite::memory:").await.unwrap();
-        let dir = tempfile::tempdir().unwrap();
-        let state = AppState::for_server()
+        AppState::for_server()
             .read_pool(pool.clone())
             .write_pool(pool)
-            .db_path(dir.path().join("test.db").to_string_lossy().into_owned())
+            .db_path(dir.join("test.db").to_string_lossy().into_owned())
             .auth_token("test-token".to_string())
             .frontend_port(1420)
             .port(5005)
             .remote(Arc::new(RemoteController::new(RemoteConfig {
                 renderer_dir: None,
                 remote_port: 0,
-                data_dir: dir.path().to_path_buf(),
+                data_dir: dir.to_path_buf(),
             })))
-            .remote_data_dir(dir.path())
+            .remote_data_dir(dir)
             .node(Arc::new(
                 crate::domain::mesh::MeshSelf::builder()
-                    .node_file(dir.path().join("node.json"))
+                    .node_file(dir.join("node.json"))
                     .headless(false)
                     .cadencr_version(env!("CARGO_PKG_VERSION").to_string())
                     .build(),
             ))
-            .build();
+            .build()
+    }
+
+    /// Two `u16`s: swapped, tab backends would call the renderer, and its
+    /// pages could not open the plugin socket.
+    #[tokio::test]
+    async fn the_server_ports_reach_the_plugins_each_in_its_place() {
+        let dir = tempfile::tempdir().unwrap();
+        let state = server(dir.path()).await;
         assert_eq!((state.port, state.plugins.port), (5005, 5005));
         assert_eq!(
             (state.frontend_port, state.plugins.frontend_port),
             (1420, 1420)
         );
+    }
+
+    /// The agents domain does not know the usage limits it makes stale: the
+    /// service links the two, in both of its constructors.
+    #[tokio::test]
+    async fn a_profile_changed_in_the_agents_domain_is_announced() {
+        let dir = tempfile::tempdir().unwrap();
+        let pool = SqlitePool::connect_lazy("sqlite::memory:").unwrap();
+        for state in [server(dir.path()).await, AppState::with_pool(pool)] {
+            let mut changes = state.schedules.quotas.subscribe();
+            state.agents.account_changed("fake", Some("work"));
+            assert_eq!(
+                changes.try_recv().unwrap().provider.as_deref(),
+                Some("fake")
+            );
+        }
     }
 }

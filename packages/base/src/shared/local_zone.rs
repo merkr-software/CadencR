@@ -1,9 +1,12 @@
-//! The machine's IANA timezone, for schedules created without one.
+//! The machine's IANA timezone, for what depends on the user's clock without
+//! naming one. The service runs on the user's machine, so its zone is the
+//! user's.
 //!
-//! The desktop editor always sends the viewer's zone. An agent creating a
-//! schedule over MCP usually doesn't know it, and defaulting its "every day at
-//! 09:00" to UTC would fire at the wrong hour for nearly everyone. The service
-//! runs on the user's machine, so the machine's zone is the user's.
+//! - A schedule an agent creates over MCP: it usually doesn't know the zone the
+//!   desktop editor always sends, and defaulting its "every day at 09:00" to
+//!   UTC would fire at the wrong hour for nearly everyone.
+//! - A workbook recalculated for the editor: `NOW()` and `TODAY()` give the
+//!   user's time.
 
 use chrono_tz::Tz;
 

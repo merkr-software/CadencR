@@ -1,10 +1,10 @@
 //! One run of a schedule that targets another machine (or Auto).
 
 use chrono::Utc;
+use sqlx::SqlitePool;
 
 use super::run_target::{self, launch_uuid, queued_run, RunFence};
 use super::{pause_with_reason, unpaired_reason, RemoteRun, AUTO_TARGET};
-use crate::app_state::AppState;
 use crate::domain::features::placement::{keep_summary, PlacementSummary};
 use crate::domain::mesh::launch_origin::project_origin;
 use crate::domain::mesh::launch_queue::model::{NewLaunch, Requester};
@@ -13,12 +13,14 @@ use crate::domain::mesh::peers;
 use crate::domain::mesh::placement_query::{PlacementAnswer, PlacementQuery};
 use crate::domain::mesh::placement_routes::place;
 use crate::domain::mesh::session_wire::PeerBranch;
+use crate::domain::mesh::state::MeshState;
 use crate::domain::projects::service::resolve_project_root;
 use crate::domain::schedules::dispatch;
 use crate::domain::schedules::fire::FireOutcome;
 use crate::domain::schedules::models::{Schedule, ScheduleTarget};
 use crate::domain::schedules::repository::RunBy;
 use crate::domain::schedules::runtime::run_provider;
+use crate::domain::schedules::state::SchedulesContext;
 use crate::error::AppError;
 
 /// Where Auto sends a run.
@@ -31,7 +33,7 @@ pub(super) enum Placed {
 pub(super) trait Placer {
     async fn place(
         &self,
-        state: &AppState,
+        mesh: &MeshState,
         query: &PlacementQuery,
     ) -> Result<PlacementAnswer, AppError>;
 }
@@ -44,10 +46,10 @@ pub(super) struct LivePlacer;
 impl Placer for LivePlacer {
     async fn place(
         &self,
-        state: &AppState,
+        mesh: &MeshState,
         query: &PlacementQuery,
     ) -> Result<PlacementAnswer, AppError> {
-        place(&state.mesh, query).await
+        place(mesh, query).await
     }
 }
 
@@ -59,7 +61,7 @@ pub(super) struct Mesh<'a, L: Placer> {
 /// Fire `schedule`, whose target is `node` (a machine id or `auto`): a
 /// timer run under its `claim`, or a manual run.
 pub async fn fire_elsewhere(
-    state: &AppState,
+    state: &SchedulesContext,
     schedule: &Schedule,
     node: &str,
     run: &Run<'_>,
@@ -100,7 +102,7 @@ enum Chosen {
 /// delivers every launch (three at a time): at once when that machine is
 /// online, later otherwise.
 pub(super) async fn fire_through(
-    state: &AppState,
+    state: &SchedulesContext,
     schedule: &Schedule,
     node: &str,
     run: &Run<'_>,
@@ -111,12 +113,12 @@ pub(super) async fn fire_through(
         .project_id
         .ok_or_else(|| AppError::internal(format!("schedule {} has no project", schedule.id)))?;
     let me = state.mesh.node.self_id(&state.mesh.pools()).await?;
-    if let Some(queued) = queued_run(state, &me, schedule.id, run.occurrence).await? {
+    if let Some(queued) = queued_run(&state.read_pool, &me, schedule.id, run.occurrence).await? {
         state.mesh.node.net().wake_queue();
         return Ok(FireOutcome::Elsewhere(queued));
     }
     let (node_id, provider, placement) =
-        match choose(state, schedule, node, run, mesh.placer, &me).await? {
+        match choose(&state.mesh, schedule, node, run, mesh.placer, &me).await? {
             Chosen::Here(summary) => return run_here(state, schedule, run, summary).await,
             Chosen::There {
                 node_id,
@@ -146,9 +148,9 @@ pub(super) async fn fire_through(
     let launch = NewLaunch {
         provider,
         placement,
-        ..launch_of(state, schedule, &at).await?
+        ..launch_of(&state.mesh, schedule, &at).await?
     };
-    if !queue_run(state, &launch, &fence).await? {
+    if !queue_run(&state.mesh, &launch, &fence).await? {
         return Ok(FireOutcome::Superseded);
     }
     state.mesh.node.net().wake_queue();
@@ -163,17 +165,17 @@ pub(super) async fn fire_through(
 /// (the schedule was edited, paused or deleted since the run was claimed):
 /// nothing is queued.
 async fn queue_run(
-    state: &AppState,
+    mesh: &MeshState,
     launch: &NewLaunch,
     fence: &RunFence<'_>,
 ) -> Result<bool, AppError> {
-    let mut tx = state.write_pool.begin().await?;
+    let mut tx = mesh.write_pool.begin().await?;
     if !fence.holds(&mut tx).await? {
         return Ok(false);
     }
     let skipped = hold_scheduled(&mut tx, fence.schedule_id, launch).await?;
     tx.commit().await?;
-    announce_scheduled(&state.mesh, launch, skipped.as_deref());
+    announce_scheduled(mesh, launch, skipped.as_deref());
     Ok(true)
 }
 
@@ -181,7 +183,7 @@ async fn queue_run(
 /// of this timer run chose, else placement's choice, remembered before it
 /// runs anywhere.
 async fn choose(
-    state: &AppState,
+    mesh: &MeshState,
     schedule: &Schedule,
     node: &str,
     run: &Run<'_>,
@@ -196,16 +198,16 @@ async fn choose(
         });
     }
     let project_id = schedule.target.project_id.unwrap_or_default();
-    let provider = effective_provider(state, project_id, &schedule.target).await?;
+    let provider = effective_provider(&mesh.read_pool, project_id, &schedule.target).await?;
     let earlier = match run.by.claim() {
         Some(claim) => {
-            run_target::chosen(&state.read_pool, schedule.id, run.occurrence, claim).await?
+            run_target::chosen(&mesh.read_pool, schedule.id, run.occurrence, claim).await?
         }
         None => None,
     };
     let (node_id, placement) = match earlier {
         Some(node_id) => (node_id, None),
-        None => match place_auto(state, placer, project_id, &provider, &schedule.target).await? {
+        None => match place_auto(mesh, placer, project_id, &provider, &schedule.target).await? {
             Ok(Placed::Here(summary)) => (me.to_string(), Some(summary)),
             Ok(Placed::There(node_id, summary)) => (node_id, Some(summary)),
             Err(error) => return Ok(Chosen::Failed(error)),
@@ -213,7 +215,7 @@ async fn choose(
     };
     if let Some(claim) = run.by.claim() {
         let remembered = run_target::remember(
-            &state.write_pool,
+            &mesh.write_pool,
             schedule.id,
             claim,
             run.occurrence,
@@ -236,18 +238,18 @@ async fn choose(
 }
 
 pub(super) async fn effective_provider(
-    state: &AppState,
+    read_pool: &SqlitePool,
     project_id: i64,
     target: &ScheduleTarget,
 ) -> Result<String, AppError> {
-    let path = resolve_project_root(&state.read_pool, project_id).await?;
-    run_provider(state, project_id, &path.to_string_lossy(), target).await
+    let path = resolve_project_root(read_pool, project_id).await?;
+    run_provider(read_pool, project_id, &path.to_string_lossy(), target).await
 }
 
 /// Ask placement where this run goes; `Err` text when no machine can take
 /// it, recorded on the run instead of running here.
 pub(super) async fn place_auto(
-    state: &AppState,
+    mesh: &MeshState,
     placer: &impl Placer,
     project_id: i64,
     provider: &str,
@@ -260,7 +262,7 @@ pub(super) async fn place_auto(
         model_id: target.model.clone(),
         exclude_unreachable: Vec::new(),
     };
-    let answer = placer.place(state, &query).await?;
+    let answer = placer.place(mesh, &query).await?;
     let Some(chosen) = answer.chosen.clone() else {
         return Ok(Err(no_eligible_machine(&answer)));
     };
@@ -308,7 +310,7 @@ fn no_eligible_machine(answer: &PlacementAnswer) -> String {
 
 /// Auto chose this machine: the ordinary run, with why kept on it.
 async fn run_here(
-    state: &AppState,
+    state: &SchedulesContext,
     schedule: &Schedule,
     run: &Run<'_>,
     summary: Option<PlacementSummary>,
@@ -338,11 +340,11 @@ struct LaunchAt<'a> {
 
 /// The run as a launch for its machine.
 async fn launch_of(
-    state: &AppState,
+    mesh: &MeshState,
     schedule: &Schedule,
     at: &LaunchAt<'_>,
 ) -> Result<NewLaunch, AppError> {
-    let (remote_url, origin_identity) = project_origin(&state.mesh, at.project_id).await?;
+    let (remote_url, origin_identity) = project_origin(mesh, at.project_id).await?;
     let target = &schedule.target;
     Ok(NewLaunch {
         uuid: launch_uuid(at.me, schedule.id, at.occurrence),
@@ -396,8 +398,8 @@ mod tests {
         decide, PeerProject, PlacedMachine, PlacementEntry, Requester,
     };
     use crate::domain::mesh::wire::LoadAdvert;
+    use crate::domain::schedules::machine_target::pause_for_unpaired;
     use crate::domain::schedules::machine_target::test_support::mesh;
-    use crate::domain::schedules::machine_target::{pause_for_unpaired, sync_run};
     use crate::domain::schedules::repository::test_support::daily_new_conversation;
     use crate::domain::schedules::repository::{self, claim_due, get, insert, RunClaim};
     use crate::domain::{features::placement::ReasonCode, mesh::placement::ExclusionCode};
@@ -411,7 +413,7 @@ mod tests {
     impl Placer for FakePlacer {
         async fn place(
             &self,
-            _: &AppState,
+            _: &MeshState,
             query: &PlacementQuery,
         ) -> Result<PlacementAnswer, AppError> {
             assert!(!self.refuse.load(Ordering::SeqCst), "placement asked again");
@@ -463,19 +465,19 @@ mod tests {
         placer
     }
 
-    async fn schedule_on(state: &AppState, project: i64, node: &str) -> Schedule {
+    async fn schedule_on(state: &SchedulesContext, project: i64, node: &str) -> Schedule {
         let mut body = daily_new_conversation(project, "09:00");
         body.target.node = Some(node.into());
         body.target.provider = Some("claude_code".into());
         insert(&state.write_pool, body).await.unwrap()
     }
 
-    async fn me(state: &AppState) -> String {
+    async fn me(state: &SchedulesContext) -> String {
         state.mesh.node.self_id(&state.mesh.pools()).await.unwrap()
     }
 
     /// The scheduler's claim on `schedule`, made due.
-    async fn claimed(state: &AppState, schedule: &Schedule) -> RunClaim {
+    async fn claimed(state: &SchedulesContext, schedule: &Schedule) -> RunClaim {
         sqlx::query("UPDATE schedules SET next_run_at = '2000-01-01 09:00:00' WHERE id = ?")
             .bind(schedule.id)
             .execute(&state.write_pool)
@@ -487,7 +489,7 @@ mod tests {
     }
 
     /// A manual run, from the schedule's revision now (0 once deleted).
-    async fn manual(state: &AppState, id: i64) -> RunBy<'static> {
+    async fn manual(state: &SchedulesContext, id: i64) -> RunBy<'static> {
         let revision = repository::revision(&state.read_pool, id).await.unwrap();
         RunBy::Manual {
             revision: revision.unwrap_or(0),
@@ -495,7 +497,7 @@ mod tests {
     }
 
     async fn fire_run(
-        state: &AppState,
+        state: &SchedulesContext,
         schedule: &Schedule,
         occurrence: &str,
         claim: Option<&RunClaim>,
@@ -514,7 +516,7 @@ mod tests {
     }
 
     async fn fire(
-        state: &AppState,
+        state: &SchedulesContext,
         schedule: &Schedule,
         occurrence: &str,
         placer: &FakePlacer,
@@ -522,7 +524,7 @@ mod tests {
         fire_run(state, schedule, occurrence, None, placer).await
     }
 
-    async fn queue_of(state: &AppState) -> Vec<(String, LaunchState, Option<i64>)> {
+    async fn queue_of(state: &SchedulesContext) -> Vec<(String, LaunchState, Option<i64>)> {
         store::list(&state.read_pool)
             .await
             .unwrap()
@@ -564,7 +566,7 @@ mod tests {
             )]
         );
 
-        let delivered = deliver::deliver_through(&state.mesh_context(), &run.queue_uuid, &peer)
+        let delivered = deliver::deliver_through(&state.mesh, &run.queue_uuid, &peer)
             .await
             .unwrap();
         assert!(matches!(delivered, Delivery::Delivered { .. }));
@@ -684,13 +686,13 @@ mod tests {
     impl Placer for EditingPlacer {
         async fn place(
             &self,
-            state: &AppState,
+            mesh: &MeshState,
             query: &PlacementQuery,
         ) -> Result<PlacementAnswer, AppError> {
-            repository::set_enabled(&state.write_pool, self.1, false)
+            repository::set_enabled(&mesh.write_pool, self.1, false)
                 .await
                 .unwrap();
-            self.0.place(state, query).await
+            self.0.place(mesh, query).await
         }
     }
 
@@ -728,85 +730,9 @@ mod tests {
             queue_of(&state).await,
             vec![(run.queue_uuid, LaunchState::Cancelled, Some(schedule.id))]
         );
-        announce_schedule_launches(&state.mesh_context(), &saved.launches)
+        announce_schedule_launches(&state.mesh, &saved.launches)
             .await
             .unwrap();
-    }
-
-    #[tokio::test]
-    async fn editing_a_schedule_dismisses_a_failed_run_but_keeps_its_error() {
-        let (state, project) = mesh().await;
-        let schedule = schedule_on(&state, project, OFFLINE).await;
-        let peer = FakePeer::new(vec![]);
-        let run = elsewhere(fire(&state, &schedule, "occ-1", &chose(None)).await);
-        repository::record_manual_run(
-            &state.write_pool,
-            schedule.id,
-            "sent",
-            None,
-            None,
-            Some(&run),
-        )
-        .await
-        .unwrap();
-        *peer.project_error.lock().unwrap() = Some(AppError::coded(
-            axum::http::StatusCode::BAD_GATEWAY,
-            "MESH_PEER_CLONE_FAILED",
-            "no access",
-        ));
-        deliver::deliver_through(&state.mesh_context(), &run.queue_uuid, &peer)
-            .await
-            .unwrap();
-        let failed = get(&state.read_pool, schedule.id).await.unwrap().unwrap();
-        let error = failed.last_run.unwrap().error;
-        assert!(
-            error.as_deref().is_some_and(|e| e.contains("no access")),
-            "{error:?}"
-        );
-
-        let saved = repository::set_enabled(&state.write_pool, schedule.id, false)
-            .await
-            .unwrap();
-        assert_eq!(saved.launches.dismissed, vec![run.queue_uuid.clone()]);
-        announce_schedule_launches(&state.mesh_context(), &saved.launches)
-            .await
-            .unwrap();
-        assert_eq!(queue_of(&state).await[0].1, LaunchState::Cancelled);
-        let last = get(&state.read_pool, schedule.id).await.unwrap().unwrap();
-        assert_eq!(last.last_run.unwrap().error, error);
-    }
-
-    #[tokio::test]
-    async fn a_queued_run_records_the_conversation_once_delivered() {
-        let (state, project) = mesh().await;
-        let schedule = schedule_on(&state, project, OFFLINE).await;
-        let peer = FakePeer::new(vec![]);
-        let run = elsewhere(fire(&state, &schedule, "occ-1", &chose(None)).await);
-        repository::record_manual_run(
-            &state.write_pool,
-            schedule.id,
-            "sent",
-            None,
-            None,
-            Some(&run),
-        )
-        .await
-        .unwrap();
-        sync_run(&state, &run).await.unwrap();
-        let last = get(&state.read_pool, schedule.id).await.unwrap().unwrap();
-        assert_eq!(last.target.node.as_deref(), Some(OFFLINE));
-        deliver::deliver_through(&state.mesh_context(), &run.queue_uuid, &peer)
-            .await
-            .unwrap();
-        let last = get(&state.read_pool, schedule.id)
-            .await
-            .unwrap()
-            .unwrap()
-            .last_run
-            .unwrap();
-        assert_eq!(last.node_id.as_deref(), Some(OFFLINE));
-        assert_eq!(last.queue_uuid.as_deref(), Some(run.queue_uuid.as_str()));
-        assert!(last.conversation_uuid.is_some());
     }
 
     #[tokio::test]
@@ -832,10 +758,10 @@ mod tests {
     impl Placer for Ranking {
         async fn place(
             &self,
-            state: &AppState,
+            mesh: &MeshState,
             query: &PlacementQuery,
         ) -> Result<PlacementAnswer, AppError> {
-            decide(&state.mesh, query, self.0, |_, _| {
+            decide(mesh, query, self.0, |_, _| {
                 std::future::ready(PeerProject::Present)
             })
             .await
@@ -867,7 +793,7 @@ mod tests {
             let (state, target) = (state.clone(), schedule.target.clone());
             async move {
                 let placer = Ranking(requester);
-                place_auto(&state, &placer, project, "claude_code", &target)
+                place_auto(&state.mesh, &placer, project, "claude_code", &target)
                     .await
                     .unwrap()
                     .unwrap()

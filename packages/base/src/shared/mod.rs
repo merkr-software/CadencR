@@ -72,6 +72,7 @@ pub mod ignore_watch;
 pub mod image_file;
 pub mod json_input;
 pub use cadencr_agent_api::keyed_locks;
+pub mod local_zone;
 pub mod login_env;
 pub mod login_shell;
 pub mod markup;

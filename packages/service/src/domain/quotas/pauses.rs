@@ -401,8 +401,8 @@ mod tests {
         let (pool, _, feature) = fixture().await;
         let session = session(&pool, feature).await;
         let resume = planned(&pool, feature, session).await;
-        let state = crate::app_state::AppState::with_pool(pool.clone());
-        let mut changes = state.schedule_events_tx.subscribe();
+        let state = crate::domain::schedules::state::SchedulesState::quiet(pool.clone());
+        let mut changes = state.events_tx.subscribe();
 
         super::super::user_took_over(&state, session, "a")
             .await

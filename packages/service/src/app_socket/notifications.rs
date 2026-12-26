@@ -17,7 +17,7 @@ pub(super) fn subscribe_notifications(action: &str, sender: &WsSender, app_state
         "subscribe.remote_events" => subscribe_remote_events(sender, app_state),
         "subscribe.quota_events" => forward_app_events(
             sender,
-            app_state.quotas.subscribe(),
+            app_state.schedules.quotas.subscribe(),
             "quotas_changed",
             OnLag::ResendBare,
         ),

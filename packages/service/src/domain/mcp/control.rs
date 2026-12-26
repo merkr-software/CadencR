@@ -62,7 +62,6 @@ mod worktree_status;
 
 pub(crate) use change_session::{UNARCHIVE_SESSION_ENDPOINT, UPDATE_SESSION_ENDPOINT};
 pub(crate) use review_findings::REVIEW_FINDINGS_ENDPOINT;
-pub(crate) use scope::is_active_db_state;
 pub(crate) use set_goal::SET_GOAL_ENDPOINT;
 pub(crate) use visuals::{VISUAL_CREATE_ENDPOINT, VISUAL_EDIT_ENDPOINT, VISUAL_READ_ENDPOINT};
 pub(crate) use worktree_status::WORKTREE_STATUS_ENDPOINT;

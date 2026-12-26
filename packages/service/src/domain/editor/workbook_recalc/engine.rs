@@ -10,7 +10,7 @@ use ironcalc::import::load_from_xlsx_bytes;
 
 use super::archive::SheetPart;
 use super::cells::CellResult;
-use crate::domain::schedules::local_zone::local_timezone;
+use crate::shared::local_zone::local_timezone;
 
 /// Formulas are stored in the file in English whatever Excel's UI language.
 const FORMULA_LANGUAGE: &str = "en";

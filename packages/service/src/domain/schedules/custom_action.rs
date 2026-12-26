@@ -4,12 +4,14 @@
 
 use std::time::{Duration, Instant};
 
+use sqlx::SqlitePool;
+
 use super::fire::FireOutcome;
 use super::models::Schedule;
-use crate::app_state::AppState;
 use crate::domain::custom_actions::models::TriggeredBy;
 use crate::domain::custom_actions::{repository, runner};
 use crate::error::AppError;
+use cadencr_projects::state::ProjectsState;
 
 /// How long the timer waits for a run to exit before recording it as started.
 ///
@@ -34,14 +36,14 @@ pub enum Wait {
     ForStart,
 }
 
-pub async fn fire(state: &AppState, schedule: &Schedule, wait: Wait) -> FireOutcome {
-    match run(state, schedule, wait).await {
+pub async fn fire(projects: &ProjectsState, schedule: &Schedule, wait: Wait) -> FireOutcome {
+    match run(projects, schedule, wait).await {
         Ok(feature_id) => FireOutcome::Delivered { feature_id },
         Err(error) => FireOutcome::Failed { error },
     }
 }
 
-async fn run(state: &AppState, schedule: &Schedule, wait: Wait) -> Result<i64, String> {
+async fn run(projects: &ProjectsState, schedule: &Schedule, wait: Wait) -> Result<i64, String> {
     let (Some(action_id), Some(feature_id)) =
         (schedule.target.action_id, schedule.target.feature_id)
     else {
@@ -52,7 +54,7 @@ async fn run(state: &AppState, schedule: &Schedule, wait: Wait) -> Result<i64, S
     };
     // Saving refuses terminal actions, but one can be switched to the terminal
     // after it was scheduled: unattended, it would never end.
-    let action = repository::get(&state.read_pool, action_id)
+    let action = repository::get(&projects.read_pool, action_id)
         .await
         .map_err(user_message)?
         .ok_or_else(|| "the action was deleted".to_string())?;
@@ -64,27 +66,26 @@ async fn run(state: &AppState, schedule: &Schedule, wait: Wait) -> Result<i64, S
     }
     // Setup errors (missing worktree, unset `${VAR}` values) surface here,
     // before any run row exists — the message the user needs to fix them.
-    let run_id = runner::start(
-        &state.projects,
-        action_id,
-        feature_id,
-        TriggeredBy::Schedule,
-    )
-    .await
-    .map_err(user_message)?;
+    let run_id = runner::start(projects, action_id, feature_id, TriggeredBy::Schedule)
+        .await
+        .map_err(user_message)?;
     if wait == Wait::ForStart {
         return Ok(feature_id);
     }
-    wait_for_exit(state, run_id, TIMER_WAIT).await?;
+    wait_for_exit(&projects.read_pool, run_id, TIMER_WAIT).await?;
     Ok(feature_id)
 }
 
 /// Poll the run until it ends. `Ok` for exit 0 or a run still going at
 /// `deadline` (it started; its output is on the action's page), `Err` otherwise.
-async fn wait_for_exit(state: &AppState, run_id: i64, deadline: Duration) -> Result<(), String> {
+async fn wait_for_exit(
+    read_pool: &SqlitePool,
+    run_id: i64,
+    deadline: Duration,
+) -> Result<(), String> {
     let started = Instant::now();
     loop {
-        let outcome = repository::run_outcome(&state.read_pool, run_id)
+        let outcome = repository::run_outcome(read_pool, run_id)
             .await
             .map_err(|error| format!("could not read the run's status: {error}"))?
             .ok_or_else(|| "the run disappeared — its action was deleted".to_string())?;
@@ -119,8 +120,9 @@ mod tests {
     use crate::domain::schedules::recurrence::RecurrenceKind;
     use crate::domain::schedules::repository::{get, insert};
     use cadencr_conversations::test_support::fixture;
+    use cadencr_projects::state::ProjectsContext;
 
-    async fn action_schedule(command: &str) -> (AppState, Schedule) {
+    async fn action_schedule(command: &str) -> (ProjectsState, Schedule) {
         let (pool, project_id, feature_id) = fixture().await;
         // A real directory, so the shell can start in the conversation's
         // (worktree-less) working copy: the project root.
@@ -162,7 +164,7 @@ mod tests {
         .await
         .unwrap();
         let schedule = get(&pool, created.id).await.unwrap().unwrap();
-        (AppState::with_pool(pool), schedule)
+        (ProjectsContext::quiet(pool).state, schedule)
     }
 
     #[tokio::test]
@@ -218,7 +220,7 @@ mod tests {
     async fn a_run_still_going_at_the_deadline_counts_as_started() {
         let (state, schedule) = action_schedule("sleep 5").await;
         let run_id = runner::start(
-            &state.projects,
+            &state,
             schedule.target.action_id.unwrap(),
             schedule.target.feature_id.unwrap(),
             TriggeredBy::Schedule,
@@ -226,7 +228,7 @@ mod tests {
         .await
         .unwrap();
         assert_eq!(
-            wait_for_exit(&state, run_id, Duration::from_millis(10)).await,
+            wait_for_exit(&state.read_pool, run_id, Duration::from_millis(10)).await,
             Ok(())
         );
     }

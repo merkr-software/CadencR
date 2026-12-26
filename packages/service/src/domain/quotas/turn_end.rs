@@ -5,26 +5,31 @@ use std::time::Duration;
 
 use super::pauses::{self, StoppedTurn};
 use super::QuotaAccount;
-use crate::app_state::AppState;
 use crate::domain::agents::providers::ProviderAdapterHandle;
+use crate::domain::schedules::state::SchedulesState;
 use crate::domain::sessions::user_messages::last_user_message_id;
 use crate::domain::ws_session::runtime::helpers::broadcast_session_error;
 use crate::error::AppError;
 use cadencr_conversations::host::EndedTurn;
+use cadencr_conversations::state::ConversationsState;
 
 /// Not every provider reports its limits while it works, and none reports
 /// all of them: a turn's end reads them again at most this often.
 const AFTER_TURN_AGE: Duration = Duration::from_secs(120);
 
 /// Runs beside the conversation: the read starts the provider's CLI.
-pub(crate) fn after_turn(state: &AppState, turn: EndedTurn) {
-    let state = state.clone();
+pub(crate) fn after_turn(
+    state: &SchedulesState,
+    conversations: &ConversationsState,
+    turn: EndedTurn,
+) {
+    let (state, senders) = (state.clone(), conversations.ws_feature_senders.clone());
     tokio::spawn(async move {
         if let Err(error) = settle(&state, &turn).await {
             tracing::error!(turn.session_id, %error, "could not check the account's limits after a turn");
             if turn.failure.is_some() {
                 broadcast_session_error(
-                    &state.conversations.ws_feature_senders,
+                    &senders,
                     turn.feature_id,
                     "QUOTA_CHECK_FAILED",
                     format!("Could not check whether a usage limit ended this turn: {error}"),
@@ -35,13 +40,13 @@ pub(crate) fn after_turn(state: &AppState, turn: EndedTurn) {
     });
 }
 
-async fn settle(state: &AppState, turn: &EndedTurn) -> Result<(), AppError> {
+async fn settle(state: &SchedulesState, turn: &EndedTurn) -> Result<(), AppError> {
     let (account, adapter) = QuotaAccount::resolve(&turn.provider, turn.profile.as_deref())?;
     settle_for(state, turn, &account, &adapter).await
 }
 
 async fn settle_for(
-    state: &AppState,
+    state: &SchedulesState,
     turn: &EndedTurn,
     account: &QuotaAccount,
     adapter: &ProviderAdapterHandle,
@@ -87,7 +92,7 @@ async fn settle_for(
 /// When the limit that ended the turn resets; `None` when none did, or when
 /// its reset is unknown and there is no moment to resume at.
 async fn limit_reset(
-    state: &AppState,
+    state: &SchedulesState,
     adapter: &ProviderAdapterHandle,
     account: &QuotaAccount,
     turn: &EndedTurn,
@@ -132,7 +137,7 @@ mod tests {
     use cadencr_conversations::test_support::fixture;
 
     struct Case {
-        state: AppState,
+        state: SchedulesState,
         turn: EndedTurn,
         account: QuotaAccount,
     }
@@ -148,7 +153,7 @@ mod tests {
         .await
         .unwrap();
         Case {
-            state: AppState::with_pool(pool),
+            state: SchedulesState::quiet(pool),
             turn: EndedTurn {
                 provider: "fake".into(),
                 profile: None,

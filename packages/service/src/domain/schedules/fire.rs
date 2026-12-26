@@ -7,15 +7,17 @@
 
 use std::path::PathBuf;
 
+use sqlx::SqlitePool;
+
 use super::condition::{self, CheckRecord, Evaluation};
 use super::custom_action::{self, Wait};
 use super::dispatch;
 use super::machine_target::{self, RemoteRun, Run};
 use super::models::{Schedule, ScheduleCheckStatus, ScheduleCondition, TargetKind};
 use super::repository::{self, RunBy};
-use crate::app_state::AppState;
-use crate::domain::mcp::control::is_active_db_state;
+use super::state::SchedulesContext;
 use crate::domain::projects::service::resolve_project_root;
+use crate::domain::session_status::is_active_db_state;
 use crate::domain::workflow::worktree::resolve_feature_cwd;
 
 pub enum FireOutcome {
@@ -46,7 +48,7 @@ pub enum FireOutcome {
 /// queue four more copies of the same failure into the conversation it is
 /// working in. A manual run passes `false` — the user asked for it now.
 pub async fn fire(
-    state: &AppState,
+    state: &SchedulesContext,
     schedule: &Schedule,
     occurrence: &str,
     by: RunBy<'_>,
@@ -61,9 +63,9 @@ pub async fn fire(
         } else {
             Wait::ForStart
         };
-        return custom_action::fire(state, schedule, wait).await;
+        return custom_action::fire(&state.projects, schedule, wait).await;
     }
-    let schedule = match machine_target::resolve_auto_skill(state, schedule).await {
+    let schedule = match machine_target::resolve_auto_skill(&state.mesh, schedule).await {
         Ok(schedule) => schedule,
         Err(error) => return FireOutcome::Failed { error },
     };
@@ -81,17 +83,17 @@ pub async fn fire(
 }
 
 async fn fire_gated(
-    state: &AppState,
+    state: &SchedulesContext,
     schedule: &Schedule,
     condition: &ScheduleCondition,
     occurrence: &str,
     skip_when_busy: bool,
 ) -> Result<FireOutcome, String> {
-    if skip_when_busy && target_is_busy(state, schedule).await? {
-        record(state, schedule, ScheduleCheckStatus::Busy, None).await?;
+    if skip_when_busy && target_is_busy(&state.read_pool, schedule).await? {
+        record(&state.write_pool, schedule, ScheduleCheckStatus::Busy, None).await?;
         return Ok(FireOutcome::Busy);
     }
-    let evaluation = match condition_cwd(state, schedule).await {
+    let evaluation = match condition_cwd(&state.read_pool, schedule).await {
         Ok(cwd) => condition::evaluate(condition, &cwd).await,
         Err(error) => {
             Evaluation::Error(format!("trigger command has no working directory: {error}"))
@@ -99,28 +101,39 @@ async fn fire_gated(
     };
     match evaluation {
         Evaluation::Passed => {
-            record(state, schedule, ScheduleCheckStatus::Passed, Some(0)).await?;
+            record(
+                &state.write_pool,
+                schedule,
+                ScheduleCheckStatus::Passed,
+                Some(0),
+            )
+            .await?;
             Ok(FireOutcome::Passed)
         }
         Evaluation::Error(error) => {
             tracing::warn!(schedule_id = schedule.id, %error, "schedule condition could not run");
-            record(state, schedule, ScheduleCheckStatus::Error, None)
-                .await
-                .map_err(|record_error| format!("{error}; {record_error}"))?;
+            record(
+                &state.write_pool,
+                schedule,
+                ScheduleCheckStatus::Error,
+                None,
+            )
+            .await
+            .map_err(|record_error| format!("{error}; {record_error}"))?;
             Err(error)
         }
         Evaluation::Failed { exit_code, output } => {
             // The command can run for minutes, long enough for the schedule to
             // be paused — archiving its conversation does — after the claim
             // read it armed.
-            if skip_when_busy && !still_armed(state, schedule.id).await? {
+            if skip_when_busy && !still_armed(&state.read_pool, schedule.id).await? {
                 return Ok(FireOutcome::Paused);
             }
             // Recorded before delivery: once the prompt is out, a failed write
             // must not be able to fail the run, or its retry would send the
             // prompt a second time.
             record(
-                state,
+                &state.write_pool,
                 schedule,
                 ScheduleCheckStatus::Triggered,
                 exit_code.map(i64::from),
@@ -138,7 +151,7 @@ async fn fire_gated(
     }
 }
 
-async fn deliver(state: &AppState, schedule: &Schedule, occurrence: &str) -> FireOutcome {
+async fn deliver(state: &SchedulesContext, schedule: &Schedule, occurrence: &str) -> FireOutcome {
     match dispatch::run(state, schedule, occurrence).await {
         Ok(feature_id) => FireOutcome::Delivered { feature_id },
         Err(error) => {
@@ -151,32 +164,28 @@ async fn deliver(state: &AppState, schedule: &Schedule, occurrence: &str) -> Fir
 }
 
 async fn record(
-    state: &AppState,
+    write_pool: &SqlitePool,
     schedule: &Schedule,
     status: ScheduleCheckStatus,
     exit_code: Option<i64>,
 ) -> Result<(), String> {
-    repository::record_check(
-        &state.write_pool,
-        schedule.id,
-        CheckRecord { status, exit_code },
-    )
-    .await
-    .map_err(|error| format!("could not record the trigger check: {error}"))
+    repository::record_check(write_pool, schedule.id, CheckRecord { status, exit_code })
+        .await
+        .map_err(|error| format!("could not record the trigger check: {error}"))
 }
 
 /// Where the command runs: where the conversation's agent works (its live
 /// worktree, or the project root without one), or the project root for a
 /// schedule that creates its conversation per run — that conversation doesn't
 /// exist yet.
-async fn condition_cwd(state: &AppState, schedule: &Schedule) -> Result<PathBuf, String> {
+async fn condition_cwd(read_pool: &SqlitePool, schedule: &Schedule) -> Result<PathBuf, String> {
     match schedule.target.kind {
         TargetKind::Conversation | TargetKind::CustomAction => {
             let feature_id = schedule
                 .target
                 .feature_id
                 .ok_or_else(|| format!("schedule {} has no feature_id", schedule.id))?;
-            resolve_feature_cwd(&state.read_pool, feature_id)
+            resolve_feature_cwd(read_pool, feature_id)
                 .await
                 .map(PathBuf::from)
         }
@@ -185,17 +194,17 @@ async fn condition_cwd(state: &AppState, schedule: &Schedule) -> Result<PathBuf,
                 .target
                 .project_id
                 .ok_or_else(|| format!("schedule {} has no project_id", schedule.id))?;
-            resolve_project_root(&state.read_pool, project_id)
+            resolve_project_root(read_pool, project_id)
                 .await
                 .map_err(|error| error.to_string())
         }
     }
 }
 
-async fn still_armed(state: &AppState, schedule_id: i64) -> Result<bool, String> {
+async fn still_armed(read_pool: &SqlitePool, schedule_id: i64) -> Result<bool, String> {
     sqlx::query_scalar("SELECT enabled FROM schedules WHERE id = ?")
         .bind(schedule_id)
-        .fetch_optional(&state.read_pool)
+        .fetch_optional(read_pool)
         .await
         .map(|enabled| enabled.unwrap_or(false))
         .map_err(|error| format!("could not read whether the schedule is paused: {error}"))
@@ -203,7 +212,7 @@ async fn still_armed(state: &AppState, schedule_id: i64) -> Result<bool, String>
 
 /// Whether the targeted conversation's agent is mid-turn or waiting on the
 /// user. A schedule that creates its own conversation is never busy.
-async fn target_is_busy(state: &AppState, schedule: &Schedule) -> Result<bool, String> {
+async fn target_is_busy(read_pool: &SqlitePool, schedule: &Schedule) -> Result<bool, String> {
     let (TargetKind::Conversation, Some(feature_id)) =
         (schedule.target.kind, schedule.target.feature_id)
     else {
@@ -214,7 +223,7 @@ async fn target_is_busy(state: &AppState, schedule: &Schedule) -> Result<bool, S
          FROM agent_sessions WHERE feature_id = ? AND agent_type = 'session'",
     )
     .bind(feature_id)
-    .fetch_all(&state.read_pool)
+    .fetch_all(read_pool)
     .await
     .map_err(|error| format!("could not read the agent's status: {error}"))?;
     Ok(sessions
@@ -237,10 +246,10 @@ mod tests {
     }
 
     async fn conditional(
-        pool: &sqlx::SqlitePool,
+        pool: &SqlitePool,
         feature_id: i64,
         command: &str,
-    ) -> (AppState, Schedule) {
+    ) -> (SchedulesContext, Schedule) {
         sqlx::query("UPDATE projects SET path = ?")
             .bind(std::env::temp_dir().to_string_lossy().into_owned())
             .execute(pool)
@@ -253,15 +262,15 @@ mod tests {
         });
         let created = insert(pool, body).await.unwrap();
         let schedule = get(pool, created.id).await.unwrap().unwrap();
-        (AppState::with_pool(pool.clone()), schedule)
+        (SchedulesContext::quiet(pool.clone()), schedule)
     }
 
-    async fn last_check(pool: &sqlx::SqlitePool, id: i64) -> (ScheduleCheckStatus, Option<i64>) {
+    async fn last_check(pool: &SqlitePool, id: i64) -> (ScheduleCheckStatus, Option<i64>) {
         let check = get(pool, id).await.unwrap().unwrap().last_check.unwrap();
         (check.status, check.exit_code)
     }
 
-    async fn add_session(pool: &sqlx::SqlitePool, feature_id: i64, status: &str, gate: bool) {
+    async fn add_session(pool: &SqlitePool, feature_id: i64, status: &str, gate: bool) {
         sqlx::query(
             "INSERT INTO agent_sessions (feature_id, agent_type, status, pending_permission)
              VALUES (?, 'session', ?, ?)",

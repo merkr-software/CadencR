@@ -82,7 +82,7 @@ pub(super) async fn audit_schedule_call<T: serde::Serialize>(
 /// without it, a change the agent made would stay invisible until the user
 /// happened to reload.
 pub(super) fn notify_schedule_changed(state: &AppState, schedule_id: i64) {
-    crate::domain::schedules::service::announce_changed(state, &[schedule_id]);
+    crate::domain::schedules::service::announce_changed(&state.schedules, &[schedule_id]);
 }
 
 #[cfg(test)]

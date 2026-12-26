@@ -23,8 +23,9 @@ pub use run_target::RunFence;
 use super::events::announce_changed;
 use super::models::{ScheduleTarget, TargetKind};
 use super::pins::trimmed;
-use crate::app_state::AppState;
-use crate::domain::mesh::directory;
+use super::state::SchedulesState;
+use crate::domain::mesh::state::MeshContext;
+use crate::domain::mesh::{directory, launch_queue};
 use crate::error::AppError;
 
 /// `target.node` letting placement choose at each run.
@@ -99,9 +100,8 @@ pub async fn mark_created_by(
 
 /// The launch may have settled before the run was recorded (its machine
 /// came back meanwhile): bring the record up to date.
-pub async fn sync_run(state: &AppState, run: &RemoteRun) -> Result<(), AppError> {
-    crate::domain::mesh::launch_queue::sync_schedule_run(&state.mesh_context(), &run.queue_uuid)
-        .await
+pub async fn sync_run(mesh: &MeshContext, run: &RemoteRun) -> Result<(), AppError> {
+    launch_queue::sync_schedule_run(mesh, &run.queue_uuid).await
 }
 
 /// Pause the schedule with `reason` shown in its list, unless the run's
@@ -148,7 +148,7 @@ pub(super) async fn unpaired_reason(pool: &SqlitePool, node_id: &str) -> Result<
 }
 
 /// `node_id` was unpaired: every armed schedule targeting it pauses.
-pub async fn pause_for_unpaired(state: &AppState, node_id: &str) -> Result<(), AppError> {
+pub async fn pause_for_unpaired(state: &SchedulesState, node_id: &str) -> Result<(), AppError> {
     let paused: Vec<i64> = sqlx::query_scalar(
         "UPDATE schedules SET enabled = 0, paused_reason = ?, updated_at = datetime('now')
          WHERE target_node_id = ? AND enabled = 1 RETURNING id",
@@ -163,12 +163,12 @@ pub async fn pause_for_unpaired(state: &AppState, node_id: &str) -> Result<(), A
 
 #[cfg(test)]
 mod test_support {
-    use crate::app_state::AppState;
     use crate::domain::mesh::launch_queue::test_support::populate;
+    use crate::domain::schedules::state::SchedulesContext;
 
-    /// The service of a machine paired with two others: `(state, project_id)`.
-    pub(super) async fn mesh() -> (AppState, i64) {
-        let state = AppState::with_pool(crate::shared::test_query_plan::migrated_pool().await);
+    /// The schedules of a machine paired with two others: `(state, project_id)`.
+    pub(super) async fn mesh() -> (SchedulesContext, i64) {
+        let state = SchedulesContext::quiet(crate::shared::test_query_plan::migrated_pool().await);
         let project = populate(&state.mesh).await;
         (state, project)
     }
@@ -188,11 +188,8 @@ mod tests {
         target
     }
 
-    async fn code_of(state: &AppState, target: &ScheduleTarget, gated: bool) -> &'static str {
-        normalize(&state.read_pool, target, gated)
-            .await
-            .unwrap_err()
-            .code()
+    async fn code_of(pool: &SqlitePool, target: &ScheduleTarget, gated: bool) -> &'static str {
+        normalize(pool, target, gated).await.unwrap_err().code()
     }
 
     #[tokio::test]
@@ -217,7 +214,7 @@ mod tests {
             Some(ONLINE)
         );
         assert_eq!(
-            code_of(&state, &on("nope"), false).await,
+            code_of(&state.read_pool, &on("nope"), false).await,
             "MESH_UNKNOWN_MACHINE"
         );
     }
@@ -228,17 +225,17 @@ mod tests {
         let mut existing = on(ONLINE);
         existing.kind = TargetKind::Conversation;
         assert_eq!(
-            code_of(&state, &existing, false).await,
+            code_of(&state.read_pool, &existing, false).await,
             "SCHEDULE_NODE_NEEDS_NEW_CONVERSATION"
         );
         assert_eq!(
-            code_of(&state, &on(ONLINE), true).await,
+            code_of(&state.read_pool, &on(ONLINE), true).await,
             "SCHEDULE_NODE_CONDITION"
         );
         let mut profiled = on("auto");
         profiled.profile = Some("work".into());
         assert_eq!(
-            code_of(&state, &profiled, false).await,
+            code_of(&state.read_pool, &profiled, false).await,
             "SCHEDULE_NODE_PROFILE"
         );
     }

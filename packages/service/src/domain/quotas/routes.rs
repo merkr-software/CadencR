@@ -9,9 +9,9 @@ use super::models::{
     AccountQuota, QuotaPause, QuotaPauseDismissed, RefreshQuotaRequest, ScheduleQuotaResumeRequest,
 };
 use super::{pauses, QuotaAccount};
-use crate::app_state::AppState;
 use crate::domain::schedules::models::Schedule;
 use crate::domain::schedules::service::announce_changed;
+use crate::domain::schedules::state::{SchedulesContext, SchedulesState};
 use crate::error::AppError;
 
 /// Limits move slowly between turns, which refresh them themselves.
@@ -33,7 +33,7 @@ pub struct AccountQuotaParams {
     responses((status = 200, body = AccountQuota))
 )]
 pub async fn get_account_quota_handler(
-    State(state): State<AppState>,
+    State(state): State<SchedulesState>,
     Query(params): Query<AccountQuotaParams>,
 ) -> Result<Json<AccountQuota>, AppError> {
     let (account, adapter) = QuotaAccount::resolve(&params.provider, params.profile.as_deref())?;
@@ -48,7 +48,7 @@ pub async fn get_account_quota_handler(
     responses((status = 200, body = AccountQuota))
 )]
 pub async fn refresh_account_quota_handler(
-    State(state): State<AppState>,
+    State(state): State<SchedulesState>,
     Json(body): Json<RefreshQuotaRequest>,
 ) -> Result<Json<AccountQuota>, AppError> {
     let (account, adapter) = QuotaAccount::resolve(&body.provider, body.profile.as_deref())?;
@@ -65,7 +65,7 @@ pub async fn refresh_account_quota_handler(
     responses((status = 200, body = Option<QuotaPause>))
 )]
 pub async fn get_quota_pause_handler(
-    State(state): State<AppState>,
+    State(state): State<SchedulesState>,
     Path(feature_id): Path<i64>,
 ) -> Result<Json<Option<QuotaPause>>, AppError> {
     Ok(Json(pauses::offered(&state.read_pool, feature_id).await?))
@@ -81,7 +81,7 @@ pub async fn get_quota_pause_handler(
     responses((status = 200, body = Schedule), (status = 409, description = "Already answered"))
 )]
 pub async fn schedule_quota_resume_handler(
-    State(state): State<AppState>,
+    State(state): State<SchedulesState>,
     Path(feature_id): Path<i64>,
     Json(body): Json<ScheduleQuotaResumeRequest>,
 ) -> Result<Json<Schedule>, AppError> {
@@ -105,7 +105,7 @@ pub async fn schedule_quota_resume_handler(
     responses((status = 200, body = QuotaPauseDismissed))
 )]
 pub async fn dismiss_quota_pause_handler(
-    State(state): State<AppState>,
+    State(state): State<SchedulesState>,
     Path(feature_id): Path<i64>,
 ) -> Result<Json<QuotaPauseDismissed>, AppError> {
     let dismissed = pauses::dismiss(&state.write_pool, feature_id).await?;
@@ -115,7 +115,7 @@ pub async fn dismiss_quota_pause_handler(
     Ok(Json(QuotaPauseDismissed { dismissed }))
 }
 
-pub fn quotas_router() -> Router<AppState> {
+pub fn quotas_router() -> Router<SchedulesContext> {
     Router::new()
         .route("/api/quotas", get(get_account_quota_handler))
         .route("/api/quotas/refresh", post(refresh_account_quota_handler))

@@ -71,7 +71,7 @@ impl ConversationsHost for AppState {
     }
 
     async fn user_prompted(&self, session_id: i64, message_uuid: &str) -> Result<(), AppError> {
-        quotas::user_took_over(self, session_id, message_uuid).await
+        quotas::user_took_over(&self.schedules, session_id, message_uuid).await
     }
 
     fn quota_updated(
@@ -81,12 +81,12 @@ impl ConversationsHost for AppState {
         update: &QuotaSnapshot,
     ) -> Result<(), AppError> {
         let (account, _) = QuotaAccount::resolve(provider, profile)?;
-        self.quotas.update(&account, update);
+        self.schedules.quotas.update(&account, update);
         Ok(())
     }
 
     fn turn_ended(&self, turn: EndedTurn) {
-        quotas::after_turn(self, turn);
+        quotas::after_turn(&self.schedules, &self.conversations, turn);
     }
 
     async fn count_turn(&self, outcome: TurnOutcome, provider: &str, seconds: u64) {

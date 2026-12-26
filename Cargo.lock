@@ -776,6 +776,7 @@ dependencies = [
  "cadencr-plugin-core",
  "cadencr-process",
  "chrono",
+ "chrono-tz",
  "cli-discovery",
  "dirs",
  "futures",

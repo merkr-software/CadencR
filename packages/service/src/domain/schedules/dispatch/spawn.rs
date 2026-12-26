@@ -6,18 +6,19 @@
 //! conversation started from the UI.
 
 use chrono::Utc;
+use sqlx::SqlitePool;
 use tracing::warn;
 
 use super::deliver_prompt;
-use crate::app_state::AppState;
 use crate::domain::feature_events::FeatureEventAction;
 use crate::domain::features::service::{create_feature_with_worktree, delete_feature};
 use crate::domain::schedules::models::Schedule;
 use crate::domain::schedules::runtime::{self, ScheduleRuntime};
+use crate::domain::schedules::state::SchedulesContext;
 use crate::error::AppError;
 
 pub(super) async fn run(
-    state: &AppState,
+    state: &SchedulesContext,
     schedule: &Schedule,
     occurrence: &str,
 ) -> Result<i64, AppError> {
@@ -27,8 +28,14 @@ pub(super) async fn run(
             schedule.id
         ))
     })?;
-    let project_path = project_path(state, project_id).await?;
-    let runtime = runtime::resolve(state, project_id, &project_path, &schedule.target).await?;
+    let project_path = project_path(&state.read_pool, project_id).await?;
+    let runtime = runtime::resolve(
+        &state.read_pool,
+        project_id,
+        &project_path,
+        &schedule.target,
+    )
+    .await?;
 
     // No title: the conversation is left on the `Session N` placeholder so the
     // ordinary auto-namer renames it from the prompt on first dispatch, exactly
@@ -66,12 +73,12 @@ pub(super) async fn run(
 /// Best-effort by construction: the run has already failed with a more useful
 /// error, so a cleanup that itself fails is logged rather than replacing it —
 /// but it is logged, because the leftover then needs removing by hand.
-async fn take_back(state: &AppState, schedule_id: i64, feature_id: i64, project_id: i64) {
+async fn take_back(state: &SchedulesContext, schedule_id: i64, feature_id: i64, project_id: i64) {
     match delete_feature(&state.write_pool, &state.read_pool, feature_id).await {
         // The `Created` event may already be out; retract it so clients don't
         // keep a conversation that no longer exists in their sidebar.
         Ok(()) => {
-            state.plugins.presence.release_features(&[feature_id]);
+            state.projects.host.release_tabs(&[feature_id]);
             state.projects.feature_events_tx.emit(
                 feature_id,
                 Some(project_id),
@@ -90,14 +97,14 @@ async fn take_back(state: &AppState, schedule_id: i64, feature_id: i64, project_
 /// Everything that happens once the conversation exists — split out so the
 /// caller has a single fallible unit to roll back.
 async fn finish(
-    state: &AppState,
+    state: &SchedulesContext,
     schedule: &Schedule,
     occurrence: &str,
     feature_id: i64,
     project_id: i64,
     runtime: &ScheduleRuntime,
 ) -> Result<(), AppError> {
-    let session_id = insert_session(state, feature_id, runtime).await?;
+    let session_id = insert_session(&state.write_pool, feature_id, runtime).await?;
 
     // Announce before dispatching so the conversation appears in every client's
     // sidebar as the agent starts working in it, not after the first token.
@@ -111,7 +118,7 @@ async fn finish(
 }
 
 async fn insert_session(
-    state: &AppState,
+    write_pool: &SqlitePool,
     feature_id: i64,
     runtime: &ScheduleRuntime,
 ) -> Result<i64, AppError> {
@@ -139,14 +146,14 @@ async fn insert_session(
     .bind(overrides)
     .bind(now)
     .bind(crate::shared::cross_machine_id::new_uuid())
-    .fetch_one(&state.write_pool)
+    .fetch_one(write_pool)
     .await?)
 }
 
-async fn project_path(state: &AppState, project_id: i64) -> Result<String, AppError> {
+async fn project_path(read_pool: &SqlitePool, project_id: i64) -> Result<String, AppError> {
     sqlx::query_scalar::<_, String>("SELECT path FROM projects WHERE id = ?")
         .bind(project_id)
-        .fetch_optional(&state.read_pool)
+        .fetch_optional(read_pool)
         .await?
         .ok_or_else(|| AppError::NotFound(format!("project {project_id} not found")))
 }
@@ -194,7 +201,7 @@ mod tests {
         crate::shared::git_cli::run_git(&["init", "-q"], repo.path())
             .await
             .unwrap();
-        let state = AppState::with_pool(pool.clone());
+        let state = SchedulesContext::quiet(pool.clone());
         let created = create_feature_with_worktree(
             &pool,
             project_id,
@@ -231,7 +238,6 @@ mod tests {
     #[tokio::test]
     async fn a_non_codex_session_stores_the_default_permission_mode() {
         let (pool, project_id, _) = fixture().await;
-        let state = AppState::with_pool(pool.clone());
         let feature_id: i64 = sqlx::query_scalar(
             "INSERT INTO features (project_id, title) VALUES (?, 'Scheduled') RETURNING id",
         )
@@ -241,7 +247,7 @@ mod tests {
         .unwrap();
 
         let session_id = insert_session(
-            &state,
+            &pool,
             feature_id,
             &ScheduleRuntime {
                 provider: "claude_code".into(),

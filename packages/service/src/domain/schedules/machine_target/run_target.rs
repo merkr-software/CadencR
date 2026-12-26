@@ -16,7 +16,6 @@ use sqlx::{SqliteConnection, SqlitePool};
 use uuid::Uuid;
 
 use super::RemoteRun;
-use crate::app_state::AppState;
 use crate::domain::mesh::launch_queue::store;
 use crate::domain::schedules::repository::{RunBy, RunClaim};
 use crate::error::AppError;
@@ -107,7 +106,7 @@ fn legacy_launch_uuid(schedule_id: i64, occurrence: &str) -> String {
 /// The launch an earlier attempt of this run already queued, under either
 /// uuid: the run is that launch, wherever it went.
 pub(super) async fn queued_run(
-    state: &AppState,
+    pool: &SqlitePool,
     me: &str,
     schedule_id: i64,
     occurrence: &str,
@@ -116,7 +115,7 @@ pub(super) async fn queued_run(
         launch_uuid(me, schedule_id, occurrence),
         legacy_launch_uuid(schedule_id, occurrence),
     ] {
-        let Some(row) = store::get(&state.read_pool, &uuid).await? else {
+        let Some(row) = store::get(pool, &uuid).await? else {
             continue;
         };
         if row.schedule_id == Some(schedule_id) {

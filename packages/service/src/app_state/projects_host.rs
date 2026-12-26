@@ -57,7 +57,7 @@ impl ProjectsHost for AppState {
     }
 
     fn schedules_paused(&self, schedule_ids: &[i64]) {
-        schedules::service::announce_changed(self, schedule_ids);
+        schedules::service::announce_changed(&self.schedules, schedule_ids);
     }
 
     async fn settle_gone_workers(&self, feature_ids: &[i64], gone: Gone) -> Result<(), AppError> {

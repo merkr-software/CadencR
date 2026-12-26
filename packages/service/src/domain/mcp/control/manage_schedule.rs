@@ -269,7 +269,7 @@ mod tests {
     async fn an_update_changes_only_what_the_agent_passed() {
         let scheduled = Scheduled::new().await;
         let state = AppState::with_pool(scheduled.pool.clone());
-        let mut events = state.schedule_events_tx.subscribe();
+        let mut events = state.schedules.events_tx.subscribe();
 
         let (status, body) = post(
             state,
@@ -460,7 +460,7 @@ mod tests {
     async fn a_delete_removes_the_schedule_and_tells_open_windows() {
         let scheduled = Scheduled::new().await;
         let state = AppState::with_pool(scheduled.pool.clone());
-        let mut events = state.schedule_events_tx.subscribe();
+        let mut events = state.schedules.events_tx.subscribe();
 
         let (status, body) = post(state, DELETE, scheduled.call(json!({}))).await;
 

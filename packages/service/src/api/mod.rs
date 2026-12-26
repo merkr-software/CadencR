@@ -51,6 +51,7 @@ use crate::domain::prompt_queue::routes::prompt_queue_router;
 use crate::domain::quotas::routes::quotas_router;
 use crate::domain::resources::routes::resources_router;
 use crate::domain::schedules::routes::schedules_router;
+use crate::domain::schedules::state::SchedulesContext;
 use crate::domain::search::routes::search_routes;
 use crate::domain::sessions::routes::sessions_router;
 use crate::domain::subagents::routes::subagents_router;
@@ -342,6 +343,12 @@ fn plugins_loopback_routes() -> Router<PluginsState> {
         .merge(plugin_bundles_loopback_router())
 }
 
+/// The schedules domain's routes: schedules, and the usage limits a schedule
+/// waits out.
+fn schedules_routes() -> Router<SchedulesContext> {
+    schedules_router().merge(quotas_router())
+}
+
 /// The shared API surface (every sub-router + `/ws` + agent catalog), with no
 /// auth layer or state applied. Both the loopback router and the remote router
 /// build on this so the 17-router merge lives in exactly one place; each adds
@@ -358,8 +365,7 @@ pub fn build_api_routes(state: &AppState, caller: CloneCaller) -> Router<AppStat
         .merge(ports_router())
         .merge(side_question_router())
         .merge(resources_router())
-        .merge(schedules_router())
-        .merge(quotas_router())
+        .merge(schedules_routes().with_state(state.schedules_context()))
         .merge(terminal_router())
         .merge(editor_router().layer(DefaultBodyLimit::max(EDITOR_REQUEST_BODY_BYTES)))
         .merge(format_router().layer(DefaultBodyLimit::max(EDITOR_REQUEST_BODY_BYTES)))

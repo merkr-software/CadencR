@@ -78,7 +78,7 @@ pub(super) async fn spawn_background_work(state: &AppState) -> anyhow::Result<()
 
     // Background dispatcher for user schedules (one poll loop for the
     // process lifetime; survives client disconnects).
-    domain::schedules::scheduler::spawn(state.clone());
+    domain::schedules::scheduler::spawn(state.schedules_context());
     domain::restart_continuations::spawn_startup_pass(state.conversations_context());
     domain::features::archive_cleanup::runner::recover_at_startup(&state.projects_context())
         .await?;

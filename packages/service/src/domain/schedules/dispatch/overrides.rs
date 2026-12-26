@@ -11,12 +11,14 @@
 //! for a connected client. That prompt is appended to the live query, which was
 //! spawned with the old config; the pin applies from the next spawn.
 
-use crate::app_state::AppState;
+use sqlx::SqlitePool;
+
 use crate::domain::agents::providers::{default_provider_id, resolve_effective_provider};
 use crate::domain::agents::runtime::runtime_setting_key;
 use crate::domain::agents::runtime_overrides::{self, RestoreOptions};
 use crate::domain::schedules::models::Schedule;
 use crate::domain::schedules::pins::{access_mode_for, model_for, permission_mode_for, trimmed};
+use crate::domain::schedules::state::SchedulesState;
 use crate::domain::settings;
 use crate::domain::ws_session::persistence::WsSessionPersistence;
 use crate::error::AppError;
@@ -38,17 +40,17 @@ impl SessionPins {
 }
 
 pub(super) async fn apply(
-    state: &AppState,
+    state: &SchedulesState,
     feature_id: i64,
     session_id: i64,
     schedule: &Schedule,
 ) -> Result<(), AppError> {
-    let pins = resolve(state, feature_id, session_id, schedule).await?;
+    let pins = resolve(&state.read_pool, feature_id, session_id, schedule).await?;
     if pins.is_empty() {
         return Ok(());
     }
-    validate_profile_state_transition(state, session_id, &pins).await?;
-    let runtime_overrides = merge_runtime_overrides(state, session_id, &pins).await?;
+    validate_profile_state_transition(&state.read_pool, session_id, &pins).await?;
+    let runtime_overrides = merge_runtime_overrides(&state.read_pool, session_id, &pins).await?;
     // COALESCE, not a blind write: an unpinned option must leave the
     // conversation exactly as the user left it.
     sqlx::query(
@@ -74,7 +76,7 @@ pub(super) async fn apply(
 }
 
 async fn validate_profile_state_transition(
-    state: &AppState,
+    read_pool: &SqlitePool,
     session_id: i64,
     pins: &SessionPins,
 ) -> Result<(), AppError> {
@@ -86,7 +88,7 @@ async fn validate_profile_state_transition(
          FROM agent_sessions WHERE id = ?",
     )
     .bind(session_id)
-    .fetch_one(&state.read_pool)
+    .fetch_one(read_pool)
     .await?;
     if row.2.is_none() {
         return Ok(());
@@ -96,7 +98,7 @@ async fn validate_profile_state_transition(
         .ok_or_else(|| AppError::BadRequest("profile pin requires a resolved provider".into()))?;
     let adapter = crate::domain::agents::providers::runtime_adapter(&provider)
         .ok_or_else(|| AppError::BadRequest(format!("provider '{provider}' is unavailable")))?;
-    let path = crate::domain::workflow::worktree::resolve_feature_cwd(&state.read_pool, row.3)
+    let path = crate::domain::workflow::worktree::resolve_feature_cwd(read_pool, row.3)
         .await
         .map_err(AppError::BadRequest)?;
     let cwd = std::path::Path::new(&path);
@@ -123,14 +125,14 @@ async fn validate_profile_state_transition(
 }
 
 async fn merge_runtime_overrides(
-    state: &AppState,
+    read_pool: &SqlitePool,
     session_id: i64,
     pins: &SessionPins,
 ) -> Result<Option<String>, AppError> {
     if pins.model.is_none() && pins.thinking_effort.is_none() {
         return Ok(None);
     }
-    let stored = WsSessionPersistence::get_session_row(&state.read_pool, session_id)
+    let stored = WsSessionPersistence::get_session_row(read_pool, session_id)
         .await?
         .ok_or_else(|| AppError::NotFound(format!("session '{session_id}' not found")))?;
     let mut overrides = runtime_overrides::restore(
@@ -156,7 +158,7 @@ async fn merge_runtime_overrides(
 }
 
 async fn resolve(
-    state: &AppState,
+    read_pool: &SqlitePool,
     feature_id: i64,
     session_id: i64,
     schedule: &Schedule,
@@ -180,9 +182,9 @@ async fn resolve(
     // Which agent this conversation runs decides what its pins may say — a
     // typo'd mode or model fails the run with a readable error instead of
     // leaving the session configured for a CLI that will reject it.
-    let project = project_of(state, feature_id).await?;
+    let project = project_of(read_pool, feature_id).await?;
     let Some(provider) = conversation_provider(
-        state,
+        read_pool,
         feature_id,
         session_id,
         project.as_ref(),
@@ -213,7 +215,7 @@ async fn resolve(
             .map(|resolved| resolved.identity);
     }
     pins.model = model_for(
-        &state.read_pool,
+        read_pool,
         project.as_ref().map(|project| project.cwd.as_str()),
         &provider,
         pins.model.as_deref(),
@@ -248,7 +250,7 @@ async fn resolve(
 /// A read that fails fails the run: guessing the agent instead would validate
 /// the pins against one the conversation may not run.
 async fn conversation_provider(
-    state: &AppState,
+    read_pool: &SqlitePool,
     feature_id: i64,
     session_id: i64,
     project: Option<&Project>,
@@ -258,7 +260,7 @@ async fn conversation_provider(
         "SELECT runtime_provider FROM agent_sessions WHERE id = ?",
     )
     .bind(session_id)
-    .fetch_optional(&state.read_pool)
+    .fetch_optional(read_pool)
     .await?
     .flatten();
     if let Some(provider) = stored {
@@ -268,7 +270,7 @@ async fn conversation_provider(
         return Ok(None);
     };
     let configured = settings::resolve_setting(
-        &state.read_pool,
+        read_pool,
         &runtime_setting_key("session"),
         Some(feature_id),
         Some(project.id),
@@ -278,7 +280,7 @@ async fn conversation_provider(
     .unwrap_or_else(|| default_provider_id().to_string());
     Ok(Some(
         resolve_effective_provider(
-            &state.read_pool,
+            read_pool,
             Some(std::path::Path::new(&project.cwd)),
             configured,
             model,
@@ -292,17 +294,17 @@ struct Project {
     cwd: String,
 }
 
-async fn project_of(state: &AppState, feature_id: i64) -> Result<Option<Project>, AppError> {
+async fn project_of(read_pool: &SqlitePool, feature_id: i64) -> Result<Option<Project>, AppError> {
     let Some(id) = sqlx::query_scalar(
         "SELECT p.id FROM features f JOIN projects p ON p.id = f.project_id WHERE f.id = ?",
     )
     .bind(feature_id)
-    .fetch_optional(&state.read_pool)
+    .fetch_optional(read_pool)
     .await?
     else {
         return Ok(None);
     };
-    let cwd = crate::domain::workflow::worktree::resolve_feature_cwd(&state.read_pool, feature_id)
+    let cwd = crate::domain::workflow::worktree::resolve_feature_cwd(read_pool, feature_id)
         .await
         .map_err(AppError::BadRequest)?;
     Ok(Some(Project { id, cwd }))
@@ -314,14 +316,15 @@ mod tests {
     use super::*;
     use crate::domain::schedules::repository::insert;
     use crate::domain::schedules::repository::test_support::once_into_conversation;
+    use crate::domain::schedules::state::SchedulesContext;
     use cadencr_conversations::test_support::fixture;
 
     /// Pins are only meaningful once the conversation has an agent, so every
     /// test here pins the provider on the session row first.
-    async fn session_on(provider: &str) -> (sqlx::SqlitePool, AppState, i64, i64) {
+    async fn session_on(provider: &str) -> (SqlitePool, SchedulesState, i64, i64) {
         let (pool, _, feature_id) = fixture().await;
-        let state = AppState::with_pool(pool.clone());
-        let session_id = resolve_or_create_session(&state, feature_id).await.unwrap();
+        let state = SchedulesState::quiet(pool.clone());
+        let session_id = resolve_or_create_session(&pool, feature_id).await.unwrap();
         sqlx::query("UPDATE agent_sessions SET runtime_provider = ? WHERE id = ?")
             .bind(provider)
             .bind(session_id)
@@ -331,7 +334,7 @@ mod tests {
         (pool, state, feature_id, session_id)
     }
 
-    async fn legacy_codex_session() -> (AppState, i64) {
+    async fn legacy_codex_session() -> (SchedulesState, i64) {
         let (pool, state, _, session_id) = session_on("codex_cli").await;
         sqlx::query(
             "UPDATE agent_sessions SET runtime_session_id = 'legacy-thread',
@@ -352,7 +355,7 @@ mod tests {
             model: Some("new-model".into()),
             ..Default::default()
         };
-        let json = merge_runtime_overrides(&state, session_id, &pins)
+        let json = merge_runtime_overrides(&state.read_pool, session_id, &pins)
             .await
             .unwrap()
             .unwrap();
@@ -370,7 +373,7 @@ mod tests {
             thinking_effort: Some("low".into()),
             ..Default::default()
         };
-        let json = merge_runtime_overrides(&state, session_id, &pins)
+        let json = merge_runtime_overrides(&state.read_pool, session_id, &pins)
             .await
             .unwrap()
             .unwrap();
@@ -405,7 +408,7 @@ mod tests {
             model: Some("new-model".into()),
             ..Default::default()
         };
-        let json = merge_runtime_overrides(&state, session_id, &pins)
+        let json = merge_runtime_overrides(&state.read_pool, session_id, &pins)
             .await
             .unwrap()
             .unwrap();
@@ -431,7 +434,7 @@ mod tests {
             model: Some("new-model".into()),
             ..Default::default()
         };
-        let error = merge_runtime_overrides(&state, session_id, &pins)
+        let error = merge_runtime_overrides(&state.read_pool, session_id, &pins)
             .await
             .unwrap_err();
         assert!(error
@@ -528,8 +531,8 @@ mod tests {
     #[tokio::test]
     async fn a_conversation_that_has_never_run_still_gets_its_mode_pinned() {
         let (pool, _, feature_id) = fixture().await;
-        let state = AppState::with_pool(pool.clone());
-        let session_id = resolve_or_create_session(&state, feature_id).await.unwrap();
+        let state = SchedulesState::quiet(pool.clone());
+        let session_id = resolve_or_create_session(&pool, feature_id).await.unwrap();
         let mut schedule = insert(
             &pool,
             once_into_conversation(feature_id, "2030-01-01T09:00:00Z"),
@@ -605,11 +608,11 @@ mod tests {
     #[tokio::test]
     async fn an_unreadable_provider_setting_fails_the_run_visibly() {
         let (pool, _, feature_id) = fixture().await;
-        let state = AppState::with_pool(pool.clone());
+        let state = SchedulesContext::quiet(pool.clone());
         let mut body = once_into_conversation(feature_id, "2099-01-01T09:00:00Z");
         body.target.permission_mode = Some("plan".into());
         let schedule = insert(&pool, body).await.unwrap();
-        let session_id = resolve_or_create_session(&state, feature_id).await.unwrap();
+        let session_id = resolve_or_create_session(&pool, feature_id).await.unwrap();
         sqlx::query("ALTER TABLE feature_settings RENAME TO feature_settings_unreadable")
             .execute(&pool)
             .await

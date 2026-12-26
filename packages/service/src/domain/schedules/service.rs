@@ -6,7 +6,7 @@ use super::fire::{self, FireOutcome};
 use super::machine_target;
 use super::models::{ScheduleRanEvent, ScheduleRunResult};
 use super::repository::{self, RunBy};
-use crate::app_state::AppState;
+use super::state::SchedulesContext;
 use crate::error::AppError;
 
 /// Run a schedule on demand.
@@ -17,7 +17,7 @@ use crate::error::AppError;
 /// tomorrow's 9am run. The resume planned after a usage limit is the exception:
 /// it is sent once, so this run is its only one. The failure is reported in the response *and* recorded
 /// on the row, so it shows up in the list like any other run.
-pub async fn run_now(state: &AppState, id: i64) -> Result<ScheduleRunResult, AppError> {
+pub async fn run_now(state: &SchedulesContext, id: i64) -> Result<ScheduleRunResult, AppError> {
     let not_found = || AppError::NotFound(format!("schedule {id} not found"));
     // Read first: an edit committed after it fences out the run built from
     // the schedule read below.
@@ -81,7 +81,7 @@ pub async fn run_now(state: &AppState, id: i64) -> Result<ScheduleRunResult, App
         FireOutcome::Elsewhere(run) => {
             repository::record_manual_run(&state.write_pool, id, "sent", None, None, Some(&run))
                 .await?;
-            machine_target::sync_run(state, &run).await?;
+            machine_target::sync_run(&state.mesh, &run).await?;
             ScheduleRunResult {
                 ran: true,
                 condition_passed: false,
@@ -124,7 +124,7 @@ pub async fn run_now(state: &AppState, id: i64) -> Result<ScheduleRunResult, App
     // so the caller's own refetch isn't enough — every other client (and every
     // other device) is now showing a stale last-run badge.
     state
-        .schedule_events_tx
+        .events_tx
         .send(ScheduleRanEvent { schedule_id: id })
         .ignore_closed();
     Ok(result)

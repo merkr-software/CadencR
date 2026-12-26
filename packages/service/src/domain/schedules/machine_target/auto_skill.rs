@@ -6,23 +6,23 @@
 use std::borrow::Cow;
 
 use super::fire::{effective_provider, place_auto, LivePlacer, Placed};
-use crate::app_state::AppState;
 use crate::domain::agents::orchestration_skills::auto_machine::{
     asks_auto_machine, requested_provider, with_machine,
 };
+use crate::domain::mesh::state::MeshState;
 use crate::domain::schedules::models::Schedule;
 use crate::error::AppError;
 
 /// `schedule` with its prompt's Auto machine resolved; borrowed when it asks
 /// for none. `Err`: the run fails with this text.
 pub async fn resolve<'a>(
-    state: &AppState,
+    mesh: &MeshState,
     schedule: &'a Schedule,
 ) -> Result<Cow<'a, Schedule>, String> {
     if !asks_auto_machine(&schedule.prompt) {
         return Ok(Cow::Borrowed(schedule));
     }
-    let machine = choose(state, schedule).await.map_err(|error| match error {
+    let machine = choose(mesh, schedule).await.map_err(|error| match error {
         Choice::Failed(error) => error.to_string(),
         Choice::NoMachine(text) => text,
     })?;
@@ -43,7 +43,7 @@ impl From<AppError> for Choice {
 }
 
 /// The chosen machine's id, `None` for this one.
-async fn choose(state: &AppState, schedule: &Schedule) -> Result<Option<String>, Choice> {
+async fn choose(mesh: &MeshState, schedule: &Schedule) -> Result<Option<String>, Choice> {
     let project_id = match (schedule.target.project_id, schedule.context.project_id) {
         (Some(id), _) | (None, Some(id)) => id,
         (None, None) => {
@@ -55,9 +55,9 @@ async fn choose(state: &AppState, schedule: &Schedule) -> Result<Option<String>,
     };
     let provider = match requested_provider(&schedule.prompt) {
         Some(provider) => provider,
-        None => effective_provider(state, project_id, &schedule.target).await?,
+        None => effective_provider(&mesh.read_pool, project_id, &schedule.target).await?,
     };
-    match place_auto(state, &LivePlacer, project_id, &provider, &schedule.target).await? {
+    match place_auto(mesh, &LivePlacer, project_id, &provider, &schedule.target).await? {
         Ok(Placed::Here(_)) => Ok(None),
         Ok(Placed::There(node_id, _)) => Ok(Some(node_id)),
         Err(no_machine) => Err(Choice::NoMachine(no_machine)),

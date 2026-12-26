@@ -10,12 +10,10 @@ impl AppState {
     /// `#[allow(dead_code)]` keeps the bin target's `-D dead-code` lint happy.
     #[allow(dead_code)]
     pub fn with_pool(pool: SqlitePool) -> Self {
-        let (schedule_events_tx, _) = broadcast::channel(64);
         let (settings_events_tx, _) = broadcast::channel(16);
         let (alacritty_config_events_tx, _) = broadcast::channel(16);
         let storage_maintenance_events_tx = StorageMaintenanceBroadcaster::new(16);
         let pty_manager = PtyManager::new();
-        let quotas = Arc::<crate::domain::quotas::QuotaBook>::default();
         let git = GitState::builder()
             .read_pool(pool.clone())
             .write_pool(pool.clone())
@@ -67,12 +65,14 @@ impl AppState {
             .port(0)
             .frontend_port(1420)
             .build();
+        let schedules = SchedulesState::builder()
+            .read_pool(pool.clone())
+            .write_pool(pool.clone())
+            .build();
         Self {
             read_pool: pool.clone(),
             write_pool: pool.clone(),
             browser_bridge: Arc::new(RwLock::new(None)),
-            schedule_events_tx,
-            quotas: quotas.clone(),
             pty_manager: pty_manager.clone(),
             neovim_manager: NeovimManager::new(pty_manager, pool.clone()),
             settings_events_tx,
@@ -81,7 +81,7 @@ impl AppState {
             agents: AgentsState::builder()
                 .read_pool(pool.clone())
                 .write_pool(pool.clone())
-                .on_account_change(quotas.account_listener())
+                .on_account_change(schedules.quotas.account_listener())
                 .build(),
             editor_watchers: Arc::default(),
             auth_token: "test-token".to_string(),
@@ -98,6 +98,7 @@ impl AppState {
             lsp_crashes: CrashTracker::new(),
             mesh,
             plugins,
+            schedules,
             push: Arc::new(PushNotifier::ephemeral()),
             fallback_palette: crate::domain::terminal::alacritty_config::AnsiPalette {
                 black: Some("#1a1b1d".to_string()),

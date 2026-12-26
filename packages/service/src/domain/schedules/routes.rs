@@ -8,7 +8,7 @@ use super::models::{
 };
 use super::repository::{self, ScheduleFilter};
 use super::service;
-use crate::app_state::AppState;
+use super::state::{SchedulesContext, SchedulesState};
 use crate::domain::mesh::launch_queue::announce_schedule_launches;
 use crate::error::AppError;
 
@@ -28,7 +28,7 @@ pub struct ListSchedulesParams {
     responses((status = 200, body = Vec<Schedule>))
 )]
 pub async fn list_schedules_handler(
-    State(state): State<AppState>,
+    State(state): State<SchedulesState>,
     Query(params): Query<ListSchedulesParams>,
 ) -> Result<Json<Vec<Schedule>>, AppError> {
     Ok(Json(
@@ -51,7 +51,7 @@ pub async fn list_schedules_handler(
     responses((status = 200, body = Schedule))
 )]
 pub async fn create_schedule_handler(
-    State(state): State<AppState>,
+    State(state): State<SchedulesState>,
     Json(body): Json<SaveScheduleRequest>,
 ) -> Result<Json<Schedule>, AppError> {
     Ok(Json(repository::insert(&state.write_pool, body).await?))
@@ -64,7 +64,7 @@ pub async fn create_schedule_handler(
     responses((status = 200, body = Schedule), (status = 404, description = "Schedule not found"))
 )]
 pub async fn get_schedule_by_id_handler(
-    State(state): State<AppState>,
+    State(state): State<SchedulesState>,
     Path(id): Path<i64>,
 ) -> Result<Json<Schedule>, AppError> {
     repository::get(&state.read_pool, id)
@@ -82,12 +82,12 @@ pub async fn get_schedule_by_id_handler(
     responses((status = 200, body = Schedule))
 )]
 pub async fn update_schedule_handler(
-    State(state): State<AppState>,
+    State(state): State<SchedulesContext>,
     Path(id): Path<i64>,
     Json(body): Json<SaveScheduleRequest>,
 ) -> Result<Json<Schedule>, AppError> {
     let saved = repository::update(&state.write_pool, id, body).await?;
-    announce_schedule_launches(&state.mesh_context(), &saved.launches).await?;
+    announce_schedule_launches(&state.mesh, &saved.launches).await?;
     Ok(Json(saved.schedule))
 }
 
@@ -98,11 +98,11 @@ pub async fn update_schedule_handler(
     responses((status = 200, body = ScheduleDeleted))
 )]
 pub async fn delete_schedule_handler(
-    State(state): State<AppState>,
+    State(state): State<SchedulesContext>,
     Path(id): Path<i64>,
 ) -> Result<Json<ScheduleDeleted>, AppError> {
     let deleted = repository::delete(&state.write_pool, id).await?;
-    announce_schedule_launches(&state.mesh_context(), &deleted.launches).await?;
+    announce_schedule_launches(&state.mesh, &deleted.launches).await?;
     Ok(Json(ScheduleDeleted {
         deleted: deleted.deleted,
     }))
@@ -117,12 +117,12 @@ pub async fn delete_schedule_handler(
     responses((status = 200, body = Schedule))
 )]
 pub async fn set_schedule_enabled_handler(
-    State(state): State<AppState>,
+    State(state): State<SchedulesContext>,
     Path(id): Path<i64>,
     Json(body): Json<SetScheduleEnabledRequest>,
 ) -> Result<Json<Schedule>, AppError> {
     let saved = repository::set_enabled(&state.write_pool, id, body.enabled).await?;
-    announce_schedule_launches(&state.mesh_context(), &saved.launches).await?;
+    announce_schedule_launches(&state.mesh, &saved.launches).await?;
     Ok(Json(saved.schedule))
 }
 
@@ -134,13 +134,13 @@ pub async fn set_schedule_enabled_handler(
     responses((status = 200, body = ScheduleRunResult))
 )]
 pub async fn run_schedule_handler(
-    State(state): State<AppState>,
+    State(state): State<SchedulesContext>,
     Path(id): Path<i64>,
 ) -> Result<Json<ScheduleRunResult>, AppError> {
     Ok(Json(service::run_now(&state, id).await?))
 }
 
-pub fn schedules_router() -> Router<AppState> {
+pub fn schedules_router() -> Router<SchedulesContext> {
     Router::new()
         .route(
             "/api/schedules",

@@ -10,10 +10,11 @@ mod spawn;
 
 use std::time::Duration;
 
+use sqlx::SqlitePool;
 use uuid::Uuid;
 
 use super::models::{Schedule, TargetKind};
-use crate::app_state::AppState;
+use super::state::SchedulesContext;
 use crate::domain::ws_session::runtime::application::dispatch_control_prompt_with_message_uuid;
 use crate::error::AppError;
 
@@ -44,7 +45,11 @@ const DISPATCH_TIMEOUT: Duration = Duration::from_secs(600);
 /// manual-run marker). It seeds the message uuid so a retry after a crash
 /// mid-dispatch reconciles with the message already persisted instead of
 /// duplicating it.
-pub async fn run(state: &AppState, schedule: &Schedule, occurrence: &str) -> Result<i64, AppError> {
+pub async fn run(
+    state: &SchedulesContext,
+    schedule: &Schedule,
+    occurrence: &str,
+) -> Result<i64, AppError> {
     match schedule.target.kind {
         TargetKind::Conversation => deliver_to_conversation(state, schedule, occurrence).await,
         TargetKind::NewConversation => spawn::run(state, schedule, occurrence).await,
@@ -57,7 +62,7 @@ pub async fn run(state: &AppState, schedule: &Schedule, occurrence: &str) -> Res
 }
 
 async fn deliver_to_conversation(
-    state: &AppState,
+    state: &SchedulesContext,
     schedule: &Schedule,
     occurrence: &str,
 ) -> Result<i64, AppError> {
@@ -67,7 +72,7 @@ async fn deliver_to_conversation(
             schedule.id
         ))
     })?;
-    let session_id = resolve_or_create_session(state, feature_id).await?;
+    let session_id = resolve_or_create_session(&state.write_pool, feature_id).await?;
     overrides::apply(state, feature_id, session_id, schedule).await?;
     deliver_prompt(state, feature_id, session_id, schedule, occurrence).await?;
     Ok(feature_id)
@@ -79,15 +84,14 @@ async fn deliver_to_conversation(
 /// cleanup runs and the scheduler records a failed run and rolls the rule
 /// forward instead of re-firing it on every tick.
 pub(super) async fn deliver_prompt(
-    state: &AppState,
+    state: &SchedulesContext,
     feature_id: i64,
     session_id: i64,
     schedule: &Schedule,
     occurrence: &str,
 ) -> Result<(), AppError> {
-    let conversations = state.conversations_context();
     let dispatch = dispatch_control_prompt_with_message_uuid(
-        &conversations,
+        &state.conversations,
         feature_id,
         session_id,
         &schedule.prompt,
@@ -131,10 +135,10 @@ pub(super) fn message_uuid(schedule_id: i64, occurrence: &str) -> Uuid {
 /// `paused`: dispatch drives status itself and must not disturb a session that
 /// is mid-turn.
 pub(super) async fn resolve_or_create_session(
-    state: &AppState,
+    write_pool: &SqlitePool,
     feature_id: i64,
 ) -> Result<i64, AppError> {
-    let mut tx = state.write_pool.begin().await?;
+    let mut tx = write_pool.begin().await?;
     if let Some((id,)) = sqlx::query_as::<_, (i64,)>(
         "SELECT id FROM agent_sessions WHERE feature_id = ? AND agent_type = 'session'
          ORDER BY id DESC LIMIT 1",
@@ -176,10 +180,8 @@ mod tests {
     #[tokio::test]
     async fn a_session_is_created_once_then_reused() {
         let (pool, _, feature_id) = fixture().await;
-        let state = AppState::with_pool(pool.clone());
-
-        let first = resolve_or_create_session(&state, feature_id).await.unwrap();
-        let second = resolve_or_create_session(&state, feature_id).await.unwrap();
+        let first = resolve_or_create_session(&pool, feature_id).await.unwrap();
+        let second = resolve_or_create_session(&pool, feature_id).await.unwrap();
         assert_eq!(first, second);
 
         let count: i64 =

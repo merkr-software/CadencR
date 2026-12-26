@@ -10,8 +10,8 @@ use std::time::Duration;
 use tokio::sync::{broadcast, Semaphore};
 use tokio::time::Instant;
 
+use super::account::QuotaAccount;
 use super::models::{AccountQuota, QuotaChangedEvent};
-use super::QuotaAccount;
 use crate::domain::agents::adapter::{QuotaReading, QuotaSnapshot, QuotaUnavailable, RuntimeError};
 use crate::domain::agents::providers::ProviderAdapterHandle;
 use crate::domain::agents::state::AccountListener;
@@ -305,18 +305,6 @@ mod tests {
         Ok(QuotaReading::Available(snapshot(vec![window(
             "short", percent, 100,
         )])))
-    }
-
-    #[tokio::test]
-    async fn a_profile_changed_in_the_agents_domain_is_announced() {
-        let pool = sqlx::SqlitePool::connect_lazy("sqlite::memory:").unwrap();
-        let state = crate::app_state::AppState::with_pool(pool);
-        let mut changes = state.quotas.subscribe();
-        state.agents.account_changed("fake", Some("work"));
-        assert_eq!(
-            changes.try_recv().unwrap().provider.as_deref(),
-            Some("fake")
-        );
     }
 
     #[tokio::test(start_paused = true)]

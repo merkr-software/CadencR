@@ -13,13 +13,13 @@ use serde::Deserialize;
 use super::schedule_scope::{audit_schedule_call, notify_schedule_changed, require_conversation};
 use super::scope::{resolve_session_scope, SessionScope};
 use crate::app_state::AppState;
-use crate::domain::schedules::local_zone::local_timezone;
 use crate::domain::schedules::models::{
     RecurrenceInput, SaveScheduleRequest, Schedule, ScheduleCondition, ScheduleTarget, TargetKind,
 };
 use crate::domain::schedules::{machine_target, repository};
 use crate::error::AppError;
 use crate::shared::discard::cleanup;
+use crate::shared::local_zone::local_timezone;
 
 const TOOL_NAME: &str = "project_create_schedule";
 
@@ -132,7 +132,7 @@ mod tests {
         let (pool, _, feature_id) = fixture().await;
         let session_id = session(&pool, feature_id).await;
         let state = AppState::with_pool(pool.clone());
-        let mut events = state.schedule_events_tx.subscribe();
+        let mut events = state.schedules.events_tx.subscribe();
 
         let (status, body) = create(
             state,

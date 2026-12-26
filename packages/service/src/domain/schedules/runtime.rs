@@ -8,7 +8,8 @@
 
 use std::path::Path;
 
-use crate::app_state::AppState;
+use sqlx::SqlitePool;
+
 use crate::domain::agents::providers::{
     canonical_provider_or_error, configured_access_mode, default_provider_id,
     resolve_effective_provider, resolve_requested_model_entry_or_provider_default, runtime_adapter,
@@ -32,14 +33,20 @@ pub struct ScheduleRuntime {
 }
 
 pub async fn resolve(
-    state: &AppState,
+    read_pool: &SqlitePool,
     project_id: i64,
     project_path: &str,
     target: &ScheduleTarget,
 ) -> Result<ScheduleRuntime, AppError> {
-    let inherited = new_session_selection(state, target).await?;
-    let provider =
-        resolve_provider(state, project_id, project_path, target, inherited.as_ref()).await?;
+    let inherited = new_session_selection(read_pool, target).await?;
+    let provider = resolve_provider(
+        read_pool,
+        project_id,
+        project_path,
+        target,
+        inherited.as_ref(),
+    )
+    .await?;
     // A pinned profile wins over the globally active one: that is the whole
     // point of pinning it — a scheduled run can bill against a different
     // account than the one the user happens to be working in today.
@@ -54,7 +61,7 @@ pub async fn resolve(
         .map_err(crate::domain::agents::profile_selection_error)?
         .map(|resolved| resolved.identity);
     let (model, pinned_model) = resolve_model(
-        state,
+        read_pool,
         project_path,
         &provider,
         profile.as_deref(),
@@ -93,14 +100,14 @@ pub async fn resolve(
 /// not consult it: it runs on that agent's default, whatever another agent's
 /// settings say.
 async fn new_session_selection(
-    state: &AppState,
+    read_pool: &SqlitePool,
     target: &ScheduleTarget,
 ) -> Result<Option<ResolvedSelection>, AppError> {
     if trimmed(target.provider.as_deref()).is_some() || trimmed(target.model.as_deref()).is_some() {
         return Ok(None);
     }
     Ok(Some(
-        resolve_selection(&state.read_pool, None, "session", None, None).await?,
+        resolve_selection(read_pool, None, "session", None, None).await?,
     ))
 }
 
@@ -118,7 +125,7 @@ async fn new_session_selection(
 /// overrides: a default leaves the profile's own configuration in charge where
 /// the provider has one.
 async fn resolve_model(
-    state: &AppState,
+    read_pool: &SqlitePool,
     project_path: &str,
     provider: &str,
     profile: Option<&str>,
@@ -127,7 +134,7 @@ async fn resolve_model(
 ) -> Result<(Option<String>, Option<String>), AppError> {
     if let Some(pinned) = trimmed(target.model.as_deref()) {
         let model = model_for(
-            &state.read_pool,
+            read_pool,
             Some(project_path),
             provider,
             Some(&pinned),
@@ -137,7 +144,7 @@ async fn resolve_model(
         return Ok((model, Some(pinned)));
     }
     let model = resolve_requested_model_entry_or_provider_default(
-        &state.read_pool,
+        read_pool,
         Some(Path::new(project_path)),
         provider,
         inherited.map(|selection| selection.model_id.as_str()),
@@ -155,17 +162,24 @@ async fn resolve_model(
 /// The provider a run of `target` starts on, as [`resolve`] picks it: for
 /// placing the run on a machine before anything else is resolved.
 pub(super) async fn run_provider(
-    state: &AppState,
+    read_pool: &SqlitePool,
     project_id: i64,
     project_path: &str,
     target: &ScheduleTarget,
 ) -> Result<String, AppError> {
-    let inherited = new_session_selection(state, target).await?;
-    resolve_provider(state, project_id, project_path, target, inherited.as_ref()).await
+    let inherited = new_session_selection(read_pool, target).await?;
+    resolve_provider(
+        read_pool,
+        project_id,
+        project_path,
+        target,
+        inherited.as_ref(),
+    )
+    .await
 }
 
 async fn resolve_provider(
-    state: &AppState,
+    read_pool: &SqlitePool,
     project_id: i64,
     project_path: &str,
     target: &ScheduleTarget,
@@ -179,7 +193,7 @@ async fn resolve_provider(
         return Ok(selection.provider_id.clone());
     }
     let configured = settings::resolve_setting(
-        &state.read_pool,
+        read_pool,
         &runtime_setting_key("session"),
         None,
         Some(project_id),
@@ -188,7 +202,7 @@ async fn resolve_provider(
     .await?
     .unwrap_or_else(|| default_provider_id().to_string());
     let effective = resolve_effective_provider(
-        &state.read_pool,
+        read_pool,
         Some(Path::new(project_path)),
         configured,
         target.model.as_deref(),
@@ -245,12 +259,11 @@ mod tests {
         .unwrap();
     }
 
-    async fn run_for(target: &ScheduleTarget) -> (sqlx::SqlitePool, ScheduleRuntime) {
+    async fn run_for(target: &ScheduleTarget) -> (SqlitePool, ScheduleRuntime) {
         let (pool, project_id, _) = fixture().await;
-        let state = AppState::with_pool(pool.clone());
         let mut target = target.clone();
         target.project_id = Some(project_id);
-        let runtime = resolve(&state, project_id, PROJECT_PATH, &target)
+        let runtime = resolve(&pool, project_id, PROJECT_PATH, &target)
             .await
             .unwrap();
         (pool, runtime)
@@ -323,7 +336,6 @@ mod tests {
     #[tokio::test]
     async fn an_inherited_model_the_catalog_lacks_falls_back_unpinned() {
         let (pool, _, _) = fixture().await;
-        let state = AppState::with_pool(pool.clone());
         let inherited = ResolvedSelection {
             provider_id: "claude_code".into(),
             model_id: "not-a-model".into(),
@@ -342,7 +354,7 @@ mod tests {
         .map(|entry| entry.id);
 
         let (model, pinned) = resolve_model(
-            &state,
+            &pool,
             PROJECT_PATH,
             "claude_code",
             None,

@@ -306,7 +306,7 @@ fn handle_subscribe_feature_events(sender: &WsSender, app_state: &AppState) {
 fn handle_subscribe_schedule_events(sender: &WsSender, app_state: &AppState) {
     forward_app_events(
         sender,
-        app_state.schedule_events_tx.subscribe(),
+        app_state.schedules.events_tx.subscribe(),
         "schedule_event",
         OnLag::ResendBare,
     );

@@ -17,7 +17,7 @@ use super::machine_target;
 use super::models::{Schedule, ScheduleRanEvent, TargetKind};
 use super::planner::{self, DueAction};
 use super::repository::{self, ClaimedSchedule, RunBy, RunClaim, RunOutcome};
-use crate::app_state::AppState;
+use super::state::{SchedulesContext, SchedulesState};
 use crate::error::AppError;
 
 /// Scheduling is human-grained (minute precision at best), so a 10s tick keeps
@@ -31,7 +31,7 @@ const POLL_INTERVAL: Duration = Duration::from_secs(10);
 /// leaves the rest for the next one, ten seconds later.
 const MAX_RUNS_PER_TICK: usize = 25;
 
-pub fn spawn(state: AppState) {
+pub fn spawn(state: SchedulesContext) {
     info!("starting schedule dispatcher");
     tokio::spawn(async move {
         pause_schedules_of_archived_conversations(&state).await;
@@ -51,7 +51,7 @@ pub fn spawn(state: AppState) {
 /// tick keeps them from firing into a conversation nobody is looking at. A
 /// failure is logged and the loop starts anyway: these schedules have always
 /// fired, and holding back every other schedule would be worse.
-async fn pause_schedules_of_archived_conversations(state: &AppState) {
+async fn pause_schedules_of_archived_conversations(state: &SchedulesState) {
     match repository::pause_for_archived_features(&state.write_pool).await {
         Ok(paused) if !paused.is_empty() => {
             info!(
@@ -68,7 +68,7 @@ async fn pause_schedules_of_archived_conversations(state: &AppState) {
     }
 }
 
-async fn tick(state: &AppState) -> Result<(), AppError> {
+async fn tick(state: &SchedulesContext) -> Result<(), AppError> {
     for _ in 0..MAX_RUNS_PER_TICK {
         let Some(claimed) = repository::claim_due(&state.write_pool).await? else {
             return Ok(());
@@ -96,7 +96,7 @@ async fn tick(state: &AppState) -> Result<(), AppError> {
 /// Every path ends by releasing the claim, including failure: a rule that can
 /// never succeed must still roll forward, or it would re-fire on every tick
 /// forever.
-async fn run_claimed(state: &AppState, claimed: ClaimedSchedule) {
+async fn run_claimed(state: &SchedulesContext, claimed: ClaimedSchedule) {
     let ClaimedSchedule { schedule, claim } = claimed;
     let now = Utc::now();
     let scheduled_for = schedule
@@ -133,7 +133,7 @@ async fn run_claimed(state: &AppState, claimed: ClaimedSchedule) {
     // cue can't read back the pre-run state. Every outcome is broadcast, not
     // just `sent`: a failed, skipped or held run still advanced the rule.
     state
-        .schedule_events_tx
+        .events_tx
         .send(ScheduleRanEvent {
             schedule_id: schedule.id,
         })
@@ -141,7 +141,7 @@ async fn run_claimed(state: &AppState, claimed: ClaimedSchedule) {
 }
 
 async fn record(
-    state: &AppState,
+    state: &SchedulesContext,
     schedule: &Schedule,
     claim: &RunClaim,
     outcome: FireOutcome,
@@ -197,7 +197,7 @@ async fn record(
     let elsewhere = outcome.elsewhere.clone();
     repository::finish_run(&state.write_pool, schedule.id, claim, outcome).await?;
     match &elsewhere {
-        Some(run) => machine_target::sync_run(state, run).await,
+        Some(run) => machine_target::sync_run(&state.mesh, run).await,
         None => Ok(()),
     }
 }
@@ -234,7 +234,7 @@ mod tests {
             .execute(&pool)
             .await
             .unwrap();
-        let state = AppState::with_pool(pool.clone());
+        let state = SchedulesContext::quiet(pool.clone());
 
         let claim = RunClaim {
             token: "token".into(),

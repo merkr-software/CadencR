@@ -7,25 +7,24 @@
 //! conversation left waiting for a reset ([`pauses`]).
 
 mod account;
-mod book;
+pub(crate) mod book;
 pub mod models;
 mod pauses;
 pub mod routes;
 mod turn_end;
 
 pub use account::QuotaAccount;
-pub use book::QuotaBook;
 pub(crate) use turn_end::after_turn;
 
-use crate::app_state::AppState;
 use crate::domain::schedules::service::announce_changed;
+use crate::domain::schedules::state::SchedulesState;
 use crate::error::AppError;
 
 /// The user is sending `message_uuid` themselves: drop the resume they had
 /// planned for this conversation, which would otherwise start a second turn at
 /// the reset. Messages Cadencr or an agent sends must not call this.
 pub(crate) async fn user_took_over(
-    state: &AppState,
+    state: &SchedulesState,
     session_id: i64,
     message_uuid: &str,
 ) -> Result<(), AppError> {
@@ -43,11 +42,11 @@ pub(crate) async fn user_took_over(
 /// The user has schedule `id` sent without waiting. A resume goes out once, so
 /// the reset must no longer send it, even while this run is under way. True when
 /// it is one: a failed run then calls [`resume_failed`].
-pub(crate) async fn taking_by_hand(state: &AppState, id: i64) -> Result<bool, AppError> {
+pub(crate) async fn taking_by_hand(state: &SchedulesState, id: i64) -> Result<bool, AppError> {
     pauses::take_resume(&state.write_pool, id).await
 }
 
-pub(crate) async fn resume_failed(state: &AppState, id: i64) -> Result<(), AppError> {
+pub(crate) async fn resume_failed(state: &SchedulesState, id: i64) -> Result<(), AppError> {
     if let Some(feature_id) = pauses::offer_again(&state.write_pool, id).await? {
         state.quotas.announce_pause(feature_id);
     }
