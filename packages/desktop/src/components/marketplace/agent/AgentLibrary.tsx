@@ -23,6 +23,7 @@ import {
   matchesMcpListing,
   skillIsChangeable,
   matchesSkillListing,
+  mcpIcons,
   mcpUpdates,
   skillUpdates,
   type AgentExtensionKind,
@@ -154,7 +155,12 @@ const LibraryRow = memo(function LibraryRow({
         KINDS[row.kind].tone,
       )}
     >
-      <AgentMark kind={row.kind} name={row.listing.name} size={36} />
+      <AgentMark
+        kind={row.kind}
+        name={row.listing.name}
+        icons={row.kind === "mcp" ? mcpIcons(row.listing.registry, row.listing) : undefined}
+        size={36}
+      />
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2">
           <Link

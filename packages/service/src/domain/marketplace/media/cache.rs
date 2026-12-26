@@ -8,6 +8,7 @@
 use super::unavailable;
 use crate::domain::marketplace::storage;
 use crate::error::AppError;
+use crate::shared::disk_cache;
 use crate::shared::singleflight::Singleflight;
 use axum::body::Bytes;
 use cadencr_registry_core::MediaImage;
@@ -24,8 +25,6 @@ const BUDGET_BYTES: u64 = 128 * 1024 * 1024;
 /// A read renews an image's timestamp (its place in the LRU order) once it
 /// is this old, rather than writing metadata on every read.
 const RENEW_AFTER: Duration = Duration::from_secs(60 * 60);
-/// A temporary file this old was left by an interrupted write.
-const STALE_TEMPORARY: Duration = Duration::from_secs(60 * 60);
 
 type Flights = Singleflight<(PathBuf, String), Result<Bytes, AppError>>;
 fn flights() -> &'static Flights {
@@ -167,7 +166,7 @@ fn read(dir: &Path, image: &MediaImage) -> Result<Option<Bytes>, AppError> {
                 %error,
                 "discarding a cached media image that no longer verifies"
             );
-            remove(&path)?;
+            disk_cache::remove(&path).map_err(failure(&path))?;
             Ok(None)
         }
     }
@@ -198,86 +197,11 @@ fn renew(path: &Path, metadata: &std::fs::Metadata) -> Result<(), AppError> {
     }
 }
 
-fn remove(path: &Path) -> Result<(), AppError> {
-    match std::fs::remove_file(path) {
-        Err(error) if error.kind() != std::io::ErrorKind::NotFound => Err(failure(path)(error)),
-        _ => Ok(()),
-    }
-}
-
 /// Write verified bytes under their digest, then keep the cache in budget.
 fn store(dir: &Path, image: &MediaImage, bytes: &[u8]) -> Result<(), AppError> {
     storage::secure(dir)?;
-    let name = file_name(image)?;
-    let path = dir.join(&name);
-    let temporary = dir.join(format!(".{name}.{}.tmp", uuid::Uuid::new_v4()));
-    if let Err(error) =
-        write_new(&temporary, bytes).and_then(|()| std::fs::rename(&temporary, &path))
-    {
-        crate::shared::discard::cleanup(
-            std::fs::remove_file(&temporary),
-            "remove a temporary media image",
-        );
-        return Err(failure(&path)(error));
-    }
-    evict(dir, &path, BUDGET_BYTES)
-}
-
-fn write_new(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
-    use std::io::Write as _;
-    let mut options = std::fs::OpenOptions::new();
-    options.write(true).create_new(true);
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::OpenOptionsExt as _;
-        options.mode(0o600).custom_flags(libc::O_NOFOLLOW);
-    }
-    options.open(path)?.write_all(bytes)
-}
-
-/// Remove the least recently used images until the cache fits `budget`,
-/// never `keep` (the image just stored), and any temporary file an
-/// interrupted write left behind.
-fn evict(dir: &Path, keep: &Path, budget: u64) -> Result<(), AppError> {
-    let now = SystemTime::now();
-    let mut images = Vec::new();
-    let mut total = 0u64;
-    for entry in std::fs::read_dir(dir).map_err(failure(dir))? {
-        let entry = entry.map_err(failure(dir))?;
-        let path = entry.path();
-        // Another request may evict the same file meanwhile.
-        let metadata = match entry.metadata() {
-            Ok(metadata) => metadata,
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,
-            Err(error) => return Err(failure(&path)(error)),
-        };
-        if !metadata.is_file() {
-            continue;
-        }
-        let modified = metadata.modified().map_err(failure(&path))?;
-        if entry.file_name().to_string_lossy().starts_with('.') {
-            if now
-                .duration_since(modified)
-                .is_ok_and(|age| age > STALE_TEMPORARY)
-            {
-                remove(&path)?;
-            }
-            continue;
-        }
-        total = total.saturating_add(metadata.len());
-        images.push((modified, path, metadata.len()));
-    }
-    images.sort();
-    for (_, path, len) in images {
-        if total <= budget {
-            break;
-        }
-        if path != keep {
-            remove(&path)?;
-            total = total.saturating_sub(len);
-        }
-    }
-    Ok(())
+    let path = dir.join(file_name(image)?);
+    disk_cache::store(&path, bytes, BUDGET_BYTES).map_err(failure(&path))
 }
 
 #[cfg(test)]
@@ -501,43 +425,6 @@ mod tests {
             message.contains("could not be downloaded: marketplace offline fixture"),
             "{message}"
         );
-    }
-
-    #[test]
-    fn eviction_drops_the_least_recently_used_beyond_the_budget() {
-        let (temp, _) = private_root();
-        let dir = temp.path();
-        let now = SystemTime::now();
-        let file = |name: &str, len: usize, age_secs: u64| {
-            let path = dir.join(name);
-            std::fs::write(&path, vec![0; len]).unwrap();
-            std::fs::File::options()
-                .write(true)
-                .open(&path)
-                .unwrap()
-                .set_modified(now - Duration::from_secs(age_secs))
-                .unwrap();
-            path
-        };
-        let oldest = file("a.png", 40, 300);
-        let older = file("b.png", 40, 200);
-        let recent = file("c.png", 40, 100);
-        let kept = file("d.png", 40, 400);
-        let fresh_temporary = file(".e.png.1.tmp", 1000, 10);
-        let stale_temporary = file(".f.png.2.tmp", 1000, 7200);
-        evict(dir, &kept, 100).unwrap();
-        assert!(!oldest.exists() && !older.exists());
-        assert!(
-            recent.exists() && kept.exists(),
-            "the stored image always stays"
-        );
-        assert!(
-            fresh_temporary.exists(),
-            "a write in progress is left alone"
-        );
-        assert!(!stale_temporary.exists());
-        evict(dir, &kept, 1000).unwrap();
-        assert!(recent.exists(), "within budget nothing goes");
     }
 
     #[tokio::test]

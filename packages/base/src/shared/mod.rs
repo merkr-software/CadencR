@@ -54,6 +54,7 @@ pub mod discard {
     }
 }
 pub mod diagnostics;
+pub mod disk_cache;
 pub mod disk_space;
 pub mod document_file;
 pub mod env_file;

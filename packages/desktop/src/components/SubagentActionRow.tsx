@@ -23,6 +23,7 @@ import {
   oneLineDetail,
   oneLineShellCommand,
 } from "@/lib/tool-adapter";
+import { McpServerIcon } from "@/components/McpIcon";
 import { parseMcpTool } from "@/lib/mcp-tool-parser";
 import { parseToolCall } from "@/lib/tool-call-parser";
 import { semanticSkillPresentation } from "@/lib/tool-display-policy";
@@ -295,10 +296,15 @@ function GenericActionLine({
   basePath: string | undefined;
   t: UiTranslator;
 }): ReactElement {
-  const { label, detail, accent } = useMemo(() => {
+  const { label, detail, accent, mcpServer } = useMemo(() => {
     const mcp = parseMcpTool(toolName, toolArgs, t);
     if (mcp) {
-      return { label: mcp.label, detail: mcp.detail, accent: "mcp" as const };
+      return {
+        label: mcp.label,
+        detail: mcp.detail,
+        accent: "mcp" as const,
+        mcpServer: mcp.registeredServer,
+      };
     }
     const summary = parseToolCall(toolName, toolArgs, t);
     return {
@@ -310,6 +316,7 @@ function GenericActionLine({
   return (
     <ActionLine
       icon={WrenchIcon}
+      mcpServer={mcpServer}
       accent={accent}
       label={label}
       detail={toolName === "Read" ? detail : truncateOptional(detail, 80)}
@@ -320,6 +327,7 @@ function GenericActionLine({
 
 function ActionLine({
   icon: Icon,
+  mcpServer,
   accent,
   label,
   detail,
@@ -327,6 +335,8 @@ function ActionLine({
   trailing,
 }: {
   icon: LucideIcon;
+  /** The MCP server called: its registry icon, if any, stands in for `icon`. */
+  mcpServer?: string;
   accent: ToolAccent;
   label: string;
   detail?: string;
@@ -334,9 +344,14 @@ function ActionLine({
   trailing?: ReactElement;
 }): ReactElement {
   const classes = TOOL_ACCENT_CLASSES[accent];
+  const glyph = <Icon className={cn("size-3 shrink-0", classes.label)} aria-hidden />;
   return (
     <div className="flex min-w-0 items-center gap-1.5 py-0.5 text-xs leading-5">
-      <Icon className={cn("size-3 shrink-0", classes.label)} aria-hidden />
+      {mcpServer === undefined ? (
+        glyph
+      ) : (
+        <McpServerIcon server={mcpServer} className="-mr-0.5 size-3.5" fallback={glyph} />
+      )}
       <span className={cn("shrink-0 font-medium", classes.label)}>{label}</span>
       {detail && (
         <span

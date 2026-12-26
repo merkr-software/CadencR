@@ -350,7 +350,7 @@ export const AgentSession = memo(
     );
 
     return (
-      <AgentSessionScope state={s} blocks={props.blocks}>
+      <AgentSessionScope state={s} session={props}>
         {props.wsSessionId && <BranchConfirmDialog wsSessionId={props.wsSessionId} />}
         <AgentSessionFrame
           containerRef={s.containerRef}

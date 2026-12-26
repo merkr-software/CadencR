@@ -2,6 +2,7 @@ import { translateUi, type UiTranslator } from "@/lib/i18n/ui";
 import type {
   ExtensionCliSummary,
   InstalledSkill,
+  McpIcon,
   McpInstallation,
   McpInstallOption,
   McpListing,
@@ -23,13 +24,13 @@ export function isAgentExtensionKind(value: string): value is AgentExtensionKind
 
 /** What a change in one kind can move: its inventory, never registry search results. */
 export const INVENTORY_URLS = {
-  mcp: "/api/agent-extensions/mcp/installed",
-  skill: "/api/agent-extensions/skills",
-} as const satisfies Record<AgentExtensionKind, string>;
+  mcp: ["/api/agent-extensions/mcp/installed", "/api/agent-extensions/mcp/icons"],
+  skill: ["/api/agent-extensions/skills"],
+} as const satisfies Record<AgentExtensionKind, readonly string[]>;
 
 /** Re-list every CLI's skills and MCP servers: what they read may have changed. */
 export function invalidateExtensionInventories(client: QueryClient): Promise<void> {
-  return invalidateByUrlPrefix(client, Object.values(INVENTORY_URLS));
+  return invalidateByUrlPrefix(client, Object.values(INVENTORY_URLS).flat());
 }
 
 /** The name a CLI registers a registry server under: its last path segment, made safe. */
@@ -154,6 +155,14 @@ export function cliLabel(clis: readonly ExtensionCliSummary[], providerId: strin
 /** The display title of a registry server. */
 export function mcpTitle(server: Pick<McpRegistryServer, "name" | "title">): string {
   return server.title || defaultServerName(server.name);
+}
+
+/** The icons of a server's registry entry; a connector or plugin's server only has its installation's. */
+export function mcpIcons(
+  server: McpRegistryServer | null | undefined,
+  listing: McpListing | undefined,
+): McpIcon[] {
+  return server?.icons ?? listing?.installations[0]?.icons ?? [];
 }
 
 /** Every term appears in the listing's name, registry name, description or server names. */

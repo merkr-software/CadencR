@@ -1,6 +1,7 @@
 import { memo, useEffect, useMemo, useRef, type ReactElement, type RefObject } from "react";
 import type { AgentPromptBarHandle } from "@/components/AgentPromptBar";
 import { isMobileViewport } from "@/hooks/useIsMobile";
+import { McpServerScope } from "@/lib/mcp-server-scope";
 import { MachineScope } from "@/lib/mesh/machine-scope";
 import { turnClockFromStatus } from "@/lib/turn-clock";
 import { selectRemoteSessionStatus, useRemoteStatusStore } from "@/stores/remote-status-store";
@@ -15,6 +16,8 @@ interface RemoteConversationSessionProps {
   machineName: string;
   /** The conversation's id on its machine. */
   featureId: number;
+  /** Its project's id there. */
+  projectId: number;
   /** Its uuid, the same on every machine. */
   uuid: string;
   /** Its project's folder on its machine. */
@@ -47,6 +50,7 @@ export const RemoteConversationSession = memo(function RemoteConversationSession
   nodeId,
   machineName,
   featureId,
+  projectId,
   uuid,
   projectPath,
   reachable,
@@ -71,17 +75,23 @@ export const RemoteConversationSession = memo(function RemoteConversationSession
   useFocusFromNotification(promptBarRef);
   return (
     <MachineScope nodeId={nodeId} featureId={featureId}>
-      <RemoteTranscript sessionId={sessionId} status={status} turnClock={turnClock} />
-      <RemoteComposer
-        sessionId={sessionId}
-        conversation={conversation}
-        controls={controls}
-        runtime={runtime}
-        machineName={machineName}
-        status={status}
+      <McpServerScope
+        providerId={controls.currentSelection?.providerId}
+        projectId={projectId}
         reachable={reachable}
-        promptBarRef={promptBarRef}
-      />
+      >
+        <RemoteTranscript sessionId={sessionId} status={status} turnClock={turnClock} />
+        <RemoteComposer
+          sessionId={sessionId}
+          conversation={conversation}
+          controls={controls}
+          runtime={runtime}
+          machineName={machineName}
+          status={status}
+          reachable={reachable}
+          promptBarRef={promptBarRef}
+        />
+      </McpServerScope>
     </MachineScope>
   );
 });

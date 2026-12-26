@@ -5,11 +5,12 @@ use std::collections::BTreeMap;
 
 use super::installed_package::with_version;
 use super::mcp_match::{installations, newer_version, package_of, registry_match, update_blocker};
+use super::mcp_server_icons;
 use super::mcp_spec::build_spec;
 use super::service::{service, Cached, ExtensionHost, FAILED_TTL, MCP_TTL};
 use super::types::{
-    ExtensionCliError, McpInstallRequest, McpInventoryResponse, McpListing, McpServerRequest,
-    McpServerSpec, McpTransport,
+    ExtensionCliError, McpInstallRequest, McpInventoryResponse, McpListing, McpServerIcons,
+    McpServerRequest, McpServerSpec, McpTransport,
 };
 use super::{CliRunner, ExtensionCli, ExtensionError, ExtensionSupport, McpDefinition};
 use crate::builtin_mcp::trusted::is_reserved_mcp_server_name;
@@ -33,6 +34,25 @@ pub async fn inventory(refresh: bool) -> McpInventoryResponse {
     };
     *cached = Some(Cached::new(inventory.clone(), ttl));
     inventory
+}
+
+/// The registry icons of a server called in the project. No CLI lists
+/// Cadencr's own servers: it attaches them to its agents.
+pub async fn server_icons(
+    provider_id: &str,
+    project_path: &str,
+    server_name: &str,
+) -> McpServerIcons {
+    if is_reserved_mcp_server_name(server_name) {
+        return McpServerIcons::none();
+    }
+    mcp_server_icons::server_icons(provider_id, project_path, server_name).await
+}
+
+/// The servers a CLI runs, or the config it reads, changed: list them again.
+pub async fn forget() {
+    service().invalidate_mcp().await;
+    mcp_server_icons::forget().await;
 }
 
 async fn list_everything() -> McpInventoryResponse {
@@ -202,7 +222,7 @@ async fn install_server(request: McpInstallRequest) -> Result<(), ExtensionError
         )));
     }
     let result = host.extensions.add_mcp(&cli, &spec).await;
-    service.invalidate_mcp().await;
+    forget().await;
     result
 }
 
@@ -217,7 +237,7 @@ pub async fn remove(request: McpServerRequest) -> Result<(), ExtensionError> {
         .extensions
         .remove_mcp(&cli, &definition.server.name)
         .await;
-    service.invalidate_mcp().await;
+    forget().await;
     result
 }
 
@@ -231,7 +251,7 @@ pub async fn update(request: McpServerRequest) -> Result<String, ExtensionError>
     let definition = host.extensions.get_mcp(&cli, &request.server_name).await?;
     let secrets: Vec<String> = definition.env.values().cloned().collect();
     let result = replace_server(&host, &cli, definition).await;
-    service.invalidate_mcp().await;
+    forget().await;
     result.map_err(|error| error.redacted(secrets.iter().map(String::as_str)))
 }
 
@@ -254,7 +274,7 @@ async fn replace_server(
         return Err(ExtensionError::Unsupported(reason));
     }
     let entry = registry_match(service(), server, Some(&package))
-        .await
+        .await?
         .ok_or_else(|| {
             ExtensionError::Invalid(format!("{} is not in the MCP Registry", server.name))
         })?;

@@ -8,10 +8,11 @@ import {
   type ReactElement,
   type ReactNode,
 } from "react";
-import { SearchIcon } from "lucide-react";
+import { Plug, SearchIcon } from "lucide-react";
 import { Virtuoso } from "react-virtuoso";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
+import { McpServerIcon } from "@/components/McpIcon";
 import { cn } from "@/lib/utils";
 import type { McpServerStatus } from "@/stores/ws-session-types";
 
@@ -152,7 +153,14 @@ const McpServerRow = memo(function McpServerRow({
       role="listitem"
       className="mb-1 flex items-center justify-between gap-2 rounded bg-muted/40 px-2 py-1"
     >
-      <span className="truncate font-mono text-[11px]">{server.name}</span>
+      <span className="flex min-w-0 items-center gap-1.5">
+        <McpServerIcon
+          server={server.name}
+          className="size-3.5"
+          fallback={<Plug className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />}
+        />
+        <span className="truncate font-mono text-[11px]">{server.name}</span>
+      </span>
       <Badge
         variant="ghost"
         className={cn("px-1.5 text-[10px] capitalize", mcpStatusClass(server.status))}

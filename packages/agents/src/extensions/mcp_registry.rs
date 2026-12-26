@@ -5,7 +5,7 @@
 use serde::Deserialize;
 
 use super::mcp_options::{launch_options, LaunchOption};
-use super::types::{McpRegistryPage, McpRegistryServer};
+use super::types::{McpIcon, McpIconTheme, McpRegistryPage, McpRegistryServer};
 use super::ExtensionError;
 
 const REGISTRY_BASE: &str = "https://registry.modelcontextprotocol.io/v0.1";
@@ -47,6 +47,8 @@ struct RawServer {
     #[serde(default)]
     website_url: Option<String>,
     #[serde(default)]
+    icons: Vec<serde_json::Value>,
+    #[serde(default)]
     packages: Vec<serde_json::Value>,
     #[serde(default)]
     remotes: Vec<serde_json::Value>,
@@ -56,6 +58,15 @@ struct RawServer {
 struct RawRepository {
     #[serde(default)]
     url: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+struct RawIcon {
+    src: String,
+    #[serde(default)]
+    sizes: Vec<String>,
+    #[serde(default)]
+    theme: Option<McpIconTheme>,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -183,6 +194,36 @@ pub struct RegistryEntry {
     pub launches: Vec<LaunchOption>,
 }
 
+/// The width an icon stays sharp at, from its `WxH` or `any` (vector) sizes.
+fn icon_width(sizes: &[String]) -> u32 {
+    sizes
+        .iter()
+        .filter_map(|size| match size.split_once(['x', 'X']) {
+            Some((width, _)) => width.trim().parse().ok(),
+            None => size.eq_ignore_ascii_case("any").then_some(u32::MAX),
+        })
+        .max()
+        .unwrap_or(0)
+}
+
+/// The icons an entry declares, sharpest first. One that cannot be read is
+/// left out: it must not hide the server it decorates.
+fn icons(raw: Vec<serde_json::Value>) -> Vec<McpIcon> {
+    let mut icons: Vec<RawIcon> = raw
+        .into_iter()
+        .filter_map(|icon| serde_json::from_value(icon).ok())
+        .filter(|icon: &RawIcon| icon.src.starts_with("https://"))
+        .collect();
+    icons.sort_by_key(|icon| std::cmp::Reverse(icon_width(&icon.sizes)));
+    icons
+        .into_iter()
+        .map(|icon| McpIcon {
+            src: icon.src,
+            theme: icon.theme,
+        })
+        .collect()
+}
+
 /// Registry entry → listing. Deleted entries and entries with no way to run
 /// them through an agent CLI are dropped.
 fn convert_entry(entry: RawEntry) -> Option<RegistryEntry> {
@@ -213,6 +254,7 @@ fn convert_entry(entry: RawEntry) -> Option<RegistryEntry> {
             .and_then(|repository| repository.url)
             .filter(|url| url.starts_with("https://")),
         website: server.website_url.filter(|url| url.starts_with("https://")),
+        icons: icons(server.icons),
         published_at: meta.published_at,
         updated_at: meta.updated_at,
         options,
@@ -253,6 +295,39 @@ mod tests {
             "npx -y chrome-devtools-mcp@1.12.0"
         );
         assert_eq!(server.published_at.as_deref(), Some("2026-10-22T13:50:56Z"));
+    }
+
+    #[test]
+    fn keeps_the_declared_icons_sharpest_first() {
+        let server = entry(serde_json::json!({
+            "server": {
+                "name": "com.acme/mcp",
+                "version": "1.0.0",
+                "remotes": [{"type": "streamable-http", "url": "https://mcp.acme.com/mcp"}],
+                "icons": [
+                    {"src": "https://acme.com/16.png", "sizes": ["16x16"]},
+                    {"src": "https://acme.com/unsized.png"},
+                    {"src": "http://acme.com/insecure.png", "sizes": ["any"]},
+                    {"src": "https://acme.com/logo.svg", "sizes": ["any"], "theme": "dark"},
+                    {"src": "https://acme.com/512.png", "sizes": ["48x48", "512x512"]},
+                    {"src": "https://acme.com/odd.png", "theme": "sepia"},
+                    "not an icon"
+                ]
+            }
+        }))
+        .expect("an unreadable icon does not hide the server");
+        let sources: Vec<_> = server.icons.iter().map(|icon| icon.src.as_str()).collect();
+        assert_eq!(
+            sources,
+            [
+                "https://acme.com/logo.svg",
+                "https://acme.com/512.png",
+                "https://acme.com/16.png",
+                "https://acme.com/unsized.png",
+            ]
+        );
+        assert_eq!(server.icons[0].theme, Some(McpIconTheme::Dark));
+        assert_eq!(server.icons[1].theme, None);
     }
 
     #[test]

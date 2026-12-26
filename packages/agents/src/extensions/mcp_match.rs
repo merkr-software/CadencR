@@ -6,11 +6,15 @@ use futures::StreamExt;
 use super::installed_package::{may_hold_spaces, package_in_launch};
 use super::mcp_registry::RegistryEntry;
 use super::service::{Cached, ExtensionsService, MATCH_TTL};
-use super::types::{CliMcpServer, McpInstallOption, McpInstallation, McpPackageRef};
+use super::types::{CliMcpServer, McpIcon, McpInstallOption, McpInstallation, McpPackageRef};
+use super::ExtensionError;
 use crate::updates::version::is_newer;
 
 /// Registry lookups in flight at once while building an inventory.
 const MATCH_CONCURRENCY: usize = 6;
+/// Entries read per search, the registry's own maximum: a shared host's
+/// namespace (`app.vercel`) holds many publishers.
+const CANDIDATES: u32 = 100;
 
 pub fn package_of(server: &CliMcpServer) -> Option<(usize, McpPackageRef)> {
     package_in_launch(server.command.as_deref()?, &server.args)
@@ -73,6 +77,26 @@ pub async fn installations(
         .await
 }
 
+/// The icons of the registry entry each of `servers` runs, by server name:
+/// empty without an entry or an icon, `None` when the registry did not answer.
+pub async fn icons(
+    service: &ExtensionsService,
+    servers: Vec<CliMcpServer>,
+) -> Vec<(String, Option<Vec<McpIcon>>)> {
+    futures::stream::iter(servers)
+        .map(|server| async move {
+            let package = package_of(&server).map(|(_, package)| package);
+            let icons = registry_match(service, &server, package.as_ref())
+                .await
+                .ok()
+                .map(|entry| entry.map(|entry| entry.server.icons).unwrap_or_default());
+            (server.name, icons)
+        })
+        .buffered(MATCH_CONCURRENCY)
+        .collect()
+        .await
+}
+
 async fn installation(
     service: &ExtensionsService,
     provider_id: String,
@@ -81,11 +105,17 @@ async fn installation(
 ) -> (McpInstallation, Option<RegistryEntry>) {
     let located = package_of(&server);
     let package = located.as_ref().map(|(_, package)| package.clone());
-    let entry = if server.managed_by.is_none() {
-        registry_match(service, &server, package.as_ref()).await
-    } else {
-        None
-    };
+    // Unreachable (already logged) reads as unlisted here; the next inventory asks again.
+    let matched = registry_match(service, &server, package.as_ref())
+        .await
+        .unwrap_or_default();
+    let icons = matched
+        .as_ref()
+        .map(|entry| entry.server.icons.clone())
+        .unwrap_or_default();
+    // A connector or a plugin's server wears its entry's icon, but Cadencr
+    // cannot change it: it stays out of that entry's listing.
+    let entry = matched.filter(|_| server.managed_by.is_none());
     let update = match (&package, &entry) {
         (Some(package), Some(entry)) => newer_version(entry, package),
         _ => None,
@@ -99,6 +129,7 @@ async fn installation(
             provider_id,
             server,
             package,
+            icons,
             update,
             update_blocked,
         },
@@ -106,17 +137,53 @@ async fn installation(
     )
 }
 
+/// What to search the registry for, which only looks inside entry names. A
+/// remote starts with the reversed domain of its publisher (`mcp.acme.com` →
+/// `com.acme`): the registry proves who owns that namespace, so the publisher's
+/// own entry wins over someone else's for the same address. Then the installed
+/// name, then the package's or the domain's own (`io.github.acme/mcp`). An
+/// address without a public domain cannot be listed: it is not searched.
+fn search_terms(server: &CliMcpServer, package: Option<&McpPackageRef>) -> Vec<String> {
+    let mut terms = Vec::new();
+    let own_name = match package {
+        Some(package) => package.identifier.rsplit('/').next().map(str::to_string),
+        None => {
+            let Some((top, name)) = server.url.as_deref().and_then(publisher_domain) else {
+                return terms;
+            };
+            terms.push(format!("{top}.{name}"));
+            Some(name)
+        }
+    };
+    // `claude.ai Acme`, `plugin:acme:acme`: no entry name holds these.
+    if !server.name.contains([' ', ':']) {
+        terms.push(server.name.clone());
+    }
+    if let Some(own_name) = own_name.filter(|name| !terms.contains(name)) {
+        terms.push(own_name);
+    }
+    terms
+}
+
+/// `https://mcp.acme.com/mcp` → `("com", "acme")`.
+fn publisher_domain(url: &str) -> Option<(String, String)> {
+    let url = reqwest::Url::parse(url).ok()?;
+    let mut labels = url.domain()?.rsplit('.');
+    Some((labels.next()?.to_string(), labels.next()?.to_string()))
+}
+
 /// The registry server an installed one runs: same package, or same remote
-/// URL. Searched by the installed name, then by the package's own name.
+/// URL. [`search_terms`] only finds candidates: a name proves nothing.
+/// `Ok(None)`: not listed; `Err`: a search failed, so nobody knows.
 pub async fn registry_match(
     service: &ExtensionsService,
     server: &CliMcpServer,
     package: Option<&McpPackageRef>,
-) -> Option<RegistryEntry> {
+) -> Result<Option<RegistryEntry>, ExtensionError> {
     let identity = match (package, &server.url) {
         (Some(package), _) => format!("{}:{}", package.registry_type, package.identifier),
         (None, Some(url)) => format!("url:{}", url.trim_end_matches('/')),
-        (None, None) => return None,
+        (None, None) => return Ok(None),
     };
     if let Some(entry) = service
         .matches
@@ -125,32 +192,19 @@ pub async fn registry_match(
         .get(&identity)
         .and_then(Cached::fresh)
     {
-        return entry;
+        return Ok(entry);
     }
-    let mut queries = vec![server.name.clone()];
-    if let Some(package) = package {
-        let tail = package
-            .identifier
-            .rsplit('/')
-            .next()
-            .unwrap_or(&package.identifier);
-        if !queries.iter().any(|query| query == tail) {
-            queries.push(tail.to_string());
-        }
-    }
+    let queries = search_terms(server, package);
     let mut found = None;
-    let mut reached = false;
     for query in queries {
         // Search results are already the latest versions, launch templates included.
-        let entries = match service.registry.search_entries(&query, None, 30).await {
-            Ok((entries, _)) => entries,
-            Err(error) => {
-                // Unreached is not "unlisted": nothing is cached below.
-                tracing::warn!(query, %error, "MCP registry search failed");
-                continue;
-            }
-        };
-        reached = true;
+        // One that failed ends it: a later, weaker term could only bring someone
+        // else's entry for the same address.
+        let (entries, _) = service
+            .registry
+            .search_entries(&query, None, CANDIDATES)
+            .await
+            .inspect_err(|error| tracing::warn!(query, %error, "MCP registry search failed"))?;
         found = entries.into_iter().find(|entry| {
             entry.server.options.iter().any(|option| match package {
                 Some(package) => option_runs(option, package),
@@ -165,15 +219,12 @@ pub async fn registry_match(
             break;
         }
     }
-    // An unreachable registry is retried next time instead of cached as "unlisted".
-    if reached {
-        service
-            .matches
-            .lock()
-            .await
-            .insert(identity, Cached::new(found.clone(), MATCH_TTL));
-    }
-    found
+    service
+        .matches
+        .lock()
+        .await
+        .insert(identity, Cached::new(found.clone(), MATCH_TTL));
+    Ok(found)
 }
 
 #[cfg(test)]
@@ -194,6 +245,31 @@ mod tests {
             args_space_joined: false,
             unsupported_settings: Vec::new(),
         }
+    }
+
+    #[test]
+    fn a_remote_is_searched_by_its_publisher_whatever_its_name() {
+        let mut remote = server(&[]);
+        remote.url = Some("https://mcp.linear.app/mcp".into());
+        assert_eq!(search_terms(&remote, None), ["app.linear", "fs", "linear"]);
+        remote.name = "claude.ai Linear".into();
+        assert_eq!(search_terms(&remote, None), ["app.linear", "linear"]);
+        remote.name = "internal".into();
+        remote.url = Some("http://127.0.0.1:3000/mcp".into());
+        assert!(search_terms(&remote, None).is_empty());
+    }
+
+    #[test]
+    fn a_package_is_searched_by_its_own_name() {
+        let package = McpPackageRef {
+            registry_type: "npm".into(),
+            identifier: "@acme/fs".into(),
+            version: None,
+        };
+        assert_eq!(search_terms(&server(&[]), Some(&package)), ["fs"]);
+        let mut plugin = server(&[]);
+        plugin.name = "plugin:acme:files".into();
+        assert_eq!(search_terms(&plugin, Some(&package)), ["fs"]);
     }
 
     #[test]

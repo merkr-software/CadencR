@@ -14,9 +14,12 @@
 mod cli;
 mod installed_package;
 pub(crate) mod local_skills;
+mod mcp_icon;
+mod mcp_icon_listing;
 mod mcp_match;
 mod mcp_options;
 mod mcp_registry;
+mod mcp_server_icons;
 mod mcp_service;
 mod mcp_spec;
 pub mod routes;
@@ -36,9 +39,8 @@ pub use types::*;
 /// flight, the reset still lands before the next one starts.
 pub fn forget_inventories() {
     tokio::spawn(async {
-        let service = service::service();
-        service.invalidate_mcp().await;
-        service.invalidate_skills().await;
+        mcp_service::forget().await;
+        service::service().invalidate_skills().await;
     });
 }
 
@@ -64,7 +66,8 @@ pub trait ExtensionCli: Send + Sync + std::fmt::Debug {
         Ok(cli.clone())
     }
 
-    /// Servers the CLI loads for the user (not one project).
+    /// Servers the CLI loads from the folder `cli` runs in: the user's own from
+    /// the home folder, and a project's too from the project's.
     async fn list_mcp(&self, cli: &CliRunner) -> Result<Vec<CliMcpServer>, ExtensionError>;
 
     /// One installed server in full (`mcp get`), so an update can re-add it

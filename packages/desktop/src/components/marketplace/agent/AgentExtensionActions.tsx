@@ -104,7 +104,7 @@ async function execute(action: AgentExtensionAction): Promise<() => string> {
 /** The inventories `actions` can change. */
 function inventoryUrls(actions: readonly AgentExtensionAction[]): string[] {
   const kinds = new Set(actions.map((action) => (action.kind.startsWith("mcp") ? "mcp" : "skill")));
-  return [...kinds].map((kind) => INVENTORY_URLS[kind]);
+  return [...kinds].flatMap((kind) => INVENTORY_URLS[kind]);
 }
 
 interface AgentExtensionActionsValue {

@@ -9,7 +9,7 @@ import {
   useInstalledMcpServers,
   useMcpRegistryServer,
 } from "@/hooks/useAgentExtensions";
-import { mcpClis, mcpTitle, mcpUpdateVersion } from "@/lib/agent-extensions";
+import { mcpClis, mcpIcons, mcpTitle, mcpUpdateVersion } from "@/lib/agent-extensions";
 import { KINDS } from "../kinds";
 import { MarketplaceEmpty } from "../MarketplaceStates";
 import { DetailPage } from "../PluginDetail";
@@ -104,7 +104,7 @@ function McpDetailBody({
       <div className="min-w-0 space-y-8">
         <div className="space-y-4">
           <div className="flex items-center gap-4">
-            <AgentMark kind="mcp" name={name} size={64} />
+            <AgentMark kind="mcp" name={name} icons={mcpIcons(server, listing)} size={64} />
             <div className="min-w-0 space-y-1">
               <h1 className="text-[26px] font-bold leading-tight tracking-[-0.015em]">{name}</h1>
               <p className="truncate font-mono text-xs text-muted-foreground">
