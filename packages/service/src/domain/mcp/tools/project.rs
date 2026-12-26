@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use rmcp::model::CallToolResult;
 use serde_json::json;
-use sqlx::FromRow;
+use sqlx::{FromRow, QueryBuilder, Sqlite};
 
 use crate::domain::agents::orchestration_skills::UI_CATALOG;
 use crate::domain::mcp::archive_tool::ArchiveTool;
@@ -10,7 +10,9 @@ use crate::domain::mcp::context::McpContext;
 use crate::domain::mcp::control_grant::McpControlServer;
 use crate::domain::mcp::read_audit::{audited, is_read_tool};
 use crate::domain::mcp::settings_tool::SettingsTool;
-use crate::domain::mcp::tools::helpers::{error_result, require_i64, text_result};
+use crate::domain::mcp::tools::helpers::{
+    error_result, not_in_project, require_i64, text_result, RECORDED_BRANCH_SQL,
+};
 use crate::domain::mcp::tools::messages::{
     cap_message_content, fts_literal_query, messages_json, SessionMessages,
     DEFAULT_MAX_RETURNED_MESSAGE_CHARS, TOOL_RESULTS_NOT_INDEXED,
@@ -25,6 +27,7 @@ use crate::domain::mcp::tools::project_search;
 use crate::domain::mcp::tools::project_status;
 use crate::domain::mcp::tools::project_tail;
 use crate::domain::mcp::tools::project_worktree;
+use crate::domain::mcp::tools::session_outcomes;
 
 const DEFAULT_LIMIT: i64 = 50;
 const MAX_LIMIT: i64 = 50;
@@ -88,6 +91,7 @@ async fn dispatch_project_query_tool(
             project_control::run_peer_tool(name, args, ctx).await
         }
         "project_get_session_status" => project_status::get_session_status(ctx, args).await,
+        "project_read_session_outcomes" => read_session_outcomes(ctx, args).await,
         "project_find_related_sessions" => project_search::find_related_sessions(ctx, args).await,
         "project_read_session_tail" => project_tail::read_session_tail(ctx, args).await,
         "project_get_worktree_status" => project_worktree::get_worktree_status(ctx, args).await,
@@ -133,6 +137,14 @@ async fn dispatch_project_control_tool(
     }
 }
 
+async fn read_session_outcomes(
+    ctx: &McpContext,
+    args: &serde_json::Value,
+) -> Result<serde_json::Value, String> {
+    let project = current_project(ctx).await?;
+    session_outcomes::project_outcomes(ctx, project.id, args).await
+}
+
 async fn session_scope(ctx: &McpContext, session_id: i64) -> Result<SessionScopeRow, String> {
     sqlx::query_as(
         "SELECT s.id AS session_id, f.project_id
@@ -154,10 +166,7 @@ pub(super) async fn ensure_current_project_session(
 ) -> Result<(), String> {
     let scope = session_scope(ctx, session_id).await?;
     if scope.project_id != project_id {
-        return Err(format!(
-            "Session {} does not belong to current project {}",
-            scope.session_id, project_id
-        ));
+        return Err(not_in_project(scope.session_id, project_id));
     }
     Ok(())
 }
@@ -251,7 +260,7 @@ pub(crate) async fn read_session(
     let roles = string_array(args, "roles");
     let message_types = string_array(args, "message_types");
 
-    let session = sqlx::query_as::<_, ProjectSessionRow>(
+    let session: ProjectSessionRow = QueryBuilder::<Sqlite>::new(
         "SELECT
              s.id,
              s.status,
@@ -261,19 +270,20 @@ pub(crate) async fn read_session(
              s.started_at,
              f.id AS feature_id,
              f.title AS feature_title,
-             f.label AS feature_label,
-             f.status = 'archived' AS archived,
-             wt.value AS worktree_path,
-             rb.value AS worktree_reuse_branch
+             f.label AS feature_label, f.status = 'archived' AS archived,
+             wt.value AS worktree_path, ",
+    )
+    .push(RECORDED_BRANCH_SQL)
+    .push(
+        " AS branch
          FROM agent_sessions s
          JOIN features f ON f.id = s.feature_id
          LEFT JOIN feature_settings wt
              ON wt.feature_id = f.id AND wt.key = 'worktree_path'
-         LEFT JOIN feature_settings rb
-             ON rb.feature_id = f.id AND rb.key = 'worktree_reuse_branch'
-         WHERE s.id = ?",
+         WHERE s.id = ",
     )
-    .bind(session_id)
+    .push_bind(session_id)
+    .build_query_as()
     .fetch_one(&ctx.read_pool)
     .await
     .map_err(|e| format!("Failed to read session metadata: {e}"))?;

@@ -1,4 +1,5 @@
 pub mod browser;
+mod outcomes_schema;
 pub mod project;
 mod project_archive_schema;
 mod project_merge_schema;

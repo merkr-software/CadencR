@@ -30,8 +30,12 @@ pub(super) fn schema(name: &str) -> (&'static str, Value) {
             "Recovery snapshot of one session's status (or another machine's, with node). Followed events arrive automatically: never poll status to wait for a child.",
             on_any_machine(required_session_schema(), "session_id", "session_uuid"),
         ),
+        "project_read_session_outcomes" => (
+            "How several sessions of this project ended, in one call: status, turn state, last assistant text, later error.",
+            super::outcomes_schema::schema(),
+        ),
         "project_get_worktree_status" => (
-            "Worktree path, branch, and dirty-file ownership of sessions in this project.",
+            "Worktree path and branch of this project's sessions. With session ids, also the files each one changed (edit tools, uncommitted, committed but unmerged).",
             get_worktree_status_schema(),
         ),
         "project_find_related_sessions" => (
@@ -169,7 +173,10 @@ fn required_session_schema() -> Value {
 fn get_worktree_status_schema() -> Value {
     json!({
         "type": "object",
-        "properties": { "session_id": session_id_property() }
+        "properties": {
+            "session_id": session_id_property(),
+            "session_ids": super::outcomes_schema::session_ids_property()
+        }
     })
 }
 

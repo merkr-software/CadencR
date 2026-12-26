@@ -1,9 +1,10 @@
 use std::collections::BTreeMap;
 
 use serde_json::json;
+use sqlx::{QueryBuilder, Sqlite};
 
 use crate::domain::mcp::context::McpContext;
-use crate::domain::mcp::tools::helpers::require_i64;
+use crate::domain::mcp::tools::helpers::{require_i64, RECORDED_BRANCH_SQL};
 
 #[derive(sqlx::FromRow)]
 struct SessionSummaryRow {
@@ -57,17 +58,19 @@ async fn current_project_id(ctx: &McpContext) -> Result<i64, String> {
 }
 
 async fn load_summary(ctx: &McpContext, session_id: i64) -> Result<SessionSummaryRow, String> {
-    sqlx::query_as(
+    QueryBuilder::<Sqlite>::new(
         "SELECT s.id AS session_id, s.status, s.runtime_provider, s.model,
-                f.id AS feature_id, f.title AS feature_title, f.project_id,
-                wb.value AS branch
+                f.id AS feature_id, f.title AS feature_title, f.project_id, ",
+    )
+    .push(RECORDED_BRANCH_SQL)
+    .push(
+        " AS branch
          FROM agent_sessions s
          JOIN features f ON f.id = s.feature_id
-         LEFT JOIN feature_settings wb
-             ON wb.feature_id = f.id AND wb.key = 'worktree_reuse_branch'
-         WHERE s.id = ?",
+         WHERE s.id = ",
     )
-    .bind(session_id)
+    .push_bind(session_id)
+    .build_query_as()
     .fetch_optional(&ctx.read_pool)
     .await
     .map_err(|e| format!("Failed to read session summary: {e}"))?

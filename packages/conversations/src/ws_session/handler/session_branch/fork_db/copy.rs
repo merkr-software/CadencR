@@ -46,13 +46,14 @@ pub async fn record_fork_lineage(
     sqlx::query(
         "INSERT INTO agent_message_origins \
             (message_id, origin_kind, source_session_id, source_feature_id, source_message_id, note) \
-         VALUES (?, 'session_generated', ?, ?, ?, 'Forked conversation') \
+         VALUES (?, 'session_generated', ?, ?, ?, ?) \
          ON CONFLICT(message_id) DO NOTHING",
     )
     .bind(first_message_id)
     .bind(source_session_id)
     .bind(source_feature_id)
     .bind(source_message_id)
+    .bind(crate::sessions::models::FORKED_CONVERSATION_NOTE)
     .execute(&mut **tx)
     .await?;
     Ok(())

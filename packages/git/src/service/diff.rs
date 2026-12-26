@@ -1,13 +1,13 @@
 use std::path::Path;
 
-use crate::commands;
+use crate::commands::{self, ChangedPath};
 use crate::error::AppError;
 use crate::feature_dir::resolve_project_root;
 use crate::file_size::classify_content_bytes;
 use crate::models::*;
 use crate::state::GitState;
 
-use super::{resolve_feature_git_dir, resolve_feature_git_path};
+use super::{resolve_feature_git_dir, resolve_feature_git_path, FeatureGitDir};
 
 pub async fn get_branch(
     state: &GitState,
@@ -65,6 +65,21 @@ pub async fn get_changed_files(
         params.commit_sha.as_deref(),
     ))
     .await
+}
+
+/// Uncommitted files of a resolved checkout, named without line counts.
+pub async fn uncommitted_paths(dir: &FeatureGitDir) -> Result<Vec<ChangedPath>, AppError> {
+    dir.checked(commands::uncommitted_paths(&dir.root)).await
+}
+
+/// Files a resolved checkout committed since it left `branch`, named without
+/// line counts.
+pub async fn branch_changed_paths(
+    dir: &FeatureGitDir,
+    branch: &str,
+) -> Result<Vec<ChangedPath>, AppError> {
+    dir.checked(commands::branch_changed_paths(&dir.root, branch))
+        .await
 }
 
 /// Per-file unified diff. Backs the diff pane's lazy per-file fetch so opening

@@ -30,7 +30,7 @@ async fn test_ctx() -> Arc<McpContext> {
         CREATE VIRTUAL TABLE agent_messages_fts USING fts5(content, content='agent_messages', content_rowid='id', tokenize='unicode61');
         INSERT INTO projects (id, name, path) VALUES (10, 'Current', '/tmp/current'), (20, 'Other', '/tmp/other');
         INSERT INTO features (id, project_id, title) VALUES (100, 10, 'Current feature'), (200, 20, 'Other feature');
-        INSERT INTO feature_settings (feature_id, key, value) VALUES (100, 'worktree_path', '/tmp/current/wt'), (100, 'worktree_reuse_branch', 'feature/current');
+        INSERT INTO feature_settings (feature_id, key, value) VALUES (100, 'worktree_path', '/tmp/current/wt'), (100, 'worktree_branch', 'feature/current');
         INSERT INTO agent_sessions (id, feature_id, agent_type, runtime_provider, model, status, started_at) VALUES
             (1000, 100, 'session', 'codex', 'openai/gpt-5.4', 'running', '2026-06-18T10:00:00Z'),
             (2000, 200, 'session', 'claude', 'opus', 'paused', '2026-06-18T11:00:00Z');
@@ -78,6 +78,7 @@ async fn project_list_sessions_returns_only_current_project_sessions_as_json() {
     assert_eq!(body["sessions"].as_array().expect("sessions").len(), 1);
     assert_eq!(body["sessions"][0]["id"], 1000);
     assert_eq!(body["sessions"][0]["feature"]["title"], "Current feature");
+    assert_eq!(body["sessions"][0]["feature"]["branch"], "feature/current");
     assert_eq!(
         body["sessions"][0]["feature"]["worktree_path"],
         "/tmp/current/wt"

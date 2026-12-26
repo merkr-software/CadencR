@@ -7,7 +7,7 @@ use std::path::Path;
 
 use crate::error::AppError;
 use crate::models::{ChangedFile, FileStageState};
-use crate::porcelain::{attach_stats, parse_porcelain_v2_entries, PorcelainFileEntry};
+use crate::porcelain::{attach_stats, parse_porcelain_v2_entries, PorcelainFileEntry, StatusEntry};
 use crate::shared::git_cli::run_git_background;
 use crate::shared::git_z;
 
@@ -143,6 +143,27 @@ fn is_untracked(entry: &PorcelainFileEntry) -> bool {
     entry.stage_state == FileStageState::Untracked
 }
 
+/// The rows of a porcelain listing, and the untracked folders that stand for
+/// the rows left out.
+pub(super) async fn list_worktree_rows<'a>(
+    worktree_path: &Path,
+    porcelain: &'a str,
+) -> Result<(Vec<StatusEntry<'a>>, FoldedFolders), AppError> {
+    // Fold before allocating owned rows: a generated directory can have
+    // hundreds of thousands of names but need just one row.
+    let mut rows = parse_porcelain_v2_entries(porcelain);
+    let untracked = rows
+        .iter()
+        .filter(|row| row.stage_state == FileStageState::Untracked)
+        .map(|row| row.path)
+        .collect();
+    let folded = fold_large_untracked_folders(worktree_path, untracked).await?;
+    if folded.iter().next().is_some() {
+        rows.retain(|row| row.stage_state != FileStageState::Untracked || !folded.cover(row.path));
+    }
+    Ok((rows, folded))
+}
+
 /// Drop Git output and numstat maps before waiting on untracked file reads.
 async fn read_worktree_rows(
     worktree_path: &Path,
@@ -155,18 +176,7 @@ async fn read_worktree_rows(
         run_git_background(&["diff", "--cached", "--numstat", "-z"], worktree_path),
         run_git_background(&["diff", "--numstat", "-z"], worktree_path),
     )?;
-    // Fold before allocating owned rows: a generated directory can have
-    // hundreds of thousands of names but need just one row.
-    let mut rows = parse_porcelain_v2_entries(&porcelain);
-    let untracked = rows
-        .iter()
-        .filter(|row| row.stage_state == FileStageState::Untracked)
-        .map(|row| row.path)
-        .collect();
-    let folded = fold_large_untracked_folders(worktree_path, untracked).await?;
-    if folded.iter().next().is_some() {
-        rows.retain(|row| row.stage_state != FileStageState::Untracked || !folded.cover(row.path));
-    }
+    let (rows, folded) = list_worktree_rows(worktree_path, &porcelain).await?;
     let staged_stats = parse_numstat(&staged_num);
     drop(staged_num);
     let unstaged_stats = parse_numstat(&unstaged_num);

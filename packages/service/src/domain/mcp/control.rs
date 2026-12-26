@@ -57,11 +57,13 @@ mod spawn_resolve;
 mod spawn_session;
 mod spawn_thinking;
 mod visuals;
+mod worktree_status;
 
 pub(crate) use change_session::{UNARCHIVE_SESSION_ENDPOINT, UPDATE_SESSION_ENDPOINT};
 pub(crate) use review_findings::REVIEW_FINDINGS_ENDPOINT;
 pub(crate) use scope::is_active_db_state;
 pub(crate) use visuals::{VISUAL_CREATE_ENDPOINT, VISUAL_EDIT_ENDPOINT, VISUAL_READ_ENDPOINT};
+pub(crate) use worktree_status::WORKTREE_STATUS_ENDPOINT;
 
 /// Where the service answers `project_ask_ui`; the request stays open until
 /// the user answers.
@@ -174,6 +176,10 @@ pub fn control_router() -> Router<AppState> {
         .merge(archive_routes(ArchiveTool::Project))
         .merge(archive_routes(ArchiveTool::Workspace))
         .merge(change_session::routes())
+        .route(
+            WORKTREE_STATUS_ENDPOINT,
+            post(worktree_status::worktree_status_handler),
+        )
         .merge(read_audit::routes())
         .merge(visuals::routes())
         .merge(review_findings::routes())

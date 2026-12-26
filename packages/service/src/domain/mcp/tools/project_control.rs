@@ -18,6 +18,7 @@ mod review_findings;
 mod send_message;
 mod settings;
 mod visuals;
+mod worktree_changes;
 
 pub(crate) use agent_providers::list_agent_providers;
 pub(crate) use archive_session::archive_session;
@@ -32,6 +33,7 @@ pub(crate) use review_findings::report_review_findings;
 pub(crate) use send_message::{send_session_message, send_workspace_session_message};
 pub(crate) use settings::{get_settings, update_settings};
 pub(crate) use visuals::{visual_create, visual_edit, visual_read};
+pub(crate) use worktree_changes::worktree_changes;
 
 pub async fn spawn_session(
     args: &serde_json::Value,

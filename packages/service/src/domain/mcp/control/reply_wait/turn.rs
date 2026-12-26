@@ -156,8 +156,9 @@ impl TurnReplies {
         let mut after = known.into_iter().flatten().min();
         if !lost.is_empty() {
             let latest = latest_assistant_text_through(pool, self.responder, through).await?;
-            if let Some((id, _)) = latest {
-                after = Some(after.map_or(id - 1, |after| after.min(id - 1)));
+            if let Some(latest) = latest {
+                let before = latest.id - 1;
+                after = Some(after.map_or(before, |after| after.min(before)));
             }
         }
         match after {

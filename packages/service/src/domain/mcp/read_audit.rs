@@ -17,6 +17,7 @@ const PROJECT_READ_TOOLS: &[&str] = &[
     "project_list_sessions",
     "project_read_session",
     "project_get_session_status",
+    "project_read_session_outcomes",
     "project_find_related_sessions",
     "project_read_session_tail",
     "project_get_worktree_status",
@@ -30,6 +31,7 @@ const WORKSPACE_READ_TOOLS: &[&str] = &[
     "workspace_list_conversations",
     "workspace_read_session",
     "workspace_read_sessions",
+    "workspace_read_session_outcomes",
     "workspace_session_graph",
     "workspace_recent_activity",
 ];
@@ -138,15 +140,23 @@ async fn record(
         })
 }
 
+/// The one session the call read. An audit row names one target: a bulk read
+/// of several names none.
 fn target_session_id(args: &Value) -> Option<i64> {
+    let only_id = |ids: &Value| match ids.as_array()?.as_slice() {
+        [id] => id.as_i64(),
+        _ => None,
+    };
     args.get("session_id")
         .or_else(|| args.get("target_session_id"))
         .and_then(Value::as_i64)
+        .or_else(|| args.get("session_ids").and_then(only_id))
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{is_read_tool, McpControlServer};
+    use super::{is_read_tool, target_session_id, McpControlServer};
+    use serde_json::json;
 
     #[test]
     fn each_server_audits_only_its_own_read_tools() {
@@ -167,5 +177,12 @@ mod tests {
         ] {
             assert!(!is_read_tool(server, tool), "{tool}");
         }
+    }
+
+    #[test]
+    fn a_bulk_read_names_its_target_only_when_it_has_one() {
+        assert_eq!(target_session_id(&json!({ "session_id": 4 })), Some(4));
+        assert_eq!(target_session_id(&json!({ "session_ids": [4] })), Some(4));
+        assert_eq!(target_session_id(&json!({ "session_ids": [4, 5] })), None);
     }
 }

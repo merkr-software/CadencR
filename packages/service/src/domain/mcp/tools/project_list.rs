@@ -2,6 +2,7 @@ use serde_json::json;
 use sqlx::{FromRow, QueryBuilder, Sqlite};
 
 use crate::domain::mcp::context::McpContext;
+use crate::domain::mcp::tools::helpers::RECORDED_BRANCH_SQL;
 
 const DEFAULT_LIMIT: i64 = 50;
 const MAX_LIMIT: i64 = 50;
@@ -26,7 +27,7 @@ pub(super) struct ProjectSessionRow {
     feature_label: Option<String>,
     archived: bool,
     worktree_path: Option<String>,
-    worktree_reuse_branch: Option<String>,
+    branch: Option<String>,
 }
 
 pub async fn list_sessions(
@@ -76,11 +77,13 @@ async fn sessions_for_project(
         "SELECT s.id, s.status, s.agent_type, s.runtime_provider, s.model, s.started_at,
                 f.id AS feature_id, f.title AS feature_title,
                 f.label AS feature_label, f.status = 'archived' AS archived,
-                wt.value AS worktree_path, rb.value AS worktree_reuse_branch
+                wt.value AS worktree_path, ",
+    );
+    builder.push(RECORDED_BRANCH_SQL).push(
+        " AS branch
          FROM agent_sessions s
          JOIN features f ON f.id = s.feature_id
          LEFT JOIN feature_settings wt ON wt.feature_id = f.id AND wt.key = 'worktree_path'
-         LEFT JOIN feature_settings rb ON rb.feature_id = f.id AND rb.key = 'worktree_reuse_branch'
          WHERE f.project_id = ",
     );
     builder.push_bind(project_id);
@@ -145,7 +148,7 @@ pub(super) fn session_json(row: ProjectSessionRow) -> serde_json::Value {
             "label": row.feature_label,
             "archived": row.archived,
             "worktree_path": row.worktree_path,
-            "branch": row.worktree_reuse_branch
+            "branch": row.branch
         }
     })
 }

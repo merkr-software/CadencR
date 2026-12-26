@@ -8225,6 +8225,7 @@
         "readingProjectSession": "プロジェクトのセッションを読み取り中",
         "readingRecentActivity": "最近のアクティビティを読み取り中",
         "readingSessionGraph": "セッショングラフを読み取り中",
+        "readingSessionOutcomes": "セッションの結果を読み取り中",
         "readingSessionTail": "セッションの末尾を読み取り中",
         "readingSettings": "設定を読み取り中",
         "readingWorkspaceSession": "ワークスペースのセッションを読み取り中",
