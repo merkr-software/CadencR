@@ -127,6 +127,23 @@ pub struct McpInstallOption {
     pub inputs: Vec<McpInput>,
 }
 
+/// The background an icon was drawn for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, utoipa::ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum McpIconTheme {
+    Light,
+    Dark,
+}
+
+/// An icon a registry entry declares. Its bytes come from
+/// `GET /api/agent-extensions/mcp/icon?url=<src>`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, utoipa::ToSchema)]
+pub struct McpIcon {
+    pub src: String,
+    /// `None`: drawn for any background.
+    pub theme: Option<McpIconTheme>,
+}
+
 /// A server listed in the official MCP Registry (latest version).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, utoipa::ToSchema)]
 pub struct McpRegistryServer {
@@ -137,6 +154,8 @@ pub struct McpRegistryServer {
     pub version: String,
     pub repository: Option<String>,
     pub website: Option<String>,
+    /// The icons its publisher declared, sharpest first. Often empty.
+    pub icons: Vec<McpIcon>,
     pub published_at: Option<String>,
     pub updated_at: Option<String>,
     pub options: Vec<McpInstallOption>,
@@ -154,6 +173,9 @@ pub struct McpInstallation {
     pub provider_id: String,
     pub server: CliMcpServer,
     pub package: Option<McpPackageRef>,
+    /// The icons of the registry entry this server runs (same package or same
+    /// address), whoever installed it. Empty: no such entry, or no icon in it.
+    pub icons: Vec<McpIcon>,
     /// Newer registry version this pinned installation can move to.
     pub update: Option<String>,
     /// Why Cadencr cannot apply `update` itself: the CLI could not re-add the
@@ -183,6 +205,25 @@ pub struct ExtensionCliError {
 pub struct McpInventoryResponse {
     pub listings: Vec<McpListing>,
     pub errors: Vec<ExtensionCliError>,
+}
+
+/// The registry icons of the server a conversation calls.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, utoipa::ToSchema)]
+pub struct McpServerIcons {
+    /// False while the servers are being listed: ask again in a moment.
+    pub settled: bool,
+    /// The ones known so far. Empty when its registry entry declares none, or
+    /// when it has no entry.
+    pub icons: Vec<McpIcon>,
+}
+
+impl McpServerIcons {
+    pub fn none() -> Self {
+        Self {
+            settled: true,
+            icons: Vec::new(),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Deserialize, utoipa::ToSchema)]

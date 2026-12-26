@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { ChevronRightIcon } from "lucide-react";
+import { McpServerIcon } from "@/components/McpIcon";
 import type { McpTool } from "@/lib/mcp-tool-parser";
 import { cn } from "@/lib/utils";
 
@@ -14,6 +15,7 @@ export function McpToolBlock({ mcp }: { mcp: McpTool }) {
         className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs"
         onClick={() => setExpanded(!expanded)}
       >
+        <McpServerIcon server={mcp.registeredServer} className="size-4" />
         <span className="shrink-0 rounded bg-primary/20 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-primary">
           {mcp.server}
         </span>

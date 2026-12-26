@@ -142,6 +142,7 @@ function PeerConversationView({ nodeId, uuid }: { nodeId: string; uuid: string }
           nodeId={nodeId}
           machineName={state.machine.name}
           featureId={state.feature.id}
+          projectId={state.feature.project_id}
           uuid={uuid}
           projectPath={state.projectPath}
           reachable={isMachineReachable(state.machine.connection)}

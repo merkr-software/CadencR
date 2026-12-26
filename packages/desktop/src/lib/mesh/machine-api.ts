@@ -14,6 +14,8 @@ import type {
   FeaturesSuccessResponse,
   GetFeatureAgentStateParams,
   GitSuccessResponse,
+  GetMcpServerIconsParams,
+  McpServerIcons,
   Project,
   RemoteFollow,
 } from "@/api/generated";
@@ -61,6 +63,12 @@ const machineFeatureSchema = z.object({
   spawned_by_feature_id: z.number().int().nullish(),
   content_compacted_at: optionalText,
 }) satisfies z.ZodType<Feature>;
+
+/** The registry icons of a machine's MCP server, as [`machineProjectSchema`]: checked. */
+const machineMcpServerIconsSchema = z.object({
+  settled: z.boolean(),
+  icons: z.array(z.object({ src: z.string(), theme: z.enum(["light", "dark"]).nullish() })),
+}) satisfies z.ZodType<McpServerIcons>;
 
 export const machineProjectsSchema = z.array(machineProjectSchema);
 export const machineFeaturesSchema = z.array(machineFeatureSchema);
@@ -204,6 +212,19 @@ export function setMachineFeatureSetting(
   value: string,
 ) {
   return client.put<FeaturesSuccessResponse>(`/api/features/${featureId}/settings`, { key, value });
+}
+
+/** The registry icons of the MCP servers `provider_id` lists in a project there. */
+export async function getMachineMcpServerIcons(
+  client: MachineClient,
+  params: GetMcpServerIconsParams,
+  signal?: AbortSignal,
+): Promise<McpServerIcons> {
+  const data = await client.get<unknown>("/api/agent-extensions/mcp/icons", {
+    params: { ...params },
+    signal,
+  });
+  return machineMcpServerIconsSchema.parse(data);
 }
 
 /** What conversation `featureId` there follows on other machines. */

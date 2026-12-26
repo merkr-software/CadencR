@@ -22,6 +22,8 @@ export interface ToolChip {
   accent: ToolAccent;
   /** MCP server (browser / project / workspace) for the badge, if applicable. */
   mcpServer?: string;
+  /** The name the agent CLI knows that server by (`McpTool.registeredServer`). */
+  registeredServer?: string;
   /** Aggregate added lines across the group (0 when not a file-change tool). */
   additions: number;
   /** Aggregate deleted lines across the group. */
@@ -73,6 +75,7 @@ export function buildToolChips(
         count: 0,
         accent: classifyAccent(name, mcp),
         mcpServer: mcp?.server,
+        registeredServer: mcp?.registeredServer,
         additions: 0,
         deletions: 0,
       };

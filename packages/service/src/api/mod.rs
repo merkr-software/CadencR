@@ -259,6 +259,7 @@ fn agents_routes() -> Router<AgentsState> {
         .merge(provider_updates_router())
         .merge(installed_providers_router())
         .merge(imports_router())
+        .merge(crate::domain::agents::extensions::routes::mcp_icons_router())
         .merge(subagents_router())
         .merge(codex_router())
         .merge(crate::domain::agents::orchestration_skills::routes::virtual_skills_router())
@@ -615,5 +616,37 @@ mod tests {
             compressed.status()
         );
         assert_eq!(compressed.headers()["content-encoding"], "br");
+    }
+
+    #[tokio::test]
+    async fn paired_devices_reach_the_mcp_icons_and_no_other_extension_route() {
+        use axum::body::Body;
+        use axum::http::{Request, StatusCode};
+        use tower::ServiceExt;
+
+        let pool = sqlx::SqlitePool::connect("sqlite::memory:").await.unwrap();
+        let state = crate::app_state::AppState::with_pool(pool);
+        let shared = super::build_api_routes(&state, super::CloneCaller::Remote).with_state(state);
+        let status = async |path: &str| {
+            let uri = format!("/api/agent-extensions/{path}");
+            let request = Request::get(uri).body(Body::empty()).unwrap();
+            shared.clone().oneshot(request).await.unwrap().status()
+        };
+        for shown in ["mcp/icon", "mcp/icons"] {
+            assert_eq!(status(shown).await, StatusCode::BAD_REQUEST, "{shown}");
+        }
+        for host_only in [
+            "clis",
+            "mcp/registry",
+            "mcp/installed",
+            "mcp/install",
+            "skills",
+        ] {
+            assert_eq!(
+                status(host_only).await,
+                StatusCode::NOT_FOUND,
+                "{host_only}"
+            );
+        }
     }
 }

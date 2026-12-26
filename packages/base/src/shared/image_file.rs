@@ -51,6 +51,17 @@ pub fn image_or_svg_mime_for_path(path: &Path) -> Option<&'static str> {
     image_mime_for_path(path)
 }
 
+/// The type of a PNG, JPEG, GIF or WebP image, by its first bytes.
+pub fn raster_mime(bytes: &[u8]) -> Option<&'static str> {
+    match bytes {
+        [0x89, b'P', b'N', b'G', b'\r', b'\n', 0x1a, b'\n', ..] => Some("image/png"),
+        [0xff, 0xd8, 0xff, ..] => Some("image/jpeg"),
+        [b'G', b'I', b'F', b'8', b'7' | b'9', b'a', ..] => Some("image/gif"),
+        [b'R', b'I', b'F', b'F', _, _, _, _, b'W', b'E', b'B', b'P', ..] => Some("image/webp"),
+        _ => None,
+    }
+}
+
 /// Build a raw image response whose stable URL always revalidates its bytes.
 pub fn image_response(bytes: Vec<u8>, mime: &str) -> Result<Response, AppError> {
     let len = bytes.len();

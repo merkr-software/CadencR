@@ -5029,6 +5029,27 @@ export interface MarketplaceTrustStatus {
 }
 
 /**
+ * The background an icon was drawn for.
+ */
+export type McpIconTheme = (typeof McpIconTheme)[keyof typeof McpIconTheme];
+
+export const McpIconTheme = {
+  light: "light",
+  dark: "dark",
+} as const;
+
+export type McpIconThemeProperty = null | McpIconTheme;
+
+/**
+ * An icon a registry entry declares. Its bytes come from
+ * `GET /api/agent-extensions/mcp/icon?url=<src>`.
+ */
+export interface McpIcon {
+  src: string;
+  theme?: McpIconThemeProperty;
+}
+
+/**
  * Where one value the user provides at install time goes.
  */
 export type McpInputKind = (typeof McpInputKind)[keyof typeof McpInputKind];
@@ -5118,6 +5139,11 @@ export type McpInstallationPackage = null | McpPackageRef;
  * One server installed in one CLI.
  */
 export interface McpInstallation {
+  /**
+   * The icons of the registry entry this server runs (same package or same
+   * address), whoever installed it. Empty: no such entry, or no icon in it.
+   */
+  icons: McpIcon[];
   package?: McpInstallationPackage;
   provider_id: string;
   server: CliMcpServer;
@@ -5139,6 +5165,8 @@ export interface McpInstallation {
  */
 export interface McpRegistryServer {
   description: string;
+  /** The icons its publisher declared, sharpest first. Often empty. */
+  icons: McpIcon[];
   /** Reverse-DNS registry name, e.g. `io.github.owner/server`. */
   name: string;
   options: McpInstallOption[];
@@ -5178,6 +5206,19 @@ export interface McpRegistryPage {
   /** @nullable */
   next_cursor?: string | null;
   servers: McpRegistryServer[];
+}
+
+/**
+ * The registry icons of the server a conversation calls.
+ */
+export interface McpServerIcons {
+  /**
+   * The ones known so far. Empty when its registry entry declares none, or
+   * when it has no entry.
+   */
+  icons: McpIcon[];
+  /** False while the servers are being listed: ask again in a moment. */
+  settled: boolean;
 }
 
 export interface McpServerRequest {
@@ -10892,6 +10933,15 @@ export type GetAgentCatalogParams = {
   profile?: string;
 };
 
+export type GetMcpServerIconsParams = {
+  /** The provider running the conversation. */
+  provider_id: string;
+  /** The conversation's project: the CLI lists its servers from there. */
+  project_id: number;
+  /** The server called, as its tools' names spell it. */
+  server_name: string;
+};
+
 export type ListInstalledMcpServersParams = {
   /** List every CLI again instead of the cached inventory. */
   refresh?: boolean;
@@ -11808,6 +11858,112 @@ export function useListExtensionClis<
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
   const queryOptions = getListExtensionClisQueryOptions(options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export const getMcpServerIcons = (params: GetMcpServerIconsParams, signal?: AbortSignal) => {
+  return customInstance<McpServerIcons>({
+    url: `/api/agent-extensions/mcp/icons`,
+    method: "GET",
+    params,
+    signal,
+  });
+};
+
+export const getGetMcpServerIconsQueryKey = (params?: GetMcpServerIconsParams) => {
+  return [`/api/agent-extensions/mcp/icons`, ...(params ? [params] : [])] as const;
+};
+
+export const getGetMcpServerIconsQueryOptions = <
+  TData = Awaited<ReturnType<typeof getMcpServerIcons>>,
+  TError = ErrorType<unknown>,
+>(
+  params: GetMcpServerIconsParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getMcpServerIcons>>, TError, TData>>;
+  },
+) => {
+  const { query: queryOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetMcpServerIconsQueryKey(params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getMcpServerIcons>>> = ({ signal }) =>
+    getMcpServerIcons(params, signal);
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getMcpServerIcons>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type GetMcpServerIconsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getMcpServerIcons>>
+>;
+export type GetMcpServerIconsQueryError = ErrorType<unknown>;
+
+export function useGetMcpServerIcons<
+  TData = Awaited<ReturnType<typeof getMcpServerIcons>>,
+  TError = ErrorType<unknown>,
+>(
+  params: GetMcpServerIconsParams,
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof getMcpServerIcons>>, TError, TData>> &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMcpServerIcons>>,
+          TError,
+          Awaited<ReturnType<typeof getMcpServerIcons>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useGetMcpServerIcons<
+  TData = Awaited<ReturnType<typeof getMcpServerIcons>>,
+  TError = ErrorType<unknown>,
+>(
+  params: GetMcpServerIconsParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getMcpServerIcons>>, TError, TData>> &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMcpServerIcons>>,
+          TError,
+          Awaited<ReturnType<typeof getMcpServerIcons>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useGetMcpServerIcons<
+  TData = Awaited<ReturnType<typeof getMcpServerIcons>>,
+  TError = ErrorType<unknown>,
+>(
+  params: GetMcpServerIconsParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getMcpServerIcons>>, TError, TData>>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useGetMcpServerIcons<
+  TData = Awaited<ReturnType<typeof getMcpServerIcons>>,
+  TError = ErrorType<unknown>,
+>(
+  params: GetMcpServerIconsParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getMcpServerIcons>>, TError, TData>>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getGetMcpServerIconsQueryOptions(params, options);
 
   const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
     queryKey: DataTag<QueryKey, TData, TError>;

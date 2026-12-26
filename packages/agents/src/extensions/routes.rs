@@ -1,22 +1,26 @@
 //! Skill and MCP server endpoints. Every route runs the user's agent CLIs on
 //! the host (listing included: `mcp list` health-checks servers), so the whole
-//! surface is loopback-only.
+//! surface is loopback-only, but for the icons a conversation shows
+//! ([`mcp_icons_router`]): a paired device reads the same conversations.
+//! At most, they have the CLI list its servers.
 
-use axum::extract::Query;
+use axum::extract::{Query, State};
 use axum::http::StatusCode;
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use serde::Deserialize;
 
+use super::mcp_icon::get_mcp_icon;
 use super::mcp_registry::PAGE_SIZE;
 use super::mcp_service;
 use super::service::{detached, service, ExtensionHost};
 use super::skills_service::{self, SkillAction, SkillFilter};
 use super::types::{
     ExtensionClisResponse, McpInstallRequest, McpInventoryResponse, McpRegistryPage,
-    McpRegistryServer, McpServerRequest, SkillCatalogResponse, SkillRequest,
+    McpRegistryServer, McpServerIcons, McpServerRequest, SkillCatalogResponse, SkillRequest,
 };
 use crate::error::AppError;
+use crate::imports::service::project_path;
 use crate::state::AgentsState;
 
 const MAX_SKILLS_PAGE: usize = 1000;
@@ -99,6 +103,31 @@ pub async fn list_installed_mcp_servers(
     Query(query): Query<McpInventoryQuery>,
 ) -> Result<Json<McpInventoryResponse>, AppError> {
     Ok(Json(mcp_service::inventory(query.refresh).await))
+}
+
+#[derive(Debug, Deserialize, utoipa::IntoParams)]
+pub struct McpIconsQuery {
+    /// The provider running the conversation.
+    pub provider_id: String,
+    /// The conversation's project: the CLI lists its servers from there.
+    pub project_id: i64,
+    /// The server called, as its tools' names spell it.
+    pub server_name: String,
+}
+
+#[utoipa::path(
+    get,
+    path = "/api/agent-extensions/mcp/icons",
+    params(McpIconsQuery),
+    responses((status = 200, body = McpServerIcons))
+)]
+pub async fn get_mcp_server_icons(
+    State(state): State<AgentsState>,
+    Query(query): Query<McpIconsQuery>,
+) -> Result<Json<McpServerIcons>, AppError> {
+    let path = project_path(&state.read_pool, query.project_id).await?;
+    let icons = mcp_service::server_icons(&query.provider_id, &path, &query.server_name).await;
+    Ok(Json(icons))
 }
 
 #[utoipa::path(
@@ -226,6 +255,13 @@ pub async fn remove_skill(Json(request): Json<SkillRequest>) -> Result<StatusCod
 )]
 pub async fn update_skill(Json(request): Json<SkillRequest>) -> Result<StatusCode, AppError> {
     skill_action(request, SkillAction::Update).await
+}
+
+/// What a conversation needs to draw a server's icon, on every listener.
+pub fn mcp_icons_router() -> Router<AgentsState> {
+    Router::new()
+        .route("/api/agent-extensions/mcp/icons", get(get_mcp_server_icons))
+        .route("/api/agent-extensions/mcp/icon", get(get_mcp_icon))
 }
 
 pub fn agent_extensions_router() -> Router<AgentsState> {

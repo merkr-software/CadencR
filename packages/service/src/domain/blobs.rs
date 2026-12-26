@@ -50,18 +50,8 @@ pub async fn try_offload_content_async(content: &str) -> anyhow::Result<Option<S
 /// are recognized; anything else is served as opaque binary, which the frontend
 /// still renders correctly because it builds its object URL from the response.
 pub fn sniff_media_type(bytes: &[u8]) -> &'static str {
-    const PNG: &[u8] = &[0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A];
-    if bytes.starts_with(PNG) {
-        return "image/png";
-    }
-    if bytes.starts_with(&[0xFF, 0xD8, 0xFF]) {
-        return "image/jpeg";
-    }
-    if bytes.starts_with(b"GIF87a") || bytes.starts_with(b"GIF89a") {
-        return "image/gif";
-    }
-    if bytes.len() >= 12 && bytes.starts_with(b"RIFF") && &bytes[8..12] == b"WEBP" {
-        return "image/webp";
+    if let Some(raster) = crate::shared::image_file::raster_mime(bytes) {
+        return raster;
     }
     if bytes.starts_with(b"<svg") || bytes.starts_with(b"<?xml") {
         return "image/svg+xml";

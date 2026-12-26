@@ -9,6 +9,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { AgentIcon } from "@/components/AgentIcon";
+import { McpServerIcon } from "@/components/McpIcon";
 import { cn } from "@/lib/utils";
 import { shouldGateFullContent } from "@/lib/agent-block-content";
 import type { AgentBlockData } from "@/types/agent-block";
@@ -217,7 +218,13 @@ function GenericToolLine({
 }: ToolLineProps & { toolName: string; t: UiTranslator }) {
   const presentation = useMemo(() => {
     const mcp = parseMcpTool(toolName, toolArgs, t);
-    if (mcp) return { label: mcp.label, detail: oneLineDetail(mcp.detail, undefined), mcp: true };
+    if (mcp)
+      return {
+        label: mcp.label,
+        detail: oneLineDetail(mcp.detail, undefined),
+        mcp: true,
+        server: mcp.registeredServer,
+      };
     const detail = oneLineDetail(parseToolCall(toolName, toolArgs, t)?.detail, basePath);
     return { label: toolName, detail, mcp: false };
   }, [toolName, toolArgs, basePath, t]);
@@ -225,6 +232,7 @@ function GenericToolLine({
   return (
     <BaseLine
       icon={subagent ? AgentIcon : WrenchIcon}
+      mcpServer={presentation.server}
       accent={presentation.mcp ? "mcp" : "tool"}
       label={presentation.label}
       detail={presentation.detail}
@@ -235,6 +243,8 @@ function GenericToolLine({
 
 interface BaseLineProps {
   icon: LucideIcon;
+  /** The MCP server called: its registry icon, if any, stands in for `icon`. */
+  mcpServer?: string;
   accent: ToolAccent;
   label: string;
   /** Secondary text after the label (command, path, …), truncated to the line. */
@@ -251,6 +261,7 @@ interface BaseLineProps {
 
 function BaseLine({
   icon: Icon,
+  mcpServer,
   accent,
   label,
   detail,
@@ -259,14 +270,23 @@ function BaseLine({
   failed = false,
   live,
 }: BaseLineProps) {
+  const glyph = (
+    <Icon
+      className={cn(
+        "size-3 shrink-0",
+        failed ? "text-(--acc-red)" : TOOL_ACCENT_CLASSES[accent].label,
+      )}
+    />
+  );
   return (
     <span className="flex min-w-0 items-center gap-1.5">
-      <Icon
-        className={cn(
-          "size-3 shrink-0",
-          failed ? "text-(--acc-red)" : TOOL_ACCENT_CLASSES[accent].label,
-        )}
-      />
+      {/* A failure shows in the glyph's color, which a logo cannot take. `-mr-0.5`
+          keeps the label on its column under a logo drawn 2px larger. */}
+      {mcpServer !== undefined && !failed ? (
+        <McpServerIcon server={mcpServer} className="-mr-0.5 size-3.5" fallback={glyph} />
+      ) : (
+        glyph
+      )}
       {/* Baseline, not center: the mono detail's taller x-height would ride high. */}
       <span className="flex min-w-0 items-baseline gap-1.5 leading-4">
         <span className={cn("shrink-0 font-medium text-muted-foreground", live && "thinking-glow")}>

@@ -1,6 +1,7 @@
 //! Running a provider's CLI for extension commands: the binary Cadencr would
 //! spawn for agents (override first, then discovery), argv only (no shell),
-//! from the home directory so project-scoped config never leaks in.
+//! from the home directory so project-scoped config never leaks in, unless
+//! [`CliRunner::in_dir`] asks for one project's view.
 
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
@@ -118,6 +119,8 @@ pub struct CliRunner {
     env: Vec<(String, String)>,
     env_unset: Vec<String>,
     config_home: Option<PathBuf>,
+    /// `None`: the home directory.
+    dir: Option<PathBuf>,
 }
 
 impl CliRunner {
@@ -141,6 +144,7 @@ impl CliRunner {
             env: Vec::new(),
             env_unset: Vec::new(),
             config_home: None,
+            dir: None,
         }))
     }
 
@@ -152,6 +156,7 @@ impl CliRunner {
             env: Vec::new(),
             env_unset: Vec::new(),
             config_home: None,
+            dir: None,
         }
     }
 
@@ -169,6 +174,16 @@ impl CliRunner {
             env: env.into_iter().collect(),
             env_unset: unset,
             config_home,
+            dir: self.dir.clone(),
+        }
+    }
+
+    /// The same CLI run from a project's folder: it also reads the config
+    /// that project carries.
+    pub fn in_dir(self, dir: impl Into<PathBuf>) -> Self {
+        Self {
+            dir: Some(dir.into()),
+            ..self
         }
     }
 
@@ -191,8 +206,8 @@ impl CliRunner {
             command.env_remove(key);
         }
         command.envs(self.env.iter().map(|(key, value)| (key, value)));
-        if let Some(home) = dirs::home_dir() {
-            command.current_dir(home);
+        if let Some(dir) = self.dir.clone().or_else(dirs::home_dir) {
+            command.current_dir(dir);
         }
         let output = capture_bounded_up_to(command, COMMAND_TIMEOUT, MAX_OUTPUT_BYTES)
             .await
@@ -305,6 +320,20 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(output.trim(), "/profiles/work|unset");
+    }
+
+    #[tokio::test]
+    async fn a_project_folder_replaces_the_home_directory() {
+        let project = tempfile::tempdir().unwrap();
+        let output = CliRunner::for_binary("/bin/sh")
+            .in_dir(project.path())
+            .run(&args!["-c", "pwd -P"])
+            .await
+            .unwrap();
+        assert_eq!(
+            Path::new(output.trim()),
+            project.path().canonicalize().unwrap()
+        );
     }
 
     #[tokio::test]

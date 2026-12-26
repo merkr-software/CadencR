@@ -3,6 +3,12 @@ import { parseToolArgsObject } from "@/lib/tool-args";
 
 export interface McpTool {
   server: string;
+  /**
+   * The name the agent CLI knows the server by, to look it up there. Absent
+   * for Cadencr's own servers and for an app behind a shared one: `server` is
+   * then a display name, which another server could also have.
+   */
+  registeredServer?: string;
   tool: string;
   label: string;
   detail?: string;
@@ -136,11 +142,11 @@ export function parseMcpTool(
   }
 
   const normalized = normalizeAppIdentity(identity, rawArgs);
-  const displayServer = normalized.server.startsWith("cadencr-")
-    ? normalized.server.slice("cadencr-".length)
-    : normalized.server;
+  const own = normalized.server.startsWith("cadencr-");
+  const displayServer = own ? normalized.server.slice("cadencr-".length) : normalized.server;
   return {
     server: displayServer,
+    ...(!own && normalized === identity && { registeredServer: identity.server }),
     tool: normalized.tool,
     label: Object.hasOwn(FRIENDLY_LABELS, normalized.tool)
       ? FRIENDLY_LABELS[normalized.tool](t)
