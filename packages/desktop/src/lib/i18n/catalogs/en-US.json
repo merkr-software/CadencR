@@ -8371,6 +8371,7 @@
         "unarchivingASession": "Unarchiving a session",
         "capturingSnapshot": "Capturing snapshot",
         "changingSettings": "Changing settings",
+        "settingAGoal": "Setting a goal",
         "checkingSessionStatus": "Checking session status",
         "checkingWorktreeStatus": "Checking worktree status",
         "clicking": "Clicking",

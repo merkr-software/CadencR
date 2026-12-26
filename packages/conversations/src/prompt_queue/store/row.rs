@@ -29,7 +29,7 @@ pub enum QueuedPromptStatus {
 pub enum QueueOrigin {
     /// The user, from the composer.
     User,
-    /// Another session's agent (`delivery=next_turn`).
+    /// An agent (`delivery=next_turn`), or this session's own for its goal.
     Session,
 }
 

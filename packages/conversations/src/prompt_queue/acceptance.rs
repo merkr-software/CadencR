@@ -121,8 +121,8 @@ pub(crate) async fn already_deferred(
     .await
 }
 
-/// Queue a message another session's agent sent with `delivery=next_turn`.
-/// `send_message` has already validated its text, as for an immediate send.
+/// Queue a message another session's agent sent with `delivery=next_turn`, or
+/// one an agent leaves for the end of its own turn. The caller validated it.
 pub async fn enqueue_agent_message(
     state: &ConversationsContext,
     target_session_id: i64,
@@ -140,8 +140,11 @@ pub async fn enqueue_agent_message(
     .await?;
     super::notify_changed(state, target_session_id);
     // The target may have gone idle since the sender saw it busy; the sweep
-    // delivers it then, outside this request.
-    super::sweep::wake();
+    // delivers it then, outside this request. One left for the sender's own
+    // turn waits for its end: gone idle meanwhile, that turn was stopped.
+    if target_session_id != source_session_id {
+        super::sweep::wake();
+    }
     Ok(queued)
 }
 

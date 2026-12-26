@@ -8542,6 +8542,7 @@
         "unarchivingASession": "Désarchivage d'une session",
         "capturingSnapshot": "Capture d’un instantané",
         "changingSettings": "Modification des réglages",
+        "settingAGoal": "Définition d'un objectif",
         "checkingSessionStatus": "Vérification de l'état de la session",
         "checkingWorktreeStatus": "Vérification de l'état de l'arbre de travail",
         "clicking": "Clic",

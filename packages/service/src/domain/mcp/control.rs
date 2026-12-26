@@ -45,6 +45,7 @@ mod schedule_scope;
 mod scope;
 mod send_message;
 mod send_message_modes;
+mod set_goal;
 mod settings;
 mod settings_policy;
 pub mod side_question;
@@ -62,6 +63,7 @@ mod worktree_status;
 pub(crate) use change_session::{UNARCHIVE_SESSION_ENDPOINT, UPDATE_SESSION_ENDPOINT};
 pub(crate) use review_findings::REVIEW_FINDINGS_ENDPOINT;
 pub(crate) use scope::is_active_db_state;
+pub(crate) use set_goal::SET_GOAL_ENDPOINT;
 pub(crate) use visuals::{VISUAL_CREATE_ENDPOINT, VISUAL_EDIT_ENDPOINT, VISUAL_READ_ENDPOINT};
 pub(crate) use worktree_status::WORKTREE_STATUS_ENDPOINT;
 
@@ -180,6 +182,7 @@ pub fn control_router() -> Router<AppState> {
             WORKTREE_STATUS_ENDPOINT,
             post(worktree_status::worktree_status_handler),
         )
+        .route(SET_GOAL_ENDPOINT, post(set_goal::set_goal_handler))
         .merge(read_audit::routes())
         .merge(visuals::routes())
         .merge(review_findings::routes())

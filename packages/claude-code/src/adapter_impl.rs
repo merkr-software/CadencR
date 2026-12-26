@@ -33,6 +33,11 @@ impl AgentRuntimeAdapter for ClaudeCodeAdapter {
         self.host.profiles.catalog().map(Some)
     }
 
+    /// The CLI offers its own `SetGoal` tool in the terminal only.
+    fn goal_command(&self) -> Option<&'static str> {
+        Some(super::goal::COMMAND)
+    }
+
     fn default_profile_id(&self) -> Option<&'static str> {
         Some(self.host.default_profile)
     }

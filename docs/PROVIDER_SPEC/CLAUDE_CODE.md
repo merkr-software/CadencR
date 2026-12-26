@@ -355,6 +355,15 @@ as `goal_status` attachments (set, not met yet with the reason, met, failed, cle
   shows as blocked with that reason and no action.
 - `/goal clear` stops it, without a model call. The CLI has no pause, so none is
   offered.
+- The CLI gives its agent goal tools (`SetGoal`…) in the terminal only: under
+  `--print` it has none, and one asked to set a goal falls back on a todo list.
+  The `project_set_goal` tool of `cadencr-project` stands in for it: it queues
+  `/goal <condition>` (the adapter's `goal_command`) in the conversation, which
+  goes out when the turn that asked for it ends. A second call before that
+  changes the waiting goal. An active one is left alone, as only the user ends
+  it: its checks keep the turn going, so another would wait for it. The tool is
+  listed with `anthropic/alwaysLoad`: deferred behind tool search, it went unused
+  half the time.
 
 ### 14. Compaction
 

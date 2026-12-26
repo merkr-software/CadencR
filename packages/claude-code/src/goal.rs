@@ -15,6 +15,7 @@ use tokio::sync::watch;
 
 use super::stop_escalation::RuntimeEventSender;
 
+pub(super) const COMMAND: &str = "/goal";
 const CLEAR_PROMPT: &str = "/goal clear";
 const SYNTHETIC_MODEL: &str = "<synthetic>";
 /// The CLI writes its transcript behind its stream, a new goal included: it is

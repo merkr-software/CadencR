@@ -8,7 +8,7 @@ use super::{source_request, McpContext};
 use crate::domain::mcp::control::{
     VISUAL_CREATE_ENDPOINT, VISUAL_EDIT_ENDPOINT, VISUAL_READ_ENDPOINT,
 };
-use crate::domain::mcp::tools::helpers::require_i64;
+use crate::domain::mcp::tools::helpers::{require_i64, required_str};
 use crate::domain::visual_artifacts::{check_edits, check_html, normalize_title, VisualEdit};
 
 const NO_CONVERSATION: &str = "The project_visual_* tools only work inside a CadencR \
@@ -77,14 +77,6 @@ fn read_request(args: &Value, ctx: &McpContext) -> Result<Value, String> {
         Some(_) => json!(require_i64(args, "version")?),
     };
     Ok(request)
-}
-
-fn required_str<'a>(args: &'a Value, key: &str) -> Result<&'a str, String> {
-    match args.get(key) {
-        Some(Value::String(value)) => Ok(value),
-        Some(_) => Err(format!("`{key}` must be a string")),
-        None => Err(format!("Missing required parameter: {key}")),
-    }
 }
 
 /// `edits` as replacements, each named by its 1-based position when malformed.

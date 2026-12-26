@@ -8200,6 +8200,7 @@
         "unarchivingASession": "セッションをアーカイブから復元中",
         "capturingSnapshot": "スナップショットを取得中",
         "changingSettings": "設定を変更中",
+        "settingAGoal": "目標を設定中",
         "checkingSessionStatus": "セッションの状態を確認中",
         "checkingWorktreeStatus": "ワークツリーの状態を確認中",
         "clicking": "クリック中",

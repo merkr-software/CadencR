@@ -103,6 +103,14 @@ pub fn lifecycle(status: &str) -> &'static str {
     }
 }
 
+pub fn required_str<'a>(args: &'a serde_json::Value, key: &str) -> Result<&'a str, String> {
+    match args.get(key) {
+        Some(serde_json::Value::String(value)) => Ok(value),
+        Some(_) => Err(format!("`{key}` must be a string")),
+        None => Err(format!("Missing required parameter: {key}")),
+    }
+}
+
 fn value_type(value: &serde_json::Value) -> &'static str {
     match value {
         serde_json::Value::Null => "null",

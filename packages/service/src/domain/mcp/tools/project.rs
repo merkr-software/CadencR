@@ -124,6 +124,7 @@ async fn dispatch_project_control_tool(
         "project_report_review_findings" => {
             project_control::report_review_findings(args, ctx).await
         }
+        "project_set_goal" => project_control::set_goal(args, ctx).await,
         "project_visual_create" => project_control::visual_create(args, ctx).await,
         "project_visual_edit" => project_control::visual_edit(args, ctx).await,
         "project_visual_read" => project_control::visual_read(args, ctx).await,

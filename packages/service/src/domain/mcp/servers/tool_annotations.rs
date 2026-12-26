@@ -70,6 +70,7 @@ const ACTIONS: &[&str] = &[
     "project_delete_schedule",
     "project_archive_session",
     "project_merge_session",
+    "project_set_goal",
     "project_update_settings",
     "workspace_send_session_message",
     "workspace_update_session",

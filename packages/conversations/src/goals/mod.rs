@@ -9,6 +9,8 @@ pub mod models;
 pub mod routes;
 mod store;
 
+pub use control::queue_agent_goal;
+
 use crate::error::AppError;
 use crate::shared::discard::IgnoreClosed;
 use crate::state::ConversationsContext;

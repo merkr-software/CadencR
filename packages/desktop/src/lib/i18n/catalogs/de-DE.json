@@ -8371,6 +8371,7 @@
         "unarchivingASession": "Sitzung wird aus dem Archiv geholt",
         "capturingSnapshot": "Snapshot wird erfasst",
         "changingSettings": "Einstellungen werden geändert",
+        "settingAGoal": "Ziel wird festgelegt",
         "checkingSessionStatus": "Sitzungsstatus wird geprüft",
         "checkingWorktreeStatus": "Worktree-Status wird geprüft",
         "clicking": "Klick wird ausgeführt",

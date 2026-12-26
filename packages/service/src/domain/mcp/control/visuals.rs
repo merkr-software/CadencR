@@ -13,7 +13,7 @@ use std::time::Instant;
 use axum::{extract::State, http::StatusCode, routing::post, Json, Router};
 use serde::{Deserialize, Serialize};
 
-use super::audit::{audit_outcome, elapsed_ms, record_tool_audit, ToolAudit};
+use super::audit::audited;
 use super::schedule_scope::require_conversation;
 use super::scope::{resolve_session_scope, SessionScope};
 use crate::app_state::AppState;
@@ -161,37 +161,6 @@ async fn read_visual_handler(
     let source = resolve_session_scope(&state.read_pool, body.source_session_id).await?;
     let result = read_visual(&state, &source, &body).await;
     audited(&state, "project_visual_read", &source, result, started_at).await
-}
-
-/// `result` once its audit row is recorded. The row holds sizes and error
-/// messages, never the HTML or the text of an edit: no message quotes them.
-async fn audited<T: Serialize>(
-    state: &AppState,
-    tool_name: &str,
-    source: &SessionScope,
-    result: Result<T, AppError>,
-    started_at: Instant,
-) -> Result<Json<T>, AppError> {
-    let (status, error, size) = audit_outcome(&result);
-    record_tool_audit(
-        &state.write_pool,
-        ToolAudit {
-            server_name: "cadencr-project",
-            tool_name,
-            source_session_id: Some(source.session_id),
-            source_feature_id: Some(source.feature_id),
-            source_project_id: Some(source.project_id),
-            target_session_id: None,
-            target_feature_id: None,
-            target_project_id: None,
-            status,
-            result_size_bytes: size,
-            latency_ms: elapsed_ms(started_at),
-            error: error.as_deref(),
-        },
-    )
-    .await?;
-    result.map(Json)
 }
 
 async fn save_new_visual(
