@@ -101,7 +101,7 @@ mod tests {
 
     use super::super::schedule_scope::test_support::{post, session};
     use crate::app_state::AppState;
-    use crate::domain::conversations::test_support::fixture;
+    use cadencr_conversations::test_support::fixture;
 
     fn audit(source_feature: i64, source_session: i64, tool: &str, target: i64) -> Value {
         json!({

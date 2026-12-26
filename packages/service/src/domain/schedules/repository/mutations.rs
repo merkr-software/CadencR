@@ -408,9 +408,9 @@ mod tests {
     };
     use super::super::{delete, set_enabled};
     use super::*;
-    use crate::domain::conversations::test_support::fixture;
     use crate::domain::schedules::models::RecurrenceInput;
     use crate::domain::schedules::recurrence::RecurrenceKind;
+    use cadencr_conversations::test_support::fixture;
 
     #[tokio::test]
     async fn insert_resolves_the_first_run_from_the_rule() {

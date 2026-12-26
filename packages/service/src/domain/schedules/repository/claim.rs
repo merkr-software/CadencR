@@ -285,7 +285,7 @@ mod tests {
     use super::super::test_support::once_into_conversation;
     use super::super::{insert, set_enabled};
     use super::*;
-    use crate::domain::conversations::test_support::fixture;
+    use cadencr_conversations::test_support::fixture;
 
     /// Insert a schedule and force it due, bypassing the "future only" rule the
     /// save path enforces.

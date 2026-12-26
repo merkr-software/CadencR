@@ -11,6 +11,7 @@ const SCAN_ROOTS = [
   "packages/git/src",
   "packages/agents/src",
   "packages/projects/src",
+  "packages/conversations/src",
   "packages/agent-api/src",
   "packages/desktop/src",
 ];
@@ -21,7 +22,7 @@ const STATIC_ALLOWED_PREFIXES = [
   "packages/agents/src/providers/registry/builtin_metadata.rs",
   // Import adapters translate provider-owned history into neutral records.
   "packages/agents/src/imports/",
-  "packages/service/src/domain/usage_stats/history_import/",
+  "packages/conversations/src/usage_stats/history_import/",
   // The desktop has one reviewed built-in metadata table until the deferred UI phase.
   "packages/desktop/src/lib/providers.ts",
   "packages/desktop/src/components/settings/ProvidersSection.tsx",
@@ -39,12 +40,12 @@ const LEGACY_NAMED_DEPENDENCY_FILES = new Set([
   "packages/service/src/main.rs",
   // OpenCode agent modes still use their legacy wire codec from shared mode parsing.
   "packages/agents/src/permission_modes.rs",
-  "packages/service/src/domain/ws_session/routes.rs",
-  "packages/service/src/domain/ws_session/handler/commands.rs",
-  "packages/service/src/domain/ws_session/handler/session_compact.rs",
-  "packages/service/src/domain/ws_session/handler/session_control/mode.rs",
-  "packages/service/src/domain/ws_session/handler/session_control/provider.rs",
-  "packages/service/src/domain/ws_session/handler/session_init.rs",
+  "packages/conversations/src/ws_session/routes.rs",
+  "packages/conversations/src/ws_session/handler/commands.rs",
+  "packages/conversations/src/ws_session/handler/session_compact.rs",
+  "packages/conversations/src/ws_session/handler/session_control/mode.rs",
+  "packages/conversations/src/ws_session/handler/session_control/provider.rs",
+  "packages/conversations/src/ws_session/handler/session_init.rs",
 ]);
 
 function walk(directory) {
@@ -169,7 +170,7 @@ function allowedNamedDependency(path, allowedPrefixes) {
   return (
     allowedPrefixes.some(
       (prefix) =>
-        /^packages\/(?:service|agents)\//.test(prefix) &&
+        /^packages\/(?:service|agents|conversations)\//.test(prefix) &&
         (path === prefix || path.startsWith(prefix)),
     ) || LEGACY_NAMED_DEPENDENCY_FILES.has(path)
   );
@@ -253,20 +254,24 @@ export function scanProviderBoundaries(root = ROOT) {
     "cadencr_git",
     "cadencr_agents",
     "cadencr_projects",
+    "cadencr_conversations",
   ];
   const acp = ["cadencr_acp", "cadencr_acp_runtime"];
+  const above = ["cadencr_service", "cadencr_host", "cadencr_conversations"];
   const rules = SCAN_ROOTS.map((src) => {
     if (src === "packages/service/src") return { src, forbidden: named };
     // Each domain uses the crates below it, and nothing else of the service.
     if (src === "packages/agents/src") {
-      const above = ["cadencr_service", "cadencr_host", "cadencr_projects", "cadencr_acp_runtime"];
-      return { src, forbidden: [...named, ...above] };
+      return { src, forbidden: [...named, ...above, "cadencr_projects", "cadencr_acp_runtime"] };
     }
     if (src === "packages/projects/src") {
+      return { src, forbidden: [...named, ...above, ...acp] };
+    }
+    if (src === "packages/conversations/src") {
       return { src, forbidden: [...named, "cadencr_service", "cadencr_host", ...acp] };
     }
-    const above = src === "packages/git/src" ? host.filter((name) => name !== "cadencr_base") : host;
-    return { src, forbidden: [...named, ...above, ...acp] };
+    const service = src === "packages/git/src" ? host.filter((name) => name !== "cadencr_base") : host;
+    return { src, forbidden: [...named, ...service, ...acp] };
   });
   for (const shared of manifest.shared) {
     rules.push({ ...shared, checkIds: true, forbidden: [...host, ...named] });

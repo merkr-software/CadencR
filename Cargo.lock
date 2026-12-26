@@ -866,6 +866,49 @@ dependencies = [
 ]
 
 [[package]]
+name = "cadencr-conversations"
+version = "0.17.3"
+dependencies = [
+ "anyhow",
+ "async-trait",
+ "axum",
+ "base64 0.23.1",
+ "bon",
+ "cadencr-acp-runtime",
+ "cadencr-agent-api",
+ "cadencr-agents",
+ "cadencr-base",
+ "cadencr-claude-code",
+ "cadencr-codex",
+ "cadencr-git",
+ "cadencr-opencode",
+ "cadencr-plugin-core",
+ "cadencr-process",
+ "cadencr-projects",
+ "chrono",
+ "claude-agent-sdk-rs",
+ "futures",
+ "imagesize",
+ "libc",
+ "linkme",
+ "percent-encoding",
+ "regex-lite",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "sha2 0.11.0",
+ "sqlx",
+ "tempfile",
+ "thiserror 2.0.18",
+ "tokio",
+ "tokio-util",
+ "tower",
+ "tracing",
+ "utoipa",
+ "uuid",
+]
+
+[[package]]
 name = "cadencr-git"
 version = "0.17.3"
 dependencies = [
@@ -910,6 +953,7 @@ dependencies = [
  "cadencr-base",
  "cadencr-claude-code",
  "cadencr-codex",
+ "cadencr-conversations",
  "cadencr-git",
  "cadencr-opencode",
  "cadencr-plugin-core",
@@ -933,7 +977,6 @@ dependencies = [
  "hmac 0.13.0",
  "if-addrs",
  "ignore",
- "imagesize",
  "ironcalc",
  "jwt-simple",
  "libc",
@@ -948,7 +991,6 @@ dependencies = [
  "rand 0.10.4",
  "rcgen",
  "regex",
- "regex-lite",
  "reqwest",
  "ring",
  "rmcp",
@@ -1185,6 +1227,7 @@ dependencies = [
  "cadencr-base",
  "cadencr-claude-code",
  "cadencr-codex",
+ "cadencr-conversations",
  "cadencr-git",
  "cadencr-host",
  "cadencr-opencode",

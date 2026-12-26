@@ -114,11 +114,11 @@ fn user_message(error: AppError) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::domain::conversations::test_support::fixture;
     use crate::domain::custom_actions::models::Scope;
     use crate::domain::schedules::models::{RecurrenceInput, SaveScheduleRequest, ScheduleTarget};
     use crate::domain::schedules::recurrence::RecurrenceKind;
     use crate::domain::schedules::repository::{get, insert};
+    use cadencr_conversations::test_support::fixture;
 
     async fn action_schedule(command: &str) -> (AppState, Schedule) {
         let (pool, project_id, feature_id) = fixture().await;

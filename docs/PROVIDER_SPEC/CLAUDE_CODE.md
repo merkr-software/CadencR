@@ -174,7 +174,7 @@ from the profile or the service's environment wins. The tools are deferred
 behind `ToolSearch`, so a request only carries their names.
 
 The service and the desktop replay the `Task*` calls into the canonical list
-(`packages/service/src/domain/sessions/repository/task_todos.rs`,
+(`packages/conversations/src/sessions/repository/task_todos.rs`,
 `packages/desktop/src/stores/ws-task-todos.ts`). The desktop only holds the end
 of a long conversation, so it replays its calls over the list the service read
 from all of it. Sub-agents share the parent's list and its ids.
@@ -206,7 +206,7 @@ response (`supported_effort_levels`); shared code never hardcodes it.
 
 ### 9. Model selection changes
 
-When a new prompt changes the model, the [host](../../packages/service/src/domain/ws_session/runtime/prompt/prompt_runtime_config.rs)
+When a new prompt changes the model, the [host](../../packages/conversations/src/ws_session/runtime/prompt/prompt_runtime_config.rs)
 normally starts a new CLI process with `--resume` and the selected model.
 For a live change, the adapter resolves the model against the profile's
 catalog from session startup, using the same alias rules as a new launch.

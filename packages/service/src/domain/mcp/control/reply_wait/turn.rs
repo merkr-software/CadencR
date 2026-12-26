@@ -8,12 +8,12 @@ use super::{
     claim_and_deliver, load_armed_waits, take_over, unreported, ReplyOutcome, ReplyWait, TurnEnd,
 };
 use crate::app_state::AppState;
-use crate::domain::conversations::host::Waiting;
 use crate::domain::mcp::control::mesh_follow::PeerWaits;
 use crate::domain::mcp::message_queries::{
     latest_assistant_text_through, recent_assistant_texts, RecentText,
 };
 use crate::error::AppError;
+use cadencr_conversations::host::Waiting;
 
 #[derive(Debug)]
 pub(crate) struct TurnReplies {

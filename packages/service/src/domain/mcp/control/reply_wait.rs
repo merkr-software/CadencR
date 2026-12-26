@@ -6,6 +6,8 @@ use crate::app_state::AppState;
 use crate::error::AppError;
 
 mod archived;
+#[cfg(test)]
+mod live_turns;
 mod stopped;
 mod text;
 mod turn;

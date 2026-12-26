@@ -56,33 +56,33 @@ the [composer restores the draft](../packages/desktop/src/components/agent-promp
 | What the desktop observes                                                                                      | What it establishes                                                                                            |
 | -------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
 | [`deliverPrompt` resolves](../packages/desktop/src/stores/ws-session-prompt-delivery.test.ts)                  | The socket sent the envelope. Server acceptance is still unknown.                                              |
-| [`session.user_message`](../packages/service/src/domain/ws_session/runtime/prompt/user_message_delivery.rs)    | The service stored the canonical row. Sender and other viewers render the same event. Dispatch can still fail. |
-| [`session.prompt_received`](../packages/service/src/domain/ws_session/runtime/prompt/stream_reader_forward.rs) | A tracked prompt has a delivery update. The service writes the state before mirroring the receipt by UUID.     |
-| [`session.ended`](../packages/service/src/domain/ws_session/protocol/server.rs)                                | The turn finished. `received_prompt_message_uuids` lets viewers reconcile missed receipts.                     |
+| [`session.user_message`](../packages/conversations/src/ws_session/runtime/prompt/user_message_delivery.rs)    | The service stored the canonical row. Sender and other viewers render the same event. Dispatch can still fail. |
+| [`session.prompt_received`](../packages/conversations/src/ws_session/runtime/prompt/stream_reader_forward.rs) | A tracked prompt has a delivery update. The service writes the state before mirroring the receipt by UUID.     |
+| [`session.ended`](../packages/conversations/src/ws_session/protocol/server.rs)                                | The turn finished. `received_prompt_message_uuids` lets viewers reconcile missed receipts.                     |
 
 For settings such as `session.mode.set`, [`sendSessionCommand`](../packages/desktop/src/stores/ws-session-commands.ts)
 tracks the reply by `ref`. The control reflects `session.mode.changed` on
 success. Only the latest unsent setting of each kind waits through a
 disconnect. A command such as `clear` fails offline.
-The [command](../packages/service/src/domain/ws_session/protocol/session_commands.rs)
-and [event](../packages/service/src/domain/ws_session/protocol/actions.rs)
+The [command](../packages/conversations/src/ws_session/protocol/session_commands.rs)
+and [event](../packages/conversations/src/ws_session/protocol/actions.rs)
 tables define the wire names.
 
 ## Which runtime takes the prompt
 
-1. On `session.init`, [`effective_selection`](../packages/service/src/domain/ws_session/handler/session_init/provider.rs)
+1. On `session.init`, [`effective_selection`](../packages/conversations/src/ws_session/handler/session_init/provider.rs)
    prefers the recorded provider, then the requested provider. Without either,
    it resolves the configured selection for the feature and working directory.
-   The provider ID selects the adapter. A [busy runtime keeps its model](../packages/service/src/domain/ws_session/runtime/prompt/prompt_selection_sync.rs)
+   The provider ID selects the adapter. A [busy runtime keeps its model](../packages/conversations/src/ws_session/runtime/prompt/prompt_selection_sync.rs)
    through the turn.
-2. [`handle_session_action`](../packages/service/src/domain/ws_session/handler/dispatch.rs)
-   looks up the service-owned session by ID. [`handle_prompt_send`](../packages/service/src/domain/ws_session/handler/session_prompt/prompt_send_entry.rs)
+2. [`handle_session_action`](../packages/conversations/src/ws_session/handler/dispatch.rs)
+   looks up the service-owned session by ID. [`handle_prompt_send`](../packages/conversations/src/ws_session/handler/session_prompt/prompt_send_entry.rs)
    validates the request, checks for mandatory queueing and handles eligible
    `!` shell input separately. It tries the local runtime, then the registered
-   turn owner, then [starts a pending session](../packages/service/src/domain/ws_session/runtime/prompt/prompt_pending.rs).
-3. New and reused runtimes share [`persist_and_publish_prompt`](../packages/service/src/domain/ws_session/runtime/prompt/prompt_status.rs).
+   turn owner, then [starts a pending session](../packages/conversations/src/ws_session/runtime/prompt/prompt_pending.rs).
+3. New and reused runtimes share [`persist_and_publish_prompt`](../packages/conversations/src/ws_session/runtime/prompt/prompt_status.rs).
    Concurrent sends with the same UUID produce one insert and one dispatch
-   winner. Here [`handle_followup_prompt`](../packages/service/src/domain/ws_session/runtime/prompt/prompt_followup.rs)
+   winner. Here [`handle_followup_prompt`](../packages/conversations/src/ws_session/runtime/prompt/prompt_followup.rs)
    calls `stream_input_with_delivery_order` on the existing runtime.
    [`AcpRuntimeSession::prompt_input`](../packages/acp-runtime/src/runtime/session/prompt.rs)
    converts content to ACP blocks and calls `session/prompt` with the agent's
@@ -96,7 +96,7 @@ tables define the wire names.
   discovers models, permission and access mappings, and provisional steering
   for the selected `cwd`. Discovering a more permissive project must leave
   this one restricted. See [`check_restricted_workspace`](../packages/service/tests/installed_acp_host_conventions_test.rs).
-- **Live session.** [`lock_with_capabilities`](../packages/service/src/domain/ws_session/runtime/capabilities.rs)
+- **Live session.** [`lock_with_capabilities`](../packages/conversations/src/ws_session/runtime/capabilities.rs)
   uses the running query's `session_capabilities`, falling back to provider
   policy if absent. For a pending handle it probes the workspace. It rechecks
   the handle, provider, directory and runtime after awaiting discovery.
@@ -109,29 +109,29 @@ tables define the wire names.
 Suppose the user adds **Now explain it**. The [desktop controls](../packages/desktop/src/components/WebSocketSessionControls.tsx)
 prefer the session's receipt support over the catalog hint. ACP negotiates
 [`promptSteering`](PROVIDER_SPEC/INSTALLED_ACP_PROVIDERS.md#steering-a-running-prompt)
-at initialization and the service [publishes `session.prompt_steering`](../packages/service/src/domain/ws_session/runtime/prompt/prompt_pending/runtime_registration.rs).
+at initialization and the service [publishes `session.prompt_steering`](../packages/conversations/src/ws_session/runtime/prompt/prompt_pending/runtime_registration.rs).
 
 - With **steering** enabled, Enter sends another prompt on the live session.
   The desktop sets `track_prompt_receipt` for this mid-turn send.
   The row starts as `pending_agent`. A matching [ACP update](../packages/acp-runtime/src/runtime/prompt_receipts.rs)
   or [successful response](../packages/acp-runtime/src/runtime/prompt_settlement.rs)
-  can confirm `received_agent`. A [failed delivery](../packages/service/src/domain/ws_session/runtime/prompt/prompt_receipt.rs)
+  can confirm `received_agent`. A [failed delivery](../packages/conversations/src/ws_session/runtime/prompt/prompt_receipt.rs)
   can set `delivery_failed`. ACP steering keeps pending rows in submission order.
 - Without acknowledged steering, [`useEnterOrQueue`](../packages/desktop/src/components/useAgentPromptBarController.tsx)
   puts eligible text in the **session queue** while the agent works.
   [`useQueueSend`](../packages/desktop/src/components/composer/useQueueSend.ts)
-  also offers explicit queueing with Cmd/Ctrl+Enter. The [HTTP endpoint](../packages/service/src/domain/prompt_queue/routes.rs)
+  also offers explicit queueing with Cmd/Ctrl+Enter. The [HTTP endpoint](../packages/conversations/src/prompt_queue/routes.rs)
   `POST /api/sessions/{session_id}/prompt-queue` accepts editable text.
-  [`defer_if_required`](../packages/service/src/domain/prompt_queue/acceptance.rs)
+  [`defer_if_required`](../packages/conversations/src/prompt_queue/acceptance.rs)
   can also queue typed WebSocket input during compaction, preserving its UUID.
 
 The [queue UI](../packages/desktop/src/components/composer/usePromptQueue.ts)
 refetches on `prompt_queue_changed`. Delivery errors stay on the queue row.
 On enqueue and after a turn,
-[`drain_if_idle`](../packages/service/src/domain/prompt_queue/delivery.rs)
+[`drain_if_idle`](../packages/conversations/src/prompt_queue/delivery.rs)
 checks for running work and open gates, then claims the next pending row
 under a per-session lock. For a normal drain (`Pick::Next`),
-[`claim`](../packages/service/src/domain/prompt_queue/store.rs) prioritizes
+[`claim`](../packages/conversations/src/prompt_queue/store.rs) prioritizes
 user prompts over messages from other sessions and preserves arrival order
 within each group. Delivery runs outside the lock. A queued ACP
 follow-up waits for submission while the response can arrive later. The
@@ -147,12 +147,12 @@ After `MessageStart`, the first text emits `ContentBlockStart`. Both
 within their stream scope. [`publish_prompt_boundary`](../packages/acp-runtime/src/runtime/prompt_settlement.rs)
 emits `ContentBlockStop` for open blocks before the final result.
 
-1. [`persist_and_forward_event`](../packages/service/src/domain/ws_session/runtime/prompt/stream_reader_task_event.rs)
-   calls `persist_runtime_event_buffered` before publishing. The [text writer](../packages/service/src/domain/ws_session/persistence/stream_writer/text_blocks.rs)
+1. [`persist_and_forward_event`](../packages/conversations/src/ws_session/runtime/prompt/stream_reader_task_event.rs)
+   calls `persist_runtime_event_buffered` before publishing. The [text writer](../packages/conversations/src/ws_session/persistence/stream_writer/text_blocks.rs)
    inserts the block row at start and buffers text and thinking deltas by
    scope and index. The reader publishes each delta frame **before** flushing
    due deltas. The first is due immediately. Later writes coalesce until a
-   time, size or block boundary. A [paused stream also flushes](../packages/service/src/domain/ws_session/handler/tests/stream_reader_delta_flush.rs).
+   time, size or block boundary. A [paused stream also flushes](../packages/conversations/src/ws_session/handler/tests/stream_reader_delta_flush.rs).
 2. [`handleMessageBatch`](../packages/desktop/src/stores/ws-message-envelope-handler.ts)
    checks each `seq` in arrival order, then applies the block mutations together.
    [`AgentSessionStreamContent`](../packages/desktop/src/components/agent-session/AgentSessionStreamContent.tsx)
@@ -164,7 +164,7 @@ emits `ContentBlockStop` for open blocks before the final result.
 
 1. On reconnect, [rebind with `session.init`](../packages/desktop/src/stores/ws-session-connect.ts),
    flush unsent envelopes, then read history. A viewer joining mid-stream can
-   receive a [`content_block_snapshot`](../packages/service/src/domain/ws_session/runtime/prompt/stream_reader_catch_up.rs)
+   receive a [`content_block_snapshot`](../packages/conversations/src/ws_session/runtime/prompt/stream_reader_catch_up.rs)
    including text still buffered on the server. Tool input is not restated:
    each input delta carries its `tool_use_id` and `tool_name`, so the viewer can
    continue a call whose start it never saw.
@@ -182,7 +182,7 @@ emits `ContentBlockStop` for open blocks before the final result.
    shorter content with `PONG` and restores missing children.
 
 A storage failure can leave SQLite behind even with a healthy socket.
-Live output continues with [`session.persistence_status`](../packages/service/src/domain/ws_session/runtime/prompt/stream_reader_persistence_health.rs).
+Live output continues with [`session.persistence_status`](../packages/conversations/src/ws_session/runtime/prompt/stream_reader_persistence_health.rs).
 The desktop [guards replacement of unsaved blocks](../packages/desktop/src/stores/ws-persistence-resync.test.ts)
 until recovery is confirmed. A [history retry](../packages/desktop/src/stores/ws-session-reconnect.test.ts)
 preserves the transcript and never resends the prompt. See [WebSocket recovery](DESKTOP_WEBSOCKETS.md#recovery).

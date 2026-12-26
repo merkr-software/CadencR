@@ -42,7 +42,7 @@ pub use status::{ServiceLogOffReason, ServiceLogStatus};
 
 /// Include runtime diagnostics that used to originate in the service crate.
 pub const DEFAULT_FILTER: &str =
-    "cadencr_service=info,cadencr_host=info,cadencr_base=info,cadencr_git=info,cadencr_agents=info,cadencr_projects=info,cadencr_agent_api=info,cadencr_claude_code=info,cadencr_codex=info,cadencr_opencode=info,cadencr_acp=info,cadencr_acp_runtime=info,cadencr_process=info";
+    "cadencr_service=info,cadencr_host=info,cadencr_base=info,cadencr_git=info,cadencr_agents=info,cadencr_projects=info,cadencr_conversations=info,cadencr_agent_api=info,cadencr_claude_code=info,cadencr_codex=info,cadencr_opencode=info,cadencr_acp=info,cadencr_acp_runtime=info,cadencr_process=info";
 
 /// Up to 10 MiB in `service.log` plus four previous files: about 50 MiB.
 const RETENTION: Retention = Retention::new(10 * 1024 * 1024, 4);
@@ -242,7 +242,7 @@ mod tests {
             tracing::warn!(target: "claude_agent_sdk_rs", "raw transport");
             tracing::info!(target: "cadencr_codex::events", "provider retry");
             tracing::warn!(target: "cadencr_agent_api::catalog_cache", "catalog unavailable");
-            tracing::warn!(target: "cadencr_host::domain::ws_session::handler::transport::socket", "slow socket");
+            tracing::warn!(target: "cadencr_conversations::ws_session::handler::transport::socket", "slow socket");
             tracing::warn!(target: "codex_app_server_sdk_rs", "raw transport");
             tracing::warn!(target: "cadencr_opencode::acp::inventory", "unreadable MCP config");
             tracing::warn!(target: "opencode_sdk_rs", "raw transport");

@@ -218,8 +218,8 @@ pub(super) async fn offer_again(pool: &SqlitePool, id: i64) -> Result<Option<i64
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::domain::conversations::test_support::fixture;
     use crate::domain::sessions::user_messages::last_user_message_id;
+    use cadencr_conversations::test_support::fixture;
 
     /// Far off: the scheduler refuses an instant past on the real clock.
     const RESET: i64 = 4_000_000_000;
@@ -394,6 +394,22 @@ mod tests {
         write(&pool, session).await;
         assert!(stop(&pool, feature, session, RESET).await);
         assert!(offered(&pool, feature).await.unwrap().is_some());
+    }
+
+    #[tokio::test]
+    async fn the_users_own_prompt_cancels_the_planned_resume_and_says_so() {
+        let (pool, _, feature) = fixture().await;
+        let session = session(&pool, feature).await;
+        let resume = planned(&pool, feature, session).await;
+        let state = crate::app_state::AppState::with_pool(pool.clone());
+        let mut changes = state.schedule_events_tx.subscribe();
+
+        super::super::user_took_over(&state, session, "a")
+            .await
+            .unwrap();
+
+        assert_eq!(schedules(&pool).await, 0);
+        assert_eq!(changes.try_recv().unwrap().schedule_id, resume);
     }
 
     #[tokio::test]

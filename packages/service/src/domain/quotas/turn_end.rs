@@ -7,10 +7,10 @@ use super::pauses::{self, StoppedTurn};
 use super::QuotaAccount;
 use crate::app_state::AppState;
 use crate::domain::agents::providers::ProviderAdapterHandle;
-use crate::domain::conversations::host::EndedTurn;
 use crate::domain::sessions::user_messages::last_user_message_id;
 use crate::domain::ws_session::runtime::helpers::broadcast_session_error;
 use crate::error::AppError;
+use cadencr_conversations::host::EndedTurn;
 
 /// Not every provider reports its limits while it works, and none reports
 /// all of them: a turn's end reads them again at most this often.
@@ -129,7 +129,7 @@ mod tests {
     use super::super::test_support::{snapshot, window, FakeProvider};
     use super::*;
     use crate::domain::agents::adapter::{QuotaCredits, QuotaReading, QuotaSnapshot, RuntimeError};
-    use crate::domain::conversations::test_support::fixture;
+    use cadencr_conversations::test_support::fixture;
 
     struct Case {
         state: AppState,

@@ -52,7 +52,7 @@ flowchart TD
   stay on loopback. See [security boundaries](./SECURITY.md).
 - **Storage.** [`run_server`](../packages/service/src/startup.rs) locks the database,
   runs [migrations](../packages/base/src/shared/migrate/mod.rs) and builds
-  [`AppState`](../packages/service/src/app_state.rs). [Session history](../packages/service/src/domain/sessions/repository/)
+  [`AppState`](../packages/service/src/app_state.rs). [Session history](../packages/conversations/src/sessions/repository/)
   lives in SQLite. [Workspace and project settings](../packages/base/src/settings_store/mod.rs)
   live in JSON files.
 - **Agent tools.** The agent launches a separate [MCP server](../packages/service/src/domain/mcp/stdio.rs)
@@ -101,15 +101,17 @@ them. Each layer uses only itself and the layers to its left:
 `base` → `git` → `agents` → `projects` → `conversations` → `mesh` → `plugins` →
 `schedules` → `editor` → `terminal` → `mcp` → `server`
 
-The first four are the crates [cadencr-base](../packages/base/src/lib.rs),
-[cadencr-git](../packages/git/src/lib.rs), [cadencr-agents](../packages/agents/src/lib.rs) and
-[cadencr-projects](../packages/projects/src/lib.rs): the compiler refuses a link from them to a higher layer. For the others,
+The first five are the crates [cadencr-base](../packages/base/src/lib.rs),
+[cadencr-git](../packages/git/src/lib.rs), [cadencr-agents](../packages/agents/src/lib.rs),
+[cadencr-projects](../packages/projects/src/lib.rs) and
+[cadencr-conversations](../packages/conversations/src/lib.rs): the compiler refuses a link from
+them to a higher layer. For the others,
 [domains.py](../scripts/complexity/domains.py) says
 which module belongs to which layer. The links that still point the wrong way are counted in the
 [complexity baseline](../scripts/complexity/README.md#domain-links), which only shrinks.
 When a lower layer needs something above it, the caller passes it in, or the lower layer
 exposes a hook that the server fills: [ProjectsHost](../packages/projects/src/host.rs) and
-[ConversationsHost](../packages/service/src/domain/conversations/host.rs) are what
+[ConversationsHost](../packages/conversations/src/host.rs) are what
 `projects` and `conversations` ask of the domains above them. `git` runs worktree commands; `projects` decides when
 to create, prepare or remove a worktree.
 
@@ -123,18 +125,17 @@ to create, prepare or remove a worktree.
   errors, database and migrations, settings files, and the helpers every domain shares. The base knows no
   domain and no provider. [cadencr-git](../packages/git/src/lib.rs) sits between the two, with its own
   routes and [state](../packages/git/src/state.rs), which `AppState` holds. So does
-  [cadencr-agents](../packages/agents/src/lib.rs), with [AgentsState](../packages/agents/src/state.rs), and
-  [cadencr-projects](../packages/projects/src/lib.rs), with [ProjectsState](../packages/projects/src/state.rs).
-  The conversations domain, still in the host, owns [ConversationsState](../packages/service/src/domain/conversations/state.rs)
-  the same way.
+  [cadencr-agents](../packages/agents/src/lib.rs), with [AgentsState](../packages/agents/src/state.rs),
+  [cadencr-projects](../packages/projects/src/lib.rs), with [ProjectsState](../packages/projects/src/state.rs), and
+  [cadencr-conversations](../packages/conversations/src/lib.rs), with [ConversationsState](../packages/conversations/src/state.rs).
   The host, ACP runtime, Claude Code, Codex and OpenCode are independent production dependencies of the service. Unit tests of
-  the host and of the agents and projects crates link the same assembly through development dependencies. Library clients use
+  the host and of the agents, projects and conversations crates link the same assembly through development dependencies. Library clients use
   `cadencr_service` so the table is available even before settings initialization.
 - **App and session sockets.** [app_socket](../packages/service/src/app_socket/mod.rs)
   authenticates and upgrades a `/ws` socket and cuts it when a remote device is revoked. It
   answers the `app` subscriptions, which relay events of every domain, and hands the other
-  commands to [conversations](../packages/service/src/domain/ws_session/handler/dispatch.rs).
-  It runs on their [socket pump](../packages/service/src/domain/ws_session/handler/transport/mod.rs),
+  commands to [conversations](../packages/conversations/src/ws_session/handler/dispatch.rs).
+  It runs on their [socket pump](../packages/conversations/src/ws_session/handler/transport/mod.rs),
   which owns command order, rate limits, the outbound queue and the final drain. The pump
   reaches the service only through the `SessionHost` trait, so its tests need no `AppState`.
 - **Editor file search.** The [editor domain](../packages/service/src/domain/editor/file_search.rs)

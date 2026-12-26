@@ -189,8 +189,8 @@ mod tests {
     use sqlx::SqlitePool;
 
     use crate::app_state::AppState;
-    use crate::domain::conversations::test_support::fixture;
     use crate::domain::mcp::control::schedule_scope::test_support::{post, session};
+    use cadencr_conversations::test_support::fixture;
 
     const PATH: &str = "/internal/mcp/project/archive-session";
 

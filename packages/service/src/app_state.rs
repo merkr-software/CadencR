@@ -5,7 +5,6 @@ use sqlx::SqlitePool;
 use tokio::sync::broadcast;
 
 use crate::domain::agents::state::AgentsState;
-use crate::domain::conversations::state::ConversationsState;
 use crate::domain::editor::watcher::EditorWatchers;
 use crate::domain::git::state::GitState;
 use crate::domain::lsp::lifecycle::CrashTracker;
@@ -19,6 +18,7 @@ use crate::domain::resources::monitor::ResourceMonitor;
 use crate::domain::schedules::models::ScheduleRanEvent;
 use crate::domain::terminal::service::PtyManager;
 use crate::remote::{RemoteConfig, RemoteController};
+use cadencr_conversations::state::ConversationsState;
 use cadencr_projects::state::ProjectsState;
 
 mod browser_bridge;

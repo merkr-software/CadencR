@@ -22,7 +22,6 @@ use crate::domain::agents::updates::routes::{
     provider_update_actions_router, provider_updates_router,
 };
 use crate::domain::agents::ResolvedSelection;
-use crate::domain::conversations::state::ConversationsContext;
 use crate::domain::custom_actions::routes::custom_actions_router;
 use crate::domain::diff_comments::routes::diff_comments_router;
 use crate::domain::editor::document_routes::document_router;
@@ -64,6 +63,7 @@ use axum::extract::{DefaultBodyLimit, Query, State};
 use axum::routing::{any, get, put};
 use axum::Json;
 use axum::Router;
+use cadencr_conversations::state::ConversationsContext;
 use cadencr_projects::state::ProjectsContext;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
@@ -659,5 +659,66 @@ mod tests {
                 "{host_only}"
             );
         }
+    }
+}
+
+#[cfg(test)]
+mod visual_frame_tests {
+    use axum::body::Body;
+    use axum::http::{header, Request, StatusCode};
+    use axum::response::Response;
+    use axum::Router;
+    use tower::ServiceExt;
+
+    use crate::domain::visual_frame::VISUAL_FRAME_PATH;
+
+    async fn get_frame(router: Router, host: &str) -> Response {
+        router
+            .oneshot(
+                Request::get(VISUAL_FRAME_PATH)
+                    .header(header::HOST, host)
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap()
+    }
+
+    #[tokio::test]
+    async fn loopback_router_serves_the_shell_without_the_launch_token() {
+        let pool = sqlx::SqlitePool::connect("sqlite::memory:").await.unwrap();
+        let state = crate::app_state::AppState::with_pool(pool);
+        let host = format!("127.0.0.1:{}", state.port);
+        let peer = std::net::SocketAddr::from(([127, 0, 0, 1], 40_000));
+        let frontend_port = state.frontend_port;
+        let router =
+            super::build_router(state).layer(axum::Extension(axum::extract::ConnectInfo(peer)));
+
+        let frame = get_frame(router.clone(), &host).await;
+        assert_eq!(frame.status(), StatusCode::OK);
+        let csp = frame.headers()[header::CONTENT_SECURITY_POLICY]
+            .to_str()
+            .unwrap();
+        assert!(csp.contains("frame-ancestors 'self' file:"));
+        assert_eq!(
+            csp.contains(&format!("http://127.0.0.1:{frontend_port}")),
+            cfg!(debug_assertions)
+        );
+
+        // The DNS-rebinding Host check still guards it.
+        let rebound = get_frame(router.clone(), "attacker.example").await;
+        assert_eq!(rebound.status(), StatusCode::MISDIRECTED_REQUEST);
+
+        // Everything else on loopback still demands the token.
+        let api = router
+            .oneshot(
+                Request::get("/api/projects")
+                    .header(header::HOST, host)
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(api.status(), StatusCode::UNAUTHORIZED);
     }
 }

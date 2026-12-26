@@ -2,7 +2,6 @@
 //! domain that decides it (`projects`) and does not know who else is concerned.
 
 use std::collections::{HashMap, HashSet};
-use std::path::Path;
 use std::sync::Arc;
 
 use async_trait::async_trait;
@@ -22,7 +21,7 @@ use crate::domain::ws_session::feature_envelopes::{
     send_feature_renamed_envelope, send_feature_updated_envelope,
 };
 use crate::domain::ws_session::runtime::prompt::release_deleted_prewarm;
-use crate::domain::ws_session::runtime::relocation::{hold_for_relocation, RelocationHold};
+use crate::domain::ws_session::runtime::relocation::hold_for_relocation;
 use crate::error::AppError;
 use cadencr_projects::host::{ConversationHold, Gone, ProjectsHost};
 use cadencr_projects::state::ProjectsContext;
@@ -152,9 +151,7 @@ impl ProjectsHost for AppState {
         &self,
         feature_ids: &HashSet<i64>,
     ) -> Result<Box<dyn ConversationHold>, String> {
-        Ok(Box::new(
-            hold_for_relocation(&self.conversations_context(), feature_ids).await?,
-        ))
+        hold_for_relocation(&self.conversations_context(), feature_ids).await
     }
 
     fn project_added(&self) {
@@ -163,13 +160,6 @@ impl ProjectsHost for AppState {
 
     async fn preferred_machine_changed(&self, project_id: i64) -> Result<(), AppError> {
         project_pins::note_local_change(self, project_id).await
-    }
-}
-
-#[async_trait]
-impl ConversationHold for RelocationHold {
-    async fn release_into(self: Box<Self>, from: &[&Path], to: &Path) {
-        RelocationHold::release_into(*self, from, to).await;
     }
 }
 
@@ -184,7 +174,6 @@ mod tests {
 
     use super::*;
     use crate::app_state::BrowserBridgeConfig;
-    use crate::domain::conversations::test_support::fixture;
     use crate::domain::features::archive::{archive_in, archive_project_sessions, Archiver};
     use crate::domain::features::archive_cleanup::runner::{
         archive_with_cleanup, resume_browser_steps,
@@ -198,6 +187,7 @@ mod tests {
     use crate::domain::schedules::repository::{get, insert};
     use crate::domain::settings_allowlist;
     use crate::domain::workspace::routes::WriteSettingsFileRequest;
+    use cadencr_conversations::test_support::fixture;
 
     /// A service with one project and one conversation.
     async fn state() -> (AppState, i64, i64) {

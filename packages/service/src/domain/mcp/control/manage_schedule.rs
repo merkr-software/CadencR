@@ -194,10 +194,10 @@ mod tests {
 
     use super::super::schedule_scope::test_support::{post, session};
     use crate::app_state::AppState;
-    use crate::domain::conversations::test_support::fixture;
     use crate::domain::schedules::models::ScheduleCondition;
     use crate::domain::schedules::repository::test_support::once_into_conversation;
     use crate::domain::schedules::repository::{get, insert};
+    use cadencr_conversations::test_support::fixture;
 
     const UPDATE: &str = "/internal/mcp/project/update-schedule";
     const DELETE: &str = "/internal/mcp/project/delete-schedule";

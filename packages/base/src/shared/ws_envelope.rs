@@ -1,5 +1,5 @@
 //! The shape of every WebSocket message. Each domain defines its own actions
-//! and payloads; conversations keep theirs in `domain::ws_session::protocol`.
+//! and payloads; conversations keep theirs in their `ws_session::protocol`.
 
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;

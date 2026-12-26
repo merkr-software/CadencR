@@ -1,0 +1,56 @@
+use crate::error::AppError;
+use cadencr_agents::adapter::RuntimeAccessMode;
+use cadencr_agents::{providers, runtime_adapter};
+
+pub(in crate::ws_session) fn configured_access_mode(
+    provider_id: &str,
+) -> Result<Option<RuntimeAccessMode>, AppError> {
+    let Some(adapter) = runtime_adapter(provider_id) else {
+        return Ok(None);
+    };
+    providers::configured_access_mode(&*adapter)
+}
+
+#[cfg(test)]
+fn runtime_access_mode(
+    provider_id: &str,
+    stored_mode: Option<&str>,
+    configured_mode: Option<RuntimeAccessMode>,
+) -> Option<RuntimeAccessMode> {
+    let adapter = runtime_adapter(provider_id)?;
+    adapter
+        .provider_capabilities()
+        .access_mode(stored_mode, configured_mode)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::runtime_access_mode;
+    use cadencr_agents::adapter::RuntimeAccessMode;
+
+    #[test]
+    fn resolves_access_modes_only_for_supporting_providers() {
+        assert_eq!(
+            runtime_access_mode("codex_cli", Some("autoReview"), None),
+            Some(RuntimeAccessMode::AutoReview)
+        );
+        // A provider that is no longer registered (a removed built-in or an
+        // uninstalled plugin) resolves no access mode instead of panicking.
+        assert_eq!(
+            runtime_access_mode("cursor", Some("autoReview"), None),
+            None
+        );
+        assert_eq!(
+            runtime_access_mode("codex_cli", Some("fullAccess"), None),
+            Some(RuntimeAccessMode::FullAccess)
+        );
+        assert_eq!(
+            runtime_access_mode(
+                "claude_code",
+                Some("fullAccess"),
+                Some(RuntimeAccessMode::Default)
+            ),
+            None
+        );
+    }
+}

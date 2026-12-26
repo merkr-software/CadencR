@@ -94,20 +94,20 @@ class SyntaxTests(unittest.TestCase):
 
     def test_domain_links_follow_the_layers(self):
         root = "packages/service/src/"
-        conversations, mesh, state = (root + p for p in ("domain/sessions/mod.rs", "domain/mesh/mod.rs",
-                                                         "app_state.rs"))
+        mesh, plugins, state = (root + p for p in ("domain/mesh/mod.rs", "domain/themes/mod.rs",
+                                                   "app_state.rs"))
         graph = {
-            conversations: {mesh, state, root + "domain/mod.rs"},
-            mesh: {conversations, state},
-            root + "domain/mod.rs": {conversations},
-            "packages/demo/src/sessions.rs": {mesh},
+            mesh: {plugins, state, root + "domain/mod.rs"},
+            plugins: {mesh, state},
+            root + "domain/mod.rs": {mesh},
+            "packages/demo/src/mesh.rs": {plugins},
         }
-        upward = {"conversations -> mesh": [f"{conversations} uses mesh"]}
+        upward = {"mesh -> plugins": [f"{mesh} uses themes"]}
         with patch.object(domains, "CLOSED", set()):
             self.assertEqual(wrong_way_links(graph), upward)
-        with patch.object(domains, "CLOSED", {"conversations"}):
+        with patch.object(domains, "CLOSED", {"mesh"}):
             self.assertEqual(wrong_way_links(graph),
-                             upward | {"conversations -> server": [f"{conversations} uses app_state"]})
+                             upward | {"mesh -> server": [f"{mesh} uses app_state"]})
 
     def test_new_domain_module_needs_a_layer(self):
         with self.assertRaisesRegex(ValueError, "add `novel` to a layer"):
@@ -194,8 +194,8 @@ class CommandTests(unittest.TestCase):
         self.assertIn("a.ts:1", error)
 
     def test_domain_link_rejected_even_against_a_base_without_the_metric(self):
-        source = self.root / "packages/service/src/domain/sessions/mod.rs"
-        target = self.root / "packages/service/src/domain/mesh/mod.rs"
+        source = self.root / "packages/service/src/domain/mesh/mod.rs"
+        target = self.root / "packages/service/src/domain/themes/mod.rs"
         for file in (source, target):
             file.parent.mkdir(parents=True)
             file.write_text("fn run() {}")
@@ -206,10 +206,10 @@ class CommandTests(unittest.TestCase):
         self.write_caps({})
         self.git("add", ".")
         self.run_tool("--check", "--base", "HEAD")
-        source.write_text("use crate::domain::mesh::run;")
+        source.write_text("use crate::domain::themes::run;")
         error, _ = self.run_tool("--check", "--base", "HEAD", status=1)
-        self.assertIn("domain_links grew from 0 to 1: conversations -> mesh", error)
-        self.assertIn("domain/sessions/mod.rs uses mesh", error)
+        self.assertIn("domain_links grew from 0 to 1: mesh -> plugins", error)
+        self.assertIn("domain/mesh/mod.rs uses themes", error)
 
     def test_moved_code_keeps_its_allowances(self):
         big = "function run() {" + "if(x)y();" * 21 + "}\n"
