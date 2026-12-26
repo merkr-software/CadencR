@@ -44,6 +44,10 @@ const TAIL_ROWS = 2;
  * the newest line rises out from the footer's top edge instead of being drawn
  * over the timer.
  *
+ * A conversation shorter than the view hangs from its top instead: its rows
+ * stay put while the free room under them fills up, and there is nothing to
+ * glide until it is gone.
+ *
  * Runs only while the view follows the end; `release` hands the remaining
  * offset to the scroll position when it stops.
  */
@@ -55,6 +59,8 @@ export class TailGlide {
 
   /** The row before the tail, and its distance from the end when last seen. */
   private reference: { key: string; distance: number } | null = null;
+  /** Free room under the transcript when last seen. */
+  private room = 0;
 
   constructor(
     private readonly scroller: HTMLElement,
@@ -73,8 +79,19 @@ export class TailGlide {
     const next = rows.length - 1 - TAIL_ROWS;
     this.reference =
       next >= 0 ? { key: rows[next].key, distance: heights.below(rows, next) } : null;
+    const room = this.freeRoom();
+    const filled = Math.max(0, this.room - room);
+    this.room = room;
     if (animationsDisabled()) this.stop();
-    else if (live && grown > 0) this.absorb(grown);
+    else if (live && grown > filled) this.absorb(grown - filled);
+  }
+
+  /** What is left of the view under a transcript that does not fill it. */
+  private freeRoom(): number {
+    const content = this.list.parentElement;
+    if (!content) return 0;
+    const bottom = content.getBoundingClientRect().bottom;
+    return Math.max(0, this.scroller.getBoundingClientRect().bottom - bottom);
   }
 
   /**

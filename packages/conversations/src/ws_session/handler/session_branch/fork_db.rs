@@ -176,7 +176,11 @@ mod tests {
              INSERT INTO feature_settings (feature_id, key, value) VALUES
                 (9, 'worktree_path', '/tmp/wt'),
                 (9, 'worktree_branch', 'feat/x'),
-                (9, 'worktree_setup_step', 'ready'),
+                (9, 'worktree_setup_step', 'setup_error'),
+                (9, 'worktree_setup_error', 'boom'),
+                (9, 'worktree_setup_log', '$ pnpm i'),
+                (9, 'worktree_forked_from', 'main'),
+                (9, 'worktree_setup_run', '{}'),
                 (9, 'worktree_mode', 'new'),
                 (9, 'unrelated_key', 'nope');
              INSERT INTO agent_sessions (id, feature_id, agent_type, runtime_provider, model, status)
@@ -317,7 +321,7 @@ mod tests {
             assert_ne!(uuid, source_uuid, "{table}");
         }
 
-        // Worktree settings copied verbatim so it resolves to the same dir; the
+        // Worktree settings copied so it resolves to the same dir; the
         // unrelated setting is NOT dragged along.
         let settings: Vec<(String, String)> = sqlx::query_as(
             "SELECT key, value FROM feature_settings WHERE feature_id = ? ORDER BY key",
@@ -332,8 +336,15 @@ mod tests {
         assert!(settings
             .iter()
             .any(|(k, v)| k == "worktree_branch" && v == "feat/x"));
-        assert!(settings.iter().any(|(k, _)| k == "worktree_setup_step"));
+        // Its setup is the source's to run, finished or not.
+        assert!(settings
+            .iter()
+            .any(|(k, v)| k == "worktree_setup_step" && v == "ready"));
         assert!(!settings.iter().any(|(k, _)| k == "unrelated_key"));
+        // The fork did not make this worktree: it must not say it did.
+        for origin in cadencr_projects::workflow::worktree::WORKTREE_ORIGIN_SETTINGS {
+            assert!(!settings.iter().any(|(k, _)| k == origin), "{origin}");
+        }
         // The cut message is restored as the feature's composer draft.
         assert!(settings
             .iter()

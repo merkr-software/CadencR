@@ -24,12 +24,15 @@ export interface HistoryGap {
  * block is its own row. In "compact" mode, each run of consecutive non-text
  * blocks (tool calls, thinking) folds into one `flow` row that renders as a
  * single line until the user unfolds it. A `gap` row stands for history that
- * is not loaded yet, between the rows on either side of it.
+ * is not loaded yet, between the rows on either side of it. The `launch` row
+ * under the first prompt tells how the conversation got ready (`LaunchRow`).
  */
 export type DisplayItem = (
   | { kind: "block"; key: string; block: AgentBlockData }
   | { kind: "flow"; key: string; blocks: AgentBlockData[] }
   | { kind: "gap"; key: string; gap: HistoryGap }
+  /** `live` until the first turn shows its first row. */
+  | { kind: "launch"; key: string; live: boolean }
 ) & {
   /** Padding under the row, set from the row after it (`spaceRows`). */
   spaceBelow?: number;

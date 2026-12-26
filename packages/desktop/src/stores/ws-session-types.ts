@@ -14,7 +14,6 @@ import {
   DEFAULT_PROMPT_COMMAND_POLICY,
   type PromptCommandPolicy,
 } from "@/lib/prompt-command-policy";
-import type { WorktreeStatus } from "@/types/workflow";
 import type { FirstPromptBranchSetup } from "@/lib/ws-envelope";
 import type { StreamingState } from "./ws-message-processing";
 import { createStreamingState } from "./ws-message-processing";
@@ -29,6 +28,7 @@ import type { PromptAttachmentPayload } from "@/types/agent-types";
 import type { PromptSource, RuntimeSessionConfigSnapshot } from "@/api/generated";
 import type { PersistenceStatus } from "./ws-persistence-status";
 import type { SavedTodos } from "./ws-task-todos";
+import { createSessionLaunchState, type SessionLaunchState } from "./ws-launch-state";
 
 export type { PermissionMode };
 
@@ -147,7 +147,7 @@ export interface HistoryLoadFailure {
   retrying: boolean;
 }
 
-export interface SessionEntry extends SessionConfigState {
+export interface SessionEntry extends SessionConfigState, SessionLaunchState {
   runtimeOverrides?: {
     model: string | null;
     thinking_effort: string | null;
@@ -248,11 +248,6 @@ export interface SessionEntry extends SessionConfigState {
   savedTodos: SavedTodos | null;
   featureTitle: string | null;
   isAutoNaming: boolean;
-  worktreeStatus: WorktreeStatus;
-  worktreePath: string | null;
-  worktreeBranch: string | null;
-  worktreeSetupOutput: string[];
-  worktreeError: string | null;
   /**
    * Saved history not loaded yet, in database order (see `HistoryGap`). Each
    * is a row of the transcript that loads its messages as it nears the view.
@@ -338,11 +333,7 @@ export function createSessionEntry(): SessionEntry {
     savedTodos: null,
     featureTitle: null,
     isAutoNaming: false,
-    worktreeStatus: "idle",
-    worktreePath: null,
-    worktreeBranch: null,
-    worktreeSetupOutput: [],
-    worktreeError: null,
+    ...createSessionLaunchState(),
     historyGaps: [],
     lastAppliedMessageId: null,
     lastAppliedContentRevision: null,

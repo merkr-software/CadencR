@@ -7,6 +7,7 @@ import { AgentStreamItem } from "./agent-session/AgentStreamItem";
 import { STREAM_BOTTOM_GAP_PX } from "./agent-session/stream-fade";
 import { CompactFlowRow } from "./agent-session/CompactFlowRow";
 import { HistoryGapRow } from "./agent-session/HistoryGapRow";
+import { LaunchRow } from "./agent-session/launch/LaunchRow";
 import type { HistoryGapStatus } from "./agent-session/useHistoryGapFiller";
 import {
   flowStreamingBlockId,
@@ -51,6 +52,8 @@ interface StreamContext {
   cursorSpaceAbove: number;
   /** Which history gap row is loading or failed; null where gaps never fill. */
   gapStatus: HistoryGapStatus | null;
+  /** The launch row says what the turn is doing: the cursor stays out of its way. */
+  launching: boolean;
 }
 
 interface AgentStreamProps {
@@ -104,6 +107,8 @@ interface AgentStreamProps {
   searchEnabled?: boolean;
   /** Scroll hooks for the prompt rail; null/absent hides it (Settings → Appearance → Agent transcript). */
   messageNavigator?: MessageNavigatorControls | null;
+  /** Tell under the first prompt how the conversation gets ready (`LaunchRow`). */
+  showsLaunch?: boolean;
 }
 
 // The spacer is unconditional and lives inside the list rather than as padding
@@ -122,6 +127,7 @@ const StreamFooter = memo(function StreamFooter({ context }: { context: StreamCo
           label={context.workingLabel}
           clock={context.workingClock}
           spaceAbove={context.cursorSpaceAbove}
+          onlyRetries={context.launching}
         />
       )}
       <div aria-hidden style={STREAM_BOTTOM_GAP_STYLE} />
@@ -193,6 +199,7 @@ function useStreamContext({
   liveItemKey,
   cursorSpaceAbove,
   gapStatus,
+  launching,
 }: StreamContext): StreamContext {
   return useMemo(
     () => ({
@@ -206,6 +213,7 @@ function useStreamContext({
       liveItemKey,
       cursorSpaceAbove,
       gapStatus,
+      launching,
     }),
     [
       showStreamingIndicator,
@@ -218,6 +226,7 @@ function useStreamContext({
       liveItemKey,
       cursorSpaceAbove,
       gapStatus,
+      launching,
     ],
   );
 }
@@ -233,6 +242,11 @@ function useAgentStreamItemRenderer(
       if (item.kind === "gap") {
         return (
           <HistoryGapRow gap={item.gap} status={context.gapStatus} spaceBelow={item.spaceBelow} />
+        );
+      }
+      if (item.kind === "launch") {
+        return (
+          <LaunchRow live={item.live} clock={context.workingClock} spaceBelow={item.spaceBelow} />
         );
       }
       if (item.kind === "flow") {
@@ -284,17 +298,22 @@ export const AgentStream = memo(function AgentStream({
   summaryMode = false,
   searchEnabled = false,
   messageNavigator = null,
+  showsLaunch = false,
 }: AgentStreamProps) {
   const { t } = useUiTranslation();
-  const { toolResultMap, visuals, displayBlocks, displayItems } = useAgentStreamRows(blocks, {
-    rootBlocks: rootBlocksProp,
-    toolResultMap: toolResultMapProp,
-    summaryMode,
-    turnActive,
-    isStreaming,
-    verbosityMode,
-    historyGaps,
-  });
+  const { toolResultMap, visuals, displayBlocks, displayItems, launching } = useAgentStreamRows(
+    blocks,
+    {
+      rootBlocks: rootBlocksProp,
+      toolResultMap: toolResultMapProp,
+      summaryMode,
+      turnActive,
+      isStreaming,
+      verbosityMode,
+      historyGaps,
+      showsLaunch,
+    },
+  );
 
   const [searchBlockId, setSearchBlockId] = useState<string | null>(null);
   // Only the last displayed block can receive stream chunks.
@@ -310,6 +329,7 @@ export const AgentStream = memo(function AgentStream({
     liveItemKey: liveDisplayItemKey(displayItems, turnActive ?? !!isStreaming),
     cursorSpaceAbove: cursorSpaceAbove(displayItems.at(-1), visuals),
     gapStatus: historyGapStatus,
+    launching,
   });
   const renderItem = useAgentStreamItemRenderer(basePath, toolResultMap, verbosityMode, context);
   const footer = useMemo(() => <StreamFooter context={context} />, [context]);

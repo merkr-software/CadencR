@@ -138,6 +138,30 @@ describe("TailGlide", () => {
       expect(offset()).toBe(54);
     });
 
+    it("leaves the rows of a short conversation where they are, until it fills the view", () => {
+      const { scroller, list, offset, glide } = stream();
+      let bottom = 400;
+      const box = (value: () => number) => () => ({ bottom: value() }) as DOMRect;
+      scroller.getBoundingClientRect = box(() => VIEWPORT);
+      const content = document.createElement("div");
+      content.getBoundingClientRect = box(() => bottom);
+      scroller.appendChild(content);
+      content.appendChild(list);
+      const grow = (height: number, reached: number) => {
+        heights.set("d", height);
+        bottom = reached;
+        glide.follow(keys("a", "b", "c", "d"), heights, true);
+      };
+      grow(100, 400);
+
+      grow(130, 430);
+      expect(offset()).toBe(0);
+
+      // The last 170px of room are filled, then the rows do move up by 20.
+      grow(320, VIEWPORT);
+      expect(offset()).toBe(20);
+    });
+
     it("sees no growth in a row that only changed key, nor in history landing above", () => {
       const { offset, glide } = stream();
       glide.follow(keys("a", "b", "c", "live"), heights, true);

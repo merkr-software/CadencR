@@ -61,7 +61,7 @@ function blockFamily(block: AgentBlockData, visuals: VisualCarrierIndex): RowFam
 }
 
 function rowFamily(item: DisplayItem, visuals: VisualCarrierIndex): RowFamily {
-  if (item.kind === "flow") return "step";
+  if (item.kind === "flow" || item.kind === "launch") return "step";
   // A gap row is one line of type with no leading to take off, like a prompt's box.
   return item.kind === "gap" ? "prompt" : blockFamily(item.block, visuals);
 }
@@ -85,7 +85,9 @@ export function spaceRows(
     const item = items[index];
     const family = rowFamily(item, visuals);
     item.spaceBelow = below === null ? 0 : spaceBetween(family, below);
-    below = family;
+    // A settled launch may show nothing: the row above is spaced from the one
+    // after it, and the launch pads itself when it does show.
+    if (item.kind !== "launch" || below === null) below = family;
   }
   return items;
 }

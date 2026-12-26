@@ -20,6 +20,7 @@ use sqlx::SqlitePool;
 
 use super::envelope::send_envelope;
 use super::setup_events::{send_error, send_ready};
+use super::setup_run::recorded_run;
 use super::{
     get_project_directory, get_project_id_for_feature, get_setting, resolve_live_worktree,
     WorktreeSetupRegistry,
@@ -77,7 +78,8 @@ async fn replay_ready(
     sender: &WsSender,
 ) -> Result<(), String> {
     let log = setup_log(read_pool, feature_id).await?;
-    send_ready(feature_id, sender, &log);
+    let run = recorded_run(read_pool, feature_id).await?;
+    send_ready(feature_id, sender, run.as_ref(), &log);
     Ok(())
 }
 
@@ -91,7 +93,8 @@ async fn replay_setup_error(
         .map_err(|e| e.to_string())?
         .unwrap_or_default();
     let log = setup_log(read_pool, feature_id).await?;
-    send_error(feature_id, sender, &error, &log);
+    let run = recorded_run(read_pool, feature_id).await?;
+    send_error(feature_id, sender, run.as_ref(), &error, &log);
     Ok(())
 }
 
@@ -250,12 +253,16 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn setup_running_replays_running_then_persisted_log_lines() {
+    async fn setup_running_replays_the_command_reached_then_the_log() {
         let dir = git_project().await;
         let pool = test_pool(&dir.path().to_string_lossy()).await;
         let path = dir.path().to_string_lossy().to_string();
         set_setting(&pool, 1, "worktree_path", &path).await.unwrap();
         set_setting(&pool, 1, "worktree_setup_step", "setup_running")
+            .await
+            .unwrap();
+        let run = r#"{"commands":["pnpm install","pnpm build"],"started_at_ms":1700000000000}"#;
+        set_setting(&pool, 1, "worktree_setup_run", run)
             .await
             .unwrap();
         // No `worktree_setup_log` persisted yet — the common mid-run case.
@@ -268,11 +275,31 @@ mod tests {
             .unwrap()
             .is_some());
 
+        let envelopes = envelopes(&mut rx);
         assert_eq!(
-            actions(&envelopes(&mut rx)),
+            actions(&envelopes),
             vec!["worktree.created", "worktree.setup_running"],
             "with no persisted log, only created + setup_running are replayed"
         );
+        let run = &envelopes[1]["payload"]["run"];
+        assert_eq!(
+            run["commands"],
+            serde_json::json!(["pnpm install", "pnpm build"])
+        );
+        assert_eq!(run["started_at_ms"], 1_700_000_000_000_i64);
+        assert_eq!(run["reached"], serde_json::Value::Null);
+
+        let log = "$ pnpm install\nok\n$ pnpm build\n";
+        set_setting(&pool, 1, "worktree_setup_log", log)
+            .await
+            .unwrap();
+        let (tx, mut rx) = mpsc::unbounded_channel();
+        replay_persisted_state(&pool, &pool, &setup_runs, 1, &tx)
+            .await
+            .unwrap();
+        let envelopes = self::envelopes(&mut rx);
+        assert_eq!(envelopes[1]["payload"]["run"]["reached"], 1);
+        assert_eq!(envelopes[2]["payload"]["line"], log);
     }
 
     #[tokio::test]
@@ -287,6 +314,10 @@ mod tests {
         set_setting(&pool, 1, "worktree_setup_error", "boom")
             .await
             .unwrap();
+        let run = r#"{"commands":["pnpm install"],"started_at_ms":1700000000000,"reached":0}"#;
+        set_setting(&pool, 1, "worktree_setup_run", run)
+            .await
+            .unwrap();
         let (tx, mut rx) = mpsc::unbounded_channel();
 
         let setup_runs = WorktreeSetupRegistry::new();
@@ -295,9 +326,11 @@ mod tests {
             .unwrap()
             .is_some());
 
+        let envelopes = envelopes(&mut rx);
         assert_eq!(
-            actions(&envelopes(&mut rx)),
+            actions(&envelopes),
             vec!["worktree.created", "worktree.setup_error"]
         );
+        assert_eq!(envelopes[1]["payload"]["run"]["reached"], 0);
     }
 }

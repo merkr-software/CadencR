@@ -10,6 +10,7 @@ import { focusInSkillWizard } from "@/components/composer/skill-wizard-focus";
 import { nextThinkingEffort } from "@/shared/thinking-effort";
 import { useWsSessionStore } from "@/stores/ws-session-store";
 import type { FeatureEditorTabHandle } from "@/components/editor/FeatureEditorTab";
+import { currentWorktreeStatus } from "@/lib/launch/launch-plan";
 import type { WorktreeStatus } from "@/types/workflow";
 import type { SessionControls } from "@/components/WebSocketSessionControls";
 import { applyThinkingEffort } from "@/components/sessionThinkingEffort";
@@ -116,10 +117,7 @@ export function useSessionFeatureData(
     worktreePath === undefined
       ? (session.worktreePath ?? featureSettings.worktree_path ?? cwd)
       : (worktreePath ?? featureSettings.worktree_path ?? projectPath ?? cwd);
-  const worktreeStatus =
-    session.worktreeStatus && session.worktreeStatus !== "idle"
-      ? session.worktreeStatus
-      : statusFromFeatureSettings(featureSettings);
+  const worktreeStatus = currentWorktreeStatus(session.worktreeStatus, featureSettings);
   const worktreeBranch = recordedOrLiveBranch ?? null;
   const handleRetryWorktreeSetup = useCallback(
     (): void => retryWorktreeSetup(sessionId),
@@ -159,18 +157,6 @@ export function useSessionFeatureData(
       worktreeStatus,
     ],
   );
-}
-
-function statusFromFeatureSettings(settings: Record<string, string>): WorktreeStatus {
-  const raw = settings.worktree_setup_step;
-  if (raw === "ready") return "ready";
-  if (raw === "setup_running" || raw === "setup") return "setup_running";
-  if (raw === "setup_error" || raw === "error") return "setup_error";
-  if (raw === "created") return "created";
-  if (raw === "creating" || raw === "naming" || raw === "named") {
-    return "creating";
-  }
-  return settings.worktree_path || settings.worktree_branch ? "ready" : "idle";
 }
 
 interface WsSessionEffectsArgs {

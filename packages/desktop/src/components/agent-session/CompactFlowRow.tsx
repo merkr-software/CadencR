@@ -5,10 +5,10 @@ import type { AgentBlockData } from "@/types/agent-block";
 import { hasCompactLine } from "@/lib/agent-stream-display";
 import { suppressAutoScrollPin } from "@/lib/agent-scroll-suppression";
 import { cn } from "@/lib/utils";
-import { animationsDisabled } from "@/lib/animations/animations-disabled";
 import { CollapsibleSection } from "@/components/ui/collapsible-section";
 import { toolResultOf, type ToolResults } from "@/lib/tool-results";
 import { CompactToolLine } from "./CompactToolLine";
+import { useHandOver } from "./useHandOver";
 
 /** Steps the unfolded list mounts before asking: a long autonomous run can hold hundreds. */
 const STEP_PAGE = 100;
@@ -75,7 +75,7 @@ export const CompactFlowRow = memo(function CompactFlowRow({
     suppressAutoScrollPin();
     setExpanded((value) => !value);
   }, [setExpanded]);
-  const { handOver, endHandOver } = useHeadHandOver(newest?.id);
+  const { handOver, endHandOver } = useHandOver(newest?.id);
   if (!newest) return null;
   const head = (
     <CompactFlowHead
@@ -226,7 +226,7 @@ export const CompactLatestStep = memo(function CompactLatestStep({
 }: CompactLatestStepProps) {
   const steps = useMemo(() => blocks.filter(hasCompactLine), [blocks]);
   const newest = steps.at(-1);
-  const { handOver, endHandOver } = useHeadHandOver(newest?.id);
+  const { handOver, endHandOver } = useHandOver(newest?.id);
   if (!newest) return null;
   return (
     <CompactFlowHead
@@ -240,36 +240,6 @@ export const CompactLatestStep = memo(function CompactLatestStep({
     />
   );
 });
-
-interface HeadHandOver {
-  enteringId: string;
-  leavingId: string;
-}
-
-/**
- * The step scrolling into the head line and the one scrolling out. Lives in
- * the row, not the head: the head's wrapper turns from a div into a button
- * when a run's second step arrives, and that remount must not lose the
- * hand-over. It ends with the animation, so a pane shown again (a parked tab
- * leaves `display: none`, which restarts CSS animations) does not replay it;
- * one cut short by hiding restarts on show and still ends.
- * A row (re)mounted by the virtualizer or a history load starts still, and so
- * does every swap when animations are off.
- */
-function useHeadHandOver(newestId: string | undefined) {
-  const [shownId, setShownId] = useState(newestId);
-  const [handOver, setHandOver] = useState<HeadHandOver | null>(null);
-  if (shownId !== newestId) {
-    setShownId(newestId);
-    setHandOver(
-      animationsDisabled() || !shownId || !newestId
-        ? null
-        : { enteringId: newestId, leavingId: shownId },
-    );
-  }
-  const endHandOver = useCallback(() => setHandOver(null), []);
-  return { handOver, endHandOver };
-}
 
 interface CompactFlowHeadProps {
   newest: AgentBlockData;

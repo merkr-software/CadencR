@@ -8,9 +8,10 @@ use sqlx::SqlitePool;
 
 use crate::workflow::worktree::envelope::WsSender;
 
-use super::setup_events::{send_ready, send_running};
-use super::setup_finish::{finish_error, finish_ready};
+use super::setup_events::send_running;
+use super::setup_finish::{finish_error, finish_nothing_to_run, finish_ready};
 use super::setup_output::collect_setup_output;
+use super::setup_run::{command_lines, SetupRun};
 use super::setup_state::{persist_setup_state, SetupState};
 use super::WorktreeSetupRegistry;
 
@@ -66,22 +67,7 @@ pub async fn run_setup_commands(
     let commands_str = match resolve_setup_commands(&read_pool, feature_id).await {
         Ok(Some(commands)) => commands,
         Ok(None) => {
-            if let Err(error) =
-                persist_setup_state(&write_pool, feature_id, SetupState::Ready { log: "" }).await
-            {
-                finish_error(
-                    &write_pool,
-                    feature_id,
-                    &ws_sender,
-                    Some(permit),
-                    &error,
-                    "",
-                    None,
-                )
-                .await;
-                return;
-            }
-            permit.finish(|| send_ready(feature_id, &ws_sender, ""));
+            finish_nothing_to_run(&write_pool, feature_id, &ws_sender, permit).await;
             return;
         }
         Err(error) => {
@@ -99,8 +85,9 @@ pub async fn run_setup_commands(
         }
     };
 
+    let run = SetupRun::starting(&commands_str);
     if let Err(error) =
-        persist_setup_state(&write_pool, feature_id, SetupState::Running { log: "" }).await
+        persist_setup_state(&write_pool, feature_id, SetupState::Running { run: &run }).await
     {
         finish_error(
             &write_pool,
@@ -115,7 +102,7 @@ pub async fn run_setup_commands(
         return;
     }
 
-    send_running(feature_id, &ws_sender);
+    send_running(feature_id, &ws_sender, Some(&run));
 
     run_resolved_setup_commands(
         &write_pool,
@@ -150,11 +137,13 @@ async fn run_resolved_setup_commands(
     match result {
         Ok(exit) if exit.success() => {}
         Ok(exit) => {
-            let error = format!(
-                "Setup script exited with status {} (cwd: {}, PATH: {})",
-                exit.exit_code,
-                worktree_path.display(),
-                std::env::var("PATH").unwrap_or_else(|_| "<unset>".to_string())
+            let error = format!("Setup script exited with status {}", exit.exit_code);
+            // What explains a command not found, too long for the message shown.
+            tracing::warn!(
+                feature_id,
+                cwd = %worktree_path.display(),
+                path = %std::env::var("PATH").unwrap_or_else(|_| "<unset>".to_string()),
+                "{error}"
             );
             finish_error(
                 write_pool,
@@ -203,7 +192,7 @@ async fn run_resolved_setup_commands(
 /// (`$ cmd`) before it runs.
 pub(super) fn build_command_script(commands: &str) -> String {
     let mut script = String::from("set -e\n");
-    for command in commands.lines().filter(|line| !line.trim().is_empty()) {
+    for command in command_lines(commands) {
         script.push_str("printf '%s\\n' ");
         script.push_str(&cli_discovery::shell_quote(std::ffi::OsStr::new(&format!(
             "$ {command}"
@@ -316,7 +305,7 @@ exec /bin/sh -c "$script"
         pnpm_perms.set_mode(0o755);
         std::fs::set_permissions(&pnpm, pnpm_perms).expect("chmod pnpm");
         let pool = setup_pool("nvm use\npnpm install").await;
-        let (tx, _rx) = tokio::sync::mpsc::unbounded_channel();
+        let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
         run_setup_commands(
             pool.clone(),
             pool.clone(),
@@ -334,6 +323,17 @@ exec /bin/sh -c "$script"
             std::fs::read_to_string(worktree.join("setup.out")).expect("setup output"),
             "pnpm ok"
         );
+        let mut last = serde_json::Value::Null;
+        while let Ok(Message::Text(text)) = rx.try_recv() {
+            last = serde_json::from_str(&text).unwrap();
+        }
+        assert_eq!(last["action"], "worktree.ready");
+        let run = &last["payload"]["run"];
+        assert_eq!(
+            run["commands"],
+            serde_json::json!(["nvm use", "pnpm install"])
+        );
+        assert!(run["ended_at_ms"].as_i64() >= run["started_at_ms"].as_i64());
     }
 
     #[tokio::test]

@@ -83,6 +83,8 @@ pub(in crate::ws_session) async fn prepare_branch_provisioning(
         );
         return Ok(naming);
     } else if let Some(branch) = new_project_branch {
+        let base = branch.base.as_deref();
+        worktree::announce_branch_creating(&progress_sender, feature_id, base);
         // Give the new branch a prompt-derived name when the naming slot is free.
         auto_name_first_prompt(
             app_state,
@@ -93,13 +95,9 @@ pub(in crate::ws_session) async fn prepare_branch_provisioning(
             config,
         )
         .await;
-        create_project_branch_for_feature(
-            app_state,
-            write_pool,
-            feature_id,
-            branch.base.as_deref(),
-        )
-        .await?;
+        let branch =
+            create_project_branch_for_feature(app_state, write_pool, feature_id, base).await?;
+        worktree::announce_branch_created(&progress_sender, feature_id, &branch);
     }
     Ok(FirstPromptNaming::Done)
 }
@@ -139,7 +137,7 @@ async fn create_project_branch_for_feature(
     write_pool: &sqlx::SqlitePool,
     feature_id: i64,
     base: Option<&str>,
-) -> Result<(), String> {
+) -> Result<String, String> {
     let project_id = worktree::get_project_id_for_feature(&app_state.read_pool, feature_id).await?;
     let branch = worktree::create_project_branch(
         &app_state.read_pool,
@@ -150,7 +148,7 @@ async fn create_project_branch_for_feature(
     )
     .await?;
     info!(feature_id, %branch, "created project-path branch for 'from branch' prompt");
-    Ok(())
+    Ok(branch)
 }
 
 /// How long a first prompt's naming provider waits once the agent's runtime

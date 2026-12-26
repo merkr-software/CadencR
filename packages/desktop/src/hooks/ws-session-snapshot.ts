@@ -8,7 +8,12 @@ import type { AgentBlockData } from "@/types/agent-block";
 import type { HistoryGap } from "@/types/agent-stream";
 import { NO_HISTORY_GAPS } from "@/stores/ws-history-gaps";
 import type { SessionEntry } from "@/stores/ws-session-types";
-import { type TurnLifecycle, createIdleTurnLifecycle } from "@/stores/ws-turn-lifecycle";
+import { liveWorktreeStatus } from "@/stores/ws-launch-state";
+import {
+  type TurnLifecycle,
+  createIdleTurnLifecycle,
+  isTurnInProgress,
+} from "@/stores/ws-turn-lifecycle";
 
 const NO_BLOCKS: AgentBlockData[] = [];
 const NO_TOOL_RESULTS = new Map<string, AgentBlockData>();
@@ -103,11 +108,9 @@ export function selectWorkspaceSessionState(entry: SessionEntry | undefined) {
     /** Prompts wait for `session.initialized` (sent from a card before init). */
     hasQueuedPrompts: (entry?.queuedPrompts.length ?? 0) > 0,
     initRequestId: entry?.initRequestId,
-    worktreeStatus: entry?.worktreeStatus,
+    worktreeStatus: entry && liveWorktreeStatus(entry, isTurnInProgress(entry.lifecycle)),
     worktreePath: entry?.worktreePath,
     worktreeBranch: entry?.worktreeBranch,
-    worktreeSetupOutput: entry?.worktreeSetupOutput,
-    worktreeError: entry?.worktreeError,
     slashCommands: entry?.slashCommands,
     slashCommandsLoading: entry?.slashCommandsLoading,
     slashCommandsError: entry?.slashCommandsError,

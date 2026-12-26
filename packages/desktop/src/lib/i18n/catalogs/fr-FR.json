@@ -2326,11 +2326,6 @@
       "useSideConversationActions": {
         "couldnTKeepTheSideQuestionAsAThread": "Impossible de conserver la question annexe comme fil de discussion"
       },
-      "useWorktreeSetup": {
-        "createWorktree": "Créer un arbre de travail",
-        "defineName": "Définir le nom",
-        "runSetupCommands": "Exécuter les commandes de configuration"
-      },
       "webSocketSessionAgentTab": {
         "agentTab": "Agent",
         "keepAttachmentsInTheComposerUntilCompactionFinishes": "Conservez les pièces jointes dans la zone de saisie jusqu’à la fin du compactage.",
@@ -2380,14 +2375,16 @@
         "checking": "vérification en cours",
         "copiedBranchName": "Nom de la branche copié",
         "copyBranchName": "Copier le nom de la branche",
-        "error": "erreur",
         "folderAndBranchRemoved": "Dossier et branche supprimés",
         "folderRemovedBranchStatusUnknown": "Dossier supprimé ; état de la branche inconnu",
         "folderRemovedBranchStillExists": "Dossier supprimé. La branche existe toujours",
         "ready": "prêt",
         "removed": "supprimé",
-        "running": "en cours",
-        "worktreeSetup": "Configuration de l'arbre de travail"
+        "worktreeSetup": "Configuration de l'arbre de travail",
+        "creating": "création",
+        "settingUp": "configuration",
+        "setupFailed": "échec de la configuration",
+        "notCreated": "non créé"
       },
       "worktreeSetupSection": {
         "branchRemoved": "La branche {{branch}} a également été supprimée.",
@@ -2396,8 +2393,6 @@
         "couldNotVerifyWhetherTheWorktreeAnd": "Impossible de vérifier si l'arbre de travail et la branche existent encore.",
         "recordedBranchRemoved": "La branche enregistrée pour cette session a également été supprimée.",
         "recordedBranchStillExists": "La branche enregistrée pour cette session existe toujours.",
-        "retry": "Réessayer",
-        "setupWorktreeCommands": "Configuration — commandes de l’arbre de travail",
         "worktreeRemoved": "Cet arbre de travail a été supprimé de la machine. {{branchStatus}} Cadencr utilise désormais le dossier du projet."
       },
       "autoName": {
@@ -2445,6 +2440,36 @@
         "partlyRestored_many": "{{restored}} sessions sur {{count}} restaurées",
         "partlyRestored_one": "{{restored}} sur {{count}} session restaurée",
         "partlyRestored_other": "{{restored}} sessions sur {{count}} restaurées"
+      },
+      "launch": {
+        "projectFolder": "Dossier du projet",
+        "branchCreated": "Branche créée",
+        "namingBranch": "Choix du nom de la branche",
+        "worktreeReady": "Arbre de travail prêt",
+        "openingWorktree": "Ouverture de l’arbre de travail",
+        "worktreeCreated": "Arbre de travail créé",
+        "creatingWorktree": "Création de l’arbre de travail",
+        "setup": "Configuration",
+        "setupComplete": "Configuration terminée",
+        "setupFailed": "Échec de la configuration",
+        "settingUp": "Configuration",
+        "setupProgress": "{{position}} sur {{total}}",
+        "waitingForBranch": "Attend la branche",
+        "waitingForWorktree": "Attend l’arbre de travail",
+        "starting": "Démarre",
+        "readingPrompt": "Lit votre message",
+        "thinking": "Réfléchit",
+        "agent": "Agent",
+        "label": "Lancement de la conversation",
+        "retrySetup": "Relancer la configuration",
+        "setupOutput": "Sortie de la configuration",
+        "commandsDone_one": "{{count}} commande terminée",
+        "commandsDone_many": "{{count}} commandes terminées",
+        "commandsDone_other": "{{count}} commandes terminées",
+        "commandsLeft_one": "{{count}} autre commande",
+        "commandsLeft_many": "{{count}} autres commandes",
+        "commandsLeft_other": "{{count}} autres commandes",
+        "worktreeNotCreated": "Arbre de travail non créé"
       }
     },
     "customActions": {

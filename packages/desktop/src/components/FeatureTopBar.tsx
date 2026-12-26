@@ -33,10 +33,11 @@ interface FeatureTopBarProps {
   projectId: number;
   mode?: "feature" | "session";
   className?: string;
-  wsWorktreeStatus?: WorktreeStatus;
-  wsWorktreeBranch?: string | null;
-  wsWorktreeSetupOutput?: string[];
-  wsWorktreeError?: string | null;
+  /** The session reporting the worktree's setup live. */
+  sessionId?: string;
+  /** The embedded header's worktree chip. */
+  worktreeStatus?: WorktreeStatus;
+  worktreeBranch?: string | null;
   onRetryWorktreeSetup?: () => void;
   showCustomActions?: boolean;
   showSidebarChrome?: boolean;
@@ -79,10 +80,9 @@ function EmbeddedFeatureTopBar({
   featureId,
   projectId,
   className,
-  wsWorktreeStatus,
-  wsWorktreeBranch,
-  wsWorktreeSetupOutput,
-  wsWorktreeError,
+  sessionId,
+  worktreeStatus,
+  worktreeBranch,
   onRetryWorktreeSetup,
   projectName,
   titleOverride,
@@ -107,10 +107,9 @@ function EmbeddedFeatureTopBar({
       onTogglePin={onTogglePin}
       onExclude={onExclude}
       className={className}
-      wsWorktreeStatus={wsWorktreeStatus}
-      wsWorktreeBranch={wsWorktreeBranch}
-      wsWorktreeSetupOutput={wsWorktreeSetupOutput}
-      wsWorktreeError={wsWorktreeError}
+      sessionId={sessionId}
+      worktreeStatus={worktreeStatus}
+      worktreeBranch={worktreeBranch}
       onRetryWorktreeSetup={onRetryWorktreeSetup}
       hideWorktreeSetup={hideEmbeddedWorktreeSetup}
     />
@@ -122,10 +121,7 @@ function StandardFeatureTopBar({
   projectId,
   mode = "feature",
   className,
-  wsWorktreeStatus,
-  wsWorktreeBranch,
-  wsWorktreeSetupOutput,
-  wsWorktreeError,
+  sessionId,
   onRetryWorktreeSetup,
   showCustomActions = true,
   showSidebarChrome = true,
@@ -148,10 +144,7 @@ function StandardFeatureTopBar({
   const worktreeSetup = useWorktreeSetup({
     featureId,
     projectId,
-    wsWorktreeStatus,
-    wsWorktreeBranch,
-    wsWorktreeSetupOutput,
-    wsWorktreeError,
+    sessionId,
     onRetrySetup: onRetryWorktreeSetup,
   });
 

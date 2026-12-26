@@ -102,24 +102,7 @@ export function handleEnvelope(
   }
 
   if (envelope.domain === "workflow") {
-    // `worktree.created` / `worktree.ready` are the moments when the
-    // backend has just written `worktree_path` to the DB and the
-    // git-status watcher needs to be re-bound to the new path. Bump the
-    // per-feature epoch so any mounted `useGitStatusSubscription` re-issues
-    // its subscribe envelope (which makes the backend re-resolve the path).
-    if (envelope.action === "worktree.created" || envelope.action === "worktree.ready") {
-      const featureId =
-        isRecord(envelope.payload) && typeof envelope.payload.feature_id === "number"
-          ? envelope.payload.feature_id
-          : null;
-      if (featureId != null) {
-        if (envelope.action === "worktree.created") {
-          clearGitCheckoutQueries(queryClient, featureId);
-          useGitStatusStore.getState().discardSnapshot(featureId);
-        }
-        useGitStatusStore.getState().bumpWatcherEpoch(featureId);
-      }
-    }
+    rebindGitStatus(ctx, sessionId, envelope);
     handleWorktreeEvent(ctx, sessionId, envelope.action, envelope.payload);
     return;
   }
@@ -127,6 +110,33 @@ export function handleEnvelope(
   if (envelope.domain !== "session") return;
 
   handleSessionAction(ctx, sessionId, envelope);
+}
+
+/**
+ * `worktree.created` / `worktree.ready` are the moments when the backend has
+ * just written `worktree_path` to the DB and the git-status watcher needs to be
+ * re-bound to the new path. Bump the per-feature epoch so any mounted
+ * `useGitStatusSubscription` re-issues its subscribe envelope (which makes the
+ * backend re-resolve the path). `ready` after `created` is the same checkout,
+ * its setup done: binding again would blank its Git status for a moment.
+ */
+function rebindGitStatus(
+  ctx: StoreAccessors,
+  sessionId: string,
+  { action, payload }: { action: string; payload: unknown },
+): void {
+  const created = action === "worktree.created";
+  const firstReady = action === "worktree.ready" && !ctx.getSession(sessionId).worktreePath;
+  if (!created && !firstReady) return;
+  if (!isRecord(payload) || typeof payload.feature_id !== "number") return;
+  const featureId = payload.feature_id;
+  if (created) {
+    clearGitCheckoutQueries(queryClient, featureId);
+    useGitStatusStore.getState().discardSnapshot(featureId);
+  }
+  // The Git controls keep what they showed, disabled, until the new worktree
+  // answers: a "Loading…" in between would resize the header twice.
+  useGitStatusStore.getState().bumpWatcherEpoch(featureId, { keepShown: created });
 }
 
 // Commands domain

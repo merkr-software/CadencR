@@ -32,6 +32,8 @@ interface GroupOptions {
    * version folds like any tool call; the rest set the rows' spacing.
    */
   visuals?: VisualCarrierIndex;
+  /** The transcript has a launch row; `live` while the first turn shows nothing. */
+  launch?: { live: boolean };
 }
 
 /**
@@ -99,14 +101,47 @@ export function liveDisplayItemKey(items: DisplayItem[], turnRunning: boolean): 
   return turnRunning ? (items.at(-1)?.key ?? null) : null;
 }
 
-/** The blocks a row renders, in order: none for a history gap. */
+/** The blocks a row renders, in order: none for a history gap or the launch. */
 export function displayItemBlocks(item: DisplayItem): readonly AgentBlockData[] {
   if (item.kind === "flow") return item.blocks;
   return item.kind === "block" ? [item.block] : [];
 }
 
 export function buildDisplayItems(blocks: AgentBlockData[], options: GroupOptions): DisplayItem[] {
-  return spaceRows(groupDisplayItems(blocks, options), options.visuals);
+  const items = groupDisplayItems(blocks, options);
+  return spaceRows(
+    options.launch ? withLaunchRow(items, options.launch.live) : items,
+    options.visuals,
+  );
+}
+
+/**
+ * Whether a conversation's first turn has shown nothing yet: its prompts are
+ * all there is, and no history is left to load between them.
+ */
+export function isLaunching(
+  blocks: readonly AgentBlockData[],
+  turnActive: boolean,
+  gaps: readonly HistoryGap[],
+): boolean {
+  return (
+    turnActive &&
+    gaps.length === 0 &&
+    blocks.length > 0 &&
+    blocks.every((block) => block.type === "user_message")
+  );
+}
+
+/** The launch row goes right under the conversation's first prompt. */
+function withLaunchRow(items: DisplayItem[], live: boolean): DisplayItem[] {
+  const [first, ...rest] = items;
+  if (first?.kind !== "block" || first.block.type !== "user_message") return items;
+  // The live graph says where the prompt is on its way to the agent.
+  const quiet = live && first.block.promptDeliveryState === "pending_agent";
+  const prompt = quiet
+    ? { ...first, block: { ...first.block, promptDeliveryState: undefined } }
+    : first;
+  return [prompt, { kind: "launch", key: "launch", live }, ...rest];
 }
 
 /**

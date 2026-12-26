@@ -6,7 +6,8 @@ import { FeatureTopBar } from "./FeatureTopBar";
 const mocks = vi.hoisted(() => ({ isMobile: false, controllerMounts: 0, controllerRenders: 0 }));
 
 vi.mock("@/hooks/useIsMobile", () => ({ useIsMobile: () => mocks.isMobile }));
-vi.mock("@/api/generated", () => ({
+vi.mock("@/api/generated", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/api/generated")>()),
   useGetFeature: () => ({ data: { id: 1, title: "My Test Feature", label: "Review" } }),
   useAutoNameFeature: () => ({ mutate: vi.fn(), isPending: false }),
 }));

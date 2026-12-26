@@ -17,11 +17,11 @@ import { selectGitWatcherEpoch, useGitStatusStore } from "@/stores/useGitStatusS
  * **Re-subscribes on worktree transitions.** The backend resolves the
  * watcher's path *at subscribe time*. The project is the initial binding
  * until a worktree path is assigned. The WS envelope handler bumps a per-
- * feature `watcherEpoch` whenever it sees `workflow/worktree.created` or
- * `workflow/worktree.ready`; including the epoch in the effect deps tears
- * down the old subscription and starts a new one, forcing the backend to
- * re-resolve and bind to the freshly-created worktree. The epoch is driven
- * by the WS envelope (single source of truth) rather than by local
+ * feature `watcherEpoch` when `workflow/worktree.created` or
+ * `workflow/worktree.ready` brings a new checkout; including the epoch in the
+ * effect deps tears down the old subscription and starts a new one, forcing
+ * the backend to re-resolve and bind to the freshly-created worktree. The epoch
+ * is driven by the WS envelope (single source of truth) rather than by local
  * worktreeStatus fields.
  *
  * **Only while its workspace is on screen.** A workspace kept mounted but

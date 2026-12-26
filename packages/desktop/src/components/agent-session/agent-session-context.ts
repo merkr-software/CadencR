@@ -12,6 +12,7 @@ export interface AgentSessionContextValue {
   wsSessionId: string | null;
   /** Feature whose conversation this is; scopes its sub-agent registry. */
   featureId: number | null;
+  projectId?: number | null;
   /** The conversation's project, once its name is known; absent for another machine's. */
   projectName?: string;
   /**
