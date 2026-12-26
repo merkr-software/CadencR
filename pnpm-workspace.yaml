@@ -146,8 +146,8 @@ overrides:
   "dompurify@>=3.0.0 <3.5.0": 3.5.0
   # GHSA-474x-hrwr-fgx4: first published fix within the RSS dependency range.
   "@astrojs/rss>fast-xml-parser@<=5.12.0": 5.12.1
-  # GHSA-mc5p-3gj7-h877: first fixed release, within the mermaid range (^1.45.1).
-  "es-toolkit@>=1.26.0 <1.53.1": 1.53.1
+  # GHSA-mc5p-3gj7-h877 is fixed from 1.53.1; stay within the mermaid range (^1.45.1).
+  "es-toolkit@>=1.26.0 <1.54.0": 1.54.0
   "fast-uri@>=3.0.0 <3.1.9": 3.1.9
   "follow-redirects@>=1.16.0 <1.16.2": 1.16.2
   # GHSA-c6wh-w8c3-cv3g has no fix in glob 7. Its last two consumers move to
