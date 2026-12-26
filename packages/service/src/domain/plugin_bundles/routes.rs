@@ -99,7 +99,7 @@ pub async fn plugin_bundle_register_provider_handler(
 }
 
 fn announce(state: &AppState, workspace: &PluginBundleWorkspace) {
-    state.feature_events_tx.emit(
+    state.projects.feature_events_tx.emit(
         workspace.feature_id,
         Some(workspace.project_id),
         FeatureEventAction::Created,

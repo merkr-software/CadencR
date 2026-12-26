@@ -15,7 +15,7 @@ use super::models::TriggeredBy;
 use super::repository;
 use super::run_registry::CustomActionRunRegistry;
 use super::service;
-use crate::app_state::AppState;
+use crate::domain::projects::state::ProjectsState;
 use crate::error::AppError;
 
 /// How often a still-running command's captured output is persisted so the UI
@@ -51,7 +51,7 @@ struct RunContext {
 }
 
 impl RunContext {
-    fn new(state: &AppState, action_id: i64, feature_id: i64, run_id: i64) -> Self {
+    fn new(state: &ProjectsState, action_id: i64, feature_id: i64, run_id: i64) -> Self {
         Self {
             pool: state.write_pool.clone(),
             runs: state.custom_action_runs.clone(),
@@ -84,7 +84,11 @@ struct Prepared {
 /// Fails fast with a user-facing error (unknown action, missing worktree,
 /// missing `${VAR}` values) so callers can surface it before creating a run
 /// row — these are the errors the manual `run` endpoint returns synchronously.
-async fn prepare(state: &AppState, action_id: i64, feature_id: i64) -> Result<Prepared, AppError> {
+async fn prepare(
+    state: &ProjectsState,
+    action_id: i64,
+    feature_id: i64,
+) -> Result<Prepared, AppError> {
     let action = repository::get(&state.read_pool, action_id)
         .await?
         .ok_or_else(|| AppError::NotFound(format!("Custom action {action_id} not found")))?;
@@ -108,7 +112,7 @@ async fn prepare(state: &AppState, action_id: i64, feature_id: i64) -> Result<Pr
 /// without running it. Used by the "run in terminal" path, which executes the
 /// command in a client-side PTY rather than a backgrounded server process.
 pub async fn resolve(
-    state: &AppState,
+    state: &ProjectsState,
     action_id: i64,
     feature_id: i64,
 ) -> Result<(String, String), AppError> {
@@ -124,7 +128,7 @@ pub async fn resolve(
 /// component unmounting. Setup errors (missing worktree/variables) still
 /// surface synchronously via [`prepare`].
 pub async fn start(
-    state: &AppState,
+    state: &ProjectsState,
     action_id: i64,
     feature_id: i64,
     triggered_by: TriggeredBy,

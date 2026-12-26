@@ -3,6 +3,7 @@
 
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
+use std::sync::Arc;
 
 use async_trait::async_trait;
 use serde::Deserialize;
@@ -15,7 +16,9 @@ use crate::domain::mcp::tools::browser::BROWSER_CLOSE_SCOPE_TABS;
 use crate::domain::mcp::tools::browser_bridge::{BrowserBridgeClient, BrowserBridgeRequest};
 use crate::domain::mesh::project_pins;
 use crate::domain::projects::host::{ConversationHold, Gone, ProjectsHost};
+use crate::domain::projects::state::ProjectsContext;
 use crate::domain::schedules;
+use crate::domain::telemetry::{self, models::ProductEvent};
 use crate::domain::terminal::activity::foreground_command_counts_by_feature;
 use crate::domain::ws_session::feature_envelopes::{
     send_feature_renamed_envelope, send_feature_updated_envelope,
@@ -27,6 +30,13 @@ use crate::error::AppError;
 #[derive(Deserialize)]
 struct ClosedScopeTabs {
     closed_tabs: u64,
+}
+
+impl AppState {
+    /// The projects domain, with this service to act on what it decides.
+    pub fn projects_context(&self) -> ProjectsContext {
+        ProjectsContext::new(self.projects.clone(), Arc::new(self.clone()))
+    }
 }
 
 #[async_trait]
@@ -125,6 +135,10 @@ impl ProjectsHost for AppState {
         feature_ids: &HashSet<i64>,
     ) -> Result<Box<dyn ConversationHold>, String> {
         Ok(Box::new(hold_for_relocation(self, feature_ids).await?))
+    }
+
+    fn project_added(&self) {
+        telemetry::product(ProductEvent::ProjectAdded);
     }
 
     async fn preferred_machine_changed(&self, project_id: i64) -> Result<(), AppError> {
@@ -262,11 +276,14 @@ mod tests {
         .unwrap();
 
         let request = ArchiveRequest::default();
-        assert!(
-            archive_with_cleanup(&state, selected, &request, Archiver::User)
-                .await
-                .is_err()
-        );
+        assert!(archive_with_cleanup(
+            &state.projects_context(),
+            selected,
+            &request,
+            Archiver::User
+        )
+        .await
+        .is_err());
         let status: String = sqlx::query_scalar("SELECT status FROM features WHERE id = ?")
             .bind(selected)
             .fetch_one(pool)
@@ -323,9 +340,14 @@ mod tests {
             close_browser_tabs: true,
             ..Default::default()
         };
-        let outcome = archive_with_cleanup(&state, feature_id, &request, Archiver::User)
-            .await
-            .unwrap();
+        let outcome = archive_with_cleanup(
+            &state.projects_context(),
+            feature_id,
+            &request,
+            Archiver::User,
+        )
+        .await
+        .unwrap();
         assert_eq!(
             outcome.cleanup.browser_tabs.map(|step| step.status),
             Some(StepStatus::Pending)
@@ -356,8 +378,8 @@ mod tests {
         state
             .set_browser_bridge(BrowserBridgeConfig::from_raw(&url, "t").unwrap())
             .unwrap();
-        let mut events = state.feature_events_tx.subscribe_archive_cleanup();
-        resume_browser_steps(&state);
+        let mut events = state.projects.feature_events_tx.subscribe_archive_cleanup();
+        resume_browser_steps(&state.projects_context());
 
         let done = loop {
             let event = tokio::time::timeout(Duration::from_secs(10), events.recv())
@@ -399,7 +421,7 @@ mod tests {
         let id = project_with_origin(&state, "routes-pin").await;
         let studio = "3f2504e0-4f89-41d3-9a0c-0305e82c3301";
         let saved = projects::routes::set_project_setting_handler(
-            State(state.clone()),
+            State(state.projects_context()),
             Path(id),
             Json(SetProjectSettingRequest {
                 key: settings_allowlist::PREFERRED_MACHINE_KEY.into(),
@@ -415,7 +437,7 @@ mod tests {
         // The settings editor: an edit of another key publishes nothing.
         let write = |content: &str| {
             projects::routes::put_project_settings_file_handler(
-                State(state.clone()),
+                State(state.projects_context()),
                 Path(id),
                 Json(WriteSettingsFileRequest {
                     content: content.to_string(),

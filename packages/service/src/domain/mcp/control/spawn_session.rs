@@ -233,7 +233,7 @@ async fn persist_and_announce_spawn(
         )
         .await?;
     }
-    state.feature_events_tx.emit(
+    state.projects.feature_events_tx.emit(
         feature_id,
         Some(target_project_id),
         FeatureEventAction::Created,

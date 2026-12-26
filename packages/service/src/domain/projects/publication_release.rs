@@ -14,9 +14,9 @@ use axum::Router;
 use serde::{Deserialize, Serialize};
 use tokio::sync::Semaphore;
 
-use crate::app_state::AppState;
 use crate::domain::git::forge::{forge_to_app_error, host_configs, resolve_credentials};
 use crate::domain::git::host::GitHost;
+use crate::domain::projects::state::{ProjectsContext, ProjectsState};
 use crate::error::AppError;
 
 use self::remote::GitHubPublishRequest;
@@ -134,7 +134,7 @@ impl PreparedContext {
     responses((status = 200, body = PublicationReleasePreview), (status = 400), (status = 404), (status = 409))
 )]
 pub async fn preview_publication_release_handler(
-    State(state): State<AppState>,
+    State(state): State<ProjectsState>,
     Path(project_id): Path<i64>,
     payload: Result<Json<PreviewPublicationReleaseRequest>, JsonRejection>,
 ) -> Result<Json<PublicationReleasePreview>, AppError> {
@@ -200,7 +200,7 @@ pub async fn preview_publication_release_handler(
     responses((status = 200, body = PublishedProviderRelease), (status = 400), (status = 404), (status = 409))
 )]
 pub async fn publish_publication_release_handler(
-    State(state): State<AppState>,
+    State(state): State<ProjectsState>,
     Path(project_id): Path<i64>,
     payload: Result<Json<PublishPublicationReleaseRequest>, JsonRejection>,
 ) -> Result<Json<PublishedProviderRelease>, AppError> {
@@ -216,7 +216,7 @@ pub async fn publish_publication_release_handler(
 }
 
 async fn publish_prepared(
-    state: &AppState,
+    state: &ProjectsState,
     project_id: i64,
     body: PublishPublicationReleaseRequest,
     permit: tokio::sync::SemaphorePermit<'static>,
@@ -256,7 +256,7 @@ async fn publish_prepared(
 }
 
 async fn prepare_context(
-    state: &AppState,
+    state: &ProjectsState,
     project_id: i64,
     bundle_id: String,
     bundle_ids: Vec<String>,
@@ -375,7 +375,7 @@ fn coded_status(status: StatusCode, code: &'static str, message: impl Into<Strin
     AppError::coded(status, code, message)
 }
 
-pub fn router() -> Router<AppState> {
+pub fn router() -> Router<ProjectsContext> {
     Router::new()
         .route(
             "/api/projects/{id}/publication-release/preview",

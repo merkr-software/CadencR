@@ -5,7 +5,7 @@ use axum::Json;
 
 use super::models::Feature;
 use super::service;
-use crate::app_state::AppState;
+use crate::domain::projects::state::ProjectsState;
 use crate::error::AppError;
 use crate::shared::cross_machine_id::{canonical_client_uuid, feature_by_uuid};
 
@@ -19,7 +19,7 @@ use crate::shared::cross_machine_id::{canonical_client_uuid, feature_by_uuid};
         (status = 404, description = "FEATURE_UUID_UNKNOWN"),
     ))]
 pub async fn get_feature_by_uuid_handler(
-    State(state): State<AppState>,
+    State(state): State<ProjectsState>,
     Path(uuid): Path<String>,
 ) -> Result<Json<Feature>, AppError> {
     let uuid = canonical_client_uuid(&uuid, "uuid")?;

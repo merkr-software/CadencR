@@ -8,9 +8,9 @@ use super::models::{
     ArchivePreview, ArchiveProjectSessionsResponse, ArchiveRequest, ArchiveResponse,
 };
 use super::service;
-use crate::app_state::AppState;
 use crate::domain::feature_events::FeatureEventAction;
-use crate::domain::projects::host::{Gone, ProjectsHost};
+use crate::domain::projects::host::Gone;
+use crate::domain::projects::state::ProjectsContext;
 use crate::error::AppError;
 
 #[utoipa::path(get, path = "/api/features/{id}/archive-preview",
@@ -18,7 +18,7 @@ use crate::error::AppError;
     params(("id" = i64, Path,)),
     responses((status = 200, body = ArchivePreview)))]
 pub async fn archive_preview_handler(
-    State(state): State<AppState>,
+    State(state): State<ProjectsContext>,
     Path(id): Path<i64>,
 ) -> Result<Json<ArchivePreview>, AppError> {
     Ok(Json(service::archive_preview(&state.read_pool, id).await?))
@@ -33,7 +33,7 @@ pub async fn archive_preview_handler(
     request_body = ArchiveRequest,
     responses((status = 200, body = ArchiveResponse)))]
 pub async fn archive_feature_handler(
-    State(state): State<AppState>,
+    State(state): State<ProjectsContext>,
     Path(id): Path<i64>,
     Json(body): Json<ArchiveRequest>,
 ) -> Result<Json<ArchiveResponse>, AppError> {
@@ -49,13 +49,13 @@ pub async fn archive_feature_handler(
     params(("id" = i64, Path,)),
     responses((status = 200, body = ArchiveProjectSessionsResponse)))]
 pub async fn archive_project_sessions_handler(
-    State(state): State<AppState>,
+    State(state): State<ProjectsContext>,
     Path(id): Path<i64>,
 ) -> Result<Json<ArchiveProjectSessionsResponse>, AppError> {
     let (response, paused_schedule_ids) =
-        service::archive_project_sessions(&state.write_pool, id, &state).await?;
-    state.schedules_paused(&paused_schedule_ids);
-    state.release_tabs(&response.archived_ids);
+        service::archive_project_sessions(&state.write_pool, id, &*state.host).await?;
+    state.host.schedules_paused(&paused_schedule_ids);
+    state.host.release_tabs(&response.archived_ids);
     crate::domain::workflow::worktree::cancel_setups(
         &state.worktree_setup_runs,
         &response.archived_ids,
@@ -68,12 +68,13 @@ pub async fn archive_project_sessions_handler(
     }
     // A merge-followed worker archived mid-work would leave its lead waiting.
     state
+        .host
         .settle_gone_workers(&response.archived_ids, Gone::Archived)
         .await?;
     Ok(Json(response))
 }
 
-pub fn archive_routes() -> Router<AppState> {
+pub fn archive_routes() -> Router<ProjectsContext> {
     Router::new()
         .route(
             "/api/features/{id}/archive-preview",

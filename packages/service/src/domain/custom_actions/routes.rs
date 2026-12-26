@@ -12,7 +12,7 @@ use super::models::{
 use super::repository;
 use super::runner;
 use super::service;
-use crate::app_state::AppState;
+use crate::domain::projects::state::{ProjectsContext, ProjectsState};
 use crate::error::AppError;
 
 #[derive(Debug, Deserialize, utoipa::IntoParams)]
@@ -40,7 +40,7 @@ pub struct FeatureIdAndLimitQuery {
 
 #[utoipa::path(get, path = "/api/custom-actions", params(ListActionsQuery), responses((status = 200, body = Vec<CustomAction>)))]
 pub async fn list_actions_handler(
-    State(state): State<AppState>,
+    State(state): State<ProjectsState>,
     Query(q): Query<ListActionsQuery>,
 ) -> Result<Json<Vec<CustomAction>>, AppError> {
     Ok(Json(
@@ -50,7 +50,7 @@ pub async fn list_actions_handler(
 
 #[utoipa::path(post, path = "/api/custom-actions", request_body = CreateCustomActionRequest, responses((status = 200, body = CustomAction)))]
 pub async fn create_action_handler(
-    State(state): State<AppState>,
+    State(state): State<ProjectsState>,
     Json(body): Json<CreateCustomActionRequest>,
 ) -> Result<Json<CustomAction>, AppError> {
     if body.name.trim().is_empty() {
@@ -80,7 +80,7 @@ pub async fn create_action_handler(
 
 #[utoipa::path(put, path = "/api/custom-actions/{id}", params(("id" = i64, Path,)), request_body = UpdateCustomActionRequest, responses((status = 200, body = CustomAction)))]
 pub async fn update_action_handler(
-    State(state): State<AppState>,
+    State(state): State<ProjectsState>,
     Path(id): Path<i64>,
     Json(body): Json<UpdateCustomActionRequest>,
 ) -> Result<Json<CustomAction>, AppError> {
@@ -129,7 +129,7 @@ pub async fn update_action_handler(
 
 #[utoipa::path(put, path = "/api/custom-actions/order", request_body = ReorderCustomActionsRequest, responses((status = 200, body = SuccessResponse)))]
 pub async fn reorder_custom_actions_handler(
-    State(state): State<AppState>,
+    State(state): State<ProjectsState>,
     Json(body): Json<ReorderCustomActionsRequest>,
 ) -> Result<Json<SuccessResponse>, AppError> {
     repository::reorder(&state.write_pool, &body.ids).await?;
@@ -139,7 +139,7 @@ pub async fn reorder_custom_actions_handler(
 
 #[utoipa::path(delete, path = "/api/custom-actions/{id}", params(("id" = i64, Path,)), responses((status = 200, body = SuccessResponse)))]
 pub async fn delete_action_handler(
-    State(state): State<AppState>,
+    State(state): State<ProjectsState>,
     Path(id): Path<i64>,
 ) -> Result<Json<SuccessResponse>, AppError> {
     // Its schedules go with it (`schedules.custom_action_id` cascades).
@@ -150,7 +150,7 @@ pub async fn delete_action_handler(
 
 #[utoipa::path(get, path = "/api/custom-actions/{id}/variables", params(("id" = i64, Path,), FeatureIdQuery), responses((status = 200, body = Vec<CustomActionVariable>)))]
 pub async fn list_variables_handler(
-    State(state): State<AppState>,
+    State(state): State<ProjectsState>,
     Path(id): Path<i64>,
     Query(q): Query<FeatureIdQuery>,
 ) -> Result<Json<Vec<CustomActionVariable>>, AppError> {
@@ -161,7 +161,7 @@ pub async fn list_variables_handler(
 
 #[utoipa::path(put, path = "/api/custom-actions/{id}/variables", params(("id" = i64, Path,), FeatureIdQuery), request_body = SetCustomActionVariableRequest, responses((status = 200, body = SuccessResponse)))]
 pub async fn set_variable_handler(
-    State(state): State<AppState>,
+    State(state): State<ProjectsState>,
     Path(id): Path<i64>,
     Query(q): Query<FeatureIdQuery>,
     Json(body): Json<SetCustomActionVariableRequest>,
@@ -186,7 +186,7 @@ pub async fn set_variable_handler(
 
 #[utoipa::path(post, path = "/api/custom-actions/{id}/run", params(("id" = i64, Path,), FeatureIdQuery), responses((status = 200, body = RunResponse)))]
 pub async fn run_action_handler(
-    State(state): State<AppState>,
+    State(state): State<ProjectsState>,
     Path(id): Path<i64>,
     Query(q): Query<FeatureIdQuery>,
 ) -> Result<Json<RunResponse>, AppError> {
@@ -201,7 +201,7 @@ pub async fn run_action_handler(
 
 #[utoipa::path(get, path = "/api/custom-actions/{id}/resolved", params(("id" = i64, Path,), FeatureIdQuery), responses((status = 200, body = ResolvedCommand)))]
 pub async fn resolve_command_handler(
-    State(state): State<AppState>,
+    State(state): State<ProjectsState>,
     Path(id): Path<i64>,
     Query(q): Query<FeatureIdQuery>,
 ) -> Result<Json<ResolvedCommand>, AppError> {
@@ -215,7 +215,7 @@ pub async fn resolve_command_handler(
 
 #[utoipa::path(get, path = "/api/custom-actions/{id}/runs", params(("id" = i64, Path,), FeatureIdAndLimitQuery), responses((status = 200, body = Vec<CustomActionRun>)))]
 pub async fn list_runs_handler(
-    State(state): State<AppState>,
+    State(state): State<ProjectsState>,
     Path(id): Path<i64>,
     Query(q): Query<FeatureIdAndLimitQuery>,
 ) -> Result<Json<Vec<CustomActionRun>>, AppError> {
@@ -227,7 +227,7 @@ pub async fn list_runs_handler(
 
 #[utoipa::path(post, path = "/api/custom-actions/{id}/runs/{run_id}/cancel", params(("id" = i64, Path,), ("run_id" = i64, Path,)), responses((status = 200, body = SuccessResponse)))]
 pub async fn cancel_run_handler(
-    State(state): State<AppState>,
+    State(state): State<ProjectsState>,
     // `id` is part of the REST path for consistency; the run id alone is unique.
     Path((_id, run_id)): Path<(i64, i64)>,
 ) -> Result<Json<SuccessResponse>, AppError> {
@@ -241,7 +241,7 @@ pub async fn cancel_run_handler(
     Ok(Json(SuccessResponse { success: true }))
 }
 
-pub fn custom_actions_router() -> Router<AppState> {
+pub fn custom_actions_router() -> Router<ProjectsContext> {
     Router::new()
         .route(
             "/api/custom-actions",

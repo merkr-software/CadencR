@@ -210,7 +210,7 @@ pub(super) fn build_followup_context(
         session_status_tx: app_state.session_status_tx.clone(),
         sender: sender.clone().into(),
         ws_feature_senders: app_state.ws_feature_senders.clone(),
-        feature_events_tx: app_state.feature_events_tx.clone(),
+        feature_events_tx: app_state.projects.feature_events_tx.clone(),
         envelope_id,
         sdk_sessions: sdk_sessions.clone(),
         active_turns: app_state.active_turns.clone(),

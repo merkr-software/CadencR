@@ -162,9 +162,7 @@ pub async fn create_project_with_free_name(
 /// registration.
 async fn insert_project(pool: &SqlitePool, name: &str, path: &str) -> Result<Project, AppError> {
     let (clean_name, canonical_path) = validate_new_project(name, path)?;
-    let project = repository::create_project(pool, &clean_name, &canonical_path).await?;
-    crate::domain::telemetry::product(crate::domain::telemetry::models::ProductEvent::ProjectAdded);
-    Ok(project)
+    repository::create_project(pool, &clean_name, &canonical_path).await
 }
 
 async fn with_origin(pool: &SqlitePool, project: Project) -> Result<Project, AppError> {

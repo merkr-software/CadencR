@@ -41,7 +41,9 @@ use crate::domain::neovim::routes::routes as neovim_routes;
 use crate::domain::neovim::ws::ws_routes as neovim_ws_routes;
 use crate::domain::plugin_bundles::provider::routes::provider_development_router;
 use crate::domain::ports::routes::ports_router;
+use crate::domain::projects::clone::CloneCaller;
 use crate::domain::projects::routes::projects_router;
+use crate::domain::projects::state::ProjectsContext;
 use crate::domain::prompt_queue::routes::prompt_queue_router;
 use crate::domain::quotas::routes::quotas_router;
 use crate::domain::resources::routes::resources_router;
@@ -237,7 +239,9 @@ pub async fn register_browser_bridge(
         .set_browser_bridge(config)
         .map_err(|error| AppError::internal(error))?;
     // Archives made while no desktop was connected still have tabs to close.
-    crate::domain::features::archive_cleanup::runner::resume_browser_steps(&state);
+    crate::domain::features::archive_cleanup::runner::resume_browser_steps(
+        &state.projects_context(),
+    );
     Ok(Json(BrowserBridgeRegistrationResponse { ok: true }))
 }
 
@@ -271,29 +275,44 @@ fn agents_loopback_routes() -> Router<AgentsState> {
         .merge(crate::domain::agents::extensions::routes::agent_extensions_router())
 }
 
+/// The projects domain's routes on both listeners; `caller` says which one.
+fn projects_routes(caller: CloneCaller) -> Router<ProjectsContext> {
+    Router::new()
+        .merge(crate::domain::workflow::worktree_lifecycle::routes::router())
+        .merge(workspace_router())
+        .merge(projects_router())
+        .merge(crate::domain::projects::clone::routes::router(caller))
+        .merge(features_router())
+        .merge(recent_routes())
+        .merge(search_routes())
+        .merge(feature_layouts_router())
+        .merge(diff_comments_router())
+        .merge(custom_actions_router())
+}
+
+/// Publishing a plugin from its project uses this machine's credentials:
+/// loopback only.
+fn projects_loopback_routes() -> Router<ProjectsContext> {
+    Router::new()
+        .merge(crate::domain::projects::publication_package::router())
+        .merge(crate::domain::projects::publication_release::router())
+}
+
 /// The shared API surface (every sub-router + `/ws` + agent catalog), with no
 /// auth layer or state applied. Both the loopback router and the remote router
 /// build on this so the 17-router merge lives in exactly one place; each adds
 /// its own middleware stack (the loopback and remote auth postures differ).
-pub fn build_api_routes(state: &AppState) -> Router<AppState> {
+pub fn build_api_routes(state: &AppState, caller: CloneCaller) -> Router<AppState> {
     Router::new()
         .merge(openapi::routes())
         .merge(git_router().with_state(state.git.clone()))
         .merge(agents_routes().with_state(state.agents.clone()))
-        .merge(crate::domain::workflow::worktree_lifecycle::routes::router())
-        .merge(workspace_router())
+        .merge(projects_routes(caller).with_state(state.projects_context()))
         .merge(crate::domain::telemetry::routes::router())
-        .merge(projects_router())
-        .merge(crate::domain::projects::clone::routes::router())
-        .merge(features_router())
         .merge(crate::domain::mcp::control::gate_routes::pending_gate_routes())
         .merge(crate::domain::ws_session::auto_name::routes::auto_name_router())
-        .merge(recent_routes())
-        .merge(search_routes())
         .merge(ports_router())
         .merge(resources_router())
-        .merge(feature_layouts_router())
-        .merge(diff_comments_router())
         .merge(prompt_queue_router())
         .merge(side_question_router())
         .merge(crate::domain::ui_asks::routes::ui_asks_router())
@@ -311,7 +330,6 @@ pub fn build_api_routes(state: &AppState) -> Router<AppState> {
         // images). Outside the OpenAPI surface like the other byte routes.
         .merge(crate::domain::blobs::routes::routes())
         .merge(editor_mutation_router())
-        .merge(custom_actions_router())
         .merge(lsp_router())
         .merge(usage_stats_router())
         .merge(crate::domain::maintenance::routes::routes())
@@ -340,13 +358,12 @@ pub fn build_api_routes(state: &AppState) -> Router<AppState> {
 
 /// Every route of the loopback listener, before its layers and state.
 pub(crate) fn build_loopback_routes(state: &AppState) -> Router<AppState> {
-    build_api_routes(state)
+    build_api_routes(state, CloneCaller::Local)
         .route("/api/browser-bridge", put(register_browser_bridge))
         .merge(crate::domain::restart_continuations::loopback_router())
         .merge(provider_development_router())
         .merge(agents_loopback_routes().with_state(state.agents.clone()))
-        .merge(crate::domain::projects::publication_package::router())
-        .merge(crate::domain::projects::publication_release::router())
+        .merge(projects_loopback_routes().with_state(state.projects_context()))
         .merge(crate::domain::mcp::control::control_router())
         .merge(crate::domain::remote::loopback_router())
         .merge(crate::domain::mesh::link_routes::loopback_router())
@@ -396,7 +413,7 @@ pub fn build_remote_router(
 ) -> Router {
     // A fresh limiter per listener start; bound to the remote router only.
     let limiter = std::sync::Arc::new(middleware::RateLimiter::default());
-    build_api_routes(&state)
+    build_api_routes(&state, CloneCaller::Remote)
         .merge(crate::domain::remote::public_router())
         // Machine-to-machine: pairing secret or node token.
         .merge(crate::domain::mesh::remote_routes::router())
@@ -509,7 +526,7 @@ mod tests {
             .await
             .unwrap();
         let state = crate::app_state::AppState::with_pool(pool);
-        let router = super::build_api_routes(&state).with_state(state);
+        let router = super::build_api_routes(&state, super::CloneCaller::Local).with_state(state);
         let content = "large buffer with spacing  \n".repeat(120_000);
         assert!(content.len() > 2 * 1024 * 1024);
         let payload = serde_json::json!({

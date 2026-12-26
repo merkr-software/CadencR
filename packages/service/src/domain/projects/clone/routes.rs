@@ -9,13 +9,12 @@ use utoipa::IntoParams;
 
 use super::jobs::CloneJob;
 use super::{CloneCaller, CloneProjectRequest};
-use crate::app_state::AppState;
 use crate::domain::projects::models::Project;
 use crate::domain::projects::origin;
 use crate::domain::projects::portable_settings::{self, PortableProjectSettings};
 use crate::domain::projects::remote_identity::{self, RemoteIdentity};
+use crate::domain::projects::state::ProjectsContext;
 use crate::error::AppError;
-use crate::remote::RemoteContext;
 
 /// Exactly one of `url` and `identity`.
 #[derive(Debug, Deserialize, IntoParams)]
@@ -49,7 +48,7 @@ impl ByOriginQuery {
         (status = 404, description = "PROJECT_ORIGIN_NOT_FOUND: no project here has this remote"),
     ))]
 pub async fn get_project_by_origin_handler(
-    State(state): State<AppState>,
+    State(state): State<ProjectsContext>,
     Query(query): Query<ByOriginQuery>,
 ) -> Result<Json<Project>, AppError> {
     let identity = query.identity()?;
@@ -64,7 +63,7 @@ pub async fn get_project_by_origin_handler(
         (status = 404, description = "NOT_FOUND"),
     ))]
 pub async fn get_portable_settings_handler(
-    State(state): State<AppState>,
+    State(state): State<ProjectsContext>,
     Path(id): Path<i64>,
 ) -> Result<Json<PortableProjectSettings>, AppError> {
     Ok(Json(portable_settings::export(&state.read_pool, id).await?))
@@ -80,21 +79,17 @@ pub async fn get_portable_settings_handler(
         (status = 503, description = "CLONE_SERVICE_STOPPING: this machine's service is stopping"),
     ))]
 pub async fn clone_project_handler(
-    State(state): State<AppState>,
-    remote: Option<Extension<RemoteContext>>,
+    State(state): State<ProjectsContext>,
+    Extension(caller): Extension<CloneCaller>,
     Json(body): Json<CloneProjectRequest>,
 ) -> Result<Json<CloneJob>, AppError> {
-    // Only the remote listener's router carries a `RemoteContext`.
-    let caller = match remote {
-        Some(_) => CloneCaller::Remote,
-        None => CloneCaller::Local,
-    };
     Ok(Json(
         super::start(
             super::CloneContext {
                 pool: &state.write_pool,
                 jobs: &state.clone_jobs,
                 origins: &state.project_origins,
+                host: &state.host,
                 caller,
             },
             body,
@@ -106,7 +101,7 @@ pub async fn clone_project_handler(
 #[utoipa::path(get, path = "/api/projects/clone-jobs/{job_id}", params(("job_id" = String, Path,)),
     responses((status = 200, body = CloneJob), (status = 404, description = "NOT_FOUND")))]
 pub async fn get_clone_job_handler(
-    State(state): State<AppState>,
+    State(state): State<ProjectsContext>,
     Path(job_id): Path<String>,
 ) -> Result<Json<CloneJob>, AppError> {
     state
@@ -122,7 +117,7 @@ pub async fn get_clone_job_handler(
 #[utoipa::path(delete, path = "/api/projects/clone-jobs/{job_id}", params(("job_id" = String, Path,)),
     responses((status = 200, body = CloneJob), (status = 404, description = "NOT_FOUND")))]
 pub async fn cancel_clone_job_handler(
-    State(state): State<AppState>,
+    State(state): State<ProjectsContext>,
     Path(job_id): Path<String>,
 ) -> Result<Json<CloneJob>, AppError> {
     state
@@ -132,7 +127,8 @@ pub async fn cancel_clone_job_handler(
         .ok_or_else(|| AppError::NotFound(format!("clone job {job_id} not found")))
 }
 
-pub fn router() -> Router<AppState> {
+/// The routes of the listener `caller` comes through.
+pub fn router(caller: CloneCaller) -> Router<ProjectsContext> {
     Router::new()
         .route(
             "/api/projects/by-origin",
@@ -147,4 +143,5 @@ pub fn router() -> Router<AppState> {
             "/api/projects/{id}/portable-settings",
             get(get_portable_settings_handler),
         )
+        .layer(Extension(caller))
 }

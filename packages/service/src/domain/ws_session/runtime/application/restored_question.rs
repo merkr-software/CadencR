@@ -159,7 +159,7 @@ mod tests {
             .active_turns(&state.active_turns)
             .session_status(&state.session_status_tx)
             .feature_senders(&state.ws_feature_senders)
-            .feature_events(&state.feature_events_tx)
+            .feature_events(&state.projects.feature_events_tx)
             .app_state(state)
             .build();
         let payload = serde_json::from_value(serde_json::json!({

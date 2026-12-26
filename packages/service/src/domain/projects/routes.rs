@@ -3,11 +3,10 @@ use axum::routing::get;
 use axum::Router;
 use serde::Serialize;
 
-use crate::app_state::AppState;
-use crate::domain::projects::host::ProjectsHost;
 use crate::domain::projects::icon;
 use crate::domain::projects::models::*;
 use crate::domain::projects::service;
+use crate::domain::projects::state::ProjectsContext;
 use crate::domain::settings_allowlist;
 use crate::domain::settings_store;
 use crate::domain::workspace::routes::{
@@ -23,19 +22,19 @@ pub struct SuccessResponse {
 
 #[utoipa::path(get, path = "/api/projects", responses((status = 200, body = Vec<Project>)))]
 pub async fn list_projects_handler(
-    State(state): State<AppState>,
+    State(state): State<ProjectsContext>,
 ) -> Result<Json<Vec<Project>>, AppError> {
     Ok(Json(service::list_projects(&state.read_pool).await?))
 }
 
 #[utoipa::path(post, path = "/api/projects", request_body = CreateProjectRequest, responses((status = 200, body = Project)))]
 pub async fn create_project_handler(
-    State(state): State<AppState>,
+    State(state): State<ProjectsContext>,
     Json(body): Json<CreateProjectRequest>,
 ) -> Result<Json<Project>, AppError> {
-    Ok(Json(
-        service::create_project(&state.write_pool, &body.name, &body.path).await?,
-    ))
+    let project = service::create_project(&state.write_pool, &body.name, &body.path).await?;
+    state.host.project_added();
+    Ok(Json(project))
 }
 
 /// Rename the project and/or move its folder (see `relocation`). Runs in its
@@ -49,7 +48,7 @@ pub async fn create_project_handler(
         (status = 409, description = "CONFLICT: destination taken, folder missing, or the project is busy"),
     ))]
 pub async fn update_project_handler(
-    State(state): State<AppState>,
+    State(state): State<ProjectsContext>,
     Path(id): Path<i64>,
     Json(body): Json<UpdateProjectRequest>,
 ) -> Result<Json<UpdateProjectResponse>, AppError> {
@@ -63,16 +62,16 @@ pub async fn update_project_handler(
 
 #[utoipa::path(delete, path = "/api/projects/{id}", params(("id" = i64, Path,)), responses((status = 200, body = SuccessResponse)))]
 pub async fn delete_project_handler(
-    State(state): State<AppState>,
+    State(state): State<ProjectsContext>,
     Path(id): Path<i64>,
 ) -> Result<Json<SuccessResponse>, AppError> {
     let feature_ids = service::delete_project(&state.write_pool, id).await?;
-    state.release_tabs(&feature_ids);
+    state.host.release_tabs(&feature_ids);
     // The rows are already gone, so the setup's final state cannot be stored
     // (the foreign key refuses it); its processes still stop.
     crate::domain::workflow::worktree::cancel_setups(&state.worktree_setup_runs, &feature_ids)
         .await;
-    state.forget_sessions(&feature_ids).await?;
+    state.host.forget_sessions(&feature_ids).await?;
     Ok(Json(SuccessResponse { success: true }))
 }
 
@@ -87,7 +86,7 @@ pub async fn delete_project_handler(
     )
 )]
 pub async fn get_project_publication_readiness_handler(
-    State(state): State<AppState>,
+    State(state): State<ProjectsContext>,
     Path(id): Path<i64>,
 ) -> Result<Json<PublicationReadinessResponse>, AppError> {
     Ok(Json(
@@ -97,7 +96,7 @@ pub async fn get_project_publication_readiness_handler(
 
 #[utoipa::path(get, path = "/api/projects/{id}/settings", params(("id" = i64, Path,)), responses((status = 200, body = Vec<ProjectSetting>)))]
 pub async fn get_project_settings_handler(
-    State(state): State<AppState>,
+    State(state): State<ProjectsContext>,
     Path(id): Path<i64>,
 ) -> Result<Json<Vec<ProjectSetting>>, AppError> {
     Ok(Json(
@@ -107,14 +106,14 @@ pub async fn get_project_settings_handler(
 
 #[utoipa::path(put, path = "/api/projects/{id}/settings", params(("id" = i64, Path,)), request_body = SetProjectSettingRequest, responses((status = 200, body = SuccessResponse)))]
 pub async fn set_project_setting_handler(
-    State(state): State<AppState>,
+    State(state): State<ProjectsContext>,
     Path(id): Path<i64>,
     Json(body): Json<SetProjectSettingRequest>,
 ) -> Result<Json<SuccessResponse>, AppError> {
     check_project_setting(&body.key, &body.value)?;
     service::set_project_setting(&state.write_pool, id, &body.key, &body.value).await?;
     if body.key == settings_allowlist::PREFERRED_MACHINE_KEY {
-        state.preferred_machine_changed(id).await?;
+        state.host.preferred_machine_changed(id).await?;
     }
     Ok(Json(SuccessResponse { success: true }))
 }
@@ -137,7 +136,7 @@ fn check_project_setting(key: &str, value: &str) -> Result<(), AppError> {
 
 #[utoipa::path(get, path = "/api/projects/{id}/settings-file", params(("id" = i64, Path,)), responses((status = 200, body = SettingsFileResponse)))]
 pub async fn get_project_settings_file_handler(
-    State(state): State<AppState>,
+    State(state): State<ProjectsContext>,
     Path(id): Path<i64>,
 ) -> Result<Json<SettingsFileResponse>, AppError> {
     let (path, content, warnings) =
@@ -151,7 +150,7 @@ pub async fn get_project_settings_file_handler(
 
 #[utoipa::path(put, path = "/api/projects/{id}/settings-file", params(("id" = i64, Path,)), request_body = WriteSettingsFileRequest, responses((status = 200, body = WriteSettingsFileResponse)))]
 pub async fn put_project_settings_file_handler(
-    State(state): State<AppState>,
+    State(state): State<ProjectsContext>,
     Path(id): Path<i64>,
     Json(body): Json<WriteSettingsFileRequest>,
 ) -> Result<Json<WriteSettingsFileResponse>, AppError> {
@@ -175,12 +174,12 @@ pub async fn put_project_settings_file_handler(
     };
     // `preferred_machine` is shared by every machine.
     if changed {
-        state.preferred_machine_changed(id).await?;
+        state.host.preferred_machine_changed(id).await?;
     }
     Ok(Json(WriteSettingsFileResponse { warnings }))
 }
 
-pub fn projects_router() -> Router<AppState> {
+pub fn projects_router() -> Router<ProjectsContext> {
     Router::new()
         .route(
             "/api/projects",

@@ -12,7 +12,7 @@ use sqlx::SqlitePool;
 use super::deletion::{forget_unused_feature, in_use, remove_unused, Removed};
 use super::models::{CreateFeatureResponse, Feature, SuccessResponse};
 use super::service::{self, insert_feature_with_worktree, NewFeature};
-use crate::app_state::AppState;
+use crate::domain::projects::state::ProjectsContext;
 use crate::error::AppError;
 use crate::shared::cross_machine_id::canonical_client_uuid;
 
@@ -107,7 +107,7 @@ pub async fn create_with_key(
         (status = 404, description = "FEATURE_LAUNCH_KEY_UNKNOWN"),
     ))]
 pub async fn get_feature_by_launch_key_handler(
-    State(state): State<AppState>,
+    State(state): State<ProjectsContext>,
     Path(key): Path<String>,
 ) -> Result<Json<Feature>, AppError> {
     let key = parse(&key)?;
@@ -171,7 +171,7 @@ pub async fn discard_unused(pool: &SqlitePool, key: &str) -> Result<Discarded, A
         (status = 409, description = "FEATURE_LAUNCH_IN_USE: a prompt was sent in it, kept"),
     ))]
 pub async fn discard_unused_launch_handler(
-    State(state): State<AppState>,
+    State(state): State<ProjectsContext>,
     Path(key): Path<String>,
 ) -> Result<Json<SuccessResponse>, AppError> {
     let key = parse(&key)?;

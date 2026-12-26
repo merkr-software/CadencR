@@ -3,9 +3,9 @@ use axum::routing::{delete, get, put};
 use axum::Router;
 use serde::{Deserialize, Serialize};
 
-use crate::app_state::AppState;
 use crate::domain::diff_comments::models::*;
 use crate::domain::diff_comments::repository;
+use crate::domain::projects::state::{ProjectsContext, ProjectsState};
 use crate::error::AppError;
 
 #[derive(Serialize, utoipa::ToSchema)]
@@ -20,7 +20,7 @@ pub struct SuccessResponse {
     params(("feature_id" = i64, Path,)),
     responses((status = 200, body = Vec<DiffComment>)))]
 pub async fn list_diff_comments_handler(
-    State(state): State<AppState>,
+    State(state): State<ProjectsState>,
     Path(feature_id): Path<i64>,
 ) -> Result<Json<Vec<DiffComment>>, AppError> {
     Ok(Json(
@@ -33,7 +33,7 @@ pub async fn list_diff_comments_handler(
     request_body = CreateDiffCommentRequest,
     responses((status = 200, body = DiffComment)))]
 pub async fn create_diff_comment_handler(
-    State(state): State<AppState>,
+    State(state): State<ProjectsState>,
     Path(feature_id): Path<i64>,
     Json(body): Json<CreateDiffCommentRequest>,
 ) -> Result<Json<DiffComment>, AppError> {
@@ -50,7 +50,7 @@ pub async fn create_diff_comment_handler(
     request_body = UpdateDiffCommentRequest,
     responses((status = 200, body = SuccessResponse)))]
 pub async fn update_diff_comment_handler(
-    State(state): State<AppState>,
+    State(state): State<ProjectsState>,
     Path(id): Path<i64>,
     Json(body): Json<UpdateDiffCommentRequest>,
 ) -> Result<Json<SuccessResponse>, AppError> {
@@ -62,7 +62,7 @@ pub async fn update_diff_comment_handler(
     params(("id" = i64, Path,)),
     responses((status = 200, body = SuccessResponse)))]
 pub async fn delete_diff_comment_handler(
-    State(state): State<AppState>,
+    State(state): State<ProjectsState>,
     Path(id): Path<i64>,
 ) -> Result<Json<SuccessResponse>, AppError> {
     repository::delete(&state.write_pool, id).await?;
@@ -73,7 +73,7 @@ pub async fn delete_diff_comment_handler(
     params(("feature_id" = i64, Path,)),
     responses((status = 200, body = UpdatedResponse)))]
 pub async fn mark_diff_comments_sent_handler(
-    State(state): State<AppState>,
+    State(state): State<ProjectsState>,
     Path(feature_id): Path<i64>,
 ) -> Result<Json<UpdatedResponse>, AppError> {
     let updated = repository::mark_as_sent(&state.write_pool, feature_id).await?;
@@ -84,7 +84,7 @@ pub async fn mark_diff_comments_sent_handler(
     params(("feature_id" = i64, Path,)),
     responses((status = 200, body = DeletedResponse)))]
 pub async fn delete_pending_diff_comments_handler(
-    State(state): State<AppState>,
+    State(state): State<ProjectsState>,
     Path(feature_id): Path<i64>,
 ) -> Result<Json<DeletedResponse>, AppError> {
     let deleted = repository::delete_pending(&state.write_pool, feature_id).await?;
@@ -97,7 +97,7 @@ pub async fn delete_pending_diff_comments_handler(
     params(("feature_id" = i64, Path,)),
     responses((status = 200, body = Vec<DiffViewedFile>)))]
 pub async fn list_diff_viewed_handler(
-    State(state): State<AppState>,
+    State(state): State<ProjectsState>,
     Path(feature_id): Path<i64>,
 ) -> Result<Json<Vec<DiffViewedFile>>, AppError> {
     Ok(Json(
@@ -110,7 +110,7 @@ pub async fn list_diff_viewed_handler(
     request_body = MarkViewedRequest,
     responses((status = 200, body = SuccessResponse)))]
 pub async fn mark_diff_viewed_handler(
-    State(state): State<AppState>,
+    State(state): State<ProjectsState>,
     Path(feature_id): Path<i64>,
     Json(body): Json<MarkViewedRequest>,
 ) -> Result<Json<SuccessResponse>, AppError> {
@@ -138,7 +138,7 @@ pub struct UnmarkViewedParams {
     params(("feature_id" = i64, Path,), UnmarkViewedParams),
     responses((status = 200, body = SuccessResponse)))]
 pub async fn unmark_diff_viewed_handler(
-    State(state): State<AppState>,
+    State(state): State<ProjectsState>,
     Path(feature_id): Path<i64>,
     Query(params): Query<UnmarkViewedParams>,
 ) -> Result<Json<SuccessResponse>, AppError> {
@@ -150,14 +150,14 @@ pub async fn unmark_diff_viewed_handler(
     params(("feature_id" = i64, Path,)),
     responses((status = 200, body = DeletedResponse)))]
 pub async fn clear_all_diff_viewed_handler(
-    State(state): State<AppState>,
+    State(state): State<ProjectsState>,
     Path(feature_id): Path<i64>,
 ) -> Result<Json<DeletedResponse>, AppError> {
     let deleted = repository::clear_all_viewed(&state.write_pool, feature_id).await?;
     Ok(Json(DeletedResponse { deleted }))
 }
 
-pub fn diff_comments_router() -> Router<AppState> {
+pub fn diff_comments_router() -> Router<ProjectsContext> {
     Router::new()
         .route(
             "/api/features/{feature_id}/diff-comments",

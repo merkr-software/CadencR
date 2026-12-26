@@ -411,7 +411,7 @@ async fn archived_child_reports_failure_once() {
     let mut pair = Pair::new("message").await;
     pair.launch().await;
     archive_with_cleanup(
-        &pair.app,
+        &pair.app.projects_context(),
         pair.child,
         &ArchiveRequest::default(),
         Archiver::User,

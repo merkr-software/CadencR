@@ -42,7 +42,7 @@ impl WsBridgeCanUseTool {
                     self.send_user_message_persist_error(&error.to_string())
                         .await;
                 }
-                self.app_state.feature_events_tx.emit(
+                self.app_state.projects.feature_events_tx.emit(
                     self.feature_id,
                     None,
                     FeatureEventAction::Reordered,

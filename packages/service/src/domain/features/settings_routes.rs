@@ -9,7 +9,7 @@ use super::models::*;
 use super::routes::SuccessResponse;
 use super::service;
 use super::worktree_settings::normalize_feature_setting_value;
-use crate::app_state::AppState;
+use crate::domain::projects::state::{ProjectsContext, ProjectsState};
 use crate::domain::settings_allowlist;
 use crate::error::AppError;
 
@@ -17,7 +17,7 @@ use crate::error::AppError;
     params(("id" = i64, Path,)),
     responses((status = 200, body = Vec<FeatureSetting>)))]
 pub async fn get_feature_settings_handler(
-    State(state): State<AppState>,
+    State(state): State<ProjectsState>,
     Path(id): Path<i64>,
 ) -> Result<Json<Vec<FeatureSetting>>, AppError> {
     Ok(Json(
@@ -30,7 +30,7 @@ pub async fn get_feature_settings_handler(
     request_body = SetFeatureSettingRequest,
     responses((status = 200, body = SuccessResponse)))]
 pub async fn set_feature_setting_handler(
-    State(state): State<AppState>,
+    State(state): State<ProjectsState>,
     Path(id): Path<i64>,
     Json(body): Json<SetFeatureSettingRequest>,
 ) -> Result<Json<SuccessResponse>, AppError> {
@@ -50,7 +50,7 @@ pub async fn set_feature_setting_handler(
     params(("id" = i64, Path,)),
     responses((status = 200, body = FeatureModelSettings)))]
 pub async fn get_feature_model_settings_handler(
-    State(state): State<AppState>,
+    State(state): State<ProjectsState>,
     Path(id): Path<i64>,
 ) -> Result<Json<FeatureModelSettings>, AppError> {
     Ok(Json(
@@ -63,7 +63,7 @@ pub async fn get_feature_model_settings_handler(
     request_body = SetFeatureModelSettingRequest,
     responses((status = 200, body = SuccessResponse)))]
 pub async fn set_feature_model_setting_handler(
-    State(state): State<AppState>,
+    State(state): State<ProjectsState>,
     Path(id): Path<i64>,
     Json(body): Json<SetFeatureModelSettingRequest>,
 ) -> Result<Json<SuccessResponse>, AppError> {
@@ -76,7 +76,7 @@ pub async fn set_feature_model_setting_handler(
     params(("id" = i64, Path,)),
     responses((status = 200, body = FeatureProviderSettings)))]
 pub async fn get_feature_provider_settings_handler(
-    State(state): State<AppState>,
+    State(state): State<ProjectsState>,
     Path(id): Path<i64>,
 ) -> Result<Json<FeatureProviderSettings>, AppError> {
     Ok(Json(
@@ -89,7 +89,7 @@ pub async fn get_feature_provider_settings_handler(
     request_body = SetFeatureProviderSettingRequest,
     responses((status = 200, body = SuccessResponse)))]
 pub async fn set_feature_provider_setting_handler(
-    State(state): State<AppState>,
+    State(state): State<ProjectsState>,
     Path(id): Path<i64>,
     Json(body): Json<SetFeatureProviderSettingRequest>,
 ) -> Result<Json<SuccessResponse>, AppError> {
@@ -103,7 +103,7 @@ pub async fn set_feature_provider_setting_handler(
     Ok(Json(SuccessResponse { success: true }))
 }
 
-pub fn settings_routes() -> Router<AppState> {
+pub fn settings_routes() -> Router<ProjectsContext> {
     Router::new()
         .route(
             "/api/features/{id}/settings",

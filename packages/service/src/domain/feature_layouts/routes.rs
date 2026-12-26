@@ -6,7 +6,7 @@ use super::models::{
     CreateFeatureLayoutRequest, FeatureLayout, SuccessResponse, UpdateFeatureLayoutRequest,
 };
 use super::{repository, service};
-use crate::app_state::AppState;
+use crate::domain::projects::state::{ProjectsContext, ProjectsState};
 use crate::error::AppError;
 
 #[utoipa::path(
@@ -15,7 +15,7 @@ use crate::error::AppError;
     responses((status = 200, body = Vec<FeatureLayout>))
 )]
 pub async fn list_layouts_handler(
-    State(state): State<AppState>,
+    State(state): State<ProjectsState>,
 ) -> Result<Json<Vec<FeatureLayout>>, AppError> {
     Ok(Json(repository::list(&state.read_pool).await?))
 }
@@ -27,7 +27,7 @@ pub async fn list_layouts_handler(
     responses((status = 200, body = FeatureLayout))
 )]
 pub async fn create_layout_handler(
-    State(state): State<AppState>,
+    State(state): State<ProjectsState>,
     Json(body): Json<CreateFeatureLayoutRequest>,
 ) -> Result<Json<FeatureLayout>, AppError> {
     service::validate_name(&body.name)?;
@@ -47,7 +47,7 @@ pub async fn create_layout_handler(
     responses((status = 200, body = FeatureLayout))
 )]
 pub async fn update_layout_handler(
-    State(state): State<AppState>,
+    State(state): State<ProjectsState>,
     Path(id): Path<i64>,
     Json(body): Json<UpdateFeatureLayoutRequest>,
 ) -> Result<Json<FeatureLayout>, AppError> {
@@ -83,7 +83,7 @@ pub async fn update_layout_handler(
     responses((status = 200, body = SuccessResponse))
 )]
 pub async fn delete_layout_handler(
-    State(state): State<AppState>,
+    State(state): State<ProjectsState>,
     Path(id): Path<i64>,
 ) -> Result<Json<SuccessResponse>, AppError> {
     repository::delete(&state.write_pool, id).await?;
@@ -97,7 +97,7 @@ pub async fn delete_layout_handler(
     responses((status = 200, body = FeatureLayout))
 )]
 pub async fn set_default_layout_handler(
-    State(state): State<AppState>,
+    State(state): State<ProjectsState>,
     Path(id): Path<i64>,
 ) -> Result<Json<FeatureLayout>, AppError> {
     repository::set_default(&state.write_pool, id).await?;
@@ -107,7 +107,7 @@ pub async fn set_default_layout_handler(
     Ok(Json(row))
 }
 
-pub fn feature_layouts_router() -> Router<AppState> {
+pub fn feature_layouts_router() -> Router<ProjectsContext> {
     Router::new()
         .route(
             "/api/feature-layouts",

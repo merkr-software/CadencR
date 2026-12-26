@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
 use super::{journal, runner, CleanupReport};
-use crate::app_state::AppState;
+use crate::domain::projects::state::ProjectsContext;
 use crate::error::AppError;
 
 #[derive(Debug, Serialize, ToSchema)]
@@ -42,7 +42,7 @@ pub struct RetryArchiveCleanupRequest {
     params(("id" = i64, Path,)),
     responses((status = 200, body = ArchiveCleanupStatus)))]
 pub async fn get_archive_cleanup_handler(
-    State(state): State<AppState>,
+    State(state): State<ProjectsContext>,
     Path(id): Path<i64>,
 ) -> Result<Json<ArchiveCleanupStatus>, AppError> {
     status_of(&state, id)
@@ -57,7 +57,7 @@ pub async fn get_archive_cleanup_handler(
     request_body = RetryArchiveCleanupRequest,
     responses((status = 200, body = ArchiveCleanupStatus)))]
 pub async fn retry_archive_cleanup_handler(
-    State(state): State<AppState>,
+    State(state): State<ProjectsContext>,
     Path(id): Path<i64>,
     Json(body): Json<RetryArchiveCleanupRequest>,
 ) -> Result<Json<ArchiveCleanupStatus>, AppError> {
@@ -79,7 +79,7 @@ pub async fn retry_archive_cleanup_handler(
     operation_id = "listArchiveCleanups",
     responses((status = 200, body = Vec<ArchiveCleanupStatus>)))]
 pub async fn list_archive_cleanups_handler(
-    State(state): State<AppState>,
+    State(state): State<ProjectsContext>,
 ) -> Result<Json<Vec<ArchiveCleanupStatus>>, AppError> {
     let mut statuses = Vec::new();
     for feature_id in journal::unsettled_feature_ids(&state.read_pool).await? {
@@ -91,7 +91,7 @@ pub async fn list_archive_cleanups_handler(
 }
 
 async fn status_of(
-    state: &AppState,
+    state: &ProjectsContext,
     feature_id: i64,
 ) -> Result<Option<ArchiveCleanupStatus>, AppError> {
     let feature: Option<(i64, String)> =
@@ -116,7 +116,7 @@ async fn status_of(
     }))
 }
 
-pub fn router() -> Router<AppState> {
+pub fn router() -> Router<ProjectsContext> {
     Router::new()
         .route(
             "/api/features/{id}/archive-cleanup",

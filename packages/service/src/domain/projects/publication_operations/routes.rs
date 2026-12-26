@@ -1,5 +1,6 @@
 use super::{identity::valid_id, journal, PublicationOperation, PublicationOperationsPage};
-use crate::{app_state::AppState, error::AppError};
+use crate::domain::projects::state::ProjectsContext;
+use crate::error::AppError;
 use axum::{
     extract::{Path, Query},
     routing::get,
@@ -116,7 +117,7 @@ pub async fn list_publication_operations_handler(
     .map_err(|_| journal::storage())?
 }
 
-pub fn router() -> Router<AppState> {
+pub fn router() -> Router<ProjectsContext> {
     Router::new()
         .route(
             "/api/projects/{id}/publication-operations",

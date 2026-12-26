@@ -4,7 +4,7 @@ use axum::Router;
 
 use super::models::{ConversationIndexEntry, MessageSearchHit, SearchMessagesParams};
 use super::repository::{self, MessageSearch};
-use crate::app_state::AppState;
+use crate::domain::projects::state::{ProjectsContext, ProjectsState};
 use crate::error::AppError;
 
 const DEFAULT_MESSAGE_HITS: i64 = 8;
@@ -15,7 +15,7 @@ const MAX_MESSAGE_HITS: i64 = 30;
 #[utoipa::path(get, path = "/api/search/conversations",
     responses((status = 200, body = Vec<ConversationIndexEntry>)))]
 pub async fn list_conversation_index_handler(
-    State(state): State<AppState>,
+    State(state): State<ProjectsState>,
 ) -> Result<Json<Vec<ConversationIndexEntry>>, AppError> {
     Ok(Json(
         repository::conversation_index(&state.read_pool).await?,
@@ -28,7 +28,7 @@ pub async fn list_conversation_index_handler(
     params(SearchMessagesParams),
     responses((status = 200, body = Vec<MessageSearchHit>)))]
 pub async fn search_messages_handler(
-    State(state): State<AppState>,
+    State(state): State<ProjectsState>,
     Query(params): Query<SearchMessagesParams>,
 ) -> Result<Json<Vec<MessageSearchHit>>, AppError> {
     let Some(fts_query) = repository::fts_prefix_query(&params.q) else {
@@ -49,7 +49,7 @@ pub async fn search_messages_handler(
     ))
 }
 
-pub fn search_routes() -> Router<AppState> {
+pub fn search_routes() -> Router<ProjectsContext> {
     Router::new()
         .route(
             "/api/search/conversations",

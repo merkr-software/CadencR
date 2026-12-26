@@ -82,7 +82,8 @@ pub(super) async fn spawn_background_work(state: &AppState) -> anyhow::Result<()
     // process lifetime; survives client disconnects).
     domain::schedules::scheduler::spawn(state.clone());
     domain::restart_continuations::spawn_startup_pass(state.clone());
-    domain::features::archive_cleanup::runner::recover_at_startup(state).await?;
+    domain::features::archive_cleanup::runner::recover_at_startup(&state.projects_context())
+        .await?;
     domain::prompt_queue::sweep::spawn(state.clone());
     // Detect Git once, off the runtime: version-gated Git flows read
     // the cached result, and an old Git is logged here once.

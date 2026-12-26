@@ -79,7 +79,7 @@ const AGENT_ARCHIVED_CAPACITY: usize = 16;
 /// Up to four step transitions per archive, two events each.
 const ARCHIVE_CLEANUP_CAPACITY: usize = 64;
 
-/// Cloneable handle around the broadcast senders. Stored on `AppState`.
+/// Cloneable handle around the broadcast senders. Stored on `ProjectsState`.
 #[derive(Clone, Debug)]
 pub struct FeatureEventBroadcaster {
     tx: broadcast::Sender<FeatureEvent>,

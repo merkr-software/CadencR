@@ -358,7 +358,7 @@ pub(crate) async fn handle_retry_worktree_setup(
     sender
         .send(Message::Text(String::from(reply).into()))
         .ignore_closed();
-    if app_state.worktree_setup_runs.is_owned(feature_id) {
+    if app_state.projects.worktree_setup_runs.is_owned(feature_id) {
         return;
     }
     // A worktree shared with the feature that set it up starts ready: its
@@ -369,7 +369,7 @@ pub(crate) async fn handle_retry_worktree_setup(
 
     let rp = app_state.read_pool.clone();
     let wp = app_state.write_pool.clone();
-    let setup_runs = app_state.worktree_setup_runs.clone();
+    let setup_runs = app_state.projects.worktree_setup_runs.clone();
     let path = PathBuf::from(wt_path_str);
     tokio::spawn(async move {
         worktree::run_setup_commands(rp, wp, setup_runs, feature_id, path, ws).await;
@@ -386,7 +386,7 @@ async fn retry_provisioning(
     let path = worktree::finish_provisioning(
         &app_state.read_pool,
         &app_state.write_pool,
-        &app_state.worktree_setup_runs,
+        &app_state.projects.worktree_setup_runs,
         feature_id,
         ws,
     )

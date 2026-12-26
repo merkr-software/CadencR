@@ -176,9 +176,11 @@ pub(super) async fn create(
         session_id,
     };
     let first = first_prompt(state, &target, &request, brief).await?;
-    state
-        .feature_events_tx
-        .emit(feature_id, Some(project.id), FeatureEventAction::Created);
+    state.projects.feature_events_tx.emit(
+        feature_id,
+        Some(project.id),
+        FeatureEventAction::Created,
+    );
     audit(state, from_node, &request, &session_uuid).await?;
     let reply_wait_id = first.reply_wait_id();
     let dispatched = dispatch(state, &target, first, held).await;

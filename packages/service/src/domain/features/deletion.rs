@@ -5,19 +5,21 @@ use axum::http::StatusCode;
 use sqlx::SqlitePool;
 
 use super::repository::{delete_feature_rows, has_messages};
-use crate::app_state::AppState;
 use crate::domain::feature_events::FeatureEventAction;
-use crate::domain::projects::host::ProjectsHost;
+use crate::domain::projects::state::ProjectsContext;
 use crate::error::AppError;
 
 /// What outlives a deleted conversation's rows: its runtime (or the one warmed
 /// for its first prompt, with its worktree), its custom tabs' backends, its
 /// statuses, and the clients' lists, told it is gone.
-pub(super) async fn forget_deleted_feature(state: &AppState, id: i64) -> Result<(), AppError> {
-    let runtime_cleanup = state.retire_runtime(id).await;
+pub(super) async fn forget_deleted_feature(
+    state: &ProjectsContext,
+    id: i64,
+) -> Result<(), AppError> {
+    let runtime_cleanup = state.host.retire_runtime(id).await;
     // Its custom tabs' backends stop now, not when their leases lapse.
-    state.release_tabs(&[id]);
-    state.forget_sessions(&[id]).await?;
+    state.host.release_tabs(&[id]);
+    state.host.forget_sessions(&[id]).await?;
     state
         .feature_events_tx
         .emit(id, None, FeatureEventAction::Deleted);
@@ -53,7 +55,7 @@ pub(super) async fn remove_unused(
 
 /// Delete conversation `id` for a user who cancels it: 409 `FEATURE_IN_USE`
 /// when a prompt was sent in it meanwhile. One already gone is a success.
-pub(super) async fn delete_unused(state: &AppState, id: i64) -> Result<(), AppError> {
+pub(super) async fn delete_unused(state: &ProjectsContext, id: i64) -> Result<(), AppError> {
     if delete_if_unused(&state.write_pool, id).await? == Removed::InUse {
         return Err(in_use("FEATURE_IN_USE"));
     }
@@ -79,10 +81,13 @@ pub(super) fn in_use(code: &'static str) -> AppError {
 /// No worker to settle: a worker is spawned by a prompt, which kept it. A
 /// first `!command` asking for a new worktree starts its setup before it saves
 /// a message: cancelled now that nobody can start this conversation.
-pub(super) async fn forget_unused_feature(state: &AppState, id: i64) -> Result<(), AppError> {
+pub(super) async fn forget_unused_feature(
+    state: &ProjectsContext,
+    id: i64,
+) -> Result<(), AppError> {
     crate::domain::workflow::worktree::cancel_setups(&state.worktree_setup_runs, &[id]).await;
     // Another client may have opened its editor from the list meanwhile.
-    if let Err(error) = state.stop_editor(id).await {
+    if let Err(error) = state.host.stop_editor(id).await {
         tracing::debug!(%error, feature_id = id, "no neovim to stop for an unused conversation");
     }
     forget_deleted_feature(state, id).await

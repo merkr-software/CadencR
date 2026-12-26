@@ -48,7 +48,7 @@ pub(super) async fn handle_app_action(
         ),
         "subscribe.custom_action_events" => forward_app_events(
             sender,
-            app_state.custom_action_events_tx.subscribe(),
+            app_state.projects.custom_action_events_tx.subscribe(),
             "custom_action_event",
             OnLag::ResendBare,
         ),
@@ -293,7 +293,7 @@ pub(super) fn forward_app_events<T: serde::Serialize + Clone + Send + 'static>(
 fn handle_subscribe_feature_events(sender: &WsSender, app_state: &AppState) {
     forward_app_events(
         sender,
-        app_state.feature_events_tx.subscribe(),
+        app_state.projects.feature_events_tx.subscribe(),
         "feature_event",
         OnLag::ResendBare,
     );

@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
 use super::{
     coded, coded_status, operation_timeout, permit, plan_sha, prepare_context, validate_notes,
 };
-use crate::app_state::AppState;
+use crate::domain::projects::state::{ProjectsContext, ProjectsState};
 use crate::error::AppError;
 
 #[derive(Debug, Deserialize, utoipa::ToSchema)]
@@ -50,7 +50,7 @@ pub struct PreparedPublicationContribution {
     )
 )]
 pub async fn prepare_publication_contribution_handler(
-    State(state): State<AppState>,
+    State(state): State<ProjectsState>,
     Path(project_id): Path<i64>,
     payload: Result<Json<PreparePublicationContributionRequest>, JsonRejection>,
 ) -> Result<Json<PreparedPublicationContribution>, AppError> {
@@ -72,7 +72,7 @@ pub async fn prepare_publication_contribution_handler(
 }
 
 async fn prepare(
-    state: AppState,
+    state: ProjectsState,
     project_id: i64,
     body: PreparePublicationContributionRequest,
     permit: tokio::sync::SemaphorePermit<'static>,
@@ -128,7 +128,7 @@ async fn prepare(
     }))
 }
 
-pub(super) fn router() -> Router<AppState> {
+pub(super) fn router() -> Router<ProjectsContext> {
     Router::new().route(
         "/api/projects/{id}/publication-contribution",
         post(prepare_publication_contribution_handler),

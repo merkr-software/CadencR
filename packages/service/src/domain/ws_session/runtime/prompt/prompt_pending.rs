@@ -279,7 +279,7 @@ async fn persist_initial_user_message(
         .call()
         .await?;
     if outcome.inserted() {
-        context.app_state.feature_events_tx.emit(
+        context.app_state.projects.feature_events_tx.emit(
             context.feature_id,
             None,
             FeatureEventAction::Reordered,

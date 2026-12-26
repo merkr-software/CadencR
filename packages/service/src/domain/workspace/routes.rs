@@ -3,7 +3,7 @@ use axum::routing::get;
 use axum::Router;
 use serde::{Deserialize, Serialize};
 
-use crate::app_state::AppState;
+use crate::domain::projects::state::{ProjectsContext, ProjectsState};
 use crate::domain::settings_allowlist;
 use crate::domain::settings_store::{self, SettingWarning};
 use crate::domain::workspace::models::*;
@@ -55,14 +55,14 @@ pub async fn put_settings_file_handler(
 
 #[utoipa::path(get, path = "/api/workspace/settings", responses((status = 200, body = Vec<Setting>)))]
 pub async fn list_settings_handler(
-    State(state): State<AppState>,
+    State(state): State<ProjectsState>,
 ) -> Result<Json<Vec<Setting>>, AppError> {
     Ok(Json(service::list_settings(&state.read_pool).await?))
 }
 
 #[utoipa::path(get, path = "/api/workspace/settings/{key}", params(("key" = String, Path,)), responses((status = 200, body = SettingValueResponse)))]
 pub async fn get_setting_handler(
-    State(state): State<AppState>,
+    State(state): State<ProjectsState>,
     Path(key): Path<String>,
 ) -> Result<Json<SettingValueResponse>, AppError> {
     let value = service::get_setting(&state.read_pool, &key).await?;
@@ -84,7 +84,7 @@ fn validate_virtual_skill_write(key: &str, value: &str) -> Result<(), AppError> 
 
 #[utoipa::path(put, path = "/api/workspace/settings/{key}", params(("key" = String, Path,)), request_body = SetSettingRequest, responses((status = 200, body = SettingValueResponse)))]
 pub async fn set_setting_handler(
-    State(state): State<AppState>,
+    State(state): State<ProjectsState>,
     Path(key): Path<String>,
     Json(body): Json<SetSettingRequest>,
 ) -> Result<Json<SettingValueResponse>, AppError> {
@@ -128,14 +128,14 @@ pub async fn set_workspace_settings_batch_handler(
 
 #[utoipa::path(get, path = "/api/workspace/model-settings", responses((status = 200, body = ModelSettings)))]
 pub async fn get_model_settings_handler(
-    State(state): State<AppState>,
+    State(state): State<ProjectsState>,
 ) -> Result<Json<ModelSettings>, AppError> {
     Ok(Json(service::get_model_settings(&state.read_pool).await?))
 }
 
 #[utoipa::path(get, path = "/api/workspace/provider-settings", responses((status = 200, body = AgentProviderSettings)))]
 pub async fn get_provider_settings_handler(
-    State(state): State<AppState>,
+    State(state): State<ProjectsState>,
 ) -> Result<Json<AgentProviderSettings>, AppError> {
     Ok(Json(
         service::get_provider_settings(&state.read_pool).await?,
@@ -144,7 +144,7 @@ pub async fn get_provider_settings_handler(
 
 #[utoipa::path(put, path = "/api/workspace/model-settings", request_body = SetModelSettingRequest, responses((status = 200, body = SettingValueResponse)))]
 pub async fn set_model_setting_handler(
-    State(state): State<AppState>,
+    State(state): State<ProjectsState>,
     Json(body): Json<SetModelSettingRequest>,
 ) -> Result<Json<SettingValueResponse>, AppError> {
     service::set_model_setting(&state.write_pool, &body.agent_type, &body.model_id).await?;
@@ -155,7 +155,7 @@ pub async fn set_model_setting_handler(
 
 #[utoipa::path(put, path = "/api/workspace/provider-settings", request_body = SetProviderSettingRequest, responses((status = 200, body = SettingValueResponse)))]
 pub async fn set_provider_setting_handler(
-    State(state): State<AppState>,
+    State(state): State<ProjectsState>,
     Json(body): Json<SetProviderSettingRequest>,
 ) -> Result<Json<SettingValueResponse>, AppError> {
     service::set_provider_setting(&state.write_pool, &body.agent_type, &body.provider_id).await?;
@@ -164,7 +164,7 @@ pub async fn set_provider_setting_handler(
     }))
 }
 
-pub fn workspace_router() -> Router<AppState> {
+pub fn workspace_router() -> Router<ProjectsContext> {
     Router::new()
         .route(
             "/api/workspace/settings",

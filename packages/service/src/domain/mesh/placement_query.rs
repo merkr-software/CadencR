@@ -177,14 +177,17 @@ async fn resolve_target(state: &AppState, query: &PlacementQuery) -> Result<Targ
             let identity = remote_identity::parse_identity(text).map_err(|error| {
                 AppError::BadRequest(format!("invalid origin_identity: {error}"))
             })?;
-            let local_id =
-                match origin::find_by_origin(&state.write_pool, &state.project_origins, &identity)
-                    .await
-                {
-                    Ok(project) => Some(project.id),
-                    Err(error) if error.code() == "PROJECT_ORIGIN_NOT_FOUND" => None,
-                    Err(error) => return Err(error),
-                };
+            let local_id = match origin::find_by_origin(
+                &state.write_pool,
+                &state.projects.project_origins,
+                &identity,
+            )
+            .await
+            {
+                Ok(project) => Some(project.id),
+                Err(error) if error.code() == "PROJECT_ORIGIN_NOT_FOUND" => None,
+                Err(error) => return Err(error),
+            };
             Ok(Target {
                 local_id,
                 identity: Some(identity.to_string()),

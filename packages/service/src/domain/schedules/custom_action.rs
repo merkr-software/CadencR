@@ -64,9 +64,14 @@ async fn run(state: &AppState, schedule: &Schedule, wait: Wait) -> Result<i64, S
     }
     // Setup errors (missing worktree, unset `${VAR}` values) surface here,
     // before any run row exists — the message the user needs to fix them.
-    let run_id = runner::start(state, action_id, feature_id, TriggeredBy::Schedule)
-        .await
-        .map_err(user_message)?;
+    let run_id = runner::start(
+        &state.projects,
+        action_id,
+        feature_id,
+        TriggeredBy::Schedule,
+    )
+    .await
+    .map_err(user_message)?;
     if wait == Wait::ForStart {
         return Ok(feature_id);
     }
@@ -213,7 +218,7 @@ mod tests {
     async fn a_run_still_going_at_the_deadline_counts_as_started() {
         let (state, schedule) = action_schedule("sleep 5").await;
         let run_id = runner::start(
-            &state,
+            &state.projects,
             schedule.target.action_id.unwrap(),
             schedule.target.feature_id.unwrap(),
             TriggeredBy::Schedule,

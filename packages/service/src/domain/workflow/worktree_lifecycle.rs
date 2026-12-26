@@ -5,7 +5,6 @@ use std::path::Path;
 
 use tracing::debug;
 
-use crate::app_state::AppState;
 use crate::domain::agents::providers::notify_worktree_created_for_all_providers;
 use crate::domain::git::commands;
 use crate::domain::git::feature_dir::ensure_feature_belongs_to_project;
@@ -17,7 +16,7 @@ use crate::domain::git::service::{
 use crate::domain::git::worktree_context::{
     build_worktree_context, resolve_source_git_root, WorktreeContext,
 };
-use crate::domain::projects::host::ProjectsHost;
+use crate::domain::projects::state::ProjectsContext;
 use crate::domain::workflow::worktree::cancel_setups;
 use crate::error::AppError;
 
@@ -56,7 +55,7 @@ fn is_dirty_worktree_remove_error(err: &AppError) -> bool {
 }
 
 pub async fn get_worktree_info(
-    state: &AppState,
+    state: &ProjectsContext,
     params: WorktreeInfoParams,
 ) -> Result<Option<WorktreeInfo>, AppError> {
     ensure_feature_belongs_to_project(&state.read_pool, params.feature_id, params.project_id)
@@ -77,7 +76,7 @@ pub async fn get_worktree_info(
 }
 
 pub async fn create_worktree(
-    state: &AppState,
+    state: &ProjectsContext,
     body: CreateWorktreeBody,
 ) -> Result<CreateWorktreeResponse, AppError> {
     ensure_feature_belongs_to_project(&state.read_pool, body.feature_id, body.project_id).await?;
@@ -119,7 +118,7 @@ pub async fn create_worktree(
 /// The conversation's worktree, as `(project folder, worktree folder)`, or
 /// the answer when there is none Cadencr may remove.
 async fn removable_worktree(
-    state: &AppState,
+    state: &ProjectsContext,
     project_id: i64,
     feature_id: i64,
 ) -> Result<Result<(String, String), SuccessResponse>, AppError> {
@@ -138,7 +137,7 @@ async fn removable_worktree(
 /// Removes the worktree whatever its changes; the project's destroy commands
 /// still run first, and their failure still keeps it.
 pub async fn remove_worktree(
-    state: &AppState,
+    state: &ProjectsContext,
     params: RemoveWorktreeParams,
 ) -> Result<SuccessResponse, AppError> {
     let (project_path, wt_path) =
@@ -180,7 +179,7 @@ pub async fn remove_worktree(
 /// consent), so that refusal comes before any cleanup. `cancellation` (an
 /// unarchive) stops them and keeps the worktree.
 pub async fn run_worktree_destroy_commands(
-    state: &AppState,
+    state: &ProjectsContext,
     project_id: i64,
     feature_id: i64,
     force: bool,
@@ -211,7 +210,7 @@ pub async fn run_worktree_destroy_commands(
 }
 
 pub async fn delete_worktree(
-    state: &AppState,
+    state: &ProjectsContext,
     params: DeleteWorktreeParams,
 ) -> Result<SuccessResponse, AppError> {
     let (project_path, wt_path) =
@@ -225,7 +224,7 @@ pub async fn delete_worktree(
     // kill` deliberately spares the editor PTY, which makes this the last point
     // where it can still be torn down. Errors are ignored: not running is the
     // common case, and a stubborn process should not block the removal.
-    if let Err(error) = state.stop_editor(params.feature_id).await {
+    if let Err(error) = state.host.stop_editor(params.feature_id).await {
         debug!(%error, feature_id = params.feature_id, "no neovim to stop before worktree removal");
     }
     // Same for a setup script still running in it.
@@ -269,7 +268,7 @@ pub async fn delete_worktree(
 }
 
 pub async fn retry_worktree_setup(
-    state: &AppState,
+    state: &ProjectsContext,
     body: RetryWorktreeBody,
 ) -> Result<SuccessResponse, AppError> {
     ensure_feature_belongs_to_project(&state.read_pool, body.feature_id, body.project_id).await?;
@@ -321,7 +320,7 @@ pub async fn retry_worktree_setup(
 }
 
 pub async fn remove_orphan_worktree(
-    state: &AppState,
+    state: &ProjectsContext,
     body: RemoveOrphanWorktreeBody,
 ) -> Result<SuccessResponse, AppError> {
     let project_path = repository::get_project_path(&state.read_pool, body.project_id).await?;

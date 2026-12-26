@@ -85,6 +85,9 @@ pub trait ProjectsHost: Send + Sync {
         feature_ids: &HashSet<i64>,
     ) -> Result<Box<dyn ConversationHold>, String>;
 
+    /// The user added a project, by hand or by cloning it.
+    fn project_added(&self);
+
     /// Share the machine this project now prefers with the user's others.
     async fn preferred_machine_changed(&self, project_id: i64) -> Result<(), AppError>;
 }
@@ -99,7 +102,13 @@ pub trait ConversationHold: Send {
 
 #[cfg(test)]
 pub mod test_support {
+    use std::sync::Arc;
+
+    use sqlx::SqlitePool;
+
     use super::*;
+    use crate::domain::git::state::GitState;
+    use crate::domain::projects::state::{ProjectsContext, ProjectsState};
 
     /// A service where nothing else runs: no schedule, runtime, terminal or
     /// desktop app.
@@ -170,8 +179,26 @@ pub mod test_support {
             Ok(Box::new(QuietHold))
         }
 
+        fn project_added(&self) {}
+
         async fn preferred_machine_changed(&self, _: i64) -> Result<(), AppError> {
             Ok(())
+        }
+    }
+
+    impl ProjectsContext {
+        /// The state around one database, in a service where nothing else runs.
+        pub fn quiet(pool: SqlitePool) -> Self {
+            let git = GitState::builder()
+                .read_pool(pool.clone())
+                .write_pool(pool.clone())
+                .build();
+            let state = ProjectsState::builder()
+                .read_pool(pool.clone())
+                .write_pool(pool)
+                .git(git)
+                .build();
+            Self::new(state, Arc::new(QuietHost))
         }
     }
 

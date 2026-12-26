@@ -111,7 +111,7 @@ async fn insert_link(
     .fetch_one(&state.write_pool)
     .await?;
     if NESTING_LINK_TYPES.contains(&link_type) {
-        state.feature_events_tx.emit(
+        state.projects.feature_events_tx.emit(
             target.feature_id,
             Some(target.project_id),
             FeatureEventAction::Updated,
@@ -193,7 +193,7 @@ mod tests {
         let (pool, project, feature) = fixture().await;
         let s = sessions(&pool, project, feature).await;
         let state = AppState::with_pool(pool.clone());
-        let mut events = state.feature_events_tx.subscribe();
+        let mut events = state.projects.feature_events_tx.subscribe();
 
         let (status, body) = post(state.clone(), ROUTE, request(&s, s.target, "handoff")).await;
 
@@ -226,7 +226,7 @@ mod tests {
         let (pool, project, feature) = fixture().await;
         let s = sessions(&pool, project, feature).await;
         let state = AppState::with_pool(pool.clone());
-        let mut events = state.feature_events_tx.subscribe();
+        let mut events = state.projects.feature_events_tx.subscribe();
 
         for link_type in ["messaged", "referenced"] {
             let (status, _) = post(state.clone(), ROUTE, request(&s, s.target, link_type)).await;
@@ -241,7 +241,7 @@ mod tests {
         let (pool, project, feature) = fixture().await;
         let s = sessions(&pool, project, feature).await;
         let state = AppState::with_pool(pool.clone());
-        let mut events = state.feature_events_tx.subscribe();
+        let mut events = state.projects.feature_events_tx.subscribe();
         let mut wrong_feature = request(&s, s.target, "spawned");
         wrong_feature["source_feature_id"] = json!(s.target_feature);
 

@@ -5,6 +5,7 @@ use axum::{
     http::{Request, StatusCode},
     Router,
 };
+use cadencr_service::domain::projects::clone::CloneCaller;
 use cadencr_service::{api, app_state::AppState, domain::settings_store};
 use serde_json::{json, Value};
 use sha2::{Digest as _, Sha256};
@@ -93,7 +94,7 @@ async fn local_route_exports_repeatable_inert_bundles_accepted_by_registry() {
         post(app.clone(), 1, &body, false).await.0,
         StatusCode::UNAUTHORIZED
     );
-    let common = api::build_api_routes(&state).with_state(state);
+    let common = api::build_api_routes(&state, CloneCaller::Local).with_state(state);
     assert_eq!(post(common, 1, &body, true).await.0, StatusCode::NOT_FOUND);
     assert_eq!(
         post(app.clone(), 2, &body, true).await.0,

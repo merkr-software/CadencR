@@ -17,17 +17,16 @@ use std::path::{Path, PathBuf};
 
 use sqlx::SqlitePool;
 
-use crate::app_state::AppState;
 use crate::domain::agents::providers::provider_registry;
 use crate::domain::agents::relocation::FolderMove;
 use crate::domain::feature_events::FeatureEventAction;
 use crate::domain::features::run_registry::FeatureRunPermit;
-use crate::domain::projects::host::ProjectsHost;
 use crate::domain::projects::models::{
     Project, ProjectFolderChange, ProjectFolderMode, UpdateProjectRequest, UpdateProjectResponse,
 };
 use crate::domain::projects::repository;
 use crate::domain::projects::service::validate_project_name;
+use crate::domain::projects::state::ProjectsContext;
 use crate::domain::settings_store;
 use crate::error::AppError;
 
@@ -36,7 +35,7 @@ use folder_move::Moved;
 use records::RecordChange;
 
 pub async fn update_project(
-    state: &AppState,
+    state: &ProjectsContext,
     project_id: i64,
     request: UpdateProjectRequest,
 ) -> Result<UpdateProjectResponse, AppError> {
@@ -81,7 +80,7 @@ fn new_name(project: &Project, requested: Option<&str>) -> Result<Option<String>
 }
 
 async fn relocate(
-    state: &AppState,
+    state: &ProjectsContext,
     project: &Project,
     name: Option<&str>,
     change: ProjectFolderChange,
@@ -96,6 +95,7 @@ async fn relocate(
     let feature_ids: HashSet<i64> = features.iter().map(|&(id, _)| id).collect();
     let _runs = claim_feature_runs(state, &feature_ids)?;
     let hold = state
+        .host
         .hold_conversations(&feature_ids)
         .await
         .map_err(AppError::Conflict)?;
@@ -133,7 +133,7 @@ async fn relocate(
 /// Another project at the destination, or inside the folder that moves
 /// (it would move along behind its back).
 async fn refuse_conflicts(
-    state: &AppState,
+    state: &ProjectsContext,
     project_id: i64,
     plan: &FolderPlan,
     spellings: &[&Path],
@@ -160,7 +160,7 @@ async fn refuse_conflicts(
 /// Keep worktree setups and archive cleanups — both run git against the
 /// repository — from starting while it moves; refused while one runs.
 fn claim_feature_runs(
-    state: &AppState,
+    state: &ProjectsContext,
     features: &HashSet<i64>,
 ) -> Result<Vec<FeatureRunPermit>, AppError> {
     let mut permits = Vec::with_capacity(features.len() * 2);
@@ -278,14 +278,14 @@ mod tests {
     use crate::domain::projects::models::ProjectFolderChange;
     use crate::shared::git_cli::run_git;
 
-    async fn state() -> AppState {
+    async fn state() -> ProjectsContext {
         let pool = crate::shared::test_db::migrated_pool().await;
-        AppState::with_pool(pool)
+        ProjectsContext::quiet(pool)
     }
 
     /// A repository at `<root>/app` with one linked worktree outside it,
     /// recorded as project `app` with one conversation on that worktree.
-    async fn project(state: &AppState, root: &Path) -> (i64, PathBuf) {
+    async fn project(state: &ProjectsContext, root: &Path) -> (i64, PathBuf) {
         let repo = root.join("app");
         std::fs::create_dir(&repo).unwrap();
         let git = |args: Vec<String>, cwd: PathBuf| async move {
@@ -448,7 +448,7 @@ mod tests {
         assert!(update_project(&state, project_id, blank).await.is_err());
     }
 
-    async fn assert_rename_rejected(state: &AppState, project: &Project, name: &str) {
+    async fn assert_rename_rejected(state: &ProjectsContext, project: &Project, name: &str) {
         sqlx::query(
             "CREATE TRIGGER reject_project_rename BEFORE UPDATE OF name ON projects \
              BEGIN SELECT RAISE(ABORT, 'test rejects project rename'); END",

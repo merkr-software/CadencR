@@ -27,7 +27,7 @@ pub(super) async fn serve(
         commands: state.plugin_page_processes.clone(),
     };
     let write_pool_for_shutdown = state.write_pool.clone();
-    let clone_jobs_for_shutdown = state.clone_jobs.clone();
+    let clone_jobs_for_shutdown = state.projects.clone_jobs.clone();
     let maintenance_read_pool = state.read_pool.clone();
     let maintenance_write_pool = state.write_pool.clone();
     let maintenance_events = state.storage_maintenance_events_tx.clone();

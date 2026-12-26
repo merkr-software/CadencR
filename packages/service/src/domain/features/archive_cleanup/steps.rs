@@ -5,12 +5,12 @@
 use tokio_util::sync::CancellationToken;
 
 use super::{StepName, StepOutcome};
-use crate::app_state::AppState;
 use crate::domain::git::models::{
     DeleteFeatureBranchParams, DeleteWorktreeParams, SuccessResponse,
 };
 use crate::domain::git::service as git_service;
 use crate::domain::projects::host::ProjectsHost;
+use crate::domain::projects::state::ProjectsContext;
 use crate::domain::workflow::worktree_lifecycle;
 use crate::error::AppError;
 
@@ -25,7 +25,7 @@ pub(super) const WAITING_FOR_DESKTOP: &str = "waiting for the desktop app";
 /// worktree removal's); `cancellation` (an unarchive) stops destroy commands
 /// still running.
 pub(super) async fn run(
-    state: &AppState,
+    state: &ProjectsContext,
     project_id: i64,
     feature_id: i64,
     step: StepName,
@@ -34,10 +34,10 @@ pub(super) async fn run(
 ) -> StepOutcome {
     match step {
         StepName::Terminals => {
-            let killed = state.close_terminals(feature_id);
+            let killed = state.host.close_terminals(feature_id);
             StepOutcome::done(Some(format!("killed {killed} shell(s)")))
         }
-        StepName::BrowserTabs => close_browser_tabs(state, feature_id).await,
+        StepName::BrowserTabs => close_browser_tabs(&*state.host, feature_id).await,
         StepName::DestroyCommands => git_outcome(
             worktree_lifecycle::run_worktree_destroy_commands(
                 state,
@@ -148,7 +148,7 @@ mod tests {
     #[tokio::test]
     async fn without_a_desktop_the_browser_step_waits_for_one() {
         let pool = sqlx::SqlitePool::connect("sqlite::memory:").await.unwrap();
-        let state = AppState::with_pool(pool);
+        let state = ProjectsContext::quiet(pool);
         let cancellation = CancellationToken::new();
         let consent = worktree_lifecycle::RemovalConsent::default();
         let outcome = run(&state, 1, 1, StepName::BrowserTabs, consent, &cancellation).await;

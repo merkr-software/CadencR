@@ -4,14 +4,14 @@ use axum::Router;
 use serde::Deserialize;
 use tracing::debug;
 
-use crate::app_state::AppState;
 use crate::domain::feature_events::FeatureEventAction;
 use crate::domain::features::launch_branch::check_composer_launch;
 use crate::domain::features::models::*;
 use crate::domain::features::service;
 use crate::domain::features::title::lock_title_updates;
 use crate::domain::features::worktree_validation::validate_worktree_mode;
-use crate::domain::projects::host::{Gone, ProjectsHost};
+use crate::domain::projects::host::Gone;
+use crate::domain::projects::state::ProjectsContext;
 use crate::error::AppError;
 
 #[derive(Debug, Deserialize, utoipa::IntoParams)]
@@ -49,7 +49,7 @@ pub struct ListFeatureActivityParams {
     params(ListFeaturesParams),
     responses((status = 200, body = Vec<Feature>)))]
 pub async fn list_features_handler(
-    State(state): State<AppState>,
+    State(state): State<ProjectsContext>,
     Query(params): Query<ListFeaturesParams>,
 ) -> Result<Json<Vec<Feature>>, AppError> {
     let rows = if params.archived_only {
@@ -65,7 +65,7 @@ pub async fn list_features_handler(
     params(ArchivedFeatureCountParams),
     responses((status = 200, body = ArchivedFeatureCount)))]
 pub async fn get_archived_feature_count_handler(
-    State(state): State<AppState>,
+    State(state): State<ProjectsContext>,
     Query(params): Query<ArchivedFeatureCountParams>,
 ) -> Result<Json<ArchivedFeatureCount>, AppError> {
     let count = service::count_archived_by_project(&state.read_pool, params.project_id).await?;
@@ -76,7 +76,7 @@ pub async fn get_archived_feature_count_handler(
     params(ListFeatureLabelsParams),
     responses((status = 200, body = Vec<String>)))]
 pub async fn list_feature_labels_handler(
-    State(state): State<AppState>,
+    State(state): State<ProjectsContext>,
     Query(params): Query<ListFeatureLabelsParams>,
 ) -> Result<Json<Vec<String>>, AppError> {
     Ok(Json(
@@ -89,7 +89,7 @@ pub async fn list_feature_labels_handler(
     responses((status = 200, body = CreateFeatureResponse),
         (status = 409, description = "`launch_branch` cannot be made here (`MESH_*` launch codes)")))]
 pub async fn create_feature_handler(
-    State(state): State<AppState>,
+    State(state): State<ProjectsContext>,
     Json(body): Json<CreateFeatureRequest>,
 ) -> Result<Json<CreateFeatureResponse>, AppError> {
     let (_, reuse_branch) = validate_worktree_mode(&body.worktree_mode, &body.reuse_branch)?;
@@ -133,7 +133,7 @@ pub async fn create_feature_handler(
 #[utoipa::path(get, path = "/api/features/pinned",
     responses((status = 200, body = Vec<Feature>)))]
 pub async fn list_pinned_features_handler(
-    State(state): State<AppState>,
+    State(state): State<ProjectsContext>,
 ) -> Result<Json<Vec<Feature>>, AppError> {
     Ok(Json(service::list_pinned(&state.read_pool).await?))
 }
@@ -145,7 +145,7 @@ pub async fn list_pinned_features_handler(
         (status = 404, description = "Feature not found"),
     ))]
 pub async fn get_feature_handler(
-    State(state): State<AppState>,
+    State(state): State<ProjectsContext>,
     Path(id): Path<i64>,
 ) -> Result<Json<Feature>, AppError> {
     service::get_by_id(&state.read_pool, id)
@@ -158,10 +158,10 @@ pub async fn get_feature_handler(
     params(ListFeatureActivityParams),
     responses((status = 200, body = Vec<FeatureActivity>)))]
 pub async fn list_feature_activity_handler(
-    State(state): State<AppState>,
+    State(state): State<ProjectsContext>,
     Query(params): Query<ListFeatureActivityParams>,
 ) -> Result<Json<Vec<FeatureActivity>>, AppError> {
-    let terminal_counts = state.running_terminals();
+    let terminal_counts = state.host.running_terminals();
     let custom_action_counts = state.custom_action_runs.counts_by_feature().await;
     Ok(Json(
         service::list_activity(
@@ -191,7 +191,7 @@ pub struct DeleteFeatureQuery {
         (status = 409, description = "FEATURE_IN_USE: a prompt was sent in it, kept"),
     ))]
 pub async fn delete_feature_handler(
-    State(state): State<AppState>,
+    State(state): State<ProjectsContext>,
     Path(id): Path<i64>,
     Query(query): Query<DeleteFeatureQuery>,
 ) -> Result<Json<SuccessResponse>, AppError> {
@@ -203,14 +203,14 @@ pub async fn delete_feature_handler(
     // sidebar's "close activity" action), so a deleted feature would otherwise
     // leave its Neovim running against rows that no longer exist. Not running is
     // the common case, hence the ignored error.
-    if let Err(error) = state.stop_editor(id).await {
+    if let Err(error) = state.host.stop_editor(id).await {
         debug!(%error, feature_id = id, "no neovim to stop before feature deletion");
     }
     // Before the rows go: the setup records its cancellation, then its
     // settings are deleted with the feature.
     crate::domain::workflow::worktree::cancel_setups(&state.worktree_setup_runs, &[id]).await;
     // While the worker's rows exist: its lead's report names it.
-    state.settle_gone_workers(&[id], Gone::Deleted).await?;
+    state.host.settle_gone_workers(&[id], Gone::Deleted).await?;
     service::delete_feature(&state.write_pool, &state.read_pool, id).await?;
     super::deletion::forget_deleted_feature(&state, id).await?;
     Ok(Json(SuccessResponse { success: true }))
@@ -221,13 +221,13 @@ pub async fn delete_feature_handler(
     request_body = UpdateTitleRequest,
     responses((status = 200, body = SuccessResponse)))]
 pub async fn update_feature_title_handler(
-    State(state): State<AppState>,
+    State(state): State<ProjectsContext>,
     Path(id): Path<i64>,
     Json(body): Json<UpdateTitleRequest>,
 ) -> Result<Json<SuccessResponse>, AppError> {
     let _title_update = lock_title_updates(id).await;
     service::update_title_manually(&state.write_pool, id, &body.title).await?;
-    state.title_changed(id, &body.title).await;
+    state.host.title_changed(id, &body.title).await;
     Ok(Json(SuccessResponse { success: true }))
 }
 
@@ -236,7 +236,7 @@ pub async fn update_feature_title_handler(
     request_body = UpdateStatusRequest,
     responses((status = 200, body = SuccessResponse)))]
 pub async fn update_feature_status_handler(
-    State(state): State<AppState>,
+    State(state): State<ProjectsContext>,
     Path(id): Path<i64>,
     Json(body): Json<UpdateStatusRequest>,
 ) -> Result<Json<SuccessResponse>, AppError> {
@@ -248,10 +248,10 @@ pub async fn update_feature_status_handler(
         Some(super::archive_cleanup::runner::abandon(&state, id).await?)
     };
     let paused_schedule_ids =
-        service::update_status(&state.write_pool, id, body.status, &state).await?;
-    state.schedules_paused(&paused_schedule_ids);
+        service::update_status(&state.write_pool, id, body.status, &*state.host).await?;
+    state.host.schedules_paused(&paused_schedule_ids);
     if matches!(body.status, FeatureStatus::Archived) {
-        state.release_tabs(&[id]);
+        state.host.release_tabs(&[id]);
         crate::domain::workflow::worktree::cancel_setups(&state.worktree_setup_runs, &[id]).await;
     }
     // Archive/unarchive changes which features the sidebar shows.
@@ -266,7 +266,7 @@ pub async fn update_feature_status_handler(
     request_body = UpdateLabelRequest,
     responses((status = 200, body = SuccessResponse)))]
 pub async fn update_feature_label_handler(
-    State(state): State<AppState>,
+    State(state): State<ProjectsContext>,
     Path(id): Path<i64>,
     Json(body): Json<UpdateLabelRequest>,
 ) -> Result<Json<SuccessResponse>, AppError> {
@@ -276,7 +276,7 @@ pub async fn update_feature_label_handler(
         .map(str::trim)
         .filter(|label| !label.is_empty());
     service::update_label(&state.write_pool, id, normalized).await?;
-    state.label_changed(id).await;
+    state.host.label_changed(id).await;
     Ok(Json(SuccessResponse { success: true }))
 }
 
@@ -285,7 +285,7 @@ pub async fn update_feature_label_handler(
     request_body = UpdatePinnedRequest,
     responses((status = 200, body = SuccessResponse)))]
 pub async fn update_feature_pinned_handler(
-    State(state): State<AppState>,
+    State(state): State<ProjectsContext>,
     Path(id): Path<i64>,
     Json(body): Json<UpdatePinnedRequest>,
 ) -> Result<Json<SuccessResponse>, AppError> {
@@ -302,7 +302,7 @@ pub async fn update_feature_pinned_handler(
     params(("id" = i64, Path,)),
     responses((status = 200, body = IsEmptyResponse)))]
 pub async fn is_empty_handler(
-    State(state): State<AppState>,
+    State(state): State<ProjectsContext>,
     Path(id): Path<i64>,
 ) -> Result<Json<IsEmptyResponse>, AppError> {
     Ok(Json(service::is_empty(&state.read_pool, id).await?))
@@ -312,7 +312,7 @@ pub async fn is_empty_handler(
     params(("id" = i64, Path,), ResolveWorkingDirParams),
     responses((status = 200, body = WorkingDirResponse)))]
 pub async fn get_working_dir_handler(
-    State(state): State<AppState>,
+    State(state): State<ProjectsContext>,
     Path(id): Path<i64>,
     Query(params): Query<ResolveWorkingDirParams>,
 ) -> Result<Json<WorkingDirResponse>, AppError> {
@@ -324,7 +324,7 @@ pub async fn get_working_dir_handler(
 /// Kept here too: the feature routes' callers name it from this module.
 pub use super::models::SuccessResponse;
 
-pub fn features_router() -> Router<AppState> {
+pub fn features_router() -> Router<ProjectsContext> {
     Router::new()
         .route(
             "/api/features",

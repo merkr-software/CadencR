@@ -16,7 +16,7 @@ use axum::Router;
 use serde::{Deserialize, Serialize};
 
 use super::{coded, coded_status, operation_timeout, permit, prepare_context, validate_notes};
-use crate::app_state::AppState;
+use crate::domain::projects::state::{ProjectsContext, ProjectsState};
 use crate::error::AppError;
 
 const REGISTRY: &str = "merkr-software/cadencr-registry";
@@ -87,7 +87,7 @@ struct PreparedRegistry {
     params(("id" = i64, Path,)), request_body = PreviewPublicationRegistryRequest,
     responses((status = 200, body = PublicationRegistryPreview), (status = 400), (status = 404), (status = 409), (status = 504)))]
 pub async fn preview_publication_registry_handler(
-    State(state): State<AppState>,
+    State(state): State<ProjectsState>,
     Path(project_id): Path<i64>,
     payload: Result<Json<PreviewPublicationRegistryRequest>, JsonRejection>,
 ) -> Result<Json<PublicationRegistryPreview>, AppError> {
@@ -110,7 +110,7 @@ pub async fn preview_publication_registry_handler(
     params(("id" = i64, Path,)), request_body = SubmitPublicationRegistryRequest,
     responses((status = 200, body = PublicationRegistryResult), (status = 400), (status = 404), (status = 409), (status = 502), (status = 504)))]
 pub async fn submit_publication_registry_handler(
-    State(state): State<AppState>,
+    State(state): State<ProjectsState>,
     Path(project_id): Path<i64>,
     payload: Result<Json<SubmitPublicationRegistryRequest>, JsonRejection>,
 ) -> Result<Json<PublicationRegistryResult>, AppError> {
@@ -168,7 +168,7 @@ pub async fn submit_publication_registry_handler(
 }
 
 async fn submit(
-    state: &AppState,
+    state: &ProjectsState,
     project_id: i64,
     body: SubmitPublicationRegistryRequest,
     permit: tokio::sync::SemaphorePermit<'static>,
@@ -209,7 +209,7 @@ async fn submit(
 }
 
 async fn prepare(
-    state: &AppState,
+    state: &ProjectsState,
     project_id: i64,
     bundle_id: String,
     bundle_ids: Vec<String>,
@@ -298,7 +298,7 @@ pub(super) fn conflict(code: &'static str, message: impl Into<String>) -> AppErr
     coded_status(StatusCode::CONFLICT, code, message)
 }
 
-pub fn router() -> Router<AppState> {
+pub fn router() -> Router<ProjectsContext> {
     Router::new()
         .route(
             "/api/projects/{id}/publication-registry/preview",

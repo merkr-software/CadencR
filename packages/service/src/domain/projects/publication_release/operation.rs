@@ -2,11 +2,12 @@ use super::{
     coded, operation_timeout, permit, publish_prepared, PublishPublicationReleaseRequest,
     PublishedProviderRelease,
 };
-use crate::{app_state::AppState, error::AppError};
+use crate::domain::projects::state::ProjectsState;
+use crate::error::AppError;
 use axum::Json;
 
 pub(super) async fn publish(
-    state: AppState,
+    state: ProjectsState,
     project_id: i64,
     body: PublishPublicationReleaseRequest,
 ) -> Result<Json<PublishedProviderRelease>, AppError> {

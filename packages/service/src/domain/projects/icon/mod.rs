@@ -18,8 +18,8 @@ use axum::response::Response;
 use axum::Json;
 use serde::{Deserialize, Serialize};
 
-use crate::app_state::AppState;
 use crate::domain::projects::service;
+use crate::domain::projects::state::ProjectsState;
 use crate::domain::settings_store;
 use crate::error::AppError;
 mod scoring;
@@ -81,7 +81,7 @@ async fn build_candidate(relative: &str, root: &Path) -> Option<ProjectIconCandi
 /// every one of them to build a list that keeps 40 would stall a runtime worker
 /// for no benefit.
 pub async fn scan_icon_candidates(
-    state: &AppState,
+    state: &ProjectsState,
     project_id: i64,
 ) -> Result<Vec<ProjectIconCandidate>, AppError> {
     let root = service::resolve_project_root(&state.read_pool, project_id).await?;
@@ -126,7 +126,7 @@ pub async fn scan_icon_candidates(
 /// same auth layer that already exposes the editor's file-read routes, and it
 /// grants no access the caller lacks elsewhere in the API, so it is accepted
 /// rather than guarded. Do not relax the extension or size checks.
-async fn resolve_icon_path(state: &AppState, project_id: i64) -> Result<PathBuf, AppError> {
+async fn resolve_icon_path(state: &ProjectsState, project_id: i64) -> Result<PathBuf, AppError> {
     let stored = settings_store::project_get(&state.read_pool, project_id, ICON_SETTING_KEY)
         .await?
         .filter(|value| !value.trim().is_empty())
@@ -165,7 +165,7 @@ pub struct IconQuery {
     responses((status = 200, body = Vec<ProjectIconCandidate>))
 )]
 pub async fn scan_project_icons_handler(
-    State(state): State<AppState>,
+    State(state): State<ProjectsState>,
     AxumPath(id): AxumPath<i64>,
 ) -> Result<Json<Vec<ProjectIconCandidate>>, AppError> {
     Ok(Json(scan_icon_candidates(&state, id).await?))
@@ -178,7 +178,7 @@ pub async fn scan_project_icons_handler(
 /// useless `unknown`-typed hook for a binary body, so the frontend calls this
 /// directly through the API client (see `read-image` for the same precedent).
 pub async fn get_project_icon_handler(
-    State(state): State<AppState>,
+    State(state): State<ProjectsState>,
     AxumPath(id): AxumPath<i64>,
     Query(query): Query<IconQuery>,
 ) -> Result<Response, AppError> {

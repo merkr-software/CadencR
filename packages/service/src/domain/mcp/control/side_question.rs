@@ -178,7 +178,7 @@ pub async fn ask_session_side_question(
             &state,
         )
         .await?;
-        state.feature_events_tx.emit(
+        state.projects.feature_events_tx.emit(
             spawned.feature_id,
             Some(source.project_id),
             FeatureEventAction::Updated,

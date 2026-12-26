@@ -4,7 +4,7 @@
 //! The steps run in a task of their own, not in the request: a client that
 //! reloads, closes or loses its connection mid-cleanup drops only its wait
 //! for the report, never the cleanup. One run per conversation at a time
-//! (`AppState::archive_cleanup_runs`); unarchiving cancels it.
+//! (`ProjectsState::archive_cleanup_runs`); unarchiving cancels it.
 
 use std::time::Duration;
 
@@ -15,12 +15,12 @@ use super::order::{
 };
 use super::steps;
 use super::{CleanupReport, StepName, StepOutcome, StepStatus};
-use crate::app_state::AppState;
 use crate::domain::feature_events::{ArchiveCleanupEvent, FeatureEventAction};
 use crate::domain::features::archive::{archive_in, Archiver};
 use crate::domain::features::models::ArchiveRequest;
 use crate::domain::features::run_registry::FeatureRunPermit;
-use crate::domain::projects::host::{Gone, ProjectsHost};
+use crate::domain::projects::host::Gone;
+use crate::domain::projects::state::ProjectsContext;
 use crate::error::AppError;
 
 const STALE_SKIP: &str = "The destroy commands are no longer stopped on a failure";
@@ -38,7 +38,7 @@ pub struct ArchiveOutcome {
 /// cleanup it asks for on `feature_id`. The archive and the cleanup plan
 /// commit together; each step's outcome is journaled as it settles.
 pub async fn archive_with_cleanup(
-    state: &AppState,
+    state: &ProjectsContext,
     feature_id: i64,
     request: &ArchiveRequest,
     archiver: Archiver,
@@ -60,13 +60,13 @@ pub async fn archive_with_cleanup(
     }
     let planned = journal::steps_for(&selection);
     let mut tx = state.write_pool.begin().await?;
-    let archived = archive_in(&mut tx, feature_id, request, archiver, state).await?;
+    let archived = archive_in(&mut tx, feature_id, request, archiver, &*state.host).await?;
     journal::plan(&mut tx, feature_id, &planned).await?;
     tx.commit().await?;
 
     let archived_ids = archived.feature_ids;
-    state.schedules_paused(&archived.paused_schedule_ids);
-    state.release_tabs(&archived_ids);
+    state.host.schedules_paused(&archived.paused_schedule_ids);
+    state.host.release_tabs(&archived_ids);
     // Archived conversations stop their worktree setup; removing the
     // worktree cancels it again, which is a no-op by then.
     crate::domain::workflow::worktree::cancel_setups(&state.worktree_setup_runs, &archived_ids)
@@ -86,6 +86,7 @@ pub async fn archive_with_cleanup(
     // A merge-followed worker archived mid-work would leave its lead waiting.
     // Settled before the cleanup runs, which its failure must not skip.
     let settled = state
+        .host
         .settle_gone_workers(&archived_ids, Gone::Archived)
         .await;
     let cleanup = spawn_run(state, project_id, feature_id, permit, None).await?;
@@ -111,7 +112,7 @@ pub struct ResumeForce {
 /// Run again every step that is not done or skipped — interrupted, failed,
 /// blocked or still pending — forcing the ones the user confirmed.
 pub async fn resume(
-    state: &AppState,
+    state: &ProjectsContext,
     feature_id: i64,
     force: ResumeForce,
 ) -> Result<CleanupReport, AppError> {
@@ -143,7 +144,10 @@ pub async fn resume(
 
 /// The cleanup as clients should see it: a pending or running step that no
 /// run owns any more (its task died) is reported as interrupted.
-pub async fn current_report(state: &AppState, feature_id: i64) -> Result<CleanupReport, AppError> {
+pub async fn current_report(
+    state: &ProjectsContext,
+    feature_id: i64,
+) -> Result<CleanupReport, AppError> {
     let mut planned = journal::load(&state.read_pool, feature_id).await?;
     if !state.archive_cleanup_runs.is_owned(feature_id) {
         for step in &mut planned {
@@ -157,7 +161,7 @@ pub async fn current_report(state: &AppState, feature_id: i64) -> Result<Cleanup
     Ok(journal::report(&planned))
 }
 
-pub fn is_running(state: &AppState, feature_id: i64) -> bool {
+pub fn is_running(state: &ProjectsContext, feature_id: i64) -> bool {
     state.archive_cleanup_runs.is_owned(feature_id)
 }
 
@@ -165,7 +169,10 @@ pub fn is_running(state: &AppState, feature_id: i64) -> bool {
 /// forget the plan so nothing removes the worktree of a conversation in use.
 /// Keep the returned permit until the active status is saved: no cleanup may
 /// acquire the conversation between cancellation and reactivation.
-pub async fn abandon(state: &AppState, feature_id: i64) -> Result<FeatureRunPermit, AppError> {
+pub async fn abandon(
+    state: &ProjectsContext,
+    feature_id: i64,
+) -> Result<FeatureRunPermit, AppError> {
     state
         .archive_cleanup_runs
         .cancel_and_wait(feature_id, CANCEL_TIMEOUT)
@@ -192,7 +199,7 @@ pub async fn abandon(state: &AppState, feature_id: i64) -> Result<FeatureRunPerm
 /// or running was cut short. A packaged desktop hands its Browser bridge over
 /// in the environment, so no registration will announce it: close the tabs
 /// that waited for it now.
-pub async fn recover_at_startup(state: &AppState) -> Result<(), AppError> {
+pub async fn recover_at_startup(state: &ProjectsContext) -> Result<(), AppError> {
     let interrupted = journal::interrupt_unsettled(&state.write_pool).await?;
     if interrupted > 0 {
         tracing::info!(
@@ -200,7 +207,7 @@ pub async fn recover_at_startup(state: &AppState) -> Result<(), AppError> {
             "archive cleanup steps cut short by the last exit"
         );
     }
-    if state.has_desktop() {
+    if state.host.has_desktop() {
         resume_browser_steps(state);
     }
     Ok(())
@@ -211,7 +218,7 @@ pub async fn recover_at_startup(state: &AppState) -> Result<(), AppError> {
 /// at startup when the bridge came with the environment. Closing tabs of an
 /// archived conversation loses nothing, so it needs no one to confirm it;
 /// git steps cut short wait for the user to resume them.
-pub fn resume_browser_steps(state: &AppState) {
+pub fn resume_browser_steps(state: &ProjectsContext) {
     let state = state.clone();
     tokio::spawn(async move {
         let feature_ids = match journal::browser_steps_to_resume(&state.read_pool).await {
@@ -231,7 +238,7 @@ pub fn resume_browser_steps(state: &AppState) {
 
 /// A desktop registers its bridge a moment before its browser can take calls
 /// ("Browser manager is not ready"): retry a failed close a few times.
-async fn close_tabs_once_ready(state: &AppState, feature_id: i64) -> Result<(), AppError> {
+async fn close_tabs_once_ready(state: &ProjectsContext, feature_id: i64) -> Result<(), AppError> {
     let project_id = project_of(state, feature_id).await?;
     for attempt in 1..=BRIDGE_ATTEMPTS {
         // A run in progress reaches the browser step itself.
@@ -251,7 +258,7 @@ async fn close_tabs_once_ready(state: &AppState, feature_id: i64) -> Result<(), 
     Ok(())
 }
 
-fn acquire(state: &AppState, feature_id: i64) -> Result<FeatureRunPermit, AppError> {
+fn acquire(state: &ProjectsContext, feature_id: i64) -> Result<FeatureRunPermit, AppError> {
     state
         .archive_cleanup_runs
         .try_acquire(feature_id)
@@ -261,7 +268,7 @@ fn acquire(state: &AppState, feature_id: i64) -> Result<FeatureRunPermit, AppErr
 }
 
 async fn spawn_run(
-    state: &AppState,
+    state: &ProjectsContext,
     project_id: i64,
     feature_id: i64,
     permit: FeatureRunPermit,
@@ -276,7 +283,7 @@ async fn spawn_run(
 /// Run the unsettled steps in order, journaling and broadcasting each
 /// transition. Stops between steps once the conversation is unarchived.
 async fn run(
-    state: &AppState,
+    state: &ProjectsContext,
     project_id: i64,
     feature_id: i64,
     permit: FeatureRunPermit,
@@ -334,7 +341,7 @@ async fn run(
 }
 
 async fn settle(
-    state: &AppState,
+    state: &ProjectsContext,
     project_id: i64,
     feature_id: i64,
     planned: &mut [PlannedStep],
@@ -354,7 +361,7 @@ async fn settle(
 }
 
 fn emit(
-    state: &AppState,
+    state: &ProjectsContext,
     project_id: i64,
     feature_id: i64,
     archived_feature_ids: Vec<i64>,
@@ -370,7 +377,7 @@ fn emit(
         });
 }
 
-async fn project_of(state: &AppState, feature_id: i64) -> Result<i64, AppError> {
+async fn project_of(state: &ProjectsContext, feature_id: i64) -> Result<i64, AppError> {
     sqlx::query_scalar("SELECT project_id FROM features WHERE id = ?")
         .bind(feature_id)
         .fetch_optional(&state.write_pool)
@@ -378,7 +385,7 @@ async fn project_of(state: &AppState, feature_id: i64) -> Result<i64, AppError> 
         .ok_or_else(|| AppError::NotFound(format!("Feature {feature_id} not found")))
 }
 
-async fn is_archived(state: &AppState, feature_id: i64) -> Result<bool, AppError> {
+async fn is_archived(state: &ProjectsContext, feature_id: i64) -> Result<bool, AppError> {
     let status: Option<String> = sqlx::query_scalar("SELECT status FROM features WHERE id = ?")
         .bind(feature_id)
         .fetch_optional(&state.write_pool)
@@ -386,7 +393,7 @@ async fn is_archived(state: &AppState, feature_id: i64) -> Result<bool, AppError
     Ok(status.as_deref() == Some("archived"))
 }
 
-async fn archived_project_of(state: &AppState, feature_id: i64) -> Result<i64, AppError> {
+async fn archived_project_of(state: &ProjectsContext, feature_id: i64) -> Result<i64, AppError> {
     let project_id = project_of(state, feature_id).await?;
     if !is_archived(state, feature_id).await? {
         return Err(AppError::Conflict(
@@ -420,7 +427,7 @@ mod tests {
     /// A repo on `main` with a worktree on `feat` holding one unmerged commit
     /// and an untracked file, recorded as the conversation's worktree.
     struct Fixture {
-        state: AppState,
+        state: ProjectsContext,
         feature_id: i64,
         worktree: std::path::PathBuf,
         _dir: tempfile::TempDir,
@@ -481,7 +488,7 @@ mod tests {
                 .unwrap();
         }
         Fixture {
-            state: AppState::with_pool(pool),
+            state: ProjectsContext::quiet(pool),
             feature_id,
             worktree,
             _dir: dir,
@@ -664,9 +671,15 @@ mod tests {
             ..Default::default()
         };
         let mut tx = fx.state.write_pool.begin().await.unwrap();
-        archive_in(&mut tx, fx.feature_id, &request, Archiver::User, &fx.state)
-            .await
-            .unwrap();
+        archive_in(
+            &mut tx,
+            fx.feature_id,
+            &request,
+            Archiver::User,
+            &*fx.state.host,
+        )
+        .await
+        .unwrap();
         journal::plan(
             &mut tx,
             fx.feature_id,

@@ -56,7 +56,7 @@ pub(super) async fn insert(
     .bind(note)
     .fetch_one(&state.write_pool)
     .await?;
-    state.feature_events_tx.emit(
+    state.projects.feature_events_tx.emit(
         source.feature_id,
         Some(source.project_id),
         FeatureEventAction::Updated,

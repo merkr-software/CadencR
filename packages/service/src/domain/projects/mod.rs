@@ -16,5 +16,6 @@ pub mod remote_url;
 pub mod repository;
 pub mod routes;
 pub mod service;
+pub mod state;
 #[cfg(test)]
 mod test_git;

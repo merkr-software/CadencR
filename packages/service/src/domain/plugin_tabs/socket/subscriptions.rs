@@ -441,7 +441,7 @@ mod tests {
         assert_eq!(next(&mut h.rx).await.action, "unsubscribed");
         assert_eq!(h.subs.sources.len(), 1, "one member left");
         subscribe(&mut h, "feature.events").await;
-        let events = &h.state.feature_events_tx;
+        let events = &h.state.projects.feature_events_tx;
         events.emit(99, Some(h.project + 1), FeatureEventAction::Created);
         events.emit(h.feature, Some(h.project), FeatureEventAction::Updated);
         let event = next(&mut h.rx).await;

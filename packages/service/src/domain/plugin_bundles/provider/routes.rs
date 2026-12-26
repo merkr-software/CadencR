@@ -24,7 +24,7 @@ pub async fn create_provider_workspace_handler(
     Json(request): Json<CreateProviderWorkspaceRequest>,
 ) -> Result<Json<ProviderWorkspace>, AppError> {
     let created = workspace::create(&state.write_pool, &request).await?;
-    state.feature_events_tx.emit(
+    state.projects.feature_events_tx.emit(
         created.feature_id,
         Some(created.project_id),
         FeatureEventAction::Created,

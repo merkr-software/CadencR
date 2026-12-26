@@ -2,6 +2,7 @@
 //! the move into place, then the project registered and given its settings.
 
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 use sqlx::SqlitePool;
 use tokio_util::sync::CancellationToken;
@@ -13,6 +14,7 @@ use super::place::{self, Folder, PlaceError, Staging};
 use super::progress::{CloneProgress, CloneStage};
 use super::redact::redact;
 use super::run::{self, CloneRun, CloneRunEnd, CloneSpec};
+use crate::domain::projects::host::ProjectsHost;
 use crate::domain::projects::models::Project;
 use crate::domain::projects::portable_settings::{self, PortableProjectSettings};
 use crate::domain::projects::remote_identity::ParsedRemote;
@@ -39,6 +41,7 @@ impl CloneSource {
 
 pub(super) struct CloneWork {
     pub(super) pool: SqlitePool,
+    pub(super) host: Arc<dyn ProjectsHost>,
     pub(super) registry: CloneJobRegistry,
     pub(super) job_id: String,
     pub(super) source: CloneSource,
@@ -121,6 +124,7 @@ impl CloneWork {
         let path = self.destination.path.to_string_lossy();
         let project =
             service::create_project_with_free_name(&self.pool, &self.names, &path).await?;
+        self.host.project_added();
         let none = BTreeMap::new();
         let settings = self.settings.as_ref().map_or(&none, |s| &s.settings);
         if let Err(error) = portable_settings::apply(&self.pool, project.id, settings).await {

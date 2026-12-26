@@ -12,7 +12,7 @@ use axum::Router;
 use serde::{Deserialize, Serialize};
 use tokio::sync::Semaphore;
 
-use crate::app_state::AppState;
+use crate::domain::projects::state::{ProjectsContext, ProjectsState};
 use crate::error::AppError;
 
 const MAX_METADATA_BYTES: usize = 64 * 1024;
@@ -55,7 +55,7 @@ pub struct PreparedPublicationPackage {
     )
 )]
 pub async fn prepare_publication_package_handler(
-    State(state): State<AppState>,
+    State(state): State<ProjectsState>,
     Path(project_id): Path<i64>,
     payload: Result<Json<PreparePublicationPackageRequest>, JsonRejection>,
 ) -> Result<Json<PreparedPublicationPackage>, AppError> {
@@ -99,7 +99,7 @@ fn json_rejection(rejection: JsonRejection) -> AppError {
     )
 }
 
-pub fn router() -> Router<AppState> {
+pub fn router() -> Router<ProjectsContext> {
     Router::new()
         .route(
             "/api/projects/{id}/publication-package",

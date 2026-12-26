@@ -11,19 +11,21 @@ impl AppState {
     #[allow(dead_code)]
     pub fn with_pool(pool: SqlitePool) -> Self {
         let (session_status_tx, _) = broadcast::channel(64);
-        let (feature_events_tx, _) = broadcast::channel(64);
         let (schedule_events_tx, _) = broadcast::channel(64);
         let (settings_events_tx, _) = broadcast::channel(16);
         let (theme_events_tx, _) = broadcast::channel(16);
         let (plugin_tab_events_tx, _) = broadcast::channel(16);
         let (plugin_indicator_events_tx, _) = broadcast::channel(64);
         let (prompt_queue_events_tx, _) = broadcast::channel(32);
-        let (custom_action_events_tx, _) = broadcast::channel(64);
         let (alacritty_config_events_tx, _) = broadcast::channel(16);
         let (remote_events_tx, _) = broadcast::channel(16);
         let storage_maintenance_events_tx = StorageMaintenanceBroadcaster::new(16);
         let pty_manager = PtyManager::new();
         let quotas = Arc::<crate::domain::quotas::QuotaBook>::default();
+        let git = GitState::builder()
+            .read_pool(pool.clone())
+            .write_pool(pool.clone())
+            .build();
         Self {
             read_pool: pool.clone(),
             write_pool: pool.clone(),
@@ -33,7 +35,6 @@ impl AppState {
                 .into_owned(),
             browser_bridge: Arc::new(RwLock::new(None)),
             session_status_tx: SessionStatusBroadcaster::new(session_status_tx),
-            feature_events_tx: FeatureEventBroadcaster::new(feature_events_tx),
             schedule_events_tx,
             goal_events_tx: broadcast::channel(64).0,
             quotas: quotas.clone(),
@@ -63,29 +64,24 @@ impl AppState {
                 .to_string(),
             frontend_port: 1420,
             port: 0,
-            custom_action_runs: Arc::new(CustomActionRunRegistry::new()),
-            custom_action_events_tx,
-            git: GitState::builder()
+            projects: ProjectsState::builder()
                 .read_pool(pool.clone())
                 .write_pool(pool)
+                .git(git.clone())
                 .build(),
+            git,
             port_scan: Arc::new(PortScanCache::default()),
             resource_monitor: Arc::default(),
             ws_feature_senders: WsFeatureSenderRegistry::new(),
             active_turns: Arc::new(ActiveTurnRegistry::new()),
             persistence_health: Arc::new(SessionPersistenceHealth::default()),
             user_shell_runs: Arc::new(UserShellRunRegistry::new()),
-            worktree_setup_runs: WorktreeSetupRegistry::new(),
             pending_gates: Arc::new(GateRegistry::new()),
             ui_asks: Arc::new(UiAskRegistry::new()),
             session_runtimes: Arc::new(SessionRuntimeRegistry::new()),
             auto_name_runs: Arc::new(FeatureRunRegistry::new()),
-            archive_cleanup_runs: Arc::new(FeatureRunRegistry::new()),
-            project_relocations: Arc::new(FeatureRunRegistry::new()),
             lsp_sessions: LspRegistry::new(),
             lsp_crashes: CrashTracker::new(),
-            clone_jobs: crate::domain::projects::clone::jobs::CloneJobRegistry::new(),
-            project_origins: crate::domain::projects::origin::OriginRefresher::new(),
             remote: Arc::new(RemoteController::new(RemoteConfig {
                 renderer_dir: None,
                 remote_port: 0,

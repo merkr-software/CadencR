@@ -30,6 +30,7 @@ mod work;
 pub(crate) use self::run::batch_ssh_command;
 
 use std::path::Path;
+use std::sync::Arc;
 use std::time::Duration;
 
 use axum::http::StatusCode;
@@ -45,6 +46,7 @@ use self::jobs::{
 use self::progress::CloneProgress;
 use self::redact::redact;
 use self::work::{CloneSource, CloneWork, Failure};
+use super::host::ProjectsHost;
 use super::models::Project;
 use super::origin::{self, OriginRefresher};
 use super::portable_settings::{self, PortableProjectSettings};
@@ -70,7 +72,7 @@ pub struct CloneProjectRequest {
     pub settings: Option<PortableProjectSettings>,
 }
 
-/// Who asks: this machine (loopback), or another one through the remote
+/// Who asks, as each listener's router says: this machine (loopback), or another one through the remote
 /// listener, which may not read this machine's disk through a local source.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CloneCaller {
@@ -84,6 +86,7 @@ pub struct CloneContext<'a> {
     pub pool: &'a SqlitePool,
     pub jobs: &'a CloneJobRegistry,
     pub origins: &'a OriginRefresher,
+    pub host: &'a Arc<dyn ProjectsHost>,
     pub caller: CloneCaller,
 }
 
@@ -178,6 +181,7 @@ async fn start_under(
         active,
         CloneWork {
             pool: context.pool.clone(),
+            host: context.host.clone(),
             registry: context.jobs.clone(),
             job_id: job.job_id.clone(),
             source,
@@ -360,6 +364,7 @@ mod tests {
     use super::error::{CloneErrorCode, CloneErrorDetail};
     use super::place::STAGING_AREA;
     use super::*;
+    use crate::domain::projects::host::test_support::QuietHost;
     use crate::domain::projects::test_git::{bare_repository, git};
     use crate::shared::test_query_plan::migrated_pool;
 
@@ -367,6 +372,7 @@ mod tests {
         pool: SqlitePool,
         jobs: CloneJobRegistry,
         origins: OriginRefresher,
+        host: Arc<dyn ProjectsHost>,
         root: tempfile::TempDir,
     }
 
@@ -376,6 +382,7 @@ mod tests {
                 pool: migrated_pool().await,
                 jobs: CloneJobRegistry::new(),
                 origins: OriginRefresher::new(),
+                host: Arc::new(QuietHost),
                 root: tempfile::tempdir().unwrap(),
             }
         }
@@ -385,6 +392,7 @@ mod tests {
                 pool: &self.pool,
                 jobs: &self.jobs,
                 origins: &self.origins,
+                host: &self.host,
                 caller,
             }
         }
@@ -625,6 +633,7 @@ mod tests {
         let remote = remote_identity::parse(&url).unwrap();
         let work = CloneWork {
             pool: fx.pool.clone(),
+            host: fx.host.clone(),
             registry: fx.jobs.clone(),
             job_id: "j".into(),
             source: clone_source(&url, &remote, CloneCaller::Local).unwrap(),
@@ -674,6 +683,7 @@ mod tests {
         claim.cancel.cancel();
         CloneWork {
             pool: fx.pool.clone(),
+            host: fx.host.clone(),
             registry: fx.jobs.clone(),
             job_id: job.job_id.clone(),
             source: clone_source(&url, &remote, CloneCaller::Local).unwrap(),
