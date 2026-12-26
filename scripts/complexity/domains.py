@@ -7,7 +7,7 @@ ROOT = "packages/service/src/"
 # them, the crates `cadencr-base`, `cadencr-git`, `cadencr-agents` and
 # `cadencr-projects` know no domain of the service: the compiler refuses such a link.
 LAYERS = {
-    "conversations": ["blobs", "forge_conversations", "gate_registry", "goals",
+    "conversations": ["blobs", "conversations", "forge_conversations", "gate_registry", "goals",
                       "permission_bridge", "prompt_queue", "restart_continuations",
                       "runtime_stream", "session_status", "sessions", "ui_asks",
                       "visual_artifacts", "visual_frame", "ws_session"],

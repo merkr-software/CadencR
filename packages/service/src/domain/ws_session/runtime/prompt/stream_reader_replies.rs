@@ -9,7 +9,7 @@ use super::runtime_hold_registry::DeferredReply;
 use super::stream_reader_task::{StreamReaderState, StreamReaderTask};
 use super::stream_reader_turn_state::{TurnEnd, TurnResult};
 use crate::domain::agents::adapter::RuntimeEvent;
-use crate::domain::mcp::control::reply_wait::{TurnReplies, Waiting};
+use crate::domain::conversations::host::{ConversationsHost, OwedReplies, Waiting};
 use crate::error::AppError;
 use crate::shared::shutdown_flag::is_shutting_down;
 
@@ -18,12 +18,15 @@ use crate::shared::shutdown_flag::is_shutting_down;
 const MAX_WAIT: Duration = Duration::from_secs(2 * 60 * 60);
 
 impl StreamReaderTask {
-    pub(super) async fn capture_replies(&self, result: Option<TurnResult>) -> Option<TurnReplies> {
+    pub(super) async fn capture_replies(
+        &self,
+        result: Option<TurnResult>,
+    ) -> Option<Box<dyn OwedReplies>> {
         let result = result?;
         if result.held || matches!(result.end, TurnEnd::Interrupted(_) | TurnEnd::Superseded) {
             return None;
         }
-        match TurnReplies::capture(&self.write_pool, self.db_session_id).await {
+        match self.app_state.owed_replies(self.db_session_id).await {
             Ok(replies) => Some(replies),
             Err(error) => {
                 self.report_reply_error(error).await;
@@ -36,14 +39,14 @@ impl StreamReaderTask {
         &self,
         state: &StreamReaderState,
         event: &RuntimeEvent,
-        replies: TurnReplies,
+        replies: Box<dyn OwedReplies>,
     ) {
         self.release_on_new_prompt(state).await;
         {
             let mut hold = state.runtime_hold.lock();
             let previous = hold.deferred_reply.take();
             if event.result_error().is_none() && hold.work.awaits_reply_turn() {
-                if replies.boundary().is_some() {
+                if replies.is_awaited() {
                     hold.deferred_reply = Some(DeferredReply {
                         replies,
                         generation: state.turn_state.detached_result_generation(),
@@ -55,10 +58,10 @@ impl StreamReaderTask {
             }
         }
         // The answer reads every text since its request, so the turns this
-        // one settled count too (see `TurnReplies`).
+        // one settled count too (see `OwedReplies`).
         let result = match event.result_error() {
-            Some(error) => replies.failed(&self.app_state, &error.message).await,
-            None => replies.complete(&self.app_state).await,
+            Some(error) => replies.failed(&error.message).await,
+            None => replies.complete().await,
         };
         if let Err(error) = result {
             self.report_reply_error(error).await;
@@ -125,8 +128,8 @@ impl StreamReaderTask {
             return;
         }
         let result = match waiting {
-            Some(reason) => pending.replies.waiting(&self.app_state, reason).await,
-            None => pending.replies.complete(&self.app_state).await,
+            Some(reason) => pending.replies.waiting(reason).await,
+            None => pending.replies.complete().await,
         };
         if let Err(error) = result {
             self.report_reply_error(error).await;

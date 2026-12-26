@@ -282,8 +282,7 @@ mod tests {
 
     #[tokio::test]
     async fn the_prompt_is_persisted_once_as_a_system_generated_message() {
-        let (pool, _, feature_id) =
-            crate::domain::schedules::repository::test_support::fixture().await;
+        let (pool, _, feature_id) = crate::domain::conversations::test_support::fixture().await;
         let session_id = super::super::store::tests::session(&pool, feature_id, "paused").await;
         let state = AppState::with_pool(pool.clone());
 

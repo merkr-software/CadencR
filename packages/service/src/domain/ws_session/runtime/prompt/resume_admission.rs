@@ -71,7 +71,7 @@ pub(in crate::domain::ws_session) fn superseded_reason() -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::domain::schedules::repository::test_support::fixture;
+    use crate::domain::conversations::test_support::fixture;
 
     async fn session(pool: &sqlx::SqlitePool, feature_id: i64, status: &str) -> i64 {
         sqlx::query_scalar(

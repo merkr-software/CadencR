@@ -3,7 +3,7 @@ use std::sync::atomic::Ordering;
 use super::super::types::{QueryState, SdkSessions};
 use crate::app_state::AppState;
 use crate::domain::agents::adapter::{AgentRuntimeSession, RuntimeError, RuntimeSessionHandle};
-use crate::domain::mcp::control::reply_wait::report_user_stop;
+use crate::domain::conversations::host::ConversationsHost;
 use crate::domain::ws_session::runtime::output::CommandError;
 use crate::domain::ws_session::runtime::prompt::followup_withdrawal::fail_stopped_followups;
 use crate::domain::ws_session::runtime::prompt::runtime_hold_registry;
@@ -95,7 +95,7 @@ pub(crate) async fn stop_session(
                         format!("Could not settle the Stop: {error}"),
                     )
                 })?;
-            report_user_stop(app_state, db_session_id).await;
+            app_state.user_stopped(db_session_id).await;
         }
         return withdrawn;
     }

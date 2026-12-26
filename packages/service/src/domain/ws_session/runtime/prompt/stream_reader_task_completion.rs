@@ -8,7 +8,7 @@ use axum::extract::ws::Message;
 use tracing::{error, info};
 
 use crate::domain::agents::adapter::{RuntimeError, RuntimeEvent};
-use crate::domain::mcp::control::reply_wait::report_user_stop;
+use crate::domain::conversations::host::ConversationsHost;
 use crate::domain::session_status::AgentStatus;
 use crate::domain::ws_session::persistence::{
     raw_event_with_agent_message_id, PersistedEventRef, WsSessionPersistence,
@@ -181,7 +181,7 @@ impl StreamReaderTask {
             "the interruption marker",
         )
         .await;
-        report_user_stop(&self.app_state, self.db_session_id).await;
+        self.app_state.user_stopped(self.db_session_id).await;
         if let Some(gate) = self.gate_left_pending().await {
             self.show_gate_left_pending(gate);
         } else {
@@ -245,13 +245,11 @@ impl StreamReaderTask {
         .await;
         self.session_status_tx
             .broadcast_turn_failed(self.db_session_id, self.feature_id);
-        if let Err(error) = crate::domain::mcp::control::reply_wait::deliver_failed(
-            &self.app_state,
-            self.db_session_id,
-            &message,
-        )
-        .await
-        {
+        let reported = match self.app_state.owed_replies(self.db_session_id).await {
+            Ok(replies) => replies.failed(&message).await,
+            Err(error) => Err(error),
+        };
+        if let Err(error) = reported {
             self.report_reply_error(error).await;
         }
     }

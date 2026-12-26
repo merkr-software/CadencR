@@ -67,8 +67,8 @@ pub(super) async fn list(state: &AppState) -> Result<Vec<ActiveCloseWork>, sqlx:
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::domain::conversations::test_support::fixture;
     use crate::domain::restart_continuations::store::tests::session;
-    use crate::domain::schedules::repository::test_support::fixture;
 
     #[tokio::test]
     async fn includes_unopened_background_work_and_deduplicates_active_turns() {

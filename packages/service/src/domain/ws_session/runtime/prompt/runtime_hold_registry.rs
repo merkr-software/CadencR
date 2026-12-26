@@ -14,14 +14,14 @@ use std::sync::{Arc, LazyLock, Mutex, MutexGuard};
 use crate::domain::agents::adapter::{
     RuntimeEvent, RuntimeSessionHandle, RuntimeSessionWeakHandle,
 };
-use crate::domain::mcp::control::reply_wait::TurnReplies;
+use crate::domain::conversations::host::OwedReplies;
 use tokio::time::Instant;
 
 use super::runtime_hold::RuntimeHold;
 
 #[derive(Debug)]
 pub(super) struct DeferredReply {
-    pub(super) replies: TurnReplies,
+    pub(super) replies: Box<dyn OwedReplies>,
     pub(super) generation: Option<u64>,
     pub(super) deadline: Instant,
 }

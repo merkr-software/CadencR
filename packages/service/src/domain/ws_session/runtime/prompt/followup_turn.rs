@@ -37,6 +37,7 @@ pub(super) async fn acquire_followup_turn_guard(
     delivery: &mut FollowupDelivery,
 ) -> Result<Option<FollowupTurnGuard>, String> {
     let followup_order = context
+        .app_state
         .active_turns
         .lock_followup_delivery(context.db_session_id)
         .await;

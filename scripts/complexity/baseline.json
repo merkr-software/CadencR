@@ -86,9 +86,7 @@
       "plugins/providers/cursor/src/proxy/child_messages.rs::Proxy.attached_mcp_approval": 29
     },
     "domain_links": {
-      "conversations -> mcp": 11,
-      "conversations -> mesh": 2,
-      "conversations -> schedules": 2,
+      "conversations -> mesh": 1,
       "mesh -> mcp": 2,
       "mesh -> schedules": 2,
       "plugins -> editor": 1,

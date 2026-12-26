@@ -5,7 +5,7 @@ use super::runtime_mcp::{
 };
 use crate::app_state::AppState;
 use crate::domain::agents::adapter::RuntimeSpawnConfig;
-use crate::domain::mcp::control_grant::{McpControlGrant, McpControlServer};
+use crate::domain::conversations::host::ConversationsHost;
 use crate::error::AppError;
 
 pub(in crate::domain::ws_session) fn attach_cadencr_mcp(
@@ -51,41 +51,30 @@ fn attach_enabled_mcps(
     settings: McpSettings,
 ) -> Result<(), String> {
     let db_path = &app_state.db_path;
-    let service_url = format!("http://127.0.0.1:{}", app_state.port);
-    // One grant per subprocess, bound to this conversation, session and server.
-    let grant = |server| {
-        McpControlGrant {
-            server,
-            feature_id,
-            session_id,
-        }
-        .mint(&app_state.mcp_control_secret)
-    };
-    let project_token = grant(McpControlServer::Project);
-    let workspace_token = grant(McpControlServer::Workspace);
+    let access = app_state.mcp_access(feature_id, session_id);
     match (settings.browser, settings.project) {
         (true, true) => attach_current_cadencr_orchestration_mcps(
             options,
             db_path,
             feature_id,
             session_id,
-            app_state.browser_bridge_config()?,
-            &service_url,
-            &project_token,
+            app_state.browser_access(feature_id)?,
+            &access.service_url,
+            &access.project_token,
         )?,
         (true, false) => attach_current_cadencr_browser_mcp(
             options,
             db_path,
             feature_id,
-            app_state.browser_bridge_config()?,
+            app_state.browser_access(feature_id)?,
         )?,
         (false, true) => attach_current_cadencr_project_mcp(
             options,
             db_path,
             feature_id,
             session_id,
-            &service_url,
-            &project_token,
+            &access.service_url,
+            &access.project_token,
         )?,
         (false, false) => {}
     }
@@ -95,8 +84,8 @@ fn attach_enabled_mcps(
             db_path,
             feature_id,
             session_id,
-            &service_url,
-            &workspace_token,
+            &access.service_url,
+            &access.workspace_token,
         )?;
     }
     Ok(())

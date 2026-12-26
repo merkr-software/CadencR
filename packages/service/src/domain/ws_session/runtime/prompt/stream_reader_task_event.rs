@@ -6,7 +6,7 @@ use super::stream_reader_task::{StreamReaderState, StreamReaderTask};
 use super::stream_reader_task_event_phases::EventObservation;
 use super::stream_reader_turn_state::{Activity, TurnEnd, TurnResult};
 use crate::domain::agents::adapter::{AgentRuntimeAdapter, RuntimeEvent};
-use crate::domain::mcp::control::reply_wait::TurnReplies;
+use crate::domain::conversations::host::OwedReplies;
 use crate::domain::runtime_stream::{capture_runtime_session_id, persist_usage};
 use crate::domain::ws_session::persistence::{TranscriptPersistenceError, WsSessionPersistence};
 use axum::extract::ws::Message;
@@ -291,7 +291,7 @@ impl StreamReaderTask {
         &self,
         state: &mut StreamReaderState,
         result: TurnResult,
-        replies: Option<TurnReplies>,
+        replies: Option<Box<dyn OwedReplies>>,
         event: &RuntimeEvent,
     ) {
         if result.end == TurnEnd::Superseded {

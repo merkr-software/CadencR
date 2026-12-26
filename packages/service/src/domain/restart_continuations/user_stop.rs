@@ -201,8 +201,8 @@ pub(crate) async fn mark_running_after_stop(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::domain::conversations::test_support::fixture;
     use crate::domain::restart_continuations::store::tests::session;
-    use crate::domain::schedules::repository::test_support::fixture;
 
     #[tokio::test]
     async fn a_failed_live_marker_is_repaired_before_the_next_prompt() {

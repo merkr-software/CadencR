@@ -7,8 +7,7 @@
 //!
 //! A visual belongs to the conversation (feature) that created it. Versions
 //! are immutable and form a tree: an edit names its base version, which need
-//! not be the latest (rewind and fork can edit an older one). The MCP control
-//! endpoints live in `domain::mcp::control::visuals`.
+//! not be the latest (rewind and fork can edit an older one).
 
 mod edit;
 mod limits;

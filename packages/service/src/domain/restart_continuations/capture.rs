@@ -199,8 +199,8 @@ mod tests {
     use super::{
         capture_left_behind, capture_left_behind_once, capture_shutdown, startup_failure_report,
     };
+    use crate::domain::conversations::test_support::fixture;
     use crate::domain::restart_continuations::store::{list_pending, tests::session};
-    use crate::domain::schedules::repository::test_support::fixture;
 
     #[tokio::test]
     async fn crash_between_a_durable_stop_and_its_marker_settles_it_once() {

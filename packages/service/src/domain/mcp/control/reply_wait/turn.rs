@@ -8,6 +8,7 @@ use super::{
     claim_and_deliver, load_armed_waits, take_over, unreported, ReplyOutcome, ReplyWait, TurnEnd,
 };
 use crate::app_state::AppState;
+use crate::domain::conversations::host::Waiting;
 use crate::domain::mcp::control::mesh_follow::PeerWaits;
 use crate::domain::mcp::message_queries::{
     latest_assistant_text_through, recent_assistant_texts, RecentText,
@@ -23,21 +24,13 @@ pub(crate) struct TurnReplies {
     through: Option<i64>,
 }
 
-pub(crate) enum Waiting {
-    Timeout,
-    NewPrompt,
-    Closed,
-}
-
-impl Waiting {
-    fn reason(&self) -> &'static str {
-        match self {
-            Self::Timeout => "The child is still waiting for background work after two hours.",
-            Self::NewPrompt => {
-                "A new prompt started while the child was waiting for background work."
-            }
-            Self::Closed => "The runtime closed while the child was waiting for background work.",
+fn waiting_reason(waiting: Waiting) -> &'static str {
+    match waiting {
+        Waiting::Timeout => "The child is still waiting for background work after two hours.",
+        Waiting::NewPrompt => {
+            "A new prompt started while the child was waiting for background work."
         }
+        Waiting::Closed => "The runtime closed while the child was waiting for background work.",
     }
 }
 
@@ -65,8 +58,9 @@ impl TurnReplies {
         })
     }
 
-    pub(crate) fn boundary(&self) -> Option<i64> {
-        self.through
+    /// Whether anyone, here or on another machine, waits for this turn.
+    pub(crate) fn is_awaited(&self) -> bool {
+        self.through.is_some()
     }
 
     pub(crate) async fn failed(self, state: &AppState, reason: &str) -> Result<(), AppError> {
@@ -111,10 +105,10 @@ impl TurnReplies {
                 Some(after) => reply_body(texts.iter().filter(|text| text.id > after)),
                 None => reply_body(texts.last().into_iter()),
             };
-            match (&waiting, body) {
+            match (waiting, body) {
                 (Some(reason), body) => (ReplyOutcome::Waiting, format!(
                     "{} This is a partial update. No further reply is scheduled for this request.\n{}",
-                    reason.reason(), body.unwrap_or_default()
+                    waiting_reason(reason), body.unwrap_or_default()
                 )),
                 (None, Some(body)) => (ReplyOutcome::Completed, body),
                 (None, None) => (
@@ -126,7 +120,7 @@ impl TurnReplies {
         let peers = self.end_peers(state, false, &report).await;
         // A steer continues a merge follow. Failing it here would consume
         // the lead's new request before the child has even answered it.
-        let lead = match &waiting {
+        let lead = match waiting {
             Some(Waiting::NewPrompt) => {
                 sqlx::query_scalar(
                     "SELECT requester_session_id FROM agent_spawn_merge_follows
@@ -140,7 +134,7 @@ impl TurnReplies {
                 take_over(
                     state,
                     self.responder,
-                    TurnEnd::Failed(reason.reason().into()),
+                    TurnEnd::Failed(waiting_reason(reason).into()),
                 )
                 .await?
             }

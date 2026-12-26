@@ -1,0 +1,123 @@
+//! What a conversation needs from the rest of the service.
+//!
+//! A turn that ends may owe another agent its answer, spend an account's
+//! limits or open a request its parent must hear of: work of domains this one
+//! does not know. It asks for it here, and the service answers
+//! (`app_state/conversations_host.rs`).
+
+use std::collections::HashMap;
+use std::fmt::Debug;
+
+use async_trait::async_trait;
+
+use crate::domain::agents::adapter::QuotaSnapshot;
+use crate::domain::agents::orchestration_skills::SkillMachines;
+use crate::domain::prompt_queue::store::QueueRow;
+use crate::error::AppError;
+
+#[async_trait]
+pub(crate) trait ConversationsHost: Send + Sync {
+    /// Who waits for the answer of the turn that just ended, and where that
+    /// answer stops. Taken before the session shows idle: a later request is
+    /// not part of it.
+    async fn owed_replies(&self, session_id: i64) -> Result<Box<dyn OwedReplies>, AppError>;
+
+    /// The user stopped this session: whoever waits for its answer hears so.
+    async fn user_stopped(&self, session_id: i64);
+
+    /// Same, when closing the request the session waited on ended its turn.
+    async fn gate_stopped(&self, session_id: i64);
+
+    /// The session now waits for the user on the request `payload` describes.
+    /// The agent that started it, if any, is told on the side.
+    fn gate_opened(&self, session_id: i64, payload: serde_json::Value);
+
+    /// Hand a queued message to the session's agent, in the name of the
+    /// conversation that sent it.
+    async fn deliver_agent_message(
+        &self,
+        feature_id: i64,
+        message: &QueueRow,
+        message_uuid: uuid::Uuid,
+    ) -> Result<(), AppError>;
+
+    /// Tell the conversation that sent `message` it was not delivered. Returns
+    /// the error to keep with the message.
+    async fn agent_message_failed(
+        &self,
+        feature_id: i64,
+        message: &QueueRow,
+        error: AppError,
+    ) -> AppError;
+
+    /// The user is sending `message_uuid` themselves: what was planned to
+    /// resume this session gives way.
+    async fn user_prompted(&self, session_id: i64, message_uuid: &str) -> Result<(), AppError>;
+
+    /// The agent gave live figures about its account's usage limits.
+    fn quota_updated(
+        &self,
+        provider: &str,
+        profile: Option<&str>,
+        update: &QuotaSnapshot,
+    ) -> Result<(), AppError>;
+
+    /// A turn ended, maybe on a spent limit. Checked on the side.
+    fn turn_ended(&self, turn: EndedTurn);
+
+    /// This machine and the one a prompt names with `--machine`. The error,
+    /// for an unknown one, lists those that exist.
+    async fn skill_machines(
+        &self,
+        session_id: i64,
+        target_id: &str,
+    ) -> Result<SkillMachines, AppError>;
+
+    /// How the MCP servers of this session call the service back.
+    fn mcp_access(&self, feature_id: i64, session_id: i64) -> McpAccess;
+
+    /// The environment giving an agent's browser tools this conversation's
+    /// tabs, and only them; `None` without a desktop app.
+    fn browser_access(&self, feature_id: i64) -> Result<Option<HashMap<String, String>>, String>;
+}
+
+/// The answer a finished turn owes. Dropping it leaves every wait armed.
+#[async_trait]
+pub(crate) trait OwedReplies: Debug + Send + Sync {
+    /// Whether someone waits for this turn.
+    fn is_awaited(&self) -> bool;
+
+    async fn complete(self: Box<Self>) -> Result<(), AppError>;
+
+    async fn failed(self: Box<Self>, reason: &str) -> Result<(), AppError>;
+
+    /// Answer with what the agent wrote so far: background work it waited for
+    /// is not over.
+    async fn waiting(self: Box<Self>, reason: Waiting) -> Result<(), AppError>;
+}
+
+/// Why an answer leaves before the agent's background work is over.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Waiting {
+    Timeout,
+    NewPrompt,
+    Closed,
+}
+
+/// A turn that ended, and the account it ran on.
+pub(crate) struct EndedTurn {
+    pub provider: String,
+    pub profile: Option<String>,
+    pub feature_id: i64,
+    pub session_id: i64,
+    /// The provider's error code (possibly unnamed) when the turn failed.
+    pub failure: Option<Option<String>>,
+}
+
+/// Where a session's MCP servers reach the service, and the token of each:
+/// one token speaks for one session, on one server's routes.
+pub(crate) struct McpAccess {
+    pub service_url: String,
+    pub project_token: String,
+    pub workspace_token: String,
+}

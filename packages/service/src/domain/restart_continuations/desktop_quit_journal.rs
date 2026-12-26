@@ -201,8 +201,8 @@ fn claim_previous(directory: &Path, epoch: Uuid) -> Result<Phase> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::domain::conversations::test_support::fixture;
     use crate::domain::restart_continuations::{capture, store};
-    use crate::domain::schedules::repository::test_support::fixture;
 
     fn database(root: &Path, name: &str) -> PathBuf {
         let directory = root.join("database");

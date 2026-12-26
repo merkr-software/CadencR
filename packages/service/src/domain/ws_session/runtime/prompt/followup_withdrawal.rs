@@ -64,7 +64,11 @@ pub(super) async fn withdraw_followup(
     );
     if let Some(shell_context) = shell_context {
         shell_context
-            .release_or_warn(&context.write_pool, &context.sender, &context.envelope_id)
+            .release_or_warn(
+                &context.app_state.write_pool,
+                &context.sender,
+                &context.envelope_id,
+            )
             .await;
     }
     if let Some(generation) = started_turn {
@@ -74,8 +78,8 @@ pub(super) async fn withdraw_followup(
     match payload.message_uuid.clone() {
         Some(message_uuid) => {
             clear_pending_prompt_receipt(
-                &context.write_pool,
-                &context.ws_feature_senders,
+                &context.app_state.write_pool,
+                &context.app_state.ws_feature_senders,
                 &context.sender,
                 context.feature_id,
                 context.db_session_id,
@@ -100,10 +104,10 @@ pub(super) async fn withdraw_followup(
 /// The turn the follow-up started never ran: nothing else ends it.
 async fn end_withdrawn_turn(context: &FollowupPromptContext, generation: u64) {
     end_turn_idle()
-        .pool(&context.write_pool)
-        .feature_senders(&context.ws_feature_senders)
-        .status(&context.session_status_tx)
-        .active_turns(&context.active_turns)
+        .pool(&context.app_state.write_pool)
+        .feature_senders(&context.app_state.ws_feature_senders)
+        .status(&context.app_state.session_status_tx)
+        .active_turns(&context.app_state.active_turns)
         .session_id(context.db_session_id)
         .feature_id(context.feature_id)
         .generation(generation)

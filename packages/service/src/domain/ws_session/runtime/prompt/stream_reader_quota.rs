@@ -6,7 +6,7 @@ use tracing::warn;
 use super::stream_reader_task::StreamReaderTask;
 use super::stream_reader_turn_state::StreamTurnState;
 use crate::domain::agents::adapter::{QuotaSnapshot, RuntimeEvent};
-use crate::domain::quotas::{after_turn, EndedTurn, QuotaAccount};
+use crate::domain::conversations::host::{ConversationsHost, EndedTurn};
 
 /// The error code of a failed turn, from its error event or its result.
 pub(super) fn failure_code(turn: &StreamTurnState, result: &RuntimeEvent) -> Option<String> {
@@ -18,25 +18,22 @@ pub(super) fn failure_code(turn: &StreamTurnState, result: &RuntimeEvent) -> Opt
 impl StreamReaderTask {
     pub(super) async fn record_quota_update(&self, update: &QuotaSnapshot) {
         let profile = self.running_profile().await;
-        match QuotaAccount::resolve(&self.runtime_provider, profile.as_deref()) {
-            Ok((account, _)) => self.app_state.quotas.update(&account, update),
-            Err(error) => {
-                warn!(self.db_session_id, %error, "dropped a usage limit update: unknown account");
-            }
+        let kept = self
+            .app_state
+            .quota_updated(&self.runtime_provider, profile.as_deref(), update);
+        if let Err(error) = kept {
+            warn!(self.db_session_id, %error, "dropped a usage limit update: unknown account");
         }
     }
 
     pub(super) async fn check_quota_after_turn(&self, failure: Option<Option<String>>) {
-        after_turn(
-            &self.app_state,
-            EndedTurn {
-                provider: self.runtime_provider.clone(),
-                profile: self.running_profile().await,
-                feature_id: self.feature_id,
-                session_id: self.db_session_id,
-                failure,
-            },
-        );
+        self.app_state.turn_ended(EndedTurn {
+            provider: self.runtime_provider.clone(),
+            profile: self.running_profile().await,
+            feature_id: self.feature_id,
+            session_id: self.db_session_id,
+            failure,
+        });
     }
 
     /// The profile the running agent was started with: the conversation may

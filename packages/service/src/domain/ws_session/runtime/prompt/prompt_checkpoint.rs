@@ -62,7 +62,7 @@ pub(in crate::domain::ws_session) fn capture_pre_turn_followup(
     context: &FollowupPromptContext,
     message_id: Option<i64>,
 ) -> impl Future<Output = ()> + Send + 'static {
-    let pool = context.write_pool.clone();
+    let pool = context.app_state.write_pool.clone();
     let feature_id = context.feature_id;
     async move {
         let Some(message_id) = message_id else {

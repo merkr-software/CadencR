@@ -162,7 +162,7 @@ pub(super) async fn resolve_or_create_session(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::domain::schedules::repository::test_support::fixture;
+    use crate::domain::conversations::test_support::fixture;
 
     #[test]
     fn the_same_occurrence_always_yields_the_same_message_uuid() {

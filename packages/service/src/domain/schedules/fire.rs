@@ -225,7 +225,8 @@ async fn target_is_busy(state: &AppState, schedule: &Schedule) -> Result<bool, S
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::domain::schedules::repository::test_support::{fixture, once_into_conversation};
+    use crate::domain::conversations::test_support::fixture;
+    use crate::domain::schedules::repository::test_support::once_into_conversation;
     use crate::domain::schedules::repository::{get, insert, RunClaim};
 
     fn timer() -> RunClaim {

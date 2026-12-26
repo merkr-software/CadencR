@@ -71,7 +71,7 @@ pub(in crate::domain::ws_session) async fn handle_pending_prompt(
         .map(|(message_id, token)| (message_id, token.to_string()));
     let receipt_message_uuid = persistence.tracked_message_uuid(&context.payload);
     let directives = match super::directives::resolve(
-        &context.app_state.read_pool,
+        &context.app_state,
         context.feature_id,
         context.db_session_id,
         &context.payload.text,

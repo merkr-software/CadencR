@@ -97,8 +97,8 @@ pub(super) async fn clear(conn: &mut sqlx::SqliteConnection) -> Result<(), sqlx:
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::domain::conversations::test_support::fixture;
     use crate::domain::restart_continuations::store::tests::session;
-    use crate::domain::schedules::repository::test_support::fixture;
 
     async fn recorded(pool: &SqlitePool) -> Vec<i64> {
         sqlx::query_scalar("SELECT session_id FROM agent_background_work ORDER BY session_id")

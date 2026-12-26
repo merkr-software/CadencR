@@ -121,7 +121,7 @@ mod tests {
 
     use super::super::schedule_scope::test_support::{post, session};
     use crate::app_state::AppState;
-    use crate::domain::schedules::repository::test_support::fixture;
+    use crate::domain::conversations::test_support::fixture;
 
     async fn create(state: AppState, body: Value) -> (StatusCode, Value) {
         post(state, "/internal/mcp/project/create-schedule", body).await

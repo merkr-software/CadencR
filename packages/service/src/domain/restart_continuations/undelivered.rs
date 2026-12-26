@@ -184,8 +184,8 @@ fn is_plain_text(content: &str) -> bool {
 mod tests {
     use super::*;
     use crate::domain::agents::adapter::{BranchContext, BranchError, BranchResult};
+    use crate::domain::conversations::test_support::fixture;
     use crate::domain::restart_continuations::store::tests::session;
-    use crate::domain::schedules::repository::test_support::fixture;
 
     /// A provider whose history holds `recorded`, or none when `None`.
     struct History(Option<Vec<&'static str>>);

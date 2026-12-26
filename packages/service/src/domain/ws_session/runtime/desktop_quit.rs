@@ -130,8 +130,8 @@ mod tests {
     use tower::ServiceExt;
 
     use super::*;
+    use crate::domain::conversations::test_support::fixture;
     use crate::domain::restart_continuations::{loopback_router, write_background_work};
-    use crate::domain::schedules::repository::test_support::fixture;
     use crate::domain::ws_session::handler::tests::support::make_active_handle;
     use crate::domain::ws_session::runtime::state::new_sdk_sessions;
 

@@ -1,13 +1,13 @@
 //! Delivering queued prompts: one per finished turn, or on demand.
 
 use crate::app_state::AppState;
+use crate::domain::conversations::host::ConversationsHost;
 use crate::domain::ws_session::persistence::WsSessionPersistence;
 use crate::domain::ws_session::runtime::application::dispatch_queued_user_prompt;
 use crate::domain::ws_session::runtime::registry::APP_QUITTING_CODE;
 use crate::error::AppError;
 
 use super::store::{self, Pick, QueueOrigin, QueueRow};
-use crate::domain::mcp::control::message_queue as agent_messages;
 
 /// Deliver the oldest pending prompt right after a turn finished; true when
 /// one was sent. Spawned off the stream reader so ACP turns never deadlock on
@@ -175,13 +175,13 @@ async fn deliver_claimed(state: &AppState, prompt: &QueueRow) -> Result<(), AppE
         .await
         .map(|outcome| outcome.delivery_confirmed()),
         QueueOrigin::Session => {
-            let delivered = agent_messages::deliver(state, feature_id, prompt, message_uuid).await;
+            let delivered = state
+                .deliver_agent_message(feature_id, prompt, message_uuid)
+                .await;
             match delivered {
                 Ok(()) => Ok(()),
                 Err(error) if error.code() == APP_QUITTING_CODE => Err(error),
-                Err(error) => {
-                    Err(agent_messages::report_failure(state, feature_id, prompt, error).await)
-                }
+                Err(error) => Err(state.agent_message_failed(feature_id, prompt, error).await),
             }
         }
     }

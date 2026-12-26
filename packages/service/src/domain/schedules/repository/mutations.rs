@@ -404,10 +404,11 @@ async fn write_update(
 #[cfg(test)]
 mod tests {
     use super::super::test_support::{
-        daily_new_conversation, fixture, once_into_conversation, project_folder,
+        daily_new_conversation, once_into_conversation, project_folder,
     };
     use super::super::{delete, set_enabled};
     use super::*;
+    use crate::domain::conversations::test_support::fixture;
     use crate::domain::schedules::models::RecurrenceInput;
     use crate::domain::schedules::recurrence::RecurrenceKind;
 

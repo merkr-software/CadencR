@@ -27,10 +27,11 @@ pub async fn list_schedules(ctx: &McpContext) -> Result<serde_json::Value, Strin
 #[cfg(test)]
 mod tests {
     use super::list_schedules;
+    use crate::domain::conversations::test_support::fixture;
     use crate::domain::mcp::context::McpContext;
     use crate::domain::schedules::repository::insert;
     use crate::domain::schedules::repository::test_support::{
-        daily_new_conversation, fixture, once_into_conversation,
+        daily_new_conversation, once_into_conversation,
     };
 
     #[tokio::test]

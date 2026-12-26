@@ -123,8 +123,8 @@ fn shows_as_running(tool_args: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::domain::conversations::test_support::fixture;
     use crate::domain::restart_continuations::store::tests::session;
-    use crate::domain::schedules::repository::test_support::fixture;
 
     #[test]
     fn only_unfinished_statuses_read_as_running() {

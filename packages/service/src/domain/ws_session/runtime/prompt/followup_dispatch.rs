@@ -21,7 +21,7 @@ pub(super) async fn mark_followup_dispatch_failed(
         return;
     };
     if let Err(status_error) = crate::domain::sessions::message_dispatch::mark_failed(
-        &context.write_pool,
+        &context.app_state.write_pool,
         *message_id,
         token,
         error,
@@ -38,7 +38,7 @@ pub(super) async fn mark_followup_succeeded(
 ) {
     if let Some((message_id, token)) = dispatch_claim {
         if let Err(error) = crate::domain::sessions::message_dispatch::mark_succeeded(
-            &context.write_pool,
+            &context.app_state.write_pool,
             *message_id,
             token,
         )
@@ -59,7 +59,7 @@ pub(super) async fn claim_followup_shell_context(
         .as_deref()
         .unwrap_or(&context.envelope_id);
     match claim_pending_user_shell_context(
-        &context.write_pool,
+        &context.app_state.write_pool,
         context.db_session_id,
         shell_delivery_id,
     )
@@ -69,8 +69,8 @@ pub(super) async fn claim_followup_shell_context(
         Err(message) => {
             mark_followup_dispatch_failed(context, dispatch_claim, &message).await;
             persist_pause_and_send_session_error()
-                .pool(&context.write_pool)
-                .session_status_tx(&context.session_status_tx)
+                .pool(&context.app_state.write_pool)
+                .session_status_tx(&context.app_state.session_status_tx)
                 .sender(&context.sender)
                 .ref_id(&context.envelope_id)
                 .feature_id(context.feature_id)
@@ -94,12 +94,16 @@ pub(super) async fn append_shell_context_or_fail<'a>(
         Ok(prompt) => Ok(prompt),
         Err(message) => {
             shell_context
-                .release_or_warn(&context.write_pool, &context.sender, &context.envelope_id)
+                .release_or_warn(
+                    &context.app_state.write_pool,
+                    &context.sender,
+                    &context.envelope_id,
+                )
                 .await;
             mark_followup_dispatch_failed(context, dispatch_claim, &message).await;
             persist_pause_and_send_session_error()
-                .pool(&context.write_pool)
-                .session_status_tx(&context.session_status_tx)
+                .pool(&context.app_state.write_pool)
+                .session_status_tx(&context.app_state.session_status_tx)
                 .sender(&context.sender)
                 .ref_id(&context.envelope_id)
                 .feature_id(context.feature_id)
@@ -127,8 +131,8 @@ pub(super) async fn fail_followup_stream(
     error!(context.db_session_id, error = %message, "stream_input failed");
     if let Some(message_uuid) = receipt_message_uuid {
         let owner_closed = clear_pending_prompt_receipt(
-            &context.write_pool,
-            &context.ws_feature_senders,
+            &context.app_state.write_pool,
+            &context.app_state.ws_feature_senders,
             &context.sender,
             context.feature_id,
             context.db_session_id,
@@ -164,8 +168,8 @@ pub(super) async fn fail_followup_stream(
         return Err(message);
     }
     persist_pause_and_send_session_error()
-        .pool(&context.write_pool)
-        .session_status_tx(&context.session_status_tx)
+        .pool(&context.app_state.write_pool)
+        .session_status_tx(&context.app_state.session_status_tx)
         .sender(&context.sender)
         .ref_id(&context.envelope_id)
         .feature_id(context.feature_id)
@@ -181,7 +185,7 @@ pub(super) async fn fail_followup_stream(
         && !caller_still_waiting
     {
         crate::domain::ws_session::runtime::helpers::broadcast_session_error(
-            &context.ws_feature_senders,
+            &context.app_state.ws_feature_senders,
             context.feature_id,
             error.session_error_code(),
             message.clone(),
@@ -206,7 +210,7 @@ async fn surface_followup_warning(
         return;
     }
     crate::domain::ws_session::runtime::helpers::broadcast_session_warning(
-        &context.ws_feature_senders,
+        &context.app_state.ws_feature_senders,
         context.feature_id,
         code,
         message,

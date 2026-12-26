@@ -78,7 +78,7 @@ fn intents((turns, background): (bool, bool)) -> Intents {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::domain::schedules::repository::test_support::fixture;
+    use crate::domain::conversations::test_support::fixture;
 
     #[tokio::test]
     async fn the_next_start_consumes_the_last_quit_intent_once() {

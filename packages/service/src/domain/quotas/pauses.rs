@@ -218,7 +218,7 @@ pub(super) async fn offer_again(pool: &SqlitePool, id: i64) -> Result<Option<i64
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::domain::schedules::repository::test_support::fixture;
+    use crate::domain::conversations::test_support::fixture;
     use crate::domain::sessions::user_messages::last_user_message_id;
 
     /// Far off: the scheduler refuses an instant past on the real clock.

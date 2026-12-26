@@ -7,7 +7,7 @@ use super::{
     clear_persisted_gate_and_notify, dismissed, durable_close, RuntimeGateClose, SdkSessions,
 };
 use crate::app_state::AppState;
-use crate::domain::mcp::control::reply_wait::report_gate_stop;
+use crate::domain::conversations::host::ConversationsHost;
 use crate::domain::ws_session::protocol::GateCloseReason;
 use crate::domain::ws_session::runtime::output::{CommandError, OutputTarget};
 
@@ -45,7 +45,7 @@ pub(crate) async fn close_gate(
     // Before the queue goes on: the wait of the prompt it runs next is not over.
     let gave_up = matches!(reason, GateCloseReason::Escape);
     if gave_up && !matches!(closed, RuntimeGateClose::Dismissed) {
-        report_gate_stop(app_state, db_session_id).await;
+        app_state.gate_stopped(db_session_id).await;
     }
     let cleared = match &closed {
         RuntimeGateClose::Dismissed => {

@@ -2,6 +2,7 @@ use sqlx::SqlitePool;
 use tracing::error;
 
 use crate::app_state::AppState;
+use crate::domain::conversations::host::ConversationsHost;
 use crate::domain::gate_registry::{GateKind, GateRegistry, PendingGate};
 use crate::domain::session_status::{AgentStatus, SessionStatusBroadcaster};
 use crate::domain::ws_session::persistence::{
@@ -27,11 +28,7 @@ pub(crate) async fn mark_awaiting_user(
     )
     .await;
     if let Some(notification) = notification {
-        crate::domain::mcp::control::gate_notify::spawn_gate_notification(
-            state.clone(),
-            notification.session_id,
-            notification.payload,
-        );
+        state.gate_opened(notification.session_id, notification.payload);
     }
 }
 

@@ -1,16 +1,15 @@
+use crate::app_state::AppState;
 use crate::domain::agents::adapter::RuntimeSessionHandle;
 use crate::domain::ws_session::runtime::output::SessionOutput;
 use tracing::info;
 
-use crate::domain::feature_events::{FeatureEventAction, FeatureEventBroadcaster};
+use crate::domain::feature_events::FeatureEventAction;
 use crate::domain::ws_session::protocol::PromptSendPayload;
-use crate::domain::ws_session::sender_registry::WsFeatureSenderRegistry;
 
-use std::sync::Arc;
 use tokio::task::JoinHandle;
 
 use super::super::turns::followup_stops::HandOff;
-use super::super::{ActiveTurnRegistry, SdkSessions};
+use super::super::SdkSessions;
 use super::content::{
     build_content_value_for_provider, build_persist_content, expand_prompt_for_provider,
     payload_attachments,
@@ -52,21 +51,15 @@ pub(in crate::domain::ws_session) struct FollowupPromptContext {
     pub delivery_lease: Option<super::super::state::RuntimeDeliveryLease>,
     pub feature_id: i64,
     pub db_session_id: i64,
-    pub write_pool: sqlx::SqlitePool,
-    pub session_status_tx: crate::domain::session_status::SessionStatusBroadcaster,
+    pub app_state: AppState,
     pub sender: SessionOutput,
-    pub ws_feature_senders: WsFeatureSenderRegistry,
-    pub feature_events_tx: FeatureEventBroadcaster,
     pub envelope_id: String,
     /// Session owners for cross-device answers and turn timing.
     pub sdk_sessions: SdkSessions,
-    pub active_turns: Arc<ActiveTurnRegistry>,
     pub provider_id: String,
     pub internal_replay: bool,
     /// How long the caller waits for provider delivery before returning.
     pub delivery_wait: DeliveryWait,
-    /// The `project_ask_ui` asks waiting on the person.
-    pub ui_asks: Arc<crate::domain::ui_asks::UiAskRegistry>,
     /// A prompt from the conversation: once accepted for delivery, one the
     /// person typed cancels the asks its session waits on. Any other prompt
     /// (a widget's answer, another agent's message) leaves them shown.
@@ -193,7 +186,7 @@ async fn resolve_followup_directives(
     receipt_message_uuid: Option<&str>,
 ) -> Result<super::directives::PromptDirectives, String> {
     match super::directives::resolve(
-        &context.write_pool,
+        &context.app_state,
         context.feature_id,
         context.db_session_id,
         text,
@@ -206,8 +199,8 @@ async fn resolve_followup_directives(
             mark_followup_dispatch_failed(context, dispatch_claim, &error).await;
             if let Some(message_uuid) = receipt_message_uuid {
                 clear_pending_prompt_receipt(
-                    &context.write_pool,
-                    &context.ws_feature_senders,
+                    &context.app_state.write_pool,
+                    &context.app_state.ws_feature_senders,
                     &context.sender,
                     context.feature_id,
                     context.db_session_id,
@@ -228,13 +221,17 @@ async fn persist_followup_user_message(
     let persist_content = build_persist_content(&payload.text, &attachments);
     // The previous turn's closing line goes before this prompt.
     context
+        .app_state
         .session_status_tx
         .journal()
-        .flush(&context.write_pool, &context.ws_feature_senders)
+        .flush(
+            &context.app_state.write_pool,
+            &context.app_state.ws_feature_senders,
+        )
         .await;
     let outcome = persist_and_publish_prompt()
-        .pool(&context.write_pool)
-        .feature_senders(&context.ws_feature_senders)
+        .pool(&context.app_state.write_pool)
+        .feature_senders(&context.app_state.ws_feature_senders)
         .sender(&context.sender)
         .feature_id(context.feature_id)
         .session_id(context.db_session_id)
@@ -245,14 +242,19 @@ async fn persist_followup_user_message(
         .await?;
     // Reorder every client's sidebar after a new user message.
     if outcome.inserted() {
-        context
-            .feature_events_tx
-            .emit(context.feature_id, None, FeatureEventAction::Reordered);
+        context.app_state.projects.feature_events_tx.emit(
+            context.feature_id,
+            None,
+            FeatureEventAction::Reordered,
+        );
     }
     // Not for a widget's answer, nor a duplicate of a prompt already sent.
     let delivers = matches!(outcome, PromptPersistenceOutcome::Dispatch { .. });
     if delivers && context.cancels_ui_asks && payload.source.is_none() {
-        context.ui_asks.supersede_with_prompt(context.db_session_id);
+        context
+            .app_state
+            .ui_asks
+            .supersede_with_prompt(context.db_session_id);
     }
     Ok(outcome)
 }
@@ -348,13 +350,13 @@ async fn settle_followup_stream(
     if stream_result.is_ok() {
         mark_followup_succeeded(&context, dispatch_claim.as_ref()).await;
         if let (Some(accepted), Some(id)) = (delivery.accepted, receipt_message_uuid.as_ref()) {
-            let followups = context.active_turns.followups();
+            let followups = context.app_state.active_turns.followups();
             if followups.handed_off(context.db_session_id, accepted, id.clone())
                 == HandOff::SettleNow
             {
                 fail_stopped_followups(
-                    &context.write_pool,
-                    &context.ws_feature_senders,
+                    &context.app_state.write_pool,
+                    &context.app_state.ws_feature_senders,
                     context.feature_id,
                     context.db_session_id,
                     vec![id.clone()],
@@ -368,7 +370,7 @@ async fn settle_followup_stream(
     if let Some(selection) = selection {
         selection
             .remember(
-                (&context.write_pool, context.db_session_id),
+                (&context.app_state.write_pool, context.db_session_id),
                 &context.sender,
                 &context.envelope_id,
             )
@@ -387,7 +389,11 @@ async fn settle_followup_stream(
             .await;
         }
         shell_context
-            .release_or_warn(&context.write_pool, &context.sender, &context.envelope_id)
+            .release_or_warn(
+                &context.app_state.write_pool,
+                &context.sender,
+                &context.envelope_id,
+            )
             .await;
         return fail_followup_stream()
             .context(&context)
@@ -400,7 +406,11 @@ async fn settle_followup_stream(
             .await;
     }
     shell_context
-        .mark_delivered_or_warn(&context.write_pool, &context.sender, &context.envelope_id)
+        .mark_delivered_or_warn(
+            &context.app_state.write_pool,
+            &context.sender,
+            &context.envelope_id,
+        )
         .await;
     Ok(())
 }
@@ -415,7 +425,7 @@ async fn resume_still_owed(
     };
     admission
         .still_owed(
-            &context.write_pool,
+            &context.app_state.write_pool,
             context.db_session_id,
             payload.message_uuid.as_deref(),
         )

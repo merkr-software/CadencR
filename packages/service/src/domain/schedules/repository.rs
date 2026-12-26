@@ -22,28 +22,6 @@ pub(crate) mod test_support {
     use super::super::models::{RecurrenceInput, SaveScheduleRequest, ScheduleTarget, TargetKind};
     use super::super::recurrence::RecurrenceKind;
 
-    /// Migrated pool plus one project and one conversation, the two anchors
-    /// every schedule needs.
-    pub(crate) async fn fixture() -> (SqlitePool, i64, i64) {
-        let pool = crate::shared::test_db::migrated_pool().await;
-        let project_id: i64 =
-            sqlx::query_scalar("INSERT INTO projects (name, path) VALUES (?, ?) RETURNING id")
-                .bind("Proj")
-                .bind("/tmp/proj")
-                .fetch_one(&pool)
-                .await
-                .unwrap();
-        let feature_id: i64 = sqlx::query_scalar(
-            "INSERT INTO features (project_id, title) VALUES (?, ?) RETURNING id",
-        )
-        .bind(project_id)
-        .bind("Conversation")
-        .fetch_one(&pool)
-        .await
-        .unwrap();
-        (pool, project_id, feature_id)
-    }
-
     pub(crate) async fn project_folder(pool: &SqlitePool, project_id: i64) -> tempfile::TempDir {
         let repo = tempfile::tempdir().unwrap();
         sqlx::query("UPDATE projects SET path = ? WHERE id = ?")

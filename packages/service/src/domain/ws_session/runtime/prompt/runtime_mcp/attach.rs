@@ -1,9 +1,7 @@
-use crate::app_state::BrowserBridgeConfig;
 use crate::domain::agents::adapter::{RuntimeMcpServerConfig, RuntimeSpawnConfig};
 use crate::domain::agents::builtin_mcp::{
     mcp_server_name, AgentType, AGENT_TYPE_FLAG, MCP_SERVE_SUBCOMMAND,
 };
-use crate::domain::mcp::tools::browser_bridge_scope;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
@@ -12,7 +10,7 @@ pub(in crate::domain::ws_session::runtime::prompt) fn attach_cadencr_browser_mcp
     db_path: &str,
     feature_id: i64,
     command: &str,
-    browser_bridge: Option<BrowserBridgeConfig>,
+    browser_env: Option<HashMap<String, String>>,
 ) -> Result<(), String> {
     attach_stdio_mcp(
         config,
@@ -21,7 +19,7 @@ pub(in crate::domain::ws_session::runtime::prompt) fn attach_cadencr_browser_mcp
         command,
         AgentType::Browser,
         None,
-        browser_bridge_env(browser_bridge, feature_id),
+        browser_env,
     )
 }
 
@@ -82,11 +80,11 @@ pub(in crate::domain::ws_session::runtime::prompt) fn attach_cadencr_orchestrati
     feature_id: i64,
     source_session_id: i64,
     command: &str,
-    browser_bridge: Option<BrowserBridgeConfig>,
+    browser_env: Option<HashMap<String, String>>,
     service_url: &str,
     control_token: &str,
 ) -> Result<(), String> {
-    attach_cadencr_browser_mcp(config, db_path, feature_id, command, browser_bridge)?;
+    attach_cadencr_browser_mcp(config, db_path, feature_id, command, browser_env)?;
     attach_cadencr_project_mcp(
         config,
         db_path,
@@ -150,16 +148,6 @@ fn absolute_db_path(db_path: &str) -> Result<String, String> {
     Ok(absolute.to_string_lossy().into_owned())
 }
 
-/// The bridge credentials of a Browser MCP subprocess: scoped to its feature,
-/// never the desktop's launch token (see `browser_bridge_scope`).
-fn browser_bridge_env(
-    config: Option<BrowserBridgeConfig>,
-    feature_id: i64,
-) -> Option<HashMap<String, String>> {
-    let scoped = browser_bridge_scope::scoped_to_feature(&config?, feature_id);
-    Some(HashMap::from(scoped.as_env()))
-}
-
 fn mcp_control_env(
     feature_id: i64,
     source_session_id: i64,
@@ -188,9 +176,7 @@ mod tests {
     use super::{
         attach_cadencr_browser_mcp, attach_cadencr_orchestration_mcps, attach_cadencr_workspace_mcp,
     };
-    use crate::app_state::BrowserBridgeConfig;
     use crate::domain::agents::adapter::{RuntimeMcpServerConfig, RuntimeSpawnConfig};
-    use crate::shared::security::{BROWSER_BRIDGE_TOKEN_ENV, BROWSER_BRIDGE_URL_ENV};
     use std::collections::HashMap;
 
     const COMMAND: &str = "/bin/cadencr-service";
@@ -205,11 +191,8 @@ mod tests {
             .into_owned()
     }
 
-    fn bridge_config() -> BrowserBridgeConfig {
-        BrowserBridgeConfig {
-            url: "http://127.0.0.1:4111/browser-bridge".to_string(),
-            token: uuid::Uuid::new_v4().to_string(),
-        }
+    fn browser_env() -> HashMap<String, String> {
+        HashMap::from([("BROWSER".to_string(), "this conversation's".to_string())])
     }
 
     fn expected_args(db_path: String, agent_type: &str, session_id: Option<i64>) -> Vec<String> {
@@ -253,10 +236,8 @@ mod tests {
     fn attach_cadencr_browser_mcp_adds_feature_pinned_stdio_server() {
         let mut config = RuntimeSpawnConfig::default();
         let db_path = test_db_path();
-        let bridge = bridge_config();
-        let expected =
-            crate::domain::mcp::tools::browser_bridge_scope::feature_token(&bridge.token, 42);
-        attach_cadencr_browser_mcp(&mut config, "cadencr.local.db", 42, COMMAND, Some(bridge))
+        let given = Some(browser_env());
+        attach_cadencr_browser_mcp(&mut config, "cadencr.local.db", 42, COMMAND, given.clone())
             .expect("attach browser mcp");
 
         let (command, args, env) = server(&config, "cadencr-browser");
@@ -265,13 +246,7 @@ mod tests {
             args.as_ref().expect("args"),
             &expected_args(db_path, "browser", None)
         );
-        let env = env.as_ref().expect("bridge env");
-        assert_eq!(
-            env.get(BROWSER_BRIDGE_URL_ENV).map(String::as_str),
-            Some("http://127.0.0.1:4111/browser-bridge")
-        );
-        // The feature's own token, never the desktop's launch token.
-        assert_eq!(env.get(BROWSER_BRIDGE_TOKEN_ENV), Some(&expected));
+        assert_eq!(env, &given);
     }
 
     #[test]
@@ -293,7 +268,7 @@ mod tests {
             .feature_id(42)
             .source_session_id(777)
             .command(COMMAND)
-            .browser_bridge(bridge_config())
+            .browser_env(browser_env())
             .service_url(SERVICE_URL)
             .control_token(CONTROL_TOKEN)
             .call()

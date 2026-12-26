@@ -113,11 +113,15 @@ impl FollowupDelivery {
     /// On arrival. A prompt sent while a turn runs is that turn's follow-up
     /// from now on, so a Stop sent while it is persisted cancels it too.
     pub(super) fn arrive(context: &FollowupPromptContext) -> Self {
-        let turn_running = context.session_status_tx.is_busy(context.db_session_id);
+        let turn_running = context
+            .app_state
+            .session_status_tx
+            .is_busy(context.db_session_id);
         Self {
             preserve_running_turn: context.delivery_wait.waits_for_caller() && turn_running,
             accepted: turn_running.then(|| {
                 context
+                    .app_state
                     .active_turns
                     .followups()
                     .accept(context.db_session_id)
@@ -134,27 +138,32 @@ impl FollowupDelivery {
     pub(super) async fn reserve_turn(&mut self, context: &FollowupPromptContext) {
         if self.accepted.is_none() {
             let id = context.db_session_id;
-            let busy = context.session_status_tx.is_busy(id);
-            match context.active_turns.followups().arrive_idle(id, busy) {
+            let busy = context.app_state.session_status_tx.is_busy(id);
+            match context
+                .app_state
+                .active_turns
+                .followups()
+                .arrive_idle(id, busy)
+            {
                 IdleArrival::Follows(accepted) => {
                     self.accepted = Some(accepted);
                     self.preserve_running_turn = context.delivery_wait.waits_for_caller();
                 }
                 IdleArrival::Starts(reserved) => {
                     let start = self.start.insert(TurnStart {
-                        active_turns: context.active_turns.clone(),
+                        active_turns: context.app_state.active_turns.clone(),
                         session_id: id,
                         feature_id: context.feature_id,
                         reserved,
                         generation: None,
                         owned: false,
-                        write_pool: context.write_pool.clone(),
-                        feature_senders: context.ws_feature_senders.clone(),
-                        status: context.session_status_tx.clone(),
+                        write_pool: context.app_state.write_pool.clone(),
+                        feature_senders: context.app_state.ws_feature_senders.clone(),
+                        status: context.app_state.session_status_tx.clone(),
                     });
                     mark_running(context).await;
-                    start.generation = context.active_turns.current_generation(id).await;
-                    let followups = context.active_turns.followups();
+                    start.generation = context.app_state.active_turns.current_generation(id).await;
+                    let followups = context.app_state.active_turns.followups();
                     followups.set_start_generation(id, reserved, start.generation);
                 }
             }
@@ -169,6 +178,7 @@ impl FollowupDelivery {
         }
         self.accepted.is_some_and(|accepted| {
             context
+                .app_state
                 .active_turns
                 .followups()
                 .stopped_since(context.db_session_id, accepted)
@@ -188,9 +198,9 @@ impl FollowupDelivery {
             return false;
         }
         let id = context.db_session_id;
-        if context.active_turns.current_generation(id).await != start.generation {
+        if context.app_state.active_turns.current_generation(id).await != start.generation {
             mark_running(context).await;
-            start.generation = context.active_turns.current_generation(id).await;
+            start.generation = context.app_state.active_turns.current_generation(id).await;
         }
         true
     }
@@ -214,9 +224,9 @@ impl FollowupDelivery {
 /// Mark the session working for the turn `context`'s prompt starts.
 pub(super) async fn mark_running(context: &FollowupPromptContext) {
     record_agent_running(
-        &context.write_pool,
-        &context.ws_feature_senders,
-        &context.active_turns,
+        &context.app_state.write_pool,
+        &context.app_state.ws_feature_senders,
+        &context.app_state.active_turns,
         &context.sdk_sessions,
         context.db_session_id,
         context.feature_id,
@@ -228,11 +238,13 @@ pub(super) async fn mark_running(context: &FollowupPromptContext) {
     // showing its gate. "Working" would hide it until the ask ends, when its
     // gate closes onto "working" anyway.
     if context
+        .app_state
         .ui_asks
         .oldest_in_session(context.db_session_id)
         .is_none()
     {
         context
+            .app_state
             .session_status_tx
             .broadcast_running(context.db_session_id, context.feature_id);
     }

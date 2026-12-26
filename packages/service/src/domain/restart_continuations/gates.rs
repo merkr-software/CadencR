@@ -40,8 +40,8 @@ pub(super) async fn clear_dead_gate(
 #[cfg(test)]
 pub(super) mod tests {
     use super::*;
+    use crate::domain::conversations::test_support::fixture;
     use crate::domain::restart_continuations::store::tests::session;
-    use crate::domain::schedules::repository::test_support::fixture;
 
     pub(in crate::domain::restart_continuations) async fn seed_pending_question(
         pool: &sqlx::SqlitePool,

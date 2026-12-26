@@ -29,6 +29,7 @@ use crate::remote::{RemoteConfig, RemoteController};
 use cadencr_projects::state::ProjectsState;
 
 mod browser_bridge;
+mod conversations_host;
 mod projects_host;
 mod test_state;
 

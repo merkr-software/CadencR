@@ -1,4 +1,5 @@
 pub mod blobs;
+pub mod conversations;
 pub mod editor;
 pub mod forge_conversations;
 pub mod gate_registry;

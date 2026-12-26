@@ -193,7 +193,7 @@ mod tests {
     async fn reap_stops_a_recorded_survivor_and_spares_a_reused_pid() {
         use crate::shared::{process_group::wait_bounded, test_processes::sleeping_child_command};
 
-        let (pool, _, _) = crate::domain::schedules::repository::test_support::fixture().await;
+        let (pool, _, _) = crate::domain::conversations::test_support::fixture().await;
         let mut survivor = sleeping_child_command().spawn().unwrap();
         let mut bystander = sleeping_child_command().spawn().unwrap();
         let survivor_pid = survivor.id().unwrap();

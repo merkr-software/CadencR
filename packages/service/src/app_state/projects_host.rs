@@ -164,6 +164,7 @@ mod tests {
 
     use super::*;
     use crate::app_state::BrowserBridgeConfig;
+    use crate::domain::conversations::test_support::fixture;
     use crate::domain::features::archive::{archive_in, archive_project_sessions, Archiver};
     use crate::domain::features::archive_cleanup::runner::{
         archive_with_cleanup, resume_browser_steps,
@@ -173,7 +174,7 @@ mod tests {
     use crate::domain::features::service::update_status;
     use crate::domain::projects;
     use crate::domain::projects::models::SetProjectSettingRequest;
-    use crate::domain::schedules::repository::test_support::{fixture, once_into_conversation};
+    use crate::domain::schedules::repository::test_support::once_into_conversation;
     use crate::domain::schedules::repository::{get, insert};
     use crate::domain::settings_allowlist;
     use crate::domain::workspace::routes::WriteSettingsFileRequest;

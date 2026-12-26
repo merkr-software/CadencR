@@ -223,11 +223,11 @@ async fn settle_session_work(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::domain::conversations::test_support::fixture;
     use crate::domain::restart_continuations::store::tests::session;
     use crate::domain::restart_continuations::{
         record_background_work, QUIT_BACKGROUND_MARKER_CONTENT, QUIT_MARKER_CONTENT,
     };
-    use crate::domain::schedules::repository::test_support::fixture;
 
     #[tokio::test]
     async fn only_a_packaged_acknowledgement_keeps_new_launches_fenced_until_shutdown() {

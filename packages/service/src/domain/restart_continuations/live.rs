@@ -198,9 +198,9 @@ pub(crate) async fn resume(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::domain::conversations::test_support::fixture;
     use crate::domain::restart_continuations::eligibility::MAX_RECENT_CRASHES;
     use crate::domain::restart_continuations::store::tests::session;
-    use crate::domain::schedules::repository::test_support::fixture;
 
     fn turn(session_id: i64, feature_id: i64) -> LiveTurn {
         LiveTurn {

@@ -68,7 +68,7 @@ pub(crate) mod tests {
 
     use super::*;
     use crate::domain::agents::adapter::GoalStatus;
-    use crate::domain::schedules::repository::test_support::fixture;
+    use crate::domain::conversations::test_support::fixture;
 
     /// A Codex session on its conversation `thread`.
     pub(crate) async fn session() -> (SqlitePool, i64) {

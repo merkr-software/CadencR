@@ -2,17 +2,17 @@ use super::attach::{
     attach_cadencr_browser_mcp, attach_cadencr_orchestration_mcps, attach_cadencr_project_mcp,
     attach_cadencr_workspace_mcp,
 };
-use crate::app_state::BrowserBridgeConfig;
 use crate::domain::agents::adapter::RuntimeSpawnConfig;
+use std::collections::HashMap;
 
 pub(in crate::domain::ws_session::runtime::prompt) fn attach_current_cadencr_browser_mcp(
     config: &mut RuntimeSpawnConfig,
     db_path: &str,
     feature_id: i64,
-    browser_bridge: Option<BrowserBridgeConfig>,
+    browser_env: Option<HashMap<String, String>>,
 ) -> Result<(), String> {
     let command = current_service_command()?;
-    attach_cadencr_browser_mcp(config, db_path, feature_id, &command, browser_bridge)
+    attach_cadencr_browser_mcp(config, db_path, feature_id, &command, browser_env)
 }
 
 pub(in crate::domain::ws_session::runtime::prompt) fn attach_current_cadencr_orchestration_mcps(
@@ -20,7 +20,7 @@ pub(in crate::domain::ws_session::runtime::prompt) fn attach_current_cadencr_orc
     db_path: &str,
     feature_id: i64,
     source_session_id: i64,
-    browser_bridge: Option<BrowserBridgeConfig>,
+    browser_env: Option<HashMap<String, String>>,
     service_url: &str,
     control_token: &str,
 ) -> Result<(), String> {
@@ -31,7 +31,7 @@ pub(in crate::domain::ws_session::runtime::prompt) fn attach_current_cadencr_orc
         .feature_id(feature_id)
         .source_session_id(source_session_id)
         .command(&command)
-        .maybe_browser_bridge(browser_bridge)
+        .maybe_browser_env(browser_env)
         .service_url(service_url)
         .control_token(control_token)
         .call()

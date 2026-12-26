@@ -1,10 +1,11 @@
 use axum::http::StatusCode;
 
 use crate::app_state::AppState;
+use crate::domain::conversations::host::ConversationsHost;
+use crate::domain::goals;
 use crate::domain::sessions::user_messages::canonical_user_message_uuid;
 use crate::domain::ws_session::protocol::PromptSendPayload;
 use crate::domain::ws_session::runtime::prompt::McpSettings;
-use crate::domain::{goals, quotas};
 use crate::error::AppError;
 
 use super::{delivery, store};
@@ -36,7 +37,7 @@ pub(crate) async fn user_prompted(
     message_uuid: &str,
 ) -> Result<(), AppError> {
     goals::user_moved_on(state, session_id).await?;
-    quotas::user_took_over(state, session_id, message_uuid).await
+    state.user_prompted(session_id, message_uuid).await
 }
 
 pub(super) async fn enqueue(

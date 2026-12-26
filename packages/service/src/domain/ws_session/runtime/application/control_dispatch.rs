@@ -101,14 +101,10 @@ async fn dispatch_to_active_owner(
                 delivery_lease: Some(handle.identity.begin_delivery()),
                 feature_id: handle.feature_id,
                 db_session_id: session_id,
-                write_pool: app_state.write_pool.clone(),
-                session_status_tx: app_state.session_status_tx.clone(),
+                app_state: app_state.clone(),
                 sender: sender.clone(),
-                ws_feature_senders: app_state.ws_feature_senders.clone(),
-                feature_events_tx: app_state.projects.feature_events_tx.clone(),
                 envelope_id: uuid::Uuid::new_v4().to_string(),
                 sdk_sessions: owner.clone(),
-                active_turns: app_state.active_turns.clone(),
                 provider_id: handle.runtime_provider.clone(),
                 internal_replay: origin.is_replay(),
                 user_selection: origin.is_user().then(|| handle.prompted_selection()),
@@ -119,7 +115,6 @@ async fn dispatch_to_active_owner(
                     }
                 },
                 resume_admission: origin.resume_admission(),
-                ui_asks: app_state.ui_asks.clone(),
                 // Sent after the turn that asked, or by another agent.
                 cancels_ui_asks: false,
             }),

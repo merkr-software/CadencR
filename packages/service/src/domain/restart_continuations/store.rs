@@ -417,7 +417,7 @@ pub(super) async fn write_marker(
 #[cfg(test)]
 pub(super) mod tests {
     use super::*;
-    use crate::domain::schedules::repository::test_support::fixture;
+    use crate::domain::conversations::test_support::fixture;
 
     pub(in crate::domain::restart_continuations) async fn session(
         pool: &SqlitePool,

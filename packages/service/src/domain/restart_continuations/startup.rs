@@ -230,11 +230,11 @@ async fn prepare(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::domain::conversations::test_support::fixture;
     use crate::domain::restart_continuations::gates::tests::seed_pending_question;
     use crate::domain::restart_continuations::store::{
         capture_running, tests::session, Cause, Intent, Intents,
     };
-    use crate::domain::schedules::repository::test_support::fixture;
 
     #[tokio::test]
     async fn a_gated_turn_loses_its_dead_gate_and_is_marked() {
