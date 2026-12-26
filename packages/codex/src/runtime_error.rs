@@ -6,12 +6,24 @@ pub(super) fn map_sdk_error(error: SdkError) -> RuntimeError {
     if let SdkError::CliNotFound { searched } = error {
         return RuntimeError::cli_not_found("codex", searched);
     }
+    if connection_lost(&error) {
+        return RuntimeError::connection_lost(error.to_string());
+    }
     // The app-server turned the request down without running it: a
     // protocol mismatch, never the provider being overloaded.
     if error.rpc_kind().is_some_and(|kind| kind.is_rejection()) {
         RuntimeError::request_rejected(format!("Codex {error}"))
     } else {
         RuntimeError::new(error.to_string())
+    }
+}
+
+/// The app-server, or its pipes, went away with the request unanswered.
+fn connection_lost(error: &SdkError) -> bool {
+    match error {
+        SdkError::StdoutClosed | SdkError::ProcessExited | SdkError::ResponseClosed => true,
+        SdkError::Io(error) => error.kind() == std::io::ErrorKind::BrokenPipe,
+        _ => false,
     }
 }
 
@@ -38,6 +50,24 @@ mod tests {
         assert_eq!(killed.to_string(), "Codex app-server exited (signal 9)");
         assert!(app_server_exited(Some(1), None).is_process_end());
         assert!(app_server_exited(None, None).is_process_end());
+    }
+
+    #[test]
+    fn a_request_the_app_server_died_on_is_a_lost_connection() {
+        let pipe = std::io::Error::from(std::io::ErrorKind::BrokenPipe);
+        for error in [
+            SdkError::StdoutClosed,
+            SdkError::ProcessExited,
+            SdkError::ResponseClosed,
+            SdkError::Io(pipe),
+        ] {
+            let text = error.to_string();
+            let mapped = map_sdk_error(error);
+            assert!(mapped.is_connection_lost(), "{mapped:?}");
+            assert_eq!(mapped.to_string(), text);
+        }
+        assert!(!rpc(-32001, "Server overloaded").is_connection_lost());
+        assert!(!map_sdk_error(SdkError::Timeout("request")).is_connection_lost());
     }
 
     fn rpc(code: i64, message: &str) -> RuntimeError {

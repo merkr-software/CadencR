@@ -2,7 +2,7 @@
 //! callers such as MCP steers wait on for settlement and queued user prompts
 //! update asynchronously after transport submission.
 
-use tracing::error;
+use tracing::{error, info};
 
 use crate::ws_session::protocol::PromptSendPayload;
 use cadencr_agents::adapter::RuntimeError;
@@ -128,7 +128,20 @@ pub(super) async fn fail_followup_stream(
 ) -> Result<(), String> {
     let message = error.to_string();
     mark_followup_dispatch_failed(context, dispatch_claim, &message).await;
-    error!(context.db_session_id, error = %message, "stream_input failed");
+    let runtime = std::sync::Arc::downgrade(&context.query);
+    let quit_closes = context.app_state.active_turns.quit_closes();
+    // Only the end the quit itself caused: a provider's own refusal that
+    // reaches this prompt during the quit is still shown.
+    let ended_with_runtime = error.is_stop_escalation()
+        || error.is_connection_lost()
+        || matches!(error, RuntimeError::PromptDeliveryFailed { .. });
+    let cut_off_by_quit =
+        ended_with_runtime && quit_closes.contains(context.db_session_id, &runtime);
+    if cut_off_by_quit {
+        info!(context.db_session_id, error = %message, "prompt cut off by the app quitting");
+    } else {
+        error!(context.db_session_id, error = %message, "stream_input failed");
+    }
     if let Some(message_uuid) = receipt_message_uuid {
         let owner_closed = clear_pending_prompt_receipt(
             &context.app_state.write_pool,
@@ -155,7 +168,8 @@ pub(super) async fn fail_followup_stream(
         }
         return Err(message);
     }
-    if error.is_stop_escalation() {
+    // The quit settles the turn and its transcript (`dev_quit`).
+    if error.is_stop_escalation() || cut_off_by_quit {
         return Err(message);
     }
     // Refusing this queued steer does not end the already-running turn.
