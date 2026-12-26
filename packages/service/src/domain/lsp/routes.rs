@@ -19,8 +19,8 @@ use utoipa::ToSchema;
 
 use crate::api::middleware::authenticate_ws;
 use crate::app_state::AppState;
-use crate::domain::remote::RemoteContext;
 use crate::error::AppError;
+use crate::shared::security::RemoteContext;
 
 use super::lifecycle::CrashKey;
 use super::managed;
@@ -294,7 +294,7 @@ mod tests {
             .expect("pool");
         let mut state = AppState::with_pool(pool);
         state.auth_token = "test-token".into();
-        state.port = 5005;
+        state.set_port(5005);
         lsp_router().with_state(state)
     }
 

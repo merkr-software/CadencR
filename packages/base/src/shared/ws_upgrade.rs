@@ -1,5 +1,6 @@
-//! What a WebSocket upgrade presents before anything is trusted: its origin
-//! and its subprotocols.
+//! Which origins the service answers, and what a WebSocket upgrade presents
+//! before anything is trusted: its origin and its subprotocols. The dev origins
+//! also serve HTTP CORS and the visual shell.
 #![expect(
     clippy::result_large_err,
     reason = "the error is the response the handler returns"
@@ -8,8 +9,8 @@
 use axum::http::{header, HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 
-/// Local Vite origins shared by HTTP, WebSockets and the visual shell.
-/// Packaged renderers have a different origin policy for each protocol.
+/// Local Vite origins, the same for every protocol. Packaged renderers have a
+/// different origin policy for each.
 pub fn dev_renderer_origins(port: u16) -> impl Iterator<Item = String> {
     ["localhost", "127.0.0.1"]
         .into_iter()
@@ -18,8 +19,7 @@ pub fn dev_renderer_origins(port: u16) -> impl Iterator<Item = String> {
 }
 
 /// CORS doesn't apply to WebSockets; this is the only gate against drive-by
-/// upgrades. Non-browser clients may omit `Origin` — they still must present
-/// the bearer token via subprotocol.
+/// upgrades.
 pub fn validate_ws_origin(headers: &HeaderMap, frontend_port: u16) -> Result<(), Response> {
     require_origin(headers, |origin| {
         is_allowed_ws_origin(origin, frontend_port)
@@ -38,7 +38,8 @@ fn is_allowed_ws_origin(origin: &str, frontend_port: u16) -> bool {
 }
 
 /// 403 when the client says it comes from an origin `allowed` refuses.
-/// Non-browser clients may omit `Origin`: the token is their only gate.
+/// Non-browser clients may omit `Origin`: the token in their subprotocol is
+/// their only gate.
 pub fn require_origin(
     headers: &HeaderMap,
     allowed: impl FnOnce(&str) -> bool,
@@ -71,49 +72,42 @@ pub fn offered_subprotocols(headers: &HeaderMap) -> impl Iterator<Item = &str> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use axum::http::{HeaderName, HeaderValue};
+    use axum::http::HeaderValue;
 
-    fn make_headers(entries: &[(&str, &str)]) -> HeaderMap {
-        let mut h = HeaderMap::new();
-        for (k, v) in entries {
-            h.append(
-                HeaderName::from_bytes(k.as_bytes()).unwrap(),
-                HeaderValue::from_str(v).unwrap(),
-            );
-        }
-        h
+    fn from_origin(origin: &'static str) -> HeaderMap {
+        HeaderMap::from_iter([(header::ORIGIN, HeaderValue::from_static(origin))])
     }
 
     #[test]
     fn origin_accepts_desktop_webviews() {
         for origin in ["file://", "null"] {
-            let h = make_headers(&[("origin", origin)]);
+            let h = from_origin(origin);
             assert!(validate_ws_origin(&h, 1420).is_ok());
         }
     }
 
     #[test]
     fn origin_accepts_dev_server_in_debug() {
-        let h = make_headers(&[("origin", "http://localhost:1420")]);
+        let h = from_origin("http://localhost:1420");
         assert!(validate_ws_origin(&h, 1420).is_ok());
     }
 
     #[test]
     fn origin_rejects_unknown() {
-        let h = make_headers(&[("origin", "https://evil.example")]);
+        let h = from_origin("https://evil.example");
         let err = validate_ws_origin(&h, 1420).unwrap_err();
         assert_eq!(err.status(), StatusCode::FORBIDDEN);
     }
 
     #[test]
     fn origin_allows_missing() {
-        let h = make_headers(&[]);
+        let h = HeaderMap::new();
         assert!(validate_ws_origin(&h, 1420).is_ok());
     }
 
     #[test]
     fn origin_accepts_custom_debug_port() {
-        let h = make_headers(&[("origin", "http://127.0.0.1:4242")]);
+        let h = from_origin("http://127.0.0.1:4242");
         assert!(validate_ws_origin(&h, 4242).is_ok());
     }
 }

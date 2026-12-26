@@ -9,9 +9,9 @@ use async_trait::async_trait;
 use crate::app_state::AppState;
 use crate::domain::mesh::host::{LaunchOutcome, MeshHost, ScheduledLaunch};
 use crate::domain::mesh::state::MeshContext;
-use crate::domain::remote::RemoteContext;
 use crate::domain::schedules::machine_target;
 use crate::error::AppError;
+use crate::shared::security::RemoteContext;
 
 impl AppState {
     /// The mesh, with this service around it.

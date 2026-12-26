@@ -94,20 +94,20 @@ class SyntaxTests(unittest.TestCase):
 
     def test_domain_links_follow_the_layers(self):
         root = "packages/service/src/"
-        plugins, schedules, state = (root + p for p in ("domain/themes/mod.rs",
-                                                        "domain/schedules/mod.rs", "app_state.rs"))
+        schedules, editor, state = (root + p for p in ("domain/schedules/mod.rs",
+                                                       "domain/editor/mod.rs", "app_state.rs"))
         graph = {
-            plugins: {schedules, state, root + "domain/mod.rs"},
-            schedules: {plugins, state},
-            root + "domain/mod.rs": {plugins},
-            "packages/demo/src/themes.rs": {schedules},
+            schedules: {editor, state, root + "domain/mod.rs"},
+            editor: {schedules, state},
+            root + "domain/mod.rs": {schedules},
+            "packages/demo/src/schedules.rs": {editor},
         }
-        upward = {"plugins -> schedules": [f"{plugins} uses schedules"]}
+        upward = {"schedules -> editor": [f"{schedules} uses editor"]}
         with patch.object(domains, "CLOSED", set()):
             self.assertEqual(wrong_way_links(graph), upward)
-        with patch.object(domains, "CLOSED", {"plugins"}):
+        with patch.object(domains, "CLOSED", {"schedules"}):
             self.assertEqual(wrong_way_links(graph),
-                             upward | {"plugins -> server": [f"{plugins} uses app_state"]})
+                             upward | {"schedules -> server": [f"{schedules} uses app_state"]})
 
     def test_new_domain_module_needs_a_layer(self):
         with self.assertRaisesRegex(ValueError, "add `novel` to a layer"):
@@ -194,8 +194,8 @@ class CommandTests(unittest.TestCase):
         self.assertIn("a.ts:1", error)
 
     def test_domain_link_rejected_even_against_a_base_without_the_metric(self):
-        source = self.root / "packages/service/src/domain/themes/mod.rs"
-        target = self.root / "packages/service/src/domain/schedules/mod.rs"
+        source = self.root / "packages/service/src/domain/schedules/mod.rs"
+        target = self.root / "packages/service/src/domain/editor/mod.rs"
         for file in (source, target):
             file.parent.mkdir(parents=True)
             file.write_text("fn run() {}")
@@ -206,10 +206,10 @@ class CommandTests(unittest.TestCase):
         self.write_caps({})
         self.git("add", ".")
         self.run_tool("--check", "--base", "HEAD")
-        source.write_text("use crate::domain::schedules::run;")
+        source.write_text("use crate::domain::editor::run;")
         error, _ = self.run_tool("--check", "--base", "HEAD", status=1)
-        self.assertIn("domain_links grew from 0 to 1: plugins -> schedules", error)
-        self.assertIn("domain/themes/mod.rs uses schedules", error)
+        self.assertIn("domain_links grew from 0 to 1: schedules -> editor", error)
+        self.assertIn("domain/schedules/mod.rs uses editor", error)
 
     def test_moved_code_keeps_its_allowances(self):
         big = "function run() {" + "if(x)y();" * 21 + "}\n"

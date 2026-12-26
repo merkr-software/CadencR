@@ -143,7 +143,7 @@ rules. A plugin plan may carry up to `6 × 6` targets.
 
 **Settings → Plugins → Create plugin** creates a plugin on this machine and runs
 its parts from their folders while they are built
-(`packages/service/src/domain/plugin_bundles/`, where a plugin under
+(`packages/plugins/src/plugin_bundles/`, where a plugin under
 construction is called a _bundle_). It asks what the plugin contains: a tab or a
 page alone keeps the folder of a [custom tab](./CUSTOM_TABS.md#8-authoring);
 anything else, a single provider or theme included, is a bundle. A folder copied there by hand is listed the

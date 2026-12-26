@@ -25,12 +25,14 @@ use axum::{
 use cadencr_service::{
     api,
     app_state::AppState,
-    domain::remote::RemoteContext,
     domain::{
         plugin_tabs::policy::{Binding, PolicyEntry, POLICY},
         settings_store,
     },
-    shared::migrate::{run_migrations, MigrationContext},
+    shared::{
+        migrate::{run_migrations, MigrationContext},
+        security::RemoteContext,
+    },
 };
 use futures::{SinkExt, StreamExt};
 use serde_json::{json, Value};
@@ -255,7 +257,7 @@ async fn fixture() -> Fixture {
     }
     let mut state = AppState::with_pool(pool);
     state.auth_token = TOKEN.into();
-    state.port = 5005;
+    state.set_port(5005);
     let app = api::build_router(state.clone());
     Fixture {
         state,
@@ -889,7 +891,7 @@ async fn socket(fixture: &Fixture) {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let port = listener.local_addr().unwrap().port();
     let mut state = fixture.state.clone();
-    state.port = port;
+    state.set_port(port);
     let app = api::build_router(state.clone());
     tokio::spawn(async move {
         axum::serve(

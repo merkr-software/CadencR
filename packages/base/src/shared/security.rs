@@ -1,6 +1,7 @@
 use base64::Engine;
 use hmac::{Hmac, KeyInit, Mac};
 use sha2::Sha256;
+use std::sync::Arc;
 use subtle::ConstantTimeEq;
 
 pub const SERVICE_AUTH_TOKEN_ENV: &str = "CADENCR_AUTH_TOKEN";
@@ -19,6 +20,21 @@ pub const SERVICE_ONLY_ENV: [&str; 3] = [
 
 pub fn constant_time_str_eq(left: &str, right: &str) -> bool {
     bool::from(left.as_bytes().ct_eq(right.as_bytes()))
+}
+
+/// Per-listener context baked into the remote router at `start` and read by the
+/// remote auth middleware and WebSocket handlers. Its presence (via an
+/// `Extension`) is also how shared handlers tell the remote listener apart from
+/// the loopback one.
+#[derive(Clone)]
+pub struct RemoteContext {
+    /// Exact `Host` values accepted on the remote listener (DNS-rebinding
+    /// defense). Never a wildcard.
+    pub allowed_hosts: Arc<Vec<String>>,
+    /// Exact `Origin` values accepted on remote WebSocket upgrades.
+    pub allowed_origins: Arc<Vec<String>>,
+    /// Pepper for device-token hashing.
+    pub pepper: Arc<Vec<u8>>,
 }
 
 /// `base64url(HMAC-SHA256(key, message))`, unpadded: the signature of the

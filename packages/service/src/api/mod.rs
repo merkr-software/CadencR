@@ -44,7 +44,6 @@ use crate::domain::neovim::ws::ws_routes as neovim_ws_routes;
 use crate::domain::plugin_bundles::provider::routes::provider_development_router;
 use crate::domain::plugin_bundles::{plugin_bundles_loopback_router, plugin_bundles_router};
 use crate::domain::plugin_tabs::{plugin_tabs_loopback_router, plugin_tabs_router};
-use crate::domain::plugins::state::PluginsState;
 use crate::domain::ports::routes::ports_router;
 use crate::domain::projects::clone::CloneCaller;
 use crate::domain::projects::routes::projects_router;
@@ -68,6 +67,7 @@ use axum::routing::{any, get, put};
 use axum::Json;
 use axum::Router;
 use cadencr_conversations::state::ConversationsContext;
+use cadencr_plugins::state::PluginsState;
 use cadencr_projects::state::ProjectsContext;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
@@ -436,7 +436,7 @@ pub fn build_router(state: AppState) -> Router {
 pub fn build_remote_router(
     state: AppState,
     renderer_dir: &Path,
-    context: crate::domain::remote::RemoteContext,
+    context: crate::shared::security::RemoteContext,
 ) -> Router {
     // A fresh limiter per listener start; bound to the remote router only.
     let limiter = std::sync::Arc::new(middleware::RateLimiter::default());
@@ -674,6 +674,28 @@ mod tests {
                 StatusCode::NOT_FOUND,
                 "{host_only}"
             );
+        }
+    }
+
+    /// Building plugins here and granting tabs their tokens stay on the
+    /// desktop: only the listing at `/api/plugin-bundles` is shared.
+    #[tokio::test]
+    async fn paired_devices_reach_no_loopback_plugin_route() {
+        use axum::body::Body;
+        use axum::http::{Request, StatusCode};
+        use tower::ServiceExt;
+
+        let pool = sqlx::SqlitePool::connect("sqlite::memory:").await.unwrap();
+        let state = crate::app_state::AppState::with_pool(pool);
+        let shared = super::build_api_routes(&state, super::CloneCaller::Remote).with_state(state);
+        for (path, refusal) in [
+            ("/api/plugin-tabs/x/grants", StatusCode::NOT_FOUND),
+            ("/api/agents/provider-workspaces", StatusCode::NOT_FOUND),
+            ("/api/plugin-bundles", StatusCode::METHOD_NOT_ALLOWED),
+        ] {
+            let request = Request::post(path).body(Body::empty()).unwrap();
+            let status = shared.clone().oneshot(request).await.unwrap().status();
+            assert_eq!(status, refusal, "{path}");
         }
     }
 }

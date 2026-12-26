@@ -23,8 +23,8 @@ use super::{
 };
 use crate::error::AppError;
 use crate::remote::repo as remote_repo;
-use crate::remote::RemoteContext;
 use crate::shared::cross_machine_id::is_canonical_uuid;
+use crate::shared::security::RemoteContext;
 use crate::state::{MeshContext, MeshState};
 
 /// Bearer-exempt: authenticated by the code's secret.

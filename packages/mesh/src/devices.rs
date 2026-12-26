@@ -20,7 +20,8 @@ use super::view::{self, MeshNode};
 use super::wire::{ProvisionRequest, ProvisionResponse, RevocationKind};
 use super::{grants, revocations};
 use crate::error::AppError;
-use crate::remote::{repo as remote_repo, tokens};
+use crate::remote::repo as remote_repo;
+use crate::shared::bearer_token;
 use crate::shared::cross_machine_id::is_canonical_uuid;
 use crate::state::MeshState;
 use cadencr_projects::workspace::repository;
@@ -315,13 +316,13 @@ pub async fn provision(
         return Err(device_revoked());
     }
     let label: String = request.label.trim().chars().take(120).collect();
-    let raw = tokens::mint_raw_token();
+    let raw = bearer_token::mint_raw_token();
     let (id, replaced) = remote_repo::upsert_provisioned_device(
         &state.write_pool,
         &request.device_uuid,
         node_id,
         &label,
-        &tokens::hash_token(pepper, &raw),
+        &bearer_token::hash_token(pepper, &raw),
     )
     .await?;
     if replaced {

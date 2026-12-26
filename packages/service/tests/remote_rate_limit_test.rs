@@ -15,8 +15,12 @@ use axum::{
 use cadencr_service::{
     api,
     app_state::AppState,
-    domain::remote::{repo, tokens, RemoteContext},
-    shared::migrate::{run_migrations, MigrationContext},
+    domain::remote::repo,
+    shared::{
+        bearer_token,
+        migrate::{run_migrations, MigrationContext},
+        security::RemoteContext,
+    },
 };
 use sqlx::sqlite::SqlitePoolOptions;
 use tower::ServiceExt;
@@ -53,7 +57,7 @@ async fn fixture(devices: &[&str]) -> Fixture {
     for (index, token) in devices.iter().enumerate() {
         repo::insert_device(
             &pool,
-            &tokens::hash_token(PEPPER, token),
+            &bearer_token::hash_token(PEPPER, token),
             &format!("d{index}"),
         )
         .await

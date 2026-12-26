@@ -23,7 +23,8 @@ use super::response::{misdirected, unauthorized};
 use super::AUTH_HEADER;
 use crate::app_state::AppState;
 use crate::domain::editor::path_resolve::PathAccessScope;
-use crate::domain::remote::{tokens, DeviceId, RemoteContext};
+use crate::domain::remote::{tokens, DeviceId};
+use crate::shared::security::RemoteContext;
 
 pub async fn remote_auth_middleware(
     State(state): State<AppState>,
@@ -157,16 +158,17 @@ mod tests {
         use tower::ServiceExt;
 
         use crate::app_state::AppState;
-        use crate::domain::remote::RemoteContext;
-        use crate::domain::remote::{repo, routes::revoke_handler, tokens};
+        use crate::domain::remote::{repo, routes::revoke_handler};
+        use crate::shared::{bearer_token, security::RemoteContext};
 
         let pool = crate::shared::test_query_plan::migrated_pool().await;
 
         let pepper = Arc::new(b"middleware-cache-test-pepper".to_vec());
-        let raw_token = tokens::mint_raw_token();
-        let device_id = repo::insert_device(&pool, &tokens::hash_token(&pepper, &raw_token), "mac")
-            .await
-            .unwrap();
+        let raw_token = bearer_token::mint_raw_token();
+        let device_id =
+            repo::insert_device(&pool, &bearer_token::hash_token(&pepper, &raw_token), "mac")
+                .await
+                .unwrap();
 
         let state = AppState::with_pool(pool.clone());
         let ctx = RemoteContext {

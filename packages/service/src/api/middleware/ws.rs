@@ -5,8 +5,7 @@ use axum::{
 
 use super::response::unauthorized;
 use crate::app_state::AppState;
-use crate::domain::remote::RemoteContext;
-use crate::shared::security::constant_time_str_eq;
+use crate::shared::security::{constant_time_str_eq, RemoteContext};
 use crate::shared::ws_upgrade::{offered_subprotocols, require_origin, validate_ws_origin};
 
 const WS_TOKEN_PREFIX: &str = "cadencr-token.";

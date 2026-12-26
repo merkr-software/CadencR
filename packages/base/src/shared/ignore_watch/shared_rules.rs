@@ -26,12 +26,12 @@ pub fn ignore_rules(project_path: &Path) -> Arc<GitIgnoreRules> {
 
 /// A `.gitignore` under `project_path` changed: its directory's rules are
 /// read again on next use. No walk of the tree.
-pub fn ignore_file_changed(project_path: &Path, path: &Path) {
+pub(crate) fn ignore_file_changed(project_path: &Path, path: &Path) {
     ignore_rules(project_path).rules_file_changed(path);
 }
 
 /// Forget the rules read for `project_path` (its watcher stopped).
-pub fn clear_ignore_rules(project_path: &Path) {
+pub(crate) fn clear_ignore_rules(project_path: &Path) {
     lock_ignore_rules().remove(project_path);
 }
 

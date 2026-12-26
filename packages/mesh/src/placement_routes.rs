@@ -11,7 +11,7 @@ use super::peer_api::{by_origin_path, PeerApi};
 use super::placement_query::{self, PeerProject, PlacementAnswer, PlacementQuery, Requester};
 use super::view::MeshNode;
 use crate::error::AppError;
-use crate::remote::RemoteContext;
+use crate::shared::security::RemoteContext;
 use crate::state::{MeshContext, MeshState};
 
 /// How long one peer may take to say whether it holds the project.

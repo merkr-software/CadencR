@@ -16,12 +16,13 @@ use super::models::{
     PairRequest, PairResponse, PairingCodeResponse, RemoteBrowserOrigins, RemoteStatus,
     TunnelHostRequest,
 };
-use super::{repo, tokens};
+use super::repo;
 use crate::error::AppError;
 use crate::remote::{
-    load_tunnel_host, sanitize_tunnel_host, RemoteContext, RemoteError, RemoteInfo,
-    REMOTE_ENABLED_SETTING, REMOTE_TUNNEL_HOST_SETTING,
+    load_tunnel_host, sanitize_tunnel_host, RemoteError, RemoteInfo, REMOTE_ENABLED_SETTING,
+    REMOTE_TUNNEL_HOST_SETTING,
 };
+use crate::shared::{bearer_token, security::RemoteContext};
 use crate::state::{MeshContext, MeshState};
 use cadencr_projects::workspace::repository;
 
@@ -305,8 +306,8 @@ pub async fn pair_handler(
         ));
     }
 
-    let raw = tokens::mint_raw_token();
-    let hash = tokens::hash_token(&ctx.pepper, &raw);
+    let raw = bearer_token::mint_raw_token();
+    let hash = bearer_token::hash_token(&ctx.pepper, &raw);
     let label = device_label_from_user_agent(
         headers
             .get(axum::http::header::USER_AGENT)

@@ -11,7 +11,7 @@ use super::view::{self, MeshNode};
 use super::{sync_runner, unpair};
 use crate::error::AppError;
 use crate::remote::DeviceId;
-use crate::remote::RemoteContext;
+use crate::shared::security::RemoteContext;
 use crate::state::{MeshContext, MeshState};
 
 /// On both listeners: the desktop app and paired devices.

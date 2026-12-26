@@ -22,12 +22,12 @@ use tracing::debug;
 
 use crate::api::middleware::authenticate_ws;
 use crate::app_state::AppState;
-use crate::domain::remote::RemoteContext;
 use crate::domain::telemetry::{self, FeatureSource};
 use crate::domain::ws_session::handler::transport::{self, Lane, SessionHost};
 use crate::domain::ws_session::handler::{command_lane, leave, run_command, WsSender};
 use crate::domain::ws_session::protocol::{SessionErrorPayload, WsEnvelope, WsSessionEvent};
 use crate::shared::discard::IgnoreClosed;
+use crate::shared::security::RemoteContext;
 
 /// The domain of the subscriptions this module answers.
 const APP_DOMAIN: &str = "app";

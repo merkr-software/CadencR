@@ -15,11 +15,12 @@ paths:
   - "packages/projects/src/**"
   - "packages/conversations/src/**"
   - "packages/mesh/src/**"
+  - "packages/plugins/src/**"
   - "packages/desktop/src/**"
   - "packages/*-sdk-rs/src/**"
 ---
 
-Cadencr is provider-neutral. When a provider needs special handling, put it in that provider's own file or folder instead of adding a conditional to shared code. `pnpm check:provider-boundaries` (part of `pnpm lint`) scans the service, its base, git, agents, projects, conversations and mesh crates, the agent API and desktop sources for provider-specific code, and the Rust crates for dependencies that cross these layers.
+Cadencr is provider-neutral. When a provider needs special handling, put it in that provider's own file or folder instead of adding a conditional to shared code. `pnpm check:provider-boundaries` (part of `pnpm lint`) scans the service, its base, git, agents, projects, conversations, mesh and plugins crates, the agent API and desktop sources for provider-specific code, and the Rust crates for dependencies that cross these layers.
 
 | Code | Holds |
 | --- | --- |
@@ -34,7 +35,8 @@ Cadencr is provider-neutral. When a provider needs special handling, put it in t
 | `packages/agents/` | The agents domain: host integration of each provider, registry, profile storage, process ownership, trust of CadencR's own MCP servers, extensions, updates, relocation, history imports, sub-agents, its routes and its state. It validates installed descriptors, uses the base and the ACP client, and depends on no adapter: only its unit tests link them |
 | `packages/projects/` | The projects domain: projects, conversations as records and folders, worktree preparation, layouts, custom actions, search, its routes and its state. It uses the base, `git` and `agents`, and asks the rest of the service through `ProjectsHost`. It depends on no adapter: only its unit tests link them |
 | `packages/conversations/` | The conversations domain: an agent's turn from prompt to result, transcripts, live status, questions and permissions, the prompt queue, goals, visuals, usage counts and the resume after a restart, its routes and its state. It uses the four crates above and asks the rest of the service through `ConversationsHost`. It depends on no adapter: only its unit tests link them |
-| `packages/mesh/` | The mesh domain: this machine among the others, pairing, sync, revocations, launches queued for another machine, placement, and the listener and tokens of remote devices, its routes and its state. It uses the five crates above and asks the rest of the service through `MeshHost`. It depends on no adapter |
+| `packages/plugins/` | The plugins domain: the marketplace, custom tabs and pages, themes, and plugins of several parts, their routes and their state. It uses the five crates above and asks the rest of the service for nothing. It depends on no adapter: only its unit tests link them |
+| `packages/mesh/` | The mesh domain: this machine among the others, pairing, sync, revocations, launches queued for another machine, placement, and the listener and tokens of remote devices, its routes and its state. It uses the crates above except `plugins`, and asks the rest of the service through `MeshHost`. It depends on no adapter |
 | `cadencr-host` (`packages/host/`, sources in `packages/service/src/`) | The domains above `mesh`, the HTTP and WebSocket server. It re-exports the crates below under `crate::domain` |
 | `cadencr-service` | The only production crate that links the host and the standalone adapters, in `packages/service/src/assembly/` |
 | `packages/agents/src/providers/` | The shared registry and provider-neutral resolution |

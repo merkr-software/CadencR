@@ -13,7 +13,6 @@ use crate::domain::maintenance::StorageMaintenanceBroadcaster;
 use crate::domain::mcp::loopback::is_loopback_host;
 use crate::domain::mesh::state::MeshState;
 use crate::domain::neovim::NeovimManager;
-use crate::domain::plugins::state::PluginsState;
 use crate::domain::ports::cache::PortScanCache;
 use crate::domain::push::PushNotifier;
 use crate::domain::remote::{RemoteConfig, RemoteController};
@@ -21,6 +20,7 @@ use crate::domain::resources::monitor::ResourceMonitor;
 use crate::domain::schedules::models::ScheduleRanEvent;
 use crate::domain::terminal::service::PtyManager;
 use cadencr_conversations::state::ConversationsState;
+use cadencr_plugins::state::PluginsState;
 use cadencr_projects::state::ProjectsState;
 
 mod browser_bridge;
@@ -178,7 +178,6 @@ impl AppState {
         let plugins = PluginsState::builder()
             .read_pool(read_pool.clone())
             .write_pool(write_pool.clone())
-            .git(git.clone())
             .projects(projects.clone())
             .conversations(conversations.clone())
             .port(port)
@@ -226,5 +225,44 @@ impl AppState {
                 white: Some("#c6c8cc".to_string()),
             },
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Two `u16`s: swapped, tab backends would call the renderer, and its
+    /// pages could not open the plugin socket.
+    #[tokio::test]
+    async fn the_server_ports_reach_the_plugins_each_in_its_place() {
+        let pool = SqlitePool::connect("sqlite::memory:").await.unwrap();
+        let dir = tempfile::tempdir().unwrap();
+        let state = AppState::for_server()
+            .read_pool(pool.clone())
+            .write_pool(pool)
+            .db_path(dir.path().join("test.db").to_string_lossy().into_owned())
+            .auth_token("test-token".to_string())
+            .frontend_port(1420)
+            .port(5005)
+            .remote(Arc::new(RemoteController::new(RemoteConfig {
+                renderer_dir: None,
+                remote_port: 0,
+                data_dir: dir.path().to_path_buf(),
+            })))
+            .remote_data_dir(dir.path())
+            .node(Arc::new(
+                crate::domain::mesh::MeshSelf::builder()
+                    .node_file(dir.path().join("node.json"))
+                    .headless(false)
+                    .cadencr_version(env!("CARGO_PKG_VERSION").to_string())
+                    .build(),
+            ))
+            .build();
+        assert_eq!((state.port, state.plugins.port), (5005, 5005));
+        assert_eq!(
+            (state.frontend_port, state.plugins.frontend_port),
+            (1420, 1420)
+        );
     }
 }

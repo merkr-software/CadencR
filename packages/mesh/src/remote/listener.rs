@@ -17,22 +17,8 @@ use super::pairing::PairingCodes;
 use super::tokens::DeviceTokenCache;
 use super::tunnel::{allowed_hosts, allowed_origins, load_tunnel_host};
 use super::{net, secrets, tls, REMOTE_ENABLED_SETTING};
+use crate::shared::security::RemoteContext;
 use crate::state::MeshContext;
-
-/// Per-listener context baked into the remote router at `start` and read by the
-/// remote auth middleware and WebSocket handlers. Its presence (via an
-/// `Extension`) is also how shared handlers tell the remote listener apart from
-/// the loopback one.
-#[derive(Clone)]
-pub struct RemoteContext {
-    /// Exact `Host` values accepted on the remote listener (DNS-rebinding
-    /// defense). Never a wildcard.
-    pub allowed_hosts: Arc<Vec<String>>,
-    /// Exact `Origin` values accepted on remote WebSocket upgrades.
-    pub allowed_origins: Arc<Vec<String>>,
-    /// Pepper for device-token hashing.
-    pub pepper: Arc<Vec<u8>>,
-}
 
 /// How long the remote listener gets to drain in-flight connections on stop.
 /// Kept under the desktop shell's 2 s SIGTERM grace (`sidecar.ts`) so quit

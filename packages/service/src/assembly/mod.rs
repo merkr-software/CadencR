@@ -1,6 +1,6 @@
 //! The composition root shared by the service and the host's unit tests: the providers.
-//! Library consumers use the same injected factories. The agents crate and the host compile
-//! this folder for their unit tests only.
+//! Library consumers use the same injected factories. The host and the domain crates whose
+//! unit tests need the providers compile this folder for those tests only.
 
 pub(crate) mod claude_code;
 pub(crate) mod codex;

@@ -98,13 +98,14 @@ a `linkme` slot.
 The service is made of ten domains, over a common base and under the server that assembles
 them. Each layer uses only itself and the layers to its left:
 
-`base` → `git` → `agents` → `projects` → `conversations` → `mesh` → `plugins` →
+`base` → `git` → `agents` → `projects` → `conversations` → `plugins` → `mesh` →
 `schedules` → `editor` → `terminal` → `mcp` → `server`
 
-The first six are the crates [cadencr-base](../packages/base/src/lib.rs),
+The first seven are the crates [cadencr-base](../packages/base/src/lib.rs),
 [cadencr-git](../packages/git/src/lib.rs), [cadencr-agents](../packages/agents/src/lib.rs),
 [cadencr-projects](../packages/projects/src/lib.rs),
-[cadencr-conversations](../packages/conversations/src/lib.rs) and
+[cadencr-conversations](../packages/conversations/src/lib.rs),
+[cadencr-plugins](../packages/plugins/src/lib.rs) and
 [cadencr-mesh](../packages/mesh/src/lib.rs): the compiler refuses a link from
 them to a higher layer. For the others,
 [domains.py](../scripts/complexity/domains.py) says
@@ -129,10 +130,11 @@ to create, prepare or remove a worktree.
   routes and [state](../packages/git/src/state.rs), which `AppState` holds. So does
   [cadencr-agents](../packages/agents/src/lib.rs), with [AgentsState](../packages/agents/src/state.rs),
   [cadencr-projects](../packages/projects/src/lib.rs), with [ProjectsState](../packages/projects/src/state.rs),
-  [cadencr-conversations](../packages/conversations/src/lib.rs), with [ConversationsState](../packages/conversations/src/state.rs), and
+  [cadencr-conversations](../packages/conversations/src/lib.rs), with [ConversationsState](../packages/conversations/src/state.rs),
+  [cadencr-plugins](../packages/plugins/src/lib.rs), with [PluginsState](../packages/plugins/src/state.rs), and
   [cadencr-mesh](../packages/mesh/src/lib.rs), with [MeshState](../packages/mesh/src/state.rs).
   The host, ACP runtime, Claude Code, Codex and OpenCode are independent production dependencies of the service. Unit tests of
-  the host and of the agents, projects and conversations crates link the same assembly through development dependencies. Library clients use
+  the host and of the agents, projects, conversations and plugins crates link the same assembly through development dependencies. Library clients use
   `cadencr_service` so the table is available even before settings initialization.
 - **App and session sockets.** [app_socket](../packages/service/src/app_socket/mod.rs)
   authenticates and upgrades a `/ws` socket and cuts it when a remote device is revoked. It
@@ -202,7 +204,7 @@ to create, prepare or remove a worktree.
   [ADR 0001](./adr/0001-registry-trust-generations.md) explains the trust root.
 - **Custom tabs.** The [renderer broker](../packages/desktop/src/lib/plugin-tabs/)
   shares the [tab-sdk](../packages/tab-sdk/) protocol with [tab UIs](./CUSTOM_TABS.md).
-  [tab-kit](../packages/tab-kit/) supplies UI components. The [service host](../packages/service/src/domain/plugin_tabs/)
+  [tab-kit](../packages/tab-kit/) supplies UI components. The [service host](../packages/plugins/src/plugin_tabs/)
   and [tab-backend-sdk-rs](../packages/tab-backend-sdk-rs/) share the [native stdio protocol](./TAB_BACKEND_PROTOCOL.md).
 - **Site and visuals.** [landing](../packages/landing/) builds the website and
   public docs. It shares [brand](../packages/brand/) assets with the desktop.

@@ -18,10 +18,9 @@ cadencr-conversations = { path = "../conversations" }
 cadencr-git = { path = "../git" }
 cadencr-mesh = { path = "../mesh" }
 cadencr-plugin-core = { path = "../plugin-core" }
+cadencr-plugins = { path = "../plugins" }
 cadencr-projects = { path = "../projects" }
 cadencr-registry-core = { path = "../registry-core" }
-# The stdio protocol's reference types and limits (transport only).
-cadencr-tab-backend = { path = "../tab-backend-sdk-rs" }
 cli-discovery = { path = "../cli-discovery" }
 tokio = { version = "1", features = ["full"] }
 tokio-util = { version = "0.7", features = ["compat", "io"] }
@@ -65,7 +64,6 @@ zip = { version = "9.0.5", default-features = false, features = ["deflate", "bzi
 # written into users' previews.
 ironcalc = "=0.9.1"
 roxmltree = "0.19"
-ed25519-dalek = "3.0.0"
 # `web-push` depends on `ece -> openssl`. In release builds that previously
 # linked the sidecar against Homebrew's `/opt/homebrew/opt/openssl@3` dylibs,
 # which are not present on user machines. Enable OpenSSL's vendored build so
@@ -105,6 +103,7 @@ cadencr-codex = { path = "../codex" }
 cadencr-opencode = { path = "../opencode" }
 cadencr-agent-api = { path = "../agent-api", features = ["test-support"] }
 cadencr-plugin-core = { path = "../plugin-core", features = ["test-support"] }
+cadencr-plugins = { path = "../plugins", features = ["test-support"] }
 # Unused here: features other workspace members enable. They let `-p cadencr-host`
 # and `--workspace` builds share one compiled host
 # (scripts/check-cargo-features.mjs).
@@ -116,14 +115,9 @@ tower = { version = "0.5", features = ["util"] }
 # mis-negotiates against it). Shipped clients default to native-tls.
 reqwest = { version = "0.12", features = ["rustls-tls"] }
 tokio-tungstenite = "0.30"
-# A TLS server for the marketplace download tests.
-axum-server = { version = "0.8", features = ["tls-rustls"] }
-rcgen = "0.14"
-rustls = { version = "0.23.46", default-features = false, features = ["ring", "std", "tls12", "logging"] }
 # Paused-clock tests (`start_paused`, `time::advance`) for timer-driven code
 # such as the streaming delta flush window and background git read deadlines.
 # Dev-only, like the feature above.
 tokio = { version = "1", features = ["full", "test-util"] }
 linkme.workspace = true
-flate2 = "1"
-tar = "0.4.46"
+ed25519-dalek = "3.0.0"

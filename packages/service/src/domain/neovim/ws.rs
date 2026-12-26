@@ -18,8 +18,8 @@ use tracing::info;
 
 use crate::api::middleware::authenticate_ws;
 use crate::app_state::AppState;
-use crate::domain::remote::RemoteContext;
 use crate::domain::terminal::input::InputPump;
+use crate::shared::security::RemoteContext;
 
 /// Client → server messages over the Neovim PTY socket.
 #[derive(Debug, Deserialize)]

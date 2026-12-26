@@ -323,7 +323,7 @@ async fn serve_test_server(tmp_dir: TempDir, pool: SqlitePool) -> TestServer {
 
     let mut state = AppState::with_pool(pool.clone());
     state.auth_token = TEST_AUTH_TOKEN.to_string();
-    state.port = port;
+    state.set_port(port);
 
     let app = api::build_router(state).layer(tower_http::cors::CorsLayer::permissive());
 

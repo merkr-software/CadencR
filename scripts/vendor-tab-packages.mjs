@@ -9,7 +9,7 @@
 //   node scripts/vendor-tab-packages.mjs --if-missing  # only when one is absent
 //
 // Git does not track the tarballs. Release and local app builds rebuild them;
-// packages/host/build.rs asks for them only when missing, so an edit to a
+// packages/plugins/build.rs asks for them only when missing, so an edit to a
 // desktop component the kit bundles does not recompile the service.
 import { spawnSync } from "node:child_process";
 import {

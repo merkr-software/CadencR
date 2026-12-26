@@ -157,7 +157,7 @@ mod tests {
                     "host":{"publisher":"acme","compatibility":{"min_app_version":"0.1.0"}}
                 }}));
             }
-            let (mut index, trust) = shared_catalog::tests::signed();
+            let (mut index, trust) = shared_catalog::test_support::signed();
             index.signed.packages = packages;
             index.signature.value = base64::engine::general_purpose::STANDARD.encode(
                 ed25519_dalek::SigningKey::from_bytes(&[19; 32])

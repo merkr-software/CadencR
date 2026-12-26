@@ -205,7 +205,7 @@ mod tests {
             .expect("pool");
         let mut state = AppState::with_pool(pool);
         state.auth_token = token.to_string();
-        state.port = TEST_PORT;
+        state.set_port(TEST_PORT);
         Router::new()
             .route("/api/health", get(|| async { "ok" }))
             .route(
@@ -553,7 +553,7 @@ mod tests {
             .expect("pool");
         let mut state = AppState::with_pool(pool);
         state.auth_token = "ui-secret".to_string();
-        state.port = TEST_PORT;
+        state.set_port(TEST_PORT);
 
         let minted = state.plugins.grants.mint(
             GrantRequest::builder()

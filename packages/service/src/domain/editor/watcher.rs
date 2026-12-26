@@ -424,7 +424,7 @@ mod tests {
         watchers.subscribe(&b, root.clone(), Some(2)).await.unwrap();
         tokio::time::sleep(Duration::from_millis(300)).await;
 
-        std::fs::write(root.join("edited.txt"), "x").unwrap();
+        std::fs::write(root.join("report.pdf"), "x").unwrap();
 
         for (rx, feature_id) in [(&mut rx_a, 1), (&mut rx_b, 2)] {
             let message = tokio::time::timeout(Duration::from_secs(5), rx.recv())
@@ -436,6 +436,10 @@ mod tests {
             };
             let envelope: WsEnvelope = serde_json::from_str(&text).unwrap();
             assert_eq!(envelope.payload["feature_id"], feature_id);
+            assert_eq!(
+                envelope.payload["documents"],
+                serde_json::json!(["report.pdf"])
+            );
         }
     }
 

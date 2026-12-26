@@ -7,6 +7,21 @@ import { join } from "node:path";
 // Doctor imports the watcher before dependencies are installed.
 const require = createRequire(import.meta.url);
 
+/**
+ * The crates under the host, bottom-up: `packages/<layer>/`, crate
+ * `cadencr-<layer>`. Each may use only the ones before it
+ * (docs/ARCHITECTURE.md, Service domains).
+ */
+export const SERVICE_LAYERS = [
+  "base",
+  "git",
+  "agents",
+  "projects",
+  "conversations",
+  "plugins",
+  "mesh",
+];
+
 export function parseCrateManifest(source) {
   return require("smol-toml").parse(source);
 }

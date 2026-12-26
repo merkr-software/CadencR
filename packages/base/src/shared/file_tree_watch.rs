@@ -55,7 +55,7 @@ impl FileWatcher {
     ///    events) while a lightweight file-level gitignore check drops noisy
     ///    ignored files (like `*.log`) and `.git` internals;
     ///  - a churn-cap emit task collapses sustained bursts to ~1 emission/sec.
-    pub fn start(
+    fn start(
         &mut self,
         project_path: &str,
         tx: broadcast::Sender<FileChangeEvent>,
@@ -85,7 +85,7 @@ impl FileWatcher {
     }
 
     /// Stop the current watcher if any.
-    pub fn stop(&mut self) {
+    fn stop(&mut self) {
         if let Some(path) = self.watched_path.take() {
             debug!(path = %path.display(), "file watcher stopped");
             clear_ignore_rules(&path);

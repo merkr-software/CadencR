@@ -19,7 +19,7 @@ pub async fn serve(pool: SqlitePool) -> String {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let port = listener.local_addr().unwrap().port();
     let mut state = AppState::with_pool(pool);
-    state.port = port;
+    state.set_port(port);
     let app = api::build_router(state);
     tokio::spawn(async move {
         axum::serve(

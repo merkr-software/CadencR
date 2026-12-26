@@ -11,8 +11,8 @@ use super::{notify, store};
 use crate::error::AppError;
 use crate::remote::repo as remote_repo;
 use crate::remote::DeviceId;
-use crate::remote::RemoteContext;
 use crate::revocations;
+use crate::shared::security::RemoteContext;
 use crate::state::{MeshContext, MeshState};
 use crate::wire::RevocationKind;
 

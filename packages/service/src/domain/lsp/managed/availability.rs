@@ -162,7 +162,7 @@ mod tests {
             "/../../tooling/marketplace-registry/examples/lsp/package.node.json"
         )))
         .unwrap();
-        let (mut index, _) = crate::domain::marketplace::catalog::tests::signed();
+        let (mut index, _) = crate::domain::marketplace::catalog::test_support::signed();
         index.signed.packages.clear();
         for (id, floor) in [("mac12-server", "12.0.0"), ("mac15-server", "15.0.0")] {
             let mut entry = template.clone();
@@ -225,7 +225,7 @@ mod tests {
             "/../../tooling/marketplace-registry/examples/lsp/package.node.json"
         )))
         .unwrap();
-        let (mut index, _) = crate::domain::marketplace::catalog::tests::signed();
+        let (mut index, _) = crate::domain::marketplace::catalog::test_support::signed();
         index.signed.packages.clear();
         for id in [
             "ready-node",

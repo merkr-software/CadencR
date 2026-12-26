@@ -6,7 +6,7 @@ import { checkEnv } from "./git-hook-env.mjs";
 import { buildPrecommitPlan, classifyPath, parseNameStatus } from "./pre-commit-plan.mjs";
 import { formatCommand } from "./pre-commit-run.mjs";
 import { prepareChecks, settleDependencies } from "./pre-commit.mjs";
-import { parseWorkspaceMembers } from "./cargo-workspace.mjs";
+import { parseWorkspaceMembers, SERVICE_LAYERS } from "./cargo-workspace.mjs";
 import { providerBoundaryManifest } from "./check-provider-boundaries.mjs";
 import { testTempDir } from "./test-temp-dir.mjs";
 
@@ -201,8 +201,9 @@ test("Rust adds its quick checks before the root script tests, clippy and tests 
   ]);
 });
 
-test("agent contracts, adapters and provider SDKs trigger boundaries and Rust checks", () => {
+test("service crates, agent contracts, adapters and provider SDKs trigger boundaries and Rust checks", () => {
   for (const path of [
+    ...SERVICE_LAYERS.map((layer) => `packages/${layer}/src/lib.rs`),
     "packages/agent-api/src/lib.rs",
     "packages/acp/src/lib.rs",
     "packages/acp-runtime/src/runtime/turn_result.rs",

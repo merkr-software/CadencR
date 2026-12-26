@@ -427,7 +427,7 @@ processes, which only a page has):
 | `DELETE /api/plugin-tabs/self/processes/{process_id}` | Stop one of them (§11.5).                                            |
 | `GET /api/plugin-tabs/ws`                             | Plugin socket (§4.4); token in subprotocol `cadencr-plugin.<token>`. |
 
-The policy table (`domain/plugin_tabs/policy.rs`) is one ordered list of
+The policy table (`packages/plugins/src/plugin_tabs/policy.rs`) is one ordered list of
 `{method, path, scope, binding, tier}`. It drives enforcement, the filtered
 OpenAPI document (`dump-openapi --plugin-surface`, operations tagged with
 `x-cadencr-scope` and `x-cadencr-tier`) and the SDK's generated client.
@@ -962,7 +962,7 @@ outside the editor root.
 
 ### 6.1 Policy table (v1)
 
-The entries of `domain/plugin_tabs/policy.rs`, in order; every one is tier
+The entries of `packages/plugins/src/plugin_tabs/policy.rs`, in order; every one is tier
 `proposed`. A route listed twice passes when either entry holds. On any bound
 entry, every `feature_id` / `project_id` query parameter present must also
 name the grant's.

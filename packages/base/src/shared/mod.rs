@@ -2,6 +2,7 @@
 
 pub use cadencr_app_paths as app_paths;
 pub mod atomic_file;
+pub mod bearer_token;
 pub mod bounded_command;
 pub mod capped_read;
 pub use cadencr_agent_api::cli_stderr;

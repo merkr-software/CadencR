@@ -54,7 +54,7 @@ async fn release_routes_are_local_authenticated_and_reject_unreviewed_inputs() {
     .unwrap();
     let mut state = AppState::with_pool(pool.clone());
     state.auth_token = "release-fixture-token".into();
-    state.port = 5005;
+    state.set_port(5005);
     let app = api::build_router(state.clone());
     let shared = api::build_api_routes(&state, CloneCaller::Local).with_state(state);
     for suffix in [

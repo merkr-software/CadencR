@@ -62,7 +62,6 @@ impl AppState {
         let plugins = PluginsState::builder()
             .read_pool(pool.clone())
             .write_pool(pool.clone())
-            .git(git.clone())
             .projects(projects.clone())
             .conversations(conversations.clone())
             .port(0)
@@ -111,5 +110,13 @@ impl AppState {
                 white: Some("#c6c8cc".to_string()),
             },
         }
+    }
+
+    /// The port this service answers on: `AppState` checks it against the
+    /// `Host` header, plugins hand it to their backends.
+    #[allow(dead_code)]
+    pub fn set_port(&mut self, port: u16) {
+        self.port = port;
+        self.plugins.port = port;
     }
 }

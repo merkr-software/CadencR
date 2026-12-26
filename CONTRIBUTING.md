@@ -196,7 +196,7 @@ pnpm rust -- test --profile test-debug -p cadencr-host <test-name>
 
 The service embeds the `@cadencr/tab-sdk` and `@cadencr/tab-kit` archives that a new
 custom tab starts from. Git does not track them: the first Rust build makes them
-(`packages/host/build.rs`), which needs `pnpm install`, and app builds always rebuild
+(`packages/plugins/build.rs`), which needs `pnpm install`, and app builds always rebuild
 them. In a checkout that already has them, refresh them after a change to either
 package, or to a desktop component the kit bundles, with `pnpm vendor:tab-packages`.
 

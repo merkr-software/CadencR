@@ -49,7 +49,7 @@ jobs:
           node-version-file: .nvmrc
           package-manager-cache: false
 
-      # The service embeds both packages (packages/host/build.rs). No pnpm cache:
+      # The service embeds both packages (packages/plugins/build.rs). No pnpm cache:
       # under the key the other jobs share, this partial store would replace theirs.
       - name: Build the tab SDK and kit archives
         timeout-minutes: 5
