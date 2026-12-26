@@ -39,7 +39,7 @@ export default function PptxDocumentView({ data, fileName }: DocumentRendererPro
       }),
     [fileName],
   );
-  const { containerRef, state, viewer, scale } = useOfficeViewer(data, create);
+  const { containerRef, state, viewer, zoomControls, scale } = useOfficeViewer(data, create);
   useEffect(() => {
     if (!viewer) return;
     setSlide({ index: viewer.topVisibleSlide, total: viewer.slideCount });
@@ -86,7 +86,7 @@ export default function PptxDocumentView({ data, fileName }: DocumentRendererPro
         onKeyDown={onKeyDown}
       />
       <DocumentStatusBar status={status}>
-        <DocumentZoomControls viewer={viewer} scale={scale} fit="page">
+        <DocumentZoomControls viewer={zoomControls} scale={scale} fit="page">
           <DocumentToolButton
             label={t("workspace.editor.pptxDocumentView.previousSlide", "Previous slide")}
             disabled={slide.index === 0}

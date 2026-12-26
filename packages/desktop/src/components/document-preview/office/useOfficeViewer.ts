@@ -1,22 +1,22 @@
 import { translateUi, type UiTranslator } from "@/lib/i18n/ui";
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { toast } from "sonner";
-import { documentErrorMessage } from "../DocumentChrome";
+import { documentErrorMessage, type ZoomableViewer } from "../DocumentChrome";
 import { loadOfficeFonts } from "./office-fonts";
 import { prepareOfficeBytes } from "./office-bytes";
 
 /** The slice of every `@silurus/ooxml` viewer the preview drives. */
-export interface OfficeViewer {
+export interface OfficeViewer extends ZoomableViewer {
   load(source: ArrayBuffer): Promise<void>;
   destroy(): void;
   /** 1 = the document's real size. */
   getScale(): number;
 }
 
-export type OfficeViewerState<V> =
+export type OfficeViewerState =
   | { status: "loading" }
   | { status: "error"; error: unknown }
-  | { status: "ready"; viewer: V };
+  | { status: "ready" };
 
 /**
  * Readable messages for the library's stable error codes. Matched on `code`
@@ -78,18 +78,26 @@ export function officeErrorMessage(error: unknown, fallback: string, t: UiTransl
  * The viewer gets a copy of the bytes — the cached query buffer must stay
  * intact for the next mount, whatever the library does with its input —
  * checked and normalized first (see `office-bytes.ts`).
+ *
+ * `viewer` is for effects and callbacks only: never pass it as a prop. The
+ * xlsx one holds the page's `window`, and React's development build reads
+ * through the props that changed. With an agent visual on the page, that
+ * reaches a frame of another origin, throws inside the commit and freezes the
+ * app. Children get `state` and `zoomControls` instead, for every format.
  */
 export function useOfficeViewer<V extends OfficeViewer>(
   data: ArrayBuffer,
   create: (container: HTMLElement, onScaleChange: (scale: number) => void) => V,
 ): {
   containerRef: RefObject<HTMLDivElement | null>;
-  state: OfficeViewerState<V>;
+  state: OfficeViewerState;
   viewer: V | null;
+  zoomControls: ZoomableViewer | null;
   scale: number | null;
 } {
   const containerRef = useRef<HTMLDivElement | null>(null);
-  const [state, setState] = useState<OfficeViewerState<V>>({ status: "loading" });
+  const [state, setState] = useState<OfficeViewerState>({ status: "loading" });
+  const [viewer, setViewer] = useState<V | null>(null);
   const [scale, setScale] = useState<number | null>(null);
 
   useEffect(() => {
@@ -97,24 +105,36 @@ export function useOfficeViewer<V extends OfficeViewer>(
     if (!container) return undefined;
     let cancelled = false;
     setState({ status: "loading" });
-    const viewer = create(container, setScale);
+    setViewer(null);
+    const created = create(container, setScale);
     loadOfficeFonts()
-      .then(() => viewer.load(prepareOfficeBytes(data)))
+      .then(() => created.load(prepareOfficeBytes(data)))
       .then(() => {
-        if (!cancelled) setState({ status: "ready", viewer });
+        if (cancelled) return;
+        setState({ status: "ready" });
+        setViewer(created);
       })
       .catch((error: unknown) => {
         if (!cancelled) setState({ status: "error", error });
       });
     return () => {
       cancelled = true;
-      viewer.destroy();
+      created.destroy();
     };
   }, [create, data]);
 
-  const viewer = state.status === "ready" ? state.viewer : null;
+  const zoomControls = useMemo<ZoomableViewer | null>(
+    () =>
+      viewer && {
+        zoomIn: () => viewer.zoomIn(),
+        zoomOut: () => viewer.zoomOut(),
+        fitWidth: () => viewer.fitWidth(),
+        fitPage: () => viewer.fitPage(),
+      },
+    [viewer],
+  );
   useFitScaleSync(viewer, containerRef, setScale);
-  return { containerRef, state, viewer, scale };
+  return { containerRef, state, viewer, zoomControls, scale };
 }
 
 /**
