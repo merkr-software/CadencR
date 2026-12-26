@@ -14,7 +14,8 @@ function mockHttp(root) {
 class Opener:
  def open(self,request,**k):
   url=request.full_url if isinstance(request,urllib.request.Request) else request
-  if 'deployment-branch-policies' in url: data={'total_count':1,'branch_policies':[{'name':'main','type':'branch'}]}
+  if '/actions/runs/' in url: data=json.loads(os.environ['MOCK_BUILD_ARTIFACTS' if url.endswith('/artifacts?per_page=100') else 'MOCK_BUILD_RUN'])
+  elif 'deployment-branch-policies' in url: data={'total_count':1,'branch_policies':[{'name':'main','type':'branch'}]}
   elif 'environments/' in url: data={'id':123,'protection_rules':[{'type':'required_reviewers','prevent_self_review':True,'reviewers':[{'type':'User','reviewer':{'id':1}}]}],'deployment_branch_policy':{'protected_branches':False,'custom_branch_policies':True}}
   else: data={'id':42,'full_name':'merkr-software/CadencR'}
   if os.environ.get('MOCK_REVIEW_RULE') and 'protection_rules' in data: data['protection_rules']=json.loads(os.environ['MOCK_REVIEW_RULE'])
@@ -37,6 +38,8 @@ export function fixture(t) {
     "official-plugin-author-gate.sh",
     "official-plugin-author-stage.sh",
     "official_plugin_author_review.py",
+    "official_plugin_built.py",
+    "official_plugin_pack.py",
     "official_plugin_tags.py",
     "official-plugin-author-policy.json",
     "official-plugin-author-cli.env",
@@ -145,9 +148,39 @@ export function useRealPreparer(f, source) {
   );
 }
 
+/** Offer `store` as the artifact of one build run; `run` and `artifact` override the GitHub answers. */
+export function offerBuild(f, store, { run = {}, artifact = {}, extra = [] } = {}) {
+  f.env.MOCK_BUILD_RUN = JSON.stringify({
+    head_sha: sha,
+    status: "completed",
+    conclusion: "success",
+    path: ".github/workflows/lsp-catalog-qualification.yml",
+    event: "push",
+    repository: { id: 42 },
+    head_repository: { id: 42 },
+    ...run,
+  });
+  const artifacts = [
+    { name: `official-plugin-built-${sha}`, expired: false, size_in_bytes: 1, ...artifact },
+    ...extra,
+  ];
+  f.env.MOCK_BUILD_ARTIFACTS = JSON.stringify({ total_count: artifacts.length, artifacts });
+  writeFileSync(
+    join(f.root, "mock/gh"),
+    `#!/bin/sh
+set -eu
+[ "$1 $2 $4 $5 $6 $7 $8" = "run download --repo merkr-software/CadencR --name official-plugin-built-${sha} --dir" ]
+printf '%s\n' "$3" >>'${f.root}/downloads'
+cp -R '${store}' "$9"
+`,
+    { mode: 0o700 },
+  );
+}
+
 function makeStage(root, run) {
-  return (digest = zero, tag = "plugins/theme-graphite/v0.1.0") => {
+  return (digest = zero, tag = "plugins/theme-graphite/v0.1.0", buildRun) => {
     const output = join(root, "out-" + Math.random());
-    return { ...run("official-plugin-author-stage.sh", [root, sha, tag, digest, output]), output };
+    const args = [root, sha, tag, digest, output, ...(buildRun === undefined ? [] : [buildRun])];
+    return { ...run("official-plugin-author-stage.sh", args), output };
   };
 }

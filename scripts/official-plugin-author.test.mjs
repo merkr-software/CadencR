@@ -116,7 +116,13 @@ test("workflow has no artifact authority or write token and scopes author secret
     });
     const stage = steps.find((step) => step.run?.includes("official-plugin-author-stage.sh"));
     assert.ok(stage.run.includes('"$GITHUB_WORKSPACE/trusted" "$SOURCE" "$TAG"'));
+    assert.ok(stage.run.includes('"$RUNNER_TEMP/author-stage" "$BUILD_RUN"'));
+    assert.equal(stage.env.BUILD_RUN, "${{ inputs.build_run }}");
+    assert.equal(stage.env.AUTHOR_READ_TOKEN, "${{ github.token }}");
   }
+  assert.deepEqual(parsed.permissions, { contents: "read", actions: "read" });
+  assert.deepEqual(parsed.jobs.publish.permissions, parsed.permissions);
+  assert.equal(parsed.on.workflow_dispatch.inputs.build_run.required, false);
   assert.ok("tag" in parsed.on.workflow_dispatch.inputs);
   assert.ok("request_sha256" in parsed.on.workflow_dispatch.inputs);
   assert.equal(parsed.concurrency.group, "official-plugin-author-${{ inputs.tag }}");

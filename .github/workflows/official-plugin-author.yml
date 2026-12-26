@@ -16,6 +16,11 @@ on:
         description: Exact inspected request digest (64 zeros for inspection only)
         required: true
         type: string
+      build_run:
+        description: Run ID of the tag's successful build (language servers only)
+        required: false
+        default: ""
+        type: string
 
 permissions:
   contents: read
@@ -55,8 +60,9 @@ jobs:
           AUTHOR_READ_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.tag }}
           DIGEST: ${{ inputs.request_sha256 }}
+          BUILD_RUN: ${{ inputs.build_run }}
         run: |
-          SHA=$(sh trusted/scripts/official-plugin-author-stage.sh "$GITHUB_WORKSPACE/trusted" "$SOURCE" "$TAG" "$DIGEST" "$RUNNER_TEMP/author-stage")
+          SHA=$(sh trusted/scripts/official-plugin-author-stage.sh "$GITHUB_WORKSPACE/trusted" "$SOURCE" "$TAG" "$DIGEST" "$RUNNER_TEMP/author-stage" "$BUILD_RUN")
           printf 'Request SHA-256: `%s`\n' "$SHA" >> "$GITHUB_STEP_SUMMARY"
           if [ "$DIGEST" != 0000000000000000000000000000000000000000000000000000000000000000 ]; then
             echo 'confirmed=true' >> "$GITHUB_OUTPUT"
@@ -93,14 +99,15 @@ jobs:
           SOURCE: ${{ inputs.source_commit }}
           DIGEST: ${{ inputs.request_sha256 }}
         run: sh trusted/scripts/official-plugin-author-gate.sh "$SOURCE" "$DIGEST"
-      - name: Independently reconstruct and verify (no downloaded run artifacts)
+      - name: Independently reconstruct and verify (never from the inspection artifact)
         env:
           SOURCE: ${{ inputs.source_commit }}
           AUTHOR_READ_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.tag }}
           DIGEST: ${{ inputs.request_sha256 }}
+          BUILD_RUN: ${{ inputs.build_run }}
         run: |
-          sh trusted/scripts/official-plugin-author-stage.sh "$GITHUB_WORKSPACE/trusted" "$SOURCE" "$TAG" "$DIGEST" "$RUNNER_TEMP/author-stage" > /dev/null
+          sh trusted/scripts/official-plugin-author-stage.sh "$GITHUB_WORKSPACE/trusted" "$SOURCE" "$TAG" "$DIGEST" "$RUNNER_TEMP/author-stage" "$BUILD_RUN" > /dev/null
           sh trusted/tooling/marketplace-registry/scripts/ci/fetch-released-cli.sh trusted/scripts/official-plugin-author-cli.env "$RUNNER_TEMP/author-cli" > /dev/null
           "$RUNNER_TEMP/author-cli/cadencr" plugin inspect-release --request "$RUNNER_TEMP/author-stage/request.json" --directory "$RUNNER_TEMP/author-stage" > /dev/null 2>&1
       - name: Publish exact confirmed request with separately scoped author credential

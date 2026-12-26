@@ -234,10 +234,12 @@ test("checked-in official policy hashes match actual sources and approve no tab"
     );
     for (const payload of Object.values(entry.payloads))
       for (const [name, declaration] of Object.entries(payload.files))
-        assert.equal(
-          hash(readFileSync(join(payload.directory, declaration.source ?? name))),
-          declaration.sha256,
-        );
+        // Built files are not in the tree: official-plugin-built.test.mjs covers their digests.
+        if (!declaration.built)
+          assert.equal(
+            hash(readFileSync(join(payload.directory, declaration.source ?? name))),
+            declaration.sha256,
+          );
   }
 });
 

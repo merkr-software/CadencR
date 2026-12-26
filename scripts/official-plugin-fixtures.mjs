@@ -7,7 +7,7 @@ import { trackFiles, writeMockGit } from "./official-plugin-mock-git.mjs";
 import { testTempDir } from "./test-temp-dir.mjs";
 
 const commit = "a".repeat(40);
-const hash = (data) => createHash("sha256").update(data).digest("hex");
+export const hash = (data) => createHash("sha256").update(data).digest("hex");
 
 /** A page is packed like a tab. */
 const isWeb = (kind) => kind === "tab" || kind === "page";
@@ -100,6 +100,7 @@ case "$1" in */cli-qualification.env) printf '%s\\n' '${realCli ?? root + "/cli"
 export const preparationFiles = [
   "official-plugin-release.sh",
   "official-plugin-prepare.py",
+  "official_plugin_built.py",
   "official_plugin_pack.py",
   "official_plugin_tags.py",
   "official_plugin_lsp.py",
@@ -180,6 +181,7 @@ export function fixture(t, kind = "theme", realCli) {
     extra = {},
     qualification = true,
     requestedOutput,
+    store,
   ) {
     const output = requestedOutput ?? join(root, "public-" + Math.random());
     const result = spawnSync(
@@ -195,6 +197,7 @@ export function fixture(t, kind = "theme", realCli) {
         commit,
         tag,
         output,
+        ...(store ? [store] : []),
       ],
       {
         encoding: "utf8",

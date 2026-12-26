@@ -24,6 +24,7 @@ const GROUPS = new Map([
   ["marketplace-keys.test.mjs", "registry"],
   ["marketplace-registry.test.mjs", "registry"],
   ["official-plugin-author.test.mjs", "publishing"],
+  ["official-plugin-built.test.mjs", "publishing"],
   ["official-plugin-cleanup.test.mjs", "publishing"],
   ["official-plugin-lsp.test.mjs", "publishing"],
   ["official-plugin-media-rejections.test.mjs", "publishing"],

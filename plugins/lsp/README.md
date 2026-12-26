@@ -99,9 +99,11 @@ target retains its exact signed runtime requirements in `package-template.json`.
 4. Verify app installation, editor suggestions, diagnostics after edits, update,
    removal and revocation in an isolated QA setup. Record app-build differences
    and distinguish direct server probes from app-level checks.
-5. Promote only qualified archives, manifests, source locks and policy entries
-   through the protected official publication pipeline. A workflow artifact never
-   grants publication authority.
+5. Promote only qualified manifests, source locks and policy entries through the
+   protected official publication pipeline. The archives are not tracked: the
+   release tag's build supplies them and the policy reviews their digests, so a
+   workflow artifact never grants publication authority. See
+   [Built payloads](../RELEASING.md#built-payloads).
 
 The existing TypeScript package remains unchanged. Its immutable publication and
 runtime evidence are recorded in its [README](typescript-language-server/README.md).

@@ -8,9 +8,10 @@ environment govern publication. Source, policy, account, repository identity,
 exact request digest and environment protections are rechecked independently by
 the inspection and publication jobs; no protection or author authority is changed.
 
-The allowlisted `typescript-language-server` package `0.1.0` uses the separate tag
-`lsp-typescript-language-server-v0.1.0`, not a desktop `v*` tag. It is prepared from
-[tracked canonical payload and source lock](lsp/typescript-language-server/README.md).
+The allowlisted `typescript-language-server` package uses the separate tag
+`lsp-typescript-language-server-v<version>`, not a desktop `v*` tag. It is prepared from
+its [tracked source lock](lsp/typescript-language-server/README.md) and the
+[archive CI builds](#built-payloads) with the reviewed digest.
 The preparer verifies every locked regular file before the shared Rust CLI packs
 each declared target twice and compares the result with the qualified bytes.
 Neither the server nor any candidate script executes during publication.
@@ -18,8 +19,8 @@ Neither the server nor any candidate script executes during publication.
 Use the manual `official-plugin-author.yml` workflow with the actual primary
 source commit, its existing exact tag, and a zero request digest for inspection.
 Review the reconstructed inputs, then publish with the exact inspected digest
-through the unchanged protected environment. The author job reconstructs from
-Git blobs again; uploaded inspection or QA artifacts are never publication inputs.
+through the unchanged protected environment. The author job reconstructs again
+from Git blobs and the named build; the inspection artifact is never a publication input.
 The CLI uploads the three archives and full `package.json` metadata.
 
 This is package publication only: minimum app `0.16.1`, production catalog LSP
@@ -79,6 +80,7 @@ source-build fallback in production.
 | `preparation: READY`          | Source mapping recorded; **not** legal/native/publication approval     |
 | `payloads.<target>.directory` | Source root for reviewed payload blobs                                 |
 | `files.<destination>`         | SHA-256 and output mode; optional source path and exact source mode    |
+| `files.<destination>.built`   | `true` for a file CI builds; see [Built payloads](#built-payloads)     |
 | `closed_directories`          | Exact runtime subtrees: extra/missing files fail rather than disappear |
 | `media` (optional)            | Reviewed listing media blobs; see [Listing media](#listing-media)      |
 | `publication` (top level)     | `APPROVED` only through a reviewed change; preparation never sets it   |
@@ -91,9 +93,60 @@ Custom tabs and pages use the same mechanism with **already compiled**, reviewed
 tracked web assets and a `tab.json`. The official pages (`plugins/pages`) track
 their `dist/`, which `pnpm check:plugin:pages` rebuilds and compares; no tab
 identity is allowlisted here. Any necessary arbitrary compilation must happen separately in
-an isolated unprivileged job, without signing/publication credentials. Build-job
-artifacts are not publication authority and are never downloaded by author jobs.
-The reviewed compiled blobs must be source-bound before trusted reconstruction.
+an isolated unprivileged job, without signing/publication credentials.
+
+### Built payloads
+
+A payload file marked `"built": true` in the policy is an archive CI produces, so
+Git ignores it. The policy still reviews its SHA-256 and mode: a build supplies
+bytes, never authority. The 25 language servers use this for `bundle.tar.gz`.
+
+```json
+"bundle.tar.gz": { "sha256": "<sha256>", "mode": "100644", "built": true }
+```
+
+1. Pushing the reviewed tag `lsp-<id>-v<version>` starts
+   [`lsp-catalog-qualification.yml`](../.github/workflows/lsp-catalog-qualification.yml).
+   It has no credential. It builds that one server from its locked sources with the
+   pinned released CLI, fails when a digest differs from the policy, runs the real
+   features on the four hosts, and retains the artifact
+   `official-plugin-built-<commit>` for 30 days.
+2. The author workflow takes the ID of that run as `build_run`. Both of its jobs
+   check that the run succeeded, for this workflow, this repository and exactly the
+   tagged commit, then download the archives as inert data.
+3. The preparer requires exactly the reviewed digests, one regular file each, and
+   refuses a built file that Git also tracks.
+
+If the artifact has expired, dispatch the build workflow again **on the tag**, and
+use the new run. To prepare offline, pass a folder of files named by their SHA-256
+as the last argument of `scripts/official-plugin-release.sh`.
+
+The first published versions (`0.1.0`, and `0.1.1` for `tsgo` and TypeScript) predate
+this: Git tracks their archive at their tag, which has no build run. The next version of
+each server uses the build.
+
+When a recipe or a source changes, the "Reviewed digests" job of the pull request
+fails and its summary lists the new digests. Review them, then update
+`package-template.json` and `release-policy.json` with the `package-template.json`
+of the `lsp-held-candidates-*` artifact.
+
+Two changes need more:
+
+- **TypeScript** has no recipe: the packaging job itself refuses other bytes, and its
+  diagnostics artifact holds the new values. Update `PUBLISHED_TYPESCRIPT_SHA256`
+  (`scripts/lsp-catalog-qa/handoff.py`) with the policy and the template.
+- **The CLI pin.** A pull request builds with the CLI of its own sources, while a release
+  tag uses the pinned one. After moving `scripts/cli-qualification.env`, dispatch the
+  workflow on the branch with `cli_mode: released`, and take digests only from that run.
+
+Digests that change without a recipe or a source change mean that the pull request's own
+CLI packs differently. Do not copy them: release that CLI and move the pin first.
+
+To let CI build another plugin kind, name its workflow in `BUILD_WORKFLOWS`
+(`scripts/official_plugin_built.py`) and have it retain the same artifact. A kind
+whose tag starts `official-plugin-release.yml` must also pass the folder there.
+
+### Canonical output
 
 Every kind packs twice through the shared Rust CLI; exact archive bytes and
 receipts must match. Providers support all explicitly declared target archives.
@@ -270,14 +323,16 @@ cadencr plugin publish-release --request request.json --directory /canonical/art
 ## Protected manual author workflow
 
 `official-plugin-author.yml` runs only from trusted `main`. It reads candidate
-provider/theme/tab Git objects as data and never executes candidate scripts or accepts artifacts
-from another run. Both jobs independently reconstruct the same source-bound request.
+provider/theme/tab/LSP Git objects as data and never executes candidate scripts. The only
+artifact it accepts from another run holds [built payloads](#built-payloads), whose digests
+the trusted policy already reviews. Both jobs independently reconstruct the same source-bound request.
 
-| Dispatch input   | Meaning                                                                  |
-| ---------------- | ------------------------------------------------------------------------ |
-| `source_commit`  | Exact reviewed full commit containing approved plugin source/policy      |
-| `tag`            | Existing allowlisted `plugins/<kind>-<id>/v<version>` tag at that commit |
-| `request_sha256` | Sixty-four zeros inspect only; the emitted digest confirms a later run   |
+| Dispatch input   | Meaning                                                                                                           |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `source_commit`  | Exact reviewed full commit containing approved plugin source/policy                                               |
+| `tag`            | Existing allowlisted `plugins/<kind>-<id>/v<version>` or `lsp-<id>-v<version>` tag at that commit                 |
+| `request_sha256` | Sixty-four zeros inspect only; the emitted digest confirms a later run                                            |
+| `build_run`      | Run ID of the tag's successful build, required for a language server and refused for a plugin without built files |
 
 Publication is conditional on the exact reconstructed digest and a separate
 `official-plugin-publication` environment. The author secret is available only to
@@ -342,6 +397,7 @@ Changing the publication authority requires explicit review of:
 
 `sh scripts/official-plugin-release.sh --qualification <repo> <commit> <tag> <new-absolute-output>`
 uses the existing qualification pins and labels the output `authority: qualification`.
+A language server also needs its [built payloads](#built-payloads) folder as last argument.
 This explicit read-only mode grants no production signing or publication authority;
 the tag workflow never enables it. It still requires an existing source-bound tag.
 

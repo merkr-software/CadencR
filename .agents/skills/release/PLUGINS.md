@@ -61,8 +61,11 @@ through the signed marketplace catalog. Follow the existing
   and record the successful native build run for the exact source and provider.
 - For tracked theme, tab or provider payloads, wait for
   `official-plugin-release.yml` to prepare the source-bound candidate where
-  the workflow handles that tag. For an allowlisted LSP tag, follow the
-  runbook's pinned preparation and protected inspection path.
+  the workflow handles that tag.
+- For an allowlisted LSP tag, wait for the `lsp-catalog-qualification.yml` run it starts,
+  which builds the archives Git does not track, and record its ID. The author dispatches
+  of P4 pass it as `build_run`: see the runbook's
+  [built payloads](../../../plugins/RELEASING.md#built-payloads).
 
 ## P4. Inspect and publish
 

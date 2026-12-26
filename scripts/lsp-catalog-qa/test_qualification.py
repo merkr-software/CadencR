@@ -11,7 +11,10 @@ from unittest.mock import patch
 
 import handoff
 import prepare
+import node_acquire
+import reviewed
 import runtime
+import typescript_fixture as typescript
 
 SOURCE = subprocess.check_output(["git", "-C", str(handoff.ROOT), "rev-parse", "HEAD"]).decode().strip()
 
@@ -28,24 +31,16 @@ def source_manifests(root, version):
 
 
 def fixture(root):
-    output, work = root / "handoff", root / "prepare-work"
-    output.mkdir()
-    work.mkdir()
-    published = handoff.ROOT / "plugins/lsp/typescript-language-server"
-    canonical = (published / "payload/bundle.tar.gz").read_bytes()
-    selected = json.loads((published / "package-template.json").read_bytes())["package"]["lsp"]["distribution"]["binary"]
+    output, work, cache = root / "handoff", root / "prepare-work", root / "source-cache"
+    for folder in (output, work, cache):
+        folder.mkdir()
+    checkout = typescript.checkout(root / "checkout")
     calls = []
-    def invoke(arguments, directory):
-        calls.append(arguments)
-        if arguments[1:3] == ["plugin", "validate"]:
-            return {}
-        target = arguments[arguments.index("--target") + 1]
-        destination = Path(arguments[-1])
-        destination.write_bytes(canonical)
-        receipt = {key: value for key, value in selected[target].items() if key != "node_min_version"}
-        return {**receipt, "kind": "lsp", "target": target, "archive": str(destination)}
-    with patch.object(prepare, "invoke", side_effect=invoke):
-        package = prepare.published_baseline(root / "inert-cli", work / "typescript", output / "typescript-language-server")
+    with patch.object(prepare, "ROOT", checkout), \
+         patch.object(prepare, "invoke", side_effect=typescript.fake_cli(calls)), \
+         patch.object(node_acquire, "fetch", side_effect=lambda url, maximum: typescript.TARBALLS[url]):
+        package = prepare.published_baseline(root / "inert-cli", work / "typescript", cache,
+                                             output / "typescript-language-server")
     cli = handoff.provenance("source-build", "a" * 64, SOURCE)
     preparation = {"schema_version": 1, "authority": "candidate", "publication_authority": False,
                    "source_commit": SOURCE, "cli": cli, "packages": [package], "full_catalog": False}
@@ -54,7 +49,17 @@ def fixture(root):
     return output, digest, package, calls
 
 
-class HandoffTests(unittest.TestCase):
+class PublishedBaselineCase(unittest.TestCase):
+    """The published TypeScript digest is a constant of the qualification code: pin the synthetic one."""
+
+    def setUp(self):
+        for module in (handoff, prepare):
+            pinned = patch.object(module, "PUBLISHED_TYPESCRIPT_SHA256", typescript.SHA256)
+            pinned.start()
+            self.addCleanup(pinned.stop)
+
+
+class HandoffTests(PublishedBaselineCase):
     def test_historical_handoff_uses_its_committed_cli_version_not_the_verifier_checkout(self):
         with tempfile.TemporaryDirectory() as temporary:
             output, checksum, _, _ = fixture(Path(temporary))
@@ -158,7 +163,18 @@ class HandoffTests(unittest.TestCase):
             self.assertFalse(manifest["publication_authority"])
             self.assertEqual(packages[0]["targets"]["linux-x86_64"]["sha256"], handoff.PUBLISHED_TYPESCRIPT_SHA256)
             self.assertEqual((output / "typescript-language-server/package-template.json").read_bytes(),
-                             (handoff.ROOT / "plugins/lsp/typescript-language-server/package-template.json").read_bytes())
+                             (Path(temporary) / "checkout" / typescript.PACKAGE / "package-template.json").read_bytes())
+
+    def test_published_baseline_is_rebuilt_from_npm_and_refuses_any_other_bytes(self):
+        substituted = typescript.tarball({"package.json": b'{"name":"typescript","version":"6.0.3"}'})
+        with tempfile.TemporaryDirectory() as temporary, \
+             patch.dict(typescript.TARBALLS, {url: substituted for url in typescript.TARBALLS}), \
+             self.assertRaisesRegex(ValueError, "npm tarball differs from the reviewed source lock"):
+            fixture(Path(temporary))
+        with tempfile.TemporaryDirectory() as temporary, \
+             patch.object(prepare, "PUBLISHED_TYPESCRIPT_SHA256", "0" * 64), \
+             self.assertRaisesRegex(ValueError, "must remain byte-identical"):
+            fixture(Path(temporary))
 
     def test_manifest_context_changed_bytes_extras_and_links_fail_closed(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -283,7 +299,7 @@ class HandoffTests(unittest.TestCase):
 
 
 
-class RuntimeTests(unittest.TestCase):
+class RuntimeTests(PublishedBaselineCase):
     def test_verify_only_extracts_exact_baseline_without_starting_a_process_or_claiming_runtime(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
@@ -332,6 +348,56 @@ class RuntimeTests(unittest.TestCase):
                             runtime.probe(["inert"], root, report, diagnostic)
 
 
+class ReviewedTests(PublishedBaselineCase):
+    def compare(self, root, digest, policy=typescript.POLICY, tag=typescript.TAG, summary=None):
+        (root / "checkout/plugins/release-policy.json").write_text(json.dumps(policy))
+        args = argparse.Namespace(handoff=root / "handoff", manifest_sha256=digest, source_commit=SOURCE,
+                                  tag=tag, store=root / "store" if tag else None)
+        environment = {} if summary is None else {"GITHUB_STEP_SUMMARY": str(summary)}
+        with patch.object(reviewed, "ROOT", root / "checkout"), patch.object(reviewed, "print"), \
+             patch.dict(reviewed.os.environ, environment):
+            return reviewed.run(args)
+
+    def test_matching_archives_become_the_store_of_the_release_tag(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            _, digest, _, _ = fixture(root)
+            self.assertTrue(self.compare(root, digest, summary=root / "summary.md"))
+            self.assertEqual({path.name: path.read_bytes() for path in (root / "store").iterdir()},
+                             {typescript.SHA256: typescript.ARCHIVE})
+            self.assertEqual((root / "summary.md").read_text().count(f"`{typescript.SHA256}` | yes |"), 3)
+
+    def test_a_catalog_run_compares_without_exporting(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            _, digest, _, _ = fixture(root)
+            self.assertTrue(self.compare(root, digest, tag=None))
+            self.assertFalse((root / "store").exists())
+
+    def test_unreviewed_digests_and_metadata_fail_without_a_store(self):
+        changed = json.loads(json.dumps(typescript.POLICY))
+        plugin = changed["plugins"]["lsp-typescript-language-server"]
+        plugin["payloads"]["linux-x86_64"]["files"]["bundle.tar.gz"]["sha256"] = "0" * 64
+        for policy in (changed, {**typescript.POLICY, "plugins": {}}):
+            with tempfile.TemporaryDirectory() as temporary:
+                root = Path(temporary)
+                _, digest, _, _ = fixture(root)
+                self.assertFalse(self.compare(root, digest, policy, tag=None))
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            _, digest, _, _ = fixture(root)
+            template = root / "checkout" / typescript.PACKAGE / "package-template.json"
+            template.write_text(template.read_text().replace("0.16.1", "0.16.2"))
+            self.assertFalse(self.compare(root, digest))
+            self.assertFalse((root / "store").exists())
+
+    def test_only_an_admitted_language_server_tag_selects_a_store(self):
+        self.assertEqual(reviewed.tagged(typescript.TAG, typescript.POLICY)["id"], "typescript-language-server")
+        for tag in ("lsp-typescript-language-server-v0.1.0", "lsp-other-v0.1.0", "main", "plugins/theme-graphite/v0.1.1"):
+            with self.subTest(tag=tag), self.assertRaises(ValueError):
+                reviewed.tagged(tag, typescript.POLICY)
+
+
 class IsolationTests(unittest.TestCase):
     def test_linux_refuses_root_network_interfaces_and_retained_capabilities(self):
         with patch.object(runtime.isolation.sys, "platform", "linux"), \
@@ -375,7 +441,7 @@ class WorkflowTests(unittest.TestCase):
         self.assertNotIn("contents: write", text)
         self.assertNotIn("registry publish", text)
         self.assertNotIn("environment:", text)
-        self.assertEqual(text.count("persist-credentials: false"), 2)
+        self.assertEqual(text.count("persist-credentials: false"), 3)
         self.assertIn("artifact-ids: ${{ needs.package.outputs.artifact_id }}", text)
         self.assertIn("name: lsp-source-cli-linux-x86_64-${{ github.run_id }}-${{ github.run_attempt }}", text)
         self.assertIn("path: ${{ runner.temp }}/lsp-source-cli/", text)

@@ -12,6 +12,7 @@ import subprocess
 import tempfile
 
 from official_plugin_author_review import validate_review_policy, validate_remote_reviewers
+from official_plugin_built import build_artifacts, require_artifacts
 from official_plugin_pack import REPOSITORY, digest, parse_json
 from native_provider_release_prepare import PROVIDERS, TARGETS, prepare, require, version_at
 
@@ -82,22 +83,11 @@ def validate_context(args):
 
 def download(args, policy, directory):
     provider = PROVIDERS[args.provider]
-    run = api(f"/actions/runs/{args.build_run}")
-    require(run.get("head_sha") == args.source_commit and run.get("status") == "completed" and
-            run.get("conclusion") == "success" and run.get("path") == NATIVE_BUILD_WORKFLOW and
-            run.get("event") in ("push", "workflow_dispatch") and
-            run.get("repository", {}).get("id") == policy["repository_id"] and
-            run.get("head_repository", {}).get("id") == policy["repository_id"], "native build provenance mismatch")
-    listing = api(f"/actions/runs/{args.build_run}/artifacts?per_page=100")
-    all_artifacts = listing.get("artifacts", [])
-    require(listing.get("total_count") == len(all_artifacts) and len(all_artifacts) <= 8,
-            "ambiguous artifact listing")
+    all_artifacts = build_artifacts(api, args.build_run, args.source_commit, NATIVE_BUILD_WORKFLOW,
+                                    policy["repository_id"], 8)
     artifacts = [artifact for artifact in all_artifacts if artifact.get("name", "").startswith(f"{provider.id}-native-")]
     expected = {f"{provider.id}-native-{target}-{args.source_commit}" for target in TARGETS}
-    require(len(artifacts) == len(expected) and
-            {artifact.get("name") for artifact in artifacts} == expected and
-            all(artifact.get("expired") is False and 0 < artifact.get("size_in_bytes", 0) <= 40 * 1024 * 1024
-                for artifact in artifacts), "native build artifacts missing, expired, oversized or ambiguous")
+    require_artifacts(artifacts, expected, 40 * 1024 * 1024)
     command = ["gh", "run", "download", args.build_run, "--repo", REPOSITORY, "--dir", str(directory)]
     for name in sorted(expected):
         command.extend(["--name", name])
