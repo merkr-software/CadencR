@@ -20,7 +20,8 @@ if (!versionSource.includes(`export const SDK_VERSION = "${pkg.version}";`)) {
 }
 
 const { next, publish } = stagedDist(join(root, "dist"));
-const tsc = require.resolve("typescript/bin/tsc");
+// TypeScript 7 exports its manifest, not its executable.
+const tsc = join(dirname(require.resolve("typescript/package.json")), "bin/tsc");
 const args = [tsc, "-p", "tsconfig.build.json", "--outDir", next];
 const result = spawnSync(process.execPath, args, { cwd: root, stdio: "inherit" });
 if (result.status !== 0) process.exit(result.status ?? 1);
