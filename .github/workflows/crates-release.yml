@@ -61,7 +61,7 @@ jobs:
           ref: ${{ github.sha }}
           persist-credentials: false
 
-      # actions/setup-node@v7.1.0 (only to run the cargo wrapper)
+      # actions/setup-node@v7.2.0 (only to run the cargo wrapper)
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version-file: .nvmrc
@@ -121,7 +121,7 @@ jobs:
           ref: ${{ github.sha }}
           persist-credentials: false
 
-      # actions/setup-node@v7.1.0 (only to run the cargo wrapper)
+      # actions/setup-node@v7.2.0 (only to run the cargo wrapper)
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version-file: .nvmrc
