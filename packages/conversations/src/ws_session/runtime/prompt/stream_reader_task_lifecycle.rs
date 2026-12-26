@@ -15,6 +15,8 @@ impl StreamReaderTask {
         }
         if let Some(generation) = self.finish_interruptions().await {
             self.handle_interrupted_end(state, generation).await;
+        } else if self.terminated_by_quit() {
+            info!(self.db_session_id, "agent stopped by the app quitting");
         } else if self.end_turn_cut_off_by_shutdown(state).await {
             // The next start resumes it; departing clients need no error.
         } else if self.stream_close_was_unexpected(state).await {
@@ -36,6 +38,9 @@ impl StreamReaderTask {
         if self.discard_if_superseded("failed").await {
             return;
         }
+        // Only the end the quit itself caused: an error the agent hit just
+        // before is still shown.
+        let ended_by_quit = error.is_stop_escalation() && self.terminated_by_quit();
         if let Some(generation) = self.finish_interruptions().await {
             info!(
                 self.db_session_id,
@@ -43,12 +48,15 @@ impl StreamReaderTask {
                 "runtime ended while processing an intentional interruption"
             );
             self.handle_interrupted_end(state, generation).await;
-            if error.is_stop_escalation() {
+            if error.is_stop_escalation() && !ended_by_quit {
                 // The stop happened, but by killing the runtime: whatever it
                 // held (processes, MCP servers, unsaved state) is gone.
                 self.persist_and_emit_error(AGENT_STOP_ESCALATED, error.to_string(), None)
                     .await;
             }
+        } else if ended_by_quit {
+            // The quit settles the turn and its transcript (`dev_quit`).
+            info!(self.db_session_id, "agent stopped by the app quitting");
         } else if self.end_turn_cut_off_by_shutdown(state).await {
             info!(self.db_session_id, error = %error, "runtime failed while the service shut down");
         } else if crate::shared::shutdown_flag::is_shutting_down()
@@ -67,6 +75,15 @@ impl StreamReaderTask {
         } else {
             self.handle_stream_error(state, error).await;
         }
+    }
+
+    fn terminated_by_quit(&self) -> bool {
+        self.runtime_session_handle.as_ref().is_some_and(|runtime| {
+            self.app_state
+                .active_turns
+                .quit_closes()
+                .contains(self.db_session_id, runtime)
+        })
     }
 
     /// A Stop between turns, while only background agents were running: the

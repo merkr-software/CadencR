@@ -53,10 +53,7 @@ where
                     Err(error) => tracing::warn!(%error, "failed to parse codex app-server line"),
                 },
                 Ok(None) => {
-                    report_transport_error(
-                        &state,
-                        SdkError::Protocol("app-server stdout closed".to_string()),
-                    );
+                    report_transport_error(&state, SdkError::StdoutClosed);
                     return;
                 }
                 Err(error) => {
@@ -207,6 +204,10 @@ fn report_transport_error(state: &ReaderState, error: SdkError) {
             drain_pending_with(&state.pending, || SdkError::Protocol(message.clone()));
             message
         }
+        SdkError::StdoutClosed => {
+            drain_pending_with(&state.pending, || SdkError::StdoutClosed);
+            "app-server stdout closed".to_string()
+        }
         SdkError::Io(error) => {
             let kind = error.kind();
             let detail = error.to_string();
@@ -303,8 +304,10 @@ mod tests {
             panic!("expected transport error event");
         };
         assert_eq!(message, "app-server stdout closed");
+        let error = rx.await.unwrap().unwrap_err();
+        assert!(matches!(error, SdkError::StdoutClosed), "{error:?}");
         assert_eq!(
-            rx.await.unwrap().unwrap_err().to_string(),
+            error.to_string(),
             "app-server protocol error: app-server stdout closed"
         );
     }

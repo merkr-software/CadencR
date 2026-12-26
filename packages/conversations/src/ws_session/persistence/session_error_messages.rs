@@ -4,18 +4,19 @@ use sqlx::SqlitePool;
 use tracing::error;
 
 impl WsSessionPersistence {
+    /// The saved row's id, or `None` when it could not be written.
     pub async fn persist_error_message_static(
         pool: &SqlitePool,
         session_id: i64,
         message: &str,
         parent_tool_use_id: Option<&str>,
-    ) {
-        if let Err(e) =
-            Self::try_persist_error_message_static(pool, session_id, message, parent_tool_use_id)
-                .await
-        {
-            error!(error = %e, session_db_id = session_id, "failed to persist error message");
-        }
+    ) -> Option<i64> {
+        Self::try_persist_error_message_static(pool, session_id, message, parent_tool_use_id)
+            .await
+            .inspect_err(|error| {
+                error!(%error, session_db_id = session_id, "failed to persist error message");
+            })
+            .ok()
     }
 
     pub(crate) async fn try_persist_error_message_static(
@@ -23,8 +24,8 @@ impl WsSessionPersistence {
         session_id: i64,
         message: &str,
         parent_tool_use_id: Option<&str>,
-    ) -> Result<(), sqlx::Error> {
-        insert_message()
+    ) -> Result<i64, sqlx::Error> {
+        let row = insert_message()
             .pool(pool)
             .session_id(session_id)
             .role("assistant")
@@ -33,7 +34,7 @@ impl WsSessionPersistence {
             .maybe_parent_tool_use_id(parent_tool_use_id)
             .call()
             .await?;
-        Ok(())
+        Ok(row.last_insert_rowid())
     }
 }
 

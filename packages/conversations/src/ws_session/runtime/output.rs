@@ -13,11 +13,19 @@ pub trait OutputTarget: Send + Sync {
         }
     }
 
-    fn report_error(&self, code: &'static str, message: &str, correlation_id: &str) {
+    /// `agent_message_id` is the transcript row holding the error, if any.
+    fn report_error(
+        &self,
+        code: &'static str,
+        message: &str,
+        correlation_id: &str,
+        agent_message_id: Option<i64>,
+    ) {
         use crate::ws_session::protocol::{SessionErrorPayload, WsSessionEvent};
         let envelope = WsSessionEvent::Error(SessionErrorPayload {
             code: code.into(),
             message: message.into(),
+            agent_message_id,
             ..Default::default()
         })
         .reply_to(correlation_id)
@@ -80,9 +88,15 @@ impl OutputTarget for SessionOutput {
         self.recipient.as_ref()
     }
 
-    fn report_error(&self, code: &'static str, message: &str, correlation_id: &str) {
+    fn report_error(
+        &self,
+        code: &'static str,
+        message: &str,
+        correlation_id: &str,
+        agent_message_id: Option<i64>,
+    ) {
         if let Some(recipient) = &self.recipient {
-            recipient.report_error(code, message, correlation_id);
+            recipient.report_error(code, message, correlation_id, agent_message_id);
         } else {
             self.warnings
                 .lock()

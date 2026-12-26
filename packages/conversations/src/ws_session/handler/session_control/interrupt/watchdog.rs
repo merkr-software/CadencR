@@ -15,13 +15,12 @@ use crate::state::ConversationsContext;
 use crate::ws_session::handler::types::SdkSessions;
 use crate::ws_session::persistence::WsSessionPersistence;
 use crate::ws_session::protocol::{SessionEndedPayload, WsSessionEvent};
-use crate::ws_session::runtime::helpers::{
-    broadcast_session_error, report_if_unsaved, AGENT_STOP_ESCALATED,
-};
+use crate::ws_session::runtime::helpers::{report_if_unsaved, AGENT_STOP_ESCALATED};
 use crate::ws_session::runtime::prompt::followup_withdrawal::{
     end_turn_idle, fail_stopped_followups,
 };
 use crate::ws_session::runtime::prompt::stream_reader_resume::retire_active_runtime_to_pending;
+use crate::ws_session::runtime::saved_errors::broadcast_saved_session_error;
 use cadencr_agents::adapter::{RuntimeSessionWeakHandle, STOP_ESCALATION_GRACE};
 
 /// Grace after `terminate_unresponsive_stop` for `StreamReaderTask` to publish
@@ -256,7 +255,7 @@ impl StopWatch {
         )
         .await;
         self.app_state.host.user_stopped(self.db_session_id).await;
-        WsSessionPersistence::persist_error_message_static(
+        let agent_message_id = WsSessionPersistence::persist_error_message_static(
             &self.app_state.write_pool,
             self.db_session_id,
             reason,
@@ -293,11 +292,12 @@ impl StopWatch {
             .ws_feature_senders
             .broadcast_all(self.feature_id, &ended_frame)
             .await;
-        broadcast_session_error(
+        broadcast_saved_session_error(
             &self.app_state.ws_feature_senders,
             self.feature_id,
             AGENT_STOP_ESCALATED,
             reason.to_string(),
+            agent_message_id,
         )
         .await;
     }
@@ -398,6 +398,7 @@ mod tests {
         insert_running_session, make_active_handle, make_test_app_state,
     };
     use crate::ws_session::handler::types::{new_sdk_sessions, QueryState};
+    use crate::ws_session::runtime::saved_errors::test_support::assert_one_error_naming_its_row;
     use cadencr_agents::adapter::{
         AgentRuntimeSession, RuntimeError, RuntimeMessageRx, RuntimePermissionMode,
         RuntimeSessionHandle, RuntimeSpawnConfig,
@@ -487,13 +488,14 @@ mod tests {
             matches!(sessions.lock().await[&81].state, QueryState::Pending(_)),
             "force settlement must retire the dead Active handle to Pending for resume"
         );
-        let mut actions = Vec::new();
-        while let Ok(Message::Text(text)) = ws_rx.try_recv() {
-            let v: serde_json::Value = serde_json::from_str(&text).unwrap();
-            actions.push(v["action"].as_str().unwrap_or_default().to_string());
-        }
+        let actions = assert_one_error_naming_its_row(
+            &app_state.write_pool,
+            &mut ws_rx,
+            81,
+            AGENT_STOP_ESCALATED,
+        )
+        .await;
         assert!(actions.contains(&"ended".to_string()), "{actions:?}");
-        assert!(actions.contains(&"error".to_string()), "{actions:?}");
     }
 
     #[tokio::test]

@@ -8,6 +8,7 @@ import { createStreamHealth, updateSession } from "./ws-session-types";
 import { transitionTurn } from "./ws-turn-lifecycle";
 import { nextProviderMode } from "@/lib/provider-modes";
 import { getEnabledOptInModesFromCache } from "@/hooks/useEnabledOptInModes";
+import type { AgentBlockData } from "@/types/agent-block";
 import { type PermissionMode } from "@/types/permission-mode";
 import { makeErrorBlock } from "./ws-session-store-helpers";
 import { markPendingPromptsFailed, markPromptsReceived } from "./ws-pending-prompts";
@@ -117,7 +118,10 @@ export function handleError(ctx: StoreAccessors, sessionId: string, payload: unk
 
   const session = ctx.getSession(sessionId);
   if (isSettingsRepairError(p?.code ?? null) && p?.message) {
-    const blocks = [...session.blocks, makeErrorBlock(session, p.message, { code: p.code })];
+    const blocks = withErrorBlock(
+      session.blocks,
+      makeErrorBlock(session, p.message, { code: p.code, blockId: p.blockId }),
+    );
     ctx.set(
       updateSession(ctx.get(), sessionId, blocksPatchWithDerived(session.streamingState, blocks)),
     );
@@ -169,14 +173,28 @@ export function handleError(ctx: StoreAccessors, sessionId: string, payload: unk
     ctx.set(updateSession(ctx.get(), sessionId, patch));
     return;
   }
-  const errorBlock = makeErrorBlock(session, p.message, { code: p.code });
-  const blocks = [...resolvedBlocks, errorBlock];
+  const errorBlock = makeErrorBlock(session, p.message, {
+    code: p.code,
+    blockId: p.blockId,
+  });
+  const blocks = withErrorBlock(resolvedBlocks, errorBlock);
   ctx.set(
     updateSession(ctx.get(), sessionId, {
       ...lifecyclePatch,
       ...blocksPatchWithDerived(session.streamingState, blocks),
       ...gatePatch,
     }),
+  );
+}
+
+/**
+ * A history read can land the error's saved row before its event does. Only
+ * the event knows the error's code, which picks the card's action.
+ */
+function withErrorBlock(blocks: AgentBlockData[], error: AgentBlockData): AgentBlockData[] {
+  if (!blocks.some((block) => block.id === error.id)) return [...blocks, error];
+  return blocks.map((block) =>
+    block.id === error.id ? { ...block, errorCode: error.errorCode } : block,
   );
 }
 

@@ -19,6 +19,7 @@ pub(crate) mod detached_closes;
 pub(crate) mod detached_runtime;
 pub mod helpers;
 pub(crate) mod post_plan_mode;
+pub(crate) mod saved_errors;
 pub(crate) mod session_init_resume;
 pub(crate) mod session_profile;
 pub(crate) mod session_runtime_config;

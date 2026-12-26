@@ -11,10 +11,12 @@ use cadencr_agents::adapter::{RuntimeSessionHandle, RuntimeSessionWeakHandle};
 use super::state::{SdkHandle, SdkSessions};
 use followup_stops::FollowupStops;
 use logical_turn::LogicalTurn;
+use quit_closes::QuitCloses;
 
 pub(in crate::ws_session) mod followup_stops;
 mod logical_turn;
 mod owners;
+mod quit_closes;
 
 /// Inner of [`SdkSessions`] (`Arc<Mutex<HashMap<i64, SdkHandle>>>`) — the
 /// target a [`Weak`] points at.
@@ -39,6 +41,7 @@ pub struct ActiveTurnRegistry {
     prompt_queue_drain: KeyedLocks<i64>,
     stop_watches: StopWatchSet,
     followups: FollowupStops,
+    quit_closes: QuitCloses,
 }
 
 /// Drop guard that releases an active stop-watchdog slot for `(session_id, generation)`.
@@ -82,6 +85,11 @@ impl ActiveTurnRegistry {
     /// Which follow-ups a user Stop cancels (see [`FollowupStops`]).
     pub(in crate::ws_session) fn followups(&self) -> &FollowupStops {
         &self.followups
+    }
+
+    /// Which runtimes a quit is terminating (see [`QuitCloses`]).
+    pub(in crate::ws_session) fn quit_closes(&self) -> &QuitCloses {
+        &self.quit_closes
     }
 
     /// Serialize queued-prompt drain passes for the same session so two

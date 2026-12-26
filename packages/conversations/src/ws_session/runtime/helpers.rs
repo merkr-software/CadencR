@@ -9,7 +9,7 @@ use tracing::debug;
 
 use crate::shared::shutdown_flag::is_shutting_down;
 use crate::ws_session::persistence::WsSessionPersistence;
-use crate::ws_session::protocol::{RuntimeSessionIdPayload, SessionErrorPayload};
+use crate::ws_session::protocol::RuntimeSessionIdPayload;
 use cadencr_agents::adapter::{AgentRuntimeSession, RuntimeSessionHandle};
 pub(crate) use cadencr_agents::permission_modes::{
     default_permission_mode, default_permission_mode_wire, parse_permission_mode,
@@ -17,6 +17,7 @@ pub(crate) use cadencr_agents::permission_modes::{
 };
 
 use super::prompt::mcp_servers::mcp_servers_message_from_servers;
+use super::saved_errors::{save_and_broadcast_session_error, session_error_frame};
 use super::session_init_resume::persistable_resume_session_id_for_provider;
 use crate::ws_session::stream_readers::{close_failure_is_benign, process_alive};
 
@@ -139,20 +140,15 @@ pub(in crate::ws_session) async fn persist_and_close_runtime(
         }
         let message = error.to_string();
         tracing::warn!(db_session_id, %error, "runtime close failed after local cleanup");
-        WsSessionPersistence::persist_error_message_static(
-            context.pool,
-            db_session_id,
-            &message,
-            None,
-        )
-        .await;
-        broadcast_session_error(
-            context.feature_senders,
-            feature_id,
-            "RUNTIME_CLOSE_FAILED",
-            message,
-        )
-        .await;
+        save_and_broadcast_session_error()
+            .pool(context.pool)
+            .feature_senders(context.feature_senders)
+            .feature_id(feature_id)
+            .session_id(db_session_id)
+            .code("RUNTIME_CLOSE_FAILED")
+            .message(message)
+            .call()
+            .await;
     }
     resume_sid
 }
@@ -182,19 +178,8 @@ pub(in crate::ws_session) fn send_session_error(
     message: String,
 ) {
     sender
-        .send(session_error_message(code, message))
+        .send(session_error_frame(code, message, None))
         .ignore_closed();
-}
-
-fn session_error_message(code: &str, message: String) -> Message {
-    let envelope = WsSessionEvent::Error(SessionErrorPayload {
-        code: code.into(),
-        message,
-        ..Default::default()
-    })
-    .envelope()
-    .expect("session error should serialize");
-    Message::Text(String::from(envelope).into())
 }
 
 /// Show a session error to every viewer of the feature, for failures found by
@@ -206,7 +191,7 @@ pub async fn broadcast_session_error(
     message: String,
 ) {
     feature_senders
-        .broadcast_all(feature_id, &session_error_message(code, message))
+        .broadcast_all(feature_id, &session_error_frame(code, message, None))
         .await;
 }
 
@@ -301,7 +286,7 @@ pub(in crate::ws_session) async fn report_if_unsaved(
 
 /// Send an error envelope back to the client.
 pub fn send_error(sender: &impl OutputTarget, ref_id: &str, code: &'static str, message: &str) {
-    sender.report_error(code, message, ref_id);
+    sender.report_error(code, message, ref_id, None);
 }
 
 pub(in crate::ws_session) fn send_warning(
@@ -368,6 +353,7 @@ pub(in crate::ws_session) fn runtime_session_id_message(
 mod tests {
     use super::*;
     use crate::ws_session::handler::tests::support::{insert_running_session, make_test_app_state};
+    use crate::ws_session::runtime::saved_errors::test_support::assert_one_error_naming_its_row;
     use cadencr_agents::adapter::{RuntimeError, RuntimeMessageRx, RuntimePermissionMode};
 
     struct UnclosableRuntime;
@@ -406,6 +392,8 @@ mod tests {
     async fn an_idle_close_failure_outside_shutdown_is_recorded() {
         let state = make_test_app_state().await;
         insert_running_session(&state, 23, 1).await;
+        let (viewer, mut events) = tokio::sync::mpsc::unbounded_channel();
+        state.ws_feature_senders.register(1, viewer).await;
         let context = RuntimeCloseContext::builder()
             .pool(&state.write_pool)
             .feature_senders(&state.ws_feature_senders)
@@ -414,12 +402,7 @@ mod tests {
 
         persist_and_close_runtime(&mut UnclosableRuntime, &context, 23, "codex_cli", 1).await;
 
-        let errors: Vec<String> = sqlx::query_scalar(
-            "SELECT content FROM agent_messages WHERE session_id = 23 AND message_type = 'error'",
-        )
-        .fetch_all(&state.write_pool)
-        .await
-        .unwrap();
-        assert_eq!(errors, ["thread/unsubscribe failed: Broken pipe"]);
+        assert_one_error_naming_its_row(&state.write_pool, &mut events, 23, "RUNTIME_CLOSE_FAILED")
+            .await;
     }
 }

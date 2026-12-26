@@ -68,6 +68,9 @@ pub enum RuntimeError {
     /// an exit) while its stream was open. Never reported for a stop or close
     /// Cadencr asked for. Carries the provider's description of the end.
     ProcessEnded(String),
+    /// The runtime's process or its connection went away before it answered a
+    /// request: the request failed with it, the provider did not refuse it.
+    ConnectionLost(String),
 }
 
 impl Display for RuntimeError {
@@ -89,7 +92,8 @@ impl Display for RuntimeError {
             | Self::StopEscalated(message)
             | Self::InputWithdrawn(message)
             | Self::RequestRejected(message)
-            | Self::ProcessEnded(message) => f.write_str(message),
+            | Self::ProcessEnded(message)
+            | Self::ConnectionLost(message) => f.write_str(message),
             Self::PromptDeliveryFailed { message, .. } => f.write_str(message),
             Self::NothingToInterrupt => f.write_str("No turn was running to stop"),
         }
@@ -133,6 +137,14 @@ impl RuntimeError {
 
     pub fn is_process_end(&self) -> bool {
         matches!(self, Self::ProcessEnded(_))
+    }
+
+    pub fn connection_lost(message: impl Into<String>) -> Self {
+        Self::ConnectionLost(message.into())
+    }
+
+    pub fn is_connection_lost(&self) -> bool {
+        matches!(self, Self::ConnectionLost(_))
     }
 
     /// The `session.error` code a turn that failed with this error carries;

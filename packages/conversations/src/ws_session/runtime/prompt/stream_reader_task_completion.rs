@@ -269,7 +269,7 @@ impl StreamReaderTask {
         parent_tool_use_id: Option<&str>,
         received_prompt_message_uuids: Vec<String>,
     ) {
-        WsSessionPersistence::persist_error_message_static(
+        let agent_message_id = WsSessionPersistence::persist_error_message_static(
             &self.write_pool,
             self.db_session_id,
             &message,
@@ -279,6 +279,7 @@ impl StreamReaderTask {
         let err_env = WsSessionEvent::Error(SessionErrorPayload {
             code: code.into(),
             message,
+            agent_message_id,
             received_prompt_message_uuids,
             ..Default::default()
         })

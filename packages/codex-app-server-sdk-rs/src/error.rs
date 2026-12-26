@@ -20,6 +20,8 @@ pub enum SdkError {
     Protocol(String),
     #[error("app-server returned error {code}: {}", rpc_message_summary(message))]
     Rpc { code: i64, message: String },
+    #[error("app-server protocol error: app-server stdout closed")]
+    StdoutClosed,
     #[error("app-server process exited")]
     ProcessExited,
     #[error("response channel closed")]
