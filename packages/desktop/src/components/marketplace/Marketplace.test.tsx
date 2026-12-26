@@ -23,6 +23,7 @@ import {
   update,
   updateManagedTheme,
   type ManagedProviderInventoryEntry,
+  type PluginTabSummary,
   type SignedMixedCatalog,
   type TabVersionUnavailable,
 } from "@/api/generated";
@@ -31,7 +32,7 @@ import {
   stagedUpdateTab,
   tabFixture,
 } from "@/components/settings/custom-tabs/custom-tabs-fixtures";
-import { auroraPlugin, signedCatalog } from "@/lib/marketplace-plugin-fixtures";
+import { auroraPlugin, auroraTab, signedCatalog } from "@/lib/marketplace-plugin-fixtures";
 import { customInstance } from "@/api/client";
 import { MarketplaceProvider } from "./MarketplaceContext";
 import { MarketplaceHome } from "./MarketplaceHome";
@@ -50,7 +51,13 @@ vi.mock("@/api/client", () => ({
     throw new Error(`Unexpected LSP request: ${request.url}`);
   }),
 }));
-const tabMutations = vi.hoisted(() => ({ consent: vi.fn(), enable: vi.fn(), discard: vi.fn() }));
+const tabMutations = vi.hoisted(() => ({
+  consent: vi.fn(),
+  enable: vi.fn(),
+  discard: vi.fn(),
+  /** One tab's summary, read again (`GET /api/plugin-tabs/{id}`). */
+  read: vi.fn(),
+}));
 
 vi.mock("@/hooks/useTheme", () => ({
   useTheme: () => ({ themeId: "managed:graphite", isLoading: false }),
@@ -113,6 +120,10 @@ vi.mock("@/api/generated", async () => {
         ...options?.query,
       }),
     pluginTabList: vi.fn(),
+    getPluginTabGetQueryOptions: (id: string) => ({
+      queryKey: [`/api/plugin-tabs/${id}`],
+      queryFn: () => tabMutations.read(id),
+    }),
     refreshManagedTabCatalog: vi.fn(),
     installManagedTab: vi.fn(),
     updateManagedTab: vi.fn(),
@@ -797,6 +808,9 @@ describe("custom tabs in the marketplace", () => {
     );
     expect(install).not.toHaveBeenCalled();
     expect(await screen.findByText("graph: install confirmed by Cadencr.")).toBeInTheDocument();
+    // Where a tab is on is a choice (every project, or some): nothing opens by itself.
+    expect(tabMutations.read).not.toHaveBeenCalled();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
   it("updates a tab without sending it to the provider or theme endpoints", async () => {
     stubTabs(true);
@@ -826,6 +840,153 @@ describe("custom tabs in the marketplace", () => {
     const dialog = await screen.findByRole("dialog");
     await user.click(within(dialog).getByRole("button", { name: "Remove" }));
     await waitFor(() => expect(removeManagedTab).toHaveBeenCalledWith("graph"));
+  });
+});
+
+const ticketsSummary = (enablement: Partial<PluginTabSummary["enablement"]> = {}) =>
+  tabFixture({
+    id: "tickets",
+    name: "Tickets",
+    managed: true,
+    page: { label: "Tickets" },
+    enablement: {
+      global: null,
+      project: null,
+      effective: false,
+      consent_required: true,
+      ...enablement,
+    },
+  });
+
+/** The Tickets page in the catalog; `installed` is the version already here. */
+function stubPage(installed?: string) {
+  stubBackend([]);
+  const entry = (version: string) => {
+    const { package: body } = tabEntry(version);
+    return {
+      kind: "page",
+      package: { ...body, tab: { ...body.tab, id: "tickets", name: "Tickets" } },
+    };
+  };
+  vi.mocked(getManagedTabCatalog).mockResolvedValue({
+    index: { ...index, signed: { ...index.signed, packages: [entry("1.0.0"), entry("1.1.0")] } },
+    verified: true,
+    recommended_versions: { tickets: "1.1.0" },
+  });
+  if (installed) putPage(installed, ticketsSummary());
+}
+
+/** What the service lists once the page is in. */
+function putPage(version: string, summary: PluginTabSummary) {
+  const entry = { id: "tickets", name: "Tickets", version, error: null };
+  vi.mocked(getManagedTabs).mockResolvedValue([entry]);
+  vi.mocked(pluginTabList).mockResolvedValue([summary]);
+  tabMutations.read.mockResolvedValue(summary);
+  return entry;
+}
+
+async function allowDialog(user: ReturnType<typeof inMarketplace>["user"], name: string) {
+  const dialog = await screen.findByRole("dialog", { name: `Allow “${name}”?` });
+  await user.click(within(dialog).getByRole("button", { name: "Allow and turn on" }));
+}
+
+describe("custom pages in the marketplace", () => {
+  const installPage = async (summary = ticketsSummary()) => {
+    stubPage();
+    vi.mocked(installManagedTab).mockImplementation(async () => putPage("1.1.0", summary));
+    const view = inMarketplace(<PluginDetail kind="page" id="tickets" />);
+    await view.user.click(await screen.findByRole("button", { name: "Install 1.1.0" }));
+    return view;
+  };
+
+  it("asks for a page's consent as soon as it is installed, then turns it on", async () => {
+    const { user } = await installPage();
+    const dialog = await screen.findByRole("dialog", { name: "Allow “Tickets”?" });
+    const allow = within(dialog).getByRole("button", { name: "Allow and turn on" });
+    // It opened by itself: a key pressed for something else must not accept it.
+    expect(within(dialog).getByRole("button", { name: "Cancel" })).toHaveFocus();
+    expect(tabMutations.consent).not.toHaveBeenCalled();
+    expect(tabMutations.enable).not.toHaveBeenCalled();
+    await user.click(allow);
+    await waitFor(() =>
+      expect(tabMutations.enable).toHaveBeenCalledWith({
+        id: "tickets",
+        data: { project_id: null, enabled: true },
+      }),
+    );
+    expect(tabMutations.consent).toHaveBeenCalledWith({
+      id: "tickets",
+      data: { permissions_hash: "hash-1", trusts_code: false },
+    });
+  });
+
+  it("leaves a declined page installed and off, with Enable to ask again", async () => {
+    const { user } = await installPage();
+    await user.click(
+      within(await screen.findByRole("dialog")).getByRole("button", { name: "Cancel" }),
+    );
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(screen.getByRole("button", { name: "Installed" })).toBeDisabled();
+    expect(tabMutations.consent).not.toHaveBeenCalled();
+    expect(tabMutations.enable).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Enable" }));
+    expect(await screen.findByRole("dialog", { name: "Allow “Tickets”?" })).toBeInTheDocument();
+  });
+
+  it("asks although the user has left the page's details meanwhile", async () => {
+    stubPage();
+    let finish = () => {};
+    vi.mocked(installManagedTab).mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          finish = () => resolve(putPage("1.1.0", ticketsSummary()));
+        }),
+    );
+    const view = inMarketplace(<PluginDetail kind="page" id="tickets" />);
+    await view.user.click(await screen.findByRole("button", { name: "Install 1.1.0" }));
+    await waitFor(() => expect(installManagedTab).toHaveBeenCalled());
+    view.rerender(<MarketplaceProvider>elsewhere in the marketplace</MarketplaceProvider>);
+    act(() => finish());
+    await allowDialog(view.user, "Tickets");
+    await waitFor(() => expect(tabMutations.enable).toHaveBeenCalledTimes(1));
+  });
+
+  it.each([
+    { consent: "still holds", consent_required: false },
+    { consent: "no longer covers it", consent_required: true },
+  ])("keeps a page turned off before it was removed when its consent $consent", async (given) => {
+    await installPage(ticketsSummary({ global: false, consent_required: given.consent_required }));
+    expect(await screen.findByRole("button", { name: "Enable" })).toBeEnabled();
+    await waitFor(() => expect(tabMutations.read).toHaveBeenCalledWith("tickets"));
+    await act(async () => {});
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(tabMutations.enable).not.toHaveBeenCalled();
+  });
+
+  it("does not ask when the install failed", async () => {
+    stubPage();
+    vi.mocked(installManagedTab).mockRejectedValue(
+      serviceError(502, "PLUGIN_TAB_DOWNLOAD", "Archive unreachable"),
+    );
+    const { user } = inMarketplace(<PluginDetail kind="page" id="tickets" />);
+    await user.click(await screen.findByRole("button", { name: "Install 1.1.0" }));
+    expect(await screen.findByText(/Archive unreachable/)).toBeInTheDocument();
+    expect(tabMutations.read).not.toHaveBeenCalled();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("does not ask when an installed page is opened or updated", async () => {
+    stubPage("1.0.0");
+    vi.mocked(updateManagedTab).mockImplementation(async () => putPage("1.1.0", ticketsSummary()));
+    const { user } = inMarketplace(<PluginDetail kind="page" id="tickets" />);
+    const update = await screen.findByRole("button", { name: "Update to 1.1.0" });
+    expect(await screen.findByRole("button", { name: "Enable" })).toBeEnabled();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    await user.click(update);
+    expect(await screen.findByText("tickets: update confirmed by Cadencr.")).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Installed" })).toBeDisabled();
+    expect(tabMutations.read).not.toHaveBeenCalled();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 });
 
@@ -919,7 +1080,7 @@ describe("custom tabs with a native backend in the marketplace", () => {
     await waitFor(() => expect(getManagedTabCatalog).toHaveBeenCalledTimes(2));
     // A refusal is a known outcome: one error line with its code, never a green
     // check, and no extra "not confirmed" notice beside it.
-    const banner = await screen.findByText(/Custom tabs: MANAGED_TAB_PLATFORM_UNSUPPORTED/);
+    const banner = await screen.findByText(/Custom tabs · graph: MANAGED_TAB_PLATFORM_UNSUPPORTED/);
     expect(banner.closest("p")).toHaveAttribute("role", "alert");
     expect(screen.queryByText(/the change was not confirmed/)).toBeNull();
   });
@@ -1411,6 +1572,241 @@ describe("multi-export plugins in the marketplace", () => {
     );
     expect(removeManagedTab).toHaveBeenCalledWith("aurora-tab");
     expect(remove).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * The Aurora plugin with two pages and a tab. The service allows its parts what
+ * one of them was allowed, as `consent` and `enable` report. `quietAdded`: 1.0.0
+ * is installed and on, and 1.1.0 adds the second page.
+ */
+function stubPagedPlugin(
+  options: {
+    quietPermissions?: string[];
+    quietOff?: boolean;
+    quietAdded?: boolean;
+    /** The first page was declined: installed, and never turned on. */
+    mainOff?: boolean;
+    provider?: typeof pi;
+  } = {},
+) {
+  if (options.provider) stubBackend([options.provider], "2.0.0");
+  else stubBackend([]);
+  const page = (id: string, version: string) => {
+    const { package: body } = auroraTab(version);
+    return { kind: "page", package: { ...body, tab: { ...body.tab, id, name: id } } };
+  };
+  const release = (version: string, pages: string[]) =>
+    auroraPlugin(version, [...pages.map((id) => page(id, version)), auroraTab(version)]);
+  const newest = options.quietAdded ? "1.1.0" : "1.0.0";
+  vi.mocked(getManagedTabCatalog).mockResolvedValue({
+    verified: true,
+    recommended_versions: {
+      "aurora-main": newest,
+      "aurora-quiet": newest,
+      "aurora-tab": newest,
+    },
+    index: signedCatalog([
+      release(newest, ["aurora-main", "aurora-quiet"]),
+      ...(options.quietAdded ? [release("1.0.0", ["aurora-main"])] : []),
+    ]),
+  });
+  const asked: Record<string, string[]> = {
+    "aurora-main": ["projects:read"],
+    "aurora-quiet": options.quietPermissions ?? ["projects:read"],
+    "aurora-tab": ["projects:read"],
+  };
+  const allowed = new Set<string>(options.quietAdded ? asked["aurora-main"] : []);
+  const on = new Map<string, boolean>([
+    ...(options.quietOff ? [["aurora-quiet", false] as const] : []),
+    ...(options.quietAdded && !options.mainOff ? [["aurora-main", true] as const] : []),
+  ]);
+  const installed = new Map<string, string>(
+    options.quietAdded
+      ? [
+          ["aurora-main", "1.0.0"],
+          ["aurora-tab", "1.0.0"],
+        ]
+      : [],
+  );
+  const summary = (id: string) => {
+    const required = !asked[id].every((scope) => allowed.has(scope));
+    return tabFixture({
+      id,
+      name: id,
+      managed: true,
+      plugin_id: "aurora",
+      page: id === "aurora-tab" ? undefined : { label: id },
+      permissions: asked[id],
+      permissions_hash: `hash-${id}`,
+      enablement: {
+        global: on.get(id) ?? null,
+        project: null,
+        effective: !!on.get(id) && !required,
+        consent_required: required,
+      },
+    });
+  };
+  const entries = () =>
+    [...installed].map(([id, version]) => ({ id, name: id, version, error: null }));
+  vi.mocked(getManagedTabs).mockImplementation(async () => entries());
+  vi.mocked(pluginTabList).mockImplementation(async () => [...installed.keys()].map(summary));
+  tabMutations.read.mockImplementation(async (id: string) => summary(id));
+  const put = async (id: string, version: string) => {
+    installed.set(id, version);
+    return { id, name: id, version, error: null };
+  };
+  vi.mocked(installManagedTab).mockImplementation((body) => put(body.tab_id, body.version));
+  vi.mocked(updateManagedTab).mockImplementation((id, body) => put(id, body.version));
+  tabMutations.consent.mockImplementation(async ({ id }: { id: string }) => {
+    asked[id].forEach((scope) => allowed.add(scope));
+    return summary(id);
+  });
+  tabMutations.enable.mockImplementation(
+    async ({ id, data }: { id: string; data: { enabled: boolean } }) => {
+      on.set(id, data.enabled);
+      return summary(id);
+    },
+  );
+}
+
+describe("the permissions of a plugin with several parts", () => {
+  const installPlugin = async () => {
+    const view = inMarketplace(<PluginDetail kind="plugin" id="aurora" />);
+    await view.user.click(await screen.findByRole("button", { name: "Install 1.0.0" }));
+    return view;
+  };
+  const turnedOn = () => tabMutations.enable.mock.calls.map(([call]) => call.id);
+
+  it("says once how its tabs and pages are confined and asked about", async () => {
+    stubPagedPlugin();
+    inMarketplace(<PluginDetail kind="plugin" id="aurora" />);
+    expect(await screen.findByText(/share one set of permissions/)).toBeInTheDocument();
+    expect(screen.getAllByText("Ships no native program.")).toHaveLength(3);
+    expect(screen.queryByText(/runs in an isolated view/)).not.toBeInTheDocument();
+  });
+
+  it("asks once for the whole plugin, then turns every page on and no tab", async () => {
+    stubPagedPlugin();
+    const { user } = await installPlugin();
+    await allowDialog(user, "aurora-main");
+    await waitFor(() => expect(turnedOn()).toEqual(["aurora-main", "aurora-quiet"]));
+    expect(tabMutations.consent).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  });
+
+  it("asks again only for the page that needs more", async () => {
+    stubPagedPlugin({ quietPermissions: ["projects:read", "issues:read"] });
+    const { user } = await installPlugin();
+    await allowDialog(user, "aurora-main");
+    const second = await screen.findByRole("dialog", { name: "Allow “aurora-quiet”?" });
+    expect(within(second).getByRole("button", { name: "Cancel" })).toHaveFocus();
+    await allowDialog(user, "aurora-quiet");
+    await waitFor(() => expect(turnedOn()).toEqual(["aurora-main", "aurora-quiet"]));
+  });
+
+  it("turns nothing on when the user declines", async () => {
+    stubPagedPlugin();
+    const { user } = await installPlugin();
+    const dialog = await screen.findByRole("dialog", { name: "Allow “aurora-main”?" });
+    await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    await act(async () => {});
+    expect(tabMutations.consent).not.toHaveBeenCalled();
+    expect(tabMutations.enable).not.toHaveBeenCalled();
+    expect(screen.getAllByRole("button", { name: "Enable" })).toHaveLength(3);
+  });
+
+  it("asks again before the next page when the first one needs more after all", async () => {
+    stubPagedPlugin();
+    tabMutations.enable.mockRejectedValueOnce(
+      serviceError(409, "PLUGIN_TAB_CONSENT_REQUIRED", "changed meanwhile"),
+    );
+    const { user } = await installPlugin();
+    await allowDialog(user, "aurora-main");
+    // Asked again, and the next page waits for the answer.
+    await waitFor(() => expect(tabMutations.read).toHaveBeenCalledTimes(2));
+    expect(await screen.findByRole("dialog", { name: "Allow “aurora-main”?" })).toBeVisible();
+    expect(tabMutations.read).not.toHaveBeenCalledWith("aurora-quiet");
+    expect(turnedOn()).toEqual(["aurora-main"]);
+  });
+
+  it("turns on the page an update adds, from the updates list", async () => {
+    stubPagedPlugin({ quietAdded: true });
+    const { user } = inMarketplace(
+      <MarketplaceHome view="updates" kind="all" query="" onChange={vi.fn()} />,
+    );
+    await user.click(await screen.findByRole("button", { name: "Update to 1.1.0" }));
+    await waitFor(() => expect(turnedOn()).toEqual(["aurora-quiet"]));
+    expect(tabMutations.consent).not.toHaveBeenCalled();
+  });
+
+  it("turns on the page “Update all” added before another update stopped it", async () => {
+    stubPagedPlugin({ quietAdded: true, provider: { ...pi, version: "1.0.0" } });
+    vi.mocked(updateManagedTheme).mockResolvedValue(graphiteEntry("0.2.0") as never);
+    vi.mocked(update).mockRejectedValue(serviceError(502, "PROVIDER_DOWNLOAD", "Unreachable"));
+    const { user } = inMarketplace(
+      <MarketplaceHome view="updates" kind="all" query="" onChange={vi.fn()} />,
+    );
+    await user.click(await screen.findByRole("button", { name: "Update all 3" }));
+    expect(await screen.findByText(/Update all stopped: .*Unreachable/)).toBeInTheDocument();
+    await waitFor(() => expect(turnedOn()).toEqual(["aurora-quiet"]));
+  });
+
+  it.each([
+    { page: "turns on the page it added", mainOff: false, expected: ["aurora-quiet"] },
+    { page: "leaves off a declined page it only moved", mainOff: true, expected: ["aurora-quiet"] },
+  ])("$page when an update that stopped is finished", async ({ mainOff, expected }) => {
+    stubPagedPlugin({ quietAdded: true, mainOff });
+    const { user } = inMarketplace(<PluginDetail kind="plugin" id="aurora" />);
+    const put = vi.mocked(updateManagedTab).getMockImplementation()!;
+    vi.mocked(updateManagedTab).mockImplementation(async (id, body) => {
+      if (id === "aurora-tab") throw serviceError(502, "PLUGIN_TAB_DOWNLOAD", "Unreachable");
+      return put(id, body);
+    });
+    await user.click(await screen.findByRole("button", { name: "Update to 1.1.0" }));
+    expect(await screen.findByText(/Stopped at .*Unreachable/)).toBeInTheDocument();
+    // What is not about this listing alone names what failed.
+    expect(screen.getByText(/^Custom tabs · aurora-tab: .*Unreachable$/)).toBeInTheDocument();
+    expect(turnedOn()).toEqual([]);
+    vi.mocked(updateManagedTab).mockImplementation(put);
+    await user.click(await screen.findByRole("button", { name: "Update to 1.1.0" }));
+    await waitFor(() => expect(turnedOn()).toEqual(expected));
+  });
+
+  it("asks about the page an update adds when it needs more", async () => {
+    stubPagedPlugin({ quietAdded: true, quietPermissions: ["issues:read"] });
+    const { user } = inMarketplace(
+      <MarketplaceHome view="updates" kind="all" query="" onChange={vi.fn()} />,
+    );
+    await user.click(await screen.findByRole("button", { name: "Update to 1.1.0" }));
+    await allowDialog(user, "aurora-quiet");
+    await waitFor(() => expect(turnedOn()).toEqual(["aurora-quiet"]));
+  });
+
+  it.each([
+    { more: "nothing more", quietPermissions: undefined },
+    { more: "more than its plugin may do", quietPermissions: ["issues:read"] },
+  ])("keeps a page the user had turned off that asks for $more", async ({ quietPermissions }) => {
+    stubPagedPlugin({ quietOff: true, quietPermissions });
+    const { user } = await installPlugin();
+    await allowDialog(user, "aurora-main");
+    await waitFor(() => expect(tabMutations.read).toHaveBeenCalledWith("aurora-quiet"));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(turnedOn()).toEqual(["aurora-main"]);
+  });
+
+  it("asks nothing when a part could not be installed", async () => {
+    stubPagedPlugin();
+    vi.mocked(installManagedTab).mockImplementation(async ({ tab_id: id }) => {
+      if (id === "aurora-tab")
+        throw serviceError(502, "PLUGIN_TAB_DOWNLOAD", "Archive unreachable");
+      return { id, name: id, version: "1.0.0", error: null };
+    });
+    await installPlugin();
+    expect(await screen.findByText(/Stopped at .*Archive unreachable/)).toBeInTheDocument();
+    expect(tabMutations.read).not.toHaveBeenCalled();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 });
 

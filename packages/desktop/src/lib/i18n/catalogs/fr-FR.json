@@ -2776,7 +2776,10 @@
         "stalePermissions": "Les autorisations de l’onglet ont changé pendant votre examen. Voici la liste actualisée.",
         "staleUpdate": "Une autre mise à jour a été préparée pendant votre examen. Voici les autorisations qu’elle demande.",
         "updateTitle": "Mettre à jour « {{name}} » vers la version {{version}} ?",
-        "verifiedUpdate": "La version <version/> a été téléchargée et vérifiée. Elle demande les autorisations ci-dessous."
+        "verifiedUpdate": "La version <version/> a été téléchargée et vérifiée. Elle demande les autorisations ci-dessous.",
+        "wholePlugin": "Votre accord vaut pour tout le plugin : ses autres parties pourront faire de même sans redemander.",
+        "nativePartOnly": "Un programme natif n’est autorisé que pour la partie qui le fournit.",
+        "restAllowed": "Seuls les éléments marqués comme nouveaux ne sont pas encore autorisés pour ce plugin."
       },
       "createCustomTabDialog": {
         "aProjectForItWithAnAgent": "un projet contenant une conversation avec un agent pour développer l’onglet ;",
@@ -3571,6 +3574,7 @@
         "trustSafety": "Confiance et sécurité",
         "unknownContribution": "Contribution <kind>{{kind}}</kind> — nécessite une version plus récente de Cadencr",
         "verificationDetail_many": "Ce plugin installe {{count}} composants. Chacun est vérifié et installé séparément. Vous pouvez désinstaller chaque composant depuis sa page.",
+        "sharedPermissions": "Ses onglets et ses pages s’exécutent dans des vues isolées et partagent les mêmes autorisations : ils n’atteignent les données de Cadencr et le réseau que dans la limite de ce que vous autorisez, et ce que vous autorisez pour l’un vaut pour les autres, sans nouvelle demande. Rien n’est accordé avant votre accord, et une mise à jour qui demande plus l’attend de nouveau.",
         "verificationDetail_one": "Ce plugin installe {{count}} composant. Il est vérifié et installé séparément. Vous pouvez le désinstaller depuis sa page.",
         "verificationDetail_other": "Ce plugin installe {{count}} composants. Chacun est vérifié et installé séparément. Vous pouvez désinstaller chaque composant depuis sa page.",
         "verificationDetail_zero": "Ce plugin installe {{count}} composants. Chacun est vérifié et installé séparément. Vous pouvez désinstaller chaque composant depuis sa page."
@@ -3637,10 +3641,10 @@
       },
       "pluginPackagePanel": {
         "catalogsRequired": "L’installation nécessite un catalogue vérifié et à jour ainsi qu’un inventaire chargé pour chaque type ajouté.",
-        "enableTabsNext_many": "{{names}} sont installés et désactivés. Activez-les dans la liste des éléments inclus. Votre consentement sera demandé avant l’activation.",
-        "enableTabsNext_one": "{{names}} est installé et désactivé. Activez-le dans la liste des éléments inclus. Votre consentement sera demandé avant l’activation.",
-        "enableTabsNext_other": "{{names}} sont installés et désactivés. Activez-les dans la liste des éléments inclus. Votre consentement sera demandé avant l’activation.",
-        "enableTabsNext_zero": "{{names}} sont installés et désactivés. Activez-les dans la liste des éléments inclus. Votre consentement sera demandé avant l’activation.",
+        "turnOnNext_many": "{{names}} sont installés et désactivés. Activez-les dans la liste des éléments inclus. Cadencr demande seulement ce que ce plugin n’a pas encore le droit de faire.",
+        "turnOnNext_one": "{{names}} est installé et désactivé. Activez-le dans la liste des éléments inclus. Cadencr demande seulement ce que ce plugin n’a pas encore le droit de faire.",
+        "turnOnNext_other": "{{names}} sont installés et désactivés. Activez-les dans la liste des éléments inclus. Cadencr demande seulement ce que ce plugin n’a pas encore le droit de faire.",
+        "turnOnNext_zero": "{{names}} sont installés et désactivés. Activez-les dans la liste des éléments inclus. Cadencr demande seulement ce que ce plugin n’a pas encore le droit de faire.",
         "installMissing_many": "Installer les éléments manquants ({{count}})",
         "installMissing_one": "Installer les éléments manquants ({{count}})",
         "installMissing_other": "Installer les éléments manquants ({{count}})",
@@ -3932,7 +3936,8 @@
         "runsNativeCodeWithYourRights": "Exécute du code natif avec vos droits",
         "versionPlatforms": "La version <version>{{version}}</version> est disponible pour {{platforms}}.",
         "why": "Pourquoi :",
-        "pageIsolation": "Une page s'exécute dans une vue isolée : elle n'atteint les données de Cadencr qu'avec les autorisations que vous accordez, et le réseau que pour les sites qu'elle déclare ou que vous saisissez dans ses réglages. Elle ne voit jamais vos jetons. L'installation n'active rien et n'accorde rien. L'activation demande votre accord, et une mise à jour qui demande plus attend de nouveau cet accord."
+        "pageConsent": "Une page s'exécute dans une vue isolée : elle n'atteint les données de Cadencr qu'avec les autorisations que vous accordez, et le réseau que pour les sites qu'elle déclare ou que vous saisissez dans ses réglages. Elle ne voit jamais vos jetons. Elle reste désactivée et n'obtient rien tant que vous n'avez pas donné votre accord, demandé une fois l'installation terminée. Une mise à jour qui demande plus attend de nouveau votre accord.",
+        "noNativeProgram": "Ne contient aucun programme natif."
       },
       "pluginGallery": {
         "screenshots_one": "Captures d’écran · {{count}}",
@@ -11538,7 +11543,7 @@
         "projects": "Vos projets",
         "projectsDescription": "Voir les noms de vos projets et le dépôt de chacun, pas leurs conversations ni leurs fichiers.",
         "issues": "Issues",
-        "issuesDescription": "Lire les issues des dépôts de vos projets, avec les comptes connectés à Cadencr. La page ne voit jamais le jeton du compte.",
+        "issuesAccess": "Lire les issues des dépôts de vos projets, avec les comptes connectés à Cadencr. Le plugin ne voit jamais le jeton du compte.",
         "prepare": "Préparer des conversations",
         "prepareDescription": "Ouvrir une nouvelle conversation avec un brouillon et un ticket à relire. Elle ne peut rien envoyer ni lire vos conversations."
       },

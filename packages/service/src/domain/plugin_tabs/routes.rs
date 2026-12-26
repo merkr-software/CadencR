@@ -8,6 +8,7 @@ use axum::routing::{get, post, put};
 use axum::Router;
 use sqlx::SqlitePool;
 
+use super::consent::PartUpdate;
 use super::models::{
     CreatePluginTabRequest, PluginTabConfiguration, PluginTabConsentRequest, PluginTabListQuery,
     PluginTabProjectQuery, PluginTabSummary, PluginTabWorkspace, PutPluginTabConfigurationRequest,
@@ -137,7 +138,9 @@ pub async fn plugin_tab_set_enablement_handler(
 /// `MANAGED_TAB_UPDATE_CHANGED` when the staged update was replaced
 /// meanwhile); 422 `PLUGIN_TAB_TRUST_REQUIRED` when what is accepted runs
 /// commands or a backend and `trusts_code` is not set. A changed consent
-/// revokes the tab's live grants.
+/// revokes the tab's live grants. What is accepted holds for every part of the
+/// tab's plugin (`plugin_id`): a part asking for nothing more needs no consent
+/// of its own, and an update of it staged for that alone goes live.
 #[utoipa::path(
     put,
     path = "/api/plugin-tabs/{id}/consent",
@@ -163,13 +166,7 @@ pub async fn plugin_tab_consent_handler(
             consent::require_trust(&id, access_level, body.trusts_code)?;
             // The update is promoted before consent is recorded: a failed
             // promotion leaves the installed revision and its consent alone.
-            super::managed::service::promote_pending(id.clone(), revision).await?;
-            // Before the grants are revoked below: the first reason given
-            // is the one its Activity shows.
-            state
-                .plugin_tab_backends
-                .stop_plugin(&id, super::backend::StopReason::TabUpdated)
-                .await;
+            promote(&state, &id, revision).await?;
             tab = registry::get(&id).await?;
             hash
         }
@@ -181,14 +178,49 @@ pub async fn plugin_tab_consent_handler(
         }
     };
     let previous = consent::consented_hash(pool, &id).await?;
-    consent::record(pool, &id, &current).await?;
+    let asked = tab.require_asked()?;
+    // The revision just promoted, unless another replaced it meanwhile.
+    consent::require_current(&id, &asked.permissions_hash(), &current)?;
+    let shared = consent::Shared::once_accepted(pool, &id, &asked).await?;
+    consent::accept(pool, &id, &asked).await?;
     if previous.as_deref() != Some(current.as_str()) {
         // Every grant (the backend's included) carries the old hash: open
         // instances re-mint, and the backend restarts on the new revision.
         state.plugin_tab_grants.revoke_plugin(&id);
         announce_change(&state, &id);
     }
+    share_with_plugin(&state, shared).await;
     Ok(Json(summary::from_tab(pool, tab, query.project_id).await?))
+}
+
+/// The staged update `revision` of `id` becomes the installed one, and its
+/// backends stop for it. Before any grant is revoked: the first reason given
+/// is the one its Activity shows.
+async fn promote(state: &AppState, id: &str, revision: String) -> Result<(), AppError> {
+    super::managed::service::promote_pending(id.to_owned(), revision).await?;
+    state
+        .plugin_tab_backends
+        .stop_plugin(id, super::backend::StopReason::TabUpdated)
+        .await;
+    Ok(())
+}
+
+/// What was just allowed holds for the plugin's other parts too. Only the parts
+/// it changes are announced: an announced part reloads where it is open.
+async fn share_with_plugin(state: &AppState, shared: consent::Shared) {
+    for PartUpdate { part, revision } in shared.updates {
+        match promote(state, &part, revision).await {
+            Ok(()) => {
+                state.plugin_tab_grants.revoke_plugin(&part);
+                announce_change(state, &part);
+            }
+            // Still staged: its card keeps offering the review.
+            Err(error) => tracing::warn!(plugin_id = part, %error, "allowed update not installed"),
+        }
+    }
+    for part in shared.allowed {
+        announce_change(state, &part);
+    }
 }
 
 /// Tell every client (other windows included) that the tab's availability

@@ -211,13 +211,44 @@ explicit code-trust acknowledgment (§6.2): consents to commands recorded
 before it was required no longer match and are asked for again. An editor
 contribution adds
 `"editor":{"label":<label>,"open_method":<method>}` after `backend` in the
-canonical JSON. Adding or changing that contribution requires fresh consent.
+canonical JSON, so adding or changing that contribution changes the hash.
 A page adds `"page":{"label":<label>}`, and `origin` fields add
 `"user_origins":[sorted keys]`. A `secret` bound to an origin adds
 `"secret_origins":{<secret key>:<origin or field key>, sorted by key}`: binding it
 elsewhere, or to nothing, requires a new consent.
 When no editor is declared, even with an empty `contributes` object or a v2
 manifest, the old hash is unchanged.
+
+**Access of a plugin.** A tab or page that is one part of a plugin
+([MULTI_EXPORT_PLUGINS.md](./MULTI_EXPORT_PLUGINS.md#permissions)) is allowed for
+the whole plugin. Consent to it also records, for the plugin, each access the
+part asks for, as canonical JSON (`AccessItem::key`,
+`packages/plugin-core/src/tab/access.rs`):
+
+| Access                                    | Key                                                                             |
+| ----------------------------------------- | ------------------------------------------------------------------------------- |
+| Its own view, storage and settings        | `"run"`                                                                         |
+| A scope                                   | `{"permission":<scope>}`                                                        |
+| A site                                    | `{"origin":<origin>}`                                                           |
+| The site the user enters in a setting     | `{"user_origin":<field key>}`                                                   |
+| A secret, and where it may be sent        | `{"secret":{"part":<tab id>,"key":<field key>,"origin":<origin or field key>}}` |
+| A program, where it runs, and its reach   | `{"command":{"program":<program>,"runs_in":<place>,"access":<command_access>}}` |
+| The part's native backend                 | `{"backend":{"part":<tab id>,"program":<as in the hash>}}`                      |
+
+A part whose every access is already there needs no consent of its own, whatever
+its hash. Accesses are compared by key:
+
+- A secret bound to no origin is one access per site its part may reach, so a
+  site added later is asked about even when another part already reaches it.
+- The same program with other arguments, or another lifetime, is another access.
+  So is a page's program run by a tab: `runs_in` is `conversation` for a tab,
+  whose programs run in its conversation's folder, the user's code, and `page`
+  for a page, whose programs run in the page's own.
+- A secret is entered for one part, and a backend is that part's program: their
+  keys name it, and no part's consent covers another's.
+- What a part contributes, its page or its editor, is no access.
+
+A part still gets only the scopes its own manifest declares.
 
 ### 3.1 Editor contribution
 
@@ -303,6 +334,12 @@ Buffer commands such as save remain the editor plugin's responsibility.
   NULL, consented_at TEXT NOT NULL, setup_pending INTEGER NOT NULL)`.
   `setup_pending` is set by the creation's consent (§8) and cleared by the
   first stored enablement choice.
+- `plugin_allowed_access(source TEXT, plugin_id TEXT, access TEXT, allowed_at
+  TEXT)`, unique per `(source, plugin_id, access)` — what the user allowed a
+  plugin of several parts (§3). `source` is `local` for one built here and
+  `marketplace` for an installed one: what one of them is allowed is never read
+  for the other. Creating a plugin here, or installing one none of whose parts is
+  installed, clears what an earlier one of the same id had.
 - `plugin_tab_config(plugin_id, project_id NULL, key, value TEXT, is_secret,
   updated_at)` — global and project values; secrets live here too and are
   never returned. `is_secret` is kept with the value, so a manifest that
@@ -315,8 +352,9 @@ Buffer commands such as save remain the editor plugin's responsibility.
   conversation and plugin.
 
 Effective enablement for a project = project row ?? global row ?? off, **and**
-a consent row whose hash equals the current permissions hash, **and** a valid
-manifest.
+a current consent, **and** a valid manifest. Consent is current when the consent
+row's hash equals the current permissions hash, or when the tab is a part of a
+plugin that is allowed every access it asks for (§3).
 
 ### 4.2 Host API (main token, `x-cadencr-token`)
 
@@ -325,7 +363,7 @@ manifest.
 | `GET /api/plugin-tabs?project_id=`                        | List local tabs with manifest, validation, enablement.                                                                               |
 | `GET /api/plugin-tabs/{id}?project_id=`                   | One tab.                                                                                                                             |
 | `PUT /api/plugin-tabs/{id}/enablement`                    | `{project_id: number\|null, enabled: boolean\|null}`; `null` clears a project override. Enabling needs consent.                      |
-| `PUT /api/plugin-tabs/{id}/consent`                       | `{permissions_hash, trusts_code?}`; must equal the current hash (409 `PLUGIN_TAB_CONSENT_STALE`). `trusts_code: true` is required for a `commands` or `backend` tab (422 `PLUGIN_TAB_TRUST_REQUIRED`). |
+| `PUT /api/plugin-tabs/{id}/consent`                       | `{permissions_hash, trusts_code?}`; must equal the current hash (409 `PLUGIN_TAB_CONSENT_STALE`). `trusts_code: true` is required for a `commands` or `backend` tab (422 `PLUGIN_TAB_TRUST_REQUIRED`). Holds for the other parts of the tab's plugin (§3), and installs their staged updates that ask for nothing more. |
 | `GET/PUT /api/plugin-tabs/{id}/configuration?project_id=` | Settings form values; secrets come back as `{ "is_set": true }`.                                                                     |
 | `GET /api/plugin-tabs/{id}/assets/{*path}`                | Static bytes from the plugin folder with CSP headers (§5.2). Empty path = `entry`.                                                   |
 | `POST /api/plugin-tabs/{id}/grants`                       | `{feature_id}` → `{token, expires_at, scopes, api_version}`. 403 `PLUGIN_TAB_DISABLED` if not effective for the feature's project.   |
@@ -341,7 +379,10 @@ Summary shape (`PluginTabSummary`): `id, name, version, description, label,
 icon_svg (string|null), api_version, entry, entry_present, revision, permissions,
 network {allowed_origins, user_origins, secret_origins, reasoning}, configuration, permissions_hash, status
 ("valid"|"invalid"), errors[], warnings[], dir, authoring_project_id|null,
-bundle_id|null (the plugin of several parts it belongs to),
+bundle_id|null (the plugin of several parts it is built in),
+plugin_id|null (the plugin of several parts it belongs to, built here or
+installed), new_access|null (what it waits for the user to allow beyond what that
+plugin already is; null before anything was allowed),
 enablement {global: bool|null, project: bool|null, effective: bool,
 consent_required: bool}, commands[], replaces[], backend|null, backend_availability
 ("available"|"unavailable_on_platform"|null), access_level
@@ -712,7 +753,8 @@ use `backend.*`, including their consumption acknowledgements.
   for local tabs, which keep their hash; a manifest cannot declare it, the
   `backend` object is closed): a new binary asks again, a rebuild of another
   platform's does not. An update that changes the hash of a tab the user
-  accepted is **staged** beside the installed revision, which keeps running:
+  accepted, and that asks for something its plugin is not allowed (§3), is
+  **staged** beside the installed revision, which keeps running:
   the summary's `pending_update` lists what it would run (its
   `backend_binary` — `platform`, `protocol`, `executable_sha256` — beside the
   summary's own `backend_binary`, the installed one, so a binary-only update
@@ -890,12 +932,13 @@ instance and waits for `hello`.
 | `files:read`     | File tree and file contents in the bound worktree; `files.changes`.    |
 | `agent:observe`  | Agent session history of the bound feature; `session.stream`.          |
 | `workspace:read` | Projects and features across the workspace; `session.status`.          |
-| `projects:read`  | Pages only: project names and the repository each one's `origin` names. |
-| `issues:read`    | Pages only: the issues of those repositories (§11.3).                  |
+| `projects:read`  | Project names and the repository each one's `origin` names (§11.3).    |
+| `issues:read`    | The issues of those repositories (§11.3).                              |
 | `conversations:prepare` | Pages only: open a composer for the user to send (§11.2).       |
 
 A page can request only the last four: the others need the conversation a tab is
-shown in (`PERMISSION_UNAVAILABLE`).
+shown in. A tab can request all but `conversations:prepare`, whose composer
+belongs to a page. Anything else is `PERMISSION_UNAVAILABLE`.
 
 Always available, no scope: context, theme, `state`, `storage`, `config`,
 `ui.*`. `net.fetch` requires `network.allowed_origins`, `exec.run` a listed
@@ -958,9 +1001,9 @@ name the grant's.
 | GET    | `/api/features/recent`                       | `workspace:read` | Unbound                  |
 | GET    | `/api/features/active`                       | `workspace:read` | Unbound                  |
 | GET    | `/api/features/pinned`                       | `workspace:read` | Unbound                  |
-| GET    | `/api/plugin-tabs/self/projects`             | `projects:read`  | Page                     |
-| GET    | `/api/plugin-tabs/self/issues`               | `issues:read`    | Page                     |
-| GET    | `/api/plugin-tabs/self/issues/{number}`      | `issues:read`    | Page                     |
+| GET    | `/api/plugin-tabs/self/projects`             | `projects:read`  | Unbound                  |
+| GET    | `/api/plugin-tabs/self/issues`               | `issues:read`    | Unbound                  |
+| GET    | `/api/plugin-tabs/self/issues/{number}`      | `issues:read`    | Unbound                  |
 | GET    | `/api/plugin-tabs/self/configuration`        | —                | SelfPlugin               |
 | GET    | `/api/plugin-tabs/self/storage`              | —                | SelfPlugin               |
 | GET    | `/api/plugin-tabs/self/storage/{key}`        | —                | SelfPlugin               |
@@ -1003,7 +1046,8 @@ The user is told at every step:
   the backend's binaries and says it is not sandboxed. For both runs commands
   and native code it requires ticking "I trust this code to run on my computer
   with my rights" before **Allow**, and the service refuses the consent without
-  it (`trusts_code`, 422 `PLUGIN_TAB_TRUST_REQUIRED`).
+  it (`trusts_code`, 422 `PLUGIN_TAB_TRUST_REQUIRED`). For a part of a plugin it
+  says that the whole plugin is allowed, and marks what is new to it.
 - **Settings card**: a level badge (Read-only / Runs commands / Native code)
   beside the status badge; the permissions block repeats the consent lists.
 - **Tab strip**: a terminal glyph (commands) or a chip glyph (native code) in
@@ -1308,6 +1352,10 @@ No plugin token can create a conversation: the broker checks the scope on the
 page's grant and the renderer does the rest as the user.
 
 ### 11.3 Issues of the projects' repositories
+
+These routes answer a tab as they answer a page. A Cadencr before `0.18.0`
+refuses the manifest of a tab asking for their scopes: publish it with that
+`min_app_version`.
 
 `GET /api/plugin-tabs/self/projects` lists `{id, name, repository}`, without
 folder paths; `repository.host` is the forge the user set in **Settings → Git**,

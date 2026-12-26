@@ -2776,7 +2776,10 @@
         "stalePermissions": "Los permisos de la pestaña han cambiado mientras los revisabas. Esta es la lista actualizada.",
         "staleUpdate": "Se ha preparado otra actualización mientras revisabas la anterior. Estos son los permisos que solicita.",
         "updateTitle": "¿Actualizar «{{name}}» a la versión {{version}}?",
-        "verifiedUpdate": "Se ha descargado y verificado la versión <version/>. Solicita los permisos indicados abajo."
+        "verifiedUpdate": "Se ha descargado y verificado la versión <version/>. Solicita los permisos indicados abajo.",
+        "wholePlugin": "Lo que permitas vale para todo el plugin: sus otras partes podrán hacer lo mismo sin volver a preguntar.",
+        "nativePartOnly": "Un programa nativo solo se permite para la parte que lo incluye.",
+        "restAllowed": "Solo lo marcado como nuevo no está permitido todavía para este plugin."
       },
       "createCustomTabDialog": {
         "aProjectForItWithAnAgent": "un proyecto para ella con una conversación de agente, listo para crear la pestaña;",
@@ -3571,6 +3574,7 @@
         "trustSafety": "Confianza y seguridad",
         "unknownContribution": "Una contribución de tipo <kind>{{kind}}</kind>: requiere una versión más reciente de Cadencr",
         "verificationDetail_many": "Este plugin instala {{count}} componentes. Cada uno se verifica e instala por separado, y se puede eliminar por separado desde su página.",
+        "sharedPermissions": "Sus pestañas y páginas se ejecutan en vistas aisladas y comparten los mismos permisos: acceden a los datos de Cadencr y a la red solo dentro de lo que permitas, y lo que permitas a una de ellas vale para las demás sin volver a preguntar. No se concede nada antes de que des tu consentimiento, y una actualización que pida más vuelve a esperarlo.",
         "verificationDetail_one": "Este plugin instala {{count}} componente. Cada uno se verifica e instala por separado, y se puede eliminar por separado desde su página.",
         "verificationDetail_other": "Este plugin instala {{count}} componentes. Cada uno se verifica e instala por separado, y se puede eliminar por separado desde su página.",
         "verificationDetail_zero": "Este plugin instala {{count}} componentes. Cada uno se verifica e instala por separado, y se puede eliminar por separado desde su página."
@@ -3637,10 +3641,10 @@
       },
       "pluginPackagePanel": {
         "catalogsRequired": "Para instalar se necesita un catálogo verificado y vigente, y un inventario cargado para cada tipo que añade.",
-        "enableTabsNext_many": "{{names}} ya están instaladas, pero desactivadas. Puedes activarlas en «Incluye». Cadencr te pedirá permiso primero.",
-        "enableTabsNext_one": "{{names}} ya está instalada, pero desactivada. Puedes activarla en «Incluye». Cadencr te pedirá permiso primero.",
-        "enableTabsNext_other": "{{names}} ya están instaladas, pero desactivadas. Puedes activarlas en «Incluye». Cadencr te pedirá permiso primero.",
-        "enableTabsNext_zero": "{{names}} ya están instaladas, pero desactivadas. Puedes activarlas en «Incluye». Cadencr te pedirá permiso primero.",
+        "turnOnNext_many": "{{names}} ya están instaladas, pero desactivadas. Puedes activarlas en «Incluye». Cadencr solo te pedirá lo que este plugin aún no tiene permitido.",
+        "turnOnNext_one": "{{names}} ya está instalada, pero desactivada. Puedes activarla en «Incluye». Cadencr solo te pedirá lo que este plugin aún no tiene permitido.",
+        "turnOnNext_other": "{{names}} ya están instaladas, pero desactivadas. Puedes activarlas en «Incluye». Cadencr solo te pedirá lo que este plugin aún no tiene permitido.",
+        "turnOnNext_zero": "{{names}} ya están instaladas, pero desactivadas. Puedes activarlas en «Incluye». Cadencr solo te pedirá lo que este plugin aún no tiene permitido.",
         "installMissing_many": "Instalar {{count}} componentes pendientes",
         "installMissing_one": "Instalar {{count}} componente pendiente",
         "installMissing_other": "Instalar {{count}} componentes pendientes",
@@ -3932,7 +3936,8 @@
         "runsNativeCodeWithYourRights": "Ejecuta código nativo con tus permisos",
         "versionPlatforms": "La versión <version>{{version}}</version> está disponible para {{platforms}}.",
         "why": "Motivo:",
-        "pageIsolation": "Una página se ejecuta en una vista aislada: accede a los datos de Cadencr solo con los permisos que concedas, y a la red solo a través de los sitios que declara o que escribas en sus ajustes. Nunca ve tus tokens. Instalarla no activa ni concede nada. Al activarla se pide tu consentimiento, y una actualización que pida más vuelve a esperarlo."
+        "pageConsent": "Una página se ejecuta en una vista aislada: accede a los datos de Cadencr solo con los permisos que concedas, y a la red solo a través de los sitios que declara o que escribas en sus ajustes. Nunca ve tus tokens. Permanece desactivada y no obtiene nada hasta que des tu consentimiento, que se pide una vez instalada. Una actualización que pida más vuelve a esperar tu consentimiento.",
+        "noNativeProgram": "No incluye ningún programa nativo."
       },
       "pluginGallery": {
         "screenshots_one": "Capturas de pantalla · {{count}}",
@@ -11538,7 +11543,7 @@
         "projects": "Tus proyectos",
         "projectsDescription": "Ver los nombres de tus proyectos y el repositorio de cada uno, no sus conversaciones ni sus archivos.",
         "issues": "Incidencias",
-        "issuesDescription": "Leer las incidencias de los repositorios de tus proyectos con las cuentas conectadas a Cadencr. La página nunca ve el token de la cuenta.",
+        "issuesAccess": "Leer las incidencias de los repositorios de tus proyectos con las cuentas conectadas a Cadencr. El plugin nunca ve el token de la cuenta.",
         "prepare": "Preparar conversaciones",
         "prepareDescription": "Abrir una conversación nueva con un borrador y un ticket para que los revises. No puede enviar nada ni leer tus conversaciones."
       },

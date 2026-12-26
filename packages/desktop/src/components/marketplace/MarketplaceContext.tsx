@@ -10,6 +10,7 @@ import { listingIndex } from "@/lib/marketplace-plugin-listings";
 import { catalogSourceMissing, usableCatalog } from "@/lib/marketplace";
 import { usableThemeCatalog } from "@/lib/theme-marketplace";
 import { useUiTranslation } from "@/lib/i18n/ui";
+import { MarketplaceEnablementProvider } from "./MarketplaceEnablement";
 
 /**
  * A plugin install walking its members: the member in flight, or the one it
@@ -140,7 +141,11 @@ export function MarketplaceProvider({ children }: { children: ReactNode }): Reac
       pluginRun,
     ],
   );
-  return <MarketplaceContext.Provider value={value}>{children}</MarketplaceContext.Provider>;
+  return (
+    <MarketplaceContext.Provider value={value}>
+      <MarketplaceEnablementProvider>{children}</MarketplaceEnablementProvider>
+    </MarketplaceContext.Provider>
+  );
 }
 
 export function useMarketplaceState(): MarketplaceState {

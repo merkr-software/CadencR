@@ -2,10 +2,13 @@ use super::{
     invalid, policy, require_host_target, signed_backend, storage, InstallManagedTabRequest,
     ManagedTabInventoryEntry,
 };
+use crate::domain::plugin_tabs::consent::{self, AllowedAccess, PluginKey};
+use crate::domain::plugin_tabs::registry;
 use crate::{
     domain::marketplace::{catalog, storage as io},
     error::AppError,
 };
+use sqlx::SqlitePool;
 
 mod install;
 use install::{install_bytes, require_install};
@@ -56,13 +59,13 @@ pub async fn inventory() -> Result<Vec<ManagedTabInventoryEntry>, AppError> {
     .map_err(invalid)?
 }
 
-/// Download and install (or update) a signed tab. `consented` is the hash the
-/// user last accepted: an update that would run something new is staged
-/// beside the active revision instead of replacing it (see `install_bytes`).
+/// Download and install (or update) a signed tab. An update that would run
+/// something the user has not accepted is staged beside the active revision
+/// instead of replacing it (see `install_bytes`).
 pub async fn install(
+    pool: &SqlitePool,
     body: InstallManagedTabRequest,
     update: bool,
-    consented: Option<String>,
 ) -> Result<ManagedTabInventoryEntry, AppError> {
     let root = storage::root();
     let catalog_root = io::root();
@@ -113,6 +116,12 @@ pub async fn install(
     // The catalog may have advanced during the download: commit against the
     // verified one now, which still has to publish these exact bytes.
     let index = catalog::verified_catalog().await?;
+    if let Some(plugin) = catalog::owning_plugin(&index, &body.tab_id, &body.version, "tab") {
+        start_anew_if_absent(pool, &PluginKey::marketplace(&plugin)).await?;
+    }
+    // Read after the download: the user may have allowed another part meanwhile.
+    let consented = consent::consented_hash(pool, &body.tab_id).await?;
+    let allowed = AllowedAccess::all(pool).await?;
     tokio::task::spawn_blocking(move || {
         io::with_root(catalog_root, || {
             install_bytes()
@@ -124,11 +133,27 @@ pub async fn install(
                 .maybe_backend_archive(backend_archive)
                 .update(update)
                 .maybe_consented(consented)
+                .allowed(&allowed)
                 .call()
         })
     })
     .await
     .map_err(invalid)?
+}
+
+/// The parts of a plugin none of which is installed share nothing of what an
+/// earlier install of it was allowed; each keeps its own consent. Decided here
+/// and not when the last part goes: one that no longer verifies does not say
+/// which plugin it was.
+pub async fn start_anew_if_absent(pool: &SqlitePool, plugin: &PluginKey) -> Result<(), AppError> {
+    let installed = registry::list().await?;
+    if installed
+        .iter()
+        .any(|part| part.plugin().as_ref() == Some(plugin))
+    {
+        return Ok(());
+    }
+    consent::forget_plugin(pool, plugin).await
 }
 
 pub async fn remove(id: String) -> Result<(), AppError> {

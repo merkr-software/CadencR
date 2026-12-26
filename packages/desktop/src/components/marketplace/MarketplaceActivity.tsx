@@ -44,7 +44,9 @@ function useActivityLines(t: UiTranslator): Line[] {
       });
     if (state.notice)
       lines.push({ key: `${key}-notice`, tone: state.notice.tone, text: state.notice.text(t) });
-    error(`${key}-mutation-error`, KINDS[key].plural(t), state.mutation.error);
+    // Named like the two above: it is still here on another listing's page.
+    const changed = [KINDS[key].plural(t), state.mutation.variables?.id];
+    error(`${key}-mutation-error`, changed.filter(Boolean).join(" · "), state.mutation.error);
   }
   const providerLabel = t("marketplace.activity.providerCatalog", "Provider catalog");
   const themeLabel = t("marketplace.activity.themeCatalog", "Theme catalog");

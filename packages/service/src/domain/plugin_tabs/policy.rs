@@ -20,9 +20,9 @@ pub enum Scope {
     FilesRead,
     AgentObserve,
     WorkspaceRead,
-    /// Pages: the projects of the workspace and the repository each tracks.
+    /// The projects of the workspace and the repository each tracks.
     ProjectsRead,
-    /// Pages: the issues of those repositories, through the user's connected
+    /// The issues of those repositories, through the user's connected
     /// forge account. The token stays in the service.
     IssuesRead,
     /// Pages: open a conversation's composer with a draft the user then sends
@@ -81,8 +81,7 @@ pub enum Binding {
     /// The plugin's own routes (`/api/plugin-tabs/self/…`): the handler scopes
     /// itself by the principal.
     SelfPlugin,
-    /// A page's own routes: only a page grant passes. A page belongs to the
-    /// whole workspace, so it names any project.
+    /// A page's own routes: only a page grant passes.
     Page,
     /// No feature/project parameter (workspace-wide reads).
     Unbound,
@@ -224,19 +223,11 @@ pub static POLICY: &[PolicyEntry] = &[
     read("/api/features/recent", WorkspaceRead, Unbound),
     read("/api/features/active", WorkspaceRead, Unbound),
     read("/api/features/pinned", WorkspaceRead, Unbound),
-    // Pages (§11): the projects and their repositories' issues, nothing about
-    // conversations.
-    read(
-        "/api/plugin-tabs/self/projects",
-        ProjectsRead,
-        Binding::Page,
-    ),
-    read("/api/plugin-tabs/self/issues", IssuesRead, Binding::Page),
-    read(
-        "/api/plugin-tabs/self/issues/{number}",
-        IssuesRead,
-        Binding::Page,
-    ),
+    // projects:read, issues:read — the projects and their repositories' issues
+    // across the workspace (§11.3), nothing about conversations.
+    read("/api/plugin-tabs/self/projects", ProjectsRead, Unbound),
+    read("/api/plugin-tabs/self/issues", IssuesRead, Unbound),
+    read("/api/plugin-tabs/self/issues/{number}", IssuesRead, Unbound),
     // The plugin's own routes: no scope, scoped by the principal.
     own("GET", "/api/plugin-tabs/self/configuration"),
     own("GET", "/api/plugin-tabs/self/storage"),
@@ -314,7 +305,8 @@ mod tests {
             // host's; a plugin reaches only its own routes.
             if entry.path.starts_with("/api/plugin-tabs") {
                 assert!(
-                    matches!(entry.binding, Binding::SelfPlugin | Binding::Page),
+                    entry.scope.is_some()
+                        || matches!(entry.binding, Binding::SelfPlugin | Binding::Page),
                     "{}",
                     entry.path
                 );
@@ -333,7 +325,10 @@ mod tests {
         for entry in POLICY {
             let path = entry.path;
             if entry.scope.is_some() {
-                assert_ne!(entry.binding, Binding::SelfPlugin, "{path}");
+                assert!(
+                    !matches!(entry.binding, Binding::SelfPlugin | Binding::Page),
+                    "{path}: a scope is worth the same in every part of a plugin"
+                );
                 assert_eq!(entry.method, "GET", "{path} must be read-only");
             } else {
                 assert!(

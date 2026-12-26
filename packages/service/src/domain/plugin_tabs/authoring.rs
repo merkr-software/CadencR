@@ -111,8 +111,7 @@ async fn populate(dir: &Path, input: &ScaffoldInput<'_>) -> Result<(), AppError>
 
 async fn finish(pool: &SqlitePool, id: &str) -> Result<PluginTabWorkspace, AppError> {
     let tab = registry::get(id).await?;
-    let (_, hash) = tab.require_valid()?;
-    consent::record_for_setup(pool, id, &hash).await?;
+    consent::accept_for_setup(pool, id, &tab.require_asked()?).await?;
     let workspace = workspace::ensure_for(pool, &tab).await?;
     turn_on(pool, &tab, workspace.project_id).await?;
     Ok(workspace)

@@ -1,12 +1,14 @@
 //! Assemble the `PluginTabSummary` the host API returns for each tab.
 
-use cadencr_plugin_core::tab::{TabAccessLevel, TabConfigFieldType, TabManifest};
+use cadencr_plugin_core::tab::{AccessItem, TabAccessLevel, TabConfigField, TabManifest};
 use sqlx::SqlitePool;
 
+use super::consent::AllowedAccess;
 use super::managed::storage::ManagedFacts;
 use super::models::{
     PluginTabBackendAvailability, PluginTabBackendBinary, PluginTabEnablement, PluginTabNetwork,
-    PluginTabPendingUpdate, PluginTabSecretOrigin, PluginTabStatus, PluginTabSummary,
+    PluginTabNewAccess, PluginTabPendingUpdate, PluginTabSecretOrigin, PluginTabStatus,
+    PluginTabSummary,
 };
 use super::registry::{self, LocalTab, PendingTab};
 use super::{consent, enablement, workspace};
@@ -28,11 +30,12 @@ pub async fn list(
             Ok(None)
         }
     };
-    let (tabs, projects, mut stored, consents, mut overrides) = tokio::try_join!(
+    let (tabs, projects, mut stored, consents, allowed, mut overrides) = tokio::try_join!(
         registry::list(),
         authoring_projects(pool),
         enablement::stored_all(pool, project_id),
         consent::consented_all(pool),
+        AllowedAccess::all(pool),
         overrides,
     )?;
     Ok(tabs
@@ -40,7 +43,8 @@ pub async fn list(
         .map(|tab| {
             let stored = stored.remove(&tab.id).unwrap_or_default();
             let consented = consents.get(&tab.id).map(String::as_str);
-            let enablement = enablement::from_stored(&tab, stored, consented);
+            let enablement = enablement::from_stored(&tab, stored, consented, &allowed);
+            let new_access = new_access(&tab, &enablement, &allowed);
             let owner = match &tab.bundle {
                 Some(bundle) => (ProjectAuthoringTarget::Plugin.as_str(), bundle.as_str()),
                 None => (ProjectAuthoringTarget::Tab.as_str(), tab.id.as_str()),
@@ -54,6 +58,7 @@ pub async fn list(
                 .map(|all| all.remove(&tab.id).unwrap_or_default());
             PluginTabSummary {
                 project_overrides,
+                new_access,
                 ..build(tab, enablement, authoring)
             }
         })
@@ -75,9 +80,46 @@ pub async fn from_tab(
     tab: LocalTab,
     project_id: Option<i64>,
 ) -> Result<PluginTabSummary, AppError> {
-    let enablement = enablement::resolve(pool, &tab, project_id).await?;
     let authoring = workspace::owner_project(pool, &tab).await?;
-    Ok(build(tab, enablement, authoring))
+    let stored = enablement::stored(pool, &tab.id, project_id).await?;
+    let consented = consent::consented_hash(pool, &tab.id).await?;
+    let allowed = AllowedAccess::of(pool, tab.plugin().as_ref()).await?;
+    let enablement = enablement::from_stored(&tab, stored, consented.as_deref(), &allowed);
+    let new_access = new_access(&tab, &enablement, &allowed);
+    Ok(PluginTabSummary {
+        new_access,
+        ..build(tab, enablement, authoring)
+    })
+}
+
+/// What `tab` waits for the user to allow beyond what its plugin already is;
+/// `None` when it waits for nothing, or when all it asks for is new.
+fn new_access(
+    tab: &LocalTab,
+    enablement: &PluginTabEnablement,
+    allowed: &AllowedAccess,
+) -> Option<PluginTabNewAccess> {
+    let asked = tab.asked().filter(|_| enablement.consent_required)?;
+    let mut new = PluginTabNewAccess::default();
+    for item in allowed.missing(&asked)? {
+        match item {
+            // Allowed with the first of the plugin's parts.
+            AccessItem::Run => {}
+            AccessItem::Permission(scope) => new.permissions.push(scope.to_owned()),
+            AccessItem::Origin(origin) => new.allowed_origins.push(origin.to_owned()),
+            AccessItem::UserOrigin(field) => new.user_origins.push(field.label.clone()),
+            AccessItem::Secret { field, .. } => {
+                // One line in the dialog, however many sites it may go to.
+                let secret = secret_origin(asked.manifest, field);
+                if !new.secret_origins.contains(&secret) {
+                    new.secret_origins.push(secret);
+                }
+            }
+            AccessItem::Command { command, .. } => new.commands.push(command.program.clone()),
+            AccessItem::Backend { .. } => new.backend = true,
+        }
+    }
+    Some(new)
 }
 
 fn build(
@@ -93,6 +135,7 @@ fn build(
         PluginTabStatus::Invalid
     };
     let managed = tab.is_managed();
+    let plugin_id = tab.plugin().map(|plugin| plugin.id);
     let permissions_hash = tab.permissions_hash();
     let backend_binary = tab.facts().and_then(backend_binary);
     let managed_availability = managed.then(|| match tab.facts() {
@@ -153,6 +196,8 @@ fn build(
         enablement,
         project_overrides: None,
         bundle_id: tab.bundle,
+        plugin_id,
+        new_access: None,
         id: tab.id,
     }
 }
@@ -174,23 +219,22 @@ fn network(manifest: &TabManifest) -> PluginTabNetwork {
 }
 
 fn secret_origins(manifest: &TabManifest) -> Vec<PluginTabSecretOrigin> {
-    let secrets = manifest
-        .configuration
-        .iter()
-        .filter(|field| field.field_type == TabConfigFieldType::Secret);
-    secrets
-        .map(|secret| {
-            let setting = secret
-                .origin
-                .as_ref()
-                .and_then(|bound| manifest.origin_fields().find(|field| field.key == *bound));
-            PluginTabSecretOrigin {
-                label: secret.label.clone(),
-                origin: secret.origin.clone().filter(|_| setting.is_none()),
-                setting: setting.map(|field| field.label.clone()),
-            }
-        })
+    manifest
+        .secret_fields()
+        .map(|secret| secret_origin(manifest, secret))
         .collect()
+}
+
+fn secret_origin(manifest: &TabManifest, secret: &TabConfigField) -> PluginTabSecretOrigin {
+    let setting = secret
+        .origin
+        .as_ref()
+        .and_then(|bound| manifest.origin_fields().find(|field| field.key == *bound));
+    PluginTabSecretOrigin {
+        label: secret.label.clone(),
+        origin: secret.origin.clone().filter(|_| setting.is_none()),
+        setting: setting.map(|field| field.label.clone()),
+    }
 }
 
 /// What a staged update would run; `None` when its manifest is invalid

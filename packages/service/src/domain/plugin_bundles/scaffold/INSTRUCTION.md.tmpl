@@ -36,7 +36,7 @@ commands from there. The whole plugin is one Git repository.
 
 | Part | What Cadencr does |
 | --- | --- |
-| `tab`, `page` | Loads `dist/` and reloads after each build. New permissions wait for the user's approval. |
+| `tab`, `page` | Loads `dist/` and reloads after each build. Tabs and pages share the plugin's permissions: one that is new to the plugin waits for the user's approval. |
 | `theme` | Applies `theme.json` on save, once the user picked the theme. |
 | `provider` | Runs `bin/provider`. The user registers it once, and restarts Cadencr after each build. |
 | `lsp` | Checked here, run only once installed from the marketplace. |

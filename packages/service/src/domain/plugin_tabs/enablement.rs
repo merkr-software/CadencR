@@ -1,15 +1,16 @@
 //! Whether a tab is on: a global switch, per-project overrides, and the gates.
 //!
 //! Effective for a project = project row ?? global row ?? off, **and** a
-//! consent whose hash equals the current permissions hash, **and** a valid
-//! manifest (`docs/CUSTOM_TABS.md` §4.1), **and** no revocation blocking it.
+//! current consent (the tab's own, or its plugin's: [`consent`]), **and** a
+//! valid manifest (`docs/CUSTOM_TABS.md` §4.1), **and** no revocation blocking
+//! it.
 
 use std::collections::HashMap;
 
 use axum::http::StatusCode;
 use sqlx::SqlitePool;
 
-use super::consent;
+use super::consent::{self, AllowedAccess};
 use super::models::{PluginTabEnablement, PluginTabProjectOverride};
 use super::registry::{self, LocalTab};
 use crate::error::AppError;
@@ -103,7 +104,8 @@ pub async fn resolve(
 ) -> Result<PluginTabEnablement, AppError> {
     let stored = stored(pool, &tab.id, project_id).await?;
     let consented = consent::consented_hash(pool, &tab.id).await?;
-    Ok(from_stored(tab, stored, consented.as_deref()))
+    let allowed = AllowedAccess::of(pool, tab.plugin().as_ref()).await?;
+    Ok(from_stored(tab, stored, consented.as_deref(), &allowed))
 }
 
 /// [`resolve`] from rows already loaded — the list endpoint reads them for
@@ -112,8 +114,9 @@ pub fn from_stored(
     tab: &LocalTab,
     stored: StoredEnablement,
     consented: Option<&str>,
+    allowed: &AllowedAccess,
 ) -> PluginTabEnablement {
-    let consent_current = consent_is_current(tab, consented);
+    let consent_current = consent_is_current(tab, consented, allowed);
     PluginTabEnablement {
         global: stored.global,
         project: stored.project,
@@ -125,10 +128,11 @@ pub fn from_stored(
     }
 }
 
-/// Consent was given for exactly the tab's current permissions hash. The one
-/// rule both the enable gate and `effective` apply.
-fn consent_is_current(tab: &LocalTab, consented: Option<&str>) -> bool {
-    consented.is_some_and(|hash| tab.permissions_hash().as_deref() == Some(hash))
+/// Consent covers all the tab asks for now ([`consent::Asked::is_accepted`]).
+/// The one rule both the enable gate and `effective` apply.
+fn consent_is_current(tab: &LocalTab, consented: Option<&str>, allowed: &AllowedAccess) -> bool {
+    tab.asked()
+        .is_some_and(|asked| asked.is_accepted(consented, allowed))
 }
 
 /// Whether tab `plugin_id` may run in `project_id` right now. The gate the
@@ -165,7 +169,8 @@ pub async fn set(
             ));
         }
         let consented = consent::consented_hash(pool, &tab.id).await?;
-        if !consent_is_current(tab, consented.as_deref()) {
+        let allowed = AllowedAccess::of(pool, tab.plugin().as_ref()).await?;
+        if !consent_is_current(tab, consented.as_deref(), &allowed) {
             return Err(AppError::coded(
                 StatusCode::CONFLICT,
                 "PLUGIN_TAB_CONSENT_REQUIRED",

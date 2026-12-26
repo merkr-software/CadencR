@@ -63,6 +63,8 @@ pub mod workspace;
 #[path = "../../tests/fixtures/native_tab_backend/install.rs"]
 mod native_tab_backend;
 #[cfg(test)]
+mod plugin_consent_tests;
+#[cfg(test)]
 mod revocation_tests;
 #[cfg(test)]
 pub(crate) mod test_support;

@@ -21,6 +21,14 @@ pub struct PluginTabSummary {
     /// The plugin of several parts this tab is built in (`plugin-bundles`).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub bundle_id: Option<String>,
+    /// The plugin of several parts it belongs to, built here or installed:
+    /// what the user allows one part holds for the others.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub plugin_id: Option<String>,
+    /// What it waits for the user to allow beyond what its plugin already is.
+    /// Absent when it waits for nothing, or when nothing was allowed yet.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub new_access: Option<PluginTabNewAccess>,
     /// The manifest name, or the id when `tab.json` could not be parsed.
     pub name: String,
     pub version: Option<String>,
@@ -197,6 +205,21 @@ pub struct PluginTabSecretOrigin {
     pub origin: Option<String>,
     /// The label of an `origin` setting.
     pub setting: Option<String>,
+}
+
+/// The part of what a tab asks for that its plugin was not allowed yet, in the
+/// words of the summary's own fields.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, ToSchema)]
+pub struct PluginTabNewAccess {
+    pub permissions: Vec<String>,
+    pub allowed_origins: Vec<String>,
+    /// Labels, as in `network.user_origins`.
+    pub user_origins: Vec<String>,
+    pub secret_origins: Vec<PluginTabSecretOrigin>,
+    /// Programs, new or with a wider reach.
+    pub commands: Vec<String>,
+    /// Its native program: each part's is allowed on its own.
+    pub backend: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ToSchema)]

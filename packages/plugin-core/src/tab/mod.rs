@@ -1,11 +1,12 @@
 //! Custom tabs: local web-UI plugins shown as a feature-page tab.
 //!
 //! The contract is `docs/CUSTOM_TABS.md`. This module owns §3: the `tab.json`
-//! manifest, its validation rules and the permissions hash consent is recorded
-//! against. The service and `cadencr plugin validate --kind tab` both call
-//! [`inspect_tab_folder`], so the app and the CLI can never disagree about
-//! whether a tab is valid.
+//! manifest, its validation rules, the permissions hash consent is recorded
+//! against and the accesses a plugin of several parts is allowed. The service
+//! and `cadencr plugin validate --kind tab` both call [`inspect_tab_folder`],
+//! so the app and the CLI can never disagree about whether a tab is valid.
 
+mod access;
 mod binary;
 mod command_access;
 mod configuration;
@@ -28,6 +29,7 @@ mod validate;
 #[cfg(any(test, feature = "test-support"))]
 pub mod test_support;
 
+pub use access::AccessItem;
 pub use binary::{
     check_backend_binary, check_backend_bytes, resolve_backend_binary, BinaryProblem,
     ExecutableFormat, FORMAT_HEADER_BYTES,
@@ -85,10 +87,14 @@ pub const SCOPES: [&str; 9] = [
 ];
 
 /// The scopes a page (`contributes.page`) can request; the others need the
-/// conversation a tab is shown in.
+/// conversation a tab is shown in. All but [`PAGE_ONLY_SCOPES`] are a tab's too.
 pub const PAGE_SCOPES: [&str; 4] = [
     "workspace:read",
     "projects:read",
     "issues:read",
     "conversations:prepare",
 ];
+
+/// The scopes only a page can request: the composer they open names the page
+/// and cancelling it returns there.
+pub const PAGE_ONLY_SCOPES: [&str; 1] = ["conversations:prepare"];

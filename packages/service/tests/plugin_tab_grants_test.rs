@@ -26,7 +26,7 @@ use cadencr_service::{
     api,
     app_state::AppState,
     domain::{
-        plugin_tabs::policy::{Binding, PolicyEntry, POLICY},
+        plugin_tabs::policy::{Binding, PolicyEntry, Scope, POLICY},
         settings_store,
     },
     remote::RemoteContext,
@@ -196,6 +196,8 @@ async fn fixture() -> Fixture {
         "files:read",
         "agent:observe",
         "workspace:read",
+        "projects:read",
+        "issues:read",
     ];
     write_tab(&tabs, "everything", &all, &[&origin]);
     write_page(&tabs, "tickets", &["projects:read", "issues:read"]);
@@ -438,10 +440,7 @@ async fn enforcement(app: &Router, graph: &str) {
 /// surface here as `PLUGIN_SCOPE_DENIED` for a fully scoped, bound grant.
 async fn every_policy_entry_reaches_its_route(app: &Router) {
     let all = token(app, "everything").await;
-    for entry in POLICY
-        .iter()
-        .filter(|entry| entry.scope.is_some() && entry.binding != Binding::Page)
-    {
+    for entry in POLICY.iter().filter(|entry| entry.scope.is_some()) {
         let (path, query) = match entry.binding {
             Binding::FeaturePath(param) => (
                 entry
@@ -461,7 +460,7 @@ async fn every_policy_entry_reaches_its_route(app: &Router) {
                 String::new(),
             ),
             Binding::Unbound | Binding::SelfPlugin | Binding::Page => {
-                (entry.path.to_string(), String::new())
+                (entry.path.replace("{number}", "1"), String::new())
             }
         };
         let reply = send(
@@ -482,10 +481,12 @@ async fn every_policy_entry_reaches_its_route(app: &Router) {
     }
 }
 
-/// A page grant names no conversation: it reaches the page routes, which no
-/// tab reaches, and none of the conversation routes a tab reads.
+/// A page grant names no conversation: it reaches the workspace's projects and
+/// issues, as a tab with these scopes does, and none of the conversation routes
+/// a tab reads.
 async fn page_routes(app: &Router) {
-    let tab = token(app, "everything").await;
+    let everything = token(app, "everything").await;
+    let graph = token(app, "graph").await;
     let minted = send(
         app,
         Method::POST,
@@ -496,20 +497,23 @@ async fn page_routes(app: &Router) {
     .await;
     assert_eq!(minted.status, StatusCode::OK);
     let page = minted.json()["token"].as_str().unwrap().to_string();
-    let scoped = |entry: &&PolicyEntry| entry.binding == Binding::Page && entry.scope.is_some();
-    for entry in POLICY.iter().filter(scoped) {
+    let own =
+        |entry: &&PolicyEntry| matches!(entry.scope, Some(Scope::ProjectsRead | Scope::IssuesRead));
+    for entry in POLICY.iter().filter(own) {
         let path = format!(
             "{}?project_id={PROJECT}",
             entry.path.replace("{number}", "1")
         );
-        let reply = send(app, Method::GET, &path, Auth::Plugin(&page), None).await;
-        assert!(
-            reply.status != StatusCode::UNAUTHORIZED && !reply.code().starts_with("PLUGIN_"),
-            "{path} → {} {}",
-            reply.status,
-            String::from_utf8_lossy(&reply.body)
-        );
-        let refused = send(app, Method::GET, &path, Auth::Plugin(&tab), None).await;
+        for holder in [&page, &everything] {
+            let reply = send(app, Method::GET, &path, Auth::Plugin(holder), None).await;
+            assert!(
+                reply.status != StatusCode::UNAUTHORIZED && !reply.code().starts_with("PLUGIN_"),
+                "{path} → {} {}",
+                reply.status,
+                String::from_utf8_lossy(&reply.body)
+            );
+        }
+        let refused = send(app, Method::GET, &path, Auth::Plugin(&graph), None).await;
         assert_eq!(refused.code(), "PLUGIN_SCOPE_DENIED", "{path}");
     }
     for path in [

@@ -1,6 +1,7 @@
 //! Routes of a custom page (`docs/CUSTOM_TABS.md` §11): its grant (main
-//! token), the workspace's projects, and the issues of their repositories
-//! through the user's connected forge account (plugin token).
+//! token), and what it shares with the tabs allowed to: the workspace's
+//! projects and the issues of their repositories, through the user's connected
+//! forge account (plugin token).
 //!
 //! A page is granted no conversation. What these routes return names a project,
 //! a repository or an issue, never a conversation, and no forge token leaves
@@ -104,7 +105,7 @@ pub async fn plugin_tab_create_page_grant_handler(
     )
 }
 
-/// A project as a page sees it: no folder path and no conversation.
+/// A project as a plugin sees it: no folder path and no conversation.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, ToSchema)]
 pub struct PluginPageProject {
     pub id: i64,

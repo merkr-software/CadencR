@@ -43,7 +43,7 @@ use serde::Serialize;
 use sha2::{Digest, Sha256};
 
 use super::command_access::CanonicalCommandAccess;
-use super::manifest::{TabConfigFieldType, TabManifest};
+use super::manifest::TabManifest;
 use super::{TabEditorContribution, TabPageContribution};
 
 #[derive(Serialize)]
@@ -75,13 +75,13 @@ const COMMANDS_TRUST_VERSION: u32 = 1;
 
 /// A backend as consent sees it. Field order is the canonical key order.
 #[derive(Serialize)]
-pub(crate) struct CanonicalBackend<'a> {
-    pub protocol: u32,
+pub struct CanonicalBackend<'a> {
+    pub(crate) protocol: u32,
     /// Sorted by platform key (a `BTreeMap` serializes in key order).
-    pub binary: BTreeMap<&'a str, &'a str>,
+    pub(crate) binary: BTreeMap<&'a str, &'a str>,
     /// The signed executable digest of a marketplace tab, keyed by platform.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub digests: Option<BTreeMap<&'a str, &'a str>>,
+    pub(crate) digests: Option<BTreeMap<&'a str, &'a str>>,
 }
 
 /// What widens a tab beyond its scopes and declared origins.
@@ -141,9 +141,6 @@ impl TabManifest {
     /// plain hash. Where tab backends are unsupported there is no platform
     /// to key it by and the digest is left out: no backend runs there.
     pub fn permissions_hash_with_backend_digest(&self, digest: Option<&str>) -> String {
-        let digests = super::TabPlatform::current()
-            .zip(digest)
-            .map(|(platform, digest)| BTreeMap::from([(platform.as_str(), digest)]));
         let execution = Execution {
             editor: self
                 .contributes
@@ -155,9 +152,7 @@ impl TabManifest {
                 .map(|field| field.key.as_str())
                 .collect(),
             secret_origins: self
-                .configuration
-                .iter()
-                .filter(|field| field.field_type == TabConfigFieldType::Secret)
+                .secret_fields()
                 .filter_map(|field| Some((field.key.as_str(), field.origin.as_deref()?)))
                 .collect(),
             commands: self
@@ -170,17 +165,28 @@ impl TabManifest {
                 .iter()
                 .filter_map(|command| Some((command.program.as_str(), command.canonical_access()?)))
                 .collect(),
-            backend: self.backend.as_ref().map(|backend| CanonicalBackend {
-                protocol: backend.protocol,
-                binary: backend
-                    .binary
-                    .iter()
-                    .map(|(platform, path)| (platform.as_str(), path.as_str()))
-                    .collect(),
-                digests,
-            }),
+            backend: self.canonical_backend(digest),
         };
         permissions_hash(&self.permissions, self.allowed_origins(), execution)
+    }
+
+    /// The backend consent binds, with the signed `digest` of the binary for
+    /// the platform Cadencr runs on.
+    pub(super) fn canonical_backend<'a>(
+        &'a self,
+        digest: Option<&'a str>,
+    ) -> Option<CanonicalBackend<'a>> {
+        self.backend.as_ref().map(|backend| CanonicalBackend {
+            protocol: backend.protocol,
+            binary: backend
+                .binary
+                .iter()
+                .map(|(platform, path)| (platform.as_str(), path.as_str()))
+                .collect(),
+            digests: super::TabPlatform::current()
+                .zip(digest)
+                .map(|(platform, digest)| BTreeMap::from([(platform.as_str(), digest)])),
+        })
     }
 }
 

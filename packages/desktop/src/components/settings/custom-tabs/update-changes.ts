@@ -6,7 +6,11 @@ import type {
   TabCommand,
 } from "@/api/generated";
 
-/** What a staged update asks for that the installed version does not: marked "new". */
+/**
+ * What is marked "new" in a list of accesses: what a staged update asks for and
+ * the installed version does not, or what a plugin's part asks for and its
+ * plugin is not allowed yet.
+ */
 export interface AddedAccess {
   permissions: ReadonlySet<string>;
   origins: ReadonlySet<string>;
@@ -75,6 +79,19 @@ export function addedAccess(tab: Installed, update: PluginTabPendingUpdate): Add
         .map((command) => command.program),
     ),
     backend: !tab.backend && !!update.backend,
+  };
+}
+
+/** What the tab's plugin is not allowed yet; `null` when it was never allowed anything. */
+export function newToPlugin({ new_access: access }: PluginTabSummary): AddedAccess | null {
+  if (!access) return null;
+  return {
+    permissions: new Set(access.permissions),
+    origins: new Set(access.allowed_origins),
+    userOrigins: new Set(access.user_origins),
+    secrets: new Set(access.secret_origins.map(secretOriginKey)),
+    commands: new Set(access.commands),
+    backend: access.backend,
   };
 }
 

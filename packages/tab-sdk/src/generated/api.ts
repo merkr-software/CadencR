@@ -371,6 +371,18 @@ export interface FeatureActivity {
   shell_count: number;
 }
 
+/**
+ * The natural size of an image an agent posted by local path.
+ */
+export interface AgentImageSize {
+  /** @minimum 0 */
+  height: number;
+  /** The image's source as the message writes it. */
+  src: string;
+  /** @minimum 0 */
+  width: number;
+}
+
 export interface AgentMessageOrigin {
   /** @nullable */
   createdAt?: string | null;
@@ -497,6 +509,12 @@ export interface SessionState {
 }
 
 export interface FeatureAgentStateResponse {
+  /**
+   * Sizes of the local images the page's messages show, so the client can
+   * hold their place before it fetches them. An image that is missing here
+   * (moved, too slow to read) is sized once it loads.
+   */
+  imageSizes?: AgentImageSize[];
   sessions: SessionState[];
 }
 
@@ -926,7 +944,7 @@ export interface PluginPageRepository {
 }
 
 /**
- * A project as a page sees it: no folder path and no conversation.
+ * A project as a plugin sees it: no folder path and no conversation.
  */
 export interface PluginPageProject {
   id: number;
@@ -1115,6 +1133,7 @@ export const ProjectAuthoringTarget = {
   theme: "theme",
   provider: "provider",
   tab: "tab",
+  plugin: "plugin",
 } as const;
 
 export interface Project {

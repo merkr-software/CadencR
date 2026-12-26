@@ -307,9 +307,12 @@ export function TrustSection({
 export function KindTrust({
   listing,
   version,
+  sharesPermissions = false,
 }: {
   listing: MarketplaceListing;
   version: string;
+  /** See `TabTrust`. */
+  sharesPermissions?: boolean;
 }): React.JSX.Element | null {
   const { t } = useUiTranslation();
   if (listing.kind === "theme")
@@ -321,7 +324,8 @@ export function KindTrust({
         )}
       </p>
     );
-  if (isTabKind(listing.kind)) return <TabTrust listing={listing} version={version} />;
+  if (isTabKind(listing.kind))
+    return <TabTrust listing={listing} version={version} sharesPermissions={sharesPermissions} />;
   if (listing.kind === "provider") return <ProviderTrust />;
   if (listing.kind === "lsp" && listing.installed?.managed && !listing.installed.usable)
     return (

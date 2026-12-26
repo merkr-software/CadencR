@@ -473,6 +473,7 @@ use crate::domain::ws_session::routes as ws_routes;
         crate::domain::plugin_tabs::managed::policy::PolicyFreshness,
         crate::domain::plugin_tabs::models::PluginTabSummary,
         crate::domain::plugin_tabs::models::PluginTabNetwork,
+        crate::domain::plugin_tabs::models::PluginTabNewAccess,
         crate::domain::plugin_tabs::models::PluginTabSecretOrigin,
         crate::domain::plugin_tabs::models::PluginTabStatus,
         crate::domain::plugin_tabs::models::PluginTabEnablement,

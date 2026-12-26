@@ -6,16 +6,22 @@
 
 /** The `ws-session` page: every conversation shares this key. */
 export const CONVERSATION_CONTENT_KEY = "/ws-session";
+/** The list and every detail page of the marketplace share this key. */
+const MARKETPLACE_CONTENT_KEY = "/marketplace";
 /** `#/`: the phone layout's inbox (or, with `?projectId=`, the project's restore). */
 export const HOME_CONTENT_KEY = "/";
 
 /**
  * What the routed page is keyed on. Every conversation shares one key: the
  * conversation layer keeps its workspaces mounted across a switch
- * (`WorkspacePool`), so a switch must re-render that page, not remount it.
+ * (`WorkspacePool`), so a switch must re-render that page, not remount it. The
+ * marketplace shares one too: its layout holds the installs under way and the
+ * question they end on, and keys its own pages (`MarketplaceStage`).
  */
 export function routedContentKey(pathname: string): string {
-  return pathname.startsWith("/ws-session/") ? CONVERSATION_CONTENT_KEY : pathname;
+  if (pathname.startsWith("/ws-session/")) return CONVERSATION_CONTENT_KEY;
+  if (pathname.startsWith(`${MARKETPLACE_CONTENT_KEY}/`)) return MARKETPLACE_CONTENT_KEY;
+  return pathname;
 }
 
 export interface StageLayout {

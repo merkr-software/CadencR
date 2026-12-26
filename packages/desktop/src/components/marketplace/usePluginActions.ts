@@ -9,11 +9,13 @@ import {
 import { isTabKind, versionProblem } from "@/lib/marketplace-listing-base";
 import {
   installedPluginMembers,
+  pagesToTurnOn,
   pluginMembers,
   pluginSteps,
 } from "@/lib/marketplace-plugin-listings";
 import { KINDS } from "./kinds";
 import { useMarketplaceState } from "./MarketplaceContext";
+import { useMarketplaceEnablement } from "./MarketplaceEnablement";
 
 /** How a plugin member is named when a sequence stops on it. */
 export function memberLabel(
@@ -53,7 +55,12 @@ function kindDispatch(
   lsps: State["lsps"],
 ) {
   /** Install, or move an installed member to `version`. */
-  const run = (listing: MarketplaceListing, version: string, mode: "mutate" | "mutateAsync") => {
+  const run = (
+    listing: MarketplaceListing,
+    version: string,
+    mode: "mutate" | "mutateAsync",
+    onSuccess?: () => void,
+  ) => {
     const kind =
       listing.installed && !(listing.kind === "lsp" && !listing.installed.managed)
         ? "update"
@@ -65,7 +72,7 @@ function kindDispatch(
     if (listing.kind === "theme" && themes.catalog.data?.index)
       return themes.mutation[mode]({ kind, id: listing.id, version });
     if (isTabKind(listing.kind) && tabs.catalog.data?.index)
-      return tabs.mutation[mode]({ kind, id: listing.id, version });
+      return tabs.mutation[mode]({ kind, id: listing.id, version }, { onSuccess });
     if (listing.kind === "lsp" && lsps.catalog.data?.index)
       return lsps.mutation[mode]({ kind, id: listing.id, version });
     throw new MarketplaceOperationError((t) =>
@@ -95,7 +102,8 @@ function kindDispatch(
       );
   };
   return {
-    send: (listing: MarketplaceListing, version: string) => void run(listing, version, "mutate"),
+    send: (listing: MarketplaceListing, version: string, onSuccess?: () => void) =>
+      void run(listing, version, "mutate", onSuccess),
     sendAsync,
     removeAsync,
   };
@@ -155,6 +163,44 @@ function pluginInstaller(
 }
 
 /**
+ * Each pending update in turn, at its exact recommended version. Rejects on the
+ * first failure so the caller can say why the queue stopped. The pages the
+ * finished ones brought ask for their consent at the end.
+ */
+function queueUpdater({
+  sendAsync,
+  installPlugin,
+  listingsByKey,
+  turnOnInstalled,
+}: {
+  sendAsync: (listing: MarketplaceListing, version: string) => Promise<void>;
+  installPlugin: ReturnType<typeof pluginInstaller>;
+  listingsByKey: State["listingsByKey"];
+  turnOnInstalled: (pageIds: string[]) => void;
+}) {
+  return async (queue: MarketplaceListing[]): Promise<void> => {
+    const pages: string[] = [];
+    try {
+      for (const listing of queue) {
+        const version = downloadableUpdate(listing);
+        if (!version) continue;
+        if (listing.kind !== "plugin") await sendAsync(listing, version);
+        // A release that cannot install whole here is never walked member by member.
+        else if (!releaseInstallable(listing, version)) continue;
+        else {
+          const added = pagesToTurnOn(listing, version, listingsByKey);
+          const failure = await installPlugin(listing, version);
+          if (failure) throw failure;
+          pages.push(...added);
+        }
+      }
+    } finally {
+      turnOnInstalled(pages);
+    }
+  };
+}
+
+/**
  * Install/update dispatch for every kind. Every request carries the exact
  * version and the untouched signed envelope; nothing changes on screen until
  * the backend confirms (inventories are refetched by the kind's own hook).
@@ -172,6 +218,7 @@ export function usePluginActions() {
     pluginRun,
     setPluginRun,
   } = useMarketplaceState();
+  const { turnOnInstalled } = useMarketplaceEnablement();
   return useMemo(() => {
     const providerReady =
       catalogUsable.provider &&
@@ -216,11 +263,17 @@ export function usePluginActions() {
       },
       /**
        * Fire and forget: a kind's failure shows in the activity panel, a
-       * plugin's in its run state (which member stopped it, and why).
+       * plugin's in its run state (which member stopped it, and why). The
+       * pages it brings then ask for their consent, unless the marketplace
+       * was left meanwhile: they wait there with their switch off.
        */
       install: (listing: MarketplaceListing, version: string) => {
-        if (listing.kind === "plugin") void installPlugin(listing, version);
-        else send(listing, version);
+        const pages = pagesToTurnOn(listing, version, listingsByKey);
+        if (listing.kind === "plugin")
+          void installPlugin(listing, version).then((failure) => {
+            if (!failure) turnOnInstalled(pages);
+          });
+        else send(listing, version, () => turnOnInstalled(pages));
       },
       /** Removes one member; rejects with the service's error. */
       remove: removeAsync,
@@ -241,23 +294,7 @@ export function usePluginActions() {
           }
         }
       },
-      /**
-       * Each pending update in turn, at its exact recommended version. Rejects
-       * on the first failure so the caller can say why the queue stopped.
-       */
-      updateAll: async (queue: MarketplaceListing[]) => {
-        for (const listing of queue) {
-          const version = downloadableUpdate(listing);
-          if (!version) continue;
-          if (listing.kind !== "plugin") await sendAsync(listing, version);
-          // A release that cannot install whole here is never walked member by member.
-          else if (!releaseInstallable(listing, version)) continue;
-          else {
-            const failure = await installPlugin(listing, version);
-            if (failure) throw failure;
-          }
-        }
-      },
+      updateAll: queueUpdater({ sendAsync, installPlugin, listingsByKey, turnOnInstalled }),
     };
   }, [
     providers,
@@ -269,5 +306,6 @@ export function usePluginActions() {
     listingsByKey,
     pluginRun,
     setPluginRun,
+    turnOnInstalled,
   ]);
 }

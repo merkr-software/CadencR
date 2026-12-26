@@ -273,3 +273,28 @@ export function pluginOffer(
   if (installed === version) return "complete";
   return newerVersion(version, installed) ? "update" : "change";
 }
+
+/**
+ * The pages to turn on once `version` is in. A page has one switch, for the
+ * whole workspace, so installing it leaves nothing to choose but its consent;
+ * a tab can be on for some projects only, and waits. An update turns on the
+ * pages the installed release did not have, one it brought before stopping
+ * part-way included; an install, finished or not, every page of the release.
+ */
+export function pagesToTurnOn(
+  listing: MarketplaceListing,
+  version: string,
+  lookup: Lookup,
+): string[] {
+  if (listing.kind === "page") return listing.installed ? [] : [listing.id];
+  if (listing.kind !== "plugin") return [];
+  const members = pluginMembers(listing, version, lookup);
+  const offer = pluginOffer(listing, pluginSteps(members, version), version);
+  const whole = offer === "install" || offer === "complete";
+  const before = pluginMembers(listing, listing.installed?.version ?? undefined, lookup);
+  const had = new Set(before.map(({ ref }) => memberKey(ref)));
+  return members.flatMap(({ ref, listing: page }) => {
+    const added = !page?.installed || !had.has(memberKey(ref));
+    return ref.kind === "page" && (whole || added) ? [ref.id] : [];
+  });
+}
