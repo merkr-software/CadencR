@@ -24,6 +24,7 @@ use super::followup_turn::{acquire_followup_turn_guard, FollowupTurnGuard};
 use super::followup_withdrawal::{fail_stopped_followups, withdraw_followup, WithdrawnBy};
 use super::prompt_receipt::clear_pending_prompt_receipt;
 use super::prompt_status::{persist_and_publish_prompt, PromptPersistenceOutcome};
+use super::user_selection::{DeliveredSelection, PromptedSelection};
 
 /// How long `handle_followup_prompt` waits before returning to its caller.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -47,7 +48,7 @@ impl DeliveryWait {
 
 pub(in crate::domain::ws_session) struct FollowupPromptContext {
     pub query: RuntimeSessionHandle,
-    pub user_selection: Option<super::user_selection::PromptedSelection>,
+    pub user_selection: Option<PromptedSelection>,
     pub delivery_lease: Option<super::super::state::RuntimeDeliveryLease>,
     pub feature_id: i64,
     pub db_session_id: i64,
@@ -339,7 +340,9 @@ async fn settle_followup_stream(
     // Recorded before the barrier drops: a Stop that follows withdraws it,
     // and finds its dispatch final.
     let selection = match (&stream_result, context.user_selection.take()) {
-        (Ok(()), Some(selection)) => Some(selection.delivered(&**turn_guard.runtime).await),
+        (Ok(()), Some(selection)) => {
+            Some(DeliveredSelection::accepted(selection, &**turn_guard.runtime).await)
+        }
         _ => None,
     };
     if stream_result.is_ok() {

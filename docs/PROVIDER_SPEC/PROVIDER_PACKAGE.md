@@ -110,7 +110,7 @@ how that CLI was installed and where its releases are published, so it — not
 Cadencr — reports versions and performs upgrades. Cadencr renders the report in
 Settings → Providers → **Versions & updates**, toasts each newly detected
 version once, and runs `update` on request. Built-in providers implement the
-same host interface natively (`domain/agents/updates/`).
+same host interface natively (`packages/agents/src/updates/`).
 
 `updates --format cadencr-updates-v1` prints one JSON object:
 

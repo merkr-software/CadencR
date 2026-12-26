@@ -157,9 +157,7 @@ impl Fixture {
         steering: bool,
     ) -> (RuntimeSessionHandle, RuntimeMessageRx) {
         let mut session =
-            crate::domain::agents::acp::runtime::test_support::assembled_prompt_session(
-                client, steering,
-            );
+            cadencr_acp_runtime::runtime::test_support::assembled_prompt_session(client, steering);
         let events = session.take_message_rx();
         let runtime = Arc::new(RwLock::new(session));
         let mut handles = self.sessions.lock().await;
@@ -336,10 +334,10 @@ async fn a_wait_for_delivery_refusal_fails_the_dispatch_without_pausing_the_runt
 
 #[tokio::test]
 async fn cooperative_stop_of_an_acp_control_prompt_preserves_the_dispatched_row() {
-    use crate::domain::agents::acp::runtime::test_support::{
+    use crate::domain::ws_session::runtime::application::dispatch_control_prompt_with_message_uuid;
+    use cadencr_acp_runtime::runtime::test_support::{
         build_in_memory_client, read_request, send_response,
     };
-    use crate::domain::ws_session::runtime::application::dispatch_control_prompt_with_message_uuid;
 
     for steering in [false, true] {
         let fixture = fixture(false).await;
@@ -389,10 +387,10 @@ async fn cooperative_stop_of_an_acp_control_prompt_preserves_the_dispatched_row(
 
 #[tokio::test]
 async fn disconnecting_a_control_waiter_does_not_abandon_the_native_steer() {
-    use crate::domain::agents::acp::runtime::test_support::{
+    use crate::domain::ws_session::runtime::application::dispatch_control_prompt_with_message_uuid;
+    use cadencr_acp_runtime::runtime::test_support::{
         build_in_memory_client, read_request, send_response,
     };
-    use crate::domain::ws_session::runtime::application::dispatch_control_prompt_with_message_uuid;
     use std::time::Duration;
 
     let fixture = fixture(true).await;
@@ -696,10 +694,10 @@ async fn a_follow_up_acknowledged_before_the_stopped_turn_ended_stays_received()
 /// deadlock while the new turn streams events.
 #[tokio::test]
 async fn queued_user_prompt_returns_on_acp_wire_submission_before_turn_ends() {
-    use crate::domain::agents::acp::runtime::test_support::{
+    use crate::domain::ws_session::runtime::application::dispatch_queued_user_prompt;
+    use cadencr_acp_runtime::runtime::test_support::{
         build_in_memory_client, read_request, send_response,
     };
-    use crate::domain::ws_session::runtime::application::dispatch_queued_user_prompt;
     use std::time::Duration;
 
     let fixture = fixture(false).await;
@@ -757,8 +755,8 @@ async fn queued_user_prompt_returns_on_acp_wire_submission_before_turn_ends() {
 /// `session.error` frame rather than being lost in a dropped headless collector.
 #[tokio::test]
 async fn queued_user_prompt_post_submission_failure_broadcasts_visible_error() {
-    use crate::domain::agents::acp::runtime::test_support::{build_in_memory_client, read_request};
     use crate::domain::ws_session::runtime::application::dispatch_queued_user_prompt;
+    use cadencr_acp_runtime::runtime::test_support::{build_in_memory_client, read_request};
     use std::time::Duration;
     use tokio::io::AsyncWriteExt;
 

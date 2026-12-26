@@ -304,7 +304,7 @@ pub(crate) mod tests {
         checks().lock().unwrap().get(root).copied().unwrap_or(0)
     }
     use crate::domain::agents::providers::installed::managed::trust::{
-        signed_plugin_catalog, TrustedIndexKey,
+        test_support::signed_plugin_catalog, TrustedIndexKey,
     };
     use base64::Engine as _;
     use ed25519_dalek::{Signer as _, SigningKey};

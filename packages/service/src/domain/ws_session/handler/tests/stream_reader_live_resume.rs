@@ -284,7 +284,7 @@ async fn a_conversation_archived_during_the_wait_is_not_resumed() {
 #[tokio::test]
 async fn a_codex_app_server_killed_mid_turn_is_resumed_without_an_error() {
     let reader = Reader::spawn_for(904, true, crate::domain::agents::codex::PROVIDER_ID).await;
-    let died = crate::domain::agents::codex::runtime_error::app_server_exited(None, Some(9));
+    let died = cadencr_codex::app_server_exited(None, Some(9));
 
     let (reader, actions) = reader.die(died).await;
 

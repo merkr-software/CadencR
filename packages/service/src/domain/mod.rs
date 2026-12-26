@@ -1,4 +1,3 @@
-pub mod agents;
 pub mod blobs;
 pub mod custom_actions;
 pub mod diff_comments;
@@ -8,7 +7,6 @@ pub mod feature_layouts;
 pub mod features;
 pub mod gate_registry;
 pub mod goals;
-pub mod imports;
 pub mod lsp;
 pub mod maintenance;
 pub mod marketplace;
@@ -32,7 +30,6 @@ pub mod schedules;
 pub mod search;
 pub mod session_status;
 pub mod sessions;
-pub mod subagents;
 pub mod telemetry;
 pub mod terminal;
 pub mod themes;
@@ -44,5 +41,6 @@ pub mod workflow;
 pub mod workspace;
 pub mod ws_session;
 
+pub use cadencr_agents::{self as agents, imports, subagents};
 pub use cadencr_base::{settings, settings_allowlist, settings_store};
 pub use cadencr_git::{self as git, checkpoints};

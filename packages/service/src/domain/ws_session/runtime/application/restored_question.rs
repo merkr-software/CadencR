@@ -202,7 +202,7 @@ mod tests {
         {
             let mut map = sessions.try_lock().unwrap();
             let handle = map.get_mut(&1).unwrap();
-            handle.runtime_provider = crate::domain::agents::runtime::DEFAULT_PROVIDER.into();
+            handle.runtime_provider = crate::domain::agents::providers::DEFAULT_PROVIDER.into();
             handle.state = QueryState::Active {
                 query: Arc::new(RwLock::new(Box::new(RecordingRuntime { delivered }))),
                 permission_tx: permission_response_channel().0,

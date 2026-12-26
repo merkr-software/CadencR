@@ -113,7 +113,7 @@ pub(in crate::domain::ws_session) async fn dispatch_local_phase(
     notify_deferred_respawn(sender, &envelope.id, &changes);
 
     if let QueryState::Active { query, .. } = &handle.state {
-        let selection = PromptedSelection::active(handle);
+        let selection = handle.prompted_selection();
         let context = build_followup_context()
             .selection(selection)
             .query(query.clone())
@@ -267,7 +267,7 @@ async fn owner_prompt_target(
                 handle.identity.begin_delivery(),
                 handle.feature_id,
                 handle.runtime_provider.clone(),
-                PromptedSelection::active(handle),
+                handle.prompted_selection(),
             ),
             QueryState::Pending(_) => {
                 drop(sessions);

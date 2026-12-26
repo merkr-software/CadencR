@@ -350,8 +350,23 @@ mod claude_menu_tests {
     use std::path::Path;
 
     use super::{with_host_commands, SlashCommand, SlashCommandKind};
+    use crate::assembly::claude_code::{ClaudeCodeAdapter, HOST};
     use crate::domain::agents::adapter::AgentRuntimeAdapter;
-    use crate::domain::agents::claude_code::{adapter_with_cli_commands_for_tests, PROVIDER_ID};
+    use crate::domain::agents::claude_code::{profiles, PROVIDER_ID};
+
+    /// An adapter whose cached CLI list holds `names`, with the profile `test`
+    /// reading `config` as its Claude folder.
+    async fn adapter_with_cli_commands(config: &Path, names: &[&str]) -> ClaudeCodeAdapter {
+        let env = [("CLAUDE_CONFIG_DIR".into(), config.display().to_string())].into();
+        profiles::upsert_profile("test", &env).await.unwrap();
+        let adapter = ClaudeCodeAdapter::new(&HOST);
+        let command = |name: &&str| claude_agent_sdk_rs::SlashCommand {
+            name: (*name).to_string(),
+            description: Some("from the CLI".to_string()),
+        };
+        adapter.seed_commands_for_tests(names.iter().map(command).collect());
+        adapter
+    }
 
     fn write(path: &Path, description: &str) {
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
@@ -386,11 +401,9 @@ mod claude_menu_tests {
             &cwd.join(".claude/commands/repo-command.md"),
             "repo command",
         );
-        let adapter = adapter_with_cli_commands_for_tests(
-            &config,
-            &["user-skill", "compact", "unknown-to-the-scan"],
-        )
-        .await;
+        let adapter =
+            adapter_with_cli_commands(&config, &["user-skill", "compact", "unknown-to-the-scan"])
+                .await;
         let menu = menu(&adapter, &cwd).await;
         let native: Vec<_> = menu
             .iter()
@@ -418,8 +431,7 @@ mod claude_menu_tests {
     async fn a_cached_cli_list_never_turns_a_skill_back_into_a_command() {
         let cwd = tempfile::TempDir::new().unwrap();
         let name = "cadencr-test-late-skill";
-        let adapter =
-            adapter_with_cli_commands_for_tests(&cwd.path().join("config"), &[name]).await;
+        let adapter = adapter_with_cli_commands(&cwd.path().join("config"), &[name]).await;
         assert_eq!(
             entry(&menu(&adapter, cwd.path()).await, name).kind,
             SlashCommandKind::Command,

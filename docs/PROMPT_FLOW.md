@@ -92,7 +92,7 @@ tables define the wire names.
 
 - **Provider.** [`AgentRuntimeAdapter::provider_capabilities`](../packages/agent-api/src/adapter/adapter_trait.rs)
   supplies fixed policy. The default workspace implementation uses it directly.
-- **Workspace.** Before launch, [`GenericAcpAdapter`](../packages/service/src/domain/agents/providers/installed/adapter.rs)
+- **Workspace.** Before launch, [`GenericAcpAdapter`](../packages/agents/src/providers/installed/adapter.rs)
   discovers models, permission and access mappings, and provisional steering
   for the selected `cwd`. Discovering a more permissive project must leave
   this one restricted. See [`check_restricted_workspace`](../packages/service/tests/installed_acp_host_conventions_test.rs).
@@ -100,7 +100,7 @@ tables define the wire names.
   uses the running query's `session_capabilities`, falling back to provider
   policy if absent. For a pending handle it probes the workspace. It rechecks
   the handle, provider, directory and runtime after awaiting discovery.
-  [Installed ACP hooks](../packages/service/src/domain/agents/providers/installed/hooks.rs)
+  [Installed ACP hooks](../packages/agents/src/providers/installed/hooks.rs)
   keep the session's mode map and validate attachments against its negotiated
   [prompt capabilities](PROVIDER_SPEC/INSTALLED_ACP_PROVIDERS.md#prompt-capabilities).
 

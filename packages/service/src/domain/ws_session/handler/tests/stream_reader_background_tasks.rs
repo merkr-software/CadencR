@@ -10,7 +10,7 @@ use std::time::Duration;
 use super::support::*;
 
 use crate::domain::agents::adapter::{RuntimeEventMetadata, ScheduledWakeup};
-use crate::domain::agents::runtime::DEFAULT_PROVIDER;
+use crate::domain::agents::providers::DEFAULT_PROVIDER;
 
 pub(super) fn background_snapshot(live: usize) -> RuntimeEvent {
     RuntimeEvent::new(RuntimeEventMetadata::default(), RuntimeEventKind::Other)

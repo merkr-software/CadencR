@@ -198,9 +198,7 @@ mod tests {
     use std::time::Duration;
 
     use super::*;
-    use crate::domain::agents::acp::runtime::{
-        spawn_acp_runtime_session, AcpRuntimeSpawnArgs, StandardAcpHooks,
-    };
+    use crate::domain::agents::acp::runtime::{spawn_acp_runtime_session, AcpRuntimeSpawnArgs};
     use crate::domain::agents::acp::{AcpClientInfo, AcpProcessTreePolicy, AcpStderrPolicy};
     use crate::domain::agents::adapter::{
         RuntimeEventKind, RuntimeEventMetadata, RuntimeMessageRx, RuntimeSpawnConfig,
@@ -265,7 +263,7 @@ mod tests {
             },
             initial_content: Value::String("P1".into()),
             context_window: None,
-            hooks: Arc::new(StandardAcpHooks),
+            hooks: Arc::new(cadencr_acp_runtime::runtime::StandardAcpHooks),
         })
         .await
         .unwrap();

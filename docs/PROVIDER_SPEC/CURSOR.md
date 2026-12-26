@@ -9,7 +9,7 @@ Status of the Cursor provider against [`FEATURES.md`](./FEATURES.md).
 Cursor is no longer a built-in Cadencr adapter. It ships as an **official
 marketplace provider plugin**: a Rust ACP v1 connector whose source lives in
 `plugins/providers/cursor/`. The service, desktop app, and SDK crates contain no
-Cursor code: there is no `domain/agents/cursor/` adapter, no
+Cursor code: there is no `packages/agents/src/cursor/` adapter, no
 `cursor-agent-sdk-rs` crate, no Cursor CLI discovery, and no `cursor_cli_path`
 setting. The workspace access default uses the provider-neutral
 `provider_access_mode.cursor` key; at startup the host copies a former

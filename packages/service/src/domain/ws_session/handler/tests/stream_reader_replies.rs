@@ -5,7 +5,7 @@ use crate::domain::agents::adapter::{
     RuntimeAssistantMessage, RuntimeContentBlock, RuntimeEventMetadata, RuntimeResultError,
     ScheduledWakeup,
 };
-use crate::domain::agents::runtime::DEFAULT_PROVIDER;
+use crate::domain::agents::providers::DEFAULT_PROVIDER;
 use crate::domain::mcp::control::reply_wait;
 use crate::domain::ws_session::handler::session_control::stop_session;
 use crate::shared::migrate::{run_migrations, MigrationContext};

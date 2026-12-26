@@ -32,7 +32,7 @@ pub(in crate::domain::ws_session) fn persistable_resume_session_id_for_provider(
 #[cfg(test)]
 mod tests {
     use super::persistable_resume_session_id_for_provider;
-    use crate::domain::agents::runtime::DEFAULT_PROVIDER;
+    use crate::domain::agents::providers::DEFAULT_PROVIDER;
 
     fn resume_session_id_for_provider(
         provider_id: &str,

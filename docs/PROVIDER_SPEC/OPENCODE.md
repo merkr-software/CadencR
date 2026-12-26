@@ -9,7 +9,7 @@
 The [OpenCode adapter](../../packages/opencode/src/lib.rs) uses the shared
 `cadencr-acp` client and hooks to launch `opencode acp` over stdio. The service
 façade links the `cadencr-acp-runtime` engine and connects the adapter to
-[host integrations](../../packages/service/src/domain/agents/opencode/adapter.rs).
+[host integrations](../../packages/service/src/assembly/opencode.rs).
 The host owns subprocess tracking, MCP trust decisions, CLI updates and the
 read-only session database queries. The transport SDK lives in
 `packages/opencode-sdk-rs/`.

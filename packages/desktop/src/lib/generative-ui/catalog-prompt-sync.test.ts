@@ -10,10 +10,7 @@ import { cadencrUiCatalog } from "@/lib/generative-ui/catalog";
  * rewrites it; otherwise this test fails as soon as the two drift.
  */
 const BUNDLED = fileURLToPath(
-  new URL(
-    "../../../../service/src/domain/agents/orchestration_skills/prompts/ui_catalog.md",
-    import.meta.url,
-  ),
+  new URL("../../../../agents/src/orchestration_skills/prompts/ui_catalog.md", import.meta.url),
 );
 
 describe("cadencr-ui catalog prompt", () => {

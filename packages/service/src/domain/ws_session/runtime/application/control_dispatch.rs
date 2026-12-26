@@ -22,7 +22,6 @@ use crate::domain::ws_session::runtime::prompt::prompt_runtime_config::{
 };
 use crate::domain::ws_session::runtime::prompt::prompt_selection_sync;
 use crate::domain::ws_session::runtime::prompt::resume_admission;
-use crate::domain::ws_session::runtime::prompt::user_selection::PromptedSelection;
 use crate::domain::ws_session::runtime::prompt::McpSettings;
 use crate::domain::ws_session::runtime::state::{QueryState, SdkSessions};
 
@@ -112,7 +111,7 @@ async fn dispatch_to_active_owner(
                 active_turns: app_state.active_turns.clone(),
                 provider_id: handle.runtime_provider.clone(),
                 internal_replay: origin.is_replay(),
-                user_selection: origin.is_user().then(|| PromptedSelection::active(handle)),
+                user_selection: origin.is_user().then(|| handle.prompted_selection()),
                 delivery_wait: match origin {
                     PromptOrigin::UserQueue | PromptOrigin::UserAction => DeliveryWait::Submission,
                     PromptOrigin::Control { .. } | PromptOrigin::LiveResume(_) => {

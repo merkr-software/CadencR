@@ -5,6 +5,7 @@ use super::super::errors::persist_pause_and_send_session_error;
 use super::super::prompt_checkpoint::capture_pre_turn_pending;
 use super::super::prompt_pending_prewarm::{adopt_prewarmed, release_prewarmed, Adoption};
 use super::super::prompt_receipt::confirm_prompt_delivery;
+use super::super::user_selection::{DeliveredSelection, PromptedSelection};
 use super::super::user_shell_context::PendingUserShellContext;
 use super::{delivery_lifecycle, reported_failure, runtime_registration, PendingPromptContext};
 use crate::domain::agents::adapter::{
@@ -52,9 +53,9 @@ pub(in crate::domain::ws_session) async fn spawn_runtime(
     let content_value =
         build_content_value_for_provider(&context.provider_id, &prompt_text, &attachments);
     let options = std::mem::take(&mut context.options);
-    let selection = context.remember_selection.then(|| {
-        super::super::user_selection::PromptedSelection::pending(&context.provider_id, &options)
-    });
+    let selection = context
+        .remember_selection
+        .then(|| PromptedSelection::starting(&context.provider_id, &options));
     match start_runtime(
         &context,
         adapter,
@@ -66,8 +67,7 @@ pub(in crate::domain::ws_session) async fn spawn_runtime(
     {
         Ok(runtime_session) => {
             if let Some(selection) = selection {
-                selection
-                    .delivered(&*runtime_session)
+                DeliveredSelection::accepted(selection, &*runtime_session)
                     .await
                     .remember(
                         (&context.app_state.write_pool, context.db_session_id),
