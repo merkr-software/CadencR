@@ -10,7 +10,6 @@ use serde::Serialize;
 
 use super::audit::{elapsed_ms, record_tool_audit, result_size_bytes, ToolAudit};
 use super::mesh_follow::{self, FollowWants};
-use super::peer_project::{find_or_clone, PeerProject};
 use super::remote_links::{self, RemoteTarget};
 use super::scope::SessionScope;
 use super::spawn_follow::SpawnFollowResponse;
@@ -20,6 +19,7 @@ use super::spawn_session::SpawnSessionRequest;
 use super::trimmed_optional;
 use crate::app_state::AppState;
 use crate::domain::mesh::peer_api::PeerApi;
+use crate::domain::mesh::peer_project::{find_or_clone, PeerProject};
 use crate::domain::mesh::session_wire::{PeerBranch, PeerSpawnRequest};
 use crate::error::AppError;
 use crate::shared::cross_machine_id::session_uuid;
@@ -33,8 +33,8 @@ pub(super) async fn peer_node(
     let Some(node) = trimmed_optional(node) else {
         return Ok(None);
     };
-    let pools = crate::domain::mesh::MeshPools::from(state);
-    Ok((node != state.mesh.self_id(&pools).await?).then_some(node))
+    let pools = state.mesh.pools();
+    Ok((node != state.mesh.node.self_id(&pools).await?).then_some(node))
 }
 
 /// What a session started on another machine is: its machine and its
@@ -82,7 +82,7 @@ pub(super) async fn spawn_on_peer(
     node: &str,
     started_at: std::time::Instant,
 ) -> Result<PeerSpawnOutcome, AppError> {
-    let peer = PeerApi::connect(state, node).await?;
+    let peer = PeerApi::connect(&state.mesh, node).await?;
     let brief = trimmed_optional(body.initial_message.as_deref()).ok_or_else(|| {
         AppError::BadRequest("initial_message (the brief) is required on another machine".into())
     })?;
@@ -90,7 +90,7 @@ pub(super) async fn spawn_on_peer(
     reject_peer_escalation(state, source, body).await?;
     let branch = peer_branch(body.branch.as_ref())?;
     let source_session_uuid = session_uuid(&state.read_pool, source.session_id).await?;
-    let project = find_or_clone(state, &peer, local_project).await?;
+    let project = find_or_clone(&state.mesh, &peer, local_project.id).await?;
     let request = PeerSpawnRequest {
         project_id: project.id,
         title: trimmed_optional(body.title.as_deref()),

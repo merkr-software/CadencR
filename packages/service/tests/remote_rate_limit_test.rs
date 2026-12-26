@@ -15,8 +15,7 @@ use axum::{
 use cadencr_service::{
     api,
     app_state::AppState,
-    domain::remote::{repo, tokens},
-    remote::RemoteContext,
+    domain::remote::{repo, tokens, RemoteContext},
     shared::migrate::{run_migrations, MigrationContext},
 };
 use sqlx::sqlite::SqlitePoolOptions;

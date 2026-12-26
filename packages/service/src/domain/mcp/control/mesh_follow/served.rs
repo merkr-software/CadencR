@@ -40,7 +40,7 @@ pub(crate) async fn follow_session(
     let deadline = tokio::time::Instant::now() + wait;
     // Subscribed before reading, so a change made meanwhile still wakes it.
     let mut statuses = state.conversations.session_status_tx.subscribe();
-    let mut bumps = state.mesh.net().follow.subscribe_bumps();
+    let mut bumps = state.mesh.node.net().follow.subscribe_bumps();
     loop {
         let snapshot = snapshot(state, waiter, session_uuid, &request).await?;
         if request.version.as_deref() != Some(snapshot.version.as_str())

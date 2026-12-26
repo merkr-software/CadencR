@@ -16,7 +16,6 @@ pub mod config;
 pub mod dev_clone;
 pub mod dev_env;
 pub mod domain;
-pub mod remote;
 pub mod shutdown;
 pub mod startup;
 

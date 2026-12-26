@@ -18,8 +18,8 @@ use tracing::info;
 
 use crate::api::middleware::authenticate_ws;
 use crate::app_state::AppState;
+use crate::domain::remote::RemoteContext;
 use crate::domain::terminal::input::InputPump;
-use crate::remote::RemoteContext;
 
 /// Client → server messages over the Neovim PTY socket.
 #[derive(Debug, Deserialize)]
@@ -96,7 +96,7 @@ pub async fn neovim_ws_handler(
     ws.protocols(selected_proto)
         .on_upgrade(move |socket| async move {
             if let Some(device_id) = device_id {
-                let (guard, _) = app_state.remote.live().register(device_id);
+                let (guard, _) = app_state.mesh.remote.live().register(device_id);
                 tokio::select! {
                     _ = handle_socket(socket, app_state, query.feature_id) => {}
                     _ = guard.token.cancelled() => {

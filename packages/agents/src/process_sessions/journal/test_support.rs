@@ -17,7 +17,7 @@ use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use uuid::Uuid;
 
 use super::{file, Journal, Lease};
-use crate::shared::process_table::{start_time, BootIdentity};
+use crate::shared::process_table::{retry_unproven, start_time, BootIdentity};
 
 // Use the same launch messages as the service, without requiring the
 // service binary to have been built. An integration test checks the
@@ -130,13 +130,25 @@ impl CrashedService {
         self.0.finish(id).await
     }
 
-    /// The production quit cleanup, with the boot it should believe in.
+    /// The production quit cleanup, with the boot it should believe in. A quit
+    /// that could not prove a session empty in time is tried again.
     pub async fn reap_for_quit(
         database: &Path,
         database_key: &str,
         boot: BootIdentity,
     ) -> Result<()> {
-        Journal::reap_for_quit(database, database_key, std::future::ready(Ok(boot))).await
+        retry_unproven(
+            || {
+                let boot = std::future::ready(Ok(boot.clone()));
+                Journal::reap_for_quit(database, database_key, boot)
+            },
+            |error| {
+                error
+                    .downcast_ref::<io::Error>()
+                    .is_some_and(|error| error.kind() == io::ErrorKind::TimedOut)
+            },
+        )
+        .await
     }
 
     /// Launch a provider under `directory`, then lose its leader without the

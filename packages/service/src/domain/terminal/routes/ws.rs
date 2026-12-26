@@ -14,10 +14,10 @@ use tracing::{error, info};
 use super::bridge::{run_pty_ws_loop, WsSink};
 use crate::api::middleware::authenticate_ws;
 use crate::app_state::AppState;
+use crate::domain::remote::RemoteContext;
 use crate::domain::terminal::cwd::resolve_pty_cwd;
 use crate::domain::terminal::protocol::ServerMessage;
 use crate::domain::terminal::service::PtyManager;
-use crate::remote::RemoteContext;
 use crate::shared::discard::IgnoreSocketClosed;
 
 #[derive(Debug, Deserialize)]
@@ -66,7 +66,7 @@ async fn handle_remote_terminal_ws(
 ) {
     // A terminal socket is a secondary connection for an already-paired device;
     // the "connected" event fires for the main WS only, so ignore the flag here.
-    let (guard, _) = state.remote.live().register(device_id);
+    let (guard, _) = state.mesh.remote.live().register(device_id);
     tokio::select! {
         _ = handle_terminal_ws(socket, params, state) => {}
         _ = guard.token.cancelled() => {

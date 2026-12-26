@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 use axum::http::StatusCode;
 use cadencr_service::app_state::AppState;
 use cadencr_service::domain::mesh::peer_api::PeerApi;
-use cadencr_service::domain::mesh::session_routes::SPAWN_PATH;
+use cadencr_service::domain::mesh::session_wire::SPAWN_PATH;
 use cadencr_service::domain::mesh::{pairing, view};
 use cadencr_service::shared::worktree_paths::{default_worktrees_root, worktree_path_under};
 use common::mesh::{exec, free_port, git, machine, post};
@@ -68,9 +68,9 @@ async fn a_conversation_moves_to_another_machine_on_its_pushed_branch() {
 
     let a = machine(&root.path().join("a"), None).await;
     let b = machine(&root.path().join("b"), Some(free_port())).await;
-    let code = pairing::mint_code(&b).await.unwrap();
-    pairing::join(&a, &code.code).await.unwrap();
-    let b_id = view::nodes(&b).await.unwrap()[0].id.clone();
+    let code = pairing::mint_code(&b.mesh).await.unwrap();
+    pairing::join(&a.mesh, &code.code).await.unwrap();
+    let b_id = view::nodes(&b.mesh).await.unwrap()[0].id.clone();
 
     let a_path = a_repo.to_str().unwrap();
     exec(&a, "INSERT INTO projects (id, name, path, origin_url, origin_identity) VALUES (1, 'app', ?, 'https://example.test/acme/app.git', ?)", &[a_path, IDENTITY]).await;
@@ -281,7 +281,7 @@ fn launch(key: &str, branch: Value) -> Value {
 
 /// Deliver `launch` to B: its answer, or the refusal A reports.
 async fn deliver(a: &AppState, b_id: &str, launch: &Value) -> Result<Value, String> {
-    let peer = PeerApi::connect(a, b_id).await.unwrap();
+    let peer = PeerApi::connect(&a.mesh, b_id).await.unwrap();
     let timeout = Some(std::time::Duration::from_secs(60));
     let answer = peer.post::<_, Value>(SPAWN_PATH, launch, timeout).await;
     answer.map_err(|error| error.to_string())

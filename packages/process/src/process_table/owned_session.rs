@@ -28,7 +28,32 @@ const POLL: Duration = Duration::from_millis(40);
 #[cfg(any(test, feature = "test-support"))]
 pub async fn stop_pinned_session(leader: u32) -> io::Result<()> {
     let leader = i32::try_from(leader).map_err(io::Error::other)?;
-    drain_session(leader, Some(leader), None).await
+    retry_unproven(
+        || drain_session(leader, Some(leader), None),
+        |error| error.kind() == io::ErrorKind::TimedOut,
+    )
+    .await
+}
+
+/// Repeat a cleanup that could not prove its session empty in time. The proof
+/// reads every process of the machine twice in a row and starts over when one
+/// vanishes: the short-lived processes of other tests can hold it up. Any
+/// other failure returns at once.
+#[cfg(any(test, feature = "test-support"))]
+pub async fn retry_unproven<E, F>(
+    mut stop: impl FnMut() -> F,
+    timed_out: impl Fn(&E) -> bool,
+) -> Result<(), E>
+where
+    F: std::future::Future<Output = Result<(), E>>,
+{
+    for _ in 0..3 {
+        match stop().await {
+            Err(error) if timed_out(&error) => {}
+            outcome => return outcome,
+        }
+    }
+    stop().await
 }
 
 #[cfg(any(test, feature = "test-support"))]

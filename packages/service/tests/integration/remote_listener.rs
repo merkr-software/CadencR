@@ -7,7 +7,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use cadencr_service::app_state::AppState;
-use cadencr_service::remote::{RemoteConfig, RemoteController};
+use cadencr_service::domain::remote::{RemoteConfig, RemoteController};
 
 /// Trust only the certificate generated for this listener. Keep hostname and
 /// validity checks enabled, including in the pairing and WebSocket tests.
@@ -45,10 +45,10 @@ async fn remote_listener_serves_over_tls_then_stops() {
     }));
 
     let mut state = AppState::with_pool(pool);
-    state.remote = controller.clone();
+    state.mesh.remote = controller.clone();
 
     let info = controller
-        .start(&state)
+        .start(&state.mesh_context())
         .await
         .expect("remote listener should start");
     assert_ne!(info.port, 0, "should report the OS-assigned port");

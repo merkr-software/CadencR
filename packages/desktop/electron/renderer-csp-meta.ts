@@ -2,7 +2,7 @@ import type { Plugin } from "vite";
 import { rendererCsp, type RendererCspDevelopmentEndpoints } from "./main/csp";
 
 const APP_PAGE = "index.html";
-/** The page the service's remote listener serves (`packages/service/src/remote/spa.rs`). */
+/** The page the service's remote listener serves (`packages/service/src/api/remote_spa.rs`). */
 const REMOTE_PAGE = "remote.html";
 const CSP_META = /[ \t]*<meta http-equiv="Content-Security-Policy"[^>]*>\n?/g;
 

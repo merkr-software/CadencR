@@ -22,11 +22,11 @@ use tracing::debug;
 
 use crate::api::middleware::authenticate_ws;
 use crate::app_state::AppState;
+use crate::domain::remote::RemoteContext;
 use crate::domain::telemetry::{self, FeatureSource};
 use crate::domain::ws_session::handler::transport::{self, Lane, SessionHost};
 use crate::domain::ws_session::handler::{command_lane, leave, run_command, WsSender};
 use crate::domain::ws_session::protocol::{SessionErrorPayload, WsEnvelope, WsSessionEvent};
-use crate::remote::RemoteContext;
 use crate::shared::discard::IgnoreClosed;
 
 /// The domain of the subscriptions this module answers.
@@ -67,12 +67,13 @@ pub async fn ws_handler(
 /// session immediately. Cancellation drops `handle_connection`, which drops the
 /// socket; the live-session guard deregisters on scope exit.
 async fn handle_remote_connection(socket: WebSocket, state: AppState, device_id: i64) {
-    let (guard, first_connection) = state.remote.live().register(device_id);
+    let (guard, first_connection) = state.mesh.remote.live().register(device_id);
     if first_connection {
         // One toast per device-connection: only the device's first live socket
         // emits (the registry deduped the rest). `send` errors only when no host
         // client is subscribed, which is fine — nothing to notify.
         state
+            .mesh
             .remote_events_tx
             .send(crate::domain::remote::models::RemoteConnectedEvent { device_id })
             .ignore_closed();

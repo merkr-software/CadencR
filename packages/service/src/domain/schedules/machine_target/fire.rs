@@ -7,12 +7,12 @@ use super::{pause_with_reason, unpaired_reason, RemoteRun, AUTO_TARGET};
 use crate::app_state::AppState;
 use crate::domain::features::placement::{keep_summary, PlacementSummary};
 use crate::domain::mesh::launch_origin::project_origin;
-use crate::domain::mesh::launch_queue::enqueue_for_schedule;
 use crate::domain::mesh::launch_queue::model::{NewLaunch, Requester};
+use crate::domain::mesh::launch_queue::{announce_scheduled, hold_scheduled};
+use crate::domain::mesh::peers;
 use crate::domain::mesh::placement_query::{PlacementAnswer, PlacementQuery};
 use crate::domain::mesh::placement_routes::place;
 use crate::domain::mesh::session_wire::PeerBranch;
-use crate::domain::mesh::{peers, MeshPools};
 use crate::domain::projects::service::resolve_project_root;
 use crate::domain::schedules::dispatch;
 use crate::domain::schedules::fire::FireOutcome;
@@ -47,7 +47,7 @@ impl Placer for LivePlacer {
         state: &AppState,
         query: &PlacementQuery,
     ) -> Result<PlacementAnswer, AppError> {
-        place(state, query).await
+        place(&state.mesh, query).await
     }
 }
 
@@ -110,9 +110,9 @@ pub(super) async fn fire_through(
         .target
         .project_id
         .ok_or_else(|| AppError::internal(format!("schedule {} has no project", schedule.id)))?;
-    let me = state.mesh.self_id(&MeshPools::from(state)).await?;
+    let me = state.mesh.node.self_id(&state.mesh.pools()).await?;
     if let Some(queued) = queued_run(state, &me, schedule.id, run.occurrence).await? {
-        state.mesh.net().wake_queue();
+        state.mesh.node.net().wake_queue();
         return Ok(FireOutcome::Elsewhere(queued));
     }
     let (node_id, provider, placement) =
@@ -148,15 +148,33 @@ pub(super) async fn fire_through(
         placement,
         ..launch_of(state, schedule, &at).await?
     };
-    if !enqueue_for_schedule(state, &launch, &fence).await? {
+    if !queue_run(state, &launch, &fence).await? {
         return Ok(FireOutcome::Superseded);
     }
-    state.mesh.net().wake_queue();
+    state.mesh.node.net().wake_queue();
     Ok(FireOutcome::Elsewhere(RemoteRun {
         node_id,
         queue_uuid: launch.uuid,
         conversation_uuid: None,
     }))
+}
+
+/// Hold the run's launch for its machine. `false` when `fence` no longer holds
+/// (the schedule was edited, paused or deleted since the run was claimed):
+/// nothing is queued.
+async fn queue_run(
+    state: &AppState,
+    launch: &NewLaunch,
+    fence: &RunFence<'_>,
+) -> Result<bool, AppError> {
+    let mut tx = state.write_pool.begin().await?;
+    if !fence.holds(&mut tx).await? {
+        return Ok(false);
+    }
+    let skipped = hold_scheduled(&mut tx, fence.schedule_id, launch).await?;
+    tx.commit().await?;
+    announce_scheduled(&state.mesh, launch, skipped.as_deref());
+    Ok(true)
 }
 
 /// Where the run goes: its machine, or for Auto the one an earlier attempt
@@ -324,7 +342,7 @@ async fn launch_of(
     schedule: &Schedule,
     at: &LaunchAt<'_>,
 ) -> Result<NewLaunch, AppError> {
-    let (remote_url, origin_identity) = project_origin(state, at.project_id).await?;
+    let (remote_url, origin_identity) = project_origin(&state.mesh, at.project_id).await?;
     let target = &schedule.target;
     Ok(NewLaunch {
         uuid: launch_uuid(at.me, schedule.id, at.occurrence),
@@ -372,12 +390,13 @@ mod tests {
     use crate::domain::mesh::launch_queue::deliver;
     use crate::domain::mesh::launch_queue::model::{Delivery, LaunchState};
     use crate::domain::mesh::launch_queue::store;
-    use crate::domain::mesh::launch_queue::test_support::{mesh, FakePeer, OFFLINE, ONLINE};
+    use crate::domain::mesh::launch_queue::test_support::{FakePeer, OFFLINE, ONLINE};
     use crate::domain::mesh::launch_queue::{announce_schedule_launches, test_support};
     use crate::domain::mesh::placement_query::{
         decide, PeerProject, PlacedMachine, PlacementEntry, Requester,
     };
     use crate::domain::mesh::wire::LoadAdvert;
+    use crate::domain::schedules::machine_target::test_support::mesh;
     use crate::domain::schedules::machine_target::{pause_for_unpaired, sync_run};
     use crate::domain::schedules::repository::test_support::daily_new_conversation;
     use crate::domain::schedules::repository::{self, claim_due, get, insert, RunClaim};
@@ -452,7 +471,7 @@ mod tests {
     }
 
     async fn me(state: &AppState) -> String {
-        state.mesh.self_id(&MeshPools::from(state)).await.unwrap()
+        state.mesh.node.self_id(&state.mesh.pools()).await.unwrap()
     }
 
     /// The scheduler's claim on `schedule`, made due.
@@ -545,7 +564,7 @@ mod tests {
             )]
         );
 
-        let delivered = deliver::deliver_through(&state, &run.queue_uuid, &peer)
+        let delivered = deliver::deliver_through(&state.mesh_context(), &run.queue_uuid, &peer)
             .await
             .unwrap();
         assert!(matches!(delivered, Delivery::Delivered { .. }));
@@ -613,7 +632,7 @@ mod tests {
         )
         .to_string();
         legacy.schedule_id = Some(schedule.id);
-        test_support::queued(&state, &legacy).await;
+        test_support::queued(&state.mesh, &legacy).await;
 
         let run = elsewhere(fire(&state, &schedule, "occ-1", &never_asked()).await);
         assert_eq!(run.queue_uuid, legacy.uuid);
@@ -709,7 +728,7 @@ mod tests {
             queue_of(&state).await,
             vec![(run.queue_uuid, LaunchState::Cancelled, Some(schedule.id))]
         );
-        announce_schedule_launches(&state, &saved.launches)
+        announce_schedule_launches(&state.mesh_context(), &saved.launches)
             .await
             .unwrap();
     }
@@ -735,7 +754,7 @@ mod tests {
             "MESH_PEER_CLONE_FAILED",
             "no access",
         ));
-        deliver::deliver_through(&state, &run.queue_uuid, &peer)
+        deliver::deliver_through(&state.mesh_context(), &run.queue_uuid, &peer)
             .await
             .unwrap();
         let failed = get(&state.read_pool, schedule.id).await.unwrap().unwrap();
@@ -749,7 +768,7 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(saved.launches.dismissed, vec![run.queue_uuid.clone()]);
-        announce_schedule_launches(&state, &saved.launches)
+        announce_schedule_launches(&state.mesh_context(), &saved.launches)
             .await
             .unwrap();
         assert_eq!(queue_of(&state).await[0].1, LaunchState::Cancelled);
@@ -776,7 +795,7 @@ mod tests {
         sync_run(&state, &run).await.unwrap();
         let last = get(&state.read_pool, schedule.id).await.unwrap().unwrap();
         assert_eq!(last.target.node.as_deref(), Some(OFFLINE));
-        deliver::deliver_through(&state, &run.queue_uuid, &peer)
+        deliver::deliver_through(&state.mesh_context(), &run.queue_uuid, &peer)
             .await
             .unwrap();
         let last = get(&state.read_pool, schedule.id)
@@ -816,7 +835,7 @@ mod tests {
             state: &AppState,
             query: &PlacementQuery,
         ) -> Result<PlacementAnswer, AppError> {
-            decide(state, query, self.0, |_, _| {
+            decide(&state.mesh, query, self.0, |_, _| {
                 std::future::ready(PeerProject::Present)
             })
             .await
@@ -843,7 +862,7 @@ mod tests {
             max_parallel: None,
             on_battery: None,
         };
-        state.mesh.net().loads.record(ONLINE, Some(&idle));
+        state.mesh.node.net().loads.record(ONLINE, Some(&idle));
         let place = |requester| {
             let (state, target) = (state.clone(), schedule.target.clone());
             async move {

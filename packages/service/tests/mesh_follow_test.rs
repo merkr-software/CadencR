@@ -160,7 +160,7 @@ async fn a_session_on_another_machine_is_followed_like_a_local_child() {
 
     // B restarts behind its address: A resubscribes. The gate answered on B
     // itself leaves A, and B's next turn end arrives.
-    b.remote.stop().await;
+    b.mesh.remote.stop().await;
     let b = machine(&root.path().join("b"), Some(port)).await;
     let clear = "UPDATE agent_sessions SET pending_permission = NULL WHERE id = ?";
     on_b(&b, b_session, clear, &[&b_session_text]).await;

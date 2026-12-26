@@ -12,6 +12,7 @@ const SCAN_ROOTS = [
   "packages/agents/src",
   "packages/projects/src",
   "packages/conversations/src",
+  "packages/mesh/src",
   "packages/agent-api/src",
   "packages/desktop/src",
 ];
@@ -60,6 +61,8 @@ function isTestOrGenerated(path) {
     /(?:^|\/)(?:tests?|__tests__)(?:\/|$)/.test(path) ||
     /\.(?:test|spec)\.[^.]+$/.test(path) ||
     /_tests\.rs$/.test(path) ||
+    // Fixtures the tests of other crates share (feature `test-support`).
+    /\/test_support\.rs$/.test(path) ||
     path === "packages/desktop/src/api/generated/index.ts" ||
     path.endsWith("routeTree.gen.ts")
   );
@@ -255,19 +258,23 @@ export function scanProviderBoundaries(root = ROOT) {
     "cadencr_agents",
     "cadencr_projects",
     "cadencr_conversations",
+    "cadencr_mesh",
   ];
   const acp = ["cadencr_acp", "cadencr_acp_runtime"];
-  const above = ["cadencr_service", "cadencr_host", "cadencr_conversations"];
+  const above = ["cadencr_service", "cadencr_host", "cadencr_mesh"];
   const rules = SCAN_ROOTS.map((src) => {
     if (src === "packages/service/src") return { src, forbidden: named };
     // Each domain uses the crates below it, and nothing else of the service.
     if (src === "packages/agents/src") {
-      return { src, forbidden: [...named, ...above, "cadencr_projects", "cadencr_acp_runtime"] };
+      return { src, forbidden: [...named, ...above, "cadencr_conversations", "cadencr_projects", "cadencr_acp_runtime"] };
     }
     if (src === "packages/projects/src") {
-      return { src, forbidden: [...named, ...above, ...acp] };
+      return { src, forbidden: [...named, ...above, "cadencr_conversations", ...acp] };
     }
     if (src === "packages/conversations/src") {
+      return { src, forbidden: [...named, ...above, ...acp] };
+    }
+    if (src === "packages/mesh/src") {
       return { src, forbidden: [...named, "cadencr_service", "cadencr_host", ...acp] };
     }
     const service = src === "packages/git/src" ? host.filter((name) => name !== "cadencr_base") : host;

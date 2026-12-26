@@ -45,7 +45,7 @@ pub struct Config {
     /// Directory holding the built SPA assets, served over HTTPS to remote
     /// devices. The desktop shell passes its packaged `renderer` dir; dev runs
     /// leave it unset (Vite serves the renderer, so remote access is a
-    /// packaged-build-only feature — see `remote::RemoteError::NoRendererDir`).
+    /// packaged-build-only feature — see `domain::remote::RemoteError::NoRendererDir`).
     #[arg(long, env = "CADENCR_RENDERER_DIR")]
     pub renderer_dir: Option<String>,
 
@@ -127,6 +127,13 @@ pub enum Command {
 mod tests {
     use super::Config;
     use clap::Parser;
+
+    #[test]
+    fn only_a_loopback_start_leaves_saved_remote_access_off() {
+        let parse = |flag| Config::try_parse_from(["cadencr-service", flag]).unwrap();
+        assert!(parse("--skip-remote-restore").skip_remote_restore);
+        assert!(!parse("--exit-with-parent").skip_remote_restore);
+    }
 
     #[test]
     fn the_data_root_is_opt_in() {

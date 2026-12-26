@@ -44,24 +44,24 @@ pub(in crate::domain::mcp::control) async fn begin(
     )
     .await?;
     start(state, id);
-    state.mesh.net().follow.changed(source.feature_id);
+    state.mesh.node.net().follow.changed(source.feature_id);
     Ok(())
 }
 
 /// Start the loop of follow `id`; when one runs already, wake it from a
 /// retry backoff so a new request is not left waiting on it.
 fn start(state: &AppState, id: i64) {
-    if !state.mesh.net().follow.claim(id) {
-        state.mesh.net().follow.nudge(id);
+    if !state.mesh.node.net().follow.claim(id) {
+        state.mesh.node.net().follow.nudge(id);
         return;
     }
     let state = state.clone();
     tokio::spawn(async move {
         loop {
             run(&state, id).await;
-            state.mesh.net().follow.release(id);
+            state.mesh.node.net().follow.release(id);
             // Reopened while this loop stopped: that start found it claimed.
-            if !reopened(&state, id).await || !state.mesh.net().follow.claim(id) {
+            if !reopened(&state, id).await || !state.mesh.node.net().follow.claim(id) {
                 return;
             }
         }
@@ -92,7 +92,7 @@ enum Step {
 }
 
 async fn run(state: &AppState, id: i64) {
-    let mut nudges = state.mesh.net().follow.subscribe_nudges();
+    let mut nudges = state.mesh.node.net().follow.subscribe_nudges();
     let mut version = None;
     let mut retry = FIRST_RETRY;
     loop {
@@ -147,7 +147,7 @@ async fn step(state: &AppState, id: i64, version: Option<String>) -> Result<Step
     if row.source_archived {
         return stop(state, &row, false).await;
     }
-    let peer = match PeerApi::connect(state, &row.node_id).await {
+    let peer = match PeerApi::connect(&state.mesh, &row.node_id).await {
         Ok(peer) => peer,
         Err(error) if error.code() == "MESH_UNKNOWN_MACHINE" => {
             return stop(state, &row, true).await;
@@ -219,7 +219,7 @@ fn peer_code(error: &AppError) -> Option<&str> {
 
 async fn stop(state: &AppState, row: &FollowRow, gone: bool) -> Result<Step, AppError> {
     follows::end(&state.write_pool, row.id, gone).await?;
-    state.mesh.net().follow.changed(row.source_feature_id);
+    state.mesh.node.net().follow.changed(row.source_feature_id);
     Ok(Step::Stop)
 }
 
@@ -287,7 +287,7 @@ async fn apply(
     )
     .await?
     {
-        state.mesh.net().follow.changed(row.source_feature_id);
+        state.mesh.node.net().follow.changed(row.source_feature_id);
     }
     Ok(Delivered::Yes)
 }
@@ -305,7 +305,7 @@ async fn report(state: &AppState, id: i64, error: &AppError) {
     }
     .await;
     match source {
-        Ok(Some(feature_id)) => state.mesh.net().follow.changed(feature_id),
+        Ok(Some(feature_id)) => state.mesh.node.net().follow.changed(feature_id),
         Ok(None) => {}
         Err(cause) => {
             tracing::error!(id, error = %error, cause = %cause, "could not record a follow failure");

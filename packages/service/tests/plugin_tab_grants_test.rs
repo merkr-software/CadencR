@@ -25,11 +25,11 @@ use axum::{
 use cadencr_service::{
     api,
     app_state::AppState,
+    domain::remote::RemoteContext,
     domain::{
         plugin_tabs::policy::{Binding, PolicyEntry, POLICY},
         settings_store,
     },
-    remote::RemoteContext,
     shared::migrate::{run_migrations, MigrationContext},
 };
 use futures::{SinkExt, StreamExt};

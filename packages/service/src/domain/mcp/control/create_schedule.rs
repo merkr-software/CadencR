@@ -237,11 +237,7 @@ mod tests {
         assert_eq!(body["target"]["model"], "haiku");
         assert_eq!(body["target"]["node"], "auto");
 
-        state
-            .mesh
-            .self_id(&crate::domain::mesh::MeshPools::from(&state))
-            .await
-            .unwrap();
+        state.mesh.node.self_id(&state.mesh.pools()).await.unwrap();
         let (status, body) = create(state.clone(), with(json!({ "node": "nope" }))).await;
         assert_eq!(status, StatusCode::BAD_REQUEST);
         assert_eq!(body["code"], "MESH_UNKNOWN_MACHINE");

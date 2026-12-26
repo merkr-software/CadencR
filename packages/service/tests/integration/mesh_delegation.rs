@@ -59,7 +59,7 @@ async fn only_the_machine_a_device_paired_with_hands_it_tokens_elsewhere() {
     );
 
     for machine in [&a, &b, &c] {
-        machine.state.remote.stop().await;
+        machine.state.mesh.remote.stop().await;
     }
 }
 
@@ -87,7 +87,9 @@ async fn an_unpairing_refuses_a_revocation_made_after_its_delivery() {
 
     a.pair_device().await;
     revoke_latest_phone(&a).await;
-    let refused = unpair::remove(&a.state, &peer, false).await.unwrap_err();
+    let refused = unpair::remove(&a.state.mesh_context(), &peer, false)
+        .await
+        .unwrap_err();
     assert!(
         refused
             .to_string()
@@ -96,7 +98,9 @@ async fn an_unpairing_refuses_a_revocation_made_after_its_delivery() {
     );
     assert!(a.peer_ids().await.contains(&b_id));
 
-    unpair::unpair(&a.state, &b_id, false).await.unwrap();
+    unpair::unpair(&a.state.mesh_context(), &b_id, false)
+        .await
+        .unwrap();
     assert!(!a.peer_ids().await.contains(&b_id));
     assert_eq!(
         revocations::pending_for(&a.state.read_pool, &b_id)
@@ -105,6 +109,6 @@ async fn an_unpairing_refuses_a_revocation_made_after_its_delivery() {
         0
     );
 
-    a.state.remote.stop().await;
-    b.state.remote.stop().await;
+    a.state.mesh.remote.stop().await;
+    b.state.mesh.remote.stop().await;
 }

@@ -3,14 +3,12 @@ pub mod lsp;
 pub mod maintenance;
 pub mod marketplace;
 pub mod mcp;
-pub mod mesh;
 pub mod neovim;
 pub mod plugin_bundles;
 pub mod plugin_tabs;
 pub mod ports;
 pub mod push;
 pub mod quotas;
-pub mod remote;
 pub mod resources;
 pub mod schedules;
 pub mod telemetry;
@@ -25,6 +23,7 @@ pub use cadencr_conversations::{
     visual_artifacts, visual_frame, ws_session,
 };
 pub use cadencr_git::{self as git, checkpoints};
+pub use cadencr_mesh::{self as mesh, remote};
 pub use cadencr_projects::{
     custom_actions, diff_comments, feature_events, feature_layouts, features, projects, search,
     workflow, workspace,

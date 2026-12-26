@@ -25,7 +25,6 @@ packages/registry-publisher/src/author_release/transport.rs -> packages/registry
 packages/registry-publisher/src/author_release/transport.rs -> packages/registry-publisher/src/author_release/remote.rs
 packages/service/src/app_state.rs -> packages/service/src/domain/editor/watcher.rs
 packages/service/src/app_state.rs -> packages/service/src/domain/ports/cache.rs
-packages/service/src/app_state.rs -> packages/service/src/remote/mod.rs
 packages/agents/src/extensions/service.rs -> packages/agents/src/extensions/skills_service.rs
 packages/agents/src/extensions/skills_service.rs -> packages/agents/src/extensions/service.rs
 packages/service/src/domain/editor/content_search.rs -> packages/service/src/domain/editor/routes.rs
@@ -174,7 +173,6 @@ packages/conversations/src/ws_session/runtime/prompt/stream_reader_live_resume.r
 packages/conversations/src/ws_session/runtime/prompt/stream_reader_resume.rs -> packages/conversations/src/ws_session/runtime/prompt/stream_reader_task.rs
 packages/conversations/src/ws_session/runtime/prompt/stream_reader_task.rs -> packages/conversations/src/ws_session/runtime/prompt/stream_reader_idle.rs
 packages/conversations/src/ws_session/runtime/prompt/stream_reader_task.rs -> packages/conversations/src/ws_session/runtime/prompt/stream_reader_live_resume.rs
-packages/service/src/remote/mod.rs -> packages/service/src/app_state.rs
 packages/tab-backend-sdk-rs/src/context.rs -> packages/tab-backend-sdk-rs/src/emitter.rs
 packages/tab-backend-sdk-rs/src/context.rs -> packages/tab-backend-sdk-rs/src/output.rs
 packages/tab-backend-sdk-rs/src/emitter.rs -> packages/tab-backend-sdk-rs/src/output.rs

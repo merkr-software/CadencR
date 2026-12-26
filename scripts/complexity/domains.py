@@ -4,11 +4,10 @@ from collections import defaultdict
 ROOT = "packages/service/src/"
 
 # From the bottom up: a layer may use itself and the ones listed before it. Under
-# them, the crates `cadencr-base`, `cadencr-git`, `cadencr-agents`, `cadencr-projects`
-# and `cadencr-conversations` know no domain of the service: the compiler refuses such
-# a link.
+# them, the crates `cadencr-base`, `cadencr-git`, `cadencr-agents`, `cadencr-projects`,
+# `cadencr-conversations` and `cadencr-mesh` know no domain of the service: the compiler
+# refuses such a link.
 LAYERS = {
-    "mesh": ["mesh", "remote"],
     "plugins": ["marketplace", "plugin_bundles", "plugin_tabs", "themes"],
     "schedules": ["quotas", "schedules"],
     "editor": ["editor", "lsp"],
@@ -29,7 +28,6 @@ def locate(file):
     if not file.startswith(ROOT) or parts == ["domain", "mod"]:
         return None
     if parts[0] != "domain":
-        # The root `remote` runs the remote-access server; `domain::remote` belongs to mesh.
         return "server", parts[0]
     if parts[1] not in LAYER:
         raise ValueError(f"{file}: add `{parts[1]}` to a layer in scripts/complexity/domains.py")

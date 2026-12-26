@@ -19,8 +19,8 @@ use utoipa::ToSchema;
 
 use crate::api::middleware::authenticate_ws;
 use crate::app_state::AppState;
+use crate::domain::remote::RemoteContext;
 use crate::error::AppError;
-use crate::remote::RemoteContext;
 
 use super::lifecycle::CrashKey;
 use super::managed;
@@ -250,7 +250,7 @@ pub async fn connect_handler(
     let ws = ws.protocols(selected_proto);
     let display_name = spec.server.display_name.clone();
     let crash_tracker = state.lsp_crashes.clone();
-    let live = state.remote.live();
+    let live = state.mesh.remote.live();
     ws.on_upgrade(move |socket| async move {
         let proxy = run_proxy()
             .ws(socket)

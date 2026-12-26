@@ -87,7 +87,7 @@ pub(super) async fn delete_schedule_handler(
         require_conversation(&source, body.source_feature_id)?;
         owned_schedule(&state, &source, body.schedule_id).await?;
         let deleted = repository::delete(&state.write_pool, body.schedule_id).await?;
-        announce_schedule_launches(&state, &deleted.launches).await?;
+        announce_schedule_launches(&state.mesh_context(), &deleted.launches).await?;
         Ok(ScheduleDeleted {
             deleted: deleted.deleted,
         })
@@ -134,7 +134,7 @@ async fn apply_update(
     } else {
         repository::update_in_place(&state.write_pool, &current, request).await?
     };
-    announce_schedule_launches(state, &saved.launches).await?;
+    announce_schedule_launches(&state.mesh_context(), &saved.launches).await?;
     Ok(saved.schedule)
 }
 

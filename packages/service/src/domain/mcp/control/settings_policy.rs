@@ -31,8 +31,8 @@ const AGENT_PROTECTED_KEYS: &[&str] = &[
     "opencode_cli_path",
     "codex_profiles",
     crate::domain::git::forge::FORGE_HOSTS_SETTING,
-    crate::remote::REMOTE_ENABLED_SETTING,
-    crate::remote::REMOTE_TUNNEL_HOST_SETTING,
+    crate::domain::remote::REMOTE_ENABLED_SETTING,
+    crate::domain::remote::REMOTE_TUNNEL_HOST_SETTING,
 ];
 
 #[derive(Clone, Copy, Debug, Deserialize, Serialize)]

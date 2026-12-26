@@ -11,7 +11,7 @@ use axum::Router;
 use cadencr_service::app_state::AppState;
 use cadencr_service::domain::mcp::control::control_router;
 use cadencr_service::domain::mesh::MeshSelf;
-use cadencr_service::remote::{RemoteConfig, RemoteController};
+use cadencr_service::domain::remote::{RemoteConfig, RemoteController};
 use cadencr_service::shared::migrate::{run_migrations, MigrationContext};
 use serde_json::Value;
 use sqlx::sqlite::SqlitePoolOptions;
@@ -40,12 +40,12 @@ pub async fn machine(dir: &Path, port: Option<u16>) -> AppState {
     std::fs::create_dir_all(&renderer).unwrap();
     std::fs::write(renderer.join("index.html"), "<!doctype html>").unwrap();
     let mut state = AppState::with_pool(pool);
-    state.remote = Arc::new(RemoteController::new(RemoteConfig {
+    state.mesh.remote = Arc::new(RemoteController::new(RemoteConfig {
         renderer_dir: Some(renderer),
         remote_port: port.unwrap_or(0),
         data_dir: dir.join("remote"),
     }));
-    state.mesh = Arc::new(
+    state.mesh.node = Arc::new(
         MeshSelf::builder()
             .node_file(dir.join("node.json"))
             .headless(port.is_some())
@@ -58,7 +58,12 @@ pub async fn machine(dir: &Path, port: Option<u16>) -> AppState {
             .build(),
     );
     if port.is_some() {
-        state.remote.start(&state).await.unwrap();
+        state
+            .mesh
+            .remote
+            .start(&state.mesh_context())
+            .await
+            .unwrap();
     }
     state
 }

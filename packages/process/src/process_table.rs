@@ -20,7 +20,7 @@ mod owned_session;
     any(test, feature = "test-support"),
     any(target_os = "macos", target_os = "linux")
 ))]
-pub use owned_session::{owned_process_is_live, stop_pinned_session};
+pub use owned_session::{owned_process_is_live, retry_unproven, stop_pinned_session};
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 pub use owned_session::{pinned_session_has_work, stop_verified_tree, BootIdentity, SessionAnchor};
 

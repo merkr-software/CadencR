@@ -31,9 +31,9 @@ use axum::Extension;
 use super::fingerprints::Credential;
 use super::{client_ip, Bucket, Client, RateLimiter};
 use crate::api::middleware::auth::{is_known_ws_path, is_websocket_upgrade, AUTH_HEADER};
-use crate::api::middleware::remote_auth::DeviceId;
 use crate::api::middleware::response::{connection_metadata_unavailable, too_many_requests};
 use crate::api::middleware::ws::presented_ws_token;
+use crate::domain::remote::DeviceId;
 
 /// Middleware for the remote listener. Runs outside the auth layer so abuse
 /// (pairing brute force, credential guessing) is shed before any DB work.

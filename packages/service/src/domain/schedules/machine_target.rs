@@ -8,6 +8,7 @@
 
 mod auto_skill;
 mod fire;
+mod launch_outcome;
 mod run_target;
 
 pub(super) use auto_skill::resolve as resolve_auto_skill;
@@ -16,6 +17,7 @@ use axum::http::StatusCode;
 use sqlx::SqlitePool;
 
 pub(super) use fire::{fire_elsewhere, Run};
+pub(crate) use launch_outcome::launch_ended;
 pub use run_target::RunFence;
 
 use super::events::announce_changed;
@@ -98,7 +100,8 @@ pub async fn mark_created_by(
 /// The launch may have settled before the run was recorded (its machine
 /// came back meanwhile): bring the record up to date.
 pub async fn sync_run(state: &AppState, run: &RemoteRun) -> Result<(), AppError> {
-    crate::domain::mesh::launch_queue::sync_schedule_run(state, &run.queue_uuid).await
+    crate::domain::mesh::launch_queue::sync_schedule_run(&state.mesh_context(), &run.queue_uuid)
+        .await
 }
 
 /// Pause the schedule with `reason` shown in its list, unless the run's
@@ -159,10 +162,24 @@ pub async fn pause_for_unpaired(state: &AppState, node_id: &str) -> Result<(), A
 }
 
 #[cfg(test)]
+mod test_support {
+    use crate::app_state::AppState;
+    use crate::domain::mesh::launch_queue::test_support::populate;
+
+    /// The service of a machine paired with two others: `(state, project_id)`.
+    pub(super) async fn mesh() -> (AppState, i64) {
+        let state = AppState::with_pool(crate::shared::test_query_plan::migrated_pool().await);
+        let project = populate(&state.mesh).await;
+        (state, project)
+    }
+}
+
+#[cfg(test)]
 mod tests {
+    use super::test_support::mesh;
     use super::*;
-    use crate::domain::mesh::launch_queue::test_support::{mesh, ONLINE};
-    use crate::domain::mesh::MeshPools;
+    use crate::domain::mesh::launch_queue::test_support::ONLINE;
+
     use crate::domain::schedules::repository::test_support::daily_new_conversation;
 
     fn on(node: &str) -> ScheduleTarget {
@@ -181,7 +198,7 @@ mod tests {
     #[tokio::test]
     async fn a_target_is_this_machine_auto_or_a_paired_machine() {
         let (state, _) = mesh().await;
-        let me = state.mesh.self_id(&MeshPools::from(&state)).await.unwrap();
+        let me = state.mesh.node.self_id(&state.mesh.pools()).await.unwrap();
         let pool = &state.read_pool;
         assert_eq!(normalize(pool, &on(" "), false).await.unwrap(), None);
         assert_eq!(normalize(pool, &on(&me), false).await.unwrap(), None);

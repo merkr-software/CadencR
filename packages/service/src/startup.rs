@@ -23,7 +23,8 @@ use tracing::info;
 
 use crate::app_state::AppState;
 use crate::config::Config;
-use crate::{dev_env, domain, remote, shared, shutdown, startup_lock};
+use crate::domain::remote;
+use crate::{dev_env, domain, shared, shutdown, startup_lock};
 
 /// Drain the confirmed crashed sidecar's owned processes without opening
 /// SQLite, loading settings, starting listeners or consuming its quit slot.
@@ -95,7 +96,7 @@ async fn serve_holding(
     domain::session_status::restore_at_boot(&state.conversations_context()).await?;
     background::start_watchers(&state, &settings_dir);
     background::spawn_background_work(&state).await?;
-    remote::restore_at_startup(&state, config.skip_remote_restore).await;
+    remote::restore_at_startup(&state.mesh_context(), config.skip_remote_restore).await;
 
     serve::serve(state, &config, &addr, parent_watch).await
 }
@@ -173,7 +174,7 @@ fn build_state(
         .port(config.port)
         .remote(remote_controller)
         .remote_data_dir(&remote_data_dir)
-        .mesh(std::sync::Arc::new(
+        .node(std::sync::Arc::new(
             domain::mesh::MeshSelf::builder()
                 .node_file(domain::mesh::identity::default_path()?)
                 .headless(config.headless)

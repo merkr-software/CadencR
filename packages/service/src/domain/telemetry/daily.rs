@@ -29,7 +29,7 @@ const SETTINGS: &[&str] = &[
     "notch_always_on",
     "notification_mode",
     "project_mcp_enabled",
-    crate::remote::REMOTE_ENABLED_SETTING,
+    crate::domain::remote::REMOTE_ENABLED_SETTING,
     "retention_compact_archived_enabled",
     "season_mode",
     "sidebar_block_for_me",

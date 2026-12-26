@@ -22,20 +22,19 @@ use crate::domain::mesh::follow_wire::{
     PeerMessageRequest, PeerMessageResponse,
 };
 use crate::domain::mesh::peer_api::PeerApi;
-use crate::domain::mesh::MeshPools;
 use crate::error::AppError;
 use crate::shared::cross_machine_id::{require_canonical_uuid, session_uuid};
 
 /// The other machine `node` names; this machine's own id is refused.
 async fn connect<'a>(state: &'a AppState, node: &str) -> Result<PeerApi<'a>, AppError> {
-    if node == state.mesh.self_id(&MeshPools::from(state)).await? {
+    if node == state.mesh.node.self_id(&state.mesh.pools()).await? {
         return Err(AppError::coded(
             StatusCode::BAD_REQUEST,
             "MESH_NODE_IS_SELF",
             "`node` names this machine: use `session_id` for its conversations",
         ));
     }
-    PeerApi::connect(state, node).await
+    PeerApi::connect(&state.mesh, node).await
 }
 
 #[derive(Debug, Deserialize)]

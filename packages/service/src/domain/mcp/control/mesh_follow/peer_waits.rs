@@ -83,7 +83,7 @@ pub(crate) async fn fail(
     reason: &str,
 ) -> Result<(), AppError> {
     settle(&state.write_pool, id, "failed", reason).await?;
-    state.mesh.net().follow.bump(session_id);
+    state.mesh.node.net().follow.bump(session_id);
     Ok(())
 }
 

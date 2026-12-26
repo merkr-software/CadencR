@@ -251,7 +251,8 @@ async fn write_document(
             let previous =
                 settings_store::project_set_many(&state.write_pool, project.id, &updates).await?;
             if updates.contains_key(crate::domain::settings_allowlist::PREFERRED_MACHINE_KEY) {
-                crate::domain::mesh::project_pins::note_local_change(state, project.id).await?;
+                crate::domain::mesh::project_pins::note_local_change(&state.mesh, project.id)
+                    .await?;
             }
             previous
         }
@@ -411,7 +412,7 @@ mod tests {
             .await;
         assert_eq!(status, StatusCode::OK, "{body}");
         let state = AppState::with_pool(caller.pool.clone());
-        let records = crate::domain::mesh::project_pins::outgoing(&state)
+        let records = crate::domain::mesh::project_pins::outgoing(&state.mesh)
             .await
             .unwrap();
         assert_eq!(records.len(), 1);

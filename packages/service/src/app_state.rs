@@ -11,18 +11,20 @@ use crate::domain::lsp::lifecycle::CrashTracker;
 use crate::domain::lsp::LspRegistry;
 use crate::domain::maintenance::StorageMaintenanceBroadcaster;
 use crate::domain::mcp::loopback::is_loopback_host;
+use crate::domain::mesh::state::MeshState;
 use crate::domain::neovim::NeovimManager;
 use crate::domain::ports::cache::PortScanCache;
 use crate::domain::push::PushNotifier;
+use crate::domain::remote::{RemoteConfig, RemoteController};
 use crate::domain::resources::monitor::ResourceMonitor;
 use crate::domain::schedules::models::ScheduleRanEvent;
 use crate::domain::terminal::service::PtyManager;
-use crate::remote::{RemoteConfig, RemoteController};
 use cadencr_conversations::state::ConversationsState;
 use cadencr_projects::state::ProjectsState;
 
 mod browser_bridge;
 mod conversations_host;
+mod mesh_host;
 mod projects_host;
 mod test_state;
 
@@ -75,10 +77,6 @@ pub struct AppState {
     /// to re-fetch `GET /api/terminal/alacritty-config` live.
     pub alacritty_config_events_tx:
         broadcast::Sender<crate::domain::terminal::alacritty_config::AlacrittyConfigChangedEvent>,
-    /// Broadcast when a remote device opens its first live socket. Subscribed
-    /// host clients turn this into a "device connected" toast. Emitted once per
-    /// device-connection (deduped at the live-session registry), not per socket.
-    pub remote_events_tx: broadcast::Sender<crate::domain::remote::models::RemoteConnectedEvent>,
     /// User-visible lifecycle for first-run optimization and later cleanup.
     /// Every app client subscribes so long-running work has explicit progress.
     pub storage_maintenance_events_tx: StorageMaintenanceBroadcaster,
@@ -121,11 +119,9 @@ pub struct AppState {
     /// language server from being relaunched on every WS reconnect. See
     /// `domain::lsp::lifecycle`.
     pub lsp_crashes: Arc<CrashTracker>,
-    /// Lifecycle owner for the optional remote-access TLS listener. Shared
-    /// (`Arc`) and interior-mutable; the loopback server is unaffected.
-    pub remote: Arc<RemoteController>,
-    /// This machine as a mesh node: identity, row and capabilities.
-    pub mesh: Arc<crate::domain::mesh::MeshSelf>,
+    /// What this machine keeps in memory towards other machines and devices:
+    /// its identity and links, the remote-access listener.
+    pub mesh: MeshState,
     /// Web Push (VAPID) keypair + client for PWA/remote background notifications.
     /// Shared by the subscription endpoints and the push dispatcher. See
     /// `domain::push`.
@@ -154,7 +150,7 @@ impl AppState {
         port: u16,
         remote: Arc<RemoteController>,
         remote_data_dir: &std::path::Path,
-        mesh: Arc<crate::domain::mesh::MeshSelf>,
+        node: Arc<crate::domain::mesh::MeshSelf>,
     ) -> Self {
         let (schedule_events_tx, _) = broadcast::channel(64);
         let (settings_events_tx, _) = broadcast::channel(16);
@@ -162,7 +158,6 @@ impl AppState {
         let (plugin_tab_events_tx, _) = broadcast::channel(16);
         let (plugin_indicator_events_tx, _) = broadcast::channel(64);
         let (alacritty_config_events_tx, _) = broadcast::channel(16);
-        let (remote_events_tx, _) = broadcast::channel(16);
         let storage_maintenance_events_tx = StorageMaintenanceBroadcaster::new(16);
         // VAPID keys live next to the other remote secrets. Failure here is
         // non-fatal — fall back to an ephemeral key so the loopback server still
@@ -190,6 +185,14 @@ impl AppState {
             .db_path(db_path)
             .projects(projects.clone())
             .build();
+        let mesh = MeshState::builder()
+            .read_pool(read_pool.clone())
+            .write_pool(write_pool.clone())
+            .projects(projects.clone())
+            .conversations(conversations.clone())
+            .node(node)
+            .remote(remote)
+            .build();
         Self {
             read_pool: read_pool.clone(),
             write_pool: write_pool.clone(),
@@ -208,7 +211,6 @@ impl AppState {
             plugin_page_processes: Default::default(),
             plugin_tab_presence: Default::default(),
             alacritty_config_events_tx,
-            remote_events_tx,
             storage_maintenance_events_tx,
             agents: AgentsState::builder()
                 .read_pool(read_pool.clone())
@@ -227,7 +229,6 @@ impl AppState {
             resource_monitor: Arc::default(),
             lsp_sessions: LspRegistry::new(),
             lsp_crashes: CrashTracker::new(),
-            remote,
             mesh,
             push,
             fallback_palette: crate::domain::terminal::alacritty_config::AnsiPalette {

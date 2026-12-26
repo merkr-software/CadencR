@@ -4,7 +4,7 @@
 
 use std::sync::Arc;
 
-use cadencr_service::domain::mesh::{identity_keys, pairing, peers, sync, unpair, MeshPools};
+use cadencr_service::domain::mesh::{identity_keys, pairing, peers, sync, unpair};
 use cadencr_service::domain::remote::repo as remote_repo;
 use reqwest::StatusCode;
 
@@ -55,7 +55,8 @@ async fn an_introduced_token_is_usable_only_by_the_introduced_machine() {
     let c_key = c
         .state
         .mesh
-        .machine_key(&MeshPools::from(&c.state))
+        .node
+        .machine_key(&c.state.mesh.pools())
         .await
         .unwrap();
     assert!(c_key.open(&context, sealed).is_err());
@@ -82,8 +83,8 @@ async fn an_introduced_token_is_usable_only_by_the_introduced_machine() {
     assert_eq!(body["code"], "MESH_INTRODUCTION_KEY_REQUIRED");
     assert_eq!(live_tokens_for(&b, &keyless.id).await, 0);
 
-    b.state.remote.stop().await;
-    c.state.remote.stop().await;
+    b.state.mesh.remote.stop().await;
+    c.state.mesh.remote.stop().await;
 }
 
 /// Right after the upgrade A holds no key for C, which it is paired with:
@@ -102,7 +103,7 @@ async fn an_introducer_cannot_pin_a_key_for_a_machine_paired_here() {
         .execute(&a.state.write_pool)
         .await
         .unwrap();
-    c.state.remote.stop().await;
+    c.state.mesh.remote.stop().await;
     a.sync().await;
     let tokens = live_tokens_for(&a, &c_id).await;
 
@@ -114,7 +115,8 @@ async fn an_introducer_cannot_pin_a_key_for_a_machine_paired_here() {
     let b_key = b
         .state
         .mesh
-        .machine_key(&MeshPools::from(&b.state))
+        .node
+        .machine_key(&b.state.mesh.pools())
         .await
         .unwrap();
     claimed.key = Some(b_key.public().to_string());
@@ -129,8 +131,8 @@ async fn an_introducer_cannot_pin_a_key_for_a_machine_paired_here() {
     );
     assert_eq!(live_tokens_for(&a, &c_id).await, tokens);
 
-    a.state.remote.stop().await;
-    b.state.remote.stop().await;
+    a.state.mesh.remote.stop().await;
+    b.state.mesh.remote.stop().await;
 }
 
 /// A restarts with a new key under the same machine id: B refuses its syncs
@@ -148,12 +150,17 @@ async fn a_machine_presenting_another_key_is_refused_until_paired_again() {
         async move { peers::get(&pool, &id).await.unwrap().unwrap().last_error }
     };
 
-    a.state.remote.stop().await;
+    a.state.mesh.remote.stop().await;
     std::fs::remove_file(a.root.path().join("node.key")).unwrap();
     let a = machine_at(Arc::clone(&a.root), a.port, false).await;
     assert_eq!(a.id().await, a_id, "same machine id, new key");
-    a.state.mesh.net().gate.close_for_startup();
-    a.state.remote.start(&a.state).await.unwrap();
+    a.state.mesh.node.net().gate.close_for_startup();
+    a.state
+        .mesh
+        .remote
+        .start(&a.state.mesh_context())
+        .await
+        .unwrap();
     let (guard, logged) = capture_logs(tracing::Level::INFO);
     a.sync().await;
     a.sync().await;
@@ -167,23 +174,25 @@ async fn a_machine_presenting_another_key_is_refused_until_paired_again() {
     assert!(!logged.contains("mesh sync failed"), "{logged}");
     let refused = last_error(&a, &b_id).await.unwrap_or_default();
     assert!(refused.contains("MESH_IDENTITY_KEY_CHANGED"), "{refused}");
-    assert!(a.state.mesh.net().gate.is_open(), "B holds no gate");
+    assert!(a.state.mesh.node.net().gate.is_open(), "B holds no gate");
     assert!(audited(&b, "mesh_identity_key_refused").await);
     b.sync().await;
     let refused = last_error(&b, &a_id).await.unwrap_or_default();
     assert!(refused.contains("another key"), "{refused}");
 
-    let code = pairing::mint_code(&b.state).await.unwrap();
-    let refused = pairing::join(&a.state, &code.code).await.unwrap_err();
+    let code = pairing::mint_code(&b.state.mesh).await.unwrap();
+    let refused = pairing::join(&a.state.mesh, &code.code).await.unwrap_err();
     assert!(refused.to_string().contains("another key"), "{refused}");
 
-    unpair::unpair(&b.state, &a_id, true).await.unwrap();
+    unpair::unpair(&b.state.mesh_context(), &a_id, true)
+        .await
+        .unwrap();
     pair(&a, &b).await;
     a.sync().await;
     assert_eq!(last_error(&a, &b_id).await, None);
     b.sync().await;
     assert_eq!(last_error(&b, &a_id).await, None);
 
-    a.state.remote.stop().await;
-    b.state.remote.stop().await;
+    a.state.mesh.remote.stop().await;
+    b.state.mesh.remote.stop().await;
 }
