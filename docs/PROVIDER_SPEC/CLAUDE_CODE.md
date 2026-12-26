@@ -346,11 +346,13 @@ read right after it tell which one it was.
 
 The CLI runs `/goal <condition>` itself and checks the condition at the end of
 each turn. Its stream does not report the goal; the conversation's JSONL does,
-as `goal_status` attachments (set, not met yet with the reason, met, cleared).
+as `goal_status` attachments (set, not met yet with the reason, met, failed, cleared).
 `claude-code/src/goal.rs` reads the lines added to it while the session runs.
 
 - The note is the reason of the last check. Tokens and time are known only once
   the goal is met, and there is no budget: the interface shows no share.
+- A check can judge the goal out of reach (`failed`): the CLI drops it, so it
+  shows as blocked with that reason and no action.
 - `/goal clear` stops it, without a model call. The CLI has no pause, so none is
   offered.
 

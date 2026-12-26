@@ -357,7 +357,7 @@ the last reading, `POST /api/quotas/refresh` reads again, and
 A goal comes from `_meta.cadencr.goal` on a live `session_info_update`
 ([`PROVIDER_PACKAGE.md`](./PROVIDER_PACKAGE.md#goals)). The host keeps the last
 one with its native conversation, so it outlives the agent process and the
-service, and hides a reached goal at the next prompt or when the user hides it.
+service, and hides a goal that is over at the next prompt or when the user hides it.
 `GET /api/sessions/{id}/goal` returns it, `POST /api/sessions/{id}/goal/actions`
 changes it, and `app/session_goal_changed` tells viewers to read it again.
 

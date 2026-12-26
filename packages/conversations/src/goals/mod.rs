@@ -43,14 +43,14 @@ pub fn conversation_left(state: &ConversationsContext, session_id: i64) {
     announce(state, session_id);
 }
 
-/// The user sends a prompt: a goal already reached has nothing more to tell.
+/// The user sends a prompt: a goal that is over has nothing more to tell.
 pub(crate) async fn user_moved_on(
     state: &ConversationsContext,
     session_id: i64,
 ) -> Result<(), AppError> {
     // Every prompt comes through here: look first, without waiting for the
     // only writer.
-    if store::shows_complete(&state.read_pool, session_id).await?
+    if store::shows_over(&state.read_pool, session_id).await?
         && store::dismiss(&state.write_pool, session_id).await?
     {
         announce(state, session_id);

@@ -8,6 +8,11 @@ export function goalNeedsAttention(goal: SessionGoal): boolean {
   );
 }
 
+/** Reached, or given up by the agent with nothing left to do about it. */
+export function goalIsOver(goal: SessionGoal): boolean {
+  return goal.status === "complete" || (goal.status === "blocked" && goal.actions.length === 0);
+}
+
 /** Where the goal stands. An active goal nobody works on isn't running. */
 export function goalStateLabel(goal: SessionGoal, working: boolean, t: UiTranslator): string {
   switch (goal.status) {
@@ -38,6 +43,9 @@ export function goalAdvice(goal: SessionGoal, working: boolean, t: UiTranslator)
             "The agent has stopped working. It returns to this goal with your next message.",
           );
     case "blocked":
+      if (goalIsOver(goal)) {
+        return t("goal.advice.budgetLimited", "To go on, give the agent a new goal.");
+      }
       return resumes
         ? t("goal.advice.blocked", "Give the agent what it is missing, then resume the goal.")
         : t("goal.advice.blockedReply", "Give the agent what it is missing.");
