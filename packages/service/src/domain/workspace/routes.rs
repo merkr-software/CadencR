@@ -164,21 +164,6 @@ pub async fn set_provider_setting_handler(
     }))
 }
 
-#[derive(Serialize, utoipa::ToSchema)]
-pub struct AutoNamePromptResponse {
-    /// The built-in auto-naming system prompt, used whenever the workspace
-    /// `auto_name_system_prompt` setting is empty.
-    pub default_prompt: String,
-}
-
-#[utoipa::path(get, path = "/api/workspace/auto-name-prompt", responses((status = 200, body = AutoNamePromptResponse)))]
-pub async fn get_auto_name_prompt_handler() -> Json<AutoNamePromptResponse> {
-    Json(AutoNamePromptResponse {
-        default_prompt: crate::domain::ws_session::auto_name::DEFAULT_AUTO_NAME_SYSTEM_PROMPT
-            .to_string(),
-    })
-}
-
 pub fn workspace_router() -> Router<AppState> {
     Router::new()
         .route(
@@ -200,10 +185,6 @@ pub fn workspace_router() -> Router<AppState> {
         .route(
             "/api/workspace/provider-settings",
             get(get_provider_settings_handler).put(set_provider_setting_handler),
-        )
-        .route(
-            "/api/workspace/auto-name-prompt",
-            get(get_auto_name_prompt_handler),
         )
 }
 

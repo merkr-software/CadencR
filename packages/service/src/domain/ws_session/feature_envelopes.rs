@@ -1,16 +1,14 @@
+//! What a conversation's viewers are told when it is renamed or relabelled.
+
 use crate::shared::discard::IgnoreClosed;
 use axum::extract::ws::Message;
-use tokio::sync::mpsc;
 
+use crate::domain::workflow::worktree::WsSender;
 use crate::domain::ws_session::protocol::*;
 
 fn to_value<T: serde::Serialize>(value: T) -> serde_json::Value {
     serde_json::to_value(value).expect("payload must serialize")
 }
-
-/// Worktree setup now runs inside ws-session only, so it can use the live
-/// websocket channel directly instead of the old detachable workflow wrapper.
-pub type WsSender = mpsc::UnboundedSender<Message>;
 
 /// Send a `feature.updated` envelope over the given WebSocket sender.
 pub fn send_feature_updated_envelope(sender: &WsSender, feature_id: i64, changed: &[&str]) {

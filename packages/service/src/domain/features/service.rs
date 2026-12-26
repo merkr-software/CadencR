@@ -9,6 +9,7 @@ use super::models::{
 };
 use super::repository;
 pub use crate::domain::git::feature_dir::ensure_feature_belongs_to_project as ensure_belongs_to_project;
+use crate::domain::projects::host::ProjectsHost;
 use crate::error::AppError;
 
 pub async fn list_by_project(
@@ -220,8 +221,9 @@ pub async fn update_status(
     pool: &SqlitePool,
     id: i64,
     status: FeatureStatus,
+    host: &dyn ProjectsHost,
 ) -> Result<Vec<i64>, AppError> {
-    repository::update_status(pool, id, status).await
+    repository::update_status(pool, id, status, host).await
 }
 
 pub async fn archive_preview(pool: &SqlitePool, id: i64) -> Result<ArchivePreview, AppError> {
@@ -231,8 +233,9 @@ pub async fn archive_preview(pool: &SqlitePool, id: i64) -> Result<ArchivePrevie
 pub async fn archive_project_sessions(
     pool: &SqlitePool,
     project_id: i64,
+    host: &dyn ProjectsHost,
 ) -> Result<(ArchiveProjectSessionsResponse, Vec<i64>), AppError> {
-    super::archive::archive_project_sessions(pool, project_id).await
+    super::archive::archive_project_sessions(pool, project_id, host).await
 }
 
 pub async fn update_label(pool: &SqlitePool, id: i64, label: Option<&str>) -> Result<(), AppError> {

@@ -7,21 +7,17 @@ use sqlx::SqlitePool;
 use super::repository::{delete_feature_rows, has_messages};
 use crate::app_state::AppState;
 use crate::domain::feature_events::FeatureEventAction;
+use crate::domain::projects::host::ProjectsHost;
 use crate::error::AppError;
 
 /// What outlives a deleted conversation's rows: its runtime (or the one warmed
 /// for its first prompt, with its worktree), its custom tabs' backends, its
 /// statuses, and the clients' lists, told it is gone.
 pub(super) async fn forget_deleted_feature(state: &AppState, id: i64) -> Result<(), AppError> {
-    let runtime_cleanup = state.session_runtimes.retire_feature(id).await;
-    crate::domain::ws_session::runtime::prompt::release_deleted_prewarm(id);
-    state.persistence_health.forget_feature(id).await;
+    let runtime_cleanup = state.retire_runtime(id).await;
     // Its custom tabs' backends stop now, not when their leases lapse.
-    state.plugin_tab_presence.release_features(&[id]);
-    state
-        .session_status_tx
-        .forget_deleted_sessions(&state.write_pool)
-        .await?;
+    state.release_tabs(&[id]);
+    state.forget_sessions(&[id]).await?;
     state
         .feature_events_tx
         .emit(id, None, FeatureEventAction::Deleted);
@@ -86,7 +82,7 @@ pub(super) fn in_use(code: &'static str) -> AppError {
 pub(super) async fn forget_unused_feature(state: &AppState, id: i64) -> Result<(), AppError> {
     crate::domain::workflow::worktree::cancel_setups(&state.worktree_setup_runs, &[id]).await;
     // Another client may have opened its editor from the list meanwhile.
-    if let Err(error) = state.neovim_manager.stop(id).await {
+    if let Err(error) = state.stop_editor(id).await {
         tracing::debug!(%error, feature_id = id, "no neovim to stop for an unused conversation");
     }
     forget_deleted_feature(state, id).await

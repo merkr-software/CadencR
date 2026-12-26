@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use sqlx::SqlitePool;
 
-use crate::domain::workflow::ws_sender::WsSender;
+use crate::domain::workflow::worktree::envelope::WsSender;
 
 use super::setup_events::{send_ready, send_running};
 use super::setup_finish::{finish_error, finish_ready};

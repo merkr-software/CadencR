@@ -87,7 +87,7 @@ async fn ask_peer(state: &AppState, node: &MeshNode, identity: &str) -> PeerProj
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::domain::placement::ReasonCode;
+    use crate::domain::features::placement::ReasonCode;
 
     /// A schedule asks on nobody's behalf: this machine is not "the
     /// requesting machine", so it never outranks a less busy one for that.

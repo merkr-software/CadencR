@@ -5,6 +5,7 @@ use chrono::Utc;
 use super::run_target::{self, launch_uuid, queued_run, RunFence};
 use super::{pause_with_reason, unpaired_reason, RemoteRun, AUTO_TARGET};
 use crate::app_state::AppState;
+use crate::domain::features::placement::{keep_summary, PlacementSummary};
 use crate::domain::mesh::launch_origin::project_origin;
 use crate::domain::mesh::launch_queue::enqueue_for_schedule;
 use crate::domain::mesh::launch_queue::model::{NewLaunch, Requester};
@@ -12,7 +13,6 @@ use crate::domain::mesh::placement_query::{PlacementAnswer, PlacementQuery};
 use crate::domain::mesh::placement_routes::place;
 use crate::domain::mesh::session_wire::PeerBranch;
 use crate::domain::mesh::{peers, MeshPools};
-use crate::domain::placement::{keep_summary, PlacementSummary};
 use crate::domain::projects::service::resolve_project_root;
 use crate::domain::schedules::dispatch;
 use crate::domain::schedules::fire::FireOutcome;
@@ -378,10 +378,10 @@ mod tests {
         decide, PeerProject, PlacedMachine, PlacementEntry, Requester,
     };
     use crate::domain::mesh::wire::LoadAdvert;
-    use crate::domain::placement::{ExclusionCode, ReasonCode};
     use crate::domain::schedules::machine_target::{pause_for_unpaired, sync_run};
     use crate::domain::schedules::repository::test_support::daily_new_conversation;
     use crate::domain::schedules::repository::{self, claim_due, get, insert, RunClaim};
+    use crate::domain::{features::placement::ReasonCode, mesh::placement::ExclusionCode};
 
     struct FakePlacer {
         answer: PlacementAnswer,

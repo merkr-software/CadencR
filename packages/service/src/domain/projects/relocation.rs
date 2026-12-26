@@ -22,13 +22,13 @@ use crate::domain::agents::providers::provider_registry;
 use crate::domain::agents::relocation::FolderMove;
 use crate::domain::feature_events::FeatureEventAction;
 use crate::domain::features::run_registry::FeatureRunPermit;
+use crate::domain::projects::host::ProjectsHost;
 use crate::domain::projects::models::{
     Project, ProjectFolderChange, ProjectFolderMode, UpdateProjectRequest, UpdateProjectResponse,
 };
 use crate::domain::projects::repository;
 use crate::domain::projects::service::validate_project_name;
 use crate::domain::settings_store;
-use crate::domain::ws_session::runtime::relocation::hold_for_relocation;
 use crate::error::AppError;
 
 use destination::FolderPlan;
@@ -95,7 +95,8 @@ async fn relocate(
     let features = records::features(&state.read_pool, project.id).await?;
     let feature_ids: HashSet<i64> = features.iter().map(|&(id, _)| id).collect();
     let _runs = claim_feature_runs(state, &feature_ids)?;
-    let hold = hold_for_relocation(state, &feature_ids)
+    let hold = state
+        .hold_conversations(&feature_ids)
         .await
         .map_err(AppError::Conflict)?;
     let moved = match plan.mode {

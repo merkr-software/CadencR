@@ -23,7 +23,7 @@ mod lifecycle;
 mod report;
 
 pub(super) use brief::worker_brief;
-pub(crate) use lifecycle::{recover_at_startup, settle_gone_workers, Gone};
+pub(crate) use lifecycle::{recover_at_startup, settle_gone_workers};
 
 use self::report::{flush, Settled};
 use super::merge_session::{merge, MergeSessionResponse};

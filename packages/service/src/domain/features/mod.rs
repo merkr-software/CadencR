@@ -1,13 +1,12 @@
 pub(crate) mod archive;
 pub mod archive_cleanup;
 pub mod archive_routes;
-pub mod auto_name_route;
 pub mod by_uuid;
 pub mod deletion;
 pub mod launch_branch;
 pub mod launch_key;
 pub mod models;
-pub mod pending_gate;
+pub mod placement;
 pub mod recent_routes;
 pub mod repository;
 pub mod routes;

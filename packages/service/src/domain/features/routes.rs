@@ -1,5 +1,5 @@
 use axum::extract::{Json, Path, Query, State};
-use axum::routing::{get, post, put};
+use axum::routing::{get, put};
 use axum::Router;
 use serde::Deserialize;
 use tracing::debug;
@@ -11,11 +11,7 @@ use crate::domain::features::models::*;
 use crate::domain::features::service;
 use crate::domain::features::title::lock_title_updates;
 use crate::domain::features::worktree_validation::validate_worktree_mode;
-use crate::domain::mcp::control::merge_follow::{settle_gone_workers, Gone};
-use crate::domain::terminal::activity::foreground_command_counts_by_feature;
-use crate::domain::workflow::ws_sender::{
-    send_feature_renamed_envelope, send_feature_updated_envelope,
-};
+use crate::domain::projects::host::{Gone, ProjectsHost};
 use crate::error::AppError;
 
 #[derive(Debug, Deserialize, utoipa::IntoParams)]
@@ -165,7 +161,7 @@ pub async fn list_feature_activity_handler(
     State(state): State<AppState>,
     Query(params): Query<ListFeatureActivityParams>,
 ) -> Result<Json<Vec<FeatureActivity>>, AppError> {
-    let terminal_counts = foreground_command_counts_by_feature(&state.pty_manager);
+    let terminal_counts = state.running_terminals();
     let custom_action_counts = state.custom_action_runs.counts_by_feature().await;
     Ok(Json(
         service::list_activity(
@@ -207,14 +203,14 @@ pub async fn delete_feature_handler(
     // sidebar's "close activity" action), so a deleted feature would otherwise
     // leave its Neovim running against rows that no longer exist. Not running is
     // the common case, hence the ignored error.
-    if let Err(error) = state.neovim_manager.stop(id).await {
+    if let Err(error) = state.stop_editor(id).await {
         debug!(%error, feature_id = id, "no neovim to stop before feature deletion");
     }
     // Before the rows go: the setup records its cancellation, then its
     // settings are deleted with the feature.
     crate::domain::workflow::worktree::cancel_setups(&state.worktree_setup_runs, &[id]).await;
     // While the worker's rows exist: its lead's report names it.
-    settle_gone_workers(&state, &[id], Gone::Deleted).await?;
+    state.settle_gone_workers(&[id], Gone::Deleted).await?;
     service::delete_feature(&state.write_pool, &state.read_pool, id).await?;
     super::deletion::forget_deleted_feature(&state, id).await?;
     Ok(Json(SuccessResponse { success: true }))
@@ -231,17 +227,8 @@ pub async fn update_feature_title_handler(
 ) -> Result<Json<SuccessResponse>, AppError> {
     let _title_update = lock_title_updates(id).await;
     service::update_title_manually(&state.write_pool, id, &body.title).await?;
-    broadcast_title_update(&state, id, &body.title).await;
+    state.title_changed(id, &body.title).await;
     Ok(Json(SuccessResponse { success: true }))
-}
-
-/// Mirror the envelopes that `auto_name` emits so the frontend treats manual
-/// and auto-naming the same way.
-async fn broadcast_title_update(state: &AppState, feature_id: i64, title: &str) {
-    for sender in state.ws_feature_senders.get_senders(feature_id).await {
-        send_feature_renamed_envelope(&sender, feature_id, title);
-        send_feature_updated_envelope(&sender, feature_id, &["title"]);
-    }
 }
 
 #[utoipa::path(put, path = "/api/features/{id}/status",
@@ -260,10 +247,11 @@ pub async fn update_feature_status_handler(
     } else {
         Some(super::archive_cleanup::runner::abandon(&state, id).await?)
     };
-    let paused_schedule_ids = service::update_status(&state.write_pool, id, body.status).await?;
-    crate::domain::schedules::service::announce_changed(&state, &paused_schedule_ids);
+    let paused_schedule_ids =
+        service::update_status(&state.write_pool, id, body.status, &state).await?;
+    state.schedules_paused(&paused_schedule_ids);
     if matches!(body.status, FeatureStatus::Archived) {
-        state.plugin_tab_presence.release_features(&[id]);
+        state.release_tabs(&[id]);
         crate::domain::workflow::worktree::cancel_setups(&state.worktree_setup_runs, &[id]).await;
     }
     // Archive/unarchive changes which features the sidebar shows.
@@ -288,7 +276,7 @@ pub async fn update_feature_label_handler(
         .map(str::trim)
         .filter(|label| !label.is_empty());
     service::update_label(&state.write_pool, id, normalized).await?;
-    broadcast_label_update(&state, id).await;
+    state.label_changed(id).await;
     Ok(Json(SuccessResponse { success: true }))
 }
 
@@ -318,12 +306,6 @@ pub async fn is_empty_handler(
     Path(id): Path<i64>,
 ) -> Result<Json<IsEmptyResponse>, AppError> {
     Ok(Json(service::is_empty(&state.read_pool, id).await?))
-}
-
-async fn broadcast_label_update(state: &AppState, feature_id: i64) {
-    for sender in state.ws_feature_senders.get_senders(feature_id).await {
-        send_feature_updated_envelope(&sender, feature_id, &["label"]);
-    }
 }
 
 #[utoipa::path(get, path = "/api/features/{id}/working-dir",
@@ -386,11 +368,6 @@ pub fn features_router() -> Router<AppState> {
             "/api/features/{id}/working-dir",
             get(get_working_dir_handler),
         )
-        .route(
-            "/api/features/{id}/auto-name",
-            post(crate::domain::features::auto_name_route::auto_name_feature_handler),
-        )
-        .merge(crate::domain::features::pending_gate::pending_gate_routes())
         .merge(crate::domain::features::archive_routes::archive_routes())
         .merge(crate::domain::features::settings_routes::settings_routes())
 }

@@ -25,12 +25,12 @@ use super::trimmed_optional;
 use crate::app_state::AppState;
 use crate::domain::agents::providers::bypass_permission_opt_in;
 use crate::domain::feature_events::FeatureEventAction;
+use crate::domain::features::placement::{keep_summary, PlacementSummary};
 use crate::domain::features::service::{insert_feature_with_worktree, NewFeature};
 use crate::domain::git::workflow_service::{checkout_project_branch, LaunchCheckout};
 use crate::domain::mesh::pushed_branch;
 use crate::domain::mesh::session_wire::{PeerBranch, PeerSpawnRequest, PeerSpawnResponse};
 use crate::domain::mesh::spawn_requests::{self, Owned};
-use crate::domain::placement::{keep_summary, PlacementSummary};
 use crate::domain::remote::repo as remote_repo;
 use crate::domain::workflow::worktree::launch_preflight::{
     refuse_unplaceable, LaunchPlacement, LaunchProject,

@@ -14,9 +14,9 @@ pub(super) use self::sql::NOW;
 use self::sql::{to_json, unpaired, unpaired_error};
 use super::attachments;
 use super::model::{LaunchError, LaunchState, NewLaunch, QueuedLaunch};
+use crate::domain::features::placement::PlacementSummary;
 use crate::domain::mesh::revocations::node_not_revoked_sql;
 use crate::domain::mesh::session_wire::PeerBranch;
-use crate::domain::placement::PlacementSummary;
 use crate::error::AppError;
 
 const COLUMNS: &str = "q.uuid, q.target_node_id, n.name AS target_name, q.project_id,

@@ -1,7 +1,7 @@
 //! Canonical WebSocket envelopes for worktree setup state and output.
 
 use super::envelope::send_envelope;
-use crate::domain::workflow::ws_sender::WsSender;
+use crate::domain::workflow::worktree::envelope::WsSender;
 use crate::shared::setup_log::setup_log_for_transport;
 
 pub(super) fn send_running(feature_id: i64, sender: &WsSender) {

@@ -20,7 +20,7 @@ use tracing::{error, info, warn};
 
 use crate::domain::git::worktree_context::resolve_source_git_root;
 use crate::domain::git::{commands, feature_dir};
-use crate::domain::workflow::ws_sender::WsSender;
+use crate::domain::workflow::worktree::envelope::WsSender;
 use crate::shared::discard::cleanup;
 use crate::shared::git_cli::{
     git_ref_resolves_background, run_git, run_git_background, run_git_safe_refs,

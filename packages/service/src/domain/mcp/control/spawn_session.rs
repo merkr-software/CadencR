@@ -127,7 +127,13 @@ pub(super) async fn spawn_into_target(
     // Archived before anything announces the feature, so no sidebar ever
     // lists it in between.
     if body.start_archived {
-        update_status(&state.write_pool, created.id, FeatureStatus::Archived).await?;
+        update_status(
+            &state.write_pool,
+            created.id,
+            FeatureStatus::Archived,
+            state,
+        )
+        .await?;
     }
 
     let session_id = insert_spawned_session(state, created.id, &runtime, &permissions).await?;

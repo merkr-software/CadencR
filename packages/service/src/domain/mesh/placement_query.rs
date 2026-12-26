@@ -15,9 +15,9 @@ use utoipa::ToSchema;
 use super::models::NodeInfo;
 use super::view::{self, MeshNode};
 use crate::app_state::AppState;
-use crate::domain::placement::{
+use crate::domain::features::placement::ReasonCode;
+use crate::domain::mesh::placement::{
     self, ExclusionCode, PlacementCandidate, PlacementRequest, PlacementTask, ProjectAvailability,
-    ReasonCode,
 };
 use crate::domain::projects::{origin, remote_identity, repository as projects_repo};
 use crate::error::AppError;

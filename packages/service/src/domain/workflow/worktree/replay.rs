@@ -24,7 +24,7 @@ use super::{
     get_project_directory, get_project_id_for_feature, get_setting, resolve_live_worktree,
     WorktreeSetupRegistry,
 };
-use crate::domain::workflow::ws_sender::WsSender;
+use crate::domain::workflow::worktree::envelope::WsSender;
 
 /// Re-emit the feature's persisted worktree state to `sender`, reusing the exact
 /// envelopes the frontend's worktree state machine already handles. Returns the

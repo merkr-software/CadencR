@@ -286,6 +286,8 @@ pub fn build_api_routes(state: &AppState) -> Router<AppState> {
         .merge(projects_router())
         .merge(crate::domain::projects::clone::routes::router())
         .merge(features_router())
+        .merge(crate::domain::mcp::control::gate_routes::pending_gate_routes())
+        .merge(crate::domain::ws_session::auto_name::routes::auto_name_router())
         .merge(recent_routes())
         .merge(search_routes())
         .merge(ports_router())

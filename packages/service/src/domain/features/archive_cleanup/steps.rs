@@ -2,8 +2,6 @@
 //! after it already happened, it finds nothing to do (no live shell, no tab,
 //! no worktree, a branch already gone) and reports done or skipped.
 
-use serde::Deserialize;
-use serde_json::json;
 use tokio_util::sync::CancellationToken;
 
 use super::{StepName, StepOutcome};
@@ -12,8 +10,7 @@ use crate::domain::git::models::{
     DeleteFeatureBranchParams, DeleteWorktreeParams, SuccessResponse,
 };
 use crate::domain::git::service as git_service;
-use crate::domain::mcp::tools::browser::BROWSER_CLOSE_SCOPE_TABS;
-use crate::domain::mcp::tools::browser_bridge::{BrowserBridgeClient, BrowserBridgeRequest};
+use crate::domain::projects::host::ProjectsHost;
 use crate::domain::workflow::worktree_lifecycle;
 use crate::error::AppError;
 
@@ -37,7 +34,7 @@ pub(super) async fn run(
 ) -> StepOutcome {
     match step {
         StepName::Terminals => {
-            let killed = state.pty_manager.kill_feature_ptys(feature_id);
+            let killed = state.close_terminals(feature_id);
             StepOutcome::done(Some(format!("killed {killed} shell(s)")))
         }
         StepName::BrowserTabs => close_browser_tabs(state, feature_id).await,
@@ -75,30 +72,11 @@ pub(super) async fn run(
     }
 }
 
-#[derive(Deserialize)]
-struct ClosedScopeTabs {
-    closed_tabs: u64,
-}
-
-/// The browser lives in the desktop shell, reached through the same loopback
-/// bridge the browser MCP uses; its scope id is the feature id. Without a
-/// desktop the step stays pending until one registers.
-async fn close_browser_tabs(state: &AppState, feature_id: i64) -> StepOutcome {
-    let config = match state.browser_bridge_config() {
-        Ok(Some(config)) => config,
-        Ok(None) => return StepOutcome::pending(Some(WAITING_FOR_DESKTOP.into())),
-        Err(message) => return StepOutcome::failed(message),
-    };
-    let request = BrowserBridgeRequest::new(BROWSER_CLOSE_SCOPE_TABS, json!({}), feature_id);
-    let closed = async {
-        let response = BrowserBridgeClient::from_config(config)?
-            .call(request)
-            .await?;
-        serde_json::from_str::<ClosedScopeTabs>(&response.text)
-            .map_err(|error| format!("The browser's reply was unreadable: {error}"))
-    };
-    match closed.await {
-        Ok(reply) => StepOutcome::done(Some(format!("closed {} tab(s)", reply.closed_tabs))),
+/// Without a desktop the step stays pending until one registers.
+async fn close_browser_tabs(host: &dyn ProjectsHost, feature_id: i64) -> StepOutcome {
+    match host.close_browser_tabs(feature_id).await {
+        Ok(Some(closed)) => StepOutcome::done(Some(format!("closed {closed} tab(s)"))),
+        Ok(None) => StepOutcome::pending(Some(WAITING_FOR_DESKTOP.into())),
         Err(message) => StepOutcome::failed(message),
     }
 }

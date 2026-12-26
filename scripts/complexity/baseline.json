@@ -92,11 +92,6 @@
       "mesh -> mcp": 2,
       "mesh -> schedules": 2,
       "plugins -> editor": 1,
-      "projects -> conversations": 6,
-      "projects -> mcp": 6,
-      "projects -> mesh": 3,
-      "projects -> schedules": 5,
-      "projects -> terminal": 1,
       "schedules -> mcp": 1
     },
     "duplicate_bodies": {

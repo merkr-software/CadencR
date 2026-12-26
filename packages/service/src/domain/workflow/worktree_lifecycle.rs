@@ -17,6 +17,7 @@ use crate::domain::git::service::{
 use crate::domain::git::worktree_context::{
     build_worktree_context, resolve_source_git_root, WorktreeContext,
 };
+use crate::domain::projects::host::ProjectsHost;
 use crate::domain::workflow::worktree::cancel_setups;
 use crate::error::AppError;
 
@@ -224,7 +225,7 @@ pub async fn delete_worktree(
     // kill` deliberately spares the editor PTY, which makes this the last point
     // where it can still be torn down. Errors are ignored: not running is the
     // common case, and a stubborn process should not block the removal.
-    if let Err(error) = state.neovim_manager.stop(params.feature_id).await {
+    if let Err(error) = state.stop_editor(params.feature_id).await {
         debug!(%error, feature_id = params.feature_id, "no neovim to stop before worktree removal");
     }
     // Same for a setup script still running in it.

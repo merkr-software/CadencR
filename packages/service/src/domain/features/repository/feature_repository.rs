@@ -4,6 +4,7 @@ use super::super::models::{Feature, FeatureStatus};
 use super::super::title::{
     GeneratedTitlePolicy, MANUAL_TITLE_REVISION_SETTING_KEY, MANUAL_TITLE_SETTING_KEY,
 };
+use crate::domain::projects::host::ProjectsHost;
 use crate::error::AppError;
 
 const FEATURE_COLUMNS: &str = r#"f.id, f.uuid, f.project_id, f.title, f.status,
@@ -319,6 +320,7 @@ pub async fn update_status(
     pool: &SqlitePool,
     id: i64,
     status: FeatureStatus,
+    host: &dyn ProjectsHost,
 ) -> Result<Vec<i64>, AppError> {
     let archive_clause = if status == FeatureStatus::Archived {
         // COALESCE so re-archiving an already-archived feature is idempotent
@@ -339,7 +341,7 @@ pub async fn update_status(
         return Err(AppError::NotFound(format!("feature {id} not found")));
     }
     let paused = if status == FeatureStatus::Archived {
-        crate::domain::schedules::repository::pause_for_features(&mut tx, &[id]).await?
+        host.pause_schedules(&mut tx, &[id]).await?
     } else {
         Vec::new()
     };
@@ -463,29 +465,6 @@ mod tests {
         .await
         .unwrap();
         pool
-    }
-
-    // The `PUT /status` path: archiving pauses the conversation's schedules and
-    // reports them; unarchiving leaves them paused for the user to resume.
-    #[tokio::test]
-    async fn archiving_by_status_pauses_schedules_and_unarchiving_keeps_them_paused() {
-        use crate::domain::schedules::repository::test_support::{fixture, once_into_conversation};
-        use crate::domain::schedules::repository::{get, insert};
-        let (pool, _, feature_id) = fixture().await;
-        let body = once_into_conversation(feature_id, "2099-01-01T09:00:00Z");
-        let schedule = insert(&pool, body).await.unwrap().id;
-
-        let paused = update_status(&pool, feature_id, FeatureStatus::Archived)
-            .await
-            .unwrap();
-        assert_eq!(paused, vec![schedule]);
-        assert!(!get(&pool, schedule).await.unwrap().unwrap().enabled);
-
-        let resumed = update_status(&pool, feature_id, FeatureStatus::Active)
-            .await
-            .unwrap();
-        assert!(resumed.is_empty());
-        assert!(!get(&pool, schedule).await.unwrap().unwrap().enabled);
     }
 
     #[tokio::test]

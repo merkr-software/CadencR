@@ -5,7 +5,7 @@ use sqlx::SqlitePool;
 use super::setup_events::{send_error, send_ready};
 use super::setup_state::{persist_setup_state, SetupState};
 use crate::domain::features::run_registry::FeatureRunPermit;
-use crate::domain::workflow::ws_sender::WsSender;
+use crate::domain::workflow::worktree::envelope::WsSender;
 
 pub(super) async fn finish_error(
     write_pool: &SqlitePool,

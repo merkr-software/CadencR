@@ -5,7 +5,7 @@
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
-use crate::domain::placement::PlacementSummary;
+use crate::domain::features::placement::PlacementSummary;
 use crate::domain::ws_session::protocol::PromptAttachmentPayload;
 
 /// Where the successor works on the receiving machine. Nothing local travels:

@@ -5,4 +5,3 @@
 
 pub mod worktree;
 pub mod worktree_lifecycle;
-pub mod ws_sender;

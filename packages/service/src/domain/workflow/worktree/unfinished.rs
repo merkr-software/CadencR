@@ -9,7 +9,7 @@ use sqlx::SqlitePool;
 
 use super::{ensure_worktree, get_project_id_for_feature, get_setting, read_worktree_mode};
 use super::{WorktreeMode, WorktreeSetupRegistry};
-use crate::domain::workflow::ws_sender::WsSender;
+use crate::domain::workflow::worktree::envelope::WsSender;
 use crate::error::AppError;
 
 /// Whether the feature asked for a worktree that was never recorded. The

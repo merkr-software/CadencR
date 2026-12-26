@@ -22,7 +22,6 @@ use crate::domain::editor::routes as editor_routes;
 use crate::domain::feature_layouts::models as feature_layouts_models;
 use crate::domain::feature_layouts::routes as feature_layouts_routes;
 use crate::domain::features::archive_routes as features_archive_routes;
-use crate::domain::features::auto_name_route as features_auto_name_route;
 use crate::domain::features::models as features_models;
 use crate::domain::features::recent_routes as features_recent_routes;
 use crate::domain::features::routes as features_routes;
@@ -72,6 +71,7 @@ use crate::domain::usage_stats::models as usage_stats_models;
 use crate::domain::usage_stats::routes as usage_stats_routes;
 use crate::domain::workspace::models as workspace_models;
 use crate::domain::workspace::routes as workspace_routes;
+use crate::domain::ws_session::auto_name::routes as auto_name_routes;
 use crate::domain::ws_session::control_routes as ws_control_routes;
 use crate::domain::ws_session::protocol as ws_protocol;
 use crate::domain::ws_session::routes as ws_routes;
@@ -119,7 +119,7 @@ use crate::domain::ws_session::routes as ws_routes;
         workspace_routes::set_model_setting_handler,
         workspace_routes::get_provider_settings_handler,
         workspace_routes::set_provider_setting_handler,
-        workspace_routes::get_auto_name_prompt_handler,
+        auto_name_routes::get_auto_name_prompt_handler,
         projects_routes::list_projects_handler,
         projects_routes::create_project_handler,
         projects_routes::delete_project_handler,
@@ -178,9 +178,9 @@ use crate::domain::ws_session::routes as ws_routes;
         features_settings_routes::get_feature_provider_settings_handler,
         features_settings_routes::set_feature_provider_setting_handler,
         features_routes::get_working_dir_handler,
-        crate::domain::features::pending_gate::get_pending_gate_handler,
-        crate::domain::features::pending_gate::respond_gate_handler,
-        features_auto_name_route::auto_name_feature_handler,
+        crate::domain::mcp::control::gate_routes::get_pending_gate_handler,
+        crate::domain::mcp::control::gate_routes::respond_gate_handler,
+        auto_name_routes::auto_name_feature_handler,
         custom_actions_routes::list_actions_handler,
         custom_actions_routes::create_action_handler,
         custom_actions_routes::update_action_handler,
@@ -672,7 +672,7 @@ use crate::domain::ws_session::routes as ws_routes;
         workspace_models::SetModelSettingRequest,
         workspace_models::SetProviderSettingRequest,
         workspace_routes::SettingValueResponse,
-        workspace_routes::AutoNamePromptResponse,
+        auto_name_routes::AutoNamePromptResponse,
         workspace_routes::SettingsFileResponse,
         workspace_routes::WriteSettingsFileRequest,
         workspace_routes::WriteSettingsFileResponse,
@@ -757,12 +757,12 @@ use crate::domain::ws_session::routes as ws_routes;
         resources_models::FeatureResources,
         resources_models::ProcessResources,
         resources_models::ResourceSource,
-        crate::domain::features::pending_gate::FeaturePendingGateResponse,
-        crate::domain::features::pending_gate::FeatureRespondGateRequest,
-        crate::domain::features::pending_gate::FeatureRespondGateResponse,
-        crate::domain::features::pending_gate::FeatureGateDecision,
-        crate::domain::features::pending_gate::FeaturePermissionAction,
-        crate::domain::features::pending_gate::FeaturePlanAction,
+        crate::domain::mcp::control::gate_routes::FeaturePendingGateResponse,
+        crate::domain::mcp::control::gate_routes::FeatureRespondGateRequest,
+        crate::domain::mcp::control::gate_routes::FeatureRespondGateResponse,
+        crate::domain::mcp::control::gate_routes::FeatureGateDecision,
+        crate::domain::mcp::control::gate_routes::FeaturePermissionAction,
+        crate::domain::mcp::control::gate_routes::FeaturePlanAction,
         custom_actions_models::CustomAction,
         custom_actions_models::CustomActionVariable,
         custom_actions_models::CustomActionRun,
@@ -916,9 +916,9 @@ use crate::domain::ws_session::routes as ws_routes;
         crate::domain::mesh::session_wire::PeerBranch,
         crate::domain::mesh::placement_query::PlacementEntry,
         crate::domain::mesh::placement_query::PlacedMachine,
-        crate::domain::placement::ReasonCode,
-        crate::domain::placement::ExclusionCode,
-        crate::domain::placement::PlacementSummary,
+        crate::domain::features::placement::ReasonCode,
+        crate::domain::mesh::placement::ExclusionCode,
+        crate::domain::features::placement::PlacementSummary,
         crate::domain::mesh::pairing::MachinePairingCode,
         crate::domain::mesh::pairing::PairMachineRequest,
         mesh_devices::DeviceBundle,

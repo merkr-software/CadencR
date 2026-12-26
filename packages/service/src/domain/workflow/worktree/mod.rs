@@ -41,6 +41,7 @@ pub use db::{
     resolve_feature_cwd, resolve_live_worktree, set_setting,
 };
 pub use destroy::{resolve_destroy_commands, run_destroy_commands, DestroyError};
+pub use envelope::WsSender;
 pub use new_branch::branch_prefix;
 pub use provisional::{
     adopt_provisional, create_provisional, discard_provisional, head_state, head_state_is,
@@ -59,7 +60,6 @@ use crate::domain::features::repository::upsert_feature_setting;
 use crate::domain::git::worktree_context::{
     build_worktree_context, resolve_source_git_root, WorktreeContext,
 };
-use crate::domain::workflow::ws_sender::WsSender;
 use crate::shared::worktree_paths::compute_worktree_path;
 
 use db::{lookup_project, read_base_branch};

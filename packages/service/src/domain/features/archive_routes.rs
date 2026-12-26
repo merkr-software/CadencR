@@ -10,7 +10,7 @@ use super::models::{
 use super::service;
 use crate::app_state::AppState;
 use crate::domain::feature_events::FeatureEventAction;
-use crate::domain::mcp::control::merge_follow::{settle_gone_workers, Gone};
+use crate::domain::projects::host::{Gone, ProjectsHost};
 use crate::error::AppError;
 
 #[utoipa::path(get, path = "/api/features/{id}/archive-preview",
@@ -53,11 +53,9 @@ pub async fn archive_project_sessions_handler(
     Path(id): Path<i64>,
 ) -> Result<Json<ArchiveProjectSessionsResponse>, AppError> {
     let (response, paused_schedule_ids) =
-        service::archive_project_sessions(&state.write_pool, id).await?;
-    crate::domain::schedules::service::announce_changed(&state, &paused_schedule_ids);
-    state
-        .plugin_tab_presence
-        .release_features(&response.archived_ids);
+        service::archive_project_sessions(&state.write_pool, id, &state).await?;
+    state.schedules_paused(&paused_schedule_ids);
+    state.release_tabs(&response.archived_ids);
     crate::domain::workflow::worktree::cancel_setups(
         &state.worktree_setup_runs,
         &response.archived_ids,
@@ -69,7 +67,9 @@ pub async fn archive_project_sessions_handler(
             .emit(*archived_id, None, FeatureEventAction::Updated);
     }
     // A merge-followed worker archived mid-work would leave its lead waiting.
-    settle_gone_workers(&state, &response.archived_ids, Gone::Archived).await?;
+    state
+        .settle_gone_workers(&response.archived_ids, Gone::Archived)
+        .await?;
     Ok(Json(response))
 }
 

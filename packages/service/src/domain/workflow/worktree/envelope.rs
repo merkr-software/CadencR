@@ -2,9 +2,12 @@
 
 use crate::shared::discard::IgnoreClosed;
 use axum::extract::ws::Message;
+use tokio::sync::mpsc;
 
-use crate::domain::workflow::ws_sender::WsSender;
 use crate::shared::ws_envelope::WsEnvelope;
+
+/// The live connection that asked for the setup, told how it goes.
+pub type WsSender = mpsc::UnboundedSender<Message>;
 
 pub(super) fn send_envelope(
     ws_sender: &WsSender,

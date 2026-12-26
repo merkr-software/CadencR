@@ -12,6 +12,7 @@ use sqlx::{QueryBuilder, Sqlite};
 use super::{report, settle_failed, tolerate_missing_table, MergeFollow};
 use crate::app_state::AppState;
 use crate::domain::mcp::control::scope::resolve_session_scope;
+use crate::domain::projects::host::Gone;
 use crate::error::AppError;
 
 const RESTARTED: &str = "the service restarted while CadencR was merging it; merge its branch \
@@ -19,20 +20,12 @@ const RESTARTED: &str = "the service restarted while CadencR was merging it; mer
 /// Under SQLite's bound-parameter limit.
 const CHUNK: usize = 500;
 
-/// Why a worker's conversation went away before CadencR merged it.
-#[derive(Debug, Clone, Copy)]
-pub(crate) enum Gone {
-    Archived,
-    Deleted,
-}
-
-impl Gone {
-    fn problem(self) -> &'static str {
-        match self {
-            Self::Archived => "its conversation was archived before it finished",
-            Self::Deleted => {
-                "its conversation was deleted before it finished; its worktree may be gone"
-            }
+/// What the lead reads about a worker gone before CadencR merged it.
+fn problem(gone: Gone) -> &'static str {
+    match gone {
+        Gone::Archived => "its conversation was archived before it finished",
+        Gone::Deleted => {
+            "its conversation was deleted before it finished; its worktree may be gone"
         }
     }
 }
@@ -77,7 +70,7 @@ async fn settle_gone(
         Err(error) => return (leads, Err(error)),
     };
     for follow in claimed {
-        if let Err(error) = settle_failed(state, &follow, gone.problem()).await {
+        if let Err(error) = settle_failed(state, &follow, problem(gone)).await {
             first_error.get_or_insert(error);
         }
         let lead = follow.requester_session_id;

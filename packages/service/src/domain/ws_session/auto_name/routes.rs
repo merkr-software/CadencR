@@ -1,4 +1,9 @@
+//! Naming a conversation on demand, and the prompt that does it.
+
 use axum::extract::{Json, Path, State};
+use axum::routing::{get, post};
+use axum::Router;
+use serde::Serialize;
 
 use crate::app_state::AppState;
 use crate::domain::features::repository::manual_title_revision;
@@ -57,6 +62,32 @@ async fn run_auto_rename(
     .await?;
 
     Ok(Json(SuccessResponse { success: true }))
+}
+
+#[derive(Serialize, utoipa::ToSchema)]
+pub struct AutoNamePromptResponse {
+    /// The built-in auto-naming system prompt, used whenever the workspace
+    /// `auto_name_system_prompt` setting is empty.
+    pub default_prompt: String,
+}
+
+#[utoipa::path(get, path = "/api/workspace/auto-name-prompt", responses((status = 200, body = AutoNamePromptResponse)))]
+pub async fn get_auto_name_prompt_handler() -> Json<AutoNamePromptResponse> {
+    Json(AutoNamePromptResponse {
+        default_prompt: auto_name::DEFAULT_AUTO_NAME_SYSTEM_PROMPT.to_string(),
+    })
+}
+
+pub fn auto_name_router() -> Router<AppState> {
+    Router::new()
+        .route(
+            "/api/features/{id}/auto-name",
+            post(auto_name_feature_handler),
+        )
+        .route(
+            "/api/workspace/auto-name-prompt",
+            get(get_auto_name_prompt_handler),
+        )
 }
 
 #[cfg(test)]

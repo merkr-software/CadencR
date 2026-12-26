@@ -24,8 +24,8 @@ use std::cmp::Ordering;
 use super::eligibility::{exclusions, provider_auth_unknown};
 use super::model::{
     ExclusionCode, PlacementCandidate, PlacementRequest, ProjectAvailability, RankedCandidate,
-    ReasonCode,
 };
+use crate::domain::features::placement::ReasonCode;
 
 /// One candidate with what the rules read about it.
 struct Assessed<'a> {

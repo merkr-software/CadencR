@@ -4,7 +4,7 @@
 //! state, whether it holds the project, its load, protocol compatibility) and
 //! the project's pin ([`preferred_machine`]); [`place`] then ranks every
 //! machine, lists what excludes each ineligible one ([`ExclusionCode`]) and
-//! why each one ranks where it does ([`ReasonCode`]). Nothing here reads the
+//! why each one ranks where it does (`ReasonCode`). Nothing here reads the
 //! clock, the network or the database, so the same request always gives the
 //! same decision. The ranking rules are documented in `ranking.rs`.
 
@@ -12,14 +12,12 @@ mod eligibility;
 mod model;
 mod pin;
 mod ranking;
-mod summary;
 
 pub use model::{
     ExclusionCode, PlacementCandidate, PlacementDecision, PlacementRequest, PlacementTask,
-    ProjectAvailability, RankedCandidate, ReasonCode,
+    ProjectAvailability, RankedCandidate,
 };
 pub use pin::{is_preferred_machine_value, preferred_machine, PREFERRED_MACHINE_KEY};
-pub use summary::{keep_summary, normalize_summary, PlacementSummary, PLACEMENT_SETTING_KEY};
 
 /// Rank every candidate and choose the best eligible one, if any.
 pub fn place(request: &PlacementRequest) -> PlacementDecision {
@@ -92,8 +90,8 @@ mod test_support {
 mod tests {
     use super::test_support::{candidate, task};
     use super::*;
+    use crate::domain::features::placement::ReasonCode as R;
     use ExclusionCode as X;
-    use ReasonCode as R;
 
     fn request(candidates: Vec<PlacementCandidate>) -> PlacementRequest {
         PlacementRequest::builder()

@@ -5,9 +5,9 @@ use sqlx::SqlitePool;
 use super::super::setup_events::{send_error, send_output_snapshot, send_ready, send_running};
 use super::super::setup_finish::{finish_error, finish_ready};
 use super::super::WorktreeSetupRegistry;
+use crate::domain::workflow::worktree::envelope::WsSender;
 use crate::domain::workflow::worktree::get_setting;
 use crate::domain::workflow::worktree::setup::resolve_setup_commands;
-use crate::domain::workflow::ws_sender::WsSender;
 
 /// Replay an active run under the same lock used to publish terminal events, or
 /// claim and reconcile an orphaned persisted run. This ordering prevents a stale

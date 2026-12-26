@@ -1,6 +1,7 @@
 use sqlx::{QueryBuilder, Sqlite, SqlitePool, Transaction};
 
 use super::models::{ArchivePreview, ArchiveProjectSessionsResponse, ArchiveRequest};
+use crate::domain::projects::host::ProjectsHost;
 use crate::error::AppError;
 use crate::shared::db::busy_session;
 
@@ -43,6 +44,7 @@ pub async fn archive_in(
     selected_id: i64,
     request: &ArchiveRequest,
     archiver: Archiver,
+    host: &dyn ProjectsHost,
 ) -> Result<Archived, AppError> {
     let ids = selection(tx, selected_id, request).await?;
     if let Archiver::Agent { caller_id } = archiver {
@@ -60,12 +62,15 @@ pub async fn archive_in(
             )));
         }
     }
-    let paused_schedule_ids = archive_ids(tx, &ids).await?;
+    let paused_schedule_ids = archive_ids(tx, &ids, host).await?;
     Ok(Archived {
         feature_ids: ids,
         paused_schedule_ids,
     })
 }
+
+#[cfg(test)]
+use crate::domain::projects::host::test_support::QuietHost;
 
 #[cfg(test)]
 async fn archive(
@@ -74,7 +79,7 @@ async fn archive(
     request: ArchiveRequest,
 ) -> Result<Vec<i64>, AppError> {
     let mut tx = pool.begin().await?;
-    let archived = archive_in(&mut tx, selected_id, &request, Archiver::User).await?;
+    let archived = archive_in(&mut tx, selected_id, &request, Archiver::User, &QuietHost).await?;
     tx.commit().await?;
     Ok(archived.feature_ids)
 }
@@ -118,6 +123,7 @@ async fn busy_ids(tx: &mut Transaction<'_, Sqlite>, ids: &[i64]) -> Result<Vec<i
 pub async fn archive_project_sessions(
     pool: &SqlitePool,
     project_id: i64,
+    host: &dyn ProjectsHost,
 ) -> Result<(ArchiveProjectSessionsResponse, Vec<i64>), AppError> {
     let mut tx = pool.begin().await?;
     crate::domain::projects::service::ensure_project_exists(&mut *tx, project_id).await?;
@@ -152,7 +158,7 @@ pub async fn archive_project_sessions(
     .bind(project_id)
     .fetch_one(&mut *tx)
     .await?;
-    let paused_schedule_ids = archive_ids(&mut tx, &archived_ids).await?;
+    let paused_schedule_ids = archive_ids(&mut tx, &archived_ids, host).await?;
     tx.commit().await?;
     let response = ArchiveProjectSessionsResponse {
         archived_ids,
@@ -163,7 +169,11 @@ pub async fn archive_project_sessions(
 }
 
 /// Archive `ids` and pause their schedules, returning the schedules paused.
-async fn archive_ids(tx: &mut Transaction<'_, Sqlite>, ids: &[i64]) -> Result<Vec<i64>, AppError> {
+async fn archive_ids(
+    tx: &mut Transaction<'_, Sqlite>,
+    ids: &[i64],
+    host: &dyn ProjectsHost,
+) -> Result<Vec<i64>, AppError> {
     // Keep each statement below SQLite's conservative bind-parameter limit.
     for chunk in ids.chunks(500) {
         let mut query = QueryBuilder::<Sqlite>::new(
@@ -182,16 +192,13 @@ async fn archive_ids(tx: &mut Transaction<'_, Sqlite>, ids: &[i64]) -> Result<Ve
             ));
         }
     }
-    crate::domain::mcp::control::reply_wait::cancel_archived(tx, ids).await?;
-    crate::domain::schedules::repository::pause_for_features(tx, ids).await
+    host.cancel_replies(tx, ids).await?;
+    host.pause_schedules(tx, ids).await
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::domain::schedules::repository::{
-        self as schedules, test_support::once_into_conversation,
-    };
 
     async fn setup() -> (SqlitePool, i64, i64) {
         let pool = crate::shared::test_db::migrated_pool().await;
@@ -553,7 +560,9 @@ mod tests {
         )
         .await;
 
-        let (response, _) = archive_project_sessions(&pool, project).await.unwrap();
+        let (response, _) = archive_project_sessions(&pool, project, &QuietHost)
+            .await
+            .unwrap();
 
         assert_eq!(response.archived_ids, vec![idle]);
         assert_eq!(response.skipped_pinned, 1);
@@ -580,7 +589,9 @@ mod tests {
         let (pool, project, _) = setup().await;
         add_pinned_feature(&pool, project).await;
 
-        let (response, _) = archive_project_sessions(&pool, project).await.unwrap();
+        let (response, _) = archive_project_sessions(&pool, project, &QuietHost)
+            .await
+            .unwrap();
 
         assert_eq!(response.archived_ids, Vec::<i64>::new());
         assert_eq!(response.skipped_pinned, 1);
@@ -591,86 +602,8 @@ mod tests {
     async fn archive_project_sessions_unknown_project_is_not_found() {
         let (pool, _, _) = setup().await;
         assert!(matches!(
-            archive_project_sessions(&pool, 999).await,
+            archive_project_sessions(&pool, 999, &QuietHost).await,
             Err(AppError::NotFound(_))
         ));
-    }
-
-    async fn add_schedule(pool: &SqlitePool, feature: i64) -> i64 {
-        let body = once_into_conversation(feature, "2099-01-01T09:00:00Z");
-        schedules::insert(pool, body).await.unwrap().id
-    }
-
-    async fn armed(pool: &SqlitePool, ids: &[i64]) -> Vec<bool> {
-        let mut values = Vec::new();
-        for id in ids {
-            values.push(schedules::get(pool, *id).await.unwrap().unwrap().enabled);
-        }
-        values
-    }
-
-    #[tokio::test]
-    async fn archiving_pauses_the_schedules_of_every_archived_conversation() {
-        let (pool, project, _) = setup().await;
-        let selected = add_feature(&pool, project, "active").await;
-        let child = add_feature(&pool, project, "active").await;
-        let unrelated = add_feature(&pool, project, "active").await;
-        link(&pool, selected, child, "spawned", "2026-01-01").await;
-        let schedules = [
-            add_schedule(&pool, selected).await,
-            add_schedule(&pool, child).await,
-            add_schedule(&pool, unrelated).await,
-        ];
-
-        let mut tx = pool.begin().await.unwrap();
-        let request = ArchiveRequest {
-            include_descendants: true,
-            ..Default::default()
-        };
-        let archived = archive_in(&mut tx, selected, &request, Archiver::User)
-            .await
-            .unwrap();
-        tx.commit().await.unwrap();
-
-        assert_eq!(archived.feature_ids, vec![selected, child]);
-        assert_eq!(archived.paused_schedule_ids, schedules[..2].to_vec());
-        assert_eq!(armed(&pool, &schedules).await, vec![false, false, true]);
-    }
-
-    #[tokio::test]
-    async fn a_failed_archive_leaves_its_schedules_armed() {
-        let (pool, project, _) = setup().await;
-        let selected = add_feature(&pool, project, "active").await;
-        let schedule = add_schedule(&pool, selected).await;
-        sqlx::query(sqlx::AssertSqlSafe(format!(
-            "CREATE TRIGGER reject_pause BEFORE UPDATE ON schedules \
-             WHEN NEW.id = {schedule} BEGIN SELECT RAISE(ABORT, 'no'); END"
-        )))
-        .execute(&pool)
-        .await
-        .unwrap();
-
-        assert!(archive(&pool, selected, ArchiveRequest::default())
-            .await
-            .is_err());
-        assert_eq!(statuses(&pool, &[selected]).await, vec!["active"]);
-        assert_eq!(armed(&pool, &[schedule]).await, vec![true]);
-    }
-
-    #[tokio::test]
-    async fn archiving_project_sessions_pauses_only_the_archived_ones_schedules() {
-        let (pool, project, _) = setup().await;
-        let idle = add_feature(&pool, project, "active").await;
-        let pinned = add_pinned_feature(&pool, project).await;
-        let schedules = [
-            add_schedule(&pool, idle).await,
-            add_schedule(&pool, pinned).await,
-        ];
-
-        let (response, paused) = archive_project_sessions(&pool, project).await.unwrap();
-
-        assert_eq!(response.archived_ids, vec![idle]);
-        assert_eq!(paused, vec![schedules[0]]);
-        assert_eq!(armed(&pool, &schedules).await, vec![false, true]);
     }
 }

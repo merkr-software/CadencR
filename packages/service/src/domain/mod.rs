@@ -14,7 +14,6 @@ pub mod mcp;
 pub mod mesh;
 pub mod neovim;
 pub mod permission_bridge;
-pub mod placement;
 pub mod plugin_bundles;
 pub mod plugin_tabs;
 pub mod ports;

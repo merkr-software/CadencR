@@ -18,6 +18,7 @@ mod gate_envelope;
 pub(crate) mod gate_notify;
 pub(crate) mod gate_policy;
 pub(crate) mod gate_respond;
+pub mod gate_routes;
 mod generated_message;
 mod link_sessions;
 mod manage_schedule;

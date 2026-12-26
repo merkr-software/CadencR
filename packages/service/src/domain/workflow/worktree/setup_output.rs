@@ -5,7 +5,7 @@ use std::time::Duration;
 use sqlx::SqlitePool;
 
 use super::setup_events::send_output_line;
-use crate::domain::workflow::ws_sender::WsSender;
+use crate::domain::workflow::worktree::envelope::WsSender;
 
 const SETUP_LOG_PERSIST_INTERVAL: Duration = Duration::from_secs(1);
 

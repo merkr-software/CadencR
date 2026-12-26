@@ -31,6 +31,7 @@ use crate::domain::ws_session::user_shell_runs::UserShellRunRegistry;
 use crate::remote::{RemoteConfig, RemoteController};
 
 mod browser_bridge;
+mod projects_host;
 mod test_state;
 
 pub use browser_bridge::BrowserBridgeConfig;

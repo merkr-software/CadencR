@@ -3,6 +3,7 @@
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
+use crate::domain::features::placement::ReasonCode;
 use crate::domain::mesh::models::NodeInfo;
 
 /// The task to place: a new conversation, a handoff or a scheduled run.
@@ -111,36 +112,6 @@ pub enum ExclusionCode {
     AtCapacity,
     /// It lacks the project and there is no origin to clone it from.
     ProjectUnavailable,
-}
-
-/// Why a machine ranks where it does. Codes, never prose.
-#[derive(
-    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, ToSchema,
-)]
-#[serde(rename_all = "snake_case")]
-pub enum ReasonCode {
-    /// The project's preferred machine.
-    Pinned,
-    /// The project has a preferred machine that cannot take the task (or is
-    /// not known): this machine ranks without it.
-    PinUnavailable,
-    /// The machine already has the project.
-    HasProject,
-    /// The machine will clone the project before it starts.
-    WillClone,
-    /// The machine the user is on.
-    RequestingMachine,
-    /// A caveat, not a rank factor: the provider's sign-in cannot be known
-    /// before a turn, so the first turn may ask the user to sign in.
-    ProviderAuthUnknown,
-    /// Outranks the next eligible machine because it is less loaded.
-    LessLoaded,
-    /// Outranks the next eligible machine because it runs on AC power and
-    /// that one on battery.
-    OnAcPower,
-    /// Ties the next eligible machine on every other rule; ahead by name
-    /// (then node id, for equal names).
-    NameOrder,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]

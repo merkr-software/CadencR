@@ -1,5 +1,6 @@
 pub mod authoring_workspace;
 pub mod clone;
+pub mod host;
 pub mod icon;
 pub mod models;
 pub mod origin;

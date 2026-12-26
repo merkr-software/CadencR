@@ -20,7 +20,7 @@ use crate::domain::feature_events::{ArchiveCleanupEvent, FeatureEventAction};
 use crate::domain::features::archive::{archive_in, Archiver};
 use crate::domain::features::models::ArchiveRequest;
 use crate::domain::features::run_registry::FeatureRunPermit;
-use crate::domain::mcp::control::merge_follow::{settle_gone_workers, Gone};
+use crate::domain::projects::host::{Gone, ProjectsHost};
 use crate::error::AppError;
 
 const STALE_SKIP: &str = "The destroy commands are no longer stopped on a failure";
@@ -60,13 +60,13 @@ pub async fn archive_with_cleanup(
     }
     let planned = journal::steps_for(&selection);
     let mut tx = state.write_pool.begin().await?;
-    let archived = archive_in(&mut tx, feature_id, request, archiver).await?;
+    let archived = archive_in(&mut tx, feature_id, request, archiver, state).await?;
     journal::plan(&mut tx, feature_id, &planned).await?;
     tx.commit().await?;
 
     let archived_ids = archived.feature_ids;
-    crate::domain::schedules::service::announce_changed(state, &archived.paused_schedule_ids);
-    state.plugin_tab_presence.release_features(&archived_ids);
+    state.schedules_paused(&archived.paused_schedule_ids);
+    state.release_tabs(&archived_ids);
     // Archived conversations stop their worktree setup; removing the
     // worktree cancels it again, which is a no-op by then.
     crate::domain::workflow::worktree::cancel_setups(&state.worktree_setup_runs, &archived_ids)
@@ -85,7 +85,9 @@ pub async fn archive_with_cleanup(
     );
     // A merge-followed worker archived mid-work would leave its lead waiting.
     // Settled before the cleanup runs, which its failure must not skip.
-    let settled = settle_gone_workers(state, &archived_ids, Gone::Archived).await;
+    let settled = state
+        .settle_gone_workers(&archived_ids, Gone::Archived)
+        .await;
     let cleanup = spawn_run(state, project_id, feature_id, permit, None).await?;
     settled?;
     Ok(ArchiveOutcome {
@@ -198,7 +200,7 @@ pub async fn recover_at_startup(state: &AppState) -> Result<(), AppError> {
             "archive cleanup steps cut short by the last exit"
         );
     }
-    if matches!(state.browser_bridge_config(), Ok(Some(_))) {
+    if state.has_desktop() {
         resume_browser_steps(state);
     }
     Ok(())
@@ -401,8 +403,6 @@ mod tests {
     use super::super::journal::SKIPPED_AFTER_FAILURE;
     use super::super::order::WAITING_FOR_WORKTREE;
     use crate::domain::workflow::worktree_lifecycle;
-
-    use serde_json::{json, Value};
 
     use super::*;
 
@@ -664,7 +664,7 @@ mod tests {
             ..Default::default()
         };
         let mut tx = fx.state.write_pool.begin().await.unwrap();
-        archive_in(&mut tx, fx.feature_id, &request, Archiver::User)
+        archive_in(&mut tx, fx.feature_id, &request, Archiver::User, &fx.state)
             .await
             .unwrap();
         journal::plan(
@@ -821,67 +821,5 @@ mod tests {
             Err(AppError::Conflict(_))
         ));
         assert!(fx.worktree.exists());
-    }
-
-    #[tokio::test]
-    async fn tabs_left_open_without_a_desktop_close_once_one_registers() {
-        use axum::{routing::post, Router};
-        let fx = fixture().await;
-        let request = ArchiveRequest {
-            close_browser_tabs: true,
-            ..Default::default()
-        };
-        let outcome = archive_with_cleanup(&fx.state, fx.feature_id, &request, Archiver::User)
-            .await
-            .unwrap();
-        assert_eq!(
-            status_of(&outcome.cleanup, StepName::BrowserTabs),
-            Some(StepStatus::Pending)
-        );
-
-        // Like a desktop that registers before its browser is ready.
-        let calls = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
-        let seen = calls.clone();
-        let app = Router::new().route(
-            "/browser-bridge",
-            post(move |axum::Json(body): axum::Json<Value>| {
-                let seen = seen.clone();
-                async move {
-                    assert_eq!(body["tool_name"], "browser_close_scope_tabs");
-                    if seen.fetch_add(1, std::sync::atomic::Ordering::SeqCst) == 0 {
-                        return Err((
-                            axum::http::StatusCode::BAD_REQUEST,
-                            "Browser manager is not ready.",
-                        ));
-                    }
-                    Ok(axum::Json(json!({ "text": "{\"closed_tabs\":3}" })))
-                }
-            }),
-        );
-        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let url = format!("http://{}/browser-bridge", listener.local_addr().unwrap());
-        tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
-        fx.state
-            .set_browser_bridge(crate::app_state::BrowserBridgeConfig::from_raw(&url, "t").unwrap())
-            .unwrap();
-        let mut events = fx.state.feature_events_tx.subscribe_archive_cleanup();
-        resume_browser_steps(&fx.state);
-
-        let done = loop {
-            let event = tokio::time::timeout(Duration::from_secs(10), events.recv())
-                .await
-                .unwrap()
-                .unwrap();
-            let step = event.cleanup.browser_tabs.clone().unwrap();
-            if step.status == StepStatus::Done {
-                break step;
-            }
-        };
-        assert_eq!(done.detail.as_deref(), Some("closed 3 tab(s)"));
-        assert_eq!(calls.load(std::sync::atomic::Ordering::SeqCst), 2);
-        assert!(journal::unsettled_feature_ids(&fx.state.read_pool)
-            .await
-            .unwrap()
-            .is_empty());
     }
 }
