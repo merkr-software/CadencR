@@ -90,7 +90,13 @@ mod tests {
 
     use super::super::{run_proxy, CrashKey, CrashTracker};
 
-    async fn exercise_close(code: Option<u16>) {
+    enum Ending {
+        PeerCloses(u16),
+        PeerVanishes,
+        ServerDies,
+    }
+
+    async fn exercise_close(ending: Ending) {
         let directory = tempfile::tempdir().unwrap();
         let root = directory.path().canonicalize().unwrap();
         let key = CrashKey {
@@ -149,7 +155,15 @@ mod tests {
             .unwrap()
             .unwrap();
         assert_eq!(echo.into_text().unwrap(), text);
-        if let Some(code) = code {
+        if matches!(ending, Ending::ServerDies) {
+            // SAFETY: the PID is this test's own child, not reaped yet.
+            assert_eq!(unsafe { libc::kill(pid, libc::SIGKILL) }, 0);
+            let close = timeout(Duration::from_secs(2), client.next())
+                .await
+                .expect("the socket of a dead server closes");
+            assert!(matches!(close.unwrap().unwrap(), Message::Close(_)));
+        }
+        if let Ending::PeerCloses(code) = ending {
             client
                 .send(Message::Close(Some(CloseFrame {
                     code: code.into(),
@@ -177,8 +191,9 @@ mod tests {
             .await
             .unwrap()
             .unwrap();
-        assert_eq!(tracker.check(&key).await.is_ok(), code == Some(1000));
-        if code == Some(1000) {
+        let clean = matches!(ending, Ending::PeerCloses(1000));
+        assert_eq!(tracker.check(&key).await.is_ok(), clean);
+        if clean {
             // A fresh crash must start at two seconds, proving history was removed
             // rather than merely waiting long enough for the seeded cooldown.
             tracker.record_crash(key.clone()).await;
@@ -259,17 +274,22 @@ mod tests {
 
     #[tokio::test]
     async fn normal_peer_close_is_acknowledged_and_reaps_child_without_backoff() {
-        exercise_close(Some(1000)).await;
+        exercise_close(Ending::PeerCloses(1000)).await;
     }
 
     #[tokio::test]
     async fn abnormal_peer_close_is_acknowledged_and_preserves_backoff() {
-        exercise_close(Some(1008)).await;
+        exercise_close(Ending::PeerCloses(1008)).await;
     }
 
     #[tokio::test]
     async fn abrupt_disconnect_reaps_child_and_preserves_backoff() {
-        exercise_close(None).await;
+        exercise_close(Ending::PeerVanishes).await;
+    }
+
+    #[tokio::test]
+    async fn a_dead_server_closes_its_socket_and_preserves_backoff() {
+        exercise_close(Ending::ServerDies).await;
     }
 
     async fn exercise_stdout_shutdown(acknowledge: bool) {

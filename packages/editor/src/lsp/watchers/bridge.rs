@@ -39,7 +39,9 @@ impl StdinBridge {
                     Some(Ok(_)) => None,
                     _ => return false,
                 },
-                reply = self.replies.recv() => reply.map(|reply| reply.to_string()),
+                // Once the server's stdout has ended there are no more replies: the
+                // closed channel must leave the loop asleep, not feed it endlessly.
+                Some(reply) = self.replies.recv() => Some(reply.to_string()),
                 event = self.events.recv() => match event {
                     Some(Ok(event)) => match self.watchers.event(event) {
                         Ok(Some(message)) => {
