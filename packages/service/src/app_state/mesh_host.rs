@@ -49,11 +49,10 @@ mod tests {
         launch, populate, queued, FakePeer, Next, OFFLINE, ONLINE,
     };
     use crate::domain::mesh::launch_queue::{announce_schedule_launches, store};
-    use crate::domain::schedules::fire::{fire, FireOutcome};
-    use crate::domain::schedules::machine_target::{sync_run, RemoteRun};
-    use crate::domain::schedules::models::Schedule;
-    use crate::domain::schedules::repository::test_support::daily_new_conversation;
-    use crate::domain::schedules::repository::{self, get, insert, RunBy};
+    use crate::domain::schedules::models::ScheduleLastRun;
+    use crate::domain::schedules::repository::test_support::{daily_new_conversation, schedule_on};
+    use crate::domain::schedules::repository::{self, get, insert};
+    use crate::domain::schedules::service::run_now;
 
     /// The service of a machine paired with two others: `(state, project_id)`.
     async fn mesh() -> (AppState, i64) {
@@ -62,24 +61,18 @@ mod tests {
         (state, project)
     }
 
-    async fn schedule_on(state: &AppState, project: i64, node: &str) -> Schedule {
-        let mut body = daily_new_conversation(project, "09:00");
-        body.target.node = Some(node.into());
-        body.target.provider = Some("claude_code".into());
-        insert(&state.write_pool, body).await.unwrap()
+    /// The schedule's last run, as its list shows it.
+    async fn last_run(state: &AppState, id: i64) -> ScheduleLastRun {
+        let schedule = get(&state.read_pool, id).await.unwrap().unwrap();
+        schedule.last_run.unwrap()
     }
 
-    /// Run `schedule` by hand, which queues it for its machine.
-    async fn run_elsewhere(state: &AppState, schedule: &Schedule) -> RemoteRun {
-        let revision = repository::revision(&state.read_pool, schedule.id)
-            .await
-            .unwrap()
-            .unwrap();
-        let by = RunBy::Manual { revision };
-        match fire(&state.schedules_context(), schedule, "occ-1", by).await {
-            FireOutcome::Elsewhere(run) => run,
-            _ => panic!("expected a run elsewhere"),
-        }
+    /// Run schedule `id` by hand: the launch it queued for its machine.
+    async fn run_by_hand(state: &AppState, id: i64) -> String {
+        assert!(run_now(&state.schedules_context(), id).await.unwrap().ran);
+        let run = last_run(state, id).await;
+        assert_eq!(run.status, "sent");
+        run.queue_uuid.unwrap()
     }
 
     /// S21: a scheduled run whose first prompt fails after its delivery
@@ -107,8 +100,7 @@ mod tests {
         deliver_through(&state.mesh_context(), &item.uuid, &peer)
             .await
             .unwrap();
-        let ran = get(&state.read_pool, schedule.id).await.unwrap().unwrap();
-        assert!(ran.last_run.unwrap().error.is_none());
+        assert!(last_run(&state, schedule.id).await.error.is_none());
 
         peer.outcomes
             .lock()
@@ -118,8 +110,7 @@ mod tests {
         check_through(&state.mesh_context(), &item.uuid, &pending[0].2, &peer)
             .await
             .unwrap();
-        let ran = get(&state.read_pool, schedule.id).await.unwrap().unwrap();
-        let error = ran.last_run.unwrap().error.unwrap();
+        let error = last_run(&state, schedule.id).await.error.unwrap();
         assert!(error.contains("the agent could not start"), "{error}");
     }
 
@@ -174,32 +165,53 @@ mod tests {
         assert_eq!(peer.requests.lock().unwrap().len(), 1);
     }
 
+    /// S7: the edit cancels the run queued before it in its own commit, and the
+    /// schedule's last run says so.
+    #[tokio::test]
+    async fn editing_a_schedule_cancels_its_run_not_yet_sent() {
+        let (state, project) = mesh().await;
+        let schedule = schedule_on(&state.write_pool, project, OFFLINE).await;
+        let launch = run_by_hand(&state, schedule.id).await;
+        let mut edit = daily_new_conversation(project, "10:00");
+        edit.target.node = Some(OFFLINE.into());
+        let saved = repository::update(&state.write_pool, schedule.id, edit)
+            .await
+            .unwrap();
+        assert_eq!(saved.launches.cancelled, vec![launch.clone()]);
+        let queue = store::list(&state.read_pool).await.unwrap();
+        assert_eq!(queue.len(), 1);
+        assert_eq!(
+            (&queue[0].uuid, queue[0].state, queue[0].schedule_id),
+            (&launch, LaunchState::Cancelled, Some(schedule.id))
+        );
+
+        announce_schedule_launches(&state.mesh_context(), &saved.launches)
+            .await
+            .unwrap();
+        let last = last_run(&state, schedule.id).await;
+        assert_eq!(last.status, "skipped");
+        let reason = last.error.unwrap();
+        assert!(
+            reason.starts_with("Cancelled before it reached"),
+            "{reason}"
+        );
+    }
+
     #[tokio::test]
     async fn editing_a_schedule_dismisses_a_failed_run_but_keeps_its_error() {
         let (state, project) = mesh().await;
-        let schedule = schedule_on(&state, project, OFFLINE).await;
+        let schedule = schedule_on(&state.write_pool, project, OFFLINE).await;
         let peer = FakePeer::new(vec![]);
-        let run = run_elsewhere(&state, &schedule).await;
-        repository::record_manual_run(
-            &state.write_pool,
-            schedule.id,
-            "sent",
-            None,
-            None,
-            Some(&run),
-        )
-        .await
-        .unwrap();
+        let launch = run_by_hand(&state, schedule.id).await;
         *peer.project_error.lock().unwrap() = Some(AppError::coded(
             axum::http::StatusCode::BAD_GATEWAY,
             "MESH_PEER_CLONE_FAILED",
             "no access",
         ));
-        deliver_through(&state.mesh_context(), &run.queue_uuid, &peer)
+        deliver_through(&state.mesh_context(), &launch, &peer)
             .await
             .unwrap();
-        let failed = get(&state.read_pool, schedule.id).await.unwrap().unwrap();
-        let error = failed.last_run.unwrap().error;
+        let error = last_run(&state, schedule.id).await.error;
         assert!(
             error.as_deref().is_some_and(|e| e.contains("no access")),
             "{error:?}"
@@ -208,46 +220,29 @@ mod tests {
         let saved = repository::set_enabled(&state.write_pool, schedule.id, false)
             .await
             .unwrap();
-        assert_eq!(saved.launches.dismissed, vec![run.queue_uuid.clone()]);
+        assert_eq!(saved.launches.dismissed, vec![launch]);
         announce_schedule_launches(&state.mesh_context(), &saved.launches)
             .await
             .unwrap();
         let queue = store::list(&state.read_pool).await.unwrap();
         assert_eq!(queue[0].state, LaunchState::Cancelled);
-        let last = get(&state.read_pool, schedule.id).await.unwrap().unwrap();
-        assert_eq!(last.last_run.unwrap().error, error);
+        assert_eq!(last_run(&state, schedule.id).await.error, error);
     }
 
     #[tokio::test]
     async fn a_queued_run_records_the_conversation_once_delivered() {
         let (state, project) = mesh().await;
-        let schedule = schedule_on(&state, project, OFFLINE).await;
+        let schedule = schedule_on(&state.write_pool, project, OFFLINE).await;
         let peer = FakePeer::new(vec![]);
-        let run = run_elsewhere(&state, &schedule).await;
-        repository::record_manual_run(
-            &state.write_pool,
-            schedule.id,
-            "sent",
-            None,
-            None,
-            Some(&run),
-        )
-        .await
-        .unwrap();
-        sync_run(&state.mesh_context(), &run).await.unwrap();
+        let launch = run_by_hand(&state, schedule.id).await;
         let last = get(&state.read_pool, schedule.id).await.unwrap().unwrap();
         assert_eq!(last.target.node.as_deref(), Some(OFFLINE));
-        deliver_through(&state.mesh_context(), &run.queue_uuid, &peer)
+        deliver_through(&state.mesh_context(), &launch, &peer)
             .await
             .unwrap();
-        let last = get(&state.read_pool, schedule.id)
-            .await
-            .unwrap()
-            .unwrap()
-            .last_run
-            .unwrap();
+        let last = last_run(&state, schedule.id).await;
         assert_eq!(last.node_id.as_deref(), Some(OFFLINE));
-        assert_eq!(last.queue_uuid.as_deref(), Some(run.queue_uuid.as_str()));
+        assert_eq!(last.queue_uuid.as_deref(), Some(launch.as_str()));
         assert!(last.conversation_uuid.is_some());
     }
 }

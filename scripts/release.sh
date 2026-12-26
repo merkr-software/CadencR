@@ -48,6 +48,7 @@ packages/projects/Cargo.toml
 packages/conversations/Cargo.toml
 packages/plugins/Cargo.toml
 packages/mesh/Cargo.toml
+packages/schedules/Cargo.toml
 packages/host/Cargo.toml
 packages/service/Cargo.toml
 FILES

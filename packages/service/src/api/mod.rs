@@ -51,7 +51,6 @@ use crate::domain::prompt_queue::routes::prompt_queue_router;
 use crate::domain::quotas::routes::quotas_router;
 use crate::domain::resources::routes::resources_router;
 use crate::domain::schedules::routes::schedules_router;
-use crate::domain::schedules::state::SchedulesContext;
 use crate::domain::search::routes::search_routes;
 use crate::domain::sessions::routes::sessions_router;
 use crate::domain::subagents::routes::subagents_router;
@@ -70,6 +69,7 @@ use axum::Router;
 use cadencr_conversations::state::ConversationsContext;
 use cadencr_plugins::state::PluginsState;
 use cadencr_projects::state::ProjectsContext;
+use cadencr_schedules::state::SchedulesContext;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 

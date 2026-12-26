@@ -5,9 +5,7 @@ pub mod mcp;
 pub mod neovim;
 pub mod ports;
 pub mod push;
-pub mod quotas;
 pub mod resources;
-pub mod schedules;
 pub mod telemetry;
 pub mod terminal;
 
@@ -25,3 +23,4 @@ pub use cadencr_projects::{
     custom_actions, diff_comments, feature_events, feature_layouts, features, projects, search,
     workflow, workspace,
 };
+pub use cadencr_schedules::{quotas, schedules};

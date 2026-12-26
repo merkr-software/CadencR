@@ -10,6 +10,7 @@ paths:
   - "packages/conversations/**"
   - "packages/mesh/**"
   - "packages/plugins/**"
+  - "packages/schedules/**"
   - "packages/agent-api/**"
   - "packages/codex/**"
   - "packages/acp/**"

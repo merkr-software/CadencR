@@ -1,7 +1,7 @@
 //! The schedules, with the service their runs go through.
 
 use crate::app_state::AppState;
-use crate::domain::schedules::state::SchedulesContext;
+use cadencr_schedules::state::SchedulesContext;
 
 impl AppState {
     /// The schedules, with the domains their runs go through.
@@ -47,12 +47,15 @@ mod tests {
         tabs.renew("kept", "ports", feature_id).unwrap();
         tabs.renew("closed", "ports", created).unwrap();
 
+        let mut events = state.schedules.events_tx.subscribe();
         let result = run_now(&state.schedules_context(), schedule.id)
             .await
             .unwrap();
 
         let error = result.error.unwrap();
         assert!(error.contains("no session"), "{error}");
+        // The channel clients listen to is the one the run announces on.
+        assert_eq!(events.try_recv().unwrap().schedule_id, schedule.id);
         let (left, last_id): (i64, i64) = sqlx::query_as(
             "SELECT (SELECT COUNT(*) FROM features),
                     (SELECT seq FROM sqlite_sequence WHERE name = 'features')",

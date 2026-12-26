@@ -20,6 +20,7 @@ export const SERVICE_LAYERS = [
   "conversations",
   "plugins",
   "mesh",
+  "schedules",
 ];
 
 export function parseCrateManifest(source) {

@@ -158,9 +158,10 @@ pub struct SessionStatusEvent {
 /// dependency on either struct.
 #[derive(Clone, Copy, Debug)]
 pub struct DbStatusInputs<'a> {
-    /// `agent_sessions.status` — see persistence module for the legal set
-    /// (`idle | running | paused | completed | error | waiting`). This
-    /// module only branches on `running` vs. anything else.
+    /// `agent_sessions.status`. The service writes `running`, `paused` and
+    /// `completed`; the column has no constraint, and rows written before may
+    /// hold others (`error`). [`derive_status_from_db`] only tells `running`
+    /// from anything else.
     pub status_col: &'a str,
     pub pending_permission: bool,
     pub pending_question: bool,
@@ -198,8 +199,12 @@ pub fn derive_status_from_db(inputs: DbStatusInputs<'_>) -> DerivedSessionStatus
 }
 
 /// Whether the agent of a persisted session is at work or waits for the user,
-/// from its `agent_sessions` columns. A status naming the request it waits on
-/// counts too, which [`derive_status_from_db`] takes for idle.
+/// from its `agent_sessions` columns.
+///
+/// The service records a request in the `pending_*` columns, and never writes
+/// the four `awaiting_*` and `waiting_for_*` statuses. A row that holds one
+/// still counts as active here, so that no message or scheduled run starts a
+/// turn over its request; [`derive_status_from_db`] takes it for idle.
 pub fn is_active_db_state(
     status_col: &str,
     pending_permission: bool,

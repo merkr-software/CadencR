@@ -963,9 +963,9 @@ dependencies = [
  "cadencr-process",
  "cadencr-projects",
  "cadencr-registry-core",
+ "cadencr-schedules",
  "cadencr-tab-backend",
  "chrono",
- "chrono-tz",
  "clap",
  "claude-agent-sdk-rs",
  "cli-discovery",
@@ -1297,6 +1297,36 @@ dependencies = [
 ]
 
 [[package]]
+name = "cadencr-schedules"
+version = "0.17.3"
+dependencies = [
+ "async-trait",
+ "axum",
+ "bon",
+ "cadencr-acp-runtime",
+ "cadencr-agent-api",
+ "cadencr-agents",
+ "cadencr-base",
+ "cadencr-claude-code",
+ "cadencr-codex",
+ "cadencr-conversations",
+ "cadencr-mesh",
+ "cadencr-opencode",
+ "cadencr-projects",
+ "chrono",
+ "chrono-tz",
+ "linkme",
+ "serde",
+ "serde_json",
+ "sqlx",
+ "tempfile",
+ "tokio",
+ "tracing",
+ "utoipa",
+ "uuid",
+]
+
+[[package]]
 name = "cadencr-service"
 version = "0.17.3"
 dependencies = [
@@ -1320,6 +1350,7 @@ dependencies = [
  "cadencr-process",
  "cadencr-projects",
  "cadencr-registry-core",
+ "cadencr-schedules",
  "cadencr-tab-backend",
  "chrono",
  "clap",

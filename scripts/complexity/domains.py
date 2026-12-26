@@ -5,10 +5,9 @@ ROOT = "packages/service/src/"
 
 # From the bottom up: a layer may use itself and the ones listed before it. Under
 # them, the crates `cadencr-base`, `cadencr-git`, `cadencr-agents`, `cadencr-projects`,
-# `cadencr-conversations`, `cadencr-plugins` and `cadencr-mesh` know no domain of the
-# service: the compiler refuses such a link.
+# `cadencr-conversations`, `cadencr-plugins`, `cadencr-mesh` and `cadencr-schedules`
+# know no domain of the service: the compiler refuses such a link.
 LAYERS = {
-    "schedules": ["quotas", "schedules"],
     "editor": ["editor", "lsp"],
     "terminal": ["neovim", "ports", "resources", "terminal"],
     "mcp": ["mcp"],
@@ -18,7 +17,7 @@ RANK = {layer: rank for rank, layer in enumerate(LAYERS)}
 LAYER = {module: layer for layer, modules in LAYERS.items() for module in modules}
 # Layers that may not use the server either. The others still reach `AppState`;
 # a domain joins this set once it owns its state.
-CLOSED = {"schedules"}
+CLOSED = set()
 
 
 def locate(file):

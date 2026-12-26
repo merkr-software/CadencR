@@ -173,6 +173,7 @@ test("new registry entries extend id and grouped-import enforcement automaticall
   assert.ok(refused("git").includes("cadencr_agents"), "git may use the base only");
   assert.ok(refused("plugins").includes("cadencr_mesh"), "plugins may not use mesh");
   assert.ok(!refused("mesh").includes("cadencr_plugins"), "mesh sits above plugins");
+  assert.ok(refused("mesh").includes("cadencr_schedules"), "mesh may not use schedules");
   assert.ok(
     !violations.some(({ path }) => path === "packages/mesh/src/test_support.rs"),
     "fixtures may name a provider, as tests do",

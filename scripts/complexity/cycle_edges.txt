@@ -129,8 +129,8 @@ packages/service/src/domain/ports/cache.rs -> packages/service/src/domain/ports/
 packages/service/src/domain/ports/service.rs -> packages/service/src/app_state.rs
 packages/conversations/src/prompt_queue/acceptance.rs -> packages/conversations/src/prompt_queue/delivery.rs
 packages/conversations/src/prompt_queue/delivery.rs -> packages/service/src/domain/mcp/control/message_queue.rs
-packages/service/src/domain/schedules/custom_action.rs -> packages/service/src/domain/schedules/fire.rs
-packages/service/src/domain/schedules/fire.rs -> packages/service/src/domain/schedules/custom_action.rs
+packages/schedules/src/schedules/custom_action.rs -> packages/schedules/src/schedules/fire.rs
+packages/schedules/src/schedules/fire.rs -> packages/schedules/src/schedules/custom_action.rs
 packages/conversations/src/sessions/repository/block_conversion.rs -> packages/conversations/src/sessions/repository/blocks.rs
 packages/conversations/src/sessions/repository/blocks.rs -> packages/conversations/src/sessions/repository/block_conversion.rs
 packages/conversations/src/sessions/repository/blocks.rs -> packages/conversations/src/sessions/repository/tool_blocks.rs

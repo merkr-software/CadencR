@@ -17,11 +17,11 @@ use crate::domain::ports::cache::PortScanCache;
 use crate::domain::push::PushNotifier;
 use crate::domain::remote::{RemoteConfig, RemoteController};
 use crate::domain::resources::monitor::ResourceMonitor;
-use crate::domain::schedules::state::SchedulesState;
 use crate::domain::terminal::service::PtyManager;
 use cadencr_conversations::state::ConversationsState;
 use cadencr_plugins::state::PluginsState;
 use cadencr_projects::state::ProjectsState;
+use cadencr_schedules::state::SchedulesState;
 
 mod browser_bridge;
 mod conversations_host;

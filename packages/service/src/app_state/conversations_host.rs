@@ -16,7 +16,7 @@ use crate::domain::mcp::control_grant::{McpControlGrant, McpControlServer};
 use crate::domain::mcp::tools::browser_bridge_scope::scoped_to_feature;
 use crate::domain::mesh::directory;
 use crate::domain::prompt_queue::store::QueueRow;
-use crate::domain::quotas::{self, QuotaAccount};
+use crate::domain::quotas;
 use crate::domain::telemetry::{self, models::TurnSummary};
 use crate::error::AppError;
 use cadencr_conversations::host::{
@@ -80,9 +80,7 @@ impl ConversationsHost for AppState {
         profile: Option<&str>,
         update: &QuotaSnapshot,
     ) -> Result<(), AppError> {
-        let (account, _) = QuotaAccount::resolve(provider, profile)?;
-        self.schedules.quotas.update(&account, update);
-        Ok(())
+        quotas::reported(&self.schedules, provider, profile, update)
     }
 
     fn turn_ended(&self, turn: EndedTurn) {

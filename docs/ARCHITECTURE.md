@@ -101,21 +101,23 @@ them. Each layer uses only itself and the layers to its left:
 `base` → `git` → `agents` → `projects` → `conversations` → `plugins` → `mesh` →
 `schedules` → `editor` → `terminal` → `mcp` → `server`
 
-The first seven are the crates [cadencr-base](../packages/base/src/lib.rs),
+The first eight are the crates [cadencr-base](../packages/base/src/lib.rs),
 [cadencr-git](../packages/git/src/lib.rs), [cadencr-agents](../packages/agents/src/lib.rs),
 [cadencr-projects](../packages/projects/src/lib.rs),
 [cadencr-conversations](../packages/conversations/src/lib.rs),
-[cadencr-plugins](../packages/plugins/src/lib.rs) and
-[cadencr-mesh](../packages/mesh/src/lib.rs): the compiler refuses a link from
+[cadencr-plugins](../packages/plugins/src/lib.rs),
+[cadencr-mesh](../packages/mesh/src/lib.rs) and
+[cadencr-schedules](../packages/schedules/src/lib.rs): the compiler refuses a link from
 them to a higher layer. For the others,
 [domains.py](../scripts/complexity/domains.py) says
-which module belongs to which layer. The links that still point the wrong way are counted in the
-[complexity baseline](../scripts/complexity/README.md#domain-links), which only shrinks.
+which module belongs to which layer. No link points the wrong way, and the
+[complexity baseline](../scripts/complexity/README.md#domain-links) keeps their count at zero.
 When a lower layer needs something above it, the caller passes it in, or the lower layer
 exposes a hook that the server fills: [ProjectsHost](../packages/projects/src/host.rs),
 [ConversationsHost](../packages/conversations/src/host.rs) and
 [MeshHost](../packages/mesh/src/host.rs) are what `projects`, `conversations` and `mesh`
-ask of the domains above them. `git` runs worktree commands; `projects` decides when
+ask of the domains above them. `schedules` has no such trait: a run goes through the
+contexts of these three. `git` runs worktree commands; `projects` decides when
 to create, prepare or remove a worktree.
 
 - **Paths.** The CLI and service use [app-paths-rs](../packages/app-paths-rs/)
@@ -131,10 +133,11 @@ to create, prepare or remove a worktree.
   [cadencr-agents](../packages/agents/src/lib.rs), with [AgentsState](../packages/agents/src/state.rs),
   [cadencr-projects](../packages/projects/src/lib.rs), with [ProjectsState](../packages/projects/src/state.rs),
   [cadencr-conversations](../packages/conversations/src/lib.rs), with [ConversationsState](../packages/conversations/src/state.rs),
-  [cadencr-plugins](../packages/plugins/src/lib.rs), with [PluginsState](../packages/plugins/src/state.rs), and
-  [cadencr-mesh](../packages/mesh/src/lib.rs), with [MeshState](../packages/mesh/src/state.rs).
+  [cadencr-plugins](../packages/plugins/src/lib.rs), with [PluginsState](../packages/plugins/src/state.rs),
+  [cadencr-mesh](../packages/mesh/src/lib.rs), with [MeshState](../packages/mesh/src/state.rs), and
+  [cadencr-schedules](../packages/schedules/src/lib.rs), with [SchedulesState](../packages/schedules/src/state.rs).
   The host, ACP runtime, Claude Code, Codex and OpenCode are independent production dependencies of the service. Unit tests of
-  the host and of the agents, projects, conversations and plugins crates link the same assembly through development dependencies. Library clients use
+  the host and of the agents, projects, conversations, plugins and schedules crates link the same assembly through development dependencies. Library clients use
   `cadencr_service` so the table is available even before settings initialization.
 - **App and session sockets.** [app_socket](../packages/service/src/app_socket/mod.rs)
   authenticates and upgrades a `/ws` socket and cuts it when a remote device is revoked. It
