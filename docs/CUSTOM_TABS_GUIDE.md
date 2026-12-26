@@ -23,9 +23,9 @@ placeholder instead.
 Every custom tab is one of three levels. Cadencr shows the level wherever the
 tab appears, so you always know what you are allowing.
 
-| Level             | What the tab can do                                                                                                                                                                                                    | Where you see it                                                                      |
-| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| **Read-only**     | Show a page that reads Cadencr data through its permissions, and reach the websites it declares. Nothing else.                                                                                                         | A "Read-only" badge in Settings.                                                      |
+| Level             | What the tab can do                                                                                                                                                                                                    | Where you see it                                                                                                      |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| **Read-only**     | Show a page that reads Cadencr data through its permissions, and reach the websites it declares. Nothing else.                                                                                                         | A "Read-only" badge in Settings.                                                                                      |
 | **Runs commands** | Also ask Cadencr to run the programs it lists (for example `git`) in the conversation's folder, without a shell. The tab picks the arguments, and most programs can run any code from them: treat it like native code. | A "Runs commands" badge, a terminal glyph in the tab's tooltip and in the **+** menu, every command in **Activity…**. |
 | **Native code**   | Also run its own program on your computer, **with your user rights**. Cadencr does not sandbox it: it can read and change your files and use the network.                                                              | A "Native code" badge, a chip glyph in the tab's tooltip and in the **+** menu, its state and log in **Activity…**.   |
 
@@ -129,12 +129,16 @@ same errors on the tab's card.
 | `workspace:read` | Every project and feature; live `session.status`.                                       |
 | `projects:read`  | The names of all your projects and the repository each one tracks.                      |
 | `issues:read`    | The issues of those repositories, through the account connected in Settings.            |
+| `issues:write`   | Comment on those issues, close and reopen them, as that account.                        |
+| `pulls:read`     | The pull requests of those repositories: code, discussion and checks.                   |
+| `pulls:write`    | Review, comment on, close and reopen them, as that account.                             |
+| `pulls:merge`    | Merge them. Cadencr asks you to confirm each one.                                       |
 
 A tab never gets your Cadencr token. Each open tab receives a short-lived grant
 for **its** conversation only. The service checks every request against a fixed
-list of read-only routes, so a tab cannot send prompts, answer permission gates or
-change settings. Only the last three permissions reach beyond its conversation, and
-only `workspace:read` says anything about the others.
+list of routes, so a tab cannot send prompts, answer permission gates or change
+settings. `workspace:read` and the permissions after it reach beyond its
+conversation, and only `workspace:read` says anything about the others.
 
 ### The SDK
 
@@ -186,7 +190,7 @@ with `useShortcut`:
 
 ```json
 "shortcuts": [
-  { "id": "refresh", "keys": ["mod", "alt", "r"], "description": "Refresh the graph" }
+  { "id": "refresh", "keys": ["mod", "r"], "description": "Refresh the graph" }
 ]
 ```
 
@@ -199,8 +203,8 @@ held. Cadencr's own shortcuts — the command palette, the pane switches, Git
 actions and the rest — always win over a focused tab, so a declared shortcut
 on the same keys never fires. Settings → Plugins lists such a shortcut as
 not available and names the Cadencr shortcut that takes it. The keyboard
-shortcuts cheatsheet (⌘⇧?) lists the shortcuts that can fire. The format is
-in [CUSTOM_TABS.md](CUSTOM_TABS.md#3-manifest--tabjson).
+shortcuts cheatsheet (⌘⇧?) lists the shortcuts that can fire. Pages declare
+theirs the same way. The format is in [CUSTOM_TABS.md](CUSTOM_TABS.md#3-manifest--tabjson).
 
 ### Replace a built-in tab
 
@@ -472,8 +476,9 @@ What changes compared with a tab:
 
 - **No conversation.** Reading `client.context` throws. A page cannot read files, Git,
   agents or what a conversation says; it can list projects (`projects:read`), read
-  the issues of their GitHub repositories (`issues:read`) and prepare a
-  conversation. `workspace:read` gives the names and status of all conversations:
+  the issues and pull requests of their GitHub repositories (`issues:read`,
+  `pulls:read`), answer, review and merge them (`issues:write`, `pulls:write`,
+  `pulls:merge`), and prepare a conversation. `workspace:read` gives the names and status of all conversations:
   leave it out unless the page is about them.
 - **It keeps running.** It starts when first opened and lives until Cadencr quits
   or the page is turned off. Stop polling while `client.visible` is false.
@@ -488,13 +493,29 @@ await client.conversations.prepare({
   projectId: project.id,
   draft: `Work on ${ticket.key}.`,
   ticket: { key: ticket.key, title: ticket.title, url: ticket.url, body: ticket.body },
+  about: { kind: "issue", repository: repository.web_url, number: 42, purpose: "work" },
 });
 ```
+
+`about` is optional: with it, `pluginPageConversations({ repository })` tells what the
+agent is doing, and `client.conversations.open(featureId)` shows the conversation.
 
 Put text other people wrote in `ticket`, never in `draft`: Cadencr marks it as
 external for the agent.
 
-[`plugins/pages`](../plugins/pages) holds the official GitHub Issues page. It uses
+Show that text as Cadencr shows a pull request, images included, with the kit's
+[`Markdown`](../packages/tab-kit/README.md#markdown):
+
+```tsx
+<Markdown
+  lineBreaks // as GitHub does in issues
+  content={issue.body_markdown}
+  onOpenLink={(url) => void client.ui.openExternal(url)}
+  loadImage={loadImage} // (url) => pluginPageIssueImage(issue.number, { project_id, url })
+/>
+```
+
+[`plugins/pages`](../plugins/pages) holds the official GitHub page. It uses
 nothing but this public contract, so it is a complete example. To start small, create a page from Settings.
 
 ### Try a page against a local server
@@ -533,14 +554,23 @@ computer. This one lists EC2 instances and opens a database through SSM:
 ```ts
 const profile = ["--profile", "ops-page"];
 const { success, stdout, stderr } = await client.exec.run("aws", [
-  "ec2", "describe-instances", ...profile, "--output", "json",
+  "ec2",
+  "describe-instances",
+  ...profile,
+  "--output",
+  "json",
 ]);
 
 const tunnel = await client.exec.start("aws", [
-  "ssm", "start-session", ...profile,
-  "--target", instanceId,
-  "--document-name", "AWS-StartPortForwardingSession",
-  "--parameters", JSON.stringify({ portNumber: ["5432"], localPortNumber: ["15432"] }),
+  "ssm",
+  "start-session",
+  ...profile,
+  "--target",
+  instanceId,
+  "--document-name",
+  "AWS-StartPortForwardingSession",
+  "--parameters",
+  JSON.stringify({ portNumber: ["5432"], localPortNumber: ["15432"] }),
 ]);
 // Now, then at every change: started, new output, ended.
 const stopWatching = client.exec.watch((processes) => render(processes));

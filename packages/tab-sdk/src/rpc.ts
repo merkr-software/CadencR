@@ -27,6 +27,18 @@ interface Pending {
 // one port (StrictMode re-mount) never consume each other's responses.
 let connectionSeq = 0;
 
+/** A merge goes through a dialog of Cadencr (docs/CUSTOM_TABS.md §11.6). */
+const MERGE_PATH = /\/self\/pulls\/\d+\/merge$/;
+
+/** What Cadencr first asks the user, who takes the time they need: no timeout. */
+function waitsForTheUser(
+  request: { [M in MethodName]: { method: M; params: MethodParams<M> } }[MethodName],
+): boolean {
+  if (request.method === "ui.openExternal") return true;
+  if (request.method !== "api.request") return false;
+  return request.params.method === "POST" && MERGE_PATH.test(request.params.path);
+}
+
 /** Request/response correlation and event dispatch over one `MessagePort`.
  *  Never closes the port: the page may hand it to another client. */
 export class RpcConnection {
@@ -49,7 +61,9 @@ export class RpcConnection {
   request<M extends MethodName>(
     method: M,
     params: MethodParams<M>,
-    timeoutMs: number = this.defaultTimeoutMs,
+    timeoutMs: number = waitsForTheUser({ method, params } as Parameters<typeof waitsForTheUser>[0])
+      ? 0
+      : this.defaultTimeoutMs,
   ): Promise<MethodResult<M>> {
     if (this.disposed) {
       return Promise.reject(new CadencrError("DISCONNECTED", "Not connected to the Cadencr host"));

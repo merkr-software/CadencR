@@ -2685,6 +2685,8 @@
         },
         "readOnly": "Solo lectura",
         "readOnlySummary": "Muestra una página que solo lee los datos de Cadencr a través de sus permisos.",
+        "actsForYou": "Actúa en tu nombre",
+        "actsForYouSummary": "Lee datos de Cadencr y escribe en tus repositorios en tu nombre, solo con los permisos concedidos.",
         "runsCommands": "Ejecuta comandos",
         "unavailableHere": "No disponible en esta plataforma",
         "unavailableReason": "Su backend nativo solo está disponible para {{platforms}}, así que la pestaña no puede funcionar en este ordenador."
@@ -2763,7 +2765,7 @@
         "installedVersion": "Cadencr seguirá usando <version/> hasta que autorices la actualización.",
         "installedVersionFallback": "Cadencr seguirá usando la versión instalada hasta que autorices la actualización.",
         "nativeLead": "Esta pestaña personalizada incluye un programa de <directory/> que se ejecuta en tu ordenador con tus permisos de usuario. Autorízala solo si confías en este código tanto como en una aplicación que instalarías.",
-        "readOnlyLead": "Esta pestaña personalizada ejecuta código desde <directory/> y puede leer los elementos indicados abajo. Autorízala solo si confías en ella.",
+        "uiLead": "Esta pestaña personalizada ejecuta código desde <directory/>. Permite solo pestañas en las que confíes: puede hacer lo que se indica abajo.",
         "stalePermissions": "Los permisos de la pestaña han cambiado mientras los revisabas. Esta es la lista actualizada.",
         "staleUpdate": "Se ha preparado otra actualización mientras revisabas la anterior. Estos son los permisos que solicita.",
         "updateTitle": "¿Actualizar «{{name}}» a la versión {{version}}?",
@@ -11556,8 +11558,16 @@
         "projectsDescription": "Ver los nombres de tus proyectos y el repositorio de cada uno, no sus conversaciones ni sus archivos.",
         "issues": "Incidencias",
         "issuesAccess": "Leer las incidencias de los repositorios de tus proyectos con las cuentas conectadas a Cadencr. El plugin nunca ve el token de la cuenta.",
-        "prepare": "Preparar conversaciones",
-        "prepareDescription": "Abrir una conversación nueva con un borrador y un ticket para que los revises. No puede enviar nada ni leer tus conversaciones."
+        "issuesWrite": "Comentar incidencias",
+        "issuesWriteDescription": "Comentar, cerrar y reabrir incidencias en tu nombre con las cuentas conectadas a Cadencr.",
+        "pullsRead": "Solicitudes de integración de los repositorios",
+        "pullsReadDescription": "Leer las solicitudes de integración de los repositorios de tus proyectos: sus cambios de código, su conversación y sus comprobaciones. El plugin nunca ve el token de la cuenta.",
+        "pullsWrite": "Revisar solicitudes de integración",
+        "pullsWriteDescription": "Comentar, revisar, cerrar y reabrir solicitudes de integración en tu nombre con las cuentas conectadas a Cadencr.",
+        "pullsMerge": "Fusionar solicitudes de integración",
+        "pullsMergeDescription": "Fusionar solicitudes de integración en tu nombre, según las reglas de cada repositorio. Cadencr te pide confirmar cada una.",
+        "startConversations": "Iniciar conversaciones",
+        "startConversationsDescription": "Abrir una conversación nueva con un borrador y un ticket para que los revises, y ver después su título, si su agente está trabajando y qué encontró una revisión. No puede enviar nada ni leer tus conversaciones."
       },
       "activity": {
         "scope": "Se muestra desde que se inició Cadencr.",
@@ -11591,6 +11601,13 @@
         "count_one": "{{count}} comando en segundo plano",
         "count_other": "{{count}} comandos en segundo plano",
         "count_many": "{{count}} comandos en segundo plano"
+      },
+      "shortcuts": {
+        "scopeHint": "Cuando la página {{label}} tiene el foco."
+      },
+      "confirmMerge": {
+        "deletesBranch": "Su rama se elimina después",
+        "description": "El plugin {{name}} pide esto, en tu nombre, en este repositorio:"
       }
     },
     "customPlugins": {

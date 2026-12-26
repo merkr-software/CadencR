@@ -14,7 +14,8 @@ import subprocess
 from official_plugin_pack import REPOSITORY, fail
 
 # The unprivileged workflow that builds each plugin kind at a release commit.
-BUILD_WORKFLOWS = {"lsp": ".github/workflows/lsp-catalog-qualification.yml"}
+BUILD_WORKFLOWS = {"lsp": ".github/workflows/lsp-catalog-qualification.yml",
+                   "page": ".github/workflows/official-plugin-release.yml"}
 MAX_STORE = 256 * 1024 * 1024
 
 

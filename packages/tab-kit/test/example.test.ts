@@ -25,6 +25,9 @@ describe("example consumer", () => {
     [".bg-diff-del-bg", "a diff-row utility"],
     ["--cadencr-background:#131416", "tokens.css defaults"],
     ["Inter Variable", "the bundled UI font"],
+    [".hljs-keyword", "the syntax colors of markdown.css"],
+    ["--editor-pink:var(--cadencr-editor-pink)", "the desktop's color names for Markdown"],
+    [".list-decimal", "a class only Markdown uses (via @source dist)"],
   ])("emits %s (%s)", (needle) => {
     expect(css).toContain(needle);
   });

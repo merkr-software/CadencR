@@ -16,7 +16,7 @@ import {
 } from "@/stores/feature-layout-store";
 
 import { PluginTabActivityDialog } from "./PluginTabActivityDialog";
-import { PluginTabExternalOpenDialog } from "./PluginTabExternalOpenDialog";
+import { PluginConfirmationDialog } from "./PluginConfirmationDialog";
 import { PluginTabOverlay } from "./PluginTabOverlay";
 import { guestOverlayState, staticOverlayState } from "./plugin-tab-static-state";
 import { usePluginIdentity } from "../plugin-surfaces/usePluginIdentity";
@@ -92,7 +92,7 @@ export const PluginTabView = memo(function PluginTabView({
           />
         </div>
       )}
-      {blocked === null && <PluginTabExternalOpenDialog instanceId={instanceId} />}
+      {blocked === null && <PluginConfirmationDialog instanceId={instanceId} />}
       <PluginTabActivityDialog instanceId={instanceId} featureId={featureId} summary={summary} />
     </div>
   );

@@ -20,6 +20,7 @@ export async function brokerCapabilities(
     "backend.unsubscribe": plugin.backendProtocol === 2,
     "backend.ack": plugin.backendProtocol === 2,
     "conversations.prepare": runtime.page !== null,
+    "conversations.open": runtime.page !== null,
     "ui.openSettings": runtime.page !== null,
     "ui.setIndicators": runtime.surface === "tab",
   };

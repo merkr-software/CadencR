@@ -1,6 +1,6 @@
 import { inlineLabel, useUiTranslation } from "@/lib/i18n/ui";
 import { CodeIcon, EyeIcon } from "lucide-react";
-import { HEADER_BUTTON_CLASS } from "@/components/CodeBlockHeader";
+import { HEADER_BUTTON_CLASS } from "@/components/markdown/shared/classes";
 
 interface SourceToggleProps {
   showingSource: boolean;

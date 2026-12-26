@@ -7,7 +7,7 @@ import { lazyChunk } from "@/components/lazy/lazy-chunk";
 import { usePluginIdentity } from "@/components/plugin-surfaces/usePluginIdentity";
 import { usePluginSurface } from "@/components/plugin-surfaces/usePluginSurface";
 import { PluginTabActivityDialog } from "@/components/plugin-tabs/PluginTabActivityDialog";
-import { PluginTabExternalOpenDialog } from "@/components/plugin-tabs/PluginTabExternalOpenDialog";
+import { PluginConfirmationDialog } from "@/components/plugin-tabs/PluginConfirmationDialog";
 import { staticOverlayState } from "@/components/plugin-tabs/plugin-tab-static-state";
 import { useActiveTabShortcuts } from "@/components/plugin-tabs/useTabShortcuts";
 import { useDocumentVisible } from "@/hooks/useDocumentVisible";
@@ -20,7 +20,7 @@ import {
   setPluginPageSurface,
   usePluginPageStore,
 } from "@/lib/plugin-pages/page-store";
-import { prepareConversation } from "@/lib/plugin-pages/prepare-conversation";
+import { openConversation, prepareConversation } from "@/lib/plugin-pages/prepare-conversation";
 import { pluginPageInstanceId } from "@/lib/plugin-tabs/instance-id";
 import { clearInstanceState } from "@/lib/plugin-tabs/runtime-store";
 
@@ -88,6 +88,7 @@ const RunningPage = memo(function RunningPage({
   const page = useMemo(
     () => ({
       prepareConversation: prepareConversation.bind(null, { navigate, queryClient }),
+      openConversation: openConversation.bind(null, navigate),
       openSettings: () => setPluginPageSettingsOpen(id),
     }),
     [id, navigate, queryClient],
@@ -112,7 +113,7 @@ const RunningPage = memo(function RunningPage({
   );
   return (
     <>
-      <PluginTabExternalOpenDialog instanceId={instanceId} />
+      <PluginConfirmationDialog instanceId={instanceId} />
       <PluginTabActivityDialog
         instanceId={instanceId}
         featureId={null}

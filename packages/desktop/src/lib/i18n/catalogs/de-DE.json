@@ -2624,6 +2624,8 @@
         },
         "readOnly": "Nur lesen",
         "readOnlySummary": "Zeigt eine Seite an, die Cadencr-Daten nur über ihre Berechtigungen liest.",
+        "actsForYou": "Handelt in deinem Namen",
+        "actsForYouSummary": "Liest Cadencr-Daten und schreibt in deinem Namen in deine Repositorys, nur im Rahmen seiner Berechtigungen.",
         "runsCommands": "Führt Befehle aus",
         "unavailableHere": "Nicht verfügbar auf dieser Plattform",
         "unavailableReason": "Das native Backend gibt es nur für {{platforms}}. Der Tab kann daher auf diesem Computer nicht laufen."
@@ -2701,7 +2703,7 @@
         "installedVersion": "Cadencr verwendet weiterhin <version/>, bis du das Update erlaubst.",
         "installedVersionFallback": "Cadencr verwendet weiterhin die installierte Version, bis du das Update erlaubst.",
         "nativeLead": "Dieser benutzerdefinierte Tab enthält ein Programm aus <directory/>, das auf deinem Computer mit deinen Benutzerrechten läuft. Erlaube dies nur, wenn du dem Code so vertraust wie einer App, die du installieren würdest.",
-        "readOnlyLead": "Dieser benutzerdefinierte Tab führt Code aus <directory/> aus und kann die unten aufgeführten Daten lesen. Erlaube den Tab nur, wenn du ihm vertraust.",
+        "uiLead": "Dieser benutzerdefinierte Tab führt Code aus <directory/> aus. Erlaube nur Tabs, denen du vertraust: Er kann das tun, was unten aufgeführt ist.",
         "stalePermissions": "Die Berechtigungen des Tabs haben sich während deiner Prüfung geändert. Hier ist die aktualisierte Liste.",
         "staleUpdate": "Während deiner Prüfung wurde ein anderes Update vorbereitet. Hier stehen die Berechtigungen, die das neue Update anfordert.",
         "updateTitle": "„{{name}}“ auf {{version}} aktualisieren?",
@@ -11312,8 +11314,16 @@
         "projectsDescription": "Die Namen deiner Projekte und ihre Repositorys sehen, nicht ihre Unterhaltungen oder Dateien.",
         "issues": "Issues",
         "issuesAccess": "Die Issues der Repositorys deiner Projekte lesen, über die mit Cadencr verbundenen Konten. Das Plugin sieht das Token des Kontos nie.",
-        "prepare": "Unterhaltungen vorbereiten",
-        "prepareDescription": "Eine neue Unterhaltung mit einem Entwurf und einem Ticket öffnen, die du prüfst. Sie kann nichts senden und deine Unterhaltungen nicht lesen."
+        "issuesWrite": "Issues kommentieren",
+        "issuesWriteDescription": "Issues in deinem Namen kommentieren, schließen und wieder öffnen, über die mit Cadencr verbundenen Konten.",
+        "pullsRead": "Pull-Requests der Repositorys",
+        "pullsReadDescription": "Die Pull-Requests der Repositorys deiner Projekte lesen: Codeänderungen, Diskussion und Prüfungen. Das Plugin sieht das Token des Kontos nie.",
+        "pullsWrite": "Pull-Requests prüfen",
+        "pullsWriteDescription": "Pull-Requests in deinem Namen kommentieren, prüfen, schließen und wieder öffnen, über die mit Cadencr verbundenen Konten.",
+        "pullsMerge": "Pull-Requests mergen",
+        "pullsMergeDescription": "Pull-Requests in deinem Namen mergen, nach den Regeln des jeweiligen Repositorys. Cadencr lässt dich jeden einzelnen bestätigen.",
+        "startConversations": "Unterhaltungen starten",
+        "startConversationsDescription": "Eine neue Unterhaltung mit einem Entwurf und einem Ticket öffnen, die du prüfst, und danach ihren Titel sehen, ob ihr Agent arbeitet und was eine Prüfung ergeben hat. Sie kann nichts senden und deine Unterhaltungen nicht lesen."
       },
       "activity": {
         "scope": "Seit dem Start von Cadencr angezeigt.",
@@ -11346,6 +11356,13 @@
         "exited": "Beendet {{since}}, Exit-Code {{code}}",
         "count_one": "{{count}} Befehl läuft im Hintergrund",
         "count_other": "{{count}} Befehle laufen im Hintergrund"
+      },
+      "shortcuts": {
+        "scopeHint": "Wenn die Seite {{label}} den Fokus hat."
+      },
+      "confirmMerge": {
+        "deletesBranch": "Der Branch wird danach gelöscht",
+        "description": "Das Plugin {{name}} möchte dies in deinem Namen in diesem Repository tun:"
       }
     },
     "customPlugins": {

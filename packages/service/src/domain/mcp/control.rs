@@ -38,6 +38,7 @@ mod reply_envelope;
 pub(crate) mod reply_wait;
 mod reply_wait_delivery;
 mod requester_delivery;
+mod review_findings;
 mod schedule_scope;
 mod scope;
 mod send_message;
@@ -58,6 +59,7 @@ mod visuals;
 pub(crate) use peer_project::{find_or_clone_origin, ProjectOrigin};
 pub(crate) use peer_read::read_session_by_uuid;
 pub(crate) use peer_spawn::accept_peer_spawn;
+pub(crate) use review_findings::REVIEW_FINDINGS_ENDPOINT;
 pub(crate) use scope::is_active_db_state;
 pub(crate) use visuals::{VISUAL_CREATE_ENDPOINT, VISUAL_EDIT_ENDPOINT, VISUAL_READ_ENDPOINT};
 
@@ -175,6 +177,7 @@ pub fn control_router() -> Router<AppState> {
         .route(ASK_UI_ENDPOINT, post(ask_ui::ask_ui_handler))
         .merge(read_audit::routes())
         .merge(visuals::routes())
+        .merge(review_findings::routes())
         .merge(settings_routes(SettingsTool::Project))
         .merge(settings_routes(SettingsTool::Workspace))
         .merge(gate_respond::routes())

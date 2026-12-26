@@ -17,12 +17,27 @@ export interface ConversationTicket {
   body?: string;
 }
 
+/** The issue or the pull request a prepared conversation is about. */
+export interface ConversationSubject {
+  kind: "issue" | "pull";
+  /** The `web_url` of the project's repository. */
+  repository: string;
+  number: number;
+  /** `work`: do what an issue asks. The others are about a pull request. */
+  purpose: "work" | "review" | "address" | "checks";
+}
+
 export interface PrepareConversationParams {
   /** A project of `pluginPageProjects()`. */
   projectId: number;
   /** The text the composer opens with, at most 8 000 characters. */
   draft?: string;
   ticket?: ConversationTicket;
+  /**
+   * Remembers what the conversation is about, so `pluginPageConversations()`
+   * says what its agent is doing and a review it reports finds its pull request.
+   */
+  about?: ConversationSubject;
 }
 
 export interface CadencrConversations {
@@ -32,6 +47,11 @@ export interface CadencrConversations {
    * before that. Needs the `conversations:prepare` scope and a visible page.
    */
   prepare(conversation: PrepareConversationParams): Promise<void>;
+  /**
+   * Shows a conversation of `pluginPageConversations()`. Same scope, and a
+   * visible page.
+   */
+  open(featureId: number): Promise<void>;
 }
 
 /** Creating the conversation may create its worktree: allow for a slow disk. */
@@ -45,6 +65,9 @@ export function createConversations(send: Requester): CadencrConversations {
         throw new CadencrError("BAD_REQUEST", "A ticket's url must be an https: URL");
       }
       await send("conversations.prepare", conversation, PREPARE_TIMEOUT_MS);
+    },
+    async open(featureId) {
+      await send("conversations.open", { featureId });
     },
   };
 }

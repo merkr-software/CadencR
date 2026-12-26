@@ -8,7 +8,7 @@ import { defineConfig } from "orval";
  * may call (`dump-openapi --plugin-surface`, gitignored). Run via
  * `pnpm --filter @cadencr/tab-sdk generate:api`. Every generated function
  * goes through `pluginFetch`, i.e. the host's `api.request` over the port: it
- * resolves the parsed body and throws `CadencrError` on non-2xx.
+ * resolves the parsed body (a `Blob` for an image) and throws `CadencrError` on non-2xx.
  */
 export default defineConfig({
   plugin: {

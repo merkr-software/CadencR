@@ -11,11 +11,12 @@ import { thirdPartyLicenses } from "./scripts/licenses.ts";
 export default defineConfig({
   base: "./",
   plugins: [react(), tailwindcss(), thirdPartyLicenses()],
-  resolve: { alias: { "@shared": fileURLToPath(new URL("./shared", import.meta.url)) } },
+  resolve: { alias: { "@": fileURLToPath(new URL("./github-issues/src", import.meta.url)) } },
   build: {
     outDir: "dist",
     emptyOutDir: true,
-    chunkSizeWarningLimit: 700,
+    // Read from the disk, never a network. The diff brings its grammars, in a file of its own.
+    chunkSizeWarningLimit: 3_500,
     rolldownOptions: {
       output: {
         // Stable names: the compiled files are reviewed and tracked.

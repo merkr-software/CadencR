@@ -22,6 +22,10 @@ fn project_tool(name: &'static str) -> Tool {
             super::project_visual_schema::description(name),
             super::project_visual_schema::schema(name),
         ),
+        super::project_review_schema::REVIEW_TOOL => (
+            super::project_review_schema::description(),
+            super::project_review_schema::schema(),
+        ),
         "project_get_settings" => (
             super::settings_schema::get_description(SettingsTool::Project),
             super::settings_schema::get_schema(SettingsTool::Project),
@@ -191,7 +195,7 @@ mod tests {
     }
     /// Clients such as OpenCode send the whole catalog with every model
     /// request: a new tool or a longer text must fit this budget. It holds
-    /// 26 tools, the visual and cross-machine ones included. The annotations
+    /// 27 tools, the visual and cross-machine ones included. The annotations
     /// are left out: they are for the client, which does not send them on.
     #[test]
     fn project_catalog_stays_compact() {
@@ -202,7 +206,7 @@ mod tests {
                 serde_json::to_string(&tool).unwrap().len()
             })
             .sum();
-        assert!(size < 27_000, "project catalog grew to {size} bytes");
+        assert!(size < 28_500, "project catalog grew to {size} bytes");
     }
     #[test]
     fn project_provider_discovery_tool_is_advertised() {

@@ -43,6 +43,14 @@ describe("plugin tab theme sync", () => {
     document.documentElement.dataset.theme = "cadencr-light";
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(setTheme).toHaveBeenCalledTimes(2);
+
+    // The code font chosen in the settings reaches the guests like a color.
+    const font = '"Fira Code", monospace';
+    document.documentElement.style.setProperty("--font-mono", font);
+    await vi.waitFor(() => expect(setTheme).toHaveBeenCalledTimes(3));
+    expect(setTheme).toHaveBeenLastCalledWith(
+      expect.objectContaining({ css: expect.stringContaining(`--cadencr-font-mono: ${font};`) }),
+    );
     unsubscribe();
   });
 });

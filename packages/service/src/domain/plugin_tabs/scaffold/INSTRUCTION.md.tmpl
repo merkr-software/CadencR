@@ -61,7 +61,7 @@ Unknown keys are errors. Paths are relative, without `..` or backslashes.
 
 ### Permissions (scopes)
 
-Ask only for what the tab uses. Except with the last three, every call is bound
+Ask only for what the tab uses. Up to `agent:observe`, every call is bound
 to the tab's own project and feature: asking about another one fails with
 `PLUGIN_BINDING_DENIED`, a call outside your scopes with `PLUGIN_SCOPE_DENIED`.
 
@@ -75,6 +75,10 @@ to the tab's own project and feature: asking about another one fails with
 | `workspace:read` | every project and feature | `session.status` |
 | `projects:read` | names of all the projects and their repositories, nothing of their conversations | |
 | `issues:read` | the issues of a project's GitHub repository, through the account the user connected in Settings → Git. The tab never sees the token. | |
+| `issues:write` | comment on those issues, close and reopen them, as that account | |
+| `pulls:read` | the pull requests of those repositories, with their files, threads and checks | |
+| `pulls:write` | review them, comment, answer and resolve threads, change their state | |
+| `pulls:merge` | merge them; Cadencr asks the user to confirm each one | |
 
 Always available without a scope: context, theme, visibility, `storage`,
 `state`, `config`, `ui.*`. `net.fetch` needs `network.allowed_origins`.
@@ -220,6 +224,9 @@ const { diff } = await getFileDiff({ feature_id: feature.id, mode: "uncommitted"
 | `workspace:read` | `listProjects()`, `listFeatures(…)`, `listRecentFeatures(…)`, `listActiveFeatures()`, `listPinnedFeatures()` |
 | `projects:read` | `pluginPageProjects()` |
 | `issues:read` | `pluginPageIssues({ project_id, … })`, `pluginPageIssue(number, { project_id })` |
+| `pulls:read` | `pluginPagePulls({ project_id, … })`, `pluginPagePull(number, { project_id })`, `pluginPagePullFiles(…)` |
+| `pulls:write` | `pluginPagePullReview(…)` |
+| `pulls:merge` | `pluginPagePullMerge(…)` |
 
 `mode` is `"uncommitted"` (the worktree against its last commit) or
 `"branch"` with `target_branch` (everything the branch adds over it, e.g.
@@ -310,6 +317,10 @@ React app against it. `host.requests`, `host.storage`, `host.badge` and
 - Build the UI from `@cadencr/tab-kit` components (`Button`, `Card*`,
   `Badge`, `Input`, `Select*`, `Tabs*`, `Tooltip*`, `Skeleton`, `EmptyState`,
   …) so the tab looks like the rest of Cadencr.
+- Show Markdown other people wrote with `Markdown` from
+  `@cadencr/tab-kit/markdown` (add `@import "@cadencr/tab-kit/markdown.css";` after
+  the preset). Give it `onOpenLink` (`client.ui.openExternal`) and, for images,
+  `loadImage` (`(src) => Promise<Blob>`): it reaches no address by itself.
 - Icons come from `lucide-react` (already a dependency), the set the desktop
   uses: `import { RefreshCw } from "lucide-react"`. Don't hand-copy SVG paths.
 - Style with the kit's Tailwind tokens (`bg-background`, `text-foreground`,

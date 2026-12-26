@@ -1,6 +1,7 @@
 import { parseAgentFileHref } from "@/components/prompt-editor/file-reference";
 import { fileUriToPath, isFileUri } from "@/lib/lsp/file-uri";
 import { WINDOWS_DRIVE_PREFIX } from "@/lib/relative-path";
+import type { HastNode } from "./shared/prose";
 
 /**
  * rehype plugins that carry agent file links (`[x](foo.ts:42)`,
@@ -15,15 +16,6 @@ import { WINDOWS_DRIVE_PREFIX } from "@/lib/relative-path";
 
 export const AGENT_FILE_HREF_SCHEME = "cadencr-agent-file";
 const PREFIX = `${AGENT_FILE_HREF_SCHEME}:`;
-
-/** The slice of a hast tree these plugins (and the markdown overrides) touch. */
-export interface HastNode {
-  type: string;
-  tagName?: string;
-  value?: string;
-  properties?: Record<string, unknown>;
-  children?: HastNode[];
-}
 
 /**
  * Only exact file links pass: a parsed path with any other colon left in it

@@ -143,7 +143,7 @@ function errorCode(message: HostToGuest): string {
 }
 
 beforeEach(() => {
-  usePluginTabRuntimeStore.setState({ badges: {}, externalOpens: [] });
+  usePluginTabRuntimeStore.setState({ badges: {}, confirmations: [] });
 });
 
 afterEach(() => {
@@ -658,15 +658,15 @@ describe("PluginTabBroker guest lifecycle", () => {
     const guest = connect(createBroker({ instanceId: "7:plugin:links" }));
     const first = guest.request("ui.openExternal", { url: "https://example.com/a" });
     await vi.waitFor(() =>
-      expect(usePluginTabRuntimeStore.getState().externalOpens).toHaveLength(1),
+      expect(usePluginTabRuntimeStore.getState().confirmations).toHaveLength(1),
     );
     const second = await guest.request("ui.openExternal", { url: "https://example.com/b" });
     expect(errorCode(second)).toBe("CAPABILITY_DENIED");
-    expect(usePluginTabRuntimeStore.getState().externalOpens).toHaveLength(1);
+    expect(usePluginTabRuntimeStore.getState().confirmations).toHaveLength(1);
     for (const url of ["https://[::1]/", "https://127.0.0.2/", "https://app.localhost/"]) {
       expect(errorCode(await guest.request("ui.openExternal", { url }))).toBe("BAD_REQUEST");
     }
-    const [pending] = usePluginTabRuntimeStore.getState().externalOpens;
+    const [pending] = usePluginTabRuntimeStore.getState().confirmations;
     pending?.resolve(false);
     expect(errorCode(await first)).toBe("CAPABILITY_DENIED");
   });

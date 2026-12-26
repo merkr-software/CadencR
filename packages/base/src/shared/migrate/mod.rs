@@ -23,6 +23,8 @@ mod custom_action_schedules_migration_tests;
 #[cfg(test)]
 mod custom_model_effort_migration_tests;
 #[cfg(test)]
+mod forge_conversations_migration_tests;
+#[cfg(test)]
 mod mcp_orchestration_migration_tests;
 #[cfg(test)]
 mod mesh_launch_queue_migration_tests;

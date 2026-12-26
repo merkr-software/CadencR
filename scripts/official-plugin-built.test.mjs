@@ -24,9 +24,10 @@ const payloadFiles = Object.entries(policy.plugins).flatMap(([plugin, entry]) =>
 );
 const built = payloadFiles.filter((file) => file.built);
 
-test("Git ignores the archives CI builds, and tracks none of them", () => {
+test("Git ignores what CI builds, and tracks none of it", () => {
+  const generated = ({ name }) => name === "bundle.tar.gz" || name.startsWith("dist/");
   assert.deepEqual(
-    payloadFiles.filter((file) => file.name === "bundle.tar.gz" && !file.built),
+    payloadFiles.filter((file) => generated(file) && !file.built),
     [],
   );
   const paths = [...new Set(built.map((file) => file.path))];
@@ -39,14 +40,15 @@ test("Git ignores the archives CI builds, and tracks none of them", () => {
   assert.deepEqual(ignored.stdout.trim().split("\n").toSorted(), paths.toSorted());
 });
 
-test("each built archive is reviewed by the same digest in the policy and in its package", () => {
+test("each built language server archive is reviewed by the same digest in the policy and in its package", () => {
   for (const { plugin, entry, target, sha256 } of built) {
+    if (entry.kind !== "lsp") continue;
     const { binary } = json(entry.package).package.lsp.distribution;
     assert.equal(sha256, binary[target].sha256, `${plugin} ${target}`);
   }
 });
 
-test("a release tag builds with the author's released CLI and retains the archives by commit", () => {
+test("a language server's release tag builds with the author's released CLI and retains the archives by commit", () => {
   const source = readFileSync("scripts/official_plugin_built.py", "utf8");
   assert.match(source, /"lsp": "\.github\/workflows\/lsp-catalog-qualification\.yml"/);
   const build = workflow("lsp-catalog-qualification.yml");
@@ -63,4 +65,25 @@ test("a release tag builds with the author's released CLI and retains the archiv
   assert.equal(steps[retain].if, "${{ env.LSP_TAG != '' }}");
   assert.equal(steps[retain].with.name, "official-plugin-built-${{ github.sha }}");
   assert.match(source, /f"official-plugin-built-\{commit\}"/);
+});
+
+test("a page's release tag builds it without a credential, then packs only what the build retained", () => {
+  const source = readFileSync("scripts/official_plugin_built.py", "utf8");
+  assert.match(source, /"page": "\.github\/workflows\/official-plugin-release\.yml"/);
+  const release = workflow("official-plugin-release.yml");
+  assert.deepEqual(release.permissions, { contents: "read" });
+  const { page, prepare } = release.jobs;
+  assert.equal(page.permissions ?? page.environment, undefined);
+  assert.match(page.if, /startsWith\(github\.ref, 'refs\/tags\/plugins\/page-'\)/);
+  const build = page.steps.findIndex((step) => step.run?.includes("--check --tag"));
+  const retain = page.steps.findIndex((step) => step.uses?.includes("upload-artifact"));
+  assert.ok(build !== -1 && build < retain, "the digests are compared before the upload");
+  assert.equal(page.steps[retain].with.name, "official-plugin-built-${{ github.sha }}");
+
+  // A failed build prepares nothing; the kinds without one still prepare.
+  assert.equal(prepare.needs, "page");
+  assert.match(prepare.if, /!cancelled\(\) && needs\.page\.result != 'failure'/);
+  const download = prepare.steps.find((step) => step.uses?.includes("download-artifact"));
+  assert.equal(download.with.name, page.steps[retain].with.name);
+  assert.ok(prepare.steps.every((step) => !/pnpm|build\.mjs/.test(step.run ?? "")));
 });

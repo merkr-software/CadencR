@@ -1,5 +1,4 @@
 import { createContext, useContext, type ReactElement, type ReactNode } from "react";
-import { ArrowUpRightIcon } from "lucide-react";
 import { useOpenDiffInEditor } from "@/components/diff/OpenDiffInEditorContext";
 import { useLinkRouting } from "@/components/links/LinkRoutingContext";
 import { parseConversationReferenceHref } from "@/components/prompt-editor/conversation-reference";
@@ -11,6 +10,8 @@ import { isUserOpenableUrl } from "@/lib/safe-url";
 import { ConversationLink } from "./ConversationLink";
 import { FileReferenceLink } from "./FileReferenceLink";
 import { isSelectingLinkText } from "./link-selection";
+import { MARKDOWN_LINK_CLASS } from "./shared/classes";
+import { ExternalLinkMark } from "./shared/prose";
 
 /**
  * True while rendering inside a Markdown `<a>`. Prevents child image renderers
@@ -21,9 +22,6 @@ const InsideMarkdownLinkContext = createContext(false);
 export function useInsideMarkdownLink(): boolean {
   return useContext(InsideMarkdownLinkContext);
 }
-
-const LINK_CLASS =
-  "text-[var(--acc-cyan)] underline underline-offset-2 hover:text-[var(--acc-purple)]";
 
 /** Routes Markdown links through feature-aware file and conversation actions. */
 export function MarkdownLink({
@@ -66,7 +64,7 @@ export function MarkdownLink({
     return <ConversationLink featureId={conversationFeatureId}>{linkContent}</ConversationLink>;
   }
   if (!href) {
-    return <a className={LINK_CLASS}>{linkContent}</a>;
+    return <a className={MARKDOWN_LINK_CLASS}>{linkContent}</a>;
   }
   // Markdown labels hide the URL (`[docs](https://…)`): name the destination
   // on hover and mark links that leave the conversation. A native `title`
@@ -74,15 +72,7 @@ export function MarkdownLink({
   // a long, streaming transcript.
   const isWeb = isUserOpenableUrl(href);
   const title = isWeb ? href : undefined;
-  // The word joiner forbids a line break before the icon (an SVG is an atomic
-  // inline, so the browser would otherwise wrap it alone onto the next line).
-  const externalMark =
-    isWeb && !wrapsImage ? (
-      <span aria-hidden className="select-none">
-        {"\u2060"}
-        <ArrowUpRightIcon className="ml-px inline size-[0.85em] align-[-0.05em] opacity-70" />
-      </span>
-    ) : null;
+  const externalMark = isWeb && !wrapsImage ? <ExternalLinkMark /> : null;
   if (!routing) {
     return (
       <a
@@ -91,7 +81,7 @@ export function MarkdownLink({
         target="_blank"
         rel="noopener noreferrer"
         data-image-link={wrapsImage || undefined}
-        className={LINK_CLASS}
+        className={MARKDOWN_LINK_CLASS}
       >
         {linkContent}
         {externalMark}
@@ -104,7 +94,7 @@ export function MarkdownLink({
       title={title}
       rel="noopener noreferrer"
       data-image-link={wrapsImage || undefined}
-      className={LINK_CLASS}
+      className={MARKDOWN_LINK_CLASS}
       onClick={(event) => {
         // Never the default: it would navigate the app window itself. Web
         // links open on a plain click or tap; anything else (mailto:, paths,

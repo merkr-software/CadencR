@@ -3694,6 +3694,66 @@ export interface ForgeAuthStatus {
   validated_user?: ForgeAuthStatusValidatedUser;
 }
 
+export type ForgeConversationActivity =
+  (typeof ForgeConversationActivity)[keyof typeof ForgeConversationActivity];
+
+export const ForgeConversationActivity = {
+  draft: "draft",
+  working: "working",
+  waiting: "waiting",
+  idle: "idle",
+} as const;
+
+export type ForgeSubjectKind = (typeof ForgeSubjectKind)[keyof typeof ForgeSubjectKind];
+
+export const ForgeSubjectKind = {
+  issue: "issue",
+  pull: "pull",
+} as const;
+
+/**
+ * What the conversation was started for.
+ */
+export type ForgeConversationPurpose =
+  (typeof ForgeConversationPurpose)[keyof typeof ForgeConversationPurpose];
+
+export const ForgeConversationPurpose = {
+  work: "work",
+  review: "review",
+  address: "address",
+  checks: "checks",
+} as const;
+
+export interface ForgeConversation {
+  activity: ForgeConversationActivity;
+  created_at: string;
+  feature_id: number;
+  kind: ForgeSubjectKind;
+  number: number;
+  /** Those the user has not decided on. */
+  open_findings: number;
+  project_id: number;
+  purpose: ForgeConversationPurpose;
+  /**
+   * What the agent last said of the pull request as a whole, in Markdown.
+   * @nullable
+   */
+  report?: string | null;
+  title: string;
+}
+
+/**
+ * A conversation and what it is about.
+ */
+export interface ForgeConversationLink {
+  feature_id: number;
+  kind: ForgeSubjectKind;
+  number: number;
+  purpose: ForgeConversationPurpose;
+  /** The web address of the project's repository. */
+  repository: string;
+}
+
 export interface ForgeHostConfig {
   /** @nullable */
   api_base_url?: string | null;
@@ -5288,6 +5348,20 @@ export const MergeAction = {
   enqueue_when_ready: "enqueue_when_ready",
 } as const;
 
+export type MergeChoiceMethod = null | MergeMethod;
+
+/**
+ * How the user chose to land a proposal, whatever named it. The fields are
+ * those of [`PrMergeRequest`].
+ */
+export interface MergeChoice {
+  action: MergeAction;
+  delete_source_branch?: boolean;
+  /** The head the user confirmed: another one now is a refusal. */
+  expected_head_sha: string;
+  method?: MergeChoiceMethod;
+}
+
 export interface MergeConflictResult {
   conflict_files: string[];
   has_conflicts: boolean;
@@ -6068,6 +6142,39 @@ export interface PluginBundleWorkspace {
   tab_id?: string | null;
 }
 
+export interface PluginIssueUser {
+  /** @nullable */
+  avatar_url?: string | null;
+  login: string;
+}
+
+export type PluginCommentAuthor = null | PluginIssueUser;
+
+/**
+ * Text another person wrote, except the connected account's own.
+ */
+export interface PluginComment {
+  author?: PluginCommentAuthor;
+  /** In the forge's Markdown. */
+  body_markdown: string;
+  created_at: string;
+  id: string;
+  /** @nullable */
+  url?: string | null;
+}
+
+export interface PluginCommentText {
+  /** In the forge's Markdown. */
+  body: string;
+}
+
+export interface PluginComments {
+  /** Oldest first. */
+  comments: PluginComment[];
+  /** Only the 100 most recent are here: older ones exist. */
+  truncated: boolean;
+}
+
 /**
  * `POST /api/plugin-tabs/self/exec`.
  */
@@ -6099,6 +6206,23 @@ export interface PluginExecResult {
   stdout: string;
   success: boolean;
 }
+
+export type PullFindingStatus = (typeof PullFindingStatus)[keyof typeof PullFindingStatus];
+
+export const PullFindingStatus = {
+  open: "open",
+  taken: "taken",
+  dismissed: "dismissed",
+} as const;
+
+export interface PluginFindingChange {
+  status: PullFindingStatus;
+}
+
+/**
+ * The bytes of an image.
+ */
+export type PluginForgeImage = Blob;
 
 /**
  * What an indicator is about. Cadencr draws it, so it follows the theme and
@@ -6211,12 +6335,6 @@ export interface PluginIndicatorList {
   shown: PluginTabIndicators[];
 }
 
-export interface PluginIssueUser {
-  /** @nullable */
-  avatar_url?: string | null;
-  login: string;
-}
-
 export type PluginIssueAuthor = null | PluginIssueUser;
 
 export interface PluginIssueLabel {
@@ -6272,6 +6390,27 @@ export interface PluginIssuePage {
   next_cursor?: string | null;
   /** The repository read, `owner/name`. */
   repository: string;
+}
+
+export interface PluginIssueStateChange {
+  state: PluginIssueState;
+}
+
+export interface PluginLineComment {
+  body: string;
+  /**
+   * The last line it is about, on `side`; it must be in the diff.
+   * @minimum 0
+   */
+  line: number;
+  path: string;
+  side: ThreadSide;
+  /**
+   * The first one, when it is about several.
+   * @minimum 0
+   * @nullable
+   */
+  start_line?: number | null;
 }
 
 /**
@@ -6356,6 +6495,264 @@ export interface PluginPageProject {
   id: number;
   name: string;
   repository?: PluginPageProjectRepository;
+}
+
+export type PluginPullAuthor = null | PluginIssueUser;
+
+/**
+ * One reviewer's latest position on the proposal.
+ */
+export type ReviewerDecision = (typeof ReviewerDecision)[keyof typeof ReviewerDecision];
+
+export const ReviewerDecision = {
+  approved: "approved",
+  changes_requested: "changes_requested",
+  commented: "commented",
+  pending: "pending",
+} as const;
+
+export interface PluginPullReviewer {
+  decision: ReviewerDecision;
+  user: PluginIssueUser;
+}
+
+export type PluginPullReviewState =
+  (typeof PluginPullReviewState)[keyof typeof PluginPullReviewState];
+
+export const PluginPullReviewState = {
+  approved: "approved",
+  changes_requested: "changes_requested",
+  commented: "commented",
+  dismissed: "dismissed",
+} as const;
+
+export interface PluginPullViewerReview {
+  /**
+   * The commit it was made on: another head means new commits since.
+   * @nullable
+   */
+  head_sha?: string | null;
+  state: PluginPullReviewState;
+  /** @nullable */
+  submitted_at?: string | null;
+}
+
+export type PluginPullViewerReviewProperty = null | PluginPullViewerReview;
+
+/**
+ * What the pull request is to the connected account.
+ */
+export interface PluginPullViewer {
+  is_author: boolean;
+  review?: PluginPullViewerReviewProperty;
+  /** Asked by name or through a team. */
+  review_requested: boolean;
+}
+
+/**
+ * Everything here is text other people wrote.
+ */
+export interface PluginPull {
+  /** @minimum 0 */
+  additions: number;
+  author?: PluginPullAuthor;
+  base_branch: string;
+  /** @minimum 0 */
+  changed_files: number;
+  checks: CiState;
+  /** @minimum 0 */
+  comments: number;
+  /** It cannot be merged before conflicts are resolved. */
+  conflicts: boolean;
+  created_at: string;
+  /** Where it stands with the reviewers the repository's rules ask for. */
+  decision: ReviewState;
+  /** @minimum 0 */
+  deletions: number;
+  head_branch: string;
+  /** The commit the numbers below were read at. */
+  head_sha: string;
+  labels: PluginIssueLabel[];
+  /** @minimum 0 */
+  number: number;
+  /** People and teams, each with their latest position. */
+  reviewers: PluginPullReviewer[];
+  state: PrState;
+  title: string;
+  /**
+   * Of the connected account's own ones only, among the 50 latest.
+   * @minimum 0
+   * @nullable
+   */
+  unresolved_threads?: number | null;
+  updated_at: string;
+  url: string;
+  viewer: PluginPullViewer;
+}
+
+export type PluginPullChangeKind = (typeof PluginPullChangeKind)[keyof typeof PluginPullChangeKind];
+
+export const PluginPullChangeKind = {
+  close: "close",
+  reopen: "reopen",
+  ready: "ready",
+  draft: "draft",
+} as const;
+
+export interface PluginPullChange {
+  change: PluginPullChangeKind;
+}
+
+export type PluginPullCommitAuthor = null | PluginIssueUser;
+
+export interface PluginPullCommit {
+  author?: PluginPullCommitAuthor;
+  committed_at: string;
+  sha: string;
+  /** The first line of its message. */
+  title: string;
+}
+
+export type PluginPullDetailAllOf = {
+  /** The tip of the base branch. */
+  base_sha: string;
+  /** The description, in the forge's Markdown. */
+  body_markdown: string;
+  /** Whether the connected account may close it or mark it ready. */
+  can_update: boolean;
+  /** Those of the head commit. */
+  check_runs: CiCheck[];
+  /** @minimum 0 */
+  commit_count: number;
+  /** Oldest first, the 100 latest. */
+  commits: PluginPullCommit[];
+};
+
+export type PluginPullDetail = PluginPull & PluginPullDetailAllOf;
+
+export type PluginPullReviewAuthor = null | PluginIssueUser;
+
+export interface PluginPullReview {
+  author?: PluginPullReviewAuthor;
+  /** Empty for a review made of line comments only. */
+  body_markdown: string;
+  id: string;
+  state: PluginPullReviewState;
+  submitted_at: string;
+  /** @nullable */
+  url?: string | null;
+}
+
+export interface PluginPullThread {
+  can_reply: boolean;
+  /** Whether the connected account may resolve it, or reopen it. */
+  can_resolve: boolean;
+  comments: PluginComment[];
+  /** The lines it was written under, as a unified hunk. */
+  diff_hunk: string;
+  id: string;
+  /**
+   * The last line it is about; `None` once the diff no longer has it.
+   * @minimum 0
+   * @nullable
+   */
+  line?: number | null;
+  outdated: boolean;
+  path: string;
+  resolved: boolean;
+  side: ThreadSide;
+  /**
+   * @minimum 0
+   * @nullable
+   */
+  start_line?: number | null;
+}
+
+export interface PluginPullDiscussion {
+  /** Oldest first, as the reviews. */
+  comments: PluginComment[];
+  /** Submitted ones only. */
+  reviews: PluginPullReview[];
+  threads: PluginPullThread[];
+  /** More exists than the 100 of a kind given here. */
+  truncated: boolean;
+}
+
+export type PluginPullFileStatus = (typeof PluginPullFileStatus)[keyof typeof PluginPullFileStatus];
+
+export const PluginPullFileStatus = {
+  added: "added",
+  removed: "removed",
+  modified: "modified",
+  renamed: "renamed",
+} as const;
+
+export interface PluginPullFile {
+  /** @minimum 0 */
+  additions: number;
+  /** @minimum 0 */
+  deletions: number;
+  /**
+   * Its unified hunks. `None` for a binary file, a plain rename, or one
+   * too large for GitHub to show.
+   * @nullable
+   */
+  patch?: string | null;
+  path: string;
+  /**
+   * Where it was before a rename.
+   * @nullable
+   */
+  previous_path?: string | null;
+  status: PluginPullFileStatus;
+}
+
+export interface PluginPullFileText {
+  /**
+   * `None` for a binary file or one GitHub does not give whole.
+   * @nullable
+   */
+  text?: string | null;
+}
+
+export interface PluginPullFiles {
+  files: PluginPullFile[];
+  /**
+   * `None` at the end.
+   * @minimum 0
+   * @nullable
+   */
+  next_page?: number | null;
+}
+
+export interface PluginPullPage {
+  /**
+   * As for issues.
+   * @nullable
+   */
+  next_cursor?: string | null;
+  pulls: PluginPull[];
+  /** The repository read, `owner/name`: the parent's for a fork. */
+  repository: string;
+  /** The connected account's login. */
+  viewer: string;
+}
+
+export type PluginReviewEvent = (typeof PluginReviewEvent)[keyof typeof PluginReviewEvent];
+
+export const PluginReviewEvent = {
+  comment: "comment",
+  approve: "approve",
+  request_changes: "request_changes",
+} as const;
+
+export interface PluginReviewSubmission {
+  /** Required unless it approves or carries line comments. */
+  body?: string;
+  comments?: PluginLineComment[];
+  event: PluginReviewEvent;
+  /** The commit that was read: what the line numbers count on. */
+  head_sha: string;
 }
 
 export type PluginTabBackendState =
@@ -6997,17 +7394,16 @@ export interface PluginTabWorkspace {
   project_id: number;
 }
 
-/**
- * One reviewer's latest position on the proposal.
- */
-export type ReviewerDecision = (typeof ReviewerDecision)[keyof typeof ReviewerDecision];
+export interface PluginThreadReply {
+  body: string;
+  /** The `id` of a thread of this pull request. */
+  thread: string;
+}
 
-export const ReviewerDecision = {
-  approved: "approved",
-  changes_requested: "changes_requested",
-  commented: "commented",
-  pending: "pending",
-} as const;
+export interface PluginThreadResolution {
+  resolved: boolean;
+  thread: string;
+}
 
 export interface PrReviewer {
   decision: ReviewerDecision;
@@ -7137,9 +7533,10 @@ export interface PrStatusSnapshot {
    */
   setup_required: boolean;
   /**
-   * The forge did not answer the last poll (no network): everything else is
-   * what the last answer said, and `error` why there is none newer. A
-   * conversation has no news in that, so its sidebar row says nothing.
+   * The forge did not answer the last poll (no network), or its part about
+   * this pull request: what is missing from it stays what the last answer
+   * said, and `error` tells why there is none newer. A conversation has no
+   * news in that, so its sidebar row says nothing.
    */
   unreachable?: boolean;
   /**
@@ -7729,6 +8126,39 @@ export interface PublishPublicationReleaseRequest {
   /** @nullable */
   operation_id?: string | null;
   release_notes: string;
+}
+
+export type PullFindingSeverity = (typeof PullFindingSeverity)[keyof typeof PullFindingSeverity];
+
+export const PullFindingSeverity = {
+  must_fix: "must_fix",
+  should_fix: "should_fix",
+  suggestion: "suggestion",
+} as const;
+
+/**
+ * Written by an agent; nobody but the user has read it.
+ */
+export interface PullFinding {
+  /** In Markdown. */
+  body: string;
+  created_at: string;
+  /**
+   * `None` once its conversation is deleted.
+   * @nullable
+   */
+  feature_id?: number | null;
+  /** The commit its lines count on. */
+  head_sha: string;
+  id: number;
+  line: number;
+  path: string;
+  severity: PullFindingSeverity;
+  side: ThreadSide;
+  /** @nullable */
+  start_line?: number | null;
+  status: PullFindingStatus;
+  title: string;
 }
 
 /**
@@ -11530,7 +11960,17 @@ export type PluginTabListParams = {
   project_overrides?: boolean;
 };
 
+export type PluginPageAvatarParams = {
+  /** The `avatar_url` of a person. */
+  url: string;
+};
+
 export type PluginTabSelfConfiguration200 = { [key: string]: unknown };
+
+export type PluginPageConversationsParams = {
+  /** The `web_url` of a repository, as the projects list gives it. */
+  repository: string;
+};
 
 export type PluginPageIssuesParams = {
   /** The project whose repository is read. */
@@ -11568,9 +12008,51 @@ export const PluginPageIssuesState = {
 } as const;
 
 export type PluginPageIssueParams = {
-  /** The project whose repository is read. */
+  /** The project whose repository it is. */
+  project_id: number;
+  /**
+   * The `web_url` of the repository the page means, as the projects list
+   * gave it: 409 `…_REPOSITORY_CHANGED` when the project's is another.
+   */
+  repository?: string;
+};
+
+export type PluginPageIssueCommentsParams = {
+  /** The project whose repository it is. */
+  project_id: number;
+  /**
+   * The `web_url` of the repository the page means, as the projects list
+   * gave it: 409 `…_REPOSITORY_CHANGED` when the project's is another.
+   */
+  repository?: string;
+};
+
+export type PluginPageIssueCommentParams = {
+  /** The project whose repository it is. */
+  project_id: number;
+  /**
+   * The `web_url` of the repository the page means, as the projects list
+   * gave it: 409 `…_REPOSITORY_CHANGED` when the project's is another.
+   */
+  repository?: string;
+};
+
+export type PluginPageIssueImageParams = {
+  /** The project whose repository it is. */
   project_id: number;
   /** As in the list. */
+  repository?: string;
+  /** The image's address, as the Markdown writes it. */
+  url: string;
+};
+
+export type PluginPageIssueStateParams = {
+  /** The project whose repository it is. */
+  project_id: number;
+  /**
+   * The `web_url` of the repository the page means, as the projects list
+   * gave it: 409 `…_REPOSITORY_CHANGED` when the project's is another.
+   */
   repository?: string;
 };
 
@@ -11579,6 +12061,178 @@ export type PluginTabSelfNetFetchParams = {
   url: string;
   /** HTTP method, `GET` when omitted. */
   method?: string;
+};
+
+export type PluginPagePullsParams = {
+  /** The project whose repository is read. */
+  project_id: number;
+  /** As for issues. */
+  repository?: string;
+  /** `open` when omitted. */
+  state?: PluginPagePullsState;
+  /** As for issues. */
+  search?: string;
+  /**
+   * Only the open ones that involve the connected account: its review is
+   * asked for, it is the author, or it reviewed. One page.
+   */
+  inbox?: boolean;
+  /**
+   * The previous page's `next_cursor`, with the same query. The first page
+   * of open ones starts with those of `inbox`, whatever their age.
+   */
+  cursor?: string;
+};
+
+export type PluginPagePullsState = (typeof PluginPagePullsState)[keyof typeof PluginPagePullsState];
+
+export const PluginPagePullsState = {
+  open: "open",
+  merged: "merged",
+  closed: "closed",
+} as const;
+
+export type PluginPagePullParams = {
+  /** The project whose repository it is. */
+  project_id: number;
+  /**
+   * The `web_url` of the repository the page means, as the projects list
+   * gave it: 409 `…_REPOSITORY_CHANGED` when the project's is another.
+   */
+  repository?: string;
+};
+
+export type PluginPagePullCommentParams = {
+  /** The project whose repository it is. */
+  project_id: number;
+  /**
+   * The `web_url` of the repository the page means, as the projects list
+   * gave it: 409 `…_REPOSITORY_CHANGED` when the project's is another.
+   */
+  repository?: string;
+};
+
+export type PluginPagePullDiscussionParams = {
+  /** The project whose repository it is. */
+  project_id: number;
+  /**
+   * The `web_url` of the repository the page means, as the projects list
+   * gave it: 409 `…_REPOSITORY_CHANGED` when the project's is another.
+   */
+  repository?: string;
+};
+
+export type PluginPagePullFileParams = {
+  /** The project whose repository is read. */
+  project_id: number;
+  /** As in the list. */
+  repository?: string;
+  path: string;
+  /** The full SHA of a commit. */
+  sha: string;
+};
+
+export type PluginPagePullFilesParams = {
+  /** The project whose repository is read. */
+  project_id: number;
+  /** As in the list. */
+  repository?: string;
+  /**
+   * From 1; 100 files a page.
+   * @minimum 0
+   */
+  page?: number;
+  /**
+   * The `head_sha` on screen. 409 `PULLS_HEAD_CHANGED` when the pull
+   * request has another one by now.
+   */
+  head?: string;
+  /** With `head`: only what changed between these two commits, in one page. */
+  since?: string;
+};
+
+export type PluginPagePullFindingsParams = {
+  /** The `web_url` of a repository, as the projects list gives it. */
+  repository: string;
+};
+
+export type PluginPagePullImageParams = {
+  /** The project whose repository it is. */
+  project_id: number;
+  /** As in the list. */
+  repository?: string;
+  /** The image's address, as the Markdown writes it. */
+  url: string;
+};
+
+export type PluginPagePullMergeStatusParams = {
+  /** The project whose repository it is. */
+  project_id: number;
+  /**
+   * The `web_url` of the repository the page means, as the projects list
+   * gave it: 409 `…_REPOSITORY_CHANGED` when the project's is another.
+   */
+  repository?: string;
+};
+
+export type PluginPagePullMergeParams = {
+  /** The project whose repository it is. */
+  project_id: number;
+  /**
+   * The `web_url` of the repository the page means, as the projects list
+   * gave it: 409 `…_REPOSITORY_CHANGED` when the project's is another.
+   */
+  repository?: string;
+};
+
+export type PluginPagePullCancelMergeParams = {
+  /** The project whose repository it is. */
+  project_id: number;
+  /**
+   * The `web_url` of the repository the page means, as the projects list
+   * gave it: 409 `…_REPOSITORY_CHANGED` when the project's is another.
+   */
+  repository?: string;
+};
+
+export type PluginPagePullReviewParams = {
+  /** The project whose repository it is. */
+  project_id: number;
+  /**
+   * The `web_url` of the repository the page means, as the projects list
+   * gave it: 409 `…_REPOSITORY_CHANGED` when the project's is another.
+   */
+  repository?: string;
+};
+
+export type PluginPagePullStateParams = {
+  /** The project whose repository it is. */
+  project_id: number;
+  /**
+   * The `web_url` of the repository the page means, as the projects list
+   * gave it: 409 `…_REPOSITORY_CHANGED` when the project's is another.
+   */
+  repository?: string;
+};
+
+export type PluginPagePullReplyParams = {
+  /** The project whose repository it is. */
+  project_id: number;
+  /**
+   * The `web_url` of the repository the page means, as the projects list
+   * gave it: 409 `…_REPOSITORY_CHANGED` when the project's is another.
+   */
+  repository?: string;
+};
+
+export type PluginPagePullResolvedParams = {
+  /** The project whose repository it is. */
+  project_id: number;
+  /**
+   * The `web_url` of the repository the page means, as the projects list
+   * gave it: 409 `…_REPOSITORY_CHANGED` when the project's is another.
+   */
+  repository?: string;
 };
 
 export type PluginTabGetParams = {
@@ -24493,6 +25147,82 @@ export function useGetFeatureWorkingDir<
   return withQueryKey(query, queryOptions.queryKey);
 }
 
+export const linkForgeConversation = (
+  forgeConversationLink: ForgeConversationLink,
+  signal?: AbortSignal,
+) => {
+  return customInstance<void>({
+    url: `/api/forge-conversations`,
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    data: forgeConversationLink,
+    signal,
+  });
+};
+
+export const getLinkForgeConversationMutationKey = () => ["linkForgeConversation"] as const;
+
+export const getLinkForgeConversationMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof linkForgeConversation>>,
+    TError,
+    LinkForgeConversationMutationVariables,
+    TContext
+  >;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof linkForgeConversation>>,
+  TError,
+  LinkForgeConversationMutationVariables,
+  TContext
+> => {
+  const mutationKey = getLinkForgeConversationMutationKey();
+  const { mutation: mutationOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey } };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof linkForgeConversation>>,
+    LinkForgeConversationMutationVariables
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return linkForgeConversation(data);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type LinkForgeConversationMutationResult = NonNullable<
+  Awaited<ReturnType<typeof linkForgeConversation>>
+>;
+export type LinkForgeConversationMutationBody = ForgeConversationLink;
+export type LinkForgeConversationMutationError = ErrorType<unknown>;
+export type LinkForgeConversationMutationVariables = { data: ForgeConversationLink };
+
+export const useLinkForgeConversation = <TError = ErrorType<unknown>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof linkForgeConversation>>,
+      TError,
+      LinkForgeConversationMutationVariables,
+      TContext
+    >;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof linkForgeConversation>>,
+  TError,
+  LinkForgeConversationMutationVariables,
+  TContext
+> => {
+  return useMutation(getLinkForgeConversationMutationOptions(options), queryClient);
+};
+
 export const getBlame = (params: GetBlameParams, signal?: AbortSignal) => {
   return customInstance<BlameResponse>({ url: `/api/git/blame`, method: "GET", params, signal });
 };
@@ -34216,6 +34946,136 @@ export const usePluginTabRevokeCurrentGrant = <TError = ErrorType<unknown>, TCon
 };
 
 /**
+ * @summary The picture of a person on GitHub (plugin token, `issues:read` or
+`pulls:read`). Only GitHub's avatar host is asked, and only for an account
+number: 400 `PULLS_INVALID` for another address.
+ */
+export const pluginPageAvatar = (params: PluginPageAvatarParams, signal?: AbortSignal) => {
+  return customInstance<Blob>({
+    url: `/api/plugin-tabs/self/avatar`,
+    method: "GET",
+    params,
+    responseType: "blob",
+    signal,
+  });
+};
+
+export const getPluginPageAvatarQueryKey = (params?: PluginPageAvatarParams) => {
+  return [`/api/plugin-tabs/self/avatar`, ...(params ? [params] : [])] as const;
+};
+
+export const getPluginPageAvatarQueryOptions = <
+  TData = Awaited<ReturnType<typeof pluginPageAvatar>>,
+  TError = ErrorType<unknown>,
+>(
+  params: PluginPageAvatarParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof pluginPageAvatar>>, TError, TData>>;
+  },
+) => {
+  const { query: queryOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getPluginPageAvatarQueryKey(params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof pluginPageAvatar>>> = ({ signal }) =>
+    pluginPageAvatar(params, signal);
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof pluginPageAvatar>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type PluginPageAvatarQueryResult = NonNullable<Awaited<ReturnType<typeof pluginPageAvatar>>>;
+export type PluginPageAvatarQueryError = ErrorType<unknown>;
+
+/**
+ * @summary The picture of a person on GitHub (plugin token, `issues:read` or
+`pulls:read`). Only GitHub's avatar host is asked, and only for an account
+number: 400 `PULLS_INVALID` for another address.
+ */
+export function usePluginPageAvatar<
+  TData = Awaited<ReturnType<typeof pluginPageAvatar>>,
+  TError = ErrorType<unknown>,
+>(
+  params: PluginPageAvatarParams,
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof pluginPageAvatar>>, TError, TData>> &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof pluginPageAvatar>>,
+          TError,
+          Awaited<ReturnType<typeof pluginPageAvatar>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary The picture of a person on GitHub (plugin token, `issues:read` or
+`pulls:read`). Only GitHub's avatar host is asked, and only for an account
+number: 400 `PULLS_INVALID` for another address.
+ */
+export function usePluginPageAvatar<
+  TData = Awaited<ReturnType<typeof pluginPageAvatar>>,
+  TError = ErrorType<unknown>,
+>(
+  params: PluginPageAvatarParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof pluginPageAvatar>>, TError, TData>> &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof pluginPageAvatar>>,
+          TError,
+          Awaited<ReturnType<typeof pluginPageAvatar>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary The picture of a person on GitHub (plugin token, `issues:read` or
+`pulls:read`). Only GitHub's avatar host is asked, and only for an account
+number: 400 `PULLS_INVALID` for another address.
+ */
+export function usePluginPageAvatar<
+  TData = Awaited<ReturnType<typeof pluginPageAvatar>>,
+  TError = ErrorType<unknown>,
+>(
+  params: PluginPageAvatarParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof pluginPageAvatar>>, TError, TData>>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary The picture of a person on GitHub (plugin token, `issues:read` or
+`pulls:read`). Only GitHub's avatar host is asked, and only for an account
+number: 400 `PULLS_INVALID` for another address.
+ */
+export function usePluginPageAvatar<
+  TData = Awaited<ReturnType<typeof pluginPageAvatar>>,
+  TError = ErrorType<unknown>,
+>(
+  params: PluginPageAvatarParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof pluginPageAvatar>>, TError, TData>>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getPluginPageAvatarQueryOptions(params, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+/**
  * @summary Send one request to the tab's native backend, starting it if it is not
 running (plugin token). A backend error is a 200 with `error`. 403
 `PLUGIN_BACKEND_UNDECLARED`, 422 `PLUGIN_BACKEND_UNAVAILABLE` /
@@ -34436,6 +35296,151 @@ export function usePluginTabSelfConfiguration<
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
   const queryOptions = getPluginTabSelfConfigurationQueryOptions(options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+/**
+ * @summary The conversations started about the issues and pull requests of a
+repository, most recent first (plugin token, `conversations:prepare`):
+their titles and what they are doing, not what is said in them.
+ */
+export const pluginPageConversations = (
+  params: PluginPageConversationsParams,
+  signal?: AbortSignal,
+) => {
+  return customInstance<ForgeConversation[]>({
+    url: `/api/plugin-tabs/self/conversations`,
+    method: "GET",
+    params,
+    signal,
+  });
+};
+
+export const getPluginPageConversationsQueryKey = (params?: PluginPageConversationsParams) => {
+  return [`/api/plugin-tabs/self/conversations`, ...(params ? [params] : [])] as const;
+};
+
+export const getPluginPageConversationsQueryOptions = <
+  TData = Awaited<ReturnType<typeof pluginPageConversations>>,
+  TError = ErrorType<unknown>,
+>(
+  params: PluginPageConversationsParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof pluginPageConversations>>, TError, TData>
+    >;
+  },
+) => {
+  const { query: queryOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getPluginPageConversationsQueryKey(params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof pluginPageConversations>>> = ({
+    signal,
+  }) => pluginPageConversations(params, signal);
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof pluginPageConversations>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type PluginPageConversationsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof pluginPageConversations>>
+>;
+export type PluginPageConversationsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary The conversations started about the issues and pull requests of a
+repository, most recent first (plugin token, `conversations:prepare`):
+their titles and what they are doing, not what is said in them.
+ */
+export function usePluginPageConversations<
+  TData = Awaited<ReturnType<typeof pluginPageConversations>>,
+  TError = ErrorType<unknown>,
+>(
+  params: PluginPageConversationsParams,
+  options: {
+    query: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof pluginPageConversations>>, TError, TData>
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof pluginPageConversations>>,
+          TError,
+          Awaited<ReturnType<typeof pluginPageConversations>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary The conversations started about the issues and pull requests of a
+repository, most recent first (plugin token, `conversations:prepare`):
+their titles and what they are doing, not what is said in them.
+ */
+export function usePluginPageConversations<
+  TData = Awaited<ReturnType<typeof pluginPageConversations>>,
+  TError = ErrorType<unknown>,
+>(
+  params: PluginPageConversationsParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof pluginPageConversations>>, TError, TData>
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof pluginPageConversations>>,
+          TError,
+          Awaited<ReturnType<typeof pluginPageConversations>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary The conversations started about the issues and pull requests of a
+repository, most recent first (plugin token, `conversations:prepare`):
+their titles and what they are doing, not what is said in them.
+ */
+export function usePluginPageConversations<
+  TData = Awaited<ReturnType<typeof pluginPageConversations>>,
+  TError = ErrorType<unknown>,
+>(
+  params: PluginPageConversationsParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof pluginPageConversations>>, TError, TData>
+    >;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary The conversations started about the issues and pull requests of a
+repository, most recent first (plugin token, `conversations:prepare`):
+their titles and what they are doing, not what is said in them.
+ */
+export function usePluginPageConversations<
+  TData = Awaited<ReturnType<typeof pluginPageConversations>>,
+  TError = ErrorType<unknown>,
+>(
+  params: PluginPageConversationsParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof pluginPageConversations>>, TError, TData>
+    >;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getPluginPageConversationsQueryOptions(params, options);
 
   const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
     queryKey: DataTag<QueryKey, TData, TError>;
@@ -34903,6 +35908,509 @@ export function usePluginPageIssue<
 
   return withQueryKey(query, queryOptions.queryKey);
 }
+
+/**
+ * @summary The comments of an issue, oldest first, the 100 latest at most (plugin
+token, `issues:read`).
+ */
+export const pluginPageIssueComments = (
+  number: number,
+  params: PluginPageIssueCommentsParams,
+  signal?: AbortSignal,
+) => {
+  return customInstance<PluginComments>({
+    url: `/api/plugin-tabs/self/issues/${number}/comments`,
+    method: "GET",
+    params,
+    signal,
+  });
+};
+
+export const getPluginPageIssueCommentsQueryKey = (
+  number: number,
+  params?: PluginPageIssueCommentsParams,
+) => {
+  return [`/api/plugin-tabs/self/issues/${number}/comments`, ...(params ? [params] : [])] as const;
+};
+
+export const getPluginPageIssueCommentsQueryOptions = <
+  TData = Awaited<ReturnType<typeof pluginPageIssueComments>>,
+  TError = ErrorType<unknown>,
+>(
+  number: number,
+  params: PluginPageIssueCommentsParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof pluginPageIssueComments>>, TError, TData>
+    >;
+  },
+) => {
+  const { query: queryOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getPluginPageIssueCommentsQueryKey(number, params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof pluginPageIssueComments>>> = ({
+    signal,
+  }) => pluginPageIssueComments(number, params, signal);
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: number !== null && number !== undefined,
+    ...queryOptions,
+  } as UseQueryOptions<Awaited<ReturnType<typeof pluginPageIssueComments>>, TError, TData> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+};
+
+export type PluginPageIssueCommentsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof pluginPageIssueComments>>
+>;
+export type PluginPageIssueCommentsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary The comments of an issue, oldest first, the 100 latest at most (plugin
+token, `issues:read`).
+ */
+export function usePluginPageIssueComments<
+  TData = Awaited<ReturnType<typeof pluginPageIssueComments>>,
+  TError = ErrorType<unknown>,
+>(
+  number: number,
+  params: PluginPageIssueCommentsParams,
+  options: {
+    query: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof pluginPageIssueComments>>, TError, TData>
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof pluginPageIssueComments>>,
+          TError,
+          Awaited<ReturnType<typeof pluginPageIssueComments>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary The comments of an issue, oldest first, the 100 latest at most (plugin
+token, `issues:read`).
+ */
+export function usePluginPageIssueComments<
+  TData = Awaited<ReturnType<typeof pluginPageIssueComments>>,
+  TError = ErrorType<unknown>,
+>(
+  number: number,
+  params: PluginPageIssueCommentsParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof pluginPageIssueComments>>, TError, TData>
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof pluginPageIssueComments>>,
+          TError,
+          Awaited<ReturnType<typeof pluginPageIssueComments>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary The comments of an issue, oldest first, the 100 latest at most (plugin
+token, `issues:read`).
+ */
+export function usePluginPageIssueComments<
+  TData = Awaited<ReturnType<typeof pluginPageIssueComments>>,
+  TError = ErrorType<unknown>,
+>(
+  number: number,
+  params: PluginPageIssueCommentsParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof pluginPageIssueComments>>, TError, TData>
+    >;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary The comments of an issue, oldest first, the 100 latest at most (plugin
+token, `issues:read`).
+ */
+export function usePluginPageIssueComments<
+  TData = Awaited<ReturnType<typeof pluginPageIssueComments>>,
+  TError = ErrorType<unknown>,
+>(
+  number: number,
+  params: PluginPageIssueCommentsParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof pluginPageIssueComments>>, TError, TData>
+    >;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getPluginPageIssueCommentsQueryOptions(number, params, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+/**
+ * @summary Comment on an issue, as the connected account (plugin token,
+`issues:write`). 400 `ISSUES_INVALID` for an empty text, 422
+`ISSUES_REFUSED` with the forge's own words.
+ */
+export const pluginPageIssueComment = (
+  number: number,
+  pluginCommentText: PluginCommentText,
+  params: PluginPageIssueCommentParams,
+  signal?: AbortSignal,
+) => {
+  return customInstance<PluginComment>({
+    url: `/api/plugin-tabs/self/issues/${number}/comments`,
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    data: pluginCommentText,
+    params,
+    signal,
+  });
+};
+
+export const getPluginPageIssueCommentMutationKey = () => ["pluginPageIssueComment"] as const;
+
+export const getPluginPageIssueCommentMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof pluginPageIssueComment>>,
+    TError,
+    PluginPageIssueCommentMutationVariables,
+    TContext
+  >;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof pluginPageIssueComment>>,
+  TError,
+  PluginPageIssueCommentMutationVariables,
+  TContext
+> => {
+  const mutationKey = getPluginPageIssueCommentMutationKey();
+  const { mutation: mutationOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey } };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof pluginPageIssueComment>>,
+    PluginPageIssueCommentMutationVariables
+  > = (props) => {
+    const { number, data, params } = props ?? {};
+
+    return pluginPageIssueComment(number, data, params);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type PluginPageIssueCommentMutationResult = NonNullable<
+  Awaited<ReturnType<typeof pluginPageIssueComment>>
+>;
+export type PluginPageIssueCommentMutationBody = PluginCommentText;
+export type PluginPageIssueCommentMutationError = ErrorType<unknown>;
+export type PluginPageIssueCommentMutationVariables = {
+  number: number;
+  data: PluginCommentText;
+  params: PluginPageIssueCommentParams;
+};
+
+/**
+ * @summary Comment on an issue, as the connected account (plugin token,
+`issues:write`). 400 `ISSUES_INVALID` for an empty text, 422
+`ISSUES_REFUSED` with the forge's own words.
+ */
+export const usePluginPageIssueComment = <TError = ErrorType<unknown>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof pluginPageIssueComment>>,
+      TError,
+      PluginPageIssueCommentMutationVariables,
+      TContext
+    >;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof pluginPageIssueComment>>,
+  TError,
+  PluginPageIssueCommentMutationVariables,
+  TContext
+> => {
+  return useMutation(getPluginPageIssueCommentMutationOptions(options), queryClient);
+};
+
+/**
+ * @summary An image of an issue's description or comments (plugin token,
+`issues:read`), wherever it is hosted: `https:` on a public address, 8 MiB
+at most, the account's token sent to the forge only. 404
+`ISSUES_IMAGE_NOT_FOUND` for an address neither holds; else the errors of
+the list.
+ */
+export const pluginPageIssueImage = (
+  number: number,
+  params: PluginPageIssueImageParams,
+  signal?: AbortSignal,
+) => {
+  return customInstance<Blob>({
+    url: `/api/plugin-tabs/self/issues/${number}/image`,
+    method: "GET",
+    params,
+    responseType: "blob",
+    signal,
+  });
+};
+
+export const getPluginPageIssueImageQueryKey = (
+  number: number,
+  params?: PluginPageIssueImageParams,
+) => {
+  return [`/api/plugin-tabs/self/issues/${number}/image`, ...(params ? [params] : [])] as const;
+};
+
+export const getPluginPageIssueImageQueryOptions = <
+  TData = Awaited<ReturnType<typeof pluginPageIssueImage>>,
+  TError = ErrorType<unknown>,
+>(
+  number: number,
+  params: PluginPageIssueImageParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof pluginPageIssueImage>>, TError, TData>
+    >;
+  },
+) => {
+  const { query: queryOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getPluginPageIssueImageQueryKey(number, params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof pluginPageIssueImage>>> = ({ signal }) =>
+    pluginPageIssueImage(number, params, signal);
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: number !== null && number !== undefined,
+    ...queryOptions,
+  } as UseQueryOptions<Awaited<ReturnType<typeof pluginPageIssueImage>>, TError, TData> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+};
+
+export type PluginPageIssueImageQueryResult = NonNullable<
+  Awaited<ReturnType<typeof pluginPageIssueImage>>
+>;
+export type PluginPageIssueImageQueryError = ErrorType<unknown>;
+
+/**
+ * @summary An image of an issue's description or comments (plugin token,
+`issues:read`), wherever it is hosted: `https:` on a public address, 8 MiB
+at most, the account's token sent to the forge only. 404
+`ISSUES_IMAGE_NOT_FOUND` for an address neither holds; else the errors of
+the list.
+ */
+export function usePluginPageIssueImage<
+  TData = Awaited<ReturnType<typeof pluginPageIssueImage>>,
+  TError = ErrorType<unknown>,
+>(
+  number: number,
+  params: PluginPageIssueImageParams,
+  options: {
+    query: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof pluginPageIssueImage>>, TError, TData>
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof pluginPageIssueImage>>,
+          TError,
+          Awaited<ReturnType<typeof pluginPageIssueImage>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary An image of an issue's description or comments (plugin token,
+`issues:read`), wherever it is hosted: `https:` on a public address, 8 MiB
+at most, the account's token sent to the forge only. 404
+`ISSUES_IMAGE_NOT_FOUND` for an address neither holds; else the errors of
+the list.
+ */
+export function usePluginPageIssueImage<
+  TData = Awaited<ReturnType<typeof pluginPageIssueImage>>,
+  TError = ErrorType<unknown>,
+>(
+  number: number,
+  params: PluginPageIssueImageParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof pluginPageIssueImage>>, TError, TData>
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof pluginPageIssueImage>>,
+          TError,
+          Awaited<ReturnType<typeof pluginPageIssueImage>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary An image of an issue's description or comments (plugin token,
+`issues:read`), wherever it is hosted: `https:` on a public address, 8 MiB
+at most, the account's token sent to the forge only. 404
+`ISSUES_IMAGE_NOT_FOUND` for an address neither holds; else the errors of
+the list.
+ */
+export function usePluginPageIssueImage<
+  TData = Awaited<ReturnType<typeof pluginPageIssueImage>>,
+  TError = ErrorType<unknown>,
+>(
+  number: number,
+  params: PluginPageIssueImageParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof pluginPageIssueImage>>, TError, TData>
+    >;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary An image of an issue's description or comments (plugin token,
+`issues:read`), wherever it is hosted: `https:` on a public address, 8 MiB
+at most, the account's token sent to the forge only. 404
+`ISSUES_IMAGE_NOT_FOUND` for an address neither holds; else the errors of
+the list.
+ */
+export function usePluginPageIssueImage<
+  TData = Awaited<ReturnType<typeof pluginPageIssueImage>>,
+  TError = ErrorType<unknown>,
+>(
+  number: number,
+  params: PluginPageIssueImageParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof pluginPageIssueImage>>, TError, TData>
+    >;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getPluginPageIssueImageQueryOptions(number, params, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+/**
+ * @summary Close or reopen an issue, as the connected account (plugin token,
+`issues:write`).
+ */
+export const pluginPageIssueState = (
+  number: number,
+  pluginIssueStateChange: PluginIssueStateChange,
+  params: PluginPageIssueStateParams,
+  signal?: AbortSignal,
+) => {
+  return customInstance<void>({
+    url: `/api/plugin-tabs/self/issues/${number}/state`,
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    data: pluginIssueStateChange,
+    params,
+    signal,
+  });
+};
+
+export const getPluginPageIssueStateMutationKey = () => ["pluginPageIssueState"] as const;
+
+export const getPluginPageIssueStateMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof pluginPageIssueState>>,
+    TError,
+    PluginPageIssueStateMutationVariables,
+    TContext
+  >;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof pluginPageIssueState>>,
+  TError,
+  PluginPageIssueStateMutationVariables,
+  TContext
+> => {
+  const mutationKey = getPluginPageIssueStateMutationKey();
+  const { mutation: mutationOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey } };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof pluginPageIssueState>>,
+    PluginPageIssueStateMutationVariables
+  > = (props) => {
+    const { number, data, params } = props ?? {};
+
+    return pluginPageIssueState(number, data, params);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type PluginPageIssueStateMutationResult = NonNullable<
+  Awaited<ReturnType<typeof pluginPageIssueState>>
+>;
+export type PluginPageIssueStateMutationBody = PluginIssueStateChange;
+export type PluginPageIssueStateMutationError = ErrorType<unknown>;
+export type PluginPageIssueStateMutationVariables = {
+  number: number;
+  data: PluginIssueStateChange;
+  params: PluginPageIssueStateParams;
+};
+
+/**
+ * @summary Close or reopen an issue, as the connected account (plugin token,
+`issues:write`).
+ */
+export const usePluginPageIssueState = <TError = ErrorType<unknown>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof pluginPageIssueState>>,
+      TError,
+      PluginPageIssueStateMutationVariables,
+      TContext
+    >;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof pluginPageIssueState>>,
+  TError,
+  PluginPageIssueStateMutationVariables,
+  TContext
+> => {
+  return useMutation(getPluginPageIssueStateMutationOptions(options), queryClient);
+};
 
 /**
  * @summary The egress relay (§4.5, plugin token). The body is sent upstream as is;
@@ -35404,6 +36912,1865 @@ export function usePluginPageProjects<
 
   return withQueryKey(query, queryOptions.queryKey);
 }
+
+/**
+ * @summary One page of the pull requests of a project's repository, most recently
+updated first (plugin token, `pulls:read`). The errors of issues, under
+`PULLS_…`.
+ */
+export const pluginPagePulls = (params: PluginPagePullsParams, signal?: AbortSignal) => {
+  return customInstance<PluginPullPage>({
+    url: `/api/plugin-tabs/self/pulls`,
+    method: "GET",
+    params,
+    signal,
+  });
+};
+
+export const getPluginPagePullsQueryKey = (params?: PluginPagePullsParams) => {
+  return [`/api/plugin-tabs/self/pulls`, ...(params ? [params] : [])] as const;
+};
+
+export const getPluginPagePullsQueryOptions = <
+  TData = Awaited<ReturnType<typeof pluginPagePulls>>,
+  TError = ErrorType<unknown>,
+>(
+  params: PluginPagePullsParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof pluginPagePulls>>, TError, TData>>;
+  },
+) => {
+  const { query: queryOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getPluginPagePullsQueryKey(params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof pluginPagePulls>>> = ({ signal }) =>
+    pluginPagePulls(params, signal);
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof pluginPagePulls>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type PluginPagePullsQueryResult = NonNullable<Awaited<ReturnType<typeof pluginPagePulls>>>;
+export type PluginPagePullsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary One page of the pull requests of a project's repository, most recently
+updated first (plugin token, `pulls:read`). The errors of issues, under
+`PULLS_…`.
+ */
+export function usePluginPagePulls<
+  TData = Awaited<ReturnType<typeof pluginPagePulls>>,
+  TError = ErrorType<unknown>,
+>(
+  params: PluginPagePullsParams,
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof pluginPagePulls>>, TError, TData>> &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof pluginPagePulls>>,
+          TError,
+          Awaited<ReturnType<typeof pluginPagePulls>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary One page of the pull requests of a project's repository, most recently
+updated first (plugin token, `pulls:read`). The errors of issues, under
+`PULLS_…`.
+ */
+export function usePluginPagePulls<
+  TData = Awaited<ReturnType<typeof pluginPagePulls>>,
+  TError = ErrorType<unknown>,
+>(
+  params: PluginPagePullsParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof pluginPagePulls>>, TError, TData>> &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof pluginPagePulls>>,
+          TError,
+          Awaited<ReturnType<typeof pluginPagePulls>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary One page of the pull requests of a project's repository, most recently
+updated first (plugin token, `pulls:read`). The errors of issues, under
+`PULLS_…`.
+ */
+export function usePluginPagePulls<
+  TData = Awaited<ReturnType<typeof pluginPagePulls>>,
+  TError = ErrorType<unknown>,
+>(
+  params: PluginPagePullsParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof pluginPagePulls>>, TError, TData>>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary One page of the pull requests of a project's repository, most recently
+updated first (plugin token, `pulls:read`). The errors of issues, under
+`PULLS_…`.
+ */
+export function usePluginPagePulls<
+  TData = Awaited<ReturnType<typeof pluginPagePulls>>,
+  TError = ErrorType<unknown>,
+>(
+  params: PluginPagePullsParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof pluginPagePulls>>, TError, TData>>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getPluginPagePullsQueryOptions(params, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+/**
+ * @summary One pull request with its description, commits and checks (plugin token,
+`pulls:read`).
+ */
+export const pluginPagePull = (
+  number: number,
+  params: PluginPagePullParams,
+  signal?: AbortSignal,
+) => {
+  return customInstance<PluginPullDetail>({
+    url: `/api/plugin-tabs/self/pulls/${number}`,
+    method: "GET",
+    params,
+    signal,
+  });
+};
+
+export const getPluginPagePullQueryKey = (number: number, params?: PluginPagePullParams) => {
+  return [`/api/plugin-tabs/self/pulls/${number}`, ...(params ? [params] : [])] as const;
+};
+
+export const getPluginPagePullQueryOptions = <
+  TData = Awaited<ReturnType<typeof pluginPagePull>>,
+  TError = ErrorType<unknown>,
+>(
+  number: number,
+  params: PluginPagePullParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof pluginPagePull>>, TError, TData>>;
+  },
+) => {
+  const { query: queryOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getPluginPagePullQueryKey(number, params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof pluginPagePull>>> = ({ signal }) =>
+    pluginPagePull(number, params, signal);
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: number !== null && number !== undefined,
+    ...queryOptions,
+  } as UseQueryOptions<Awaited<ReturnType<typeof pluginPagePull>>, TError, TData> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+};
+
+export type PluginPagePullQueryResult = NonNullable<Awaited<ReturnType<typeof pluginPagePull>>>;
+export type PluginPagePullQueryError = ErrorType<unknown>;
+
+/**
+ * @summary One pull request with its description, commits and checks (plugin token,
+`pulls:read`).
+ */
+export function usePluginPagePull<
+  TData = Awaited<ReturnType<typeof pluginPagePull>>,
+  TError = ErrorType<unknown>,
+>(
+  number: number,
+  params: PluginPagePullParams,
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof pluginPagePull>>, TError, TData>> &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof pluginPagePull>>,
+          TError,
+          Awaited<ReturnType<typeof pluginPagePull>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary One pull request with its description, commits and checks (plugin token,
+`pulls:read`).
+ */
+export function usePluginPagePull<
+  TData = Awaited<ReturnType<typeof pluginPagePull>>,
+  TError = ErrorType<unknown>,
+>(
+  number: number,
+  params: PluginPagePullParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof pluginPagePull>>, TError, TData>> &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof pluginPagePull>>,
+          TError,
+          Awaited<ReturnType<typeof pluginPagePull>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary One pull request with its description, commits and checks (plugin token,
+`pulls:read`).
+ */
+export function usePluginPagePull<
+  TData = Awaited<ReturnType<typeof pluginPagePull>>,
+  TError = ErrorType<unknown>,
+>(
+  number: number,
+  params: PluginPagePullParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof pluginPagePull>>, TError, TData>>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary One pull request with its description, commits and checks (plugin token,
+`pulls:read`).
+ */
+export function usePluginPagePull<
+  TData = Awaited<ReturnType<typeof pluginPagePull>>,
+  TError = ErrorType<unknown>,
+>(
+  number: number,
+  params: PluginPagePullParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof pluginPagePull>>, TError, TData>>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getPluginPagePullQueryOptions(number, params, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+/**
+ * @summary Comment on the pull request as a whole (plugin token, `pulls:write`).
+ */
+export const pluginPagePullComment = (
+  number: number,
+  pluginCommentText: PluginCommentText,
+  params: PluginPagePullCommentParams,
+  signal?: AbortSignal,
+) => {
+  return customInstance<PluginComment>({
+    url: `/api/plugin-tabs/self/pulls/${number}/comments`,
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    data: pluginCommentText,
+    params,
+    signal,
+  });
+};
+
+export const getPluginPagePullCommentMutationKey = () => ["pluginPagePullComment"] as const;
+
+export const getPluginPagePullCommentMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof pluginPagePullComment>>,
+    TError,
+    PluginPagePullCommentMutationVariables,
+    TContext
+  >;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof pluginPagePullComment>>,
+  TError,
+  PluginPagePullCommentMutationVariables,
+  TContext
+> => {
+  const mutationKey = getPluginPagePullCommentMutationKey();
+  const { mutation: mutationOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey } };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof pluginPagePullComment>>,
+    PluginPagePullCommentMutationVariables
+  > = (props) => {
+    const { number, data, params } = props ?? {};
+
+    return pluginPagePullComment(number, data, params);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type PluginPagePullCommentMutationResult = NonNullable<
+  Awaited<ReturnType<typeof pluginPagePullComment>>
+>;
+export type PluginPagePullCommentMutationBody = PluginCommentText;
+export type PluginPagePullCommentMutationError = ErrorType<unknown>;
+export type PluginPagePullCommentMutationVariables = {
+  number: number;
+  data: PluginCommentText;
+  params: PluginPagePullCommentParams;
+};
+
+/** @summary Comment on the pull request as a whole (plugin token, `pulls:write`). */
+export const usePluginPagePullComment = <TError = ErrorType<unknown>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof pluginPagePullComment>>,
+      TError,
+      PluginPagePullCommentMutationVariables,
+      TContext
+    >;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof pluginPagePullComment>>,
+  TError,
+  PluginPagePullCommentMutationVariables,
+  TContext
+> => {
+  return useMutation(getPluginPagePullCommentMutationOptions(options), queryClient);
+};
+
+/**
+ * @summary Its comments, reviews and threads on lines (plugin token, `pulls:read`).
+ */
+export const pluginPagePullDiscussion = (
+  number: number,
+  params: PluginPagePullDiscussionParams,
+  signal?: AbortSignal,
+) => {
+  return customInstance<PluginPullDiscussion>({
+    url: `/api/plugin-tabs/self/pulls/${number}/discussion`,
+    method: "GET",
+    params,
+    signal,
+  });
+};
+
+export const getPluginPagePullDiscussionQueryKey = (
+  number: number,
+  params?: PluginPagePullDiscussionParams,
+) => {
+  return [`/api/plugin-tabs/self/pulls/${number}/discussion`, ...(params ? [params] : [])] as const;
+};
+
+export const getPluginPagePullDiscussionQueryOptions = <
+  TData = Awaited<ReturnType<typeof pluginPagePullDiscussion>>,
+  TError = ErrorType<unknown>,
+>(
+  number: number,
+  params: PluginPagePullDiscussionParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof pluginPagePullDiscussion>>, TError, TData>
+    >;
+  },
+) => {
+  const { query: queryOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getPluginPagePullDiscussionQueryKey(number, params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof pluginPagePullDiscussion>>> = ({
+    signal,
+  }) => pluginPagePullDiscussion(number, params, signal);
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: number !== null && number !== undefined,
+    ...queryOptions,
+  } as UseQueryOptions<Awaited<ReturnType<typeof pluginPagePullDiscussion>>, TError, TData> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+};
+
+export type PluginPagePullDiscussionQueryResult = NonNullable<
+  Awaited<ReturnType<typeof pluginPagePullDiscussion>>
+>;
+export type PluginPagePullDiscussionQueryError = ErrorType<unknown>;
+
+/** @summary Its comments, reviews and threads on lines (plugin token, `pulls:read`). */
+export function usePluginPagePullDiscussion<
+  TData = Awaited<ReturnType<typeof pluginPagePullDiscussion>>,
+  TError = ErrorType<unknown>,
+>(
+  number: number,
+  params: PluginPagePullDiscussionParams,
+  options: {
+    query: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof pluginPagePullDiscussion>>, TError, TData>
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof pluginPagePullDiscussion>>,
+          TError,
+          Awaited<ReturnType<typeof pluginPagePullDiscussion>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/** @summary Its comments, reviews and threads on lines (plugin token, `pulls:read`). */
+export function usePluginPagePullDiscussion<
+  TData = Awaited<ReturnType<typeof pluginPagePullDiscussion>>,
+  TError = ErrorType<unknown>,
+>(
+  number: number,
+  params: PluginPagePullDiscussionParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof pluginPagePullDiscussion>>, TError, TData>
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof pluginPagePullDiscussion>>,
+          TError,
+          Awaited<ReturnType<typeof pluginPagePullDiscussion>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/** @summary Its comments, reviews and threads on lines (plugin token, `pulls:read`). */
+export function usePluginPagePullDiscussion<
+  TData = Awaited<ReturnType<typeof pluginPagePullDiscussion>>,
+  TError = ErrorType<unknown>,
+>(
+  number: number,
+  params: PluginPagePullDiscussionParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof pluginPagePullDiscussion>>, TError, TData>
+    >;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/** @summary Its comments, reviews and threads on lines (plugin token, `pulls:read`). */
+export function usePluginPagePullDiscussion<
+  TData = Awaited<ReturnType<typeof pluginPagePullDiscussion>>,
+  TError = ErrorType<unknown>,
+>(
+  number: number,
+  params: PluginPagePullDiscussionParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof pluginPagePullDiscussion>>, TError, TData>
+    >;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getPluginPagePullDiscussionQueryOptions(number, params, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+/**
+ * @summary The text of a file at a commit, for the lines around a hunk (plugin token,
+`pulls:read`).
+ */
+export const pluginPagePullFile = (
+  number: number,
+  params: PluginPagePullFileParams,
+  signal?: AbortSignal,
+) => {
+  return customInstance<PluginPullFileText>({
+    url: `/api/plugin-tabs/self/pulls/${number}/file`,
+    method: "GET",
+    params,
+    signal,
+  });
+};
+
+export const getPluginPagePullFileQueryKey = (
+  number: number,
+  params?: PluginPagePullFileParams,
+) => {
+  return [`/api/plugin-tabs/self/pulls/${number}/file`, ...(params ? [params] : [])] as const;
+};
+
+export const getPluginPagePullFileQueryOptions = <
+  TData = Awaited<ReturnType<typeof pluginPagePullFile>>,
+  TError = ErrorType<unknown>,
+>(
+  number: number,
+  params: PluginPagePullFileParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof pluginPagePullFile>>, TError, TData>>;
+  },
+) => {
+  const { query: queryOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getPluginPagePullFileQueryKey(number, params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof pluginPagePullFile>>> = ({ signal }) =>
+    pluginPagePullFile(number, params, signal);
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: number !== null && number !== undefined,
+    ...queryOptions,
+  } as UseQueryOptions<Awaited<ReturnType<typeof pluginPagePullFile>>, TError, TData> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+};
+
+export type PluginPagePullFileQueryResult = NonNullable<
+  Awaited<ReturnType<typeof pluginPagePullFile>>
+>;
+export type PluginPagePullFileQueryError = ErrorType<unknown>;
+
+/**
+ * @summary The text of a file at a commit, for the lines around a hunk (plugin token,
+`pulls:read`).
+ */
+export function usePluginPagePullFile<
+  TData = Awaited<ReturnType<typeof pluginPagePullFile>>,
+  TError = ErrorType<unknown>,
+>(
+  number: number,
+  params: PluginPagePullFileParams,
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof pluginPagePullFile>>, TError, TData>> &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof pluginPagePullFile>>,
+          TError,
+          Awaited<ReturnType<typeof pluginPagePullFile>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary The text of a file at a commit, for the lines around a hunk (plugin token,
+`pulls:read`).
+ */
+export function usePluginPagePullFile<
+  TData = Awaited<ReturnType<typeof pluginPagePullFile>>,
+  TError = ErrorType<unknown>,
+>(
+  number: number,
+  params: PluginPagePullFileParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof pluginPagePullFile>>, TError, TData>
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof pluginPagePullFile>>,
+          TError,
+          Awaited<ReturnType<typeof pluginPagePullFile>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary The text of a file at a commit, for the lines around a hunk (plugin token,
+`pulls:read`).
+ */
+export function usePluginPagePullFile<
+  TData = Awaited<ReturnType<typeof pluginPagePullFile>>,
+  TError = ErrorType<unknown>,
+>(
+  number: number,
+  params: PluginPagePullFileParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof pluginPagePullFile>>, TError, TData>>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary The text of a file at a commit, for the lines around a hunk (plugin token,
+`pulls:read`).
+ */
+export function usePluginPagePullFile<
+  TData = Awaited<ReturnType<typeof pluginPagePullFile>>,
+  TError = ErrorType<unknown>,
+>(
+  number: number,
+  params: PluginPagePullFileParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof pluginPagePullFile>>, TError, TData>>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getPluginPagePullFileQueryOptions(number, params, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+/**
+ * @summary The files it changes, with their hunks (plugin token, `pulls:read`).
+ */
+export const pluginPagePullFiles = (
+  number: number,
+  params: PluginPagePullFilesParams,
+  signal?: AbortSignal,
+) => {
+  return customInstance<PluginPullFiles>({
+    url: `/api/plugin-tabs/self/pulls/${number}/files`,
+    method: "GET",
+    params,
+    signal,
+  });
+};
+
+export const getPluginPagePullFilesQueryKey = (
+  number: number,
+  params?: PluginPagePullFilesParams,
+) => {
+  return [`/api/plugin-tabs/self/pulls/${number}/files`, ...(params ? [params] : [])] as const;
+};
+
+export const getPluginPagePullFilesQueryOptions = <
+  TData = Awaited<ReturnType<typeof pluginPagePullFiles>>,
+  TError = ErrorType<unknown>,
+>(
+  number: number,
+  params: PluginPagePullFilesParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof pluginPagePullFiles>>, TError, TData>
+    >;
+  },
+) => {
+  const { query: queryOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getPluginPagePullFilesQueryKey(number, params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof pluginPagePullFiles>>> = ({ signal }) =>
+    pluginPagePullFiles(number, params, signal);
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: number !== null && number !== undefined,
+    ...queryOptions,
+  } as UseQueryOptions<Awaited<ReturnType<typeof pluginPagePullFiles>>, TError, TData> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+};
+
+export type PluginPagePullFilesQueryResult = NonNullable<
+  Awaited<ReturnType<typeof pluginPagePullFiles>>
+>;
+export type PluginPagePullFilesQueryError = ErrorType<unknown>;
+
+/** @summary The files it changes, with their hunks (plugin token, `pulls:read`). */
+export function usePluginPagePullFiles<
+  TData = Awaited<ReturnType<typeof pluginPagePullFiles>>,
+  TError = ErrorType<unknown>,
+>(
+  number: number,
+  params: PluginPagePullFilesParams,
+  options: {
+    query: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof pluginPagePullFiles>>, TError, TData>
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof pluginPagePullFiles>>,
+          TError,
+          Awaited<ReturnType<typeof pluginPagePullFiles>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/** @summary The files it changes, with their hunks (plugin token, `pulls:read`). */
+export function usePluginPagePullFiles<
+  TData = Awaited<ReturnType<typeof pluginPagePullFiles>>,
+  TError = ErrorType<unknown>,
+>(
+  number: number,
+  params: PluginPagePullFilesParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof pluginPagePullFiles>>, TError, TData>
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof pluginPagePullFiles>>,
+          TError,
+          Awaited<ReturnType<typeof pluginPagePullFiles>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/** @summary The files it changes, with their hunks (plugin token, `pulls:read`). */
+export function usePluginPagePullFiles<
+  TData = Awaited<ReturnType<typeof pluginPagePullFiles>>,
+  TError = ErrorType<unknown>,
+>(
+  number: number,
+  params: PluginPagePullFilesParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof pluginPagePullFiles>>, TError, TData>
+    >;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/** @summary The files it changes, with their hunks (plugin token, `pulls:read`). */
+export function usePluginPagePullFiles<
+  TData = Awaited<ReturnType<typeof pluginPagePullFiles>>,
+  TError = ErrorType<unknown>,
+>(
+  number: number,
+  params: PluginPagePullFilesParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof pluginPagePullFiles>>, TError, TData>
+    >;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getPluginPagePullFilesQueryOptions(number, params, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+/**
+ * @summary What agents found while reviewing it, on this computer: none of it is on
+the forge (plugin token, `pulls:read`).
+ */
+export const pluginPagePullFindings = (
+  number: number,
+  params: PluginPagePullFindingsParams,
+  signal?: AbortSignal,
+) => {
+  return customInstance<PullFinding[]>({
+    url: `/api/plugin-tabs/self/pulls/${number}/findings`,
+    method: "GET",
+    params,
+    signal,
+  });
+};
+
+export const getPluginPagePullFindingsQueryKey = (
+  number: number,
+  params?: PluginPagePullFindingsParams,
+) => {
+  return [`/api/plugin-tabs/self/pulls/${number}/findings`, ...(params ? [params] : [])] as const;
+};
+
+export const getPluginPagePullFindingsQueryOptions = <
+  TData = Awaited<ReturnType<typeof pluginPagePullFindings>>,
+  TError = ErrorType<unknown>,
+>(
+  number: number,
+  params: PluginPagePullFindingsParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof pluginPagePullFindings>>, TError, TData>
+    >;
+  },
+) => {
+  const { query: queryOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getPluginPagePullFindingsQueryKey(number, params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof pluginPagePullFindings>>> = ({ signal }) =>
+    pluginPagePullFindings(number, params, signal);
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: number !== null && number !== undefined,
+    ...queryOptions,
+  } as UseQueryOptions<Awaited<ReturnType<typeof pluginPagePullFindings>>, TError, TData> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+};
+
+export type PluginPagePullFindingsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof pluginPagePullFindings>>
+>;
+export type PluginPagePullFindingsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary What agents found while reviewing it, on this computer: none of it is on
+the forge (plugin token, `pulls:read`).
+ */
+export function usePluginPagePullFindings<
+  TData = Awaited<ReturnType<typeof pluginPagePullFindings>>,
+  TError = ErrorType<unknown>,
+>(
+  number: number,
+  params: PluginPagePullFindingsParams,
+  options: {
+    query: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof pluginPagePullFindings>>, TError, TData>
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof pluginPagePullFindings>>,
+          TError,
+          Awaited<ReturnType<typeof pluginPagePullFindings>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary What agents found while reviewing it, on this computer: none of it is on
+the forge (plugin token, `pulls:read`).
+ */
+export function usePluginPagePullFindings<
+  TData = Awaited<ReturnType<typeof pluginPagePullFindings>>,
+  TError = ErrorType<unknown>,
+>(
+  number: number,
+  params: PluginPagePullFindingsParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof pluginPagePullFindings>>, TError, TData>
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof pluginPagePullFindings>>,
+          TError,
+          Awaited<ReturnType<typeof pluginPagePullFindings>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary What agents found while reviewing it, on this computer: none of it is on
+the forge (plugin token, `pulls:read`).
+ */
+export function usePluginPagePullFindings<
+  TData = Awaited<ReturnType<typeof pluginPagePullFindings>>,
+  TError = ErrorType<unknown>,
+>(
+  number: number,
+  params: PluginPagePullFindingsParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof pluginPagePullFindings>>, TError, TData>
+    >;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary What agents found while reviewing it, on this computer: none of it is on
+the forge (plugin token, `pulls:read`).
+ */
+export function usePluginPagePullFindings<
+  TData = Awaited<ReturnType<typeof pluginPagePullFindings>>,
+  TError = ErrorType<unknown>,
+>(
+  number: number,
+  params: PluginPagePullFindingsParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof pluginPagePullFindings>>, TError, TData>
+    >;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getPluginPagePullFindingsQueryOptions(number, params, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+/**
+ * @summary Say what the user decided about a finding (plugin token, `pulls:read`: it
+changes nothing on the forge). 404 `PULLS_FINDING_NOT_FOUND`.
+ */
+export const pluginPagePullFinding = (
+  number: number,
+  findingId: number,
+  pluginFindingChange: PluginFindingChange,
+  signal?: AbortSignal,
+) => {
+  return customInstance<void>({
+    url: `/api/plugin-tabs/self/pulls/${number}/findings/${findingId}`,
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    data: pluginFindingChange,
+    signal,
+  });
+};
+
+export const getPluginPagePullFindingMutationKey = () => ["pluginPagePullFinding"] as const;
+
+export const getPluginPagePullFindingMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof pluginPagePullFinding>>,
+    TError,
+    PluginPagePullFindingMutationVariables,
+    TContext
+  >;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof pluginPagePullFinding>>,
+  TError,
+  PluginPagePullFindingMutationVariables,
+  TContext
+> => {
+  const mutationKey = getPluginPagePullFindingMutationKey();
+  const { mutation: mutationOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey } };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof pluginPagePullFinding>>,
+    PluginPagePullFindingMutationVariables
+  > = (props) => {
+    const { number, findingId, data } = props ?? {};
+
+    return pluginPagePullFinding(number, findingId, data);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type PluginPagePullFindingMutationResult = NonNullable<
+  Awaited<ReturnType<typeof pluginPagePullFinding>>
+>;
+export type PluginPagePullFindingMutationBody = PluginFindingChange;
+export type PluginPagePullFindingMutationError = ErrorType<unknown>;
+export type PluginPagePullFindingMutationVariables = {
+  number: number;
+  findingId: number;
+  data: PluginFindingChange;
+};
+
+/**
+ * @summary Say what the user decided about a finding (plugin token, `pulls:read`: it
+changes nothing on the forge). 404 `PULLS_FINDING_NOT_FOUND`.
+ */
+export const usePluginPagePullFinding = <TError = ErrorType<unknown>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof pluginPagePullFinding>>,
+      TError,
+      PluginPagePullFindingMutationVariables,
+      TContext
+    >;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof pluginPagePullFinding>>,
+  TError,
+  PluginPagePullFindingMutationVariables,
+  TContext
+> => {
+  return useMutation(getPluginPagePullFindingMutationOptions(options), queryClient);
+};
+
+/**
+ * @summary An image of its description, comments or reviews (plugin token,
+`pulls:read`), under the rules of an issue's.
+ */
+export const pluginPagePullImage = (
+  number: number,
+  params: PluginPagePullImageParams,
+  signal?: AbortSignal,
+) => {
+  return customInstance<Blob>({
+    url: `/api/plugin-tabs/self/pulls/${number}/image`,
+    method: "GET",
+    params,
+    responseType: "blob",
+    signal,
+  });
+};
+
+export const getPluginPagePullImageQueryKey = (
+  number: number,
+  params?: PluginPagePullImageParams,
+) => {
+  return [`/api/plugin-tabs/self/pulls/${number}/image`, ...(params ? [params] : [])] as const;
+};
+
+export const getPluginPagePullImageQueryOptions = <
+  TData = Awaited<ReturnType<typeof pluginPagePullImage>>,
+  TError = ErrorType<unknown>,
+>(
+  number: number,
+  params: PluginPagePullImageParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof pluginPagePullImage>>, TError, TData>
+    >;
+  },
+) => {
+  const { query: queryOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getPluginPagePullImageQueryKey(number, params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof pluginPagePullImage>>> = ({ signal }) =>
+    pluginPagePullImage(number, params, signal);
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: number !== null && number !== undefined,
+    ...queryOptions,
+  } as UseQueryOptions<Awaited<ReturnType<typeof pluginPagePullImage>>, TError, TData> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+};
+
+export type PluginPagePullImageQueryResult = NonNullable<
+  Awaited<ReturnType<typeof pluginPagePullImage>>
+>;
+export type PluginPagePullImageQueryError = ErrorType<unknown>;
+
+/**
+ * @summary An image of its description, comments or reviews (plugin token,
+`pulls:read`), under the rules of an issue's.
+ */
+export function usePluginPagePullImage<
+  TData = Awaited<ReturnType<typeof pluginPagePullImage>>,
+  TError = ErrorType<unknown>,
+>(
+  number: number,
+  params: PluginPagePullImageParams,
+  options: {
+    query: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof pluginPagePullImage>>, TError, TData>
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof pluginPagePullImage>>,
+          TError,
+          Awaited<ReturnType<typeof pluginPagePullImage>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary An image of its description, comments or reviews (plugin token,
+`pulls:read`), under the rules of an issue's.
+ */
+export function usePluginPagePullImage<
+  TData = Awaited<ReturnType<typeof pluginPagePullImage>>,
+  TError = ErrorType<unknown>,
+>(
+  number: number,
+  params: PluginPagePullImageParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof pluginPagePullImage>>, TError, TData>
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof pluginPagePullImage>>,
+          TError,
+          Awaited<ReturnType<typeof pluginPagePullImage>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary An image of its description, comments or reviews (plugin token,
+`pulls:read`), under the rules of an issue's.
+ */
+export function usePluginPagePullImage<
+  TData = Awaited<ReturnType<typeof pluginPagePullImage>>,
+  TError = ErrorType<unknown>,
+>(
+  number: number,
+  params: PluginPagePullImageParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof pluginPagePullImage>>, TError, TData>
+    >;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary An image of its description, comments or reviews (plugin token,
+`pulls:read`), under the rules of an issue's.
+ */
+export function usePluginPagePullImage<
+  TData = Awaited<ReturnType<typeof pluginPagePullImage>>,
+  TError = ErrorType<unknown>,
+>(
+  number: number,
+  params: PluginPagePullImageParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof pluginPagePullImage>>, TError, TData>
+    >;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getPluginPagePullImageQueryOptions(number, params, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+/**
+ * @summary Whether it can be merged, how, and who approved (plugin token,
+`pulls:read`).
+ */
+export const pluginPagePullMergeStatus = (
+  number: number,
+  params: PluginPagePullMergeStatusParams,
+  signal?: AbortSignal,
+) => {
+  return customInstance<PrMergeStatus>({
+    url: `/api/plugin-tabs/self/pulls/${number}/merge`,
+    method: "GET",
+    params,
+    signal,
+  });
+};
+
+export const getPluginPagePullMergeStatusQueryKey = (
+  number: number,
+  params?: PluginPagePullMergeStatusParams,
+) => {
+  return [`/api/plugin-tabs/self/pulls/${number}/merge`, ...(params ? [params] : [])] as const;
+};
+
+export const getPluginPagePullMergeStatusQueryOptions = <
+  TData = Awaited<ReturnType<typeof pluginPagePullMergeStatus>>,
+  TError = ErrorType<unknown>,
+>(
+  number: number,
+  params: PluginPagePullMergeStatusParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof pluginPagePullMergeStatus>>, TError, TData>
+    >;
+  },
+) => {
+  const { query: queryOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getPluginPagePullMergeStatusQueryKey(number, params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof pluginPagePullMergeStatus>>> = ({
+    signal,
+  }) => pluginPagePullMergeStatus(number, params, signal);
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: number !== null && number !== undefined,
+    ...queryOptions,
+  } as UseQueryOptions<Awaited<ReturnType<typeof pluginPagePullMergeStatus>>, TError, TData> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+};
+
+export type PluginPagePullMergeStatusQueryResult = NonNullable<
+  Awaited<ReturnType<typeof pluginPagePullMergeStatus>>
+>;
+export type PluginPagePullMergeStatusQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Whether it can be merged, how, and who approved (plugin token,
+`pulls:read`).
+ */
+export function usePluginPagePullMergeStatus<
+  TData = Awaited<ReturnType<typeof pluginPagePullMergeStatus>>,
+  TError = ErrorType<unknown>,
+>(
+  number: number,
+  params: PluginPagePullMergeStatusParams,
+  options: {
+    query: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof pluginPagePullMergeStatus>>, TError, TData>
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof pluginPagePullMergeStatus>>,
+          TError,
+          Awaited<ReturnType<typeof pluginPagePullMergeStatus>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary Whether it can be merged, how, and who approved (plugin token,
+`pulls:read`).
+ */
+export function usePluginPagePullMergeStatus<
+  TData = Awaited<ReturnType<typeof pluginPagePullMergeStatus>>,
+  TError = ErrorType<unknown>,
+>(
+  number: number,
+  params: PluginPagePullMergeStatusParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof pluginPagePullMergeStatus>>, TError, TData>
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof pluginPagePullMergeStatus>>,
+          TError,
+          Awaited<ReturnType<typeof pluginPagePullMergeStatus>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary Whether it can be merged, how, and who approved (plugin token,
+`pulls:read`).
+ */
+export function usePluginPagePullMergeStatus<
+  TData = Awaited<ReturnType<typeof pluginPagePullMergeStatus>>,
+  TError = ErrorType<unknown>,
+>(
+  number: number,
+  params: PluginPagePullMergeStatusParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof pluginPagePullMergeStatus>>, TError, TData>
+    >;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary Whether it can be merged, how, and who approved (plugin token,
+`pulls:read`).
+ */
+export function usePluginPagePullMergeStatus<
+  TData = Awaited<ReturnType<typeof pluginPagePullMergeStatus>>,
+  TError = ErrorType<unknown>,
+>(
+  number: number,
+  params: PluginPagePullMergeStatusParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof pluginPagePullMergeStatus>>, TError, TData>
+    >;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getPluginPagePullMergeStatusQueryOptions(number, params, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+/**
+ * @summary Merge it, or have the forge do so once it is ready (plugin token,
+`pulls:merge`), after the user confirmed it in Cadencr: 428
+`PULLS_CONFIRMATION_REQUIRED` otherwise. 422 `PULLS_REFUSED` when the head is not the one the user
+confirmed, or the action is no longer offered.
+ */
+export const pluginPagePullMerge = (
+  number: number,
+  mergeChoice: MergeChoice,
+  params: PluginPagePullMergeParams,
+  signal?: AbortSignal,
+) => {
+  return customInstance<PrMergeResponse>({
+    url: `/api/plugin-tabs/self/pulls/${number}/merge`,
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    data: mergeChoice,
+    params,
+    signal,
+  });
+};
+
+export const getPluginPagePullMergeMutationKey = () => ["pluginPagePullMerge"] as const;
+
+export const getPluginPagePullMergeMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof pluginPagePullMerge>>,
+    TError,
+    PluginPagePullMergeMutationVariables,
+    TContext
+  >;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof pluginPagePullMerge>>,
+  TError,
+  PluginPagePullMergeMutationVariables,
+  TContext
+> => {
+  const mutationKey = getPluginPagePullMergeMutationKey();
+  const { mutation: mutationOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey } };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof pluginPagePullMerge>>,
+    PluginPagePullMergeMutationVariables
+  > = (props) => {
+    const { number, data, params } = props ?? {};
+
+    return pluginPagePullMerge(number, data, params);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type PluginPagePullMergeMutationResult = NonNullable<
+  Awaited<ReturnType<typeof pluginPagePullMerge>>
+>;
+export type PluginPagePullMergeMutationBody = MergeChoice;
+export type PluginPagePullMergeMutationError = ErrorType<unknown>;
+export type PluginPagePullMergeMutationVariables = {
+  number: number;
+  data: MergeChoice;
+  params: PluginPagePullMergeParams;
+};
+
+/**
+ * @summary Merge it, or have the forge do so once it is ready (plugin token,
+`pulls:merge`), after the user confirmed it in Cadencr: 428
+`PULLS_CONFIRMATION_REQUIRED` otherwise. 422 `PULLS_REFUSED` when the head is not the one the user
+confirmed, or the action is no longer offered.
+ */
+export const usePluginPagePullMerge = <TError = ErrorType<unknown>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof pluginPagePullMerge>>,
+      TError,
+      PluginPagePullMergeMutationVariables,
+      TContext
+    >;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof pluginPagePullMerge>>,
+  TError,
+  PluginPagePullMergeMutationVariables,
+  TContext
+> => {
+  return useMutation(getPluginPagePullMergeMutationOptions(options), queryClient);
+};
+
+/**
+ * @summary Take it off auto-merge or out of the merge queue (plugin token,
+`pulls:merge`).
+ */
+export const pluginPagePullCancelMerge = (
+  number: number,
+  params: PluginPagePullCancelMergeParams,
+  signal?: AbortSignal,
+) => {
+  return customInstance<void>({
+    url: `/api/plugin-tabs/self/pulls/${number}/merge`,
+    method: "DELETE",
+    params,
+    signal,
+  });
+};
+
+export const getPluginPagePullCancelMergeMutationKey = () => ["pluginPagePullCancelMerge"] as const;
+
+export const getPluginPagePullCancelMergeMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof pluginPagePullCancelMerge>>,
+    TError,
+    PluginPagePullCancelMergeMutationVariables,
+    TContext
+  >;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof pluginPagePullCancelMerge>>,
+  TError,
+  PluginPagePullCancelMergeMutationVariables,
+  TContext
+> => {
+  const mutationKey = getPluginPagePullCancelMergeMutationKey();
+  const { mutation: mutationOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey } };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof pluginPagePullCancelMerge>>,
+    PluginPagePullCancelMergeMutationVariables
+  > = (props) => {
+    const { number, params } = props ?? {};
+
+    return pluginPagePullCancelMerge(number, params);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type PluginPagePullCancelMergeMutationResult = NonNullable<
+  Awaited<ReturnType<typeof pluginPagePullCancelMerge>>
+>;
+
+export type PluginPagePullCancelMergeMutationError = ErrorType<unknown>;
+export type PluginPagePullCancelMergeMutationVariables = {
+  number: number;
+  params: PluginPagePullCancelMergeParams;
+};
+
+/**
+ * @summary Take it off auto-merge or out of the merge queue (plugin token,
+`pulls:merge`).
+ */
+export const usePluginPagePullCancelMerge = <TError = ErrorType<unknown>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof pluginPagePullCancelMerge>>,
+      TError,
+      PluginPagePullCancelMergeMutationVariables,
+      TContext
+    >;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof pluginPagePullCancelMerge>>,
+  TError,
+  PluginPagePullCancelMergeMutationVariables,
+  TContext
+> => {
+  return useMutation(getPluginPagePullCancelMergeMutationOptions(options), queryClient);
+};
+
+/**
+ * @summary Submit a review with its line comments, in one go (plugin token,
+`pulls:write`).
+ */
+export const pluginPagePullReview = (
+  number: number,
+  pluginReviewSubmission: PluginReviewSubmission,
+  params: PluginPagePullReviewParams,
+  signal?: AbortSignal,
+) => {
+  return customInstance<void>({
+    url: `/api/plugin-tabs/self/pulls/${number}/reviews`,
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    data: pluginReviewSubmission,
+    params,
+    signal,
+  });
+};
+
+export const getPluginPagePullReviewMutationKey = () => ["pluginPagePullReview"] as const;
+
+export const getPluginPagePullReviewMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof pluginPagePullReview>>,
+    TError,
+    PluginPagePullReviewMutationVariables,
+    TContext
+  >;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof pluginPagePullReview>>,
+  TError,
+  PluginPagePullReviewMutationVariables,
+  TContext
+> => {
+  const mutationKey = getPluginPagePullReviewMutationKey();
+  const { mutation: mutationOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey } };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof pluginPagePullReview>>,
+    PluginPagePullReviewMutationVariables
+  > = (props) => {
+    const { number, data, params } = props ?? {};
+
+    return pluginPagePullReview(number, data, params);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type PluginPagePullReviewMutationResult = NonNullable<
+  Awaited<ReturnType<typeof pluginPagePullReview>>
+>;
+export type PluginPagePullReviewMutationBody = PluginReviewSubmission;
+export type PluginPagePullReviewMutationError = ErrorType<unknown>;
+export type PluginPagePullReviewMutationVariables = {
+  number: number;
+  data: PluginReviewSubmission;
+  params: PluginPagePullReviewParams;
+};
+
+/**
+ * @summary Submit a review with its line comments, in one go (plugin token,
+`pulls:write`).
+ */
+export const usePluginPagePullReview = <TError = ErrorType<unknown>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof pluginPagePullReview>>,
+      TError,
+      PluginPagePullReviewMutationVariables,
+      TContext
+    >;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof pluginPagePullReview>>,
+  TError,
+  PluginPagePullReviewMutationVariables,
+  TContext
+> => {
+  return useMutation(getPluginPagePullReviewMutationOptions(options), queryClient);
+};
+
+/**
+ * @summary Close it, reopen it, mark it ready or make it a draft again (plugin token,
+`pulls:write`).
+ */
+export const pluginPagePullState = (
+  number: number,
+  pluginPullChange: PluginPullChange,
+  params: PluginPagePullStateParams,
+  signal?: AbortSignal,
+) => {
+  return customInstance<void>({
+    url: `/api/plugin-tabs/self/pulls/${number}/state`,
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    data: pluginPullChange,
+    params,
+    signal,
+  });
+};
+
+export const getPluginPagePullStateMutationKey = () => ["pluginPagePullState"] as const;
+
+export const getPluginPagePullStateMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof pluginPagePullState>>,
+    TError,
+    PluginPagePullStateMutationVariables,
+    TContext
+  >;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof pluginPagePullState>>,
+  TError,
+  PluginPagePullStateMutationVariables,
+  TContext
+> => {
+  const mutationKey = getPluginPagePullStateMutationKey();
+  const { mutation: mutationOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey } };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof pluginPagePullState>>,
+    PluginPagePullStateMutationVariables
+  > = (props) => {
+    const { number, data, params } = props ?? {};
+
+    return pluginPagePullState(number, data, params);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type PluginPagePullStateMutationResult = NonNullable<
+  Awaited<ReturnType<typeof pluginPagePullState>>
+>;
+export type PluginPagePullStateMutationBody = PluginPullChange;
+export type PluginPagePullStateMutationError = ErrorType<unknown>;
+export type PluginPagePullStateMutationVariables = {
+  number: number;
+  data: PluginPullChange;
+  params: PluginPagePullStateParams;
+};
+
+/**
+ * @summary Close it, reopen it, mark it ready or make it a draft again (plugin token,
+`pulls:write`).
+ */
+export const usePluginPagePullState = <TError = ErrorType<unknown>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof pluginPagePullState>>,
+      TError,
+      PluginPagePullStateMutationVariables,
+      TContext
+    >;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof pluginPagePullState>>,
+  TError,
+  PluginPagePullStateMutationVariables,
+  TContext
+> => {
+  return useMutation(getPluginPagePullStateMutationOptions(options), queryClient);
+};
+
+/**
+ * @summary Answer in a thread (plugin token, `pulls:write`). 404 `PULLS_NOT_FOUND` for
+a thread of another pull request.
+ */
+export const pluginPagePullReply = (
+  number: number,
+  pluginThreadReply: PluginThreadReply,
+  params: PluginPagePullReplyParams,
+  signal?: AbortSignal,
+) => {
+  return customInstance<PluginComment>({
+    url: `/api/plugin-tabs/self/pulls/${number}/threads/reply`,
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    data: pluginThreadReply,
+    params,
+    signal,
+  });
+};
+
+export const getPluginPagePullReplyMutationKey = () => ["pluginPagePullReply"] as const;
+
+export const getPluginPagePullReplyMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof pluginPagePullReply>>,
+    TError,
+    PluginPagePullReplyMutationVariables,
+    TContext
+  >;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof pluginPagePullReply>>,
+  TError,
+  PluginPagePullReplyMutationVariables,
+  TContext
+> => {
+  const mutationKey = getPluginPagePullReplyMutationKey();
+  const { mutation: mutationOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey } };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof pluginPagePullReply>>,
+    PluginPagePullReplyMutationVariables
+  > = (props) => {
+    const { number, data, params } = props ?? {};
+
+    return pluginPagePullReply(number, data, params);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type PluginPagePullReplyMutationResult = NonNullable<
+  Awaited<ReturnType<typeof pluginPagePullReply>>
+>;
+export type PluginPagePullReplyMutationBody = PluginThreadReply;
+export type PluginPagePullReplyMutationError = ErrorType<unknown>;
+export type PluginPagePullReplyMutationVariables = {
+  number: number;
+  data: PluginThreadReply;
+  params: PluginPagePullReplyParams;
+};
+
+/**
+ * @summary Answer in a thread (plugin token, `pulls:write`). 404 `PULLS_NOT_FOUND` for
+a thread of another pull request.
+ */
+export const usePluginPagePullReply = <TError = ErrorType<unknown>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof pluginPagePullReply>>,
+      TError,
+      PluginPagePullReplyMutationVariables,
+      TContext
+    >;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof pluginPagePullReply>>,
+  TError,
+  PluginPagePullReplyMutationVariables,
+  TContext
+> => {
+  return useMutation(getPluginPagePullReplyMutationOptions(options), queryClient);
+};
+
+/**
+ * @summary Resolve a thread or open it again (plugin token, `pulls:write`).
+ */
+export const pluginPagePullResolved = (
+  number: number,
+  pluginThreadResolution: PluginThreadResolution,
+  params: PluginPagePullResolvedParams,
+  signal?: AbortSignal,
+) => {
+  return customInstance<void>({
+    url: `/api/plugin-tabs/self/pulls/${number}/threads/resolved`,
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    data: pluginThreadResolution,
+    params,
+    signal,
+  });
+};
+
+export const getPluginPagePullResolvedMutationKey = () => ["pluginPagePullResolved"] as const;
+
+export const getPluginPagePullResolvedMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof pluginPagePullResolved>>,
+    TError,
+    PluginPagePullResolvedMutationVariables,
+    TContext
+  >;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof pluginPagePullResolved>>,
+  TError,
+  PluginPagePullResolvedMutationVariables,
+  TContext
+> => {
+  const mutationKey = getPluginPagePullResolvedMutationKey();
+  const { mutation: mutationOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey } };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof pluginPagePullResolved>>,
+    PluginPagePullResolvedMutationVariables
+  > = (props) => {
+    const { number, data, params } = props ?? {};
+
+    return pluginPagePullResolved(number, data, params);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type PluginPagePullResolvedMutationResult = NonNullable<
+  Awaited<ReturnType<typeof pluginPagePullResolved>>
+>;
+export type PluginPagePullResolvedMutationBody = PluginThreadResolution;
+export type PluginPagePullResolvedMutationError = ErrorType<unknown>;
+export type PluginPagePullResolvedMutationVariables = {
+  number: number;
+  data: PluginThreadResolution;
+  params: PluginPagePullResolvedParams;
+};
+
+/** @summary Resolve a thread or open it again (plugin token, `pulls:write`). */
+export const usePluginPagePullResolved = <TError = ErrorType<unknown>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof pluginPagePullResolved>>,
+      TError,
+      PluginPagePullResolvedMutationVariables,
+      TContext
+    >;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof pluginPagePullResolved>>,
+  TError,
+  PluginPagePullResolvedMutationVariables,
+  TContext
+> => {
+  return useMutation(getPluginPagePullResolvedMutationOptions(options), queryClient);
+};
 
 /**
  * @summary Every key in the tab's store for its project, sorted (plugin token).

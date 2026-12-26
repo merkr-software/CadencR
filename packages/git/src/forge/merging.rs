@@ -226,6 +226,29 @@ pub struct PrMergeRequest {
     pub expected_head_sha: String,
 }
 
+impl From<PrMergeRequest> for MergeChoice {
+    fn from(request: PrMergeRequest) -> Self {
+        Self {
+            action: request.action,
+            method: request.method,
+            delete_source_branch: request.delete_source_branch,
+            expected_head_sha: request.expected_head_sha,
+        }
+    }
+}
+
+/// How the user chose to land a proposal, whatever named it. The fields are
+/// those of [`PrMergeRequest`].
+#[derive(Debug, Clone, Deserialize, ToSchema)]
+pub struct MergeChoice {
+    pub action: MergeAction,
+    pub method: Option<MergeMethod>,
+    #[serde(default)]
+    pub delete_source_branch: bool,
+    /// The head the user confirmed: another one now is a refusal.
+    pub expected_head_sha: String,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum MergeOutcome {
@@ -263,7 +286,7 @@ pub struct MergeCommand {
 /// pane cannot ask for something the forge no longer offers.
 pub fn validate_merge(
     status: &PrMergeStatus,
-    request: &PrMergeRequest,
+    request: &MergeChoice,
 ) -> Result<MergeCommand, String> {
     if status.can_merge == Some(false) {
         return Err("You don't have permission to merge into the target branch".into());
@@ -369,10 +392,8 @@ mod tests {
         }
     }
 
-    fn request(action: MergeAction, method: Option<MergeMethod>, sha: &str) -> PrMergeRequest {
-        PrMergeRequest {
-            feature_id: 1,
-            pr_number: 7,
+    fn request(action: MergeAction, method: Option<MergeMethod>, sha: &str) -> MergeChoice {
+        MergeChoice {
             action,
             method,
             delete_source_branch: false,

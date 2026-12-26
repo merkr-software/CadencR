@@ -2685,6 +2685,8 @@
         },
         "readOnly": "Lecture seule",
         "readOnlySummary": "Affiche une page dont l’accès aux données de Cadencr est limité aux autorisations accordées.",
+        "actsForYou": "Agit en votre nom",
+        "actsForYouSummary": "Lit des données de Cadencr et écrit dans vos dépôts en votre nom, uniquement selon les autorisations accordées.",
         "runsCommands": "Exécute des commandes",
         "unavailableHere": "Indisponible sur cette plateforme",
         "unavailableReason": "Le programme natif est fourni uniquement pour {{platforms}}. L’onglet ne peut pas s’exécuter sur cet ordinateur."
@@ -2763,7 +2765,7 @@
         "installedVersion": "Cadencr continue d’utiliser <version/> jusqu’à ce que vous autorisiez la mise à jour.",
         "installedVersionFallback": "Cadencr continue d’utiliser la version installée jusqu’à ce que vous autorisiez la mise à jour.",
         "nativeLead": "Cet onglet personnalisé fournit un programme depuis <directory/> qui s’exécute sur votre ordinateur avec vos droits. Ne l’autorisez que si vous faites autant confiance à ce code qu’à une application que vous installeriez.",
-        "readOnlyLead": "Cet onglet personnalisé exécute du code depuis <directory/>. Il peut lire les éléments ci-dessous. Autorisez uniquement les onglets auxquels vous faites confiance.",
+        "uiLead": "Cet onglet personnalisé exécute du code depuis <directory/>. N'autorisez que les onglets auxquels vous faites confiance : il peut faire ce qui est indiqué ci-dessous.",
         "stalePermissions": "Les autorisations de l’onglet ont changé pendant votre examen. Voici la liste actualisée.",
         "staleUpdate": "Une autre mise à jour a été préparée pendant votre examen. Voici les autorisations qu’elle demande.",
         "updateTitle": "Mettre à jour « {{name}} » vers la version {{version}} ?",
@@ -11556,8 +11558,16 @@
         "projectsDescription": "Voir les noms de vos projets et le dépôt de chacun, pas leurs conversations ni leurs fichiers.",
         "issues": "Issues",
         "issuesAccess": "Lire les issues des dépôts de vos projets, avec les comptes connectés à Cadencr. Le plugin ne voit jamais le jeton du compte.",
-        "prepare": "Préparer des conversations",
-        "prepareDescription": "Ouvrir une nouvelle conversation avec un brouillon et un ticket à relire. Elle ne peut rien envoyer ni lire vos conversations."
+        "issuesWrite": "Commenter les issues",
+        "issuesWriteDescription": "Commenter, fermer et rouvrir des issues en votre nom, avec les comptes connectés à Cadencr.",
+        "pullsRead": "Pull requests des dépôts",
+        "pullsReadDescription": "Lire les pull requests des dépôts de vos projets : leurs modifications de code, leur discussion et leurs vérifications. Le plugin ne voit jamais le jeton du compte.",
+        "pullsWrite": "Relire les pull requests",
+        "pullsWriteDescription": "Commenter, relire, fermer et rouvrir des pull requests en votre nom, avec les comptes connectés à Cadencr.",
+        "pullsMerge": "Fusionner les pull requests",
+        "pullsMergeDescription": "Fusionner des pull requests en votre nom, dans le respect des règles de chaque dépôt. Cadencr vous demande de confirmer chacune.",
+        "startConversations": "Démarrer des conversations",
+        "startConversationsDescription": "Ouvrir une nouvelle conversation avec un brouillon et un ticket à relire, puis voir son titre, si son agent travaille et ce qu'une relecture a trouvé. Elle ne peut rien envoyer ni lire vos conversations."
       },
       "activity": {
         "scope": "Affiché depuis le démarrage de Cadencr.",
@@ -11591,6 +11601,13 @@
         "count_one": "{{count}} commande en arrière-plan",
         "count_other": "{{count}} commandes en arrière-plan",
         "count_many": "{{count}} commandes en arrière-plan"
+      },
+      "shortcuts": {
+        "scopeHint": "Lorsque la page {{label}} a le focus."
+      },
+      "confirmMerge": {
+        "deletesBranch": "Sa branche est supprimée ensuite",
+        "description": "Le plugin {{name}} demande ceci, en votre nom, sur ce dépôt :"
       }
     },
     "customPlugins": {

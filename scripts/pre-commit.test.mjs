@@ -153,6 +153,8 @@ test("tab packages check themselves; desktop UI changes also check tab-kit", () 
     ),
   );
   assert.ok(ui.includes("pnpm turbo run test --filter=@cadencr/tab-kit --log-order=stream"));
+  const markdown = commands(plan(["packages/desktop/src/components/markdown/shared/prose.tsx"]));
+  assert.ok(markdown.includes("pnpm turbo run test --filter=@cadencr/tab-kit --log-order=stream"));
 });
 
 test("staged name-status fields become paths flagged when deleted", () => {

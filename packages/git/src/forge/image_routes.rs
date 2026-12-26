@@ -1,4 +1,5 @@
-//! `GET /api/git/forge/image` — fetch an image a pull request points at.
+//! `GET /api/git/forge/image` — fetch an image a pull request points at. The
+//! images of an issue (`issues::image`) go through the same download.
 //!
 //! The renderer runs under `img-src 'self' data: blob:`, so an `<img>` aimed at
 //! `avatars.githubusercontent.com` is blocked before a request ever leaves the
@@ -25,12 +26,12 @@ use axum::response::Response;
 use reqwest::header::{ACCEPT, CONTENT_TYPE};
 use reqwest::{RequestBuilder, StatusCode, Url};
 use serde::Deserialize;
-use tokio::sync::Semaphore;
+use tokio::sync::{Semaphore, SemaphorePermit};
 
 use self::target::{ensure_fetchable, is_forge_owned_origin, resolve_image_url};
 use super::auth::forge_to_app_error;
-use super::provider::ForgeError;
-use super::repository::{feature_forge_context, FeatureForge};
+use super::provider::{ForgeContext, ForgeError};
+use super::repository::feature_forge_context;
 use crate::error::AppError;
 use crate::host::GitHost;
 use crate::shared::http_relay::{self, PinError, ReadError};
@@ -88,8 +89,37 @@ pub async fn get_forge_image_handler(
         ForgeImageKind::Avatar => MAX_FORGE_AVATAR_BYTES,
         ForgeImageKind::Content => MAX_FORGE_CONTENT_IMAGE_BYTES,
     };
-    let (bytes, mime) = fetch_image(&forge, target, max_bytes).await?;
+    let (bytes, mime) = fetch_image(&forge.context, forge.kind, target, max_bytes).await?;
     image_response(bytes, &mime)
+}
+
+/// An image other people's text points at, under the rules above. `source` is
+/// what the text says; `revision` serves a repository-relative one.
+pub(super) async fn fetch_content_image(
+    context: &ForgeContext,
+    kind: GitHost,
+    revision: Option<&str>,
+    source: &str,
+) -> Result<(Vec<u8>, String), AppError> {
+    let target = resolve_image_url(&context.remote, kind, revision, source)?;
+    fetch_image(context, kind, target, MAX_FORGE_CONTENT_IMAGE_BYTES).await
+}
+
+/// An avatar, anonymously: it is public, and not a file of the repository.
+pub(super) async fn fetch_avatar(address: Url) -> Result<(Vec<u8>, String), AppError> {
+    let _permit = image_permit().await;
+    ensure_fetchable(&address)?;
+    let client = pinned_image_client(&address).await?;
+    let request = client.get(address.as_str()).header(ACCEPT, "image/*");
+    let response = request.send().await.map_err(image_request_failed)?;
+    read_image(response, MAX_FORGE_AVATAR_BYTES).await
+}
+
+async fn image_permit() -> SemaphorePermit<'static> {
+    FORGE_IMAGE_DOWNLOADS
+        .acquire()
+        .await
+        .expect("forge image semaphore is never closed")
 }
 
 /// Follow the image to wherever the forge is really keeping it.
@@ -98,22 +128,21 @@ pub async fn get_forge_image_handler(
 /// policy forbids them: the credentials decision has to be re-made at every
 /// hop, so that a forge URL redirecting to a CDN drops the token on the way.
 async fn fetch_image(
-    forge: &FeatureForge,
+    context: &ForgeContext,
+    kind: GitHost,
     start: Url,
     max_bytes: usize,
 ) -> Result<(Vec<u8>, String), AppError> {
-    let _permit = FORGE_IMAGE_DOWNLOADS
-        .acquire()
-        .await
-        .expect("forge image semaphore is never closed");
+    let _permit = image_permit().await;
     let mut url = start;
     for _ in 0..=MAX_IMAGE_REDIRECTS {
         ensure_fetchable(&url)?;
         let client = pinned_image_client(&url).await?;
         let request = authenticate(
-            forge,
+            context,
+            kind,
             client.get(url.as_str()).header(ACCEPT, "image/*"),
-            is_forge_owned_origin(&forge.context.remote, forge.kind, &url),
+            is_forge_owned_origin(&context.remote, kind, &url),
         )?;
         let response = request.send().await.map_err(image_request_failed)?;
         match redirect_target(&response, &url)? {
@@ -164,15 +193,16 @@ async fn pinned_image_client(url: &Url) -> Result<reqwest::Client, AppError> {
 /// request still goes out — public images load, they just do not get to see a
 /// token.
 fn authenticate(
-    forge: &FeatureForge,
+    context: &ForgeContext,
+    kind: GitHost,
     builder: RequestBuilder,
     send_credentials: bool,
 ) -> Result<RequestBuilder, AppError> {
     if !send_credentials {
         return Ok(builder);
     }
-    let credentials = &forge.context.credentials;
-    Ok(match forge.kind {
+    let credentials = &context.credentials;
+    Ok(match kind {
         GitHost::GitHub => builder.bearer_auth(&credentials.token),
         GitHost::GitLab => builder.header("PRIVATE-TOKEN", &credentials.token),
         GitHost::Bitbucket => {

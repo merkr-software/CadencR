@@ -11,6 +11,10 @@ import {
 } from "react";
 import { ImageOffIcon, Loader2Icon, Maximize2Icon } from "lucide-react";
 import {
+  MARKDOWN_IMAGE_CLASS,
+  MARKDOWN_IMAGE_NOTICE_CLASS,
+} from "@/components/markdown/shared/classes";
+import {
   forgetImageSize,
   imageBox,
   rememberImageSize,
@@ -49,7 +53,6 @@ export function isDirectSource(src: string): boolean {
 
 /**
  * A plain, overflow-safe `<img>` — the shared presentation for markdown images.
- * Inline and middle-aligned: badges share a text line with headings and prose.
  */
 export function PlainMarkdownImage({
   src,
@@ -81,7 +84,6 @@ export function PlainMarkdownImage({
   );
 }
 
-const MARKDOWN_IMAGE_CLASS = "inline-block h-auto max-w-full rounded align-middle";
 /** The expandable image's button, without its interaction styles. */
 const EXPANDABLE_IMAGE_BOX_CLASS = "relative inline-block max-w-full rounded align-middle";
 
@@ -166,10 +168,6 @@ function ExpandableMarkdownImage({
     </button>
   );
 }
-
-/** The inline chip's shell, shared with the forge's "Load image" button. */
-export const MARKDOWN_IMAGE_NOTICE_CLASS =
-  "inline-flex max-w-full items-center gap-1.5 rounded border border-border bg-muted px-2 py-1 align-middle text-xs text-muted-foreground";
 
 /**
  * Inline chip standing in for a proxied image that is loading, deferred, or

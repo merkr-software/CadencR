@@ -49,13 +49,33 @@ const accessLevelCopyByLevel: Record<TabAccessLevel, (t: UiTranslator) => Access
   }),
 };
 
-/** `isPage`: a page runs its commands in a folder of its own, not a conversation's. */
+/** What a level's words also depend on. */
+export interface AccessLevelContext {
+  /** A page runs its commands in a folder of its own, not a conversation's. */
+  isPage?: boolean;
+  /** One of them may write on a forge, which "Read-only" would hide. */
+  permissions?: readonly string[];
+}
+
+/** Permissions that write on the forge as the connected account. */
+const WRITE_PERMISSIONS = new Set(["issues:write", "pulls:write", "pulls:merge"]);
+
 export function accessLevelCopy(
   level: TabAccessLevel,
   t: UiTranslator,
-  isPage = false,
+  { isPage = false, permissions = [] }: AccessLevelContext = {},
 ): AccessLevelCopy {
   const copy = accessLevelCopyByLevel[level](t);
+  if (level === "ui" && permissions.some((permission) => WRITE_PERMISSIONS.has(permission))) {
+    return {
+      ...copy,
+      label: t("customTabs.access.actsForYou", "Acts in your name"),
+      summary: t(
+        "customTabs.access.actsForYouSummary",
+        "Reads Cadencr data and writes to your repositories in your name, only through its permissions.",
+      ),
+    };
+  }
   if (!isPage || level !== "commands") return copy;
   return {
     ...copy,

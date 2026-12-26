@@ -1,15 +1,15 @@
 //! Routes of a custom page (`docs/CUSTOM_TABS.md` §11): its grant (main
 //! token), and what it shares with the tabs allowed to: the workspace's
-//! projects and the issues of their repositories, through the user's connected
-//! forge account (plugin token).
+//! projects. The other modules serve what their repositories hold, through the
+//! user's connected forge account (plugin token).
 //!
-//! A page is granted no conversation. What these routes return names a project,
-//! a repository or an issue, never a conversation, and no forge token leaves
-//! the service.
+//! A page is granted no conversation: it learns the title of those started
+//! about an issue or a pull request, and nothing said in them. No forge token
+//! leaves the service.
 
 use std::collections::BTreeMap;
 
-use axum::extract::{Json, Path, Query, State};
+use axum::extract::{Json, Path, State};
 use axum::http::StatusCode;
 use axum::routing::{get, post};
 use axum::Router;
@@ -19,7 +19,9 @@ use utoipa::ToSchema;
 use super::enablement;
 use super::grants::{GrantRequest, Place};
 use super::models::PluginTabGrant;
-use super::page_issues::{self, IssueListQuery, IssueQuery, PluginIssueDetail, PluginIssuePage};
+use super::page_issues::issue_router;
+use super::page_pull_writes::pull_write_router;
+use super::page_pulls::pull_read_router;
 use super::plugin_routes::{grant_response, granted_manifest};
 use super::policy::Scope;
 use super::principal::PluginPrincipal;
@@ -40,14 +42,9 @@ pub fn plugin_page_router() -> Router<AppState> {
             "/api/plugin-tabs/self/projects",
             get(plugin_page_projects_handler),
         )
-        .route(
-            "/api/plugin-tabs/self/issues",
-            get(plugin_page_issues_handler),
-        )
-        .route(
-            "/api/plugin-tabs/self/issues/{number}",
-            get(plugin_page_issue_handler),
-        )
+        .merge(issue_router())
+        .merge(pull_read_router())
+        .merge(pull_write_router())
 }
 
 pub(super) fn not_a_tab(id: &str) -> AppError {
@@ -165,45 +162,6 @@ fn page_repository(
         hostname: remote.hostname,
         web_url: remote.web_base,
     })
-}
-
-/// One page of the issues of a project's repository, most recently updated
-/// first (plugin token, `issues:read`). Read with the account connected in
-/// **Settings → Git**. 422 `ISSUES_NO_REPOSITORY` / `ISSUES_UNSUPPORTED_HOST`,
-/// 409 `ISSUES_NOT_CONNECTED` / `ISSUES_AUTH_REJECTED` /
-/// `ISSUES_REPOSITORY_CHANGED`, 400 `ISSUES_CURSOR_INVALID`, 404
-/// `ISSUES_NOT_FOUND`, 429 `ISSUES_RATE_LIMITED`, 502 `ISSUES_UNAVAILABLE`.
-#[utoipa::path(
-    get,
-    path = "/api/plugin-tabs/self/issues",
-    params(IssueListQuery),
-    responses((status = 200, body = PluginIssuePage))
-)]
-pub async fn plugin_page_issues_handler(
-    State(state): State<AppState>,
-    principal: PluginPrincipal,
-    Query(query): Query<IssueListQuery>,
-) -> Result<Json<PluginIssuePage>, AppError> {
-    granted_manifest(&state, &principal).await?;
-    Ok(Json(page_issues::list(&state, query).await?))
-}
-
-/// One issue with its description; same errors as the list (plugin token,
-/// `issues:read`).
-#[utoipa::path(
-    get,
-    path = "/api/plugin-tabs/self/issues/{number}",
-    params(("number" = u64, Path,), IssueQuery),
-    responses((status = 200, body = PluginIssueDetail))
-)]
-pub async fn plugin_page_issue_handler(
-    State(state): State<AppState>,
-    principal: PluginPrincipal,
-    Path(number): Path<u64>,
-    Query(query): Query<IssueQuery>,
-) -> Result<Json<PluginIssueDetail>, AppError> {
-    granted_manifest(&state, &principal).await?;
-    Ok(Json(page_issues::detail(&state, query, number).await?))
 }
 
 #[cfg(test)]

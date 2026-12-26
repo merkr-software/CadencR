@@ -65,10 +65,17 @@ export const PluginTabActivityDialog = memo(function PluginTabActivityDialog({
             <DialogTitle className="text-base font-semibold">
               {t("customTabs.activity.title", "{{name}} activity", { name: summary.name })}
             </DialogTitle>
-            <PluginTabAccessBadge level={summary.access_level} isPage={isPage} />
+            <PluginTabAccessBadge
+              level={summary.access_level}
+              isPage={isPage}
+              permissions={summary.permissions}
+            />
           </div>
           <DialogDescription className="text-xs">
-            {accessLevelCopy(summary.access_level, t, isPage).summary}{" "}
+            {
+              accessLevelCopy(summary.access_level, t, { isPage, permissions: summary.permissions })
+                .summary
+            }{" "}
             {isPage
               ? t("customPages.activity.scope", "Shown since Cadencr started.")
               : t(

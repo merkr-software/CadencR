@@ -133,6 +133,9 @@ async fn dispatch_project_control_tool(
         "project_list_pending_gates" => project_control::list_pending_gates(args, ctx).await,
         "project_respond_gate" => project_control::respond_gate(args, ctx).await,
         "project_ask_ui" => project_control::ask_ui(args, ctx).await,
+        "project_report_review_findings" => {
+            project_control::report_review_findings(args, ctx).await
+        }
         "project_visual_create" => project_control::visual_create(args, ctx).await,
         "project_visual_edit" => project_control::visual_edit(args, ctx).await,
         "project_visual_read" => project_control::visual_read(args, ctx).await,

@@ -15,7 +15,7 @@ use crate::forge::github_repository::resolve_pull_repo;
 use crate::forge::merging::{
     MergeAction, MergeCommand, MergeMethod, MergeOutcome, PrMergeResponse, PrMergeStatus,
 };
-use crate::forge::provider::{ForgeContext, ForgeError, PrSummary};
+use crate::forge::provider::{ForgeContext, ForgeError};
 
 /// Everything a merge call needs that the neutral status does not carry.
 struct Fetched {
@@ -28,25 +28,25 @@ struct Fetched {
     deletes_on_merge: bool,
 }
 
-pub(super) async fn merge_status(
+pub(in crate::forge) async fn merge_status(
     ctx: &ForgeContext,
-    pr: &PrSummary,
+    number: u64,
 ) -> Result<PrMergeStatus, ForgeError> {
-    Ok(fetch(ctx, pr.number).await?.status)
+    Ok(fetch(ctx, number).await?.status)
 }
 
-pub(super) async fn merge(
+pub(in crate::forge) async fn merge(
     ctx: &ForgeContext,
-    pr: &PrSummary,
+    number: u64,
     command: &MergeCommand,
 ) -> Result<PrMergeResponse, ForgeError> {
-    let fetched = fetch(ctx, pr.number).await?;
+    let fetched = fetch(ctx, number).await?;
     let outcome = match command.action {
         MergeAction::Merge => {
             let method = command.method.map_or("merge", rest_method);
             let url = format!(
-                "{}/repos/{}/pulls/{}/merge",
-                ctx.api_base_url, fetched.repo_full_name, pr.number
+                "{}/repos/{}/pulls/{number}/merge",
+                ctx.api_base_url, fetched.repo_full_name
             );
             let request = github_auth(ctx, ctx.http.put(&url))
                 .json(&json!({ "merge_method": method, "sha": command.expected_head_sha }));
@@ -103,8 +103,8 @@ pub(super) async fn merge(
     Ok(PrMergeResponse { outcome, warning })
 }
 
-pub(super) async fn cancel(ctx: &ForgeContext, pr: &PrSummary) -> Result<(), ForgeError> {
-    let fetched = fetch(ctx, pr.number).await?;
+pub(in crate::forge) async fn cancel(ctx: &ForgeContext, number: u64) -> Result<(), ForgeError> {
+    let fetched = fetch(ctx, number).await?;
     if fetched.in_queue {
         let input = json!({ "id": fetched.node_id });
         mutate(

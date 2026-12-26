@@ -36,6 +36,7 @@ export type ConversationPreparer = (
 export interface PageRuntime {
   isVisible: () => boolean;
   prepareConversation: ConversationPreparer;
+  openConversation: (featureId: number) => Promise<void>;
   openSettings: () => void;
 }
 

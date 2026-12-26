@@ -1,29 +1,14 @@
-import { readFileSync, readdirSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { dirname, join, sep } from "node:path";
+import { dirname, join } from "node:path";
 import type { Plugin } from "vite";
 
-const MARKER = `${sep}node_modules${sep}`;
-
-/** The package a bundled module comes from; `null` for this workspace's own code. */
-function packageRoot(file: string): string | null {
-  const at = file.lastIndexOf(MARKER);
-  if (at === -1) return null;
-  const parts = file.slice(at + MARKER.length).split(sep);
-  const depth = parts[0]?.startsWith("@") ? 2 : 1;
-  return file.slice(0, at + MARKER.length) + parts.slice(0, depth).join(sep);
-}
-
-function notice(root: string): string {
-  const { name, version, license } = JSON.parse(
-    readFileSync(join(root, "package.json"), "utf8"),
-  ) as { name: string; version: string; license?: string };
-  const file = readdirSync(root).find((entry) => /^licen[cs]e(\.(md|txt))?$/i.test(entry));
-  const text = file
-    ? readFileSync(join(root, file), "utf8").trim()
-    : `No license text shipped. Source: https://www.npmjs.com/package/${name}`;
-  return `## ${name}@${version} (${license ?? "license not declared"})\n\n${text}\n`;
-}
+import {
+  listedIn,
+  notices,
+  packageRoot,
+  readPackage,
+} from "../../../packages/tab-kit/scripts/notices.ts";
 
 /**
  * Writes `dist/THIRD_PARTY_LICENSES.txt`: the published archive carries other
@@ -41,15 +26,19 @@ export function thirdPartyLicenses(): Plugin {
           if (root) roots.add(root);
         }
       }
-      const kit = dirname(createRequire(import.meta.url).resolve("@cadencr/tab-kit/package.json"));
+      const kit = readFileSync(
+        join(
+          dirname(createRequire(import.meta.url).resolve("@cadencr/tab-kit/package.json")),
+          "dist/THIRD_PARTY_LICENSES.txt",
+        ),
+        "utf8",
+      );
+      const known = listedIn(kit);
+      const own = [...roots].map(readPackage).filter(({ id }) => !known.has(id));
       this.emitFile({
         type: "asset",
         fileName: "THIRD_PARTY_LICENSES.txt",
-        source: [
-          "Third-party software bundled in this page\n",
-          ...[...roots].sort().map(notice),
-          readFileSync(join(kit, "dist/THIRD_PARTY_LICENSES.txt"), "utf8"),
-        ].join("\n"),
+        source: `Third-party software bundled in this page\n\n${notices(own)}\n${kit}`,
       });
     },
   };

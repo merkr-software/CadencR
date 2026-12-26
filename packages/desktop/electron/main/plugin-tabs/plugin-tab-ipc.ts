@@ -2,12 +2,18 @@ import { ipcMain, nativeTheme, session, type BrowserWindow } from "electron";
 import { z } from "zod";
 
 import { MAX_PLUGIN_TAB_THEME_CSS_LENGTH } from "../../../src/shared/plugin-tab-host";
+import { appZoom } from "../app-zoom";
 import { optionalNumber, parseBounds } from "../browser-arg-validation";
 import { assertTrustedSender } from "../ipc";
 import { getRuntimeConfig } from "../runtime-config";
 import { createPluginTabAssetHandler } from "./plugin-tab-asset-handler";
 import { createPluginTabGuest } from "./plugin-tab-guest";
-import { GUEST_THEME_CSS_CHANNEL, parseInstanceId, parsePluginId } from "./plugin-tab-ids";
+import {
+  GUEST_CURRENT_ZOOM_CHANNEL,
+  GUEST_THEME_CSS_CHANNEL,
+  parseInstanceId,
+  parsePluginId,
+} from "./plugin-tab-ids";
 import { PluginTabManager } from "./plugin-tab-manager";
 import { PluginTabSessions } from "./plugin-tab-session";
 import { parseAppShortcutBindings, parseTabShortcuts } from "./plugin-tab-shortcuts";
@@ -134,10 +140,20 @@ export function answerGuestThemeCss(
   event.returnValue = manager.isGuestWebContents(event.sender.id) ? manager.themeCss() : "";
 }
 
-/** Wire the custom-tab host: renderer IPC plus the guest preload's theme query. */
+/** The app zoom for a live guest; null for any other sender (it must get an answer too). */
+export function answerGuestZoom(
+  manager: Pick<PluginTabManager, "isGuestWebContents">,
+  event: Pick<Electron.IpcMainEvent, "sender" | "returnValue">,
+): void {
+  event.returnValue = manager.isGuestWebContents(event.sender.id) ? appZoom.current() : null;
+}
+
+/** Wire the custom-tab host: renderer IPC plus the guest preload's theme and zoom. */
 export function registerPluginTabIpc(options: PluginTabIpcOptions): PluginTabManager {
   const manager = createPluginTabManager(options);
   registerRendererIpc(manager, options.getMainWindow);
   ipcMain.on(GUEST_THEME_CSS_CHANNEL, (event) => answerGuestThemeCss(manager, event));
+  ipcMain.on(GUEST_CURRENT_ZOOM_CHANNEL, (event) => answerGuestZoom(manager, event));
+  appZoom.onChange((factor) => manager.setZoom(factor));
   return manager;
 }

@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { CodeBlockHeader } from "@/components/CodeBlockHeader";
+import { CODE_BLOCK_CLASS } from "@/components/markdown/shared/classes";
 
 interface CodeBlockShellProps {
   language: string;
@@ -21,7 +22,7 @@ export function CodeBlockShell({ children, isDrawn = false, ...header }: CodeBlo
       data-code-block={header.language}
       data-drawn-code={isDrawn ? header.code : undefined}
       data-season-surface="code"
-      className="my-1 rounded-md border border-border bg-muted/50 overflow-hidden group/codeblock"
+      className={CODE_BLOCK_CLASS}
     >
       <CodeBlockHeader {...header} />
       {children}

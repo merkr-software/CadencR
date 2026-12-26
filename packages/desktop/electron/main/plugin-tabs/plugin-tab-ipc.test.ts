@@ -27,7 +27,9 @@ vi.mock("electron", () => ({
   },
 }));
 
-const { answerGuestThemeCss, registerPluginTabIpc } = await import("./plugin-tab-ipc");
+const { answerGuestThemeCss, answerGuestZoom, registerPluginTabIpc } =
+  await import("./plugin-tab-ipc");
+const { appZoom } = await import("../app-zoom");
 
 const mainWindow = {
   webContents: { id: 7, mainFrame: { url: "http://127.0.0.1:1420/", processId: 1, routingId: 2 } },
@@ -64,7 +66,20 @@ describe("registerPluginTabIpc", () => {
       "plugin-tab:set-theme",
       "plugin-tab:set-visible",
     ]);
-    expect([...ipc.listeners.keys()]).toEqual(["cadencr-tab:theme-css"]);
+    expect([...ipc.listeners.keys()]).toEqual([
+      "cadencr-tab:theme-css",
+      "cadencr-tab:current-zoom",
+    ]);
+  });
+
+  it("passes each new app zoom on to the guests", () => {
+    const manager = registerPluginTabIpc({
+      getMainWindow: () => mainWindow,
+      preloadPath: "/p.js",
+    });
+    const setZoom = vi.spyOn(manager, "setZoom");
+    appZoom.remember(1.4);
+    expect(setZoom).toHaveBeenCalledExactlyOnceWith(1.4);
   });
 
   it("rejects calls from anything but the main window", () => {
@@ -118,6 +133,20 @@ describe("registerPluginTabIpc", () => {
     ).not.toThrow();
     // Layout calls for an instance that is not open are a benign race.
     expect(() => invoke("plugin-tab:set-visible", trusted, "i1", true)).not.toThrow();
+  });
+});
+
+describe("answerGuestZoom", () => {
+  it("answers known guests with the app zoom and everyone else with nothing", () => {
+    appZoom.remember(1.3);
+    const manager = { isGuestWebContents: (id: number) => id === 42 };
+    const answer = (id: number): unknown => {
+      const event = { sender: { id }, returnValue: undefined } as unknown as IpcMainEvent;
+      answerGuestZoom(manager, event);
+      return event.returnValue;
+    };
+    expect(answer(42)).toBe(1.3);
+    expect(answer(7)).toBeNull();
   });
 });
 

@@ -10,11 +10,15 @@
   "gallery": [
     {
       "path": "gallery-1.webp",
-      "caption": "The GitHub issues of a project, with one open beside the list."
+      "caption": "What an agent found in a pull request, beside the changes. You choose what goes in your review."
     },
     {
       "path": "gallery-2.webp",
-      "caption": "A conversation prepared from a GitHub issue, waiting for you to send it."
+      "caption": "Pull requests by who has the next step, with the reviews that wait for you first."
+    },
+    {
+      "path": "gallery-3.webp",
+      "caption": "One pull request: its discussion, its checks, its agents, and the way to merge it."
     }
   ]
 }

@@ -32,5 +32,9 @@ export interface PluginTabBrokerDeps {
   windowPorts?: boolean;
   connectionChanged?: (connected: boolean) => void;
   /** What a page asks the app to do for it. */
-  page?: { prepareConversation: ConversationPreparer; openSettings: () => void };
+  page?: {
+    prepareConversation: ConversationPreparer;
+    openConversation: (featureId: number) => Promise<void>;
+    openSettings: () => void;
+  };
 }

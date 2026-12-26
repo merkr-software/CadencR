@@ -27,13 +27,16 @@ import { ImageIcon } from "lucide-react";
 import type { ForgeUser } from "@/api/generated";
 import {
   isDirectSource,
-  MARKDOWN_IMAGE_NOTICE_CLASS,
   MarkdownImageNotice,
   MarkdownImageProvider,
   PlainMarkdownImage,
   ProxiedMarkdownImage,
   type MarkdownImageProps,
 } from "@/components/markdown-image";
+import {
+  MARKDOWN_IMAGE_LOAD_CLASS,
+  MARKDOWN_IMAGE_NOTICE_CLASS,
+} from "@/components/markdown/shared/classes";
 import { useObjectUrl } from "@/hooks/useObjectUrl";
 import { useInViewport } from "@/hooks/useInViewport";
 import { apiErrorMessage } from "@/lib/api-errors";
@@ -173,10 +176,7 @@ function DeferredForgeMarkdownImage({
         <button
           type="button"
           onClick={() => setManualLoad(true)}
-          className={cn(
-            MARKDOWN_IMAGE_NOTICE_CLASS,
-            "hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary",
-          )}
+          className={cn(MARKDOWN_IMAGE_NOTICE_CLASS, MARKDOWN_IMAGE_LOAD_CLASS)}
         >
           <ImageIcon className="size-3.5 shrink-0" aria-hidden />
           <span className="truncate">

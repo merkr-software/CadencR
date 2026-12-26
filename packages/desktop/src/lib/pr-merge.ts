@@ -74,7 +74,7 @@ export function mergeMethodDescription(value: MergeMethod, t: UiTranslator): str
 /** The label on the button that performs `action`. */
 export function mergeActionLabel(
   action: MergeAction,
-  status: PrMergeStatus,
+  status: Pick<PrMergeStatus, "queue">,
   t: UiTranslator = translateUi,
 ): string {
   switch (action) {

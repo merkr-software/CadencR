@@ -2,20 +2,41 @@
   "schema_version": 2,
   "kind": "tab",
   "id": "github-issues",
-  "name": "GitHub Issues",
+  "name": "GitHub",
   "version": "0.1.0",
-  "description": "Reads the GitHub issues of your projects and starts conversations about them.",
+  "description": "Read, review and merge the pull requests of your projects, answer their issues, and have agents work on both.",
   "icon": "icon.svg",
   "api_version": 1,
   "entry": "dist/index.html",
   "contributes": {
     "page": {
-      "label": "GitHub Issues"
+      "label": "GitHub"
     }
   },
+  "shortcuts": [
+    { "id": "refresh", "keys": ["mod", "r"], "description": "Refresh what is on screen" },
+    { "id": "next-tab", "keys": ["mod", "shift", "rbracket"], "description": "Next tab" },
+    { "id": "previous-tab", "keys": ["mod", "shift", "lbracket"], "description": "Previous tab" },
+    {
+      "id": "review",
+      "keys": ["mod", "shift", "enter"],
+      "description": "Review the changes, then finish the review"
+    },
+    { "id": "ask-agent", "keys": ["mod", "i"], "description": "Ask an agent" },
+    {
+      "id": "side-by-side",
+      "keys": ["mod", "shift", "s"],
+      "description": "Show the changes side by side or in one column"
+    },
+    { "id": "open-in-github", "keys": ["mod", "o"], "description": "Open in GitHub" }
+  ],
   "permissions": [
     "projects:read",
-    "conversations:prepare",
-    "issues:read"
+    "issues:read",
+    "issues:write",
+    "pulls:read",
+    "pulls:write",
+    "pulls:merge",
+    "conversations:prepare"
   ]
 }

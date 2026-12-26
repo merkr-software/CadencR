@@ -1,39 +1,17 @@
-import {
-  createElement,
-  memo,
-  useCallback,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  type ReactNode,
-} from "react";
-import {
-  DIFFS_TAG_NAME,
-  FileDiff as PierreFileDiff,
-  VirtualizedFileDiff as PierreVirtualizedFileDiff,
-  areOptionsEqual,
-  getSingularPatch,
-  type DiffLineAnnotation,
-  type FileDiffMetadata,
-  type FileDiffOptions,
-  type HunkSeparators,
-  type SelectedLineRange,
-  type VirtualFileMetrics,
+import { memo, useCallback, useMemo, type ReactNode } from "react";
+import type {
+  DiffLineAnnotation,
+  FileDiffMetadata,
+  FileDiffOptions,
+  HunkSeparators,
+  SelectedLineRange,
 } from "@pierre/diffs";
-import { renderDiffChildren, templateRender, useVirtualizer } from "@pierre/diffs/react";
+import { useVirtualizer } from "@pierre/diffs/react";
 import { parseUnifiedDiff } from "@/lib/parse-unified-diff";
 import type { PrThreadLine } from "@/lib/pr-review-threads";
 import type { ThemeAppearance, ThemeId } from "@/lib/themes";
 import { cn } from "@/lib/utils";
-import {
-  countTextLines,
-  recordPierreCleaned,
-  recordPierreCreated,
-  recordPierreRenderCompleted,
-  recordPierreRenderStarted,
-} from "@/lib/diff-render-diagnostics";
 
-import { DIFF_UNSAFE_CSS } from "./patch-diff-css";
 import type { ActiveWidget, CommentCallbacks, CommentLineData } from "./diff-comment-decorations";
 import {
   buildLineAnnotations,
@@ -43,6 +21,7 @@ import {
   type CommentSide,
 } from "./patch-diff-annotations";
 import { ensurePierreThemesRegistered, getPierreThemeName } from "./pierre-theme";
+import { DIFF_LOOK, PierreDiff } from "./shared/PierreDiff";
 
 export type PatchDiffMode = "unified" | "split";
 export type PatchHunkSeparators = Exclude<HunkSeparators, "custom">;
@@ -71,34 +50,9 @@ export interface PatchDiffViewProps {
   renderHeaderMetadata?: (fileDiff: FileDiffMetadata) => ReactNode;
 }
 
-interface SafePatchDiffProps<LAnnotation> {
-  patch: string;
-  options: FileDiffOptions<LAnnotation>;
-  lineAnnotations?: DiffLineAnnotation<LAnnotation>[];
-  renderAnnotation?: (annotation: DiffLineAnnotation<LAnnotation>) => ReactNode;
-  renderHeaderPrefix?: (fileDiff: FileDiffMetadata) => ReactNode;
-  renderHeaderMetadata?: (fileDiff: FileDiffMetadata) => ReactNode;
-  className?: string;
-}
-
 interface RenderableFilePatch {
   stableKey: string;
   patch: string;
-}
-
-type PierreDiffInstance<LAnnotation> =
-  | PierreFileDiff<LAnnotation>
-  | PierreVirtualizedFileDiff<LAnnotation>;
-
-function cleanUpManagedPierreHost<LAnnotation>(
-  instance: PierreDiffInstance<LAnnotation> | null,
-  container: HTMLElement | null,
-): void {
-  const cleanupStartedAt = performance.now();
-  instance?.cleanUp();
-  if (instance) recordPierreCleaned(instance.__id, performance.now() - cleanupStartedAt);
-  // Clear managed shadow DOM so StrictMode cannot retain an orphaned virtualized placeholder.
-  container?.shadowRoot?.replaceChildren();
 }
 
 // Pierre's "+" gutter affordance is hover-driven (it follows `pointermove` and
@@ -122,13 +76,6 @@ function revealGutterUtility(numberElement: HTMLElement): void {
   );
 }
 
-const VIRTUAL_FILE_METRICS: Partial<VirtualFileMetrics> = {
-  hunkLineCount: 80,
-  lineHeight: 19,
-  diffHeaderHeight: 38,
-  hunkSeparatorHeight: 32,
-};
-
 function getRenderableFilePatches(patch: string): RenderableFilePatch[] {
   const sections = parseUnifiedDiff(patch);
   if (sections.length === 0) {
@@ -149,108 +96,6 @@ function hashPatchKey(patch: string): string {
     hash = Math.imul(31, hash) + patch.charCodeAt(i);
   }
   return hash.toString(36);
-}
-
-function SafePatchDiff<LAnnotation>({
-  patch,
-  options,
-  lineAnnotations,
-  renderAnnotation,
-  renderHeaderPrefix,
-  renderHeaderMetadata,
-  className,
-}: SafePatchDiffProps<LAnnotation>) {
-  const fileDiff = useMemo(() => getSingularPatch(patch), [patch]);
-  const virtualizer = useVirtualizer();
-  const instanceRef = useRef<PierreDiffInstance<LAnnotation> | null>(null);
-  const containerRef = useRef<HTMLElement | null>(null);
-  const fileDiffRef = useRef(fileDiff);
-  const optionsRef = useRef(options);
-  const lineAnnotationsRef = useRef(lineAnnotations);
-  fileDiffRef.current = fileDiff;
-  optionsRef.current = options;
-  lineAnnotationsRef.current = lineAnnotations;
-
-  const ref = useCallback(
-    (node: HTMLElement | null): void => {
-      if (!node) {
-        cleanUpManagedPierreHost(instanceRef.current, containerRef.current);
-        instanceRef.current = null;
-        containerRef.current = null;
-        return;
-      }
-      if (instanceRef.current) return;
-      containerRef.current = node;
-      const currentOptions = optionsRef.current;
-      const instance = virtualizer
-        ? new PierreVirtualizedFileDiff(
-            currentOptions,
-            virtualizer,
-            VIRTUAL_FILE_METRICS,
-            undefined,
-            true,
-          )
-        : new PierreFileDiff(currentOptions, undefined, true);
-      instanceRef.current = instance;
-      recordPierreCreated(instance.__id, patch.length, countTextLines(patch));
-      recordPierreRenderStarted(instance.__id);
-      instance.hydrate({
-        fileDiff: fileDiffRef.current,
-        fileContainer: node,
-        lineAnnotations: lineAnnotationsRef.current,
-      });
-    },
-    [virtualizer],
-  );
-
-  useLayoutEffect(() => {
-    const instance = instanceRef.current;
-    if (!instance) return;
-    const forceRender = !areOptionsEqual(instance.options, options);
-    instance.setOptions(options);
-    if (
-      virtualizer &&
-      instance instanceof PierreVirtualizedFileDiff &&
-      instance.fileDiff !== fileDiff
-    ) {
-      const virtualizedInstance = instance as PierreVirtualizedFileDiff<LAnnotation>;
-      // Keep the virtualized instance + host element alive across live patch
-      // updates. Re-keying by patch content disconnects the old instance while
-      // the scroll window still points into it; the replacement then combines
-      // a stale `bufferBefore` with lines rendered from index 0, leaving a huge
-      // empty band until the next user scroll.
-      //
-      // `prepareCodeViewItem` swaps the target and resets Pierre's layout cache
-      // without touching the DOM. `rerender` then lets the outer Virtualizer
-      // capture the OLD visible-line anchor before it renders the new target.
-      virtualizedInstance.prepareCodeViewItem(fileDiff, virtualizedInstance.top ?? 0);
-      virtualizedInstance.setLineAnnotations(lineAnnotations ?? []);
-      recordPierreRenderStarted(instance.__id);
-      virtualizedInstance.rerender();
-      return;
-    }
-    recordPierreRenderStarted(instance.__id);
-    instance.render({ forceRender, fileDiff, lineAnnotations });
-  }, [fileDiff, lineAnnotations, options, virtualizer]);
-  const getHoveredLine = useCallback(() => instanceRef.current?.getHoveredLine(), []);
-
-  return createElement(
-    DIFFS_TAG_NAME,
-    { ref, className },
-    templateRender(
-      renderDiffChildren({
-        fileDiff: fileDiff as FileDiffMetadata,
-        renderCustomHeader: undefined,
-        renderHeaderPrefix,
-        renderHeaderMetadata,
-        renderAnnotation,
-        renderGutterUtility: undefined,
-        lineAnnotations,
-        getHoveredLine,
-      }),
-      undefined,
-    ),
-  );
 }
 
 function usePatchLineAnnotations({
@@ -337,25 +182,18 @@ function PatchDiffViewImpl({
 
   const options = useMemo<FileDiffOptions<CommentAnnotationMetadata>>(
     () => ({
+      ...DIFF_LOOK,
       diffStyle: mode,
       hunkSeparators,
-      diffIndicators: "classic",
       overflow: "scroll",
       theme: getPierreThemeName(themeId),
       themeType: themeAppearance,
       collapsed,
       disableFileHeader,
-      lineDiffType: "word",
-      maxLineDiffLength: 300,
-      tokenizeMaxLineLength: 500,
       enableGutterUtility: Boolean(onAddComment),
       onGutterUtilityClick: onAddComment ? handleAddComment : undefined,
       onLineClick:
         !CAN_HOVER && onAddComment ? (line) => revealGutterUtility(line.numberElement) : undefined,
-      onPostRender: (_node, instance, phase) => {
-        if (phase !== "unmount") recordPierreRenderCompleted(instance.__id);
-      },
-      unsafeCSS: DIFF_UNSAFE_CSS,
     }),
     [
       mode,
@@ -374,7 +212,7 @@ function PatchDiffViewImpl({
   return (
     <>
       {filePatches.map((filePatch) => (
-        <SafePatchDiff
+        <PierreDiff
           // Outside the Git virtualizer, remounting is still the safest way to
           // cancel Pierre's pending async highlight for an obsolete patch. In
           // the Git tab the stable instance is required for correct anchoring.

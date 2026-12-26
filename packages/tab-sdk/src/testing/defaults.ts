@@ -37,6 +37,7 @@ export interface HostState {
   badge: string | null;
   indicators: readonly TabIndicator[];
   prepared: PrepareConversationParams[];
+  opened: number[];
   /** What `exec.list` answers. */
   processes: ExecProcess[];
   routes: Map<string, (request: ApiRequestParams) => WireHttpResponse | Promise<WireHttpResponse>>;
@@ -196,6 +197,11 @@ export function createDefaultHandlers(state: HostState): Omit<Handlers, keyof Pr
     "conversations.prepare": (params) => {
       requirePage(state, "Only a page can prepare a conversation");
       state.prepared.push(params);
+      return null;
+    },
+    "conversations.open": ({ featureId }) => {
+      requirePage(state, "Only a page can open a conversation");
+      state.opened.push(featureId);
       return null;
     },
     ...createUiHandlers(state),

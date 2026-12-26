@@ -9,10 +9,15 @@ use serde_json::{json, Value};
 
 use super::{
     Issue, IssueDetail, IssueFilter, IssueLabel, IssuePage, IssueState, IssueUser, IssuesError,
-    MAX_CURSOR_CHARS, MAX_SEARCH_CHARS, PAGE_SIZE,
+    PAGE_SIZE,
 };
-use crate::forge::github::{github_auth, graphql_url};
+use crate::forge::github_query::{
+    self, check_cursor, full_name, graphql_number, refusal, repository_variables, search_words,
+    Count, Failure, Named, Nodes, PageInfo,
+};
 use crate::forge::provider::ForgeContext;
+
+type Answer<T> = github_query::Answer<Data<T>>;
 
 const ISSUE_FIELDS: &str = "
 fragment IssueFields on Issue {
@@ -60,17 +65,11 @@ pub(super) async fn list(
     ctx: &ForgeContext,
     filter: &IssueFilter,
 ) -> Result<IssuePage, IssuesError> {
-    if filter
-        .cursor
-        .as_ref()
-        .is_some_and(|cursor| cursor.len() > MAX_CURSOR_CHARS)
-    {
-        return Err(IssuesError::BadCursor);
-    }
+    check_cursor(filter.cursor.as_ref())?;
     let words = search_words(&filter.search);
     let found = if words.is_empty() && !filter.assigned_to_me {
         let answer: Answer<Listed> = ask(ctx, LIST_QUERY, list_variables(ctx, filter)).await?;
-        let (repository, errors) = answer.repository()?;
+        let (repository, errors) = repository(answer)?;
         readable(repository.issues, errors)?
     } else {
         search(ctx, filter, &words).await?
@@ -78,10 +77,7 @@ pub(super) async fn list(
     Ok(IssuePage {
         repository: full_name(ctx),
         issues: found.nodes.into_iter().flatten().map(Issue::from).collect(),
-        next_cursor: found
-            .page_info
-            .end_cursor
-            .filter(|_| found.page_info.has_next_page),
+        next_cursor: found.page_info.next(),
     })
 }
 
@@ -111,7 +107,7 @@ async fn search_in(
     variables["search"] = json!(search_terms(repository, words, filter));
     let mut answer: Answer<Named> = ask(ctx, SEARCH_QUERY, variables).await?;
     let found = answer.data.as_mut().and_then(|data| data.search.take());
-    let (repository, errors) = answer.repository()?;
+    let (repository, errors) = self::repository(answer)?;
     let current = repository.name_with_owner;
     let Some(found) = found else {
         return Err(refusal(errors));
@@ -128,10 +124,8 @@ async fn search_in(
 }
 
 pub(super) async fn detail(ctx: &ForgeContext, number: u64) -> Result<IssueDetail, IssuesError> {
-    // GraphQL's `Int`: no issue has a greater number.
-    let number = i32::try_from(number).map_err(|_| IssuesError::NotFound)?;
     let mut variables = repository_variables(ctx);
-    variables["number"] = json!(number);
+    variables["number"] = json!(graphql_number(number)?);
     let mut answer: Answer<Single> = ask(ctx, DETAIL_QUERY, variables).await?;
     let errors = std::mem::take(&mut answer.errors);
     let Some(found) = answer.data.and_then(|data| data.repository?.issue) else {
@@ -148,17 +142,7 @@ async fn ask<T: DeserializeOwned>(
     query: &str,
     variables: Value,
 ) -> Result<Answer<T>, IssuesError> {
-    let body = json!({ "query": format!("{query}{ISSUE_FIELDS}"), "variables": variables });
-    let request = github_auth(ctx, ctx.http.post(&graphql_url(&ctx.api_base_url))).json(&body);
-    Ok(ctx.http.request_json(request).await?)
-}
-
-fn full_name(ctx: &ForgeContext) -> String {
-    format!("{}/{}", ctx.remote.owner, ctx.remote.repo)
-}
-
-fn repository_variables(ctx: &ForgeContext) -> Value {
-    json!({ "owner": ctx.remote.owner, "name": ctx.remote.repo })
+    github_query::ask(ctx, &format!("{query}{ISSUE_FIELDS}"), &variables).await
 }
 
 fn page_variables(ctx: &ForgeContext, filter: &IssueFilter) -> Value {
@@ -198,48 +182,11 @@ fn search_terms(repository: &str, words: &str, filter: &IssueFilter) -> String {
     terms.join(" ")
 }
 
-/// Each word quoted, so `repo:`, `org:`, `OR`… are text to find: a page cannot
-/// search a repository that is not the project's.
-fn search_words(search: &str) -> String {
-    let text: String = search
-        .chars()
-        .take(MAX_SEARCH_CHARS)
-        .map(|c| if matches!(c, '"' | '\\') { ' ' } else { c })
-        .collect();
-    text.split_whitespace()
-        .map(|word| format!("\"{word}\""))
-        .collect::<Vec<_>>()
-        .join(" ")
-}
-
-/// GraphQL answers `200 OK` for failures, with their kind beside the message.
-fn refusal(errors: Vec<Failure>) -> IssuesError {
-    let Some(Failure { kind, message }) = errors.into_iter().next() else {
-        return IssuesError::NotFound;
-    };
-    match kind.as_deref() {
-        Some("NOT_FOUND") => IssuesError::NotFound,
-        Some("RATE_LIMITED" | "RATE_LIMIT") => IssuesError::RateLimited(message),
-        Some("FORBIDDEN" | "INSUFFICIENT_SCOPES") => IssuesError::Rejected(message),
-        Some("INVALID_CURSOR_ARGUMENTS") => IssuesError::BadCursor,
-        _ => IssuesError::Unavailable(message),
-    }
-}
-
-#[derive(Deserialize)]
-struct Answer<T> {
-    data: Option<Data<T>>,
-    #[serde(default)]
-    errors: Vec<Failure>,
-}
-
-impl<T> Answer<T> {
-    /// The repository, and the errors about what is missing in it.
-    fn repository(self) -> Result<(T, Vec<Failure>), IssuesError> {
-        match self.data.and_then(|data| data.repository) {
-            Some(repository) => Ok((repository, self.errors)),
-            None => Err(refusal(self.errors)),
-        }
+/// The repository, and the errors about what is missing in it.
+fn repository<T>(answer: Answer<T>) -> Result<(T, Vec<Failure>), IssuesError> {
+    match answer.data.and_then(|data| data.repository) {
+        Some(repository) => Ok((repository, answer.errors)),
+        None => Err(refusal(answer.errors)),
     }
 }
 
@@ -253,13 +200,6 @@ fn readable(found: Connection, errors: Vec<Failure>) -> Result<Connection, Issue
 }
 
 #[derive(Deserialize)]
-struct Failure {
-    #[serde(rename = "type")]
-    kind: Option<String>,
-    message: String,
-}
-
-#[derive(Deserialize)]
 struct Data<T> {
     repository: Option<T>,
     search: Option<Connection>,
@@ -268,12 +208,6 @@ struct Data<T> {
 #[derive(Deserialize)]
 struct Listed {
     issues: Connection,
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct Named {
-    name_with_owner: String,
 }
 
 #[derive(Deserialize)]
@@ -297,13 +231,6 @@ struct Connection {
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct PageInfo {
-    has_next_page: bool,
-    end_cursor: Option<String>,
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
 struct Node {
     number: u64,
     title: String,
@@ -320,24 +247,12 @@ struct Node {
 }
 
 #[derive(Deserialize)]
-struct Nodes<T> {
-    nodes: Vec<Option<T>>,
-}
-
-#[derive(Deserialize)]
 struct Milestone {
     title: String,
 }
 
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct Count {
-    total_count: u32,
-}
-
 impl From<Node> for Issue {
     fn from(node: Node) -> Self {
-        let labels = node.labels.map_or_else(Vec::new, |labels| labels.nodes);
         Self {
             number: node.number,
             title: node.title,
@@ -348,8 +263,10 @@ impl From<Node> for Issue {
             },
             url: node.url,
             author: node.author,
-            assignees: node.assignees.nodes.into_iter().flatten().collect(),
-            labels: labels.into_iter().flatten().collect(),
+            assignees: node.assignees.seen().collect(),
+            labels: node
+                .labels
+                .map_or_else(Vec::new, |labels| labels.seen().collect()),
             milestone: node.milestone.map(|milestone| milestone.title),
             comments: node.comments.total_count,
             created_at: node.created_at,
@@ -365,6 +282,7 @@ mod tests {
     use axum::{routing::post, Json, Router};
 
     use super::*;
+    use crate::forge::github_query::MAX_CURSOR_CHARS;
     use crate::forge::test_support::{context, json_fixture_server};
     use crate::host::GitHost;
 

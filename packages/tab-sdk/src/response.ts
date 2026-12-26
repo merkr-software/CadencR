@@ -89,3 +89,12 @@ export async function readJsonBody<T>(response: ApiResponse): Promise<T> {
   if (source === "") return undefined as T;
   return parseJson<T>(source, response.status);
 }
+
+/** `readJsonBody`, except that an image resolves to a `Blob` of its type. */
+export async function readBody<T>(response: ApiResponse): Promise<T> {
+  const type = response.headers["content-type"] ?? "";
+  if (response.ok && type.startsWith("image/")) {
+    return new Blob([await response.arrayBuffer()], { type }) as T;
+  }
+  return readJsonBody<T>(response);
+}

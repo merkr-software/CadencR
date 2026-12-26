@@ -7,7 +7,7 @@
  * Ctrl/Alt labels on Linux/Windows. The split lives here so every shortcut
  * display stays in sync with the binding resolver.
  */
-import type { ShortcutKey } from "./registry";
+import type { ShortcutKey } from "./types";
 
 function detectIsMac(): boolean {
   if (typeof navigator === "undefined") return true;

@@ -2,7 +2,7 @@
 layout: "@/layouts/DocLayout.astro"
 title: "@cadencr/tab-kit — custom tab UI"
 description: "Build theme-aware custom tabs with React components, bundled fonts, and a Tailwind CSS v4 preset."
-lastReviewed: "2026-10-31"
+lastReviewed: "2026-12-26"
 ---
 
 `@cadencr/tab-kit` gives custom tabs Cadencr's React components, theme tokens, bundled Inter font, and a Tailwind CSS v4 preset. The [tab SDK](/docs/tab-sdk/) applies the live host theme; the kit supplies the styles and components that use it.
@@ -96,11 +96,12 @@ The SDK provider applies `--cadencr-*` variables, `data-appearance`, and `color-
 
 ## CSS entry points
 
-| Import                        | Contents                                                                                         |
-| ----------------------------- | ------------------------------------------------------------------------------------------------ |
-| `@cadencr/tab-kit/preset.css` | Tokens, fonts, animations, base styles, component source registration, and Tailwind v4 mappings. |
-| `@cadencr/tab-kit/tokens.css` | Default dark/light `--cadencr-*` values; usable without React or Tailwind.                       |
-| `@cadencr/tab-kit/fonts.css`  | Locally bundled Inter Variable, weights 100–900.                                                 |
+| Import                          | Contents                                                                                         |
+| ------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `@cadencr/tab-kit/preset.css`   | Tokens, fonts, animations, base styles, component source registration, and Tailwind v4 mappings. |
+| `@cadencr/tab-kit/tokens.css`   | Default dark/light `--cadencr-*` values; usable without React or Tailwind.                       |
+| `@cadencr/tab-kit/fonts.css`    | Locally bundled Inter Variable, weights 100–900.                                                 |
+| `@cadencr/tab-kit/markdown.css` | Styles of `Markdown`, to import after the preset.                                                |
 
 For plain CSS, import `tokens.css` and use variables directly:
 
@@ -130,7 +131,39 @@ The `*` families include their compound parts, such as `SelectTrigger`, `SelectC
 
 Most components are compiled directly from the desktop's own UI modules. `Card*`, `Label`, and `EmptyState` are kit-specific primitives. Use `EmptyState` with `title`, optional `description`, `icon`, and `action`.
 
-Common utilities include `bg-background`, `text-foreground`, `text-muted-foreground`, `border-border`, `bg-surface-sunken`, `text-acc-green`, and `text-numstat-add-fg`. `font-sans` uses Inter; `font-mono` uses the system monospace stack. The [README](https://github.com/merkr-software/CadencR/tree/main/packages/tab-kit) lists more token mappings.
+Common utilities include `bg-background`, `text-foreground`, `text-muted-foreground`, `border-border`, `bg-surface-sunken`, `text-acc-green`, and `text-numstat-add-fg`. `font-sans` uses Inter; `font-mono` uses the code font chosen in Cadencr's settings, or the system monospace stack. The [README](https://github.com/merkr-software/CadencR/tree/main/packages/tab-kit) lists more token mappings.
+
+### Markdown
+
+`Markdown` draws text other people wrote, such as an issue, the way Cadencr draws a pull request description: tables, task lists, colored code, and the HTML GitHub accepts. It has its own entry, so tabs that do not use it stay small.
+
+```css
+@import "@cadencr/tab-kit/markdown.css";
+```
+
+```tsx
+import { Markdown } from "@cadencr/tab-kit/markdown";
+
+<Markdown content={body} onOpenLink={openLink} loadImage={loadImage} />;
+```
+
+A tab reaches no network by itself. `onOpenLink(url)` opens `https:` links, normally with `client.ui.openExternal(url)`; without it, links are text. `loadImage(src)` returns the image as a `Blob`; without it, an image is its description. Keep both functions stable between renders. Add `lineBreaks` for issues and comments, where GitHub keeps the line breaks.
+
+### Diffs
+
+`Diff` draws the changes of one file the way the Git tab does, in the user's theme and code font. It has its own entry too, about 500 KB compressed: load it when a diff is opened.
+
+```css
+@import "@cadencr/tab-kit/diff.css";
+```
+
+```tsx
+import { Diff } from "@cadencr/tab-kit/diff";
+
+<Diff path="src/cart.ts" patch={patch} split={sideBySide} />;
+```
+
+`notes` shows your own content under a line, `onPick(range)` lets the reader pick lines, and `readFile()` lets them open the lines the patch leaves out.
 
 ### Icons
 

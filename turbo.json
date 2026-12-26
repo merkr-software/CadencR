@@ -129,6 +129,10 @@
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/packages/desktop/src/components/ui/**",
+        "$TURBO_ROOT$/packages/desktop/src/components/markdown/shared/**",
+        "$TURBO_ROOT$/packages/desktop/src/components/markdown/highlight-cache.tsx",
+        "$TURBO_ROOT$/packages/desktop/src/components/pr-markdown.ts",
+        "$TURBO_ROOT$/packages/desktop/src/components/dracula-highlight.css",
         "$TURBO_ROOT$/packages/desktop/src/lib/utils.ts"
       ],
       "outputs": ["dist/**"]
@@ -138,6 +142,10 @@
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/packages/desktop/src/components/ui/**",
+        "$TURBO_ROOT$/packages/desktop/src/components/markdown/shared/**",
+        "$TURBO_ROOT$/packages/desktop/src/components/markdown/highlight-cache.tsx",
+        "$TURBO_ROOT$/packages/desktop/src/components/pr-markdown.ts",
+        "$TURBO_ROOT$/packages/desktop/src/components/dracula-highlight.css",
         "$TURBO_ROOT$/packages/desktop/src/lib/utils.ts",
         "$TURBO_ROOT$/packages/desktop/src/lib/themes/tokens.ts",
         "$TURBO_ROOT$/packages/desktop/src/theme-cadencr.css"
@@ -149,6 +157,10 @@
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/packages/desktop/src/components/ui/**",
+        "$TURBO_ROOT$/packages/desktop/src/components/markdown/shared/**",
+        "$TURBO_ROOT$/packages/desktop/src/components/markdown/highlight-cache.tsx",
+        "$TURBO_ROOT$/packages/desktop/src/components/pr-markdown.ts",
+        "$TURBO_ROOT$/packages/desktop/src/components/dracula-highlight.css",
         "$TURBO_ROOT$/packages/desktop/src/lib/utils.ts"
       ],
       "outputs": []
@@ -161,6 +173,10 @@
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/packages/desktop/src/components/ui/**",
+        "$TURBO_ROOT$/packages/desktop/src/components/markdown/shared/**",
+        "$TURBO_ROOT$/packages/desktop/src/components/markdown/highlight-cache.tsx",
+        "$TURBO_ROOT$/packages/desktop/src/components/pr-markdown.ts",
+        "$TURBO_ROOT$/packages/desktop/src/components/dracula-highlight.css",
         "$TURBO_ROOT$/packages/desktop/src/lib/utils.ts"
       ],
       "outputs": []

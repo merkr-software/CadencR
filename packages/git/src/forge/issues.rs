@@ -1,4 +1,4 @@
-//! Read-only issues of a project's repository, for custom pages
+//! The issues of a project's repository, for custom pages
 //! (`docs/CUSTOM_TABS.md` §11.3), with the account the user connected for
 //! pull requests. GitHub only for now: another forge answers
 //! [`IssuesError::UnsupportedHost`].
@@ -13,12 +13,17 @@ use crate::error::AppError;
 use crate::host::{detect_remote, GitHost, RemoteInfo};
 use crate::state::GitState;
 
+mod conversation;
 mod github;
+mod images;
+
+pub(super) use conversation::{add_comment, comment_text, written, CommentNode, COMMENT_FIELDS};
+pub use conversation::{comment, comments, set_state, Comment, Comments};
+pub use images::image;
+pub(super) use images::written_in;
 
 /// Issues per page.
 pub const PAGE_SIZE: u32 = 30;
-const MAX_SEARCH_CHARS: usize = 200;
-const MAX_CURSOR_CHARS: usize = 512;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "lowercase")]
@@ -100,12 +105,20 @@ pub enum IssuesError {
     /// access to this repository.
     Rejected(String),
     NotFound,
+    /// Neither the description nor a comment holds such an image.
+    ImageNotFound,
     /// The project's repository is not the one the page listed: it is now
     /// `owner/name`.
     RepositoryChanged(String),
+    /// The pull request has other commits than the one the page shows.
+    HeadChanged,
     BadCursor,
     RateLimited(String),
     Unavailable(String),
+    /// The page sent something no forge would take.
+    Invalid(String),
+    /// The forge understood a write and declined it, in its own words.
+    Refused(String),
     /// Not about the forge: the project or the settings could not be read.
     Host(AppError),
 }
@@ -115,17 +128,21 @@ impl std::fmt::Display for IssuesError {
         match self {
             Self::NoRepository => f.write_str("this project has no `origin` remote"),
             Self::UnsupportedHost(host) => {
-                write!(f, "issues of {host} are not supported yet; only GitHub is")
+                write!(f, "{host} is not supported yet; only GitHub is")
             }
             Self::NotConnected(host) => write!(f, "Connect {host} in Settings → Git first."),
-            Self::Rejected(message) | Self::RateLimited(message) | Self::Unavailable(message) => {
-                f.write_str(message)
-            }
+            Self::Rejected(message)
+            | Self::RateLimited(message)
+            | Self::Unavailable(message)
+            | Self::Invalid(message)
+            | Self::Refused(message) => f.write_str(message),
             Self::RepositoryChanged(now) => {
                 write!(f, "this project's repository is now {now}")
             }
+            Self::HeadChanged => f.write_str("new commits were pushed to this pull request"),
             Self::BadCursor => f.write_str("`cursor` is not one this query returned"),
-            Self::NotFound => f.write_str("the issue or its repository was not found"),
+            Self::NotFound => f.write_str("not found in this project's repository"),
+            Self::ImageNotFound => f.write_str("no such image is written there"),
             Self::Host(error) => error.fmt(f),
         }
     }
@@ -138,9 +155,9 @@ impl From<ForgeError> for IssuesError {
                 Self::Rejected(message)
             }
             ForgeError::RateLimited(message) => Self::RateLimited(message),
+            ForgeError::Refused(message) => Self::Refused(message),
             ForgeError::Http(message)
             | ForgeError::Response(message)
-            | ForgeError::Refused(message)
             | ForgeError::Timeout(message)
             | ForgeError::Unreachable(message) => Self::Unavailable(message),
         }
