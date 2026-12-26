@@ -23,7 +23,7 @@ fn desktop_only(state: &AppState, headers: &HeaderMap) -> Result<(), AppError> {
     if headers.contains_key(MCP_CONTROL_HEADER)
         || presented.is_empty()
         || !constant_time_str_eq(presented, &state.auth_token)
-        || crate::api::middleware::validate_ws_origin(headers, state.frontend_port).is_err()
+        || crate::shared::ws_upgrade::validate_ws_origin(headers, state.frontend_port).is_err()
     {
         return Err(AppError::coded(
             StatusCode::FORBIDDEN,

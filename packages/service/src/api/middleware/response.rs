@@ -16,10 +16,6 @@ pub fn misdirected() -> Response {
     (StatusCode::MISDIRECTED_REQUEST, "host not allowed").into_response()
 }
 
-pub fn forbidden(reason: &'static str) -> Response {
-    (StatusCode::FORBIDDEN, reason).into_response()
-}
-
 /// 429 with a `Retry-After` (seconds) hint. Used by listener rate limiters.
 pub fn too_many_requests(retry_after_secs: u64) -> Response {
     let mut resp = (StatusCode::TOO_MANY_REQUESTS, "rate limit exceeded").into_response();

@@ -20,11 +20,11 @@ use super::principal::{token_invalid, PluginPrincipal};
 use super::registry::LocalTab;
 use super::storage::{self, StorageScope};
 use super::{config, enablement, net, registry, socket};
-use crate::app_state::AppState;
 use crate::domain::features::repository::project_id_for_feature;
+use crate::domain::plugins::state::PluginsState;
 use crate::error::AppError;
 
-pub fn plugin_tabs_loopback_router() -> Router<AppState> {
+pub fn plugin_tabs_loopback_router() -> Router<PluginsState> {
     Router::new()
         .route(
             "/api/plugin-tabs/{id}/grants",
@@ -72,7 +72,7 @@ pub fn plugin_tabs_loopback_router() -> Router<AppState> {
     responses((status = 200, body = PluginTabGrant))
 )]
 pub async fn plugin_tab_create_grant_handler(
-    State(state): State<AppState>,
+    State(state): State<PluginsState>,
     Path(id): Path<String>,
     Json(body): Json<CreatePluginTabGrantRequest>,
 ) -> Result<Json<PluginTabGrant>, AppError> {
@@ -94,7 +94,7 @@ pub async fn plugin_tab_create_grant_handler(
     }
     let scopes = Scope::parse_all(&manifest.permissions);
     grant_response(
-        state.plugin_tab_grants.mint(
+        state.grants.mint(
             GrantRequest::builder()
                 .plugin_id(id)
                 .place(Place::conversation(project_id, body.feature_id))
@@ -138,10 +138,10 @@ pub(super) fn grant_response(
     responses((status = 204))
 )]
 pub async fn plugin_tab_revoke_current_grant_handler(
-    State(state): State<AppState>,
+    State(state): State<PluginsState>,
     principal: PluginPrincipal,
 ) -> StatusCode {
-    state.plugin_tab_grants.revoke_key(&principal.grant_key);
+    state.grants.revoke_key(&principal.grant_key);
     StatusCode::NO_CONTENT
 }
 
@@ -153,7 +153,7 @@ pub async fn plugin_tab_revoke_current_grant_handler(
     responses((status = 200, body = Object))
 )]
 pub async fn plugin_tab_self_configuration_handler(
-    State(state): State<AppState>,
+    State(state): State<PluginsState>,
     principal: PluginPrincipal,
 ) -> Result<Json<BTreeMap<String, Value>>, AppError> {
     let manifest = granted_manifest(&state, &principal).await?;
@@ -174,7 +174,7 @@ pub async fn plugin_tab_self_configuration_handler(
     responses((status = 200, body = Vec<String>))
 )]
 pub async fn plugin_tab_self_storage_list_handler(
-    State(state): State<AppState>,
+    State(state): State<PluginsState>,
     principal: PluginPrincipal,
 ) -> Result<Json<Vec<String>>, AppError> {
     Ok(Json(
@@ -190,7 +190,7 @@ pub async fn plugin_tab_self_storage_list_handler(
     responses((status = 200, body = serde_json::Value))
 )]
 pub async fn plugin_tab_self_storage_get_handler(
-    State(state): State<AppState>,
+    State(state): State<PluginsState>,
     principal: PluginPrincipal,
     Path(key): Path<String>,
 ) -> Result<Json<Value>, AppError> {
@@ -208,7 +208,7 @@ pub async fn plugin_tab_self_storage_get_handler(
     responses((status = 204))
 )]
 pub async fn plugin_tab_self_storage_put_handler(
-    State(state): State<AppState>,
+    State(state): State<PluginsState>,
     principal: PluginPrincipal,
     Path(key): Path<String>,
     Json(value): Json<Value>,
@@ -225,7 +225,7 @@ pub async fn plugin_tab_self_storage_put_handler(
     responses((status = 204))
 )]
 pub async fn plugin_tab_self_storage_delete_handler(
-    State(state): State<AppState>,
+    State(state): State<PluginsState>,
     principal: PluginPrincipal,
     Path(key): Path<String>,
 ) -> Result<StatusCode, AppError> {
@@ -260,7 +260,7 @@ pub async fn plugin_tab_self_storage_delete_handler(
     ))
 )]
 pub async fn plugin_tab_self_net_fetch_handler(
-    State(state): State<AppState>,
+    State(state): State<PluginsState>,
     principal: PluginPrincipal,
     Query(query): Query<PluginNetFetchQuery>,
     headers: HeaderMap,
@@ -282,7 +282,7 @@ pub async fn plugin_tab_self_net_fetch_handler(
 /// act on, say, a widened `allowed_origins` meanwhile — the grant is revoked
 /// on the spot instead.
 pub(super) async fn granted_manifest(
-    state: &AppState,
+    state: &PluginsState,
     principal: &PluginPrincipal,
 ) -> Result<TabManifest, AppError> {
     granted_tab(state, principal)
@@ -293,7 +293,7 @@ pub(super) async fn granted_manifest(
 /// [`granted_manifest`], with the tab folder it was read from (its staged
 /// update, if any, unread: a tab's own requests never run it).
 pub(super) async fn granted_tab(
-    state: &AppState,
+    state: &PluginsState,
     principal: &PluginPrincipal,
 ) -> Result<(LocalTab, TabManifest), AppError> {
     let tab = registry::get_installed(&principal.plugin_id).await?;
@@ -303,7 +303,7 @@ pub(super) async fn granted_tab(
             Ok((tab, manifest))
         }
         _ => {
-            state.plugin_tab_grants.revoke_key(&principal.grant_key);
+            state.grants.revoke_key(&principal.grant_key);
             Err(token_invalid())
         }
     }

@@ -21,10 +21,10 @@ use tokio::time::Instant;
 
 use super::grants::{Grant, GrantStore};
 use super::principal::token_invalid;
-use crate::api::middleware::{offered_subprotocols, validate_ws_origin};
-use crate::app_state::AppState;
+use crate::domain::plugins::state::PluginsState;
 use crate::domain::remote::RemoteContext;
 use crate::error::AppError;
+use crate::shared::ws_upgrade::{offered_subprotocols, validate_ws_origin};
 
 mod backend;
 mod emitter;
@@ -69,7 +69,7 @@ pub fn topic_scopes() -> Vec<(&'static str, super::policy::Scope)> {
 /// a remote context here would mean it was mounted there by mistake.
 pub async fn plugin_tab_socket_handler(
     ws: WebSocketUpgrade,
-    State(state): State<AppState>,
+    State(state): State<PluginsState>,
     headers: HeaderMap,
     remote: Option<Extension<RemoteContext>>,
 ) -> Response {
@@ -84,7 +84,7 @@ pub async fn plugin_tab_socket_handler(
     if let Err(response) = validate_ws_origin(&headers, state.frontend_port) {
         return response;
     }
-    let Some((protocol, grant)) = authenticate(&headers, &state.plugin_tab_grants) else {
+    let Some((protocol, grant)) = authenticate(&headers, &state.grants) else {
         return token_invalid().into_response();
     };
     ws.max_message_size(MAX_INBOUND_BYTES)
@@ -106,7 +106,7 @@ fn authenticate(headers: &HeaderMap, grants: &GrantStore) -> Option<(String, Gra
 
 /// The read loop. Writing happens in its own task, so a peer that stops
 /// reading cannot keep this loop from acting on revocation or expiry.
-async fn run(socket: WebSocket, state: AppState, grant: Grant) {
+async fn run(socket: WebSocket, state: PluginsState, grant: Grant) {
     let (sink, mut stream) = socket.split();
     let (out, out_rx) = outbound::channel(OUTBOUND_CAPACITY);
     let stalled = out.stalled();

@@ -6,9 +6,9 @@ use axum::http::StatusCode;
 use serde::Deserialize;
 use utoipa::{IntoParams, ToSchema};
 
-use crate::app_state::AppState;
 use crate::domain::git::forge::issues::{self, IssuesError};
 use crate::domain::git::forge::ForgeContext;
+use crate::domain::plugins::state::PluginsState;
 use crate::domain::projects;
 use crate::error::AppError;
 
@@ -63,7 +63,7 @@ pub enum Subject {
 
 /// The connected forge of a project's `origin` remote, as its folder names it now.
 pub async fn project_forge(
-    state: &AppState,
+    state: &PluginsState,
     query: &RepositoryQuery,
     subject: Subject,
 ) -> Result<ForgeContext, AppError> {

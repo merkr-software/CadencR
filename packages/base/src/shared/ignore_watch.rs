@@ -22,6 +22,7 @@
 //! count, and a lost event queue rescans and refreshes everything.
 
 mod rules;
+mod shared_rules;
 mod tree;
 mod walk;
 
@@ -40,6 +41,7 @@ use notify_debouncer_mini::notify::{
 use tracing::{debug, warn};
 
 pub use rules::GitIgnoreRules;
+pub use shared_rules::{clear_ignore_rules, ignore_file_changed, ignore_rules};
 pub use tree::Strategy;
 use tree::WatchTree;
 pub use walk::editor_tree_walker;

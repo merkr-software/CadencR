@@ -14,7 +14,6 @@ use super::page_forge::{
 };
 use super::plugin_routes::granted_manifest;
 use super::principal::PluginPrincipal;
-use crate::app_state::AppState;
 use crate::domain::git::forge::issues::{self, IssueFilter, IssuesError};
 pub use crate::domain::git::forge::issues::{
     Comment as PluginComment, Comments as PluginComments, Issue as PluginIssue,
@@ -22,10 +21,11 @@ pub use crate::domain::git::forge::issues::{
     IssueState as PluginIssueState, IssueUser as PluginIssueUser,
 };
 use crate::domain::git::forge::ForgeContext;
+use crate::domain::plugins::state::PluginsState;
 use crate::error::AppError;
 use crate::shared::image_file::image_response;
 
-pub fn issue_router() -> Router<AppState> {
+pub fn issue_router() -> Router<PluginsState> {
     let own = |path: &str| format!("/api/plugin-tabs/self/issues{path}");
     Router::new()
         .route(&own(""), get(plugin_page_issues_handler))
@@ -96,7 +96,7 @@ pub struct PluginIssueStateChange {
     responses((status = 200, body = PluginIssuePage))
 )]
 pub async fn plugin_page_issues_handler(
-    State(state): State<AppState>,
+    State(state): State<PluginsState>,
     principal: PluginPrincipal,
     Query(query): Query<IssueListQuery>,
 ) -> Result<Json<PluginIssuePage>, AppError> {
@@ -128,7 +128,7 @@ pub async fn plugin_page_issues_handler(
     responses((status = 200, body = PluginIssueDetail))
 )]
 pub async fn plugin_page_issue_handler(
-    State(state): State<AppState>,
+    State(state): State<PluginsState>,
     principal: PluginPrincipal,
     Path(number): Path<u64>,
     Query(query): Query<RepositoryQuery>,
@@ -149,7 +149,7 @@ pub async fn plugin_page_issue_handler(
     responses((status = 200, body = PluginComments))
 )]
 pub async fn plugin_page_issue_comments_handler(
-    State(state): State<AppState>,
+    State(state): State<PluginsState>,
     principal: PluginPrincipal,
     Path(number): Path<u64>,
     Query(query): Query<RepositoryQuery>,
@@ -172,7 +172,7 @@ pub async fn plugin_page_issue_comments_handler(
     responses((status = 200, body = PluginComment))
 )]
 pub async fn plugin_page_issue_comment_handler(
-    State(state): State<AppState>,
+    State(state): State<PluginsState>,
     principal: PluginPrincipal,
     Path(number): Path<u64>,
     Query(query): Query<RepositoryQuery>,
@@ -195,7 +195,7 @@ pub async fn plugin_page_issue_comment_handler(
     responses((status = 204, description = "Changed"))
 )]
 pub async fn plugin_page_issue_state_handler(
-    State(state): State<AppState>,
+    State(state): State<PluginsState>,
     principal: PluginPrincipal,
     Path(number): Path<u64>,
     Query(query): Query<RepositoryQuery>,
@@ -220,7 +220,7 @@ pub async fn plugin_page_issue_state_handler(
     responses((status = 200, body = PluginForgeImage, content_type = "image/*"))
 )]
 pub async fn plugin_page_issue_image_handler(
-    State(state): State<AppState>,
+    State(state): State<PluginsState>,
     principal: PluginPrincipal,
     Path(number): Path<u64>,
     Query(query): Query<ImageQuery>,
@@ -233,7 +233,7 @@ pub async fn plugin_page_issue_image_handler(
 }
 
 async fn granted(
-    state: &AppState,
+    state: &PluginsState,
     principal: &PluginPrincipal,
     repository: &RepositoryQuery,
 ) -> Result<ForgeContext, AppError> {

@@ -3,10 +3,11 @@ use axum::{
     response::Response,
 };
 
-use super::response::{forbidden, unauthorized};
+use super::response::unauthorized;
 use crate::app_state::AppState;
 use crate::domain::remote::RemoteContext;
 use crate::shared::security::constant_time_str_eq;
+use crate::shared::ws_upgrade::{offered_subprotocols, require_origin, validate_ws_origin};
 
 const WS_TOKEN_PREFIX: &str = "cadencr-token.";
 
@@ -70,35 +71,6 @@ pub async fn authenticate_ws(
     }
 }
 
-/// CORS doesn't apply to WebSockets; this is the only gate against drive-by
-/// upgrades. Non-browser clients may omit `Origin` — they still must present
-/// the bearer token via subprotocol.
-pub fn validate_ws_origin(headers: &HeaderMap, frontend_port: u16) -> Result<(), Response> {
-    let Some(origin) = headers.get(header::ORIGIN) else {
-        return Ok(());
-    };
-    let origin = match origin.to_str() {
-        Ok(s) => s,
-        Err(_) => return Err(forbidden("invalid origin")),
-    };
-    if is_allowed_ws_origin(origin, frontend_port) {
-        Ok(())
-    } else {
-        Err(forbidden("origin not allowed"))
-    }
-}
-
-fn is_allowed_ws_origin(origin: &str, frontend_port: u16) -> bool {
-    // Packaged Electron renderers connect from file:// and may present a
-    // serialized `null` origin. This broadens origin acceptance only for the
-    // local desktop shell; the per-launch WebSocket token remains the real
-    // authorization gate.
-    if origin == "file://" || origin == "null" {
-        return true;
-    }
-    crate::api::cors::dev_renderer_origins(frontend_port).any(|allowed| origin == allowed)
-}
-
 /// Returns the matched subprotocol string. The caller MUST echo it back via
 /// `WebSocketUpgrade::protocols`, or the browser rejects the handshake.
 pub fn validate_ws_token<'a>(
@@ -114,17 +86,6 @@ pub fn validate_ws_token<'a>(
         .ok_or_else(unauthorized)
 }
 
-/// Every subprotocol the client offered. `Sec-WebSocket-Protocol` can be a
-/// single comma-list or repeated headers; non-UTF-8 values are skipped.
-pub fn offered_subprotocols(headers: &HeaderMap) -> impl Iterator<Item = &str> {
-    headers
-        .get_all(header::SEC_WEBSOCKET_PROTOCOL)
-        .iter()
-        .filter_map(|value| value.to_str().ok())
-        .flat_map(|value| value.split(','))
-        .map(str::trim)
-}
-
 /// The token a WebSocket upgrade presents in its `cadencr-token.<token>`
 /// subprotocol, unverified.
 pub(super) fn presented_ws_token(headers: &HeaderMap) -> Option<&str> {
@@ -138,18 +99,9 @@ pub fn validate_ws_origin_remote(
     headers: &HeaderMap,
     allowed_origins: &[String],
 ) -> Result<(), Response> {
-    let Some(origin) = headers.get(header::ORIGIN) else {
-        return Ok(());
-    };
-    let origin = match origin.to_str() {
-        Ok(s) => s,
-        Err(_) => return Err(forbidden("invalid origin")),
-    };
-    if allowed_origins.iter().any(|allowed| allowed == origin) {
-        Ok(())
-    } else {
-        Err(forbidden("origin not allowed"))
-    }
+    require_origin(headers, |origin| {
+        allowed_origins.iter().any(|allowed| allowed == origin)
+    })
 }
 
 /// Remote-listener token check: resolve the `cadencr-token.<raw>` subprotocol to
@@ -189,39 +141,6 @@ mod tests {
             );
         }
         h
-    }
-
-    #[test]
-    fn origin_accepts_desktop_webviews() {
-        for origin in ["file://", "null"] {
-            let h = make_headers(&[("origin", origin)]);
-            assert!(validate_ws_origin(&h, 1420).is_ok());
-        }
-    }
-
-    #[test]
-    fn origin_accepts_dev_server_in_debug() {
-        let h = make_headers(&[("origin", "http://localhost:1420")]);
-        assert!(validate_ws_origin(&h, 1420).is_ok());
-    }
-
-    #[test]
-    fn origin_rejects_unknown() {
-        let h = make_headers(&[("origin", "https://evil.example")]);
-        let err = validate_ws_origin(&h, 1420).unwrap_err();
-        assert_eq!(err.status(), StatusCode::FORBIDDEN);
-    }
-
-    #[test]
-    fn origin_allows_missing() {
-        let h = make_headers(&[]);
-        assert!(validate_ws_origin(&h, 1420).is_ok());
-    }
-
-    #[test]
-    fn origin_accepts_custom_debug_port() {
-        let h = make_headers(&[("origin", "http://127.0.0.1:4242")]);
-        assert!(validate_ws_origin(&h, 4242).is_ok());
     }
 
     #[test]

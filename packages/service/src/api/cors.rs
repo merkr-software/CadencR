@@ -7,14 +7,7 @@ use axum::http::header::{HeaderName, CONTENT_TYPE};
 use axum::http::Method;
 use tower_http::cors::CorsLayer;
 
-/// Local Vite origins shared by HTTP, WebSockets and the visual shell.
-/// Packaged renderers have a different origin policy for each protocol.
-pub(crate) fn dev_renderer_origins(port: u16) -> impl Iterator<Item = String> {
-    ["localhost", "127.0.0.1"]
-        .into_iter()
-        .filter(|_| cfg!(debug_assertions))
-        .map(move |host| format!("http://{host}:{port}"))
-}
+use crate::shared::ws_upgrade::dev_renderer_origins;
 
 pub fn build_cors_layer(frontend_port: u16) -> CorsLayer {
     let mut origins = vec!["null".parse().expect("static origin")];

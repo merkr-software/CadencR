@@ -1,7 +1,7 @@
 //! `GET /api/marketplace/media/{kind}/{id}/{version}/{slot}?sha256=…`: one
 //! verified listing-media image, as the renderer fetches it with its token
 //! (as a blob).
-use crate::{app_state::AppState, error::AppError};
+use crate::{domain::plugins::state::PluginsState, error::AppError};
 use axum::body::Bytes;
 use axum::extract::rejection::QueryRejection;
 use axum::extract::{Path, Query};
@@ -18,7 +18,7 @@ const CACHE_CONTROL: &str = "private, max-age=31536000, immutable";
 /// Opened on its own, the image can run nothing and load nothing.
 const CONTENT_SECURITY_POLICY: &str = "default-src 'none'; sandbox";
 
-pub fn router() -> Router<AppState> {
+pub fn router() -> Router<PluginsState> {
     Router::new().route(
         "/api/marketplace/media/{kind}/{id}/{version}/{slot}",
         get(get_marketplace_listing_media),
@@ -127,7 +127,7 @@ mod tests {
     /// The status and `{error, code}` body the router answers `uri` with.
     async fn answer(uri: &str) -> (StatusCode, serde_json::Value) {
         let pool = sqlx::SqlitePool::connect("sqlite::memory:").await.unwrap();
-        let app = router().with_state(AppState::with_pool(pool));
+        let app = router().with_state(PluginsState::quiet(pool));
         let response = app
             .oneshot(Request::get(uri).body(Body::empty()).unwrap())
             .await

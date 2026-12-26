@@ -11,19 +11,19 @@ use super::models::{
 use super::{
     consent, enablement, managed, registry, routes, summary, test_support, PluginTabChangedEvent,
 };
-use crate::app_state::AppState;
+use crate::domain::plugins::state::PluginsState;
 use tokio::sync::broadcast::Receiver;
 
-async fn state() -> AppState {
-    AppState::with_pool(test_support::pool().await)
+async fn state() -> PluginsState {
+    PluginsState::quiet(test_support::pool().await)
 }
 
-async fn shown(state: &AppState, id: &str) -> PluginTabSummary {
+async fn shown(state: &PluginsState, id: &str) -> PluginTabSummary {
     summary::get(&state.write_pool, id, None).await.unwrap()
 }
 
 /// Accept `hash` for `id` as the consent dialog does.
-async fn accept(state: &AppState, id: &str, hash: Option<String>) -> PluginTabSummary {
+async fn accept(state: &PluginsState, id: &str, hash: Option<String>) -> PluginTabSummary {
     let body = PluginTabConsentRequest {
         permissions_hash: hash.unwrap(),
         trusts_code: true,
@@ -84,7 +84,7 @@ async fn seeing_the_projects_is_allowed_to_every_part_at_once() {
         assert_eq!(part.plugin_id.as_deref(), Some("suite"));
         assert_eq!(part.new_access, None, "{id}: all of it is new");
     }
-    let mut events = state.plugin_tab_events_tx.subscribe();
+    let mut events = state.tab_events_tx.subscribe();
 
     let hash = shown(&state, "suite-page").await.permissions_hash;
     accept(&state, "suite-page", hash).await;
@@ -207,7 +207,7 @@ async fn allowing_an_update_installs_what_the_other_parts_waited_with() {
     publish(temp.path(), "second", 1, &["git:read"]);
     publish(temp.path(), "third", 1, &["git:read", "files:read"]);
     publish(temp.path(), "blocked", 1, &["git:read"]);
-    let mut events = state.plugin_tab_events_tx.subscribe();
+    let mut events = state.tab_events_tx.subscribe();
     let update = shown(&state, "first").await.pending_update.unwrap();
     let accepted = accept(&state, "first", Some(update.permissions_hash)).await;
     assert_eq!(accepted.version.as_deref(), Some("1.0.1"));

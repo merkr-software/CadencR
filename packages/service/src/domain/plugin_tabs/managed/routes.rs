@@ -2,11 +2,11 @@ use super::policy::{self, ManagedTabPolicyStatus, PolicySnapshot, PolicySubject}
 use super::{invalid, service, InstallManagedTabRequest, ManagedTabInventoryEntry};
 use crate::shared::discard::IgnoreClosed;
 use crate::{
-    app_state::AppState,
     domain::agents::providers::installed::managed::mixed_catalog::{
         SignedMixedCatalog, TabVersionUnavailable,
     },
     domain::marketplace::{catalog, models::ManagedThemeCatalogResponse},
+    domain::plugins::state::PluginsState,
     error::AppError,
 };
 use axum::{
@@ -18,7 +18,7 @@ use cadencr_plugin_core::tab::TabPlatform;
 use cadencr_registry_core::TabBackendRefusal;
 use std::collections::{BTreeMap, BTreeSet};
 
-pub fn router() -> Router<AppState> {
+pub fn router() -> Router<PluginsState> {
     Router::new()
         .route(
             "/api/marketplace/tabs",
@@ -165,7 +165,7 @@ pub async fn get_managed_tab_policy() -> Result<Json<ManagedTabPolicyStatus>, Ap
 }
 #[utoipa::path(post, path="/api/marketplace/tabs", operation_id="installManagedTab", request_body=InstallManagedTabRequest, responses((status=200, body=ManagedTabInventoryEntry)))]
 pub async fn install_managed_tab(
-    State(state): State<AppState>,
+    State(state): State<PluginsState>,
     Json(body): Json<InstallManagedTabRequest>,
 ) -> Result<Json<ManagedTabInventoryEntry>, AppError> {
     let entry = service::install(&state.write_pool, body, false).await?;
@@ -174,7 +174,7 @@ pub async fn install_managed_tab(
 }
 #[utoipa::path(post, path="/api/marketplace/tabs/{id}/update", operation_id="updateManagedTab", params(("id"=String,Path)), request_body=InstallManagedTabRequest, responses((status=200, body=ManagedTabInventoryEntry)))]
 pub async fn update_managed_tab(
-    State(state): State<AppState>,
+    State(state): State<PluginsState>,
     Path(id): Path<String>,
     Json(body): Json<InstallManagedTabRequest>,
 ) -> Result<Json<ManagedTabInventoryEntry>, AppError> {
@@ -187,12 +187,12 @@ pub async fn update_managed_tab(
 }
 #[utoipa::path(delete, path="/api/marketplace/tabs/{id}", operation_id="removeManagedTab", params(("id"=String,Path)), responses((status=200, body=bool)))]
 pub async fn remove_managed_tab(
-    State(state): State<AppState>,
+    State(state): State<PluginsState>,
     Path(id): Path<String>,
 ) -> Result<Json<bool>, AppError> {
     // Its running backends pin the revision; stopped first, it is reclaimed.
     state
-        .plugin_tab_backends
+        .backends
         .stop_plugin_and_wait(&id, super::super::backend::StopReason::TabRemoved)
         .await;
     service::remove(id.clone()).await?;
@@ -203,16 +203,16 @@ pub async fn remove_managed_tab(
 /// `MANAGED_TAB_UPDATE_NOT_FOUND` when none is staged.
 #[utoipa::path(delete, path="/api/marketplace/tabs/{id}/pending", operation_id="discardManagedTabUpdate", params(("id"=String,Path)), responses((status=200, body=bool)))]
 pub async fn discard_managed_tab_update(
-    State(state): State<AppState>,
+    State(state): State<PluginsState>,
     Path(id): Path<String>,
 ) -> Result<Json<bool>, AppError> {
     service::discard_pending(id.clone()).await?;
     notify(&state, &id);
     Ok(Json(true))
 }
-fn notify(state: &AppState, id: &str) {
+fn notify(state: &PluginsState, id: &str) {
     state
-        .plugin_tab_events_tx
+        .tab_events_tx
         .send(super::super::PluginTabChangedEvent::plugin(id.to_string()))
         .ignore_closed();
 }

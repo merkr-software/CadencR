@@ -8,7 +8,7 @@ use super::model::{
     ForgeConversationLink, NewFinding, Purpose, SubjectKind,
 };
 use crate::error::AppError;
-use crate::state::ConversationsContext;
+use crate::state::ConversationsState;
 use cadencr_git::forge::ThreadSide;
 
 /// More than anyone reads: a page asks again when it needs older ones.
@@ -58,7 +58,7 @@ struct ConversationRow {
 /// The conversations about the issues and pull requests of `repository`, most
 /// recent first, archived ones left out.
 pub async fn conversations(
-    state: &ConversationsContext,
+    state: &ConversationsState,
     repository: &str,
 ) -> Result<Vec<ForgeConversation>, AppError> {
     let rows: Vec<ConversationRow> = sqlx::query_as(
@@ -253,6 +253,7 @@ pub async fn report_review(
 mod tests {
     use super::*;
     use crate::session_status::AgentStatus;
+    use crate::state::ConversationsContext;
     use crate::visual_artifacts::test_support::visual_pool;
 
     const REPOSITORY: &str = "https://github.com/acme/repo";

@@ -13,11 +13,11 @@ use super::plugin_routes::granted_manifest;
 use super::principal::PluginPrincipal;
 use super::processes::models::{PluginPageProcess, PluginPageProcessEnd, PluginPageProcessRequest};
 use super::processes::CommandLine;
-use crate::app_state::AppState;
+use crate::domain::plugins::state::PluginsState;
 use crate::error::AppError;
 use cadencr_plugin_core::tab::TabManifest;
 
-pub fn plugin_page_process_router() -> Router<AppState> {
+pub fn plugin_page_process_router() -> Router<PluginsState> {
     Router::new()
         .route(
             "/api/plugin-tabs/self/processes",
@@ -48,7 +48,7 @@ pub fn plugin_page_process_router() -> Router<AppState> {
     responses((status = 200, body = PluginPageProcess))
 )]
 pub async fn plugin_page_start_process_handler(
-    State(state): State<AppState>,
+    State(state): State<PluginsState>,
     principal: PluginPrincipal,
     Json(body): Json<PluginPageProcessRequest>,
 ) -> Result<Json<PluginPageProcess>, AppError> {
@@ -63,10 +63,10 @@ pub async fn plugin_page_start_process_handler(
     responses((status = 200, body = Vec<PluginPageProcess>))
 )]
 pub async fn plugin_page_self_processes_handler(
-    State(state): State<AppState>,
+    State(state): State<PluginsState>,
     principal: PluginPrincipal,
 ) -> Result<Json<Vec<PluginPageProcess>>, AppError> {
-    Ok(Json(state.plugin_page_processes.list(&principal.plugin_id)))
+    Ok(Json(state.page_processes.list(&principal.plugin_id)))
 }
 
 /// Stop one of the page's processes; answers once it is gone (plugin token).
@@ -77,7 +77,7 @@ pub async fn plugin_page_self_processes_handler(
     responses((status = 204))
 )]
 pub async fn plugin_page_self_stop_process_handler(
-    State(state): State<AppState>,
+    State(state): State<PluginsState>,
     principal: PluginPrincipal,
     Path(process_id): Path<String>,
 ) -> Result<StatusCode, AppError> {
@@ -98,10 +98,10 @@ pub async fn plugin_page_self_stop_process_handler(
     responses((status = 200, body = Vec<PluginPageProcess>))
 )]
 pub async fn plugin_page_processes_handler(
-    State(state): State<AppState>,
+    State(state): State<PluginsState>,
     Path(id): Path<String>,
 ) -> Json<Vec<PluginPageProcess>> {
-    Json(state.plugin_page_processes.list(&id))
+    Json(state.page_processes.list(&id))
 }
 
 /// Stop one of the page's processes; answers once it is gone.
@@ -112,7 +112,7 @@ pub async fn plugin_page_processes_handler(
     responses((status = 204))
 )]
 pub async fn plugin_page_stop_process_handler(
-    State(state): State<AppState>,
+    State(state): State<PluginsState>,
     Path((id, process_id)): Path<(String, String)>,
 ) -> Result<StatusCode, AppError> {
     stop(
@@ -125,13 +125,13 @@ pub async fn plugin_page_stop_process_handler(
 }
 
 async fn stop(
-    state: &AppState,
+    state: &PluginsState,
     plugin_id: &str,
     process_id: &str,
     reason: PluginPageProcessEnd,
 ) -> Result<StatusCode, AppError> {
     state
-        .plugin_page_processes
+        .page_processes
         .stop(plugin_id, process_id, reason)
         .await?;
     Ok(StatusCode::NO_CONTENT)
@@ -140,7 +140,7 @@ async fn stop(
 /// Start `request` for the page behind `principal` and leave it running. A
 /// refusal is recorded in the page's activity; what runs is in its list.
 async fn launch(
-    state: &AppState,
+    state: &PluginsState,
     principal: &PluginPrincipal,
     manifest: &TabManifest,
     request: PluginPageProcessRequest,
@@ -157,8 +157,8 @@ async fn launch(
         let (executable, cwd) = locate(&state.read_pool, principal, &program)
             .await
             .map_err(refused)?;
-        state.plugin_page_processes.start(
-            &state.plugin_tab_grants,
+        state.page_processes.start(
+            &state.grants,
             principal,
             CommandLine {
                 program: program.clone(),
@@ -169,7 +169,7 @@ async fn launch(
         )
     };
     outcome.await.map_err(|failure| {
-        state.plugin_tab_activity.record(
+        state.activity.record(
             &principal.plugin_id,
             principal.place.feature_id(),
             PluginTabExecRecord {

@@ -65,7 +65,7 @@ impl ProjectsHost for AppState {
     }
 
     fn release_tabs(&self, feature_ids: &[i64]) {
-        self.plugin_tab_presence.release_features(feature_ids);
+        self.plugins.presence.release_features(feature_ids);
     }
 
     fn close_terminals(&self, feature_id: i64) -> usize {

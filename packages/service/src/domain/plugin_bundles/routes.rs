@@ -7,13 +7,13 @@ use axum::Router;
 
 use super::models::{CreatePluginBundleRequest, PluginBundleSummary, PluginBundleWorkspace};
 use super::{authoring, members, summary};
-use crate::app_state::AppState;
 use crate::domain::feature_events::FeatureEventAction;
 use crate::domain::plugin_tabs::PluginTabChangedEvent;
+use crate::domain::plugins::state::PluginsState;
 use crate::error::AppError;
 use crate::shared::discard::IgnoreClosed;
 
-pub fn plugin_bundles_router() -> Router<AppState> {
+pub fn plugin_bundles_router() -> Router<PluginsState> {
     Router::new()
         .route("/api/plugin-bundles", get(plugin_bundle_list_handler))
         .route(
@@ -24,7 +24,7 @@ pub fn plugin_bundles_router() -> Router<AppState> {
 
 /// Creating a plugin may register a program this machine runs as an agent, so
 /// it is never on the remote listener (like `provider-workspaces`).
-pub fn plugin_bundles_loopback_router() -> Router<AppState> {
+pub fn plugin_bundles_loopback_router() -> Router<PluginsState> {
     Router::new()
         .route("/api/plugin-bundles", post(plugin_bundle_create_handler))
         .route(
@@ -40,7 +40,7 @@ pub fn plugin_bundles_loopback_router() -> Router<AppState> {
     responses((status = 200, body = Vec<PluginBundleSummary>))
 )]
 pub async fn plugin_bundle_list_handler(
-    State(state): State<AppState>,
+    State(state): State<PluginsState>,
 ) -> Result<Json<Vec<PluginBundleSummary>>, AppError> {
     Ok(Json(summary::list(&state.read_pool).await?))
 }
@@ -55,7 +55,7 @@ pub async fn plugin_bundle_list_handler(
     responses((status = 200, body = PluginBundleWorkspace))
 )]
 pub async fn plugin_bundle_create_handler(
-    State(state): State<AppState>,
+    State(state): State<PluginsState>,
     Json(body): Json<CreatePluginBundleRequest>,
 ) -> Result<Json<PluginBundleWorkspace>, AppError> {
     let created = authoring::create(&state.write_pool, body).await?;
@@ -72,7 +72,7 @@ pub async fn plugin_bundle_create_handler(
     responses((status = 200, body = PluginBundleWorkspace))
 )]
 pub async fn plugin_bundle_workspace_handler(
-    State(state): State<AppState>,
+    State(state): State<PluginsState>,
     Path(id): Path<String>,
 ) -> Result<Json<PluginBundleWorkspace>, AppError> {
     let opened = authoring::open(&state.write_pool, &id).await?;
@@ -89,7 +89,7 @@ pub async fn plugin_bundle_workspace_handler(
     responses((status = 200, body = PluginBundleSummary))
 )]
 pub async fn plugin_bundle_register_provider_handler(
-    State(state): State<AppState>,
+    State(state): State<PluginsState>,
     Path((id, provider_id)): Path<(String, String)>,
 ) -> Result<Json<PluginBundleSummary>, AppError> {
     authoring::register_provider(&id, &provider_id).await?;
@@ -98,7 +98,7 @@ pub async fn plugin_bundle_register_provider_handler(
     Ok(Json(summary::of(&state.read_pool, bundle).await?))
 }
 
-fn announce(state: &AppState, workspace: &PluginBundleWorkspace) {
+fn announce(state: &PluginsState, workspace: &PluginBundleWorkspace) {
     state.projects.feature_events_tx.emit(
         workspace.feature_id,
         Some(workspace.project_id),
@@ -107,9 +107,9 @@ fn announce(state: &AppState, workspace: &PluginBundleWorkspace) {
     changed(state, &workspace.bundle_id);
 }
 
-fn changed(state: &AppState, id: &str) {
+fn changed(state: &PluginsState, id: &str) {
     state
-        .plugin_tab_events_tx
+        .tab_events_tx
         .send(PluginTabChangedEvent::plugin(id))
         .ignore_closed();
 }

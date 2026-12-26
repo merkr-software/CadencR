@@ -4,7 +4,7 @@ use crate::domain::agents::providers::installed::managed::trust::{
     pinned_index_trust_status, set_aside_registry_trust_generation, PinnedIndexTrustStatus,
     TrustRecovery,
 };
-use crate::{app_state::AppState, error::AppError};
+use crate::{domain::plugins::state::PluginsState, error::AppError};
 use axum::{
     routing::{get, post},
     Json, Router,
@@ -93,7 +93,7 @@ impl From<PinnedIndexTrustStatus> for MarketplaceTrustStatus {
     }
 }
 
-pub fn router() -> Router<AppState> {
+pub fn router() -> Router<PluginsState> {
     Router::new()
         .route("/api/marketplace/trust", get(get_marketplace_trust))
         .route(

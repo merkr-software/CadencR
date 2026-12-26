@@ -2,14 +2,14 @@ use super::{catalog, models::*, service};
 use crate::domain::marketplace::models::ManagedThemeCatalogResponse;
 use crate::domain::themes::models::UserTheme;
 use crate::shared::discard::IgnoreClosed;
-use crate::{app_state::AppState, error::AppError};
+use crate::{domain::plugins::state::PluginsState, error::AppError};
 use axum::{
     extract::{Path, State},
     routing::{get, post},
     Json, Router,
 };
 
-pub fn router() -> Router<AppState> {
+pub fn router() -> Router<PluginsState> {
     Router::new()
         .route(
             "/api/themes/managed",
@@ -59,7 +59,7 @@ pub async fn refresh_managed_theme_catalog() -> Json<ManagedThemeCatalogResponse
 }
 #[utoipa::path(post, path="/api/themes/managed", operation_id="installManagedTheme", request_body=InstallManagedThemeRequest, responses((status=200, body=ManagedThemeInventoryEntry)))]
 pub async fn install_managed_theme(
-    State(state): State<AppState>,
+    State(state): State<PluginsState>,
     Json(body): Json<InstallManagedThemeRequest>,
 ) -> Result<Json<ManagedThemeInventoryEntry>, AppError> {
     let entry = service::install(body, false).await?;
@@ -80,7 +80,7 @@ pub async fn preview_managed_theme(
 }
 #[utoipa::path(post, path="/api/themes/managed/{id}/apply", operation_id="applyManagedTheme", params(("id"=String,Path)), responses((status=200, body=ManagedThemeInventoryEntry)))]
 pub async fn apply_managed_theme(
-    State(state): State<AppState>,
+    State(state): State<PluginsState>,
     Path(id): Path<String>,
 ) -> Result<Json<ManagedThemeInventoryEntry>, AppError> {
     let entry = service::apply(&id).await?;
@@ -89,7 +89,7 @@ pub async fn apply_managed_theme(
 }
 #[utoipa::path(post, path="/api/themes/managed/{id}/update", operation_id="updateManagedTheme", params(("id"=String,Path)), request_body=InstallManagedThemeRequest, responses((status=200, body=ManagedThemeInventoryEntry)))]
 pub async fn update_managed_theme(
-    State(state): State<AppState>,
+    State(state): State<PluginsState>,
     Path(id): Path<String>,
     Json(body): Json<InstallManagedThemeRequest>,
 ) -> Result<Json<ManagedThemeInventoryEntry>, AppError> {
@@ -102,7 +102,7 @@ pub async fn update_managed_theme(
 }
 #[utoipa::path(delete, path="/api/themes/managed/{id}", operation_id="removeManagedTheme", params(("id"=String,Path)), request_body=RemoveManagedThemeRequest, responses((status=200, body=RemoveManagedThemeResponse)))]
 pub async fn remove_managed_theme(
-    State(state): State<AppState>,
+    State(state): State<PluginsState>,
     Path(id): Path<String>,
     Json(body): Json<RemoveManagedThemeRequest>,
 ) -> Result<Json<RemoveManagedThemeResponse>, AppError> {
@@ -112,7 +112,7 @@ pub async fn remove_managed_theme(
 }
 #[utoipa::path(post, path="/api/themes/managed/{id}/duplicate", operation_id="duplicateManagedTheme", params(("id"=String,Path)), request_body=DuplicateManagedThemeRequest, responses((status=200, body=ManagedThemeDuplicateResponse)))]
 pub async fn duplicate_managed_theme(
-    State(state): State<AppState>,
+    State(state): State<PluginsState>,
     Path(id): Path<String>,
     Json(body): Json<DuplicateManagedThemeRequest>,
 ) -> Result<Json<ManagedThemeDuplicateResponse>, AppError> {
@@ -121,7 +121,7 @@ pub async fn duplicate_managed_theme(
     ))
 }
 
-fn notify(state: &AppState, id: &str) {
+fn notify(state: &PluginsState, id: &str) {
     // No receivers means no connected renderer, not a failed mutation.
     state
         .theme_events_tx

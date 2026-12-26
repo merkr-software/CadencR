@@ -15,9 +15,9 @@ use super::page_forge::{PluginCommentText, RepositoryQuery};
 use super::page_issues::PluginComment;
 use super::page_pulls::{coded, granted, plugin_page_pull_merge_status_handler};
 use super::principal::PluginPrincipal;
-use crate::app_state::AppState;
 use crate::domain::git::forge::merging::{MergeChoice, PrMergeResponse};
 use crate::domain::git::forge::pulls::{PullChange, PullRef, ReviewSubmission};
+use crate::domain::plugins::state::PluginsState;
 use crate::error::AppError;
 
 /// Set by the desktop once the user confirmed what is about to be merged. A
@@ -43,7 +43,7 @@ impl<S: Send + Sync> FromRequestParts<S> for Confirmed {
     }
 }
 
-pub fn pull_write_router() -> Router<AppState> {
+pub fn pull_write_router() -> Router<PluginsState> {
     let own = |path: &str| format!("/api/plugin-tabs/self/pulls/{{number}}{path}");
     Router::new()
         .route(&own("/reviews"), post(plugin_page_pull_review_handler))
@@ -90,7 +90,7 @@ pub struct PluginPullChange {
     responses((status = 204, description = "Submitted"))
 )]
 pub async fn plugin_page_pull_review_handler(
-    State(state): State<AppState>,
+    State(state): State<PluginsState>,
     principal: PluginPrincipal,
     Path(number): Path<u64>,
     Query(query): Query<RepositoryQuery>,
@@ -110,7 +110,7 @@ pub async fn plugin_page_pull_review_handler(
     responses((status = 200, body = PluginComment))
 )]
 pub async fn plugin_page_pull_comment_handler(
-    State(state): State<AppState>,
+    State(state): State<PluginsState>,
     principal: PluginPrincipal,
     Path(number): Path<u64>,
     Query(query): Query<RepositoryQuery>,
@@ -131,7 +131,7 @@ pub async fn plugin_page_pull_comment_handler(
     responses((status = 200, body = PluginComment))
 )]
 pub async fn plugin_page_pull_reply_handler(
-    State(state): State<AppState>,
+    State(state): State<PluginsState>,
     principal: PluginPrincipal,
     Path(number): Path<u64>,
     Query(query): Query<RepositoryQuery>,
@@ -153,7 +153,7 @@ pub async fn plugin_page_pull_reply_handler(
     responses((status = 204, description = "Changed"))
 )]
 pub async fn plugin_page_pull_resolved_handler(
-    State(state): State<AppState>,
+    State(state): State<PluginsState>,
     principal: PluginPrincipal,
     Path(number): Path<u64>,
     Query(query): Query<RepositoryQuery>,
@@ -176,7 +176,7 @@ pub async fn plugin_page_pull_resolved_handler(
     responses((status = 204, description = "Changed"))
 )]
 pub async fn plugin_page_pull_state_handler(
-    State(state): State<AppState>,
+    State(state): State<PluginsState>,
     principal: PluginPrincipal,
     Path(number): Path<u64>,
     Query(query): Query<RepositoryQuery>,
@@ -199,7 +199,7 @@ pub async fn plugin_page_pull_state_handler(
     responses((status = 200, body = PrMergeResponse))
 )]
 pub async fn plugin_page_pull_merge_handler(
-    State(state): State<AppState>,
+    State(state): State<PluginsState>,
     principal: PluginPrincipal,
     _confirmed: Confirmed,
     Path(number): Path<u64>,
@@ -220,7 +220,7 @@ pub async fn plugin_page_pull_merge_handler(
     responses((status = 204, description = "Cancelled"))
 )]
 pub async fn plugin_page_pull_cancel_merge_handler(
-    State(state): State<AppState>,
+    State(state): State<PluginsState>,
     principal: PluginPrincipal,
     Path(number): Path<u64>,
     Query(query): Query<RepositoryQuery>,

@@ -119,7 +119,7 @@ async fn authorize_plugin(
         .and_then(|value| value.to_str().ok())
         .unwrap_or_default()
         .to_string();
-    principal::authorize(&state.plugin_tab_grants, &token, parts).await
+    principal::authorize(&state.plugins.grants, &token, parts).await
 }
 
 pub(crate) fn is_websocket_upgrade(request: &Request) -> bool {
@@ -555,7 +555,7 @@ mod tests {
         state.auth_token = "ui-secret".to_string();
         state.port = TEST_PORT;
 
-        let minted = state.plugin_tab_grants.mint(
+        let minted = state.plugins.grants.mint(
             GrantRequest::builder()
                 .plugin_id("test-tab".to_string())
                 .place(crate::domain::plugin_tabs::grants::Place::conversation(

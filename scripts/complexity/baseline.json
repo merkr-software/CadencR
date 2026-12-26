@@ -86,7 +86,6 @@
       "plugins/providers/cursor/src/proxy/child_messages.rs::Proxy.attached_mcp_approval": 29
     },
     "domain_links": {
-      "plugins -> editor": 1,
       "schedules -> mcp": 1
     },
     "duplicate_bodies": {

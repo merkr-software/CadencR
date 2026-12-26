@@ -286,6 +286,7 @@ async fn fixture() -> Fixture {
     let mut state = AppState::with_pool(pool.clone());
     state.auth_token = TOKEN.into();
     state.port = port;
+    state.plugins.port = port;
     let app = api::build_router(state);
     let served = app
         .clone()

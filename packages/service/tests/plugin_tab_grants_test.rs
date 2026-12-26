@@ -555,7 +555,7 @@ async fn shared_routes(app: &Router) {
 }
 
 async fn only_an_open_page_hears_of_its_saved_settings(fixture: &Fixture) {
-    let mut events = fixture.state.plugin_tab_events_tx.subscribe();
+    let mut events = fixture.state.plugins.tab_events_tx.subscribe();
     for id in ["everything", "tickets"] {
         let saved = send(
             &fixture.app,

@@ -10,12 +10,12 @@ use tokio::task::JoinSet;
 use super::emitter::Emitter;
 use super::outbound::Outbound;
 use super::subscriptions::{Cleanup, Started};
-use crate::app_state::AppState;
 use crate::domain::plugin_tabs::backend::events::Update;
 use crate::domain::plugin_tabs::backend::models::PluginBackendRequest;
 use crate::domain::plugin_tabs::grants::Grant;
 use crate::domain::plugin_tabs::principal::PluginPrincipal;
 use crate::domain::plugin_tabs::runtime_routes::{backend_launch, plugin_tab_self_backend_handler};
+use crate::domain::plugins::state::PluginsState;
 use crate::error::AppError;
 use crate::shared::ws_envelope::WsEnvelope;
 
@@ -33,16 +33,13 @@ pub fn topic(params: &Value) -> Result<String, AppError> {
 }
 
 pub async fn start(
-    state: &AppState,
+    state: &PluginsState,
     grant: &Grant,
     topic: String,
     emitter: Emitter,
 ) -> Result<Started, AppError> {
     let launch = backend_launch(state, &PluginPrincipal::from(grant)).await?;
-    let mut rx = state
-        .plugin_tab_backends
-        .subscribe(&state.plugin_tab_grants, launch)
-        .await?;
+    let mut rx = state.backends.subscribe(&state.grants, launch).await?;
     let run = async move {
         loop {
             let open = match rx.recv().await {
@@ -71,7 +68,7 @@ pub async fn start(
 /// while a slow backend call is pending. Dropping the socket aborts all waiters.
 pub fn request(
     tasks: &mut JoinSet<()>,
-    state: &AppState,
+    state: &PluginsState,
     grant: &Grant,
     out: &Outbound,
     envelope: &WsEnvelope,

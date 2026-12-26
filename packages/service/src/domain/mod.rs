@@ -6,6 +6,7 @@ pub mod mcp;
 pub mod neovim;
 pub mod plugin_bundles;
 pub mod plugin_tabs;
+pub mod plugins;
 pub mod ports;
 pub mod push;
 pub mod quotas;

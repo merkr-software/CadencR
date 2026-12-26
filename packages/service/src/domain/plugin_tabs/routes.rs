@@ -17,10 +17,10 @@ use super::models::{
 use super::{
     assets, authoring, config, consent, enablement, registry, summary, PluginTabChangedEvent,
 };
-use crate::app_state::AppState;
+use crate::domain::plugins::state::PluginsState;
 use crate::error::AppError;
 
-pub fn plugin_tabs_router() -> Router<AppState> {
+pub fn plugin_tabs_router() -> Router<PluginsState> {
     Router::new()
         .route("/api/plugin-tabs", get(plugin_tab_list_handler))
         .route(
@@ -68,7 +68,7 @@ pub fn plugin_tabs_router() -> Router<AppState> {
     responses((status = 200, body = Vec<PluginTabSummary>))
 )]
 pub async fn plugin_tab_list_handler(
-    State(state): State<AppState>,
+    State(state): State<PluginsState>,
     Query(query): Query<PluginTabListQuery>,
 ) -> Result<Json<Vec<PluginTabSummary>>, AppError> {
     Ok(Json(
@@ -83,7 +83,7 @@ pub async fn plugin_tab_list_handler(
     responses((status = 200, body = PluginTabSummary))
 )]
 pub async fn plugin_tab_get_handler(
-    State(state): State<AppState>,
+    State(state): State<PluginsState>,
     Path(id): Path<String>,
     Query(query): Query<PluginTabProjectQuery>,
 ) -> Result<Json<PluginTabSummary>, AppError> {
@@ -104,7 +104,7 @@ pub async fn plugin_tab_get_handler(
     responses((status = 200, body = PluginTabSummary))
 )]
 pub async fn plugin_tab_set_enablement_handler(
-    State(state): State<AppState>,
+    State(state): State<PluginsState>,
     Path(id): Path<String>,
     Json(body): Json<SetPluginTabEnablementRequest>,
 ) -> Result<Json<PluginTabSummary>, AppError> {
@@ -116,14 +116,14 @@ pub async fn plugin_tab_set_enablement_handler(
         // Off or cleared may disable it somewhere: revoke the grants of every
         // project where it no longer runs (their instances re-mint or stop).
         if !enablement::resolve(pool, &tab, None).await?.effective {
-            state.plugin_tab_grants.revoke_page(&id);
+            state.grants.revoke_page(&id);
         }
-        for project_id in state.plugin_tab_grants.projects_of(&id) {
+        for project_id in state.grants.projects_of(&id) {
             if !enablement::resolve(pool, &tab, Some(project_id))
                 .await?
                 .effective
             {
-                state.plugin_tab_grants.revoke_project(&id, project_id);
+                state.grants.revoke_project(&id, project_id);
             }
         }
     }
@@ -149,7 +149,7 @@ pub async fn plugin_tab_set_enablement_handler(
     responses((status = 200, body = PluginTabSummary))
 )]
 pub async fn plugin_tab_consent_handler(
-    State(state): State<AppState>,
+    State(state): State<PluginsState>,
     Path(id): Path<String>,
     Query(query): Query<PluginTabProjectQuery>,
     Json(body): Json<PluginTabConsentRequest>,
@@ -186,7 +186,7 @@ pub async fn plugin_tab_consent_handler(
     if previous.as_deref() != Some(current.as_str()) {
         // Every grant (the backend's included) carries the old hash: open
         // instances re-mint, and the backend restarts on the new revision.
-        state.plugin_tab_grants.revoke_plugin(&id);
+        state.grants.revoke_plugin(&id);
         announce_change(&state, &id);
     }
     share_with_plugin(&state, shared).await;
@@ -196,10 +196,10 @@ pub async fn plugin_tab_consent_handler(
 /// The staged update `revision` of `id` becomes the installed one, and its
 /// backends stop for it. Before any grant is revoked: the first reason given
 /// is the one its Activity shows.
-async fn promote(state: &AppState, id: &str, revision: String) -> Result<(), AppError> {
+async fn promote(state: &PluginsState, id: &str, revision: String) -> Result<(), AppError> {
     super::managed::service::promote_pending(id.to_owned(), revision).await?;
     state
-        .plugin_tab_backends
+        .backends
         .stop_plugin(id, super::backend::StopReason::TabUpdated)
         .await;
     Ok(())
@@ -207,11 +207,11 @@ async fn promote(state: &AppState, id: &str, revision: String) -> Result<(), App
 
 /// What was just allowed holds for the plugin's other parts too. Only the parts
 /// it changes are announced: an announced part reloads where it is open.
-async fn share_with_plugin(state: &AppState, shared: consent::Shared) {
+async fn share_with_plugin(state: &PluginsState, shared: consent::Shared) {
     for PartUpdate { part, revision } in shared.updates {
         match promote(state, &part, revision).await {
             Ok(()) => {
-                state.plugin_tab_grants.revoke_plugin(&part);
+                state.grants.revoke_plugin(&part);
                 announce_change(state, &part);
             }
             // Still staged: its card keeps offering the review.
@@ -225,10 +225,10 @@ async fn share_with_plugin(state: &AppState, shared: consent::Shared) {
 
 /// Tell every client (other windows included) that the tab's availability
 /// changed, exactly like a folder change does, so open tab views re-read it.
-fn announce_change(state: &AppState, id: &str) {
+fn announce_change(state: &PluginsState, id: &str) {
     // `send` only fails when no client is subscribed — nobody to tell.
     state
-        .plugin_tab_events_tx
+        .tab_events_tx
         .send(PluginTabChangedEvent::plugin(id.to_string()))
         .ignore_closed();
 }
@@ -240,7 +240,7 @@ fn announce_change(state: &AppState, id: &str) {
     responses((status = 200, body = PluginTabConfiguration))
 )]
 pub async fn plugin_tab_get_configuration_handler(
-    State(state): State<AppState>,
+    State(state): State<PluginsState>,
     Path(id): Path<String>,
     Query(query): Query<PluginTabProjectQuery>,
 ) -> Result<Json<PluginTabConfiguration>, AppError> {
@@ -263,7 +263,7 @@ pub async fn plugin_tab_get_configuration_handler(
     responses((status = 200, body = PluginTabConfiguration))
 )]
 pub async fn plugin_tab_put_configuration_handler(
-    State(state): State<AppState>,
+    State(state): State<PluginsState>,
     Path(id): Path<String>,
     Query(query): Query<PluginTabProjectQuery>,
     Json(body): Json<PutPluginTabConfigurationRequest>,
@@ -284,7 +284,7 @@ pub async fn plugin_tab_put_configuration_handler(
     if manifest.page().is_some() {
         // An open page re-reads its settings (`config.changed`).
         state
-            .plugin_tab_events_tx
+            .tab_events_tx
             .send(PluginTabChangedEvent::configuration(&id))
             .ignore_closed();
     }
@@ -301,7 +301,7 @@ pub async fn plugin_tab_put_configuration_handler(
     responses((status = 200, body = PluginTabWorkspace))
 )]
 pub async fn plugin_tab_authoring_handler(
-    State(state): State<AppState>,
+    State(state): State<PluginsState>,
     Json(body): Json<CreatePluginTabRequest>,
 ) -> Result<Json<PluginTabWorkspace>, AppError> {
     Ok(Json(authoring::create(&state.write_pool, &body).await?))
@@ -316,7 +316,7 @@ pub async fn plugin_tab_authoring_handler(
     responses((status = 200, body = PluginTabWorkspace))
 )]
 pub async fn plugin_tab_workspace_handler(
-    State(state): State<AppState>,
+    State(state): State<PluginsState>,
     Path(id): Path<String>,
 ) -> Result<Json<PluginTabWorkspace>, AppError> {
     Ok(Json(authoring::open(&state.write_pool, &id).await?))
@@ -362,7 +362,7 @@ mod tests {
             "reviewers",
             json!({ "commands": [{ "program": "git", "reasoning": "Reads history." }] }),
         );
-        let state = AppState::with_pool(test_support::pool().await);
+        let state = PluginsState::quiet(test_support::pool().await);
         let hash = registry::get("reviewers")
             .await
             .unwrap()
@@ -408,16 +408,16 @@ mod tests {
         let temp = tempfile::tempdir().unwrap();
         install(temp.path(), 0, Activation::Activate);
         install(temp.path(), 1, Activation::Stage);
-        let state = AppState::with_pool(test_support::pool().await);
+        let state = PluginsState::quiet(test_support::pool().await);
         let tab = registry::get("graph").await.unwrap();
         let (_, current) = tab.require_valid().unwrap();
         consent::record(&state.write_pool, "graph", &current)
             .await
             .unwrap();
         let staged = tab.pending.as_ref().unwrap().permissions_hash().unwrap();
-        let backends = state.plugin_tab_backends.clone();
+        let backends = state.backends.clone();
         backends
-            .request(&state.plugin_tab_grants, launch(&tab, temp.path()), echo())
+            .request(&state.grants, launch(&tab, temp.path()), echo())
             .await
             .unwrap();
         drop(tab);

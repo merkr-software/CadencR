@@ -21,12 +21,12 @@ use super::policy::Scope;
 use super::presence::check_lease_id;
 use super::principal::PluginPrincipal;
 use super::registry::{self, CurrentRevision};
-use crate::app_state::AppState;
 use crate::domain::features::repository::is_feature_archived;
 use crate::domain::features::service::get_feature_cwd;
+use crate::domain::plugins::state::PluginsState;
 use crate::error::AppError;
 
-pub fn plugin_tab_runtime_router() -> Router<AppState> {
+pub fn plugin_tab_runtime_router() -> Router<PluginsState> {
     Router::new()
         .route(
             "/api/plugin-tabs/self/exec",
@@ -63,7 +63,7 @@ pub fn plugin_tab_runtime_router() -> Router<AppState> {
     responses((status = 200, body = PluginExecResult))
 )]
 pub async fn plugin_tab_self_exec_handler(
-    State(state): State<AppState>,
+    State(state): State<PluginsState>,
     principal: PluginPrincipal,
     Json(body): Json<PluginExecRequest>,
 ) -> Result<Json<PluginExecResult>, AppError> {
@@ -71,7 +71,7 @@ pub async fn plugin_tab_self_exec_handler(
     Ok(Json(
         exec::run(
             &state.read_pool,
-            &state.plugin_tab_activity,
+            &state.activity,
             &principal,
             &manifest,
             body,
@@ -97,7 +97,7 @@ pub async fn plugin_tab_self_exec_handler(
     responses((status = 200, body = PluginBackendResponse))
 )]
 pub async fn plugin_tab_self_backend_handler(
-    State(state): State<AppState>,
+    State(state): State<PluginsState>,
     principal: PluginPrincipal,
     Json(body): Json<PluginBackendRequest>,
 ) -> Result<Json<PluginBackendResponse>, AppError> {
@@ -106,10 +106,7 @@ pub async fn plugin_tab_self_backend_handler(
     }
     let launch = backend_launch(&state, &principal).await?;
     Ok(Json(
-        state
-            .plugin_tab_backends
-            .request(&state.plugin_tab_grants, launch, body)
-            .await?,
+        state.backends.request(&state.grants, launch, body).await?,
     ))
 }
 
@@ -122,9 +119,12 @@ pub async fn plugin_tab_self_backend_handler(
 /// backend and refuses the principal before this runs. Anything else —
 /// including an error reading the folder or the policy — takes the full
 /// launch, which re-checks everything and answers with why.
-async fn reusable_backend(state: &AppState, principal: &PluginPrincipal) -> Option<RunningBackend> {
+async fn reusable_backend(
+    state: &PluginsState,
+    principal: &PluginPrincipal,
+) -> Option<RunningBackend> {
     let running = state
-        .plugin_tab_backends
+        .backends
         .running(
             &principal.plugin_id,
             principal.place.require_conversation().ok()?.feature_id,
@@ -154,7 +154,7 @@ async fn reusable_backend(state: &AppState, principal: &PluginPrincipal) -> Opti
 }
 
 pub(super) async fn backend_launch(
-    state: &AppState,
+    state: &PluginsState,
     principal: &PluginPrincipal,
 ) -> Result<BackendLaunch, AppError> {
     let (tab, manifest) = granted_tab(state, principal).await?;
@@ -225,16 +225,16 @@ pub struct PluginTabActivity {
     responses((status = 200, body = PluginTabActivity))
 )]
 pub async fn plugin_tab_activity_handler(
-    State(state): State<AppState>,
+    State(state): State<PluginsState>,
     Path(id): Path<String>,
     Query(query): Query<PluginTabActivityQuery>,
 ) -> Json<PluginTabActivity> {
     let backend = match query.feature_id {
-        Some(feature_id) => state.plugin_tab_backends.status(&id, feature_id).await,
+        Some(feature_id) => state.backends.status(&id, feature_id).await,
         None => None,
     };
     Json(PluginTabActivity {
-        commands: state.plugin_tab_activity.recent(&id, query.feature_id),
+        commands: state.activity.recent(&id, query.feature_id),
         backend,
     })
 }
@@ -248,10 +248,10 @@ pub async fn plugin_tab_activity_handler(
     responses((status = 204))
 )]
 pub async fn plugin_tab_stop_backend_handler(
-    State(state): State<AppState>,
+    State(state): State<PluginsState>,
     Path((id, feature_id)): Path<(String, i64)>,
 ) -> StatusCode {
-    state.plugin_tab_backends.stop(&id, feature_id).await;
+    state.backends.stop(&id, feature_id).await;
     StatusCode::NO_CONTENT
 }
 
@@ -277,7 +277,7 @@ pub struct PluginTabPresenceRequest {
     responses((status = 204))
 )]
 pub async fn plugin_tab_renew_presence_handler(
-    State(state): State<AppState>,
+    State(state): State<PluginsState>,
     Path((id, lease_id)): Path<(String, String)>,
     Json(body): Json<PluginTabPresenceRequest>,
 ) -> Result<StatusCode, AppError> {
@@ -298,12 +298,10 @@ pub async fn plugin_tab_renew_presence_handler(
         Err(error) => return Err(error),
     };
     if let Some(refusal) = refusal {
-        state.plugin_tab_presence.release_features(&[feature_id]);
+        state.presence.release_features(&[feature_id]);
         return Err(refusal);
     }
-    state
-        .plugin_tab_presence
-        .renew(&lease_id, &id, feature_id)?;
+    state.presence.renew(&lease_id, &id, feature_id)?;
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -316,9 +314,9 @@ pub async fn plugin_tab_renew_presence_handler(
     responses((status = 204))
 )]
 pub async fn plugin_tab_release_presence_handler(
-    State(state): State<AppState>,
+    State(state): State<PluginsState>,
     Path((id, lease_id)): Path<(String, String)>,
 ) -> StatusCode {
-    state.plugin_tab_presence.release(&lease_id, &id);
+    state.presence.release(&lease_id, &id);
     StatusCode::NO_CONTENT
 }

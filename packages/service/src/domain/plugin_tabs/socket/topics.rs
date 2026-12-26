@@ -11,13 +11,13 @@ use tokio::sync::{broadcast, mpsc};
 use super::emitter::{Emitter, Frame};
 use super::session_stream::{self, forward};
 use super::subscriptions::{Cleanup, Started};
-use crate::app_state::AppState;
-use crate::domain::editor::watcher::start_off_runtime;
 use crate::domain::feature_events::FeatureEvent;
 use crate::domain::git::forge::PrStatusSnapshot;
 use crate::domain::plugin_tabs::grants::{Conversation, Grant};
 use crate::domain::plugin_tabs::policy::Scope;
+use crate::domain::plugins::state::PluginsState;
 use crate::domain::session_status::SessionStatusEvent;
+use crate::shared::file_tree_watch::start_off_runtime;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Topic {
@@ -79,7 +79,7 @@ type StartError = (&'static str, String);
 /// caller spawns it.
 pub async fn start(
     topic: Topic,
-    state: &AppState,
+    state: &PluginsState,
     grant: &Grant,
     emitter: Emitter,
     backend_topic: String,
@@ -136,7 +136,7 @@ const PROCESSES_SETTLE: Duration = Duration::from_millis(200);
 
 /// "Read your processes again", for the page's own (§11.5).
 fn exec_processes(
-    state: &AppState,
+    state: &PluginsState,
     grant: &Grant,
     emitter: Emitter,
 ) -> Result<Started, StartError> {
@@ -144,7 +144,7 @@ fn exec_processes(
         .place
         .require_page()
         .map_err(|error| ("BINDING_DENIED", error.to_string()))?;
-    let mut changes = state.plugin_page_processes.subscribe_page(&grant.plugin_id);
+    let mut changes = state.page_processes.subscribe_page(&grant.plugin_id);
     Ok(detached(async move {
         // The page may have read its list before this subscription was live.
         if !emitter.emit("exec", "processes.changed", &json!({})) {
@@ -169,7 +169,7 @@ fn detached(future: impl std::future::Future<Output = ()> + Send + 'static) -> S
 }
 
 async fn git_status(
-    state: &AppState,
+    state: &PluginsState,
     feature_id: i64,
     emitter: Emitter,
 ) -> Result<Started, StartError> {
@@ -223,7 +223,7 @@ async fn git_status(
 /// subscription: its events go out through the tab's emitter (which can
 /// resync), not as editor WebSocket envelopes.
 async fn files_changes(
-    state: &AppState,
+    state: &PluginsState,
     conversation: Conversation,
     emitter: Emitter,
 ) -> Result<Started, StartError> {
@@ -235,7 +235,7 @@ async fn files_changes(
     .await
     .map_err(|error| ("BAD_REQUEST", error.to_string()))?;
     let (tx, mut rx) = broadcast::channel(16);
-    let watcher = start_off_runtime(&root, Some(conversation.feature_id), tx)
+    let watcher = start_off_runtime(&root, tx)
         .await
         .map_err(|error| ("WATCHER_ERROR", error))?;
     let run = async move {
@@ -260,7 +260,7 @@ async fn files_changes(
 }
 
 async fn forge_status(
-    state: AppState,
+    state: PluginsState,
     mut rx: broadcast::Receiver<PrStatusSnapshot>,
     feature_id: i64,
     emitter: Emitter,
@@ -289,7 +289,7 @@ async fn forge_status(
 }
 
 async fn feature_events(
-    state: AppState,
+    state: PluginsState,
     mut rx: broadcast::Receiver<FeatureEvent>,
     project_id: i64,
     emitter: Emitter,
@@ -320,7 +320,7 @@ async fn feature_events(
 /// The event's project, looked up when it omits it; `None` for a feature
 /// already gone (it cannot be attributed and is not forwarded).
 async fn owner(
-    state: &AppState,
+    state: &PluginsState,
     event: &FeatureEvent,
     owners: &mut HashMap<i64, Option<i64>>,
 ) -> Result<Option<i64>, crate::error::AppError> {
@@ -349,7 +349,7 @@ async fn owner(
 /// `rx` was subscribed before the snapshot is read, so nothing between the
 /// two is lost.
 async fn session_status(
-    state: AppState,
+    state: PluginsState,
     mut rx: broadcast::Receiver<SessionStatusEvent>,
     emitter: Emitter,
 ) {
@@ -371,7 +371,7 @@ async fn session_status(
 }
 
 /// The same snapshot `/ws` sends, running turns stamped with their start.
-fn emit_session_status_snapshot(state: &AppState, emitter: &Emitter) -> bool {
+fn emit_session_status_snapshot(state: &PluginsState, emitter: &Emitter) -> bool {
     emitter.emit(
         "app",
         "session_status.snapshot",

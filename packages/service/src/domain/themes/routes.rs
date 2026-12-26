@@ -2,7 +2,7 @@ use axum::extract::{Json, Path, State};
 use axum::routing::{get, post, put};
 use axum::Router;
 
-use crate::app_state::AppState;
+use crate::domain::plugins::state::PluginsState;
 use crate::error::AppError;
 
 use super::models::{
@@ -12,7 +12,7 @@ use super::models::{
 use super::store;
 use super::workspace::{self, ThemeWorkspace};
 
-pub fn themes_router() -> Router<AppState> {
+pub fn themes_router() -> Router<PluginsState> {
     Router::new()
         .merge(super::managed::routes::router())
         .route(
@@ -33,7 +33,7 @@ pub async fn list_themes_handler() -> Result<Json<Vec<UserTheme>>, AppError> {
 
 #[utoipa::path(post, path = "/api/themes", request_body = CreateThemeRequest, responses((status = 200, body = CreateThemeResponse)))]
 pub async fn create_theme_handler(
-    State(state): State<AppState>,
+    State(state): State<PluginsState>,
     Json(body): Json<CreateThemeRequest>,
 ) -> Result<Json<CreateThemeResponse>, AppError> {
     Ok(Json(create_theme(&state.write_pool, body).await?))
@@ -90,7 +90,7 @@ pub async fn write_theme_handler(
     responses((status = 200, body = DeleteThemeResponse))
 )]
 pub async fn delete_theme_handler(
-    State(state): State<AppState>,
+    State(state): State<PluginsState>,
     Path(id): Path<String>,
 ) -> Result<Json<DeleteThemeResponse>, AppError> {
     // The project goes first: if that fails the theme is still on disk, so the
@@ -111,7 +111,7 @@ pub async fn delete_theme_handler(
     responses((status = 200, body = ThemeWorkspace))
 )]
 pub async fn theme_workspace_handler(
-    State(state): State<AppState>,
+    State(state): State<PluginsState>,
     Path(id): Path<String>,
 ) -> Result<Json<ThemeWorkspace>, AppError> {
     Ok(Json(workspace::ensure(&state.write_pool, &id).await?))

@@ -13,14 +13,14 @@ use super::indicators::{self, PluginIndicator, PluginTabIndicators};
 use super::plugin_routes::granted_manifest;
 use super::principal::PluginPrincipal;
 use super::registry;
-use crate::app_state::AppState;
+use crate::domain::plugins::state::PluginsState;
 use crate::error::AppError;
 
-pub fn plugin_indicator_router() -> Router<AppState> {
+pub fn plugin_indicator_router() -> Router<PluginsState> {
     Router::new().route("/api/plugin-indicators", get(plugin_indicators_handler))
 }
 
-pub(super) fn plugin_indicator_loopback_router() -> Router<AppState> {
+pub(super) fn plugin_indicator_loopback_router() -> Router<PluginsState> {
     Router::new()
         .route(
             "/api/plugin-tabs/self/indicators",
@@ -63,7 +63,7 @@ pub struct SetPluginIndicatorsRequest {
     responses((status = 200, body = PluginIndicatorList))
 )]
 pub async fn plugin_indicators_handler(
-    State(state): State<AppState>,
+    State(state): State<PluginsState>,
 ) -> Result<Json<PluginIndicatorList>, AppError> {
     let mut shown = indicators::list(&state.read_pool).await?;
     let mut plugins = Vec::<PluginIndicatorSource>::new();
@@ -102,19 +102,19 @@ pub async fn plugin_indicators_handler(
     responses((status = 204))
 )]
 pub async fn plugin_tab_self_set_indicators_handler(
-    State(state): State<AppState>,
+    State(state): State<PluginsState>,
     principal: PluginPrincipal,
     Json(body): Json<SetPluginIndicatorsRequest>,
 ) -> Result<StatusCode, AppError> {
     let conversation = principal.place.require_conversation()?;
     granted_manifest(&state, &principal).await?;
-    let (pool, events) = (&state.write_pool, &state.plugin_indicator_events_tx);
+    let (pool, events) = (&state.write_pool, &state.indicator_events_tx);
     let (plugin_id, feature_id) = (principal.plugin_id.as_str(), conversation.feature_id);
     // A backend outlives its tab by up to 30 s: what it still says then must
     // not come back on the row its tab's closing just cleared.
     let shows = !body.indicators.is_empty();
     let closed = || {
-        let open = state.plugin_tab_presence.is_open(plugin_id, feature_id);
+        let open = state.presence.is_open(plugin_id, feature_id);
         principal.is_process && shows && !open
     };
     if closed() {
@@ -146,13 +146,13 @@ fn tab_closed() -> AppError {
     responses((status = 204))
 )]
 pub async fn plugin_tab_close_indicators_handler(
-    State(state): State<AppState>,
+    State(state): State<PluginsState>,
     Path((id, feature_id)): Path<(String, i64)>,
 ) -> Result<StatusCode, AppError> {
-    state.plugin_tab_presence.release_tab(&id, feature_id);
+    state.presence.release_tab(&id, feature_id);
     indicators::clear(
         &state.write_pool,
-        &state.plugin_indicator_events_tx,
+        &state.indicator_events_tx,
         &id,
         feature_id,
     )
@@ -169,11 +169,11 @@ mod tests {
         error_code, insert_conversation, insert_project, pool, write_tab,
     };
 
-    async fn state() -> (AppState, i64, i64) {
+    async fn state() -> (PluginsState, i64, i64) {
         let pool = pool().await;
         let project = insert_project(&pool, "a").await;
         let feature = insert_conversation(&pool, project).await;
-        (AppState::with_pool(pool), project, feature)
+        (PluginsState::quiet(pool), project, feature)
     }
 
     async fn principal(place: Place, is_process: bool) -> PluginPrincipal {
@@ -246,10 +246,7 @@ mod tests {
                 Json(body),
             )
         };
-        state
-            .plugin_tab_presence
-            .renew("lease", "graph", feature)
-            .unwrap();
+        state.presence.renew("lease", "graph", feature).unwrap();
         set(waiting("3")).await.unwrap();
 
         plugin_tab_close_indicators_handler(State(state.clone()), Path(("graph".into(), feature)))

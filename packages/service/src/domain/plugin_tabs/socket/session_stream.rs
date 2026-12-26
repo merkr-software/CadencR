@@ -14,7 +14,7 @@ use tokio::sync::mpsc;
 
 use super::emitter::{Emitter, Frame};
 use super::subscriptions::{Cleanup, Started};
-use crate::app_state::AppState;
+use crate::domain::plugins::state::PluginsState;
 use crate::domain::ws_session::sender_registry::FeatureObserver;
 
 /// Frames a `session.stream` observer may queue before it lags; it then
@@ -45,7 +45,7 @@ const OBSERVABLE_SESSION_ACTIONS: [&str; 15] = [
 /// A bounded, filtered observer on the feature's traffic: frames a plugin may
 /// not see are rejected before they are cloned, and the agent stream never
 /// waits on the plugin.
-pub fn start(state: &AppState, feature_id: i64, emitter: Emitter) -> Started {
+pub fn start(state: &PluginsState, feature_id: i64, emitter: Emitter) -> Started {
     let (sender, mut rx) = mpsc::channel(SESSION_STREAM_CAPACITY);
     let lagged = Arc::new(AtomicBool::new(false));
     state.conversations.ws_feature_senders.observe(

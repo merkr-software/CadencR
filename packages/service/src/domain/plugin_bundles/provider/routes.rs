@@ -2,8 +2,8 @@ use axum::extract::{Json, State};
 use axum::routing::post;
 use axum::Router;
 
-use crate::app_state::AppState;
 use crate::domain::feature_events::FeatureEventAction;
+use crate::domain::plugins::state::PluginsState;
 use crate::error::AppError;
 
 use super::models::{CreateProviderWorkspaceRequest, ProviderWorkspace};
@@ -20,7 +20,7 @@ use super::workspace;
     )
 )]
 pub async fn create_provider_workspace_handler(
-    State(state): State<AppState>,
+    State(state): State<PluginsState>,
     Json(request): Json<CreateProviderWorkspaceRequest>,
 ) -> Result<Json<ProviderWorkspace>, AppError> {
     let created = workspace::create(&state.write_pool, &request).await?;
@@ -33,7 +33,7 @@ pub async fn create_provider_workspace_handler(
 }
 
 /// Developer workspace creation changes host-local files and is loopback-only.
-pub fn provider_development_router() -> Router<AppState> {
+pub fn provider_development_router() -> Router<PluginsState> {
     Router::new().route(
         "/api/agents/provider-workspaces",
         post(create_provider_workspace_handler),

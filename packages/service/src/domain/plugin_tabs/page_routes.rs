@@ -26,13 +26,13 @@ use super::plugin_routes::{grant_response, granted_manifest};
 use super::policy::Scope;
 use super::principal::PluginPrincipal;
 use super::registry;
-use crate::app_state::AppState;
 use crate::domain::git::forge::{effective_kind, host_configs, ForgeHostConfig};
 use crate::domain::git::host::{detect_remote, GitHost};
+use crate::domain::plugins::state::PluginsState;
 use crate::domain::projects::repository::list_projects;
 use crate::error::AppError;
 
-pub fn plugin_page_router() -> Router<AppState> {
+pub fn plugin_page_router() -> Router<PluginsState> {
     Router::new()
         .route(
             "/api/plugin-tabs/{id}/page-grant",
@@ -65,7 +65,7 @@ pub(super) fn not_a_tab(id: &str) -> AppError {
     responses((status = 200, body = PluginTabGrant))
 )]
 pub async fn plugin_tab_create_page_grant_handler(
-    State(state): State<AppState>,
+    State(state): State<PluginsState>,
     Path(id): Path<String>,
 ) -> Result<Json<PluginTabGrant>, AppError> {
     let tab = registry::get(&id).await?;
@@ -90,7 +90,7 @@ pub async fn plugin_tab_create_page_grant_handler(
     let scopes = Scope::parse_all(&manifest.permissions);
     let api_version = manifest.api_version;
     grant_response(
-        state.plugin_tab_grants.mint(
+        state.grants.mint(
             GrantRequest::builder()
                 .plugin_id(id)
                 .place(Place::Page)
@@ -130,7 +130,7 @@ pub struct PluginPageRepository {
     responses((status = 200, body = Vec<PluginPageProject>))
 )]
 pub async fn plugin_page_projects_handler(
-    State(state): State<AppState>,
+    State(state): State<PluginsState>,
     principal: PluginPrincipal,
 ) -> Result<Json<Vec<PluginPageProject>>, AppError> {
     granted_manifest(&state, &principal).await?;
@@ -172,7 +172,7 @@ mod tests {
     use crate::domain::plugin_tabs::consent;
     use crate::domain::plugin_tabs::test_support::{error_code, pool, write_page, write_tab};
 
-    async fn mint(state: &AppState, id: &str) -> Result<PluginTabGrant, AppError> {
+    async fn mint(state: &PluginsState, id: &str) -> Result<PluginTabGrant, AppError> {
         plugin_tab_create_page_grant_handler(State(state.clone()), Path(id.into()))
             .await
             .map(|Json(grant)| grant)
@@ -203,7 +203,7 @@ mod tests {
     async fn a_page_is_granted_once_it_is_on_for_the_workspace() {
         write_page("tickets");
         write_tab("graph", json!({}));
-        let state = AppState::with_pool(pool().await);
+        let state = PluginsState::quiet(pool().await);
         let tab = registry::get("tickets").await.unwrap();
         assert_eq!(
             error_code(&mint(&state, "tickets").await.unwrap_err()),
@@ -227,7 +227,7 @@ mod tests {
             grant.scopes,
             ["projects:read", "issues:read", "conversations:prepare"]
         );
-        let stored = state.plugin_tab_grants.resolve(&grant.token).unwrap();
+        let stored = state.grants.resolve(&grant.token).unwrap();
         assert_eq!(stored.place, Place::Page);
         assert!(stored.place.require_conversation().is_err());
     }

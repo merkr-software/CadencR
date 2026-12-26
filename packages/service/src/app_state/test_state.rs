@@ -12,9 +12,6 @@ impl AppState {
     pub fn with_pool(pool: SqlitePool) -> Self {
         let (schedule_events_tx, _) = broadcast::channel(64);
         let (settings_events_tx, _) = broadcast::channel(16);
-        let (theme_events_tx, _) = broadcast::channel(16);
-        let (plugin_tab_events_tx, _) = broadcast::channel(16);
-        let (plugin_indicator_events_tx, _) = broadcast::channel(64);
         let (alacritty_config_events_tx, _) = broadcast::channel(16);
         let storage_maintenance_events_tx = StorageMaintenanceBroadcaster::new(16);
         let pty_manager = PtyManager::new();
@@ -62,6 +59,15 @@ impl AppState {
             .node(node)
             .remote(remote)
             .build();
+        let plugins = PluginsState::builder()
+            .read_pool(pool.clone())
+            .write_pool(pool.clone())
+            .git(git.clone())
+            .projects(projects.clone())
+            .conversations(conversations.clone())
+            .port(0)
+            .frontend_port(1420)
+            .build();
         Self {
             read_pool: pool.clone(),
             write_pool: pool.clone(),
@@ -71,14 +77,6 @@ impl AppState {
             pty_manager: pty_manager.clone(),
             neovim_manager: NeovimManager::new(pty_manager, pool.clone()),
             settings_events_tx,
-            theme_events_tx,
-            plugin_tab_events_tx,
-            plugin_indicator_events_tx,
-            plugin_tab_grants: Default::default(),
-            plugin_tab_activity: Default::default(),
-            plugin_tab_backends: Default::default(),
-            plugin_page_processes: Default::default(),
-            plugin_tab_presence: Default::default(),
             alacritty_config_events_tx,
             storage_maintenance_events_tx,
             agents: AgentsState::builder()
@@ -100,6 +98,7 @@ impl AppState {
             lsp_sessions: LspRegistry::new(),
             lsp_crashes: CrashTracker::new(),
             mesh,
+            plugins,
             push: Arc::new(PushNotifier::ephemeral()),
             fallback_palette: crate::domain::terminal::alacritty_config::AnsiPalette {
                 black: Some("#1a1b1d".to_string()),

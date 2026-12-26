@@ -193,7 +193,7 @@ pub async fn tree_handler(
 
     let entries = tokio::task::spawn_blocking(move || -> Result<Vec<FileTreeEntry>, AppError> {
         let resolved_dir = path_resolve::resolve_tree_dir(&editor_root, &dir_path_param, scope)?;
-        let ignore_rules = service::ignore_rules(&editor_root);
+        let ignore_rules = crate::shared::ignore_watch::ignore_rules(&editor_root);
 
         let mut entries: Vec<FileTreeEntry> = Vec::new();
 

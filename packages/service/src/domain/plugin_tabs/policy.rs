@@ -507,43 +507,6 @@ mod tests {
         }
     }
 
-    /// The table cannot rot: every entry is a documented route with that verb.
-    #[test]
-    fn every_entry_is_a_registered_route() {
-        let document = serde_json::to_value(crate::api::openapi::api_doc()).unwrap();
-        for entry in POLICY {
-            let operation =
-                &document["paths"][entry.path][entry.method.to_ascii_lowercase().as_str()];
-            assert!(
-                operation.is_object(),
-                "{} {} is not in the OpenAPI document",
-                entry.method,
-                entry.path
-            );
-        }
-    }
-
-    /// A tab id equal to a static `/api/plugin-tabs/<segment>` would have its
-    /// `/api/plugin-tabs/{id}/…` routes shadowed by the host's own.
-    #[test]
-    fn every_static_plugin_tabs_segment_is_a_reserved_id() {
-        let document = serde_json::to_value(crate::api::openapi::api_doc()).unwrap();
-        let documented = document["paths"].as_object().unwrap().keys().cloned();
-        let socket = std::iter::once(super::super::socket::SOCKET_PATH.to_string());
-        for path in documented.chain(socket) {
-            let Some(rest) = path.strip_prefix("/api/plugin-tabs/") else {
-                continue;
-            };
-            let segment = rest.split('/').next().unwrap_or_default();
-            if !segment.starts_with('{') {
-                assert!(
-                    cadencr_plugin_core::tab::RESERVED_IDS.contains(&segment),
-                    "`{segment}` ({path}) must be in RESERVED_IDS"
-                );
-            }
-        }
-    }
-
     #[test]
     fn scopes_match_the_manifest_vocabulary() {
         let names: Vec<&str> = Scope::ALL.iter().map(|scope| scope.as_str()).collect();

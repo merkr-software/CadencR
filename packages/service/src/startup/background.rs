@@ -17,43 +17,41 @@ pub(super) fn start_watchers(state: &AppState, settings_dir: &Path) {
     // re-injects the tokens live, with no reload.
     domain::themes::watcher::start(
         &domain::themes::paths::themes_dir(),
-        state.theme_events_tx.clone(),
+        state.plugins.theme_events_tx.clone(),
     );
 
     domain::plugin_tabs::watcher::start(
         &domain::plugin_tabs::paths::tabs_dir(),
-        state.plugin_tab_events_tx.clone(),
+        state.plugins.tab_events_tx.clone(),
     );
     // The parts of plugins being built here reload like the tabs and themes
     // they are.
     domain::plugin_bundles::watcher::start(
         &domain::plugin_bundles::members::bundles_dir(),
-        state.plugin_tab_events_tx.clone(),
-        state.theme_events_tx.clone(),
+        state.plugins.tab_events_tx.clone(),
+        state.plugins.theme_events_tx.clone(),
     );
     // Permission changes and revocations revoke live grants (blocked: backends stop first).
     tokio::spawn(domain::plugin_tabs::grants::revoke_on_manifest_change(
-        state.plugin_tab_grants.clone(),
-        state.plugin_tab_backends.clone(),
-        state.plugin_tab_events_tx.subscribe(),
+        state.plugins.grants.clone(),
+        state.plugins.backends.clone(),
+        state.plugins.tab_events_tx.subscribe(),
     ));
     // A plugin turned off, blocked or removed leaves no indicator in the sidebar.
     tokio::spawn(domain::plugin_tabs::indicators::follow_plugins(
         state.write_pool.clone(),
-        state.plugin_indicator_events_tx.clone(),
-        state.plugin_tab_events_tx.subscribe(),
+        state.plugins.indicator_events_tx.clone(),
+        state.plugins.tab_events_tx.subscribe(),
     ));
-    state
-        .plugin_tab_backends
-        .spawn_reaper(&state.plugin_tab_presence);
+    state.plugins.backends.spawn_reaper(&state.plugins.presence);
 
     // A theme is built in a project named after it, and renaming a theme
     // is editing its file — so the same event that reloads the theme
     // renames the project in the sidebar.
     tokio::spawn(domain::themes::workspace::watch_renames(
         state.write_pool.clone(),
-        state.theme_events_tx.subscribe(),
-        state.theme_events_tx.clone(),
+        state.plugins.theme_events_tx.subscribe(),
+        state.plugins.theme_events_tx.clone(),
     ));
 
     // Watch alacritty.toml so external edits push a live refresh to

@@ -42,6 +42,9 @@ use crate::domain::mcp::control::side_question::side_question_router;
 use crate::domain::neovim::routes::routes as neovim_routes;
 use crate::domain::neovim::ws::ws_routes as neovim_ws_routes;
 use crate::domain::plugin_bundles::provider::routes::provider_development_router;
+use crate::domain::plugin_bundles::{plugin_bundles_loopback_router, plugin_bundles_router};
+use crate::domain::plugin_tabs::{plugin_tabs_loopback_router, plugin_tabs_router};
+use crate::domain::plugins::state::PluginsState;
 use crate::domain::ports::routes::ports_router;
 use crate::domain::projects::clone::CloneCaller;
 use crate::domain::projects::routes::projects_router;
@@ -319,6 +322,26 @@ fn conversations_routes() -> Router<ConversationsContext> {
         .merge(crate::domain::blobs::routes::routes())
 }
 
+/// The plugins domain's routes on both listeners.
+fn plugins_routes() -> Router<PluginsState> {
+    Router::new()
+        .merge(themes_router())
+        .merge(crate::domain::marketplace::trust::router())
+        .merge(crate::domain::marketplace::media::routes::router())
+        .merge(plugin_tabs_router())
+        .merge(crate::domain::plugin_tabs::managed::routes::router())
+        .merge(plugin_bundles_router())
+}
+
+/// Building plugins here, custom tab grants, plugin-token routes and the
+/// plugin socket: a desktop feature, never on the remote listener.
+fn plugins_loopback_routes() -> Router<PluginsState> {
+    Router::new()
+        .merge(provider_development_router())
+        .merge(plugin_tabs_loopback_router())
+        .merge(plugin_bundles_loopback_router())
+}
+
 /// The shared API surface (every sub-router + `/ws` + agent catalog), with no
 /// auth layer or state applied. Both the loopback router and the remote router
 /// build on this so the 17-router merge lives in exactly one place; each adds
@@ -345,12 +368,7 @@ pub fn build_api_routes(state: &AppState, caller: CloneCaller) -> Router<AppStat
         .merge(editor_mutation_router())
         .merge(lsp_router())
         .merge(crate::domain::maintenance::routes::routes())
-        .merge(themes_router())
-        .merge(crate::domain::marketplace::trust::router())
-        .merge(crate::domain::marketplace::media::routes::router())
-        .merge(crate::domain::plugin_tabs::plugin_tabs_router())
-        .merge(crate::domain::plugin_tabs::managed::routes::router())
-        .merge(crate::domain::plugin_bundles::plugin_bundles_router())
+        .merge(plugins_routes().with_state(state.plugins.clone()))
         .merge(neovim_routes())
         .merge(neovim_ws_routes())
         // VAPID public key — shared, so the frontend can fetch it on either
@@ -374,20 +392,16 @@ pub(crate) fn build_loopback_routes(state: &AppState) -> Router<AppState> {
             crate::domain::restart_continuations::loopback_router()
                 .with_state(state.conversations_context()),
         )
-        .merge(provider_development_router())
         .merge(agents_loopback_routes().with_state(state.agents.clone()))
         .merge(projects_loopback_routes().with_state(state.projects_context()))
         .merge(crate::domain::mcp::control::control_router())
         .merge(crate::domain::remote::loopback_router().with_state(state.mesh_context()))
         .merge(crate::domain::mesh::link_routes::loopback_router().with_state(state.mesh_context()))
-        // Custom tab grants, plugin-token routes and the plugin socket: a
-        // desktop feature, never on the remote listener.
-        .merge(crate::domain::plugin_tabs::plugin_tabs_loopback_router())
-        .merge(crate::domain::plugin_bundles::plugin_bundles_loopback_router())
+        .merge(plugins_loopback_routes().with_state(state.plugins.clone()))
         // The visual sandbox shell: `auth_middleware` lets it through without
         // the token, which an iframe cannot send.
         .merge(crate::domain::visual_frame::loopback_router(
-            cors::dev_renderer_origins(state.frontend_port),
+            crate::shared::ws_upgrade::dev_renderer_origins(state.frontend_port),
         ))
 }
 

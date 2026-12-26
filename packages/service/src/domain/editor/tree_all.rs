@@ -15,7 +15,7 @@ use super::routes::FileTreeEntry;
 use super::service;
 use crate::error::AppError;
 use crate::shared::env_file;
-use crate::shared::ignore_watch::{editor_tree_walker, GitIgnoreRules};
+use crate::shared::ignore_watch::{editor_tree_walker, ignore_rules, GitIgnoreRules};
 use crate::shared::parallel_walk;
 
 /// Build the recursive entry list for the `tree-all` endpoint. Runs the
@@ -26,7 +26,7 @@ pub fn build_entries(
 ) -> Result<Vec<FileTreeEntry>, AppError> {
     // Always build the matcher so the env-file pass can mark files correctly
     // even when the walk skipped gitignored entries.
-    let ignore_rules = service::ignore_rules(project_root);
+    let ignore_rules = ignore_rules(project_root);
     let mut entries = walk_entries(project_root, exclude_gitignored, &ignore_rules)?;
 
     if exclude_gitignored {

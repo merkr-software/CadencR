@@ -13,6 +13,7 @@ use crate::domain::maintenance::StorageMaintenanceBroadcaster;
 use crate::domain::mcp::loopback::is_loopback_host;
 use crate::domain::mesh::state::MeshState;
 use crate::domain::neovim::NeovimManager;
+use crate::domain::plugins::state::PluginsState;
 use crate::domain::ports::cache::PortScanCache;
 use crate::domain::push::PushNotifier;
 use crate::domain::remote::{RemoteConfig, RemoteController};
@@ -54,25 +55,6 @@ pub struct AppState {
     /// Broadcast when a settings JSON file changes on disk (our own writes or an
     /// external editor). Drives the frontend to re-fetch settings live.
     pub settings_events_tx: broadcast::Sender<crate::domain::settings_store::SettingsChangeEvent>,
-    /// Broadcast when a user theme's `theme.json` changes on disk. Drives the
-    /// live preview: the frontend re-fetches and re-injects the theme's tokens
-    /// while the user edits the file.
-    pub theme_events_tx: broadcast::Sender<crate::domain::themes::ThemesChangeEvent>,
-    /// Broadcast when a custom tab's `tab.json`, icon or `dist/` changes on
-    /// disk. Drives live reload of open tab instances.
-    pub plugin_tab_events_tx: broadcast::Sender<crate::domain::plugin_tabs::PluginTabChangedEvent>,
-    /// Broadcast when a custom tab sets or clears its indicators.
-    pub plugin_indicator_events_tx: crate::domain::plugin_tabs::indicators::IndicatorEvents,
-    /// In-memory plugin tokens of live custom tab instances (never persisted).
-    pub plugin_tab_grants: crate::domain::plugin_tabs::grants::GrantStore,
-    /// The commands custom tabs ran, for their Activity dialog (memory only).
-    pub plugin_tab_activity: crate::domain::plugin_tabs::activity::ActivityLog,
-    /// Custom tabs' native backend processes.
-    pub plugin_tab_backends: crate::domain::plugin_tabs::backend::BackendSupervisor,
-    /// The commands custom pages keep running.
-    pub plugin_page_processes: crate::domain::plugin_tabs::processes::ProcessStore,
-    /// Open custom tab instances (presence leases); a backend stops with its tab.
-    pub plugin_tab_presence: crate::domain::plugin_tabs::presence::PresenceStore,
     /// Broadcast when `alacritty.toml` changes on disk. Drives the frontend
     /// to re-fetch `GET /api/terminal/alacritty-config` live.
     pub alacritty_config_events_tx:
@@ -122,6 +104,9 @@ pub struct AppState {
     /// What this machine keeps in memory towards other machines and devices:
     /// its identity and links, the remote-access listener.
     pub mesh: MeshState,
+    /// What plugins keep in memory: open tabs and their grants, what they run,
+    /// theme and tab changes.
+    pub plugins: PluginsState,
     /// Web Push (VAPID) keypair + client for PWA/remote background notifications.
     /// Shared by the subscription endpoints and the push dispatcher. See
     /// `domain::push`.
@@ -154,9 +139,6 @@ impl AppState {
     ) -> Self {
         let (schedule_events_tx, _) = broadcast::channel(64);
         let (settings_events_tx, _) = broadcast::channel(16);
-        let (theme_events_tx, _) = broadcast::channel(16);
-        let (plugin_tab_events_tx, _) = broadcast::channel(16);
-        let (plugin_indicator_events_tx, _) = broadcast::channel(64);
         let (alacritty_config_events_tx, _) = broadcast::channel(16);
         let storage_maintenance_events_tx = StorageMaintenanceBroadcaster::new(16);
         // VAPID keys live next to the other remote secrets. Failure here is
@@ -193,6 +175,15 @@ impl AppState {
             .node(node)
             .remote(remote)
             .build();
+        let plugins = PluginsState::builder()
+            .read_pool(read_pool.clone())
+            .write_pool(write_pool.clone())
+            .git(git.clone())
+            .projects(projects.clone())
+            .conversations(conversations.clone())
+            .port(port)
+            .frontend_port(frontend_port)
+            .build();
         Self {
             read_pool: read_pool.clone(),
             write_pool: write_pool.clone(),
@@ -202,14 +193,6 @@ impl AppState {
             pty_manager: pty_manager.clone(),
             neovim_manager: NeovimManager::new(pty_manager, read_pool.clone()),
             settings_events_tx,
-            theme_events_tx,
-            plugin_tab_events_tx,
-            plugin_indicator_events_tx,
-            plugin_tab_grants: Default::default(),
-            plugin_tab_activity: Default::default(),
-            plugin_tab_backends: Default::default(),
-            plugin_page_processes: Default::default(),
-            plugin_tab_presence: Default::default(),
             alacritty_config_events_tx,
             storage_maintenance_events_tx,
             agents: AgentsState::builder()
@@ -230,6 +213,7 @@ impl AppState {
             lsp_sessions: LspRegistry::new(),
             lsp_crashes: CrashTracker::new(),
             mesh,
+            plugins,
             push,
             fallback_palette: crate::domain::terminal::alacritty_config::AnsiPalette {
                 black: Some("#1a1b1d".to_string()),

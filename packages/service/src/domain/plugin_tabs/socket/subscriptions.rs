@@ -20,8 +20,8 @@ use tokio::task::{JoinHandle, JoinSet};
 use super::emitter::{lock, Emitter, Member, Members};
 use super::outbound::Outbound;
 use super::topics::{self, Topic};
-use crate::app_state::AppState;
 use crate::domain::plugin_tabs::grants::Grant;
+use crate::domain::plugins::state::PluginsState;
 use crate::shared::ws_envelope::WsEnvelope;
 
 /// A guest has no reason to hold more subscriptions than this at once (they
@@ -49,7 +49,7 @@ struct Source {
 }
 
 impl Source {
-    async fn stop(self, state: &AppState) {
+    async fn stop(self, state: &PluginsState) {
         self.task.abort();
         match self.cleanup {
             Cleanup::None => {}
@@ -62,7 +62,7 @@ impl Source {
 }
 
 pub struct Subscriptions {
-    state: AppState,
+    state: PluginsState,
     grant: Grant,
     out: Outbound,
     sources: HashMap<(Topic, String), Source>,
@@ -71,7 +71,7 @@ pub struct Subscriptions {
 }
 
 impl Subscriptions {
-    pub fn new(state: AppState, grant: Grant, out: Outbound) -> Self {
+    pub fn new(state: PluginsState, grant: Grant, out: Outbound) -> Self {
         Self {
             state,
             grant,
@@ -259,7 +259,7 @@ mod tests {
     use std::time::Duration;
 
     struct Harness {
-        state: AppState,
+        state: PluginsState,
         subs: Subscriptions,
         rx: mpsc::Receiver<Message>,
         project: i64,
@@ -276,7 +276,7 @@ mod tests {
         .fetch_one(&pool)
         .await
         .unwrap();
-        let state = AppState::with_pool(pool);
+        let state = PluginsState::quiet(pool);
         let grant = GrantStore::default()
             .mint(
                 GrantRequest::builder()

@@ -12,7 +12,6 @@ use utoipa::{IntoParams, ToSchema};
 use super::page_forge::{project_forge, ImageQuery, PluginForgeImage, RepositoryQuery, Subject};
 use super::plugin_routes::granted_manifest;
 use super::principal::PluginPrincipal;
-use crate::app_state::AppState;
 use crate::domain::forge_conversations::{self, Finding, FindingStatus, ForgeConversation};
 use crate::domain::git::forge::issues::IssuesError;
 use crate::domain::git::forge::merging::PrMergeStatus;
@@ -21,10 +20,11 @@ use crate::domain::git::forge::pulls::{
     PullStateFilter, Since,
 };
 use crate::domain::git::forge::ForgeContext;
+use crate::domain::plugins::state::PluginsState;
 use crate::error::AppError;
 use crate::shared::image_file::image_response;
 
-pub fn pull_read_router() -> Router<AppState> {
+pub fn pull_read_router() -> Router<PluginsState> {
     let own = |path: &str| format!("/api/plugin-tabs/self{path}");
     Router::new()
         .route(&own("/pulls"), get(plugin_page_pulls_handler))
@@ -139,7 +139,7 @@ pub struct PluginFindingChange {
     responses((status = 200, body = PullPage))
 )]
 pub async fn plugin_page_pulls_handler(
-    State(state): State<AppState>,
+    State(state): State<PluginsState>,
     principal: PluginPrincipal,
     Query(query): Query<PullListQuery>,
 ) -> Result<Json<PullPage>, AppError> {
@@ -166,7 +166,7 @@ pub async fn plugin_page_pulls_handler(
     responses((status = 200, body = PullDetail))
 )]
 pub async fn plugin_page_pull_handler(
-    State(state): State<AppState>,
+    State(state): State<PluginsState>,
     principal: PluginPrincipal,
     Path(number): Path<u64>,
     Query(query): Query<RepositoryQuery>,
@@ -184,7 +184,7 @@ pub async fn plugin_page_pull_handler(
     responses((status = 200, body = PullDiscussion))
 )]
 pub async fn plugin_page_pull_discussion_handler(
-    State(state): State<AppState>,
+    State(state): State<PluginsState>,
     principal: PluginPrincipal,
     Path(number): Path<u64>,
     Query(query): Query<RepositoryQuery>,
@@ -202,7 +202,7 @@ pub async fn plugin_page_pull_discussion_handler(
     responses((status = 200, body = PullFiles))
 )]
 pub async fn plugin_page_pull_files_handler(
-    State(state): State<AppState>,
+    State(state): State<PluginsState>,
     principal: PluginPrincipal,
     Path(number): Path<u64>,
     Query(query): Query<PullFilesQuery>,
@@ -233,7 +233,7 @@ pub async fn plugin_page_pull_files_handler(
     responses((status = 200, body = PullFileText))
 )]
 pub async fn plugin_page_pull_file_handler(
-    State(state): State<AppState>,
+    State(state): State<PluginsState>,
     principal: PluginPrincipal,
     Path(number): Path<u64>,
     Query(query): Query<PullFileQuery>,
@@ -258,7 +258,7 @@ pub async fn plugin_page_pull_file_handler(
     responses((status = 200, body = PluginForgeImage, content_type = "image/*"))
 )]
 pub async fn plugin_page_pull_image_handler(
-    State(state): State<AppState>,
+    State(state): State<PluginsState>,
     principal: PluginPrincipal,
     Path(number): Path<u64>,
     Query(query): Query<ImageQuery>,
@@ -280,7 +280,7 @@ pub async fn plugin_page_pull_image_handler(
     responses((status = 200, body = PrMergeStatus))
 )]
 pub async fn plugin_page_pull_merge_status_handler(
-    State(state): State<AppState>,
+    State(state): State<PluginsState>,
     principal: PluginPrincipal,
     Path(number): Path<u64>,
     Query(query): Query<RepositoryQuery>,
@@ -299,7 +299,7 @@ pub async fn plugin_page_pull_merge_status_handler(
     responses((status = 200, body = Vec<Finding>))
 )]
 pub async fn plugin_page_pull_findings_handler(
-    State(state): State<AppState>,
+    State(state): State<PluginsState>,
     principal: PluginPrincipal,
     Path(number): Path<i64>,
     Query(query): Query<SubjectsQuery>,
@@ -319,7 +319,7 @@ pub async fn plugin_page_pull_findings_handler(
     responses((status = 204, description = "Changed"))
 )]
 pub async fn plugin_page_pull_finding_handler(
-    State(state): State<AppState>,
+    State(state): State<PluginsState>,
     principal: PluginPrincipal,
     Path((_number, finding_id)): Path<(i64, i64)>,
     Json(change): Json<PluginFindingChange>,
@@ -339,7 +339,7 @@ pub async fn plugin_page_pull_finding_handler(
     responses((status = 200, body = PluginForgeImage, content_type = "image/*"))
 )]
 pub async fn plugin_page_avatar_handler(
-    State(state): State<AppState>,
+    State(state): State<PluginsState>,
     principal: PluginPrincipal,
     Query(query): Query<AvatarQuery>,
 ) -> Result<Response, AppError> {
@@ -358,18 +358,17 @@ pub async fn plugin_page_avatar_handler(
     responses((status = 200, body = Vec<ForgeConversation>))
 )]
 pub async fn plugin_page_conversations_handler(
-    State(state): State<AppState>,
+    State(state): State<PluginsState>,
     principal: PluginPrincipal,
     Query(query): Query<SubjectsQuery>,
 ) -> Result<Json<Vec<ForgeConversation>>, AppError> {
     granted_manifest(&state, &principal).await?;
-    let conversations = state.conversations_context();
-    let about = forge_conversations::conversations(&conversations, &query.repository).await?;
+    let about = forge_conversations::conversations(&state.conversations, &query.repository).await?;
     Ok(Json(about))
 }
 
 pub(super) async fn granted(
-    state: &AppState,
+    state: &PluginsState,
     principal: &PluginPrincipal,
     repository: &RepositoryQuery,
 ) -> Result<ForgeContext, AppError> {

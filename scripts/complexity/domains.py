@@ -8,7 +8,7 @@ ROOT = "packages/service/src/"
 # `cadencr-conversations` and `cadencr-mesh` know no domain of the service: the compiler
 # refuses such a link.
 LAYERS = {
-    "plugins": ["marketplace", "plugin_bundles", "plugin_tabs", "themes"],
+    "plugins": ["marketplace", "plugin_bundles", "plugin_tabs", "plugins", "themes"],
     "schedules": ["quotas", "schedules"],
     "editor": ["editor", "lsp"],
     "terminal": ["neovim", "ports", "resources", "terminal"],
@@ -19,7 +19,7 @@ RANK = {layer: rank for rank, layer in enumerate(LAYERS)}
 LAYER = {module: layer for layer, modules in LAYERS.items() for module in modules}
 # Layers that may not use the server either. The others still reach `AppState`;
 # a domain joins this set once it owns its state.
-CLOSED = set()
+CLOSED = {"plugins"}
 
 
 def locate(file):
