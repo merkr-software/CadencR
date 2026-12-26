@@ -19,9 +19,8 @@ use crate::restart_continuations::{
 use crate::session_status::AgentStatus;
 use crate::sessions::user_messages::last_user_message_id;
 use crate::state::ConversationsContext;
-use crate::ws_session::persistence::WsSessionPersistence;
 use crate::ws_session::protocol::{SessionStreamStatusPayload, StreamStatusState, WsSessionEvent};
-use crate::ws_session::runtime::helpers::broadcast_session_error;
+use crate::ws_session::runtime::saved_errors::save_and_broadcast_session_error;
 use cadencr_agents::adapter::HistoryContext;
 use cadencr_agents::providers::runtime_adapter;
 
@@ -352,24 +351,44 @@ async fn report_failure(state: &ConversationsContext, turn: &LiveTurn, why: &str
         }
     };
     error!(turn.session_id, %message, "automatic resume failed");
-    WsSessionPersistence::persist_error_message_static(
-        &state.write_pool,
-        turn.session_id,
-        &message,
-        None,
-    )
-    .await;
-    broadcast_session_error(
-        &state.ws_feature_senders,
-        turn.feature_id,
-        "SDK_ERROR",
-        message,
-    )
-    .await;
+    save_and_broadcast_session_error()
+        .pool(&state.write_pool)
+        .feature_senders(&state.ws_feature_senders)
+        .feature_id(turn.feature_id)
+        .session_id(turn.session_id)
+        .code("SDK_ERROR")
+        .message(message)
+        .call()
+        .await;
     if turn.failure == LiveFailure::AgentExited {
         // That turn never reported its end: it was resuming.
         state
             .session_status_tx
             .broadcast_turn_failed(turn.session_id, turn.feature_id);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::ws_session::handler::tests::support::{insert_running_session, make_test_app_state};
+    use crate::ws_session::runtime::saved_errors::test_support::assert_one_error_naming_its_row;
+
+    #[tokio::test]
+    async fn a_failed_automatic_resume_names_its_saved_row() {
+        let state = make_test_app_state().await;
+        insert_running_session(&state, 32, 1).await;
+        let (viewer, mut events) = tokio::sync::mpsc::unbounded_channel();
+        state.ws_feature_senders.register(1, viewer).await;
+        let turn = LiveTurn {
+            feature_id: 1,
+            session_id: 32,
+            failure: LiveFailure::AgentExited,
+            has_resume_id: true,
+        };
+
+        report_failure(&state, &turn, "agent CLI not found").await;
+
+        assert_one_error_naming_its_row(&state.write_pool, &mut events, 32, "SDK_ERROR").await;
     }
 }

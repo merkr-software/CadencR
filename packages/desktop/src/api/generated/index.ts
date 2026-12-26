@@ -9246,6 +9246,12 @@ export interface SessionEndedPayload {
 }
 
 export interface SessionErrorPayload {
+  /**
+   * The transcript row holding this error, so a client that later reads the
+   * saved transcript does not show it a second time.
+   * @nullable
+   */
+  agent_message_id?: number | null;
   code: string;
   message: string;
   /**

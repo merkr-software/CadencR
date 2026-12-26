@@ -163,6 +163,10 @@ pub struct SessionWarningPayload {
 pub struct SessionErrorPayload {
     pub code: String,
     pub message: String,
+    /// The transcript row holding this error, so a client that later reads the
+    /// saved transcript does not show it a second time.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agent_message_id: Option<i64>,
     /// Prompt receipts observed before a terminal stream failure. Clients mark
     /// these received before failing any remaining pending prompts.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]

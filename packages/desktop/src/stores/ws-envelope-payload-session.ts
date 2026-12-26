@@ -6,6 +6,7 @@ import {
   optionalNumber,
   optionalString,
 } from "./ws-envelope-payload-primitives";
+import { blockIdFromAgentMessage } from "./ws-message-identity";
 
 interface ParsedPermissionOption {
   decision: "allow_once" | "allow_future" | "deny";
@@ -73,6 +74,8 @@ export function parsePermissionPayload(payload: unknown): {
 export function parseErrorPayload(payload: unknown): {
   code?: string;
   message?: string;
+  /** Block id of the transcript row holding this error. */
+  blockId: string | null;
   mode?: string;
   retryAfterMs?: number;
   receivedPromptMessageUuids: string[];
@@ -82,6 +85,7 @@ export function parseErrorPayload(payload: unknown): {
   return {
     code: optionalString(record, "code"),
     message: optionalString(record, "message") ?? optionalString(record, "error"),
+    blockId: blockIdFromAgentMessage(record),
     // Optional context attached to permission-mode rejections so the FE
     // can skip the rejected mode in the Shift+Tab cycle.
     mode: optionalString(record, "mode"),

@@ -167,7 +167,7 @@ pub(super) async fn fail_followup_stream(
         }
         return Err(message);
     }
-    persist_pause_and_send_session_error()
+    let agent_message_id = persist_pause_and_send_session_error()
         .pool(&context.app_state.write_pool)
         .session_status_tx(&context.app_state.session_status_tx)
         .sender(&context.sender)
@@ -184,11 +184,12 @@ pub(super) async fn fail_followup_stream(
     if context.delivery_wait == super::prompt_followup::DeliveryWait::Submission
         && !caller_still_waiting
     {
-        crate::ws_session::runtime::helpers::broadcast_session_error(
+        crate::ws_session::runtime::saved_errors::broadcast_saved_session_error(
             &context.app_state.ws_feature_senders,
             context.feature_id,
             error.session_error_code(),
             message.clone(),
+            agent_message_id,
         )
         .await;
     }

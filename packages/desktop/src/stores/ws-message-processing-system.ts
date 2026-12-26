@@ -1,4 +1,5 @@
 import type { BlockMutation, ParserSignals, StreamingState } from "./ws-message-processing-core";
+import { blockIdFromAgentMessage } from "./ws-message-identity";
 import { isRecord, nextSyntheticBlockId } from "./ws-message-processing-utils";
 
 /** Log system messages; `compact_boundary` produces the visible divider. */
@@ -22,7 +23,8 @@ export function processSystemMessage(
     {
       action: "append",
       block: {
-        id: nextSyntheticBlockId(state, "ws-compact"),
+        // The saved row's id: a resync reads this same divider back.
+        id: blockIdFromAgentMessage(msg) ?? nextSyntheticBlockId(state, "ws-compact"),
         type: "compact_divider",
         content,
         createdAt: new Date().toISOString(),
