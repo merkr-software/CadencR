@@ -10,19 +10,11 @@ use crate::domain::agents::providers::ProviderAdapterHandle;
 use crate::domain::sessions::user_messages::last_user_message_id;
 use crate::domain::ws_session::runtime::helpers::broadcast_session_error;
 use crate::error::AppError;
+use cadencr_conversations::host::EndedTurn;
 
 /// Not every provider reports its limits while it works, and none reports
 /// all of them: a turn's end reads them again at most this often.
 const AFTER_TURN_AGE: Duration = Duration::from_secs(120);
-
-pub(crate) struct EndedTurn {
-    pub provider: String,
-    pub profile: Option<String>,
-    pub feature_id: i64,
-    pub session_id: i64,
-    /// The provider's error code (possibly unnamed) when the turn failed.
-    pub failure: Option<Option<String>>,
-}
 
 /// Runs beside the conversation: the read starts the provider's CLI.
 pub(crate) fn after_turn(state: &AppState, turn: EndedTurn) {
@@ -32,7 +24,7 @@ pub(crate) fn after_turn(state: &AppState, turn: EndedTurn) {
             tracing::error!(turn.session_id, %error, "could not check the account's limits after a turn");
             if turn.failure.is_some() {
                 broadcast_session_error(
-                    &state.ws_feature_senders,
+                    &state.conversations.ws_feature_senders,
                     turn.feature_id,
                     "QUOTA_CHECK_FAILED",
                     format!("Could not check whether a usage limit ended this turn: {error}"),
@@ -137,7 +129,7 @@ mod tests {
     use super::super::test_support::{snapshot, window, FakeProvider};
     use super::*;
     use crate::domain::agents::adapter::{QuotaCredits, QuotaReading, QuotaSnapshot, RuntimeError};
-    use crate::domain::schedules::repository::test_support::fixture;
+    use cadencr_conversations::test_support::fixture;
 
     struct Case {
         state: AppState,

@@ -12,7 +12,7 @@ export const OPENCODE_AGENT_MODE_PREFIX = "opencodeAgent:";
 
 /**
  * Shared permission-mode union. Wire values match the backend's
- * `parse_permission_mode` (packages/service/src/domain/ws_session/handler/mod.rs).
+ * `parse_permission_mode` (packages/conversations/src/ws_session/handler/mod.rs).
  *
  * Each CLI provider supports a different subset — see `provider-modes.ts` for
  * the per-provider catalog (drives chip rendering & the Shift+Tab cycle) and

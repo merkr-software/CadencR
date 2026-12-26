@@ -85,8 +85,9 @@ pub(super) async fn deliver_prompt(
     schedule: &Schedule,
     occurrence: &str,
 ) -> Result<(), AppError> {
+    let conversations = state.conversations_context();
     let dispatch = dispatch_control_prompt_with_message_uuid(
-        state,
+        &conversations,
         feature_id,
         session_id,
         &schedule.prompt,
@@ -162,7 +163,7 @@ pub(super) async fn resolve_or_create_session(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::domain::schedules::repository::test_support::fixture;
+    use cadencr_conversations::test_support::fixture;
 
     #[test]
     fn the_same_occurrence_always_yields_the_same_message_uuid() {

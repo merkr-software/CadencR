@@ -279,8 +279,8 @@ mod tests {
 
     use super::super::schedule_scope::test_support::{post, session};
     use crate::app_state::AppState;
-    use crate::domain::schedules::repository::test_support::fixture;
     use crate::domain::settings_store;
+    use cadencr_conversations::test_support::fixture;
 
     /// A running session in a conversation of project "Proj", plus a second
     /// registered project "Other".

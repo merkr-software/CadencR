@@ -3,7 +3,7 @@ import { customInstance } from "@/api/client";
 /**
  * Scheme marking a payload the backend moved out of `agent_messages.content`
  * and into the on-disk blob store. Must stay in sync with `BLOB_REF_SCHEME` in
- * `packages/service/src/domain/blobs/extract.rs`.
+ * `packages/conversations/src/blobs/extract.rs`.
  */
 export const BLOB_REF_SCHEME = "cadencr-blob://";
 

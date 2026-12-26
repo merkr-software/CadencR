@@ -6,7 +6,9 @@ use axum::http::StatusCode;
 use sqlx::SqlitePool;
 
 use super::peers;
+use crate::domain::agents::orchestration_skills::{MachineRef, SkillMachines};
 use crate::error::AppError;
+use crate::shared::cross_machine_id::session_uuid;
 
 /// One machine of the mesh, as an agent names it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -80,6 +82,33 @@ pub fn describe(machines: &[KnownMachine]) -> String {
         })
         .collect::<Vec<_>>()
         .join(", ")
+}
+
+/// This machine and the one `target_id` names, for a skill that starts work
+/// on it from session `session_id`.
+pub(crate) async fn skill_machines(
+    pool: &SqlitePool,
+    session_id: i64,
+    target_id: &str,
+) -> Result<SkillMachines, AppError> {
+    let machines = known_machines(pool).await?;
+    let target = find(&machines, target_id)?;
+    let source = machines
+        .iter()
+        .find(|machine| machine.is_self)
+        .ok_or_else(|| AppError::internal("This machine's mesh identity is not recorded yet"))?;
+    let session_uuid = session_uuid(pool, session_id).await.map_err(|error| {
+        AppError::internal(format!("Failed to read this session's id: {error}"))
+    })?;
+    let named = |machine: &KnownMachine| MachineRef {
+        id: machine.id.clone(),
+        name: machine.name.clone(),
+    };
+    Ok(SkillMachines {
+        source: named(source),
+        target: named(target),
+        session_uuid,
+    })
 }
 
 #[cfg(test)]

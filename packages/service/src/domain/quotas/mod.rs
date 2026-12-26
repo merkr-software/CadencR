@@ -15,7 +15,7 @@ mod turn_end;
 
 pub use account::QuotaAccount;
 pub use book::QuotaBook;
-pub(crate) use turn_end::{after_turn, EndedTurn};
+pub(crate) use turn_end::after_turn;
 
 use crate::app_state::AppState;
 use crate::domain::schedules::service::announce_changed;

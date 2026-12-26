@@ -155,9 +155,14 @@ pub(super) async fn dispatch(
     };
     let (state, feature_id, session_id) = (state.clone(), target.feature_id, target.session_id);
     let mut task = tokio::spawn(async move {
-        let dispatched = dispatch_launch_prompt(&state, feature_id, session_id, launch)
-            .await
-            .map(|outcome| outcome.delivery_confirmed());
+        let dispatched = dispatch_launch_prompt(
+            &state.conversations_context(),
+            feature_id,
+            session_id,
+            launch,
+        )
+        .await
+        .map(|outcome| outcome.delivery_confirmed());
         drop(held);
         dispatched
     });

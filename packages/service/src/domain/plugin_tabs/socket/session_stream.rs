@@ -48,7 +48,7 @@ const OBSERVABLE_SESSION_ACTIONS: [&str; 15] = [
 pub fn start(state: &AppState, feature_id: i64, emitter: Emitter) -> Started {
     let (sender, mut rx) = mpsc::channel(SESSION_STREAM_CAPACITY);
     let lagged = Arc::new(AtomicBool::new(false));
-    state.ws_feature_senders.observe(
+    state.conversations.ws_feature_senders.observe(
         feature_id,
         FeatureObserver {
             sender: sender.clone(),

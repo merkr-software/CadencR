@@ -4,6 +4,7 @@ pub mod cors;
 pub mod middleware;
 pub mod openapi;
 
+use crate::app_socket::ws_handler;
 use crate::app_state::{AppState, BrowserBridgeConfig};
 use crate::domain::agents::claude_code::routes::claude_code_router;
 use crate::domain::agents::codex_profiles::routes::codex_router;
@@ -56,13 +57,13 @@ use crate::domain::themes::themes_router;
 use crate::domain::usage_stats::routes::usage_stats_router;
 use crate::domain::workspace::routes::workspace_router;
 use crate::domain::ws_session::control_routes::session_control_router;
-use crate::domain::ws_session::handler::ws_handler;
 use crate::domain::ws_session::routes::prompt_commands_router;
 use crate::error::AppError;
 use axum::extract::{DefaultBodyLimit, Query, State};
 use axum::routing::{any, get, put};
 use axum::Json;
 use axum::Router;
+use cadencr_conversations::state::ConversationsContext;
 use cadencr_projects::state::ProjectsContext;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
@@ -299,6 +300,24 @@ fn projects_loopback_routes() -> Router<ProjectsContext> {
         .merge(crate::domain::projects::publication_release::router())
 }
 
+/// The routes of the conversations domain, with the state it owns.
+fn conversations_routes() -> Router<ConversationsContext> {
+    Router::new()
+        .merge(crate::domain::ws_session::auto_name::routes::auto_name_router())
+        .merge(prompt_queue_router())
+        .merge(crate::domain::ui_asks::routes::ui_asks_router())
+        .merge(crate::domain::visual_artifacts::routes::visuals_router())
+        .merge(crate::domain::forge_conversations::routes::forge_conversations_router())
+        .merge(sessions_router())
+        .merge(goals_router())
+        .merge(usage_stats_router())
+        .merge(prompt_commands_router())
+        .merge(session_control_router())
+        // Raw bytes for off-loaded message payloads (screenshots, pasted
+        // images). Outside the OpenAPI surface like the other byte routes.
+        .merge(crate::domain::blobs::routes::routes())
+}
+
 /// The shared API surface (every sub-router + `/ws` + agent catalog), with no
 /// auth layer or state applied. Both the loopback router and the remote router
 /// build on this so the 17-router merge lives in exactly one place; each adds
@@ -309,31 +328,21 @@ pub fn build_api_routes(state: &AppState, caller: CloneCaller) -> Router<AppStat
         .merge(git_router().with_state(state.git.clone()))
         .merge(agents_routes().with_state(state.agents.clone()))
         .merge(projects_routes(caller).with_state(state.projects_context()))
+        .merge(conversations_routes().with_state(state.conversations_context()))
         .merge(crate::domain::telemetry::routes::router())
         .merge(crate::domain::mcp::control::gate_routes::pending_gate_routes())
-        .merge(crate::domain::ws_session::auto_name::routes::auto_name_router())
         .merge(ports_router())
-        .merge(resources_router())
-        .merge(prompt_queue_router())
         .merge(side_question_router())
-        .merge(crate::domain::ui_asks::routes::ui_asks_router())
-        .merge(crate::domain::visual_artifacts::routes::visuals_router())
-        .merge(crate::domain::forge_conversations::routes::forge_conversations_router())
-        .merge(sessions_router())
+        .merge(resources_router())
         .merge(schedules_router())
         .merge(quotas_router())
-        .merge(goals_router())
         .merge(terminal_router())
         .merge(editor_router().layer(DefaultBodyLimit::max(EDITOR_REQUEST_BODY_BYTES)))
         .merge(format_router().layer(DefaultBodyLimit::max(EDITOR_REQUEST_BODY_BYTES)))
         .merge(image_router())
         .merge(document_router())
-        // Raw bytes for off-loaded message payloads (screenshots, pasted
-        // images). Outside the OpenAPI surface like the other byte routes.
-        .merge(crate::domain::blobs::routes::routes())
         .merge(editor_mutation_router())
         .merge(lsp_router())
-        .merge(usage_stats_router())
         .merge(crate::domain::maintenance::routes::routes())
         .merge(themes_router())
         .merge(crate::domain::marketplace::trust::router())
@@ -341,8 +350,6 @@ pub fn build_api_routes(state: &AppState, caller: CloneCaller) -> Router<AppStat
         .merge(crate::domain::plugin_tabs::plugin_tabs_router())
         .merge(crate::domain::plugin_tabs::managed::routes::router())
         .merge(crate::domain::plugin_bundles::plugin_bundles_router())
-        .merge(prompt_commands_router())
-        .merge(session_control_router())
         .merge(neovim_routes())
         .merge(neovim_ws_routes())
         // VAPID public key — shared, so the frontend can fetch it on either
@@ -362,7 +369,10 @@ pub fn build_api_routes(state: &AppState, caller: CloneCaller) -> Router<AppStat
 pub(crate) fn build_loopback_routes(state: &AppState) -> Router<AppState> {
     build_api_routes(state, CloneCaller::Local)
         .route("/api/browser-bridge", put(register_browser_bridge))
-        .merge(crate::domain::restart_continuations::loopback_router())
+        .merge(
+            crate::domain::restart_continuations::loopback_router()
+                .with_state(state.conversations_context()),
+        )
         .merge(provider_development_router())
         .merge(agents_loopback_routes().with_state(state.agents.clone()))
         .merge(projects_loopback_routes().with_state(state.projects_context()))
@@ -376,7 +386,7 @@ pub(crate) fn build_loopback_routes(state: &AppState) -> Router<AppState> {
         // The visual sandbox shell: `auth_middleware` lets it through without
         // the token, which an iframe cannot send.
         .merge(crate::domain::visual_frame::loopback_router(
-            state.frontend_port,
+            cors::dev_renderer_origins(state.frontend_port),
         ))
 }
 
@@ -649,5 +659,66 @@ mod tests {
                 "{host_only}"
             );
         }
+    }
+}
+
+#[cfg(test)]
+mod visual_frame_tests {
+    use axum::body::Body;
+    use axum::http::{header, Request, StatusCode};
+    use axum::response::Response;
+    use axum::Router;
+    use tower::ServiceExt;
+
+    use crate::domain::visual_frame::VISUAL_FRAME_PATH;
+
+    async fn get_frame(router: Router, host: &str) -> Response {
+        router
+            .oneshot(
+                Request::get(VISUAL_FRAME_PATH)
+                    .header(header::HOST, host)
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap()
+    }
+
+    #[tokio::test]
+    async fn loopback_router_serves_the_shell_without_the_launch_token() {
+        let pool = sqlx::SqlitePool::connect("sqlite::memory:").await.unwrap();
+        let state = crate::app_state::AppState::with_pool(pool);
+        let host = format!("127.0.0.1:{}", state.port);
+        let peer = std::net::SocketAddr::from(([127, 0, 0, 1], 40_000));
+        let frontend_port = state.frontend_port;
+        let router =
+            super::build_router(state).layer(axum::Extension(axum::extract::ConnectInfo(peer)));
+
+        let frame = get_frame(router.clone(), &host).await;
+        assert_eq!(frame.status(), StatusCode::OK);
+        let csp = frame.headers()[header::CONTENT_SECURITY_POLICY]
+            .to_str()
+            .unwrap();
+        assert!(csp.contains("frame-ancestors 'self' file:"));
+        assert_eq!(
+            csp.contains(&format!("http://127.0.0.1:{frontend_port}")),
+            cfg!(debug_assertions)
+        );
+
+        // The DNS-rebinding Host check still guards it.
+        let rebound = get_frame(router.clone(), "attacker.example").await;
+        assert_eq!(rebound.status(), StatusCode::MISDIRECTED_REQUEST);
+
+        // Everything else on loopback still demands the token.
+        let api = router
+            .oneshot(
+                Request::get("/api/projects")
+                    .header(header::HOST, host)
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(api.status(), StatusCode::UNAUTHORIZED);
     }
 }

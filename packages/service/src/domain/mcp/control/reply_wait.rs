@@ -6,6 +6,8 @@ use crate::app_state::AppState;
 use crate::error::AppError;
 
 mod archived;
+#[cfg(test)]
+mod live_turns;
 mod stopped;
 mod text;
 mod turn;
@@ -14,7 +16,7 @@ pub(super) use archived::settle_archived;
 pub(super) use stopped::report_stops;
 pub(crate) use stopped::{recover_stops, report_gate_stop, report_user_stop};
 pub(crate) use text::{omitted_marker, REPLY_TEXT_BYTES};
-pub(crate) use turn::{TurnReplies, Waiting};
+pub(crate) use turn::TurnReplies;
 
 #[derive(Debug, Deserialize, sqlx::FromRow)]
 pub(super) struct ReplyWait {

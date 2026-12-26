@@ -174,7 +174,7 @@ async fn publish(
     message: &PersistedUserMessage,
 ) -> Result<(), AppError> {
     publish_user_message(
-        &state.ws_feature_senders,
+        &state.conversations.ws_feature_senders,
         None,
         feature_id,
         message,

@@ -404,12 +404,13 @@ async fn write_update(
 #[cfg(test)]
 mod tests {
     use super::super::test_support::{
-        daily_new_conversation, fixture, once_into_conversation, project_folder,
+        daily_new_conversation, once_into_conversation, project_folder,
     };
     use super::super::{delete, set_enabled};
     use super::*;
     use crate::domain::schedules::models::RecurrenceInput;
     use crate::domain::schedules::recurrence::RecurrenceKind;
+    use cadencr_conversations::test_support::fixture;
 
     #[tokio::test]
     async fn insert_resolves_the_first_run_from_the_rule() {

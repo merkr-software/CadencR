@@ -832,7 +832,11 @@ mod tests {
         let schedule = schedule_on(&state, project, AUTO_TARGET).await;
         let owner = Default::default();
         for session in [1, 2] {
-            state.active_turns.begin_turn(session, &owner).await;
+            state
+                .conversations
+                .active_turns
+                .begin_turn(session, &owner)
+                .await;
         }
         let idle = LoadAdvert {
             running_agents: 0,

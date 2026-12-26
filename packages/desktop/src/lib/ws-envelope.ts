@@ -180,7 +180,7 @@ export function createFork(sessionId: string, messageId: number): WsEnvelope {
  * Suspend / resume envelopes — sent per active session when Electron's
  * `powerMonitor` fires. Provider-neutral: the backend handler interrupts the
  * live runtime and persists the runtime session id regardless of which
- * provider it belongs to. See `domain::ws_session::handler::session_control`.
+ * provider it belongs to. See `cadencr_conversations::ws_session::handler::session_control`.
  */
 export function createSessionSuspend(sessionId: string): WsEnvelope {
   return createSessionEnvelope("suspend", { session_id: sessionId });

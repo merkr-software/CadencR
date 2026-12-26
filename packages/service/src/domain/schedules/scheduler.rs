@@ -217,8 +217,9 @@ fn skipped(next_run_at: Option<String>) -> RunOutcome {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::domain::schedules::repository::test_support::{fixture, once_into_conversation};
+    use crate::domain::schedules::repository::test_support::once_into_conversation;
     use crate::domain::schedules::repository::{get, insert};
+    use cadencr_conversations::test_support::fixture;
 
     // A one-off paused mid-check (its conversation was archived) must keep its
     // instant: releasing it with the rolled-forward slot — `None` for a

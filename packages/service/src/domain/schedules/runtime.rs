@@ -224,7 +224,8 @@ fn access_mode(
 mod tests {
     use super::*;
     use crate::domain::agents::selection::PromptedSelection;
-    use crate::domain::schedules::repository::test_support::{daily_new_conversation, fixture};
+    use crate::domain::schedules::repository::test_support::daily_new_conversation;
+    use cadencr_conversations::test_support::fixture;
 
     const PROJECT_PATH: &str = "/tmp/proj";
 

@@ -155,7 +155,7 @@ async fn project_path(state: &AppState, project_id: i64) -> Result<String, AppEr
 mod tests {
     use super::*;
     use crate::domain::features::title::is_default_title;
-    use crate::domain::schedules::repository::test_support::fixture;
+    use cadencr_conversations::test_support::fixture;
 
     /// The conversation must land on a placeholder title, not a schedule-derived
     /// one — that is what lets the auto-namer rename it from the prompt.

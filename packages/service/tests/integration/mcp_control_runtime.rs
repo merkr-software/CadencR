@@ -90,7 +90,11 @@ async fn send_now_broadcasts_canonical_user_message_before_dispatch_failure() {
     seed_target_session(&pool, 888, 43, "paused", Some("missing_provider")).await;
     let state = AppState::with_pool(pool.clone());
     let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<Message>();
-    state.ws_feature_senders.register(43, tx).await;
+    state
+        .conversations
+        .ws_feature_senders
+        .register(43, tx)
+        .await;
     let app = control_router().with_state(state);
 
     let response = app.oneshot(send_message_request("send_now")).await.unwrap();

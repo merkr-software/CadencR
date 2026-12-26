@@ -143,7 +143,7 @@ mod tests {
 
     use super::super::schedule_scope::test_support::{post, session};
     use crate::app_state::AppState;
-    use crate::domain::schedules::repository::test_support::fixture;
+    use cadencr_conversations::test_support::fixture;
 
     const ROUTE: &str = "/internal/mcp/project/link-sessions";
 

@@ -85,8 +85,9 @@ pub async fn pause_for_archived_features(pool: &SqlitePool) -> Result<Vec<i64>, 
 mod tests {
     use super::super::mutations::insert;
     use super::super::reads::get;
-    use super::super::test_support::{daily_new_conversation, fixture, once_into_conversation};
+    use super::super::test_support::{daily_new_conversation, once_into_conversation};
     use super::*;
+    use cadencr_conversations::test_support::fixture;
 
     async fn add_feature(pool: &SqlitePool, project_id: i64, status: &str) -> i64 {
         sqlx::query_scalar(

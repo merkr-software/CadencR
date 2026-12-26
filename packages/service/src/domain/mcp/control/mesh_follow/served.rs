@@ -39,7 +39,7 @@ pub(crate) async fn follow_session(
     let wait = Duration::from_millis(request.wait_ms.min(FOLLOW_WAIT_MAX_MS));
     let deadline = tokio::time::Instant::now() + wait;
     // Subscribed before reading, so a change made meanwhile still wakes it.
-    let mut statuses = state.session_status_tx.subscribe();
+    let mut statuses = state.conversations.session_status_tx.subscribe();
     let mut bumps = state.mesh.net().follow.subscribe_bumps();
     loop {
         let snapshot = snapshot(state, waiter, session_uuid, &request).await?;
@@ -103,10 +103,12 @@ async fn snapshot(
     let followed = load(state, session_uuid).await?;
     let session_id = followed.session_id;
     state
+        .conversations
         .pending_gates
         .ensure_loaded(&state.read_pool, session_id)
         .await?;
     let gates: Vec<PeerGate> = state
+        .conversations
         .pending_gates
         .pending_all(session_id)
         .await
@@ -119,7 +121,8 @@ async fn snapshot(
         .collect();
     let (armed, last_ended) =
         peer_waits::last_outcome(&state.read_pool, session_id, waiter).await?;
-    let busy = followed.status == "running" || state.session_status_tx.is_busy(session_id);
+    let busy =
+        followed.status == "running" || state.conversations.session_status_tx.is_busy(session_id);
     let last_failed = last_ended
         .as_ref()
         .is_some_and(|(_, status)| understood(status, request.waiting_replies) == "failed");

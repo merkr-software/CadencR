@@ -54,7 +54,9 @@ impl Source {
         match self.cleanup {
             Cleanup::None => {}
             Cleanup::GitWatcher(sender) => state.git.git_watcher.unsubscribe_sender(&sender).await,
-            Cleanup::FeatureObserver(sender) => state.ws_feature_senders.unobserve(&sender),
+            Cleanup::FeatureObserver(sender) => {
+                state.conversations.ws_feature_senders.unobserve(&sender)
+            }
         }
     }
 }
@@ -361,7 +363,7 @@ mod tests {
     async fn session_stream_observes_read_only_events_and_detaches_on_unsubscribe() {
         let mut h = harness(vec![Scope::AgentObserve]).await;
         let id = subscribe(&mut h, "session.stream").await;
-        let registry = &h.state.ws_feature_senders;
+        let registry = &h.state.conversations.ws_feature_senders;
         assert!(
             registry.get_senders(h.feature).await.is_empty(),
             "not a viewer"
@@ -411,7 +413,7 @@ mod tests {
         let second = subscribe(&mut h, "session.stream").await;
         assert_ne!(first, second);
         assert_eq!(h.subs.sources.len(), 1);
-        let registry = h.state.ws_feature_senders.clone();
+        let registry = h.state.conversations.ws_feature_senders.clone();
         registry.notify_observers(
             h.feature,
             &text(WsEnvelope::new("session", "message", json!({}))),

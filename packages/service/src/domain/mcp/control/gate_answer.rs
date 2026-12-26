@@ -28,7 +28,7 @@ pub(crate) async fn answer_gate(
         return dispatch_permission_response(state, session_id, payload).await;
     }
     // With no runtime left, closing still clears the stored gate.
-    let sessions = owner_sessions(state, None, session_id)
+    let sessions = owner_sessions(&state.conversations_context(), None, session_id)
         .await
         .unwrap_or_else(new_sdk_sessions);
     let request = GateCloseRequest {
@@ -37,9 +37,14 @@ pub(crate) async fn answer_gate(
         reason: GateCloseReason::Escape,
         ref_id: None,
     };
-    close_gate(state, &sessions, &SessionOutput::headless(), request)
-        .await
-        .map_err(close_error)?;
+    close_gate(
+        &state.conversations_context(),
+        &sessions,
+        &SessionOutput::headless(),
+        request,
+    )
+    .await
+    .map_err(close_error)?;
     Ok(Vec::new())
 }
 
@@ -104,7 +109,11 @@ mod tests {
     async fn rejecting_a_plan_closes_its_gate_for_every_viewer() {
         let state = state_with_plan_gate().await;
         let (viewer, mut viewer_rx) = tokio::sync::mpsc::unbounded_channel();
-        state.ws_feature_senders.register(5, viewer).await;
+        state
+            .conversations
+            .ws_feature_senders
+            .register(5, viewer)
+            .await;
         let reject = GateDecision::Plan {
             action: PlanAction::Reject,
             message: None,

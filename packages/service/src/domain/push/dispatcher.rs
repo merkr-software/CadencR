@@ -36,7 +36,7 @@ impl PushKind {
 /// startup; cheap when no push subscriptions exist (one DB read per relevant
 /// transition, which only fire at turn end / question — never mid-stream).
 pub async fn run(state: AppState) {
-    let mut rx = state.session_status_tx.subscribe();
+    let mut rx = state.conversations.session_status_tx.subscribe();
     // Last status seen per session, so we can detect the prev→next transition
     // (the broadcast carries only the new status). Mirrors the frontend's
     // `notifyTransition` rule.

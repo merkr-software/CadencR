@@ -48,15 +48,15 @@ async fn ask_ui(
     let source = resolve_session_scope(&state.read_pool, body.source_session_id).await?;
     require_conversation(&source, body.source_feature_id)?;
     // Subscribed before the gate shows, so a turn ending at once is seen.
-    let status = state.session_status_tx.subscribe();
-    let (ticket, answer) = state.ui_asks.register(NewUiAsk {
+    let status = state.conversations.session_status_tx.subscribe();
+    let (ticket, answer) = state.conversations.ui_asks.register(NewUiAsk {
         session_id: source.session_id,
         feature_id: source.feature_id,
         title,
         spec: body.spec,
     });
     let gate = ShownGate::show()
-        .status(state.session_status_tx.clone())
+        .status(state.conversations.session_status_tx.clone())
         .ticket(ticket)
         .session_id(source.session_id)
         .feature_id(source.feature_id)
@@ -64,7 +64,7 @@ async fn ask_ui(
     let result = wait_for_answer(
         answer,
         status,
-        &state.session_status_tx,
+        &state.conversations.session_status_tx,
         source.session_id,
         timeout,
     )
@@ -175,7 +175,7 @@ mod tests {
     /// runs beside it.
     async fn listed_request_ids(state: &AppState, count: usize) -> Vec<String> {
         for _ in 0..200 {
-            let listed = state.ui_asks.pending_for_feature(42);
+            let listed = state.conversations.ui_asks.pending_for_feature(42);
             if listed.len() == count {
                 return listed.into_iter().map(|ask| ask.request_id).collect();
             }
@@ -198,25 +198,30 @@ mod tests {
     }
 
     fn shown_request_id(state: &AppState) -> (AgentStatus, Option<String>) {
-        let shown = &state.session_status_tx.snapshot().states["777"];
+        let shown = &state.conversations.session_status_tx.snapshot().states["777"];
         (shown.status, shown.request_id.clone())
     }
 
     #[tokio::test]
     async fn the_users_answer_returns_and_takes_the_gate_down() {
         let state = state().await;
-        state.session_status_tx.broadcast_running(777, 42);
+        state
+            .conversations
+            .session_status_tx
+            .broadcast_running(777, 42);
         let waiting = tokio::spawn({
             let state = state.clone();
             async move { ask_ui(&state, request(42, spec()), Duration::from_secs(60)).await }
         });
         let request_id = listed_request_id(&state).await;
-        let shown = &state.session_status_tx.snapshot().states["777"];
+        let shown = &state.conversations.session_status_tx.snapshot().states["777"];
         assert_eq!(shown.status, AgentStatus::Question);
         assert_eq!(shown.kind, Some(PendingKind::Question));
         assert_eq!(shown.request_id.as_deref(), Some(request_id.as_str()));
         assert_eq!(
-            state.ui_asks.pending_for_feature(42)[0].title.as_deref(),
+            state.conversations.ui_asks.pending_for_feature(42)[0]
+                .title
+                .as_deref(),
             Some("Pick an engine")
         );
 
@@ -225,16 +230,21 @@ mod tests {
             values: Some(serde_json::json!({ "engine": "sqlite" })),
         };
         state
+            .conversations
             .ui_asks
             .answer(42, &request_id, answer.clone())
             .unwrap();
 
         assert_eq!(waiting.await.unwrap().unwrap(), answer);
         assert_eq!(
-            state.session_status_tx.snapshot().states["777"].status,
+            state.conversations.session_status_tx.snapshot().states["777"].status,
             AgentStatus::Agent
         );
-        assert!(state.ui_asks.pending_for_feature(42).is_empty());
+        assert!(state
+            .conversations
+            .ui_asks
+            .pending_for_feature(42)
+            .is_empty());
     }
 
     /// Parallel calls (or sub-agents) wait on several asks in one session:
@@ -242,7 +252,10 @@ mod tests {
     #[tokio::test]
     async fn closing_the_shown_ask_shows_the_oldest_still_waiting() {
         let state = state().await;
-        state.session_status_tx.broadcast_running(777, 42);
+        state
+            .conversations
+            .session_status_tx
+            .broadcast_running(777, 42);
         let oldest_call = spawn_ask(&state);
         let oldest = listed_request_id(&state).await;
         let middle_call = spawn_ask(&state);
@@ -257,15 +270,27 @@ mod tests {
         };
 
         // An ask the session does not show closes without changing it.
-        state.ui_asks.answer(42, &oldest, answer.clone()).unwrap();
+        state
+            .conversations
+            .ui_asks
+            .answer(42, &oldest, answer.clone())
+            .unwrap();
         assert_eq!(oldest_call.await.unwrap().unwrap(), answer);
         assert_eq!(shown_request_id(&state), question(&newest));
 
-        state.ui_asks.answer(42, &newest, answer.clone()).unwrap();
+        state
+            .conversations
+            .ui_asks
+            .answer(42, &newest, answer.clone())
+            .unwrap();
         assert_eq!(newest_call.await.unwrap().unwrap(), answer);
         assert_eq!(shown_request_id(&state), question(&middle));
 
-        state.ui_asks.answer(42, &middle, answer.clone()).unwrap();
+        state
+            .conversations
+            .ui_asks
+            .answer(42, &middle, answer.clone())
+            .unwrap();
         assert_eq!(middle_call.await.unwrap().unwrap(), answer);
         assert_eq!(shown_request_id(&state), (AgentStatus::Agent, None));
     }
@@ -273,7 +298,10 @@ mod tests {
     #[tokio::test]
     async fn a_stopped_turn_interrupts_the_ask_and_stays_idle() {
         let state = state().await;
-        state.session_status_tx.broadcast_running(777, 42);
+        state
+            .conversations
+            .session_status_tx
+            .broadcast_running(777, 42);
         let waiting = tokio::spawn({
             let state = state.clone();
             async move { ask_ui(&state, request(42, spec()), Duration::from_secs(60)).await }
@@ -281,6 +309,7 @@ mod tests {
         listed_request_id(&state).await;
 
         state
+            .conversations
             .session_status_tx
             .broadcast(777, 42, AgentStatus::Idle, None);
 
@@ -289,17 +318,25 @@ mod tests {
             UiAskResult::cancelled(UiAskCancelReason::Interrupted)
         );
         assert!(!state
+            .conversations
             .session_status_tx
             .snapshot()
             .states
             .contains_key("777"));
-        assert!(state.ui_asks.pending_for_feature(42).is_empty());
+        assert!(state
+            .conversations
+            .ui_asks
+            .pending_for_feature(42)
+            .is_empty());
     }
 
     #[tokio::test]
     async fn an_unanswered_ask_times_out_back_to_working() {
         let state = state().await;
-        state.session_status_tx.broadcast_running(777, 42);
+        state
+            .conversations
+            .session_status_tx
+            .broadcast_running(777, 42);
 
         let result = ask_ui(&state, request(42, spec()), Duration::from_millis(20))
             .await
@@ -307,16 +344,23 @@ mod tests {
 
         assert_eq!(result, UiAskResult::cancelled(UiAskCancelReason::Timeout));
         assert_eq!(
-            state.session_status_tx.snapshot().states["777"].status,
+            state.conversations.session_status_tx.snapshot().states["777"].status,
             AgentStatus::Agent
         );
-        assert!(state.ui_asks.pending_for_feature(42).is_empty());
+        assert!(state
+            .conversations
+            .ui_asks
+            .pending_for_feature(42)
+            .is_empty());
     }
 
     #[tokio::test]
     async fn an_abandoned_request_withdraws_the_ask() {
         let state = state().await;
-        state.session_status_tx.broadcast_running(777, 42);
+        state
+            .conversations
+            .session_status_tx
+            .broadcast_running(777, 42);
         let waiting = tokio::spawn({
             let state = state.clone();
             async move { ask_ui(&state, request(42, spec()), Duration::from_secs(60)).await }
@@ -326,9 +370,13 @@ mod tests {
         waiting.abort();
         assert!(waiting.await.unwrap_err().is_cancelled());
 
-        assert!(state.ui_asks.pending_for_feature(42).is_empty());
+        assert!(state
+            .conversations
+            .ui_asks
+            .pending_for_feature(42)
+            .is_empty());
         assert_eq!(
-            state.session_status_tx.snapshot().states["777"].status,
+            state.conversations.session_status_tx.snapshot().states["777"].status,
             AgentStatus::Agent
         );
     }
@@ -349,6 +397,11 @@ mod tests {
             .await
             .unwrap_err();
         assert_eq!(foreign.code(), "BAD_REQUEST");
-        assert!(state.session_status_tx.snapshot().states.is_empty());
+        assert!(state
+            .conversations
+            .session_status_tx
+            .snapshot()
+            .states
+            .is_empty());
     }
 }

@@ -285,9 +285,9 @@ mod tests {
 
     #[test]
     fn reading_watched_file_emits_zero_events_while_writes_emit() {
-        use crate::shared::file_watch::watch_dir_managed;
+        use crate::shared::file_watch::{test_support::events_through_sentinel, watch_dir_managed};
         use notify_debouncer_mini::notify::RecursiveMode;
-        use std::time::{Duration, Instant};
+        use std::time::Duration;
 
         let dir = tempfile::tempdir().unwrap();
         let file = dir.path().join("settings.json");
@@ -302,39 +302,40 @@ mod tests {
             |path| {
                 path.file_name()
                     .and_then(|n| n.to_str())
-                    .filter(|n| *n == "settings.json")
+                    .filter(|n| n.ends_with("settings.json"))
                     .map(str::to_string)
             },
             Vec::new,
         )
         .expect("watcher should start");
 
-        // Let OS watch stream settle and drain any startup/initial-write events.
-        std::thread::sleep(Duration::from_millis(250));
-        while rx.try_recv().is_ok() {}
+        let read_file_events = |seen: Vec<String>| -> usize {
+            seen.iter().filter(|name| *name == "settings.json").count()
+        };
+        // Startup and the initial write are reported before this.
+        events_through_sentinel(dir.path(), "before.settings.json", &mut rx, String::as_str);
 
         for _ in 0..10 {
             let content = read_file(&file).unwrap().unwrap();
             assert!(content.contains("aurora"));
         }
 
-        std::thread::sleep(Duration::from_millis(250));
-        assert!(
-            rx.try_recv().is_err(),
+        let seen =
+            events_through_sentinel(dir.path(), "after.settings.json", &mut rx, String::as_str);
+        assert_eq!(
+            read_file_events(seen),
+            0,
             "reading a watched file must never emit change events"
         );
 
         std::fs::write(&file, r#"{"theme_current":"dracula"}"#).unwrap();
-        let deadline = Instant::now() + Duration::from_secs(5);
-        let mut saw_write = false;
-        while Instant::now() < deadline {
-            if rx.try_recv().is_ok() {
-                saw_write = true;
-                break;
-            }
-            std::thread::sleep(Duration::from_millis(25));
-        }
-        assert!(saw_write, "external write must emit a change event");
+        let seen =
+            events_through_sentinel(dir.path(), "last.settings.json", &mut rx, String::as_str);
+        assert_ne!(
+            read_file_events(seen),
+            0,
+            "external write must emit a change event"
+        );
     }
 
     #[test]

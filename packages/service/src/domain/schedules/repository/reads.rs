@@ -71,9 +71,10 @@ pub(crate) fn require_row(schedule: Option<Schedule>, id: i64) -> Result<Schedul
 
 #[cfg(test)]
 mod tests {
-    use super::super::test_support::{daily_new_conversation, fixture, once_into_conversation};
+    use super::super::test_support::{daily_new_conversation, once_into_conversation};
     use super::super::{insert, set_enabled};
     use super::*;
+    use cadencr_conversations::test_support::fixture;
 
     #[tokio::test]
     async fn list_orders_by_next_run_and_sinks_finished_rules() {

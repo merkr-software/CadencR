@@ -37,6 +37,7 @@ async fn notify_linked_parent(
         .and_then(serde_json::Value::as_str)
         .ok_or_else(|| AppError::internal("gate notification payload has no request_id"))?;
     let Some(gate) = state
+        .conversations
         .pending_gates
         .find_pending(child_session_id, request_id)
         .await
@@ -111,6 +112,7 @@ mod tests {
             "options": [{"decision": "allow_once", "label": "Allow once"}]
         });
         state
+            .conversations
             .pending_gates
             .register(
                 22,

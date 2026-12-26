@@ -231,7 +231,7 @@ async fn queue_busy_message(
         ));
     }
     let queued = enqueue_agent_message(
-        request.state,
+        &request.state.conversations_context(),
         request.target.session_id,
         request.source.session_id,
         request.message,
@@ -360,7 +360,7 @@ pub(super) async fn publish_generated_user_message(
     origin: AgentMessageOrigin,
 ) -> Result<(), AppError> {
     publish_user_message(
-        &state.ws_feature_senders,
+        &state.conversations.ws_feature_senders,
         None,
         target_feature_id,
         message,

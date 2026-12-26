@@ -177,11 +177,13 @@ async fn load_feature_gate(
     };
 
     state
+        .conversations
         .pending_gates
         .ensure_loaded(&state.read_pool, session_id)
         .await?;
 
     let gate = state
+        .conversations
         .pending_gates
         .latest_open(session_id)
         .await

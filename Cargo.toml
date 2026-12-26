@@ -12,6 +12,7 @@ members = [
     "packages/plugin-core",
     "packages/process",
     "packages/projects",
+    "packages/conversations",
     "packages/registry-core",
     "packages/registry-publisher",
     "packages/service",

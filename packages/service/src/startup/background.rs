@@ -81,10 +81,10 @@ pub(super) async fn spawn_background_work(state: &AppState) -> anyhow::Result<()
     // Background dispatcher for user schedules (one poll loop for the
     // process lifetime; survives client disconnects).
     domain::schedules::scheduler::spawn(state.clone());
-    domain::restart_continuations::spawn_startup_pass(state.clone());
+    domain::restart_continuations::spawn_startup_pass(state.conversations_context());
     domain::features::archive_cleanup::runner::recover_at_startup(&state.projects_context())
         .await?;
-    domain::prompt_queue::sweep::spawn(state.clone());
+    domain::prompt_queue::sweep::spawn(state.conversations_context());
     // Detect Git once, off the runtime: version-gated Git flows read
     // the cached result, and an old Git is logged here once.
     tokio::task::spawn_blocking(shared::git_cli::version::detect);
@@ -121,7 +121,7 @@ pub(super) async fn spawn_background_work(state: &AppState) -> anyhow::Result<()
             tracing::error!("could not resume following conversations on other machines: {error}")
         }
     }
-    domain::session_status::turn_branches::spawn(state.clone());
+    domain::session_status::turn_branches::spawn(state.conversations_context());
     // Fill and refresh each project's git origin (its identity across
     // machines): one `git config` per project, after the listener is up.
     domain::projects::origin::spawn_startup_backfill(state.write_pool.clone());

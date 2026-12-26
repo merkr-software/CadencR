@@ -190,7 +190,7 @@ mod tests {
 
     use crate::app_state::AppState;
     use crate::domain::mcp::control::schedule_scope::test_support::{post, session};
-    use crate::domain::schedules::repository::test_support::fixture;
+    use cadencr_conversations::test_support::fixture;
 
     const PATH: &str = "/internal/mcp/project/archive-session";
 

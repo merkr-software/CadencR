@@ -313,7 +313,8 @@ mod tests {
     use super::super::resolve_or_create_session;
     use super::*;
     use crate::domain::schedules::repository::insert;
-    use crate::domain::schedules::repository::test_support::{fixture, once_into_conversation};
+    use crate::domain::schedules::repository::test_support::once_into_conversation;
+    use cadencr_conversations::test_support::fixture;
 
     /// Pins are only meaningful once the conversation has an agent, so every
     /// test here pins the provider on the session row first.

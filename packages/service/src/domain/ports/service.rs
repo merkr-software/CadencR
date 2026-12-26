@@ -84,6 +84,7 @@ fn scan_error(context: &str, error: anyhow::Error) -> AppError {
 /// the more specific claim.
 pub(crate) async fn process_roots(state: &AppState) -> ProcessRoots {
     let mut roots: ProcessRoots = state
+        .conversations
         .active_turns
         .agent_process_owners()
         .await

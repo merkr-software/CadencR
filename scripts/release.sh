@@ -45,6 +45,7 @@ packages/base/Cargo.toml
 packages/git/Cargo.toml
 packages/agents/Cargo.toml
 packages/projects/Cargo.toml
+packages/conversations/Cargo.toml
 packages/host/Cargo.toml
 packages/service/Cargo.toml
 FILES

@@ -75,7 +75,7 @@ and `BranchForked`; the originating client navigates to the new feature.
 
 | Area | Current source |
 | --- | --- |
-| Shared validation/context branching | `packages/service/src/domain/ws_session/handler/session_branch/mod.rs` |
+| Shared validation/context branching | `packages/conversations/src/ws_session/handler/session_branch/mod.rs` |
 | Rewind sequencing | `session_branch/{rewind,rewind_state}.rs` |
 | Fork and persistence | `session_branch/{fork,fork_db}.rs` |
 | Code snapshots | `packages/git/src/checkpoints/` |
