@@ -1,6 +1,6 @@
 //! An archive and its optional cleanup, orchestrated by the service in one
 //! call: the Archive dialog (`POST /api/features/{id}/archive`) and the agents'
-//! `project_archive_session` tool both go through [`runner::archive_with_cleanup`].
+//! archive tools both go through [`runner::archive_with_cleanup`].
 //!
 //! The cleanup is durable. Its steps are planned in the archive's own
 //! transaction (`journal`) and each outcome is written as soon as it settles,

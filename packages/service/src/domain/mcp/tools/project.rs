@@ -5,6 +5,7 @@ use serde_json::json;
 use sqlx::FromRow;
 
 use crate::domain::agents::orchestration_skills::UI_CATALOG;
+use crate::domain::mcp::archive_tool::ArchiveTool;
 use crate::domain::mcp::context::McpContext;
 use crate::domain::mcp::control_grant::McpControlServer;
 use crate::domain::mcp::read_audit::{audited, is_read_tool};
@@ -16,7 +17,9 @@ use crate::domain::mcp::tools::messages::{
 };
 use crate::domain::mcp::tools::project_compare;
 use crate::domain::mcp::tools::project_control;
-use crate::domain::mcp::tools::project_list;
+use crate::domain::mcp::tools::project_list::{
+    self, current_project, session_json, ProjectSessionRow,
+};
 use crate::domain::mcp::tools::project_schedules;
 use crate::domain::mcp::tools::project_search;
 use crate::domain::mcp::tools::project_status;
@@ -26,31 +29,10 @@ use crate::domain::mcp::tools::project_worktree;
 const DEFAULT_LIMIT: i64 = 50;
 const MAX_LIMIT: i64 = 50;
 
-#[derive(FromRow, serde::Serialize)]
-pub(super) struct ProjectSummary {
-    pub(super) id: i64,
-    name: String,
-    path: String,
-}
-
 #[derive(FromRow)]
 struct SessionScopeRow {
     session_id: i64,
     project_id: i64,
-}
-
-#[derive(FromRow, serde::Serialize)]
-struct ProjectSessionRow {
-    id: i64,
-    status: String,
-    agent_type: Option<String>,
-    runtime_provider: Option<String>,
-    model: Option<String>,
-    started_at: Option<String>,
-    feature_id: i64,
-    feature_title: String,
-    worktree_path: Option<String>,
-    worktree_reuse_branch: Option<String>,
 }
 
 pub async fn run_project_tool(
@@ -128,7 +110,9 @@ async fn dispatch_project_control_tool(
         "project_create_schedule" => project_control::create_schedule(args, ctx).await,
         "project_update_schedule" => project_control::update_schedule(args, ctx).await,
         "project_delete_schedule" => project_control::delete_schedule(args, ctx).await,
-        "project_archive_session" => project_control::archive_session(args, ctx).await,
+        "project_archive_session" => {
+            project_control::archive_session(args, ctx, ArchiveTool::Project).await
+        }
         "project_merge_session" => project_control::merge_session(args, ctx).await,
         "project_list_pending_gates" => project_control::list_pending_gates(args, ctx).await,
         "project_respond_gate" => project_control::respond_gate(args, ctx).await,
@@ -147,20 +131,6 @@ async fn dispatch_project_control_tool(
         }
         _ => Err(format!("Unknown tool: {name}")),
     }
-}
-
-pub(super) async fn current_project(ctx: &McpContext) -> Result<ProjectSummary, String> {
-    sqlx::query_as(
-        "SELECT p.id, p.name, p.path
-         FROM features f
-         JOIN projects p ON p.id = f.project_id
-         WHERE f.id = ?",
-    )
-    .bind(ctx.feature_id)
-    .fetch_optional(&ctx.read_pool)
-    .await
-    .map_err(|e| format!("Failed to resolve current project: {e}"))?
-    .ok_or_else(|| format!("Feature {} does not belong to a project", ctx.feature_id))
 }
 
 async fn session_scope(ctx: &McpContext, session_id: i64) -> Result<SessionScopeRow, String> {
@@ -190,23 +160,6 @@ pub(super) async fn ensure_current_project_session(
         ));
     }
     Ok(())
-}
-
-fn session_json(row: ProjectSessionRow) -> serde_json::Value {
-    json!({
-        "id": row.id,
-        "status": row.status,
-        "agent_type": row.agent_type,
-        "provider": row.runtime_provider,
-        "model": row.model,
-        "started_at": row.started_at,
-        "feature": {
-            "id": row.feature_id,
-            "title": row.feature_title,
-            "worktree_path": row.worktree_path,
-            "branch": row.worktree_reuse_branch
-        }
-    })
 }
 
 fn limit_from_args(args: &serde_json::Value) -> i64 {
@@ -308,6 +261,8 @@ pub(crate) async fn read_session(
              s.started_at,
              f.id AS feature_id,
              f.title AS feature_title,
+             f.label AS feature_label,
+             f.status = 'archived' AS archived,
              wt.value AS worktree_path,
              rb.value AS worktree_reuse_branch
          FROM agent_sessions s

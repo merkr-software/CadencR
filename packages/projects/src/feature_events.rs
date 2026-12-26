@@ -38,7 +38,7 @@ pub struct FeatureEvent {
     pub action: FeatureEventAction,
 }
 
-/// An agent archived a conversation with `project_archive_session`. Every
+/// An agent archived a conversation with an archive tool. Every
 /// client turns it into what the Archive dialog does locally: a toast with the
 /// cleanup outcome, closing the conversation's session and terminal panes, and
 /// leaving it when it is the one on screen.

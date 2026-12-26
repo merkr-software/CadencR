@@ -26,6 +26,8 @@ struct SessionNodeRow {
     model: Option<String>,
     feature_id: i64,
     feature_title: String,
+    feature_label: Option<String>,
+    archived: bool,
     project_id: i64,
     project_name: String,
     project_path: String,
@@ -89,6 +91,7 @@ async fn query_nodes(ctx: &McpContext, session_ids: &[i64]) -> Result<Vec<Sessio
     let mut builder = QueryBuilder::<Sqlite>::new(
         "SELECT s.id AS session_id, s.status, s.runtime_provider, s.model,
                 f.id AS feature_id, f.title AS feature_title,
+                f.label AS feature_label, f.status = 'archived' AS archived,
                 p.id AS project_id, p.name AS project_name, p.path AS project_path
          FROM agent_sessions s
          JOIN features f ON f.id = s.feature_id
@@ -117,7 +120,12 @@ fn node_json(row: SessionNodeRow) -> serde_json::Value {
             "provider": row.runtime_provider,
             "model": row.model
         },
-        "feature": { "id": row.feature_id, "title": row.feature_title },
+        "feature": {
+            "id": row.feature_id,
+            "title": row.feature_title,
+            "label": row.feature_label,
+            "archived": row.archived
+        },
         "project": { "id": row.project_id, "name": row.project_name, "path": row.project_path }
     })
 }

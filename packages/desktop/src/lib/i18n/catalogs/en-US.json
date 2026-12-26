@@ -5508,7 +5508,7 @@
         "projectTools": "Project coordination for agents",
         "projectToolsDescription": "Expose the cadencr-project MCP so agents can inspect, compare, spawn, and message sessions in the current project. Takes effect on the next agent turn.",
         "workspaceTools": "Workspace memory for agents",
-        "workspaceToolsDescription": "Expose the cadencr-workspace MCP so agents can search conversation history and message sessions across all Cadencr projects. Takes effect on the next agent turn."
+        "workspaceToolsManageDescription": "Expose the cadencr-workspace MCP so agents can search conversation history, message sessions, and rename, label, or archive conversations across all Cadencr projects. Takes effect on the next agent turn."
       },
       "nav": {
         "about": {
@@ -8366,6 +8366,9 @@
       },
       "mcp": {
         "archivingASession": "Archiving a session",
+        "listingConversations": "Listing conversations",
+        "updatingASession": "Updating a session",
+        "unarchivingASession": "Unarchiving a session",
         "capturingSnapshot": "Capturing snapshot",
         "changingSettings": "Changing settings",
         "checkingSessionStatus": "Checking session status",

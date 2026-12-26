@@ -6,10 +6,10 @@ use tracing::debug;
 
 use crate::error::AppError;
 use crate::feature_events::FeatureEventAction;
+use crate::features::changes;
 use crate::features::launch_branch::check_composer_launch;
 use crate::features::models::*;
 use crate::features::service;
-use crate::features::title::lock_title_updates;
 use crate::features::worktree_validation::validate_worktree_mode;
 use crate::host::Gone;
 use crate::state::ProjectsContext;
@@ -225,9 +225,7 @@ pub async fn update_feature_title_handler(
     Path(id): Path<i64>,
     Json(body): Json<UpdateTitleRequest>,
 ) -> Result<Json<SuccessResponse>, AppError> {
-    let _title_update = lock_title_updates(id).await;
-    service::update_title_manually(&state.write_pool, id, &body.title).await?;
-    state.host.title_changed(id, &body.title).await;
+    changes::update(&state, id, Some(&body.title), None).await?;
     Ok(Json(SuccessResponse { success: true }))
 }
 
@@ -240,21 +238,16 @@ pub async fn update_feature_status_handler(
     Path(id): Path<i64>,
     Json(body): Json<UpdateStatusRequest>,
 ) -> Result<Json<SuccessResponse>, AppError> {
-    // Hold the cleanup slot until the active status is persisted. A timed-out
-    // destructive step must leave the conversation archived and its plan intact.
-    let _cleanup_guard = if matches!(body.status, FeatureStatus::Archived) {
-        None
-    } else {
-        Some(super::archive_cleanup::runner::abandon(&state, id).await?)
-    };
+    if matches!(body.status, FeatureStatus::Active) {
+        changes::unarchive(&state, id).await?;
+        return Ok(Json(SuccessResponse { success: true }));
+    }
     let paused_schedule_ids =
         service::update_status(&state.write_pool, id, body.status, &*state.host).await?;
     state.host.schedules_paused(&paused_schedule_ids);
-    if matches!(body.status, FeatureStatus::Archived) {
-        state.host.release_tabs(&[id]);
-        crate::workflow::worktree::cancel_setups(&state.worktree_setup_runs, &[id]).await;
-    }
-    // Archive/unarchive changes which features the sidebar shows.
+    state.host.release_tabs(&[id]);
+    crate::workflow::worktree::cancel_setups(&state.worktree_setup_runs, &[id]).await;
+    // Archiving changes which features the sidebar shows.
     state
         .feature_events_tx
         .emit(id, None, FeatureEventAction::Updated);
@@ -270,13 +263,7 @@ pub async fn update_feature_label_handler(
     Path(id): Path<i64>,
     Json(body): Json<UpdateLabelRequest>,
 ) -> Result<Json<SuccessResponse>, AppError> {
-    let normalized = body
-        .label
-        .as_deref()
-        .map(str::trim)
-        .filter(|label| !label.is_empty());
-    service::update_label(&state.write_pool, id, normalized).await?;
-    state.host.label_changed(id).await;
+    changes::update(&state, id, None, Some(body.label.as_deref())).await?;
     Ok(Json(SuccessResponse { success: true }))
 }
 

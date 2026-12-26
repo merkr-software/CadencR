@@ -74,7 +74,7 @@ pub(super) fn schema(name: &str) -> (&'static str, Value) {
         ),
         "project_archive_session" => (
             super::project_archive_schema::DESCRIPTION,
-            super::project_archive_schema::schema(),
+            super::project_archive_schema::schema("Session id in this project, not your own."),
         ),
         "project_merge_session" => (
             super::project_merge_schema::DESCRIPTION,

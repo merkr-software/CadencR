@@ -8,6 +8,7 @@ use std::time::Duration;
 use cadencr_service::domain::mcp::context::McpContext;
 use cadencr_service::domain::mcp::control_grant::McpControlServer;
 use cadencr_service::domain::mcp::tools::project::run_project_tool;
+use cadencr_service::domain::mcp::tools::workspace::run_workspace_tool;
 use cadencr_service::domain::ws_session::protocol::WsEnvelope;
 use cadencr_service::shared::db;
 use futures::{SinkExt, StreamExt};
@@ -51,6 +52,10 @@ async fn service() -> TestServer {
 
 /// The context `mcp-serve` builds: a read-only pool on the service's database.
 async fn mcp_serve_context(server: &TestServer) -> Arc<McpContext> {
+    context_of(server, McpControlServer::Project).await
+}
+
+async fn context_of(server: &TestServer, mcp_server: McpControlServer) -> Arc<McpContext> {
     let db_path = server.tmp_dir.path().join("test.db");
     let read_pool = db::create_read_pool(db_path.to_str().unwrap())
         .await
@@ -58,7 +63,7 @@ async fn mcp_serve_context(server: &TestServer) -> Arc<McpContext> {
     mcp_context(
         read_pool,
         server.base_url.clone(),
-        McpControlServer::Project,
+        mcp_server,
         SOURCE_FEATURE,
         SOURCE_SESSION,
     )
@@ -291,6 +296,69 @@ async fn a_link_made_through_mcp_reaches_websocket_clients() {
     assert_eq!(event["payload"]["feature_id"], TARGET_FEATURE);
     assert_eq!(event["payload"]["project_id"], 1);
     assert_eq!(event["payload"]["action"], "updated");
+}
+
+/// An agent manages conversations nobody has open: every window's sidebar
+/// follows each change without a reload.
+#[tokio::test]
+async fn workspace_conversation_changes_reach_the_database_and_websocket_clients() {
+    let server = service().await;
+    let ctx = context_of(&server, McpControlServer::Workspace).await;
+    let mut socket = connect(&server.base_url).await;
+    send(&mut socket, "app", "subscribe.feature_events", json!({})).await;
+    // The snapshot reply proves the subscription before it was handled.
+    send(&mut socket, "app", "subscribe.session_status", json!({})).await;
+    next_matching(&mut socket, "session_status.snapshot").await;
+
+    for (tool, change, expected) in [
+        (
+            "workspace_update_session",
+            json!({"title": "Login fix", "label": "Review"}),
+            ("Login fix", Some("Review"), "active"),
+        ),
+        (
+            "workspace_update_session",
+            json!({"label": null}),
+            ("Login fix", None, "active"),
+        ),
+        (
+            "workspace_archive_session",
+            json!({}),
+            ("Login fix", None, "archived"),
+        ),
+        (
+            "workspace_unarchive_session",
+            json!({}),
+            ("Login fix", None, "active"),
+        ),
+    ] {
+        let mut args = change;
+        args["session_id"] = json!(TARGET_SESSION);
+        tool_json(run_workspace_tool(tool, args.clone(), ctx.clone()).await);
+
+        let event = next_matching(&mut socket, "feature_event").await;
+        assert_eq!(event["payload"]["feature_id"], TARGET_FEATURE, "{tool}");
+        let stored: (String, Option<String>, String) =
+            sqlx::query_as("SELECT title, label, status FROM features WHERE id = ?")
+                .bind(TARGET_FEATURE)
+                .fetch_one(&server.pool)
+                .await
+                .unwrap();
+        let (title, label, status) = expected;
+        assert_eq!(
+            stored,
+            (title.into(), label.map(str::to_owned), status.into()),
+            "{tool} {args}"
+        );
+    }
+    for (tool, calls) in [
+        ("workspace_update_session", 2),
+        ("workspace_archive_session", 1),
+        ("workspace_unarchive_session", 1),
+    ] {
+        let expected = ("ok".to_string(), SOURCE_SESSION, 1, Some(TARGET_SESSION));
+        assert_eq!(audit_rows(&server, tool).await, vec![expected; calls]);
+    }
 }
 
 async fn connect(base: &str) -> Socket {

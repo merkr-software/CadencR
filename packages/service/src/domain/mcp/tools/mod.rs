@@ -18,6 +18,7 @@ pub mod session_graph;
 pub mod workspace;
 pub mod workspace_activity;
 mod workspace_args;
+mod workspace_conversations;
 pub mod workspace_projects;
 
 // Reserved for the future `cadencr-workspace` MCP server. These conversation

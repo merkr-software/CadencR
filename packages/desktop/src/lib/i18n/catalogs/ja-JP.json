@@ -5328,7 +5328,7 @@
         "projectTools": "エージェント用プロジェクト調整ツール",
         "projectToolsDescription": "cadencr-project MCP を公開します。エージェントは現在のプロジェクトのセッションを調べ、比較し、新しく起動し、メッセージを送信できます。次のエージェントのターンから有効になります。",
         "workspaceTools": "エージェント用ワークスペースメモリ",
-        "workspaceToolsDescription": "cadencr-workspace MCP を公開し、すべての Cadencr プロジェクトの会話履歴を検索したり、他のセッションにメッセージを送信したりできるようにします。次のエージェントのターンから有効になります。"
+        "workspaceToolsManageDescription": "cadencr-workspace MCP を公開し、すべての Cadencr プロジェクトで、会話履歴の検索、他のセッションへのメッセージ送信、会話の名前変更・ラベル付け・アーカイブをエージェントができるようにします。次のエージェントのターンから有効になります。"
       },
       "nav": {
         "about": {
@@ -8195,6 +8195,9 @@
       },
       "mcp": {
         "archivingASession": "セッションをアーカイブ中",
+        "listingConversations": "会話を一覧表示中",
+        "updatingASession": "セッションを更新中",
+        "unarchivingASession": "セッションをアーカイブから復元中",
         "capturingSnapshot": "スナップショットを取得中",
         "changingSettings": "設定を変更中",
         "checkingSessionStatus": "セッションの状態を確認中",

@@ -6,7 +6,27 @@ use crate::domain::session_status::{
     derive_status_from_db, AgentStatus, DbStatusInputs, PendingKind,
 };
 
-use super::project::{current_project, ensure_current_project_session};
+use super::project::ensure_current_project_session;
+use super::project_list::current_project;
+
+/// What a session's agent is doing, as the tools name it.
+pub(super) fn turn_state(
+    status_col: &str,
+    pending_permission: bool,
+    pending_question: bool,
+) -> &'static str {
+    let derived = derive_status_from_db(DbStatusInputs {
+        status_col,
+        pending_permission,
+        pending_question,
+    });
+    match (derived.status, derived.kind) {
+        (AgentStatus::Agent, _) => "working",
+        (AgentStatus::Question, Some(PendingKind::Permission)) => "awaiting_permission",
+        (AgentStatus::Question, Some(PendingKind::Question)) => "awaiting_question",
+        _ => "idle",
+    }
+}
 
 pub(super) async fn get_session_status(
     ctx: &McpContext,
@@ -25,17 +45,11 @@ pub(super) async fn get_session_status(
         .fetch_one(&ctx.read_pool)
         .await
         .map_err(|e| format!("Failed to read session status: {e}"))?;
-    let derived = derive_status_from_db(DbStatusInputs {
-        status_col: &status,
-        pending_permission: pending_permission.is_some(),
-        pending_question: pending_questions.is_some(),
-    });
-    let turn_state = match (derived.status, derived.kind) {
-        (AgentStatus::Agent, _) => "working",
-        (AgentStatus::Question, Some(PendingKind::Permission)) => "awaiting_permission",
-        (AgentStatus::Question, Some(PendingKind::Question)) => "awaiting_question",
-        _ => "idle",
-    };
+    let turn_state = turn_state(
+        &status,
+        pending_permission.is_some(),
+        pending_questions.is_some(),
+    );
     let lifecycle = match status.as_str() {
         "completed" => "completed",
         "error" => "error",

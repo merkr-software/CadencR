@@ -98,7 +98,7 @@ fn subscribe_mesh_events(sender: &WsSender, app_state: &AppState) {
     );
 }
 
-/// Conversations an agent archived (`project_archive_session`): one-shot
+/// Conversations an agent archived (with an archive tool): one-shot
 /// notifications every client turns into the Archive dialog's local effects.
 fn subscribe_agent_archived_events(sender: &WsSender, app_state: &AppState) {
     forward_app_events(
