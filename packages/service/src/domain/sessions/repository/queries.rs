@@ -9,7 +9,7 @@ use sqlx::{AssertSqlSafe, SqlitePool};
 use std::collections::HashMap;
 
 use super::super::models::*;
-use super::reply_preview::plain_text;
+use super::reply_preview::{cut, plain_excerpt, plain_text, written_excerpt};
 use super::SESSION_SELECT;
 use crate::error::AppError;
 
@@ -120,6 +120,8 @@ pub(crate) fn parse_turn_models(raw: Option<&str>) -> Vec<String> {
 
 /// Max characters of an agent reply surfaced in a preview.
 pub(super) const PREVIEW_MAX_CHARS: usize = 120;
+/// Same for the messages in a sidebar row's details, which clamp them to a few lines.
+pub(crate) const EXCERPT_MAX_CHARS: usize = 400;
 
 /// The start of the agent's most recent text reply for a feature, cleaned for a
 /// single-line preview (markdown syntax stripped, whitespace collapsed,
@@ -132,36 +134,70 @@ pub async fn latest_assistant_preview(
     pool: &SqlitePool,
     feature_id: i64,
 ) -> Result<Option<String>, AppError> {
-    let row: Option<(String,)> = sqlx::query_as(
-        "SELECT content FROM agent_messages \
-         WHERE session_id IN (SELECT id FROM agent_sessions WHERE feature_id = ?) \
-           AND role = 'assistant' AND message_type = 'text' AND TRIM(content) <> '' \
-         ORDER BY id DESC LIMIT 1",
-    )
-    .bind(feature_id)
-    .fetch_optional(pool)
-    .await?;
-    Ok(row
-        .map(|(content,)| {
-            preview_snippet(&plain_text(&content, PREVIEW_MAX_CHARS), PREVIEW_MAX_CHARS)
-        })
+    let content = latest_assistant_text(pool, feature_id).await?;
+    Ok(content
+        .map(|content| preview_snippet(&plain_text(&content, PREVIEW_MAX_CHARS), PREVIEW_MAX_CHARS))
         .filter(|preview| !preview.is_empty()))
+}
+
+/// The same message at more length and on its own lines, where there is room to
+/// read it: the sidebar row's details. One made only of code shows that code.
+pub async fn latest_assistant_excerpt(
+    pool: &SqlitePool,
+    feature_id: i64,
+) -> Result<Option<String>, AppError> {
+    let content = latest_assistant_text(pool, feature_id).await?;
+    Ok(content
+        .map(|content| {
+            let prose = plain_excerpt(&content, EXCERPT_MAX_CHARS);
+            if prose.is_empty() {
+                written_excerpt(&content, EXCERPT_MAX_CHARS)
+            } else {
+                prose
+            }
+        })
+        .filter(|excerpt| !excerpt.is_empty()))
+}
+
+/// The last text the conversation's agent wrote itself: a sub-agent's is not
+/// its word. Each session is walked back from its end, which stops within a
+/// few rows; one order over all of them would read every text ever written.
+/// `+`: with statistics SQLite would rather seek them by type, then sort them all.
+const LATEST_ASSISTANT_TEXT_SQL: &str = r#"
+SELECT content FROM agent_messages WHERE id = (
+    SELECT max((
+        SELECT m.id FROM agent_messages m
+        WHERE m.session_id = s.id AND +m.role = 'assistant'
+          AND +m.message_type = 'text' AND m.parent_tool_use_id IS NULL
+          AND TRIM(m.content) <> ''
+        ORDER BY m.id DESC LIMIT 1))
+    FROM agent_sessions s WHERE s.feature_id = ?
+)"#;
+
+async fn latest_assistant_text(
+    pool: &SqlitePool,
+    feature_id: i64,
+) -> Result<Option<String>, AppError> {
+    let content: Option<String> = sqlx::query_scalar(LATEST_ASSISTANT_TEXT_SQL)
+        .bind(feature_id)
+        .fetch_optional(pool)
+        .await?;
+    Ok(content)
 }
 
 /// Collapse whitespace and truncate to `max_chars` on a char boundary.
 pub(crate) fn preview_snippet(content: &str, max_chars: usize) -> String {
-    let collapsed = content.split_whitespace().collect::<Vec<_>>().join(" ");
-    if collapsed.chars().count() <= max_chars {
-        return collapsed;
-    }
-    let truncated: String = collapsed.chars().take(max_chars).collect();
-    format!("{}…", truncated.trim_end())
+    cut(
+        content.split_whitespace().collect::<Vec<_>>().join(" "),
+        max_chars,
+    )
 }
 
 #[cfg(test)]
 mod tests {
     use super::super::test_support::*;
     use super::*;
+    use crate::shared::test_query_plan::{pools_without_and_with_message_stats, query_plan};
 
     #[test]
     fn preview_snippet_collapses_whitespace_and_truncates() {
@@ -186,6 +222,48 @@ mod tests {
         let preview = latest_assistant_preview(&pool, 3).await.unwrap();
 
         assert_eq!(preview.as_deref(), Some("Done All green."));
+
+        let excerpt = latest_assistant_excerpt(&pool, 3).await.unwrap();
+        assert_eq!(excerpt.as_deref(), Some("Done\nAll green."));
+    }
+
+    #[tokio::test]
+    async fn the_agents_last_text_is_its_own_over_every_session() {
+        let pool = setup_test_db().await;
+        let first = insert_session(&pool, 3, "running").await;
+        let second = insert_session(&pool, 3, "idle").await;
+        insert_message(&pool, second, "text", "Older", None, None, None).await;
+        insert_message(
+            &pool,
+            first,
+            "text",
+            "I start a sub-agent",
+            None,
+            None,
+            None,
+        )
+        .await;
+        insert_message(&pool, first, "thinking", "Hmm", None, None, None).await;
+        insert_message(&pool, first, "text", "I read", None, None, Some("toolu_1")).await;
+        insert_message(&pool, first, "text", "  ", None, None, None).await;
+
+        assert_eq!(
+            latest_assistant_preview(&pool, 3).await.unwrap().as_deref(),
+            Some("I start a sub-agent")
+        );
+        assert_eq!(latest_assistant_preview(&pool, 4).await.unwrap(), None);
+    }
+
+    #[tokio::test]
+    async fn the_agents_last_text_is_found_from_the_end_of_each_session() {
+        for pool in pools_without_and_with_message_stats().await {
+            let details = query_plan(&pool, LATEST_ASSISTANT_TEXT_SQL).await;
+            assert!(
+                details.contains("idx_agent_messages_session_id_desc (session_id=?)"),
+                "{details}"
+            );
+            assert!(!details.contains("TEMP B-TREE"), "{details}");
+        }
     }
 
     #[tokio::test]
@@ -204,6 +282,10 @@ mod tests {
         .await;
 
         assert_eq!(latest_assistant_preview(&pool, 3).await.unwrap(), None);
+        assert_eq!(
+            latest_assistant_excerpt(&pool, 3).await.unwrap().as_deref(),
+            Some("```sh\nls\n```")
+        );
     }
 
     #[tokio::test]

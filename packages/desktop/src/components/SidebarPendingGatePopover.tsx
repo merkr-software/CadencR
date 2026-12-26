@@ -33,6 +33,7 @@ import {
   useGatePopoverOriginOn,
   usePendingGatePopoverStore,
 } from "@/stores/pending-gate-popover-store";
+import { holdRowPopover, leaveRowPopover } from "@/stores/row-details-store";
 import { useSidebarOption } from "@/stores/sidebar-config-store";
 import { SidebarSurfaceContext, type SidebarSurface } from "@/stores/sidebar-surface-store";
 import type { PendingKind } from "@/types/agent";
@@ -200,7 +201,15 @@ function QuickReply({
         // composer's Stop included). In the deny field it only cancels the field.
         onEscapeKeyDown={keepEscapeInDenyField}
         onCloseAutoFocus={onCloseAutoFocus}
-        {...popover.hoverHandlers}
+        // Opened by pointing at the row or at its icon: it lasts while the pointer is on it.
+        onPointerEnter={() => {
+          holdRowPopover();
+          popover.hoverHandlers?.onPointerEnter();
+        }}
+        onPointerLeave={() => {
+          leaveRowPopover();
+          popover.hoverHandlers?.onPointerLeave();
+        }}
       >
         {shownOrigin ? (
           <GatePopoverFrame

@@ -61,6 +61,7 @@ use crate::domain::sessions::activity_digest as sessions_activity_digest;
 use crate::domain::sessions::models as sessions_models;
 use crate::domain::sessions::prompt_index as sessions_prompt_index;
 use crate::domain::sessions::routes as sessions_routes;
+use crate::domain::sessions::todo_models as session_todo_models;
 use crate::domain::terminal::alacritty_config as terminal_alacritty_config;
 use crate::domain::terminal::routes as terminal_routes;
 use crate::domain::themes::chrome as themes_chrome;
@@ -247,6 +248,7 @@ use crate::domain::ws_session::routes as ws_routes;
         sessions_routes::get_message_full_content_handler,
         sessions_routes::get_message_preview_handler,
         sessions_routes::get_feature_row_summary_handler,
+        sessions_routes::get_feature_row_details_handler,
         terminal_routes::list_terminal_sessions_handler,
         terminal_routes::kill_terminal_sessions_handler,
         terminal_routes::alacritty_config_route,
@@ -853,7 +855,10 @@ use crate::domain::ws_session::routes as ws_routes;
         sessions_models::MessageFullContentResponse,
         sessions_models::MessagePreviewResponse,
         sessions_models::FeatureRowSummaryResponse,
-        sessions_models::TodoProgress,
+        session_todo_models::TodoProgress,
+        session_todo_models::TodoStatus,
+        session_todo_models::TodoEntry,
+        session_todo_models::FeatureRowDetailsResponse,
         sessions_models::RefreshSessionResponse,
         terminal_routes::TerminalSessionInfo,
         terminal_routes::KillTerminalsResponse,

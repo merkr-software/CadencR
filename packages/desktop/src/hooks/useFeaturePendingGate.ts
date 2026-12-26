@@ -3,7 +3,7 @@ import { useMemo } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import type { FeatureGateDecision, FeaturePendingGateResponse } from "@/api/generated";
 import { featureGateTransport, useRowPendingRequestId } from "@/hooks/feature-gate-transport";
-import { apiErrorMessage } from "@/lib/api-errors";
+import { apiErrorMessage, UNTIL_ANSWERED } from "@/lib/api-errors";
 import { queryClient } from "@/lib/queryClient";
 import { useSidebarSample, type SidebarSampleData } from "@/lib/sidebar-sample-context";
 import { toast } from "sonner";
@@ -43,7 +43,7 @@ export function useFeaturePendingGate({
     queryKey: [...transport.keyPrefix, liveRequestId ?? ""],
     queryFn: ({ signal }) => transport.fetch(signal),
     enabled: enabled && sample === null && transport.available,
-    retry: false,
+    ...UNTIL_ANSWERED,
     // A request id names one immutable request: rows remounting (scroll,
     // expand) reuse its payload. Without an id, or while no gate is open yet
     // (a restart clears it until the resumed turn raises it again), always

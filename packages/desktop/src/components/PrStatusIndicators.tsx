@@ -2,8 +2,7 @@ import { translateUi, useUiTranslation } from "@/lib/i18n/ui";
 import type { ComponentProps } from "react";
 import { GitPullRequestIcon } from "lucide-react";
 import type { CiRollup, PrStatusSnapshot, PrSummary } from "@/api/generated";
-import { ShortcutTooltip } from "@/components/ShortcutTooltip";
-import { branchTail, otherOpenPrs, threadPrs, type ThreadPr } from "@/lib/thread-prs";
+import { otherOpenPrs, snapshotError, threadPrs, type ThreadPr } from "@/lib/thread-prs";
 import { cn } from "@/lib/utils";
 
 export type PrIndicatorTone = "blocked" | "danger" | "merged" | "neutral" | "ready" | "unresolved";
@@ -23,6 +22,19 @@ export const PR_ICON_STYLE: Record<PrIndicatorTone, string> = {
   neutral: "text-muted-foreground",
   ready: "text-[var(--acc-cyan)]",
   unresolved: "text-[var(--acc-yellow)]",
+};
+
+/**
+ * Amber and yellow as *text*, pulled a fifth of the way toward the foreground.
+ * Raw, `--acc-orange` measured 4.49:1 on the light band at 11.5px — just under
+ * the bar — and the yellow sits lower still; the mix clears it in light and
+ * only brightens them in dark. Rings and icons keep the raw hue
+ * (`PR_ICON_STYLE`): they are non-text and their bar is 3:1.
+ */
+export const TONE_TEXT: Record<PrIndicatorTone, string> = {
+  ...PR_ICON_STYLE,
+  blocked: "text-[color-mix(in_oklab,var(--acc-orange)_80%,var(--foreground))]",
+  unresolved: "text-[color-mix(in_oklab,var(--acc-yellow)_80%,var(--foreground))]",
 };
 
 /**
@@ -66,6 +78,8 @@ export interface PrHealth {
   pr?: PrSummary | null;
   ci?: CiRollup | null;
   error?: string | null;
+  /** The forge did not answer: `error` says why, and nothing about the proposal. */
+  unreachable?: boolean;
   unresolved_threads?: number | null;
 }
 
@@ -80,7 +94,9 @@ export function prIndicatorTone(snapshot: PrHealth | undefined): PrIndicatorTone
   // Red outranks orange: a failing check run is the one thing the user has to
   // act on, and "awaiting review" is the most common state to be in while it
   // fails. The sidebar has no second slot left to say it in.
-  if (snapshot.error || snapshot.ci?.state === "failing") return "danger";
+  if (snapshotError(snapshot) || snapshot.ci?.state === "failing") {
+    return "danger";
+  }
   // A draft is still being written, so unanswered feedback on it is expected
   // rather than a call to action.
   if (pr.state === "draft") return "blocked";
@@ -99,48 +115,88 @@ export function prIndicatorTone(snapshot: PrHealth | undefined): PrIndicatorTone
   ) {
     return "blocked";
   }
-  return "ready";
+  return checksUnread(snapshot) ? "neutral" : "ready";
+}
+
+/** The forge never said how the checks went (a proposal without any says so): no verdict on them. */
+function checksUnread(snapshot: PrHealth): boolean {
+  return snapshot.unreachable === true && !snapshot.ci;
+}
+
+/** One thing said about a proposal, in its own tone: good news green, what blocks orange or red. */
+export interface PrStatusFact {
+  label: string;
+  tone: PrIndicatorTone;
+}
+
+function prStateFact({ state }: PrSummary): PrStatusFact | null {
+  switch (state) {
+    case "merged":
+      return { label: translateUi("sidebar.pr.merged", "merged"), tone: "merged" };
+    case "draft":
+      return { label: translateUi("sidebar.pr.draft", "draft"), tone: "neutral" };
+    case "closed":
+      return { label: translateUi("sidebar.pr.closed", "closed"), tone: "neutral" };
+    default:
+      return null;
+  }
+}
+
+function prReviewFact({ review_state }: PrSummary): PrStatusFact | null {
+  switch (review_state) {
+    case "approved":
+      return { label: translateUi("sidebar.pr.approved", "approved"), tone: "merged" };
+    case "changes_requested":
+      return {
+        label: translateUi("sidebar.pr.changesRequested", "changes requested"),
+        tone: "blocked",
+      };
+    case "pending":
+      return { label: translateUi("sidebar.pr.pendingReview", "review pending"), tone: "blocked" };
+    default:
+      return null;
+  }
+}
+
+function prChecksFact(ci: CiRollup | null | undefined): PrStatusFact | null {
+  switch (ci?.state) {
+    case "passing":
+      return { label: translateUi("sidebar.pr.checksPassing", "checks passing"), tone: "merged" };
+    case "failing":
+      return { label: translateUi("sidebar.pr.checksFailing", "checks failing"), tone: "danger" };
+    case "running":
+      return { label: translateUi("sidebar.pr.checksRunning", "checks running"), tone: "blocked" };
+    default:
+      return null;
+  }
 }
 
 /** What stands between a proposal and its merge, most decisive first. */
-export function prStatusDetails(snapshot: KnownPrHealth): string[] {
+export function prStatusFacts(snapshot: KnownPrHealth): PrStatusFact[] {
   const { pr } = snapshot;
-  const details: string[] = [];
-  if (pr.state === "merged") details.push(translateUi("sidebar.pr.merged", "merged"));
-  else if (pr.state === "draft") details.push(translateUi("sidebar.pr.draft", "draft"));
-  else if (pr.state === "closed") details.push(translateUi("sidebar.pr.closed", "closed"));
-
-  if (pr.review_state === "approved") details.push(translateUi("sidebar.pr.approved", "approved"));
-  else if (pr.review_state === "changes_requested")
-    details.push(translateUi("sidebar.pr.changesRequested", "changes requested"));
-  else if (pr.review_state === "pending")
-    details.push(translateUi("sidebar.pr.pendingReview", "review pending"));
-
-  if (snapshot.ci && snapshot.ci.state !== "none") {
-    switch (snapshot.ci.state) {
-      case "passing":
-        details.push(translateUi("sidebar.pr.checksPassing", "checks passing"));
-        break;
-      case "failing":
-        details.push(translateUi("sidebar.pr.checksFailing", "checks failing"));
-        break;
-      case "running":
-        details.push(translateUi("sidebar.pr.checksRunning", "checks running"));
-        break;
-    }
-  }
   const unresolved = snapshot.unresolved_threads ?? 0;
-  if (unresolved > 0) {
-    details.push(
-      translateUi("sidebar.pr.unresolvedThreads", "{{count, number}} unresolved threads", {
-        count: unresolved,
-        defaultValue_one: "{{count, number}} unresolved thread",
-      }),
-    );
-  }
-  if (details.length === 0)
-    details.push(translateUi("sidebar.pr.noBlockers", "no blockers reported"));
-  return details;
+  const facts = [
+    prStateFact(pr),
+    prReviewFact(pr),
+    prChecksFact(snapshot.ci),
+    unresolved > 0
+      ? {
+          label: translateUi(
+            "sidebar.pr.unresolvedThreads",
+            "{{count, number}} unresolved threads",
+            { count: unresolved, defaultValue_one: "{{count, number}} unresolved thread" },
+          ),
+          tone: "unresolved" as const,
+        }
+      : null,
+  ].filter((fact) => fact !== null);
+  if (facts.length > 0) return facts;
+  return [
+    {
+      label: translateUi("sidebar.pr.noBlockers", "no blockers reported"),
+      tone: checksUnread(snapshot) ? "neutral" : "ready",
+    },
+  ];
 }
 
 export function prStatusLabel(snapshot: KnownPrHealth): string {
@@ -148,7 +204,9 @@ export function prStatusLabel(snapshot: KnownPrHealth): string {
   return translateUi("sidebar.pr.statusLabel", "{{kind}} #{{number}} · {{details}}", {
     kind: pr.pr_label,
     number: pr.number,
-    details: prStatusDetails(snapshot).join(" · "),
+    details: prStatusFacts(snapshot)
+      .map((fact) => fact.label)
+      .join(" · "),
   });
 }
 
@@ -198,15 +256,14 @@ export function FeaturePrIndicator({
   const prs = threadPrs(snapshot);
   const [primary] = prs;
   if (!primary) {
-    if (!snapshot?.error || snapshot.setup_required) return null;
+    const error = snapshotError(snapshot);
+    if (!error || snapshot?.setup_required) return null;
     return (
       <span
+        role="img"
         data-feature-pr
         className="size-1.5 shrink-0 rounded-full bg-[var(--acc-red)] ring-1 ring-background"
-        aria-label={t("sidebar.pr.forgeStatusError", "Forge status error: {{error}}", {
-          error: snapshot.error,
-        })}
-        title={snapshot.error}
+        aria-label={t("sidebar.pr.forgeStatusError", "Forge status error: {{error}}", { error })}
       />
     );
   }
@@ -274,53 +331,25 @@ function FeaturePrChip({
       )}
     </span>
   );
+  if (!onOpen) return chip;
   return (
-    <ShortcutTooltip
-      label={label}
-      content={<PrTooltipLines entries={entries} />}
-      toRight
-      className="shrink-0"
-    >
-      {onOpen ? (
-        <button
-          type="button"
-          data-feature-pr-open
-          aria-label={t(
-            "sidebar.pr.openInGit",
-            "Open {{kind}} #{{number}} in the Git tab. {{status}}",
-            { kind: primary.pr.pr_label, number: primary.pr.number, status: label },
-          )}
-          className="inline-flex shrink-0 rounded-md outline-none focus-visible:ring-1 focus-visible:ring-ring"
-          // The row navigates on pointer-down, before click would ever fire.
-          onPointerDown={(event) => event.stopPropagation()}
-          onClick={(event) => {
-            event.stopPropagation();
-            onOpen(primary.isCurrent ? null : primary.pr.number);
-          }}
-        >
-          {chip}
-        </button>
-      ) : (
-        chip
+    <button
+      type="button"
+      data-feature-pr-open
+      aria-label={t(
+        "sidebar.pr.openInGit",
+        "Open {{kind}} #{{number}} in the Git tab. {{status}}",
+        { kind: primary.pr.pr_label, number: primary.pr.number, status: label },
       )}
-    </ShortcutTooltip>
-  );
-}
-
-/** One line per proposal, so a conversation with several reads as a list, not a sentence. */
-function PrTooltipLines({ entries }: { entries: readonly ThreadPr[] }): React.JSX.Element {
-  return (
-    <ul className="flex flex-col gap-1 py-0.5">
-      {entries.map((entry) => (
-        <li key={entry.pr.number} className="flex min-w-0 items-center gap-1.5">
-          <PrToneDot health={entry} />
-          <span className="shrink-0 font-mono tabular-nums">#{entry.pr.number}</span>
-          <span className="max-w-48 truncate font-mono opacity-70" title={entry.branch}>
-            {branchTail(entry.branch)}
-          </span>
-          <span className="shrink-0">{prStatusDetails(entry).join(" · ")}</span>
-        </li>
-      ))}
-    </ul>
+      className="inline-flex shrink-0 rounded-md outline-none focus-visible:ring-1 focus-visible:ring-ring"
+      // The row navigates on pointer-down, before click would ever fire.
+      onPointerDown={(event) => event.stopPropagation()}
+      onClick={(event) => {
+        event.stopPropagation();
+        onOpen(primary.isCurrent ? null : primary.pr.number);
+      }}
+    >
+      {chip}
+    </button>
   );
 }

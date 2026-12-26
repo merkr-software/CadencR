@@ -11,6 +11,7 @@ import type {
   FeatureRespondGateResponse,
   FeatureRowSummaryResponse,
   FeatureSetting,
+  FeatureRowDetailsResponse,
   FeaturesSuccessResponse,
   GetFeatureAgentStateParams,
   GitSuccessResponse,
@@ -20,7 +21,7 @@ import type {
   RemoteFollow,
 } from "@/api/generated";
 import { z } from "zod";
-import { isNotFound } from "@/lib/api-errors";
+import { isForbidden, isNotFound } from "@/lib/api-errors";
 import type { MachineClient } from "./machine-client";
 
 const optionalText = z.string().nullish();
@@ -102,6 +103,22 @@ export function getMachineFeatureRowSummary(
   return client.get<FeatureRowSummaryResponse>(`/api/features/${featureId}/row-summary`, {
     signal,
   });
+}
+
+/** Null from a machine whose Cadencr is too old to answer it. */
+export async function getMachineFeatureRowDetails(
+  client: MachineClient,
+  featureId: number,
+  signal?: AbortSignal,
+): Promise<FeatureRowDetailsResponse | null> {
+  try {
+    return await client.get<FeatureRowDetailsResponse>(`/api/features/${featureId}/row-details`, {
+      signal,
+    });
+  } catch (error) {
+    if (isNotFound(error) || isForbidden(error)) return null;
+    throw error;
+  }
 }
 
 export function getMachineFeatureAgentState(

@@ -7,7 +7,7 @@ import { useUiTranslation } from "@/lib/i18n/ui";
 import { formatMemory, type ProcessSort, type Usage } from "@/lib/process-usage";
 import { cn } from "@/lib/utils";
 import { ConversationLink } from "./ConversationLink";
-import { ProgramIcon } from "./ProgramIcon";
+import { ProgramIcon } from "@/components/ProgramIcon";
 
 export const CELL = "py-1.5 pl-4 first:pl-5 last:pr-5 phone:first:pl-4 phone:last:pr-4";
 export const FIGURE = "text-right whitespace-nowrap";

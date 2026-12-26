@@ -696,11 +696,11 @@ describe("ProjectFeatures", () => {
       />
     );
     const { rerender } = render(list(1));
-    expect(screen.getByTitle("Old forge failure")).toBeInTheDocument();
+    expect(screen.getByLabelText(/Old forge failure/)).toBeInTheDocument();
     expect(screen.getAllByText("+7").length).toBeGreaterThan(0);
     mockBranch.mockReturnValue({ data: { has_git: false, branch: null } });
     rerender(list(2));
-    expect(screen.queryByTitle("Old forge failure")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/Old forge failure/)).not.toBeInTheDocument();
     const row = screen.getByText("Feature One").closest("[role=button]");
     expect(row?.textContent).not.toContain("+7");
   });

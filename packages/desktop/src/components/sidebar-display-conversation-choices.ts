@@ -66,7 +66,7 @@ export const CONVERSATION_CHOICES: readonly SidebarChoice[] = [
     () =>
       translateUi(
         "sidebar.display.rowHeight.description",
-        "Fixed: every row the same height and every line filled: a one-line title, then the request, the last reply and the details, the reply wrapping over the lines a row's details leave. Without the reply (Preview: None), the details sit beside the title and a request shows as the status alone. Hovering a row never moves anything.",
+        "Fixed: every row the same height and every line filled: a one-line title, then the request, the agent's last message and the details, the message wrapping over the lines a row's details leave. Without it (Preview: None), the details sit beside the title and a request shows as the status alone. Hovering a row never moves anything.",
       ),
     [
       displayOption(
@@ -264,12 +264,12 @@ export const CONVERSATION_CHOICES: readonly SidebarChoice[] = [
     () =>
       translateUi(
         "sidebar.display.preview.description",
-        "A line under the title with the start of the agent's last reply.",
+        "A line under the title with the start of the agent's last message.",
       ),
     [
       displayOption("none", () => translateUi("sidebar.display.preview.option.none.label", "None")),
       displayOption("last_message", () =>
-        translateUi("sidebar.display.preview.option.last_message.label", "Last reply"),
+        translateUi("sidebar.display.preview.option.last_message.label", "Last message"),
       ),
     ],
   ),

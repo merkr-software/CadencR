@@ -75,6 +75,11 @@ const NODE_ROUTES: &[(Method, &str, NodeScope)] = &[
     ),
     (
         Method::GET,
+        "/api/features/{id}/row-details",
+        NodeScope::SessionsRead,
+    ),
+    (
+        Method::GET,
         "/api/sessions/messages/{id}/full",
         NodeScope::SessionsRead,
     ),

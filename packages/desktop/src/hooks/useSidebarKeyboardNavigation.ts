@@ -1,6 +1,7 @@
 import type { RefObject } from "react";
 import type { useNavigate } from "@tanstack/react-router";
 import { useShortcut } from "@/hooks/useShortcut";
+import { noteFocusNavigation } from "@/lib/focus-navigation";
 import { getActiveFocusZone } from "@/lib/focus-zones";
 import { navigateToConversation } from "@/lib/conversation-route";
 import { getFocusedTabForFeature } from "@/lib/feature-focus-handoff";
@@ -19,6 +20,7 @@ export function useSidebarKeyboardNavigation(
   const moveFocus = (direction: Direction): void => {
     const items = getNavItems();
     if (items.length === 0) return;
+    noteFocusNavigation();
     const focused = document.activeElement as HTMLElement | null;
     const currentItem = focused?.closest<HTMLElement>("[data-virtual-nav-list]") ?? focused;
     const currentIndex = items.findIndex((element) => element === currentItem);

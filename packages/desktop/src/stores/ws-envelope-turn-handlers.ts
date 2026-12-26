@@ -12,7 +12,7 @@ import {
   markPromptsReceived,
   trimTailPromptTurnBoundary,
 } from "./ws-pending-prompts";
-import { isNetworkError } from "./ws-session-history-recovery";
+import { isNetworkError } from "@/lib/api-errors";
 import { repairPersistedBlocksAfterTurn } from "./ws-session-resync";
 import { repairRecoveredPersistence } from "./ws-persistence-resync";
 import type { StoreAccessors } from "./ws-envelope-types";

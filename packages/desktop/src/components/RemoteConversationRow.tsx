@@ -1,9 +1,9 @@
-import { memo, useCallback, useMemo, type ReactElement } from "react";
+import { memo, useCallback, useMemo, useRef, type ReactElement } from "react";
 import { FeatureHierarchyGutter } from "@/components/FeatureHierarchyGutter";
 import { FeatureRowBody } from "@/components/FeatureRowBody";
+import { ConversationRowSurface } from "@/components/row-details/ConversationRowSurface";
 import { ProjectBadge } from "@/components/ProjectBadge";
 import { RemoteConversationRowMenu } from "@/components/RemoteConversationRowMenu";
-import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from "@/components/ui/context-menu";
 import { openFeatureRowOnKey } from "@/components/ProjectFeatureRow";
 import {
   useIsRemoteConversationOpen,
@@ -15,7 +15,18 @@ import type { LiveAgentStatus } from "@/types/agent";
 import { cn } from "@/lib/utils";
 import { selectRemoteFeatureStatus, useRemoteStatusStore } from "@/stores/remote-status-store";
 
-const NO_PORTS: readonly never[] = [];
+/** What this machine does not follow of another one's conversations. */
+const UNKNOWN_HERE = {
+  liveTitle: undefined,
+  worktree: undefined,
+  prStatus: undefined,
+  gitStats: undefined,
+  runningSubagentCount: 0,
+  shellCount: 0,
+  browserCount: 0,
+  downloadCount: 0,
+  ports: [] as readonly never[],
+};
 
 /** A remote conversation's live status on its machine; idle while that machine is offline. */
 export function useRemoteConversationStatus(conversation: RemoteConversation): LiveAgentStatus {
@@ -54,58 +65,52 @@ export const RemoteConversationRow = memo(function RemoteConversationRow({
   const open = useOpenRemoteConversation();
   const select = useCallback(() => open(conversation), [conversation, open]);
   const noop = useCallback(() => undefined, []);
+  const rowRef = useRef<HTMLDivElement>(null);
   return (
-    <ContextMenu>
-      <ContextMenuTrigger asChild>
-        <div
-          role="button"
-          tabIndex={0}
-          data-remote-conversation={conversation.uuid}
-          data-machine-id={conversation.nodeId}
-          data-offline={conversation.offline || undefined}
-          className={cn(
-            "sidebar-row relative flex min-w-0 cursor-pointer items-center gap-1.5 rounded-md outline-none transition-colors hover:bg-sidebar-accent focus-visible:bg-sidebar-accent",
-            variant === "block" ? "pl-2 pr-1.5" : "px-1.5",
-            isActive && "bg-sidebar-accent",
-            conversation.offline && "opacity-60",
-          )}
-          onClick={(event) => {
-            if (isActive || event.detail > 1) return;
-            select();
-          }}
-          onKeyDown={(event) => openFeatureRowOnKey(event, select)}
-        >
-          {variant === "block" ? (
-            <span className="flex h-6 shrink-0 items-center self-start">
-              <ProjectBadge projectId={feature.project_id} />
-            </span>
-          ) : (
-            <FeatureHierarchyGutter depth={0} />
-          )}
-          <FeatureRowBody
-            feature={feature}
-            liveTitle={undefined}
-            isAutoNaming={false}
-            isArchived={false}
-            hasWorktree={false}
-            worktree={undefined}
-            attention={attention}
-            isActive={isActive}
-            onOpenConversation={select}
-            prStatus={undefined}
-            gitStats={undefined}
-            runningSubagentCount={0}
-            shellCount={0}
-            browserCount={0}
-            downloadCount={0}
-            ports={NO_PORTS}
-            onOpenPort={noop}
-          />
-        </div>
-      </ContextMenuTrigger>
-      <ContextMenuContent>
-        <RemoteConversationRowMenu conversation={conversation} onOpen={select} />
-      </ContextMenuContent>
-    </ContextMenu>
+    <ConversationRowSurface
+      rowRef={rowRef}
+      details={{ feature, attention, ...UNKNOWN_HERE, onOpenPort: noop }}
+      menu={<RemoteConversationRowMenu conversation={conversation} onOpen={select} />}
+      onOpenConversation={select}
+    >
+      <div
+        ref={rowRef}
+        role="button"
+        tabIndex={0}
+        data-remote-conversation={conversation.uuid}
+        data-machine-id={conversation.nodeId}
+        data-offline={conversation.offline || undefined}
+        className={cn(
+          "sidebar-row relative flex min-w-0 cursor-pointer items-center gap-1.5 rounded-md outline-none transition-colors hover:bg-sidebar-accent focus-visible:bg-sidebar-accent",
+          variant === "block" ? "pl-2 pr-1.5" : "px-1.5",
+          isActive && "bg-sidebar-accent",
+          conversation.offline && "opacity-60",
+        )}
+        onClick={(event) => {
+          if (isActive || event.detail > 1) return;
+          select();
+        }}
+        onKeyDown={(event) => openFeatureRowOnKey(event, select)}
+      >
+        {variant === "block" ? (
+          <span className="flex h-6 shrink-0 items-center self-start">
+            <ProjectBadge projectId={feature.project_id} />
+          </span>
+        ) : (
+          <FeatureHierarchyGutter depth={0} />
+        )}
+        <FeatureRowBody
+          feature={feature}
+          {...UNKNOWN_HERE}
+          isAutoNaming={false}
+          isArchived={false}
+          hasWorktree={false}
+          attention={attention}
+          isActive={isActive}
+          onOpenConversation={select}
+          onOpenPort={noop}
+        />
+      </div>
+    </ConversationRowSurface>
   );
 });

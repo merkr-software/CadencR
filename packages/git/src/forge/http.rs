@@ -91,7 +91,7 @@ impl ForgeHttp {
             request.headers_mut().insert(IF_NONE_MATCH, value);
         }
 
-        let response = self.send_checked(request, host).await?;
+        let response = self.send_checked(request, host.clone()).await?;
         let status = response.status();
         if status == StatusCode::NOT_MODIFIED {
             let cached = self
@@ -120,7 +120,7 @@ impl ForgeHttp {
         let body = response
             .bytes()
             .await
-            .map_err(|error| ForgeError::Http(format!("failed reading forge response: {error}")))?
+            .map_err(|error| ForgeError::from_transport(&host, &error))?
             .to_vec();
         if let Some(etag) = etag {
             let mut cache = self.cache.lock().await;
@@ -157,7 +157,7 @@ impl ForgeHttp {
             .client
             .execute(request)
             .await
-            .map_err(|error| ForgeError::Http(format!("forge request failed: {error}")))?;
+            .map_err(|error| ForgeError::from_transport(&host, &error))?;
         match response.status() {
             StatusCode::TOO_MANY_REQUESTS => {
                 let wait = rate_limit_wait(&response).unwrap_or(DEFAULT_RATE_LIMIT_WAIT);
@@ -342,5 +342,27 @@ mod tests {
             Err(ForgeError::RateLimited(_))
         ));
         assert!(http.check_backoff("other.test").await.is_ok());
+    }
+
+    #[tokio::test]
+    async fn a_host_that_never_answers_is_unreachable() {
+        // Bound then dropped: nothing listens on the port any more.
+        let port = std::net::TcpListener::bind("127.0.0.1:0")
+            .and_then(|listener| listener.local_addr())
+            .expect("free port")
+            .port();
+        let http = ForgeHttp::default();
+        let error = http
+            .request_json::<serde_json::Value>(http.get(&format!(
+                "http://127.0.0.1:{port}/repos/acme/secret-project/pulls"
+            )))
+            .await
+            .expect_err("nothing answers");
+
+        assert_eq!(
+            error,
+            ForgeError::Unreachable("Could not reach 127.0.0.1: the connection failed".into())
+        );
+        assert!(!error.is_setup_failure());
     }
 }

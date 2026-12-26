@@ -2,7 +2,7 @@ import type { TodoProgress } from "@/api/generated";
 import type { AttentionState } from "@/lib/sidebar-attention";
 import type { SidebarConfig } from "@/lib/sidebar-config";
 
-/** What a row previews of its conversation: the agent's last reply and its todo progress. */
+/** What a row previews of its conversation: the agent's last message and its todo progress. */
 export interface RowSummary {
   preview: string | null;
   todos: TodoProgress | null;
@@ -16,13 +16,13 @@ export interface RowLayout {
   compact: boolean;
   /** The details sit beside the title instead of on their own line (uniform rows). */
   foldMeta: boolean;
-  /** The agent's last reply under the title. */
+  /** The agent's last message under the title. */
   showsPreview: boolean;
   /** The todo progress among the details. */
   showsTodos: boolean;
   /** Fixed row height: every row as tall as the lines its options can fill, each one filled. */
   fixed: boolean;
-  /** Fixed: the agent's last reply (or request) under the title, stretched over the lines the details leave. */
+  /** Fixed: the agent's last message (or request) under the title, stretched over the lines the details leave. */
   holdsNowLine: boolean;
   /** Fixed: a line for the code (branch, then diff and pull request). */
   holdsCodeLane: boolean;
@@ -78,7 +78,7 @@ function showsActivityDetail(options: LayoutOptions): boolean {
  * (never the row's own data), so no row is taller than another and nothing
  * moves when a request arrives or a reply lands: what the agent says now, the
  * code, then the activity around it. Its title keeps to one line, and the
- * agent's last reply fills whatever lines a row's details leave
+ * agent's last message fills whatever lines a row's details leave
  * (`fixedRowLines`), so no line is ever empty. Without a reply to fill them,
  * the details sit beside the title. Compact rows then stay compact even while
  * waiting: the status says so.
@@ -131,7 +131,7 @@ export interface FixedRowLines {
   asks: boolean;
   code: boolean;
   activity: boolean;
-  /** How many lines the last reply wraps over (0: none left). */
+  /** How many lines the last message wraps over (0: none left). */
   replyLines: number;
 }
 

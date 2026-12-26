@@ -104,6 +104,7 @@ pub(super) fn sidebar_display_spec(key: &str) -> Option<SettingSpec> {
         | "sidebar_row_todos"
         | "sidebar_row_plugins"
         | "sidebar_row_pending_request"
+        | "sidebar_details_pr"
         | "sidebar_block_for_me"
         | "sidebar_hide_empty_blocks"
         | "sidebar_flash_on_change"

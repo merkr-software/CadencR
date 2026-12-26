@@ -125,7 +125,49 @@ export function isApiErrorBody(value: unknown): value is ApiErrorBody {
   return typeof value === "object" && value !== null;
 }
 
+/** The service could not be reached: it is down or restarting. */
+export function isNetworkError(error: unknown): boolean {
+  return isAxiosError(error) && error.code === "ERR_NETWORK";
+}
+
+const TIMEOUT_CODES: ReadonlySet<string> = new Set(["ECONNABORTED", "ETIMEDOUT"]);
+/** What a proxy answers in the service's place when it can't reach it. */
+const GATEWAY_STATUSES: ReadonlySet<number> = new Set([502, 503, 504]);
+
+/**
+ * The service never answered: it is down, hung, or the network is gone. That
+ * says nothing about what was asked for, and the sidebar's footer already
+ * says it once for the whole app: do not repeat it on each item.
+ */
+export function isUnanswered(error: unknown): boolean {
+  if (!isAxiosError(error)) return false;
+  if (!error.response) {
+    return isNetworkError(error) || (error.code !== undefined && TIMEOUT_CODES.has(error.code));
+  }
+  return GATEWAY_STATUSES.has(error.response.status) && apiErrorCode(error) === null;
+}
+
 /** A request the service answered `404`: for some reads, an ordinary "none" rather than a failure. */
 export function isNotFound(error: unknown): boolean {
   return isAxiosError(error) && error.response?.status === 404;
 }
+
+/** A route this client has no right to call, one another version doesn't know included. */
+export function isForbidden(error: unknown): boolean {
+  return isAxiosError(error) && error.response?.status === 403;
+}
+
+const MAX_RETRY_DELAY_MS = 5_000;
+
+/**
+ * Query options for what every sidebar row reads. While the service does not
+ * answer, a row keeps what it last showed (or its skeleton) and asks again:
+ * the footer reports the lost connection, once. Any real answer, an error
+ * included, ends the wait. `always`: the service usually runs on this very
+ * machine, which needs no internet connection to reach it.
+ */
+export const UNTIL_ANSWERED = {
+  networkMode: "always",
+  retry: (_failures: number, error: unknown): boolean => isUnanswered(error),
+  retryDelay: (attempt: number): number => Math.min(1_000 * 2 ** attempt, MAX_RETRY_DELAY_MS),
+} as const;

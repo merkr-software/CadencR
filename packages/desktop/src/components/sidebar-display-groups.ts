@@ -83,6 +83,16 @@ export const DISPLAY_GROUPS: readonly DisplayGroup[] = [
     items: ["gatePopover", "flashOnChange"],
   },
   {
+    id: "details",
+    get label() {
+      return translateUi(
+        "sidebar.displayGroups.DISPLAYGROUPS.details.label",
+        "Conversation details",
+      );
+    },
+    items: ["detailsPr"],
+  },
+  {
     id: "collapsing",
     get label() {
       return translateUi(

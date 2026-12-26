@@ -4347,13 +4347,13 @@
         "empty": "Nada seleccionado",
         "errors": {
           "file": "No se ha podido leer el archivo",
-          "reply": "No se ha podido cargar la última respuesta"
+          "reply": "No se ha podido cargar el último mensaje del agente"
         },
         "label": "Etiqueta",
         "labelRegion": "Vista previa",
         "largeFile": "Archivo grande: ábrelo para leerlo.",
-        "lastReply": "Última respuesta",
-        "noReply": "Todavía no hay respuesta.",
+        "lastReply": "Último mensaje del agente",
+        "noReply": "Todavía no hay mensajes.",
         "openMessage": "Abre la conversación y busca en ella estas palabras.",
         "openProject": "Abre su conversación más reciente. Tab para más opciones.",
         "project": "Proyecto",
@@ -7090,12 +7090,12 @@
           }
         },
         "gatePopover": {
-          "description": "Cómo se abre la respuesta rápida de una conversación en espera: automáticamente con la solicitud más reciente, al señalar su icono, solo al hacer clic o nunca.",
+          "descriptionByRow": "Cómo se abre la respuesta rápida de una conversación en espera: automáticamente con la solicitud más reciente, al señalar su fila, solo al hacer clic o nunca.",
           "label": "Respuesta rápida",
           "option": {
             "auto": {
               "label": "Automático",
-              "title": "Se abre automáticamente con la solicitud más reciente"
+              "titleByRow": "Se abre automáticamente con la solicitud más reciente y mientras señalas una fila en espera"
             },
             "click": {
               "label": "Al hacer clic",
@@ -7103,7 +7103,7 @@
             },
             "hover": {
               "label": "Al pasar el cursor",
-              "title": "Se abre mientras señalas el icono pendiente"
+              "titleByRow": "Se abre mientras señalas una fila en espera"
             },
             "off": {
               "label": "Desactivado",
@@ -7161,11 +7161,11 @@
           "descriptionWithMachine": "Elige cómo agrupar las conversaciones: por proyecto, estado, rama del árbol de trabajo, proveedor, máquina, etiqueta o actividad reciente. También puedes mostrarlas en una sola lista."
         },
         "preview": {
-          "description": "Una línea bajo el título con el comienzo de la última respuesta del agente.",
+          "description": "Una línea bajo el título con el comienzo del último mensaje del agente.",
           "label": "Vista previa",
           "option": {
             "last_message": {
-              "label": "Última respuesta"
+              "label": "Último mensaje"
             },
             "none": {
               "label": "Ninguna"
@@ -7300,7 +7300,7 @@
           }
         },
         "rowHeight": {
-          "description": "Fija: todas las filas tienen la misma altura y todas las líneas ocupadas: un título de una línea y, después, la solicitud, la última respuesta y los detalles. La respuesta ocupa las líneas que dejan libres los detalles. Sin la respuesta (Vista previa: Ninguna), los detalles aparecen junto al título y una solicitud se muestra solo como estado. Pasar el cursor por una fila nunca mueve nada.",
+          "description": "Fija: todas las filas tienen la misma altura y todas las líneas ocupadas: un título de una línea y, después, la solicitud, el último mensaje del agente y los detalles. El mensaje ocupa las líneas que dejan libres los detalles. Sin el mensaje (Vista previa: Ninguna), los detalles aparecen junto al título y una solicitud se muestra solo como estado. Pasar el cursor por una fila nunca mueve nada.",
           "label": "Altura de la fila",
           "option": {
             "auto": {
@@ -7412,6 +7412,10 @@
               "label": "Oculta"
             }
           }
+        },
+        "detailsPr": {
+          "label": "Solicitudes de integración y comprobaciones",
+          "description": "Cada solicitud de integración con sus comprobaciones de CI y sus revisiones, en los detalles que una conversación muestra al pasar el cursor, o al mantenerla pulsada en un teléfono."
         }
       },
       "displayGroups": {
@@ -7433,6 +7437,9 @@
           },
           "rows": {
             "label": "Filas"
+          },
+          "details": {
+            "label": "Detalles de la conversación"
           }
         }
       },
@@ -7463,7 +7470,7 @@
         "portsInUse_other": "Puertos {{ports}} en uso"
       },
       "featureRowSummaryParts": {
-        "noReply": "No hay respuesta todavía",
+        "noReply": "Todavía no hay mensajes",
         "previewUnavailable": "Vista previa no disponible"
       },
       "featureRowTitleLine": {
@@ -7588,8 +7595,7 @@
         "respond": "Responder",
         "respondDescription": "El agente te espera",
         "review": "Revisar",
-        "reviewDescription": "El agente ha terminado: su respuesta está sin leer",
-        "withObject": "{{action}}: {{object}}"
+        "reviewDescription": "El agente ha terminado: su respuesta está sin leer"
       },
       "nextActionLine": {
         "requestDetailsUnavailable": "Detalles de la solicitud no disponibles"
@@ -7654,7 +7660,7 @@
           "tagline": "Opciones equilibradas"
         },
         "detailed": {
-          "description": "Cuatro líneas por fila: título, solicitud, última respuesta del agente en el espacio restante y detalles del código (rama, cambios y solicitud de integración) y de la actividad (etiqueta, tareas, terminales y puertos). Cada detalle tiene su propio color. Muestra las horas exactas y un bloque de actividad reciente.",
+          "description": "Cuatro líneas por fila: título, solicitud, último mensaje del agente en el espacio restante y detalles del código (rama, cambios y solicitud de integración) y de la actividad (etiqueta, tareas, terminales y puertos). Cada detalle tiene su propio color. Muestra las horas exactas y un bloque de actividad reciente.",
           "label": "Detallado",
           "tagline": "Todos los detalles, filas de altura fija"
         },
@@ -7664,7 +7670,7 @@
           "tagline": "Solo lo que requiere tu atención"
         },
         "supervise": {
-          "description": "Muestra el modelo, la última respuesta y el progreso de las tareas de cada agente. El bloque En curso aparece arriba y el bloque Para mí reúne las próximas acciones. Los detalles de Git quedan en segundo plano.",
+          "description": "Muestra el modelo, el último mensaje y el progreso de las tareas de cada agente. El bloque En curso aparece arriba y el bloque Para mí reúne las próximas acciones. Los detalles de Git quedan en segundo plano.",
           "label": "Supervisión",
           "tagline": "Muchos agentes a la vez"
         }
@@ -8031,6 +8037,21 @@
       },
       "remoteProject": {
         "onMachines": "En {{machines}}"
+      },
+      "details": {
+        "todos": "Tareas",
+        "loadFailed": "No se pudieron cargar los detalles",
+        "code": "Código",
+        "activity": "Actividad",
+        "agentMessage": "Último mensaje del agente",
+        "userMessage": "Tu último mensaje",
+        "todosDone_one": "{{count}} completada",
+        "todosDone_other": "{{count}} completadas",
+        "todosDone_many": "{{count}} completadas",
+        "todosLeft_one": "{{count}} más por hacer",
+        "todosLeft_other": "{{count}} más por hacer",
+        "todosLeft_many": "{{count}} más por hacer",
+        "back": "Atrás"
       }
     },
     "system": {

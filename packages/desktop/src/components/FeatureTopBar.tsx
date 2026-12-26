@@ -329,7 +329,7 @@ function DesktopFeatureTitle({
       <ProjectBadge projectId={projectId} size="md" className="justify-self-center" />
       <div className="flex min-w-0 items-center gap-3">
         <FeatureTitle {...title} />
-        <FeatureLabelChip label={featureLabel} />
+        <FeatureLabelChip label={featureLabel} title={featureLabel ?? undefined} />
       </div>
       {worktreeSetup && (
         <WorktreeSetupHeader

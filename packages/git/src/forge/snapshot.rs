@@ -32,6 +32,12 @@ pub struct PrStatusSnapshot {
     /// state is worth turning into an onboarding prompt: retrying will never
     /// clear it, and offering "connect a provider" for a 500 would be wrong.
     pub setup_required: bool,
+    /// The forge did not answer the last poll (no network), or its part about
+    /// this pull request: what is missing from it stays what the last answer
+    /// said, and `error` tells why there is none newer. A conversation has no
+    /// news in that, so its sidebar row says nothing.
+    #[serde(default)]
+    pub unreachable: bool,
     /// How many review threads the forge still reports as open.
     ///
     /// `None` means "not looked up", not "zero" — the poller only pays for the
@@ -57,8 +63,38 @@ impl PrStatusSnapshot {
             fetched_at: chrono::Utc::now().timestamp_millis(),
             error,
             setup_required,
+            unreachable: false,
             unresolved_threads: None,
             other_prs: Vec::new(),
+        }
+    }
+
+    /// This snapshot kept through a poll the forge did not answer.
+    pub fn kept_while_unreachable(self, error: String) -> Self {
+        Self {
+            fetched_at: chrono::Utc::now().timestamp_millis(),
+            error: Some(error),
+            setup_required: false,
+            unreachable: true,
+            ..self
+        }
+    }
+
+    /// The checks of `last`, and the thread count read along with them, on a
+    /// snapshot the forge gave none for. Checks judge a commit: those of another
+    /// pull request, or from before a push, are not its own.
+    pub(super) fn with_last_checks(self, last: Self) -> Self {
+        fn judged(snapshot: &PrStatusSnapshot) -> Option<(u64, &str)> {
+            let pr = snapshot.pr.as_ref()?;
+            Some((pr.number, pr.head_sha.as_str()))
+        }
+        if judged(&self) != judged(&last) {
+            return self;
+        }
+        Self {
+            ci: last.ci,
+            unresolved_threads: last.unresolved_threads,
+            ..self
         }
     }
 
@@ -79,6 +115,7 @@ impl PrStatusSnapshot {
             fetched_at: _,
             error,
             setup_required,
+            unreachable,
             unresolved_threads,
             other_prs,
         } = self;
@@ -87,6 +124,7 @@ impl PrStatusSnapshot {
             && *ci == other.ci
             && *error == other.error
             && *setup_required == other.setup_required
+            && *unreachable == other.unreachable
             && *unresolved_threads == other.unresolved_threads
             && *other_prs == other.other_prs
     }

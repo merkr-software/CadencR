@@ -212,7 +212,7 @@ pub fn forge_to_app_error(error: ForgeError) -> AppError {
         AppError::BadRequest(error.to_string())
     } else if matches!(error, ForgeError::Refused(_)) {
         AppError::Conflict(error.to_string())
-    } else if matches!(error, ForgeError::Timeout(_)) {
+    } else if matches!(error, ForgeError::Timeout(_) | ForgeError::Unreachable(_)) {
         AppError::ServiceUnavailable(error.to_string())
     } else {
         AppError::internal(error.to_string())

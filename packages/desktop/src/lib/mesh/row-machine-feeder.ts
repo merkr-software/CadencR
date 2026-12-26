@@ -1,5 +1,6 @@
 import { rowMachineKey, useRowMachineStore, type RowMachine } from "@/lib/row-machine";
 import { isMachineReachable } from "@/lib/mesh/machine-state";
+import { queryClient } from "@/lib/queryClient";
 import { useMachineRegistryStore } from "@/stores/machine-registry-store";
 
 type RegistryState = ReturnType<typeof useMachineRegistryStore.getState>;
@@ -59,10 +60,31 @@ function publish(state: RegistryState): void {
   });
 }
 
+/** What a row reads from its machine until it answers (`UNTIL_ANSWERED`), by its query key. */
+const ROW_READS: ReadonlySet<unknown> = new Set(["row-summary", "row-details", "pending-gate"]);
+
+/**
+ * A machine that went offline answers nothing any more: its rows stop asking,
+ * keep what they last showed, and ask again once it is back.
+ */
+function stopAskingLostMachines(state: RegistryState, previous: RegistryState): void {
+  for (const nodeId of previous.peerIds) {
+    const before = previous.machines[nodeId];
+    const now = state.machines[nodeId];
+    if (!before || !isMachineReachable(before.connection)) continue;
+    if (now && isMachineReachable(now.connection)) continue;
+    void queryClient.cancelQueries({
+      queryKey: ["mesh", nodeId],
+      predicate: ({ queryKey }) => ROW_READS.has(queryKey[2]),
+    });
+  }
+}
+
 /**
  * Feed the sidebar's machine seam (`useRowMachineStore`) from the machine
  * registry: this machine's name, and the machine of every conversation
- * another machine showed. Returns the unsubscribe.
+ * another machine showed. Its rows stop asking a machine that goes away.
+ * Returns the unsubscribe.
  */
 export function startRowMachineFeeder(): () => void {
   publish(useMachineRegistryStore.getState());
@@ -74,5 +96,6 @@ export function startRowMachineFeeder(): () => void {
     ) {
       publish(state);
     }
+    if (state.machines !== previous.machines) stopAskingLostMachines(state, previous);
   });
 }

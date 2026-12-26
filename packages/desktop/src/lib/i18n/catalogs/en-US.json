@@ -4333,13 +4333,13 @@
         "empty": "Nothing selected",
         "errors": {
           "file": "Couldn't read the file",
-          "reply": "Couldn't load the last reply"
+          "reply": "Couldn't load the agent's last message"
         },
         "label": "Label",
         "labelRegion": "Preview",
         "largeFile": "Large file: open it to read.",
-        "lastReply": "Last reply",
-        "noReply": "No reply yet.",
+        "lastReply": "Agent's last message",
+        "noReply": "No message yet.",
         "openMessage": "Opens the conversation with Find in conversation on these words.",
         "openProject": "Opens its most recent conversation. Tab for more.",
         "project": "Project",
@@ -6963,12 +6963,12 @@
           }
         },
         "gatePopover": {
-          "description": "How a waiting conversation's quick reply opens: by itself on the newest request, on pointing at its icon, only on a click, or never.",
+          "descriptionByRow": "How a waiting conversation's quick reply opens: by itself on the newest request, on pointing at its row, only on a click, or never.",
           "label": "Quick reply",
           "option": {
             "auto": {
               "label": "Auto",
-              "title": "Opens by itself on the newest request"
+              "titleByRow": "Opens by itself on the newest request, and while you point at a waiting row"
             },
             "click": {
               "label": "Click",
@@ -6976,7 +6976,7 @@
             },
             "hover": {
               "label": "Hover",
-              "title": "Opens while you point at the pending icon"
+              "titleByRow": "Opens while you point at a waiting row"
             },
             "off": {
               "label": "Off",
@@ -7034,11 +7034,11 @@
           "descriptionWithMachine": "How conversations are grouped below the blocks: under their project, or across projects by status, worktree branch, provider, machine, label or last activity, or one flat list."
         },
         "preview": {
-          "description": "A line under the title with the start of the agent's last reply.",
+          "description": "A line under the title with the start of the agent's last message.",
           "label": "Preview",
           "option": {
             "last_message": {
-              "label": "Last reply"
+              "label": "Last message"
             },
             "none": {
               "label": "None"
@@ -7173,7 +7173,7 @@
           }
         },
         "rowHeight": {
-          "description": "Fixed: every row the same height and every line filled: a one-line title, then the request, the last reply and the details, the reply wrapping over the lines a row's details leave. Without the reply (Preview: None), the details sit beside the title and a request shows as the status alone. Hovering a row never moves anything.",
+          "description": "Fixed: every row the same height and every line filled: a one-line title, then the request, the agent's last message and the details, the message wrapping over the lines a row's details leave. Without it (Preview: None), the details sit beside the title and a request shows as the status alone. Hovering a row never moves anything.",
           "label": "Row height",
           "option": {
             "auto": {
@@ -7285,6 +7285,10 @@
               "label": "Hidden"
             }
           }
+        },
+        "detailsPr": {
+          "label": "Pull requests and checks",
+          "description": "Each pull or merge request with its CI checks and reviews, in the details a conversation opens on hover, or on a long press on a phone."
         }
       },
       "displayGroups": {
@@ -7306,6 +7310,9 @@
           },
           "rows": {
             "label": "Rows"
+          },
+          "details": {
+            "label": "Conversation details"
           }
         }
       },
@@ -7335,7 +7342,7 @@
         "portsInUse_other": "Ports {{ports}} in use"
       },
       "featureRowSummaryParts": {
-        "noReply": "No reply yet",
+        "noReply": "No message yet",
         "previewUnavailable": "Preview unavailable"
       },
       "featureRowTitleLine": {
@@ -7458,8 +7465,7 @@
         "respond": "Respond",
         "respondDescription": "The agent waits on you",
         "review": "Review",
-        "reviewDescription": "The agent finished: its reply is unread",
-        "withObject": "{{action}}: {{object}}"
+        "reviewDescription": "The agent finished: its reply is unread"
       },
       "nextActionLine": {
         "requestDetailsUnavailable": "Request details unavailable"
@@ -7523,7 +7529,7 @@
           "tagline": "Balanced defaults"
         },
         "detailed": {
-          "description": "Every row four lines high and every line filled: the title, the request, the agent's last reply over the lines the details leave, the code (branch, diff, PR), then the activity (label, todos, shells, ports), each detail in a color of its own. Absolute times, a Recent block.",
+          "description": "Every row four lines high and every line filled: the title, the request, the agent's last message over the lines the details leave, the code (branch, diff, PR), then the activity (label, todos, shells, ports), each detail in a color of its own. Absolute times, a Recent block.",
           "label": "Detailed",
           "tagline": "Every detail, fixed rows"
         },
@@ -7533,7 +7539,7 @@
           "tagline": "Only what needs you"
         },
         "supervise": {
-          "description": "Each agent's model, last reply and todo progress, an In progress block on top, every next action in For me. Git details step aside.",
+          "description": "Each agent's model, last message and todo progress, an In progress block on top, every next action in For me. Git details step aside.",
           "label": "Supervise",
           "tagline": "Many agents at once"
         }
@@ -7878,6 +7884,19 @@
       },
       "remoteProject": {
         "onMachines": "On {{machines}}"
+      },
+      "details": {
+        "todos": "Todos",
+        "loadFailed": "The details could not be loaded",
+        "code": "Code",
+        "activity": "Activity",
+        "agentMessage": "Agent's last message",
+        "userMessage": "Your last message",
+        "todosDone_one": "{{count}} done",
+        "todosDone_other": "{{count}} done",
+        "todosLeft_one": "{{count}} more to do",
+        "todosLeft_other": "{{count}} more to do",
+        "back": "Back"
       }
     },
     "system": {

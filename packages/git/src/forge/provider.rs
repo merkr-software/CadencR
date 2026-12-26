@@ -246,6 +246,9 @@ pub enum ForgeError {
     /// A local helper (`gh`, `glab`) did not answer in time. Transient: a
     /// retry may succeed without the user changing anything.
     Timeout(String),
+    /// The host never answered: no network, DNS, a VPN that is down. It says
+    /// nothing about the repository or its pull requests.
+    Unreachable(String),
 }
 
 impl ForgeError {
@@ -259,6 +262,23 @@ impl ForgeError {
     pub fn is_setup_failure(&self) -> bool {
         matches!(self, Self::Authentication(_) | Self::Configuration(_))
     }
+
+    /// A request that got no answer, or lost it on the way.
+    pub(super) fn from_transport(host: &str, error: &reqwest::Error) -> Self {
+        // The URL names the repository and adds nothing the host does not say.
+        let reason = if error.is_timeout() {
+            "the request timed out"
+        } else if error.is_connect() {
+            "the connection failed"
+        } else {
+            "the connection was lost"
+        };
+        Self::Unreachable(format!("Could not reach {host}: {reason}"))
+    }
+
+    pub fn is_unreachable(&self) -> bool {
+        matches!(self, Self::Unreachable(_))
+    }
 }
 
 impl fmt::Display for ForgeError {
@@ -270,7 +290,8 @@ impl fmt::Display for ForgeError {
             | Self::RateLimited(message)
             | Self::Response(message)
             | Self::Refused(message)
-            | Self::Timeout(message) => message,
+            | Self::Timeout(message)
+            | Self::Unreachable(message) => message,
         };
         f.write_str(message)
     }

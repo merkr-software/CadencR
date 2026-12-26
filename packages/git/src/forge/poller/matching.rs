@@ -9,7 +9,7 @@ use std::collections::HashMap;
 
 use futures::{stream, StreamExt};
 
-use super::super::provider::{ForgeContext, ForgeProvider, PrSummary};
+use super::super::provider::{ForgeContext, ForgeError, ForgeProvider, PrSummary};
 use super::{GroupFeature, RepoGroup};
 use crate::refs::normalize_branch_identity;
 use crate::state::GitState;
@@ -56,7 +56,7 @@ pub(super) async fn restore_known_prs(
     provider: &dyn ForgeProvider,
     context: &ForgeContext,
     matches: &mut HashMap<BranchKey, Option<PrSummary>>,
-) -> HashMap<i64, String> {
+) -> HashMap<i64, ForgeError> {
     let mut candidates = HashMap::<u64, KnownPr>::new();
     for feature in &group.features {
         let cached = cached_prs(state, feature).await;
@@ -108,7 +108,7 @@ pub(super) async fn restore_known_prs(
                 .then(|| pr.clone()),
                 Err(error) => {
                     if is_current {
-                        errors.insert(feature_id, error.to_string());
+                        errors.insert(feature_id, error.clone());
                     }
                     candidate.previous.clone()
                 }

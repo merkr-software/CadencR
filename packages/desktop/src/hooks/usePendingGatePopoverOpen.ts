@@ -12,6 +12,7 @@ import {
 } from "@/stores/pending-gate-popover-store";
 import { rowIsWaiting, useRowPendingRequestId } from "@/hooks/feature-gate-transport";
 import { useNewestQuickReplyFeatureId } from "@/stores/pending-gate-popover-selectors";
+import { isRowEntered } from "@/stores/row-details-store";
 import { useSidebarOption } from "@/stores/sidebar-config-store";
 import { SidebarSurfaceContext } from "@/stores/sidebar-surface-store";
 
@@ -33,8 +34,9 @@ interface UsePendingGatePopoverOpenResult {
   origin: GatePopoverOrigin | null;
   /** Names the request the popover shows, so closing it remembers it. */
   requestKey: string;
-  /** The user's click, tap or the popover's own dismissal (X, Escape, outside click). */
+  /** The user's click, tap or the popover's own dismissal (Escape, outside click). */
   onOpenChange: (open: boolean) => void;
+  /** The X: the user is done with this request, however it opened. */
   close: () => void;
   /** Spread on the trigger and the content in "hover" mode; undefined otherwise. */
   hoverHandlers: HoverHandlers | undefined;
@@ -53,7 +55,8 @@ const HOVER_CLOSE_DELAY_MS = 250;
  *   the user closed that request before, the conversation is open already, or
  *   the user has a popover of their own open. It never takes focus.
  * - "hover" opens on pointing at the icon (never taking focus), "click" on a
- *   click; both leave the newest request alone.
+ *   click; both leave the newest request alone. In "auto" and "hover", pointing
+ *   at the row opens it too, a little later (`row-details-store`).
  * - On a phone the icon opens the bottom sheet instead, never a popover.
  * - Navigating into the conversation closes its popover.
  */
@@ -100,11 +103,16 @@ export function usePendingGatePopoverOpen(
     (next: boolean) => {
       const store = usePendingGatePopoverStore.getState();
       if (next) store.openGate({ featureId, surface: sheetOrSurface, origin: "user", preview });
+      // The pointer opened it: a click elsewhere is the end of a look, not a refusal.
+      else if (origin === "hover") store.releaseGate(featureId, surface);
       else store.closeGate(requestKey);
     },
-    [featureId, sheetOrSurface, preview, requestKey],
+    [featureId, sheetOrSurface, preview, requestKey, origin, surface],
   );
-  const close = useCallback(() => onOpenChange(false), [onOpenChange]);
+  const close = useCallback(
+    () => usePendingGatePopoverStore.getState().closeGate(requestKey),
+    [requestKey],
+  );
   const hoverHandlers = useHoverOpen(featureId, surface, preview, mode === "hover" && !isMobile);
   return useMemo(
     () => ({ open: origin !== null, origin, requestKey, onOpenChange, close, hoverHandlers }),
@@ -179,7 +187,10 @@ function useHoverOpen(
         // The pointer never takes over, nor closes, a quick reply the user opened.
         if (store.open?.origin === "user") return;
         if (open) store.openGate({ featureId, surface, origin: "hover", preview });
-        else if (store.open?.origin === "hover") store.releaseGate(featureId, surface);
+        // On a row, off its icon or back from the popover: the row decides when it closes.
+        else if (store.open?.origin === "hover" && !isRowEntered()) {
+          store.releaseGate(featureId, surface);
+        }
       }, delay);
     };
     return {

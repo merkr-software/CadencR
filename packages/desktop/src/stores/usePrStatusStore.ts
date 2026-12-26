@@ -102,6 +102,7 @@ export function prStatusSnapshotsEqual(a: PrStatusSnapshot, b: PrStatusSnapshot)
   return (
     a.feature_id === b.feature_id &&
     a.setup_required === b.setup_required &&
+    (a.unreachable ?? false) === (b.unreachable ?? false) &&
     a.error === b.error &&
     a.unresolved_threads === b.unresolved_threads &&
     prSummariesEqual(a.pr, b.pr) &&

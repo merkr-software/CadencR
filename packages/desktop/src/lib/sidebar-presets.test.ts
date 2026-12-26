@@ -17,6 +17,7 @@ const BEHAVIOUR_KEYS = [
   "sidebar_type_to_filter",
   "sidebar_reveal_active",
   "sidebar_gate_popover",
+  "sidebar_details_pr",
   "sidebar_auto_collapse",
   "sidebar_lens",
   "sidebar_conversation_sort",

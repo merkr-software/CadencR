@@ -62,7 +62,7 @@ impl PolledPrs<'_> {
 pub(super) fn feature_snapshot(
     feature: &GroupFeature,
     polled: &PolledPrs<'_>,
-    detail_error: Option<String>,
+    detail_error: Option<&ForgeError>,
 ) -> PrStatusSnapshot {
     let feature_id = feature.feature_id;
     let pr = feature
@@ -71,17 +71,19 @@ pub(super) fn feature_snapshot(
         .and_then(|current| polled.pr(feature_id, &current.name));
     let (ci, ci_error) = match pr.as_ref().and_then(|pr| polled.ci_by_pr.get(&pr.number)) {
         Some(Ok(ci)) => (Some(ci.clone()), None),
-        Some(Err(error)) => (None, Some(error.to_string())),
+        Some(Err(error)) => (None, Some(error)),
         None => (None, None),
     };
     let unresolved_threads = pr.as_ref().and_then(|pr| polled.unresolved(feature_id, pr));
+    let error = detail_error.or(ci_error);
     PrStatusSnapshot {
         feature_id,
         pr,
         ci,
         fetched_at: polled.fetched_at,
-        error: detail_error.or(ci_error),
+        error: error.map(ForgeError::to_string),
         setup_required: false,
+        unreachable: error.is_some_and(ForgeError::is_unreachable),
         unresolved_threads,
         other_prs: other_prs(feature, polled),
     }

@@ -13,6 +13,7 @@ import { rowMachineBadge, type RowMachine, type RowMachineBadge } from "@/lib/ro
 import { FeatureMachineBadge } from "@/components/FeatureMachineBadge";
 import { useFeatureIndicators, type PluginIndicators } from "@/lib/plugin-tabs/indicators";
 import type { NextActionKind } from "@/lib/next-actions";
+import type { RowFacts } from "@/components/row-details/RowDetails";
 import type { Attention } from "@/lib/sidebar-attention";
 import type { SidebarConfig } from "@/lib/sidebar-config";
 import { hasTodoChip, rowMetaOptions, type RowMetaInput } from "@/lib/sidebar-row-meta";
@@ -26,15 +27,10 @@ import { cn } from "@/lib/utils";
 import { useSidebarConfigStore } from "@/stores/sidebar-config-store";
 import { useShallow } from "zustand/react/shallow";
 
-export interface FeatureRowBodyProps extends Omit<
-  RowMetaInput,
-  "summary" | "indicators" | "machine" | "selfMachineName" | "underMachineHeader"
-> {
-  liveTitle: string | undefined;
+export interface FeatureRowBodyProps extends RowFacts {
   isAutoNaming: boolean;
   isArchived: boolean;
   hasWorktree: boolean;
-  attention: Attention;
   isActive: boolean;
   badgeRef?: RefObject<HTMLSpanElement | null>;
   onOpenConversation: () => void;
@@ -50,7 +46,7 @@ export interface FeatureRowBodyProps extends Omit<
 
 /**
  * What a conversation row shows, wherever it is: the title line, what a
- * waiting conversation asks for (else the agent's last reply), and the
+ * waiting conversation asks for (else the agent's last message), and the
  * details, beside the title (uniform rows) or on their own line. A fixed row
  * fills its lines itself (`FeatureRowLanes`). Compact rows
  * keep only the title line until their conversation waits. A "For me" row also

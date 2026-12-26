@@ -42,7 +42,7 @@ export function PhoneSheetContent({
           backdrop, Escape or an action closes it. */}
       <div
         aria-hidden="true"
-        className="mx-auto mt-2 mb-1 h-1 w-9 shrink-0 rounded-full bg-muted-foreground/30"
+        className="relative z-10 mx-auto mt-2 mb-1 h-1 w-9 shrink-0 rounded-full bg-muted-foreground/30"
       />
       {children}
     </DialogContent>
