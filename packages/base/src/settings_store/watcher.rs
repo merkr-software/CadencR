@@ -190,6 +190,7 @@ fn settings_file_name(path: &Path) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::shared::file_watch::test_support::events_through_sentinel;
     use std::path::PathBuf;
 
     #[test]
@@ -222,18 +223,20 @@ mod tests {
             .expect("settings watcher should start");
         assert!(is_running());
 
-        // Let the OS event stream settle and flush any initial write event.
-        std::thread::sleep(Duration::from_millis(250));
-        while rx.try_recv().is_ok() {}
+        fn file_of(event: &SettingsChangeEvent) -> &str {
+            &event.file
+        }
+        // The initial write is reported before this.
+        events_through_sentinel(dir.path(), "before.settings.json", &mut rx, file_of);
 
         for _ in 0..10 {
             let text = super::super::file::read_file(&file).unwrap().unwrap();
             assert!(text.contains("aurora"));
         }
 
-        std::thread::sleep(Duration::from_millis(250));
+        let seen = events_through_sentinel(dir.path(), "after.settings.json", &mut rx, file_of);
         assert!(
-            rx.try_recv().is_err(),
+            seen.iter().all(|event| event.file != "settings.json"),
             "calling read_file 10 times must emit zero SettingsChangeEvent"
         );
 

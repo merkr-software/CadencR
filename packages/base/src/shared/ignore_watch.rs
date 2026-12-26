@@ -280,6 +280,7 @@ impl Maintenance {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::shared::file_watch::test_support::REPORT_DEADLINE;
     use std::path::Path;
     use std::process::Command;
 
@@ -386,11 +387,16 @@ mod tests {
     ) -> Vec<PathBuf> {
         let sentinel = root.join(name);
         std::fs::write(&sentinel, name).unwrap();
-        let mut seen = Vec::new();
-        while !seen.contains(&sentinel) {
+        paths_through(rx, &sentinel)
+    }
+
+    /// Every path reported up to the batch holding `last`.
+    fn paths_through(rx: &mpsc::Receiver<Vec<PathBuf>>, last: &Path) -> Vec<PathBuf> {
+        let mut seen: Vec<PathBuf> = Vec::new();
+        while !seen.iter().any(|path| path == last) {
             let batch = rx
-                .recv_timeout(Duration::from_secs(20))
-                .unwrap_or_else(|error| panic!("{name} never reported: {error}"));
+                .recv_timeout(REPORT_DEADLINE)
+                .unwrap_or_else(|error| panic!("{} never reported: {error}", last.display()));
             seen.extend(batch);
         }
         seen
@@ -459,36 +465,23 @@ mod tests {
                 move |paths| tx.send(paths).unwrap(),
             )
             .unwrap();
-            // FSEvents also replays the fixture's own setup writes: let them
-            // arrive before the writes under test.
-            std::thread::sleep(Duration::from_millis(500));
-            while rx.try_recv().is_ok() {}
-            let ignored = root.join("node_modules/pkg/index.js");
-            std::fs::write(&ignored, "x").unwrap();
-            let leaked: Vec<Vec<PathBuf>> =
-                std::iter::from_fn(|| rx.recv_timeout(Duration::from_millis(800)).ok())
-                    .filter(|batch| {
-                        batch
-                            .iter()
-                            .any(|path| path.starts_with(root.join("node_modules")))
-                    })
-                    .collect();
+            // Whatever the fixture's setup still reports arrives before this.
+            paths_through_sentinel(&root, &rx, "before-ignored");
+            std::fs::write(root.join("node_modules/pkg/index.js"), "x").unwrap();
+            let reported = paths_through_sentinel(&root, &rx, "after-ignored");
+            let leaked: Vec<&PathBuf> = reported
+                .iter()
+                .filter(|path| path.starts_with(root.join("node_modules")))
+                .collect();
             assert!(
                 leaked.is_empty(),
                 "{strategy:?}: an ignored change reached the callback: {leaked:?}"
             );
             std::fs::create_dir_all(root.join("src/new")).unwrap();
-            let batch = rx.recv_timeout(Duration::from_secs(5)).unwrap();
-            assert!(
-                batch.contains(&root.join("src/new")),
-                "{strategy:?}: {batch:?}"
-            );
+            paths_through(&rx, &root.join("src/new"));
             std::thread::sleep(Duration::from_millis(200));
             std::fs::write(root.join("src/new/a.rs"), "x").unwrap();
-            let file = root.join("src/new/a.rs");
-            let seen = std::iter::from_fn(|| rx.recv_timeout(Duration::from_secs(5)).ok())
-                .any(|batch| batch.contains(&file));
-            assert!(seen, "{strategy:?}: a file in a new directory was missed");
+            paths_through(&rx, &root.join("src/new/a.rs"));
             drop(watcher);
         }
     }

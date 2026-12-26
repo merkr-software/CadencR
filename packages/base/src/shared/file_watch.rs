@@ -288,6 +288,41 @@ fn run_debounce_loop<T, B, R>(
 }
 
 #[cfg(test)]
+pub(crate) mod test_support {
+    use std::path::Path;
+    use std::time::{Duration, Instant};
+
+    use tokio::sync::broadcast::Receiver;
+
+    /// How long a test waits for a change it made. macOS usually reports it at
+    /// once, but takes tens of seconds when its event service is overloaded.
+    pub(crate) const REPORT_DEADLINE: Duration = Duration::from_secs(60);
+
+    /// Write the file `name`, and return every event up to its own. The system
+    /// reports in order but as late as it likes, so a change made before this
+    /// one is in the result: no fixed wait to guess.
+    pub(crate) fn events_through_sentinel<T: Clone>(
+        dir: &Path,
+        name: &str,
+        rx: &mut Receiver<T>,
+        file_of: impl Fn(&T) -> &str,
+    ) -> Vec<T> {
+        std::fs::write(dir.join(name), "{}").unwrap();
+        let deadline = Instant::now() + REPORT_DEADLINE;
+        let mut seen: Vec<T> = Vec::new();
+        while !seen.iter().any(|event| file_of(event) == name) {
+            assert!(Instant::now() < deadline, "{name} was never reported");
+            std::thread::sleep(Duration::from_millis(10));
+            seen.extend(std::iter::from_fn(|| rx.try_recv().ok()));
+        }
+        // One batch has no order of its own: take the rest of it.
+        std::thread::sleep(Duration::from_millis(50));
+        seen.extend(std::iter::from_fn(|| rx.try_recv().ok()));
+        seen
+    }
+}
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use notify_debouncer_mini::notify::event::{
