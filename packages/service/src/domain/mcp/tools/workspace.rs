@@ -4,6 +4,7 @@ use rmcp::model::CallToolResult;
 use serde_json::json;
 use sqlx::{FromRow, QueryBuilder, Sqlite, SqlitePool};
 
+use crate::domain::mcp::archive_tool::ArchiveTool;
 use crate::domain::mcp::context::McpContext;
 use crate::domain::mcp::control_grant::McpControlServer;
 use crate::domain::mcp::read_audit::{audited, is_read_tool};
@@ -19,7 +20,9 @@ use crate::domain::mcp::tools::workspace_args::{
     cursor_before_message_id, i64_array, limit_from_args, push_string_filter,
     snippet_chars_from_args, string_array, trimmed_string,
 };
-use crate::domain::mcp::tools::{session_graph, workspace_activity, workspace_projects};
+use crate::domain::mcp::tools::{
+    session_graph, workspace_activity, workspace_conversations, workspace_projects,
+};
 
 const DEFAULT_UNQUERIED_WINDOW_DAYS: i64 = 30;
 const WORKSPACE_MCP_ENABLED_SETTING_KEY: &str = "workspace_mcp_enabled";
@@ -32,6 +35,8 @@ struct SessionReadRow {
     project_path: String,
     feature_id: i64,
     feature_title: String,
+    feature_label: Option<String>,
+    archived: bool,
     session_id: i64,
     status: String,
     agent_type: Option<String>,
@@ -79,6 +84,14 @@ pub async fn run_workspace_tool(
         "workspace_read_sessions" => read_sessions(&ctx, &args).await,
         "workspace_session_graph" => session_graph::session_graph(&ctx, &args).await,
         "workspace_recent_activity" => workspace_activity::recent_activity(&ctx, &args).await,
+        "workspace_list_conversations" => {
+            workspace_conversations::list_conversations(&ctx, &args).await
+        }
+        "workspace_update_session" => project_control::update_session(&args, &ctx).await,
+        "workspace_archive_session" => {
+            project_control::archive_session(&args, &ctx, ArchiveTool::Workspace).await
+        }
+        "workspace_unarchive_session" => project_control::unarchive_session(&args, &ctx).await,
         "workspace_send_session_message" => {
             project_control::send_workspace_session_message(&args, &ctx).await
         }
@@ -270,7 +283,8 @@ async fn read_session(
         .unwrap_or(false);
     let session: SessionReadRow = sqlx::query_as(
         "SELECT p.id AS project_id, p.name AS project_name, p.path AS project_path,
-                f.id AS feature_id, f.title AS feature_title, s.id AS session_id,
+                f.id AS feature_id, f.title AS feature_title, f.label AS feature_label,
+                f.status = 'archived' AS archived, s.id AS session_id,
                 s.status, s.agent_type, s.runtime_provider, s.model, s.started_at
          FROM agent_sessions s
          JOIN features f ON f.id = s.feature_id
@@ -298,7 +312,10 @@ async fn read_session(
         cap_message_content(messages, workspace_result_char_cap());
     Ok(json!({
         "project": { "id": session.project_id, "name": session.project_name, "path": session.project_path },
-        "feature": { "id": session.feature_id, "title": session.feature_title },
+        "feature": {
+            "id": session.feature_id, "title": session.feature_title,
+            "label": session.feature_label, "archived": session.archived
+        },
         "session": {
             "id": session.session_id, "status": session.status,
             "agent_type": session.agent_type, "provider": session.runtime_provider,

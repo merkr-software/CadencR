@@ -5436,7 +5436,7 @@
         "projectTools": "Projektkoordinierung für Agenten",
         "projectToolsDescription": "Stellt den MCP-Server cadencr-project bereit. Agenten können damit Sitzungen im aktuellen Projekt einsehen, vergleichen und starten sowie Nachrichten an sie senden. Die Änderung gilt ab der nächsten Runde des Agenten.",
         "workspaceTools": "Arbeitsbereichsspeicher für Agenten",
-        "workspaceToolsDescription": "Stellt den MCP-Server cadencr-workspace bereit. Agenten können damit den Unterhaltungsverlauf durchsuchen und Nachrichten an Sitzungen in allen Cadencr-Projekten senden. Die Änderung gilt ab der nächsten Runde des Agenten."
+        "workspaceToolsManageDescription": "Stellt den MCP-Server cadencr-workspace bereit. Agenten können damit in allen Cadencr-Projekten den Unterhaltungsverlauf durchsuchen, Nachrichten an Sitzungen senden und Unterhaltungen umbenennen, markieren oder archivieren. Die Änderung gilt ab der nächsten Runde des Agenten."
       },
       "nav": {
         "about": {
@@ -8366,6 +8366,9 @@
       },
       "mcp": {
         "archivingASession": "Sitzung wird archiviert",
+        "listingConversations": "Unterhaltungen werden aufgelistet",
+        "updatingASession": "Sitzung wird aktualisiert",
+        "unarchivingASession": "Sitzung wird aus dem Archiv geholt",
         "capturingSnapshot": "Snapshot wird erfasst",
         "changingSettings": "Einstellungen werden geändert",
         "checkingSessionStatus": "Sitzungsstatus wird geprüft",

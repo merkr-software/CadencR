@@ -1,3 +1,4 @@
+pub(crate) mod archive_tool;
 pub mod context;
 pub mod control;
 pub mod control_client;

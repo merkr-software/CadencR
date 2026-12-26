@@ -24,7 +24,7 @@ pub struct Archived {
 }
 
 /// Who archives: the user may archive any conversation; an agent
-/// (`project_archive_session`) only idle ones, and never its own.
+/// (its archive tools) only idle ones, and never its own.
 #[derive(Debug, Clone, Copy)]
 pub enum Archiver {
     User,

@@ -1,4 +1,5 @@
 use crate::app_state::AppState;
+use crate::domain::mcp::archive_tool::ArchiveTool;
 use crate::domain::mcp::settings_tool::SettingsTool;
 use crate::error::AppError;
 use axum::{
@@ -12,6 +13,7 @@ mod agent_providers;
 mod archive_session;
 mod ask_ui;
 pub(crate) mod audit;
+mod change_session;
 mod create_schedule;
 pub(crate) mod gate_answer;
 mod gate_envelope;
@@ -56,6 +58,7 @@ mod spawn_session;
 mod spawn_thinking;
 mod visuals;
 
+pub(crate) use change_session::{UNARCHIVE_SESSION_ENDPOINT, UPDATE_SESSION_ENDPOINT};
 pub(crate) use review_findings::REVIEW_FINDINGS_ENDPOINT;
 pub(crate) use scope::is_active_db_state;
 pub(crate) use visuals::{VISUAL_CREATE_ENDPOINT, VISUAL_EDIT_ENDPOINT, VISUAL_READ_ENDPOINT};
@@ -152,10 +155,6 @@ pub fn control_router() -> Router<AppState> {
             post(agent_providers::agent_providers_handler),
         )
         .route(
-            "/internal/mcp/project/archive-session",
-            post(archive_session::archive_session_handler),
-        )
-        .route(
             "/internal/mcp/project/merge-session",
             post(merge_session::merge_session_handler),
         )
@@ -172,6 +171,9 @@ pub fn control_router() -> Router<AppState> {
             post(peer_read::read_peer_session_handler),
         )
         .route(ASK_UI_ENDPOINT, post(ask_ui::ask_ui_handler))
+        .merge(archive_routes(ArchiveTool::Project))
+        .merge(archive_routes(ArchiveTool::Workspace))
+        .merge(change_session::routes())
         .merge(read_audit::routes())
         .merge(visuals::routes())
         .merge(review_findings::routes())
@@ -179,6 +181,13 @@ pub fn control_router() -> Router<AppState> {
         .merge(settings_routes(SettingsTool::Workspace))
         .merge(gate_respond::routes())
         .merge(mesh_follow::routes())
+}
+
+fn archive_routes(tool: ArchiveTool) -> Router<AppState> {
+    Router::new().route(
+        tool.endpoint(),
+        post(move |state, body| archive_session::archive_session_handler(state, body, tool)),
+    )
 }
 
 fn settings_routes(tool: SettingsTool) -> Router<AppState> {

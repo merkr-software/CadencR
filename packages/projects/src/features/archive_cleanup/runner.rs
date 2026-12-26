@@ -1,5 +1,5 @@
 //! Runs an archive and its cleanup for whoever asked (the Archive dialog on
-//! any device, an agent's `project_archive_session`).
+//! any device, an agent's archive tool).
 //!
 //! The steps run in a task of their own, not in the request: a client that
 //! reloads, closes or loses its connection mid-cleanup drops only its wait

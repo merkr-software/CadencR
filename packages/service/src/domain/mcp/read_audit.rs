@@ -27,6 +27,7 @@ const PROJECT_READ_TOOLS: &[&str] = &[
 
 const WORKSPACE_READ_TOOLS: &[&str] = &[
     "workspace_list_projects",
+    "workspace_list_conversations",
     "workspace_read_session",
     "workspace_read_sessions",
     "workspace_session_graph",

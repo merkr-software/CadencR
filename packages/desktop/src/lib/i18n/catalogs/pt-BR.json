@@ -5544,7 +5544,7 @@
         "projectTools": "Coordenação de projetos para agentes",
         "projectToolsDescription": "Disponibiliza o servidor MCP cadencr-project. Os agentes podem inspecionar, comparar e criar sessões, além de enviar mensagens no projeto atual. Vale a partir do próximo turno do agente.",
         "workspaceTools": "Memória do espaço de trabalho para agentes",
-        "workspaceToolsDescription": "Disponibiliza o servidor MCP cadencr-workspace. Os agentes podem pesquisar o histórico de conversas e enviar mensagens a sessões de todos os projetos do Cadencr. Vale a partir do próximo turno do agente."
+        "workspaceToolsManageDescription": "Disponibiliza o servidor MCP cadencr-workspace. Os agentes podem pesquisar o histórico de conversas, enviar mensagens a sessões e renomear, etiquetar ou arquivar conversas de todos os projetos do Cadencr. Vale a partir do próximo turno do agente."
       },
       "nav": {
         "about": {
@@ -8537,6 +8537,9 @@
       },
       "mcp": {
         "archivingASession": "Arquivando uma sessão",
+        "listingConversations": "Listando conversas",
+        "updatingASession": "Atualizando uma sessão",
+        "unarchivingASession": "Desarquivando uma sessão",
         "capturingSnapshot": "Capturando estado da página",
         "changingSettings": "Alterando configurações",
         "checkingSessionStatus": "Verificando o status da sessão",

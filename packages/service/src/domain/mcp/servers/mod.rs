@@ -13,6 +13,7 @@ mod send_message_schema;
 mod settings_schema;
 mod tool_annotations;
 pub mod workspace;
+mod workspace_conversation_schema;
 
 pub use project_session_schema::project_spawn_session_schema;
 

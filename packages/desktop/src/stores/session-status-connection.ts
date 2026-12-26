@@ -48,7 +48,7 @@ function replayAppSubscriptions(connection: AppWsConnection): void {
   const { ws } = connection;
   sendAppEnvelope(ws, "subscribe.session_status");
   sendAppEnvelope(ws, "subscribe.feature_events");
-  // An agent's project_archive_session: the Archive dialog's toast and teardown.
+  // An agent's archive tool: the Archive dialog's toast and teardown.
   sendAppEnvelope(ws, "subscribe.agent_archived_events");
   // Every archive and each of its cleanup steps, whoever made it: the local
   // teardown and the cleanup this client shows.

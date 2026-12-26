@@ -20,7 +20,7 @@ async fn test_ctx() -> Arc<McpContext> {
     sqlx::raw_sql(
         r#"
         CREATE TABLE projects (id INTEGER PRIMARY KEY, name TEXT NOT NULL, path TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT (datetime('now')));
-        CREATE TABLE features (id INTEGER PRIMARY KEY, project_id INTEGER NOT NULL, title TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT (datetime('now')));
+        CREATE TABLE features (id INTEGER PRIMARY KEY, project_id INTEGER NOT NULL, title TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'active', label TEXT, created_at TEXT NOT NULL DEFAULT (datetime('now')));
         CREATE TABLE feature_settings (id INTEGER PRIMARY KEY, feature_id INTEGER NOT NULL, key TEXT NOT NULL, value TEXT NOT NULL);
         CREATE TABLE agent_sessions (id INTEGER PRIMARY KEY, feature_id INTEGER NOT NULL, agent_type TEXT, runtime_provider TEXT, model TEXT, status TEXT NOT NULL DEFAULT 'paused', pending_permission TEXT, pending_questions TEXT, started_at TEXT NOT NULL DEFAULT (datetime('now')));
         CREATE TABLE agent_messages (id INTEGER PRIMARY KEY, session_id INTEGER NOT NULL, role TEXT NOT NULL, message_type TEXT, content TEXT, tool_name TEXT, created_at TEXT NOT NULL DEFAULT (datetime('now')));
@@ -66,8 +66,12 @@ fn result_text(result: rmcp::model::CallToolResult) -> String {
 #[tokio::test]
 async fn project_list_sessions_returns_only_current_project_sessions_as_json() {
     let ctx = test_ctx().await;
+    sqlx::query("UPDATE features SET status = 'archived', label = 'Review' WHERE id = 100")
+        .execute(&ctx.read_pool)
+        .await
+        .unwrap();
 
-    let result = run_project_tool("project_list_sessions", json!({}), ctx).await;
+    let result = run_project_tool("project_list_sessions", json!({}), ctx.clone()).await;
     let body: serde_json::Value = serde_json::from_str(&result_text(result)).expect("tool JSON");
 
     assert_eq!(body["project"]["id"], 10);
@@ -78,6 +82,12 @@ async fn project_list_sessions_returns_only_current_project_sessions_as_json() {
         body["sessions"][0]["feature"]["worktree_path"],
         "/tmp/current/wt"
     );
+    let read = run_project_tool("project_read_session", json!({"session_id": 1000}), ctx).await;
+    let read: serde_json::Value = serde_json::from_str(&result_text(read)).expect("tool JSON");
+    for feature in [&body["sessions"][0]["feature"], &read["session"]["feature"]] {
+        assert_eq!(feature["label"], "Review");
+        assert_eq!(feature["archived"], true);
+    }
 }
 
 // `project_list_agent_providers` relays to the service, which answers with

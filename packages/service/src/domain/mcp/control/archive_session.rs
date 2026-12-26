@@ -1,14 +1,16 @@
-//! `project_archive_session`: archive a current-project conversation the way
-//! the sidebar's Archive dialog does — optionally with its spawn parent and
+//! `project_archive_session` and `workspace_archive_session`: archive a
+//! conversation, of the current project or of any project, the way the
+//! sidebar's Archive dialog does — optionally with its spawn parent and
 //! descendants — then run the dialog's optional cleanup on it. Both go through
 //! the same service orchestration (`features::archive_cleanup`), so the
 //! cleanup is journaled and resumable whoever asked for it.
 //!
 //! Guard rails the dialog doesn't need, because here an agent picks the
-//! target: it must be in the caller's project, the caller's own conversation is
-//! never archived, and nothing about to be archived may have a working agent or
-//! a pending gate (`Archiver::Agent`) — that agent would be left running in a
-//! hidden conversation, possibly without its worktree.
+//! target: `project_archive_session` stays in the caller's project, the
+//! caller's own conversation is never archived, and nothing about to be
+//! archived may have a working agent or a pending gate (`Archiver::Agent`) —
+//! that agent would be left running in a hidden conversation, possibly without
+//! its worktree.
 //!
 //! A step never fails the call: the archive is already done, and the agent
 //! needs to know which part to retry. Where the dialog would show the user a
@@ -27,10 +29,9 @@ use crate::domain::features::archive::Archiver;
 use crate::domain::features::archive_cleanup::runner::archive_with_cleanup;
 use crate::domain::features::archive_cleanup::{CleanupReport, StepName, StepStatus};
 use crate::domain::features::models::ArchiveRequest;
+use crate::domain::mcp::archive_tool::ArchiveTool;
 use crate::domain::workflow::worktree_lifecycle;
 use crate::error::AppError;
-
-const TOOL_NAME: &str = "project_archive_session";
 
 #[derive(Debug, Deserialize)]
 pub(super) struct ArchiveSessionRequest {
@@ -52,17 +53,18 @@ pub(super) struct ArchiveSessionResponse {
 pub(super) async fn archive_session_handler(
     State(state): State<AppState>,
     Json(body): Json<ArchiveSessionRequest>,
+    tool: ArchiveTool,
 ) -> Result<Json<ArchiveSessionResponse>, AppError> {
     let started_at = std::time::Instant::now();
     let source = resolve_session_scope(&state.write_pool, body.source_session_id).await?;
-    let (target, result) = match resolve_target(&state, &source, &body).await {
+    let (target, result) = match resolve_target(&state, &source, &body, tool).await {
         Ok(target) => {
             let result = archive_and_clean(&state, &source, &target, body).await;
             (Some(target), result)
         }
         Err(error) => (None, Err(error)),
     };
-    audit(&state, &source, target.as_ref(), &result, started_at).await?;
+    audit(&state, tool, &source, target.as_ref(), &result, started_at).await?;
     result.map(Json)
 }
 
@@ -70,18 +72,20 @@ async fn resolve_target(
     state: &AppState,
     source: &SessionScope,
     body: &ArchiveSessionRequest,
+    tool: ArchiveTool,
 ) -> Result<SessionScope, AppError> {
     require_conversation(source, body.source_feature_id)?;
     let session_id = body.session_id;
     let target = resolve_session_scope(&state.write_pool, session_id).await?;
-    if target.project_id != source.project_id {
+    if !tool.allows_cross_project() && target.project_id != source.project_id {
         return Err(AppError::BadRequest(format!(
             "session {session_id} does not belong to the current project"
         )));
     }
     if target.feature_id == source.feature_id {
         return Err(AppError::BadRequest(format!(
-            "{TOOL_NAME} cannot archive the calling conversation"
+            "{} cannot archive the calling conversation",
+            tool.tool_name()
         )));
     }
     Ok(target)
@@ -156,6 +160,7 @@ fn with_force_hints(mut report: CleanupReport) -> CleanupReport {
 
 async fn audit(
     state: &AppState,
+    tool: ArchiveTool,
     source: &SessionScope,
     target: Option<&SessionScope>,
     result: &Result<ArchiveSessionResponse, AppError>,
@@ -165,8 +170,8 @@ async fn audit(
     record_tool_audit(
         &state.write_pool,
         ToolAudit {
-            server_name: "cadencr-project",
-            tool_name: TOOL_NAME,
+            server_name: tool.server_name(),
+            tool_name: tool.tool_name(),
             source_session_id: Some(source.session_id),
             source_feature_id: Some(source.feature_id),
             source_project_id: Some(source.project_id),
@@ -369,6 +374,59 @@ mod tests {
         .await
         .unwrap();
         assert_eq!(audited, 2);
+    }
+
+    #[tokio::test]
+    async fn the_workspace_tool_archives_in_another_project_and_pauses_its_schedules() {
+        const WORKSPACE_PATH: &str = "/internal/mcp/workspace/archive-session";
+        let (pool, _, caller_feature, caller_session, _, _) = caller_and_child().await;
+        let state = AppState::with_pool(pool.clone());
+        let other_project: i64 = sqlx::query_scalar(
+            "INSERT INTO projects (name, path) VALUES ('O', '/tmp/o') RETURNING id",
+        )
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        let done_feature = conversation(&pool, other_project, "Done").await;
+        let done_session = idle_session(&pool, done_feature).await;
+        let busy_feature = conversation(&pool, other_project, "Busy").await;
+        let busy_session = session(&pool, busy_feature).await;
+        sqlx::query(
+            "INSERT INTO schedules (prompt, target_kind, feature_id, recurrence_kind, \
+             interval_seconds) VALUES ('review', 'conversation', ?, 'interval', 3600)",
+        )
+        .bind(done_feature)
+        .execute(&pool)
+        .await
+        .unwrap();
+
+        for (target, expected) in [
+            (done_session, StatusCode::OK),
+            (busy_session, StatusCode::CONFLICT),
+            (caller_session, StatusCode::BAD_REQUEST),
+        ] {
+            let body = request(caller_feature, caller_session, target, json!({}));
+            let (code, body) = post(state.clone(), WORKSPACE_PATH, body).await;
+            assert_eq!(code, expected, "{body}");
+        }
+
+        assert_eq!(status(&pool, done_feature).await, "archived");
+        assert_eq!(status(&pool, busy_feature).await, "active");
+        assert_eq!(status(&pool, caller_feature).await, "active");
+        let enabled: bool = sqlx::query_scalar("SELECT enabled FROM schedules")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        assert!(!enabled);
+        let audited: Vec<(String, String)> =
+            sqlx::query_as("SELECT server_name, tool_name FROM mcp_tool_audit_log")
+                .fetch_all(&pool)
+                .await
+                .unwrap();
+        assert_eq!(audited.len(), 3);
+        assert!(audited.iter().all(|(server, tool)| {
+            server == "cadencr-workspace" && tool == "workspace_archive_session"
+        }));
     }
 
     #[tokio::test]

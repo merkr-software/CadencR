@@ -111,6 +111,7 @@ const ROUTES: &[(Method, &str, F)] = &[
     (Method::POST, "/internal/mcp/project/update-schedule", F::AgentManageSchedule),
     (Method::POST, "/internal/mcp/project/delete-schedule", F::AgentManageSchedule),
     (Method::POST, "/internal/mcp/project/archive-session", F::AgentArchiveSession),
+    (Method::POST, "/internal/mcp/workspace/archive-session", F::AgentArchiveSession),
     (Method::POST, "/internal/mcp/project/merge-session", F::AgentMergeSession),
     (Method::POST, "/internal/mcp/project/link-sessions", F::AgentLinkSessions),
     (Method::POST, "/internal/mcp/project/link-remote-session", F::AgentLinkSessions),

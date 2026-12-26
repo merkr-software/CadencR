@@ -7,14 +7,14 @@ const DEFAULT_LIMIT: i64 = 50;
 const MAX_LIMIT: i64 = 50;
 
 #[derive(FromRow, serde::Serialize)]
-struct ProjectSummary {
-    id: i64,
+pub(super) struct ProjectSummary {
+    pub(super) id: i64,
     name: String,
     path: String,
 }
 
 #[derive(FromRow)]
-struct ProjectSessionRow {
+pub(super) struct ProjectSessionRow {
     id: i64,
     status: String,
     agent_type: Option<String>,
@@ -23,6 +23,8 @@ struct ProjectSessionRow {
     started_at: Option<String>,
     feature_id: i64,
     feature_title: String,
+    feature_label: Option<String>,
+    archived: bool,
     worktree_path: Option<String>,
     worktree_reuse_branch: Option<String>,
 }
@@ -50,7 +52,7 @@ pub async fn list_sessions(
     }))
 }
 
-async fn current_project(ctx: &McpContext) -> Result<ProjectSummary, String> {
+pub(super) async fn current_project(ctx: &McpContext) -> Result<ProjectSummary, String> {
     sqlx::query_as(
         "SELECT p.id, p.name, p.path
          FROM features f
@@ -73,6 +75,7 @@ async fn sessions_for_project(
     let mut builder = QueryBuilder::<Sqlite>::new(
         "SELECT s.id, s.status, s.agent_type, s.runtime_provider, s.model, s.started_at,
                 f.id AS feature_id, f.title AS feature_title,
+                f.label AS feature_label, f.status = 'archived' AS archived,
                 wt.value AS worktree_path, rb.value AS worktree_reuse_branch
          FROM agent_sessions s
          JOIN features f ON f.id = s.feature_id
@@ -128,7 +131,7 @@ fn session_cursor(row: &ProjectSessionRow) -> serde_json::Value {
     })
 }
 
-fn session_json(row: ProjectSessionRow) -> serde_json::Value {
+pub(super) fn session_json(row: ProjectSessionRow) -> serde_json::Value {
     json!({
         "id": row.id,
         "status": row.status,
@@ -139,6 +142,8 @@ fn session_json(row: ProjectSessionRow) -> serde_json::Value {
         "feature": {
             "id": row.feature_id,
             "title": row.feature_title,
+            "label": row.feature_label,
+            "archived": row.archived,
             "worktree_path": row.worktree_path,
             "branch": row.worktree_reuse_branch
         }

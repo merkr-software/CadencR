@@ -2,6 +2,7 @@ pub mod archive;
 pub mod archive_cleanup;
 pub mod archive_routes;
 pub mod by_uuid;
+pub mod changes;
 pub mod deletion;
 pub mod launch_branch;
 pub mod launch_key;

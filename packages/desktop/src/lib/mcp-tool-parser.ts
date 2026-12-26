@@ -84,7 +84,9 @@ const FRIENDLY_LABELS: Record<string, (t: UiTranslator) => string> = {
   take_screenshot: (t) => t("tools.mcp.takingScreenshot", "Taking screenshot"),
   take_snapshot: (t) => t("tools.mcp.takingSnapshot", "Taking snapshot"),
   wait_for: (t) => t("tools.mcp.waitingForPage", "Waiting for page"),
+  workspace_archive_session: (t) => t("tools.mcp.archivingASession", "Archiving a session"),
   workspace_get_settings: (t) => t("tools.mcp.readingSettings", "Reading settings"),
+  workspace_list_conversations: (t) => t("tools.mcp.listingConversations", "Listing conversations"),
   workspace_list_projects: (t) =>
     t("tools.mcp.listingWorkspaceProjects", "Listing workspace projects"),
   workspace_read_session: (t) =>
@@ -93,6 +95,8 @@ const FRIENDLY_LABELS: Record<string, (t: UiTranslator) => string> = {
     t("tools.mcp.searchingWorkspaceSessions", "Searching workspace sessions"),
   workspace_recent_activity: (t) => t("tools.mcp.readingRecentActivity", "Reading recent activity"),
   workspace_session_graph: (t) => t("tools.mcp.readingSessionGraph", "Reading session graph"),
+  workspace_unarchive_session: (t) => t("tools.mcp.unarchivingASession", "Unarchiving a session"),
+  workspace_update_session: (t) => t("tools.mcp.updatingASession", "Updating a session"),
   workspace_update_settings: (t) => t("tools.mcp.changingSettings", "Changing settings"),
 };
 

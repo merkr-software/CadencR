@@ -1,6 +1,7 @@
 use serde_json::json;
 
 use super::{relay_fields, require_i64, source_request, McpContext, McpControlClient};
+use crate::domain::mcp::archive_tool::ArchiveTool;
 
 /// The archive scope and cleanup options.
 const OPTION_FIELDS: [&str; 8] = [
@@ -14,27 +15,27 @@ const OPTION_FIELDS: [&str; 8] = [
     "force_remove_branch",
 ];
 
-/// Relay `project_archive_session` to the service: it owns the archive
+/// Relay either archive tool to the service: it owns the archive
 /// broadcast that refreshes open windows, the shells, the git cleanup, and the
 /// bridge to the desktop browser — none of which this subprocess can reach.
 pub(crate) async fn archive_session(
     args: &serde_json::Value,
     ctx: &McpContext,
+    tool: ArchiveTool,
 ) -> Result<serde_json::Value, String> {
-    archive_session_with_client(args, ctx, ctx.control()?.clone()).await
+    archive_session_with_client(args, ctx, tool, ctx.control()?.clone()).await
 }
 
 async fn archive_session_with_client(
     args: &serde_json::Value,
     ctx: &McpContext,
+    tool: ArchiveTool,
     client: McpControlClient,
 ) -> Result<serde_json::Value, String> {
-    let mut request = source_request(ctx, "project_archive_session")?;
+    let mut request = source_request(ctx, tool.tool_name())?;
     request["session_id"] = json!(require_i64(args, "session_id")?);
     relay_fields(args, &mut request, &OPTION_FIELDS);
-    client
-        .post_json("/internal/mcp/project/archive-session", request)
-        .await
+    client.post_json(tool.endpoint(), request).await
 }
 
 #[cfg(test)]
@@ -47,7 +48,7 @@ mod tests {
     use tokio::net::TcpListener;
     use tokio::sync::Mutex;
 
-    use super::{archive_session_with_client, McpControlClient};
+    use super::{archive_session_with_client, ArchiveTool, McpControlClient};
     use crate::domain::mcp::context::McpContext;
 
     async fn context() -> Arc<McpContext> {
@@ -88,6 +89,7 @@ mod tests {
         let result = archive_session_with_client(
             &json!({ "session_id": 900, "remove_branch": true, "kill_terminals": "yes" }),
             &*context().await,
+            ArchiveTool::Project,
             client,
         )
         .await
@@ -108,9 +110,14 @@ mod tests {
         let client =
             McpControlClient::from_env_values(Some("http://127.0.0.1:9".into()), Some("s".into()))
                 .unwrap();
-        let error = archive_session_with_client(&json!({}), &*context().await, client)
-            .await
-            .unwrap_err();
+        let error = archive_session_with_client(
+            &json!({}),
+            &*context().await,
+            ArchiveTool::Workspace,
+            client,
+        )
+        .await
+        .unwrap_err();
         assert!(error.contains("session_id"), "{error}");
     }
 }

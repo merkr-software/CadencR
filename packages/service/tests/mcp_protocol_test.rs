@@ -155,11 +155,15 @@ fn assert_tool_catalog(agent: AgentType, result: &Value) {
         ],
         AgentType::Workspace => &[
             "workspace_list_projects",
+            "workspace_list_conversations",
             "workspace_read_session",
             "workspace_read_sessions",
             "workspace_session_graph",
             "workspace_recent_activity",
             "workspace_send_session_message",
+            "workspace_update_session",
+            "workspace_archive_session",
+            "workspace_unarchive_session",
             "workspace_get_settings",
             "workspace_update_settings",
         ],
@@ -198,6 +202,7 @@ fn assert_tool_annotations(agent: AgentType, result: &Value) {
         ],
         AgentType::Workspace => &[
             "workspace_get_settings",
+            "workspace_list_conversations",
             "workspace_list_projects",
             "workspace_read_session",
             "workspace_read_sessions",

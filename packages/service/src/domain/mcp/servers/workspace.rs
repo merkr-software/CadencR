@@ -18,6 +18,7 @@ use crate::domain::mcp::tools::workspace::run_workspace_tool;
 
 use super::server_info;
 use super::tool_annotations::annotated_tool;
+use super::workspace_conversation_schema;
 
 pub struct WorkspaceServer {
     ctx: Arc<McpContext>,
@@ -37,6 +38,9 @@ pub(super) fn tools() -> Vec<Tool> {
 }
 
 fn tool_description(name: &str) -> &'static str {
+    if let Some(description) = workspace_conversation_schema::description(name) {
+        return description;
+    }
     match name {
         "workspace_list_projects" => "List CadencR projects (ids and paths).",
         "workspace_read_session" => "Read a CadencR session by id with project metadata.",
@@ -120,7 +124,8 @@ fn tool_schema(name: &str) -> serde_json::Value {
         "workspace_update_settings" => {
             super::settings_schema::update_schema(SettingsTool::Workspace)
         }
-        _ => json!({ "type": "object", "properties": {} }),
+        _ => workspace_conversation_schema::schema(name)
+            .unwrap_or_else(|| json!({ "type": "object", "properties": {} })),
     };
     document_schema(name, schema)
 }

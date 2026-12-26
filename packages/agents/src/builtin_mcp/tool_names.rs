@@ -54,13 +54,17 @@ pub const PROJECT_TOOL_NAMES: [&str; 27] = [
     "project_report_review_findings",
 ];
 
-pub const WORKSPACE_TOOL_NAMES: [&str; 8] = [
+pub const WORKSPACE_TOOL_NAMES: [&str; 12] = [
     "workspace_list_projects",
+    "workspace_list_conversations",
     "workspace_read_session",
     "workspace_read_sessions",
     "workspace_session_graph",
     "workspace_recent_activity",
     "workspace_send_session_message",
+    "workspace_update_session",
+    "workspace_archive_session",
+    "workspace_unarchive_session",
     "workspace_get_settings",
     "workspace_update_settings",
 ];
