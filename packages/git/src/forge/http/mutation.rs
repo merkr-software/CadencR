@@ -38,10 +38,11 @@ impl ForgeHttp {
     ) -> Result<MutationResponse, ForgeError> {
         let response = self.send_uncached(builder).await?;
         let status = response.status();
+        let host = response.url().host_str().unwrap_or("forge").to_string();
         let text = response
             .text()
             .await
-            .map_err(|error| ForgeError::Http(format!("failed reading forge response: {error}")))?;
+            .map_err(|error| ForgeError::from_transport(&host, &error))?;
         if status.is_client_error() {
             return Err(ForgeError::Refused(
                 forge_message(&text).unwrap_or_else(|| request_failure_message(status, &text)),

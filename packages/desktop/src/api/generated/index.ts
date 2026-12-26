@@ -7056,6 +7056,12 @@ export interface PrStatusSnapshot {
    */
   setup_required: boolean;
   /**
+   * The forge did not answer the last poll (no network): everything else is
+   * what the last answer said, and `error` why there is none newer. A
+   * conversation has no news in that, so its sidebar row says nothing.
+   */
+  unreachable?: boolean;
+  /**
    * How many review threads the forge still reports as open.
    *
    * `None` means "not looked up", not "zero" — the poller only pays for the

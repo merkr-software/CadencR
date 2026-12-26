@@ -141,7 +141,8 @@ impl From<ForgeError> for IssuesError {
             ForgeError::Http(message)
             | ForgeError::Response(message)
             | ForgeError::Refused(message)
-            | ForgeError::Timeout(message) => Self::Unavailable(message),
+            | ForgeError::Timeout(message)
+            | ForgeError::Unreachable(message) => Self::Unavailable(message),
         }
     }
 }
