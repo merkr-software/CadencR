@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import ts from "typescript";
+import ts from "@typescript/typescript6";
 import { beforeAll, describe, expect, it } from "vitest";
 import { settingsNavGroups } from "@/components/settings/settings-catalog";
 
