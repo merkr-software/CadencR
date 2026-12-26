@@ -1137,16 +1137,9 @@
         "deleteArchivedSession": "アーカイブ済みのセッションを削除しますか？",
         "deleteSession": "セッションを削除しますか？"
       },
-      "featureArchiveDialogs": {
-        "thisCannotBeUndone": "この操作は元に戻せません。"
-      },
       "featureDeleteDialog": {
         "cancel": "キャンセル",
         "delete": "削除",
-        "failedToKillTerminals": "ターミナルを強制終了できませんでした",
-        "killedTerminals_other": "ターミナル {{count}} 個を強制終了しました。",
-        "killedTerminals_zero": "ターミナル {{count}} 個を強制終了しました。",
-        "killingTerminals": "ターミナルを強制終了中…",
         "thisCannotBeUndone": "この操作は元に戻せません。"
       },
       "featureRenamePopover": {

@@ -1172,17 +1172,9 @@
         "deleteArchivedSession": "Archivierte Sitzung löschen?",
         "deleteSession": "Sitzung löschen?"
       },
-      "featureArchiveDialogs": {
-        "thisCannotBeUndone": "Das kann nicht rückgängig gemacht werden."
-      },
       "featureDeleteDialog": {
         "cancel": "Abbrechen",
         "delete": "Löschen",
-        "failedToKillTerminals": "Terminals konnten nicht beendet werden",
-        "killedTerminals_one": "{{count}} Terminal beendet.",
-        "killedTerminals_other": "{{count}} Terminals beendet.",
-        "killedTerminals_zero": "{{count}} Terminals beendet.",
-        "killingTerminals": "Terminals werden beendet …",
         "thisCannotBeUndone": "Das kann nicht rückgängig gemacht werden."
       },
       "featureRenamePopover": {

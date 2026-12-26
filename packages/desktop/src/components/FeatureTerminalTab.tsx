@@ -14,6 +14,7 @@ import { useListProjects } from "@/api/generated";
 import { fetchTerminalSessions } from "@/api/terminal-sessions";
 import { useFeatureWorktreePath } from "@/hooks/useFeatureWorktreePath";
 import { getCoarsePointerSnapshot } from "@/lib/form-factor";
+import { isFeatureDeleted } from "@/lib/saved-feature";
 import {
   getFocusedTab,
   isTabVisible,
@@ -55,6 +56,9 @@ function useEnsureTerminalOpen(featureId: number): () => Promise<void> {
           console.warn("[terminal] could not list existing sessions; spawning fresh", err);
           return [];
         });
+        // Its panes go while this tab may still be shown: a shell opened then
+        // would outlive the conversation.
+        if (isFeatureDeleted(featureId)) return;
         if (!store.getFeature(featureId).root) {
           if (sessions.length > 0) {
             store.adoptPtys(

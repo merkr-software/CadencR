@@ -126,7 +126,7 @@ vi.mock("../api/generated", async (importOriginal) => ({
   })),
   useUpdateFeatureStatus: vi.fn(() => ({ mutate: vi.fn() })),
   useUpdateFeaturePinned: vi.fn(() => ({ mutate: vi.fn() })),
-  useDeleteFeature: vi.fn(() => ({ mutate: vi.fn() })),
+  useDeleteFeature: vi.fn(() => ({ mutateAsync: vi.fn() })),
   useUpdateFeatureLabel: vi.fn(() => ({ mutate: vi.fn(), isPending: false })),
   useDeleteWorktree: vi.fn(() => ({ mutateAsync: vi.fn() })),
   useDeleteFeatureBranch: vi.fn(() => ({ mutateAsync: vi.fn() })),

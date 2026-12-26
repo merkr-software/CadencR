@@ -24,6 +24,7 @@ import { PluginTabShortcutRelay } from "@/components/plugin-tabs/PluginTabShortc
 import { useRemoteUpdateCheck } from "@/hooks/useRemoteUpdateCheck";
 import { useRouteFeatureIds, useRouteProjectId } from "@/hooks/useRouteFeatureIds";
 import type { AppCloseState } from "@/hooks/useAppClose";
+import type { DeleteFeature } from "@/hooks/useFeatureRowMutations";
 import { useShortcutsHelpStore } from "@/stores/shortcuts-help-store";
 import { useListFeatureWorktrees, type Feature } from "@/api/generated";
 import { getArchiveCleanupAvailability } from "@/components/archive-cleanup-availability";
@@ -43,7 +44,7 @@ interface RootOverlaysProps {
   confirmAction: ConfirmFeatureAction | null;
   setConfirmAction: Dispatch<SetStateAction<ConfirmFeatureAction | null>>;
   onArchiveFeature: (featureId: number, options: ArchiveFeatureOptions) => void;
-  onDeleteFeature: (featureId: number) => void;
+  onDeleteFeature: DeleteFeature;
   appClose: AppCloseState;
 }
 
@@ -115,6 +116,7 @@ export const RootOverlays = memo(function RootOverlays({
       <FeatureDeleteDialog
         open={deleteConfirmAction != null}
         feature={deleteConfirmAction?.feature}
+        initialFocus="delete"
         onOpenChange={(open) => {
           if (!open) setConfirmAction(null);
         }}

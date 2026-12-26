@@ -1207,18 +1207,9 @@
         "deleteArchivedSession": "Supprimer la session archivée ?",
         "deleteSession": "Supprimer la session ?"
       },
-      "featureArchiveDialogs": {
-        "thisCannotBeUndone": "Cette action est irréversible."
-      },
       "featureDeleteDialog": {
         "cancel": "Annuler",
         "delete": "Supprimer",
-        "failedToKillTerminals": "Impossible de forcer la fermeture des terminaux",
-        "killedTerminals_many": "{{count}} terminaux fermés de force.",
-        "killedTerminals_one": "{{count}} terminal fermé de force.",
-        "killedTerminals_other": "{{count}} terminaux fermés de force.",
-        "killedTerminals_zero": "{{count}} terminaux fermés de force.",
-        "killingTerminals": "Fermeture forcée des terminaux…",
         "thisCannotBeUndone": "Cette action est irréversible."
       },
       "featureRenamePopover": {

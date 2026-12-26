@@ -171,7 +171,7 @@ function useRootFeatureActions(route: RootRouteIds) {
       },
     },
   });
-  const { mutate: deleteFeatureMutate } = useDeleteFeature({
+  const { mutateAsync: deleteFeatureMutate } = useDeleteFeature({
     mutation: {
       onError: () =>
         toast.error(translateUi("projects.conversation.deleteFailed", "Failed to delete feature")),
@@ -191,9 +191,10 @@ function useRootFeatureActions(route: RootRouteIds) {
     projectId: route.activeProjectId,
   });
   const deleteFeature = useCallback(
-    (featureId: number): void => {
+    (featureId: number, onDeleted?: () => void): void => {
       trackFeature("conversation_delete");
-      deleteFeatureMutate({ id: featureId });
+      // The mutation's `onError` reports a failure.
+      deleteFeatureMutate({ id: featureId }).then(onDeleted, () => undefined);
     },
     [deleteFeatureMutate],
   );

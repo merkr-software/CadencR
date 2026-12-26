@@ -1207,18 +1207,9 @@
         "deleteArchivedSession": "¿Eliminar la sesión archivada?",
         "deleteSession": "¿Eliminar la sesión?"
       },
-      "featureArchiveDialogs": {
-        "thisCannotBeUndone": "Esta acción no se puede deshacer."
-      },
       "featureDeleteDialog": {
         "cancel": "Cancelar",
         "delete": "Eliminar",
-        "failedToKillTerminals": "No se han podido cerrar los terminales",
-        "killedTerminals_many": "Se han cerrado {{count}} terminales.",
-        "killedTerminals_one": "Se ha cerrado {{count}} terminal.",
-        "killedTerminals_other": "Se han cerrado {{count}} terminales.",
-        "killedTerminals_zero": "Se han cerrado {{count}} terminales.",
-        "killingTerminals": "Cerrando terminales…",
         "thisCannotBeUndone": "Esta acción no se puede deshacer."
       },
       "featureRenamePopover": {

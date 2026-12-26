@@ -120,7 +120,7 @@ vi.mock("@/api/generated", async (importOriginal) => ({
   useUpdateFeaturePinned: vi.fn(() => ({ mutate: vi.fn() })),
   useDeleteFeature: vi.fn(
     (opts?: { mutation?: { onSuccess?: (data: unknown, variables: { id: number }) => void } }) => ({
-      mutate: (data: { id: number }) => {
+      mutateAsync: async (data: { id: number }) => {
         mockDelete(data);
         opts?.mutation?.onSuccess?.({}, data);
       },
