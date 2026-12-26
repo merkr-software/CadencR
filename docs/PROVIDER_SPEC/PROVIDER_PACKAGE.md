@@ -496,7 +496,8 @@ resumed (Rust SDK: `meta::goal_meta`):
   and `stop`, with the prompt that performs each. The host shows these buttons
   and no other, sends the prompt when the user presses one, and shows the
   change once a new goal object reports it. Pausing or stopping an active goal
-  ends the running turn first.
+  ends the running turn first. A `blocked` goal without any is over, as a
+  `complete` one is: the user can hide it, and their next prompt does.
 
 A goal belongs to the native session that reported it: one is shown only for a
 connector whose sessions can be resumed, and no longer after `/clear` or a rewind.

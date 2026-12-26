@@ -8,7 +8,7 @@ import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useShortcutKeys } from "@/hooks/useShortcutLabel";
 import { useUiTranslation } from "@/lib/i18n/ui";
 import { cn } from "@/lib/utils";
-import { goalAdvice, goalNeedsAttention, goalStateLabel } from "./goal-copy";
+import { goalAdvice, goalIsOver, goalNeedsAttention, goalStateLabel } from "./goal-copy";
 import { GoalUsage } from "./GoalUsage";
 import { useGoalControls, type GoalControls } from "./useGoalControls";
 
@@ -147,7 +147,7 @@ function GoalButtons({
           icon={<Square />}
         />
       )}
-      {goal.status === "complete" && (
+      {goalIsOver(goal) && (
         <GoalButton
           {...button}
           action="dismiss"

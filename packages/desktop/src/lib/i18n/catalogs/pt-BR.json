@@ -8542,6 +8542,7 @@
         "unarchivingASession": "Desarquivando uma sessão",
         "capturingSnapshot": "Capturando estado da página",
         "changingSettings": "Alterando configurações",
+        "settingAGoal": "Definindo um objetivo",
         "checkingSessionStatus": "Verificando o status da sessão",
         "checkingWorktreeStatus": "Verificando status da worktree",
         "clicking": "Clicando",

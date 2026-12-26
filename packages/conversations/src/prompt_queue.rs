@@ -2,13 +2,14 @@
 //!
 //! Two kinds share one queue per session. The composer's "queue" gesture
 //! (⌘Enter while the agent works) parks the user's message here instead of
-//! steering the running turn; another session's agent queues one with
-//! `delivery=next_turn`. One is delivered per finished turn, the user's own
+//! steering the running turn; an agent queues one with `delivery=next_turn`, or
+//! as its own conversation's goal. One is delivered per finished turn, the user's own
 //! first, oldest first: the user's as an ordinary user message, an agent's as
 //! sent by its conversation (see `mcp::control::message_queue`). Until then
-//! each can be edited, deleted or sent right away. An agent message also goes
-//! out when the session is otherwise idle (`sweep`). Changes broadcast a bare `{session_id}` ping on
-//! `prompt_queue_events_tx`; clients re-fetch the list.
+//! each can be edited, deleted or sent right away. One from another
+//! session's agent also goes out when the session is otherwise idle (`sweep`).
+//! Changes broadcast a bare `{session_id}` ping on `prompt_queue_events_tx`;
+//! clients re-fetch the list.
 
 use crate::shared::discard::IgnoreClosed;
 pub mod acceptance;

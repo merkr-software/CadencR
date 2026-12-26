@@ -176,6 +176,8 @@ describe("ComposerGoal", () => {
 
   it.each([
     ["blocked", ["resume", "stop"], "Blocked", /what it is missing, then resume/],
+    ["blocked", ["stop"], "Blocked", /what it is missing\.$/],
+    ["blocked", [], "Blocked", /give the agent a new goal/],
     ["usage_limited", ["resume", "stop"], "Usage limit reached", /Resume the goal once/],
     ["usage_limited", [], "Usage limit reached", /can go on once/],
     ["budget_limited", ["stop"], "Budget used up", /give the agent a new goal/],
@@ -191,10 +193,13 @@ describe("ComposerGoal", () => {
     );
   });
 
-  it("hides a goal that is reached", async () => {
-    const asked = serve({ status: "complete", actions: [] }, null);
+  it.each([
+    ["complete", "Reached"],
+    ["blocked", "Blocked"],
+  ] as const)("hides a %s goal that is over", async (status, state) => {
+    const asked = serve({ status, actions: [] }, null);
     const { user } = show();
-    expect(await section()).toHaveTextContent("Goal · Reached");
+    expect(await section()).toHaveTextContent(`Goal · ${state}`);
     await user.click(screen.getByRole("button", { name: "Hide this goal" }));
     await waitFor(() => expect(screen.queryByRole("region")).not.toBeInTheDocument());
     expect(asked).toEqual([{ action: "dismiss" }]);

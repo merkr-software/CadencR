@@ -108,6 +108,13 @@ pub trait AgentRuntimeAdapter: Send + Sync {
         None
     }
 
+    /// The command that sets the conversation's goal when a prompt starts with
+    /// it, for a provider that has goals but gives its agent no tool to set
+    /// one. `None` when the agent has such a tool, or the provider has no goals.
+    fn goal_command(&self) -> Option<&'static str> {
+        None
+    }
+
     fn parse_permission_request(&self, _raw: &Value) -> Option<RuntimePermissionRequest> {
         None
     }

@@ -101,7 +101,7 @@ pub struct EnqueuedMessage {
     pub inserted: bool,
 }
 
-/// Queue a message another session's agent sent with `delivery=next_turn`.
+/// Queue a message an agent left for the end of a turn, its own or another's.
 /// `message_uuid` is the sender's request identity: a retransmission finds
 /// the same row, retries it if its delivery failed, and is refused when it no
 /// longer matches what is queued, telling the sender why.

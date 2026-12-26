@@ -1,3 +1,9 @@
+use std::time::Instant;
+
+use axum::Json;
+
+use super::scope::SessionScope;
+use crate::app_state::AppState;
 use crate::error::AppError;
 
 pub(super) struct ToolAudit<'a> {
@@ -51,6 +57,37 @@ pub(crate) fn result_size_bytes<T: serde::Serialize>(value: &T) -> i64 {
     serde_json::to_vec(value)
         .map(|bytes| i64::try_from(bytes.len()).unwrap_or(i64::MAX))
         .unwrap_or(0)
+}
+
+/// `result` once the audit row of a project tool about its own conversation is
+/// recorded. The row holds sizes and error messages, never what was sent.
+pub(super) async fn audited<T: serde::Serialize>(
+    state: &AppState,
+    tool_name: &str,
+    source: &SessionScope,
+    result: Result<T, AppError>,
+    started_at: Instant,
+) -> Result<Json<T>, AppError> {
+    let (status, error, size) = audit_outcome(&result);
+    record_tool_audit(
+        &state.write_pool,
+        ToolAudit {
+            server_name: "cadencr-project",
+            tool_name,
+            source_session_id: Some(source.session_id),
+            source_feature_id: Some(source.feature_id),
+            source_project_id: Some(source.project_id),
+            target_session_id: None,
+            target_feature_id: None,
+            target_project_id: None,
+            status,
+            result_size_bytes: size,
+            latency_ms: elapsed_ms(started_at),
+            error: error.as_deref(),
+        },
+    )
+    .await?;
+    result.map(Json)
 }
 
 /// The audit row's status, error, and result size for a handler's outcome.

@@ -347,6 +347,8 @@ arguments: `/goal <objective>`, `/goal pause`, `/goal resume`, `/goal clear`.
   beside a conversation no agent runs. Resume is a prompt, since it starts a turn.
 - A goal over its budget stays `budgetLimited` whatever it is told, so only stop
   is offered.
+- The agent sets a goal itself with Codex's own `create_goal` tool, so
+  `project_set_goal` sends it back there.
 - A Codex without these methods answers `/goal` with an error that says to
   update it.
 

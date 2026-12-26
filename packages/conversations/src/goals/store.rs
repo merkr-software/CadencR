@@ -17,6 +17,16 @@ macro_rules! from_current {
     };
 }
 
+/// Reached, or blocked with nothing left to do about it: the provider is done
+/// with the goal.
+macro_rules! is_over {
+    () => {
+        "(json_extract(goal, '$.status') = 'complete'
+          OR (json_extract(goal, '$.status') = 'blocked'
+              AND COALESCE(json_array_length(goal, '$.controls'), 0) = 0))"
+    };
+}
+
 /// False when this is what was already stored. A goal the user is done with
 /// comes back only once it differs.
 pub(super) async fn save(
@@ -76,21 +86,21 @@ pub(super) async fn load(
     .transpose()
 }
 
-pub(super) async fn shows_complete(pool: &SqlitePool, session_id: i64) -> Result<bool, AppError> {
-    let status: Option<String> =
-        sqlx::query_scalar(from_current!("SELECT json_extract(g.goal, '$.status')"))
-            .bind(session_id)
-            .fetch_optional(pool)
-            .await?;
-    Ok(status.as_deref() == Some("complete"))
+pub(super) async fn shows_over(pool: &SqlitePool, session_id: i64) -> Result<bool, AppError> {
+    let over: Option<bool> = sqlx::query_scalar(concat!("SELECT ", is_over!(), from_current!("")))
+        .bind(session_id)
+        .fetch_optional(pool)
+        .await?;
+    Ok(over == Some(true))
 }
 
-/// Only a complete goal: any other still matters.
+/// Only a goal that is over: any other still matters.
 pub(super) async fn dismiss(pool: &SqlitePool, session_id: i64) -> Result<bool, AppError> {
-    let rows = sqlx::query(
+    let rows = sqlx::query(concat!(
         "UPDATE session_goals SET dismissed = 1
-         WHERE session_id = ? AND dismissed = 0 AND json_extract(goal, '$.status') = 'complete'",
-    )
+             WHERE session_id = ? AND dismissed = 0 AND ",
+        is_over!()
+    ))
     .bind(session_id)
     .execute(pool)
     .await?
@@ -102,7 +112,7 @@ pub(super) async fn dismiss(pool: &SqlitePool, session_id: i64) -> Result<bool, 
 mod tests {
     use super::*;
     use crate::goals::tests::session;
-    use cadencr_agents::adapter::GoalStatus;
+    use cadencr_agents::adapter::{GoalAction, GoalControl, GoalStatus};
 
     fn goal(status: GoalStatus, tokens: u64) -> RuntimeGoal {
         RuntimeGoal::builder("ship it", status)
@@ -148,7 +158,7 @@ mod tests {
 
         let done = goal(GoalStatus::Complete, 2);
         save(&pool, id, "thread", &done).await.unwrap();
-        assert!(shows_complete(&pool, id).await.unwrap());
+        assert!(shows_over(&pool, id).await.unwrap());
         assert!(dismiss(&pool, id).await.unwrap());
         // Reported again when the conversation is reopened.
         assert!(!save(&pool, id, "thread", &done).await.unwrap());
@@ -157,5 +167,20 @@ mod tests {
         let next = goal(GoalStatus::Active, 0);
         assert!(save(&pool, id, "thread", &next).await.unwrap());
         assert_eq!(load(&pool, id).await.unwrap(), Some(next));
+    }
+
+    #[tokio::test]
+    async fn a_blocked_goal_is_over_only_once_nothing_can_be_done_about_it() {
+        let (pool, id) = session().await;
+        let mut blocked = goal(GoalStatus::Blocked, 1);
+        blocked.controls = vec![GoalControl::prompt(GoalAction::Resume, "/goal resume")];
+        save(&pool, id, "thread", &blocked).await.unwrap();
+        assert!(!shows_over(&pool, id).await.unwrap());
+        assert!(!dismiss(&pool, id).await.unwrap());
+
+        blocked.controls.clear();
+        save(&pool, id, "thread", &blocked).await.unwrap();
+        assert!(shows_over(&pool, id).await.unwrap());
+        assert!(dismiss(&pool, id).await.unwrap());
     }
 }

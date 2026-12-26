@@ -75,6 +75,7 @@ const FRIENDLY_LABELS: Record<string, (t: UiTranslator) => string> = {
   project_read_session_tail: (t) => t("tools.mcp.readingSessionTail", "Reading session tail"),
   project_send_session_message: (t) =>
     t("tools.mcp.sendingSessionMessage", "Sending session message"),
+  project_set_goal: (t) => t("tools.mcp.settingAGoal", "Setting a goal"),
   project_spawn_session: (t) => t("tools.mcp.spawningSession", "Spawning session"),
   project_update_schedule: (t) => t("tools.mcp.updatingASchedule", "Updating a schedule"),
   project_update_settings: (t) => t("tools.mcp.changingSettings", "Changing settings"),

@@ -15,6 +15,7 @@ use tokio::sync::watch;
 
 use super::stop_escalation::RuntimeEventSender;
 
+pub(super) const COMMAND: &str = "/goal";
 const CLEAR_PROMPT: &str = "/goal clear";
 const SYNTHETIC_MODEL: &str = "<synthetic>";
 /// The CLI writes its transcript behind its stream, a new goal included: it is
@@ -220,6 +221,9 @@ fn goal_of(record: &Value) -> Option<RuntimeGoal> {
     }
     let (status, controls) = if met {
         (GoalStatus::Complete, Vec::new())
+    } else if record["failed"] == true {
+        // The check judged it out of reach: the CLI has already dropped it.
+        (GoalStatus::Blocked, Vec::new())
     } else {
         // The CLI can only forget a goal, and only when told by a prompt.
         let stop = GoalControl::prompt(GoalAction::Stop, CLEAR_PROMPT);
@@ -270,6 +274,13 @@ mod tests {
         }))
     }
 
+    fn failed() -> String {
+        record(json!({
+            "type": "goal_status", "met": false, "failed": true, "condition": "ship",
+            "reason": "no access", "iterations": 3, "durationMs": 9_000, "tokens": 400
+        }))
+    }
+
     fn cleared() -> String {
         record(json!({ "type": "goal_status", "met": true, "sentinel": true, "condition": "ship" }))
     }
@@ -303,6 +314,12 @@ mod tests {
             (Some(900), Some(61))
         );
         assert!(goal.controls.is_empty());
+
+        file.write_all((set() + &failed()).as_bytes()).unwrap();
+        let goal = log.read_change().unwrap().unwrap();
+        assert_eq!(goal.status, GoalStatus::Blocked);
+        assert_eq!(goal.note.as_deref(), Some("no access"));
+        assert!(goal.controls.is_empty(), "/goal clear finds none any more");
 
         file.write_all((set() + &cleared()).as_bytes()).unwrap();
         assert_eq!(log.read_change(), Some(None));

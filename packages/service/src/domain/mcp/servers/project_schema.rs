@@ -22,6 +22,10 @@ fn project_tool(name: &'static str) -> Tool {
             super::project_visual_schema::description(name),
             super::project_visual_schema::schema(name),
         ),
+        super::project_goal_schema::GOAL_TOOL => (
+            super::project_goal_schema::DESCRIPTION,
+            super::project_goal_schema::schema(),
+        ),
         super::project_review_schema::REVIEW_TOOL => (
             super::project_review_schema::description(),
             super::project_review_schema::schema(),
@@ -36,7 +40,11 @@ fn project_tool(name: &'static str) -> Tool {
         ),
         _ => super::project_session_schema::schema(name),
     };
-    annotated_tool(name, description, schema)
+    let tool = annotated_tool(name, description, schema);
+    if name == super::project_goal_schema::GOAL_TOOL {
+        return tool.with_meta(super::project_goal_schema::always_loaded());
+    }
+    tool
 }
 
 #[cfg(test)]
@@ -195,18 +203,31 @@ mod tests {
     }
     /// Clients such as OpenCode send the whole catalog with every model
     /// request: a new tool or a longer text must fit this budget. It holds
-    /// 28 tools, the visual and cross-machine ones included. The annotations
-    /// are left out: they are for the client, which does not send them on.
+    /// 29 tools, the visual and cross-machine ones included. The annotations
+    /// and metadata are left out: they are for the client, which does not send
+    /// them on.
     #[test]
     fn project_catalog_stays_compact() {
         let size: usize = tools()
             .into_iter()
             .map(|mut tool| {
                 tool.annotations = None;
+                tool.meta = None;
                 serde_json::to_string(&tool).unwrap().len()
             })
             .sum();
-        assert!(size < 29_000, "project catalog grew to {size} bytes");
+        assert!(size < 30_000, "project catalog grew to {size} bytes");
+    }
+    /// Each tool kept in sight costs every conversation its whole text.
+    #[test]
+    fn only_the_goal_tool_is_never_deferred() {
+        let kept: Vec<_> = tools()
+            .iter()
+            .map(|tool| serde_json::to_value(tool).unwrap())
+            .filter(|tool| tool["_meta"]["anthropic/alwaysLoad"] == true)
+            .map(|tool| tool["name"].clone())
+            .collect();
+        assert_eq!(kept, ["project_set_goal"]);
     }
     #[test]
     fn project_provider_discovery_tool_is_advertised() {

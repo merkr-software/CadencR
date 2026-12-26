@@ -60,6 +60,11 @@ pub(crate) async fn report_failure(
     let Some(source_session_id) = message.source_session_id else {
         return error;
     };
+    // Its own agent queued it (a goal): telling it would start the turn that
+    // just failed or was stopped. The queue shows the user the error.
+    if source_session_id == message.session_id {
+        return error;
+    }
     match notify_source(state, target_feature_id, source_session_id, message, &error).await {
         Ok(()) => error,
         Err(notification_error) => AppError::internal(format!(
@@ -184,6 +189,26 @@ mod tests {
         .unwrap();
         assert!(notification.0.contains("queue-id=\"1\""));
         assert_eq!(notification.1, QUEUED_MESSAGE_FAILURE_NOTE);
+    }
+
+    #[tokio::test]
+    async fn a_failed_goal_of_its_own_does_not_prompt_the_session_again() {
+        let (pool, state) = queue_fixture().await;
+        sqlx::query("UPDATE agent_session_prompt_queue SET source_session_id = 888")
+            .execute(&pool)
+            .await
+            .unwrap();
+        drain_next_if_idle(&state.conversations_context(), 888)
+            .await
+            .unwrap_err();
+        assert_eq!(statuses(&pool).await, ["error"]);
+        let sent: Vec<String> = sqlx::query_scalar(
+            "SELECT content FROM agent_messages WHERE message_type = 'user_message'",
+        )
+        .fetch_all(&pool)
+        .await
+        .unwrap();
+        assert_eq!(sent, ["Queued work item"]);
     }
 
     #[tokio::test]

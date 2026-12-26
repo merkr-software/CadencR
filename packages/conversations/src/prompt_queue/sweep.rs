@@ -1,7 +1,8 @@
 //! The safety net for agent messages: a session that went idle without a turn
 //! ending through the stream reader (a stop, a dead runtime, a restart) still
 //! receives what other sessions' agents queued for it. The user's own prompts
-//! are left alone: a Stop holds them until the next turn ends.
+//! and what its own agent queued are left alone: a Stop holds them until the
+//! next turn ends.
 
 use futures::{stream, StreamExt};
 use std::sync::OnceLock;
@@ -42,7 +43,8 @@ pub fn spawn(state: ConversationsContext) {
 async fn sweep_once(state: &ConversationsContext) -> Result<(), AppError> {
     let sessions: Vec<i64> = sqlx::query_scalar(
         "SELECT DISTINCT session_id FROM agent_session_prompt_queue
-         WHERE status = 'pending' AND origin_kind = 'session'",
+         WHERE status = 'pending' AND origin_kind = 'session'
+           AND source_session_id IS NOT session_id",
     )
     .fetch_all(&state.read_pool)
     .await?;

@@ -1,5 +1,5 @@
 //! SQL for `agent_session_prompt_queue`: the prompts the user queued and the
-//! messages other sessions' agents queued, one queue per session.
+//! messages agents queued, one queue per session.
 
 use crate::error::AppError;
 
@@ -26,7 +26,8 @@ mod identity;
 pub(crate) enum Pick {
     /// The next one to go out: the user's own prompts first, oldest first.
     Next,
-    /// The oldest pending message an agent queued.
+    /// The oldest pending message another session's agent queued. One an agent
+    /// queued for itself is held by a Stop, like the user's own prompts.
     NextAgentMessage,
     /// This pending or failed one.
     Row(i64),
@@ -127,8 +128,8 @@ pub(crate) async fn cancel(
     Ok(())
 }
 
-/// Whether the session has a prompt [`claim`] could pick (agent messages
-/// only for [`Pick::NextAgentMessage`]). A plain read, so the end of every
+/// Whether the session has a prompt [`claim`] could pick (other sessions'
+/// agent messages only for [`Pick::NextAgentMessage`]). A plain read, so the end of every
 /// turn can check it without taking SQLite's write lock.
 pub(crate) async fn has_pending(
     pool: &sqlx::SqlitePool,
@@ -138,7 +139,7 @@ pub(crate) async fn has_pending(
     Ok(sqlx::query_scalar(
         "SELECT EXISTS(SELECT 1 FROM agent_session_prompt_queue
          WHERE session_id = ? AND status = 'pending'
-           AND (? = 0 OR origin_kind = 'session'))",
+           AND (? = 0 OR (origin_kind = 'session' AND source_session_id IS NOT session_id)))",
     )
     .bind(session_id)
     .bind(pick == Pick::NextAgentMessage)
@@ -167,7 +168,7 @@ pub(crate) async fn claim(
              WHERE session_id = ?1
                AND (status = 'pending' OR (?2 IS NOT NULL AND status = 'error'))
                AND (?2 IS NULL OR id = ?2)
-               AND (?3 = 0 OR origin_kind = 'session')
+               AND (?3 = 0 OR (origin_kind = 'session' AND source_session_id IS NOT session_id))
                AND NOT EXISTS (
                    SELECT 1 FROM agent_session_prompt_queue
                    WHERE session_id = ?1 AND status = 'delivering'
@@ -620,6 +621,27 @@ mod tests {
             .unwrap();
         assert_eq!((claimed.id, claimed.attempt_count), (agent.id, 1));
         assert_eq!(claimed.origin_kind, QueueOrigin::Session);
+    }
+
+    /// A goal the agent set just before the user stopped it.
+    #[tokio::test]
+    async fn the_agent_pick_skips_what_an_agent_queued_for_itself() {
+        let (pool, session) = pool_with_session().await;
+        let own = enqueue_agent_message(&pool, session, session, "/goal x", uuid::Uuid::new_v4())
+            .await
+            .unwrap();
+        assert!(!has_pending(&pool, session, Pick::NextAgentMessage)
+            .await
+            .unwrap());
+        assert!(claim(&pool, session, Pick::NextAgentMessage)
+            .await
+            .unwrap()
+            .is_none());
+        assert!(has_pending(&pool, session, Pick::Next).await.unwrap());
+        assert_eq!(
+            claim(&pool, session, Pick::Next).await.unwrap().unwrap().id,
+            own.id
+        );
     }
 
     #[tokio::test]
