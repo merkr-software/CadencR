@@ -18,8 +18,8 @@ use crate::domain::mesh::runtime::Gate;
 use crate::domain::mesh::scopes::{required_scope, scope_denied};
 use crate::domain::mesh::wire::RevocationKind;
 use crate::domain::mesh::{node_tokens, revocations};
+use crate::domain::remote::RemoteContext;
 use crate::error::ErrorResponse;
-use crate::remote::RemoteContext;
 
 pub(super) async fn authenticate_node(
     state: &AppState,

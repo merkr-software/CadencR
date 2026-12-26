@@ -23,7 +23,8 @@ use tracing::info;
 
 use crate::app_state::AppState;
 use crate::config::Config;
-use crate::{dev_env, domain, remote, shared, shutdown, startup_lock};
+use crate::domain::remote;
+use crate::{dev_env, domain, shared, shutdown, startup_lock};
 
 /// Drain the confirmed crashed sidecar's owned processes without opening
 /// SQLite, loading settings, starting listeners or consuming its quit slot.

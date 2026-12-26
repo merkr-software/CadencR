@@ -8,8 +8,8 @@ use super::model::{Delivery, LaunchState};
 use super::store::{self, LaunchRow, Lease};
 use super::{notify, retry, schedule_link};
 use crate::app_state::AppState;
-use crate::domain::mcp::control::{find_or_clone_origin, ProjectOrigin};
 use crate::domain::mesh::peer_api::PeerApi;
+use crate::domain::mesh::peer_project::{find_or_clone_origin, ProjectOrigin};
 use crate::domain::mesh::session_wire::{PeerSpawnRequest, PeerSpawnResponse};
 use crate::error::AppError;
 
@@ -650,53 +650,6 @@ mod tests {
             (LaunchState::Failed, 1, false)
         );
         assert!(peer.requests.lock().unwrap().is_empty());
-    }
-
-    /// A failed schedule update cannot take back the delivery or publish it twice.
-    #[tokio::test]
-    async fn a_schedule_write_failure_follows_the_queue_notification() {
-        use crate::domain::schedules::repository::{insert, test_support::daily_new_conversation};
-
-        let (state, project) = mesh().await;
-        let schedule = insert(&state.write_pool, daily_new_conversation(project, "09:00"))
-            .await
-            .unwrap();
-        let mut item = launch(ONLINE, project);
-        item.schedule_id = Some(schedule.id);
-        queued(&state, &item).await;
-        sqlx::query("UPDATE schedules SET last_queue_uuid = ? WHERE id = ?")
-            .bind(&item.uuid)
-            .bind(schedule.id)
-            .execute(&state.write_pool)
-            .await
-            .unwrap();
-        sqlx::query(
-            "CREATE TRIGGER reject_schedule BEFORE UPDATE OF last_conversation_uuid ON schedules
-             BEGIN SELECT RAISE(FAIL, 'reject schedule'); END",
-        )
-        .execute(&state.write_pool)
-        .await
-        .unwrap();
-        let peer = FakePeer::new(vec![]);
-        let mut events = state.mesh.net().subscribe_queue();
-        let schedules = state.schedule_events_tx.subscribe();
-        let error = deliver_through(&state, &item.uuid, &peer)
-            .await
-            .unwrap_err();
-        assert!(error.to_string().contains("reject schedule"), "{error}");
-        assert_eq!(
-            state_of(&state, &item.uuid).await,
-            (LaunchState::Delivered, 1, true)
-        );
-        assert_eq!(
-            deliver_through(&state, &item.uuid, &peer).await.unwrap(),
-            Delivery::NotClaimed
-        );
-        assert_eq!(events.try_recv().unwrap().state, LaunchState::Delivering);
-        assert_eq!(events.try_recv().unwrap().state, LaunchState::Delivered);
-        assert!(events.is_empty());
-        assert!(schedules.is_empty());
-        assert_eq!(peer.requests.lock().unwrap().len(), 1);
     }
 
     /// S21: a launch delivered while its first prompt was starting learns

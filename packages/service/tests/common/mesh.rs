@@ -11,7 +11,7 @@ use axum::Router;
 use cadencr_service::app_state::AppState;
 use cadencr_service::domain::mcp::control::control_router;
 use cadencr_service::domain::mesh::MeshSelf;
-use cadencr_service::remote::{RemoteConfig, RemoteController};
+use cadencr_service::domain::remote::{RemoteConfig, RemoteController};
 use cadencr_service::shared::migrate::{run_migrations, MigrationContext};
 use serde_json::Value;
 use sqlx::sqlite::SqlitePoolOptions;

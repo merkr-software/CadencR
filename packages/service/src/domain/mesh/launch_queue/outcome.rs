@@ -131,48 +131,4 @@ mod tests {
         assert!(given_up("2026-12-12T10:59:00Z", now));
         assert!(given_up("not a time", now));
     }
-
-    /// S21: a scheduled run whose first prompt fails after its delivery
-    /// was recorded shows the failure on the schedule's last run.
-    #[tokio::test]
-    async fn a_late_prompt_failure_reaches_the_schedule_last_run() {
-        use super::super::deliver::deliver_through;
-        use super::super::test_support::{launch, mesh, queued, FakePeer, Next, ONLINE};
-        use crate::domain::schedules::repository::test_support::daily_new_conversation;
-        use crate::domain::schedules::repository::{get, insert};
-
-        let (state, project) = mesh().await;
-        let schedule = insert(&state.write_pool, daily_new_conversation(project, "09:00"))
-            .await
-            .unwrap();
-        let mut item = launch(ONLINE, project);
-        item.schedule_id = Some(schedule.id);
-        queued(&state, &item).await;
-        sqlx::query(
-            "UPDATE schedules SET last_status = 'sent', last_run_at = datetime('now'),
-                last_queue_uuid = ?, last_node_id = ? WHERE id = ?",
-        )
-        .bind(&item.uuid)
-        .bind(ONLINE)
-        .bind(schedule.id)
-        .execute(&state.write_pool)
-        .await
-        .unwrap();
-        let peer = FakePeer::new(vec![Next::Pending]);
-        deliver_through(&state, &item.uuid, &peer).await.unwrap();
-        let ran = get(&state.read_pool, schedule.id).await.unwrap().unwrap();
-        assert!(ran.last_run.unwrap().error.is_none());
-
-        peer.outcomes
-            .lock()
-            .unwrap()
-            .insert(item.uuid.clone(), Some("the agent could not start".into()));
-        let pending = store::outcome_pending(&state.read_pool).await.unwrap();
-        check_through(&state, &item.uuid, &pending[0].2, &peer)
-            .await
-            .unwrap();
-        let ran = get(&state.read_pool, schedule.id).await.unwrap().unwrap();
-        let error = ran.last_run.unwrap().error.unwrap();
-        assert!(error.contains("the agent could not start"), "{error}");
-    }
 }

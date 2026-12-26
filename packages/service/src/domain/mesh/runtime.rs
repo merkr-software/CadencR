@@ -12,7 +12,7 @@ use tokio::sync::{broadcast, Notify};
 
 use super::client::PeerHttp;
 use super::launch_queue::model::MeshQueueChanged;
-use crate::remote::pairing::PairingCodes;
+use crate::domain::remote::pairing::PairingCodes;
 
 /// A machine pairing code is typed or pasted on another machine: it lives
 /// longer than a scanned QR.

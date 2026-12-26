@@ -23,8 +23,8 @@ use super::{
 };
 use crate::app_state::AppState;
 use crate::domain::remote::repo as remote_repo;
+use crate::domain::remote::RemoteContext;
 use crate::error::AppError;
-use crate::remote::RemoteContext;
 use crate::shared::cross_machine_id::is_canonical_uuid;
 
 /// Bearer-exempt: authenticated by the code's secret.
@@ -38,10 +38,10 @@ pub fn router() -> Router<AppState> {
         .route(SYNC_PATH, post(sync))
         .route("/api/mesh/introduce", post(introduce))
         .route("/api/mesh/devices/provision", post(provision))
-        .merge(super::session_routes::router())
 }
 
-pub(super) fn require(
+/// The machine calling, when its token holds `scope`.
+pub(crate) fn require(
     auth: Option<Extension<NodeAuth>>,
     scope: NodeScope,
 ) -> Result<NodeAuth, AppError> {

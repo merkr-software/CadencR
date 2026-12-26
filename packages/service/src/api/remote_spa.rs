@@ -75,7 +75,7 @@ pub(crate) mod test_support {
     /// A GET from a LAN device through the whole remote router (public SPA
     /// paths need no device token).
     pub(crate) async fn get(renderer: &std::path::Path, uri: &str, accept: &str) -> Response<Body> {
-        let context = crate::remote::RemoteContext {
+        let context = crate::domain::remote::RemoteContext {
             allowed_hosts: std::sync::Arc::new(vec!["remote.test".to_string()]),
             allowed_origins: std::sync::Arc::new(Vec::new()),
             pepper: std::sync::Arc::new(vec![7; 32]),

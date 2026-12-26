@@ -13,7 +13,7 @@ use super::scope::resolve_session_scope;
 use crate::app_state::AppState;
 use crate::domain::mcp::context::McpContext;
 use crate::domain::mesh::peer_api::PeerApi;
-use crate::domain::mesh::session_routes::read_path;
+use crate::domain::mesh::session_wire::read_path;
 use crate::domain::mesh::MeshPools;
 use crate::error::AppError;
 use crate::shared::cross_machine_id::{require_canonical_uuid, session_by_uuid};
@@ -57,7 +57,7 @@ pub(super) async fn read_peer_session_handler(
 
 /// The conversation `session_uuid` of this machine, read as
 /// `project_read_session` reads it (`args` without `session_id`).
-pub(crate) async fn read_session_by_uuid(
+pub(super) async fn read_session_by_uuid(
     state: &AppState,
     session_uuid: &str,
     mut args: serde_json::Value,

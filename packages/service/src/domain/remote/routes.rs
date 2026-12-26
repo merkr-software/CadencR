@@ -18,12 +18,12 @@ use super::models::{
 };
 use super::{repo, tokens};
 use crate::app_state::AppState;
-use crate::domain::workspace::repository;
-use crate::error::AppError;
-use crate::remote::{
+use crate::domain::remote::{
     load_tunnel_host, sanitize_tunnel_host, RemoteContext, RemoteError, RemoteInfo,
     REMOTE_ENABLED_SETTING, REMOTE_TUNNEL_HOST_SETTING,
 };
+use crate::domain::workspace::repository;
+use crate::error::AppError;
 
 const AUDIT_TAIL_LIMIT: i64 = 50;
 /// Fallback label when the pairing request's User-Agent is missing or unknown.
@@ -339,8 +339,8 @@ mod tests {
 
     #[tokio::test]
     async fn browser_origins_keep_the_effective_tunnel_when_settings_change_or_break() {
+        use crate::domain::remote::{RemoteConfig, RemoteController};
         use crate::domain::settings_store;
-        use crate::remote::{RemoteConfig, RemoteController};
         let renderer = tempfile::tempdir().unwrap();
         std::fs::write(renderer.path().join("index.html"), "<!doctype html>").unwrap();
         let data = tempfile::tempdir().unwrap();
@@ -412,7 +412,7 @@ mod tests {
 
     #[tokio::test]
     async fn failed_tunnel_restart_persists_remote_access_off() {
-        use crate::remote::{RemoteConfig, RemoteController};
+        use crate::domain::remote::{RemoteConfig, RemoteController};
         let renderer = tempfile::tempdir().unwrap();
         std::fs::write(renderer.path().join("index.html"), "<!doctype html>").unwrap();
         let data = tempfile::tempdir().unwrap();
@@ -447,7 +447,7 @@ mod tests {
 
     #[tokio::test]
     async fn enable_reports_an_occupied_port_as_a_user_error() {
-        use crate::remote::{RemoteConfig, RemoteController};
+        use crate::domain::remote::{RemoteConfig, RemoteController};
         use axum::response::IntoResponse;
         let renderer = tempfile::tempdir().unwrap();
         std::fs::write(renderer.path().join("index.html"), "<!doctype html>").unwrap();

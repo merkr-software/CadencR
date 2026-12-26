@@ -19,8 +19,8 @@ use utoipa::ToSchema;
 
 use crate::api::middleware::authenticate_ws;
 use crate::app_state::AppState;
+use crate::domain::remote::RemoteContext;
 use crate::error::AppError;
-use crate::remote::RemoteContext;
 
 use super::lifecycle::CrashKey;
 use super::managed;

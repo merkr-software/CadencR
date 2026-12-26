@@ -996,7 +996,7 @@ use crate::domain::ws_session::routes as ws_routes;
         mesh_devices::BundleError,
         remote_models::RemoteStatus,
         remote_models::RemoteBrowserOrigins,
-        crate::remote::pairing::PairingState,
+        crate::domain::remote::pairing::PairingState,
         remote_models::RemoteDevice,
         remote_models::RemoteAuditEntry,
         remote_models::PairingCodeResponse,

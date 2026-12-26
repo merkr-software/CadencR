@@ -1,6 +1,6 @@
 use std::net::IpAddr;
 
-use crate::remote::REMOTE_TUNNEL_HOST_SETTING;
+use crate::domain::remote::REMOTE_TUNNEL_HOST_SETTING;
 
 /// Exact `Host` values accepted on the remote listener: loopback and each LAN
 /// IP on the remote port, plus the configured tunnel host (no port — tunnels

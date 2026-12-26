@@ -9,10 +9,10 @@ use super::devices::{self, BundleCaller, BundleQuery, DeviceBundle};
 use super::pairing::{self, MachinePairingCode, PairMachineRequest};
 use super::view::{self, MeshNode};
 use super::{sync_runner, unpair};
-use crate::api::middleware::DeviceId;
 use crate::app_state::AppState;
+use crate::domain::remote::DeviceId;
+use crate::domain::remote::RemoteContext;
 use crate::error::AppError;
-use crate::remote::RemoteContext;
 
 /// On both listeners: the desktop app and paired devices.
 pub fn shared_router() -> Router<AppState> {

@@ -7,7 +7,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use cadencr_service::app_state::AppState;
-use cadencr_service::remote::{RemoteConfig, RemoteController};
+use cadencr_service::domain::remote::{RemoteConfig, RemoteController};
 
 /// Trust only the certificate generated for this listener. Keep hostname and
 /// validity checks enabled, including in the pairing and WebSocket tests.

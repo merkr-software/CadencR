@@ -23,17 +23,7 @@ use super::response::{misdirected, unauthorized};
 use super::AUTH_HEADER;
 use crate::app_state::AppState;
 use crate::domain::editor::path_resolve::PathAccessScope;
-use crate::domain::remote::tokens;
-use crate::remote::RemoteContext;
-
-/// The authenticated device id, injected as a request extension by
-/// [`remote_auth_middleware`] once a device token verifies. Handlers on the
-/// remote router (e.g. push-subscription endpoints) read it via
-/// `Extension<DeviceId>` to key per-device state; the response carries it too
-/// (read by the remote rate limiter). Absent on bearer-exempt paths
-/// (pairing, static SPA assets, WS upgrades).
-#[derive(Clone, Copy, Debug)]
-pub struct DeviceId(pub i64);
+use crate::domain::remote::{tokens, DeviceId, RemoteContext};
 
 pub async fn remote_auth_middleware(
     State(state): State<AppState>,
@@ -167,8 +157,8 @@ mod tests {
         use tower::ServiceExt;
 
         use crate::app_state::AppState;
+        use crate::domain::remote::RemoteContext;
         use crate::domain::remote::{repo, routes::revoke_handler, tokens};
-        use crate::remote::RemoteContext;
 
         let pool = crate::shared::test_query_plan::migrated_pool().await;
 

@@ -3,20 +3,6 @@
 //! device can use the workspace. Started/stopped at runtime and torn down on
 //! quit. The loopback listener (the local `file://` renderer) is untouched.
 
-pub mod live;
-mod net;
-pub mod pairing;
-pub mod paths;
-pub(crate) mod secrets;
-mod spa;
-pub(crate) mod tls;
-mod tunnel;
-
-#[cfg(test)]
-pub(crate) use spa::test_support as spa_test_support;
-pub use spa::{remote_compression_layer, spa_service};
-pub use tunnel::{load_tunnel_host, sanitize_tunnel_host};
-
 use std::net::{IpAddr, SocketAddr};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -26,11 +12,13 @@ use axum_server::tls_rustls::RustlsAcceptor;
 use tokio::sync::Mutex;
 use tokio::task::JoinHandle;
 
+use super::live::LiveSessions;
+use super::pairing::PairingCodes;
+use super::tokens::DeviceTokenCache;
+use super::tunnel::{allowed_hosts, allowed_origins, load_tunnel_host};
+use super::{net, secrets, tls, REMOTE_ENABLED_SETTING};
 use crate::app_state::AppState;
-use crate::domain::remote::tokens::DeviceTokenCache;
-use live::LiveSessions;
-use pairing::PairingCodes;
-use tunnel::{allowed_hosts, allowed_origins};
+use crate::domain::mesh::host::MeshHost;
 
 /// Per-listener context baked into the remote router at `start` and read by the
 /// remote auth middleware and WebSocket handlers. Its presence (via an
@@ -46,8 +34,6 @@ pub struct RemoteContext {
     /// Pepper for device-token hashing.
     pub pepper: Arc<Vec<u8>>,
 }
-
-pub use crate::domain::settings_allowlist::{REMOTE_ENABLED_SETTING, REMOTE_TUNNEL_HOST_SETTING};
 
 /// How long the remote listener gets to drain in-flight connections on stop.
 /// Kept under the desktop shell's 2 s SIGTERM grace (`sidecar.ts`) so quit
@@ -261,7 +247,7 @@ impl RemoteController {
             allowed_origins: Arc::new(allowed_origins(&lan_ips, port, tunnel_host.as_deref())),
             pepper,
         };
-        let router = crate::api::build_remote_router(state.clone(), &renderer_dir, context);
+        let router = state.remote_router(&renderer_dir, context);
 
         // `from_tcp_rustls` reuses the already-bound listener (so the port
         // can't drift from the allowlist). Built here rather than in the serve
@@ -447,20 +433,16 @@ mod tests {
 
     #[tokio::test]
     async fn loopback_startup_skips_restoring_saved_remote_access() {
-        use crate::config::Config;
         use crate::domain::settings_store::global_set;
-        use clap::Parser as _;
 
         let (state, _renderer, data) = test_state(0).await;
         global_set(REMOTE_ENABLED_SETTING, "true").await.unwrap();
 
-        let config = Config::try_parse_from(["cadencr-service", "--skip-remote-restore"]).unwrap();
-        restore_at_startup(&state, config.skip_remote_restore).await;
+        restore_at_startup(&state, true).await;
         assert!(state.remote.status().await.is_none());
         assert!(!data.path().join("cert.pem").exists());
 
-        let config = Config::try_parse_from(["cadencr-service", "--exit-with-parent"]).unwrap();
-        restore_at_startup(&state, config.skip_remote_restore).await;
+        restore_at_startup(&state, false).await;
         assert!(state.remote.status().await.is_some());
         state.remote.stop().await;
     }

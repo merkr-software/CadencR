@@ -8,6 +8,14 @@ use utoipa::ToSchema;
 use crate::domain::features::placement::PlacementSummary;
 use crate::domain::ws_session::protocol::PromptAttachmentPayload;
 
+/// Where a machine hands over a conversation, and looks up one it did.
+pub const SPAWN_PATH: &str = "/api/mesh/sessions";
+
+/// The read path of the conversation `session_uuid`.
+pub fn read_path(session_uuid: &str) -> String {
+    format!("/api/mesh/sessions/{session_uuid}/read")
+}
+
 /// Where the successor works on the receiving machine. Nothing local travels:
 /// the branch must be pushed, and the receiver fetches it first.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]

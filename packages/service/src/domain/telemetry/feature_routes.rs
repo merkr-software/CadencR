@@ -21,11 +21,11 @@ use super::features::{FeatureSource, TrackedFeature as F};
 use crate::domain::agents::orchestration_skills::invoked_skill;
 use crate::domain::mesh::node_tokens::NodeAuth;
 use crate::domain::plugin_tabs::principal::PluginPrincipal;
+use crate::domain::remote::RemoteContext;
 use crate::domain::ws_session::handler::session_prompt::parse_user_shell_command;
 use crate::domain::ws_session::protocol::{
     canonical_session_command_action, PromptSource, WsEnvelope, WsSessionCommandAction as Command,
 };
-use crate::remote::RemoteContext;
 
 const MCP_PREFIX: &str = "/internal/mcp/";
 

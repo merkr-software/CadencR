@@ -75,7 +75,7 @@ pub async fn serve_then_shutdown<S>(
     server: S,
     drain_started: oneshot::Receiver<()>,
     pty_manager: crate::domain::terminal::service::PtyManager,
-    remote: std::sync::Arc<crate::remote::RemoteController>,
+    remote: std::sync::Arc<crate::domain::remote::RemoteController>,
     plugin_processes: PluginProcesses,
     write_pool: sqlx::SqlitePool,
     clone_jobs: crate::domain::projects::clone::jobs::CloneJobRegistry,
@@ -131,7 +131,7 @@ fn with_cleanup_result(
 /// polled.
 async fn stop_background_work(
     pty_manager: crate::domain::terminal::service::PtyManager,
-    remote: std::sync::Arc<crate::remote::RemoteController>,
+    remote: std::sync::Arc<crate::domain::remote::RemoteController>,
     plugin_processes: PluginProcesses,
     write_pool: sqlx::SqlitePool,
     clone_jobs: crate::domain::projects::clone::jobs::CloneJobRegistry,

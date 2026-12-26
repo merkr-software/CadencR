@@ -11,8 +11,8 @@ use super::peer_api::{by_origin_path, PeerApi};
 use super::placement_query::{self, PeerProject, PlacementAnswer, PlacementQuery, Requester};
 use super::view::MeshNode;
 use crate::app_state::AppState;
+use crate::domain::remote::RemoteContext;
 use crate::error::AppError;
-use crate::remote::RemoteContext;
 
 /// How long one peer may take to say whether it holds the project.
 const LOOKUP_TIMEOUT: Duration = Duration::from_secs(4);

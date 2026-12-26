@@ -14,10 +14,10 @@ use tracing::{error, info};
 use super::bridge::{run_pty_ws_loop, WsSink};
 use crate::api::middleware::authenticate_ws;
 use crate::app_state::AppState;
+use crate::domain::remote::RemoteContext;
 use crate::domain::terminal::cwd::resolve_pty_cwd;
 use crate::domain::terminal::protocol::ServerMessage;
 use crate::domain::terminal::service::PtyManager;
-use crate::remote::RemoteContext;
 use crate::shared::discard::IgnoreSocketClosed;
 
 #[derive(Debug, Deserialize)]

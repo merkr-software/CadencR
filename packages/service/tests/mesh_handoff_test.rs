@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 use axum::http::StatusCode;
 use cadencr_service::app_state::AppState;
 use cadencr_service::domain::mesh::peer_api::PeerApi;
-use cadencr_service::domain::mesh::session_routes::SPAWN_PATH;
+use cadencr_service::domain::mesh::session_wire::SPAWN_PATH;
 use cadencr_service::domain::mesh::{pairing, view};
 use cadencr_service::shared::worktree_paths::{default_worktrees_root, worktree_path_under};
 use common::mesh::{exec, free_port, git, machine, post};

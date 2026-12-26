@@ -11,7 +11,7 @@ use serde::Serialize;
 
 use super::client::{Failed, PeerError, PeerTarget};
 use super::peers::{self, PeerRow};
-use super::session_routes::SPAWN_PATH;
+use super::session_wire::SPAWN_PATH;
 use super::session_wire::{PeerSpawnRequest, PeerSpawnResponse};
 use super::{directory, pepper, sync};
 use crate::app_state::AppState;

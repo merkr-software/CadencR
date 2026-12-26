@@ -3,6 +3,7 @@
 pub mod cors;
 pub mod middleware;
 pub mod openapi;
+mod remote_spa;
 
 use crate::app_socket::ws_handler;
 use crate::app_state::{AppState, BrowserBridgeConfig};
@@ -421,7 +422,7 @@ pub fn build_router(state: AppState) -> Router {
 pub fn build_remote_router(
     state: AppState,
     renderer_dir: &Path,
-    context: crate::remote::RemoteContext,
+    context: crate::domain::remote::RemoteContext,
 ) -> Router {
     // A fresh limiter per listener start; bound to the remote router only.
     let limiter = std::sync::Arc::new(middleware::RateLimiter::default());
@@ -429,6 +430,7 @@ pub fn build_remote_router(
         .merge(crate::domain::remote::public_router())
         // Machine-to-machine: pairing secret or node token.
         .merge(crate::domain::mesh::remote_routes::router())
+        .merge(crate::domain::mcp::control::peer_routes::router())
         // Device-keyed push subscription endpoints: remote-only, since they read
         // the device id injected by `remote_auth_middleware` (loopback has none).
         .merge(crate::domain::push::routes::remote_router())
@@ -439,7 +441,7 @@ pub fn build_remote_router(
         // `index.html`, obscuring routing mistakes and weakening the "remote
         // devices cannot reach host-control endpoints" invariant.
         .route("/api/{*path}", any(api_not_found))
-        .fallback_service(crate::remote::spa_service(renderer_dir))
+        .fallback_service(remote_spa::spa_service(renderer_dir))
         .layer(axum::middleware::from_fn(feature_usage_middleware))
         .layer(axum::middleware::from_fn_with_state(
             state.clone(),
@@ -461,7 +463,7 @@ pub fn build_remote_router(
         .layer(axum::middleware::from_fn(
             middleware::cache_control_middleware,
         ))
-        .layer(crate::remote::remote_compression_layer())
+        .layer(remote_spa::remote_compression_layer())
         // Outermost: stamp CSP + hardening headers on every remote response,
         // including auth/rate-limit short-circuits and static SPA assets.
         .layer(axum::middleware::from_fn_with_state(
@@ -617,9 +619,9 @@ mod tests {
 
         // A static SPA asset without a build-time copy on the remote
         // listener: compressed as it is served.
-        let renderer = crate::remote::spa_test_support::renderer(false);
+        let renderer = super::remote_spa::test_support::renderer(false);
         let compressed =
-            crate::remote::spa_test_support::get(renderer.path(), "/assets/app.js", "br, gzip")
+            super::remote_spa::test_support::get(renderer.path(), "/assets/app.js", "br, gzip")
                 .await;
         assert!(
             compressed.status().is_success(),

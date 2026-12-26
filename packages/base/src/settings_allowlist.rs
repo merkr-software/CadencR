@@ -324,7 +324,7 @@ mod tests {
     }
     #[test]
     fn workspace_accepts_remote_access_settings() {
-        // Written internally via the settings store (crate::remote), so the
+        // Written internally via the settings store (domain::remote), so the
         // read-time validator must recognize them or it flags the user's own
         // settings.json keys as unrecognized.
         assert!(is_workspace_key_allowed("remote_access_enabled"));

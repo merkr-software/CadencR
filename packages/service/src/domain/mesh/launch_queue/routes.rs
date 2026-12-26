@@ -8,14 +8,14 @@ use axum::{Extension, Json, Router};
 
 use super::model::{EnqueueLaunchRequest, LaunchState, QueuedLaunch, Requester};
 use super::{notify, store};
-use crate::api::middleware::DeviceId;
 use crate::app_state::AppState;
 use crate::domain::mesh::revocations;
 use crate::domain::mesh::wire::RevocationKind;
 use crate::domain::mesh::MeshPools;
 use crate::domain::remote::repo as remote_repo;
+use crate::domain::remote::DeviceId;
+use crate::domain::remote::RemoteContext;
 use crate::error::AppError;
-use crate::remote::RemoteContext;
 
 /// A first prompt may carry screenshots and files.
 pub const MAX_LAUNCH_BODY_BYTES: usize = 64 * 1024 * 1024;

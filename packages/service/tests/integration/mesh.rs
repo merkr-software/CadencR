@@ -12,7 +12,7 @@ use cadencr_service::domain::mesh::{
     pairing, revocations, revoke, sync_runner, unpair, view, MeshPools, MeshSelf,
 };
 use cadencr_service::domain::remote::repo as remote_repo;
-use cadencr_service::remote::{RemoteConfig, RemoteController};
+use cadencr_service::domain::remote::{RemoteConfig, RemoteController};
 use cadencr_service::shared::migrate::{run_migrations, MigrationContext};
 use reqwest::StatusCode;
 use serde_json::Value;

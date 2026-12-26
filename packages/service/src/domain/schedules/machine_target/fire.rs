@@ -7,8 +7,8 @@ use super::{pause_with_reason, unpaired_reason, RemoteRun, AUTO_TARGET};
 use crate::app_state::AppState;
 use crate::domain::features::placement::{keep_summary, PlacementSummary};
 use crate::domain::mesh::launch_origin::project_origin;
-use crate::domain::mesh::launch_queue::enqueue_for_schedule;
 use crate::domain::mesh::launch_queue::model::{NewLaunch, Requester};
+use crate::domain::mesh::launch_queue::{announce_scheduled, hold_scheduled};
 use crate::domain::mesh::placement_query::{PlacementAnswer, PlacementQuery};
 use crate::domain::mesh::placement_routes::place;
 use crate::domain::mesh::session_wire::PeerBranch;
@@ -148,7 +148,7 @@ pub(super) async fn fire_through(
         placement,
         ..launch_of(state, schedule, &at).await?
     };
-    if !enqueue_for_schedule(state, &launch, &fence).await? {
+    if !queue_run(state, &launch, &fence).await? {
         return Ok(FireOutcome::Superseded);
     }
     state.mesh.net().wake_queue();
@@ -157,6 +157,24 @@ pub(super) async fn fire_through(
         queue_uuid: launch.uuid,
         conversation_uuid: None,
     }))
+}
+
+/// Hold the run's launch for its machine. `false` when `fence` no longer holds
+/// (the schedule was edited, paused or deleted since the run was claimed):
+/// nothing is queued.
+async fn queue_run(
+    state: &AppState,
+    launch: &NewLaunch,
+    fence: &RunFence<'_>,
+) -> Result<bool, AppError> {
+    let mut tx = state.write_pool.begin().await?;
+    if !fence.holds(&mut tx).await? {
+        return Ok(false);
+    }
+    let skipped = hold_scheduled(&mut tx, fence.schedule_id, launch).await?;
+    tx.commit().await?;
+    announce_scheduled(state, launch, skipped.as_deref());
+    Ok(true)
 }
 
 /// Where the run goes: its machine, or for Auto the one an earlier attempt

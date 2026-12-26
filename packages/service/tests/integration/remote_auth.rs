@@ -11,7 +11,7 @@ use std::time::Duration;
 use axum::extract::{Path, State};
 use cadencr_service::app_state::AppState;
 use cadencr_service::domain::remote::routes::revoke_handler;
-use cadencr_service::remote::{RemoteConfig, RemoteController};
+use cadencr_service::domain::remote::{RemoteConfig, RemoteController};
 use cadencr_service::shared::migrate::{run_migrations, MigrationContext};
 use common::apply_ws_upgrade_headers;
 use reqwest::StatusCode;

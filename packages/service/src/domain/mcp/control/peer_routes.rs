@@ -7,35 +7,26 @@ use axum::extract::{DefaultBodyLimit, Path, State};
 use axum::routing::post;
 use axum::{Extension, Json, Router};
 
-use super::follow_wire::{
+use super::mesh_follow::{accept_peer_gate_answer, accept_peer_message, follow_session};
+use super::peer_read::read_session_by_uuid;
+use super::peer_spawn::accept_peer_spawn;
+use crate::app_state::AppState;
+use crate::domain::mesh::follow_wire::{
     FollowRequest, FollowSnapshot, PeerGateAnswer, PeerMessageRequest, PeerMessageResponse,
 };
-use super::node_tokens::NodeAuth;
-use super::remote_routes::require;
-use super::scopes::NodeScope;
-use super::session_wire::{PeerSpawnRequest, PeerSpawnResponse};
-use crate::app_state::AppState;
-use crate::domain::mcp::control::mesh_follow::{
-    accept_peer_gate_answer, accept_peer_message, follow_session,
-};
-use crate::domain::mcp::control::{accept_peer_spawn, read_session_by_uuid};
+use crate::domain::mesh::launch_queue::routes::MAX_LAUNCH_BODY_BYTES;
+use crate::domain::mesh::node_tokens::NodeAuth;
+use crate::domain::mesh::remote_routes::require;
+use crate::domain::mesh::scopes::NodeScope;
+use crate::domain::mesh::session_wire::{PeerSpawnRequest, PeerSpawnResponse, SPAWN_PATH};
 use crate::error::AppError;
-
-pub const SPAWN_PATH: &str = "/api/mesh/sessions";
-
-/// The read path of the conversation `session_uuid`.
-pub fn read_path(session_uuid: &str) -> String {
-    format!("/api/mesh/sessions/{session_uuid}/read")
-}
 
 pub fn router() -> Router<AppState> {
     Router::new()
         // A queued launch's first prompt may carry screenshots and files.
         .route(
             SPAWN_PATH,
-            post(spawn).layer(DefaultBodyLimit::max(
-                super::launch_queue::routes::MAX_LAUNCH_BODY_BYTES,
-            )),
+            post(spawn).layer(DefaultBodyLimit::max(MAX_LAUNCH_BODY_BYTES)),
         )
         .route("/api/mesh/sessions/{session_uuid}/read", post(read))
         .route("/api/mesh/sessions/{session_uuid}/follow", post(follow))
@@ -47,7 +38,7 @@ pub fn router() -> Router<AppState> {
 }
 
 /// The conversation's state, pending gates and the caller's turn ends; a
-/// long poll (`domain::mcp::control::mesh_follow`).
+/// long poll (`mesh_follow`).
 async fn follow(
     State(state): State<AppState>,
     auth: Option<Extension<NodeAuth>>,

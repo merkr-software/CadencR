@@ -43,7 +43,7 @@ use crate::shared::worktree_paths::default_worktrees_root;
 /// Create the conversation the paired machine `from_node` asked for.
 /// A queued launch's `idempotency_key` makes it happen once
 /// ([`super::peer_spawn_once`]).
-pub(crate) async fn accept_peer_spawn(
+pub(super) async fn accept_peer_spawn(
     state: &AppState,
     from_node: &str,
     request: PeerSpawnRequest,

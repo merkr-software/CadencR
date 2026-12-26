@@ -29,7 +29,6 @@ def locate(file):
     if not file.startswith(ROOT) or parts == ["domain", "mod"]:
         return None
     if parts[0] != "domain":
-        # The root `remote` runs the remote-access server; `domain::remote` belongs to mesh.
         return "server", parts[0]
     if parts[1] not in LAYER:
         raise ValueError(f"{file}: add `{parts[1]}` to a layer in scripts/complexity/domains.py")

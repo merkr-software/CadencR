@@ -10,7 +10,7 @@ use rustls::{DigitallySignedStruct, SignatureScheme};
 
 use super::base_builder;
 use crate::domain::mesh::address::AddressPolicy;
-use crate::remote::tls::{ensure_crypto_provider, fingerprint_of_der};
+use crate::domain::remote::tls::{ensure_crypto_provider, fingerprint_of_der};
 
 pub(super) fn pinned_client(
     fingerprint: &str,

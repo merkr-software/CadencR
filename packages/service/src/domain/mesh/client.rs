@@ -490,9 +490,10 @@ mod tests {
     #[tokio::test]
     async fn calls_pin_the_certificate_fingerprint() {
         let dir = tempfile::tempdir().unwrap();
-        let tls = crate::remote::tls::load_or_generate(dir.path(), vec!["127.0.0.1".into()])
-            .await
-            .unwrap();
+        let tls =
+            crate::domain::remote::tls::load_or_generate(dir.path(), vec!["127.0.0.1".into()])
+                .await
+                .unwrap();
         let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let port = listener.local_addr().unwrap().port();
         listener.set_nonblocking(true).unwrap();

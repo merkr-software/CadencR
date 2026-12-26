@@ -23,8 +23,8 @@ use super::grants::{Grant, GrantStore};
 use super::principal::token_invalid;
 use crate::api::middleware::{offered_subprotocols, validate_ws_origin};
 use crate::app_state::AppState;
+use crate::domain::remote::RemoteContext;
 use crate::error::AppError;
-use crate::remote::RemoteContext;
 
 mod backend;
 mod emitter;

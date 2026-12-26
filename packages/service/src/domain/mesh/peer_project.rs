@@ -9,10 +9,9 @@ use axum::http::StatusCode;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
-use super::spawn_resolve::TargetProject;
+use super::launch_origin::project_origin;
+use super::peer_api::{by_origin_path, PeerApi};
 use crate::app_state::AppState;
-use crate::domain::mesh::launch_origin::project_origin;
-use crate::domain::mesh::peer_api::{by_origin_path, PeerApi};
 use crate::domain::projects::clone::error::CloneError;
 use crate::domain::projects::clone::jobs::CloneJobStatus;
 use crate::domain::projects::portable_settings;
@@ -51,16 +50,17 @@ struct CloneJobView {
     error: Option<CloneError>,
 }
 
-pub(super) async fn find_or_clone(
+/// This machine's project `project_id`, on `peer`.
+pub(crate) async fn find_or_clone(
     state: &AppState,
     peer: &PeerApi<'_>,
-    local: &TargetProject,
+    project_id: i64,
 ) -> Result<PeerProject, AppError> {
-    let (origin_url, identity) = project_origin(state, local.id).await?;
+    let (origin_url, identity) = project_origin(state, project_id).await?;
     let origin = ProjectOrigin {
         url: &origin_url,
         identity: &identity,
-        settings_from: Some(local.id),
+        settings_from: Some(project_id),
     };
     find_or_clone_origin(state, peer, &origin).await
 }

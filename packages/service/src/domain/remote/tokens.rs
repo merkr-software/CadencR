@@ -16,6 +16,15 @@ use std::fmt::Write;
 use std::sync::{PoisonError, RwLock};
 use std::time::{Duration, Instant};
 
+/// The authenticated device id, injected as a request extension by
+/// [`remote_auth_middleware`] once a device token verifies. Handlers on the
+/// remote router (e.g. push-subscription endpoints) read it via
+/// `Extension<DeviceId>` to key per-device state; the response carries it too
+/// (read by the remote rate limiter). Absent on bearer-exempt paths
+/// (pairing, static SPA assets, WS upgrades).
+#[derive(Clone, Copy, Debug)]
+pub struct DeviceId(pub i64);
+
 const MAX_CACHED_DEVICE_TOKENS: usize = 1024;
 const TOKEN_CACHE_TTL: Duration = Duration::from_secs(5 * 60);
 

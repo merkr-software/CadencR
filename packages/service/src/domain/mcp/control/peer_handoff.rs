@@ -10,7 +10,6 @@ use serde::Serialize;
 
 use super::audit::{elapsed_ms, record_tool_audit, result_size_bytes, ToolAudit};
 use super::mesh_follow::{self, FollowWants};
-use super::peer_project::{find_or_clone, PeerProject};
 use super::remote_links::{self, RemoteTarget};
 use super::scope::SessionScope;
 use super::spawn_follow::SpawnFollowResponse;
@@ -20,6 +19,7 @@ use super::spawn_session::SpawnSessionRequest;
 use super::trimmed_optional;
 use crate::app_state::AppState;
 use crate::domain::mesh::peer_api::PeerApi;
+use crate::domain::mesh::peer_project::{find_or_clone, PeerProject};
 use crate::domain::mesh::session_wire::{PeerBranch, PeerSpawnRequest};
 use crate::error::AppError;
 use crate::shared::cross_machine_id::session_uuid;
@@ -90,7 +90,7 @@ pub(super) async fn spawn_on_peer(
     reject_peer_escalation(state, source, body).await?;
     let branch = peer_branch(body.branch.as_ref())?;
     let source_session_uuid = session_uuid(&state.read_pool, source.session_id).await?;
-    let project = find_or_clone(state, &peer, local_project).await?;
+    let project = find_or_clone(state, &peer, local_project.id).await?;
     let request = PeerSpawnRequest {
         project_id: project.id,
         title: trimmed_optional(body.title.as_deref()),

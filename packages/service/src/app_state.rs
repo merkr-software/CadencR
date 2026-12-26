@@ -14,15 +14,16 @@ use crate::domain::mcp::loopback::is_loopback_host;
 use crate::domain::neovim::NeovimManager;
 use crate::domain::ports::cache::PortScanCache;
 use crate::domain::push::PushNotifier;
+use crate::domain::remote::{RemoteConfig, RemoteController};
 use crate::domain::resources::monitor::ResourceMonitor;
 use crate::domain::schedules::models::ScheduleRanEvent;
 use crate::domain::terminal::service::PtyManager;
-use crate::remote::{RemoteConfig, RemoteController};
 use cadencr_conversations::state::ConversationsState;
 use cadencr_projects::state::ProjectsState;
 
 mod browser_bridge;
 mod conversations_host;
+mod mesh_host;
 mod projects_host;
 mod test_state;
 

@@ -11,8 +11,8 @@ use super::peers::{self, PeerRow};
 use super::wire::NodeAdvert;
 use super::MeshPools;
 use crate::app_state::AppState;
+use crate::domain::remote::RemoteInfo;
 use crate::error::AppError;
-use crate::remote::RemoteInfo;
 
 /// One machine of the mesh, as `GET /api/mesh/nodes` lists it.
 #[derive(Debug, Clone, Serialize, ToSchema)]

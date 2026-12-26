@@ -11,7 +11,7 @@ mod attempt;
 mod client_key;
 pub mod deliver;
 pub mod model;
-mod outcome;
+pub mod outcome;
 mod retry;
 pub mod routes;
 mod schedule_link;
@@ -19,15 +19,16 @@ pub mod store;
 pub mod worker;
 
 use axum::http::StatusCode;
+use sqlx::SqliteConnection;
 
 use self::model::{
     EnqueueLaunchRequest, LaunchState, MeshQueueChanged, NewLaunch, QueuedLaunch, Requester,
 };
 pub(crate) use self::schedule_link::{settle_for_schedule, ScheduleLaunches};
+use super::host::MeshHost;
 use super::launch_origin::project_origin;
 use super::{directory, peers, MeshPools};
 use crate::app_state::AppState;
-use crate::domain::schedules::machine_target::RunFence;
 use crate::error::AppError;
 
 pub(crate) fn notify(state: &AppState, uuid: &str, launch_state: LaunchState) {
@@ -114,30 +115,25 @@ async fn insert(state: &AppState, launch: &NewLaunch) -> Result<bool, AppError> 
     store::insert(&mut conn, launch).await
 }
 
-/// Hold a schedule's run: an earlier run still waiting and not yet sent is
-/// recorded as skipped. A run already queued (same uuid) is left as it is.
-/// `false` when `fence` no longer holds (the schedule was edited, paused or
-/// deleted since the run was claimed): nothing is queued.
-pub(crate) async fn enqueue_for_schedule(
-    state: &AppState,
+/// Hold a schedule's run, in the transaction that checked the schedule still
+/// wants it: an earlier run still waiting and not yet sent is recorded as
+/// skipped, and returned. A run already queued (same uuid) is left as it is.
+pub(crate) async fn hold_scheduled(
+    conn: &mut SqliteConnection,
+    schedule_id: i64,
     launch: &NewLaunch,
-    fence: &RunFence<'_>,
-) -> Result<bool, AppError> {
-    let schedule_id = launch
-        .schedule_id
-        .ok_or_else(|| AppError::internal("a schedule's launch without its schedule"))?;
-    let mut tx = state.write_pool.begin().await?;
-    if !fence.holds(&mut tx).await? {
-        return Ok(false);
-    }
-    let skipped = store::skip_waiting_of_schedule(&mut tx, schedule_id, &launch.uuid).await?;
-    store::insert(&mut tx, launch).await?;
-    tx.commit().await?;
+) -> Result<Option<String>, AppError> {
+    let skipped = store::skip_waiting_of_schedule(conn, schedule_id, &launch.uuid).await?;
+    store::insert(conn, launch).await?;
+    Ok(skipped)
+}
+
+/// Announce a run held by [`hold_scheduled`], once committed.
+pub(crate) fn announce_scheduled(state: &AppState, launch: &NewLaunch, skipped: Option<&str>) {
     if let Some(skipped) = skipped {
-        notify(state, &skipped, LaunchState::Skipped);
+        notify(state, skipped, LaunchState::Skipped);
     }
     notify(state, &launch.uuid, LaunchState::Waiting);
-    Ok(true)
 }
 
 /// Apply the launch `uuid`'s outcome to its schedule's last run, when it
@@ -170,7 +166,7 @@ pub(crate) async fn announce_schedule_launches(
 /// targeting it pause with a visible reason instead of running elsewhere.
 pub(crate) async fn on_node_unpaired(state: &AppState, node_id: &str) -> Result<(), AppError> {
     fail_unpaired_launches(state, node_id).await?;
-    crate::domain::schedules::machine_target::pause_for_unpaired(state, node_id).await
+    state.pause_schedules_on(node_id).await
 }
 
 async fn fail_unpaired_launches(state: &AppState, node_id: &str) -> Result<(), AppError> {
