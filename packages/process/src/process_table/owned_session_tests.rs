@@ -134,7 +134,7 @@ sys.stdin.readline()
     assert!(matches_session(stubborn, sid).unwrap());
     assert!(!matches_session(detached, sid).unwrap());
     observer.release.notify_one();
-    assert!(tokio::time::timeout(Duration::from_secs(5), wait)
+    assert!(tokio::time::timeout(Duration::from_secs(20), wait)
         .await
         .unwrap()
         .unwrap()

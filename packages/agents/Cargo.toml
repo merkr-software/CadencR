@@ -47,7 +47,7 @@ zip = { version = "9.0.5", default-features = false, features = ["deflate", "bzi
 
 [features]
 # Fixtures the tests of the crates above also need.
-test-support = []
+test-support = ["cadencr-base/test-support"]
 
 [lints]
 workspace = true
