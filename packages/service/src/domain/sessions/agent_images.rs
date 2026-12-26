@@ -25,7 +25,7 @@ use reqwest::Url;
 use serde::Deserialize;
 use sqlx::{AssertSqlSafe, SqlitePool};
 
-use crate::app_state::AppState;
+use crate::domain::conversations::state::ConversationsContext;
 use crate::domain::features::service::get_feature_cwd;
 use crate::error::AppError;
 use crate::shared::capped_read::read_file_capped;
@@ -38,7 +38,7 @@ pub struct AgentImageParams {
 }
 
 pub async fn get_agent_image_handler(
-    State(state): State<AppState>,
+    State(state): State<ConversationsContext>,
     Path(feature_id): Path<i64>,
     Query(params): Query<AgentImageParams>,
 ) -> Result<Response, AppError> {

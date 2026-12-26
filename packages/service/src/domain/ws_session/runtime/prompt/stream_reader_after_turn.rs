@@ -24,7 +24,7 @@ impl StreamReaderTask {
     }
 
     async fn drain_queued_message_after_result(&self) {
-        // Fast path: avoid write_pool read, AppState clone, and task spawn on
+        // Fast path: avoid write_pool read, ConversationsContext clone, and task spawn on
         // the common empty-queue turn end.
         match crate::domain::prompt_queue::store::has_pending(
             &self.app_state.read_pool,

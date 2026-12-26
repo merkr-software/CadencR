@@ -462,7 +462,7 @@ async fn test_stream_reader_transitions_active_to_pending_on_error() {
 }
 
 async fn seed_pending_prompt(
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     session_id: i64,
     feature_id: i64,
     message_uuid: &str,
@@ -718,7 +718,7 @@ const STREAM_CLOSE_FEATURE_ID: i64 = 1;
 /// Deliver an optional message start, then EOF. Drain the output channel so
 /// the test checks the order and uniqueness of the resulting envelopes.
 async fn read_closed_stream(
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     db_session_id: i64,
     first_event: Option<RuntimeEvent>,
 ) -> WsEnvelope {
@@ -770,7 +770,10 @@ async fn read_closed_stream(
     terminal
 }
 
-async fn persisted_stream_outcome(app_state: &AppState, db_session_id: i64) -> (String, i64) {
+async fn persisted_stream_outcome(
+    app_state: &ConversationsContext,
+    db_session_id: i64,
+) -> (String, i64) {
     sqlx::query_as(
         "SELECT status, (SELECT COUNT(*) FROM agent_messages
                          WHERE session_id = agent_sessions.id AND message_type = 'error')

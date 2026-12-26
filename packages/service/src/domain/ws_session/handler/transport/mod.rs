@@ -4,7 +4,7 @@
 //! - [`inbound_lanes`] — the order commands and controls run in.
 //! - [`outbound`] — the bounded outbound queue and priority closes.
 //!
-//! The pump knows neither the wire protocol nor `AppState`: it reaches them
+//! The pump knows neither the wire protocol nor the state: it reaches them
 //! through [`SessionHost`], so its tests run without either.
 
 use std::future::Future;

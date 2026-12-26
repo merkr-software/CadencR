@@ -56,7 +56,7 @@ pub use types::SdkHandle;
 pub(crate) use types::{new_sdk_sessions, SdkSessions, WsSender};
 
 // Process-global registry of which connection owns each session's live turn.
-// Held on `AppState` so cross-device permission/question/plan answers and the
+// Held on `ConversationsState` so cross-device permission/question/plan answers and the
 // synchronized turn timer can resolve the authoritative owner.
 pub use active_turns::ActiveTurnRegistry;
 

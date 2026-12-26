@@ -2,8 +2,9 @@ mod control_dispatch;
 mod control_dispatch_config;
 mod control_dispatch_payload;
 
+use crate::domain::conversations::state::ConversationsContext;
 use crate::domain::ws_session::runtime::prompt::resume_admission::ResumeAdmission;
-use crate::{app_state::AppState, error::AppError};
+use crate::error::AppError;
 use control_dispatch_payload::replay_payload;
 use prompt_outcome::PromptDispatchOutcome;
 
@@ -44,7 +45,7 @@ impl PromptOrigin {
 /// message is persisted and mirrored to clients like any other user message.
 #[cfg(test)]
 pub(crate) async fn dispatch_control_prompt(
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     feature_id: i64,
     session_id: i64,
     text: &str,
@@ -55,7 +56,7 @@ pub(crate) async fn dispatch_control_prompt(
 }
 
 pub(crate) async fn dispatch_control_prompt_with_message_uuid(
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     feature_id: i64,
     session_id: i64,
     text: &str,
@@ -77,7 +78,7 @@ pub(crate) async fn dispatch_control_prompt_with_message_uuid(
 /// Fails with [`superseded`](crate::domain::ws_session::runtime::prompt::resume_admission::superseded)
 /// when the conversation moved on since `admission` was taken.
 pub(crate) async fn dispatch_live_resume_prompt(
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     feature_id: i64,
     session_id: i64,
     text: &str,
@@ -108,7 +109,7 @@ pub(crate) struct LaunchPrompt {
 }
 
 pub(crate) async fn dispatch_launch_prompt(
-    state: &AppState,
+    state: &ConversationsContext,
     feature_id: i64,
     session_id: i64,
     launch: LaunchPrompt,
@@ -134,7 +135,7 @@ pub(crate) async fn dispatch_launch_prompt(
 
 /// A user-authored queued prompt updates the workspace selection once delivered.
 pub(crate) async fn dispatch_queued_user_prompt(
-    state: &AppState,
+    state: &ConversationsContext,
     feature_id: i64,
     session_id: i64,
     text: &str,
@@ -154,7 +155,7 @@ pub(crate) async fn dispatch_queued_user_prompt(
 /// The prompt a button stands for. Returns once the agent took it: whoever
 /// clicked waits for that, not for the turn.
 pub(crate) async fn dispatch_user_action_prompt(
-    state: &AppState,
+    state: &ConversationsContext,
     feature_id: i64,
     session_id: i64,
     text: &str,

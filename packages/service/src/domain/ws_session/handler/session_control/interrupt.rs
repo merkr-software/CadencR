@@ -1,9 +1,8 @@
 use std::sync::atomic::Ordering;
 
 use super::super::types::{QueryState, SdkSessions};
-use crate::app_state::AppState;
 use crate::domain::agents::adapter::{AgentRuntimeSession, RuntimeError, RuntimeSessionHandle};
-use crate::domain::conversations::host::ConversationsHost;
+use crate::domain::conversations::state::ConversationsContext;
 use crate::domain::ws_session::runtime::output::CommandError;
 use crate::domain::ws_session::runtime::prompt::followup_withdrawal::fail_stopped_followups;
 use crate::domain::ws_session::runtime::prompt::runtime_hold_registry;
@@ -27,7 +26,7 @@ const FOLLOWUP_NOT_WITHDRAWN: &str = "FOLLOWUP_NOT_WITHDRAWN";
 /// open. `Ok` means the runtime took the stop; the status change itself reaches
 /// every client through the status book once it reports the stopped turn.
 pub(crate) async fn stop_session(
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     own: Option<&SdkSessions>,
     db_session_id: i64,
 ) -> Result<(), CommandError> {
@@ -95,7 +94,7 @@ pub(crate) async fn stop_session(
                         format!("Could not settle the Stop: {error}"),
                     )
                 })?;
-            app_state.user_stopped(db_session_id).await;
+            app_state.host.user_stopped(db_session_id).await;
         }
         return withdrawn;
     }
@@ -141,7 +140,7 @@ enum StopTarget {
 /// spawn or reconciling a ghost-busy `Pending` session without racing a spawn
 /// that completes between lock acquisitions.
 async fn resolve_stop_target(
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     sessions: &SdkSessions,
     db_session_id: i64,
 ) -> Result<StopTarget, CommandError> {
@@ -195,7 +194,7 @@ async fn resolve_stop_target(
 
 #[bon::builder]
 fn finish_user_stop(
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     sessions: &SdkSessions,
     query: &RuntimeSessionHandle,
     db_session_id: i64,
@@ -260,7 +259,7 @@ fn finish_user_stop(
 /// and the runtime withdraws those it holds, before the interrupt lets one
 /// start a turn of its own.
 async fn withdraw_followups(
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     runtime: &dyn AgentRuntimeSession,
     db_session_id: i64,
     feature_id: i64,
@@ -322,7 +321,7 @@ pub(in super::super) enum StopReason {
 /// Call it holding `runtime` (read from `query`) and its turn-control barrier,
 /// so no prompt is delivered between the mark and the stop.
 pub(in super::super) async fn interrupt_as_intended(
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     query: &RuntimeSessionHandle,
     runtime: &dyn AgentRuntimeSession,
     db_session_id: i64,
@@ -353,7 +352,10 @@ pub(in super::super) async fn interrupt_as_intended(
 
 /// Every turn start marks the session `running` (before its first gate), and
 /// its end writes another status, pending gate or not.
-async fn turn_running(app_state: &AppState, db_session_id: i64) -> Result<bool, CommandError> {
+async fn turn_running(
+    app_state: &ConversationsContext,
+    db_session_id: i64,
+) -> Result<bool, CommandError> {
     sqlx::query_scalar::<_, String>("SELECT status FROM agent_sessions WHERE id = ?")
         .bind(db_session_id)
         .fetch_optional(&app_state.read_pool)
@@ -372,7 +374,7 @@ fn nothing_to_stop() -> CommandError {
 /// holds the live turn, else the service registry's (no client needs to hold
 /// the conversation for it to be found).
 pub(crate) async fn owner_sessions(
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     own: Option<&SdkSessions>,
     db_session_id: i64,
 ) -> Option<SdkSessions> {
@@ -392,7 +394,7 @@ pub(crate) async fn owner_sessions(
 pub(in super::super) async fn finish_interruption(
     result: Result<(), RuntimeError>,
     query: &RuntimeSessionHandle,
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     session_id: i64,
     generation: Option<u64>,
 ) -> Result<(), RuntimeError> {
@@ -427,7 +429,7 @@ mod tests {
 
     /// The status book says the session is working, as `mark_agent_running`
     /// does before any turn or compaction starts.
-    fn working(app_state: &AppState, session_id: i64) {
+    fn working(app_state: &ConversationsContext, session_id: i64) {
         app_state.session_status_tx.broadcast_running(session_id, 1);
     }
 

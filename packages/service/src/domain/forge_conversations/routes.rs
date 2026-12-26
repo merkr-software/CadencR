@@ -7,7 +7,7 @@ use axum::Router;
 
 use super::model::ForgeConversationLink;
 use super::store;
-use crate::app_state::AppState;
+use crate::domain::conversations::state::ConversationsContext;
 use crate::error::AppError;
 
 const MAX_REPOSITORY_CHARS: usize = 500;
@@ -19,7 +19,7 @@ const MAX_REPOSITORY_CHARS: usize = 500;
     responses((status = 204, description = "Linked"))
 )]
 pub async fn link_forge_conversation_handler(
-    State(state): State<AppState>,
+    State(state): State<ConversationsContext>,
     Json(link): Json<ForgeConversationLink>,
 ) -> Result<StatusCode, AppError> {
     let address = link.repository.trim();
@@ -32,7 +32,7 @@ pub async fn link_forge_conversation_handler(
     Ok(StatusCode::NO_CONTENT)
 }
 
-pub fn forge_conversations_router() -> Router<AppState> {
+pub fn forge_conversations_router() -> Router<ConversationsContext> {
     Router::new().route(
         "/api/forge-conversations",
         post(link_forge_conversation_handler),

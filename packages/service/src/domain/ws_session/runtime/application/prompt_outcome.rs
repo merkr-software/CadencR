@@ -1,7 +1,7 @@
 use axum::extract::ws::Message;
 
 use super::super::output::{CommandError, SessionOutput};
-use crate::app_state::AppState;
+use crate::domain::conversations::state::ConversationsContext;
 use crate::domain::ws_session::persistence::WsSessionPersistence;
 use crate::domain::ws_session::protocol::{SessionWarningPayload, WsSessionEvent};
 
@@ -24,7 +24,7 @@ impl PromptDispatchOutcome {
 }
 
 pub(super) async fn publish_warnings(
-    state: &AppState,
+    state: &ConversationsContext,
     feature_id: i64,
     session_id: i64,
     output: &SessionOutput,
@@ -59,7 +59,7 @@ pub(super) async fn publish_warnings(
 }
 
 async fn publish_warning(
-    state: &AppState,
+    state: &ConversationsContext,
     feature_id: i64,
     _session_id: i64,
     warning: &CommandError,

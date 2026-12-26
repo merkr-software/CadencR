@@ -56,7 +56,8 @@ impl AgentRuntimeSession for CancellingRuntime {
 
 async fn cancel_with_waiting_reply(automatic: bool) {
     let pool = crate::shared::test_db::migrated_pool().await;
-    let app_state = AppState::with_pool(pool.clone());
+    let service = crate::app_state::AppState::with_pool(pool.clone());
+    let app_state = service.conversations_context();
     let dir = tempfile::tempdir().unwrap();
     sqlx::query("INSERT INTO projects (id, name, path) VALUES (1, 'QA', ?)")
         .bind(dir.path().to_str().unwrap())
@@ -138,7 +139,7 @@ async fn cancel_with_waiting_reply(automatic: bool) {
         .await
         .unwrap();
     let auto_delivery = if automatic {
-        let state = app_state.clone();
+        let state = service.clone();
         Some(tokio::spawn(async move {
             crate::domain::mcp::control::reply_wait::deliver_completed(&state, 2)
                 .await

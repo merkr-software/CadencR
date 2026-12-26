@@ -73,8 +73,10 @@ impl AgentRuntimeSession for CountingRuntime {
     }
 }
 
-async fn question_session(refuse_interrupt: bool) -> (AppState, SdkSessions, Arc<Touches>) {
-    let app_state = make_test_app_state().await;
+async fn question_session(
+    refuse_interrupt: bool,
+) -> (ConversationsContext, SdkSessions, Arc<Touches>) {
+    let app_state = make_test_service_context().await;
     let question = serde_json::json!({
         "request_id": REQUEST,
         "tool_name": "AskUserQuestion",
@@ -104,7 +106,7 @@ async fn question_session(refuse_interrupt: bool) -> (AppState, SdkSessions, Arc
     (app_state, sessions, touches)
 }
 
-async fn close_gate(app_state: &AppState, sessions: &SdkSessions) -> WsEnvelope {
+async fn close_gate(app_state: &ConversationsContext, sessions: &SdkSessions) -> WsEnvelope {
     let (tx, mut rx) = mpsc::unbounded_channel();
     let envelope = make_envelope(
         "session",
@@ -120,7 +122,7 @@ async fn close_gate(app_state: &AppState, sessions: &SdkSessions) -> WsEnvelope 
     serde_json::from_str(&text).unwrap()
 }
 
-async fn question_stored(app_state: &AppState) -> bool {
+async fn question_stored(app_state: &ConversationsContext) -> bool {
     sqlx::query_scalar::<_, Option<String>>(
         "SELECT pending_questions FROM agent_sessions WHERE id = ?",
     )

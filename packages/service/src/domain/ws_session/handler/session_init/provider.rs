@@ -1,12 +1,12 @@
-use crate::app_state::AppState;
 use crate::domain::agents::adapter::RuntimeAccessMode;
 use crate::domain::agents::{default_provider_id, runtime::runtime_setting_key};
+use crate::domain::conversations::state::ConversationsContext;
 use crate::domain::settings;
 use crate::domain::ws_session::persistence::SessionRow;
 use crate::error::AppError;
 
 pub(super) async fn resolve(
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     feature_id: i64,
     requested_provider: Option<&str>,
 ) -> Result<(String, Option<RuntimeAccessMode>), AppError> {
@@ -39,7 +39,7 @@ pub(super) async fn resolve(
 /// The provider the feature's conversation already ran with, if any. Same row
 /// `find_or_create_session_for_binding` reuses.
 async fn recorded_provider(
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     feature_id: i64,
 ) -> Result<Option<String>, AppError> {
     let provider: Option<Option<String>> = sqlx::query_scalar(
@@ -77,7 +77,7 @@ pub(super) struct InitialSelection {
 /// available or the selection settings cannot be read.
 #[bon::builder]
 pub(super) async fn effective_selection(
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     cwd: &str,
     feature_id: i64,
     row: Option<&SessionRow>,

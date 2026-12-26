@@ -330,7 +330,7 @@ mod tests {
             .unwrap();
         duplicate.advance().await.unwrap();
 
-        let state = crate::app_state::AppState::with_pool(pool.clone());
+        let state = crate::domain::conversations::state::ConversationsContext::quiet(pool.clone());
         let report = super::super::startup::run(&state).await;
         assert_eq!(report.entries.len(), 2);
         assert!(report

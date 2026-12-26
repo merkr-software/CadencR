@@ -78,7 +78,7 @@ impl AgentRuntimeSession for StopAwareSession {
 }
 
 struct Fixture {
-    app_state: AppState,
+    app_state: ConversationsContext,
     sessions: SdkSessions,
     tx: WsSender,
     db_id: i64,

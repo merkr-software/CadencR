@@ -2,9 +2,9 @@
 
 use std::path::PathBuf;
 
-use crate::app_state::AppState;
 use crate::domain::agents::adapter::{RuntimeSessionHandle, RuntimeUserShellStrategy};
 use crate::domain::agents::runtime_adapter;
+use crate::domain::conversations::state::ConversationsContext;
 use crate::domain::workflow::worktree;
 use crate::domain::ws_session::persistence::WsSessionPersistence;
 use crate::domain::ws_session::protocol::{PromptSendPayload, WsEnvelope};
@@ -41,7 +41,7 @@ pub(in crate::domain::ws_session) async fn maybe_handle_user_shell_prompt(
     envelope: &WsEnvelope,
     sender: &WsSender,
     sdk_sessions: &SdkSessions,
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     prepared: &PreparedPrompt,
 ) -> bool {
     let Some(parsed_command) = user_shell_command(&prepared.payload) else {
@@ -66,7 +66,7 @@ async fn handle_user_shell_command(
     envelope_id: &str,
     sender: &WsSender,
     sdk_sessions: &SdkSessions,
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     prepared: &PreparedPrompt,
     parsed_command: Result<String, &'static str>,
 ) -> Result<(), UserShellRouteError> {
@@ -181,7 +181,7 @@ async fn run_provider_native(query: &RuntimeSessionHandle, command: &str) -> Res
 }
 
 async fn run_local(
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     sender: &WsSender,
     envelope_id: &str,
     session_id: i64,
@@ -234,7 +234,10 @@ async fn run_local(
     Ok(())
 }
 
-async fn ensure_session_idle(app_state: &AppState, session_id: i64) -> Result<(), String> {
+async fn ensure_session_idle(
+    app_state: &ConversationsContext,
+    session_id: i64,
+) -> Result<(), String> {
     let status = sqlx::query_scalar::<_, String>("SELECT status FROM agent_sessions WHERE id = ?")
         .bind(session_id)
         .fetch_optional(&app_state.read_pool)
@@ -251,7 +254,7 @@ async fn ensure_session_idle(app_state: &AppState, session_id: i64) -> Result<()
 
 async fn resolve_target(
     local: &SdkSessions,
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     session_id: i64,
 ) -> Option<UserShellTarget> {
     let effective = crate::domain::ws_session::runtime::control_policy::resolve_owner_sessions(
@@ -280,7 +283,7 @@ async fn target_from_sessions(sessions: &SdkSessions, session_id: i64) -> Option
 async fn prepare_branch_if_requested(
     sender: &WsSender,
     sessions: &SdkSessions,
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     session_id: i64,
     payload: &PromptSendPayload,
 ) -> Result<(), String> {

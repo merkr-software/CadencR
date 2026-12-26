@@ -21,7 +21,11 @@ fn launch(tool_use_id: &str, background: bool) -> RuntimeEvent {
     )])
 }
 
-async fn run_state(app_state: &AppState, session_id: i64, tool_use_id: &str) -> (String, String) {
+async fn run_state(
+    app_state: &ConversationsContext,
+    session_id: i64,
+    tool_use_id: &str,
+) -> (String, String) {
     let run = repository::load(&app_state.write_pool, session_id, tool_use_id)
         .await
         .unwrap()
@@ -49,7 +53,7 @@ async fn drain(ws_rx: &mut mpsc::UnboundedReceiver<Message>) -> Vec<String> {
 
 /// Poll the registry until `done` holds for the run (the reader runs apart).
 async fn wait_for_run(
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     session_id: i64,
     tool_use_id: &str,
     done: impl Fn(SubagentRunStatus) -> bool,

@@ -20,7 +20,7 @@ pub(crate) struct PermissionContext<'a> {
     /// Lets a plan or a question whose runtime is gone be answered with a new
     /// turn (see `restored_plan`, `restored_question`); without it they
     /// cannot be answered.
-    pub(super) app_state: Option<&'a crate::app_state::AppState>,
+    pub(super) app_state: Option<&'a crate::domain::conversations::state::ConversationsContext>,
 }
 
 impl PermissionContext<'_> {

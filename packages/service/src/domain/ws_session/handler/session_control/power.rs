@@ -10,8 +10,8 @@ use super::super::helpers::{parse_session_id, send_error};
 use super::super::session_gate::clear_persisted_gate_and_notify;
 use super::super::types::{QueryState, SdkSessions, WsSender};
 use super::interrupt::{interrupt_as_intended, StopReason};
-use crate::app_state::AppState;
 use crate::domain::agents::adapter::RuntimeSessionHandle;
+use crate::domain::conversations::state::ConversationsContext;
 use crate::domain::workflow::worktree;
 use crate::domain::ws_session::protocol::GateCloseReason;
 use crate::domain::ws_session::runtime::helpers::{report_if_unsaved, setting_or_report};
@@ -31,7 +31,7 @@ pub(crate) async fn handle_suspend(
     envelope: WsEnvelope,
     sender: &WsSender,
     sdk_sessions: &SdkSessions,
-    app_state: &AppState,
+    app_state: &ConversationsContext,
 ) {
     let payload: SessionActionPayload = match serde_json::from_value(envelope.payload.clone()) {
         Ok(p) => p,
@@ -77,7 +77,7 @@ fn acknowledge_suspend(sender: &WsSender, envelope_id: &str) {
 /// feature receives the lifecycle event, and the status book tells every
 /// client the outcome.
 pub(crate) async fn suspend_session(
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     sdk_sessions: &SdkSessions,
     db_session_id: i64,
     output: &impl OutputTarget,
@@ -147,7 +147,7 @@ pub(crate) async fn suspend_session(
 /// Close the persisted gates nobody will answer during the sleep.
 async fn close_gates_for_sleep(
     output: &impl OutputTarget,
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     db_session_id: i64,
 ) -> Result<(), sqlx::Error> {
     clear_persisted_gate_and_notify(
@@ -167,7 +167,7 @@ async fn close_gates_for_sleep(
 /// a subprocess death during the sleep (the DB is the source of truth for
 /// resume ids across restarts) — and report it idle.
 async fn record_pause(
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     db_session_id: i64,
     feature_id: i64,
     runtime_provider: &str,
@@ -219,7 +219,7 @@ async fn record_pause(
 /// read as that old stop. A turn waiting on its gate runs (the gate is still
 /// open here).
 async fn pause_running_turn(
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     query: &RuntimeSessionHandle,
     db_session_id: i64,
 ) -> Result<(Option<String>, bool), CommandError> {
@@ -301,7 +301,7 @@ pub(crate) async fn handle_resume(envelope: WsEnvelope, sender: &WsSender) {
 pub(crate) async fn handle_retry_worktree_setup(
     envelope: WsEnvelope,
     sender: &WsSender,
-    app_state: &AppState,
+    app_state: &ConversationsContext,
 ) {
     // Only feature_id is consumed here. Older clients may attach arbitrary
     // session context; retain the established ignored-field/error behavior.
@@ -379,7 +379,7 @@ pub(crate) async fn handle_retry_worktree_setup(
 /// Provision a worktree the feature chose but never got; `None` when the
 /// feature has none to finish.
 async fn retry_provisioning(
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     feature_id: i64,
     ws: &WsSender,
 ) -> Result<Option<String>, String> {
@@ -485,7 +485,11 @@ mod tests {
         (sessions, query, paused_for_sleep)
     }
 
-    async fn marked(app_state: &AppState, session_id: i64, query: &RuntimeSessionHandle) -> bool {
+    async fn marked(
+        app_state: &ConversationsContext,
+        session_id: i64,
+        query: &RuntimeSessionHandle,
+    ) -> bool {
         app_state
             .active_turns
             .take_interruption(session_id, &Arc::downgrade(query))
@@ -564,7 +568,7 @@ mod tests {
 
     /// A session waiting on its permission gate: a persisted gate and the
     /// status book's question.
-    async fn waiting_on_gate(app_state: &AppState, session_id: i64) {
+    async fn waiting_on_gate(app_state: &ConversationsContext, session_id: i64) {
         insert_running_session(app_state, session_id, 1).await;
         sqlx::query("UPDATE agent_sessions SET pending_permission = '{}' WHERE id = ?")
             .bind(session_id)
@@ -579,7 +583,7 @@ mod tests {
         );
     }
 
-    async fn gate_persisted(app_state: &AppState, session_id: i64) -> bool {
+    async fn gate_persisted(app_state: &ConversationsContext, session_id: i64) -> bool {
         sqlx::query_scalar::<_, Option<String>>(
             "SELECT pending_permission FROM agent_sessions WHERE id = ?",
         )
@@ -708,7 +712,7 @@ mod tests {
     }
 
     async fn socket_suspend(
-        app_state: &AppState,
+        app_state: &ConversationsContext,
         sessions: &SdkSessions,
         session_id: i64,
     ) -> Vec<String> {

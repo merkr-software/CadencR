@@ -7,7 +7,7 @@ use super::model::{
     ConversationActivity, Finding, FindingSeverity, FindingStatus, ForgeConversation,
     ForgeConversationLink, NewFinding, Purpose, SubjectKind,
 };
-use crate::app_state::AppState;
+use crate::domain::conversations::state::ConversationsContext;
 use crate::domain::git::forge::ThreadSide;
 use crate::error::AppError;
 
@@ -58,7 +58,7 @@ struct ConversationRow {
 /// The conversations about the issues and pull requests of `repository`, most
 /// recent first, archived ones left out.
 pub(crate) async fn conversations(
-    state: &AppState,
+    state: &ConversationsContext,
     repository: &str,
 ) -> Result<Vec<ForgeConversation>, AppError> {
     let rows: Vec<ConversationRow> = sqlx::query_as(
@@ -295,7 +295,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_conversation_says_what_it_is_about_and_what_it_is_doing() {
-        let state = AppState::with_pool(visual_pool().await);
+        let state = ConversationsContext::quiet(visual_pool().await);
         let pool = &state.write_pool;
         link(pool, &about(42, SubjectKind::Issue, Purpose::Work))
             .await
@@ -353,7 +353,7 @@ mod tests {
 
     #[tokio::test]
     async fn findings_add_up_and_the_user_decides_on_each() {
-        let state = AppState::with_pool(visual_pool().await);
+        let state = ConversationsContext::quiet(visual_pool().await);
         let pool = &state.write_pool;
         link(pool, &about(42, SubjectKind::Pull, Purpose::Address))
             .await

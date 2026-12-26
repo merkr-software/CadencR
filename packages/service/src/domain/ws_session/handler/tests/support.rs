@@ -15,7 +15,7 @@ pub(super) use super::super::helpers::{
 pub(super) use super::super::session_prompt;
 pub(super) use super::super::types::{QueryState, SdkHandle, SdkSessions, SessionConfig, WsSender};
 
-pub(super) use crate::app_state::AppState;
+pub(super) use crate::domain::conversations::state::ConversationsContext;
 pub(super) use crate::domain::ws_session::persistence::WsSessionPersistence;
 pub(super) use crate::domain::ws_session::protocol::*;
 pub(super) use axum::extract::ws::Message;
@@ -205,7 +205,17 @@ pub(crate) fn make_envelope(domain: &str, action: &str, payload: serde_json::Val
     WsEnvelope::new(domain, action, payload)
 }
 
-pub(crate) async fn make_test_app_state() -> AppState {
+pub(crate) async fn make_test_app_state() -> ConversationsContext {
+    ConversationsContext::quiet(make_test_pool().await)
+}
+
+/// The whole service behind the conversations, for a test about what another
+/// domain does of a turn.
+pub(super) async fn make_test_service_context() -> ConversationsContext {
+    crate::app_state::AppState::with_pool(make_test_pool().await).conversations_context()
+}
+
+pub(super) async fn make_test_pool() -> sqlx::SqlitePool {
     let pool = sqlx::SqlitePool::connect("sqlite::memory:").await.unwrap();
     // Create tables needed by handler tests
     sqlx::query(
@@ -462,7 +472,7 @@ pub(crate) async fn make_test_app_state() -> AppState {
         .await
         .unwrap();
 
-    AppState::with_pool(pool)
+    pool
 }
 
 /// Helper: send a session.init envelope and return the db_session_id from the response.
@@ -470,7 +480,7 @@ pub(crate) async fn init_session(
     tx: &WsSender,
     rx: &mut mpsc::UnboundedReceiver<Message>,
     sdk_sessions: &SdkSessions,
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     feature_id: i64,
 ) -> String {
     init_session_with_payload(
@@ -495,7 +505,7 @@ pub(crate) async fn init_session_with_payload(
     tx: &WsSender,
     rx: &mut mpsc::UnboundedReceiver<Message>,
     sdk_sessions: &SdkSessions,
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     payload: SessionInitPayload,
 ) -> String {
     init_session_and_get_response(tx, rx, sdk_sessions, app_state, payload)
@@ -507,7 +517,7 @@ pub(crate) async fn init_session_and_get_response(
     tx: &WsSender,
     rx: &mut mpsc::UnboundedReceiver<Message>,
     sdk_sessions: &SdkSessions,
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     payload: SessionInitPayload,
 ) -> SessionInitializedPayload {
     let envelope = make_envelope("session", "init", serde_json::to_value(payload).unwrap());
@@ -643,7 +653,7 @@ pub(crate) fn make_in_place_effort_handle(feature_id: i64) -> SdkHandle {
 /// merge custom models on top of whatever the installed CLI reports, so tests
 /// that depend on a model's thinking levels stay independent of the machine.
 pub(crate) async fn add_claude_custom_model(
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     model_id: &str,
     levels: &[&str],
     default_level: Option<&str>,
@@ -704,7 +714,7 @@ pub(crate) fn result_event() -> RuntimeEvent {
 }
 
 pub(crate) async fn insert_running_session(
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     db_session_id: i64,
     feature_id: i64,
 ) {
@@ -718,7 +728,7 @@ pub(crate) async fn insert_running_session(
     .unwrap();
 }
 
-pub(crate) async fn db_status(app_state: &AppState, db_session_id: i64) -> String {
+pub(crate) async fn db_status(app_state: &ConversationsContext, db_session_id: i64) -> String {
     sqlx::query_scalar("SELECT status FROM agent_sessions WHERE id = ?")
         .bind(db_session_id)
         .fetch_one(&app_state.write_pool)

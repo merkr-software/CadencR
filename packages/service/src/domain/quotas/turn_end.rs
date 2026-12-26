@@ -24,7 +24,7 @@ pub(crate) fn after_turn(state: &AppState, turn: EndedTurn) {
             tracing::error!(turn.session_id, %error, "could not check the account's limits after a turn");
             if turn.failure.is_some() {
                 broadcast_session_error(
-                    &state.ws_feature_senders,
+                    &state.conversations.ws_feature_senders,
                     turn.feature_id,
                     "QUOTA_CHECK_FAILED",
                     format!("Could not check whether a usage limit ended this turn: {error}"),

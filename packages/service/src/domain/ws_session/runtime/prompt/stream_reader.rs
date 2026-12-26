@@ -1,5 +1,5 @@
-use crate::app_state::AppState;
 use crate::domain::agents::adapter::{RuntimeMessageRx, RuntimeSessionWeakHandle};
+use crate::domain::conversations::state::ConversationsContext;
 use crate::domain::session_status::SessionStatusBroadcaster;
 use crate::domain::ws_session::runtime::output::SessionOutput;
 use crate::domain::ws_session::sender_registry::WsFeatureSenderRegistry;
@@ -21,7 +21,7 @@ pub(crate) fn spawn_stream_reader(
     sdk_sessions: SdkSessions,
     runtime_provider: String,
     provider_context_window: Option<u64>,
-    app_state: AppState,
+    app_state: ConversationsContext,
     cleanup_session_on_end: bool,
 ) {
     let shutdown_runtime = runtime_session_handle.clone();

@@ -5,7 +5,7 @@ use axum::routing::{get, post};
 use axum::Router;
 use serde::Serialize;
 
-use crate::app_state::AppState;
+use crate::domain::conversations::state::ConversationsContext;
 use crate::domain::features::repository::manual_title_revision;
 use crate::domain::features::routes::SuccessResponse;
 use crate::domain::features::service;
@@ -24,7 +24,7 @@ use crate::error::AppError;
     params(("id" = i64, Path,)),
     responses((status = 200, body = SuccessResponse)))]
 pub async fn auto_name_feature_handler(
-    State(state): State<AppState>,
+    State(state): State<ConversationsContext>,
     Path(feature_id): Path<i64>,
 ) -> Result<Json<SuccessResponse>, AppError> {
     let (_permit, revision) = {
@@ -42,7 +42,7 @@ pub async fn auto_name_feature_handler(
 }
 
 async fn run_auto_rename(
-    state: &AppState,
+    state: &ConversationsContext,
     feature_id: i64,
     revision: Option<&str>,
 ) -> Result<Json<SuccessResponse>, AppError> {
@@ -78,7 +78,7 @@ pub async fn get_auto_name_prompt_handler() -> Json<AutoNamePromptResponse> {
     })
 }
 
-pub fn auto_name_router() -> Router<AppState> {
+pub fn auto_name_router() -> Router<ConversationsContext> {
     Router::new()
         .route(
             "/api/features/{id}/auto-name",
@@ -102,7 +102,7 @@ mod tests {
     use crate::shared::test_db::single_connection_pool as migrated_pool;
     use crate::shared::ws_envelope::WsEnvelope;
 
-    async fn state_with_prompt() -> AppState {
+    async fn state_with_prompt() -> ConversationsContext {
         let pool = migrated_pool().await;
         sqlx::raw_sql(
             "INSERT INTO projects (id, name, path) VALUES (1, 'naming-test', '/tmp');
@@ -115,7 +115,7 @@ mod tests {
         .execute(&pool)
         .await
         .unwrap();
-        AppState::with_pool(pool)
+        ConversationsContext::quiet(pool)
     }
 
     #[tokio::test]

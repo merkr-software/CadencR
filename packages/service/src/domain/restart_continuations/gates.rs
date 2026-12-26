@@ -6,7 +6,7 @@
 //! ("Session not yet active"). So a captured turn's gate is cleared, and the
 //! resumed agent is told to ask again — the user then answers a live gate.
 
-use crate::app_state::AppState;
+use crate::domain::conversations::state::ConversationsContext;
 use crate::domain::session_status::AgentStatus;
 use crate::domain::ws_session::persistence::WsSessionPersistence;
 
@@ -14,7 +14,7 @@ use crate::domain::ws_session::persistence::WsSessionPersistence;
 /// the gate registry, and the live status book (seeded with "question" from
 /// the row at startup). Returns whether there was one.
 pub(super) async fn clear_dead_gate(
-    state: &AppState,
+    state: &ConversationsContext,
     session_id: i64,
     feature_id: i64,
 ) -> Result<bool, sqlx::Error> {
@@ -60,7 +60,7 @@ pub(super) mod tests {
         let (pool, _, feature_id) = fixture().await;
         let session_id = session(&pool, feature_id, "paused").await;
         seed_pending_question(&pool, session_id).await;
-        let state = AppState::with_pool(pool.clone());
+        let state = ConversationsContext::quiet(pool.clone());
 
         assert!(clear_dead_gate(&state, session_id, feature_id)
             .await

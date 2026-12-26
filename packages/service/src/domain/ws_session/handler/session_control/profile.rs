@@ -6,13 +6,13 @@ use super::super::session_profile::{
     validate_resume_profile_state,
 };
 use super::super::types::{SdkSessions, WsSender};
-use crate::app_state::AppState;
+use crate::domain::conversations::state::ConversationsContext;
 
 pub(crate) async fn handle_profile_set(
     envelope: WsEnvelope,
     sender: &WsSender,
     sdk_sessions: &SdkSessions,
-    app_state: &AppState,
+    app_state: &ConversationsContext,
 ) {
     let Some((payload, db_session_id)) = parse_profile_set_request(&envelope, sender) else {
         return;

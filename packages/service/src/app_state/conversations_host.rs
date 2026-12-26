@@ -3,6 +3,7 @@
 //! machines.
 
 use std::collections::HashMap;
+use std::sync::Arc;
 
 use async_trait::async_trait;
 
@@ -12,6 +13,7 @@ use crate::domain::agents::orchestration_skills::SkillMachines;
 use crate::domain::conversations::host::{
     ConversationsHost, EndedTurn, McpAccess, OwedReplies, TurnOutcome, Waiting,
 };
+use crate::domain::conversations::state::ConversationsContext;
 use crate::domain::mcp::control::reply_wait::{self, TurnReplies};
 use crate::domain::mcp::control::{gate_notify, message_queue};
 use crate::domain::mcp::control_grant::{McpControlGrant, McpControlServer};
@@ -21,6 +23,13 @@ use crate::domain::prompt_queue::store::QueueRow;
 use crate::domain::quotas::{self, QuotaAccount};
 use crate::domain::telemetry::{self, models::TurnSummary};
 use crate::error::AppError;
+
+impl AppState {
+    /// The conversations, with this service to act on what they decide.
+    pub fn conversations_context(&self) -> ConversationsContext {
+        ConversationsContext::new(self.conversations.clone(), Arc::new(self.clone()))
+    }
+}
 
 #[async_trait]
 impl ConversationsHost for AppState {

@@ -144,7 +144,8 @@ async fn public_replay_flag_is_ignored_and_legacy_prompt_gets_canonical_identity
 async fn only_the_users_own_prompt_cancels_the_planned_resume() {
     let (tx, mut rx) = mpsc::unbounded_channel();
     let sdk_sessions: SdkSessions = Arc::new(Mutex::new(HashMap::new()));
-    let app_state = make_test_app_state().await;
+    let service = crate::app_state::AppState::with_pool(make_test_pool().await);
+    let app_state = service.conversations_context();
     let session_id = init_session(&tx, &mut rx, &sdk_sessions, &app_state, 1).await;
     let db_id: i64 = session_id.parse().unwrap();
     let mut prompt_rx = activate_recording_session(&sdk_sessions, db_id).await;
@@ -180,7 +181,7 @@ async fn only_the_users_own_prompt_cancels_the_planned_resume() {
     dispatch_envelope(send("!true"), &tx, &sdk_sessions, &app_state).await;
     assert_eq!(planned().await, Some(7));
 
-    let mut changes = app_state.schedule_events_tx.subscribe();
+    let mut changes = service.schedule_events_tx.subscribe();
     while prompt_rx.try_recv().is_ok() {}
     dispatch_envelope(send("go on now"), &tx, &sdk_sessions, &app_state).await;
     assert_eq!(planned().await, None);

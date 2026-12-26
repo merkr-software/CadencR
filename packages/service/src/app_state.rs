@@ -5,9 +5,8 @@ use sqlx::SqlitePool;
 use tokio::sync::broadcast;
 
 use crate::domain::agents::state::AgentsState;
+use crate::domain::conversations::state::ConversationsState;
 use crate::domain::editor::watcher::EditorWatchers;
-use crate::domain::features::run_registry::FeatureRunRegistry;
-use crate::domain::gate_registry::GateRegistry;
 use crate::domain::git::state::GitState;
 use crate::domain::lsp::lifecycle::CrashTracker;
 use crate::domain::lsp::LspRegistry;
@@ -18,13 +17,7 @@ use crate::domain::ports::cache::PortScanCache;
 use crate::domain::push::PushNotifier;
 use crate::domain::resources::monitor::ResourceMonitor;
 use crate::domain::schedules::models::ScheduleRanEvent;
-use crate::domain::session_status::SessionStatusBroadcaster;
 use crate::domain::terminal::service::PtyManager;
-use crate::domain::ui_asks::UiAskRegistry;
-use crate::domain::ws_session::persistence_health::SessionPersistenceHealth;
-use crate::domain::ws_session::runtime::{turns::ActiveTurnRegistry, SessionRuntimeRegistry};
-use crate::domain::ws_session::sender_registry::WsFeatureSenderRegistry;
-use crate::domain::ws_session::user_shell_runs::UserShellRunRegistry;
 use crate::remote::{RemoteConfig, RemoteController};
 use cadencr_projects::state::ProjectsState;
 
@@ -41,25 +34,15 @@ pub struct AppState {
     pub read_pool: SqlitePool,
     /// Read-write pool (max 1 connection, serializes writes)
     pub write_pool: SqlitePool,
-    /// SQLite database path used by Cadencr-owned MCP stdio subprocesses.
-    pub db_path: String,
     /// Loopback desktop Browser bridge credentials used by Cadencr Browser MCP
     /// subprocesses. In packaged builds this is also supplied via env at
     /// service spawn; dev runs register it after the independently-started
     /// service is reachable.
     pub browser_bridge: Arc<RwLock<Option<BrowserBridgeConfig>>>,
-    /// Single source of truth for live agent status changes (per-session,
-    /// 3-value enum). Every status mutation goes through this broadcaster;
-    /// it stamps a monotonic `seq` on every event so the frontend can
-    /// reject out-of-order updates and stale snapshots. See
-    /// `domain::session_status` for the wire format and rules.
-    pub session_status_tx: SessionStatusBroadcaster,
     /// Global "a schedule ran" broadcast. Subscribed once per client: a
     /// schedule fires on the server's clock, into a conversation nobody need
     /// have open, so nothing else tells the sidebar its rules moved.
     pub schedule_events_tx: broadcast::Sender<ScheduleRanEvent>,
-    /// A session's goal changed: its state, its figures, or it is gone.
-    pub goal_events_tx: broadcast::Sender<crate::domain::goals::models::GoalChangedEvent>,
     /// Usage limits of the user's provider accounts, as last read.
     pub quotas: Arc<crate::domain::quotas::QuotaBook>,
     /// PTY lifecycle manager for terminal sessions.
@@ -78,9 +61,6 @@ pub struct AppState {
     pub plugin_tab_events_tx: broadcast::Sender<crate::domain::plugin_tabs::PluginTabChangedEvent>,
     /// Broadcast when a custom tab sets or clears its indicators.
     pub plugin_indicator_events_tx: crate::domain::plugin_tabs::indicators::IndicatorEvents,
-    /// Broadcast when a session's queued-prompt list changes (bare ping).
-    pub prompt_queue_events_tx:
-        broadcast::Sender<crate::domain::prompt_queue::PromptQueueChangedEvent>,
     /// In-memory plugin tokens of live custom tab instances (never persisted).
     pub plugin_tab_grants: crate::domain::plugin_tabs::grants::GrantStore,
     /// The commands custom tabs ran, for their Activity dialog (memory only).
@@ -121,6 +101,9 @@ pub struct AppState {
     /// What the projects domain keeps in memory: conversation events, running
     /// actions, setups, cleanups, moves and clones.
     pub projects: ProjectsState,
+    /// What conversations keep in memory: statuses, turns, live runtimes,
+    /// viewers, open requests.
+    pub conversations: ConversationsState,
     /// What git keeps in memory: watchers, forge caches, running pushes.
     pub git: GitState,
     /// Last machine-wide listening-port scan, shared so concurrent sidebar
@@ -129,26 +112,6 @@ pub struct AppState {
     /// Last CPU and memory measurement of the conversations' processes, which
     /// the next one is compared with. Shared so every client reads one report.
     pub resource_monitor: Arc<ResourceMonitor>,
-    /// Maps feature_id → active WS senders. Lets HTTP handlers push WS
-    /// envelopes (e.g. auto-naming events) without holding a socket ref.
-    pub ws_feature_senders: WsFeatureSenderRegistry,
-    /// Logical turn generation and interruption identity for each runtime.
-    /// Resolves the service-owned cell for cross-client controls.
-    pub active_turns: Arc<ActiveTurnRegistry>,
-    /// Latest transcript durability transitions, shared by all viewers.
-    pub persistence_health: Arc<SessionPersistenceHealth>,
-    /// In-flight Cadencr-managed `!` commands, keyed by agent session.
-    pub user_shell_runs: Arc<UserShellRunRegistry>,
-    /// Process-global pending gate registry. Both human WebSocket responses and
-    /// MCP parent responses atomically claim the same entry, so first answer wins.
-    pub pending_gates: Arc<GateRegistry>,
-    /// Interactive UI asks agents wait on (`project_ask_ui`), in memory only.
-    pub ui_asks: Arc<UiAskRegistry>,
-    /// Authoritative live runtime cell for each persisted session.
-    pub(crate) session_runtimes: Arc<SessionRuntimeRegistry>,
-    /// Active explicit auto-rename requests keyed by feature_id. Prevents
-    /// duplicate model runs racing to update the same title.
-    pub auto_name_runs: Arc<FeatureRunRegistry>,
     /// Pending LSP session reservations. The renderer POSTs
     /// `/api/lsp/sessions` to reserve, then upgrades
     /// `/api/lsp/sessions/{id}/connect`; this map is the bridge between the
@@ -193,13 +156,11 @@ impl AppState {
         remote_data_dir: &std::path::Path,
         mesh: Arc<crate::domain::mesh::MeshSelf>,
     ) -> Self {
-        let (session_status_tx, _) = broadcast::channel(64);
         let (schedule_events_tx, _) = broadcast::channel(64);
         let (settings_events_tx, _) = broadcast::channel(16);
         let (theme_events_tx, _) = broadcast::channel(16);
         let (plugin_tab_events_tx, _) = broadcast::channel(16);
         let (plugin_indicator_events_tx, _) = broadcast::channel(64);
-        let (prompt_queue_events_tx, _) = broadcast::channel(32);
         let (alacritty_config_events_tx, _) = broadcast::channel(16);
         let (remote_events_tx, _) = broadcast::channel(16);
         let storage_maintenance_events_tx = StorageMaintenanceBroadcaster::new(16);
@@ -218,14 +179,22 @@ impl AppState {
             .read_pool(read_pool.clone())
             .write_pool(write_pool.clone())
             .build();
+        let projects = ProjectsState::builder()
+            .read_pool(read_pool.clone())
+            .write_pool(write_pool.clone())
+            .git(git.clone())
+            .build();
+        let conversations = ConversationsState::builder()
+            .read_pool(read_pool.clone())
+            .write_pool(write_pool.clone())
+            .db_path(db_path)
+            .projects(projects.clone())
+            .build();
         Self {
             read_pool: read_pool.clone(),
             write_pool: write_pool.clone(),
-            db_path,
             browser_bridge: Arc::new(RwLock::new(BrowserBridgeConfig::from_env())),
-            session_status_tx: SessionStatusBroadcaster::new(session_status_tx),
             schedule_events_tx,
-            goal_events_tx: broadcast::channel(64).0,
             quotas: quotas.clone(),
             pty_manager: pty_manager.clone(),
             neovim_manager: NeovimManager::new(pty_manager, read_pool.clone()),
@@ -233,7 +202,6 @@ impl AppState {
             theme_events_tx,
             plugin_tab_events_tx,
             plugin_indicator_events_tx,
-            prompt_queue_events_tx,
             plugin_tab_grants: Default::default(),
             plugin_tab_activity: Default::default(),
             plugin_tab_backends: Default::default(),
@@ -252,22 +220,11 @@ impl AppState {
             mcp_control_secret: uuid::Uuid::new_v4().to_string(),
             frontend_port,
             port,
-            projects: ProjectsState::builder()
-                .read_pool(read_pool)
-                .write_pool(write_pool)
-                .git(git.clone())
-                .build(),
+            conversations,
+            projects,
             git,
             port_scan: Arc::new(PortScanCache::default()),
             resource_monitor: Arc::default(),
-            ws_feature_senders: WsFeatureSenderRegistry::new(),
-            active_turns: Arc::new(ActiveTurnRegistry::new()),
-            persistence_health: Arc::new(SessionPersistenceHealth::default()),
-            user_shell_runs: Arc::new(UserShellRunRegistry::new()),
-            pending_gates: Arc::new(GateRegistry::new()),
-            ui_asks: Arc::new(UiAskRegistry::new()),
-            session_runtimes: Arc::new(SessionRuntimeRegistry::new()),
-            auto_name_runs: Arc::new(FeatureRunRegistry::new()),
             lsp_sessions: LspRegistry::new(),
             lsp_crashes: CrashTracker::new(),
             remote,

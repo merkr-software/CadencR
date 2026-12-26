@@ -111,8 +111,8 @@ mod tests {
 
     use tokio::sync::{mpsc, Mutex, RwLock};
 
-    use crate::app_state::AppState;
     use crate::domain::agents::adapter::RuntimeSpawnConfig;
+    use crate::domain::conversations::state::ConversationsContext;
     use crate::domain::ws_session::handler::tests::support::{
         make_active_handle, make_test_app_state, RecordingRuntime,
     };
@@ -127,7 +127,7 @@ mod tests {
 
     /// A session restarted with a question still pending: its runtime is not
     /// spawned yet.
-    async fn restarted_session(provider: &str) -> (AppState, SdkSessions) {
+    async fn restarted_session(provider: &str) -> (ConversationsContext, SdkSessions) {
         let state = make_test_app_state().await;
         let question = serde_json::json!({
             "request_id": QUESTION, "tool_name": "AskUserQuestion",
@@ -148,7 +148,7 @@ mod tests {
     }
 
     async fn answer(
-        state: &AppState,
+        state: &ConversationsContext,
         sessions: &SdkSessions,
         answers: serde_json::Value,
     ) -> Result<(), crate::domain::ws_session::runtime::output::CommandError> {
@@ -179,7 +179,7 @@ mod tests {
             .map(|_| ())
     }
 
-    async fn question_pending(state: &AppState) -> bool {
+    async fn question_pending(state: &ConversationsContext) -> bool {
         WsSessionPersistence::get_session_row(&state.read_pool, 1)
             .await
             .unwrap()

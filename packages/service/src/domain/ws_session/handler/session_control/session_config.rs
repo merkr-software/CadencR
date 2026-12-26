@@ -12,14 +12,14 @@ use super::super::super::protocol::{
 };
 use super::super::helpers::{parse_session_id, send_error};
 use super::super::types::{QueryState, SdkSessions, WsSender};
-use crate::app_state::AppState;
 use crate::domain::agents::adapter::RuntimeSessionHandle;
+use crate::domain::conversations::state::ConversationsContext;
 
 pub(in crate::domain::ws_session::handler) async fn handle_session_config_get(
     envelope: WsEnvelope,
     sender: &WsSender,
     sdk_sessions: &SdkSessions,
-    app_state: &AppState,
+    app_state: &ConversationsContext,
 ) {
     let payload: SessionActionPayload = match serde_json::from_value(envelope.payload.clone()) {
         Ok(payload) => payload,
@@ -66,7 +66,7 @@ pub(in crate::domain::ws_session::handler) async fn handle_session_config_set(
     envelope: WsEnvelope,
     sender: &WsSender,
     sdk_sessions: &SdkSessions,
-    app_state: &AppState,
+    app_state: &ConversationsContext,
 ) {
     let payload: SessionConfigSetPayload = match serde_json::from_value(envelope.payload.clone()) {
         Ok(payload) => payload,
@@ -130,7 +130,7 @@ pub(in crate::domain::ws_session::handler) async fn handle_session_config_set(
 
 async fn active_query(
     sdk_sessions: &SdkSessions,
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     db_session_id: i64,
 ) -> Option<(RuntimeSessionHandle, i64)> {
     let sessions =
@@ -259,7 +259,7 @@ mod tests {
     }
 
     async fn harness() -> (
-        crate::app_state::AppState,
+        crate::domain::conversations::state::ConversationsContext,
         crate::domain::ws_session::handler::SdkSessions,
         mpsc::UnboundedSender<Message>,
         mpsc::UnboundedReceiver<Message>,

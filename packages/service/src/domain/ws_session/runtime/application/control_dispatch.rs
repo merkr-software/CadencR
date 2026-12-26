@@ -1,6 +1,6 @@
 use crate::domain::ws_session::runtime::output::SessionOutput;
 
-use crate::app_state::AppState;
+use crate::domain::conversations::state::ConversationsContext;
 use crate::domain::workflow::worktree;
 use crate::domain::ws_session::persistence::{SessionRow, WsSessionPersistence};
 use crate::domain::ws_session::protocol::PromptSendPayload;
@@ -26,7 +26,7 @@ use crate::domain::ws_session::runtime::prompt::McpSettings;
 use crate::domain::ws_session::runtime::state::{QueryState, SdkSessions};
 
 pub(super) async fn dispatch(
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     feature_id: i64,
     session_id: i64,
     payload: PromptSendPayload,
@@ -45,7 +45,7 @@ pub(super) async fn dispatch(
 }
 
 async fn dispatch_control_prompt_inner(
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     feature_id: i64,
     session_id: i64,
     mut payload: PromptSendPayload,
@@ -67,7 +67,7 @@ async fn dispatch_control_prompt_inner(
 }
 
 async fn dispatch_to_active_owner(
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     sender: &SessionOutput,
     session_id: i64,
     payload: PromptSendPayload,
@@ -145,7 +145,7 @@ async fn dispatch_to_active_owner(
 }
 
 async fn ensure_control_pending_handle(
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     feature_id: i64,
     session_id: i64,
     origin: PromptOrigin,
@@ -170,7 +170,7 @@ async fn ensure_control_pending_handle(
 }
 
 async fn dispatch_control_pending(
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     sender: &SessionOutput,
     sessions: &SdkSessions,
     session_id: i64,
@@ -240,7 +240,7 @@ async fn dispatch_control_pending(
 }
 
 async fn pending_context_from_handle(
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     sender: &SessionOutput,
     sessions: &SdkSessions,
     session_id: i64,

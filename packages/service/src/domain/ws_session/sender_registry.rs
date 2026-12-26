@@ -31,8 +31,9 @@ struct Observers {
 }
 
 /// Lightweight registry that maps a `feature_id` to all active WebSocket
-/// senders currently subscribed to that feature. Held by `AppState` so HTTP
-/// handlers can push WS envelopes without a direct reference to the socket.
+/// senders currently subscribed to that feature. Held by
+/// `ConversationsState` so HTTP handlers can push WS envelopes without a direct
+/// reference to the socket.
 ///
 /// Senders are registered when a WS session opens and removed when it closes.
 /// Dead senders (disconnected clients) are pruned lazily on the next broadcast.

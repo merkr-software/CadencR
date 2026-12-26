@@ -3,7 +3,7 @@ use axum::routing::{get, patch, post};
 use axum::Router;
 use serde::{Deserialize, Serialize};
 
-use crate::app_state::AppState;
+use crate::domain::conversations::state::ConversationsContext;
 use crate::error::AppError;
 
 use super::store::{self, QueuedPrompt};
@@ -30,7 +30,7 @@ pub struct PromptQueueOkResponse {
     params(("session_id" = i64, Path,)),
     responses((status = 200, body = Vec<QueuedPrompt>)))]
 pub async fn list_session_prompt_queue(
-    State(state): State<AppState>,
+    State(state): State<ConversationsContext>,
     Path(session_id): Path<i64>,
 ) -> Result<Json<Vec<QueuedPrompt>>, AppError> {
     Ok(Json(store::list_open(&state.read_pool, session_id).await?))
@@ -41,7 +41,7 @@ pub async fn list_session_prompt_queue(
     request_body = EnqueuePromptRequest,
     responses((status = 200, body = QueuedPrompt)))]
 pub async fn enqueue_session_prompt(
-    State(state): State<AppState>,
+    State(state): State<ConversationsContext>,
     Path(session_id): Path<i64>,
     Json(body): Json<EnqueuePromptRequest>,
 ) -> Result<Json<QueuedPrompt>, AppError> {
@@ -60,7 +60,7 @@ pub async fn enqueue_session_prompt(
     request_body = QueuePromptRequest,
     responses((status = 200, body = QueuedPrompt)))]
 pub async fn update_session_queued_prompt(
-    State(state): State<AppState>,
+    State(state): State<ConversationsContext>,
     Path((session_id, id)): Path<(i64, i64)>,
     Json(body): Json<QueuePromptRequest>,
 ) -> Result<Json<QueuedPrompt>, AppError> {
@@ -89,7 +89,7 @@ pub async fn update_session_queued_prompt(
     params(("session_id" = i64, Path,), ("id" = i64, Path,)),
     responses((status = 200, body = PromptQueueOkResponse)))]
 pub async fn delete_session_queued_prompt(
-    State(state): State<AppState>,
+    State(state): State<ConversationsContext>,
     Path((session_id, id)): Path<(i64, i64)>,
 ) -> Result<Json<PromptQueueOkResponse>, AppError> {
     store::cancel(&state.write_pool, session_id, id).await?;
@@ -101,14 +101,14 @@ pub async fn delete_session_queued_prompt(
     params(("session_id" = i64, Path,), ("id" = i64, Path,)),
     responses((status = 200, body = PromptQueueOkResponse)))]
 pub async fn send_session_queued_prompt_now(
-    State(state): State<AppState>,
+    State(state): State<ConversationsContext>,
     Path((session_id, id)): Path<(i64, i64)>,
 ) -> Result<Json<PromptQueueOkResponse>, AppError> {
     delivery::send_now(&state, session_id, id).await?;
     Ok(Json(PromptQueueOkResponse { ok: true }))
 }
 
-pub fn prompt_queue_router() -> Router<AppState> {
+pub fn prompt_queue_router() -> Router<ConversationsContext> {
     Router::new()
         .route(
             "/api/sessions/{session_id}/prompt-queue",

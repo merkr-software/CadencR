@@ -6,7 +6,7 @@ use tracing::warn;
 use super::stream_reader_task::StreamReaderTask;
 use super::stream_reader_turn_state::StreamTurnState;
 use crate::domain::agents::adapter::{QuotaSnapshot, RuntimeEvent};
-use crate::domain::conversations::host::{ConversationsHost, EndedTurn};
+use crate::domain::conversations::host::EndedTurn;
 
 /// The error code of a failed turn, from its error event or its result.
 pub(super) fn failure_code(turn: &StreamTurnState, result: &RuntimeEvent) -> Option<String> {
@@ -18,16 +18,17 @@ pub(super) fn failure_code(turn: &StreamTurnState, result: &RuntimeEvent) -> Opt
 impl StreamReaderTask {
     pub(super) async fn record_quota_update(&self, update: &QuotaSnapshot) {
         let profile = self.running_profile().await;
-        let kept = self
-            .app_state
-            .quota_updated(&self.runtime_provider, profile.as_deref(), update);
+        let kept =
+            self.app_state
+                .host
+                .quota_updated(&self.runtime_provider, profile.as_deref(), update);
         if let Err(error) = kept {
             warn!(self.db_session_id, %error, "dropped a usage limit update: unknown account");
         }
     }
 
     pub(super) async fn check_quota_after_turn(&self, failure: Option<Option<String>>) {
-        self.app_state.turn_ended(EndedTurn {
+        self.app_state.host.turn_ended(EndedTurn {
             provider: self.runtime_provider.clone(),
             profile: self.running_profile().await,
             feature_id: self.feature_id,

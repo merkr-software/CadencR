@@ -7,7 +7,7 @@ use futures::{stream, StreamExt};
 use std::sync::OnceLock;
 use tokio::sync::Notify;
 
-use crate::app_state::AppState;
+use crate::domain::conversations::state::ConversationsContext;
 use crate::error::AppError;
 
 use super::delivery::drain_agent_messages_if_idle;
@@ -23,7 +23,7 @@ pub(crate) fn wake() {
     wake_signal().notify_one();
 }
 
-pub fn spawn(state: AppState) {
+pub fn spawn(state: ConversationsContext) {
     tokio::spawn(async move {
         let mut interval = tokio::time::interval(std::time::Duration::from_secs(30));
         interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
@@ -39,7 +39,7 @@ pub fn spawn(state: AppState) {
     });
 }
 
-async fn sweep_once(state: &AppState) -> Result<(), AppError> {
+async fn sweep_once(state: &ConversationsContext) -> Result<(), AppError> {
     let sessions: Vec<i64> = sqlx::query_scalar(
         "SELECT DISTINCT session_id FROM agent_session_prompt_queue
          WHERE status = 'pending' AND origin_kind = 'session'",

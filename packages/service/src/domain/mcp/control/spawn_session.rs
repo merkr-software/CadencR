@@ -242,7 +242,7 @@ async fn persist_and_announce_spawn(
         return Ok(None);
     };
     publish_user_message(
-        &state.ws_feature_senders,
+        &state.conversations.ws_feature_senders,
         None,
         feature_id,
         &message,

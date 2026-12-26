@@ -8,7 +8,7 @@ use crate::domain::agents::adapter::{RuntimeEventMetadata, RuntimeResultError};
 use crate::domain::agents::providers::DEFAULT_PROVIDER;
 
 async fn setup_interrupted_session(
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     sdk_sessions: &SdkSessions,
     db_session_id: i64,
 ) {
@@ -35,7 +35,10 @@ async fn setup_interrupted_session(
     seed_armed_reply_wait(app_state, db_session_id).await;
 }
 
-pub(super) async fn seed_armed_reply_wait(app_state: &AppState, responder_session_id: i64) {
+pub(super) async fn seed_armed_reply_wait(
+    app_state: &ConversationsContext,
+    responder_session_id: i64,
+) {
     sqlx::query(
         "CREATE TABLE agent_session_reply_waits (
             id INTEGER PRIMARY KEY,
@@ -100,7 +103,7 @@ async fn drain_actions(
     actions
 }
 
-async fn assert_benign_stop_state(app_state: &AppState, session_id: i64) {
+async fn assert_benign_stop_state(app_state: &ConversationsContext, session_id: i64) {
     let state: (String, i64, String) = sqlx::query_as(
         "SELECT s.status,
                 (SELECT COUNT(*) FROM agent_messages
@@ -213,7 +216,7 @@ async fn intentional_stop_with_stream_close_is_benign_and_keeps_parent_wait_arme
 /// The stopped turn's end is what tells the parents that asked for it.
 #[tokio::test]
 async fn a_recorded_stop_reaches_the_parent_that_follows_stops() {
-    let app_state = make_test_app_state().await;
+    let app_state = make_test_service_context().await;
     let sdk_sessions = Arc::new(Mutex::new(HashMap::new()));
     let (ws_tx, _ws_rx) = mpsc::unbounded_channel();
     let session_id = 616;
@@ -243,7 +246,7 @@ async fn a_recorded_stop_reaches_the_parent_that_follows_stops() {
     assert_wait_settles(&app_state).await;
 }
 
-pub(super) async fn follow_stops(app_state: &AppState) {
+pub(super) async fn follow_stops(app_state: &ConversationsContext) {
     // A delivery checks that the child is not archived.
     sqlx::raw_sql(
         "ALTER TABLE features ADD COLUMN status TEXT NOT NULL DEFAULT 'active';
@@ -255,7 +258,7 @@ pub(super) async fn follow_stops(app_state: &AppState) {
 }
 
 /// The seeded parent has no conversation, so what shows is its wait ending.
-pub(super) async fn assert_wait_settles(app_state: &AppState) {
+pub(super) async fn assert_wait_settles(app_state: &ConversationsContext) {
     tokio::time::timeout(std::time::Duration::from_secs(5), async {
         while wait_status(app_state).await == "armed" {
             tokio::time::sleep(std::time::Duration::from_millis(10)).await;
@@ -265,7 +268,7 @@ pub(super) async fn assert_wait_settles(app_state: &AppState) {
     .expect("the parent's wait ends with the stop");
 }
 
-pub(super) async fn wait_status(app_state: &AppState) -> String {
+pub(super) async fn wait_status(app_state: &ConversationsContext) -> String {
     sqlx::query_scalar("SELECT status FROM agent_session_reply_waits WHERE id = 1")
         .fetch_one(&app_state.write_pool)
         .await
@@ -576,7 +579,7 @@ async fn a_stop_marked_after_its_turn_ended_does_not_swallow_the_next_turns_resu
     assert_eq!(db_status(&app_state, session_id).await, "completed");
 }
 
-async fn queue_one_prompt(app_state: &AppState, session_id: i64) {
+async fn queue_one_prompt(app_state: &ConversationsContext, session_id: i64) {
     sqlx::query("INSERT INTO agent_session_prompt_queue (session_id, content) VALUES (?, 'next')")
         .bind(session_id)
         .execute(&app_state.write_pool)
@@ -584,7 +587,7 @@ async fn queue_one_prompt(app_state: &AppState, session_id: i64) {
         .unwrap();
 }
 
-async fn queued_prompt_status(app_state: &AppState, session_id: i64) -> String {
+async fn queued_prompt_status(app_state: &ConversationsContext, session_id: i64) -> String {
     sqlx::query_scalar("SELECT status FROM agent_session_prompt_queue WHERE session_id = ?")
         .bind(session_id)
         .fetch_one(&app_state.read_pool)
@@ -592,7 +595,11 @@ async fn queued_prompt_status(app_state: &AppState, session_id: i64) -> String {
         .unwrap()
 }
 
-async fn end_interrupted_turn(app_state: &AppState, sdk_sessions: SdkSessions, session_id: i64) {
+async fn end_interrupted_turn(
+    app_state: &ConversationsContext,
+    sdk_sessions: SdkSessions,
+    session_id: i64,
+) {
     let (ws_tx, mut ws_rx) = mpsc::unbounded_channel();
     let (msg_tx, msg_rx) = mpsc::channel(1);
     msg_tx.send(Ok(interrupted_error_result())).await.unwrap();

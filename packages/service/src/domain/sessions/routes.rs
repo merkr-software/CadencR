@@ -4,7 +4,7 @@ use axum::Router;
 use serde::Deserialize;
 use std::collections::HashMap;
 
-use crate::app_state::AppState;
+use crate::domain::conversations::state::ConversationsContext;
 use crate::domain::sessions::activity_digest::{
     load_activity_digest, parse_feature_ids, ActivityDigestParams, AgentActivityDigestResponse,
 };
@@ -60,7 +60,7 @@ pub struct ConversationReferenceParams {
     params(ConversationReferenceParams),
     responses((status = 200, body = Vec<ConversationReferenceCandidate>)))]
 pub async fn list_conversation_references_handler(
-    State(state): State<AppState>,
+    State(state): State<ConversationsContext>,
     Query(params): Query<ConversationReferenceParams>,
 ) -> Result<Json<Vec<ConversationReferenceCandidate>>, AppError> {
     Ok(Json(
@@ -78,7 +78,7 @@ pub async fn list_conversation_references_handler(
     params(("feature_id" = i64, Path,)),
     responses((status = 200, body = Vec<AgentSessionRow>)))]
 pub async fn get_sessions_handler(
-    State(state): State<AppState>,
+    State(state): State<ConversationsContext>,
     Path(feature_id): Path<i64>,
 ) -> Result<Json<Vec<AgentSessionRow>>, AppError> {
     Ok(Json(
@@ -102,7 +102,7 @@ fn parse_session_map(name: &str, raw: Option<&str>) -> Result<Option<HashMap<i64
     params(("feature_id" = i64, Path,), AgentStateParams),
     responses((status = 200, body = FeatureAgentStateResponse)))]
 pub async fn get_feature_agent_state_handler(
-    State(state): State<AppState>,
+    State(state): State<ConversationsContext>,
     Path(feature_id): Path<i64>,
     Query(params): Query<AgentStateParams>,
 ) -> Result<Json<FeatureAgentStateResponse>, AppError> {
@@ -131,7 +131,7 @@ pub async fn get_feature_agent_state_handler(
     params(UnifiedAgentsParams),
     responses((status = 200, body = UnifiedAgentsResponse)))]
 pub async fn get_unified_agents_handler(
-    State(state): State<AppState>,
+    State(state): State<ConversationsContext>,
     Query(params): Query<UnifiedAgentsParams>,
 ) -> Result<Json<UnifiedAgentsResponse>, AppError> {
     Ok(Json(
@@ -155,7 +155,7 @@ pub async fn get_unified_agents_handler(
         (status = 400, description = "Malformed or too many feature ids")
     ))]
 pub async fn get_agent_activity_digest_handler(
-    State(state): State<AppState>,
+    State(state): State<ConversationsContext>,
     Query(params): Query<ActivityDigestParams>,
 ) -> Result<Json<AgentActivityDigestResponse>, AppError> {
     let feature_ids = parse_feature_ids(&params.feature_ids)?;
@@ -168,7 +168,7 @@ pub async fn get_agent_activity_digest_handler(
     params(("session_id" = i64, Path,)),
     responses((status = 200, body = DraftResponse)))]
 pub async fn get_draft_handler(
-    State(state): State<AppState>,
+    State(state): State<ConversationsContext>,
     Path(session_id): Path<i64>,
 ) -> Result<Json<DraftResponse>, AppError> {
     let draft_prompt = repository::get_draft(&state.read_pool, session_id).await?;
@@ -180,7 +180,7 @@ pub async fn get_draft_handler(
     request_body = SaveDraftRequest,
     responses((status = 200, body = SaveDraftResponse)))]
 pub async fn save_draft_handler(
-    State(state): State<AppState>,
+    State(state): State<ConversationsContext>,
     Path(session_id): Path<i64>,
     Json(body): Json<SaveDraftRequest>,
 ) -> Result<Json<SaveDraftResponse>, AppError> {
@@ -195,7 +195,7 @@ pub async fn save_draft_handler(
         (status = 404, description = "Message not found")
     ))]
 pub async fn get_message_full_content_handler(
-    State(state): State<AppState>,
+    State(state): State<ConversationsContext>,
     Path(message_id): Path<i64>,
 ) -> Result<Json<MessageFullContentResponse>, AppError> {
     let content = repository::get_message_content(&state.read_pool, message_id)
@@ -211,7 +211,7 @@ pub async fn get_message_full_content_handler(
         (status = 400, description = "No syncable session, it is running, or its provider can't be synced")
     ))]
 pub async fn refresh_session_handler(
-    State(state): State<AppState>,
+    State(state): State<ConversationsContext>,
     Path(feature_id): Path<i64>,
 ) -> Result<Json<RefreshSessionResponse>, AppError> {
     let outcome = crate::domain::imports::refresh::refresh_feature_from_provider(
@@ -231,7 +231,7 @@ pub async fn refresh_session_handler(
     params(("feature_id" = i64, Path,)),
     responses((status = 200, body = MessagePreviewResponse)))]
 pub async fn get_message_preview_handler(
-    State(state): State<AppState>,
+    State(state): State<ConversationsContext>,
     Path(feature_id): Path<i64>,
 ) -> Result<Json<MessagePreviewResponse>, AppError> {
     let preview = repository::latest_assistant_preview(&state.read_pool, feature_id).await?;
@@ -242,7 +242,7 @@ pub async fn get_message_preview_handler(
     params(("session_id" = i64, Path,)),
     responses((status = 200, body = SessionPromptsResponse), (status = 404)))]
 pub async fn list_session_prompts_handler(
-    State(state): State<AppState>,
+    State(state): State<ConversationsContext>,
     Path(session_id): Path<i64>,
 ) -> Result<Json<SessionPromptsResponse>, AppError> {
     Ok(Json(
@@ -255,7 +255,7 @@ pub async fn list_session_prompts_handler(
     params(("feature_id" = i64, Path,)),
     responses((status = 200, body = FeatureRowSummaryResponse)))]
 pub async fn get_feature_row_summary_handler(
-    State(state): State<AppState>,
+    State(state): State<ConversationsContext>,
     Path(feature_id): Path<i64>,
 ) -> Result<Json<FeatureRowSummaryResponse>, AppError> {
     let (preview, todos) = tokio::try_join!(
@@ -270,7 +270,7 @@ pub async fn get_feature_row_summary_handler(
     params(("feature_id" = i64, Path,)),
     responses((status = 200, body = FeatureRowDetailsResponse)))]
 pub async fn get_feature_row_details_handler(
-    State(state): State<AppState>,
+    State(state): State<ConversationsContext>,
     Path(feature_id): Path<i64>,
 ) -> Result<Json<FeatureRowDetailsResponse>, AppError> {
     let (agent_message, user_message, todos) = tokio::try_join!(
@@ -285,7 +285,7 @@ pub async fn get_feature_row_details_handler(
     }))
 }
 
-pub fn sessions_router() -> Router<AppState> {
+pub fn sessions_router() -> Router<ConversationsContext> {
     Router::new()
         .route(
             "/api/features/{feature_id}/sessions",

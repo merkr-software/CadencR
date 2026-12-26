@@ -8,8 +8,8 @@
 //! A close swaps the cell to its next state first: the reader then reads the
 //! closing runtime as superseded, which keeps its end benign.
 
-use crate::app_state::AppState;
 use crate::domain::agents::adapter::RuntimeSessionHandle;
+use crate::domain::conversations::state::ConversationsContext;
 
 use super::detached_closes::DetachedCloseLease;
 use super::helpers::{persist_and_close_query, persistable_resume_sid, RuntimeCloseContext};
@@ -89,7 +89,7 @@ impl DetachedRuntime {
     /// The caller still resumes only once the close is done, but a caller
     /// dropped meanwhile (a cancelled command, a revoked remote device) no
     /// longer leaves the runtime open or its notice unsent.
-    pub(in crate::domain::ws_session) async fn close_in(self, app_state: &AppState) {
+    pub(in crate::domain::ws_session) async fn close_in(self, app_state: &ConversationsContext) {
         let app_state = app_state.clone();
         let close = tokio::spawn(async move {
             let _lease = self.close(&close_context(&app_state)).await;
@@ -121,7 +121,7 @@ pub(in crate::domain::ws_session) async fn was_replaced(
 }
 
 pub(in crate::domain::ws_session) fn close_context(
-    app_state: &AppState,
+    app_state: &ConversationsContext,
 ) -> RuntimeCloseContext<'_> {
     RuntimeCloseContext::builder()
         .pool(&app_state.write_pool)

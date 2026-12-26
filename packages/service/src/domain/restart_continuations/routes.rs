@@ -6,7 +6,7 @@ use axum::routing::{get, post, put};
 use axum::{Json, Router};
 use serde::Deserialize;
 
-use crate::app_state::AppState;
+use crate::domain::conversations::state::ConversationsContext;
 use crate::error::AppError;
 
 pub(crate) use super::active_work::ActiveCloseWork;
@@ -30,7 +30,7 @@ impl ShutdownIntentRequest {
 
 /// Record the desktop's shutdown intent before it stops the sidecar.
 async fn set_shutdown_intent(
-    State(state): State<AppState>,
+    State(state): State<ConversationsContext>,
     Json(body): Json<ShutdownIntentRequest>,
 ) -> Result<StatusCode, AppError> {
     let (turns, background_work) = body.resumes();
@@ -58,7 +58,7 @@ pub(crate) struct DesktopQuitRequest {
     )
 )]
 pub(crate) async fn stop_live_work(
-    State(state): State<AppState>,
+    State(state): State<ConversationsContext>,
     Json(body): Json<DesktopQuitRequest>,
 ) -> Result<StatusCode, AppError> {
     let resume = body.resume_agents;
@@ -79,13 +79,13 @@ pub(crate) async fn stop_live_work(
     responses((status = 200, body = Vec<ActiveCloseWork>))
 )]
 pub(crate) async fn get_active_close_work(
-    State(state): State<AppState>,
+    State(state): State<ConversationsContext>,
 ) -> Result<Json<Vec<ActiveCloseWork>>, AppError> {
     Ok(Json(super::active_work::list(&state).await?))
 }
 
 /// Loopback only: quitting the desktop app is never a remote device's call.
-pub fn loopback_router() -> Router<AppState> {
+pub fn loopback_router() -> Router<ConversationsContext> {
     Router::new()
         .route(
             "/api/restart-continuations/shutdown-intent",

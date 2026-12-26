@@ -3,8 +3,8 @@ use std::time::Duration;
 use crate::domain::ws_session::runtime::output::OutputTarget;
 use tracing::info;
 
-use crate::app_state::AppState;
 use crate::domain::agents::adapter::RuntimeSpawnConfig;
+use crate::domain::conversations::state::ConversationsContext;
 use crate::domain::feature_events::FeatureEventAction;
 use crate::domain::workflow::worktree;
 use crate::domain::ws_session::auto_name::auto_name_feature;
@@ -39,7 +39,7 @@ pub(in crate::domain::ws_session) enum FirstPromptNaming {
 /// failed worktree provisioning (worktree path) must never let the agent run in
 /// the project root on the project branch instead of the requested worktree.
 pub(in crate::domain::ws_session) async fn prepare_branch_provisioning(
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     write_pool: &sqlx::SqlitePool,
     sender: &impl OutputTarget,
     payload: &PromptSendPayload,
@@ -135,7 +135,7 @@ pub(in crate::domain::ws_session) async fn record_new_worktree_choice(
 /// the feature stays bound to its branch without being treated as having a
 /// worktree.
 async fn create_project_branch_for_feature(
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     write_pool: &sqlx::SqlitePool,
     feature_id: i64,
     base: Option<&str>,
@@ -163,7 +163,7 @@ pub(in crate::domain::ws_session) const NAMING_AFTER_RUNTIME_HANDOFF: Duration =
 
 pub(in crate::domain::ws_session) fn spawn_auto_name_if_needed(
     naming: FirstPromptNaming,
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     owner: &impl OutputTarget,
     feature_id: i64,
     prompt_text: String,
@@ -215,7 +215,7 @@ pub(in crate::domain::ws_session) fn spawn_auto_name_if_needed(
 
 /// Give a new branch a prompt-derived title when naming can start here.
 async fn auto_name_first_prompt(
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     write_pool: &sqlx::SqlitePool,
     sender: &WsSender,
     payload: &PromptSendPayload,
@@ -247,7 +247,7 @@ async fn auto_name_first_prompt(
 
 /// Returns the branch this prompt recorded for a new worktree, if any.
 async fn create_and_apply_worktree(
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     write_pool: &sqlx::SqlitePool,
     sender: &WsSender,
     feature_id: i64,
@@ -262,7 +262,7 @@ async fn create_and_apply_worktree(
 }
 
 async fn apply_worktree_for_project(
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     write_pool: &sqlx::SqlitePool,
     sender: &WsSender,
     feature_id: i64,
@@ -305,7 +305,7 @@ async fn apply_worktree_for_project(
 /// [`worktree::ensure_worktree`], and the branch it recorded when no worktree
 /// was recorded before (a replayed or reused one is not this prompt's).
 async fn ensure_worktree_recording_branch(
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     write_pool: &sqlx::SqlitePool,
     sender: &WsSender,
     feature_id: i64,
@@ -334,7 +334,7 @@ async fn ensure_worktree_recording_branch(
 }
 
 async fn maybe_spawn_setup_commands(
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     write_pool: &sqlx::SqlitePool,
     sender: &WsSender,
     feature_id: i64,
@@ -380,7 +380,7 @@ mod tests {
     #[tokio::test]
     async fn a_chosen_worktree_left_unprovisioned_is_never_replaced_by_the_project_root() {
         let pool = crate::shared::test_db::migrated_pool().await;
-        let state = AppState::with_pool(pool.clone());
+        let state = ConversationsContext::quiet(pool.clone());
         // Not a git repository: attaching the reused branch fails.
         let project = tempfile::tempdir().unwrap();
         sqlx::query("INSERT INTO projects (id, name, path) VALUES (1, 'QA', ?)")
@@ -425,7 +425,7 @@ mod tests {
     #[tokio::test]
     async fn a_new_worktree_sent_with_the_prompt_replaces_the_stored_mode() {
         let pool = crate::shared::test_db::migrated_pool().await;
-        let state = AppState::with_pool(pool.clone());
+        let state = ConversationsContext::quiet(pool.clone());
         // Not a git repository: creating the worktree fails, the project
         // folder would have been used as is under `skip`.
         let project = tempfile::tempdir().unwrap();

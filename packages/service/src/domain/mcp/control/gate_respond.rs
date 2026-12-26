@@ -51,10 +51,15 @@ pub(super) async fn list_pending_gates_handler(
 ) -> Result<Json<PendingGatesResponse>, AppError> {
     require_linked_parent(&state, request.source_session_id, request.session_id).await?;
     state
+        .conversations
         .pending_gates
         .ensure_loaded(&state.read_pool, request.session_id)
         .await?;
-    let gates = state.pending_gates.pending_all(request.session_id).await;
+    let gates = state
+        .conversations
+        .pending_gates
+        .pending_all(request.session_id)
+        .await;
     Ok(Json(PendingGatesResponse { gates }))
 }
 
@@ -143,6 +148,7 @@ pub(crate) async fn dispatch_permission_response(
     payload: PermissionRespondPayload,
 ) -> Result<Vec<String>, AppError> {
     let sessions = state
+        .conversations
         .active_turns
         .owner_sessions(session_id)
         .await
@@ -151,15 +157,16 @@ pub(crate) async fn dispatch_permission_response(
         recipient: SessionOutput::headless(),
         correlation_id: String::new(),
     };
+    let conversations = state.conversations_context();
     let context = PermissionContext::builder()
         .read_pool(&state.read_pool)
         .write_pool(&state.write_pool)
-        .pending_gates(&state.pending_gates)
-        .active_turns(&state.active_turns)
-        .session_status(&state.session_status_tx)
-        .feature_senders(&state.ws_feature_senders)
+        .pending_gates(&conversations.pending_gates)
+        .active_turns(&conversations.active_turns)
+        .session_status(&conversations.session_status_tx)
+        .feature_senders(&conversations.ws_feature_senders)
         .feature_events(&state.projects.feature_events_tx)
-        .app_state(state)
+        .app_state(&conversations)
         .build();
     let outcome = respond_permission(&context, &sessions, payload, &output)
         .await

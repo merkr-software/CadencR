@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use uuid::Uuid;
 
-use crate::app_state::AppState;
+use crate::domain::conversations::state::ConversationsContext;
 use crate::domain::feature_events::FeatureEventAction;
 use crate::domain::sessions::user_messages::{
     persist_user_message, update_delivery_state, NewUserMessage, PersistedUserMessage,
@@ -87,7 +87,7 @@ pub(super) fn message_uuid(continuation_id: i64) -> Uuid {
 /// Persist the prompt (marked system-generated), show it to connected
 /// clients, then start the turn that resumes the provider session.
 pub(super) async fn deliver(
-    state: &AppState,
+    state: &ConversationsContext,
     continuation: &PendingContinuation,
 ) -> Result<(), AppError> {
     deliver_prompt(
@@ -120,7 +120,7 @@ pub(super) struct Continuation {
 /// Persist `continuation`'s prompt, show it to connected clients, then start
 /// the turn that resumes the provider session.
 pub(super) async fn deliver_prompt(
-    state: &AppState,
+    state: &ConversationsContext,
     continuation: Continuation,
 ) -> Result<(), AppError> {
     let Continuation {
@@ -202,7 +202,7 @@ pub(super) async fn deliver_prompt(
 }
 
 async fn persist(
-    state: &AppState,
+    state: &ConversationsContext,
     session_id: i64,
     message_uuid: Uuid,
     content: &str,
@@ -284,7 +284,7 @@ mod tests {
     async fn the_prompt_is_persisted_once_as_a_system_generated_message() {
         let (pool, _, feature_id) = crate::domain::conversations::test_support::fixture().await;
         let session_id = super::super::store::tests::session(&pool, feature_id, "paused").await;
-        let state = AppState::with_pool(pool.clone());
+        let state = ConversationsContext::quiet(pool.clone());
 
         let first = persist(
             &state,

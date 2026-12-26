@@ -1,7 +1,7 @@
 use std::time::Duration;
 
-use crate::app_state::AppState;
 use crate::domain::agents::adapter::RuntimeSessionHandle;
+use crate::domain::conversations::state::ConversationsContext;
 use crate::domain::ws_session::stream_readers::wait_for_session_transcript;
 use crate::error::AppError;
 
@@ -13,7 +13,7 @@ use super::{QueryState, SdkSessions};
 /// Called with launch admission closed. Even if a previous attempt retired a
 /// runtime, its reader must finish saving the transcript before the quit marker.
 pub(crate) async fn close_runtime(
-    state: &AppState,
+    state: &ConversationsContext,
     session_id: i64,
 ) -> Result<Option<i64>, AppError> {
     let feature_id = match state.session_runtimes.get(session_id).await {
@@ -29,7 +29,7 @@ pub(crate) async fn close_runtime(
 }
 
 async fn retire(
-    state: &AppState,
+    state: &ConversationsContext,
     cell: &SdkSessions,
     session_id: i64,
 ) -> Result<Option<i64>, AppError> {
@@ -146,7 +146,7 @@ mod tests {
         .fetch_one(&pool)
         .await
         .unwrap();
-        let state = AppState::with_pool(pool.clone());
+        let state = ConversationsContext::quiet(pool.clone());
         let cell = new_sdk_sessions();
         cell.lock()
             .await

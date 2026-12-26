@@ -120,7 +120,7 @@ pub async fn start(
             )))
         }
         Topic::SessionStatus => {
-            let rx = state.session_status_tx.subscribe();
+            let rx = state.conversations.session_status_tx.subscribe();
             Ok(detached(session_status(state.clone(), rx, emitter)))
         }
         Topic::BackendEvents => super::backend::start(state, grant, backend_topic, emitter)
@@ -375,7 +375,7 @@ fn emit_session_status_snapshot(state: &AppState, emitter: &Emitter) -> bool {
     emitter.emit(
         "app",
         "session_status.snapshot",
-        &state.session_status_tx.snapshot(),
+        &state.conversations.session_status_tx.snapshot(),
     )
 }
 

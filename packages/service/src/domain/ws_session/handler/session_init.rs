@@ -2,9 +2,9 @@ use super::super::persistence::WsSessionPersistence;
 use super::super::protocol::*;
 use super::helpers::setting_or_report;
 use super::{send_error, thinking_effort, SdkSessions, WsSender};
-use crate::app_state::AppState;
 use crate::domain::agents::adapter::RuntimeSpawnConfig;
 use crate::domain::agents::runtime_adapter;
+use crate::domain::conversations::state::ConversationsContext;
 use crate::domain::workflow::worktree;
 use crate::domain::ws_session::runtime::prompt::prompt_pending_prewarm;
 use tracing::info;
@@ -24,7 +24,7 @@ pub(super) async fn handle_init(
     envelope: WsEnvelope,
     sender: &WsSender,
     sdk_sessions: &SdkSessions,
-    app_state: &AppState,
+    app_state: &ConversationsContext,
 ) -> Option<i64> {
     let (payload, feature_id, cwd) = input::parse(&envelope, sender)?;
 

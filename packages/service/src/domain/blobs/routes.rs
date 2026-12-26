@@ -12,7 +12,7 @@ use axum::routing::get;
 use axum::Router;
 
 use super::{sniff_media_type, store};
-use crate::app_state::AppState;
+use crate::domain::conversations::state::ConversationsContext;
 use crate::error::AppError;
 use crate::shared::image_file::image_response;
 
@@ -37,7 +37,7 @@ pub async fn get_blob_handler(Path(hash): Path<String>) -> Result<Response, AppE
     Ok(response)
 }
 
-pub fn routes() -> Router<AppState> {
+pub fn routes() -> Router<ConversationsContext> {
     Router::new().route("/api/blobs/{hash}", get(get_blob_handler))
 }
 

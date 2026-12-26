@@ -3,11 +3,11 @@
 use super::super::super::super::protocol::*;
 use super::super::super::helpers::{parse_session_id, send_error};
 use super::super::super::types::{SdkSessions, WsSender};
-use crate::app_state::AppState;
 use crate::domain::agents::providers::{
     canonical_provider_or_error, resolve_model_or_error_for_profile,
 };
 use crate::domain::agents::runtime::ModelCatalogEntry;
+use crate::domain::conversations::state::ConversationsContext;
 
 /// Session state the model was validated against; the switch re-checks it
 /// under the lock so a concurrent provider or profile change is not lost.
@@ -19,7 +19,7 @@ pub(super) struct ModelSetSnapshot {
 
 pub(super) async fn validate_model_set(
     sessions: &SdkSessions,
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     sender: &WsSender,
     envelope_id: &str,
     db_session_id: i64,

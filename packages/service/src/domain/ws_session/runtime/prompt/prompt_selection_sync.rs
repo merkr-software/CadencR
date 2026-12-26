@@ -12,10 +12,10 @@
 use sqlx::SqlitePool;
 use tracing::info;
 
-use crate::app_state::AppState;
 use crate::domain::agents::adapter::RuntimeConfigOverrides;
 use crate::domain::agents::runtime_adapter;
 use crate::domain::agents::runtime_overrides::{self, RestoreOptions};
+use crate::domain::conversations::state::ConversationsContext;
 use crate::domain::ws_session::persistence::{SessionRow, WsSessionPersistence};
 
 use super::super::control_policy::adopt_runtime_overrides;
@@ -73,7 +73,7 @@ fn from_row(row: SessionRow) -> Result<StoredSelection, (&'static str, String)> 
 pub(in crate::domain::ws_session) fn sync_handle(
     handle: &mut SdkHandle,
     stored: &StoredSelection,
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     db_session_id: i64,
 ) -> bool {
     let busy = app_state.session_status_tx.is_busy(db_session_id);

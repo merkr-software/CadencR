@@ -286,7 +286,7 @@ async fn init_pending_codex(
     tx: &WsSender,
     rx: &mut mpsc::UnboundedReceiver<Message>,
     sessions: &SdkSessions,
-    state: &AppState,
+    state: &ConversationsContext,
 ) -> String {
     let session_id = init_session(tx, rx, sessions, state, 1).await;
     dispatch_envelope(

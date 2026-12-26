@@ -12,7 +12,7 @@ const KILLED: &str = "Claude Code was terminated by signal 9 (SIGKILL)";
 type EventTx = mpsc::Sender<Result<RuntimeEvent, RuntimeError>>;
 
 struct Reader {
-    app_state: AppState,
+    app_state: ConversationsContext,
     db_id: i64,
     ws_rx: mpsc::UnboundedReceiver<Message>,
     events: EventTx,

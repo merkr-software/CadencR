@@ -5,8 +5,8 @@
 //! close would cut that work off, so the change is recorded and applied by the
 //! first prompt that finds the runtime free.
 
-use crate::app_state::AppState;
 use crate::domain::agents::adapter::RuntimeSessionHandle;
+use crate::domain::conversations::state::ConversationsContext;
 
 use super::super::{send_error, WsSender};
 use super::runtime_hold_registry::runtime_is_held;
@@ -21,7 +21,7 @@ pub(in crate::domain::ws_session) enum RespawnDeferral {
 
 /// Whether respawning `runtime` now would cut off work, and which.
 pub(in crate::domain::ws_session) fn respawn_deferral(
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     db_session_id: i64,
     runtime: &RuntimeSessionHandle,
 ) -> Option<RespawnDeferral> {

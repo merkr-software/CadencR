@@ -149,7 +149,9 @@ mod tests {
             .await
             .unwrap();
 
-        let error = drain_next_if_idle(&state, 888).await.unwrap_err();
+        let error = drain_next_if_idle(&state.conversations_context(), 888)
+            .await
+            .unwrap_err();
 
         assert!(error.to_string().contains("runtime adapter unavailable"));
         assert_eq!(statuses(&pool).await, ["error"]);
@@ -191,7 +193,9 @@ mod tests {
             .await
             .unwrap();
 
-        drain_next_if_idle(&state, 888).await.unwrap_err();
+        drain_next_if_idle(&state.conversations_context(), 888)
+            .await
+            .unwrap_err();
 
         let delivered: (String, i64) = sqlx::query_as(
             "SELECT content, source_session_id FROM agent_messages
@@ -208,15 +212,18 @@ mod tests {
     async fn retried_row_dispatches_when_its_user_message_already_exists() {
         let (pool, state) = queue_fixture().await;
         // The first attempt persisted the message, then failed to dispatch.
-        drain_next_if_idle(&state, 888).await.unwrap_err();
+        drain_next_if_idle(&state.conversations_context(), 888)
+            .await
+            .unwrap_err();
         sqlx::query("UPDATE agent_sessions SET status = 'completed' WHERE id = 888")
             .execute(&pool)
             .await
             .unwrap();
 
-        let error = crate::domain::prompt_queue::delivery::send_now(&state, 888, 1)
-            .await
-            .unwrap_err();
+        let error =
+            crate::domain::prompt_queue::delivery::send_now(&state.conversations_context(), 888, 1)
+                .await
+                .unwrap_err();
 
         assert!(error.to_string().contains("runtime adapter unavailable"));
         let status: String = sqlx::query_scalar("SELECT status FROM agent_sessions WHERE id = 888")
@@ -244,7 +251,9 @@ mod tests {
             .await
             .unwrap();
 
-        drain_agent_messages_if_idle(&state, 888).await.unwrap_err();
+        drain_agent_messages_if_idle(&state.conversations_context(), 888)
+            .await
+            .unwrap_err();
 
         assert_eq!(statuses(&pool).await, ["error", "error"]);
     }
@@ -258,7 +267,9 @@ mod tests {
                 .unwrap();
         }
 
-        drain_next_if_idle(&state, 888).await.unwrap_err();
+        drain_next_if_idle(&state.conversations_context(), 888)
+            .await
+            .unwrap_err();
 
         // The user's prompts go first; the runtime refused the first one.
         assert_eq!(statuses(&pool).await, ["pending", "error", "pending"]);
@@ -276,7 +287,11 @@ mod tests {
         .await
         .unwrap();
 
-        assert!(!drain_agent_messages_if_idle(&state, 888).await.unwrap());
+        assert!(
+            !drain_agent_messages_if_idle(&state.conversations_context(), 888)
+                .await
+                .unwrap()
+        );
 
         assert_eq!(statuses(&pool).await, ["pending"]);
     }

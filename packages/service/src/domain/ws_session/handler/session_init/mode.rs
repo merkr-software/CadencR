@@ -1,12 +1,12 @@
 use std::path::Path;
 
-use crate::app_state::AppState;
 use crate::domain::agents::adapter::{
     AgentRuntimeAdapter, RuntimeCapabilities, RuntimeError, RuntimePermissionMode,
 };
 use crate::domain::agents::permission_modes::{
     initial_permission_mode, parse_permission_mode_wire, permission_mode_wire,
 };
+use crate::domain::conversations::state::ConversationsContext;
 use crate::domain::ws_session::persistence::SessionRow;
 use crate::domain::ws_session::runtime::helpers::send_warning;
 
@@ -27,7 +27,7 @@ pub(super) struct Prepared {
 
 #[bon::builder]
 pub(super) async fn prepare(
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     sender: &WsSender,
     ref_id: &str,
     adapter: &dyn AgentRuntimeAdapter,

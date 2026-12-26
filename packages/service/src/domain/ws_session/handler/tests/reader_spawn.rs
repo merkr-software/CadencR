@@ -8,7 +8,7 @@ use super::support::*;
 /// selects the adapter (e.g. [`DEFAULT_PROVIDER`](crate::domain::agents::providers::DEFAULT_PROVIDER)
 /// or `"claude_code"`).
 pub(super) fn spawn_test_stream_reader(
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     db_session_id: i64,
     feature_id: i64,
     msg_rx: RuntimeMessageRx,
@@ -30,7 +30,7 @@ pub(super) fn spawn_test_stream_reader(
 
 #[bon::builder]
 pub(super) fn spawn_test_stream_reader_with_cleanup(
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     db_session_id: i64,
     feature_id: i64,
     msg_rx: RuntimeMessageRx,
@@ -66,7 +66,7 @@ pub(super) fn spawn_test_stream_reader_with_cleanup(
 
 #[bon::builder]
 pub(super) fn spawn_test_stream_reader_for_runtime(
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     db_session_id: i64,
     feature_id: i64,
     msg_rx: RuntimeMessageRx,

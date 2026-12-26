@@ -17,7 +17,8 @@ const PARENT: i64 = 7520;
 
 pub(super) struct Pair {
     pub(super) child: i64,
-    pub(super) app: AppState,
+    pub(super) app: ConversationsContext,
+    service: crate::app_state::AppState,
     pub(super) sessions: SdkSessions,
     pub(super) events: mpsc::Sender<Result<RuntimeEvent, RuntimeError>>,
     frames: mpsc::UnboundedReceiver<Message>,
@@ -44,7 +45,8 @@ impl Pair {
             .execute(&pool)
             .await
             .unwrap();
-        let app = AppState::with_pool(pool);
+        let service = crate::app_state::AppState::with_pool(pool);
+        let app = service.conversations_context();
         let (delivered, replies) = mpsc::unbounded_channel();
         let mut handles = HashMap::new();
         for id in [PARENT, child] {
@@ -79,6 +81,7 @@ impl Pair {
         let pair = Self {
             child,
             app,
+            service,
             sessions,
             events,
             frames,
@@ -411,7 +414,7 @@ async fn archived_child_reports_failure_once() {
     let mut pair = Pair::new("message").await;
     pair.launch().await;
     archive_with_cleanup(
-        &pair.app.projects_context(),
+        &pair.service.projects_context(),
         pair.child,
         &ArchiveRequest::default(),
         Archiver::User,

@@ -29,7 +29,7 @@ async fn runtime_is_active(sdk_sessions: &SdkSessions, db_session_id: i64) -> bo
 /// open (the CLI is still alive between turns). Returns the sender so the
 /// stream stays open for the duration of the test.
 async fn orphaned_turn(
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     sdk_sessions: &SdkSessions,
     db_session_id: i64,
     events: Vec<RuntimeEvent>,

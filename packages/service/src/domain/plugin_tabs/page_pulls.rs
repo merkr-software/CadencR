@@ -363,7 +363,8 @@ pub async fn plugin_page_conversations_handler(
     Query(query): Query<SubjectsQuery>,
 ) -> Result<Json<Vec<ForgeConversation>>, AppError> {
     granted_manifest(&state, &principal).await?;
-    let about = forge_conversations::conversations(&state, &query.repository).await?;
+    let conversations = state.conversations_context();
+    let about = forge_conversations::conversations(&conversations, &query.repository).await?;
     Ok(Json(about))
 }
 

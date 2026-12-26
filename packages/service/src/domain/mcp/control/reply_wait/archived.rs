@@ -69,7 +69,7 @@ pub(in crate::domain::mcp::control) async fn settle_archived(
                 {
                     tracing::error!(wait.id, %error, "could not report archived child to requester");
                     broadcast_session_error(
-                        &state.ws_feature_senders,
+                        &state.conversations.ws_feature_senders,
                         requester_feature_id,
                         "SESSION_REPLY_FAILED",
                         format!("Could not deliver the archived child's reply: {error}"),

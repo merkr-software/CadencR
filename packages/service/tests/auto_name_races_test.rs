@@ -78,10 +78,14 @@ impl Fixture {
         ).execute(&pool).await.unwrap();
         let state = AppState::with_pool(pool.clone());
         let (sender, events) = mpsc::unbounded_channel();
-        state.ws_feature_senders.register(2, sender).await;
+        state
+            .conversations
+            .ws_feature_senders
+            .register(2, sender)
+            .await;
         let app = control_router()
             .merge(features_router().with_state(state.projects_context()))
-            .merge(auto_name_router())
+            .merge(auto_name_router().with_state(state.conversations_context()))
             .with_state(state);
         Self {
             root,

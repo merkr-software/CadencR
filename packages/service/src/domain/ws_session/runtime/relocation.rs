@@ -19,7 +19,7 @@ use super::prompt::prompt_runtime_config::reset_handle_to_pending;
 use super::prompt::respawn_deferral::respawn_deferral;
 use super::registry::LaunchFence;
 use super::{QueryState, SdkHandle, SdkSessions};
-use crate::app_state::AppState;
+use crate::domain::conversations::state::ConversationsContext;
 use crate::shared::path_rebase::rebase;
 
 type Claim = (i64, SdkSessions, OwnedMutexGuard<()>);
@@ -38,7 +38,7 @@ pub(crate) struct RelocationHold {
 /// idle. Refused, before any runtime closes, when one of them still owes the
 /// agent work.
 pub(crate) async fn hold_for_relocation(
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     feature_ids: &HashSet<i64>,
 ) -> Result<RelocationHold, String> {
     let (fence, claims) = app_state
@@ -67,7 +67,7 @@ pub(crate) async fn hold_for_relocation(
     Ok(RelocationHold { claims, fence })
 }
 
-fn is_busy(app_state: &AppState, session_id: i64, handle: &SdkHandle) -> bool {
+fn is_busy(app_state: &ConversationsContext, session_id: i64, handle: &SdkHandle) -> bool {
     match &handle.state {
         QueryState::Active { query, .. } => {
             respawn_deferral(app_state, session_id, query).is_some()
@@ -79,7 +79,7 @@ fn is_busy(app_state: &AppState, session_id: i64, handle: &SdkHandle) -> bool {
 /// Detach the idle runtimes; their next prompt resumes them. A turn that
 /// started since the check above still refuses the move.
 async fn retire_idle(
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     claims: &[Claim],
 ) -> Result<Vec<DetachedRuntime>, String> {
     let mut retired = Vec::new();

@@ -5,7 +5,7 @@ use axum::extract::ws::Message;
 
 use super::super::protocol::{SessionCompactStoppedPayload, WsSessionEvent};
 use super::{SdkSessions, WsSender};
-use crate::app_state::AppState;
+use crate::domain::conversations::state::ConversationsContext;
 use crate::domain::session_status::AgentStatus;
 use crate::domain::ws_session::persistence::WsSessionPersistence;
 use crate::domain::ws_session::runtime::helpers::report_if_unsaved;
@@ -28,7 +28,7 @@ impl Drop for CompactReservation {
 pub(super) async fn begin_compact(
     sdk_sessions: &SdkSessions,
     session_id: i64,
-    app_state: Option<&AppState>,
+    app_state: Option<&ConversationsContext>,
 ) -> Result<(bool, CompactReservation), String> {
     let sessions = sdk_sessions.lock().await;
     let handle = sessions.get(&session_id).ok_or("Session not found")?;
@@ -77,7 +77,7 @@ pub(super) async fn stopped_before_dispatch(
 /// user asked for, so it is reported as one (`compact.stopped` and a
 /// transcript marker), never as a rejected compaction.
 pub(super) async fn report_compact_stopped(
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     sender: &WsSender,
     envelope_id: &str,
     session_id: i64,
@@ -108,7 +108,7 @@ pub(super) async fn report_compact_stopped(
 pub(super) async fn finish_compact_start(
     sdk_sessions: &SdkSessions,
     session_id: i64,
-    app_state: Option<&AppState>,
+    app_state: Option<&ConversationsContext>,
     succeeded: bool,
     was_running: bool,
     mut reservation: CompactReservation,
@@ -163,7 +163,7 @@ pub(super) async fn finish_compact_start(
 }
 
 pub(super) async fn persist_compact_command(
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     sender: &WsSender,
     session_id: i64,
     message_uuid: Option<&str>,

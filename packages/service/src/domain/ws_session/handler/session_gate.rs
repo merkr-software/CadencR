@@ -5,11 +5,11 @@ use tracing::info;
 
 use super::session_prompt::{PermissionResponse, PermissionResponseSender};
 use super::{parse_session_id, send_error, QueryState, SdkSessions, WsSender};
-use crate::app_state::AppState;
 use crate::domain::agents::adapter::{
     RuntimeError, RuntimePermissionDecision, RuntimePermissionResponse,
     RuntimePermissionResponseRoute, RuntimeSessionHandle,
 };
+use crate::domain::conversations::state::ConversationsContext;
 use crate::domain::session_status::AgentStatus;
 use crate::domain::ws_session::persistence::WsSessionPersistence;
 use crate::domain::ws_session::protocol::{
@@ -47,7 +47,7 @@ pub(super) async fn handle_gate_close(
     envelope: WsEnvelope,
     sender: &WsSender,
     sdk_sessions: &SdkSessions,
-    app_state: &AppState,
+    app_state: &ConversationsContext,
 ) {
     let payload: GateClosePayload = match serde_json::from_value(envelope.payload.clone()) {
         Ok(p) => p,
@@ -78,7 +78,7 @@ pub(super) async fn handle_gate_close(
 
 pub(super) async fn clear_persisted_gate_and_notify(
     sender: &impl OutputTarget,
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     db_session_id: i64,
     request_id: Option<&str>,
     reason: GateCloseReason,
@@ -140,7 +140,7 @@ pub(super) async fn clear_persisted_gate_and_notify(
 
 /// Publish the dismissal after the quit has durably closed the dead gate.
 pub(crate) async fn notify_gate_closed_on_quit(
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     session_id: i64,
     feature_id: i64,
 ) {
@@ -171,7 +171,7 @@ struct GateClosed<'a> {
 /// sleep), every viewer of the feature hears of it instead.
 async fn send_gate_closed(
     sender: &impl OutputTarget,
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     closed: GateClosed<'_>,
 ) {
     let payload = GateClosedPayload {
@@ -200,7 +200,7 @@ async fn deny_runtime_gate(
     sdk_sessions: &SdkSessions,
     db_session_id: i64,
     request_id: &str,
-    app_state: &AppState,
+    app_state: &ConversationsContext,
 ) -> Result<RuntimeGateClose, RuntimeError> {
     let owner = super::session_control::resolve_owner_sessions(
         sdk_sessions,

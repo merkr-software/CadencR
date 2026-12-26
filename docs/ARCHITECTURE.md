@@ -125,6 +125,8 @@ to create, prepare or remove a worktree.
   routes and [state](../packages/git/src/state.rs), which `AppState` holds. So does
   [cadencr-agents](../packages/agents/src/lib.rs), with [AgentsState](../packages/agents/src/state.rs), and
   [cadencr-projects](../packages/projects/src/lib.rs), with [ProjectsState](../packages/projects/src/state.rs).
+  The conversations domain, still in the host, owns [ConversationsState](../packages/service/src/domain/conversations/state.rs)
+  the same way.
   The host, ACP runtime, Claude Code, Codex and OpenCode are independent production dependencies of the service. Unit tests of
   the host and of the agents and projects crates link the same assembly through development dependencies. Library clients use
   `cadencr_service` so the table is available even before settings initialization.

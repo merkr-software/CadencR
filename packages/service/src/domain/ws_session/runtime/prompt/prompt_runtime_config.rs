@@ -1,7 +1,7 @@
 use tracing::info;
 
-use crate::app_state::AppState;
 use crate::domain::agents::adapter::RuntimeSpawnConfig;
+use crate::domain::conversations::state::ConversationsContext;
 
 use super::super::control_policy::arm_bypass_for_respawn;
 use super::super::detached_runtime::{resume_session_id, DetachedRuntime};
@@ -29,7 +29,7 @@ pub(in crate::domain::ws_session) struct DispatchChanges {
 /// released (see `detached_runtime`).
 pub(in crate::domain::ws_session) async fn apply_respawn_if_needed(
     handle: &mut SdkHandle,
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     db_session_id: i64,
 ) -> (DispatchChanges, Option<DetachedRuntime>) {
     let mut changes = dispatch_changes(handle);

@@ -3,7 +3,7 @@ use std::path::Path;
 use tracing::warn;
 
 use super::super::fast_mode_support::{model_supports_fast_mode, FastModeTarget};
-use crate::app_state::AppState;
+use crate::domain::conversations::state::ConversationsContext;
 
 pub(super) struct RestoreFastModeOptions<'a> {
     pub(super) db_session_id: i64,
@@ -18,7 +18,7 @@ pub(super) struct RestoreFastModeOptions<'a> {
 /// model no longer supports it). The clear is saved with the init's other
 /// writes (see `writes`).
 pub(super) async fn resolve(
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     options: RestoreFastModeOptions<'_>,
 ) -> (bool, bool) {
     if !options.stored_fast_mode {

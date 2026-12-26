@@ -4,8 +4,8 @@ use super::super::super::persistence::WsSessionPersistence;
 use super::super::super::protocol::*;
 use super::super::helpers::{parse_session_id, report_if_unsaved, send_error};
 use super::super::types::{QueryState, SdkSessions, WsSender};
-use crate::app_state::AppState;
 use crate::domain::agents::adapter::RuntimeSessionHandle;
+use crate::domain::conversations::state::ConversationsContext;
 use crate::domain::settings;
 use crate::domain::settings_store;
 use crate::error::AppError;
@@ -23,7 +23,7 @@ pub(crate) async fn handle_effort_set(
     envelope: WsEnvelope,
     sender: &WsSender,
     sdk_sessions: &SdkSessions,
-    app_state: &AppState,
+    app_state: &ConversationsContext,
 ) {
     let payload: EffortSetPayload = match serde_json::from_value(envelope.payload.clone()) {
         Ok(p) => p,
@@ -98,7 +98,7 @@ pub(crate) async fn handle_effort_set(
 /// stored level, so clearing one conversation does not surprise the next.
 pub(super) async fn apply_effort_change(
     sdk_sessions: &SdkSessions,
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     db_session_id: i64,
     thinking_effort: Option<String>,
 ) -> Result<i64, EffortChangeError> {
@@ -116,7 +116,7 @@ pub(super) async fn apply_effort_change(
 /// The provider and model a session's effort applies to right now.
 async fn session_model(
     sdk_sessions: &SdkSessions,
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     db_session_id: i64,
 ) -> Result<(String, Option<String>), EffortChangeError> {
     let owner_sessions =
@@ -137,7 +137,7 @@ async fn session_model(
 /// recorded as if the user had chosen it.
 async fn apply_session_effort(
     sdk_sessions: &SdkSessions,
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     db_session_id: i64,
     thinking_effort: Option<String>,
 ) -> Result<i64, EffortChangeError> {
@@ -209,7 +209,7 @@ async fn apply_session_effort(
 /// Errors are reported to the caller's socket and yield `false`.
 pub(super) async fn apply_model_default_effort(
     sdk_sessions: &SdkSessions,
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     sender: &WsSender,
     envelope_id: &str,
     db_session_id: i64,
@@ -241,7 +241,7 @@ pub(super) async fn apply_model_default_effort(
 /// Record `effort` as the user's last choice for one provider/model pair, so a
 /// later model switch or MCP spawn on that pair resumes it.
 pub(super) async fn persist_model_thinking_default(
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     provider: &str,
     model_id: &str,
     effort: &str,
@@ -256,7 +256,7 @@ pub(super) async fn persist_model_thinking_default(
 }
 
 pub(super) async fn send_effort_set_ok(
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     sender: &WsSender,
     envelope_id: &str,
     feature_id: i64,

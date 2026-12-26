@@ -58,7 +58,7 @@ impl AgentRuntimeSession for ClosableRuntime {
 }
 
 struct Harness {
-    app_state: AppState,
+    app_state: ConversationsContext,
     sessions: SdkSessions,
     db_id: i64,
     ws_rx: mpsc::UnboundedReceiver<Message>,

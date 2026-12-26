@@ -6,8 +6,8 @@ use super::super::super::protocol::*;
 use super::super::helpers::{parse_session_id, send_error};
 use super::super::types::{SdkSessions, WsSender};
 use super::session_has_messages;
-use crate::app_state::AppState;
 use crate::domain::agents::providers::{provider_registry, RegisteredProvider};
+use crate::domain::conversations::state::ConversationsContext;
 
 mod persistence;
 mod selection;
@@ -21,7 +21,7 @@ use switch::ProviderSetError;
 async fn validate_provider_set(
     payload: &ProviderSetPayload,
     db_session_id: i64,
-    app_state: &AppState,
+    app_state: &ConversationsContext,
 ) -> Result<&'static RegisteredProvider, ProviderSetError> {
     let Some(registered) = provider_registry().get(&payload.provider) else {
         return Err(ProviderSetError::new(
@@ -49,7 +49,7 @@ pub(crate) async fn handle_provider_set(
     envelope: WsEnvelope,
     sender: &WsSender,
     sdk_sessions: &SdkSessions,
-    app_state: &AppState,
+    app_state: &ConversationsContext,
 ) {
     let payload: ProviderSetPayload = match serde_json::from_value(envelope.payload.clone()) {
         Ok(p) => p,
@@ -86,7 +86,7 @@ async fn apply_provider_set(
     envelope: &WsEnvelope,
     sender: &WsSender,
     sdk_sessions: &SdkSessions,
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     payload: &ProviderSetPayload,
     db_session_id: i64,
 ) -> Result<(), ProviderSetError> {
@@ -137,7 +137,7 @@ async fn apply_provider_set(
 /// Database first, then the live handle. Restore every written column if a
 /// prompt starts during persistence and the in-memory commit is rejected.
 async fn persist_and_commit_switch(
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     sdk_sessions: &SdkSessions,
     db_session_id: i64,
     selection: SwitchSelection,

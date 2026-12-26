@@ -1,7 +1,7 @@
 use std::path::Path;
 
-use crate::app_state::AppState;
 use crate::domain::agents::providers::resolve_profile_model;
+use crate::domain::conversations::state::ConversationsContext;
 
 pub(super) struct FastModeTarget<'a> {
     pub(super) provider: &'a str,
@@ -11,7 +11,7 @@ pub(super) struct FastModeTarget<'a> {
 }
 
 pub(super) async fn model_supports_fast_mode(
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     target: FastModeTarget<'_>,
 ) -> bool {
     let Some(model) = target.model else {

@@ -1,8 +1,8 @@
 use super::{send_error, WsSender};
-use crate::app_state::AppState;
+use crate::domain::conversations::state::ConversationsContext;
 
 pub(super) async fn require_feature_project_id(
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     sender: &WsSender,
     envelope_id: &str,
     feature_id: i64,

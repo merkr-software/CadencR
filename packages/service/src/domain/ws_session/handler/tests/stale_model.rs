@@ -9,7 +9,7 @@ use super::support::*;
 /// dispatched to the handle, before any runtime starts.
 const UNAVAILABLE_PROVIDER: &str = "unavailable_provider";
 
-async fn persist_selection(app_state: &AppState, db_id: i64, model: &str) {
+async fn persist_selection(app_state: &ConversationsContext, db_id: i64, model: &str) {
     sqlx::query("UPDATE agent_sessions SET runtime_provider = ?, model = ? WHERE id = ?")
         .bind(UNAVAILABLE_PROVIDER)
         .bind(model)
@@ -68,7 +68,7 @@ async fn prompt_from_a_stale_handle_spawns_on_the_persisted_model() {
 }
 
 /// An owner connection whose runtime outlived its turn, on "model-at-init".
-async fn idle_owner(app_state: &AppState) -> (SdkSessions, i64) {
+async fn idle_owner(app_state: &ConversationsContext) -> (SdkSessions, i64) {
     let (tx, mut rx) = mpsc::unbounded_channel();
     let owner_sessions: SdkSessions = Arc::new(Mutex::new(HashMap::new()));
     let session_id = init_session(&tx, &mut rx, &owner_sessions, app_state, 1).await;
@@ -101,7 +101,10 @@ async fn idle_owner(app_state: &AppState) -> (SdkSessions, i64) {
 
 /// Steer a scheduled prompt into the owner. The stub runtime never confirms
 /// delivery, so a steered prompt is abandoned after a moment.
-async fn dispatch_scheduled(app_state: &AppState, db_id: i64) -> Option<Result<(), String>> {
+async fn dispatch_scheduled(
+    app_state: &ConversationsContext,
+    db_id: i64,
+) -> Option<Result<(), String>> {
     let dispatch = crate::domain::ws_session::runtime::application::dispatch_control_prompt(
         app_state, 1, db_id, "check", false,
     );

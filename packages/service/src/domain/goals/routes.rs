@@ -4,7 +4,7 @@ use axum::Router;
 
 use super::models::{SessionGoal, SessionGoalActionAck, SessionGoalActionBody};
 use super::{control, store};
-use crate::app_state::AppState;
+use crate::domain::conversations::state::ConversationsContext;
 use crate::error::AppError;
 
 /// The goal the conversation's agent works towards, null when it has none.
@@ -15,7 +15,7 @@ use crate::error::AppError;
     responses((status = 200, body = Option<SessionGoal>))
 )]
 pub async fn get_session_goal_handler(
-    State(state): State<AppState>,
+    State(state): State<ConversationsContext>,
     Path(session_id): Path<i64>,
 ) -> Result<Json<Option<SessionGoal>>, AppError> {
     let goal = store::load(&state.read_pool, session_id).await?;
@@ -35,7 +35,7 @@ pub async fn get_session_goal_handler(
     )
 )]
 pub async fn act_on_session_goal_handler(
-    State(state): State<AppState>,
+    State(state): State<ConversationsContext>,
     Path(session_id): Path<i64>,
     Json(body): Json<SessionGoalActionBody>,
 ) -> Result<Json<SessionGoalActionAck>, AppError> {
@@ -47,7 +47,7 @@ pub async fn act_on_session_goal_handler(
     Ok(Json(SessionGoalActionAck { accepted: true }))
 }
 
-pub fn goals_router() -> Router<AppState> {
+pub fn goals_router() -> Router<ConversationsContext> {
     Router::new()
         .route(
             "/api/sessions/{session_id}/goal",

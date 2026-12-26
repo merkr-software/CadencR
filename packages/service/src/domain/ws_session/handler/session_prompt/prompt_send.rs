@@ -2,7 +2,7 @@ use tracing::info;
 
 use super::prompt_send_pending::spawn_pending_prompt;
 
-use crate::app_state::AppState;
+use crate::domain::conversations::state::ConversationsContext;
 use crate::domain::ws_session::protocol::{PromptSendPayload, WsEnvelope};
 
 use crate::domain::agents::adapter::RuntimeSessionHandle;
@@ -37,7 +37,7 @@ pub(in crate::domain::ws_session) async fn prepare_prompt(
     envelope: &WsEnvelope,
     sender: &WsSender,
     sdk_sessions: &SdkSessions,
-    app_state: &AppState,
+    app_state: &ConversationsContext,
 ) -> Option<PreparedPrompt> {
     let mut payload = prompt_validation::parse_prompt_payload(envelope, sender)?;
     let db_session_id = prompt_validation::parse_prompt_session_id(&payload, envelope, sender)?;
@@ -90,7 +90,7 @@ pub(in crate::domain::ws_session) async fn dispatch_local_phase(
     envelope: &WsEnvelope,
     sender: &WsSender,
     sdk_sessions: &SdkSessions,
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     db_session_id: i64,
     payload: PromptSendPayload,
     profile_update: Option<&SessionProfileUpdate>,
@@ -142,7 +142,7 @@ pub(in crate::domain::ws_session) async fn dispatch_local_phase(
 pub(in crate::domain::ws_session) async fn dispatch_owner_phase(
     envelope: &WsEnvelope,
     sender: &WsSender,
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     db_session_id: i64,
     payload: PromptSendPayload,
     profile_update: Option<&SessionProfileUpdate>,
@@ -197,7 +197,7 @@ pub(super) fn build_followup_context(
     provider_id: String,
     sender: &WsSender,
     sdk_sessions: &SdkSessions,
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     envelope_id: String,
 ) -> FollowupPromptContext {
     FollowupPromptContext {
@@ -236,7 +236,7 @@ async fn owner_prompt_target(
     stored: &StoredSelection,
     db_session_id: i64,
     sender: &WsSender,
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     envelope_id: &str,
     profile_update: Option<&SessionProfileUpdate>,
 ) -> Option<OwnerPromptTarget> {
@@ -294,7 +294,7 @@ async fn owner_prompt_target(
 }
 
 async fn resolve_prompt_profile_update(
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     sdk_sessions: &SdkSessions,
     db_session_id: i64,
     payload: &PromptSendPayload,

@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use serde::Serialize;
 use utoipa::ToSchema;
 
-use crate::app_state::AppState;
+use crate::domain::conversations::state::ConversationsContext;
 use crate::domain::session_status::AgentStatus;
 
 #[derive(Debug, Serialize, ToSchema)]
@@ -19,7 +19,9 @@ pub(crate) struct ActiveCloseWork {
 
 /// The live status book covers active turns on every device. The durable
 /// background-work registry also covers conversations between turns.
-pub(super) async fn list(state: &AppState) -> Result<Vec<ActiveCloseWork>, sqlx::Error> {
+pub(super) async fn list(
+    state: &ConversationsContext,
+) -> Result<Vec<ActiveCloseWork>, sqlx::Error> {
     let snapshot: HashMap<_, _> = state
         .session_status_tx
         .snapshot()
@@ -73,7 +75,7 @@ mod tests {
     #[tokio::test]
     async fn includes_unopened_background_work_and_deduplicates_active_turns() {
         let (pool, _, feature_id) = fixture().await;
-        let state = AppState::with_pool(pool.clone());
+        let state = ConversationsContext::quiet(pool.clone());
         let active = session(&pool, feature_id, "running").await;
         let unopened = session(&pool, feature_id, "completed").await;
         let stopped = session(&pool, feature_id, "completed").await;
@@ -108,7 +110,7 @@ mod tests {
     #[tokio::test]
     async fn distinguishes_a_placeholder_from_a_conversation_with_the_same_title() {
         let (pool, _, feature_id) = fixture().await;
-        let state = AppState::with_pool(pool.clone());
+        let state = ConversationsContext::quiet(pool.clone());
         let active = session(&pool, feature_id, "running").await;
         state
             .session_status_tx

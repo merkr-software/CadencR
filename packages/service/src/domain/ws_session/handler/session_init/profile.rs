@@ -1,9 +1,9 @@
-use crate::app_state::AppState;
 use crate::domain::agents::adapter::{
     RuntimeConfigOverrides, RuntimeEffectiveConfig, RuntimeSpawnConfig,
 };
 use crate::domain::agents::providers::runtime_adapter;
 use crate::domain::agents::runtime_overrides::{self, RestoreOptions};
+use crate::domain::conversations::state::ConversationsContext;
 use crate::domain::settings;
 use crate::domain::ws_session::handler::session_runtime_config;
 use crate::domain::ws_session::persistence::SessionRow;
@@ -21,7 +21,7 @@ pub(super) struct ResolvedProfileConfig {
 
 #[derive(bon::Builder)]
 pub(super) struct ResolveOptions<'a> {
-    app_state: &'a AppState,
+    app_state: &'a ConversationsContext,
     project_id: i64,
     feature_id: i64,
     db_session_id: i64,
@@ -165,7 +165,7 @@ fn fresh_session(row: Option<&SessionRow>) -> bool {
 /// level applies. The level is pinned as an explicit override so the session
 /// keeps it when it is reopened.
 async fn pin_last_used_effort(
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     provider: &str,
     row: Option<&SessionRow>,
     overrides: &mut RuntimeConfigOverrides,

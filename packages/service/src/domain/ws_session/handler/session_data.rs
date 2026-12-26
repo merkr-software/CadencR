@@ -3,14 +3,14 @@ use axum::extract::ws::Message;
 
 use super::super::protocol::*;
 use super::{send_error, WsSender};
-use crate::app_state::AppState;
+use crate::domain::conversations::state::ConversationsContext;
 use crate::domain::sessions::repository as sessions_repo;
 use crate::domain::workspace::repository as workspace_repo;
 
 pub(super) async fn handle_history_get(
     envelope: WsEnvelope,
     sender: &WsSender,
-    app_state: &AppState,
+    app_state: &ConversationsContext,
 ) {
     let payload: HistoryGetPayload = match serde_json::from_value(envelope.payload.clone()) {
         Ok(p) => p,
@@ -38,7 +38,7 @@ pub(super) async fn handle_history_get(
 pub(super) async fn handle_history_add(
     envelope: WsEnvelope,
     sender: &WsSender,
-    app_state: &AppState,
+    app_state: &ConversationsContext,
 ) {
     let payload: HistoryAddPayload = match serde_json::from_value(envelope.payload.clone()) {
         Ok(p) => p,
@@ -72,7 +72,7 @@ pub(super) async fn handle_history_add(
 pub(super) async fn handle_draft_get(
     envelope: WsEnvelope,
     sender: &WsSender,
-    app_state: &AppState,
+    app_state: &ConversationsContext,
 ) {
     let payload: DraftGetPayload = match serde_json::from_value(envelope.payload.clone()) {
         Ok(p) => p,
@@ -100,7 +100,7 @@ pub(super) async fn handle_draft_get(
 pub(super) async fn handle_draft_save(
     envelope: WsEnvelope,
     sender: &WsSender,
-    app_state: &AppState,
+    app_state: &ConversationsContext,
 ) {
     let payload: DraftSavePayload = match serde_json::from_value(envelope.payload.clone()) {
         Ok(p) => p,

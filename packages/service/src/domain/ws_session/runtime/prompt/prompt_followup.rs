@@ -1,5 +1,5 @@
-use crate::app_state::AppState;
 use crate::domain::agents::adapter::RuntimeSessionHandle;
+use crate::domain::conversations::state::ConversationsContext;
 use crate::domain::ws_session::runtime::output::SessionOutput;
 use tracing::info;
 
@@ -51,7 +51,7 @@ pub(in crate::domain::ws_session) struct FollowupPromptContext {
     pub delivery_lease: Option<super::super::state::RuntimeDeliveryLease>,
     pub feature_id: i64,
     pub db_session_id: i64,
-    pub app_state: AppState,
+    pub app_state: ConversationsContext,
     pub sender: SessionOutput,
     pub envelope_id: String,
     /// Session owners for cross-device answers and turn timing.

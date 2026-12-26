@@ -9,11 +9,11 @@ use super::super::helpers::{
     parse_permission_mode, parse_session_id, send_error, send_state_not_saved,
 };
 use super::super::types::{QueryState, SdkHandle, SdkSessions, WsSender};
-use crate::app_state::AppState;
 use crate::domain::agents::adapter::{
     RuntimeError, RuntimePermissionMode, RuntimeSessionHandle, RuntimeSpawnConfig,
 };
 use crate::domain::agents::permission_modes::permission_mode_wire;
+use crate::domain::conversations::state::ConversationsContext;
 use crate::domain::ws_session::runtime::detached_runtime::{
     resume_session_id, was_replaced, DetachedRuntime, LIVE_SWITCH_ATTEMPTS,
 };
@@ -27,7 +27,7 @@ pub(crate) async fn handle_mode_set(
     envelope: WsEnvelope,
     sender: &WsSender,
     sdk_sessions: &SdkSessions,
-    app_state: &AppState,
+    app_state: &ConversationsContext,
 ) {
     let Some(payload) = parse_mode_set_payload(&envelope, sender) else {
         return;
@@ -114,7 +114,7 @@ enum ModeStep {
 /// feature to broadcast to.
 async fn apply_mode(
     sessions: &SdkSessions,
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     db_session_id: i64,
     wire_mode: &str,
     new_mode: RuntimePermissionMode,
@@ -159,7 +159,7 @@ async fn apply_mode(
 
 async fn plan_under_lock(
     sessions: &SdkSessions,
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     db_session_id: i64,
     wire_mode: &str,
     new_mode: &RuntimePermissionMode,
@@ -192,7 +192,7 @@ async fn plan_mode_change(
     handle: &mut SdkHandle,
     db_session_id: i64,
     new_mode: RuntimePermissionMode,
-    app_state: &AppState,
+    app_state: &ConversationsContext,
 ) -> Result<ModeStep, SessionErrorPayload> {
     let Some(query) = handle.state.active_query() else {
         queue_pending_permission_mode(handle, new_mode);
@@ -426,7 +426,7 @@ mod tests {
         );
     }
 
-    async fn bypass_enabled_app_state() -> AppState {
+    async fn bypass_enabled_app_state() -> ConversationsContext {
         let app_state = make_test_app_state().await;
         crate::domain::workspace::repository::set_setting(
             &app_state.write_pool,
@@ -537,7 +537,7 @@ mod tests {
         }
     }
 
-    async fn switch(sessions: &SdkSessions, app_state: &AppState, id: i64, wire: &str) {
+    async fn switch(sessions: &SdkSessions, app_state: &ConversationsContext, id: i64, wire: &str) {
         let mode = parse_permission_mode(wire);
         let (_, applied) = apply_mode(sessions, app_state, id, wire, mode)
             .await

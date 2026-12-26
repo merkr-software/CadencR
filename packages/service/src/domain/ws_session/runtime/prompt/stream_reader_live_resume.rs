@@ -11,10 +11,10 @@ use tokio::sync::broadcast::error::RecvError;
 use tokio::time::Instant;
 use tracing::{error, info, warn};
 
-use crate::app_state::AppState;
 use crate::domain::agents::adapter::HistoryContext;
 use crate::domain::agents::providers::runtime_adapter;
 use crate::domain::conversations::host::TurnOutcome;
+use crate::domain::conversations::state::ConversationsContext;
 use crate::domain::restart_continuations::{
     self as continuations, LiveFailure, LivePlan, LiveTurn, ProviderHistory, UndeliveredPrompt,
 };
@@ -200,7 +200,7 @@ impl StreamReaderTask {
 /// Retire the ended reader's session, then start the resume it planned: the
 /// dead runtime's handle is gone by then, so the resume spawns a new one.
 pub(super) async fn prune_then_resume(
-    app_state: AppState,
+    app_state: ConversationsContext,
     session_id: i64,
     resume: Option<LiveResumeLaunch>,
 ) {
@@ -214,11 +214,11 @@ pub(super) async fn prune_then_resume(
 }
 
 impl LiveResumeLaunch {
-    fn start(self, state: AppState) {
+    fn start(self, state: ConversationsContext) {
         tokio::spawn(async move { self.run(&state).await });
     }
 
-    async fn run(self, state: &AppState) {
+    async fn run(self, state: &ConversationsContext) {
         let delay = self.turn.failure.delay(self.attempt);
         if !delay.is_zero() {
             self.wait(state, delay).await;
@@ -253,7 +253,7 @@ impl LiveResumeLaunch {
     /// turn the setting off.
     async fn no_longer_wanted(
         &self,
-        state: &AppState,
+        state: &ConversationsContext,
         waited: bool,
     ) -> Result<Option<&'static str>, AppError> {
         if crate::shared::shutdown_flag::is_shutting_down() {
@@ -273,7 +273,7 @@ impl LiveResumeLaunch {
 
     /// Wait out `delay` and say so, until the conversation works again on its
     /// own: a turn started meanwhile shows its own state.
-    async fn wait(&self, state: &AppState, delay: Duration) {
+    async fn wait(&self, state: &ConversationsContext, delay: Duration) {
         let mut statuses = state.session_status_tx.subscribe();
         let resume_at = Instant::now() + delay;
         let reason = format!("Cadencr retries in {} s", delay.as_secs());
@@ -311,7 +311,7 @@ impl LiveResumeLaunch {
         tokio::time::sleep_until(resume_at).await;
     }
 
-    async fn superseded(&self, state: &AppState) -> Result<bool, sqlx::Error> {
+    async fn superseded(&self, state: &ConversationsContext) -> Result<bool, sqlx::Error> {
         let status: String = sqlx::query_scalar("SELECT status FROM agent_sessions WHERE id = ?")
             .bind(self.turn.session_id)
             .fetch_one(&state.write_pool)
@@ -322,7 +322,7 @@ impl LiveResumeLaunch {
 
     async fn publish_stream_status(
         &self,
-        state: &AppState,
+        state: &ConversationsContext,
         status: StreamStatusState,
         reason: Option<String>,
     ) {
@@ -344,7 +344,7 @@ impl LiveResumeLaunch {
 }
 
 /// The resume itself failed: say so where the turn's error would have been.
-async fn report_failure(state: &AppState, turn: &LiveTurn, why: &str) {
+async fn report_failure(state: &ConversationsContext, turn: &LiveTurn, why: &str) {
     let message = match turn.failure {
         LiveFailure::AgentExited => format!(
             "The agent process stopped unexpectedly and Cadencr could not start it again: {why}"

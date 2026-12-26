@@ -17,8 +17,8 @@ use axum::{Json, Router};
 use serde::Deserialize;
 use utoipa::ToSchema;
 
-use crate::app_state::AppState;
 use crate::domain::agents::runtime_adapter;
+use crate::domain::conversations::state::ConversationsContext;
 use crate::error::AppError;
 
 use super::handler::commands::to_payload_commands;
@@ -55,7 +55,7 @@ pub struct PromptCommandsResponse {
     responses((status = 200, body = PromptCommandsResponse))
 )]
 pub async fn get_prompt_commands(
-    State(_state): State<AppState>,
+    State(_state): State<ConversationsContext>,
     Query(query): Query<PromptCommandsQuery>,
 ) -> Result<Json<PromptCommandsResponse>, AppError> {
     let provider = query.provider.trim();
@@ -73,7 +73,7 @@ pub async fn get_prompt_commands(
     }))
 }
 
-pub fn prompt_commands_router() -> Router<AppState> {
+pub fn prompt_commands_router() -> Router<ConversationsContext> {
     Router::new().route("/api/prompt-commands", get(get_prompt_commands))
 }
 
@@ -84,8 +84,9 @@ mod tests {
 
     #[tokio::test]
     async fn a_blank_provider_is_a_bad_request_rather_than_an_empty_catalog() {
-        let state =
-            AppState::with_pool(sqlx::SqlitePool::connect("sqlite::memory:").await.unwrap());
+        let state = ConversationsContext::quiet(
+            sqlx::SqlitePool::connect("sqlite::memory:").await.unwrap(),
+        );
         let error = get_prompt_commands(
             State(state),
             Query(PromptCommandsQuery {
@@ -103,8 +104,9 @@ mod tests {
     #[tokio::test]
     async fn the_response_carries_the_providers_trigger_policy() {
         let temp = tempfile::TempDir::new().unwrap();
-        let state =
-            AppState::with_pool(sqlx::SqlitePool::connect("sqlite::memory:").await.unwrap());
+        let state = ConversationsContext::quiet(
+            sqlx::SqlitePool::connect("sqlite::memory:").await.unwrap(),
+        );
         let response = get_prompt_commands(
             State(state),
             Query(PromptCommandsQuery {

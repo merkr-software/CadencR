@@ -9,13 +9,13 @@
 //! existing-worktree path) so the emitted shape can never drift.
 
 use super::WsSender;
-use crate::app_state::AppState;
+use crate::domain::conversations::state::ConversationsContext;
 use crate::domain::workflow::worktree;
 
 /// Replay the feature's current worktree provisioning state to `sender`. A
 /// no-op for features with no worktree (skip mode or none yet).
 pub(super) async fn restore_worktree_state(
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     sender: &WsSender,
     feature_id: i64,
 ) -> Result<(), String> {

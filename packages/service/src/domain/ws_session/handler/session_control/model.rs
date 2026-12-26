@@ -6,10 +6,10 @@ use super::super::helpers::{send_error, setting_or_report};
 use super::super::types::{QueryState, SdkHandle, SdkSessions, WsSender};
 use super::effort::{apply_model_default_effort, send_effort_set_ok};
 use super::fast_mode::send_fast_mode_set_ok;
-use crate::app_state::AppState;
 use crate::domain::agents::adapter::{RuntimeConfigOverrides, RuntimeSessionHandle};
 use crate::domain::agents::runtime_adapter;
 use crate::domain::agents::target_thinking_effort;
+use crate::domain::conversations::state::ConversationsContext;
 use crate::domain::ws_session::runtime::detached_runtime::{was_replaced, LIVE_SWITCH_ATTEMPTS};
 
 mod finalize;
@@ -35,7 +35,7 @@ pub(crate) async fn handle_model_set(
     envelope: WsEnvelope,
     sender: &WsSender,
     sdk_sessions: &SdkSessions,
-    app_state: &AppState,
+    app_state: &ConversationsContext,
 ) {
     let Some((payload, db_session_id)) = parse_model_set_request(&envelope, sender) else {
         return;
@@ -136,7 +136,7 @@ pub(crate) async fn handle_model_set(
 
 /// Persist the switch and return the context window seeded for the new model.
 async fn persist_switch(
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     db_session_id: i64,
     model: &str,
     switch: &ModelSwitch,
@@ -166,7 +166,7 @@ async fn persist_switch(
 /// reported to the caller's socket and yield `false`.
 async fn reconcile_switched_controls(
     sdk_sessions: &SdkSessions,
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     sender: &WsSender,
     envelope_id: &str,
     db_session_id: i64,

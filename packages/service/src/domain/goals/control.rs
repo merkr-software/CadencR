@@ -4,11 +4,11 @@ use axum::http::StatusCode;
 
 use super::models::SessionGoalRequest;
 use super::{announce, record, store};
-use crate::app_state::AppState;
 use crate::domain::agents::adapter::{
     GoalAction, GoalControl, GoalStatus, HistoryContext, RuntimeError, RuntimeGoal,
 };
 use crate::domain::agents::providers::runtime_adapter;
+use crate::domain::conversations::state::ConversationsContext;
 use crate::domain::prompt_queue::acceptance::user_prompted;
 use crate::domain::workflow::worktree::resolve_feature_cwd;
 use crate::domain::ws_session::control_routes::app_error;
@@ -24,7 +24,7 @@ const GOAL_ACTION_UNAVAILABLE: &str = "GOAL_ACTION_UNAVAILABLE";
 const GOAL_CHANGE_FAILED: &str = "GOAL_CHANGE_FAILED";
 
 pub(super) async fn act(
-    state: &AppState,
+    state: &ConversationsContext,
     session_id: i64,
     request: SessionGoalRequest,
 ) -> Result<(), AppError> {
@@ -66,7 +66,11 @@ pub(super) async fn act(
 }
 
 /// As if typed, which is what the button stands for.
-async fn send_prompt(state: &AppState, session: &SessionRow, prompt: &str) -> Result<(), AppError> {
+async fn send_prompt(
+    state: &ConversationsContext,
+    session: &SessionRow,
+    prompt: &str,
+) -> Result<(), AppError> {
     let message = uuid::Uuid::new_v4();
     user_prompted(state, session.id, &message.to_string()).await?;
     dispatch_user_action_prompt(state, session.feature_id, session.id, prompt, message).await?;
@@ -74,7 +78,7 @@ async fn send_prompt(state: &AppState, session: &SessionRow, prompt: &str) -> Re
 }
 
 async fn change_and_record(
-    state: &AppState,
+    state: &ConversationsContext,
     session: &SessionRow,
     action: GoalAction,
 ) -> Result<(), AppError> {
@@ -98,7 +102,7 @@ fn offered(goal: &RuntimeGoal, action: GoalAction) -> Result<&GoalControl, AppEr
 
 /// Through the conversation's agent when one runs, else beside it.
 async fn change(
-    state: &AppState,
+    state: &ConversationsContext,
     session: &SessionRow,
     conversation: &str,
     action: GoalAction,
@@ -140,7 +144,7 @@ async fn change(
 }
 
 /// The goal changed already: only a turn that would go on is a failure.
-async fn stop_turn(state: &AppState, session_id: i64) -> Result<(), AppError> {
+async fn stop_turn(state: &ConversationsContext, session_id: i64) -> Result<(), AppError> {
     match stop_session(state, None, session_id).await {
         Ok(()) => Ok(()),
         Err(error) if matches!(error.code, NOTHING_TO_STOP | "SESSION_NOT_FOUND") => Ok(()),

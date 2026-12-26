@@ -70,7 +70,11 @@ fn make_permission_handle(
     (handle, responses)
 }
 
-async fn respond(state: &AppState, sessions: &SdkSessions, payload: Value) -> Vec<Value> {
+async fn respond(
+    state: &ConversationsContext,
+    sessions: &SdkSessions,
+    payload: Value,
+) -> Vec<Value> {
     let (tx, mut rx) = mpsc::unbounded_channel();
     let command = make_envelope("session", "permission.respond", payload);
     let id = command.id.clone();

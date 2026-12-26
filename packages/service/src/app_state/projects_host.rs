@@ -101,16 +101,24 @@ impl ProjectsHost for AppState {
     }
 
     async fn retire_runtime(&self, feature_id: i64) -> Result<(), String> {
-        let retired = self.session_runtimes.retire_feature(feature_id).await;
+        let retired = self
+            .conversations
+            .session_runtimes
+            .retire_feature(feature_id)
+            .await;
         release_deleted_prewarm(feature_id);
         retired
     }
 
     async fn forget_sessions(&self, feature_ids: &[i64]) -> Result<(), AppError> {
         for feature_id in feature_ids {
-            self.persistence_health.forget_feature(*feature_id).await;
+            self.conversations
+                .persistence_health
+                .forget_feature(*feature_id)
+                .await;
         }
-        self.session_status_tx
+        self.conversations
+            .session_status_tx
             .forget_deleted_sessions(&self.write_pool)
             .await?;
         Ok(())
@@ -118,14 +126,24 @@ impl ProjectsHost for AppState {
 
     /// The same envelopes automatic naming sends, so clients treat both alike.
     async fn title_changed(&self, feature_id: i64, title: &str) {
-        for sender in self.ws_feature_senders.get_senders(feature_id).await {
+        for sender in self
+            .conversations
+            .ws_feature_senders
+            .get_senders(feature_id)
+            .await
+        {
             send_feature_renamed_envelope(&sender, feature_id, title);
             send_feature_updated_envelope(&sender, feature_id, &["title"]);
         }
     }
 
     async fn label_changed(&self, feature_id: i64) {
-        for sender in self.ws_feature_senders.get_senders(feature_id).await {
+        for sender in self
+            .conversations
+            .ws_feature_senders
+            .get_senders(feature_id)
+            .await
+        {
             send_feature_updated_envelope(&sender, feature_id, &["label"]);
         }
     }
@@ -134,7 +152,9 @@ impl ProjectsHost for AppState {
         &self,
         feature_ids: &HashSet<i64>,
     ) -> Result<Box<dyn ConversationHold>, String> {
-        Ok(Box::new(hold_for_relocation(self, feature_ids).await?))
+        Ok(Box::new(
+            hold_for_relocation(&self.conversations_context(), feature_ids).await?,
+        ))
     }
 
     fn project_added(&self) {

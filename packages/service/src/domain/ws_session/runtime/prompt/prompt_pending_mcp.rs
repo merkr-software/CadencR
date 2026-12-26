@@ -3,9 +3,8 @@ use super::runtime_mcp::{
     attach_current_cadencr_browser_mcp, attach_current_cadencr_orchestration_mcps,
     attach_current_cadencr_project_mcp, attach_current_cadencr_workspace_mcp, McpSettings,
 };
-use crate::app_state::AppState;
 use crate::domain::agents::adapter::RuntimeSpawnConfig;
-use crate::domain::conversations::host::ConversationsHost;
+use crate::domain::conversations::state::ConversationsContext;
 use crate::error::AppError;
 
 pub(in crate::domain::ws_session) fn attach_cadencr_mcp(
@@ -22,7 +21,7 @@ pub(in crate::domain::ws_session) fn attach_cadencr_mcp(
 /// Attach the enabled Cadencr MCP servers of one conversation's session to
 /// `options`: the same servers, and grants, for a prompt and its prewarm.
 pub(in crate::domain::ws_session) fn attach_cadencr_mcp_to(
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     feature_id: i64,
     session_id: i64,
     options: &mut RuntimeSpawnConfig,
@@ -44,21 +43,21 @@ pub(in crate::domain::ws_session) fn attach_cadencr_mcp_to(
 }
 
 fn attach_enabled_mcps(
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     feature_id: i64,
     session_id: i64,
     options: &mut RuntimeSpawnConfig,
     settings: McpSettings,
 ) -> Result<(), String> {
     let db_path = &app_state.db_path;
-    let access = app_state.mcp_access(feature_id, session_id);
+    let access = app_state.host.mcp_access(feature_id, session_id);
     match (settings.browser, settings.project) {
         (true, true) => attach_current_cadencr_orchestration_mcps(
             options,
             db_path,
             feature_id,
             session_id,
-            app_state.browser_access(feature_id)?,
+            app_state.host.browser_access(feature_id)?,
             &access.service_url,
             &access.project_token,
         )?,
@@ -66,7 +65,7 @@ fn attach_enabled_mcps(
             options,
             db_path,
             feature_id,
-            app_state.browser_access(feature_id)?,
+            app_state.host.browser_access(feature_id)?,
         )?,
         (false, true) => attach_current_cadencr_project_mcp(
             options,

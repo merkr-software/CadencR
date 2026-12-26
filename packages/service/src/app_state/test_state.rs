@@ -10,13 +10,11 @@ impl AppState {
     /// `#[allow(dead_code)]` keeps the bin target's `-D dead-code` lint happy.
     #[allow(dead_code)]
     pub fn with_pool(pool: SqlitePool) -> Self {
-        let (session_status_tx, _) = broadcast::channel(64);
         let (schedule_events_tx, _) = broadcast::channel(64);
         let (settings_events_tx, _) = broadcast::channel(16);
         let (theme_events_tx, _) = broadcast::channel(16);
         let (plugin_tab_events_tx, _) = broadcast::channel(16);
         let (plugin_indicator_events_tx, _) = broadcast::channel(64);
-        let (prompt_queue_events_tx, _) = broadcast::channel(32);
         let (alacritty_config_events_tx, _) = broadcast::channel(16);
         let (remote_events_tx, _) = broadcast::channel(16);
         let storage_maintenance_events_tx = StorageMaintenanceBroadcaster::new(16);
@@ -26,17 +24,27 @@ impl AppState {
             .read_pool(pool.clone())
             .write_pool(pool.clone())
             .build();
+        let projects = ProjectsState::builder()
+            .read_pool(pool.clone())
+            .write_pool(pool.clone())
+            .git(git.clone())
+            .build();
+        let conversations = ConversationsState::builder()
+            .read_pool(pool.clone())
+            .write_pool(pool.clone())
+            .db_path(
+                std::env::temp_dir()
+                    .join("cadencr-test.db")
+                    .to_string_lossy()
+                    .into_owned(),
+            )
+            .projects(projects.clone())
+            .build();
         Self {
             read_pool: pool.clone(),
             write_pool: pool.clone(),
-            db_path: std::env::temp_dir()
-                .join("cadencr-test.db")
-                .to_string_lossy()
-                .into_owned(),
             browser_bridge: Arc::new(RwLock::new(None)),
-            session_status_tx: SessionStatusBroadcaster::new(session_status_tx),
             schedule_events_tx,
-            goal_events_tx: broadcast::channel(64).0,
             quotas: quotas.clone(),
             pty_manager: pty_manager.clone(),
             neovim_manager: NeovimManager::new(pty_manager, pool.clone()),
@@ -44,7 +52,6 @@ impl AppState {
             theme_events_tx,
             plugin_tab_events_tx,
             plugin_indicator_events_tx,
-            prompt_queue_events_tx,
             plugin_tab_grants: Default::default(),
             plugin_tab_activity: Default::default(),
             plugin_tab_backends: Default::default(),
@@ -64,22 +71,11 @@ impl AppState {
                 .to_string(),
             frontend_port: 1420,
             port: 0,
-            projects: ProjectsState::builder()
-                .read_pool(pool.clone())
-                .write_pool(pool)
-                .git(git.clone())
-                .build(),
+            conversations,
+            projects,
             git,
             port_scan: Arc::new(PortScanCache::default()),
             resource_monitor: Arc::default(),
-            ws_feature_senders: WsFeatureSenderRegistry::new(),
-            active_turns: Arc::new(ActiveTurnRegistry::new()),
-            persistence_health: Arc::new(SessionPersistenceHealth::default()),
-            user_shell_runs: Arc::new(UserShellRunRegistry::new()),
-            pending_gates: Arc::new(GateRegistry::new()),
-            ui_asks: Arc::new(UiAskRegistry::new()),
-            session_runtimes: Arc::new(SessionRuntimeRegistry::new()),
-            auto_name_runs: Arc::new(FeatureRunRegistry::new()),
             lsp_sessions: LspRegistry::new(),
             lsp_crashes: CrashTracker::new(),
             remote: Arc::new(RemoteController::new(RemoteConfig {

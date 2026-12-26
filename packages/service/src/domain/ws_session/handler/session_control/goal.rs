@@ -1,11 +1,11 @@
 use super::super::types::QueryState;
 use super::interrupt::owner_sessions;
-use crate::app_state::AppState;
 use crate::domain::agents::adapter::{GoalAction, RuntimeError, RuntimeGoal};
+use crate::domain::conversations::state::ConversationsContext;
 
 /// Change the goal through `db_session_id`'s live runtime. `None`: it has none.
 pub(crate) async fn change_live_goal(
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     db_session_id: i64,
     action: GoalAction,
 ) -> Option<Result<Option<RuntimeGoal>, RuntimeError>> {

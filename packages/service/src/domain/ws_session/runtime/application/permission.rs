@@ -399,10 +399,10 @@ pub(super) async fn respond_claimed(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::app_state::AppState;
     use crate::domain::agents::adapter::{
         AgentRuntimeSession, RuntimeError, RuntimeMessageRx, RuntimePermissionMode,
     };
+    use crate::domain::conversations::state::ConversationsContext;
     use crate::domain::ws_session::handler::tests::support::{
         make_in_place_effort_handle, make_test_app_state,
     };
@@ -414,7 +414,7 @@ mod tests {
     };
     use tokio::sync::{mpsc, RwLock};
 
-    fn context(state: &AppState) -> PermissionContext<'_> {
+    fn context(state: &ConversationsContext) -> PermissionContext<'_> {
         PermissionContext::builder()
             .read_pool(&state.read_pool)
             .write_pool(&state.write_pool)
@@ -468,7 +468,7 @@ mod tests {
     async fn fixture(
         fail_gate_cleanup: bool,
     ) -> (
-        AppState,
+        ConversationsContext,
         SdkSessions,
         PermissionRespondPayload,
         Arc<AtomicUsize>,
@@ -756,7 +756,7 @@ mod tests {
         assert_eq!(messages, ["Color?\nAnswer: Blue"]);
     }
 
-    async fn question_still_stored(state: &AppState, id: i64) -> bool {
+    async fn question_still_stored(state: &ConversationsContext, id: i64) -> bool {
         sqlx::query_scalar::<_, Option<String>>(
             "SELECT pending_questions FROM agent_sessions WHERE id = ?",
         )
@@ -773,16 +773,16 @@ mod tests {
     /// stays answerable.
     #[tokio::test]
     async fn an_unsavable_answer_leaves_the_provider_and_the_request_untouched() {
-        let (state, _sessions, payload, calls) = fixture(true).await;
+        let (state, sessions, payload, calls) = fixture(true).await;
         let id = payload.session_id.parse::<i64>().unwrap();
-        let error = crate::domain::mcp::control::gate_respond::dispatch_permission_response(
-            &state,
-            id,
-            payload.clone(),
-        )
-        .await
-        .unwrap_err();
-        assert!(error.to_string().contains("stays open"), "{error}");
+        let output = CommandOutput {
+            recipient: SessionOutput::headless(),
+            correlation_id: String::new(),
+        };
+        let error = respond_permission(&context(&state), &sessions, payload.clone(), &output)
+            .await
+            .unwrap_err();
+        assert!(error.message.contains("stays open"), "{}", error.message);
         assert_eq!(calls.load(Ordering::SeqCst), 0);
         assert!(question_still_stored(&state, id).await);
 
@@ -790,12 +790,10 @@ mod tests {
             .execute(&state.write_pool)
             .await
             .unwrap();
-        let warnings = crate::domain::mcp::control::gate_respond::dispatch_permission_response(
-            &state, id, payload,
-        )
-        .await
-        .unwrap();
-        assert!(warnings.is_empty(), "{warnings:?}");
+        let outcome = respond_permission(&context(&state), &sessions, payload, &output)
+            .await
+            .unwrap();
+        assert!(outcome.warnings.is_empty());
         assert_eq!(calls.load(Ordering::SeqCst), 1);
         assert!(!question_still_stored(&state, id).await);
     }

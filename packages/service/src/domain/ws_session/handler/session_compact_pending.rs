@@ -8,11 +8,11 @@ use super::session_prompt::{
     permission_response_channel, PermissionResponseSender, WsBridgeCanUseTool,
 };
 use super::{seed_known_subagents, send_error, QueryState, SdkSessions, WsSender};
-use crate::app_state::AppState;
 use crate::domain::agents::adapter::{
     RuntimePermissionMode, RuntimeSessionHandle, RuntimeSpawnConfig,
 };
 use crate::domain::agents::runtime_adapter;
+use crate::domain::conversations::state::ConversationsContext;
 use crate::domain::ws_session::persistence::WsSessionPersistence;
 use crate::domain::ws_session::runtime::helpers::send_state_not_saved;
 
@@ -21,7 +21,7 @@ pub(super) async fn spawn_pending_runtime_for_compact(
     sender: &WsSender,
     sdk_sessions: &SdkSessions,
     db_session_id: i64,
-    app_state: &AppState,
+    app_state: &ConversationsContext,
 ) -> Option<RuntimeSessionHandle> {
     let Some(_launch) = app_state.session_runtimes.claim_spawn(db_session_id).await else {
         send_error(
@@ -211,7 +211,7 @@ async fn pending_spawn_config(
     sdk_sessions: &SdkSessions,
     db_session_id: i64,
     sender: &WsSender,
-    app_state: &AppState,
+    app_state: &ConversationsContext,
 ) -> PendingCompactSpawnResult {
     let mut sessions = app_state
         .session_runtimes

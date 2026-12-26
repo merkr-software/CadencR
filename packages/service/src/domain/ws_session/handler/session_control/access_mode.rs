@@ -7,18 +7,18 @@ use super::super::super::persistence::WsSessionPersistence;
 use super::super::super::protocol::{AccessModeSetPayload, WsEnvelope};
 use super::super::helpers::{parse_session_id, send_error};
 use super::super::types::{QueryState, SdkSessions, WsSender};
-use crate::app_state::AppState;
 use crate::domain::agents::adapter::{
     access_mode_wire, parse_access_mode_wire, RuntimeAccessMode, RuntimeAccessModeChange,
     RuntimeSessionHandle,
 };
+use crate::domain::conversations::state::ConversationsContext;
 use crate::domain::ws_session::runtime::capabilities::lock_with_capabilities;
 
 pub(crate) async fn handle_access_mode_set(
     envelope: WsEnvelope,
     sender: &WsSender,
     sdk_sessions: &SdkSessions,
-    app_state: &AppState,
+    app_state: &ConversationsContext,
 ) {
     let Some(payload) = parse_payload(&envelope, sender) else {
         return;
@@ -142,7 +142,7 @@ async fn apply_access_mode(
 async fn persist_access_mode(
     sender: &WsSender,
     ref_id: &str,
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     db_session_id: i64,
     mode_wire: &str,
 ) -> bool {

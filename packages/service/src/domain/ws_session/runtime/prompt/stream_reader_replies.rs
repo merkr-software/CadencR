@@ -9,7 +9,7 @@ use super::runtime_hold_registry::DeferredReply;
 use super::stream_reader_task::{StreamReaderState, StreamReaderTask};
 use super::stream_reader_turn_state::{TurnEnd, TurnResult};
 use crate::domain::agents::adapter::RuntimeEvent;
-use crate::domain::conversations::host::{ConversationsHost, OwedReplies, Waiting};
+use crate::domain::conversations::host::{OwedReplies, Waiting};
 use crate::error::AppError;
 use crate::shared::shutdown_flag::is_shutting_down;
 
@@ -26,7 +26,7 @@ impl StreamReaderTask {
         if result.held || matches!(result.end, TurnEnd::Interrupted(_) | TurnEnd::Superseded) {
             return None;
         }
-        match self.app_state.owed_replies(self.db_session_id).await {
+        match self.app_state.host.owed_replies(self.db_session_id).await {
             Ok(replies) => Some(replies),
             Err(error) => {
                 self.report_reply_error(error).await;

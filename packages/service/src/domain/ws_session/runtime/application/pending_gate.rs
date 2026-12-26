@@ -1,8 +1,7 @@
 use sqlx::SqlitePool;
 use tracing::error;
 
-use crate::app_state::AppState;
-use crate::domain::conversations::host::ConversationsHost;
+use crate::domain::conversations::state::ConversationsContext;
 use crate::domain::gate_registry::{GateKind, GateRegistry, PendingGate};
 use crate::domain::session_status::{AgentStatus, SessionStatusBroadcaster};
 use crate::domain::ws_session::persistence::{
@@ -11,7 +10,7 @@ use crate::domain::ws_session::persistence::{
 
 /// Compose gate publication with the linked-parent notification service.
 pub(crate) async fn mark_awaiting_user(
-    state: &AppState,
+    state: &ConversationsContext,
     session_id: i64,
     feature_id: i64,
     input: &PendingUserInput<'_>,
@@ -28,7 +27,9 @@ pub(crate) async fn mark_awaiting_user(
     )
     .await;
     if let Some(notification) = notification {
-        state.gate_opened(notification.session_id, notification.payload);
+        state
+            .host
+            .gate_opened(notification.session_id, notification.payload);
     }
 }
 

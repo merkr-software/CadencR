@@ -4,7 +4,7 @@ use axum::routing::{delete, get};
 use axum::{Json, Router};
 use serde::Deserialize;
 
-use crate::app_state::AppState;
+use crate::domain::conversations::state::ConversationsContext;
 use crate::error::AppError;
 
 use super::models::{UsageStatsEntry, UsageStatsResponse};
@@ -31,7 +31,7 @@ pub struct UsageStatsQuery {
     responses((status = 200, body = UsageStatsResponse))
 )]
 pub async fn get_usage_stats_handler(
-    State(state): State<AppState>,
+    State(state): State<ConversationsContext>,
     Query(query): Query<UsageStatsQuery>,
 ) -> Result<Json<UsageStatsResponse>, AppError> {
     let days = clamp_days(query.days);
@@ -63,7 +63,7 @@ pub async fn get_usage_stats_handler(
     responses((status = 204, description = "Warning dismissed"))
 )]
 pub async fn dismiss_usage_recording_issue_handler(
-    State(state): State<AppState>,
+    State(state): State<ConversationsContext>,
 ) -> Result<StatusCode, AppError> {
     super::health::acknowledge(&state.write_pool).await?;
     Ok(StatusCode::NO_CONTENT)
@@ -73,7 +73,7 @@ fn clamp_days(requested: Option<i64>) -> i64 {
     requested.unwrap_or(DEFAULT_DAYS).clamp(1, MAX_DAYS)
 }
 
-pub fn usage_stats_router() -> Router<AppState> {
+pub fn usage_stats_router() -> Router<ConversationsContext> {
     Router::new()
         .route("/api/usage-stats", get(get_usage_stats_handler))
         .route(

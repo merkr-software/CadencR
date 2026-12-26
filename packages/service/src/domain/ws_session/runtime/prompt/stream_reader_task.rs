@@ -4,11 +4,11 @@ use axum::extract::ws::Message;
 use tokio::time::Instant;
 use tracing::{info, warn};
 
-use crate::app_state::AppState;
 use crate::domain::agents::adapter::{
     RuntimeError, RuntimeEvent, RuntimeMessageRx, RuntimeSessionWeakHandle,
 };
 use crate::domain::agents::{runtime_adapter, runtime_session_finished};
+use crate::domain::conversations::state::ConversationsContext;
 use crate::domain::runtime_stream::RuntimeUsageState;
 use crate::domain::session_status::SessionStatusBroadcaster;
 use crate::domain::usage_stats::UsageAttribution;
@@ -43,7 +43,7 @@ pub(super) struct StreamReaderTask {
     pub sdk_sessions: SdkSessions,
     pub runtime_provider: String,
     pub provider_context_window: Option<u64>,
-    pub app_state: AppState,
+    pub app_state: ConversationsContext,
     pub cleanup_session_on_end: bool,
     /// A session-row read failed and viewers were told; later failures stay
     /// in the log until a read succeeds again.

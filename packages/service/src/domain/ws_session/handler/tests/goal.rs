@@ -88,7 +88,7 @@ fn goal(status: GoalStatus) -> RuntimeGoal {
 }
 
 struct Fixture {
-    app_state: AppState,
+    app_state: ConversationsContext,
     /// Holds the runtime, which the service finds through it.
     _sessions: SdkSessions,
     db_id: i64,
@@ -97,7 +97,7 @@ struct Fixture {
 
 /// A running turn, in a conversation whose goal has `status`.
 async fn fixture(status: GoalStatus) -> Fixture {
-    let app_state = make_test_app_state().await;
+    let app_state = make_test_service_context().await;
     let (tx, mut rx) = mpsc::unbounded_channel();
     let sessions: SdkSessions = Arc::new(Mutex::new(HashMap::new()));
     let session_id = init_session(&tx, &mut rx, &sessions, &app_state, 1).await;

@@ -5,8 +5,8 @@ use super::super::super::persistence::WsSessionPersistence;
 use super::super::super::protocol::*;
 use super::super::helpers::{parse_session_id, send_error, send_state_not_saved};
 use super::super::types::{QueryState, SdkSessions, WsSender};
-use crate::app_state::AppState;
 use crate::domain::agents::adapter::RuntimeSpawnConfig;
+use crate::domain::conversations::state::ConversationsContext;
 use crate::domain::ws_session::runtime::detached_runtime::{resume_session_id, DetachedRuntime};
 use crate::domain::ws_session::runtime::output::CommandError;
 
@@ -15,7 +15,7 @@ pub(crate) async fn handle_interrupt(
     envelope: WsEnvelope,
     sender: &WsSender,
     sdk_sessions: &SdkSessions,
-    app_state: &AppState,
+    app_state: &ConversationsContext,
 ) {
     let payload: SessionActionPayload = match serde_json::from_value(envelope.payload.clone()) {
         Ok(p) => p,
@@ -47,7 +47,7 @@ pub(crate) async fn handle_interrupt(
 /// launching (a socket's controls no longer wait behind its own prompt) stops
 /// the turn that launch starts, rather than asking the user to stop again.
 async fn stop_once_started(
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     sdk_sessions: &SdkSessions,
     db_session_id: i64,
 ) -> Result<(), CommandError> {
@@ -68,7 +68,7 @@ pub(crate) async fn handle_destroy(
     envelope: WsEnvelope,
     sender: &WsSender,
     sdk_sessions: &SdkSessions,
-    app_state: &AppState,
+    app_state: &ConversationsContext,
 ) {
     let payload: SessionActionPayload = match serde_json::from_value(envelope.payload.clone()) {
         Ok(p) => p,
@@ -149,7 +149,7 @@ pub(crate) async fn handle_delete(
     envelope: WsEnvelope,
     sender: &WsSender,
     sdk_sessions: &SdkSessions,
-    app_state: &AppState,
+    app_state: &ConversationsContext,
 ) {
     let payload: SessionActionPayload = match serde_json::from_value(envelope.payload.clone()) {
         Ok(p) => p,
@@ -209,7 +209,7 @@ pub(crate) async fn handle_clear(
     envelope: WsEnvelope,
     sender: &WsSender,
     sdk_sessions: &SdkSessions,
-    app_state: &AppState,
+    app_state: &ConversationsContext,
 ) {
     let payload: SessionActionPayload = match serde_json::from_value(envelope.payload.clone()) {
         Ok(p) => p,

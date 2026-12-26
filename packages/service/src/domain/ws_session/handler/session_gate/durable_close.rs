@@ -6,7 +6,7 @@
 //! that then refuses the close gets its gate back.
 
 use super::{deny_runtime_gate, RuntimeGateClose, SdkSessions};
-use crate::app_state::AppState;
+use crate::domain::conversations::state::ConversationsContext;
 use crate::domain::ws_session::runtime::application::clear_gate_ahead;
 use crate::domain::ws_session::runtime::output::CommandError;
 
@@ -15,7 +15,7 @@ use crate::domain::ws_session::runtime::output::CommandError;
 /// is released and the error returned for the requester.
 pub(super) async fn close_runtime_side(
     sdk_sessions: &SdkSessions,
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     db_session_id: i64,
     request_id: &str,
 ) -> Result<(RuntimeGateClose, bool), CommandError> {

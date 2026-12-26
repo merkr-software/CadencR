@@ -11,7 +11,7 @@
 use std::collections::BTreeMap;
 use std::time::Duration;
 
-use crate::app_state::AppState;
+use crate::domain::conversations::state::ConversationsContext;
 use axum::extract::ws::Message;
 
 use crate::domain::agents::process_sessions;
@@ -45,7 +45,7 @@ fn quit_intents(resume_agents: bool) -> Intents {
 }
 
 pub(super) async fn stop_active_work(
-    state: &AppState,
+    state: &ConversationsContext,
     resume_agents: bool,
 ) -> Result<(), AppError> {
     let intents = quit_intents(resume_agents);
@@ -94,7 +94,7 @@ pub(super) async fn stop_active_work(
 }
 
 async fn drain_work(
-    state: &AppState,
+    state: &ConversationsContext,
     mut targets: BTreeMap<i64, Option<i64>>,
 ) -> Result<Vec<(i64, i64)>, AppError> {
     for continuation in store::list_pending(&state.write_pool).await? {
@@ -123,7 +123,7 @@ async fn drain_work(
 }
 
 async fn settle_work(
-    state: &AppState,
+    state: &ConversationsContext,
     runtimes: Vec<(i64, i64)>,
     intents: Intents,
 ) -> Result<(), AppError> {
@@ -136,7 +136,7 @@ async fn settle_work(
 }
 
 async fn settle_session_work(
-    state: &AppState,
+    state: &ConversationsContext,
     session_id: i64,
     feature_id: i64,
     intents: Intents,
@@ -234,7 +234,7 @@ mod tests {
         let _turn = prompt::PREWARM_TEST_TURN.lock().await;
         for packaged in [false, true] {
             let (pool, _, _) = fixture().await;
-            let state = AppState::with_pool(pool);
+            let state = ConversationsContext::quiet(pool);
             if packaged {
                 state.session_runtimes.set_desktop_owned();
             }
@@ -263,7 +263,7 @@ mod tests {
         };
 
         let (pool, _, feature_id) = fixture().await;
-        let state = AppState::with_pool(pool.clone());
+        let state = ConversationsContext::quiet(pool.clone());
         let running = session(&pool, feature_id, "running").await;
         seed_pending_question(&pool, running).await;
         let parent = session(&pool, feature_id, "completed").await;
@@ -325,7 +325,7 @@ mod tests {
                 .unwrap();
         assert!(gate.is_some(), "the startup pass clears it");
 
-        let next_start = startup::run(&AppState::with_pool(pool.clone())).await;
+        let next_start = startup::run(&ConversationsContext::quiet(pool.clone())).await;
         assert_eq!(next_start.entries.len(), 2);
         // No provider in tests, so sending the continue prompt itself fails:
         // what matters is that it was attempted, not skipped as a stop.
@@ -371,7 +371,7 @@ mod tests {
         // A quit closes the process-wide warm slot other tests fill.
         let _turn = prompt::PREWARM_TEST_TURN.lock().await;
         let (pool, _, feature_id) = fixture().await;
-        let state = AppState::with_pool(pool.clone());
+        let state = ConversationsContext::quiet(pool.clone());
         let running = session(&pool, feature_id, "running").await;
         let background = session(&pool, feature_id, "completed").await;
         record_background_work(&pool, background, Some(chrono::Utc::now()))

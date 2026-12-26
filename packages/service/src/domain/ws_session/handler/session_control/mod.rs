@@ -43,7 +43,7 @@ use crate::shared::discard::IgnoreClosed;
 use axum::extract::ws::Message;
 
 use super::types::WsSender;
-use crate::app_state::AppState;
+use crate::domain::conversations::state::ConversationsContext;
 use crate::domain::ws_session::protocol::WsSessionEvent;
 
 pub(super) use crate::domain::ws_session::runtime::control_policy::resolve_owner_sessions;
@@ -54,7 +54,7 @@ pub(super) use crate::domain::ws_session::runtime::control_policy::resolve_owner
 /// unsolicited broadcast, exactly like the canonical `session.user_message`
 /// event.
 pub(super) async fn broadcast_control_change(
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     sender: &WsSender,
     feature_id: i64,
     event: &WsSessionEvent,
@@ -73,7 +73,7 @@ pub(super) async fn broadcast_control_change(
 /// for a session-control change whose reply and broadcast carry identical data,
 /// so all connected clients converge on the new value.
 pub(super) async fn reply_and_broadcast(
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     sender: &WsSender,
     envelope_id: &str,
     feature_id: i64,

@@ -19,7 +19,7 @@ use super::{
     current_runtime_session_id, load_inputs, parse_payload, reply_and_broadcast, report_abort,
     stop_live_turn, truncate_context,
 };
-use crate::app_state::AppState;
+use crate::domain::conversations::state::ConversationsContext;
 use crate::domain::feature_events::FeatureEventAction;
 
 /// Handle `session.branch.fork`.
@@ -27,7 +27,7 @@ pub(crate) async fn handle_fork(
     envelope: WsEnvelope,
     sender: &WsSender,
     sdk_sessions: &SdkSessions,
-    app_state: &AppState,
+    app_state: &ConversationsContext,
 ) {
     let Some((payload, db_session_id)) = parse_payload(&envelope, sender) else {
         return;

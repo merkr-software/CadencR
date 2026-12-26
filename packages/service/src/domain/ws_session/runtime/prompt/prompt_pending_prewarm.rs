@@ -27,16 +27,16 @@ use tracing::{debug, warn};
 use super::super::{QueryState, SdkSessions};
 use super::prompt_checkpoint::capture_before_tools;
 use super::prompt_pending_mcp::attach_cadencr_mcp_to;
-use crate::app_state::AppState;
 use crate::domain::agents::adapter::{AgentRuntimeSession, RuntimeSpawnConfig};
 use crate::domain::agents::runtime_adapter;
+use crate::domain::conversations::state::ConversationsContext;
 use crate::domain::workflow::worktree::{self, ProvisionalWorktree};
 use eligibility::Placement;
 
 /// Prewarm `db_session_id`'s runtime in the background when its conversation
 /// qualifies; called once its `session.init` installed the pending handle.
 pub(in crate::domain::ws_session) fn prewarm_new_conversation(
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     sdk_sessions: &SdkSessions,
     db_session_id: i64,
 ) {
@@ -64,7 +64,7 @@ pub(in crate::domain::ws_session) fn prewarm_new_conversation(
 }
 
 async fn prewarm(
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     db_session_id: i64,
     (feature_id, provider_id, mut options): (i64, String, RuntimeSpawnConfig),
 ) -> Result<(), String> {

@@ -1,14 +1,14 @@
 use tracing::warn;
 
 use super::thinking_effort;
-use crate::app_state::AppState;
+use crate::domain::conversations::state::ConversationsContext;
 use crate::domain::settings;
 use crate::domain::ws_session::persistence::SessionRow;
 use crate::domain::ws_session::runtime::helpers::setting_or_report;
 use crate::error::AppError;
 
 pub(super) async fn resolve(
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     db_session_id: i64,
     effective_provider: &str,
     effective_model: Option<&str>,
@@ -63,7 +63,7 @@ pub(super) fn anchor(row: Option<&SessionRow>, resolved: Option<&str>) -> Option
 }
 
 async fn workspace_default(
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     effective_provider: &str,
     effective_model: Option<&str>,
 ) -> Result<Option<String>, AppError> {

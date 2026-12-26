@@ -1,7 +1,6 @@
 //! Delivering queued prompts: one per finished turn, or on demand.
 
-use crate::app_state::AppState;
-use crate::domain::conversations::host::ConversationsHost;
+use crate::domain::conversations::state::ConversationsContext;
 use crate::domain::ws_session::persistence::WsSessionPersistence;
 use crate::domain::ws_session::runtime::application::dispatch_queued_user_prompt;
 use crate::domain::ws_session::runtime::registry::APP_QUITTING_CODE;
@@ -15,7 +14,7 @@ use super::store::{self, Pick, QueueOrigin, QueueRow};
 /// turn or gate is active before claiming a row. A failed delivery is recorded
 /// on the prompt's row, which the queue shows; only the log can carry a failure
 /// to read the queue.
-pub async fn drain_next_after_turn(state: &AppState, session_id: i64) -> bool {
+pub async fn drain_next_after_turn(state: &ConversationsContext, session_id: i64) -> bool {
     match drain_next_if_idle(state, session_id).await {
         Ok(delivered) => delivered,
         Err(error) => {
@@ -29,7 +28,10 @@ pub async fn drain_next_after_turn(state: &AppState, session_id: i64) -> bool {
 /// turn in flight and no permission or question waiting on the user. Called
 /// right after an enqueue, so a prompt queued just as the turn ended is not
 /// stranded until the next one.
-pub async fn drain_next_if_idle(state: &AppState, session_id: i64) -> Result<bool, AppError> {
+pub async fn drain_next_if_idle(
+    state: &ConversationsContext,
+    session_id: i64,
+) -> Result<bool, AppError> {
     drain_if_idle(state, session_id, Pick::Next).await
 }
 
@@ -37,7 +39,7 @@ pub async fn drain_next_if_idle(state: &AppState, session_id: i64) -> Result<boo
 /// session is free. Unlike the user's own prompts, which a Stop holds until
 /// the next turn ends, an agent message only waits for the session to be free.
 pub(crate) async fn drain_agent_messages_if_idle(
-    state: &AppState,
+    state: &ConversationsContext,
     session_id: i64,
 ) -> Result<bool, AppError> {
     drain_if_idle(state, session_id, Pick::NextAgentMessage).await
@@ -47,7 +49,7 @@ pub(crate) async fn drain_agent_messages_if_idle(
 /// looks free. A closed gate that stopped the turn releases it right away;
 /// the user's own prompts wait for that turn to end.
 pub(crate) async fn deliver_next_agent_message(
-    state: &AppState,
+    state: &ConversationsContext,
     session_id: i64,
 ) -> Result<bool, AppError> {
     let Some(prompt) = store::claim(&state.write_pool, session_id, Pick::NextAgentMessage).await?
@@ -64,7 +66,7 @@ pub(crate) async fn deliver_next_agent_message(
 /// behind it; the last failure is returned once nothing more can go out. A
 /// failed user prompt stops the drain: the runtime would refuse the next too.
 async fn drain_if_idle(
-    state: &AppState,
+    state: &ConversationsContext,
     session_id: i64,
     mut pick: Pick,
 ) -> Result<bool, AppError> {
@@ -109,7 +111,11 @@ async fn drain_if_idle(
 
 /// Send one queued prompt now. While the agent works this steers the running
 /// turn exactly like typing it and pressing Enter; otherwise it starts a turn.
-pub async fn send_now(state: &AppState, session_id: i64, id: i64) -> Result<(), AppError> {
+pub async fn send_now(
+    state: &ConversationsContext,
+    session_id: i64,
+    id: i64,
+) -> Result<(), AppError> {
     if requires_queue(state, session_id).await {
         return Ok(());
     }
@@ -122,11 +128,11 @@ pub async fn send_now(state: &AppState, session_id: i64, id: i64) -> Result<(), 
 }
 
 /// Provider-neutral live input policy; compaction details stay in the adapter.
-pub(crate) async fn requires_queue(state: &AppState, session_id: i64) -> bool {
+pub(crate) async fn requires_queue(state: &ConversationsContext, session_id: i64) -> bool {
     state.active_turns.requires_prompt_queue(session_id).await
 }
 
-async fn session_is_idle(state: &AppState, session_id: i64) -> Result<bool, AppError> {
+async fn session_is_idle(state: &ConversationsContext, session_id: i64) -> Result<bool, AppError> {
     // A connected idle runtime still has an owner. Ownership routes delivery;
     // the authoritative status determines whether a turn is actually running.
     if state.session_status_tx.is_busy(session_id) || requires_queue(state, session_id).await {
@@ -139,7 +145,7 @@ async fn session_is_idle(state: &AppState, session_id: i64) -> Result<bool, AppE
     )
 }
 
-async fn deliver(state: &AppState, prompt: QueueRow) -> Result<(), AppError> {
+async fn deliver(state: &ConversationsContext, prompt: QueueRow) -> Result<(), AppError> {
     // The claim shows as in flight; the outcome replaces it.
     super::notify_changed(state, prompt.session_id);
     let result = deliver_claimed(state, &prompt).await;
@@ -155,7 +161,7 @@ async fn deliver(state: &AppState, prompt: QueueRow) -> Result<(), AppError> {
     result
 }
 
-async fn deliver_claimed(state: &AppState, prompt: &QueueRow) -> Result<(), AppError> {
+async fn deliver_claimed(state: &ConversationsContext, prompt: &QueueRow) -> Result<(), AppError> {
     let feature_id: i64 = sqlx::query_scalar("SELECT feature_id FROM agent_sessions WHERE id = ?")
         .bind(prompt.session_id)
         .fetch_optional(&state.read_pool)
@@ -176,12 +182,16 @@ async fn deliver_claimed(state: &AppState, prompt: &QueueRow) -> Result<(), AppE
         .map(|outcome| outcome.delivery_confirmed()),
         QueueOrigin::Session => {
             let delivered = state
+                .host
                 .deliver_agent_message(feature_id, prompt, message_uuid)
                 .await;
             match delivered {
                 Ok(()) => Ok(()),
                 Err(error) if error.code() == APP_QUITTING_CODE => Err(error),
-                Err(error) => Err(state.agent_message_failed(feature_id, prompt, error).await),
+                Err(error) => Err(state
+                    .host
+                    .agent_message_failed(feature_id, prompt, error)
+                    .await),
             }
         }
     }

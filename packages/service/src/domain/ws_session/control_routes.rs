@@ -21,7 +21,7 @@ use super::handler::{
     owner_sessions, stop_session, suspend_session, AGENT_STARTING, NOTHING_TO_STOP,
 };
 use super::runtime::output::{CommandError, SessionOutput};
-use crate::app_state::AppState;
+use crate::domain::conversations::state::ConversationsContext;
 use crate::error::AppError;
 
 #[derive(Debug, Serialize, ToSchema)]
@@ -39,7 +39,7 @@ pub struct AgentSessionControlAck {
         (status = 502, description = "SDK_ERROR: the agent refused the stop"),
     ))]
 pub async fn interrupt_agent_session(
-    State(state): State<AppState>,
+    State(state): State<ConversationsContext>,
     Path(session_id): Path<i64>,
 ) -> Result<Json<AgentSessionControlAck>, AppError> {
     detached(async move { stop_session(&state, None, session_id).await }).await?;
@@ -55,7 +55,7 @@ pub async fn interrupt_agent_session(
         (status = 502, description = "SDK_ERROR: the agent refused the pause"),
     ))]
 pub async fn suspend_agent_session(
-    State(state): State<AppState>,
+    State(state): State<ConversationsContext>,
     Path(session_id): Path<i64>,
 ) -> Result<Json<AgentSessionControlAck>, AppError> {
     detached(async move {
@@ -88,7 +88,7 @@ pub(crate) fn app_error(error: CommandError) -> AppError {
     AppError::coded(status, error.code, error.message)
 }
 
-pub fn session_control_router() -> Router<AppState> {
+pub fn session_control_router() -> Router<ConversationsContext> {
     Router::new()
         .route(
             "/api/sessions/{session_id}/interrupt",
@@ -110,7 +110,7 @@ mod tests {
 
     async fn post(path: &str) -> (StatusCode, serde_json::Value) {
         let pool = sqlx::SqlitePool::connect("sqlite::memory:").await.unwrap();
-        let app = session_control_router().with_state(AppState::with_pool(pool));
+        let app = session_control_router().with_state(ConversationsContext::quiet(pool));
         let request = Request::builder()
             .method("POST")
             .uri(path)

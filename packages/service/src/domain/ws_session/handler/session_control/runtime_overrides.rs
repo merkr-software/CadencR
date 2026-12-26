@@ -1,7 +1,7 @@
-use crate::app_state::AppState;
 use crate::domain::agents::adapter::{RuntimeConfigOverrides, RuntimeEffectiveConfig};
 use crate::domain::agents::providers::resolve_model_or_error_for_profile;
 use crate::domain::agents::target_thinking_effort;
+use crate::domain::conversations::state::ConversationsContext;
 use crate::domain::ws_session::persistence::WsSessionPersistence;
 use crate::domain::ws_session::protocol::WsSessionEvent;
 use crate::domain::ws_session::protocol::{
@@ -18,7 +18,7 @@ pub(crate) async fn handle_runtime_overrides_set(
     envelope: WsEnvelope,
     sender: &WsSender,
     sdk_sessions: &SdkSessions,
-    app_state: &AppState,
+    app_state: &ConversationsContext,
 ) {
     let payload: RuntimeOverridesSetPayload = match serde_json::from_value(envelope.payload.clone())
     {
@@ -153,7 +153,7 @@ fn switched_model<'a>(
 /// A model switch resumes the new model's last-used level (or its default)
 /// rather than keeping the previous model's level.
 async fn resolve_switched_model(
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     provider: &str,
     profile: Option<&str>,
     cwd: &std::path::Path,
@@ -183,7 +183,7 @@ async fn resolve_switched_model(
 }
 
 async fn persist_overrides(
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     session_id: i64,
     provider: &str,
     overrides: &RuntimeConfigOverrides,
@@ -208,7 +208,7 @@ async fn persist_overrides(
 /// An explicit effort is the user's last choice for the model it resolves to,
 /// so remember it per provider/model the same way the non-inheriting path does.
 async fn remember_explicit_effort(
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     provider: &str,
     explicit_effort: Option<&str>,
     effective: &RuntimeEffectiveConfig,

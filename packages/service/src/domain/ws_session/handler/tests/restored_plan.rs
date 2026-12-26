@@ -3,7 +3,9 @@
 use super::support::*;
 use tokio::time::{timeout, Duration};
 
-async fn restored_plan_session(state: &AppState) -> (SdkSessions, mpsc::UnboundedReceiver<Value>) {
+async fn restored_plan_session(
+    state: &ConversationsContext,
+) -> (SdkSessions, mpsc::UnboundedReceiver<Value>) {
     let plan = serde_json::json!({
         "request_id": "plan-1",
         "tool_name": "ExitPlanMode",
@@ -30,7 +32,11 @@ async fn restored_plan_session(state: &AppState) -> (SdkSessions, mpsc::Unbounde
     (sessions, deliveries)
 }
 
-async fn answer(state: &AppState, sessions: &SdkSessions, payload: Value) -> Vec<WsEnvelope> {
+async fn answer(
+    state: &ConversationsContext,
+    sessions: &SdkSessions,
+    payload: Value,
+) -> Vec<WsEnvelope> {
     let (tx, mut rx) = mpsc::unbounded_channel();
     dispatch_envelope(
         make_envelope("session", "permission.respond", payload),

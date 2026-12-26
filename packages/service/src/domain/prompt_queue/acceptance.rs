@@ -1,7 +1,6 @@
 use axum::http::StatusCode;
 
-use crate::app_state::AppState;
-use crate::domain::conversations::host::ConversationsHost;
+use crate::domain::conversations::state::ConversationsContext;
 use crate::domain::goals;
 use crate::domain::sessions::user_messages::canonical_user_message_uuid;
 use crate::domain::ws_session::protocol::PromptSendPayload;
@@ -32,16 +31,16 @@ pub(super) fn validated(content: &str) -> Result<&str, AppError> {
 /// The user is sending `message_uuid` themselves, now or through the queue:
 /// what was planned or shown for the turn before gives way.
 pub(crate) async fn user_prompted(
-    state: &AppState,
+    state: &ConversationsContext,
     session_id: i64,
     message_uuid: &str,
 ) -> Result<(), AppError> {
     goals::user_moved_on(state, session_id).await?;
-    state.user_prompted(session_id, message_uuid).await
+    state.host.user_prompted(session_id, message_uuid).await
 }
 
 pub(super) async fn enqueue(
-    state: &AppState,
+    state: &ConversationsContext,
     session_id: i64,
     content: &str,
     message_uuid: Option<&str>,
@@ -66,7 +65,7 @@ pub(super) async fn enqueue(
 /// A retransmission of a deferred request remains accepted, including after
 /// delivery, editing or cancellation. Only a new request may start a new turn.
 pub(crate) async fn defer_if_required(
-    state: &AppState,
+    state: &ConversationsContext,
     session_id: i64,
     payload: &PromptSendPayload,
 ) -> Result<bool, AppError> {
@@ -109,7 +108,7 @@ fn deferrable_text(payload: &PromptSendPayload) -> Result<&str, AppError> {
 }
 
 pub(crate) async fn already_deferred(
-    state: &AppState,
+    state: &ConversationsContext,
     session_id: i64,
     message_uuid: &str,
 ) -> Result<bool, AppError> {
@@ -125,7 +124,7 @@ pub(crate) async fn already_deferred(
 /// Queue a message another session's agent sent with `delivery=next_turn`.
 /// `send_message` has already validated its text, as for an immediate send.
 pub(crate) async fn enqueue_agent_message(
-    state: &AppState,
+    state: &ConversationsContext,
     target_session_id: i64,
     source_session_id: i64,
     content: &str,
@@ -146,7 +145,7 @@ pub(crate) async fn enqueue_agent_message(
     Ok(queued)
 }
 
-async fn accepted(state: &AppState, session_id: i64) {
+async fn accepted(state: &ConversationsContext, session_id: i64) {
     super::notify_changed(state, session_id);
     // The turn may have ended before acceptance. Delivery failures belong on
     // the queue row; rejecting acceptance would also restore the composer.

@@ -133,3 +133,93 @@ pub(crate) struct McpAccess {
     pub project_token: String,
     pub workspace_token: String,
 }
+
+#[cfg(test)]
+pub(crate) mod test_support {
+    use super::*;
+
+    /// A service where nothing else runs: nobody waits for an answer, no usage
+    /// limit, no other machine, no desktop app.
+    pub(crate) struct QuietHost;
+
+    #[async_trait]
+    impl ConversationsHost for QuietHost {
+        async fn owed_replies(&self, _: i64) -> Result<Box<dyn OwedReplies>, AppError> {
+            Ok(Box::new(NoReplies))
+        }
+
+        async fn user_stopped(&self, _: i64) {}
+
+        async fn gate_stopped(&self, _: i64) {}
+
+        fn gate_opened(&self, _: i64, _: serde_json::Value) {}
+
+        async fn deliver_agent_message(
+            &self,
+            _: i64,
+            _: &QueueRow,
+            _: uuid::Uuid,
+        ) -> Result<(), AppError> {
+            Ok(())
+        }
+
+        async fn agent_message_failed(&self, _: i64, _: &QueueRow, error: AppError) -> AppError {
+            error
+        }
+
+        async fn user_prompted(&self, _: i64, _: &str) -> Result<(), AppError> {
+            Ok(())
+        }
+
+        fn quota_updated(
+            &self,
+            _: &str,
+            _: Option<&str>,
+            _: &QuotaSnapshot,
+        ) -> Result<(), AppError> {
+            Ok(())
+        }
+
+        fn turn_ended(&self, _: EndedTurn) {}
+
+        async fn count_turn(&self, _: TurnOutcome, _: &str, _: u64) {}
+
+        async fn skill_machines(&self, _: i64, _: &str) -> Result<SkillMachines, AppError> {
+            Err(AppError::internal("no other machine in this test"))
+        }
+
+        fn mcp_access(&self, _: i64, _: i64) -> McpAccess {
+            McpAccess {
+                service_url: "http://127.0.0.1:0".to_string(),
+                project_token: "project".to_string(),
+                workspace_token: "workspace".to_string(),
+            }
+        }
+
+        fn browser_access(&self, _: i64) -> Result<Option<HashMap<String, String>>, String> {
+            Ok(None)
+        }
+    }
+
+    #[derive(Debug)]
+    struct NoReplies;
+
+    #[async_trait]
+    impl OwedReplies for NoReplies {
+        fn is_awaited(&self) -> bool {
+            false
+        }
+
+        async fn complete(self: Box<Self>) -> Result<(), AppError> {
+            Ok(())
+        }
+
+        async fn failed(self: Box<Self>, _: &str) -> Result<(), AppError> {
+            Ok(())
+        }
+
+        async fn waiting(self: Box<Self>, _: Waiting) -> Result<(), AppError> {
+            Ok(())
+        }
+    }
+}

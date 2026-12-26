@@ -34,7 +34,7 @@ pub struct PermissionResponse {
 }
 
 pub(crate) struct WsBridgeCanUseTool {
-    pub(crate) app_state: crate::app_state::AppState,
+    pub(crate) app_state: crate::domain::conversations::state::ConversationsContext,
     pub(crate) sender: SessionOutput,
     /// Every other device viewing this feature. A gate is mirrored to them so
     /// it appears on all connected clients, not just whichever one owns the

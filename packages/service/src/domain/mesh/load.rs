@@ -112,7 +112,7 @@ impl PeerLoads {
 
 /// This machine's load, as it advertises it.
 pub async fn self_advert(state: &AppState) -> LoadAdvert {
-    let running = state.active_turns.running_turns().await;
+    let running = state.conversations.active_turns.running_turns().await;
     LoadAdvert {
         running_agents: u32::try_from(running).unwrap_or(u32::MAX),
         max_parallel: explicit_max_parallel(),

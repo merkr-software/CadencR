@@ -10,13 +10,13 @@ use super::super::super::helpers::send_error;
 use super::super::super::types::{SdkSessions, WsSender};
 use super::super::fast_mode::{apply_fast_mode_change, FastModeChangeError};
 use super::ModelSwitch;
-use crate::app_state::AppState;
 use crate::domain::agents::runtime_adapter;
+use crate::domain::conversations::state::ConversationsContext;
 use crate::domain::ws_session::runtime::helpers::report_if_unsaved;
 
 pub(super) async fn clear_unsupported_fast_mode(
     sdk_sessions: &SdkSessions,
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     sender: &WsSender,
     envelope_id: &str,
     db_session_id: i64,
@@ -64,7 +64,7 @@ pub(super) async fn clear_unsupported_fast_mode(
 /// already applies, so a failed write is an uncorrelated notice: answering
 /// the `model.set` request with it would read as a failed switch.
 pub(super) async fn persist_model_selection(
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     switch: &ModelSwitch,
     db_session_id: i64,
     context_window: Option<u64>,
@@ -112,7 +112,7 @@ pub(super) async fn seed_context_window(model: &str, runtime_provider: &str) -> 
 }
 
 pub(super) async fn send_model_set_ok(
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     sender: &WsSender,
     envelope_id: &str,
     feature_id: i64,

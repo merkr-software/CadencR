@@ -12,7 +12,7 @@ use axum::extract::ws::Message;
 use sqlx::SqlitePool;
 use tracing::{info, warn};
 
-use crate::app_state::AppState;
+use crate::domain::conversations::state::ConversationsContext;
 use crate::domain::features::title::is_default_title;
 use crate::domain::git::linked_branches::repository as linked_branches;
 use crate::domain::git::repository::get_feature_title;
@@ -26,7 +26,7 @@ use crate::shared::git_cli::{run_git_background, run_git_safe_refs};
 /// Rename `provisional`, the worktree branch the conversation's first prompt
 /// recorded, after the conversation's title.
 pub(in crate::domain::ws_session) async fn rename_provisional_branch(
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     sender: &WsSender,
     feature_id: i64,
     provisional: &str,
@@ -35,8 +35,11 @@ pub(in crate::domain::ws_session) async fn rename_provisional_branch(
         Ok(Some(to)) => {
             info!(feature_id, from = provisional, %to, "renamed the provisional worktree branch");
             send_feature_updated_envelope(sender, feature_id, &["settings"]);
-            crate::domain::git::linked_branches::refresh_after_change(&app_state.git, feature_id)
-                .await;
+            crate::domain::git::linked_branches::refresh_after_change(
+                &app_state.projects.git,
+                feature_id,
+            )
+            .await;
         }
         Ok(None) => {}
         // The branch keeps a working name; nothing blocks on the rename.
@@ -48,7 +51,7 @@ pub(in crate::domain::ws_session) async fn rename_provisional_branch(
 }
 
 async fn try_rename(
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     feature_id: i64,
     from: &str,
 ) -> Result<Option<String>, String> {

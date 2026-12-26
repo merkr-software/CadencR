@@ -6,8 +6,7 @@
 use super::{
     clear_persisted_gate_and_notify, dismissed, durable_close, RuntimeGateClose, SdkSessions,
 };
-use crate::app_state::AppState;
-use crate::domain::conversations::host::ConversationsHost;
+use crate::domain::conversations::state::ConversationsContext;
 use crate::domain::ws_session::protocol::GateCloseReason;
 use crate::domain::ws_session::runtime::output::{CommandError, OutputTarget};
 
@@ -25,7 +24,7 @@ pub(crate) struct GateCloseRequest<'a> {
 /// the request dropped when the agent never waited on it), then the session
 /// goes idle and queued prompts may run.
 pub(crate) async fn close_gate(
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     sdk_sessions: &SdkSessions,
     output: &impl OutputTarget,
     request: GateCloseRequest<'_>,
@@ -45,7 +44,7 @@ pub(crate) async fn close_gate(
     // Before the queue goes on: the wait of the prompt it runs next is not over.
     let gave_up = matches!(reason, GateCloseReason::Escape);
     if gave_up && !matches!(closed, RuntimeGateClose::Dismissed) {
-        app_state.gate_stopped(db_session_id).await;
+        app_state.host.gate_stopped(db_session_id).await;
     }
     let cleared = match &closed {
         RuntimeGateClose::Dismissed => {
@@ -82,7 +81,7 @@ pub(crate) async fn close_gate(
 /// Settle the claim once the persisted gate is cleared. `cleared` is `None`
 /// for a missing session, else whether queued prompts may run now.
 async fn settle_gate_close(
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     db_session_id: i64,
     request_id: &str,
     cleared: Result<Option<bool>, sqlx::Error>,
@@ -120,7 +119,7 @@ async fn settle_gate_close(
 /// one, open, it is stale, and stopping the runtime would end whatever runs
 /// now (a queued prompt that started since).
 async fn claim_gate_close(
-    state: &AppState,
+    state: &ConversationsContext,
     session_id: i64,
     requested_id: Option<&str>,
 ) -> Result<String, String> {
@@ -142,7 +141,7 @@ async fn claim_gate_close(
 }
 
 async fn drain_after_gate_close(
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     session_id: i64,
 ) -> Result<(), crate::error::AppError> {
     use crate::domain::prompt_queue::delivery;

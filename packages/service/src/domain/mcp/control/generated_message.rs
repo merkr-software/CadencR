@@ -116,7 +116,7 @@ pub(super) async fn dispatch_generated_prompt(
     message_uuid: uuid::Uuid,
 ) -> Result<(), AppError> {
     let result = dispatch_control_prompt_with_message_uuid(
-        state,
+        &state.conversations_context(),
         target_feature_id,
         target_session_id,
         content,

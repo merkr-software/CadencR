@@ -36,14 +36,14 @@ pub(super) async fn handle_app_action(
         ),
         "subscribe.prompt_queue_events" => forward_app_events(
             sender,
-            app_state.prompt_queue_events_tx.subscribe(),
+            app_state.conversations.prompt_queue_events_tx.subscribe(),
             "prompt_queue_changed",
             OnLag::ResendBare,
         ),
         // A bare ping after a lag: the client lists every conversation's asks again.
         "subscribe.ui_ask_events" => forward_app_events(
             sender,
-            app_state.ui_asks.subscribe(),
+            app_state.conversations.ui_asks.subscribe(),
             "ui_asks_changed",
             OnLag::ResendBare,
         ),
@@ -168,7 +168,7 @@ async fn handle_subscribe_session_status(
 ) {
     // Subscribe FIRST so any update emitted between snapshot read and
     // subscribe is queued in the broadcast buffer rather than lost.
-    let mut rx = app_state.session_status_tx.subscribe();
+    let mut rx = app_state.conversations.session_status_tx.subscribe();
 
     // Read the snapshot AFTER subscribing: every event with seq >
     // snapshot.seq is then guaranteed to flow through `rx`, and every event
@@ -177,14 +177,14 @@ async fn handle_subscribe_session_status(
         &envelope.id,
         "app",
         "session_status.snapshot",
-        session_status_snapshot(&app_state.session_status_tx),
+        session_status_snapshot(&app_state.conversations.session_status_tx),
     );
     sender
         .send(Message::Text(String::from(snapshot).into()))
         .ignore_closed();
 
     let sender = sender.clone();
-    let broadcaster = app_state.session_status_tx.clone();
+    let broadcaster = app_state.conversations.session_status_tx.clone();
 
     tokio::spawn(async move {
         loop {

@@ -4,7 +4,7 @@ use axum::extract::ws::Message;
 use tracing::{error, info};
 
 use crate::domain::agents::adapter::{RuntimeError, RuntimeEvent};
-use crate::domain::conversations::host::{ConversationsHost, TurnOutcome};
+use crate::domain::conversations::host::TurnOutcome;
 use crate::domain::session_status::AgentStatus;
 use crate::domain::ws_session::persistence::{
     raw_event_with_agent_message_id, PersistedEventRef, WsSessionPersistence,
@@ -25,6 +25,7 @@ impl StreamReaderTask {
         self.settle_followups(stopped, false).await;
         let seconds = state.turn_state.elapsed_seconds();
         self.app_state
+            .host
             .count_turn(outcome, &self.runtime_provider, seconds)
             .await;
     }
@@ -175,7 +176,7 @@ impl StreamReaderTask {
             "the interruption marker",
         )
         .await;
-        self.app_state.user_stopped(self.db_session_id).await;
+        self.app_state.host.user_stopped(self.db_session_id).await;
         if let Some(gate) = self.gate_left_pending().await {
             self.show_gate_left_pending(gate);
         } else {
@@ -239,7 +240,7 @@ impl StreamReaderTask {
         .await;
         self.session_status_tx
             .broadcast_turn_failed(self.db_session_id, self.feature_id);
-        let reported = match self.app_state.owed_replies(self.db_session_id).await {
+        let reported = match self.app_state.host.owed_replies(self.db_session_id).await {
             Ok(replies) => replies.failed(&message).await,
             Err(error) => Err(error),
         };

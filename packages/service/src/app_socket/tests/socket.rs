@@ -22,7 +22,11 @@ async fn detaching_watchers_retains_the_viewer_until_the_final_drain() {
     let pool = sqlx::SqlitePool::connect("sqlite::memory:").await.unwrap();
     let state = AppState::with_pool(pool);
     let (sender, _receiver) = mpsc::unbounded_channel();
-    state.ws_feature_senders.register(1, sender.clone()).await;
+    state
+        .conversations
+        .ws_feature_senders
+        .register(1, sender.clone())
+        .await;
     let root = tempfile::tempdir().unwrap();
     state
         .editor_watchers
@@ -36,10 +40,19 @@ async fn detaching_watchers_retains_the_viewer_until_the_final_drain() {
     };
     host.detach_read_only_watchers(&sender).await;
     assert_eq!(host.state.editor_watchers.counts().await, (0, 0));
-    assert_eq!(host.state.ws_feature_senders.get_senders(1).await.len(), 1);
+    assert_eq!(
+        host.state
+            .conversations
+            .ws_feature_senders
+            .get_senders(1)
+            .await
+            .len(),
+        1
+    );
     host.detach_viewer(&sender).await;
     assert!(host
         .state
+        .conversations
         .ws_feature_senders
         .get_senders(1)
         .await

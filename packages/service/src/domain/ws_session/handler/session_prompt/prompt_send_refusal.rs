@@ -1,4 +1,4 @@
-use crate::app_state::AppState;
+use crate::domain::conversations::state::ConversationsContext;
 use crate::domain::ws_session::protocol::PromptSendPayload;
 use crate::domain::ws_session::runtime::prompt::content::{
     build_persist_content, payload_attachments,
@@ -15,7 +15,7 @@ use super::{
 pub(super) async fn report_settings_refusal(
     sender: &WsSender,
     correlation_id: &str,
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     sdk_sessions: &SdkSessions,
     session_id: i64,
     payload: &PromptSendPayload,

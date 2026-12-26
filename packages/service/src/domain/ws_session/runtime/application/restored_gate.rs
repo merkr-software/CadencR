@@ -2,7 +2,7 @@
 //! (`restored_plan`) and questions (`restored_question`): the gate closes, the
 //! answer is acknowledged, and the agent is told as its next prompt.
 
-use crate::app_state::AppState;
+use crate::domain::conversations::state::ConversationsContext;
 use crate::domain::session_status::AgentStatus;
 use crate::domain::ws_session::protocol::PermissionRespondPayload;
 use crate::domain::ws_session::runtime::helpers::broadcast_session_error;
@@ -35,7 +35,7 @@ pub(super) struct FollowUp {
 /// it reaches every viewer as a session error.
 pub(super) async fn close_and_follow_up(
     context: &PermissionContext<'_>,
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     output: &CommandOutput,
     gate: RestoredGate<'_>,
     follow_up: Option<FollowUp>,
@@ -78,7 +78,7 @@ pub(super) async fn close_and_follow_up(
 }
 
 async fn deliver(
-    state: &AppState,
+    state: &ConversationsContext,
     feature_id: i64,
     session_id: i64,
     follow_up: FollowUp,

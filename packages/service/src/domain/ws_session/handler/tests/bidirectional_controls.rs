@@ -9,7 +9,7 @@ use super::support::*;
 /// initialized session, registered as the turn owner in the global registry —
 /// the shape a conversation started on a remote device has on the host.
 async fn owner_with_live_turn(
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     feature_id: i64,
 ) -> (WsSender, mpsc::UnboundedReceiver<Message>, SdkSessions, i64) {
     let (tx_a, mut rx_a) = mpsc::unbounded_channel();

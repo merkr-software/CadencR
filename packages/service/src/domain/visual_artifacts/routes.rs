@@ -6,7 +6,7 @@ use axum::Router;
 
 use super::model::VisualVersionDto;
 use super::{store, version_not_found};
-use crate::app_state::AppState;
+use crate::domain::conversations::state::ConversationsContext;
 use crate::error::AppError;
 
 /// One version of an agent's HTML visual: the conversation renders the
@@ -18,7 +18,7 @@ use crate::error::AppError;
         (status = 404, description = "VISUAL_VERSION_NOT_FOUND")
     ))]
 pub async fn get_visual_version(
-    State(state): State<AppState>,
+    State(state): State<ConversationsContext>,
     Path((visual_id, version)): Path<(i64, i64)>,
 ) -> Result<Json<VisualVersionDto>, AppError> {
     store::version(&state.read_pool, visual_id, version)
@@ -27,7 +27,7 @@ pub async fn get_visual_version(
         .ok_or_else(|| version_not_found(visual_id, version, None))
 }
 
-pub fn visuals_router() -> Router<AppState> {
+pub fn visuals_router() -> Router<ConversationsContext> {
     Router::new().route(
         "/api/visuals/{visual_id}/versions/{version}",
         get(get_visual_version),
@@ -44,7 +44,7 @@ mod tests {
     use super::*;
     use crate::domain::visual_artifacts::store::test_support::visual_pool;
 
-    async fn get(state: &AppState, uri: &str) -> (StatusCode, Value) {
+    async fn get(state: &ConversationsContext, uri: &str) -> (StatusCode, Value) {
         let request = Request::builder().uri(uri).body(Body::empty()).unwrap();
         let response = visuals_router()
             .with_state(state.clone())
@@ -73,7 +73,7 @@ mod tests {
             .call()
             .await
             .unwrap();
-        let state = AppState::with_pool(pool);
+        let state = ConversationsContext::quiet(pool);
 
         let (status, body) = get(&state, &format!("/api/visuals/{visual_id}/versions/1")).await;
         assert_eq!(status, StatusCode::OK);

@@ -2,7 +2,7 @@
 //! blocking). Its turn is not stopped: the gate closes, and the session shows
 //! what is really going on, the turn still running or nothing at all.
 
-use crate::app_state::AppState;
+use crate::domain::conversations::state::ConversationsContext;
 use crate::domain::session_status::AgentStatus;
 use crate::domain::ws_session::protocol::GateCloseReason;
 use crate::domain::ws_session::runtime::application::clear_answered_gate;
@@ -15,7 +15,7 @@ use crate::domain::ws_session::runtime::output::OutputTarget;
 /// otherwise whether queued prompts may run now.
 pub(super) async fn clear_dismissed_gate(
     sender: &impl OutputTarget,
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     db_session_id: i64,
     request_id: &str,
     reason: GateCloseReason,

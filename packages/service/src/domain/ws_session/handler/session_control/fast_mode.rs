@@ -7,7 +7,7 @@ use super::super::super::protocol::*;
 use super::super::fast_mode_support::{model_supports_fast_mode, FastModeTarget};
 use super::super::helpers::{parse_session_id, send_error};
 use super::super::types::{QueryState, SdkHandle, SdkSessions, WsSender};
-use crate::app_state::AppState;
+use crate::domain::conversations::state::ConversationsContext;
 use crate::domain::ws_session::runtime::detached_runtime::{was_replaced, LIVE_SWITCH_ATTEMPTS};
 
 #[derive(Debug)]
@@ -58,7 +58,7 @@ pub(crate) async fn handle_fast_mode_set(
     envelope: WsEnvelope,
     sender: &WsSender,
     sdk_sessions: &SdkSessions,
-    app_state: &AppState,
+    app_state: &ConversationsContext,
 ) {
     let payload: FastModeSetPayload = match serde_json::from_value(envelope.payload.clone()) {
         Ok(payload) => payload,
@@ -141,7 +141,7 @@ fn send_fast_mode_error(
 
 pub(super) async fn apply_fast_mode_change(
     sdk_sessions: &SdkSessions,
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     db_session_id: i64,
     enabled: bool,
 ) -> Result<i64, FastModeChangeError> {
@@ -189,7 +189,7 @@ pub(super) async fn apply_fast_mode_change(
 /// still runs that runtime.
 async fn apply_validated_fast_mode_change(
     sessions: &SdkSessions,
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     db_session_id: i64,
     enabled: bool,
     validation_snapshot: Option<&FastModeConfigSnapshot>,
@@ -270,7 +270,7 @@ async fn roll_back_runtime(
 }
 
 pub(super) async fn send_fast_mode_set_ok(
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     sender: &WsSender,
     envelope_id: &str,
     feature_id: i64,
@@ -295,7 +295,7 @@ mod tests {
     };
     use crate::domain::ws_session::handler::types::new_sdk_sessions;
 
-    async fn insert_session(app_state: &AppState, enabled: bool) -> i64 {
+    async fn insert_session(app_state: &ConversationsContext, enabled: bool) -> i64 {
         sqlx::query("INSERT INTO agent_sessions (feature_id, fast_mode) VALUES (7, ?)")
             .bind(enabled)
             .execute(&app_state.write_pool)

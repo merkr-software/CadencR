@@ -1,12 +1,12 @@
 use crate::domain::ws_session::runtime::session_runtime_config::RuntimeSettingsContext;
 use std::sync::Arc;
 
-use crate::app_state::AppState;
 use crate::domain::agents::adapter::{PromptReceipts, RuntimeSpawnConfig};
 use crate::domain::agents::permission_modes::{
     initial_permission_mode, permission_mode_wire, resolve_permission_mode,
 };
 use crate::domain::agents::{default_provider_id, resolve_effective_provider, runtime_adapter};
+use crate::domain::conversations::state::ConversationsContext;
 use crate::domain::settings;
 use crate::domain::workflow::worktree;
 use crate::domain::ws_session::persistence::SessionRow;
@@ -15,7 +15,7 @@ use crate::error::AppError;
 use crate::domain::ws_session::runtime::state::{QueryState, SdkHandle, SessionConfig};
 
 pub(in crate::domain::ws_session) async fn build_pending_handle(
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     project_id: i64,
     mut row: SessionRow,
     user_prompt: bool,
@@ -70,7 +70,7 @@ pub(in crate::domain::ws_session) async fn build_pending_handle(
 }
 
 async fn persist_resolved_provider(
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     row: &SessionRow,
     provider: &str,
 ) -> Result<(), AppError> {
@@ -89,7 +89,7 @@ async fn persist_resolved_provider(
 }
 
 async fn effective_provider(
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     project_id: i64,
     cwd: &std::path::Path,
     row: &SessionRow,
@@ -116,7 +116,7 @@ async fn effective_provider(
 }
 
 async fn runtime_options(
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     project_id: i64,
     cwd: std::path::PathBuf,
     provider: &str,
@@ -226,7 +226,7 @@ mod tests {
     #[tokio::test]
     async fn missing_adapter_defers_rejection_to_dispatch_but_validates_overrides() {
         let pool = sqlx::SqlitePool::connect("sqlite::memory:").await.unwrap();
-        let app_state = AppState::with_pool(pool);
+        let app_state = ConversationsContext::quiet(pool);
         let mut row = SessionRow {
             id: 1,
             feature_id: 1,
@@ -287,7 +287,7 @@ mod tests {
     #[tokio::test]
     async fn reconstructed_handle_drops_an_unsupported_permission_mode() {
         let pool = sqlx::SqlitePool::connect("sqlite::memory:").await.unwrap();
-        let app_state = AppState::with_pool(pool);
+        let app_state = ConversationsContext::quiet(pool);
         let row = SessionRow {
             id: 1,
             feature_id: 1,
@@ -334,7 +334,7 @@ mod tests {
         .execute(&pool)
         .await
         .unwrap();
-        let app_state = AppState::with_pool(pool);
+        let app_state = ConversationsContext::quiet(pool);
         let profile_env = HashMap::from([
             (
                 "ANTHROPIC_BASE_URL".to_string(),

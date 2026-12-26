@@ -153,7 +153,7 @@ impl SessionHost for AppSocket {
             if envelope.domain == APP_DOMAIN {
                 events::handle_app_action(envelope, &sender, state).await;
             } else {
-                run_command(envelope, &sender, state).await;
+                run_command(envelope, &sender, &state.conversations_context()).await;
             }
         })
     }
@@ -165,6 +165,6 @@ impl SessionHost for AppSocket {
 
     async fn detach_viewer(&self, sender: &WsSender) {
         self.detach_read_only_watchers(sender).await;
-        leave(sender, &self.state).await;
+        leave(sender, &self.state.conversations_context()).await;
     }
 }

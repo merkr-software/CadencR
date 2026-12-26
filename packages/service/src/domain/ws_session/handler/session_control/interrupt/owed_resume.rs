@@ -1,6 +1,6 @@
 //! A user's Stop ends any resume the conversation was owed.
 
-use crate::app_state::AppState;
+use crate::domain::conversations::state::ConversationsContext;
 use crate::domain::restart_continuations::{record_user_stop, UserStop};
 use crate::domain::ws_session::runtime::helpers::report_if_unsaved;
 use crate::domain::ws_session::runtime::output::CommandError;
@@ -8,7 +8,7 @@ use crate::domain::ws_session::runtime::output::CommandError;
 /// Persist Stop before changing the hold, withdrawing a prompt, or touching
 /// the runtime. A refusal to save leaves the running work alone.
 pub(super) async fn record(
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     db_session_id: i64,
 ) -> Result<Option<UserStop>, CommandError> {
     record_user_stop(&app_state.write_pool, db_session_id, chrono::Utc::now())
@@ -25,7 +25,7 @@ pub(super) async fn record(
 /// The runtime refused Stop. Remove only this request's record. The reader
 /// still owns its hold, and its background work was never deleted.
 pub(super) async fn restore(
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     stop: UserStop,
     db_session_id: i64,
     feature_id: i64,

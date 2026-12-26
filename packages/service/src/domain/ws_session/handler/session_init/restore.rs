@@ -3,7 +3,7 @@
 use super::super::super::persistence::WsSessionPersistence;
 use super::super::super::protocol::{permission_request_envelope, PermissionRequestPayload};
 use super::super::WsSender;
-use crate::app_state::AppState;
+use crate::domain::conversations::state::ConversationsContext;
 use crate::domain::session_status::{AgentStatus, PendingKind};
 use crate::domain::ws_session::runtime::helpers::{
     report_if_unsaved, send_session_error, SESSION_STATE_UNREADABLE,
@@ -12,7 +12,7 @@ use crate::shared::discard::IgnoreClosed;
 use axum::extract::ws::Message;
 
 pub(super) async fn restore_pending_or_idle(
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     sender: &WsSender,
     db_session_id: i64,
     feature_id: i64,
@@ -65,7 +65,7 @@ pub(super) async fn restore_pending_or_idle(
 }
 
 fn send_pending(
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     sender: &WsSender,
     db_session_id: i64,
     feature_id: i64,
@@ -83,7 +83,11 @@ fn send_pending(
         .broadcast_gate(db_session_id, feature_id, kind, request_id);
 }
 
-async fn clear_stale_pending(app_state: &AppState, db_session_id: i64, feature_id: i64) {
+async fn clear_stale_pending(
+    app_state: &ConversationsContext,
+    db_session_id: i64,
+    feature_id: i64,
+) {
     // Unsaved, the columns still name a gate the next open would show again.
     let cleared = WsSessionPersistence::try_clear_all_pending_user_input_static(
         &app_state.write_pool,
@@ -106,14 +110,14 @@ async fn clear_stale_pending(app_state: &AppState, db_session_id: i64, feature_i
 #[cfg(test)]
 mod tests {
     use super::restore_pending_or_idle;
-    use crate::app_state::AppState;
+    use crate::domain::conversations::state::ConversationsContext;
     use crate::domain::session_status::{AgentStatus, PendingKind};
     use axum::extract::ws::Message;
     use serde_json::json;
     use sqlx::SqlitePool;
     use tokio::sync::mpsc;
 
-    async fn test_state() -> AppState {
+    async fn test_state() -> ConversationsContext {
         let pool = SqlitePool::connect("sqlite::memory:").await.unwrap();
         sqlx::query(
             r#"CREATE TABLE agent_sessions (
@@ -140,7 +144,7 @@ mod tests {
         .execute(&pool)
         .await
         .unwrap();
-        AppState::with_pool(pool)
+        ConversationsContext::quiet(pool)
     }
 
     #[test]

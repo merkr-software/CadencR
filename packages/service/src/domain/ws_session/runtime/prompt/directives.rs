@@ -4,9 +4,8 @@
 //! list of known ones, as an unresolvable reference does.
 
 use super::conversation_references::{self, ResolvedConversationReference};
-use crate::app_state::AppState;
 use crate::domain::agents::orchestration_skills::{requested_machine, SkillMachines};
-use crate::domain::conversations::host::ConversationsHost;
+use crate::domain::conversations::state::ConversationsContext;
 
 #[derive(Debug, Default)]
 pub(in crate::domain::ws_session) struct PromptDirectives {
@@ -15,7 +14,7 @@ pub(in crate::domain::ws_session) struct PromptDirectives {
 }
 
 pub(in crate::domain::ws_session) async fn resolve(
-    state: &AppState,
+    state: &ConversationsContext,
     feature_id: i64,
     session_id: i64,
     text: &str,
@@ -27,6 +26,7 @@ pub(in crate::domain::ws_session) async fn resolve(
     let machines = match requested_machine(text) {
         Some(id) => Some(
             state
+                .host
                 .skill_machines(session_id, &id)
                 .await
                 .map_err(|error| error.to_string())?,

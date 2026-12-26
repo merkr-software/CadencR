@@ -1,4 +1,3 @@
-use crate::app_state::AppState;
 use crate::domain::agents::adapter::{
     access_mode_wire, AgentRuntimeAdapter, PromptReceipts, RuntimeSpawnConfig,
 };
@@ -7,6 +6,7 @@ use crate::domain::agents::providers::{
     complete_live_entry, configured_access_mode, requested_or_default, RegisteredProvider,
 };
 use crate::domain::agents::target_thinking_effort;
+use crate::domain::conversations::state::ConversationsContext;
 use crate::domain::ws_session::protocol::{ProviderSetOkPayload, ProviderSetPayload};
 
 use super::switch::{ProviderSetError, SwitchSnapshot};
@@ -45,7 +45,7 @@ pub(super) fn reply(
 }
 
 pub(super) async fn resolve(
-    state: &AppState,
+    state: &ConversationsContext,
     registered: &RegisteredProvider,
     payload: &ProviderSetPayload,
     snapshot: SwitchSnapshot,

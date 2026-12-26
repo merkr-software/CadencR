@@ -1,9 +1,9 @@
 //! Reconnect snapshots come from the authoritative runtime, never a replacement.
 
-use crate::app_state::AppState;
 use crate::domain::agents::adapter::{access_mode_wire, RuntimeSessionHandle};
 use crate::domain::agents::permission_modes::permission_mode_wire;
 use crate::domain::agents::runtime_adapter;
+use crate::domain::conversations::state::ConversationsContext;
 use crate::domain::ws_session::persistence::SessionRow;
 use crate::domain::ws_session::protocol::{SessionInitializedPayload, WsSessionEvent};
 use crate::shared::discard::IgnoreClosed;
@@ -13,7 +13,7 @@ use super::writes::InitWrites;
 
 #[derive(bon::Builder)]
 pub(super) struct Binding<'a> {
-    app_state: &'a AppState,
+    app_state: &'a ConversationsContext,
     sdk_sessions: &'a SdkSessions,
     id: i64,
     feature_id: i64,
@@ -210,7 +210,7 @@ pub(super) fn pending_handle(
 /// conversation would start a fresh agent with no resume id, so a failed read
 /// is answered with `DB_ERROR` and stops the init.
 pub(super) async fn read_row(
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     sender: &WsSender,
     envelope_id: &str,
     db_session_id: i64,
@@ -231,7 +231,7 @@ pub(super) async fn read_row(
 }
 
 pub(super) async fn prepare_controls(
-    state: &AppState,
+    state: &ConversationsContext,
     row: Option<&mut SessionRow>,
     request: &crate::domain::ws_session::protocol::SessionInitPayload,
     cwd: &str,
@@ -364,7 +364,7 @@ mod tests {
         }
     }
 
-    async fn model_of(state: &AppState, id: i64) -> Option<String> {
+    async fn model_of(state: &ConversationsContext, id: i64) -> Option<String> {
         crate::domain::ws_session::persistence::WsSessionPersistence::get_session_row(
             &state.read_pool,
             id,

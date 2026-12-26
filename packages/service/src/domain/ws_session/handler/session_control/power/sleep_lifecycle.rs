@@ -4,7 +4,7 @@
 
 use axum::extract::ws::Message;
 
-use crate::app_state::AppState;
+use crate::domain::conversations::state::ConversationsContext;
 use crate::domain::ws_session::protocol::{
     SessionLifecycleKind, SessionLifecyclePayload, WsSessionEvent,
 };
@@ -26,7 +26,7 @@ pub(super) fn lifecycle_message(session_id: i64, kind: SessionLifecycleKind) -> 
 /// learns of it instead.
 pub(super) async fn announce_suspend(
     output: &impl OutputTarget,
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     feature_id: i64,
     db_session_id: i64,
 ) {

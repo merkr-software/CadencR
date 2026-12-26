@@ -23,7 +23,7 @@ pub(super) fn subscribe_notifications(action: &str, sender: &WsSender, app_state
         ),
         "subscribe.goal_events" => forward_app_events(
             sender,
-            app_state.goal_events_tx.subscribe(),
+            app_state.conversations.goal_events_tx.subscribe(),
             "session_goal_changed",
             OnLag::ResendBare,
         ),

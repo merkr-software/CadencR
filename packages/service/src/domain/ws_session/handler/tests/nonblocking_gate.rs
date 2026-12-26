@@ -50,7 +50,7 @@ impl AgentRuntimeSession for NonBlockingRuntime {
 }
 
 struct Fixture {
-    app_state: AppState,
+    app_state: ConversationsContext,
     sessions: SdkSessions,
     query: RuntimeSessionHandle,
     interrupts: Arc<AtomicUsize>,
@@ -124,7 +124,7 @@ fn only_gate_closed(frames: &[WsEnvelope]) {
     assert_eq!(actions, ["gate.closed"], "{frames:?}");
 }
 
-async fn pending_questions(app_state: &AppState) -> Option<String> {
+async fn pending_questions(app_state: &ConversationsContext) -> Option<String> {
     sqlx::query_scalar("SELECT pending_questions FROM agent_sessions WHERE id = ?")
         .bind(SESSION)
         .fetch_one(&app_state.read_pool)
@@ -132,7 +132,7 @@ async fn pending_questions(app_state: &AppState) -> Option<String> {
         .unwrap()
 }
 
-fn shown_status(app_state: &AppState) -> Option<AgentStatus> {
+fn shown_status(app_state: &ConversationsContext) -> Option<AgentStatus> {
     let snapshot = app_state.session_status_tx.snapshot();
     snapshot
         .states

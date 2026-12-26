@@ -85,8 +85,9 @@ pub(super) async fn deliver_prompt(
     schedule: &Schedule,
     occurrence: &str,
 ) -> Result<(), AppError> {
+    let conversations = state.conversations_context();
     let dispatch = dispatch_control_prompt_with_message_uuid(
-        state,
+        &conversations,
         feature_id,
         session_id,
         &schedule.prompt,

@@ -10,9 +10,8 @@ use std::time::Duration;
 use axum::extract::ws::Message;
 use tokio::sync::broadcast;
 
-use crate::app_state::AppState;
 use crate::domain::agents::adapter::{RuntimeSessionWeakHandle, STOP_ESCALATION_GRACE};
-use crate::domain::conversations::host::ConversationsHost;
+use crate::domain::conversations::state::ConversationsContext;
 use crate::domain::session_status::{AgentStatus, SessionStatusEvent};
 use crate::domain::ws_session::handler::types::SdkSessions;
 use crate::domain::ws_session::persistence::WsSessionPersistence;
@@ -39,7 +38,7 @@ pub(super) const WATCHDOG_GRACE: Duration = STOP_ESCALATION_GRACE;
 
 #[derive(bon::Builder)]
 pub(super) struct StopWatch {
-    app_state: AppState,
+    app_state: ConversationsContext,
     sessions: Option<SdkSessions>,
     query: Option<RuntimeSessionWeakHandle>,
     db_session_id: i64,
@@ -256,7 +255,7 @@ impl StopWatch {
             .await,
         )
         .await;
-        self.app_state.user_stopped(self.db_session_id).await;
+        self.app_state.host.user_stopped(self.db_session_id).await;
         WsSessionPersistence::persist_error_message_static(
             &self.app_state.write_pool,
             self.db_session_id,
@@ -305,7 +304,7 @@ impl StopWatch {
 }
 
 pub(super) async fn end_turn_idle_for(
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     db_session_id: i64,
     feature_id: i64,
     generation: Option<u64>,
@@ -325,7 +324,10 @@ pub(super) async fn end_turn_idle_for(
 /// Clear a ghost working status when Stop finds no live runtime cell at all and
 /// no spawn or pending gate explains it, re-checking under the generation lock
 /// so a concurrently started turn is never cleared.
-pub(super) async fn reconcile_orphaned_busy_session(app_state: &AppState, db_session_id: i64) {
+pub(super) async fn reconcile_orphaned_busy_session(
+    app_state: &ConversationsContext,
+    db_session_id: i64,
+) {
     let Some(feature_id) = app_state
         .session_status_tx
         .busy_non_gate_feature_id(db_session_id)

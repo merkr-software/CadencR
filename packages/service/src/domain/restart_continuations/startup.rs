@@ -1,6 +1,6 @@
 //! The startup pass: resume what the last exit interrupted, then report it.
 
-use crate::app_state::AppState;
+use crate::domain::conversations::state::ConversationsContext;
 use crate::domain::workspace::repository::setting_enabled_by_default;
 use crate::error::AppError;
 
@@ -19,7 +19,7 @@ const LOST_GATE: &str = "lost_gate";
 
 /// Run the pass in the background once the listener is up: resumed agents
 /// call back into the service (MCP tools, permission prompts) right away.
-pub fn spawn_startup_pass(state: AppState) {
+pub fn spawn_startup_pass(state: ConversationsContext) {
     tokio::spawn(async move {
         let _pass = super::LIVE_CONTINUATIONS.lock().await;
         let report = run(&state).await;
@@ -27,7 +27,7 @@ pub fn spawn_startup_pass(state: AppState) {
     });
 }
 
-pub(super) async fn run(state: &AppState) -> RestartContinuationReport {
+pub(super) async fn run(state: &ConversationsContext) -> RestartContinuationReport {
     let mut report = RestartContinuationReport {
         boot_id: boot_id(),
         app_version: app_version().to_string(),
@@ -87,7 +87,7 @@ fn previous_version(pending: &[PendingContinuation], current: &str) -> Option<St
 /// outcome. Every failure becomes the entry's outcome: the report is how the
 /// user learns about it.
 async fn resolve_one(
-    state: &AppState,
+    state: &ConversationsContext,
     continuation: &PendingContinuation,
     enabled: &Result<bool, AppError>,
 ) -> (RestartContinuationOutcome, Option<String>) {
@@ -119,7 +119,7 @@ async fn resolve_one(
 /// turn anew (and a crash counts toward the loop guard) instead of re-sending
 /// from a row whose transcript it already marked.
 async fn resume(
-    state: &AppState,
+    state: &ConversationsContext,
     continuation: &PendingContinuation,
     lost_gate: bool,
 ) -> (RestartContinuationOutcome, Option<String>) {
@@ -160,7 +160,7 @@ async fn resume(
 
 /// Save a skip or failure, adding to the reason when that write fails too.
 async fn record(
-    state: &AppState,
+    state: &ConversationsContext,
     id: i64,
     resolution: Resolution,
     reason: Option<String>,
@@ -187,7 +187,7 @@ async fn record(
 /// apply the guards. Returns the decision and whether the agent had been
 /// waiting on the user.
 async fn prepare(
-    state: &AppState,
+    state: &ConversationsContext,
     continuation: &PendingContinuation,
     enabled: &Result<bool, AppError>,
 ) -> Result<(Decision, bool), String> {
@@ -249,7 +249,7 @@ mod tests {
             .await
             .unwrap();
 
-        let report = run(&AppState::with_pool(pool.clone())).await;
+        let report = run(&ConversationsContext::quiet(pool.clone())).await;
 
         assert_eq!(report.previous_version.as_deref(), Some("0.9.0"));
         assert_eq!(report.entries.len(), 1);
@@ -289,7 +289,7 @@ mod tests {
             .await
             .unwrap();
 
-        let report = run(&AppState::with_pool(pool.clone())).await;
+        let report = run(&ConversationsContext::quiet(pool.clone())).await;
 
         assert_eq!(report.entries.len(), 1);
         assert_eq!(
@@ -337,7 +337,7 @@ mod tests {
         let path = settings_store::paths::global_file(&settings_store::global_dir());
         std::fs::create_dir(&path).unwrap();
 
-        let report = run(&AppState::with_pool(pool.clone())).await;
+        let report = run(&ConversationsContext::quiet(pool.clone())).await;
         assert_eq!(report.entries.len(), 1);
         assert_eq!(
             report.entries[0].outcome,
@@ -375,7 +375,7 @@ mod tests {
             .await
             .unwrap();
 
-        let report = run(&AppState::with_pool(pool.clone())).await;
+        let report = run(&ConversationsContext::quiet(pool.clone())).await;
 
         let reasons: Vec<_> = report
             .entries
@@ -427,7 +427,7 @@ mod tests {
             .await
             .unwrap();
 
-        let report = run(&AppState::with_pool(pool.clone())).await;
+        let report = run(&ConversationsContext::quiet(pool.clone())).await;
 
         assert_eq!(
             report.entries[0].outcome,
@@ -468,7 +468,7 @@ mod tests {
             .await
             .unwrap();
 
-        let state = AppState::with_pool(pool.clone());
+        let state = ConversationsContext::quiet(pool.clone());
         // Both passes reached the same pending row, before either could
         // append a marker or claim the resume.
         let snapshot = store::list_pending(&pool).await.unwrap();
@@ -512,7 +512,7 @@ mod tests {
     #[tokio::test]
     async fn nothing_interrupted_means_an_empty_report() {
         let (pool, _, _) = fixture().await;
-        let report = run(&AppState::with_pool(pool)).await;
+        let report = run(&ConversationsContext::quiet(pool)).await;
         assert!(report.is_empty());
     }
 

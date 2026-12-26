@@ -1,6 +1,6 @@
 use super::super::helpers::{send_error, send_warning};
 use super::super::types::{SdkSessions, WsSender};
-use crate::app_state::AppState;
+use crate::domain::conversations::state::ConversationsContext;
 use crate::domain::ws_session::protocol::{PermissionRespondPayload, WsEnvelope};
 use crate::domain::ws_session::runtime::application::{respond_permission, PermissionContext};
 use crate::domain::ws_session::runtime::output::CommandOutput;
@@ -9,7 +9,7 @@ pub(crate) async fn handle_permission_respond(
     envelope: WsEnvelope,
     sender: &WsSender,
     sdk_sessions: &SdkSessions,
-    app_state: &AppState,
+    app_state: &ConversationsContext,
 ) {
     let payload: PermissionRespondPayload = match serde_json::from_value(envelope.payload) {
         Ok(payload) => payload,

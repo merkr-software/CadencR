@@ -9,15 +9,15 @@ pub mod models;
 pub mod routes;
 mod store;
 
-use crate::app_state::AppState;
 use crate::domain::agents::adapter::RuntimeGoal;
+use crate::domain::conversations::state::ConversationsContext;
 use crate::error::AppError;
 use crate::shared::discard::IgnoreClosed;
 use models::GoalChangedEvent;
 
 /// The provider reported the goal of its conversation `runtime_session_id`.
 pub(crate) async fn record(
-    state: &AppState,
+    state: &ConversationsContext,
     session_id: i64,
     runtime_session_id: &str,
     goal: Option<&RuntimeGoal>,
@@ -39,12 +39,15 @@ pub(crate) async fn record(
 
 /// The session leaves the provider conversation its goal belongs to (a clear,
 /// a rewind): it is no longer read, and clients must hear of it.
-pub(crate) fn conversation_left(state: &AppState, session_id: i64) {
+pub(crate) fn conversation_left(state: &ConversationsContext, session_id: i64) {
     announce(state, session_id);
 }
 
 /// The user sends a prompt: a goal already reached has nothing more to tell.
-pub(crate) async fn user_moved_on(state: &AppState, session_id: i64) -> Result<(), AppError> {
+pub(crate) async fn user_moved_on(
+    state: &ConversationsContext,
+    session_id: i64,
+) -> Result<(), AppError> {
     // Every prompt comes through here: look first, without waiting for the
     // only writer.
     if store::shows_complete(&state.read_pool, session_id).await?
@@ -55,7 +58,7 @@ pub(crate) async fn user_moved_on(state: &AppState, session_id: i64) -> Result<(
     Ok(())
 }
 
-fn announce(state: &AppState, session_id: i64) {
+fn announce(state: &ConversationsContext, session_id: i64) {
     state
         .goal_events_tx
         .send(GoalChangedEvent { session_id })
@@ -87,7 +90,7 @@ pub(crate) mod tests {
     #[tokio::test]
     async fn clients_hear_of_changes_only_and_a_new_prompt_hides_a_reached_goal() {
         let (pool, id) = session().await;
-        let state = AppState::with_pool(pool);
+        let state = ConversationsContext::quiet(pool);
         let mut events = state.goal_events_tx.subscribe();
         let goal = |status| RuntimeGoal::builder("ship it", status).build();
 

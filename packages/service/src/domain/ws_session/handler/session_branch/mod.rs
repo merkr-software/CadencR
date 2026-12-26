@@ -27,9 +27,9 @@ use super::super::protocol::{BranchPayload, WsEnvelope};
 use super::helpers::{parse_session_id, send_error};
 use super::session_control::{reply_and_broadcast, resolve_owner_sessions};
 use super::types::{QueryState, SdkSessions, WsSender};
-use crate::app_state::AppState;
 use crate::domain::agents::adapter::{BranchContext, BranchError, RuntimeSpawnConfig};
 use crate::domain::agents::providers::runtime_adapter;
+use crate::domain::conversations::state::ConversationsContext;
 use crate::error::AppError;
 
 /// Resolved, validated inputs for a branch operation.
@@ -289,7 +289,7 @@ fn surgery_abort(inputs: &BranchInputs, error: BranchError) -> BranchAbort {
 /// any new runtime reads them.
 pub(super) async fn stop_live_turn(
     sdk_sessions: &SdkSessions,
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     db_session_id: i64,
 ) -> DetachedCloseLease {
     let effective =

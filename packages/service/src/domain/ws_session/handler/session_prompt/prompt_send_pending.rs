@@ -1,7 +1,7 @@
 use super::super::{send_error, QueryState, SdkSessions, WsSender};
 use super::prompt_send::build_followup_context;
 use super::prompt_send_entry::report_prompt_result;
-use crate::app_state::AppState;
+use crate::domain::conversations::state::ConversationsContext;
 use crate::domain::ws_session::protocol::{PromptSendPayload, WsEnvelope};
 use crate::domain::ws_session::runtime::prompt::prompt_followup::handle_followup_prompt;
 use crate::domain::ws_session::runtime::prompt::prompt_pending::{
@@ -15,7 +15,7 @@ pub(in crate::domain::ws_session) async fn spawn_pending_prompt(
     envelope: &WsEnvelope,
     sender: &WsSender,
     sdk_sessions: &SdkSessions,
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     db_session_id: i64,
     payload: PromptSendPayload,
 ) {
@@ -112,7 +112,7 @@ pub(in crate::domain::ws_session) async fn spawn_pending_prompt(
 }
 
 async fn session_still_exists(
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     db_session_id: i64,
     sender: &WsSender,
     correlation_id: &str,

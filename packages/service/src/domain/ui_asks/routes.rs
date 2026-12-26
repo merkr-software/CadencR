@@ -9,7 +9,7 @@ use axum::Router;
 
 use super::model::{UiAskAnswerRequest, UiAskDto};
 use super::validate::answer_result;
-use crate::app_state::AppState;
+use crate::domain::conversations::state::ConversationsContext;
 use crate::error::AppError;
 
 const UI_ASK_NOT_FOUND: &str = "UI_ASK_NOT_FOUND";
@@ -21,7 +21,7 @@ const INVALID_UI_ASK_ANSWER: &str = "INVALID_UI_ASK_ANSWER";
     params(("feature_id" = i64, Path,)),
     responses((status = 200, body = Vec<UiAskDto>)))]
 pub async fn list_feature_ui_asks(
-    State(state): State<AppState>,
+    State(state): State<ConversationsContext>,
     Path(feature_id): Path<i64>,
 ) -> Json<Vec<UiAskDto>> {
     Json(state.ui_asks.pending_for_feature(feature_id))
@@ -38,7 +38,7 @@ pub async fn list_feature_ui_asks(
         (status = 404, description = "UI_ASK_NOT_FOUND")
     ))]
 pub async fn answer_feature_ui_ask(
-    State(state): State<AppState>,
+    State(state): State<ConversationsContext>,
     Path((feature_id, request_id)): Path<(i64, String)>,
     payload: Result<Json<UiAskAnswerRequest>, JsonRejection>,
 ) -> Result<StatusCode, AppError> {
@@ -61,7 +61,7 @@ fn invalid_answer(message: String) -> AppError {
     AppError::coded(StatusCode::BAD_REQUEST, INVALID_UI_ASK_ANSWER, message)
 }
 
-pub fn ui_asks_router() -> Router<AppState> {
+pub fn ui_asks_router() -> Router<ConversationsContext> {
     Router::new()
         .route(
             "/api/features/{feature_id}/ui-asks",
@@ -83,13 +83,13 @@ mod tests {
     use super::*;
     use crate::domain::ui_asks::{NewUiAsk, UiAskResult};
 
-    async fn state() -> AppState {
+    async fn state() -> ConversationsContext {
         let pool = sqlx::SqlitePool::connect("sqlite::memory:").await.unwrap();
-        AppState::with_pool(pool)
+        ConversationsContext::quiet(pool)
     }
 
     async fn call(
-        state: &AppState,
+        state: &ConversationsContext,
         method: &str,
         uri: &str,
         body: Option<Value>,

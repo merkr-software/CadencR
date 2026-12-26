@@ -1,5 +1,5 @@
 use super::prompt_send_pending::spawn_pending_prompt;
-use crate::app_state::AppState;
+use crate::domain::conversations::state::ConversationsContext;
 use crate::domain::prompt_queue::acceptance::{defer_if_required, user_prompted};
 use crate::domain::ws_session::protocol::WsEnvelope;
 
@@ -12,7 +12,7 @@ pub(crate) async fn handle_prompt_send(
     envelope: WsEnvelope,
     sender: &WsSender,
     sdk_sessions: &SdkSessions,
-    app_state: &AppState,
+    app_state: &ConversationsContext,
 ) {
     let Some(prepared) = prepare_prompt(&envelope, sender, sdk_sessions, app_state).await else {
         return;

@@ -8,7 +8,7 @@ use std::collections::HashMap;
 use tokio::sync::broadcast::error::RecvError;
 
 use super::AgentStatus;
-use crate::app_state::AppState;
+use crate::domain::conversations::state::ConversationsContext;
 use crate::domain::git::linked_branches::link_turn_checkouts;
 
 struct OpenTurn {
@@ -16,7 +16,7 @@ struct OpenTurn {
     started_at_ms: i64,
 }
 
-pub fn spawn(state: AppState) {
+pub fn spawn(state: ConversationsContext) {
     tokio::spawn(async move {
         let mut events = state.session_status_tx.subscribe();
         let mut open = HashMap::<i64, OpenTurn>::new();
@@ -57,9 +57,12 @@ pub fn spawn(state: AppState) {
                     if let Some(turn) = open.remove(&event.session_id) {
                         let state = state.clone();
                         tokio::spawn(async move {
-                            if let Err(error) =
-                                link_turn_checkouts(&state.git, turn.feature_id, turn.started_at_ms)
-                                    .await
+                            if let Err(error) = link_turn_checkouts(
+                                &state.projects.git,
+                                turn.feature_id,
+                                turn.started_at_ms,
+                            )
+                            .await
                             {
                                 tracing::warn!(
                                     feature_id = turn.feature_id,

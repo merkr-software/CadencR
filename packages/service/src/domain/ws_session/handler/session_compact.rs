@@ -7,15 +7,15 @@ use super::session_compact_lifecycle::{
 };
 use super::session_compact_pending::spawn_pending_runtime_for_compact;
 use super::{parse_session_id, send_error, QueryState, SdkHandle, SdkSessions, WsSender};
-use crate::app_state::AppState;
 use crate::domain::agents::adapter::RuntimeCompactionStrategy;
 use crate::domain::agents::runtime_adapter;
+use crate::domain::conversations::state::ConversationsContext;
 
 pub(super) async fn handle_compact(
     envelope: WsEnvelope,
     sender: &WsSender,
     sdk_sessions: &SdkSessions,
-    app_state: &AppState,
+    app_state: &ConversationsContext,
 ) {
     let payload = match compact_payload(&envelope, sender) {
         Some(payload) => payload,
@@ -102,7 +102,7 @@ async fn handle_active_runtime_compact(
     sender: &WsSender,
     sdk_sessions: &SdkSessions,
     db_session_id: i64,
-    app_state: Option<&AppState>,
+    app_state: Option<&ConversationsContext>,
 ) {
     let (was_running, reservation) =
         match begin_compact(sdk_sessions, db_session_id, app_state).await {
@@ -149,7 +149,7 @@ async fn resolve_compact_runtime(
     sender: &WsSender,
     sdk_sessions: &SdkSessions,
     db_session_id: i64,
-    app_state: Option<&AppState>,
+    app_state: Option<&ConversationsContext>,
 ) -> Option<crate::domain::agents::adapter::RuntimeSessionHandle> {
     let sessions = sdk_sessions.lock().await;
     let handle = sessions.get(&db_session_id)?;
@@ -192,7 +192,7 @@ async fn start_runtime_compaction(
     sender: &WsSender,
     sdk_sessions: &SdkSessions,
     db_session_id: i64,
-    app_state: Option<&AppState>,
+    app_state: Option<&ConversationsContext>,
 ) -> bool {
     let runtime = query.read().await;
     let _barrier = runtime.turn_control_guard().await;

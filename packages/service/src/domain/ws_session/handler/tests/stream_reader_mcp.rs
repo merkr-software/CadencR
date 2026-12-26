@@ -254,7 +254,7 @@ async fn superseded_reader_does_not_publish_a_terminal_snapshot_for_the_replacem
 }
 
 struct ObservedRuntime {
-    app_state: AppState,
+    app_state: ConversationsContext,
     sdk_sessions: SdkSessions,
     msg_tx: mpsc::Sender<Result<RuntimeEvent, RuntimeError>>,
     ws_tx: WsSender,

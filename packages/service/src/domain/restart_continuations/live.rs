@@ -14,7 +14,7 @@ use std::time::Duration;
 use sqlx::SqlitePool;
 use uuid::Uuid;
 
-use crate::app_state::AppState;
+use crate::domain::conversations::state::ConversationsContext;
 use crate::domain::workspace::repository::setting_enabled_by_default;
 use crate::domain::ws_session::runtime::application::dispatch_queued_user_prompt;
 use crate::domain::ws_session::runtime::prompt::resume_admission::ResumeAdmission;
@@ -165,7 +165,7 @@ pub(crate) async fn close_cut_off_tool_calls(
 /// Dropped with [`superseded`](crate::domain::ws_session::runtime::prompt::resume_admission::superseded)
 /// when a prompt started a turn, or the user stopped, since `admission`.
 pub(crate) async fn resume(
-    state: &AppState,
+    state: &ConversationsContext,
     turn: &LiveTurn,
     undelivered: Vec<UndeliveredPrompt>,
     admission: ResumeAdmission,

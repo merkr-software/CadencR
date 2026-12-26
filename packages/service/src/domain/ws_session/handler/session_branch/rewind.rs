@@ -14,8 +14,8 @@ use super::{
     current_runtime_session_id, load_inputs, parse_payload, reply_and_broadcast, report_abort,
     stop_live_turn, truncate_context, BranchInputs,
 };
-use crate::app_state::AppState;
 use crate::domain::checkpoints;
+use crate::domain::conversations::state::ConversationsContext;
 use crate::domain::session_status::AgentStatus;
 
 /// Handle `session.branch.rewind`.
@@ -23,7 +23,7 @@ pub(crate) async fn handle_rewind(
     envelope: WsEnvelope,
     sender: &WsSender,
     sdk_sessions: &SdkSessions,
-    app_state: &AppState,
+    app_state: &ConversationsContext,
 ) {
     let Some((payload, db_session_id)) = parse_payload(&envelope, sender) else {
         return;
@@ -116,7 +116,7 @@ pub(crate) async fn handle_rewind(
 
 #[bon::builder]
 async fn finish_rewind(
-    app_state: &AppState,
+    app_state: &ConversationsContext,
     sender: &WsSender,
     envelope_id: &str,
     db_session_id: i64,
@@ -158,7 +158,11 @@ async fn finish_rewind(
     .await;
 }
 
-async fn persist_rewind_draft(app_state: &AppState, db_session_id: i64, inputs: &BranchInputs) {
+async fn persist_rewind_draft(
+    app_state: &ConversationsContext,
+    db_session_id: i64,
+    inputs: &BranchInputs,
+) {
     // Restore the cut message's text into the composer (unsent). The composer
     // restores from `feature_settings.draft_prompt` (the same store fork
     // writes), so persist there for it to survive a reload; also mirror it to

@@ -24,7 +24,10 @@ pub struct PromptQueueChangedEvent {
 }
 
 /// Notify every subscribed client that `session_id`'s queue changed.
-pub(crate) fn notify_changed(state: &crate::app_state::AppState, session_id: i64) {
+pub(crate) fn notify_changed(
+    state: &crate::domain::conversations::state::ConversationsContext,
+    session_id: i64,
+) {
     // No subscriber is fine: nobody is looking at that queue right now.
     state
         .prompt_queue_events_tx

@@ -4,7 +4,7 @@
 
 use tracing::info;
 
-use crate::app_state::AppState;
+use crate::domain::conversations::state::ConversationsContext;
 use crate::domain::ws_session::protocol::{
     canonical_session_command_action, WsEnvelope, WsSessionCommandAction as Command,
 };
@@ -44,7 +44,11 @@ pub(crate) fn command_lane(envelope: &WsEnvelope) -> Lane {
 
 /// Run a client's command. The runtime it touched is dropped when nothing
 /// runs in it and nobody looks at it.
-pub(crate) async fn run_command(envelope: WsEnvelope, sender: &WsSender, app_state: &AppState) {
+pub(crate) async fn run_command(
+    envelope: WsEnvelope,
+    sender: &WsSender,
+    app_state: &ConversationsContext,
+) {
     let touched = dispatch_envelope(envelope, sender, &new_sdk_sessions(), app_state).await;
     if let Some(session_id) = touched {
         app_state
@@ -55,7 +59,7 @@ pub(crate) async fn run_command(envelope: WsEnvelope, sender: &WsSender, app_sta
 }
 
 /// The client behind `sender` is gone: it no longer looks at any conversation.
-pub(crate) async fn leave(sender: &WsSender, app_state: &AppState) {
+pub(crate) async fn leave(sender: &WsSender, app_state: &ConversationsContext) {
     app_state.ws_feature_senders.unregister_sender(sender).await;
     app_state
         .session_runtimes
@@ -68,7 +72,7 @@ pub(super) async fn dispatch_envelope(
     envelope: WsEnvelope,
     sender: &WsSender,
     sdk_sessions: &SdkSessions,
-    app_state: &AppState,
+    app_state: &ConversationsContext,
 ) -> Option<i64> {
     info!(domain = %envelope.domain, action = %envelope.action, id = %envelope.id, "received envelope");
     match envelope.domain.as_str() {
@@ -94,7 +98,7 @@ async fn handle_session_action(
     envelope: WsEnvelope,
     sender: &WsSender,
     sdk_sessions: &SdkSessions,
-    app_state: &AppState,
+    app_state: &ConversationsContext,
 ) -> Option<i64> {
     let Some(action) = canonical_session_command_action(&envelope.action) else {
         send_error(

@@ -33,7 +33,7 @@ pub struct SessionStatusSnapshot {
 /// plus the [`LiveStatusBook`] every event is a transition of, so the
 /// snapshot a client receives can never disagree with the events it gets.
 ///
-/// Cloning is cheap (shared state). Stored on `AppState`.
+/// Cloning is cheap (shared state). Stored on `ConversationsState`.
 #[derive(Clone, Debug)]
 pub struct SessionStatusBroadcaster {
     tx: broadcast::Sender<SessionStatusEvent>,
@@ -330,7 +330,9 @@ impl SessionStatusBroadcaster {
 /// Bring the status book back at boot, before any client can connect: close
 /// the turns a stopped service cut off (they ended with it), seed the gates and
 /// turn clocks it persisted, then start writing the book's changes.
-pub async fn restore_at_boot(state: &crate::app_state::AppState) -> anyhow::Result<()> {
+pub async fn restore_at_boot(
+    state: &crate::domain::conversations::state::ConversationsContext,
+) -> anyhow::Result<()> {
     let closed = super::close_stale_turns(&state.write_pool)
         .await
         .map_err(|error| anyhow::anyhow!("failed to close stale turns: {error}"))?;

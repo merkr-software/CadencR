@@ -44,10 +44,12 @@ pub(crate) async fn authorize_decision(
     decision: &GateDecision,
 ) -> Result<PermissionRespondPayload, AppError> {
     state
+        .conversations
         .pending_gates
         .ensure_loaded(&state.read_pool, session_id)
         .await?;
     let gate = state
+        .conversations
         .pending_gates
         .find_pending(session_id, request_id)
         .await
@@ -274,7 +276,11 @@ mod tests {
     async fn a_plan_without_options_takes_every_plan_decision() {
         let pool = sqlx::SqlitePool::connect("sqlite::memory:").await.unwrap();
         let state = AppState::with_pool(pool);
-        state.pending_gates.register(2, bare_plan_gate()).await;
+        state
+            .conversations
+            .pending_gates
+            .register(2, bare_plan_gate())
+            .await;
 
         let approve = plan(PlanAction::Approve, None);
         let payload = authorize_decision(&state, 2, "plan-1", &approve)
@@ -347,6 +353,7 @@ mod tests {
         let pool = sqlx::SqlitePool::connect("sqlite::memory:").await.unwrap();
         let state = AppState::with_pool(pool);
         state
+            .conversations
             .pending_gates
             .register(2, gate(GateKind::Permission, "Bash"))
             .await;

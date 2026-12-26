@@ -18,10 +18,10 @@ use super::prompt_worktree::{
     prepare_branch_provisioning, record_new_worktree_choice, FirstPromptNaming,
 };
 use super::user_shell_context::claim_pending_user_shell_context;
-use crate::app_state::AppState;
 use crate::domain::agents::adapter::{AgentRuntimeAdapter, RuntimeSpawnConfig};
 use crate::domain::agents::providers::ProviderAdapterHandle;
 use crate::domain::agents::runtime_adapter;
+use crate::domain::conversations::state::ConversationsContext;
 use crate::domain::feature_events::FeatureEventAction;
 use crate::domain::workflow::worktree;
 use crate::domain::ws_session::permissions;
@@ -33,7 +33,7 @@ pub(in crate::domain::ws_session) struct PendingPromptContext {
     pub envelope_id: String,
     pub sender: SessionOutput,
     pub sdk_sessions: SdkSessions,
-    pub app_state: AppState,
+    pub app_state: ConversationsContext,
     pub db_session_id: i64,
     pub feature_id: i64,
     pub provider_id: String,
@@ -423,7 +423,7 @@ mod tests {
             envelope_id: "first".into(),
             sender: SessionOutput::headless(),
             sdk_sessions: sessions,
-            app_state: AppState::with_pool(pool.clone()),
+            app_state: ConversationsContext::quiet(pool.clone()),
             db_session_id: 7,
             feature_id: 1,
             // No adapter: the prompt fails before any worktree is provisioned.
