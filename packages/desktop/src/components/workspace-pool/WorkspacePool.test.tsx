@@ -331,6 +331,8 @@ describe("WorkspacePool", () => {
 
     // A switch made without a press: from the keyboard, or programmatically.
     view.rerender(<WorkspacePool target={target(2)} />);
+    // Radix answers a replayed click in a microtask, still before the next paint.
+    await act(() => Promise.resolve());
 
     expect(screen.queryByText("Stashed drafts")).not.toBeInTheDocument();
   });

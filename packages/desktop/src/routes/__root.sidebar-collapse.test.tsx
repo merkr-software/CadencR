@@ -102,6 +102,7 @@ vi.mock("@/components/Sidebar", () => ({
 vi.mock("@/components/CommandPalette", () => ({ CommandPalette: () => null }));
 
 import { Route } from "./__root";
+import { panelShare } from "@/test/panel-share";
 import { setupRootLayout } from "@/test/root-layout";
 
 beforeEach(setupRootLayout);
@@ -122,7 +123,7 @@ function sidebarPanel(): HTMLElement {
 }
 
 function sidebarWidth(): number {
-  return (Number(sidebarPanel().style.flexGrow) / 100) * GROUP_WIDTH;
+  return (panelShare(sidebarPanel()) ?? 0) * GROUP_WIDTH;
 }
 
 describe("global sidebar collapse", () => {
@@ -156,8 +157,7 @@ describe("global sidebar collapse", () => {
       this: HTMLElement,
     ) {
       if (!this.hasAttribute("data-panel")) return 0;
-      const grow = Number.parseFloat(this.style.flexGrow);
-      return Number.isFinite(grow) ? (grow / 100) * GROUP_WIDTH : GROUP_WIDTH / 2;
+      return (panelShare(this) ?? 1 / 2) * GROUP_WIDTH;
     });
     // The width query has not started yet: not loading, but not fetched either.
     mocks.width = { value: null, isFetched: false };
