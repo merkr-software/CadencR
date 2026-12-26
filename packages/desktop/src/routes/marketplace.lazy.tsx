@@ -1,6 +1,7 @@
-import { createLazyFileRoute, Outlet } from "@tanstack/react-router";
+import { createLazyFileRoute } from "@tanstack/react-router";
 import { AgentExtensionActionsProvider } from "@/components/marketplace/agent/AgentExtensionActions";
 import { MarketplaceProvider } from "@/components/marketplace/MarketplaceContext";
+import { MarketplaceStage } from "@/components/marketplace/MarketplaceStage";
 import { useTrackFeature } from "@/lib/feature-usage";
 
 export const Route = createLazyFileRoute("/marketplace")({
@@ -13,7 +14,7 @@ function MarketplaceLayout(): React.JSX.Element {
   return (
     <MarketplaceProvider>
       <AgentExtensionActionsProvider>
-        <Outlet />
+        <MarketplaceStage />
       </AgentExtensionActionsProvider>
     </MarketplaceProvider>
   );
