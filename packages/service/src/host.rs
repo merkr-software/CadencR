@@ -10,6 +10,7 @@
 pub use cadencr_base::{error, shared, startup_lock};
 
 pub mod api;
+mod app_socket;
 pub mod app_state;
 pub mod config;
 pub mod dev_clone;

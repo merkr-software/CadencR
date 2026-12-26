@@ -2,10 +2,11 @@ use crate::shared::discard::IgnoreClosed;
 use axum::extract::ws::Message;
 use tracing::warn;
 
-use super::super::protocol::WsEnvelope;
-use super::WsSender;
 use crate::app_state::AppState;
 use crate::domain::git::watcher::status_error_payload;
+use crate::domain::ws_session::handler::helpers::send_error;
+use crate::domain::ws_session::handler::WsSender;
+use crate::domain::ws_session::protocol::WsEnvelope;
 
 /// Handle `app` domain actions (cross-feature, app-level concerns).
 pub(super) async fn handle_app_action(
@@ -56,19 +57,19 @@ pub(super) async fn handle_app_action(
             handle_subscribe_alacritty_config_events(sender, app_state).await
         }
         "subscribe.forge_status" => {
-            super::app_forge::subscribe_forge_status(envelope, sender, app_state).await
+            super::forge::subscribe_forge_status(envelope, sender, app_state).await
         }
         "forge_visibility" => {
-            super::app_forge::update_forge_visibility(envelope, sender, app_state).await
+            super::forge::update_forge_visibility(envelope, sender, app_state).await
         }
         "subscribe.file_watcher" => {
-            super::app_file_watcher::subscribe_file_watcher(envelope, sender, app_state).await
+            super::file_watcher::subscribe_file_watcher(envelope, sender, app_state).await
         }
         "subscribe.git_status" => handle_subscribe_git_status(envelope, sender, app_state).await,
         "unsubscribe.git_status" => {
             handle_unsubscribe_git_status(envelope, sender, app_state).await
         }
-        other => super::app_notifications::subscribe_notifications(other, sender, app_state),
+        other => super::notifications::subscribe_notifications(other, sender, app_state),
     }
 }
 
@@ -83,7 +84,7 @@ async fn handle_subscribe_git_status(
     let feature_id = match envelope.payload.get("feature_id").and_then(|v| v.as_i64()) {
         Some(id) => id,
         None => {
-            super::send_error(sender, &envelope.id, "BAD_REQUEST", "missing feature_id");
+            send_error(sender, &envelope.id, "BAD_REQUEST", "missing feature_id");
             return;
         }
     };
@@ -133,7 +134,7 @@ async fn handle_unsubscribe_git_status(
 ) {
     let feature_id = envelope.payload.get("feature_id").and_then(|v| v.as_i64());
     let Some(feature_id) = feature_id else {
-        super::send_error(sender, &envelope.id, "BAD_REQUEST", "missing feature_id");
+        send_error(sender, &envelope.id, "BAD_REQUEST", "missing feature_id");
         return;
     };
     // Drop only the (feature_id, sender) pair — multiple WS sessions may

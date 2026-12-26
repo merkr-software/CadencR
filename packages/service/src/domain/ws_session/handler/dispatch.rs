@@ -10,11 +10,58 @@ use crate::domain::ws_session::protocol::{
 };
 
 use super::helpers::send_error;
-use super::types::{SdkSessions, WsSender};
+use super::transport::Lane;
+use super::types::{new_sdk_sessions, SdkSessions, WsSender};
 use super::{
-    app, commands, session_branch, session_compact, session_control as control, session_data,
+    commands, session_branch, session_compact, session_control as control, session_data,
     session_gate, session_init, session_prompt,
 };
+
+/// The lane a client's command runs on.
+pub(crate) fn command_lane(envelope: &WsEnvelope) -> Lane {
+    match envelope.domain.as_str() {
+        "commands" => Lane::ConcurrentRead,
+        "session" => match canonical_session_command_action(&envelope.action) {
+            Some(
+                Command::Interrupt
+                | Command::Suspend
+                | Command::Resume
+                | Command::PermissionRespond
+                | Command::GateClose,
+            ) => Lane::Control,
+            Some(
+                Command::HistoryGet
+                | Command::HistoryAdd
+                | Command::DraftGet
+                | Command::DraftSave
+                | Command::ConfigGet,
+            ) => Lane::Neutral,
+            _ => Lane::Ordered,
+        },
+        _ => Lane::Ordered,
+    }
+}
+
+/// Run a client's command. The runtime it touched is dropped when nothing
+/// runs in it and nobody looks at it.
+pub(crate) async fn run_command(envelope: WsEnvelope, sender: &WsSender, app_state: &AppState) {
+    let touched = dispatch_envelope(envelope, sender, &new_sdk_sessions(), app_state).await;
+    if let Some(session_id) = touched {
+        app_state
+            .session_runtimes
+            .prune_session(session_id, &app_state.ws_feature_senders)
+            .await;
+    }
+}
+
+/// The client behind `sender` is gone: it no longer looks at any conversation.
+pub(crate) async fn leave(sender: &WsSender, app_state: &AppState) {
+    app_state.ws_feature_senders.unregister_sender(sender).await;
+    app_state
+        .session_runtimes
+        .prune_unobserved(&app_state.ws_feature_senders)
+        .await;
+}
 
 /// Dispatch an envelope to the appropriate domain handler.
 pub(super) async fn dispatch_envelope(
@@ -28,10 +75,6 @@ pub(super) async fn dispatch_envelope(
         "session" => handle_session_action(envelope, sender, sdk_sessions, app_state).await,
         "commands" => {
             commands::handle_commands_action(envelope, sender).await;
-            None
-        }
-        "app" => {
-            app::handle_app_action(envelope, sender, app_state).await;
             None
         }
         unknown => {
@@ -153,4 +196,58 @@ async fn handle_session_action(
         }
     }
     session_id
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn each_command_runs_on_its_lane() {
+        for (domain, actions, expected) in [
+            (
+                "session",
+                &[
+                    "interrupt",
+                    "suspend",
+                    "resume",
+                    "permission.respond",
+                    "gate.close",
+                ][..],
+                Lane::Control,
+            ),
+            (
+                "session",
+                &[
+                    "history.add",
+                    "history.get",
+                    "draft.save",
+                    "draft.get",
+                    "config.get",
+                ],
+                Lane::Neutral,
+            ),
+            (
+                "session",
+                &[
+                    "init",
+                    "prompt.send",
+                    "compact",
+                    "destroy",
+                    "model.set",
+                    "branch.rewind",
+                    "codex_permission_mode.set",
+                    "unknown",
+                ],
+                Lane::Ordered,
+            ),
+            ("commands", &["get"], Lane::ConcurrentRead),
+            ("other", &["interrupt"], Lane::Ordered),
+        ] {
+            for action in actions {
+                let envelope = WsEnvelope::new(domain, *action, serde_json::json!({}));
+                assert_eq!(command_lane(&envelope), expected, "{domain}.{action}");
+            }
+        }
+    }
 }

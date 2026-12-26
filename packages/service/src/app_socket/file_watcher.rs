@@ -9,9 +9,10 @@
 use axum::extract::ws::Message;
 use tracing::warn;
 
-use super::super::protocol::WsEnvelope;
-use super::WsSender;
 use crate::app_state::AppState;
+use crate::domain::ws_session::handler::helpers::send_error;
+use crate::domain::ws_session::handler::WsSender;
+use crate::domain::ws_session::protocol::WsEnvelope;
 use crate::shared::discard::IgnoreClosed;
 
 /// Point the client's single file-watcher subscription at an editor root,
@@ -30,7 +31,7 @@ pub(super) async fn subscribe_file_watcher(
     {
         Some(id) => id,
         None => {
-            super::send_error(sender, &envelope.id, "BAD_REQUEST", "missing project_id");
+            send_error(sender, &envelope.id, "BAD_REQUEST", "missing project_id");
             return;
         }
     };
@@ -65,7 +66,7 @@ pub(super) async fn subscribe_file_watcher(
             }
             Err(error) => {
                 warn!(project_id, feature_id, error = %error, "invalid file watcher root");
-                super::send_error(
+                send_error(
                     &reply,
                     &envelope_id,
                     "BAD_REQUEST",
@@ -74,7 +75,7 @@ pub(super) async fn subscribe_file_watcher(
             }
             Ok(Err(error)) => {
                 warn!(error = %error, "failed to start file watcher");
-                super::send_error(&reply, &envelope_id, "WATCHER_ERROR", &error);
+                send_error(&reply, &envelope_id, "WATCHER_ERROR", &error);
             }
         },
     );

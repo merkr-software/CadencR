@@ -9,7 +9,7 @@ ROOT = "packages/service/src/"
 LAYERS = {
     "conversations": ["blobs", "conversations", "forge_conversations", "gate_registry", "goals",
                       "permission_bridge", "prompt_queue", "restart_continuations",
-                      "runtime_stream", "session_status", "sessions", "ui_asks",
+                      "runtime_stream", "session_status", "sessions", "ui_asks", "usage_stats",
                       "visual_artifacts", "visual_frame", "ws_session"],
     "mesh": ["mesh", "remote"],
     "plugins": ["marketplace", "plugin_bundles", "plugin_tabs", "themes"],
@@ -17,7 +17,7 @@ LAYERS = {
     "editor": ["editor", "lsp"],
     "terminal": ["neovim", "ports", "resources", "terminal"],
     "mcp": ["mcp"],
-    "server": ["maintenance", "push", "telemetry", "usage_stats"],
+    "server": ["maintenance", "push", "telemetry"],
 }
 RANK = {layer: rank for rank, layer in enumerate(LAYERS)}
 LAYER = {module: layer for layer, modules in LAYERS.items() for module in modules}

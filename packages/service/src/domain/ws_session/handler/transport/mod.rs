@@ -19,10 +19,10 @@ mod outbound;
 mod socket;
 
 pub(in crate::domain::ws_session) use inbound_lanes::let_controls_through;
-pub(super) use socket::run;
+pub(crate) use socket::run;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(super) enum Lane {
+pub(crate) enum Lane {
     /// Ordered commands that can start, steer or end a turn.
     Ordered,
     /// Ordered commands that do not hold up controls.
@@ -32,7 +32,7 @@ pub(super) enum Lane {
 }
 
 /// What a connection does with its commands and subscriptions.
-pub(super) trait SessionHost: Send + Sync + 'static {
+pub(crate) trait SessionHost: Send + Sync + 'static {
     /// The decoded command, queued as is so it retains its original identity.
     type Envelope: Send;
 

@@ -1,7 +1,7 @@
-//! `app.subscribe.session_status` (snapshot + broadcast forwarding), the
-//! silent unknown-action path, and `session.delete`.
+//! `app.subscribe.session_status` (snapshot + broadcast forwarding) and the
+//! silent unknown-action path.
 
-use super::support::*;
+use super::*;
 
 #[tokio::test]
 async fn app_git_status_recovers_from_initial_and_later_scan_failures() {
@@ -34,14 +34,13 @@ async fn app_git_status_recovers_from_initial_and_later_scan_failures() {
     assert!(http_error.to_string().contains("index"), "{http_error}");
 
     let (tx, mut rx) = mpsc::unbounded_channel();
-    let sessions: SdkSessions = Arc::new(Mutex::new(HashMap::new()));
-    let request = make_envelope(
+    let request = WsEnvelope::new(
         "app",
         "subscribe.git_status",
         serde_json::json!({ "feature_id": feature_id }),
     );
     let request_id = request.id.clone();
-    dispatch_envelope(request, &tx, &sessions, &state).await;
+    handle_app_action(request, &tx, &state).await;
     let initial = next_git_status(&mut rx, None).await;
     assert_eq!(initial.domain, "git");
     assert_eq!(initial.action, "status_error");
@@ -112,11 +111,10 @@ async fn next_git_status(
 #[tokio::test]
 async fn test_app_subscribe_session_status_sends_snapshot() {
     let (tx, mut rx) = mpsc::unbounded_channel();
-    let sdk_sessions: SdkSessions = Arc::new(Mutex::new(HashMap::new()));
-    let app_state = make_test_app_state().await;
+    let app_state = app_state().await;
 
-    let envelope = make_envelope("app", "subscribe.session_status", serde_json::json!({}));
-    dispatch_envelope(envelope, &tx, &sdk_sessions, &app_state).await;
+    let envelope = WsEnvelope::new("app", "subscribe.session_status", serde_json::json!({}));
+    handle_app_action(envelope, &tx, &app_state).await;
 
     let msg = rx.recv().await.unwrap();
     if let Message::Text(text) = msg {
@@ -134,11 +132,10 @@ async fn test_app_subscribe_session_status_sends_snapshot() {
 #[tokio::test]
 async fn test_app_subscribe_forwards_broadcast_updates() {
     let (tx, mut rx) = mpsc::unbounded_channel();
-    let sdk_sessions: SdkSessions = Arc::new(Mutex::new(HashMap::new()));
-    let app_state = make_test_app_state().await;
+    let app_state = app_state().await;
 
-    let envelope = make_envelope("app", "subscribe.session_status", serde_json::json!({}));
-    dispatch_envelope(envelope, &tx, &sdk_sessions, &app_state).await;
+    let envelope = WsEnvelope::new("app", "subscribe.session_status", serde_json::json!({}));
+    handle_app_action(envelope, &tx, &app_state).await;
 
     // Drain the snapshot message
     let _ = rx.recv().await.unwrap();
@@ -180,15 +177,14 @@ async fn test_app_subscribe_forwards_broadcast_updates() {
 #[tokio::test]
 async fn test_app_subscribe_forwards_storage_maintenance_updates() {
     let (tx, mut rx) = mpsc::unbounded_channel();
-    let sdk_sessions: SdkSessions = Arc::new(Mutex::new(HashMap::new()));
-    let app_state = make_test_app_state().await;
+    let app_state = app_state().await;
 
-    let envelope = make_envelope(
+    let envelope = WsEnvelope::new(
         "app",
         "subscribe.storage_maintenance_events",
         serde_json::json!({}),
     );
-    dispatch_envelope(envelope, &tx, &sdk_sessions, &app_state).await;
+    handle_app_action(envelope, &tx, &app_state).await;
     app_state.storage_maintenance_events_tx.emit(
         crate::domain::maintenance::StorageMaintenanceEvent::Started {
             task: crate::domain::maintenance::StorageMaintenanceTask::Cleanup,
@@ -216,8 +212,7 @@ async fn test_app_subscribe_forwards_storage_maintenance_updates() {
 #[tokio::test]
 async fn test_storage_maintenance_subscription_snapshots_a_running_sweep() {
     let (tx, mut rx) = mpsc::unbounded_channel();
-    let sdk_sessions: SdkSessions = Arc::new(Mutex::new(HashMap::new()));
-    let app_state = make_test_app_state().await;
+    let app_state = app_state().await;
     app_state.storage_maintenance_events_tx.emit(
         crate::domain::maintenance::StorageMaintenanceEvent::Started {
             task: crate::domain::maintenance::StorageMaintenanceTask::Cleanup,
@@ -233,14 +228,13 @@ async fn test_storage_maintenance_subscription_snapshots_a_running_sweep() {
         },
     );
 
-    dispatch_envelope(
-        make_envelope(
+    handle_app_action(
+        WsEnvelope::new(
             "app",
             "subscribe.storage_maintenance_events",
             serde_json::json!({}),
         ),
         &tx,
-        &sdk_sessions,
         &app_state,
     )
     .await;
@@ -268,146 +262,46 @@ async fn test_storage_maintenance_subscription_snapshots_a_running_sweep() {
 #[tokio::test]
 async fn test_app_unknown_action_does_not_error() {
     let (tx, mut rx) = mpsc::unbounded_channel();
-    let sdk_sessions: SdkSessions = Arc::new(Mutex::new(HashMap::new()));
-    let app_state = make_test_app_state().await;
+    let app_state = app_state().await;
 
-    let envelope = make_envelope("app", "unknown_action", serde_json::json!({}));
-    dispatch_envelope(envelope, &tx, &sdk_sessions, &app_state).await;
+    let envelope = WsEnvelope::new("app", "unknown_action", serde_json::json!({}));
+    handle_app_action(envelope, &tx, &app_state).await;
 
     // No message sent (unknown actions are silently ignored)
     assert!(rx.try_recv().is_err());
 }
 
 #[tokio::test]
-async fn test_session_delete_paused_session() {
-    let (tx, mut rx) = mpsc::unbounded_channel();
-    let sdk_sessions: SdkSessions = Arc::new(Mutex::new(HashMap::new()));
-    let app_state = make_test_app_state().await;
-
-    // Create and pause a session
-    let session_id_str = init_session(&tx, &mut rx, &sdk_sessions, &app_state, 1).await;
-    let db_session_id: i64 = session_id_str.parse().unwrap();
-    WsSessionPersistence::mark_paused_static(&app_state.write_pool, db_session_id)
-        .await
-        .unwrap();
-
-    let envelope = make_envelope(
-        "session",
-        "delete",
-        serde_json::json!({ "session_id": session_id_str }),
-    );
-    dispatch_envelope(envelope, &tx, &sdk_sessions, &app_state).await;
-
-    let msg = rx.recv().await.unwrap();
-    if let Message::Text(text) = msg {
-        let env: WsEnvelope = serde_json::from_str(&text).unwrap();
-        assert_eq!(env.action, "deleted");
-    } else {
-        panic!("expected text message");
-    }
-
-    // Verify DB row is gone
-    let row: Option<(i64,)> = sqlx::query_as("SELECT id FROM agent_sessions WHERE id = ?")
-        .bind(db_session_id)
-        .fetch_optional(&app_state.read_pool)
-        .await
-        .unwrap();
-    assert!(row.is_none());
-}
-
-#[tokio::test]
-async fn test_session_delete_running_session_fails() {
-    let (tx, mut rx) = mpsc::unbounded_channel();
-    let sdk_sessions: SdkSessions = Arc::new(Mutex::new(HashMap::new()));
-    let app_state = make_test_app_state().await;
-
-    // Create a session and mark it running (simulating active SDK query)
-    let session_id_str = init_session(&tx, &mut rx, &sdk_sessions, &app_state, 1).await;
-    let session_id: i64 = session_id_str.parse().unwrap();
-    WsSessionPersistence::mark_running_static(&app_state.write_pool, session_id)
-        .await
-        .unwrap();
-
-    let envelope = make_envelope(
-        "session",
-        "delete",
-        serde_json::json!({ "session_id": session_id_str }),
-    );
-    dispatch_envelope(envelope, &tx, &sdk_sessions, &app_state).await;
-
-    let msg = rx.recv().await.unwrap();
-    if let Message::Text(text) = msg {
-        let env: WsEnvelope = serde_json::from_str(&text).unwrap();
-        assert_eq!(env.action, "error");
-        let payload: SessionErrorPayload = serde_json::from_value(env.payload).unwrap();
-        assert_eq!(payload.code, "DELETE_FAILED");
-    } else {
-        panic!("expected text message");
-    }
-}
-
-#[tokio::test]
-async fn test_session_delete_running_session_keeps_in_memory_handle() {
-    let (tx, mut rx) = mpsc::unbounded_channel();
-    let sdk_sessions: SdkSessions = Arc::new(Mutex::new(HashMap::new()));
-    let app_state = make_test_app_state().await;
-
-    let session_id_str = init_session(&tx, &mut rx, &sdk_sessions, &app_state, 1).await;
-    let session_id: i64 = session_id_str.parse().unwrap();
-    WsSessionPersistence::mark_running_static(&app_state.write_pool, session_id)
-        .await
-        .unwrap();
-    sdk_sessions.lock().await.insert(
-        session_id,
-        make_active_handle(1, Some("runtime-session".to_string())),
-    );
-
-    let envelope = make_envelope(
-        "session",
-        "delete",
-        serde_json::json!({ "session_id": session_id_str }),
-    );
-    dispatch_envelope(envelope, &tx, &sdk_sessions, &app_state).await;
-
-    let _ = rx.recv().await.unwrap();
-    assert!(sdk_sessions.lock().await.contains_key(&session_id));
-}
-
-#[tokio::test]
 async fn broadcast_forwarders_exit_immediately_when_socket_closes() {
-    let app_state = make_test_app_state().await;
-    let sdk_sessions: SdkSessions = Arc::new(Mutex::new(HashMap::new()));
+    let app_state = app_state().await;
     let (tx, mut rx) = mpsc::unbounded_channel();
 
-    dispatch_envelope(
-        make_envelope("app", "subscribe.session_status", serde_json::json!({})),
+    handle_app_action(
+        WsEnvelope::new("app", "subscribe.session_status", serde_json::json!({})),
         &tx,
-        &sdk_sessions,
         &app_state,
     )
     .await;
     let _ = rx.recv().await.unwrap();
 
-    dispatch_envelope(
-        make_envelope(
+    handle_app_action(
+        WsEnvelope::new(
             "app",
             "subscribe.alacritty_config_events",
             serde_json::json!({}),
         ),
         &tx,
-        &sdk_sessions,
         &app_state,
     )
     .await;
 
-    dispatch_envelope(
-        make_envelope(
+    handle_app_action(
+        WsEnvelope::new(
             "app",
             "subscribe.forge_status",
             serde_json::json!({ "client_id": "test-client", "visible": true }),
         ),
         &tx,
-        &sdk_sessions,
         &app_state,
     )
     .await;

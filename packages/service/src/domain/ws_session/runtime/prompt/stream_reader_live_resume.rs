@@ -14,12 +14,12 @@ use tracing::{error, info, warn};
 use crate::app_state::AppState;
 use crate::domain::agents::adapter::HistoryContext;
 use crate::domain::agents::providers::runtime_adapter;
+use crate::domain::conversations::host::TurnOutcome;
 use crate::domain::restart_continuations::{
     self as continuations, LiveFailure, LivePlan, LiveTurn, ProviderHistory, UndeliveredPrompt,
 };
 use crate::domain::session_status::AgentStatus;
 use crate::domain::sessions::user_messages::last_user_message_id;
-use crate::domain::telemetry::models::TurnOutcome;
 use crate::domain::ws_session::persistence::WsSessionPersistence;
 use crate::domain::ws_session::protocol::{
     SessionStreamStatusPayload, StreamStatusState, WsSessionEvent,

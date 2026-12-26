@@ -10,7 +10,7 @@ use axum::{
 use serde_json::json;
 use tower::ServiceExt;
 
-use super::support::*;
+use super::*;
 use crate::domain::git::{feature_dir::WORKTREE_UNAVAILABLE, repository, routes::git_router};
 use crate::shared::git_cli::run_git;
 
@@ -315,11 +315,10 @@ async fn assigned_checkout_outage_rejects_reopen_and_retry_binds_the_restored_ch
     let fixture = CheckoutFixture::new().await;
     let watcher = &fixture.state.git.git_watcher;
     let checkout = &fixture.checkout;
-    let sessions: SdkSessions = Arc::new(Mutex::new(HashMap::new()));
     let (mounted, mut mounted_rx) = mpsc::unbounded_channel();
     let (reopened, mut reopened_rx) = mpsc::unbounded_channel();
-    let request = || make_envelope("app", "subscribe.git_status", json!({ "feature_id": 1 }));
-    dispatch_envelope(request(), &mounted, &sessions, &fixture.state).await;
+    let request = || WsEnvelope::new("app", "subscribe.git_status", json!({ "feature_id": 1 }));
+    handle_app_action(request(), &mounted, &fixture.state).await;
     let attached = next_reply(&mut mounted_rx).await;
     assert_eq!(attached.payload["current_branch"], "topic");
     assert_eq!(attached.payload.get("watcher_error"), Some(&Value::Null));
@@ -334,7 +333,7 @@ async fn assigned_checkout_outage_rejects_reopen_and_retry_binds_the_restored_ch
     assert!(outage.payload.get("watcher_error").is_none());
     let reopen = request();
     let reopen_id = reopen.id.clone();
-    dispatch_envelope(reopen, &reopened, &sessions, &fixture.state).await;
+    handle_app_action(reopen, &reopened, &fixture.state).await;
     let unavailable = next_reply(&mut reopened_rx).await;
     assert_eq!(unavailable.action, "status_error");
     assert_eq!(unavailable.r#ref.as_deref(), Some(reopen_id.as_str()));
@@ -361,7 +360,7 @@ async fn assigned_checkout_outage_rejects_reopen_and_retry_binds_the_restored_ch
     );
     let retry = request();
     let retry_id = retry.id.clone();
-    dispatch_envelope(retry, &reopened, &sessions, &fixture.state).await;
+    handle_app_action(retry, &reopened, &fixture.state).await;
     let restored = next_reply(&mut reopened_rx).await;
     assert_eq!(restored.r#ref.as_deref(), Some(retry_id.as_str()));
     assert_eq!(restored.payload["current_branch"], "topic");

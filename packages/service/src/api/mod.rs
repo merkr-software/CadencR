@@ -4,6 +4,7 @@ pub mod cors;
 pub mod middleware;
 pub mod openapi;
 
+use crate::app_socket::ws_handler;
 use crate::app_state::{AppState, BrowserBridgeConfig};
 use crate::domain::agents::claude_code::routes::claude_code_router;
 use crate::domain::agents::codex_profiles::routes::codex_router;
@@ -56,7 +57,6 @@ use crate::domain::themes::themes_router;
 use crate::domain::usage_stats::routes::usage_stats_router;
 use crate::domain::workspace::routes::workspace_router;
 use crate::domain::ws_session::control_routes::session_control_router;
-use crate::domain::ws_session::handler::ws_handler;
 use crate::domain::ws_session::routes::prompt_commands_router;
 use crate::error::AppError;
 use axum::extract::{DefaultBodyLimit, Query, State};
@@ -376,7 +376,7 @@ pub(crate) fn build_loopback_routes(state: &AppState) -> Router<AppState> {
         // The visual sandbox shell: `auth_middleware` lets it through without
         // the token, which an iframe cannot send.
         .merge(crate::domain::visual_frame::loopback_router(
-            state.frontend_port,
+            cors::dev_renderer_origins(state.frontend_port),
         ))
 }
 

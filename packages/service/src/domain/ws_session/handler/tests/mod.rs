@@ -10,12 +10,10 @@ pub(in crate::domain::ws_session) mod cell_lock_probe;
 mod reader_spawn;
 mod runtime_ownership;
 
-mod app;
-mod app_git_checkout;
 mod bidirectional_controls;
 mod codex_provider;
+mod delete;
 mod dispatch;
-mod file_watcher;
 mod followup_stop;
 mod gate;
 mod gate_cancellation;

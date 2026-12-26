@@ -10,7 +10,7 @@ use crate::app_state::AppState;
 use crate::domain::agents::adapter::QuotaSnapshot;
 use crate::domain::agents::orchestration_skills::SkillMachines;
 use crate::domain::conversations::host::{
-    ConversationsHost, EndedTurn, McpAccess, OwedReplies, Waiting,
+    ConversationsHost, EndedTurn, McpAccess, OwedReplies, TurnOutcome, Waiting,
 };
 use crate::domain::mcp::control::reply_wait::{self, TurnReplies};
 use crate::domain::mcp::control::{gate_notify, message_queue};
@@ -19,6 +19,7 @@ use crate::domain::mcp::tools::browser_bridge_scope::scoped_to_feature;
 use crate::domain::mesh::directory;
 use crate::domain::prompt_queue::store::QueueRow;
 use crate::domain::quotas::{self, QuotaAccount};
+use crate::domain::telemetry::{self, models::TurnSummary};
 use crate::error::AppError;
 
 #[async_trait]
@@ -77,6 +78,10 @@ impl ConversationsHost for AppState {
 
     fn turn_ended(&self, turn: EndedTurn) {
         quotas::after_turn(self, turn);
+    }
+
+    async fn count_turn(&self, outcome: TurnOutcome, provider: &str, seconds: u64) {
+        telemetry::turn_completed(TurnSummary::new(outcome, provider, seconds)).await;
     }
 
     async fn skill_machines(

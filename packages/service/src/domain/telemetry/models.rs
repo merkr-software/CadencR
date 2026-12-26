@@ -40,13 +40,7 @@ pub struct TelemetryPreferences {
     pub service_log: crate::shared::service_log::ServiceLogStatus,
 }
 
-#[derive(Clone, Copy, Debug, Serialize)]
-#[serde(rename_all = "snake_case")]
-pub enum TurnOutcome {
-    Completed,
-    Failed,
-    Interrupted,
-}
+pub use crate::domain::conversations::host::TurnOutcome;
 
 /// What `daily::read` found. Fixed names and values only: a stored value never reaches an event.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]

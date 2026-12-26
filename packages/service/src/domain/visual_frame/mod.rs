@@ -33,10 +33,12 @@ pub fn router<S: Clone + Send + Sync + 'static>() -> Router<S> {
     with_policy(HeaderValue::from_static(CONTENT_SECURITY_POLICY))
 }
 
-/// Packaged Electron loads a file. Development also uses the configured Vite port.
-pub fn loopback_router<S: Clone + Send + Sync + 'static>(frontend_port: u16) -> Router<S> {
+/// Packaged Electron loads a file; `renderers` are the origins of the others.
+pub fn loopback_router<S: Clone + Send + Sync + 'static>(
+    renderers: impl Iterator<Item = String>,
+) -> Router<S> {
     let mut policy = format!("{CONTENT_SECURITY_POLICY} file:");
-    for origin in crate::api::cors::dev_renderer_origins(frontend_port) {
+    for origin in renderers {
         policy.push(' ');
         policy.push_str(&origin);
     }

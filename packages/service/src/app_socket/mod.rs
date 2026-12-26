@@ -1,4 +1,14 @@
-//! Upgrade, remote revocation and protocol bindings for the session WebSocket.
+//! The `/ws` socket, which a client opens for the whole app and for each open
+//! conversation: its upgrade, the revocation of a remote device, and who answers
+//! each command. Conversations answer theirs; the `app` subscriptions, which
+//! relay events of every domain, are here.
+
+mod events;
+mod file_watcher;
+mod forge;
+mod notifications;
+#[cfg(test)]
+mod tests;
 
 use std::sync::Arc;
 
@@ -13,18 +23,16 @@ use tracing::debug;
 use crate::api::middleware::authenticate_ws;
 use crate::app_state::AppState;
 use crate::domain::telemetry::{self, FeatureSource};
-use crate::domain::ws_session::protocol::{
-    canonical_session_command_action, SessionErrorPayload, WsEnvelope,
-    WsSessionCommandAction as Command, WsSessionEvent,
-};
+use crate::domain::ws_session::handler::transport::{self, Lane, SessionHost};
+use crate::domain::ws_session::handler::{command_lane, leave, run_command, WsSender};
+use crate::domain::ws_session::protocol::{SessionErrorPayload, WsEnvelope, WsSessionEvent};
 use crate::remote::RemoteContext;
 use crate::shared::discard::IgnoreClosed;
 
-use super::dispatch::dispatch_envelope;
-use super::transport::{self, Lane, SessionHost};
-use super::types::{new_sdk_sessions, WsSender};
+/// The domain of the subscriptions this module answers.
+const APP_DOMAIN: &str = "app";
 
-struct SessionSocket {
+struct AppSocket {
     state: AppState,
     /// Whose features this socket's commands use.
     source: FeatureSource,
@@ -96,32 +104,7 @@ fn record_remote_connect(state: &AppState, device_id: i64) {
 }
 
 async fn handle_connection(socket: WebSocket, state: AppState, source: FeatureSource) {
-    transport::run(socket, SessionSocket { state, source }).await;
-}
-
-fn classify(envelope: &WsEnvelope) -> Lane {
-    match envelope.domain.as_str() {
-        "commands" => Lane::ConcurrentRead,
-        "app" => Lane::Neutral,
-        "session" => match canonical_session_command_action(&envelope.action) {
-            Some(
-                Command::Interrupt
-                | Command::Suspend
-                | Command::Resume
-                | Command::PermissionRespond
-                | Command::GateClose,
-            ) => Lane::Control,
-            Some(
-                Command::HistoryGet
-                | Command::HistoryAdd
-                | Command::DraftGet
-                | Command::DraftSave
-                | Command::ConfigGet,
-            ) => Lane::Neutral,
-            _ => Lane::Ordered,
-        },
-        _ => Lane::Ordered,
-    }
+    transport::run(socket, AppSocket { state, source }).await;
 }
 
 fn error_frame(payload: SessionErrorPayload) -> Message {
@@ -131,7 +114,7 @@ fn error_frame(payload: SessionErrorPayload) -> Message {
     Message::Text(String::from(envelope).into())
 }
 
-impl SessionHost for SessionSocket {
+impl SessionHost for AppSocket {
     type Envelope = WsEnvelope;
 
     fn decode(text: &str) -> Result<(Lane, WsEnvelope), Message> {
@@ -142,7 +125,12 @@ impl SessionHost for SessionSocket {
                 ..Default::default()
             })
         })?;
-        Ok((classify(&envelope), envelope))
+        let lane = if envelope.domain == APP_DOMAIN {
+            Lane::Neutral
+        } else {
+            command_lane(&envelope)
+        };
+        Ok((lane, envelope))
     }
 
     fn rate_limit_error(retry_after_ms: u64) -> Message {
@@ -162,13 +150,10 @@ impl SessionHost for SessionSocket {
         Box::pin(async move {
             telemetry::command_used(&envelope, self.source);
             let state = &self.state;
-            let touched_session =
-                dispatch_envelope(envelope, &sender, &new_sdk_sessions(), state).await;
-            if let Some(id) = touched_session {
-                state
-                    .session_runtimes
-                    .prune_session(id, &state.ws_feature_senders)
-                    .await;
+            if envelope.domain == APP_DOMAIN {
+                events::handle_app_action(envelope, &sender, state).await;
+            } else {
+                run_command(envelope, &sender, state).await;
             }
         })
     }
@@ -180,100 +165,6 @@ impl SessionHost for SessionSocket {
 
     async fn detach_viewer(&self, sender: &WsSender) {
         self.detach_read_only_watchers(sender).await;
-        self.state
-            .ws_feature_senders
-            .unregister_sender(sender)
-            .await;
-        self.state
-            .session_runtimes
-            .prune_unobserved(&self.state.ws_feature_senders)
-            .await;
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use tokio::sync::mpsc;
-
-    #[test]
-    fn session_commands_keep_their_lane_after_decoding() {
-        for (domain, actions, expected) in [
-            (
-                "session",
-                &[
-                    "interrupt",
-                    "suspend",
-                    "resume",
-                    "permission.respond",
-                    "gate.close",
-                ][..],
-                Lane::Control,
-            ),
-            (
-                "session",
-                &[
-                    "history.add",
-                    "history.get",
-                    "draft.save",
-                    "draft.get",
-                    "config.get",
-                ],
-                Lane::Neutral,
-            ),
-            (
-                "session",
-                &[
-                    "init",
-                    "prompt.send",
-                    "compact",
-                    "destroy",
-                    "model.set",
-                    "branch.rewind",
-                    "codex_permission_mode.set",
-                    "unknown",
-                ],
-                Lane::Ordered,
-            ),
-            ("app", &["interrupt", "subscribe.git_status"], Lane::Neutral),
-            ("commands", &["get"], Lane::ConcurrentRead),
-            ("other", &["interrupt"], Lane::Ordered),
-        ] {
-            for action in actions {
-                let wire = serde_json::json!({"id":"request","ref":"original","domain":domain,"action":action,"payload":{"a":1}});
-                let (lane, envelope) = SessionSocket::decode(&wire.to_string()).unwrap();
-                assert_eq!(lane, expected, "{domain}.{action}");
-                assert_eq!(serde_json::to_value(envelope).unwrap(), wire);
-            }
-        }
-    }
-
-    #[tokio::test]
-    async fn detaching_watchers_retains_the_viewer_until_the_final_drain() {
-        let pool = sqlx::SqlitePool::connect("sqlite::memory:").await.unwrap();
-        let state = AppState::with_pool(pool);
-        let (sender, _receiver) = mpsc::unbounded_channel();
-        state.ws_feature_senders.register(1, sender.clone()).await;
-        let root = tempfile::tempdir().unwrap();
-        state
-            .editor_watchers
-            .subscribe(&sender, root.path().canonicalize().unwrap(), Some(1))
-            .await
-            .unwrap();
-
-        let host = SessionSocket {
-            state,
-            source: FeatureSource::Desktop,
-        };
-        host.detach_read_only_watchers(&sender).await;
-        assert_eq!(host.state.editor_watchers.counts().await, (0, 0));
-        assert_eq!(host.state.ws_feature_senders.get_senders(1).await.len(), 1);
-        host.detach_viewer(&sender).await;
-        assert!(host
-            .state
-            .ws_feature_senders
-            .get_senders(1)
-            .await
-            .is_empty());
+        leave(sender, &self.state).await;
     }
 }

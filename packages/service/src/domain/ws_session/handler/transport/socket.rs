@@ -114,10 +114,7 @@ async fn finish_graceful_close(
     .await;
 }
 
-pub(in crate::domain::ws_session::handler) async fn run<H: SessionHost>(
-    socket: WebSocket,
-    host: H,
-) {
+pub(crate) async fn run<H: SessionHost>(socket: WebSocket, host: H) {
     let host = Arc::new(host);
     let (ws_sink, mut ws_stream) = socket.split();
     let (outbound_tx, outbound_rx) = mpsc::unbounded_channel::<Message>();

@@ -65,6 +65,10 @@ pub(crate) trait ConversationsHost: Send + Sync {
     /// A turn ended, maybe on a spent limit. Checked on the side.
     fn turn_ended(&self, turn: EndedTurn);
 
+    /// Count a finished turn in the anonymous usage figures, when the user
+    /// agreed to them.
+    async fn count_turn(&self, outcome: TurnOutcome, provider: &str, seconds: u64);
+
     /// This machine and the one a prompt names with `--machine`. The error,
     /// for an unknown one, lists those that exist.
     async fn skill_machines(
@@ -102,6 +106,14 @@ pub(crate) enum Waiting {
     Timeout,
     NewPrompt,
     Closed,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TurnOutcome {
+    Completed,
+    Failed,
+    Interrupted,
 }
 
 /// A turn that ended, and the account it ran on.

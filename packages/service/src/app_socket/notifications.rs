@@ -1,10 +1,10 @@
 use crate::shared::discard::IgnoreClosed;
 use axum::extract::ws::Message;
 
-use super::super::protocol::WsEnvelope;
-use super::app::{forward_app_events, OnLag};
-use super::WsSender;
+use super::events::{forward_app_events, OnLag};
 use crate::app_state::AppState;
+use crate::domain::ws_session::handler::WsSender;
+use crate::domain::ws_session::protocol::WsEnvelope;
 use tracing::debug;
 
 /// The `app` actions that subscribe to a notification stream, the rest of

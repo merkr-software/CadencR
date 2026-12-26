@@ -304,7 +304,7 @@ pub(in crate::domain::ws_session) async fn report_if_unsaved(
 }
 
 /// Send an error envelope back to the client.
-pub(in crate::domain::ws_session) fn send_error(
+pub(crate) fn send_error(
     sender: &impl OutputTarget,
     ref_id: &str,
     code: &'static str,

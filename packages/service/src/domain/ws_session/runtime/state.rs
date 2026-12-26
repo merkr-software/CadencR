@@ -180,7 +180,7 @@ impl SdkHandle {
 }
 
 pub(crate) type SdkSessions = Arc<Mutex<HashMap<i64, SdkHandle>>>;
-pub(in crate::domain::ws_session) type WsSender = mpsc::UnboundedSender<Message>;
+pub(crate) type WsSender = mpsc::UnboundedSender<Message>;
 
 pub(crate) fn new_sdk_sessions() -> SdkSessions {
     Arc::new(Mutex::new(HashMap::new()))

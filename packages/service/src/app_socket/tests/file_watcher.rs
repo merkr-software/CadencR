@@ -1,7 +1,8 @@
 //! `app.subscribe.file_watcher`: one live subscription per client, replaced
 //! when the client switches feature, and independent between clients.
 
-use super::support::*;
+use super::*;
+use std::path::PathBuf;
 use std::time::Duration;
 
 /// The debouncer (500 ms) plus FSEvents/inotify latency stays well under this.
@@ -25,13 +26,12 @@ async fn subscribe(
     project_id: i64,
     feature_id: i64,
 ) {
-    let sdk_sessions: SdkSessions = Arc::new(Mutex::new(HashMap::new()));
-    let envelope = make_envelope(
+    let envelope = WsEnvelope::new(
         "app",
         "subscribe.file_watcher",
         serde_json::json!({ "project_id": project_id, "feature_id": feature_id }),
     );
-    dispatch_envelope(envelope, tx, &sdk_sessions, state).await;
+    handle_app_action(envelope, tx, state).await;
     let ack = tokio::time::timeout(EVENT_TIMEOUT, rx.recv())
         .await
         .unwrap()
@@ -76,7 +76,7 @@ fn temp_root() -> (tempfile::TempDir, PathBuf) {
 
 #[tokio::test]
 async fn switching_features_keeps_a_single_relay_per_client() {
-    let state = make_test_app_state().await;
+    let state = app_state().await;
     let (_dir, root) = temp_root();
     point_project_at(&state, 1, &root).await;
     let (tx, mut rx) = mpsc::unbounded_channel();
@@ -99,7 +99,7 @@ async fn switching_features_keeps_a_single_relay_per_client() {
 
 #[tokio::test]
 async fn a_second_client_does_not_steal_the_first_clients_watch() {
-    let state = make_test_app_state().await;
+    let state = app_state().await;
     let (_dir_a, root_a) = temp_root();
     let (_dir_b, root_b) = temp_root();
     point_project_at(&state, 1, &root_a).await;

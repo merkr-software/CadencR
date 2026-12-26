@@ -1,9 +1,10 @@
 use axum::extract::ws::Message;
 
-use super::super::protocol::WsEnvelope;
-use super::WsSender;
 use crate::app_state::AppState;
 use crate::domain::git::forge::PrStatusSnapshot;
+use crate::domain::ws_session::handler::helpers::send_error;
+use crate::domain::ws_session::handler::WsSender;
+use crate::domain::ws_session::protocol::WsEnvelope;
 
 /// Subscribe one app-level socket to PR/MR status for every feature. This is
 /// deliberately separate from per-feature git-watcher subscriptions: sidebar
@@ -14,7 +15,7 @@ pub(super) async fn subscribe_forge_status(
     app_state: &AppState,
 ) {
     let Some(client_id) = client_id(&envelope) else {
-        super::send_error(
+        send_error(
             sender,
             &envelope.id,
             "BAD_REQUEST",
@@ -72,7 +73,7 @@ pub(super) async fn update_forge_visibility(
     app_state: &AppState,
 ) {
     let Some(client_id) = client_id(&envelope) else {
-        super::send_error(
+        send_error(
             sender,
             &envelope.id,
             "BAD_REQUEST",
@@ -85,7 +86,7 @@ pub(super) async fn update_forge_visibility(
         .get("visible")
         .and_then(serde_json::Value::as_bool)
     else {
-        super::send_error(
+        send_error(
             sender,
             &envelope.id,
             "BAD_REQUEST",

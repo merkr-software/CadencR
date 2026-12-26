@@ -1,14 +1,10 @@
-use crate::domain::telemetry::{
-    models::{TurnOutcome, TurnSummary},
-    turn_completed,
-};
 use crate::domain::ws_session::protocol::WsSessionEvent;
 
 use axum::extract::ws::Message;
 use tracing::{error, info};
 
 use crate::domain::agents::adapter::{RuntimeError, RuntimeEvent};
-use crate::domain::conversations::host::ConversationsHost;
+use crate::domain::conversations::host::{ConversationsHost, TurnOutcome};
 use crate::domain::session_status::AgentStatus;
 use crate::domain::ws_session::persistence::{
     raw_event_with_agent_message_id, PersistedEventRef, WsSessionPersistence,
@@ -27,12 +23,10 @@ impl StreamReaderTask {
     ) {
         let stopped = matches!(outcome, TurnOutcome::Interrupted);
         self.settle_followups(stopped, false).await;
-        turn_completed(TurnSummary::new(
-            outcome,
-            &self.runtime_provider,
-            state.turn_state.elapsed_seconds(),
-        ))
-        .await;
+        let seconds = state.turn_state.elapsed_seconds();
+        self.app_state
+            .count_turn(outcome, &self.runtime_provider, seconds)
+            .await;
     }
 
     pub(in crate::domain::ws_session) async fn runtime_event_envelope(
