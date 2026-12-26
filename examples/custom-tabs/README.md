@@ -31,7 +31,7 @@ tab's tooltip and in the **+** menu, and **+ → Activity…**.
 
 ## Build one
 
-From the repository checkout:
+From the repository checkout, after `pnpm install` at its root:
 
 ```sh
 cd examples/custom-tabs/files-graph

@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 // Builds dist/: ESM + .d.ts emitted by tsc from src/ (tests excluded).
 import { spawnSync } from "node:child_process";
-import { readFileSync, rmSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { stagedDist } from "../../../scripts/staged-dist.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const require = createRequire(import.meta.url);
@@ -18,10 +19,9 @@ if (!versionSource.includes(`export const SDK_VERSION = "${pkg.version}";`)) {
   process.exit(1);
 }
 
-rmSync(join(root, "dist"), { recursive: true, force: true });
+const { next, publish } = stagedDist(join(root, "dist"));
 const tsc = require.resolve("typescript/bin/tsc");
-const result = spawnSync(process.execPath, [tsc, "-p", "tsconfig.build.json"], {
-  cwd: root,
-  stdio: "inherit",
-});
-process.exit(result.status ?? 1);
+const args = [tsc, "-p", "tsconfig.build.json", "--outDir", next];
+const result = spawnSync(process.execPath, args, { cwd: root, stdio: "inherit" });
+if (result.status !== 0) process.exit(result.status ?? 1);
+publish();
