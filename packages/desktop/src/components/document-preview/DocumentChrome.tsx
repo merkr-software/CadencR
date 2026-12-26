@@ -75,7 +75,7 @@ export function DocumentToolButton({
   );
 }
 
-/** What the zoom controls drive: an ooxml viewer, or the PDF view's zoom state. */
+/** Plain functions over an ooxml viewer (never the viewer itself), or the PDF view's zoom state. */
 export interface ZoomableViewer {
   zoomIn(): void;
   zoomOut(): void;

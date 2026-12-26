@@ -57,7 +57,7 @@ export default function DocxDocumentView({ data, fileName }: DocumentRendererPro
       }),
     [fileName],
   );
-  const { containerRef, state, viewer, scale } = useOfficeViewer(data, create);
+  const { containerRef, state, zoomControls, scale } = useOfficeViewer(data, create);
 
   return (
     <>
@@ -71,7 +71,7 @@ export default function DocxDocumentView({ data, fileName }: DocumentRendererPro
         loadingLabel={t("workspace.editor.docxDocumentView.loading", "Laying out Word document…")}
       />
       <DocumentStatusBar status={pageStatus(fileName, page, t)}>
-        <DocumentZoomControls viewer={viewer} scale={scale} />
+        <DocumentZoomControls viewer={zoomControls} scale={scale} />
       </DocumentStatusBar>
     </>
   );
