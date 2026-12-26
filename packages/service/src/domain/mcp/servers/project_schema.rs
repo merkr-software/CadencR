@@ -195,7 +195,7 @@ mod tests {
     }
     /// Clients such as OpenCode send the whole catalog with every model
     /// request: a new tool or a longer text must fit this budget. It holds
-    /// 27 tools, the visual and cross-machine ones included. The annotations
+    /// 28 tools, the visual and cross-machine ones included. The annotations
     /// are left out: they are for the client, which does not send them on.
     #[test]
     fn project_catalog_stays_compact() {
@@ -206,7 +206,7 @@ mod tests {
                 serde_json::to_string(&tool).unwrap().len()
             })
             .sum();
-        assert!(size < 28_500, "project catalog grew to {size} bytes");
+        assert!(size < 29_000, "project catalog grew to {size} bytes");
     }
     #[test]
     fn project_provider_discovery_tool_is_advertised() {

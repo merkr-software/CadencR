@@ -30,7 +30,7 @@ async fn compare_ctx() -> Arc<McpContext> {
             (1001, 101, 'running', 'claude', 'opus', '2026-06-18T11:00:00Z'),
             (2000, 200, 'paused', 'codex', 'openai/gpt-5.4', '2026-06-18T12:00:00Z');
         INSERT INTO feature_settings (feature_id, key, value) VALUES
-            (100, 'worktree_reuse_branch', 'feature/login'),
+            (100, 'worktree_branch', 'feature/login'), (100, 'worktree_reuse_branch', 'feature/old'),
             (101, 'worktree_reuse_branch', 'feature/settings');
         INSERT INTO agent_messages (id, session_id, role, message_type, content, created_at) VALUES
             (1, 1000, 'user', 'user_message', 'Investigate flaky login test', '2026-06-18T10:01:00Z'),

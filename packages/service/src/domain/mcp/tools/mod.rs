@@ -15,6 +15,7 @@ pub mod project_status;
 pub mod project_tail;
 pub mod project_worktree;
 pub mod session_graph;
+mod session_outcomes;
 pub mod workspace;
 pub mod workspace_activity;
 mod workspace_args;

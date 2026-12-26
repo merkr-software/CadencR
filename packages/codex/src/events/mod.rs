@@ -287,6 +287,31 @@ mod tests {
     }
 
     #[test]
+    fn a_refused_patch_ends_in_an_error_result() {
+        for (status, refused) in [("declined", true), ("failed", true), ("completed", false)] {
+            let mut index_state = IndexState::default();
+            let mut patch = |method: &str, status: &str| {
+                let params = json!({
+                    "threadId": "thread",
+                    "item": { "type": "fileChange", "id": "patch", "changes": [], "status": status }
+                });
+                notification_events(method, params, None, &mut index_state)
+            };
+            patch("item/started", "inProgress");
+            let completed = patch("item/completed", status);
+            let result = completed[0].user_message().unwrap();
+            assert!(
+                matches!(
+                    result.content[0],
+                    cadencr_agent_api::adapter::RuntimeUserContentBlock::ToolResult { is_error, .. }
+                        if is_error == refused
+                ),
+                "{status}"
+            );
+        }
+    }
+
+    #[test]
     fn command_output_delta_without_visible_command_is_suppressed() {
         let events = map_events(
             "item/commandExecution/outputDelta",

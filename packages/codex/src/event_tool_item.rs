@@ -80,7 +80,9 @@ pub(super) fn stream_start_event(
 }
 
 fn tool_result_event(params: &Value, id: String, input: Value) -> RuntimeEvent {
-    let is_error = item_failed(&input);
+    // A patch the user refused is `declined`: it changed nothing.
+    let declined = input.get("status").and_then(Value::as_str) == Some("declined");
+    let is_error = declined || item_failed(&input);
     tool_result_event_with_error(params, id, input, is_error)
 }
 

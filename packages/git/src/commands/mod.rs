@@ -16,6 +16,7 @@
 mod blob_shas;
 mod branch_name;
 mod changed_files;
+mod changed_paths;
 mod diff;
 mod diff_side;
 mod files;
@@ -42,6 +43,8 @@ pub use blob_shas::get_file_blob_shas;
 pub use branch_name::build_branch_name;
 pub use changed_files::get_changed_files;
 pub(crate) use changed_files::get_uncommitted_entries;
+pub use changed_paths::ChangedPath;
+pub(crate) use changed_paths::{branch_changed_paths, uncommitted_paths};
 pub use diff::{get_commit_diff, get_diff, get_file_diff, get_stats};
 pub(crate) use diff_side::ensure_worktree_side_is_a_file;
 pub use files::{get_diff_side_bytes, get_file_bytes, get_file_content_batch, list_files};

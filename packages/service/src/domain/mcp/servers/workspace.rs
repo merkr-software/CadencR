@@ -47,6 +47,9 @@ fn tool_description(name: &str) -> &'static str {
         "workspace_read_sessions" => {
             "Search CadencR sessions and messages across projects with filters."
         }
+        "workspace_read_session_outcomes" => {
+            "How several sessions of any project ended, in one call: status, turn state, last assistant text, later error."
+        }
         "workspace_session_graph" => {
             "Read the spawn/reference/message graph between CadencR sessions."
         }
@@ -103,6 +106,7 @@ fn tool_schema(name: &str) -> serde_json::Value {
                 "snippet_chars": { "type": "number" }
             }
         }),
+        "workspace_read_session_outcomes" => super::outcomes_schema::schema(),
         "workspace_session_graph" => json!({
             "type": "object",
             "properties": {

@@ -21,7 +21,8 @@ use crate::domain::mcp::tools::workspace_args::{
     snippet_chars_from_args, string_array, trimmed_string,
 };
 use crate::domain::mcp::tools::{
-    session_graph, workspace_activity, workspace_conversations, workspace_projects,
+    session_graph, session_outcomes, workspace_activity, workspace_conversations,
+    workspace_projects,
 };
 
 const DEFAULT_UNQUERIED_WINDOW_DAYS: i64 = 30;
@@ -82,6 +83,9 @@ pub async fn run_workspace_tool(
         "workspace_list_projects" => workspace_projects::list_projects(&ctx).await,
         "workspace_read_session" => read_session(&ctx, &args).await,
         "workspace_read_sessions" => read_sessions(&ctx, &args).await,
+        "workspace_read_session_outcomes" => {
+            session_outcomes::workspace_outcomes(&ctx, &args, workspace_result_char_cap()).await
+        }
         "workspace_session_graph" => session_graph::session_graph(&ctx, &args).await,
         "workspace_recent_activity" => workspace_activity::recent_activity(&ctx, &args).await,
         "workspace_list_conversations" => {

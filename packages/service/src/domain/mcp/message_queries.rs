@@ -1,25 +1,52 @@
+/// One message of a transcript, as a read tool reports it.
+#[derive(Debug, PartialEq, Eq, sqlx::FromRow)]
+pub(crate) struct TranscriptText {
+    pub(crate) id: i64,
+    pub(crate) created_at: String,
+    pub(crate) content: String,
+}
+
 pub(crate) async fn latest_assistant_text(
     pool: &sqlx::SqlitePool,
     session_id: i64,
 ) -> Result<Option<String>, sqlx::Error> {
     Ok(latest_assistant_text_through(pool, session_id, i64::MAX)
         .await?
-        .map(|(_, text)| text))
+        .map(|text| text.content))
 }
 
 pub(crate) async fn latest_assistant_text_through(
     pool: &sqlx::SqlitePool,
     session_id: i64,
     through: i64,
-) -> Result<Option<(i64, String)>, sqlx::Error> {
+) -> Result<Option<TranscriptText>, sqlx::Error> {
     sqlx::query_as(
-        "SELECT id, content FROM agent_messages
+        "SELECT id, created_at, content FROM agent_messages
          WHERE session_id = ? AND id <= ?
            AND role = 'assistant' AND message_type = 'text' AND parent_tool_use_id IS NULL
          ORDER BY id DESC LIMIT 1",
     )
     .bind(session_id)
     .bind(through)
+    .fetch_optional(pool)
+    .await
+}
+
+/// The last error saved in the transcript after message `after`: how a turn
+/// that failed without another word ended. A sub-agent's failure is its own.
+pub(crate) async fn latest_error_after(
+    pool: &sqlx::SqlitePool,
+    session_id: i64,
+    after: i64,
+) -> Result<Option<TranscriptText>, sqlx::Error> {
+    sqlx::query_as(
+        "SELECT id, created_at, content FROM agent_messages
+         WHERE session_id = ? AND id > ? AND message_type = 'error'
+           AND parent_tool_use_id IS NULL
+         ORDER BY id DESC LIMIT 1",
+    )
+    .bind(session_id)
+    .bind(after)
     .fetch_optional(pool)
     .await
 }

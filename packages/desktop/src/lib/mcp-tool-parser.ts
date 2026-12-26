@@ -70,6 +70,8 @@ const FRIENDLY_LABELS: Record<string, (t: UiTranslator) => string> = {
   project_list_schedules: (t) => t("tools.mcp.listingSchedules", "Listing schedules"),
   project_list_sessions: (t) => t("tools.mcp.listingProjectSessions", "Listing project sessions"),
   project_read_session: (t) => t("tools.mcp.readingProjectSession", "Reading project session"),
+  project_read_session_outcomes: (t) =>
+    t("tools.mcp.readingSessionOutcomes", "Reading session outcomes"),
   project_read_session_tail: (t) => t("tools.mcp.readingSessionTail", "Reading session tail"),
   project_send_session_message: (t) =>
     t("tools.mcp.sendingSessionMessage", "Sending session message"),
@@ -91,6 +93,8 @@ const FRIENDLY_LABELS: Record<string, (t: UiTranslator) => string> = {
     t("tools.mcp.listingWorkspaceProjects", "Listing workspace projects"),
   workspace_read_session: (t) =>
     t("tools.mcp.readingWorkspaceSession", "Reading workspace session"),
+  workspace_read_session_outcomes: (t) =>
+    t("tools.mcp.readingSessionOutcomes", "Reading session outcomes"),
   workspace_read_sessions: (t) =>
     t("tools.mcp.searchingWorkspaceSessions", "Searching workspace sessions"),
   workspace_recent_activity: (t) => t("tools.mcp.readingRecentActivity", "Reading recent activity"),

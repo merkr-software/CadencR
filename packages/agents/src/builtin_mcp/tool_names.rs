@@ -24,11 +24,12 @@ pub const BROWSER_TOOL_NAMES: [&str; 15] = [
     "browser_select_element_context",
 ];
 
-pub const PROJECT_TOOL_NAMES: [&str; 27] = [
+pub const PROJECT_TOOL_NAMES: [&str; 28] = [
     "project_list_sessions",
     "project_read_session",
     "project_read_session_tail",
     "project_get_session_status",
+    "project_read_session_outcomes",
     "project_get_worktree_status",
     "project_find_related_sessions",
     "project_compare_sessions",
@@ -54,11 +55,12 @@ pub const PROJECT_TOOL_NAMES: [&str; 27] = [
     "project_report_review_findings",
 ];
 
-pub const WORKSPACE_TOOL_NAMES: [&str; 12] = [
+pub const WORKSPACE_TOOL_NAMES: [&str; 13] = [
     "workspace_list_projects",
     "workspace_list_conversations",
     "workspace_read_session",
     "workspace_read_sessions",
+    "workspace_read_session_outcomes",
     "workspace_session_graph",
     "workspace_recent_activity",
     "workspace_send_session_message",

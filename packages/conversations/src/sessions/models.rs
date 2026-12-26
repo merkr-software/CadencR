@@ -5,6 +5,10 @@ use utoipa::ToSchema;
 use super::todo_models::TodoProgress;
 use cadencr_projects::features::models::FeatureStatus;
 
+/// The origin note of a fork's first message. The messages a fork copied from
+/// its source keep their dates, so they are older than the fork itself.
+pub const FORKED_CONVERSATION_NOTE: &str = "Forked conversation";
+
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, ToSchema, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum UserMessageDeliveryState {
