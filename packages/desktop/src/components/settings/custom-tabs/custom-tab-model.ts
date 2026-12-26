@@ -68,8 +68,8 @@ const scopeDescriptions: Partial<Record<string, (t: UiTranslator) => ScopeCopy>>
   "issues:read": (t) => ({
     title: t("customPages.scope.issues", "Issues"),
     description: t(
-      "customPages.scope.issuesDescription",
-      "Read the issues of your projects' repositories, through the accounts connected to Cadencr. The page never sees the account's token.",
+      "customPages.scope.issuesAccess",
+      "Read the issues of your projects' repositories, through the accounts connected to Cadencr. The plugin never sees the account's token.",
     ),
   }),
   "conversations:prepare": (t) => ({

@@ -83,6 +83,22 @@ pub fn find_entry<'a>(
         .find(|entry| package_version(entry, kind) == Some((id, version)))
         .ok_or_else(|| entry_invalid(kind, "version is absent from signed catalog"))
 }
+/// The id of the plugin of several parts that publishes this package; `None`
+/// when it is published on its own.
+pub fn owning_plugin(
+    index: &SignedMixedCatalog,
+    id: &str,
+    version: &str,
+    kind: &str,
+) -> Option<String> {
+    let owner = index.signed.packages.iter().find(|entry| {
+        cadencr_registry_core::plugin_members(entry)
+            .iter()
+            .any(|member| package_version(member, kind) == Some((id, version)))
+    })?;
+    let (plugin, _) = package_version(owner, cadencr_registry_core::PLUGIN_KIND)?;
+    Some(plugin.to_owned())
+}
 fn ensure_compatible(package: &Value, kind: &str) -> Result<(), AppError> {
     let compatibility = &package["host"]["compatibility"];
     let current = semver::Version::parse(env!("CARGO_PKG_VERSION")).map_err(invalid)?;
@@ -310,6 +326,23 @@ pub(crate) mod tests {
                 TrustedIndexKey::new("test", key.verifying_key().to_bytes()).unwrap()
             ]),
         )
+    }
+
+    #[test]
+    fn a_page_names_the_plugin_that_publishes_it() {
+        let (mut index, _) = signed();
+        let part = |kind: &str, id: &str| serde_json::json!({"kind":kind,"package":{"tab":{"id":id,"version":"1.0.0"}}});
+        index.signed.packages = vec![
+            part("page", "alone"),
+            serde_json::json!({"kind":"plugin","package":{
+                "plugin":{"id":"suite","version":"1.0.0"},
+                "contributes":[part("tab", "suite-tab"), part("page", "suite-page")]}}),
+        ];
+        let owner = |id, version| owning_plugin(&index, id, version, "tab");
+        assert_eq!(owner("suite-page", "1.0.0").as_deref(), Some("suite"));
+        assert_eq!(owner("suite-tab", "1.0.0").as_deref(), Some("suite"));
+        assert_eq!(owner("suite-page", "2.0.0"), None);
+        assert_eq!(owner("alone", "1.0.0"), None);
     }
     pub(crate) fn rotation_trust(
         cutoff: chrono::DateTime<Utc>,

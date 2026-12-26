@@ -1,15 +1,22 @@
 //! Consent: the user accepted a tab's permissions as of one permissions hash.
 //!
-//! One row per plugin. Recording consent for a new hash replaces the old one,
-//! so a widened manifest is consent-required again until the user re-accepts.
+//! One row per tab. Recording consent for a new hash replaces the old one, so
+//! a widened manifest is consent-required again until the user re-accepts.
+//! A tab that is one part of a plugin also shares what it was allowed with the
+//! plugin's other parts ([`plugin`]).
 
 use std::collections::HashMap;
 
 use axum::http::StatusCode;
 use cadencr_plugin_core::tab::TabAccessLevel;
-use sqlx::SqlitePool;
+use sqlx::{SqliteExecutor, SqlitePool};
 
 use crate::error::AppError;
+
+mod plugin;
+mod shared;
+pub use plugin::{forget as forget_plugin, AllowedAccess, Asked, PluginKey};
+pub use shared::{PartUpdate, Shared};
 
 /// The hash the user last consented to, if any.
 pub async fn consented_hash(
@@ -71,8 +78,34 @@ pub fn require_trust(
     ))
 }
 
+/// The user accepted everything `asked` lists: tab `tab_id` at its hash, and
+/// each permission for the plugin it is a part of, together.
+pub async fn accept(pool: &SqlitePool, tab_id: &str, asked: &Asked<'_>) -> Result<(), AppError> {
+    let mut transaction = pool.begin().await?;
+    record(&mut *transaction, tab_id, &asked.permissions_hash()).await?;
+    plugin::allow(&mut transaction, asked).await?;
+    Ok(transaction.commit().await?)
+}
+
+/// [`accept`] on behalf of a tab being created, marking its setup as pending
+/// until the first availability choice ([`settle_setup`]).
+pub async fn accept_for_setup(
+    pool: &SqlitePool,
+    tab_id: &str,
+    asked: &Asked<'_>,
+) -> Result<(), AppError> {
+    let mut transaction = pool.begin().await?;
+    record_for_setup(&mut *transaction, tab_id, &asked.permissions_hash()).await?;
+    plugin::allow(&mut transaction, asked).await?;
+    Ok(transaction.commit().await?)
+}
+
 /// Record consent at `hash`, replacing any older one.
-pub async fn record(pool: &SqlitePool, plugin_id: &str, hash: &str) -> Result<(), AppError> {
+pub async fn record(
+    executor: impl SqliteExecutor<'_>,
+    plugin_id: &str,
+    hash: &str,
+) -> Result<(), AppError> {
     sqlx::query(
         "INSERT INTO plugin_tab_consents (plugin_id, permissions_hash, consented_at) \
          VALUES (?, ?, CURRENT_TIMESTAMP) \
@@ -81,15 +114,14 @@ pub async fn record(pool: &SqlitePool, plugin_id: &str, hash: &str) -> Result<()
     )
     .bind(plugin_id)
     .bind(hash)
-    .execute(pool)
+    .execute(executor)
     .await?;
     Ok(())
 }
 
-/// Record consent at `hash` on behalf of a tab being created, marking its setup
-/// as pending until the first availability choice ([`settle_setup`]).
+/// [`record`] with the setup pending.
 pub async fn record_for_setup(
-    pool: &SqlitePool,
+    executor: impl SqliteExecutor<'_>,
     plugin_id: &str,
     hash: &str,
 ) -> Result<(), AppError> {
@@ -102,7 +134,7 @@ pub async fn record_for_setup(
     )
     .bind(plugin_id)
     .bind(hash)
-    .execute(pool)
+    .execute(executor)
     .await?;
     Ok(())
 }

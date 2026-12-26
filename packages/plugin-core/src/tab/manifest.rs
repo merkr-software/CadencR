@@ -96,6 +96,13 @@ impl TabManifest {
             .filter(|field| field.field_type == TabConfigFieldType::Origin)
     }
 
+    /// The fields whose value is never shown back.
+    pub fn secret_fields(&self) -> impl Iterator<Item = &TabConfigField> {
+        self.configuration
+            .iter()
+            .filter(|field| field.field_type == TabConfigFieldType::Secret)
+    }
+
     /// Declared egress origins; empty when the manifest has no `network`.
     pub fn allowed_origins(&self) -> &[String] {
         self.network

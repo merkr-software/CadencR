@@ -1,7 +1,7 @@
 import { UiTrans, useUiTranslation } from "@/lib/i18n/ui";
 import { Link } from "@tanstack/react-router";
 import { Ban, ShieldCheck } from "lucide-react";
-import { listingKey } from "@/lib/marketplace-listing-base";
+import { isTabKind, listingKey } from "@/lib/marketplace-listing-base";
 import type { PluginMember } from "@/lib/marketplace-plugin-listings";
 import { cn } from "@/lib/utils";
 import { KINDS } from "./kinds";
@@ -143,6 +143,7 @@ export function PluginTrustSection({
 }): React.JSX.Element {
   const { t } = useUiTranslation();
   const count = members.length;
+  const sharesPermissions = members.filter((member) => isTabKind(member.ref.kind)).length > 1;
   return (
     <Section title={t("marketplace.pluginIncludes.trustSafety", "Trust & safety")}>
       <div className="space-y-2 rounded-lg border border-border/80 bg-card p-3 text-xs text-muted-foreground">
@@ -163,6 +164,14 @@ export function PluginTrustSection({
             },
           )}
         </p>
+        {sharesPermissions && (
+          <p>
+            {t(
+              "marketplace.pluginIncludes.sharedPermissions",
+              "Its tabs and pages run in isolated views and share one set of permissions: they reach Cadencr data and the network only through what you allow, and what you allow one of them holds for the others without asking again. Nothing is granted before you give your consent, and an update that asks for more waits for it again.",
+            )}
+          </p>
+        )}
         {members.map((member) => (
           <div
             key={listingKey(member.ref.kind, member.ref.id)}
@@ -172,7 +181,11 @@ export function PluginTrustSection({
               {member.listing?.name ?? member.ref.id} · {KINDS[member.ref.kind].label(t)}
             </p>
             {member.listing ? (
-              <KindTrust listing={member.listing} version={version} />
+              <KindTrust
+                listing={member.listing}
+                version={version}
+                sharesPermissions={sharesPermissions}
+              />
             ) : (
               <p>
                 {t(

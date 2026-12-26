@@ -1,4 +1,4 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use cadencr_plugin_core::tab::test_support::manifest_json_for;
 use cadencr_plugin_core::tab::TabManifest;
@@ -6,6 +6,7 @@ use serde_json::{json, Value};
 use sqlx::SqlitePool;
 
 use super::paths;
+use crate::domain::plugin_bundles::members;
 use crate::error::AppError;
 pub(crate) use crate::shared::test_db::migrated_pool as pool;
 
@@ -33,13 +34,28 @@ pub(crate) fn is_alive(pid: impl std::fmt::Display) -> bool {
 /// Write `<tabs>/<id>/tab.json` (and an icon) in this test's isolated plugins dir.
 pub(crate) fn write_tab(id: &str, overrides: Value) -> PathBuf {
     let dir = paths::tabs_dir().join(id);
-    std::fs::create_dir_all(&dir).expect("tab dir");
+    write_tab_files(&dir, id, overrides);
+    dir
+}
+
+fn write_tab_files(dir: &Path, id: &str, overrides: Value) {
+    std::fs::create_dir_all(dir).expect("tab dir");
     std::fs::write(
         dir.join("tab.json"),
         serde_json::to_vec_pretty(&manifest_json_for(id, overrides)).expect("json"),
     )
     .expect("write tab.json");
     std::fs::write(dir.join("icon.svg"), "<svg viewBox=\"0 0 24 24\"></svg>").expect("icon");
+}
+
+/// Write plugin `id` as built on this machine: `parts` are the kind (`tab`,
+/// `page`), id and manifest overrides of each.
+pub(crate) fn write_plugin(id: &str, parts: &[(&str, &str, Value)]) -> PathBuf {
+    let folders: Vec<_> = parts.iter().map(|(kind, part, _)| (*kind, *part)).collect();
+    let dir = members::tests::write_bundle(&members::bundles_dir(), id, &folders);
+    for (_, part, overrides) in parts {
+        write_tab_files(&dir.join(part), part, overrides.clone());
+    }
     dir
 }
 

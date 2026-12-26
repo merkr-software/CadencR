@@ -352,7 +352,7 @@ mod tests {
         assert_eq!(findings.errors[1].field.as_deref(), Some("permissions[2]"));
         let of_tabs: Vec<&str> = SCOPES
             .into_iter()
-            .filter(|scope| *scope == "workspace:read" || !crate::tab::PAGE_SCOPES.contains(scope))
+            .filter(|scope| !crate::tab::PAGE_ONLY_SCOPES.contains(scope))
             .collect();
         let all = validate_manifest(&manifest(json!({ "permissions": of_tabs })));
         assert!(all.is_valid(), "{all:?}");

@@ -6,6 +6,7 @@ pub(in crate::domain::plugin_tabs) mod fixtures;
 mod pending;
 mod retention;
 mod write;
+use super::super::consent::{Asked, PluginKey};
 use super::invalid;
 use crate::{
     domain::marketplace::{catalog, models::SignedMixedCatalog, storage as io},
@@ -53,8 +54,24 @@ pub struct ManagedFacts {
     /// SHA-256 of the signed web archive.
     pub archive_sha256: String,
     pub backend: Option<InstalledBackend>,
+    /// The plugin of several parts that published it; `None` for a tab
+    /// published on its own.
+    pub plugin: Option<String>,
 }
 impl ManagedFacts {
+    pub fn plugin_key(&self) -> Option<PluginKey> {
+        self.plugin.as_deref().map(PluginKey::marketplace)
+    }
+
+    /// What `manifest`, this revision's own, asks the user to accept.
+    pub fn asked<'a>(&'a self, manifest: &'a TabManifest) -> Asked<'a> {
+        Asked {
+            manifest,
+            backend_digest: self.backend_digest(),
+            plugin: self.plugin_key(),
+        }
+    }
+
     /// The signed executable digest consent binds (`None` without a backend).
     pub fn backend_digest(&self) -> Option<&str> {
         self.backend
@@ -72,8 +89,12 @@ pub struct VerifiedRevision {
 impl VerifiedRevision {
     /// The hash consent is recorded against, the signed binary included.
     pub fn permissions_hash(&self) -> String {
-        self.manifest
-            .permissions_hash_with_backend_digest(self.facts.backend_digest())
+        self.asked().permissions_hash()
+    }
+
+    /// What it asks the user to accept.
+    pub fn asked(&self) -> Asked<'_> {
+        self.facts.asked(&self.manifest)
     }
 }
 
@@ -221,6 +242,7 @@ pub(super) fn read_trusted_directory(
                 revision: name,
                 archive_sha256,
                 backend,
+                plugin: catalog::owning_plugin(&receipt.index, id, &receipt.version, "tab"),
             },
         },
     })

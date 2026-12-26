@@ -33,7 +33,8 @@ npm run build   # tsc --noEmit && vite build — must pass before you finish
 
 Cadencr watches `tab.json`, `icon.svg` and `dist/` and reloads the open page on
 every rebuild. Manifest problems show in **Settings → Plugins**. Adding a
-permission or an origin makes the user approve the page again before it runs.
+permission or an origin makes the user approve the page again before it runs,
+unless another tab or page of the same plugin is already allowed it.
 
 ## The manifest: `tab.json`
 

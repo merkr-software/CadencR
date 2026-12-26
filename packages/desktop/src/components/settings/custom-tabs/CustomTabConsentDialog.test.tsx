@@ -226,3 +226,46 @@ describe("CustomTabConsentDialog reviewing an update", () => {
     expect(within(dialog).getByText("It asks for nothing new since 0.1.0.")).toBeInTheDocument();
   });
 });
+
+describe("CustomTabConsentDialog for a part of a plugin", () => {
+  const part = tabFixture({
+    plugin_id: "aurora",
+    permissions: ["projects:read", "git:read"],
+  });
+
+  it("says the whole plugin is allowed, and marks nothing the first time", () => {
+    const { dialog } = renderDialog(part);
+    expect(dialog).toHaveTextContent(/holds for the whole plugin/);
+    expect(dialog).not.toHaveTextContent(/marked as new/);
+    expect(dialog).not.toHaveTextContent(/native program is allowed for its own part/);
+    expect(within(dialog).queryByText("New")).toBeNull();
+  });
+
+  it("marks only what the plugin is not allowed yet", () => {
+    const { dialog } = renderDialog({
+      ...part,
+      backend: BACKEND.backend,
+      access_level: "backend",
+      new_access: {
+        permissions: ["git:read"],
+        allowed_origins: [],
+        user_origins: [],
+        secret_origins: [],
+        commands: [],
+        backend: true,
+      },
+    });
+    expect(dialog).toHaveTextContent(/Only what is marked as new/);
+    expect(dialog).toHaveTextContent(/native program is allowed for its own part only/);
+    const permissions = within(dialog).getByRole("list", { name: "Permissions" });
+    const line = (scope: string) => within(permissions).getByText(scope).closest("li")!;
+    expect(within(line("git:read")).getByText("New")).toBeInTheDocument();
+    expect(within(line("projects:read")).queryByText("New")).toBeNull();
+    expect(within(dialog).getAllByText("New")).toHaveLength(2);
+  });
+
+  it("says nothing of a plugin for a tab published on its own", () => {
+    const { dialog } = renderDialog(tabFixture());
+    expect(dialog).not.toHaveTextContent(/whole plugin/);
+  });
+});

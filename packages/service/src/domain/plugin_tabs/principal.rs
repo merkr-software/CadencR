@@ -192,8 +192,7 @@ fn binding_holds(entry: &PolicyEntry, grant: &Grant, request: &Params<'_>) -> bo
         feature_id: feature,
     } = match (grant.place, entry.binding) {
         (_, Binding::Unbound) => return true,
-        // A page's own routes name projects freely: that is what its scopes
-        // were consented for. Everything bound to a conversation is refused.
+        // Everything bound to a conversation is refused to a page.
         (Place::Page, Binding::Page | Binding::SelfPlugin) => return true,
         (Place::Page, _) => return false,
         (Place::Conversation(conversation), _) => conversation,
@@ -523,13 +522,16 @@ mod tests {
                 "/api/plugin-tabs/self/issues?project_id=9",
             ),
         ] {
+            // The scope names the whole workspace, wherever it is used from.
             assert_eq!(code(&page, template, uri).await, "OK", "{uri}");
-            assert_eq!(
-                code(&tab, template, uri).await,
-                "PLUGIN_BINDING_DENIED",
-                "{uri}"
-            );
+            assert_eq!(code(&tab, template, uri).await, "OK", "{uri}");
         }
+        let processes = "/api/plugin-tabs/self/processes";
+        assert_eq!(code(&page, processes, processes).await, "OK");
+        assert_eq!(
+            code(&tab, processes, processes).await,
+            "PLUGIN_BINDING_DENIED"
+        );
         for (template, uri) in [
             ("/api/git/status", "/api/git/status?feature_id=42"),
             ("/api/features/{id}", "/api/features/42"),

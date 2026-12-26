@@ -1,6 +1,5 @@
 use super::policy::{self, ManagedTabPolicyStatus, PolicySnapshot, PolicySubject};
 use super::{invalid, service, InstallManagedTabRequest, ManagedTabInventoryEntry};
-use crate::domain::plugin_tabs::consent;
 use crate::shared::discard::IgnoreClosed;
 use crate::{
     app_state::AppState,
@@ -169,8 +168,7 @@ pub async fn install_managed_tab(
     State(state): State<AppState>,
     Json(body): Json<InstallManagedTabRequest>,
 ) -> Result<Json<ManagedTabInventoryEntry>, AppError> {
-    let consented = consent::consented_hash(&state.read_pool, &body.tab_id).await?;
-    let entry = service::install(body, false, consented).await?;
+    let entry = service::install(&state.write_pool, body, false).await?;
     notify(&state, &entry.id);
     Ok(Json(entry))
 }
@@ -183,8 +181,7 @@ pub async fn update_managed_tab(
     if id != body.tab_id {
         return Err(invalid("tab update id mismatch"));
     }
-    let consented = consent::consented_hash(&state.read_pool, &id).await?;
-    let entry = service::install(body, true, consented).await?;
+    let entry = service::install(&state.write_pool, body, true).await?;
     notify(&state, &id);
     Ok(Json(entry))
 }

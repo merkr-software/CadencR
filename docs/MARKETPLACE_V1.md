@@ -33,7 +33,7 @@ Authors follow [AUTHORING.md](../tooling/marketplace-registry/AUTHORING.md).
 | Provider | Executable ACP connector (`version`, `models --format acp-config-options-v1`, `run --protocol acp-v1`) | Per-platform archives; native CLI setup and authentication stay the user's job.    |
 | Theme    | Declarative `theme.json` tree                                                                          | Platform-neutral.                                                                  |
 | Tab      | Isolated web UI, optionally with a native backend ([protocol](./TAB_BACKEND_PROTOCOL.md))              | Native backends need per-platform executables and explicit execution consent.      |
-| Plugin   | One release combining several of the kinds above                                                       | Each member keeps its own installer, receipts, consent and revocation.             |
+| Plugin   | One release combining several of the kinds above                                                       | Each member keeps its own installer, receipts, switch and revocation; its tabs and pages share [one set of permissions](./MULTI_EXPORT_PLUGINS.md#permissions). |
 | LSP      | Prepared language-server archive                                                                       | Requires the LSP revocation policy to install or start; min. app version `0.16.1`. |
 | Media    | Icon and gallery of the entry it follows ([listing media](#listing-media)); never installed            | Catalog entry, not a package; signed only on the `marketplace-v2-media` channel.   |
 

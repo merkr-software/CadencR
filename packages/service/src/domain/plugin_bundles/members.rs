@@ -188,13 +188,13 @@ fn find(root: &Path, wanted: impl Fn(&Member) -> bool) -> Result<Option<Member>,
 }
 
 #[cfg(test)]
-pub(super) mod tests {
+pub(in crate::domain) mod tests {
     use super::*;
     use serde_json::json;
 
     /// `<root>/<id>/plugin.json` with `parts` (`kind`, folder), each folder
     /// created empty; a provider's descriptor is `<folder>/<folder>.json`.
-    pub(in crate::domain::plugin_bundles) fn write_bundle(
+    pub(in crate::domain) fn write_bundle(
         root: &Path,
         id: &str,
         parts: &[(&str, &str)],

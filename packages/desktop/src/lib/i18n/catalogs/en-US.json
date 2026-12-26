@@ -2786,7 +2786,10 @@
         "stalePermissions": "The tab changed its permissions while you were reviewing them. This is the updated list.",
         "staleUpdate": "A different update was staged while you were reviewing it. This is what it asks for now.",
         "updateTitle": "Update “{{name}}” to {{version}}?",
-        "verifiedUpdate": "Version <version/> is downloaded and verified, and asks for what is listed below."
+        "verifiedUpdate": "Version <version/> is downloaded and verified, and asks for what is listed below.",
+        "wholePlugin": "What you allow holds for the whole plugin: its other parts can do the same without asking again.",
+        "nativePartOnly": "A native program is allowed for its own part only.",
+        "restAllowed": "Only what is marked as new is not allowed for this plugin yet."
       },
       "createCustomTabDialog": {
         "aProjectForItWithAnAgent": "a project for it with an agent conversation, ready to build the tab;",
@@ -3566,6 +3569,7 @@
         "trustSafety": "Trust & safety",
         "unknownContribution": "A <kind>{{kind}}</kind> contribution — needs a newer Cadencr",
         "verificationDetail_zero": "This plugin installs {{count}} components. Each is verified and installed on its own, and can be removed on its own from its page.",
+        "sharedPermissions": "Its tabs and pages run in isolated views and share one set of permissions: they reach Cadencr data and the network only through what you allow, and what you allow one of them holds for the others without asking again. Nothing is granted before you give your consent, and an update that asks for more waits for it again.",
         "verificationDetail_one": "This plugin installs {{count}} component. Each is verified and installed on its own, and can be removed on its own from its page.",
         "verificationDetail_other": "This plugin installs {{count}} components. Each is verified and installed on its own, and can be removed on its own from its page."
       },
@@ -3631,9 +3635,9 @@
       },
       "pluginPackagePanel": {
         "catalogsRequired": "Installing needs a current verified catalog and a loaded inventory for every kind it adds.",
-        "enableTabsNext_zero": "{{names}} are installed but off. Enable them under Includes — enabling asks for your consent first.",
-        "enableTabsNext_one": "{{names}} is installed but off. Enable it under Includes — enabling asks for your consent first.",
-        "enableTabsNext_other": "{{names}} are installed but off. Enable them under Includes — enabling asks for your consent first.",
+        "turnOnNext_zero": "{{names}} are installed but off. Enable them under Includes. Cadencr asks only for what this plugin is not allowed yet.",
+        "turnOnNext_one": "{{names}} is installed but off. Enable it under Includes. Cadencr asks only for what this plugin is not allowed yet.",
+        "turnOnNext_other": "{{names}} are installed but off. Enable them under Includes. Cadencr asks only for what this plugin is not allowed yet.",
         "installMissing_one": "Install {{count}} missing",
         "installMissing_other": "Install {{count}} missing",
         "installStopped": "Stopped at {{member}}: {{message}} Members before it stay installed; nothing after it was changed.",
@@ -3923,7 +3927,8 @@
         "runsNativeCodeWithYourRights": "Runs native code with your rights",
         "versionPlatforms": "Version <version>{{version}}</version> ships for {{platforms}}.",
         "why": "Why:",
-        "pageIsolation": "A page runs in an isolated view: it reaches Cadencr data only through the permissions you allow, and the network only through the sites it declares or that you enter in its settings. It never sees your tokens. Installing turns nothing on and grants nothing. Enabling asks for your consent, and an update that asks for more waits for it again."
+        "pageConsent": "A page runs in an isolated view: it reaches Cadencr data only through the permissions you allow, and the network only through the sites it declares or that you enter in its settings. It never sees your tokens. It stays off and is granted nothing until you give your consent, which is asked for once it is installed. An update that asks for more waits for your consent again.",
+        "noNativeProgram": "Ships no native program."
       },
       "pluginGallery": {
         "screenshots_one": "Screenshots · {{count}}",
@@ -11296,7 +11301,7 @@
         "projects": "Your projects",
         "projectsDescription": "See your projects' names and the repository each one tracks, not their conversations or files.",
         "issues": "Issues",
-        "issuesDescription": "Read the issues of your projects' repositories, through the accounts connected to Cadencr. The page never sees the account's token.",
+        "issuesAccess": "Read the issues of your projects' repositories, through the accounts connected to Cadencr. The plugin never sees the account's token.",
         "prepare": "Prepare conversations",
         "prepareDescription": "Open a new conversation with a draft and a ticket for you to review. It can't send anything or read your conversations."
       },

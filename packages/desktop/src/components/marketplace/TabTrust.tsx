@@ -29,34 +29,31 @@ function reviewedVersion(
 }
 
 /**
- * Trust & safety for a custom tab: where its page runs and, for a tab that
+ * Trust & safety for a custom tab or page: where it runs and, for one that
  * ships a native backend, that the program runs as the user, why, and where.
  * Shown before download — the signed catalog declares the backend — so the
- * user knows before installing; the consent dialog asks again when enabling.
+ * user knows before installing; the consent dialog asks before any of it runs.
  * It describes `version`, the one the install panel would install or update to.
  */
 export function TabTrust({
   listing,
   version,
+  sharesPermissions,
 }: {
   listing: MarketplaceListing;
   version: string;
+  /** One of several tabs and pages of a plugin, which says for all of them how they are confined. */
+  sharesPermissions: boolean;
 }): React.JSX.Element {
   const { t } = useUiTranslation();
   const { entry, native } = reviewedVersion(listing, version);
   return (
     <>
-      <p>
-        {listing.kind === "page"
-          ? t(
-              "marketplace.tabTrust.pageIsolation",
-              "A page runs in an isolated view: it reaches Cadencr data only through the permissions you allow, and the network only through the sites it declares or that you enter in its settings. It never sees your tokens. Installing turns nothing on and grants nothing. Enabling asks for your consent, and an update that asks for more waits for it again.",
-            )
-          : t(
-              "marketplace.tabTrust.isolation",
-              "A custom tab's page runs in an isolated view: it reaches Cadencr data only through the permissions you allow, and the network only through the sites it declares. Installing turns nothing on and grants nothing. Enabling asks for your consent, and an update that asks for more waits for it again.",
-            )}
-      </p>
+      {sharesPermissions ? (
+        !native && <p>{t("marketplace.tabTrust.noNativeProgram", "Ships no native program.")}</p>
+      ) : (
+        <Confinement isPage={listing.kind === "page"} />
+      )}
       {native ? (
         <div className="space-y-1.5 border-t border-border/60 pt-2">
           <p className="flex items-center gap-1.5 font-medium text-foreground">
@@ -100,6 +97,24 @@ export function TabTrust({
         </div>
       ) : null}
     </>
+  );
+}
+
+/** Where a tab or page of its own runs, what it reaches, and when it asks. */
+function Confinement({ isPage }: { isPage: boolean }): React.JSX.Element {
+  const { t } = useUiTranslation();
+  return (
+    <p>
+      {isPage
+        ? t(
+            "marketplace.tabTrust.pageConsent",
+            "A page runs in an isolated view: it reaches Cadencr data only through the permissions you allow, and the network only through the sites it declares or that you enter in its settings. It never sees your tokens. It stays off and is granted nothing until you give your consent, which is asked for once it is installed. An update that asks for more waits for your consent again.",
+          )
+        : t(
+            "marketplace.tabTrust.isolation",
+            "A custom tab's page runs in an isolated view: it reaches Cadencr data only through the permissions you allow, and the network only through the sites it declares. Installing turns nothing on and grants nothing. Enabling asks for your consent, and an update that asks for more waits for it again.",
+          )}
+    </p>
   );
 }
 

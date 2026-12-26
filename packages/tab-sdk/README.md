@@ -50,8 +50,8 @@ try {
 ```
 
 Declare `"permissions": ["git:read"]` in `tab.json` for this example and renew
-consent after changing permissions. Requests are scoped to the tab's own
-project and feature; use the IDs from `client.context`.
+consent after changing permissions. Requests about a conversation are scoped to
+the tab's own project and feature; use the IDs from `client.context`.
 
 `connect()` waits for the port the Cadencr preload posts to the page, performs
 the `hello` handshake and applies the Cadencr theme to `<html>` (see
@@ -273,8 +273,9 @@ const status = await getGitStatus({ feature_id: feature.id }); // git:read
 const siblings = await listFeatures({ project_id: project.id });
 ```
 
-Calls are bound to the tab's own feature and project: `getFeature(otherId)`
-fails with `PLUGIN_BINDING_DENIED`. Every scoped route is generated, whatever
+Calls that name a feature or a project are bound to the tab's own:
+`getFeature(otherId)` fails with `PLUGIN_BINDING_DENIED`. `projects:read` and
+`issues:read` cover every project of the workspace. Every scoped route is generated, whatever
 your manifest asks for; one outside the tab's `permissions` fails with
 `PLUGIN_SCOPE_DENIED`. Each operation in `openapi.plugin.json` carries its
 `x-cadencr-scope` and `x-cadencr-tier` (`proposed` routes may still change).

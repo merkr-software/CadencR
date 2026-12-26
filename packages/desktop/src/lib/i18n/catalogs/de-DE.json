@@ -2714,7 +2714,10 @@
         "stalePermissions": "Die Berechtigungen des Tabs haben sich während deiner Prüfung geändert. Hier ist die aktualisierte Liste.",
         "staleUpdate": "Während deiner Prüfung wurde ein anderes Update vorbereitet. Hier stehen die Berechtigungen, die das neue Update anfordert.",
         "updateTitle": "„{{name}}“ auf {{version}} aktualisieren?",
-        "verifiedUpdate": "Version <version/> wurde heruntergeladen und geprüft. Sie fordert die unten aufgeführten Berechtigungen an."
+        "verifiedUpdate": "Version <version/> wurde heruntergeladen und geprüft. Sie fordert die unten aufgeführten Berechtigungen an.",
+        "wholePlugin": "Was du erlaubst, gilt für das ganze Plugin: Seine anderen Teile dürfen dasselbe, ohne erneut zu fragen.",
+        "nativePartOnly": "Ein natives Programm ist nur für den Teil erlaubt, der es mitbringt.",
+        "restAllowed": "Nur was als neu markiert ist, ist diesem Plugin noch nicht erlaubt."
       },
       "createCustomTabDialog": {
         "aProjectForItWithAnAgent": "ein Projekt dafür mit einer Agentenunterhaltung, bereit, den Tab zu bauen;",
@@ -3493,6 +3496,7 @@
         "signedCatalog": "Signierter Katalog, verifizierte Archive",
         "trustSafety": "Vertrauen und Sicherheit",
         "unknownContribution": "Ein Beitrag vom Typ <kind>{{kind}}</kind>, der eine neuere Cadencr-Version erfordert",
+        "sharedPermissions": "Seine Tabs und Seiten laufen in isolierten Ansichten und teilen sich dieselben Berechtigungen: Sie erreichen Cadencr-Daten und das Netzwerk nur im Rahmen dessen, was du erlaubst, und was du einem Teil erlaubst, gilt auch für die anderen, ohne erneut zu fragen. Ohne deine Zustimmung wird nichts gewährt, und ein Update, das mehr verlangt, wartet erneut darauf.",
         "verificationDetail_one": "Dieses Plugin installiert {{count}} Komponente. Sie wird einzeln verifiziert und installiert und kann auf ihrer eigenen Seite entfernt werden.",
         "verificationDetail_other": "Dieses Plugin installiert {{count}} Komponenten. Jede Komponente wird einzeln verifiziert und installiert und kann auf ihrer eigenen Seite entfernt werden.",
         "verificationDetail_zero": "Dieses Plugin installiert {{count}} Komponenten. Jede Komponente wird einzeln verifiziert und installiert und kann auf ihrer eigenen Seite entfernt werden."
@@ -3559,9 +3563,9 @@
       },
       "pluginPackagePanel": {
         "catalogsRequired": "Für die Installation sind ein aktueller verifizierter Katalog und die Listen der vorhandenen Installationen für alle betroffenen Komponententypen erforderlich.",
-        "enableTabsNext_one": "{{names}} ist installiert, aber deaktiviert. Du kannst den Tab unter „Enthält“ einschalten. Cadencr fragt zuerst nach deiner Zustimmung.",
-        "enableTabsNext_other": "{{names}} sind installiert, aber deaktiviert. Du kannst sie unter „Enthält“ einschalten. Cadencr fragt zuerst nach deiner Zustimmung.",
-        "enableTabsNext_zero": "{{names}} sind installiert, aber deaktiviert. Du kannst sie unter „Enthält“ einschalten. Cadencr fragt zuerst nach deiner Zustimmung.",
+        "turnOnNext_one": "{{names}} ist installiert, aber deaktiviert. Du kannst den Tab oder die Seite unter „Enthält“ einschalten. Cadencr fragt nur nach dem, was diesem Plugin noch nicht erlaubt ist.",
+        "turnOnNext_other": "{{names}} sind installiert, aber deaktiviert. Du kannst sie unter „Enthält“ einschalten. Cadencr fragt nur nach dem, was diesem Plugin noch nicht erlaubt ist.",
+        "turnOnNext_zero": "{{names}} sind installiert, aber deaktiviert. Du kannst sie unter „Enthält“ einschalten. Cadencr fragt nur nach dem, was diesem Plugin noch nicht erlaubt ist.",
         "installMissing_one": "{{count}} fehlende Komponente installieren",
         "installMissing_other": "{{count}} fehlende Komponenten installieren",
         "installStopped": "Bei {{member}} angehalten: {{message}} Zuvor installierte Komponenten bleiben installiert. Nachfolgende Komponenten wurden nicht geändert.",
@@ -3851,7 +3855,8 @@
         "runsNativeCodeWithYourRights": "Führt nativen Code mit deinen Rechten aus",
         "versionPlatforms": "Version <version>{{version}}</version> ist für {{platforms}} verfügbar.",
         "why": "Warum:",
-        "pageIsolation": "Eine Seite läuft in einer isolierten Ansicht: Sie erreicht Cadencr-Daten nur mit den Berechtigungen, die du erteilst, und das Netzwerk nur für Websites, die sie angibt oder die du in ihren Einstellungen einträgst. Deine Tokens sieht sie nie. Die Installation aktiviert nichts und erteilt nichts. Beim Aktivieren wirst du um Zustimmung gebeten, und ein Update, das mehr verlangt, wartet erneut darauf."
+        "pageConsent": "Eine Seite läuft in einer isolierten Ansicht: Sie erreicht Cadencr-Daten nur mit den Berechtigungen, die du erteilst, und das Netzwerk nur für Websites, die sie angibt oder die du in ihren Einstellungen einträgst. Deine Tokens sieht sie nie. Sie bleibt deaktiviert und erhält nichts, bis du zustimmst. Um deine Zustimmung wirst du gebeten, sobald sie installiert ist. Ein Update, das mehr verlangt, wartet erneut auf deine Zustimmung.",
+        "noNativeProgram": "Enthält kein natives Programm."
       },
       "pluginGallery": {
         "screenshots_one": "Screenshots · {{count}}",
@@ -11296,7 +11301,7 @@
         "projects": "Deine Projekte",
         "projectsDescription": "Die Namen deiner Projekte und ihre Repositorys sehen, nicht ihre Unterhaltungen oder Dateien.",
         "issues": "Issues",
-        "issuesDescription": "Die Issues der Repositorys deiner Projekte lesen, über die mit Cadencr verbundenen Konten. Die Seite sieht das Token des Kontos nie.",
+        "issuesAccess": "Die Issues der Repositorys deiner Projekte lesen, über die mit Cadencr verbundenen Konten. Das Plugin sieht das Token des Kontos nie.",
         "prepare": "Unterhaltungen vorbereiten",
         "prepareDescription": "Eine neue Unterhaltung mit einem Entwurf und einem Ticket öffnen, die du prüfst. Sie kann nichts senden und deine Unterhaltungen nicht lesen."
       },

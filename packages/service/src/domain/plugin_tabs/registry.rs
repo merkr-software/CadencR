@@ -18,6 +18,7 @@ use super::managed::storage::{ManagedFacts, RevisionLease};
 use super::paths;
 use crate::error::AppError;
 
+mod asked;
 mod current;
 pub use current::{current_revision, CurrentRevision};
 
@@ -56,15 +57,6 @@ pub struct PendingTab {
     pub managed: ManagedRevision,
     /// Why the revocation policy blocks it: it cannot be accepted.
     pub blocked: Option<String>,
-}
-
-impl PendingTab {
-    /// The hash accepting it records; `None` when its manifest is invalid.
-    pub fn permissions_hash(&self) -> Option<String> {
-        self.report.valid_manifest().map(|manifest| {
-            manifest.permissions_hash_with_backend_digest(self.managed.facts.backend_digest())
-        })
-    }
 }
 
 /// The staged update a consent accepts.
@@ -115,18 +107,6 @@ impl LocalTab {
         self.report.valid_manifest()
     }
 
-    /// Hash of the current permissions and origins (see `plugin-core::tab::hash`),
-    /// a marketplace tab's signed backend digest included; `None` when
-    /// `tab.json` could not be parsed.
-    pub fn permissions_hash(&self) -> Option<String> {
-        self.manifest()
-            .map(|manifest| manifest.permissions_hash_with_backend_digest(self.backend_digest()))
-    }
-
-    fn backend_digest(&self) -> Option<&str> {
-        self.facts().and_then(ManagedFacts::backend_digest)
-    }
-
     /// A verified marketplace revision's signed facts.
     pub fn facts(&self) -> Option<&ManagedFacts> {
         self.managed.as_ref().map(|managed| &managed.facts)
@@ -165,10 +145,7 @@ impl LocalTab {
                 ),
             )
         })?;
-        Ok((
-            manifest,
-            manifest.permissions_hash_with_backend_digest(self.backend_digest()),
-        ))
+        Ok((manifest, self.asked_by(manifest).permissions_hash()))
     }
 
     /// A tab with no marketplace facts, in `bundle` when it is a plugin's part.

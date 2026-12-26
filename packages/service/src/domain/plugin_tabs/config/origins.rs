@@ -44,9 +44,7 @@ pub(super) fn check_changes<'a>(
         changed.push(field.key.as_str());
     }
     Ok(manifest
-        .configuration
-        .iter()
-        .filter(|field| field.field_type == TabConfigFieldType::Secret)
+        .secret_fields()
         .filter(|field| {
             field
                 .origin

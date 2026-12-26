@@ -62,15 +62,15 @@ function NextSteps({ members }: { members: PluginMember[] }): React.JSX.Element 
       {tabsOff.length > 0 && (
         <p className="text-muted-foreground">
           {t(
-            "marketplace.pluginPackagePanel.enableTabsNext",
-            "{{names}} are installed but off. Enable them under Includes — enabling asks for your consent first.",
+            "marketplace.pluginPackagePanel.turnOnNext",
+            "{{names}} are installed but off. Enable them under Includes. Cadencr asks only for what this plugin is not allowed yet.",
             {
               count: tabsOff.length,
               names: joinNames(tabsOff),
               defaultValue_zero:
-                "{{names}} are installed but off. Enable them under Includes — enabling asks for your consent first.",
+                "{{names}} are installed but off. Enable them under Includes. Cadencr asks only for what this plugin is not allowed yet.",
               defaultValue_one:
-                "{{names}} is installed but off. Enable it under Includes — enabling asks for your consent first.",
+                "{{names}} is installed but off. Enable it under Includes. Cadencr asks only for what this plugin is not allowed yet.",
             },
           )}
         </p>

@@ -31,18 +31,19 @@ pub(in crate::domain::plugin_tabs) fn fixture_revision(
 }
 
 #[bon::builder]
-pub(in crate::domain::plugin_tabs::managed) fn fixture_for(
+pub(in crate::domain::plugin_tabs) fn fixture_for(
     root: &Path,
     #[builder(default = "graph")] id: &str,
     #[builder(default)] revision: usize,
     maximum: Option<&str>,
+    #[builder(default = &["git:read"])] permissions: &[&str],
 ) -> (
     Receipt,
     Vec<u8>,
     BTreeMap<String, Vec<u8>>,
     ManagedTrustStore,
 ) {
-    let built = build(root, id, revision, maximum, None);
+    let built = build(root, id, revision, maximum, permissions, None);
     (built.receipt, built.archive, built.files, built.trust)
 }
 
@@ -153,7 +154,7 @@ pub(in crate::domain::plugin_tabs) fn backend_fixture(
             cadencr_plugin_core::tab::test_support::native_executable(other),
         ));
     }
-    let built = build(root, id, revision, None, Some(&binaries));
+    let built = build(root, id, revision, None, &["git:read"], Some(&binaries));
     let (backend_archive, cmd) = built.backends.into_iter().next().unwrap();
     BackendFixture {
         receipt: built.receipt,
@@ -180,12 +181,13 @@ fn build(
     id: &str,
     revision: usize,
     maximum: Option<&str>,
+    permissions: &[&str],
     binaries: Option<&[(TabPlatform, Vec<u8>)]>,
 ) -> Built {
     let version = format!("1.0.{revision}");
     let stage = root.join("input");
     std::fs::create_dir_all(stage.join("dist")).unwrap();
-    let mut manifest = serde_json::json!({"schema_version":1,"kind":"tab","id":id,"name":"Graph","version":version,"api_version":1,"entry":"dist/index.html","permissions":["git:read"]});
+    let mut manifest = serde_json::json!({"schema_version":1,"kind":"tab","id":id,"name":"Graph","version":version,"api_version":1,"entry":"dist/index.html","permissions":permissions});
     let cmd = |platform: TabPlatform| format!("bin/{platform}/{id}");
     if let Some(binaries) = binaries {
         let binary: serde_json::Map<String, serde_json::Value> = binaries
@@ -295,6 +297,32 @@ pub(in crate::domain::plugin_tabs) fn merged(
             .flat_map(|index| index.signed.packages.clone())
             .collect(),
     );
+    sign(&payload).0
+}
+
+/// One signed catalog where plugin `plugin` publishes the packages of
+/// `releases` as its parts, one release per version.
+pub(in crate::domain::plugin_tabs) fn published_by(
+    plugin: &str,
+    releases: &[&[&SignedMixedCatalog]],
+) -> SignedMixedCatalog {
+    let mut payload = serde_json::to_value(&releases[0][0].signed).unwrap();
+    payload["packages"] = releases
+        .iter()
+        .map(|parts| {
+            let mut parts: Vec<_> = parts
+                .iter()
+                .flat_map(|index| index.signed.packages.clone())
+                .collect();
+            parts.sort_by_key(|part| part["package"]["tab"]["id"].to_string());
+            let part = &parts[0]["package"];
+            serde_json::json!({"kind":"plugin","package":{
+                "plugin":{"id":plugin,"name":"Suite","description":"Several parts",
+                    "version":part["tab"]["version"],"repository":part["tab"]["repository"],
+                    "license":"MIT"},
+                "host":part["host"],"contributes":parts}})
+        })
+        .collect();
     sign(&payload).0
 }
 

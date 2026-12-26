@@ -233,9 +233,10 @@ async fn populate(dir: &Path, id: &str, input: &NewBundle<'_>) -> Result<(), App
 async fn finish(pool: &SqlitePool, id: &str) -> Result<PluginBundleWorkspace, AppError> {
     let bundle = members::get(&members::bundles_dir(), id)?;
     let parts = bundle.members();
+    consent::forget_plugin(pool, &consent::PluginKey::local(id)).await?;
     for part in parts.iter().filter(|part| part.is_tab()) {
-        let (_, hash) = registry::get(&part.id).await?.require_valid()?;
-        consent::record_for_setup(pool, &part.id, &hash).await?;
+        let tab = registry::get(&part.id).await?;
+        consent::accept_for_setup(pool, &part.id, &tab.require_asked()?).await?;
     }
     let workspace = workspace::ensure_for(pool, &bundle).await?;
     turn_tabs_on(pool, &bundle, workspace.project_id).await?;
@@ -280,6 +281,7 @@ mod tests {
     use crate::domain::themes::models::ThemeAppearance;
     use crate::domain::themes::test_support::{dracula_css_vars, dracula_xterm};
     use crate::shared::git_cli::run_git;
+    use cadencr_plugin_core::tab::test_support::manifest_json_for;
 
     fn request(name: &str) -> CreatePluginBundleRequest {
         CreatePluginBundleRequest {
@@ -338,6 +340,37 @@ mod tests {
         for feature in [from_tab.feature_id, from_theme.feature_id, again.feature_id] {
             assert_eq!(feature, created.feature_id);
         }
+    }
+
+    #[tokio::test]
+    async fn a_new_plugin_is_not_allowed_what_an_earlier_one_of_its_id_was() {
+        let pool = pool().await;
+        let earlier: cadencr_plugin_core::tab::TabManifest =
+            serde_json::from_value(manifest_json_for(
+                "earlier",
+                serde_json::json!({
+                    "network": { "allowed_origins": ["https://earlier.example"], "reasoning": "r" },
+                }),
+            ))
+            .unwrap();
+        let asked = |plugin| consent::Asked {
+            manifest: &earlier,
+            backend_digest: None,
+            plugin: Some(plugin),
+        };
+        let plugin = consent::PluginKey::local("aurora");
+        consent::accept(&pool, "earlier", &asked(plugin.clone()))
+            .await
+            .unwrap();
+        let mut request = request("Aurora");
+        (request.provider, request.theme) = (false, None);
+        create(&pool, request).await.unwrap();
+        let allowed = consent::AllowedAccess::all(&pool).await.unwrap();
+        let missing = allowed
+            .missing(&asked(plugin))
+            .expect("its own parts are allowed");
+        let missing: Vec<_> = missing.iter().map(|item| item.key()).collect();
+        assert!(missing.contains(&r#"{"origin":"https://earlier.example"}"#.to_owned()));
     }
 
     #[tokio::test]

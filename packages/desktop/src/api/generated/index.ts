@@ -6269,7 +6269,7 @@ export interface PluginPageRepository {
 export type PluginPageProjectRepository = null | PluginPageRepository;
 
 /**
- * A project as a page sees it: no folder path and no conversation.
+ * A project as a plugin sees it: no folder path and no conversation.
  */
 export interface PluginPageProject {
   id: number;
@@ -6556,6 +6556,22 @@ export interface PluginTabNetwork {
 }
 
 /**
+ * The part of what a tab asks for that its plugin was not allowed yet, in the
+ * words of the summary's own fields.
+ */
+export interface PluginTabNewAccess {
+  allowed_origins: string[];
+  /** Its native program: each part's is allowed on its own. */
+  backend: boolean;
+  /** Programs, new or with a wider reach. */
+  commands: string[];
+  permissions: string[];
+  secret_origins: PluginTabSecretOrigin[];
+  /** Labels, as in `network.user_origins`. */
+  user_origins: string[];
+}
+
+/**
  * Platform key (`darwin-aarch64`, `darwin-x86_64`, `linux-x86_64`) →
  * path of its native executable inside the tab folder. A platform left
  * out cannot run the backend.
@@ -6692,6 +6708,8 @@ export type PluginTabSummaryBackendAvailability = null | PluginTabBackendAvailab
 export type PluginTabSummaryBackendBinary = null | PluginTabBackendBinary;
 
 export type PluginTabSummaryEditor = null | TabEditorContribution;
+
+export type PluginTabSummaryNewAccess = null | PluginTabNewAccess;
 
 export type PluginTabSummaryPage = null | TabPageContribution;
 
@@ -6850,6 +6868,7 @@ export interface PluginTabSummary {
   /** The manifest name, or the id when `tab.json` could not be parsed. */
   name: string;
   network: PluginTabNetwork;
+  new_access?: PluginTabSummaryNewAccess;
   page?: PluginTabSummaryPage;
   pending_update?: PluginTabSummaryPendingUpdate;
   permissions: string[];
@@ -6858,6 +6877,12 @@ export interface PluginTabSummary {
    * @nullable
    */
   permissions_hash?: string | null;
+  /**
+   * The plugin of several parts it belongs to, built here or installed:
+   * what the user allows one part holds for the others.
+   * @nullable
+   */
+  plugin_id?: string | null;
   /**
    * Every project override, by project id; only on a list asked for them
    * (`?project_overrides=true`), so the settings page needs one request.
@@ -35992,7 +36017,9 @@ it becomes the installed revision and its backend restarts on it. 409
 `MANAGED_TAB_UPDATE_CHANGED` when the staged update was replaced
 meanwhile); 422 `PLUGIN_TAB_TRUST_REQUIRED` when what is accepted runs
 commands or a backend and `trusts_code` is not set. A changed consent
-revokes the tab's live grants.
+revokes the tab's live grants. What is accepted holds for every part of the
+tab's plugin (`plugin_id`): a part asking for nothing more needs no consent
+of its own, and an update of it staged for that alone goes live.
  */
 export const pluginTabConsent = (
   id: string,
@@ -36066,7 +36093,9 @@ it becomes the installed revision and its backend restarts on it. 409
 `MANAGED_TAB_UPDATE_CHANGED` when the staged update was replaced
 meanwhile); 422 `PLUGIN_TAB_TRUST_REQUIRED` when what is accepted runs
 commands or a backend and `trusts_code` is not set. A changed consent
-revokes the tab's live grants.
+revokes the tab's live grants. What is accepted holds for every part of the
+tab's plugin (`plugin_id`): a part asking for nothing more needs no consent
+of its own, and an update of it staged for that alone goes live.
  */
 export const usePluginTabConsent = <TError = ErrorType<unknown>, TContext = unknown>(
   options?: {

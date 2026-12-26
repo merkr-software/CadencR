@@ -41,6 +41,8 @@ mod message_uuid_migration_tests;
 #[cfg(test)]
 mod narrow_fts_migration_tests;
 #[cfg(test)]
+mod plugin_allowed_access_migration_tests;
+#[cfg(test)]
 mod plugin_bundle_projects_migration_tests;
 #[cfg(test)]
 mod plugin_tab_indicators_migration_tests;

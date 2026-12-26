@@ -10,7 +10,7 @@ use utoipa::ToSchema;
 
 use super::issues::{TabFindings, TabIssueCode as Code};
 use super::manifest::{TabConfigScope, TabManifest};
-use super::{PAGE_SCOPES, SCOPES};
+use super::{PAGE_ONLY_SCOPES, PAGE_SCOPES, SCOPES};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(deny_unknown_fields)]
@@ -68,18 +68,16 @@ pub(super) fn validate(manifest: &TabManifest, findings: &mut TabFindings) {
     }
 }
 
-/// A scope that needs a conversation is useless to a page, and a page scope
-/// would hand a tab more than its own project.
+/// A scope that needs a conversation is useless to a page, and one that needs
+/// a page is useless to a tab. What names the whole workspace suits both.
 fn validate_scopes(manifest: &TabManifest, findings: &mut TabFindings) {
     let page = manifest.page().is_some();
     for (index, scope) in manifest.permissions.iter().enumerate() {
         let known = SCOPES.contains(&scope.as_str());
-        let for_pages = PAGE_SCOPES.contains(&scope.as_str());
-        // `workspace:read` is the one scope both can ask for.
         let refused = if page {
-            !for_pages
+            !PAGE_SCOPES.contains(&scope.as_str())
         } else {
-            for_pages && scope != "workspace:read"
+            PAGE_ONLY_SCOPES.contains(&scope.as_str())
         };
         if known && refused {
             let message = if page {
@@ -163,7 +161,7 @@ mod tests {
     }
 
     #[test]
-    fn scopes_belong_to_one_side() {
+    fn what_needs_a_conversation_or_a_page_is_refused_to_the_other() {
         for scope in ["features:read", "agent:observe", "files:read"] {
             let findings = validate_manifest(&manifest(page(json!({"permissions": [scope]}))));
             assert_eq!(
@@ -172,18 +170,13 @@ mod tests {
                 "{scope}"
             );
         }
-        for scope in ["projects:read", "issues:read", "conversations:prepare"] {
-            let findings = validate_manifest(&manifest(json!({"permissions": [scope]})));
-            assert_eq!(
-                codes(&findings.errors),
-                ["PERMISSION_UNAVAILABLE"],
-                "{scope}"
-            );
-        }
-        for overrides in [
-            page(json!({"permissions": ["workspace:read"]})),
-            json!({"permissions": ["workspace:read"]}),
-        ] {
+        let prepare = manifest(json!({"permissions": ["conversations:prepare"]}));
+        assert_eq!(
+            codes(&validate_manifest(&prepare).errors),
+            ["PERMISSION_UNAVAILABLE"]
+        );
+        let workspace = json!({"permissions": ["workspace:read", "projects:read", "issues:read"]});
+        for overrides in [page(workspace.clone()), workspace] {
             assert!(validate_manifest(&manifest(overrides)).is_valid());
         }
     }

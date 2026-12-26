@@ -7,7 +7,7 @@
 //! `x-cadencr-binding` and `x-cadencr-tier`; operation ids lose their
 //! `_handler` suffix so generated names read `getFeature`, `getGitStatus`….
 //! Grant, unscoped `self` and socket routes are host plumbing reached through
-//! the SDK's own methods and are left out; a page's scoped `self` routes stay.
+//! the SDK's own methods and are left out; the scoped `self` routes stay.
 
 use std::collections::{BTreeMap, BTreeSet};
 

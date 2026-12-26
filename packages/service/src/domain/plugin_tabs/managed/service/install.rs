@@ -1,6 +1,7 @@
 //! Admitting downloaded bytes: verify them against the signed catalog, then
 //! activate them, or stage them when they would run something the user has
 //! not accepted yet.
+use super::super::super::consent::{AllowedAccess, Asked, PluginKey};
 use super::super::policy::{self, PolicySnapshot, PolicySubject};
 use super::super::{
     invalid, require_host_target, storage, InstallManagedTabRequest, ManagedTabInventoryEntry,
@@ -48,6 +49,8 @@ pub(super) fn install_bytes(
     update: bool,
     /// The permissions hash the user last accepted for this tab.
     consented: Option<String>,
+    /// What the user allowed the plugins of several parts.
+    allowed: &AllowedAccess,
 ) -> Result<ManagedTabInventoryEntry, AppError> {
     require_expected_state(&root, &local, &body.tab_id, update)?;
     let package = catalog::resolve_kind(index, &body.tab_id, &body.version, "tab")?;
@@ -63,12 +66,19 @@ pub(super) fn install_bytes(
         .map(|backend| backend.executable_sha256.as_str());
     // Checked again (in memory) in case the policy changed during the download.
     require_install(&*policy::current()?, &body, &package, executable_sha256)?;
-    let hash = manifest.permissions_hash_with_backend_digest(executable_sha256);
+    let asked = Asked {
+        manifest: &manifest,
+        backend_digest: executable_sha256,
+        plugin: catalog::owning_plugin(index, &body.tab_id, &body.version, "tab")
+            .as_deref()
+            .map(PluginKey::marketplace),
+    };
+    let is_accepted = |asked: &Asked<'_>| asked.is_accepted(consented.as_deref(), allowed);
     let Placement {
         active,
         replaced,
         stage,
-    } = placement(&root, &body.tab_id, update, consented.as_deref(), &hash);
+    } = placement(&root, &body.tab_id, update, is_accepted, &asked);
     storage::commit_revision()
         .root(&root)
         .receipt(&storage::Receipt {
@@ -127,7 +137,7 @@ fn require_expected_state(
     Ok(())
 }
 
-/// Where a verified revision whose permissions hash is `hash` goes.
+/// Where a verified revision goes.
 struct Placement {
     /// The revision an update replaces, when it still verifies.
     active: Option<storage::VerifiedRevision>,
@@ -141,8 +151,8 @@ fn placement(
     root: &std::path::Path,
     id: &str,
     update: bool,
-    consented: Option<&str>,
-    hash: &str,
+    is_accepted: impl Fn(&Asked<'_>) -> bool,
+    asked: &Asked<'_>,
 ) -> Placement {
     // An installed revision that no longer verifies has no accepted
     // permissions left to protect: the update repairs it (and says so).
@@ -159,10 +169,9 @@ fn placement(
     // Stage only what would widen an accepted tab: with no consent (or one
     // for a revision already replaced) there is nothing to protect, and the
     // user reviews the new hash before it runs anyway.
-    let stage = active.as_ref().is_some_and(|active| {
-        let accepted = active.permissions_hash();
-        consented == Some(accepted.as_str()) && accepted != hash
-    });
+    let stage = active
+        .as_ref()
+        .is_some_and(|active| is_accepted(&active.asked()) && !is_accepted(asked));
     Placement {
         active,
         replaced,
@@ -232,8 +241,10 @@ fn verify_backend(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::domain::plugin_tabs::consent;
     use crate::domain::plugin_tabs::managed::storage::fixtures::{
-        backend_fixture, backend_revision, fixture, merged, other_platform, BackendFixture,
+        backend_fixture, backend_revision, fixture, fixture_for, merged, other_platform,
+        published_by, BackendFixture,
     };
 
     struct Harness {
@@ -260,6 +271,7 @@ mod tests {
             backend: Option<Vec<u8>>,
             #[builder(default)] update: bool,
             consented: Option<String>,
+            #[builder(default)] allowed: AllowedAccess,
         ) -> Result<ManagedTabInventoryEntry, AppError> {
             io::with_root(self.temp.path().join("themes"), || {
                 install_bytes()
@@ -274,6 +286,7 @@ mod tests {
                     .maybe_backend_archive(backend)
                     .update(update)
                     .maybe_consented(consented)
+                    .allowed(&allowed)
                     .call()
             })
         }
@@ -493,6 +506,67 @@ mod tests {
             .is_none());
     }
 
+    #[tokio::test]
+    async fn an_update_asking_only_for_what_its_plugin_may_do_goes_live() {
+        let _policy =
+            crate::domain::plugin_tabs::managed::policy::tests::configure(serde_json::json!([]));
+        let harness = Harness::new();
+        let release = |revision: usize, permissions: &[&str]| {
+            fixture_for()
+                .root(&harness.temp.path().join(format!("v{revision}")))
+                .revision(revision)
+                .permissions(permissions)
+                .call()
+        };
+        let (first, first_archive, ..) = release(0, &["git:read"]);
+        let (second, second_archive, ..) = release(1, &["git:read", "projects:read"]);
+        let index = published_by("suite", &[&[&first.index], &[&second.index]]);
+        harness
+            .install()
+            .index(&index)
+            .bytes(first_archive.clone())
+            .call()
+            .unwrap();
+        // Another part of the plugin was allowed what this one asks for.
+        let pool = crate::domain::plugin_tabs::test_support::pool().await;
+        let sibling = |permissions: &[&str]| -> cadencr_plugin_core::tab::TabManifest {
+            cadencr_plugin_core::tab::test_support::manifest(serde_json::json!({
+                "permissions": permissions, "network": null, "configuration": []
+            }))
+        };
+        let allow = async |permissions: &[&str]| {
+            let asked = Asked {
+                manifest: &sibling(permissions),
+                backend_digest: None,
+                plugin: Some(PluginKey::marketplace("suite")),
+            };
+            consent::accept(&pool, "sibling", &asked).await.unwrap();
+            AllowedAccess::all(&pool).await.unwrap()
+        };
+        let update = |allowed: AllowedAccess| {
+            harness
+                .install()
+                .index(&index)
+                .version("1.0.1")
+                .bytes(second_archive.clone())
+                .update(true)
+                .allowed(allowed)
+                .call()
+                .unwrap()
+        };
+        let staged = update(allow(&["git:read"]).await);
+        assert_eq!(
+            (staged.version.as_str(), staged.pending_version.as_deref()),
+            ("1.0.0", Some("1.0.1")),
+            "seeing the projects is new to the plugin"
+        );
+        let live = update(allow(&["projects:read"]).await);
+        assert_eq!(
+            (live.version.as_str(), live.pending_version),
+            ("1.0.1", None)
+        );
+    }
+
     /// Live-API QA seeding (no GitHub release needed): installs a signed
     /// backend tab `graph` into a service's plugins folder, then stages its
     /// updates, as `install` would after downloading. The service must be
@@ -527,6 +601,7 @@ mod tests {
                     )
                     .update(update)
                     .maybe_consented(consented)
+                    .allowed(&AllowedAccess::default())
                     .call()
                     .unwrap()
             })

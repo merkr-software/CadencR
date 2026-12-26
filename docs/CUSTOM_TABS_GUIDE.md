@@ -127,11 +127,14 @@ same errors on the tab's card.
 | `files:read`     | Files of this conversation's worktree; live `files.changes`.                            |
 | `agent:observe`  | The agent conversation's history and live `session.stream` (read only).                 |
 | `workspace:read` | Every project and feature; live `session.status`.                                       |
+| `projects:read`  | The names of all your projects and the repository each one tracks.                      |
+| `issues:read`    | The issues of those repositories, through the account connected in Settings.            |
 
 A tab never gets your Cadencr token. Each open tab receives a short-lived grant
 for **its** conversation only. The service checks every request against a fixed
-list of read-only routes, so a tab cannot send prompts, answer permission gates,
-change settings or reach another conversation.
+list of read-only routes, so a tab cannot send prompts, answer permission gates or
+change settings. Only the last three permissions reach beyond its conversation, and
+only `workspace:read` says anything about the others.
 
 ### The SDK
 
@@ -649,10 +652,15 @@ cadencr registry pack-tab --directory staging \
   --package marketplace-package.json --output page.tar.gz
 ```
 
-The page appears under **Pages** in the marketplace. Installing turns nothing on:
-**Enable** shows its permissions and sites first. An update that asks for more
-waits for the user's review while the current version keeps running. Removing the
-page keeps its settings. A revoked version stops at once, with the reason shown.
+The page appears under **Pages** in the marketplace. Once it is installed, its
+permissions and sites are shown for the user to accept, which turns it on.
+Declining leaves it installed and off; **Enable** asks again. A page that is one
+part of a plugin asks for the whole plugin: a permission given to one of its tabs
+or pages holds for the others, and only what is new is asked for. Each part still
+lists in its own `tab.json` the permissions it uses. An update that asks for more
+waits for the user's review while the current version keeps running.
+Removing the page keeps its settings. A revoked version stops at once, with the
+reason shown.
 
 ### Publishing a tab with a native backend
 

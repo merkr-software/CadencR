@@ -119,12 +119,7 @@ impl<'a> Settings<'a> {
     /// secret, or was saved for another server than the one its field now
     /// names: the user then has to enter it again.
     pub fn secret_for(&self, key: &str, target: &str) -> Result<Option<&str>, OtherOrigin> {
-        let Some(field) = self
-            .manifest
-            .configuration
-            .iter()
-            .find(|field| field.key == key && field.field_type == TabConfigFieldType::Secret)
-        else {
+        let Some(field) = self.manifest.secret_fields().find(|field| field.key == key) else {
             return Ok(None);
         };
         if self
