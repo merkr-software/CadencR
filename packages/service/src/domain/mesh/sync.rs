@@ -20,8 +20,8 @@ use super::wire::{
     IntroduceRequest, IntroduceResponse, Introduction, PeerReport, RevocationKind, SyncPayload,
     INTRODUCTION_NOT_NEEDED,
 };
-use super::{identity_keys, node_tokens, pepper, project_pins, revoke, seal, view, MeshPools};
-use crate::app_state::AppState;
+use super::{identity_keys, node_tokens, pepper, project_pins, revoke, seal, view};
+use crate::domain::mesh::state::{MeshContext, MeshState};
 use crate::domain::remote::repo as remote_repo;
 use crate::error::AppError;
 use crate::shared::cross_machine_id::is_canonical_uuid;
@@ -49,7 +49,7 @@ pub fn outbound_token(pepper: &[u8], peer: &PeerRow) -> Result<Option<String>, A
 }
 
 pub async fn store_outbound_token(
-    state: &AppState,
+    state: &MeshState,
     node_id: &str,
     raw: &str,
 ) -> Result<(), AppError> {
@@ -60,7 +60,7 @@ pub async fn store_outbound_token(
 /// What this machine sends to a peer. The list includes the receiver itself,
 /// so it learns whether this machine holds a token to call it.
 pub async fn build_payload(
-    state: &AppState,
+    state: &MeshState,
     introductions: Vec<Introduction>,
 ) -> Result<SyncPayload, AppError> {
     let node = view::self_advert(state).await?;
@@ -86,7 +86,7 @@ pub async fn build_payload(
 /// Merge what the authenticated peer `from` sent. Returns whether anything
 /// clients show changed.
 pub async fn apply_payload(
-    state: &AppState,
+    state: &MeshContext,
     from: &str,
     payload: &SyncPayload,
 ) -> Result<bool, AppError> {
@@ -97,7 +97,7 @@ pub async fn apply_payload(
             "The sync describes another machine than the one calling",
         ));
     }
-    let merging = state.mesh.net().merges.lock().await;
+    let merging = state.node.net().merges.lock().await;
     let changed = merge_locked(state, from, payload).await?;
     drop(merging);
     // Boxed: inline, its state would join every sync future's, which nests
@@ -110,7 +110,7 @@ pub async fn apply_payload(
 /// Everything a sync merges under [`super::runtime::MeshNet::merges`], in
 /// the module's merge order.
 async fn merge_locked(
-    state: &AppState,
+    state: &MeshContext,
     from: &str,
     payload: &SyncPayload,
 ) -> Result<bool, AppError> {
@@ -124,13 +124,13 @@ async fn merge_locked(
     if is_unpaired(state, from).await? {
         return Err(node_revoked());
     }
-    let self_id = state.mesh.self_id(&MeshPools::from(state)).await?;
+    let self_id = state.node.self_id(&state.pools()).await?;
     changed |= peers::merge_advert_checked(state, &payload.node, true).await?;
     peers::touch_seen(&state.write_pool, from).await?;
-    state.mesh.net().loads.record(from, payload.load.as_ref());
+    state.node.net().loads.record(from, payload.load.as_ref());
     let (relayed, linked) = merge_relayed(state, &self_id, &payload.peers).await?;
     changed |= relayed;
-    state.mesh.net().set_links(from, linked);
+    state.node.net().set_links(from, linked);
     for introduction in &payload.introductions {
         changed |= accept_introduction(state, from, &self_id, introduction).await?;
     }
@@ -141,7 +141,7 @@ async fn merge_locked(
 /// Merge the peers the sender relays. Returns whether anything changed and
 /// the machines the sender says it holds a token to call.
 async fn merge_relayed(
-    state: &AppState,
+    state: &MeshState,
     self_id: &str,
     reports: &[PeerReport],
 ) -> Result<(bool, HashSet<String>), AppError> {
@@ -171,12 +171,12 @@ fn node_revoked() -> AppError {
     )
 }
 
-async fn is_unpaired(state: &AppState, id: &str) -> Result<bool, AppError> {
+async fn is_unpaired(state: &MeshState, id: &str) -> Result<bool, AppError> {
     revocations::is_revoked(&state.read_pool, RevocationKind::Node, id).await
 }
 
 async fn accept_introduction(
-    state: &AppState,
+    state: &MeshState,
     from: &str,
     self_id: &str,
     introduction: &Introduction,
@@ -191,7 +191,7 @@ async fn accept_introduction(
             let detail = format!("{} via {from}: {why}", node.id);
             // A relay of the previous build sends it again every round.
             if state
-                .mesh
+                .node
                 .net()
                 .first_report(format!("introduction:{detail}"))
             {
@@ -220,14 +220,14 @@ async fn accept_introduction(
 /// only from the machine that minted it, a relayed one only sealed to this
 /// machine's key (a CadencR that predates machine keys relays it in clear).
 async fn introduced_token(
-    state: &AppState,
+    state: &MeshState,
     from: &str,
     self_id: &str,
     introduction: &Introduction,
 ) -> Result<Result<String, &'static str>, AppError> {
     let issuer = &introduction.node.id;
     if let Some(sealed) = &introduction.sealed_token {
-        let key = state.mesh.machine_key(&MeshPools::from(state)).await?;
+        let key = state.node.machine_key(&state.pools()).await?;
         return Ok(key
             .open(&introduction_context(issuer, self_id), sealed)
             .map_err(|_| "the sealed token does not open with this machine's key"));
@@ -246,19 +246,19 @@ async fn introduced_token(
 /// `target` is not linked to, a token that peer mints for `target`.
 /// Nothing until `target` has reported its links once.
 pub async fn introductions_for(
-    state: &AppState,
+    state: &MeshState,
     target: &PeerRow,
 ) -> Result<Vec<Introduction>, AppError> {
-    let Some(links) = state.mesh.net().links_of(&target.id) else {
+    let Some(links) = state.node.net().links_of(&target.id) else {
         return Ok(Vec::new());
     };
     // No credential leaves before this machine's revocations are in.
-    if !state.mesh.net().gate.is_open() {
+    if !state.node.net().gate.is_open() {
         return Ok(Vec::new());
     }
     let pepper = pepper(state)?;
     let mut introductions = Vec::new();
-    let self_id = state.mesh.self_id(&MeshPools::from(state)).await?;
+    let self_id = state.node.self_id(&state.pools()).await?;
     if !links.contains(&self_id) {
         let token =
             node_tokens::mint(&state.write_pool, &pepper, &target.id, &MACHINE_SCOPES).await?;
@@ -283,7 +283,7 @@ pub async fn introductions_for(
 /// Only peers this machine reached last time: this also runs while a peer
 /// waits for the answer to its sync.
 async fn relays_for(
-    state: &AppState,
+    state: &MeshState,
     pepper: &[u8],
     target: &PeerRow,
     links: &HashSet<String>,
@@ -300,18 +300,18 @@ async fn relays_for(
     Ok(asks)
 }
 
-fn can_relay(state: &AppState, peer: &PeerRow, target: &PeerRow, links: &HashSet<String>) -> bool {
+fn can_relay(state: &MeshState, peer: &PeerRow, target: &PeerRow, links: &HashSet<String>) -> bool {
     peer.id != target.id
         && peer.identity_key.is_some()
         && !links.contains(&peer.id)
         && peer.fingerprint.is_some()
         && peer.last_error.is_none()
-        && !state.mesh.net().last_call_failed(&peer.id)
+        && !state.node.net().last_call_failed(&peer.id)
 }
 
 /// Ask every relay at once, briefly, for a token sealed to `target`.
 async fn ask_relays(
-    state: &AppState,
+    state: &MeshState,
     target: &PeerRow,
     asks: &[(PeerRow, String)],
 ) -> Result<Vec<Introduction>, AppError> {
@@ -345,7 +345,7 @@ async fn ask_relays(
 }
 
 async fn introduce(
-    state: &AppState,
+    state: &MeshState,
     peer: &PeerRow,
     token: &str,
     target: &PeerRow,
@@ -354,7 +354,7 @@ async fn introduce(
         node: target.advert(),
     };
     let (answer, _): (IntroduceResponse, String) = state
-        .mesh
+        .node
         .net()
         .http
         .post_to_peer(peer, token, "/api/mesh/introduce", &request)
@@ -369,10 +369,11 @@ async fn introduce(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::domain::mesh::state::MeshContext;
     use crate::domain::mesh::wire::{NodeAdvert, RevocationRecord};
 
-    async fn state() -> AppState {
-        AppState::with_pool(crate::shared::test_query_plan::migrated_pool().await)
+    async fn state() -> MeshContext {
+        MeshContext::quiet(crate::shared::test_query_plan::migrated_pool().await)
     }
 
     fn advert(id: &str, name: &str, version: &str) -> NodeAdvert {
@@ -412,7 +413,7 @@ mod tests {
     #[tokio::test]
     async fn a_relayed_unknown_machine_is_introduced_and_this_machine_is_never_rewritten() {
         let state = state().await;
-        let me = state.mesh.self_id(&MeshPools::from(&state)).await.unwrap();
+        let me = state.node.self_id(&state.pools()).await.unwrap();
         let report = |node: NodeAdvert, linked| PeerReport {
             node,
             last_seen_at: Some("2026-12-11 10:00:00".into()),
@@ -432,16 +433,11 @@ mod tests {
         assert!(!c.linked(), "an introduced machine has no token yet");
         assert_eq!(c.last_seen_at.as_deref(), Some("2026-12-11 10:00:00"));
         assert_ne!(
-            state
-                .mesh
-                .info(&MeshPools::from(&state))
-                .await
-                .unwrap()
-                .name,
+            state.node.info(&state.pools()).await.unwrap().name,
             "hijack"
         );
         assert_eq!(
-            state.mesh.net().links_of(B).unwrap(),
+            state.node.net().links_of(B).unwrap(),
             HashSet::from([C.to_string(), me])
         );
         // A newer description relayed by B renames C; an older one does not.
@@ -475,7 +471,7 @@ mod tests {
         };
         let sent = payload(advert(B, "b", "v"), vec![report], Vec::new());
         apply_payload(&state, B, &sent).await.unwrap();
-        let origins = &state.mesh.net().origins;
+        let origins = &state.node.net().origins;
         assert!(origins.contains("https://b.example:5006"));
         assert!(!origins.contains("https://c.example:5006"));
     }
@@ -493,9 +489,9 @@ mod tests {
         .await
         .unwrap();
         let b = peers::get(&state.read_pool, B).await.unwrap().unwrap();
-        state.mesh.net().gate.close_for_startup();
+        state.node.net().gate.close_for_startup();
         assert!(introductions_for(&state, &b).await.unwrap().is_empty());
-        state.mesh.net().gate.wait_for(HashSet::new());
+        state.node.net().gate.wait_for(HashSet::new());
         assert_eq!(introductions_for(&state, &b).await.unwrap().len(), 1);
     }
 
@@ -512,7 +508,7 @@ mod tests {
         let wire: SyncPayload =
             serde_json::from_value(serde_json::to_value(&sent).unwrap()).unwrap();
         apply_payload(&state, B, &wire).await.unwrap();
-        let load = state.mesh.net().loads.get(B).unwrap();
+        let load = state.node.net().loads.get(B).unwrap();
         assert_eq!(
             (load.running_agents, load.max_parallel, load.on_battery),
             (3, Some(4), Some(true))
@@ -524,7 +520,7 @@ mod tests {
         let old: SyncPayload = serde_json::from_value(old).unwrap();
         assert_eq!(old.load, None);
         apply_payload(&state, B, &old).await.unwrap();
-        assert_eq!(state.mesh.net().loads.get(B), None);
+        assert_eq!(state.node.net().loads.get(B), None);
         // This machine always advertises its own.
         let ours = build_payload(&state, Vec::new()).await.unwrap();
         assert_eq!(ours.load.unwrap().running_agents, 0);
@@ -579,7 +575,7 @@ mod tests {
     #[tokio::test]
     async fn a_peer_key_is_pinned_on_its_first_sync_and_never_replaced() {
         let state = state().await;
-        let held = |state: &AppState| {
+        let held = |state: &MeshState| {
             let pool = state.read_pool.clone();
             async move { identity_keys::held(&pool, B).await.unwrap() }
         };
@@ -611,9 +607,9 @@ mod tests {
     async fn a_relayed_token_is_taken_only_sealed_to_this_machine() {
         use crate::domain::mesh::machine_key::seal_to;
         let state = state().await;
-        let pools = MeshPools::from(&state);
-        let me = state.mesh.self_id(&pools).await.unwrap();
-        let mine = state.mesh.machine_key(&pools).await.unwrap();
+        let pools = state.pools();
+        let me = state.node.self_id(&pools).await.unwrap();
+        let mine = state.node.machine_key(&pools).await.unwrap();
         let context = introduction_context(C, &me);
         let relayed = |token: Option<&str>, sealed: Option<String>| Introduction {
             node: advert(C, "c", "v"),

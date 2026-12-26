@@ -23,16 +23,16 @@ use sqlx::SqlitePool;
 
 use super::super::address::AddressPolicy;
 use super::super::wire::NodeAdvert;
-use crate::app_state::AppState;
+use crate::domain::mesh::state::MeshState;
 use crate::error::AppError;
 
 /// [`merge_advert_with`] under this machine's address policy.
 pub async fn merge_advert_checked(
-    state: &AppState,
+    state: &MeshState,
     advert: &NodeAdvert,
     direct: bool,
 ) -> Result<bool, AppError> {
-    let policy = state.mesh.net().http.policy();
+    let policy = state.node.net().http.policy();
     merge_advert_with(&state.write_pool, policy, advert, direct).await
 }
 

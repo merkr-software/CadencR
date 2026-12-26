@@ -27,8 +27,7 @@ mod store;
 use std::collections::{HashMap, HashSet};
 
 use super::wire::ProjectPinRecord;
-use super::MeshPools;
-use crate::app_state::AppState;
+use crate::domain::mesh::state::MeshState;
 use crate::domain::projects::remote_identity;
 use crate::error::AppError;
 use reconcile::Outcome;
@@ -36,14 +35,14 @@ use reconcile::Outcome;
 pub use rule::HELD_BEFORE;
 
 /// Every record this machine holds, for its sync payload.
-pub async fn outgoing(state: &AppState) -> Result<Vec<ProjectPinRecord>, AppError> {
+pub async fn outgoing(state: &MeshState) -> Result<Vec<ProjectPinRecord>, AppError> {
     store::list(&state.read_pool).await
 }
 
 /// The preferred machine the mesh holds for repository `identity` (an origin
 /// identity), for a placement asked about a project this machine lacks.
 pub async fn pinned_for_origin(
-    state: &AppState,
+    state: &MeshState,
     identity: &str,
 ) -> Result<Option<String>, AppError> {
     let origin = remote_identity::parse_identity(identity)
@@ -56,7 +55,7 @@ pub async fn pinned_for_origin(
 /// Merge the records a peer sent, then bring the local projects of the
 /// repositories that changed in line. A record this build cannot read (one
 /// from a later build, say) is left out, not the whole sync.
-pub async fn merge(state: &AppState, records: &[ProjectPinRecord]) -> Result<(), AppError> {
+pub async fn merge(state: &MeshState, records: &[ProjectPinRecord]) -> Result<(), AppError> {
     let mut accepted = Vec::with_capacity(records.len());
     let mut refused = Vec::new();
     for record in records {
@@ -72,7 +71,7 @@ pub async fn merge(state: &AppState, records: &[ProjectPinRecord]) -> Result<(),
             "left out preferred machines a peer sent"
         );
     }
-    let _pins = state.mesh.net().pins.lock().await;
+    let _pins = state.node.net().pins.lock().await;
     let held = by_origin(store::list(&state.read_pool).await?);
     let mut stored = HashSet::new();
     for record in accepted {
@@ -91,8 +90,8 @@ pub async fn merge(state: &AppState, records: &[ProjectPinRecord]) -> Result<(),
 }
 
 /// Bring every local project with an origin in line with the records.
-pub async fn reconcile(state: &AppState) -> Result<(), AppError> {
-    let _pins = state.mesh.net().pins.lock().await;
+pub async fn reconcile(state: &MeshState) -> Result<(), AppError> {
+    let _pins = state.node.net().pins.lock().await;
     reconcile_locked(state, None).await
 }
 
@@ -108,10 +107,10 @@ fn by_origin(records: Vec<ProjectPinRecord>) -> HashMap<String, ProjectPinRecord
 /// is the one Project Settings and Auto meet reading the same file, or the
 /// one a change of that pin here answers with ([`note_local_change`]).
 async fn reconcile_locked(
-    state: &AppState,
+    state: &MeshState,
     only: Option<&HashSet<String>>,
 ) -> Result<(), AppError> {
-    let self_id = state.mesh.self_id(&MeshPools::from(state)).await?;
+    let self_id = state.node.self_id(&state.pools()).await?;
     let records = by_origin(store::list(&state.read_pool).await?);
     let projects = store::local_projects(&state.read_pool).await?;
     for group in reconcile::files(projects)? {
@@ -134,8 +133,8 @@ async fn reconcile_locked(
 
 /// Project `project_id`'s `preferred_machine` was just changed here: publish
 /// it at once, stamped now, and sync. A failure is the caller's to report.
-pub async fn note_local_change(state: &AppState, project_id: i64) -> Result<(), AppError> {
-    let _pins = state.mesh.net().pins.lock().await;
+pub async fn note_local_change(state: &MeshState, project_id: i64) -> Result<(), AppError> {
+    let _pins = state.node.net().pins.lock().await;
     let projects = store::local_projects(&state.read_pool).await?;
     let Some(group) = reconcile::files(projects)?
         .into_iter()
@@ -145,11 +144,11 @@ pub async fn note_local_change(state: &AppState, project_id: i64) -> Result<(), 
         return Ok(());
     };
     let file = group.file?;
-    let self_id = state.mesh.self_id(&MeshPools::from(state)).await?;
+    let self_id = state.node.self_id(&state.pools()).await?;
     let records = by_origin(store::list(&state.read_pool).await?);
     let outcome = reconcile::reconcile_file(state, &self_id, &records, &file, true).await?;
     if outcome == Outcome::Published {
-        state.mesh.net().wake_sync();
+        state.node.net().wake_sync();
     }
     Ok(())
 }
@@ -157,6 +156,7 @@ pub async fn note_local_change(state: &AppState, project_id: i64) -> Result<(), 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::domain::mesh::state::MeshContext;
     use crate::domain::mesh::sync::{apply_payload, build_payload};
     use crate::domain::mesh::wire::SyncPayload;
     use crate::domain::settings_allowlist::PREFERRED_MACHINE_KEY;
@@ -164,17 +164,17 @@ mod tests {
 
     const ORIGIN: &str = "github.com/acme/tool";
 
-    async fn machine() -> AppState {
-        AppState::with_pool(crate::shared::test_query_plan::migrated_pool().await)
+    async fn machine() -> MeshContext {
+        MeshContext::quiet(crate::shared::test_query_plan::migrated_pool().await)
     }
 
-    async fn id_of(state: &AppState) -> String {
-        state.mesh.self_id(&MeshPools::from(state)).await.unwrap()
+    async fn id_of(state: &MeshState) -> String {
+        state.node.self_id(&state.pools()).await.unwrap()
     }
 
     /// A project of `ORIGIN` on `state`. Settings files are named after the
     /// project, and every machine of a test shares one settings folder.
-    async fn project(state: &AppState, name: &str) -> i64 {
+    async fn project(state: &MeshState, name: &str) -> i64 {
         let dir = tempfile::tempdir().unwrap().keep();
         let project = crate::domain::projects::service::create_project(
             &state.write_pool,
@@ -193,7 +193,7 @@ mod tests {
         project.id
     }
 
-    async fn pin(state: &AppState, project_id: i64) -> String {
+    async fn pin(state: &MeshState, project_id: i64) -> String {
         settings_store::project_get(&state.read_pool, project_id, PREFERRED_MACHINE_KEY)
             .await
             .unwrap()
@@ -201,7 +201,7 @@ mod tests {
     }
 
     /// What the UI, `PUT /api/projects/{id}/settings` and MCP do.
-    async fn set_pin(state: &AppState, project_id: i64, node_id: &str) {
+    async fn set_pin(state: &MeshState, project_id: i64, node_id: &str) {
         settings_store::project_set(
             &state.write_pool,
             project_id,
@@ -214,7 +214,7 @@ mod tests {
     }
 
     /// One sync exchange: `from` sends, `to` merges and answers.
-    async fn sync(from: &AppState, to: &AppState) {
+    async fn sync(from: &MeshContext, to: &MeshContext) {
         let sent = build_payload(from, Vec::new()).await.unwrap();
         let answer = crate::domain::mesh::sync_runner::answer_sync(to, &id_of(from).await, &sent)
             .await

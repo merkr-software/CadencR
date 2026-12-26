@@ -9,8 +9,7 @@ use super::load::{self, NodeLoad};
 use super::models::{NodeCapabilities, ONLINE_WINDOW_SECS};
 use super::peers::{self, PeerRow};
 use super::wire::NodeAdvert;
-use super::MeshPools;
-use crate::app_state::AppState;
+use crate::domain::mesh::state::MeshState;
 use crate::domain::remote::RemoteInfo;
 use crate::error::AppError;
 
@@ -64,15 +63,15 @@ pub fn advertised_urls(info: &RemoteInfo) -> Vec<String> {
 
 /// This machine as it describes itself to peers, after recording its current
 /// reachability (a change bumps its advert version).
-pub async fn self_advert(state: &AppState) -> Result<NodeAdvert, AppError> {
-    let pools = MeshPools::from(state);
-    let info = state.mesh.info(&pools).await?;
+pub async fn self_advert(state: &MeshState) -> Result<NodeAdvert, AppError> {
+    let pools = state.pools();
+    let info = state.node.info(&pools).await?;
     let remote = state.remote.status().await;
-    let policy = state.mesh.net().http.policy();
+    let policy = state.node.net().http.policy();
     let urls = match &remote {
         Some(info) => {
             let mut urls = advertised_urls(info);
-            urls.extend(state.mesh.extra_urls().iter().cloned());
+            urls.extend(state.node.extra_urls().iter().cloned());
             // Peers refuse a link-local or loopback address (a Thunderbolt
             // bridge, a self-assigned interface): never offer one.
             policy.sort_urls(&urls).callable
@@ -81,7 +80,7 @@ pub async fn self_advert(state: &AppState) -> Result<NodeAdvert, AppError> {
     };
     let fingerprint = remote.map(|info| info.fingerprint);
     peers::set_self_reachability(&pools.write, &info.id, &urls, fingerprint.as_deref()).await?;
-    let info = state.mesh.info(&pools).await?;
+    let info = state.node.info(&pools).await?;
     Ok(NodeAdvert {
         id: info.id,
         name: info.name,
@@ -93,7 +92,7 @@ pub async fn self_advert(state: &AppState) -> Result<NodeAdvert, AppError> {
         urls,
         fingerprint,
         version: info.updated_at,
-        key: Some(state.mesh.machine_key(&pools).await?.public().to_string()),
+        key: Some(state.node.machine_key(&pools).await?.public().to_string()),
     })
 }
 
@@ -128,9 +127,9 @@ fn peer_node(row: PeerRow, last_call_failed: bool, load: Option<NodeLoad>) -> Me
 }
 
 /// This machine first, then every paired peer.
-pub async fn nodes(state: &AppState) -> Result<Vec<MeshNode>, AppError> {
+pub async fn nodes(state: &MeshState) -> Result<Vec<MeshNode>, AppError> {
     let me = self_advert(state).await?;
-    let info = state.mesh.info(&MeshPools::from(state)).await?;
+    let info = state.node.info(&state.pools()).await?;
     let mut nodes = vec![MeshNode {
         id: me.id,
         name: me.name,
@@ -150,7 +149,7 @@ pub async fn nodes(state: &AppState) -> Result<Vec<MeshNode>, AppError> {
         load: Some(load::self_load(state).await),
     }];
     nodes.extend(peers::list(&state.read_pool).await?.into_iter().map(|row| {
-        let net = state.mesh.net();
+        let net = state.node.net();
         let failed = net.last_call_failed(&row.id);
         let load = net.loads.get(&row.id);
         peer_node(row, failed, load)
@@ -160,8 +159,8 @@ pub async fn nodes(state: &AppState) -> Result<Vec<MeshNode>, AppError> {
 
 /// The paired machines [`nodes`] reports online, without building this
 /// machine's own advert.
-pub async fn online_peer_ids(state: &AppState) -> Result<HashSet<String>, AppError> {
-    let net = state.mesh.net();
+pub async fn online_peer_ids(state: &MeshState) -> Result<HashSet<String>, AppError> {
+    let net = state.node.net();
     Ok(peers::list(&state.read_pool)
         .await?
         .into_iter()
@@ -172,8 +171,8 @@ pub async fn online_peer_ids(state: &AppState) -> Result<HashSet<String>, AppErr
 
 /// Recompute the origins the remote listener accepts from paired peers' URLs,
 /// only those the machine stated itself: a relay's word admits no origin.
-pub async fn refresh_origins(state: &AppState) -> Result<(), AppError> {
-    let policy = state.mesh.net().http.policy();
+pub async fn refresh_origins(state: &MeshState) -> Result<(), AppError> {
+    let policy = state.node.net().http.policy();
     let mut origins: Vec<String> = peers::list(&state.read_pool)
         .await?
         .iter()
@@ -186,7 +185,7 @@ pub async fn refresh_origins(state: &AppState) -> Result<(), AppError> {
         .collect();
     origins.sort();
     origins.dedup();
-    state.mesh.net().origins.replace(origins);
+    state.node.net().origins.replace(origins);
     Ok(())
 }
 

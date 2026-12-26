@@ -81,7 +81,7 @@ pub(crate) async fn accept_peer_gate_answer(
     let decision: GateDecision = serde_json::from_value(answer.decision)
         .map_err(|error| AppError::BadRequest(format!("invalid decision: {error}")))?;
     let warnings = answer_gate(state, session_id, &answer.request_id, &decision).await?;
-    state.mesh.net().follow.bump(session_id);
+    state.mesh.node.net().follow.bump(session_id);
     let detail = format!(
         "gate {} of session {session_uuid} answered by {from_node}",
         answer.request_id

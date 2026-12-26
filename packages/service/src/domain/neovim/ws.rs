@@ -96,7 +96,7 @@ pub async fn neovim_ws_handler(
     ws.protocols(selected_proto)
         .on_upgrade(move |socket| async move {
             if let Some(device_id) = device_id {
-                let (guard, _) = app_state.remote.live().register(device_id);
+                let (guard, _) = app_state.mesh.remote.live().register(device_id);
                 tokio::select! {
                     _ = handle_socket(socket, app_state, query.feature_id) => {}
                     _ = guard.token.cancelled() => {

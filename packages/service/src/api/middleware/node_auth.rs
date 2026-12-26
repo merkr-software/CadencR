@@ -45,8 +45,8 @@ pub(super) async fn authenticate_node(
     if !auth.allows(scope) {
         return scope_denied().into_response();
     }
-    if !state.mesh.net().gate.is_open() && !is_sync_exchange(&request) {
-        return gate_closed(&state.mesh.net().gate);
+    if !state.mesh.node.net().gate.is_open() && !is_sync_exchange(&request) {
+        return gate_closed(&state.mesh.node.net().gate);
     }
     request.extensions_mut().insert(auth);
     next.run(request).await

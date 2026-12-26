@@ -57,8 +57,8 @@ pub async fn remote_auth_middleware(
     if is_bearer_exempt(path) || (is_websocket_upgrade(&request) && is_known_ws_path(path)) {
         return next.run(request).await;
     }
-    if !state.mesh.net().gate.is_open() {
-        return super::node_auth::gate_closed(&state.mesh.net().gate);
+    if !state.mesh.node.net().gate.is_open() {
+        return super::node_auth::gate_closed(&state.mesh.node.net().gate);
     }
 
     let presented = request
@@ -69,7 +69,7 @@ pub async fn remote_auth_middleware(
         return unauthorized();
     };
     let Some(device_id) = tokens::verify_device_token(
-        state.remote.token_cache(),
+        state.mesh.remote.token_cache(),
         &state.read_pool,
         &ctx.pepper,
         token,
@@ -220,7 +220,7 @@ mod tests {
             .unwrap();
 
         // 3. `revoke_handler` synchronously evicts the cached token.
-        let _ = revoke_handler(State(state), Path(device_id))
+        let _ = revoke_handler(State(state.mesh_context()), Path(device_id))
             .await
             .expect("revoke succeeds");
         let after_revoke = app.oneshot(make_req(&raw_token)).await.unwrap();

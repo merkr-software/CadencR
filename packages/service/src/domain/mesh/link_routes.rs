@@ -9,13 +9,13 @@ use super::devices::{self, BundleCaller, BundleQuery, DeviceBundle};
 use super::pairing::{self, MachinePairingCode, PairMachineRequest};
 use super::view::{self, MeshNode};
 use super::{sync_runner, unpair};
-use crate::app_state::AppState;
+use crate::domain::mesh::state::{MeshContext, MeshState};
 use crate::domain::remote::DeviceId;
 use crate::domain::remote::RemoteContext;
 use crate::error::AppError;
 
 /// On both listeners: the desktop app and paired devices.
-pub fn shared_router() -> Router<AppState> {
+pub fn shared_router() -> Router<MeshContext> {
     Router::new()
         .route("/api/mesh/nodes", get(list_mesh_nodes))
         .route("/api/mesh/device-bundle", get(get_device_bundle))
@@ -25,7 +25,7 @@ pub fn shared_router() -> Router<AppState> {
 }
 
 /// Loopback only: pairing and unpairing are this machine's owner's call.
-pub fn loopback_router() -> Router<AppState> {
+pub fn loopback_router() -> Router<MeshContext> {
     Router::new()
         .route("/api/mesh/pairing-code", post(create_machine_pairing_code))
         .route("/api/mesh/pair", post(pair_machine))
@@ -38,7 +38,7 @@ pub fn loopback_router() -> Router<AppState> {
 #[utoipa::path(get, path = "/api/mesh/nodes", tag = "mesh",
     responses((status = 200, body = Vec<MeshNode>)))]
 pub async fn list_mesh_nodes(
-    State(state): State<AppState>,
+    State(state): State<MeshState>,
 ) -> Result<Json<Vec<MeshNode>>, AppError> {
     Ok(Json(view::nodes(&state).await?))
 }
@@ -49,7 +49,7 @@ pub async fn list_mesh_nodes(
 #[utoipa::path(get, path = "/api/mesh/device-bundle", tag = "mesh", params(BundleQuery),
     responses((status = 200, body = DeviceBundle), (status = 403, description = "Device revoked")))]
 pub async fn get_device_bundle(
-    State(state): State<AppState>,
+    State(state): State<MeshState>,
     remote: Option<Extension<RemoteContext>>,
     device: Option<Extension<DeviceId>>,
     Query(query): Query<BundleQuery>,
@@ -69,7 +69,7 @@ pub async fn get_device_bundle(
     responses((status = 200, body = MachinePairingCode),
         (status = 409, description = "Remote access is off")))]
 pub async fn create_machine_pairing_code(
-    State(state): State<AppState>,
+    State(state): State<MeshState>,
 ) -> Result<Json<MachinePairingCode>, AppError> {
     Ok(Json(pairing::mint_code(&state).await?))
 }
@@ -80,7 +80,7 @@ pub async fn create_machine_pairing_code(
         (status = 400, description = "Malformed, used or expired code"),
         (status = 502, description = "The machine cannot be reached")))]
 pub async fn pair_machine(
-    State(state): State<AppState>,
+    State(state): State<MeshState>,
     Json(request): Json<PairMachineRequest>,
 ) -> Result<Json<MeshNode>, AppError> {
     Ok(Json(pairing::join(&state, &request.code).await?))
@@ -101,7 +101,7 @@ pub struct UnpairQuery {
     responses((status = 200, body = Vec<MeshNode>), (status = 404, description = "Unknown machine"),
         (status = 409, description = "MESH_UNPAIR_REVOCATIONS_PENDING: it could not be told of revocations it lacks; retry, or pass force=true")))]
 pub async fn unpair_machine(
-    State(state): State<AppState>,
+    State(state): State<MeshContext>,
     Path(id): Path<String>,
     Query(query): Query<UnpairQuery>,
 ) -> Result<Json<Vec<MeshNode>>, AppError> {
@@ -112,7 +112,9 @@ pub async fn unpair_machine(
 /// Sync with every reachable peer now, ignoring backoff.
 #[utoipa::path(post, path = "/api/mesh/sync-now", tag = "mesh",
     responses((status = 200, body = Vec<MeshNode>)))]
-pub async fn sync_mesh_now(State(state): State<AppState>) -> Result<Json<Vec<MeshNode>>, AppError> {
+pub async fn sync_mesh_now(
+    State(state): State<MeshContext>,
+) -> Result<Json<Vec<MeshNode>>, AppError> {
     sync_runner::run_round(&state, true).await?;
     Ok(Json(view::nodes(&state).await?))
 }

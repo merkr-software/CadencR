@@ -6,9 +6,9 @@
 use super::model::{Delivery, LaunchError, LaunchState};
 use super::store::{self, LaunchRow, Lease, Retry};
 use super::{attachments, retry};
-use crate::app_state::AppState;
 use crate::domain::mesh::peer_api::refused_with;
 use crate::domain::mesh::session_wire::{PeerSpawnRequest, PeerSpawnResponse};
+use crate::domain::mesh::state::MeshState;
 use crate::error::AppError;
 
 /// The other machine, as a delivery talks to it.
@@ -30,7 +30,7 @@ pub(crate) trait PeerSide: Sync {
 /// send marker. Errors reading cancellation or recording the result go back
 /// to the caller, which releases the lease.
 pub(super) struct Claimed<'a> {
-    pub(super) state: &'a AppState,
+    pub(super) state: &'a MeshState,
     pub(super) row: LaunchRow,
     pub(super) lease: &'a Lease,
     pub(super) peer: &'a dyn PeerSide,

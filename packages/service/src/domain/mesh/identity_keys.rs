@@ -16,7 +16,7 @@ use axum::http::StatusCode;
 use sqlx::SqlitePool;
 
 use super::machine_key::is_public_key;
-use crate::app_state::AppState;
+use crate::domain::mesh::state::MeshState;
 use crate::domain::remote::repo as remote_repo;
 use crate::error::AppError;
 
@@ -36,7 +36,7 @@ pub async fn held(pool: &SqlitePool, node_id: &str) -> Result<Option<String>, Ap
 /// machine holds another one; `via` names the attempt in the audit. No key
 /// (a CadencR that predates them) is not a change.
 pub async fn check(
-    state: &AppState,
+    state: &MeshState,
     node_id: &str,
     presented: Option<&str>,
     via: &str,
@@ -55,7 +55,7 @@ pub async fn check(
         Some(held) if held != presented => {
             let detail = format!("{node_id} via {via}");
             let refusal = format!("key:{detail}:{presented}");
-            if state.mesh.net().first_report(refusal) {
+            if state.node.net().first_report(refusal) {
                 tracing::warn!(machine = %node_id, %via, "refused a machine presenting another key");
                 remote_repo::record_audit(
                     &state.write_pool,
@@ -122,12 +122,13 @@ pub async fn forget(pool: &SqlitePool, node_id: &str) -> Result<(), AppError> {
 mod tests {
     use super::*;
     use crate::domain::mesh::machine_key::test_public_key;
+    use crate::domain::mesh::state::MeshContext;
     use crate::shared::test_tracing::capture_warnings;
 
     const NODE: &str = "0b7d5c2e-6f1a-4c3b-9d8e-1a2b3c4d5e6f";
 
-    async fn state_with_node() -> AppState {
-        let state = AppState::with_pool(crate::shared::test_query_plan::migrated_pool().await);
+    async fn state_with_node() -> MeshContext {
+        let state = MeshContext::quiet(crate::shared::test_query_plan::migrated_pool().await);
         sqlx::query(
             "INSERT INTO mesh_nodes (id, name, os, arch, cadencr_version, headless, is_self) \
              VALUES (?, 'n', 'linux', 'x86_64', '1', 1, 0)",

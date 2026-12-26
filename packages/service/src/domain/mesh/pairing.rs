@@ -17,8 +17,8 @@ use super::scopes::MACHINE_SCOPES;
 use super::sync::store_outbound_token;
 use super::view::{self, MeshNode};
 use super::wire::{PairAcceptRequest, PairAcceptResponse, RevocationKind};
-use super::{identity_keys, node_tokens, peers, pepper, revocations, MeshPools};
-use crate::app_state::AppState;
+use super::{identity_keys, node_tokens, peers, pepper, revocations};
+use crate::domain::mesh::state::MeshState;
 use crate::domain::remote::repo as remote_repo;
 use crate::error::AppError;
 use crate::shared::cross_machine_id::is_canonical_uuid;
@@ -47,7 +47,7 @@ pub struct PairMachineRequest {
 }
 
 /// Mint a machine pairing code for this machine (replacing a previous one).
-pub async fn mint_code(state: &AppState) -> Result<MachinePairingCode, AppError> {
+pub async fn mint_code(state: &MeshState) -> Result<MachinePairingCode, AppError> {
     if state.remote.status().await.is_none() {
         return Err(AppError::coded(
             StatusCode::CONFLICT,
@@ -57,7 +57,7 @@ pub async fn mint_code(state: &AppState) -> Result<MachinePairingCode, AppError>
     }
     let me = view::self_advert(state).await?;
     let fingerprint = me.fingerprint.clone().unwrap_or_default();
-    let minted = state.mesh.net().machine_codes.mint();
+    let minted = state.node.net().machine_codes.mint();
     let code = MachineCode::new(&me, minted.code);
     Ok(MachinePairingCode {
         code: code.encode(),
@@ -70,11 +70,11 @@ pub async fn mint_code(state: &AppState) -> Result<MachinePairingCode, AppError>
 }
 
 /// A: join the machine whose code the user pasted. Returns that machine.
-pub async fn join(state: &AppState, code: &str) -> Result<MeshNode, AppError> {
+pub async fn join(state: &MeshState, code: &str) -> Result<MeshNode, AppError> {
     let mut code = MachineCode::decode(code)?;
-    code.urls = callable_urls(state.mesh.net().http.policy(), &code.urls)?;
-    let pools = MeshPools::from(state);
-    let self_id = state.mesh.self_id(&pools).await?;
+    code.urls = callable_urls(state.node.net().http.policy(), &code.urls)?;
+    let pools = state.pools();
+    let self_id = state.node.self_id(&pools).await?;
     if code.node_id == self_id {
         return Err(pair_self());
     }
@@ -98,7 +98,7 @@ pub async fn join(state: &AppState, code: &str) -> Result<MeshNode, AppError> {
         // The code came from the user's own hands: its names may be tunnels.
         system_trust: true,
     };
-    let answer = ask_accept(&state.mesh.net().http, &target, &request, PAIR_DEADLINE).await;
+    let answer = ask_accept(&state.node.net().http, &target, &request, PAIR_DEADLINE).await;
     // A refusal withdraws the token minted for the peer; with no answer the
     // peer may have linked this machine anyway, so the token stays.
     let (failure, withdraw) = match answer {
@@ -107,7 +107,7 @@ pub async fn join(state: &AppState, code: &str) -> Result<MeshNode, AppError> {
             node_tokens::trim(&pools.write, &code.node_id).await?;
             peers::record_call(&pools.write, &code.node_id, Ok(&used)).await?;
             remote_repo::record_audit(&pools.write, "mesh_pair", None, Some(&code.node_id)).await?;
-            state.mesh.net().wake_sync();
+            state.node.net().wake_sync();
             return paired_node(state, &code.node_id).await;
         }
         Ok(_) => (
@@ -149,7 +149,7 @@ async fn ask_accept(
         })
 }
 
-async fn paired_node(state: &AppState, node_id: &str) -> Result<MeshNode, AppError> {
+async fn paired_node(state: &MeshState, node_id: &str) -> Result<MeshNode, AppError> {
     view::nodes(state)
         .await?
         .into_iter()
@@ -164,7 +164,7 @@ fn same_key(code: &MachineCode, answer: &super::wire::NodeAdvert) -> bool {
 
 /// A pairing binds `key` to `node_id` unless this machine holds another key
 /// for it while it is paired: only unpairing it first lets a new key in.
-async fn admit_key(state: &AppState, node_id: &str, key: Option<&str>) -> Result<(), AppError> {
+async fn admit_key(state: &MeshState, node_id: &str, key: Option<&str>) -> Result<(), AppError> {
     if revocations::is_revoked(&state.read_pool, RevocationKind::Node, node_id).await? {
         return Ok(());
     }
@@ -231,11 +231,11 @@ fn join_error(code: &MachineCode, error: PeerError) -> AppError {
 
 /// B: `POST /api/mesh/pair/accept`, authenticated by the code's secret.
 pub async fn accept(
-    state: &AppState,
+    state: &MeshState,
     request: &PairAcceptRequest,
 ) -> Result<PairAcceptResponse, AppError> {
-    let pools = MeshPools::from(state);
-    if !state.mesh.net().machine_codes.consume(&request.secret) {
+    let pools = state.pools();
+    if !state.node.net().machine_codes.consume(&request.secret) {
         remote_repo::record_audit(&pools.write, "mesh_pair_rejected", None, None).await?;
         return Err(AppError::coded(
             StatusCode::BAD_REQUEST,
@@ -243,7 +243,7 @@ pub async fn accept(
             "Invalid or expired pairing code",
         ));
     }
-    let self_id = state.mesh.self_id(&pools).await?;
+    let self_id = state.node.self_id(&pools).await?;
     if !is_canonical_uuid(&request.node.id) {
         return Err(AppError::coded(
             StatusCode::BAD_REQUEST,
@@ -264,7 +264,7 @@ pub async fn accept(
     )
     .await?;
     remote_repo::record_audit(&pools.write, "mesh_pair", None, Some(&request.node.id)).await?;
-    state.mesh.net().wake_sync();
+    state.node.net().wake_sync();
     Ok(PairAcceptResponse {
         node: view::self_advert(state).await?,
         token,
@@ -274,12 +274,12 @@ pub async fn accept(
 /// Record a freshly paired machine: lift an older unpairing (forgetting the
 /// key it had then), store its description, key and the token to call it.
 async fn link(
-    state: &AppState,
+    state: &MeshState,
     self_id: &str,
     node: &super::wire::NodeAdvert,
     token: &str,
 ) -> Result<(), AppError> {
-    let _merging = state.mesh.net().merges.lock().await;
+    let _merging = state.node.net().merges.lock().await;
     if revocations::is_revoked(&state.read_pool, RevocationKind::Node, &node.id).await? {
         identity_keys::forget(&state.write_pool, &node.id).await?;
     }
@@ -289,7 +289,7 @@ async fn link(
     peers::mark_paired(&state.write_pool, &node.id).await?;
     store_outbound_token(state, &node.id, token).await?;
     view::refresh_origins(state).await?;
-    state.mesh.net().changed("paired");
+    state.node.net().changed("paired");
     Ok(())
 }
 

@@ -51,6 +51,7 @@ mod seal;
 mod service;
 pub mod session_wire;
 pub mod spawn_requests;
+pub mod state;
 pub mod sync;
 pub mod sync_runner;
 pub mod unpair;
@@ -61,11 +62,11 @@ pub use service::{MeshPools, MeshSelf, MAX_NAME_CHARS};
 
 use std::sync::Arc;
 
-use crate::app_state::AppState;
+use crate::domain::mesh::state::MeshState;
 use crate::error::AppError;
 
 /// The remote pepper: keys token hashes and seals stored mesh credentials.
-pub(crate) fn pepper(state: &AppState) -> Result<Arc<Vec<u8>>, AppError> {
+pub(crate) fn pepper(state: &MeshState) -> Result<Arc<Vec<u8>>, AppError> {
     state
         .remote
         .pepper()
@@ -81,9 +82,9 @@ const STARTUP_PROBE_DELAY: std::time::Duration = std::time::Duration::from_secs(
 /// in the background, so neither delays startup. Opening the Machines page
 /// earlier starts the probe itself, and this one is then skipped. A failure is logged here and reported by
 /// the next `/api/mesh/self` call, which retries.
-pub fn spawn_startup_probe(state: &AppState) {
-    let mesh = state.mesh.clone();
-    let pools = MeshPools::from(state);
+pub fn spawn_startup_probe(state: &MeshState) {
+    let mesh = state.node.clone();
+    let pools = state.pools();
     tokio::spawn(async move {
         if let Err(error) = mesh.info(&pools).await {
             tracing::warn!(%error, "could not record this machine at startup");

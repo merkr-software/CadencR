@@ -19,9 +19,9 @@ use super::wire::{
 };
 use super::{
     devices, identity_keys, machine_key, node_tokens, pairing, peers, revocations, sync_runner,
-    view, MeshPools,
+    view,
 };
-use crate::app_state::AppState;
+use crate::domain::mesh::state::{MeshContext, MeshState};
 use crate::domain::remote::repo as remote_repo;
 use crate::domain::remote::RemoteContext;
 use crate::error::AppError;
@@ -32,7 +32,7 @@ pub const PAIR_ACCEPT_PATH: &str = "/api/mesh/pair/accept";
 /// The one node route the startup gate lets through.
 pub const SYNC_PATH: &str = "/api/mesh/sync";
 
-pub fn router() -> Router<AppState> {
+pub fn router() -> Router<MeshContext> {
     Router::new()
         .route(PAIR_ACCEPT_PATH, post(accept_pairing))
         .route(SYNC_PATH, post(sync))
@@ -52,14 +52,14 @@ pub(crate) fn require(
 }
 
 async fn accept_pairing(
-    State(state): State<AppState>,
+    State(state): State<MeshState>,
     Json(request): Json<PairAcceptRequest>,
 ) -> Result<Json<PairAcceptResponse>, AppError> {
     Ok(Json(pairing::accept(&state, &request).await?))
 }
 
 async fn sync(
-    State(state): State<AppState>,
+    State(state): State<MeshContext>,
     auth: Option<Extension<NodeAuth>>,
     Json(payload): Json<SyncPayload>,
 ) -> Result<Json<SyncPayload>, AppError> {
@@ -76,17 +76,17 @@ async fn sync(
 /// the key pinned to that machine when one is, and it is revoked with the
 /// introducer's unpairing (the introducer vouched for that machine).
 async fn introduce(
-    State(state): State<AppState>,
+    State(state): State<MeshState>,
     Extension(ctx): Extension<RemoteContext>,
     auth: Option<Extension<NodeAuth>>,
     Json(request): Json<IntroduceRequest>,
 ) -> Result<Json<IntroduceResponse>, AppError> {
     let auth = require(auth, NodeScope::MeshSync)?;
     let node = &request.node;
-    let self_id = state.mesh.self_id(&MeshPools::from(&state)).await?;
+    let self_id = state.node.self_id(&state.pools()).await?;
     // Checked and minted while no revocation is being merged: an introducer
     // unpaired after the middleware let it in gets nothing.
-    let _merging = state.mesh.net().merges.lock().await;
+    let _merging = state.node.net().merges.lock().await;
     if node.id == self_id
         || node.id == auth.node_id
         || !is_canonical_uuid(&node.id)
@@ -144,7 +144,7 @@ async fn introduce(
     let detail = format!("{} by {}", node.id, auth.node_id);
     remote_repo::record_audit(&state.write_pool, "mesh_introduce", None, Some(&detail)).await?;
     view::refresh_origins(&state).await?;
-    state.mesh.net().changed("introduced");
+    state.node.net().changed("introduced");
     Ok(Json(IntroduceResponse {
         token: None,
         sealed_token: Some(sealed_token),
@@ -152,16 +152,16 @@ async fn introduce(
 }
 
 /// This machine holds a token to call `node` and its last call worked.
-async fn can_link_itself(state: &AppState, node: &str) -> Result<bool, AppError> {
+async fn can_link_itself(state: &MeshState, node: &str) -> Result<bool, AppError> {
     Ok(peers::get(&state.read_pool, node)
         .await?
         .is_some_and(|peer| {
-            peer.linked() && peer.last_error.is_none() && !state.mesh.net().last_call_failed(node)
+            peer.linked() && peer.last_error.is_none() && !state.node.net().last_call_failed(node)
         }))
 }
 
 async fn provision(
-    State(state): State<AppState>,
+    State(state): State<MeshState>,
     Extension(ctx): Extension<RemoteContext>,
     auth: Option<Extension<NodeAuth>>,
     Json(request): Json<ProvisionRequest>,

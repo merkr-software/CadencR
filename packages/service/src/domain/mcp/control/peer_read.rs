@@ -14,7 +14,6 @@ use crate::app_state::AppState;
 use crate::domain::mcp::context::McpContext;
 use crate::domain::mesh::peer_api::PeerApi;
 use crate::domain::mesh::session_wire::read_path;
-use crate::domain::mesh::MeshPools;
 use crate::error::AppError;
 use crate::shared::cross_machine_id::{require_canonical_uuid, session_by_uuid};
 
@@ -38,7 +37,7 @@ pub(super) async fn read_peer_session_handler(
         args => args,
     };
     require_canonical_uuid(&body.session_uuid, "session_uuid")?;
-    let self_id = state.mesh.self_id(&MeshPools::from(&state)).await?;
+    let self_id = state.mesh.node.self_id(&state.mesh.pools()).await?;
     if body.node == self_id {
         return Err(AppError::coded(
             StatusCode::BAD_REQUEST,
@@ -46,7 +45,7 @@ pub(super) async fn read_peer_session_handler(
             "`node` names this machine: read its conversations with `session_id` instead",
         ));
     }
-    let peer = PeerApi::connect(&state, &body.node).await?;
+    let peer = PeerApi::connect(&state.mesh, &body.node).await?;
     let mut answer: serde_json::Value = peer
         .post(&read_path(&body.session_uuid), &args, None)
         .await?;

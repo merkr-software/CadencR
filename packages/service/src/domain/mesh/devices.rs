@@ -19,7 +19,7 @@ use super::sync::outbound_token;
 use super::view::{self, MeshNode};
 use super::wire::{ProvisionRequest, ProvisionResponse, RevocationKind};
 use super::{grants, pepper, revocations};
-use crate::app_state::AppState;
+use crate::domain::mesh::state::MeshState;
 use crate::domain::remote::{repo as remote_repo, tokens};
 use crate::domain::workspace::repository;
 use crate::error::AppError;
@@ -74,7 +74,7 @@ pub enum BundleCaller {
 }
 
 pub async fn bundle(
-    state: &AppState,
+    state: &MeshState,
     caller: BundleCaller,
     refresh: Option<&str>,
 ) -> Result<DeviceBundle, AppError> {
@@ -187,7 +187,7 @@ fn device_revoked() -> AppError {
 }
 
 async fn peer_token(
-    state: &AppState,
+    state: &MeshState,
     peer: &PeerRow,
     device_uuid: &str,
     label: &str,
@@ -201,7 +201,7 @@ async fn peer_token(
     // One provisioning per device and machine at a time: each one replaces
     // the token there, so two crossing could leave the older one cached.
     let key = (device_uuid.to_string(), peer.id.clone());
-    let lock = state.mesh.net().provisioning.lock_for(&key).await;
+    let lock = state.node.net().provisioning.lock_for(&key).await;
     let _provisioning = lock.lock().await;
     if !fresh {
         if let Some(token) = grants::get(&state.read_pool, &pepper, device_uuid, &peer.id)
@@ -217,7 +217,7 @@ async fn peer_token(
             message: format!("{} has not given this machine a token yet", peer.name),
         });
     };
-    if !fresh && state.mesh.net().last_call_failed(&peer.id) {
+    if !fresh && state.node.net().last_call_failed(&peer.id) {
         // Do not hold the whole bundle on a machine the last sync could not
         // reach; `refresh` asks it anyway.
         return Err(BundleError {
@@ -235,7 +235,7 @@ async fn peer_token(
         label: label.to_string(),
     };
     let (answer, _): (ProvisionResponse, String) = state
-        .mesh
+        .node
         .net()
         .http
         .post_to_peer(peer, &node_token, "/api/mesh/devices/provision", &request)
@@ -264,7 +264,7 @@ async fn peer_token(
 /// replaced when revoked (this machine's launch token is the stronger
 /// credential; revoking the desktop device alone protects nothing while the
 /// machine stays paired).
-async fn local_device(state: &AppState) -> Result<(String, String), AppError> {
+async fn local_device(state: &MeshState) -> Result<(String, String), AppError> {
     let stored = repository::get_setting(&state.read_pool, LOCAL_DEVICE_SETTING).await?;
     let uuid = match stored {
         Some(uuid)
@@ -279,13 +279,13 @@ async fn local_device(state: &AppState) -> Result<(String, String), AppError> {
             uuid
         }
     };
-    let name = state.mesh.info(&super::MeshPools::from(state)).await?.name;
+    let name = state.node.info(&state.pools()).await?.name;
     Ok((uuid, format!("{name} · CadencR desktop")))
 }
 
 /// `POST /api/mesh/devices/provision` from peer `node_id`.
 pub async fn provision(
-    state: &AppState,
+    state: &MeshState,
     node_id: &str,
     request: &ProvisionRequest,
     pepper: &[u8],
@@ -297,7 +297,7 @@ pub async fn provision(
     // revoked in between would otherwise get a live row, and a machine
     // unpaired after the middleware let its request in would provision one
     // its unpairing never revokes.
-    let _merging = state.mesh.net().merges.lock().await;
+    let _merging = state.node.net().merges.lock().await;
     if revocations::is_revoked(&state.read_pool, RevocationKind::Node, node_id).await? {
         return Err(AppError::coded(
             StatusCode::FORBIDDEN,

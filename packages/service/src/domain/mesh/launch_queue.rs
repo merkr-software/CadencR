@@ -18,6 +18,7 @@ mod schedule_link;
 pub mod store;
 pub mod worker;
 
+use crate::domain::mesh::state::{MeshContext, MeshState};
 use axum::http::StatusCode;
 use sqlx::SqliteConnection;
 
@@ -25,22 +26,20 @@ use self::model::{
     EnqueueLaunchRequest, LaunchState, MeshQueueChanged, NewLaunch, QueuedLaunch, Requester,
 };
 pub(crate) use self::schedule_link::{settle_for_schedule, ScheduleLaunches};
-use super::host::MeshHost;
 use super::launch_origin::project_origin;
-use super::{directory, peers, MeshPools};
-use crate::app_state::AppState;
+use super::{directory, peers};
 use crate::error::AppError;
 
-pub(crate) fn notify(state: &AppState, uuid: &str, launch_state: LaunchState) {
-    state.mesh.net().queue_changed(MeshQueueChanged {
+pub(crate) fn notify(state: &MeshState, uuid: &str, launch_state: LaunchState) {
+    state.node.net().queue_changed(MeshQueueChanged {
         uuid: uuid.to_string(),
         state: launch_state,
     });
 }
 
 /// A paired machine other than this one, or why not.
-pub(crate) async fn require_target(state: &AppState, node_id: &str) -> Result<(), AppError> {
-    if node_id == state.mesh.self_id(&MeshPools::from(state)).await? {
+pub(crate) async fn require_target(state: &MeshState, node_id: &str) -> Result<(), AppError> {
+    if node_id == state.node.self_id(&state.pools()).await? {
         return Err(AppError::coded(
             StatusCode::BAD_REQUEST,
             "MESH_QUEUE_TARGET_IS_SELF",
@@ -56,7 +55,7 @@ pub(crate) async fn require_target(state: &AppState, node_id: &str) -> Result<()
 
 /// Hold a launch a device (or this machine's app) asked for.
 pub async fn enqueue(
-    state: &AppState,
+    state: &MeshState,
     request: EnqueueLaunchRequest,
     requester: Requester,
 ) -> Result<QueuedLaunch, AppError> {
@@ -103,14 +102,14 @@ pub async fn enqueue(
         return client_key::existing(state, &launch).await;
     }
     notify(state, &launch.uuid, LaunchState::Waiting);
-    state.mesh.net().wake_queue();
+    state.node.net().wake_queue();
     store::get(&state.read_pool, &launch.uuid)
         .await?
         .ok_or_else(|| AppError::internal("queued launch vanished"))?
         .into_view()
 }
 
-async fn insert(state: &AppState, launch: &NewLaunch) -> Result<bool, AppError> {
+async fn insert(state: &MeshState, launch: &NewLaunch) -> Result<bool, AppError> {
     let mut conn = state.write_pool.acquire().await?;
     store::insert(&mut conn, launch).await
 }
@@ -129,7 +128,7 @@ pub(crate) async fn hold_scheduled(
 }
 
 /// Announce a run held by [`hold_scheduled`], once committed.
-pub(crate) fn announce_scheduled(state: &AppState, launch: &NewLaunch, skipped: Option<&str>) {
+pub(crate) fn announce_scheduled(state: &MeshState, launch: &NewLaunch, skipped: Option<&str>) {
     if let Some(skipped) = skipped {
         notify(state, skipped, LaunchState::Skipped);
     }
@@ -138,7 +137,7 @@ pub(crate) fn announce_scheduled(state: &AppState, launch: &NewLaunch, skipped: 
 
 /// Apply the launch `uuid`'s outcome to its schedule's last run, when it
 /// has settled.
-pub(crate) async fn sync_schedule_run(state: &AppState, uuid: &str) -> Result<(), AppError> {
+pub(crate) async fn sync_schedule_run(state: &MeshContext, uuid: &str) -> Result<(), AppError> {
     let Some(row) = store::get(&state.read_pool, uuid).await? else {
         return Ok(());
     };
@@ -149,7 +148,7 @@ pub(crate) async fn sync_schedule_run(state: &AppState, uuid: &str) -> Result<()
 /// ([`schedule_link::settle_for_schedule`], committed with the change); a
 /// cancelled run is recorded skipped on the schedule.
 pub(crate) async fn announce_schedule_launches(
-    state: &AppState,
+    state: &MeshContext,
     launches: &ScheduleLaunches,
 ) -> Result<(), AppError> {
     for uuid in &launches.cancelled {
@@ -164,12 +163,12 @@ pub(crate) async fn announce_schedule_launches(
 
 /// `node_id` was unpaired: what waits for it fails, and the schedules
 /// targeting it pause with a visible reason instead of running elsewhere.
-pub(crate) async fn on_node_unpaired(state: &AppState, node_id: &str) -> Result<(), AppError> {
+pub(crate) async fn on_node_unpaired(state: &MeshContext, node_id: &str) -> Result<(), AppError> {
     fail_unpaired_launches(state, node_id).await?;
-    state.pause_schedules_on(node_id).await
+    state.host.pause_schedules_on(node_id).await
 }
 
-async fn fail_unpaired_launches(state: &AppState, node_id: &str) -> Result<(), AppError> {
+async fn fail_unpaired_launches(state: &MeshContext, node_id: &str) -> Result<(), AppError> {
     for uuid in store::fail_for_unpaired(&state.write_pool, node_id).await? {
         notify(state, &uuid, LaunchState::Failed);
         sync_schedule_run(state, &uuid).await?;
@@ -182,7 +181,10 @@ async fn fail_unpaired_launches(state: &AppState, node_id: &str) -> Result<(), A
 /// refetch it prompts no longer finds them; one event is enough, clients
 /// read the whole list again. A delivery that put its launch back to
 /// waiting before the revocation was stored fails it now.
-pub(crate) async fn on_unpairing_stored(state: &AppState, node_id: &str) -> Result<(), AppError> {
+pub(crate) async fn on_unpairing_stored(
+    state: &MeshContext,
+    node_id: &str,
+) -> Result<(), AppError> {
     fail_unpaired_launches(state, node_id).await?;
     if let Some(uuid) = store::last_delivered_to(&state.read_pool, node_id).await? {
         notify(state, &uuid, LaunchState::Delivered);
@@ -201,11 +203,12 @@ pub(crate) mod test_support {
     use super::attempt::PeerSide;
     use super::model::{NewLaunch, Requester};
     use super::store::LaunchRow;
-    use crate::app_state::AppState;
+
     use crate::domain::mesh::models::{GitCapability, NodeCapabilities, ProviderCapability};
     use crate::domain::mesh::session_wire::{PeerBranch, PeerSpawnRequest, PeerSpawnResponse};
+    use crate::domain::mesh::state::{MeshContext, MeshState};
     use crate::domain::mesh::wire::NodeAdvert;
-    use crate::domain::mesh::{peers, repository, MeshPools};
+    use crate::domain::mesh::{peers, repository};
     use crate::error::AppError;
     use crate::shared::cross_machine_id::new_uuid;
 
@@ -233,11 +236,17 @@ pub(crate) mod test_support {
         }
     }
 
+    /// [`populate`] on a fresh database: `(state, project_id)`.
+    pub(crate) async fn mesh() -> (MeshContext, i64) {
+        let state = MeshContext::quiet(crate::shared::test_query_plan::migrated_pool().await);
+        let project = populate(&state).await;
+        (state, project)
+    }
+
     /// This machine, `devbox` (online) and `laptop` (offline), and a
-    /// project with a remote: `(state, project_id)`.
-    pub(crate) async fn mesh() -> (AppState, i64) {
-        let state = AppState::with_pool(crate::shared::test_query_plan::migrated_pool().await);
-        let me = state.mesh.self_id(&MeshPools::from(&state)).await.unwrap();
+    /// project with a remote, whose id it returns.
+    pub(crate) async fn populate(state: &MeshState) -> i64 {
+        let me = state.node.self_id(&state.pools()).await.unwrap();
         repository::set_capabilities(&state.write_pool, &me, &capabilities())
             .await
             .unwrap();
@@ -262,13 +271,12 @@ pub(crate) mod test_support {
                 peers::touch_seen(&state.write_pool, id).await.unwrap();
             }
         }
-        let project = project_with_origin(&state, "queue", &format!("https://{ORIGIN}.git")).await;
-        (state, project)
+        project_with_origin(state, "queue", &format!("https://{ORIGIN}.git")).await
     }
 
     /// A project named `name` whose folder is a repository with `origin` at
     /// `url`: a launch reads its origin there.
-    pub(crate) async fn project_with_origin(state: &AppState, name: &str, url: &str) -> i64 {
+    pub(crate) async fn project_with_origin(state: &MeshState, name: &str, url: &str) -> i64 {
         let dir = tempfile::tempdir().unwrap().keep();
         for args in [&["init", "-q"][..], &["remote", "add", "origin", url]] {
             crate::shared::git_cli::run_git(args, &dir).await.unwrap();
@@ -305,7 +313,7 @@ pub(crate) mod test_support {
         }
     }
 
-    pub(crate) async fn queued(state: &AppState, launch: &NewLaunch) {
+    pub(crate) async fn queued(state: &MeshState, launch: &NewLaunch) {
         let mut conn = state.write_pool.acquire().await.unwrap();
         super::store::insert(&mut conn, launch).await.unwrap();
     }
@@ -340,7 +348,7 @@ pub(crate) mod test_support {
         pub(crate) created: Mutex<HashMap<String, PeerSpawnResponse>>,
         pub(crate) requests: Mutex<Vec<PeerSpawnRequest>>,
         /// Cancel this launch while the project is being found.
-        pub(crate) cancel_during: Mutex<Option<(AppState, String)>>,
+        pub(crate) cancel_during: Mutex<Option<(MeshState, String)>>,
         /// A CadencR that predates queued launches.
         pub(crate) predates: Mutex<bool>,
         /// Projects found or cloned for a launch.

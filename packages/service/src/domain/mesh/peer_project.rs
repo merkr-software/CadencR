@@ -11,7 +11,7 @@ use serde_json::json;
 
 use super::launch_origin::project_origin;
 use super::peer_api::{by_origin_path, PeerApi};
-use crate::app_state::AppState;
+use crate::domain::mesh::state::MeshState;
 use crate::domain::projects::clone::error::CloneError;
 use crate::domain::projects::clone::jobs::CloneJobStatus;
 use crate::domain::projects::portable_settings;
@@ -52,7 +52,7 @@ struct CloneJobView {
 
 /// This machine's project `project_id`, on `peer`.
 pub(crate) async fn find_or_clone(
-    state: &AppState,
+    state: &MeshState,
     peer: &PeerApi<'_>,
     project_id: i64,
 ) -> Result<PeerProject, AppError> {
@@ -80,7 +80,7 @@ pub(crate) struct ProjectOrigin<'a> {
 /// live in the peer's memory: one lost to a restart there is looked up by
 /// origin again (it may have finished), then started again.
 pub(crate) async fn find_or_clone_origin(
-    state: &AppState,
+    state: &MeshState,
     peer: &PeerApi<'_>,
     origin: &ProjectOrigin<'_>,
 ) -> Result<PeerProject, AppError> {

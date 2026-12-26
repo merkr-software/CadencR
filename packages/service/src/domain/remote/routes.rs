@@ -17,7 +17,7 @@ use super::models::{
     TunnelHostRequest,
 };
 use super::{repo, tokens};
-use crate::app_state::AppState;
+use crate::domain::mesh::state::{MeshContext, MeshState};
 use crate::domain::remote::{
     load_tunnel_host, sanitize_tunnel_host, RemoteContext, RemoteError, RemoteInfo,
     REMOTE_ENABLED_SETTING, REMOTE_TUNNEL_HOST_SETTING,
@@ -76,7 +76,7 @@ fn device_label_from_user_agent(ua: Option<&str>) -> String {
 }
 
 /// Loopback-only control endpoints (launch-token authenticated).
-pub fn loopback_router() -> Router<AppState> {
+pub fn loopback_router() -> Router<MeshContext> {
     Router::new()
         .route("/api/remote/status", get(status_handler))
         .route("/api/remote/browser-origins", get(browser_origins_handler))
@@ -88,7 +88,7 @@ pub fn loopback_router() -> Router<AppState> {
 }
 
 /// Remote-listener endpoint: exchange a pairing code for a device token.
-pub fn public_router() -> Router<AppState> {
+pub fn public_router() -> Router<MeshContext> {
     Router::new().route("/api/remote/pair", post(pair_handler))
 }
 
@@ -116,7 +116,7 @@ fn pairing_urls(info: &RemoteInfo, code: &str) -> Vec<String> {
     urls
 }
 
-async fn current_status(state: &AppState) -> Result<RemoteStatus, AppError> {
+async fn current_status(state: &MeshState) -> Result<RemoteStatus, AppError> {
     let info = state.remote.status().await;
     let live = state.remote.live().connected_device_ids();
     let devices = repo::list_active_devices(&state.read_pool, &live).await?;
@@ -150,13 +150,15 @@ async fn current_status(state: &AppState) -> Result<RemoteStatus, AppError> {
 }
 
 #[utoipa::path(get, path = "/api/remote/status", responses((status = 200, body = RemoteStatus)))]
-pub async fn status_handler(State(state): State<AppState>) -> Result<Json<RemoteStatus>, AppError> {
+pub async fn status_handler(
+    State(state): State<MeshState>,
+) -> Result<Json<RemoteStatus>, AppError> {
     Ok(Json(current_status(&state).await?))
 }
 
 /// Keep per-action browser authorization independent of device/audit database reads.
 #[utoipa::path(get, path = "/api/remote/browser-origins", responses((status = 200, body = RemoteBrowserOrigins)))]
-pub async fn browser_origins_handler(State(state): State<AppState>) -> Json<RemoteBrowserOrigins> {
+pub async fn browser_origins_handler(State(state): State<MeshState>) -> Json<RemoteBrowserOrigins> {
     let info = state.remote.status().await;
     Json(RemoteBrowserOrigins {
         enabled: info.is_some(),
@@ -189,7 +191,9 @@ fn start_error(err: RemoteError) -> AppError {
 }
 
 #[utoipa::path(post, path = "/api/remote/enable", responses((status = 200, body = RemoteStatus)))]
-pub async fn enable_handler(State(state): State<AppState>) -> Result<Json<RemoteStatus>, AppError> {
+pub async fn enable_handler(
+    State(state): State<MeshContext>,
+) -> Result<Json<RemoteStatus>, AppError> {
     state
         .remote
         .start(&state)
@@ -201,7 +205,7 @@ pub async fn enable_handler(State(state): State<AppState>) -> Result<Json<Remote
 
 #[utoipa::path(post, path = "/api/remote/disable", responses((status = 200, body = RemoteStatus)))]
 pub async fn disable_handler(
-    State(state): State<AppState>,
+    State(state): State<MeshState>,
 ) -> Result<Json<RemoteStatus>, AppError> {
     state.remote.stop().await;
     repository::set_setting(&state.write_pool, REMOTE_ENABLED_SETTING, "false").await?;
@@ -210,7 +214,7 @@ pub async fn disable_handler(
 
 #[utoipa::path(post, path = "/api/remote/pairing-code", responses((status = 200, body = PairingCodeResponse)))]
 pub async fn pairing_code_handler(
-    State(state): State<AppState>,
+    State(state): State<MeshState>,
 ) -> Result<Json<PairingCodeResponse>, AppError> {
     let info = state.remote.status().await.ok_or_else(|| {
         AppError::Conflict("Enable remote access before pairing".into())
@@ -233,7 +237,7 @@ pub async fn pairing_code_handler(
     responses((status = 200, body = RemoteStatus))
 )]
 pub async fn revoke_handler(
-    State(state): State<AppState>,
+    State(state): State<MeshContext>,
     Path(id): Path<i64>,
 ) -> Result<Json<RemoteStatus>, AppError> {
     // Revoked here, then recorded for every machine of the mesh (sync).
@@ -250,7 +254,7 @@ pub async fn revoke_handler(
     responses((status = 200, body = RemoteStatus))
 )]
 pub async fn set_tunnel_host_handler(
-    State(state): State<AppState>,
+    State(state): State<MeshContext>,
     Json(req): Json<TunnelHostRequest>,
 ) -> Result<Json<RemoteStatus>, AppError> {
     let normalized = req.host.as_deref().and_then(sanitize_tunnel_host);
@@ -285,7 +289,7 @@ pub async fn set_tunnel_host_handler(
     responses((status = 200, body = PairResponse), (status = 400, description = "Invalid or expired code"))
 )]
 pub async fn pair_handler(
-    State(state): State<AppState>,
+    State(state): State<MeshState>,
     Extension(ctx): Extension<RemoteContext>,
     headers: HeaderMap,
     Json(req): Json<PairRequest>,
@@ -324,10 +328,10 @@ mod tests {
     #[tokio::test]
     async fn browser_origin_metadata_does_not_query_device_or_audit_storage() {
         let pool = sqlx::SqlitePool::connect("sqlite::memory:").await.unwrap();
-        let state = AppState::with_pool(pool.clone());
+        let state = MeshContext::quiet(pool.clone());
         // A closed pool makes accidental device/audit queries fail immediately.
         pool.close().await;
-        let Json(origins) = browser_origins_handler(State(state)).await;
+        let Json(origins) = browser_origins_handler(State(state.state)).await;
         assert!(!origins.enabled);
         assert!(origins.port.is_none());
         assert!(origins.lan_urls.is_empty());
@@ -345,8 +349,8 @@ mod tests {
         std::fs::write(renderer.path().join("index.html"), "<!doctype html>").unwrap();
         let data = tempfile::tempdir().unwrap();
         let pool = sqlx::SqlitePool::connect("sqlite::memory:").await.unwrap();
-        let mut state = AppState::with_pool(pool);
-        state.remote = std::sync::Arc::new(RemoteController::new(RemoteConfig {
+        let mut state = MeshContext::quiet(pool);
+        state.state.remote = std::sync::Arc::new(RemoteController::new(RemoteConfig {
             renderer_dir: Some(renderer.path().to_owned()),
             remote_port: 0,
             data_dir: data.path().to_owned(),
@@ -360,7 +364,7 @@ mod tests {
             .unwrap();
         let path = settings_store::dir::global_dir().join("settings.json");
         settings_store::file::write_atomic(&path, "{ invalid JSON").unwrap();
-        let Json(origins) = browser_origins_handler(State(state.clone())).await;
+        let Json(origins) = browser_origins_handler(State(state.state.clone())).await;
         assert!(origins.enabled);
         assert_eq!(origins.port, Some(started.port));
         assert_eq!(origins.tunnel_host.as_deref(), Some("old.example.test"));
@@ -374,7 +378,7 @@ mod tests {
         // table, so the audit insert fails after the revocation commits.
         let pool = repo::remote_devices_test_pool().await;
         let id = repo::insert_device(&pool, "hash", "phone").await.unwrap();
-        let state = AppState::with_pool(pool);
+        let state = MeshContext::quiet(pool);
         let (open_socket, _) = state.remote.live().register(id);
 
         let result = revoke_handler(State(state.clone()), Path(id)).await;
@@ -391,7 +395,7 @@ mod tests {
         let laptop = repo::insert_device(&pool, "hash-b", "laptop")
             .await
             .unwrap();
-        let state = AppState::with_pool(pool);
+        let state = MeshContext::quiet(pool);
         let (_tab, _) = state.remote.live().register(phone);
         let (_second_tab, _) = state.remote.live().register(phone);
 
@@ -417,8 +421,8 @@ mod tests {
         std::fs::write(renderer.path().join("index.html"), "<!doctype html>").unwrap();
         let data = tempfile::tempdir().unwrap();
         let pool = sqlx::SqlitePool::connect("sqlite::memory:").await.unwrap();
-        let mut state = AppState::with_pool(pool);
-        state.remote = std::sync::Arc::new(RemoteController::new(RemoteConfig {
+        let mut state = MeshContext::quiet(pool);
+        state.state.remote = std::sync::Arc::new(RemoteController::new(RemoteConfig {
             renderer_dir: Some(renderer.path().to_owned()),
             remote_port: 0,
             data_dir: data.path().to_owned(),
@@ -454,8 +458,8 @@ mod tests {
         let data = tempfile::tempdir().unwrap();
         let occupied = std::net::TcpListener::bind(("0.0.0.0", 0)).unwrap();
         let pool = sqlx::SqlitePool::connect("sqlite::memory:").await.unwrap();
-        let mut state = AppState::with_pool(pool);
-        state.remote = std::sync::Arc::new(RemoteController::new(RemoteConfig {
+        let mut state = MeshContext::quiet(pool);
+        state.state.remote = std::sync::Arc::new(RemoteController::new(RemoteConfig {
             renderer_dir: Some(renderer.path().to_owned()),
             remote_port: occupied.local_addr().unwrap().port(),
             data_dir: data.path().to_owned(),
@@ -528,7 +532,7 @@ mod tests {
     async fn pairing_code_reports_disabled_access_as_a_structured_conflict() {
         use axum::response::IntoResponse;
         let pool = sqlx::SqlitePool::connect("sqlite::memory:").await.unwrap();
-        let response = pairing_code_handler(State(AppState::with_pool(pool)))
+        let response = pairing_code_handler(State(MeshContext::quiet(pool).state))
             .await
             .unwrap_err()
             .into_response();

@@ -4,12 +4,12 @@
 
 use super::model::{Delivery, LaunchError, LaunchState};
 use super::store::{LaunchRow, NOW};
-use crate::app_state::AppState;
-use crate::domain::mesh::host::{LaunchOutcome, MeshHost, ScheduledLaunch};
+use crate::domain::mesh::host::{LaunchOutcome, ScheduledLaunch};
+use crate::domain::mesh::state::MeshContext;
 use crate::error::AppError;
 
 pub(super) async fn launch_settled(
-    state: &AppState,
+    state: &MeshContext,
     row: &LaunchRow,
     delivery: &Delivery,
 ) -> Result<(), AppError> {
@@ -30,7 +30,11 @@ pub(super) async fn launch_settled(
 }
 
 /// Tell the schedule `row` runs for, if any, how it ended.
-async fn report(state: &AppState, row: &LaunchRow, outcome: LaunchOutcome) -> Result<(), AppError> {
+async fn report(
+    state: &MeshContext,
+    row: &LaunchRow,
+    outcome: LaunchOutcome,
+) -> Result<(), AppError> {
     let Some(schedule_id) = row.schedule_id else {
         return Ok(());
     };
@@ -38,11 +42,11 @@ async fn report(state: &AppState, row: &LaunchRow, outcome: LaunchOutcome) -> Re
         schedule_id,
         launch_uuid: &row.uuid,
     };
-    state.scheduled_launch_ended(launch, outcome).await
+    state.host.scheduled_launch_ended(launch, outcome).await
 }
 
 /// Apply a settled launch's outcome again (see `sync_schedule_run`).
-pub(super) async fn resync(state: &AppState, row: &LaunchRow) -> Result<(), AppError> {
+pub(super) async fn resync(state: &MeshContext, row: &LaunchRow) -> Result<(), AppError> {
     let delivery = match row.state {
         LaunchState::Delivered => Delivery::Delivered {
             conversation_uuid: row.delivered_conversation_uuid.clone(),
@@ -63,7 +67,7 @@ pub(super) async fn resync(state: &AppState, row: &LaunchRow) -> Result<(), AppE
     launch_settled(state, row, &delivery).await
 }
 
-pub(super) async fn launch_cancelled(state: &AppState, row: &LaunchRow) -> Result<(), AppError> {
+pub(super) async fn launch_cancelled(state: &MeshContext, row: &LaunchRow) -> Result<(), AppError> {
     let machine = row.target_name.as_deref().unwrap_or(&row.target_node_id);
     let reason = format!("Cancelled before it reached {machine}.");
     report(state, row, LaunchOutcome::Cancelled { reason }).await

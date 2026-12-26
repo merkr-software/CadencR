@@ -51,3 +51,30 @@ pub trait MeshHost: Send + Sync {
     /// visible reason instead of running elsewhere.
     async fn pause_schedules_on(&self, node_id: &str) -> Result<(), AppError>;
 }
+
+#[cfg(test)]
+pub(crate) mod test_support {
+    use super::*;
+
+    /// A service without schedules, whose listener serves no route.
+    pub struct QuietHost;
+
+    #[async_trait]
+    impl MeshHost for QuietHost {
+        fn remote_router(&self, _renderer_dir: &Path, _context: RemoteContext) -> axum::Router {
+            axum::Router::new()
+        }
+
+        async fn scheduled_launch_ended(
+            &self,
+            _launch: ScheduledLaunch<'_>,
+            _outcome: LaunchOutcome,
+        ) -> Result<(), AppError> {
+            Ok(())
+        }
+
+        async fn pause_schedules_on(&self, _node_id: &str) -> Result<(), AppError> {
+            Ok(())
+        }
+    }
+}

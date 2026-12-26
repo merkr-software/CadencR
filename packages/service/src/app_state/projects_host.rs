@@ -159,7 +159,7 @@ impl ProjectsHost for AppState {
     }
 
     async fn preferred_machine_changed(&self, project_id: i64) -> Result<(), AppError> {
-        project_pins::note_local_change(self, project_id).await
+        project_pins::note_local_change(&self.mesh, project_id).await
     }
 }
 
@@ -442,7 +442,7 @@ mod tests {
         .await
         .unwrap();
         assert!(saved.0.success);
-        let records = project_pins::outgoing(&state).await.unwrap();
+        let records = project_pins::outgoing(&state.mesh).await.unwrap();
         assert_eq!(records[0].node_id, studio);
 
         // The settings editor: an edit of another key publishes nothing.
@@ -457,15 +457,15 @@ mod tests {
         };
         let content = format!(r##"{{"preferred_machine":"{studio}","color":"#22c55e"}}"##);
         assert!(write(&content).await.unwrap().0.warnings.is_empty());
-        assert_eq!(project_pins::outgoing(&state).await.unwrap(), records);
+        assert_eq!(project_pins::outgoing(&state.mesh).await.unwrap(), records);
         let cleared = write(r#"{"preferred_machine":""}"#).await.unwrap();
         assert!(cleared.0.warnings.is_empty());
-        let records = project_pins::outgoing(&state).await.unwrap();
+        let records = project_pins::outgoing(&state.mesh).await.unwrap();
         assert_eq!(records[0].node_id, "");
 
         // An invalid value is saved with a warning, as before, and not shared.
         let invalid = write(r#"{"preferred_machine":"Studio"}"#).await.unwrap();
         assert!(!invalid.0.warnings.is_empty());
-        assert_eq!(project_pins::outgoing(&state).await.unwrap(), records);
+        assert_eq!(project_pins::outgoing(&state.mesh).await.unwrap(), records);
     }
 }

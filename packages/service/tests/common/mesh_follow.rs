@@ -60,7 +60,7 @@ pub async fn until_count_in(state: &AppState, session_id: i64, pattern: &str, ex
 /// Something changed on B for the session: wake the follow request waiting there.
 pub async fn on_b(b: &AppState, session_id: i64, sql: &str, binds: &[&str]) {
     exec(b, sql, binds).await;
-    b.mesh.net().follow.bump(session_id);
+    b.mesh.node.net().follow.bump(session_id);
 }
 
 pub struct Mesh {
@@ -79,10 +79,10 @@ pub async fn mesh(root: &Path, port: u16) -> Mesh {
     git(&b_repo, &["remote", "add", "origin", forge]);
     let a = machine(&root.join("a"), None).await;
     let b = machine(&root.join("b"), Some(port)).await;
-    let code = pairing::mint_code(&b).await.unwrap();
-    pairing::join(&a, &code.code).await.unwrap();
-    let b_id = view::nodes(&b).await.unwrap()[0].id.clone();
-    let a_id = view::nodes(&a).await.unwrap()[0].id.clone();
+    let code = pairing::mint_code(&b.mesh).await.unwrap();
+    pairing::join(&a.mesh, &code.code).await.unwrap();
+    let b_id = view::nodes(&b.mesh).await.unwrap()[0].id.clone();
+    let a_id = view::nodes(&a.mesh).await.unwrap()[0].id.clone();
     exec(&a, "INSERT INTO projects (id, name, path, origin_url, origin_identity) VALUES (1, 'app', '/tmp/app', 'https://example.test/acme/app.git', ?)", &[IDENTITY]).await;
     exec(&a, "INSERT INTO features (id, project_id, title, status, type) VALUES (10, 1, 'Lead', 'active', 'ws-session'), (11, 1, 'Other', 'active', 'ws-session')", &[]).await;
     exec(&a, "INSERT INTO agent_sessions (id, feature_id, agent_type, status) VALUES (100, 10, 'session', 'running'), (101, 11, 'session', 'running')", &[]).await;

@@ -87,7 +87,7 @@ pub async fn update_schedule_handler(
     Json(body): Json<SaveScheduleRequest>,
 ) -> Result<Json<Schedule>, AppError> {
     let saved = repository::update(&state.write_pool, id, body).await?;
-    announce_schedule_launches(&state, &saved.launches).await?;
+    announce_schedule_launches(&state.mesh_context(), &saved.launches).await?;
     Ok(Json(saved.schedule))
 }
 
@@ -102,7 +102,7 @@ pub async fn delete_schedule_handler(
     Path(id): Path<i64>,
 ) -> Result<Json<ScheduleDeleted>, AppError> {
     let deleted = repository::delete(&state.write_pool, id).await?;
-    announce_schedule_launches(&state, &deleted.launches).await?;
+    announce_schedule_launches(&state.mesh_context(), &deleted.launches).await?;
     Ok(Json(ScheduleDeleted {
         deleted: deleted.deleted,
     }))
@@ -122,7 +122,7 @@ pub async fn set_schedule_enabled_handler(
     Json(body): Json<SetScheduleEnabledRequest>,
 ) -> Result<Json<Schedule>, AppError> {
     let saved = repository::set_enabled(&state.write_pool, id, body.enabled).await?;
-    announce_schedule_launches(&state, &saved.launches).await?;
+    announce_schedule_launches(&state.mesh_context(), &saved.launches).await?;
     Ok(Json(saved.schedule))
 }
 

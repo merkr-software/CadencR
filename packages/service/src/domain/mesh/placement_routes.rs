@@ -10,14 +10,14 @@ use axum::{Extension, Json, Router};
 use super::peer_api::{by_origin_path, PeerApi};
 use super::placement_query::{self, PeerProject, PlacementAnswer, PlacementQuery, Requester};
 use super::view::MeshNode;
-use crate::app_state::AppState;
+use crate::domain::mesh::state::{MeshContext, MeshState};
 use crate::domain::remote::RemoteContext;
 use crate::error::AppError;
 
 /// How long one peer may take to say whether it holds the project.
 const LOOKUP_TIMEOUT: Duration = Duration::from_secs(4);
 
-pub fn router() -> Router<AppState> {
+pub fn router() -> Router<MeshContext> {
     Router::new().route("/api/mesh/placement", post(place_task))
 }
 
@@ -28,7 +28,7 @@ pub fn router() -> Router<AppState> {
         (status = 400, description = "BAD_REQUEST: not exactly one of project_id and origin_identity, or no provider_id"),
         (status = 404, description = "NOT_FOUND: no such project here")))]
 pub async fn place_task(
-    State(state): State<AppState>,
+    State(state): State<MeshState>,
     remote: Option<Extension<RemoteContext>>,
     Json(query): Json<PlacementQuery>,
 ) -> Result<Json<PlacementAnswer>, AppError> {
@@ -45,14 +45,14 @@ pub async fn place_task(
 /// run: the route's answer with no requesting machine, so this one gets no
 /// preference over a less busy one.
 pub(crate) async fn place(
-    state: &AppState,
+    state: &MeshState,
     query: &PlacementQuery,
 ) -> Result<PlacementAnswer, AppError> {
     answer(state, query, Requester::Nobody).await
 }
 
 async fn answer(
-    state: &AppState,
+    state: &MeshState,
     query: &PlacementQuery,
     requester: Requester,
 ) -> Result<PlacementAnswer, AppError> {
@@ -65,7 +65,7 @@ async fn answer(
 
 /// Whether `node` holds the project `identity`, asked with this machine's
 /// node token (`projects.clone` scope).
-async fn ask_peer(state: &AppState, node: &MeshNode, identity: &str) -> PeerProject {
+async fn ask_peer(state: &MeshState, node: &MeshNode, identity: &str) -> PeerProject {
     let path = by_origin_path(identity);
     let call = async {
         let peer = PeerApi::connect(state, &node.id).await?;
@@ -93,7 +93,7 @@ mod tests {
     /// requesting machine", so it never outranks a less busy one for that.
     #[tokio::test]
     async fn a_schedule_placement_has_no_requesting_machine() {
-        let state = AppState::with_pool(crate::shared::test_query_plan::migrated_pool().await);
+        let state = MeshContext::quiet(crate::shared::test_query_plan::migrated_pool().await);
         let query = PlacementQuery {
             project_id: None,
             origin_identity: Some("github.com/acme/app".into()),

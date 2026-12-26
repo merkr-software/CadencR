@@ -14,11 +14,11 @@ use utoipa::ToSchema;
 
 use super::models::NodeInfo;
 use super::view::{self, MeshNode};
-use crate::app_state::AppState;
 use crate::domain::features::placement::ReasonCode;
 use crate::domain::mesh::placement::{
     self, ExclusionCode, PlacementCandidate, PlacementRequest, PlacementTask, ProjectAvailability,
 };
+use crate::domain::mesh::state::MeshState;
 use crate::domain::projects::{origin, remote_identity, repository as projects_repo};
 use crate::error::AppError;
 
@@ -99,7 +99,7 @@ pub enum Requester {
 /// Decide where the task runs for `requester`. `lookup` asks one online
 /// peer whether it holds the project.
 pub async fn decide<F, Fut>(
-    state: &AppState,
+    state: &MeshState,
     query: &PlacementQuery,
     requester: Requester,
     lookup: F,
@@ -164,7 +164,7 @@ where
     ))
 }
 
-async fn resolve_target(state: &AppState, query: &PlacementQuery) -> Result<Target, AppError> {
+async fn resolve_target(state: &MeshState, query: &PlacementQuery) -> Result<Target, AppError> {
     match (query.project_id, query.origin_identity.as_deref()) {
         (Some(id), None) => {
             let project = projects_repo::get_project(&state.read_pool, id).await?;
@@ -312,8 +312,9 @@ mod tests {
 
     use super::*;
     use crate::domain::mesh::models::{GitCapability, NodeCapabilities, ProviderCapability};
+    use crate::domain::mesh::state::MeshContext;
     use crate::domain::mesh::wire::NodeAdvert;
-    use crate::domain::mesh::{peers, repository, MeshPools};
+    use crate::domain::mesh::{peers, repository};
     use ExclusionCode as X;
     use ReasonCode as R;
 
@@ -341,9 +342,9 @@ mod tests {
         }
     }
 
-    async fn mesh() -> AppState {
-        let state = AppState::with_pool(crate::shared::test_query_plan::migrated_pool().await);
-        let me = state.mesh.self_id(&MeshPools::from(&state)).await.unwrap();
+    async fn mesh() -> MeshContext {
+        let state = MeshContext::quiet(crate::shared::test_query_plan::migrated_pool().await);
+        let me = state.node.self_id(&state.pools()).await.unwrap();
         repository::set_capabilities(&state.write_pool, &me, &capabilities())
             .await
             .unwrap();
@@ -371,7 +372,7 @@ mod tests {
         state
     }
 
-    async fn local_project(state: &AppState, origin: Option<&str>) -> i64 {
+    async fn local_project(state: &MeshState, origin: Option<&str>) -> i64 {
         let dir = tempfile::tempdir().unwrap().keep();
         let project = crate::domain::projects::service::create_project(
             &state.write_pool,

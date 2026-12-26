@@ -17,7 +17,7 @@ use super::models::ONLINE_WINDOW_SECS;
 use super::power;
 use super::revocations::now_stamp;
 use super::wire::LoadAdvert;
-use crate::app_state::AppState;
+use crate::domain::mesh::state::MeshState;
 
 /// Env setting capping how many agents this machine runs at once; unset
 /// means no limit. Only an explicit value is advertised.
@@ -111,17 +111,17 @@ impl PeerLoads {
 }
 
 /// This machine's load, as it advertises it.
-pub async fn self_advert(state: &AppState) -> LoadAdvert {
+pub async fn self_advert(state: &MeshState) -> LoadAdvert {
     let running = state.conversations.active_turns.running_turns().await;
     LoadAdvert {
         running_agents: u32::try_from(running).unwrap_or(u32::MAX),
         max_parallel: explicit_max_parallel(),
-        on_battery: state.mesh.net().loads.on_battery().await,
+        on_battery: state.node.net().loads.on_battery().await,
     }
 }
 
 /// This machine's load as clients read it.
-pub async fn self_load(state: &AppState) -> NodeLoad {
+pub async fn self_load(state: &MeshState) -> NodeLoad {
     NodeLoad::received(&self_advert(state).await)
 }
 
@@ -138,6 +138,7 @@ fn max_parallel(value: Option<&str>) -> Option<u32> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::domain::mesh::state::MeshContext;
 
     const B: &str = "0b7d5c2e-6f1a-4c3b-9d8e-1a2b3c4d5e6f";
 
@@ -178,7 +179,7 @@ mod tests {
 
     #[tokio::test]
     async fn this_machine_counts_no_running_agent_when_idle() {
-        let state = AppState::with_pool(crate::shared::test_query_plan::migrated_pool().await);
+        let state = MeshContext::quiet(crate::shared::test_query_plan::migrated_pool().await);
         let load = self_load(&state).await;
         assert_eq!(load.running_agents, 0);
     }

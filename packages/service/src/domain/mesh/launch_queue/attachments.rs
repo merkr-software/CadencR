@@ -187,6 +187,7 @@ pub async fn restore(stored: Option<&str>) -> Result<Vec<PromptAttachmentPayload
 mod tests {
     use super::*;
     use crate::domain::mesh::launch_queue::test_support;
+    use crate::domain::mesh::state::MeshState;
 
     #[tokio::test]
     async fn attachments_round_trip_through_the_blob_store() {
@@ -216,7 +217,7 @@ mod tests {
         }
     }
 
-    async fn queued_with(state: &crate::app_state::AppState, project: i64, text: &str) -> String {
+    async fn queued_with(state: &MeshState, project: i64, text: &str) -> String {
         let _writing = references::writing().await;
         let stored = offload(vec![payload(text)]).await.unwrap();
         let mut launch = test_support::launch(test_support::OFFLINE, project);
@@ -230,12 +231,7 @@ mod tests {
     }
 
     /// A conversation `id` whose user message shows the blob `hash`.
-    async fn in_transcript_of(
-        state: &crate::app_state::AppState,
-        project: i64,
-        id: i64,
-        hash: &str,
-    ) {
+    async fn in_transcript_of(state: &MeshState, project: i64, id: i64, hash: &str) {
         sqlx::query(
             "INSERT INTO features (id, project_id, title, status, uuid) VALUES (?, ?, 'f', 'active', ?)",
         )

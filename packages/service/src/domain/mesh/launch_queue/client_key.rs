@@ -6,7 +6,7 @@ use axum::http::StatusCode;
 
 use super::model::{NewLaunch, QueuedLaunch};
 use super::store;
-use crate::app_state::AppState;
+use crate::domain::mesh::state::MeshState;
 use crate::error::AppError;
 use crate::shared::cross_machine_id::{canonical_client_uuid, new_uuid};
 
@@ -20,7 +20,7 @@ pub fn launch_uuid(requested: Option<&str>) -> Result<String, AppError> {
 
 /// The launch already queued under `launch.uuid`: the same requester asking
 /// for the same machine and project gets it back; anything else is refused.
-pub async fn existing(state: &AppState, launch: &NewLaunch) -> Result<QueuedLaunch, AppError> {
+pub async fn existing(state: &MeshState, launch: &NewLaunch) -> Result<QueuedLaunch, AppError> {
     let row = store::get(&state.read_pool, &launch.uuid)
         .await?
         .ok_or_else(|| AppError::internal("queued launch vanished"))?;
@@ -55,7 +55,7 @@ mod tests {
         .unwrap()
     }
 
-    async fn queued(state: &AppState) -> i64 {
+    async fn queued(state: &MeshState) -> i64 {
         sqlx::query_scalar("SELECT COUNT(*) FROM mesh_launch_queue")
             .fetch_one(&state.read_pool)
             .await

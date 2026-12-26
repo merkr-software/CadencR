@@ -17,8 +17,7 @@ use super::pairing::PairingCodes;
 use super::tokens::DeviceTokenCache;
 use super::tunnel::{allowed_hosts, allowed_origins, load_tunnel_host};
 use super::{net, secrets, tls, REMOTE_ENABLED_SETTING};
-use crate::app_state::AppState;
-use crate::domain::mesh::host::MeshHost;
+use crate::domain::mesh::state::MeshContext;
 
 /// Per-listener context baked into the remote router at `start` and read by the
 /// remote auth middleware and WebSocket handlers. Its presence (via an
@@ -120,7 +119,7 @@ struct RemoteRuntime {
 }
 
 /// Owns the lifecycle of the remote listener. Stored as `Arc<RemoteController>`
-/// in `AppState` (interior-mutable via the `Mutex`), mirroring the other shared
+/// in `MeshState` (interior-mutable via the `Mutex`), mirroring the other shared
 /// registries.
 pub struct RemoteController {
     config: RemoteConfig,
@@ -186,7 +185,7 @@ impl RemoteController {
     /// running. Requires a renderer dir (packaged build). Returns only once the
     /// serve task is accepting connections, so a startup failure is an `Err`
     /// here and never a "running" status.
-    pub async fn start(&self, state: &AppState) -> Result<RemoteInfo, RemoteError> {
+    pub async fn start(&self, state: &MeshContext) -> Result<RemoteInfo, RemoteError> {
         let mut rt = self.runtime.lock().await;
         self.start_locked(&mut rt, state).await
     }
@@ -202,7 +201,7 @@ impl RemoteController {
     /// Restart a running listener so it picks up new configuration; `Ok(None)`
     /// when it isn't running. The lock is held across stop + start so a
     /// concurrent enable/disable can't interleave. On `Err` the listener is off.
-    pub async fn restart(&self, state: &AppState) -> Result<Option<RemoteInfo>, RemoteError> {
+    pub async fn restart(&self, state: &MeshContext) -> Result<Option<RemoteInfo>, RemoteError> {
         let mut rt = self.runtime.lock().await;
         self.reap_exited(&mut rt);
         if rt.info.is_none() {
@@ -223,7 +222,7 @@ impl RemoteController {
     async fn start_locked(
         &self,
         rt: &mut RemoteRuntime,
-        state: &AppState,
+        state: &MeshContext,
     ) -> Result<RemoteInfo, RemoteError> {
         self.reap_exited(rt);
         if let Some(info) = &rt.info {
@@ -247,7 +246,7 @@ impl RemoteController {
             allowed_origins: Arc::new(allowed_origins(&lan_ips, port, tunnel_host.as_deref())),
             pepper,
         };
-        let router = state.remote_router(&renderer_dir, context);
+        let router = state.host.remote_router(&renderer_dir, context);
 
         // `from_tcp_rustls` reuses the already-bound listener (so the port
         // can't drift from the allowlist). Built here rather than in the serve
@@ -397,7 +396,7 @@ fn cert_sans(lan_ips: &[IpAddr]) -> Vec<String> {
 }
 
 /// Restore persisted remote access before the loopback API starts serving.
-pub async fn restore_at_startup(state: &AppState, skip_remote_restore: bool) {
+pub async fn restore_at_startup(state: &MeshContext, skip_remote_restore: bool) {
     if skip_remote_restore {
         return;
     }
@@ -414,16 +413,17 @@ pub async fn restore_at_startup(state: &AppState, skip_remote_restore: bool) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::domain::mesh::state::MeshContext;
 
     /// A controller over a built renderer dir and an OS-assigned port. The
     /// returned dirs must outlive the test.
-    async fn test_state(remote_port: u16) -> (AppState, tempfile::TempDir, tempfile::TempDir) {
+    async fn test_state(remote_port: u16) -> (MeshContext, tempfile::TempDir, tempfile::TempDir) {
         let renderer = tempfile::tempdir().unwrap();
         std::fs::write(renderer.path().join("index.html"), "<!doctype html>").unwrap();
         let data = tempfile::tempdir().unwrap();
         let pool = sqlx::SqlitePool::connect("sqlite::memory:").await.unwrap();
-        let mut state = AppState::with_pool(pool);
-        state.remote = Arc::new(RemoteController::new(RemoteConfig {
+        let mut state = MeshContext::quiet(pool);
+        state.state.remote = Arc::new(RemoteController::new(RemoteConfig {
             renderer_dir: Some(renderer.path().to_owned()),
             remote_port,
             data_dir: data.path().to_owned(),

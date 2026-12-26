@@ -71,9 +71,9 @@ async fn paired(root: &Path) -> (AppState, AppState, String) {
     let a_repo = repositories(root);
     let a = machine(&root.join("a"), None).await;
     let b = machine(&root.join("b"), Some(free_port())).await;
-    let code = pairing::mint_code(&b).await.unwrap();
-    pairing::join(&a, &code.code).await.unwrap();
-    let b_id = view::nodes(&b).await.unwrap()[0].id.clone();
+    let code = pairing::mint_code(&b.mesh).await.unwrap();
+    pairing::join(&a.mesh, &code.code).await.unwrap();
+    let b_id = view::nodes(&b.mesh).await.unwrap()[0].id.clone();
     register_project(&a, &a_repo).await;
     (a, b, b_id)
 }
@@ -85,8 +85,10 @@ async fn queue(a: &AppState, b_id: &str, uuid: &str, branch: Value) {
         "provider": "claude_code", "model": "haiku", "permission_mode": "default",
     }))
     .unwrap();
-    let a_id = view::nodes(a).await.unwrap()[0].id.clone();
-    enqueue(a, request, Requester::Node(a_id)).await.unwrap();
+    let a_id = view::nodes(&a.mesh).await.unwrap()[0].id.clone();
+    enqueue(&a.mesh, request, Requester::Node(a_id))
+        .await
+        .unwrap();
 }
 
 /// B commits its answer but A cannot record it or give the lease back.
@@ -112,7 +114,7 @@ async fn an_interrupted_delivery_recovers_one_remote_session_after_restart() {
         &[],
     )
     .await;
-    let error = deliver(&a, uuid).await.unwrap_err();
+    let error = deliver(&a.mesh_context(), uuid).await.unwrap_err();
     assert!(
         error
             .to_string()
@@ -135,12 +137,15 @@ async fn an_interrupted_delivery_recovers_one_remote_session_after_restart() {
         [uuid]
     );
     std::fs::rename(&b_repo, root.path().join("moved")).unwrap();
-    let mut events = a.mesh.net().subscribe_queue();
+    let mut events = a.mesh.node.net().subscribe_queue();
     assert!(matches!(
-        deliver(&a, uuid).await.unwrap(),
+        deliver(&a.mesh_context(), uuid).await.unwrap(),
         Delivery::Delivered { .. }
     ));
-    assert_eq!(deliver(&a, uuid).await.unwrap(), Delivery::NotClaimed);
+    assert_eq!(
+        deliver(&a.mesh_context(), uuid).await.unwrap(),
+        Delivery::NotClaimed
+    );
     assert_eq!(events.try_recv().unwrap().state, LaunchState::Delivering);
     assert_eq!(events.try_recv().unwrap().state, LaunchState::Delivered);
     assert!(events.is_empty());
@@ -175,7 +180,7 @@ async fn a_launch_into_a_missing_project_folder_fails_once() {
     for (index, branch) in branches.into_iter().enumerate() {
         let uuid = format!("0b9f3c4e-7777-4aaa-8bbb-00000000b00{index}");
         queue(&a, &b_id, &uuid, branch.clone()).await;
-        let delivery = deliver(&a, &uuid).await.unwrap();
+        let delivery = deliver(&a.mesh_context(), &uuid).await.unwrap();
         let Delivery::Failed(error) = delivery else {
             panic!("{branch}: {delivery:?}");
         };

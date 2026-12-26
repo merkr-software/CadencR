@@ -16,7 +16,6 @@ impl AppState {
         let (plugin_tab_events_tx, _) = broadcast::channel(16);
         let (plugin_indicator_events_tx, _) = broadcast::channel(64);
         let (alacritty_config_events_tx, _) = broadcast::channel(16);
-        let (remote_events_tx, _) = broadcast::channel(16);
         let storage_maintenance_events_tx = StorageMaintenanceBroadcaster::new(16);
         let pty_manager = PtyManager::new();
         let quotas = Arc::<crate::domain::quotas::QuotaBook>::default();
@@ -40,6 +39,29 @@ impl AppState {
             )
             .projects(projects.clone())
             .build();
+        let node = Arc::new(
+            crate::domain::mesh::MeshSelf::builder()
+                .node_file(
+                    std::env::temp_dir()
+                        .join(format!("cadencr-test-node-{}.json", uuid::Uuid::new_v4())),
+                )
+                .headless(false)
+                .cadencr_version(env!("CARGO_PKG_VERSION").to_string())
+                .build(),
+        );
+        let remote = Arc::new(RemoteController::new(RemoteConfig {
+            renderer_dir: None,
+            remote_port: 0,
+            data_dir: std::env::temp_dir().join("cadencr-remote-test"),
+        }));
+        let mesh = MeshState::builder()
+            .read_pool(pool.clone())
+            .write_pool(pool.clone())
+            .projects(projects.clone())
+            .conversations(conversations.clone())
+            .node(node)
+            .remote(remote)
+            .build();
         Self {
             read_pool: pool.clone(),
             write_pool: pool.clone(),
@@ -58,7 +80,6 @@ impl AppState {
             plugin_page_processes: Default::default(),
             plugin_tab_presence: Default::default(),
             alacritty_config_events_tx,
-            remote_events_tx,
             storage_maintenance_events_tx,
             agents: AgentsState::builder()
                 .read_pool(pool.clone())
@@ -78,21 +99,7 @@ impl AppState {
             resource_monitor: Arc::default(),
             lsp_sessions: LspRegistry::new(),
             lsp_crashes: CrashTracker::new(),
-            remote: Arc::new(RemoteController::new(RemoteConfig {
-                renderer_dir: None,
-                remote_port: 0,
-                data_dir: std::env::temp_dir().join("cadencr-remote-test"),
-            })),
-            mesh: Arc::new(
-                crate::domain::mesh::MeshSelf::builder()
-                    .node_file(
-                        std::env::temp_dir()
-                            .join(format!("cadencr-test-node-{}.json", uuid::Uuid::new_v4())),
-                    )
-                    .headless(false)
-                    .cadencr_version(env!("CARGO_PKG_VERSION").to_string())
-                    .build(),
-            ),
+            mesh,
             push: Arc::new(PushNotifier::ephemeral()),
             fallback_palette: crate::domain::terminal::alacritty_config::AnsiPalette {
                 black: Some("#1a1b1d".to_string()),

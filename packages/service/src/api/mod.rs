@@ -357,8 +357,8 @@ pub fn build_api_routes(state: &AppState, caller: CloneCaller) -> Router<AppStat
         // listener. Subscription management (device-keyed) is remote-only and
         // merged separately in `build_remote_router`.
         .merge(crate::domain::push::routes::vapid_key_router())
-        .merge(crate::domain::mesh::routes::mesh_router())
-        .merge(crate::domain::mesh::link_routes::shared_router())
+        .merge(crate::domain::mesh::routes::mesh_router().with_state(state.mesh_context()))
+        .merge(crate::domain::mesh::link_routes::shared_router().with_state(state.mesh_context()))
         .merge(crate::domain::mcp::control::mesh_follow::api_router())
         .route("/ws", get(ws_handler))
         .route("/api/agent-catalog", get(get_agent_catalog))
@@ -378,8 +378,8 @@ pub(crate) fn build_loopback_routes(state: &AppState) -> Router<AppState> {
         .merge(agents_loopback_routes().with_state(state.agents.clone()))
         .merge(projects_loopback_routes().with_state(state.projects_context()))
         .merge(crate::domain::mcp::control::control_router())
-        .merge(crate::domain::remote::loopback_router())
-        .merge(crate::domain::mesh::link_routes::loopback_router())
+        .merge(crate::domain::remote::loopback_router().with_state(state.mesh_context()))
+        .merge(crate::domain::mesh::link_routes::loopback_router().with_state(state.mesh_context()))
         // Custom tab grants, plugin-token routes and the plugin socket: a
         // desktop feature, never on the remote listener.
         .merge(crate::domain::plugin_tabs::plugin_tabs_loopback_router())
@@ -427,9 +427,9 @@ pub fn build_remote_router(
     // A fresh limiter per listener start; bound to the remote router only.
     let limiter = std::sync::Arc::new(middleware::RateLimiter::default());
     build_api_routes(&state, CloneCaller::Remote)
-        .merge(crate::domain::remote::public_router())
+        .merge(crate::domain::remote::public_router().with_state(state.mesh_context()))
         // Machine-to-machine: pairing secret or node token.
-        .merge(crate::domain::mesh::remote_routes::router())
+        .merge(crate::domain::mesh::remote_routes::router().with_state(state.mesh_context()))
         .merge(crate::domain::mcp::control::peer_routes::router())
         // Device-keyed push subscription endpoints: remote-only, since they read
         // the device id injected by `remote_auth_middleware` (loopback has none).
@@ -450,7 +450,7 @@ pub fn build_remote_router(
         // Pages served by paired machines call this one cross-origin; the
         // preflight is answered before auth (it carries no credential).
         .layer(cors::build_peer_cors_layer(
-            state.mesh.net().origins.clone(),
+            state.mesh.node.net().origins.clone(),
         ))
         // Outer to auth so abuse (esp. pairing brute-force) is shed before any
         // DB work. Reads the limiter + `ConnectInfo` injected by the layers/serve
@@ -467,7 +467,7 @@ pub fn build_remote_router(
         // Outermost: stamp CSP + hardening headers on every remote response,
         // including auth/rate-limit short-circuits and static SPA assets.
         .layer(axum::middleware::from_fn_with_state(
-            state.mesh.net().origins.clone(),
+            state.mesh.node.net().origins.clone(),
             middleware::remote_security_headers_middleware,
         ))
         .with_state(state)

@@ -2,14 +2,23 @@
 //! schedules nor the routes served to other devices.
 
 use std::path::Path;
+use std::sync::Arc;
 
 use async_trait::async_trait;
 
 use crate::app_state::AppState;
 use crate::domain::mesh::host::{LaunchOutcome, MeshHost, ScheduledLaunch};
+use crate::domain::mesh::state::MeshContext;
 use crate::domain::remote::RemoteContext;
 use crate::domain::schedules::machine_target;
 use crate::error::AppError;
+
+impl AppState {
+    /// The mesh, with this service around it.
+    pub fn mesh_context(&self) -> MeshContext {
+        MeshContext::new(self.mesh.clone(), Arc::new(self.clone()))
+    }
+}
 
 #[async_trait]
 impl MeshHost for AppState {

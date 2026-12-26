@@ -25,15 +25,6 @@ pub struct MeshPools {
     pub read: SqlitePool,
 }
 
-impl From<&crate::app_state::AppState> for MeshPools {
-    fn from(state: &crate::app_state::AppState) -> Self {
-        Self {
-            write: state.write_pool.clone(),
-            read: state.read_pool.clone(),
-        }
-    }
-}
-
 pub struct MeshSelf {
     node_file: PathBuf,
     headless: bool,

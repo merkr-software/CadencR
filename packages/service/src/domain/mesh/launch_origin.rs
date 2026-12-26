@@ -12,13 +12,13 @@ use axum::{Json, Router};
 use serde::Serialize;
 use utoipa::ToSchema;
 
-use crate::app_state::AppState;
+use crate::domain::mesh::state::{MeshContext, MeshState};
 use crate::domain::projects::origin::{origin_now, Origin};
 use crate::domain::projects::remote_identity;
 use crate::domain::projects::repository::get_project;
 use crate::error::AppError;
 
-pub fn router() -> Router<AppState> {
+pub fn router() -> Router<MeshContext> {
     Router::new().route("/api/mesh/projects/{id}/origin", get(get_launch_origin))
 }
 
@@ -35,7 +35,7 @@ pub struct LaunchOrigin {
     params(("id" = i64, Path, description = "Project id")),
     responses((status = 200, body = LaunchOrigin), (status = 404, description = "No such project")))]
 pub async fn get_launch_origin(
-    State(state): State<AppState>,
+    State(state): State<MeshState>,
     Path(id): Path<i64>,
 ) -> Result<Json<LaunchOrigin>, AppError> {
     let (_, origin) = read_now(&state, id).await?;
@@ -50,7 +50,7 @@ pub async fn get_launch_origin(
 /// the remote as another repository: an SSH home path whose account the URL
 /// leaves to each machine's login (`box:repo`).
 pub(crate) async fn project_origin(
-    state: &AppState,
+    state: &MeshState,
     project_id: i64,
 ) -> Result<(String, String), AppError> {
     match read_now(state, project_id).await? {
@@ -92,7 +92,10 @@ fn refuse_a_remote_without_an_account(
 }
 
 /// The project's name and its origin read from its folder now.
-async fn read_now(state: &AppState, project_id: i64) -> Result<(String, Option<Origin>), AppError> {
+async fn read_now(
+    state: &MeshState,
+    project_id: i64,
+) -> Result<(String, Option<Origin>), AppError> {
     let project = get_project(&state.read_pool, project_id).await?;
     let origin = origin_now(&state.write_pool, &project).await?;
     Ok((project.name, origin))
@@ -126,7 +129,7 @@ mod tests {
             project_origin(&state, project).await.unwrap(),
             (moved.clone(), MOVED.to_string())
         );
-        let Json(read) = get_launch_origin(State(state.clone()), Path(project))
+        let Json(read) = get_launch_origin(State(state.state.clone()), Path(project))
             .await
             .unwrap();
         assert_eq!(read.origin_url.as_deref(), Some(moved.as_str()));
@@ -147,7 +150,7 @@ mod tests {
         .unwrap();
         let error = project_origin(&state, project).await.unwrap_err();
         assert_eq!(error.code(), "PROJECT_NO_ORIGIN");
-        let Json(read) = get_launch_origin(State(state), Path(project))
+        let Json(read) = get_launch_origin(State(state.state), Path(project))
             .await
             .unwrap();
         assert_eq!((read.origin_url, read.origin_identity), (None, None));

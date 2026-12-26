@@ -259,8 +259,8 @@ mod tests {
     use super::super::super::{on_node_unpaired, on_unpairing_stored, routes};
     use super::super::{get, retry};
     use super::*;
-    use crate::app_state::AppState;
     use crate::domain::mesh::revoke::revoke_everywhere;
+    use crate::domain::mesh::state::MeshState;
     use crate::domain::mesh::wire::RevocationKind;
 
     fn transient() -> LaunchError {
@@ -278,13 +278,13 @@ mod tests {
         }
     }
 
-    async fn row(state: &AppState, uuid: &str) -> (LaunchState, Option<String>) {
+    async fn row(state: &MeshState, uuid: &str) -> (LaunchState, Option<String>) {
         let row = get(&state.read_pool, uuid).await.unwrap().unwrap();
         (row.state, row.last_error_code)
     }
 
     /// A launch queued for `laptop`, taken for delivery and sent.
-    async fn sent(state: &AppState, project: i64) -> (String, Lease) {
+    async fn sent(state: &MeshState, project: i64) -> (String, Lease) {
         let item = launch(OFFLINE, project);
         queued(state, &item).await;
         let lease = claim(&state.write_pool, &item.uuid).await.unwrap().unwrap();
@@ -372,7 +372,7 @@ mod tests {
         assert_eq!(row(&state, &item.uuid).await, failed);
 
         assert!(!retry(&state.write_pool, &item.uuid).await.unwrap());
-        let refused = routes::retry_launch(State(state.clone()), Path(item.uuid.clone()))
+        let refused = routes::retry_launch(State(state.state.clone()), Path(item.uuid.clone()))
             .await
             .unwrap_err();
         assert_eq!(refused.code(), "MESH_NODE_UNPAIRED");
@@ -392,7 +392,7 @@ mod tests {
         crate::domain::mesh::revocations::lift_node(&state.write_pool, OFFLINE, "me")
             .await
             .unwrap();
-        let retried = routes::retry_launch(State(state.clone()), Path(item.uuid.clone()))
+        let retried = routes::retry_launch(State(state.state.clone()), Path(item.uuid.clone()))
             .await
             .unwrap();
         assert_eq!(retried.state, LaunchState::Waiting);

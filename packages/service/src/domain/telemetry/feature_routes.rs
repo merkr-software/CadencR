@@ -272,7 +272,7 @@ mod tests {
     async fn every_counted_route_is_served_under_exactly_that_pattern() {
         let state = state().await;
         let app = crate::api::build_loopback_routes(&state)
-            .merge(crate::domain::remote::public_router())
+            .merge(crate::domain::remote::public_router().with_state(state.mesh_context()))
             .layer(axum::middleware::from_fn(probe))
             .with_state(state);
         for (method, path, _) in ROUTES {

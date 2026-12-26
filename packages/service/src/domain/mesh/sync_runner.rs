@@ -13,7 +13,7 @@ use super::pepper;
 use super::sync::{apply_payload, build_payload, introductions_for, outbound_token};
 use super::wire::SyncPayload;
 use super::{identity_keys, project_pins, revocations, revoke, view};
-use crate::app_state::AppState;
+use crate::domain::mesh::state::{MeshContext, MeshState};
 use crate::error::AppError;
 
 pub const SYNC_INTERVAL: Duration = Duration::from_secs(30);
@@ -35,15 +35,15 @@ pub enum Outcome {
 
 /// Close the gate and start the loop. Called once at service startup,
 /// before the remote listener is restored.
-pub fn spawn(state: &AppState) {
-    state.mesh.net().gate.close_for_startup();
+pub fn spawn(state: &MeshContext) {
+    state.node.net().gate.close_for_startup();
     let state = state.clone();
     tokio::spawn(async move {
         loop {
             if let Err(error) = run_round(&state, false).await {
                 tracing::warn!(%error, "mesh sync round failed");
             }
-            let net = state.mesh.net();
+            let net = state.node.net();
             tokio::select! {
                 _ = tokio::time::sleep(SYNC_INTERVAL) => {}
                 _ = net.wake.notified() => {}
@@ -53,8 +53,8 @@ pub fn spawn(state: &AppState) {
 }
 
 /// One round over every peer; `force` ignores backoff (`sync-now`).
-pub async fn run_round(state: &AppState, force: bool) -> Result<(), AppError> {
-    let net = state.mesh.net();
+pub async fn run_round(state: &MeshContext, force: bool) -> Result<(), AppError> {
+    let net = state.node.net();
     let _round = net.rounds.lock().await;
     if !net.gate.is_open() {
         // Fail closed: the gate waits for every stored revocation to hold.
@@ -114,14 +114,14 @@ pub async fn run_round(state: &AppState, force: bool) -> Result<(), AppError> {
 }
 
 /// Sync with one peer, recording where it answered or why not.
-pub async fn sync_with(state: &AppState, peer: &PeerRow) -> Outcome {
+pub async fn sync_with(state: &MeshContext, peer: &PeerRow) -> Outcome {
     match exchange(state, peer).await {
         Ok((changed, used)) => {
             if let Err(error) = peers::record_call(&state.write_pool, &peer.id, Ok(&used)).await {
                 tracing::warn!(peer = %peer.id, %error, "could not record a mesh sync");
             }
             if changed {
-                state.mesh.net().changed("synced");
+                state.node.net().changed("synced");
             }
             Outcome::Synced
         }
@@ -130,7 +130,7 @@ pub async fn sync_with(state: &AppState, peer: &PeerRow) -> Outcome {
             // Refused at every sync until the machines pair again, and only a
             // restart gives this machine another key: said once per process.
             if state
-                .mesh
+                .node
                 .net()
                 .first_report(format!("key-refused-by:{}", peer.id))
             {
@@ -171,12 +171,12 @@ pub async fn sync_with(state: &AppState, peer: &PeerRow) -> Outcome {
     }
 }
 
-async fn record_failure(state: &AppState, peer: &PeerRow, message: &str) {
+async fn record_failure(state: &MeshState, peer: &PeerRow, message: &str) {
     tracing::info!(peer = %peer.id, error = %message, "mesh sync failed");
     store_failure(state, peer, message).await;
 }
 
-async fn store_failure(state: &AppState, peer: &PeerRow, message: &str) {
+async fn store_failure(state: &MeshState, peer: &PeerRow, message: &str) {
     if let Err(error) = peers::record_call(&state.write_pool, &peer.id, Err(message)).await {
         tracing::warn!(peer = %peer.id, %error, "could not record a mesh sync failure");
     }
@@ -193,7 +193,7 @@ impl From<AppError> for SyncError {
     }
 }
 
-async fn exchange(state: &AppState, peer: &PeerRow) -> Result<(bool, String), SyncError> {
+async fn exchange(state: &MeshContext, peer: &PeerRow) -> Result<(bool, String), SyncError> {
     let pepper = pepper(state)?;
     let token = outbound_token(&pepper, peer)?
         .ok_or_else(|| AppError::internal(format!("no token to call {}", peer.id)))?;
@@ -201,12 +201,12 @@ async fn exchange(state: &AppState, peer: &PeerRow) -> Result<(bool, String), Sy
     // Stamped under the lock every revocation write holds: a record stamped
     // before is committed, so the payload read next carries it.
     let sent = {
-        let _merging = state.mesh.net().merges.lock().await;
+        let _merging = state.node.net().merges.lock().await;
         revocations::now_stamp()
     };
     let payload = build_payload(state, introductions).await?;
     let (answer, used): (SyncPayload, String) = state
-        .mesh
+        .node
         .net()
         .http
         .post_to_peer(peer, &token, "/api/mesh/sync", &payload)
@@ -221,12 +221,12 @@ async fn exchange(state: &AppState, peer: &PeerRow) -> Result<(bool, String), Sy
 /// `POST /api/mesh/sync` from `from`: merge its state, answer with ours
 /// (and the introductions it lacks).
 pub async fn answer_sync(
-    state: &AppState,
+    state: &MeshContext,
     from: &str,
     payload: &SyncPayload,
 ) -> Result<SyncPayload, AppError> {
     let changed = apply_payload(state, from, payload).await?;
-    let net = state.mesh.net();
+    let net = state.node.net();
     net.gate.settled(from);
     if net.record_outcome(from, true, Instant::now()) || changed {
         net.changed("synced");

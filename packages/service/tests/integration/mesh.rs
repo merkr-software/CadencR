@@ -9,7 +9,7 @@ use std::time::Duration;
 use cadencr_service::app_state::AppState;
 use cadencr_service::domain::mesh::{
     devices::{self, BundleCaller},
-    pairing, revocations, revoke, sync_runner, unpair, view, MeshPools, MeshSelf,
+    pairing, revocations, revoke, sync_runner, unpair, view, MeshSelf,
 };
 use cadencr_service::domain::remote::repo as remote_repo;
 use cadencr_service::domain::remote::{RemoteConfig, RemoteController};
@@ -57,12 +57,12 @@ pub(super) async fn machine_at(
     std::fs::create_dir_all(&renderer).unwrap();
     std::fs::write(renderer.join("index.html"), "<!doctype html>").unwrap();
     let mut state = AppState::with_pool(pool);
-    state.remote = Arc::new(RemoteController::new(RemoteConfig {
+    state.mesh.remote = Arc::new(RemoteController::new(RemoteConfig {
         renderer_dir: Some(renderer),
         remote_port: port.unwrap_or(0),
         data_dir: root.path().join("remote"),
     }));
-    state.mesh = Arc::new(
+    state.mesh.node = Arc::new(
         MeshSelf::builder()
             .node_file(root.path().join("node.json"))
             .headless(port.is_some())
@@ -75,7 +75,12 @@ pub(super) async fn machine_at(
             .build(),
     );
     if port.is_some() && start {
-        state.remote.start(&state).await.unwrap();
+        state
+            .mesh
+            .remote
+            .start(&state.mesh_context())
+            .await
+            .unwrap();
     }
     Machine { state, port, root }
 }
@@ -91,11 +96,11 @@ pub(super) async fn machine(remote: bool) -> Machine {
 
 impl Machine {
     pub(super) async fn id(&self) -> String {
-        view::nodes(&self.state).await.unwrap()[0].id.clone()
+        view::nodes(&self.state.mesh).await.unwrap()[0].id.clone()
     }
 
     pub(super) async fn peer_ids(&self) -> Vec<String> {
-        let mut ids: Vec<String> = view::nodes(&self.state)
+        let mut ids: Vec<String> = view::nodes(&self.state.mesh)
             .await
             .unwrap()
             .into_iter()
@@ -107,7 +112,9 @@ impl Machine {
     }
 
     pub(super) async fn sync(&self) {
-        sync_runner::run_round(&self.state, true).await.unwrap();
+        sync_runner::run_round(&self.state.mesh_context(), true)
+            .await
+            .unwrap();
     }
 
     pub(super) fn url(&self, path: &str) -> String {
@@ -119,7 +126,7 @@ impl Machine {
 
     /// Pair a device over HTTPS, as the phone does with the QR code.
     pub(super) async fn pair_device(&self) -> String {
-        let code = self.state.remote.pairing().mint().code;
+        let code = self.state.mesh.remote.pairing().mint().code;
         let response: Value = device_client()
             .post(self.url("/api/remote/pair"))
             .json(&serde_json::json!({ "code": code }))
@@ -154,8 +161,10 @@ pub(super) fn device_client() -> reqwest::Client {
 }
 
 pub(super) async fn pair(joining: &Machine, code_machine: &Machine) {
-    let code = pairing::mint_code(&code_machine.state).await.unwrap();
-    let joined = pairing::join(&joining.state, &code.code).await.unwrap();
+    let code = pairing::mint_code(&code_machine.state.mesh).await.unwrap();
+    let joined = pairing::join(&joining.state.mesh, &code.code)
+        .await
+        .unwrap();
     assert_eq!(joined.id, code_machine.id().await);
     assert!(joined.linked);
 }
@@ -168,19 +177,19 @@ async fn machines_pair_sync_share_devices_and_revoke_everywhere() {
     let (a_id, b_id, c_id) = (a.id().await, b.id().await, c.id().await);
 
     // A laptop without remote access joins B: only A can call.
-    let code = pairing::mint_code(&a.state).await.unwrap_err();
+    let code = pairing::mint_code(&a.state.mesh).await.unwrap_err();
     assert_eq!(
         code.to_string(),
         "Turn remote access on: the other machine connects to this one"
     );
     pair(&a, &b).await;
-    let b_view = view::nodes(&b.state).await.unwrap();
+    let b_view = view::nodes(&b.state.mesh).await.unwrap();
     let a_on_b = b_view.iter().find(|node| node.id == a_id).unwrap();
     assert!(a_on_b.urls.is_empty() && a_on_b.online);
     // A used code cannot pair again.
-    let code = pairing::mint_code(&b.state).await.unwrap();
-    pairing::join(&c.state, &code.code).await.unwrap();
-    let reused = pairing::join(&a.state, &code.code).await.unwrap_err();
+    let code = pairing::mint_code(&b.state.mesh).await.unwrap();
+    pairing::join(&c.state.mesh, &code.code).await.unwrap();
+    let reused = pairing::join(&a.state.mesh, &code.code).await.unwrap_err();
     assert!(reused.to_string().contains("already used"), "{reused}");
     // The refused attempt leaves B's working credential for A alone.
     let live_tokens_for_b: i64 = sqlx::query_scalar(
@@ -201,7 +210,7 @@ async fn machines_pair_sync_share_devices_and_revoke_everywhere() {
     a.sync().await;
     a.sync().await;
     assert_eq!(a.peer_ids().await, sorted([&b_id, &c_id]));
-    let c_on_a = view::nodes(&a.state)
+    let c_on_a = view::nodes(&a.state.mesh)
         .await
         .unwrap()
         .into_iter()
@@ -213,11 +222,12 @@ async fn machines_pair_sync_share_devices_and_revoke_everywhere() {
     // A rename on C reaches A through B.
     c.state
         .mesh
-        .rename(&MeshPools::from(&c.state), Some("Build box"))
+        .node
+        .rename(&c.state.mesh.pools(), Some("Build box"))
         .await
         .unwrap();
     b.sync().await;
-    let c_on_a = view::nodes(&a.state)
+    let c_on_a = view::nodes(&a.state.mesh)
         .await
         .unwrap()
         .into_iter()
@@ -225,7 +235,7 @@ async fn machines_pair_sync_share_devices_and_revoke_everywhere() {
         .unwrap();
     assert_ne!(c_on_a.name, "Build box", "A has not synced yet");
     a.sync().await;
-    let c_on_a = view::nodes(&a.state)
+    let c_on_a = view::nodes(&a.state.mesh)
         .await
         .unwrap()
         .into_iter()
@@ -263,7 +273,7 @@ async fn machines_pair_sync_share_devices_and_revoke_everywhere() {
         .clone();
     assert_eq!(again_on_c, phone_on_c.as_str());
     // The desktop app on B gets a bundle too.
-    let desktop = devices::bundle(&b.state, BundleCaller::LocalDesktop, None)
+    let desktop = devices::bundle(&b.state.mesh, BundleCaller::LocalDesktop, None)
         .await
         .unwrap();
     assert!(desktop
@@ -282,9 +292,11 @@ async fn machines_pair_sync_share_devices_and_revoke_everywhere() {
         .find(|device| device.uuid == bundle["device_uuid"].as_str().unwrap())
         .unwrap();
     assert_eq!(row_on_c.provisioned_by.as_deref(), Some(b_id.as_str()));
-    assert!(revoke::revoke_device_everywhere(&c.state, row_on_c.id)
-        .await
-        .unwrap());
+    assert!(
+        revoke::revoke_device_everywhere(&c.state.mesh_context(), row_on_c.id)
+            .await
+            .unwrap()
+    );
     assert_eq!(
         c.get("/api/mesh/nodes", &phone_on_c).await.0,
         StatusCode::UNAUTHORIZED
@@ -310,14 +322,16 @@ async fn machines_pair_sync_share_devices_and_revoke_everywhere() {
     // Unpairing C on B reaches A; C is refused by both, and pages C serves
     // are no longer admitted cross-origin.
     let c_origin = format!("https://127.0.0.1:{}", c.port.unwrap());
-    assert!(b.state.mesh.net().origins.contains(&c_origin));
-    unpair::unpair(&b.state, &c_id, false).await.unwrap();
-    assert!(!b.state.mesh.net().origins.contains(&c_origin));
+    assert!(b.state.mesh.node.net().origins.contains(&c_origin));
+    unpair::unpair(&b.state.mesh_context(), &c_id, false)
+        .await
+        .unwrap();
+    assert!(!b.state.mesh.node.net().origins.contains(&c_origin));
     assert_eq!(b.peer_ids().await, std::slice::from_ref(&a_id));
     a.sync().await;
     assert_eq!(a.peer_ids().await, std::slice::from_ref(&b_id));
     c.sync().await;
-    let b_on_c = view::nodes(&c.state)
+    let b_on_c = view::nodes(&c.state.mesh)
         .await
         .unwrap()
         .into_iter()
@@ -330,8 +344,8 @@ async fn machines_pair_sync_share_devices_and_revoke_everywhere() {
     assert!(audit.iter().any(|entry| entry.event == "mesh_revocation"));
     assert!(audit.iter().any(|entry| entry.event == "mesh_pair_failed"));
 
-    b.state.remote.stop().await;
-    c.state.remote.stop().await;
+    b.state.mesh.remote.stop().await;
+    c.state.mesh.remote.stop().await;
 }
 
 #[tokio::test]
@@ -340,10 +354,10 @@ async fn a_join_that_got_no_answer_keeps_every_token_and_is_audited() {
     let b = machine(true).await;
     pair(&a, &b).await;
     let b_id = b.id().await;
-    let code = pairing::mint_code(&b.state).await.unwrap();
-    b.state.remote.stop().await;
+    let code = pairing::mint_code(&b.state.mesh).await.unwrap();
+    b.state.mesh.remote.stop().await;
 
-    let error = pairing::join(&a.state, &code.code).await.unwrap_err();
+    let error = pairing::join(&a.state.mesh, &code.code).await.unwrap_err();
     assert!(error.to_string().starts_with("Cannot reach"), "{error}");
     // B may have linked A before the answer was lost: neither the token B
     // uses nor the one just sent is withdrawn.
@@ -374,7 +388,7 @@ async fn node_token_is_confined(b: &Machine, c: &Machine) {
         .await
         .unwrap()
         .unwrap();
-    let pepper = b.state.remote.pepper().unwrap();
+    let pepper = b.state.mesh.remote.pepper().unwrap();
     let token = cadencr_service::domain::mesh::sync::outbound_token(&pepper, &peer)
         .unwrap()
         .unwrap();
@@ -424,38 +438,39 @@ async fn a_restarted_machine_applies_revocations_before_opening_the_gate() {
         .any(|m| m["node_id"] == c_id.as_str() && m["device_token"].is_string()));
 
     // B goes down; the phone is revoked on C meanwhile.
-    b.state.remote.stop().await;
+    b.state.mesh.remote.stop().await;
     let row_on_c = remote_repo::list_active_devices(&c.state.read_pool, &Default::default())
         .await
         .unwrap()
         .into_iter()
         .find(|device| device.uuid == device_uuid)
         .unwrap();
-    revoke::revoke_device_everywhere(&c.state, row_on_c.id)
+    revoke::revoke_device_everywhere(&c.state.mesh_context(), row_on_c.id)
         .await
         .unwrap();
 
     // B restarts on the same data: the gate is closed until it synced.
     let restarted = machine_at(Arc::clone(&b.root), b.port, false).await;
-    restarted.state.mesh.net().gate.close_for_startup();
+    restarted.state.mesh.node.net().gate.close_for_startup();
     restarted
         .state
+        .mesh
         .remote
-        .start(&restarted.state)
+        .start(&restarted.state.mesh_context())
         .await
         .unwrap();
     let (status, body) = restarted.get("/api/mesh/nodes", &phone).await;
     assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
     assert_eq!(body["code"], "MESH_GATE_CLOSED");
     restarted.sync().await;
-    assert!(restarted.state.mesh.net().gate.is_open());
+    assert!(restarted.state.mesh.node.net().gate.is_open());
     assert_eq!(
         restarted.get("/api/mesh/nodes", &phone).await.0,
         StatusCode::UNAUTHORIZED
     );
 
-    restarted.state.remote.stop().await;
-    c.state.remote.stop().await;
+    restarted.state.mesh.remote.stop().await;
+    c.state.mesh.remote.stop().await;
 }
 
 #[tokio::test]
@@ -476,8 +491,10 @@ async fn a_restart_enforces_stored_revocations_and_an_unpairing_peer_does_not_ho
 
     // While B is down, C unpairs it; and B's database holds a revocation it
     // never enforced (it stopped between storing and enforcing one).
-    b.state.remote.stop().await;
-    unpair::unpair(&c.state, &b_id, false).await.unwrap();
+    b.state.mesh.remote.stop().await;
+    unpair::unpair(&c.state.mesh_context(), &b_id, false)
+        .await
+        .unwrap();
     sqlx::query(
         "INSERT INTO mesh_revocations (kind, subject, revoked_at, origin_node_id) \
          VALUES ('device', ?, ?, ?)",
@@ -490,12 +507,13 @@ async fn a_restart_enforces_stored_revocations_and_an_unpairing_peer_does_not_ho
     .unwrap();
 
     let restarted = machine_at(Arc::clone(&b.root), b.port, false).await;
-    let gate = &restarted.state.mesh.net().gate;
+    let gate = &restarted.state.mesh.node.net().gate;
     gate.close_for_startup();
     restarted
         .state
+        .mesh
         .remote
-        .start(&restarted.state)
+        .start(&restarted.state.mesh_context())
         .await
         .unwrap();
     // C refuses B's token: B drops it, and C, which can no longer be
@@ -509,6 +527,6 @@ async fn a_restart_enforces_stored_revocations_and_an_unpairing_peer_does_not_ho
         StatusCode::UNAUTHORIZED
     );
 
-    restarted.state.remote.stop().await;
-    c.state.remote.stop().await;
+    restarted.state.mesh.remote.stop().await;
+    c.state.mesh.remote.stop().await;
 }

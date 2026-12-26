@@ -5,8 +5,7 @@ use super::peers::{self, PeerRow};
 use super::revocations;
 use super::revoke::{unpair_everywhere, Unpairing};
 use super::sync_runner::{self, Outcome};
-use super::MeshPools;
-use crate::app_state::AppState;
+use crate::domain::mesh::state::MeshContext;
 use crate::domain::remote::repo as remote_repo;
 use crate::error::AppError;
 
@@ -18,9 +17,9 @@ use crate::error::AppError;
 /// with `409 MESH_UNPAIR_REVOCATIONS_PENDING` unless `force` (it would keep
 /// accepting that device's token). The removal itself ([`remove`]) checks
 /// again for one made meanwhile.
-pub async fn unpair(state: &AppState, node_id: &str, force: bool) -> Result<(), AppError> {
-    let pools = MeshPools::from(state);
-    let self_id = state.mesh.self_id(&pools).await?;
+pub async fn unpair(state: &MeshContext, node_id: &str, force: bool) -> Result<(), AppError> {
+    let pools = state.pools();
+    let self_id = state.node.self_id(&pools).await?;
     if node_id == self_id {
         return Err(AppError::coded(
             axum::http::StatusCode::BAD_REQUEST,
@@ -41,12 +40,12 @@ pub async fn unpair(state: &AppState, node_id: &str, force: bool) -> Result<(), 
 /// and, through sync, everywhere. Unless `force`, a revocation made since
 /// that delivery (a device revoked meanwhile) refuses it with the same
 /// `409`, nothing removed: the next attempt delivers it first.
-pub async fn remove(state: &AppState, peer: &PeerRow, force: bool) -> Result<(), AppError> {
+pub async fn remove(state: &MeshContext, peer: &PeerRow, force: bool) -> Result<(), AppError> {
     if let Unpairing::Pending(pending) = unpair_everywhere(state, &peer.id, force).await? {
         return Err(pending_conflict(peer, pending, Cause::RevokedMeanwhile));
     }
     remote_repo::record_audit(&state.write_pool, "mesh_unpair", None, Some(&peer.id)).await?;
-    state.mesh.net().changed("unpaired");
+    state.node.net().changed("unpaired");
     Ok(())
 }
 
@@ -56,7 +55,7 @@ const DELIVERY_DEADLINE: std::time::Duration = std::time::Duration::from_secs(30
 
 /// Push the revocations `peer` has not received yet with one sync, or say
 /// why the unpairing would leave them undelivered.
-async fn deliver_pending(state: &AppState, peer: &PeerRow) -> Result<(), AppError> {
+async fn deliver_pending(state: &MeshContext, peer: &PeerRow) -> Result<(), AppError> {
     if revocations::pending_for(&state.read_pool, &peer.id).await? == 0 {
         return Ok(());
     }

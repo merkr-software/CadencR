@@ -77,9 +77,12 @@ async fn remote_pairing_device_auth_and_revoke() {
         data_dir: data.path().to_path_buf(),
     }));
     let mut state = AppState::with_pool(pool.clone());
-    state.remote = controller.clone();
+    state.mesh.remote = controller.clone();
 
-    controller.start(&state).await.expect("listener starts");
+    controller
+        .start(&state.mesh_context())
+        .await
+        .expect("listener starts");
     let base = format!("https://127.0.0.1:{port}");
     let client = super::remote_listener::tls_client(data.path());
 
@@ -214,7 +217,7 @@ async fn remote_pairing_device_auth_and_revoke() {
         .fetch_one(&pool)
         .await
         .unwrap();
-    let _ = revoke_handler(State(state.clone()), Path(device_id))
+    let _ = revoke_handler(State(state.clone().mesh_context()), Path(device_id))
         .await
         .expect("revoke succeeds");
     let resp = client
@@ -245,9 +248,12 @@ async fn remote_pair_is_rate_limited() {
         data_dir: data.path().to_path_buf(),
     }));
     let mut state = AppState::with_pool(pool.clone());
-    state.remote = controller.clone();
+    state.mesh.remote = controller.clone();
 
-    controller.start(&state).await.expect("listener starts");
+    controller
+        .start(&state.mesh_context())
+        .await
+        .expect("listener starts");
     let base = format!("https://127.0.0.1:{port}");
     let client = super::remote_listener::tls_client(data.path());
 
@@ -292,8 +298,8 @@ async fn failed_http_and_ws_auth_exhaust_a_shared_admission_budget() {
         data_dir: data.path().to_path_buf(),
     }));
     let mut state = AppState::with_pool(pool);
-    state.remote = controller.clone();
-    controller.start(&state).await.unwrap();
+    state.mesh.remote = controller.clone();
+    controller.start(&state.mesh_context()).await.unwrap();
     let base = format!("https://127.0.0.1:{port}");
     let client = super::remote_listener::tls_client(data.path());
     let code = controller.pairing().mint().code;
@@ -417,8 +423,11 @@ async fn revoke_and_stop_close_open_remote_websockets() {
         data_dir: data.path().to_path_buf(),
     }));
     let mut state = AppState::with_pool(pool.clone());
-    state.remote = controller.clone();
-    let info = controller.start(&state).await.expect("listener starts");
+    state.mesh.remote = controller.clone();
+    let info = controller
+        .start(&state.mesh_context())
+        .await
+        .expect("listener starts");
     let base = format!("https://127.0.0.1:{}", info.port);
     let client = super::remote_listener::tls_client(data.path());
 
@@ -432,7 +441,7 @@ async fn revoke_and_stop_close_open_remote_websockets() {
             .fetch_one(&pool)
             .await
             .unwrap();
-    let axum::Json(status) = revoke_handler(State(state.clone()), Path(revoked_id))
+    let axum::Json(status) = revoke_handler(State(state.clone().mesh_context()), Path(revoked_id))
         .await
         .expect("revoke succeeds");
     assert_eq!(status.devices.len(), 1, "only the kept device stays active");

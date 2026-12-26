@@ -14,7 +14,7 @@ use super::peers::{self, PeerRow};
 use super::session_wire::SPAWN_PATH;
 use super::session_wire::{PeerSpawnRequest, PeerSpawnResponse};
 use super::{directory, pepper, sync};
-use crate::app_state::AppState;
+use crate::domain::mesh::state::MeshState;
 use crate::error::AppError;
 use crate::shared::discard::cleanup;
 
@@ -48,7 +48,7 @@ pub(crate) fn refused_with(error: &AppError, code: &str) -> bool {
 
 /// A paired machine this machine can call.
 pub struct PeerApi<'a> {
-    state: &'a AppState,
+    state: &'a MeshState,
     peer: PeerRow,
     token: String,
     /// The address that last answered, tried first by the next call (a
@@ -59,7 +59,7 @@ pub struct PeerApi<'a> {
 impl<'a> PeerApi<'a> {
     /// The machine `node_id`, with the token to call it. An unknown id lists
     /// the known machines; a machine this one holds no token for is refused.
-    pub async fn connect(state: &'a AppState, node_id: &str) -> Result<Self, AppError> {
+    pub async fn connect(state: &'a MeshState, node_id: &str) -> Result<Self, AppError> {
         let Some(peer) = peers::get(&state.read_pool, node_id).await? else {
             let machines = directory::known_machines(&state.read_pool).await?;
             return Err(directory::unknown_machine(node_id, &machines));
@@ -94,7 +94,7 @@ impl<'a> PeerApi<'a> {
     pub async fn get<R: DeserializeOwned>(&self, path: &str) -> Result<R, AppError> {
         let (urls, fingerprint) = self.address();
         let target = self.target(&urls, &fingerprint);
-        let result = self.state.mesh.net().http.get(&target, path).await;
+        let result = self.state.node.net().http.get(&target, path).await;
         self.answer(result).await
     }
 
@@ -106,7 +106,7 @@ impl<'a> PeerApi<'a> {
     ) -> Result<Option<R>, AppError> {
         let (urls, fingerprint) = self.address();
         let target = self.target(&urls, &fingerprint);
-        match self.state.mesh.net().http.get(&target, path).await {
+        match self.state.node.net().http.get(&target, path).await {
             Err(PeerError::Rejected {
                 code: Some(refused),
                 ..
@@ -126,7 +126,7 @@ impl<'a> PeerApi<'a> {
     ) -> Result<R, AppError> {
         let (urls, fingerprint) = self.address();
         let target = self.target(&urls, &fingerprint);
-        let http = &self.state.mesh.net().http;
+        let http = &self.state.node.net().http;
         match http.post_once(&target, path, body, timeout).await {
             Ok(answer) => self.answer(Ok(answer)).await,
             Err(Failed {

@@ -8,10 +8,9 @@ use axum::{Extension, Json, Router};
 
 use super::model::{EnqueueLaunchRequest, LaunchState, QueuedLaunch, Requester};
 use super::{notify, store};
-use crate::app_state::AppState;
 use crate::domain::mesh::revocations;
+use crate::domain::mesh::state::{MeshContext, MeshState};
 use crate::domain::mesh::wire::RevocationKind;
-use crate::domain::mesh::MeshPools;
 use crate::domain::remote::repo as remote_repo;
 use crate::domain::remote::DeviceId;
 use crate::domain::remote::RemoteContext;
@@ -20,7 +19,7 @@ use crate::error::AppError;
 /// A first prompt may carry screenshots and files.
 pub const MAX_LAUNCH_BODY_BYTES: usize = 64 * 1024 * 1024;
 
-pub fn router() -> Router<AppState> {
+pub fn router() -> Router<MeshContext> {
     Router::new()
         .route(
             "/api/mesh/queue",
@@ -38,7 +37,7 @@ pub fn router() -> Router<AppState> {
 #[utoipa::path(get, path = "/api/mesh/queue", tag = "mesh",
     responses((status = 200, body = Vec<QueuedLaunch>)))]
 pub async fn list_launches(
-    State(state): State<AppState>,
+    State(state): State<MeshState>,
 ) -> Result<Json<Vec<QueuedLaunch>>, AppError> {
     let rows = store::list(&state.read_pool).await?;
     Ok(Json(
@@ -56,7 +55,7 @@ pub async fn list_launches(
         (status = 404, description = "MESH_UNKNOWN_MACHINE, or no such project"),
         (status = 409, description = "PROJECT_NO_ORIGIN, PROJECT_ORIGIN_NO_ACCOUNT")))]
 pub async fn enqueue_launch(
-    State(state): State<AppState>,
+    State(state): State<MeshState>,
     remote: Option<Extension<RemoteContext>>,
     device: Option<Extension<DeviceId>>,
     Json(request): Json<EnqueueLaunchRequest>,
@@ -66,14 +65,12 @@ pub async fn enqueue_launch(
 }
 
 async fn requester(
-    state: &AppState,
+    state: &MeshState,
     remote: bool,
     device: Option<i64>,
 ) -> Result<Requester, AppError> {
     match (remote, device) {
-        (false, _) => Ok(Requester::Node(
-            state.mesh.self_id(&MeshPools::from(state)).await?,
-        )),
+        (false, _) => Ok(Requester::Node(state.node.self_id(&state.pools()).await?)),
         (true, Some(id)) => {
             let (uuid, _) = remote_repo::device_identity(&state.read_pool, id)
                 .await?
@@ -91,7 +88,7 @@ async fn requester(
         (status = 404, description = "No such launch"),
         (status = 409, description = "MESH_QUEUE_ALREADY_SENT: it may exist there already")))]
 pub async fn cancel_launch(
-    State(state): State<AppState>,
+    State(state): State<MeshContext>,
     Path(uuid): Path<String>,
 ) -> Result<Json<QueuedLaunch>, AppError> {
     let row = existing(&state, &uuid).await?;
@@ -119,7 +116,7 @@ pub async fn cancel_launch(
         (status = 409, description = "MESH_QUEUE_NOT_FAILED, or MESH_NODE_UNPAIRED: its machine \
             was unpaired")))]
 pub async fn retry_launch(
-    State(state): State<AppState>,
+    State(state): State<MeshState>,
     Path(uuid): Path<String>,
 ) -> Result<Json<QueuedLaunch>, AppError> {
     let row = existing(&state, &uuid).await?;
@@ -142,11 +139,11 @@ pub async fn retry_launch(
         ));
     }
     notify(&state, &uuid, LaunchState::Waiting);
-    state.mesh.net().wake_queue();
+    state.node.net().wake_queue();
     Ok(Json(existing(&state, &uuid).await?.into_view()?))
 }
 
-async fn existing(state: &AppState, uuid: &str) -> Result<store::LaunchRow, AppError> {
+async fn existing(state: &MeshState, uuid: &str) -> Result<store::LaunchRow, AppError> {
     store::get(&state.read_pool, uuid)
         .await?
         .ok_or_else(|| AppError::NotFound(format!("queued launch {uuid}")))

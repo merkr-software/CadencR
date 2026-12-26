@@ -18,7 +18,7 @@ use tokio::sync::Semaphore;
 
 use super::model::LaunchState;
 use super::{attachments, deliver, notify, outcome, store};
-use crate::app_state::AppState;
+use crate::domain::mesh::state::{MeshContext, MeshState};
 use crate::domain::mesh::view;
 use crate::error::AppError;
 
@@ -32,14 +32,14 @@ const MAX_DELIVERIES: usize = 3;
 const PURGE_EVERY: Duration = Duration::from_secs(24 * 60 * 60);
 
 /// Requeue what a stopped service left mid-delivery, then run the loop.
-pub fn spawn(state: &AppState) {
+pub fn spawn(state: &MeshContext) {
     let state = state.clone();
     tokio::spawn(async move {
         let deliveries = Arc::new(Semaphore::new(MAX_DELIVERIES));
         let mut online = HashSet::new();
         let mut purged_at: Option<Instant> = None;
         let mut requeued = false;
-        let mut events = state.mesh.net().subscribe();
+        let mut events = state.node.net().subscribe();
         loop {
             // Until it worked once: nothing of this process delivers yet.
             if !requeued {
@@ -63,7 +63,7 @@ pub fn spawn(state: &AppState) {
                 }
             }
             let pause = pause(&state).await;
-            let net = state.mesh.net();
+            let net = state.node.net();
             tokio::select! {
                 _ = tokio::time::sleep(pause) => {}
                 _ = net.queue_wake.notified() => {}
@@ -78,7 +78,7 @@ pub fn spawn(state: &AppState) {
 
 /// Until the next retry time of a waiting launch (a machine still syncing
 /// is asked again within seconds), [`BACKSTOP`] at most.
-async fn pause(state: &AppState) -> Duration {
+async fn pause(state: &MeshState) -> Duration {
     match store::next_retry_at(&state.read_pool).await {
         Ok(next) => pause_until(next.as_deref(), Utc::now()),
         Err(error) => {
@@ -98,13 +98,13 @@ fn pause_until(next: Option<&str>, now: DateTime<Utc>) -> Duration {
 }
 
 /// Forget settled launches, and the attachments only they still held.
-async fn purge(state: &AppState) -> Result<(), AppError> {
+async fn purge(state: &MeshState) -> Result<(), AppError> {
     let held = attachments::purge_settled(&state.write_pool).await?;
     attachments::reclaim_later(&state.read_pool, held);
     Ok(())
 }
 
-fn waiting_again(state: &AppState, uuids: Vec<String>) {
+fn waiting_again(state: &MeshState, uuids: Vec<String>) {
     for uuid in uuids {
         notify(state, &uuid, LaunchState::Waiting);
     }
@@ -114,7 +114,7 @@ fn waiting_again(state: &AppState, uuids: Vec<String>) {
 /// back since the last pass, start what is due, then ask about pending
 /// first prompts.
 async fn pass(
-    state: &AppState,
+    state: &MeshContext,
     online: &mut HashSet<String>,
     deliveries: &Arc<Semaphore>,
 ) -> Result<(), AppError> {
@@ -131,7 +131,7 @@ async fn pass(
 /// Start a delivery for each due launch whose machine is online, while a
 /// slot is free; the rest waits for the wake a finished delivery sends.
 async fn run_due(
-    state: &AppState,
+    state: &MeshContext,
     online: &HashSet<String>,
     deliveries: &Arc<Semaphore>,
 ) -> Result<(), AppError> {
@@ -148,7 +148,7 @@ async fn run_due(
                 tracing::warn!(%uuid, %error, "queued launch delivery could not be recorded");
             }
             drop(slot);
-            state.mesh.net().wake_queue();
+            state.node.net().wake_queue();
         });
     }
     Ok(())

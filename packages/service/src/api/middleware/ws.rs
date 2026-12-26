@@ -47,10 +47,10 @@ pub async fn authenticate_ws(
             Ok((Some(proto.to_string()), None))
         }
         Some(ctx) => {
-            if !state.mesh.net().gate.is_open() {
-                return Err(super::node_auth::gate_closed(&state.mesh.net().gate));
+            if !state.mesh.node.net().gate.is_open() {
+                return Err(super::node_auth::gate_closed(&state.mesh.node.net().gate));
             }
-            let peers = &state.mesh.net().origins;
+            let peers = &state.mesh.node.net().origins;
             if !headers
                 .get(header::ORIGIN)
                 .and_then(|origin| origin.to_str().ok())
@@ -60,7 +60,7 @@ pub async fn authenticate_ws(
             }
             let (proto, device_id) = validate_ws_token_remote(
                 headers,
-                state.remote.token_cache(),
+                state.mesh.remote.token_cache(),
                 &state.read_pool,
                 &ctx.pepper,
             )

@@ -13,7 +13,7 @@ use chrono::Utc;
 use super::super::wire::ProjectPinRecord;
 use super::rule::{self, Facts, Step};
 use super::store::{self, LocalProject};
-use crate::app_state::AppState;
+use crate::domain::mesh::state::MeshState;
 use crate::domain::projects::remote_identity;
 use crate::domain::settings_allowlist::PREFERRED_MACHINE_KEY;
 use crate::domain::settings_store;
@@ -131,7 +131,7 @@ pub enum Outcome {
 }
 
 pub async fn reconcile_file(
-    state: &AppState,
+    state: &MeshState,
     self_id: &str,
     records: &HashMap<String, ProjectPinRecord>,
     file: &File,

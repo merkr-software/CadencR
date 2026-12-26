@@ -7,14 +7,14 @@ use super::attempt::{Claimed, PeerSide};
 use super::model::{Delivery, LaunchState};
 use super::store::{self, LaunchRow, Lease};
 use super::{notify, retry, schedule_link};
-use crate::app_state::AppState;
 use crate::domain::mesh::peer_api::PeerApi;
 use crate::domain::mesh::peer_project::{find_or_clone_origin, ProjectOrigin};
 use crate::domain::mesh::session_wire::{PeerSpawnRequest, PeerSpawnResponse};
+use crate::domain::mesh::state::{MeshContext, MeshState};
 use crate::error::AppError;
 
 /// The paired machine itself, called with this machine's node token.
-pub(crate) struct LivePeer<'a>(pub(crate) &'a AppState);
+pub(crate) struct LivePeer<'a>(pub(crate) &'a MeshState);
 
 #[async_trait::async_trait]
 impl PeerSide for LivePeer<'_> {
@@ -46,12 +46,12 @@ impl PeerSide for LivePeer<'_> {
 /// Deliver the launch `uuid` if it is waiting. Only a failure to read or
 /// write the queue itself is an error (the launch then waits again); the
 /// attempt's own failure is kept on the launch.
-pub async fn deliver(state: &AppState, uuid: &str) -> Result<Delivery, AppError> {
+pub async fn deliver(state: &MeshContext, uuid: &str) -> Result<Delivery, AppError> {
     deliver_through(state, uuid, &LivePeer(state)).await
 }
 
 pub(crate) async fn deliver_through(
-    state: &AppState,
+    state: &MeshContext,
     uuid: &str,
     peer: &impl PeerSide,
 ) -> Result<Delivery, AppError> {
@@ -80,7 +80,7 @@ pub(crate) async fn deliver_through(
 }
 
 async fn run(
-    state: &AppState,
+    state: &MeshContext,
     uuid: &str,
     lease: &Lease,
     peer: &impl PeerSide,
@@ -121,7 +121,7 @@ mod tests {
     use super::*;
     use crate::domain::mesh::wire::RevocationKind;
 
-    async fn state_of(state: &AppState, uuid: &str) -> (LaunchState, i64, bool) {
+    async fn state_of(state: &MeshState, uuid: &str) -> (LaunchState, i64, bool) {
         let row = store::get(&state.read_pool, uuid).await.unwrap().unwrap();
         (row.state, row.attempts, row.sent_at.is_some())
     }
@@ -189,7 +189,7 @@ mod tests {
         let uuid = &item.uuid;
         queued(&state, &item).await;
         let peer = FakePeer::new(vec![]);
-        let mut events = state.mesh.net().subscribe_queue();
+        let mut events = state.node.net().subscribe_queue();
         sqlx::query(
             "CREATE TRIGGER reject_receipt BEFORE UPDATE OF state ON mesh_launch_queue
              WHEN NEW.state = 'delivered' AND NEW.attempts = 1
@@ -341,7 +341,7 @@ mod tests {
         let item = launch(ONLINE, project);
         queued(&state, &item).await;
         let peer = FakePeer::new(vec![]);
-        *peer.cancel_during.lock().unwrap() = Some((state.clone(), item.uuid.clone()));
+        *peer.cancel_during.lock().unwrap() = Some((state.state.clone(), item.uuid.clone()));
 
         let outcome = deliver_through(&state, &item.uuid, &peer).await.unwrap();
         assert_eq!(outcome, Delivery::Cancelled);
@@ -382,7 +382,7 @@ mod tests {
         queued(&state, &item).await;
         let peer = FakePeer::new(vec![]);
         deliver_through(&state, &item.uuid, &peer).await.unwrap();
-        let listed = |state: AppState| async move {
+        let listed = |state: MeshState| async move {
             store::list(&state.read_pool)
                 .await
                 .unwrap()
@@ -390,12 +390,12 @@ mod tests {
                 .map(|row| row.uuid)
                 .collect::<Vec<_>>()
         };
-        let mut events = state.mesh.net().subscribe_queue();
+        let mut events = state.node.net().subscribe_queue();
 
         super::super::on_node_unpaired(&state, ONLINE)
             .await
             .unwrap();
-        assert_eq!(listed(state.clone()).await, vec![item.uuid.clone()]);
+        assert_eq!(listed(state.state.clone()).await, vec![item.uuid.clone()]);
         assert!(
             events.try_recv().is_err(),
             "no refetch before the revocation is stored"
@@ -404,7 +404,7 @@ mod tests {
         super::super::super::revoke::revoke_everywhere(&state, RevocationKind::Node, ONLINE)
             .await
             .unwrap();
-        assert!(listed(state.clone()).await.is_empty());
+        assert!(listed(state.state.clone()).await.is_empty());
         assert_eq!(
             events.try_recv().unwrap().uuid,
             item.uuid,
@@ -505,7 +505,7 @@ mod tests {
         );
     }
 
-    async fn expire_lease(state: &AppState, uuid: &str) {
+    async fn expire_lease(state: &MeshState, uuid: &str) {
         sqlx::query(
             "UPDATE mesh_launch_queue SET lease_until = '2000-01-01T00:00:00Z' WHERE uuid = ?",
         )
@@ -581,7 +581,7 @@ mod tests {
             let item = launch(ONLINE, project);
             queued(&state, &item).await;
             let uuid = &item.uuid;
-            let mut events = state.mesh.net().subscribe_queue();
+            let mut events = state.node.net().subscribe_queue();
             let mut peer = FakePeer::new(vec![answer]);
             peer.hold_answer = Some(Default::default());
             let next = {

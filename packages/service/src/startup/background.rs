@@ -89,12 +89,12 @@ pub(super) async fn spawn_background_work(state: &AppState) -> anyhow::Result<()
     // the cached result, and an old Git is logged here once.
     tokio::task::spawn_blocking(shared::git_cli::version::detect);
     domain::git::forge::spawn(state.git.clone());
-    domain::mesh::spawn_startup_probe(state);
+    domain::mesh::spawn_startup_probe(&state.mesh);
     // Delivers launches queued here for other machines once they are online.
-    domain::mesh::launch_queue::worker::spawn(state);
+    domain::mesh::launch_queue::worker::spawn(&state.mesh_context());
     // Closes the mesh gate before the remote listener is restored: devices
     // and peers are served once peers' revocations are in.
-    domain::mesh::sync_runner::spawn(state);
+    domain::mesh::sync_runner::spawn(&state.mesh_context());
     // Prompts other machines sent that a stop left before reaching the agent
     // here: handed over when they never began, or reported failed to the
     // machine waiting for them (after `recover_orphaned_claims`).

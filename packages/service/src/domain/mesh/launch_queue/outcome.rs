@@ -13,7 +13,7 @@ use super::attempt::{prompt_not_started, PeerSide};
 use super::deliver::LivePeer;
 use super::model::{Delivery, LaunchError, LaunchState};
 use super::{notify, retry, schedule_link, store};
-use crate::app_state::AppState;
+use crate::domain::mesh::state::{MeshContext, MeshState};
 use crate::error::AppError;
 
 /// After this the prompt's outcome is no longer asked for.
@@ -24,7 +24,7 @@ static CHECKING: AtomicBool = AtomicBool::new(false);
 
 /// [`check_pending`] on its own task, so a slow machine (each question can
 /// wait 30 s) never holds the queue's passes; skipped while one runs.
-pub(super) fn check_in_background(state: &AppState, online: HashSet<String>) {
+pub(super) fn check_in_background(state: &MeshContext, online: HashSet<String>) {
     if CHECKING.swap(true, Ordering::AcqRel) {
         return;
     }
@@ -44,7 +44,7 @@ pub(super) fn check_in_background(state: &AppState, online: HashSet<String>) {
 }
 
 /// Ask the machines online now about their pending first prompts.
-async fn check_pending(state: &AppState, online: &HashSet<String>) -> Result<(), AppError> {
+async fn check_pending(state: &MeshContext, online: &HashSet<String>) -> Result<(), AppError> {
     let mut failed = Vec::new();
     for (uuid, target, since) in store::outcome_pending(&state.read_pool).await? {
         if !online.contains(&target) {
@@ -64,7 +64,7 @@ async fn check_pending(state: &AppState, online: &HashSet<String>) -> Result<(),
 }
 
 pub(crate) async fn check_through(
-    state: &AppState,
+    state: &MeshContext,
     uuid: &str,
     pending_since: &str,
     peer: &impl PeerSide,
@@ -97,7 +97,7 @@ pub(crate) async fn check_through(
     Ok(())
 }
 
-async fn ask_again(state: &AppState, uuid: &str) -> Result<(), AppError> {
+async fn ask_again(state: &MeshState, uuid: &str) -> Result<(), AppError> {
     store::outcome_known(&state.write_pool, uuid, Err(&retry::retry_at(2))).await?;
     Ok(())
 }

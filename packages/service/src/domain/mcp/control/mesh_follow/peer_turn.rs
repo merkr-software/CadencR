@@ -96,7 +96,7 @@ impl PeerWaits {
             }
         }
         if ended {
-            state.mesh.net().follow.bump(session_id);
+            state.mesh.node.net().follow.bump(session_id);
         }
         first_error.map_or(Ok(()), Err)
     }

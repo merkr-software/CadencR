@@ -196,7 +196,7 @@ async fn b_start_settles_cut_hand_overs(
 /// B stops and starts again behind its address, recovering as the service
 /// does at startup: `settled` prompts from A are settled.
 async fn restart_b(b: AppState, root: &Path, port: u16, settled: usize) -> AppState {
-    b.remote.stop().await;
+    b.mesh.remote.stop().await;
     let b = machine(&root.join("b"), Some(port)).await;
     recover_orphaned_claims(&b.write_pool).await.unwrap();
     assert_eq!(recover_peer_deliveries(&b).await.unwrap(), settled);
@@ -263,7 +263,7 @@ async fn a_wait_armed_across_a_restart_of_b_ends_partial(
     // The state follows the delivery: no longer running once nothing is armed.
     until_follow_state_leaves(a, 106, "running").await;
 
-    let peer = PeerApi::connect(a, &followed.b_id).await.unwrap();
+    let peer = PeerApi::connect(&a.mesh, &followed.b_id).await.unwrap();
     for (waiting_replies, status) in [(false, "failed"), (true, "waiting")] {
         let request = FollowRequest {
             source_session_uuid: source.clone(),

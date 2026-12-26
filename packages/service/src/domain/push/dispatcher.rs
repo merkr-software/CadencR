@@ -87,7 +87,7 @@ async fn dispatch(
     if subs.is_empty() {
         return Ok(());
     }
-    let connected = state.remote.live().connected_device_ids();
+    let connected = state.mesh.remote.live().connected_device_ids();
     let targets: Vec<_> = subs
         .into_iter()
         .filter(|sub| !connected.contains(&sub.device_id))

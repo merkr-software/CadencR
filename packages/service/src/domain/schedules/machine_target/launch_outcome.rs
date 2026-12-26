@@ -61,9 +61,8 @@ mod tests {
     use crate::domain::mesh::launch_queue::model::{Delivery, LaunchState};
     use crate::domain::mesh::launch_queue::outcome::check_through;
     use crate::domain::mesh::launch_queue::store;
-    use crate::domain::mesh::launch_queue::test_support::{
-        launch, mesh, queued, FakePeer, Next, ONLINE,
-    };
+    use crate::domain::mesh::launch_queue::test_support::{launch, queued, FakePeer, Next, ONLINE};
+    use crate::domain::schedules::machine_target::test_support::mesh;
     use crate::domain::schedules::repository::test_support::daily_new_conversation;
     use crate::domain::schedules::repository::{get, insert};
 
@@ -77,7 +76,7 @@ mod tests {
             .unwrap();
         let mut item = launch(ONLINE, project);
         item.schedule_id = Some(schedule.id);
-        queued(&state, &item).await;
+        queued(&state.mesh, &item).await;
         sqlx::query(
             "UPDATE schedules SET last_status = 'sent', last_run_at = datetime('now'),
                 last_queue_uuid = ?, last_node_id = ? WHERE id = ?",
@@ -89,7 +88,9 @@ mod tests {
         .await
         .unwrap();
         let peer = FakePeer::new(vec![Next::Pending]);
-        deliver_through(&state, &item.uuid, &peer).await.unwrap();
+        deliver_through(&state.mesh_context(), &item.uuid, &peer)
+            .await
+            .unwrap();
         let ran = get(&state.read_pool, schedule.id).await.unwrap().unwrap();
         assert!(ran.last_run.unwrap().error.is_none());
 
@@ -98,7 +99,7 @@ mod tests {
             .unwrap()
             .insert(item.uuid.clone(), Some("the agent could not start".into()));
         let pending = store::outcome_pending(&state.read_pool).await.unwrap();
-        check_through(&state, &item.uuid, &pending[0].2, &peer)
+        check_through(&state.mesh_context(), &item.uuid, &pending[0].2, &peer)
             .await
             .unwrap();
         let ran = get(&state.read_pool, schedule.id).await.unwrap().unwrap();
@@ -115,7 +116,7 @@ mod tests {
             .unwrap();
         let mut item = launch(ONLINE, project);
         item.schedule_id = Some(schedule.id);
-        queued(&state, &item).await;
+        queued(&state.mesh, &item).await;
         sqlx::query("UPDATE schedules SET last_queue_uuid = ? WHERE id = ?")
             .bind(&item.uuid)
             .bind(schedule.id)
@@ -130,9 +131,9 @@ mod tests {
         .await
         .unwrap();
         let peer = FakePeer::new(vec![]);
-        let mut events = state.mesh.net().subscribe_queue();
+        let mut events = state.mesh.node.net().subscribe_queue();
         let schedules = state.schedule_events_tx.subscribe();
-        let error = deliver_through(&state, &item.uuid, &peer)
+        let error = deliver_through(&state.mesh_context(), &item.uuid, &peer)
             .await
             .unwrap_err();
         assert!(error.to_string().contains("reject schedule"), "{error}");
@@ -145,7 +146,9 @@ mod tests {
             (LaunchState::Delivered, 1, true)
         );
         assert_eq!(
-            deliver_through(&state, &item.uuid, &peer).await.unwrap(),
+            deliver_through(&state.mesh_context(), &item.uuid, &peer)
+                .await
+                .unwrap(),
             Delivery::NotClaimed
         );
         assert_eq!(events.try_recv().unwrap().state, LaunchState::Delivering);

@@ -64,7 +64,7 @@ fn subscribe_storage_maintenance(sender: &WsSender, app_state: &AppState) {
 fn subscribe_remote_events(sender: &WsSender, app_state: &AppState) {
     forward_app_events(
         sender,
-        app_state.remote_events_tx.subscribe(),
+        app_state.mesh.remote_events_tx.subscribe(),
         "remote_connected",
         OnLag::Skip,
     );
@@ -75,7 +75,7 @@ fn subscribe_remote_events(sender: &WsSender, app_state: &AppState) {
 fn subscribe_mesh_events(sender: &WsSender, app_state: &AppState) {
     forward_app_events(
         sender,
-        app_state.mesh.net().subscribe(),
+        app_state.mesh.node.net().subscribe(),
         "mesh_nodes_changed",
         OnLag::ResendBare,
     );
@@ -83,7 +83,7 @@ fn subscribe_mesh_events(sender: &WsSender, app_state: &AppState) {
     // `GET /api/mesh/queue`.
     forward_app_events(
         sender,
-        app_state.mesh.net().subscribe_queue(),
+        app_state.mesh.node.net().subscribe_queue(),
         "mesh_queue_changed",
         OnLag::ResendBare,
     );
@@ -92,7 +92,7 @@ fn subscribe_mesh_events(sender: &WsSender, app_state: &AppState) {
     // bare event (after a lag) refetches every one shown.
     forward_app_events(
         sender,
-        app_state.mesh.net().follow.subscribe(),
+        app_state.mesh.node.net().follow.subscribe(),
         "mesh_follow_changed",
         OnLag::ResendBare,
     );

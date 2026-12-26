@@ -6,7 +6,7 @@
 //! that entry expires, and its open sockets running. Every revocation goes
 //! through [`revoke_device`], the only caller of the row update.
 
-use crate::app_state::AppState;
+use crate::domain::mesh::state::MeshState;
 use crate::error::AppError;
 
 use super::repo;
@@ -17,7 +17,7 @@ use super::repo;
 ///
 /// The task finishes even if the caller disconnects. A retry for an already
 /// revoked device also clears any stale authentication state.
-pub async fn revoke_device(state: &AppState, id: i64) -> Result<bool, AppError> {
+pub async fn revoke_device(state: &MeshState, id: i64) -> Result<bool, AppError> {
     let pool = state.write_pool.clone();
     let remote = state.remote.clone();
     tokio::spawn(async move {
@@ -38,9 +38,10 @@ pub async fn revoke_device(state: &AppState, id: i64) -> Result<bool, AppError> 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::domain::mesh::state::MeshContext;
     use crate::domain::remote::tokens::{hash_token, mint_raw_token, verify_device_token};
 
-    async fn paired_device() -> (AppState, i64, String) {
+    async fn paired_device() -> (MeshContext, i64, String) {
         let pool = repo::remote_devices_test_pool().await;
         sqlx::query(
             "CREATE TABLE remote_audit (event TEXT NOT NULL, device_id INTEGER, detail TEXT)",
@@ -52,7 +53,7 @@ mod tests {
         let id = repo::insert_device(&pool, &hash_token(TEST_PEPPER, &token), "phone")
             .await
             .unwrap();
-        let state = AppState::with_pool(pool);
+        let state = MeshContext::quiet(pool);
         assert_eq!(
             verify_device_token(
                 state.remote.token_cache(),

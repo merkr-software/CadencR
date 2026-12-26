@@ -13,8 +13,8 @@ use chrono::Utc;
 
 use super::revocations::{self, is_effective};
 use super::wire::{RevocationKind, RevocationRecord};
-use super::{grants, node_tokens, peers, view, MeshPools};
-use crate::app_state::AppState;
+use super::{grants, node_tokens, peers, view};
+use crate::domain::mesh::state::{MeshContext, MeshState};
 use crate::domain::remote::{repo as remote_repo, revocation::revoke_device};
 use crate::error::AppError;
 
@@ -24,7 +24,7 @@ use crate::error::AppError;
 /// machine's token to call it, its pinned key, and the devices it
 /// provisioned here.
 /// Idempotent.
-async fn enforce(state: &AppState, record: &RevocationRecord) -> Result<(), AppError> {
+async fn enforce(state: &MeshContext, record: &RevocationRecord) -> Result<(), AppError> {
     if !is_effective(&record.revoked_at, record.lifted_at.as_deref()) {
         return Ok(());
     }
@@ -46,7 +46,7 @@ async fn enforce(state: &AppState, record: &RevocationRecord) -> Result<(), AppE
             {
                 revoke_device(state, id).await?;
             }
-            state.mesh.net().forget(&record.subject);
+            state.node.net().forget(&record.subject);
             super::launch_queue::on_node_unpaired(state, &record.subject).await?;
         }
     }
@@ -55,7 +55,7 @@ async fn enforce(state: &AppState, record: &RevocationRecord) -> Result<(), AppE
 
 /// What follows from `record` once it is stored, since it reads it back:
 /// the queue's list leaves out what was delivered to an unpaired machine.
-async fn stored(state: &AppState, record: &RevocationRecord) -> Result<(), AppError> {
+async fn stored(state: &MeshContext, record: &RevocationRecord) -> Result<(), AppError> {
     match record.kind {
         RevocationKind::Node => {
             super::launch_queue::on_unpairing_stored(state, &record.subject).await
@@ -64,7 +64,7 @@ async fn stored(state: &AppState, record: &RevocationRecord) -> Result<(), AppEr
     }
 }
 
-async fn audit(state: &AppState, record: &RevocationRecord) -> Result<(), AppError> {
+async fn audit(state: &MeshState, record: &RevocationRecord) -> Result<(), AppError> {
     let kind = match record.kind {
         RevocationKind::Device => "device",
         RevocationKind::Node => "machine",
@@ -80,7 +80,7 @@ async fn audit(state: &AppState, record: &RevocationRecord) -> Result<(), AppErr
 /// before anything else a sync carries, with [`super::runtime::MeshNet::merges`]
 /// held by the caller. Returns whether anything changed.
 pub async fn merge_and_apply(
-    state: &AppState,
+    state: &MeshContext,
     sender: &str,
     records: &[RevocationRecord],
 ) -> Result<bool, AppError> {
@@ -107,8 +107,8 @@ pub async fn merge_and_apply(
 }
 
 /// Enforce every stored revocation again (startup, before the gate opens).
-pub async fn reconcile(state: &AppState) -> Result<(), AppError> {
-    let _merging = state.mesh.net().merges.lock().await;
+pub async fn reconcile(state: &MeshContext) -> Result<(), AppError> {
+    let _merging = state.node.net().merges.lock().await;
     for record in revocations::list(&state.read_pool).await? {
         enforce(state, &record).await?;
     }
@@ -117,12 +117,12 @@ pub async fn reconcile(state: &AppState) -> Result<(), AppError> {
 
 /// Revoke `subject` here, now, for every machine.
 pub(super) async fn revoke_everywhere(
-    state: &AppState,
+    state: &MeshContext,
     kind: RevocationKind,
     subject: &str,
 ) -> Result<(), AppError> {
-    let self_id = state.mesh.self_id(&MeshPools::from(state)).await?;
-    let _merging = state.mesh.net().merges.lock().await;
+    let self_id = state.node.self_id(&state.pools()).await?;
+    let _merging = state.node.net().merges.lock().await;
     revoke_held(state, kind, subject, &self_id).await
 }
 
@@ -139,12 +139,12 @@ pub(super) enum Unpairing {
 /// revocation made here takes, so none made after the caller's last check
 /// slips through: once unpaired, the machine would never learn it.
 pub(super) async fn unpair_everywhere(
-    state: &AppState,
+    state: &MeshContext,
     node_id: &str,
     force: bool,
 ) -> Result<Unpairing, AppError> {
-    let self_id = state.mesh.self_id(&MeshPools::from(state)).await?;
-    let _merging = state.mesh.net().merges.lock().await;
+    let self_id = state.node.self_id(&state.pools()).await?;
+    let _merging = state.node.net().merges.lock().await;
     if !force {
         let pending = revocations::pending_for(&state.read_pool, node_id).await?;
         if pending > 0 {
@@ -157,19 +157,19 @@ pub(super) async fn unpair_everywhere(
 
 /// Record and enforce a revocation made here; the caller holds `merges`.
 async fn revoke_held(
-    state: &AppState,
+    state: &MeshContext,
     kind: RevocationKind,
     subject: &str,
     self_id: &str,
 ) -> Result<(), AppError> {
-    let pools = MeshPools::from(state);
+    let pools = state.pools();
     let record = revocations::revocation_here(&pools.read, kind, subject, self_id).await?;
     enforce(state, &record).await?;
     revocations::store(&pools.write, std::slice::from_ref(&record)).await?;
     stored(state, &record).await?;
     audit(state, &record).await?;
     view::refresh_origins(state).await?;
-    state.mesh.net().wake_sync();
+    state.node.net().wake_sync();
     Ok(())
 }
 
@@ -178,7 +178,7 @@ async fn revoke_held(
 /// audit), so nothing the mesh does can delay it. `false` when there is no
 /// such device or it is already revoked everywhere; a retry after a partial
 /// failure finishes the job.
-pub async fn revoke_device_everywhere(state: &AppState, id: i64) -> Result<bool, AppError> {
+pub async fn revoke_device_everywhere(state: &MeshContext, id: i64) -> Result<bool, AppError> {
     let Some((uuid, _)) = remote_repo::device_identity(&state.read_pool, id).await? else {
         return Ok(false);
     };

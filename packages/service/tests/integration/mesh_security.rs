@@ -18,7 +18,7 @@ pub(super) async fn node_token(from: &Machine, to: &Machine) -> String {
         .await
         .unwrap()
         .unwrap();
-    let pepper = from.state.remote.pepper().unwrap();
+    let pepper = from.state.mesh.remote.pepper().unwrap();
     sync::outbound_token(&pepper, &peer).unwrap().unwrap()
 }
 
@@ -96,7 +96,7 @@ async fn an_introduction_never_mints_a_known_machine_nor_outlives_its_introducer
         node_get(&b, &introduced, "/api/mesh/nodes").await,
         StatusCode::OK
     );
-    unpair::unpair(&b.state, &c.id().await, false)
+    unpair::unpair(&b.state.mesh_context(), &c.id().await, false)
         .await
         .unwrap();
     assert_eq!(
@@ -105,7 +105,7 @@ async fn an_introduction_never_mints_a_known_machine_nor_outlives_its_introducer
     );
 
     for machine in [&a, &b, &c] {
-        machine.state.remote.stop().await;
+        machine.state.mesh.remote.stop().await;
     }
 }
 
@@ -118,14 +118,15 @@ async fn a_closed_gate_lets_only_the_sync_exchange_through() {
     pair(&c, &b).await;
     b.sync().await;
     let c_on_b = node_token(&c, &b).await;
-    b.state.remote.stop().await;
+    b.state.mesh.remote.stop().await;
 
     let restarted = machine_at(Arc::clone(&b.root), b.port, false).await;
-    restarted.state.mesh.net().gate.close_for_startup();
+    restarted.state.mesh.node.net().gate.close_for_startup();
     restarted
         .state
+        .mesh
         .remote
-        .start(&restarted.state)
+        .start(&restarted.state.mesh_context())
         .await
         .unwrap();
     let (status, body) = introduce(&restarted, &c_on_b, &stranger().0).await;
@@ -138,8 +139,8 @@ async fn a_closed_gate_lets_only_the_sync_exchange_through() {
         .unwrap();
     assert_eq!(b_on_c.last_error, None, "the sync itself went through");
 
-    restarted.state.remote.stop().await;
-    c.state.remote.stop().await;
+    restarted.state.mesh.remote.stop().await;
+    c.state.mesh.remote.stop().await;
 }
 
 /// A provisioning request the middleware admitted before the machine was
@@ -161,8 +162,8 @@ async fn provisioning_rechecks_the_unpairing_of_the_machine_asking() {
         device_uuid: uuid::Uuid::new_v4().to_string(),
         label: "phone".into(),
     };
-    let pepper = b.state.remote.pepper().unwrap();
-    let error = devices::provision(&b.state, &unpaired, &request, &pepper)
+    let pepper = b.state.mesh.remote.pepper().unwrap();
+    let error = devices::provision(&b.state.mesh, &unpaired, &request, &pepper)
         .await
         .unwrap_err();
     assert_eq!(error.to_string(), "This machine was unpaired from the mesh");
@@ -170,7 +171,7 @@ async fn provisioning_rechecks_the_unpairing_of_the_machine_asking() {
         .await
         .unwrap();
     assert!(rows.is_empty());
-    b.state.remote.stop().await;
+    b.state.mesh.remote.stop().await;
 }
 
 /// Two bundles asked at once provision the device once on the peer, and
@@ -210,8 +211,8 @@ async fn concurrent_bundles_provision_a_device_once() {
         c.get("/api/mesh/nodes", &token_on_c(&first.1)).await.0,
         StatusCode::OK
     );
-    b.state.remote.stop().await;
-    c.state.remote.stop().await;
+    b.state.mesh.remote.stop().await;
+    c.state.mesh.remote.stop().await;
 }
 
 /// A phone revoked on A just before B is unpaired: the unpairing first
@@ -247,13 +248,17 @@ async fn unpairing_first_delivers_the_revocations_the_machine_lacks() {
         .into_iter()
         .find(|device| device.provisioned_by.is_none())
         .unwrap();
-    assert!(revoke::revoke_device_everywhere(&a.state, phone_row.id)
-        .await
-        .unwrap());
+    assert!(
+        revoke::revoke_device_everywhere(&a.state.mesh_context(), phone_row.id)
+            .await
+            .unwrap()
+    );
 
     // B is offline: unpairing it would leave the phone working there.
-    b.state.remote.stop().await;
-    let refused = unpair::unpair(&a.state, &b_id, false).await.unwrap_err();
+    b.state.mesh.remote.stop().await;
+    let refused = unpair::unpair(&a.state.mesh_context(), &b_id, false)
+        .await
+        .unwrap_err();
     assert!(
         refused
             .to_string()
@@ -262,24 +267,33 @@ async fn unpairing_first_delivers_the_revocations_the_machine_lacks() {
     );
     assert!(a.peer_ids().await.contains(&b_id));
     // Forced, an offline machine is unpaired anyway.
-    c.state.remote.stop().await;
-    unpair::unpair(&a.state, &c_id, true).await.unwrap();
+    c.state.mesh.remote.stop().await;
+    unpair::unpair(&a.state.mesh_context(), &c_id, true)
+        .await
+        .unwrap();
     assert!(!a.peer_ids().await.contains(&c_id));
 
     // Back online, B gets the revocation before it is cut off.
-    b.state.remote.start(&b.state).await.unwrap();
+    b.state
+        .mesh
+        .remote
+        .start(&b.state.mesh_context())
+        .await
+        .unwrap();
     assert_eq!(
         b.get("/api/mesh/nodes", &phone_on_b).await.0,
         StatusCode::OK
     );
-    unpair::unpair(&a.state, &b_id, false).await.unwrap();
+    unpair::unpair(&a.state.mesh_context(), &b_id, false)
+        .await
+        .unwrap();
     assert_eq!(
         b.get("/api/mesh/nodes", &phone_on_b).await.0,
         StatusCode::UNAUTHORIZED
     );
 
-    a.state.remote.stop().await;
-    b.state.remote.stop().await;
+    a.state.mesh.remote.stop().await;
+    b.state.mesh.remote.stop().await;
 }
 
 /// Revoke the phone `on` paired last (the only one not provisioned).
@@ -291,9 +305,11 @@ pub(super) async fn revoke_latest_phone(on: &Machine) {
         .filter(|device| device.provisioned_by.is_none())
         .max_by_key(|device| device.id)
         .unwrap();
-    assert!(revoke::revoke_device_everywhere(&on.state, phone.id)
-        .await
-        .unwrap());
+    assert!(
+        revoke::revoke_device_everywhere(&on.state.mesh_context(), phone.id)
+            .await
+            .unwrap()
+    );
 }
 
 #[tokio::test]
@@ -326,7 +342,9 @@ async fn only_an_acknowledged_sync_counts_revocations_delivered() {
     peers::set_outbound_token(&a.state.write_pool, &b_id, None)
         .await
         .unwrap();
-    let refused = unpair::unpair(&a.state, &b_id, false).await.unwrap_err();
+    let refused = unpair::unpair(&a.state.mesh_context(), &b_id, false)
+        .await
+        .unwrap_err();
     assert!(
         refused
             .to_string()
@@ -339,6 +357,6 @@ async fn only_an_acknowledged_sync_counts_revocations_delivered() {
         .unwrap();
     assert_eq!(held.last_error, None);
 
-    a.state.remote.stop().await;
-    b.state.remote.stop().await;
+    a.state.mesh.remote.stop().await;
+    b.state.mesh.remote.stop().await;
 }

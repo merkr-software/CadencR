@@ -5,11 +5,10 @@ use axum::routing::{get, post};
 use axum::{Json, Router};
 
 use super::models::{NodeInfo, UpdateSelfNodeRequest};
-use super::MeshPools;
-use crate::app_state::AppState;
+use crate::domain::mesh::state::{MeshContext, MeshState};
 use crate::error::AppError;
 
-pub fn mesh_router() -> Router<AppState> {
+pub fn mesh_router() -> Router<MeshContext> {
     Router::new()
         .route("/api/mesh/self", get(get_self_node).patch(update_self_node))
         .route(
@@ -26,8 +25,8 @@ pub fn mesh_router() -> Router<AppState> {
     tag = "mesh",
     responses((status = 200, body = NodeInfo))
 )]
-pub async fn get_self_node(State(state): State<AppState>) -> Result<Json<NodeInfo>, AppError> {
-    Ok(Json(state.mesh.info(&MeshPools::from(&state)).await?))
+pub async fn get_self_node(State(state): State<MeshState>) -> Result<Json<NodeInfo>, AppError> {
+    Ok(Json(state.node.info(&state.pools()).await?))
 }
 
 /// Rename this machine; a `null` or blank name restores its own name.
@@ -39,13 +38,13 @@ pub async fn get_self_node(State(state): State<AppState>) -> Result<Json<NodeInf
     responses((status = 200, body = NodeInfo), (status = 400, description = "Invalid name"))
 )]
 pub async fn update_self_node(
-    State(state): State<AppState>,
+    State(state): State<MeshState>,
     Json(request): Json<UpdateSelfNodeRequest>,
 ) -> Result<Json<NodeInfo>, AppError> {
     Ok(Json(
         state
-            .mesh
-            .rename(&MeshPools::from(&state), request.name.as_deref())
+            .node
+            .rename(&state.pools(), request.name.as_deref())
             .await?,
     ))
 }
@@ -58,12 +57,7 @@ pub async fn update_self_node(
     responses((status = 200, body = NodeInfo))
 )]
 pub async fn refresh_self_capabilities(
-    State(state): State<AppState>,
+    State(state): State<MeshState>,
 ) -> Result<Json<NodeInfo>, AppError> {
-    Ok(Json(
-        state
-            .mesh
-            .refresh_capabilities(&MeshPools::from(&state))
-            .await?,
-    ))
+    Ok(Json(state.node.refresh_capabilities(&state.pools()).await?))
 }
