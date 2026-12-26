@@ -13,6 +13,9 @@ const POLL_TIMEOUT_MS: libc::c_int = 100;
 struct Source {
     fd: OwnedFd,
     pending: String,
+    /// The last line sent ended on a return: a newline read next is its other
+    /// half, not a blank line.
+    after_return: bool,
     open: bool,
 }
 
@@ -31,6 +34,7 @@ pub(super) fn forward_output(
         .map(|fd| Source {
             fd,
             pending: String::new(),
+            after_return: false,
             open: true,
         })
         .collect::<Vec<_>>();
@@ -105,7 +109,7 @@ fn read_source(source: &mut Source, output_tx: &Sender<String>) {
     source
         .pending
         .push_str(&String::from_utf8_lossy(&buffer[..count as usize]));
-    flush_complete_segments(&mut source.pending, output_tx);
+    flush_complete_segments(source, output_tx);
     flush_oversized_pending(&mut source.pending, output_tx);
 }
 
@@ -116,8 +120,11 @@ fn flush_remaining(pending: &mut String, output_tx: &Sender<String>) {
     }
 }
 
-fn flush_complete_segments(pending: &mut String, output_tx: &Sender<String>) {
-    let mut consumed = 0;
+/// A terminal ends a line with `\r\n`; a progress bar rewrites one with `\r` alone.
+fn flush_complete_segments(source: &mut Source, output_tx: &Sender<String>) {
+    let pending = &mut source.pending;
+    let mut consumed = usize::from(source.after_return && pending.starts_with('\n'));
+    source.after_return = source.after_return && pending.is_empty();
     while let Some(relative_index) = pending[consumed..].find(['\n', '\r']) {
         let index = consumed + relative_index;
         let line = pending[consumed..index].to_string();
@@ -125,6 +132,11 @@ fn flush_complete_segments(pending: &mut String, output_tx: &Sender<String>) {
             return;
         }
         consumed = index + 1;
+        if pending[index..].starts_with("\r\n") {
+            consumed += 1;
+        } else {
+            source.after_return = pending[index..] == *"\r";
+        }
     }
     if consumed > 0 {
         pending.drain(..consumed);
@@ -164,9 +176,29 @@ mod tests {
         );
 
         let mut lines = collect(&mut rx);
-        lines.retain(|line| !line.is_empty());
         lines.sort();
         assert_eq!(lines, ["partial rc", "rc line", "script line"]);
+    }
+
+    #[test]
+    fn a_terminal_line_ending_is_one_break_even_read_in_two() {
+        let (terminal_rx, _terminal_tx) = std::io::pipe().unwrap();
+        let mut source = Source {
+            fd: terminal_rx.into(),
+            pending: String::new(),
+            after_return: false,
+            open: true,
+        };
+        let (tx, mut rx) = tokio::sync::mpsc::channel(16);
+
+        for chunk in ["one\r\n\r\ntwo\r", "\n50%\r", "100%\r", "\n\nend\n"] {
+            source.pending.push_str(chunk);
+            flush_complete_segments(&mut source, &tx);
+        }
+
+        let lines = collect(&mut rx);
+        assert_eq!(lines, ["one", "", "two", "50%", "100%", "", "end"]);
+        assert_eq!(source.pending, "");
     }
 
     #[test]
