@@ -85,22 +85,25 @@ export const TurnProgressCursor = memo(function TurnProgressCursor({
   label,
   clock,
   spaceAbove,
+  onlyRetries = false,
 }: {
   lifecycle?: TurnLifecycle;
   label: string;
   clock: TurnClock | null;
   /** Padding above the cursor under the transcript's last row; none in an empty one. */
   spaceAbove?: number;
+  /** Another row says what the turn is doing (`LaunchRow`): show a retry only. */
+  onlyRetries?: boolean;
 }) {
   const sessionId = useStreamSessionId();
   const health = useWsSessionStore((state) =>
     sessionId ? state.sessions[sessionId]?.streamHealth : undefined,
   );
   // The 1 Hz tick lives here, at the leaf (see `useAgentSessionDisplay`).
-  const liveLabel = useTurnWorkingLabel(isTurnInProgress(lifecycle) ? clock : null);
+  const liveLabel = useTurnWorkingLabel(!onlyRetries && isTurnInProgress(lifecycle) ? clock : null);
   if (health?.state === "degraded") {
     return <RetryCursor reason={health.reason} spaceAbove={spaceAbove} />;
   }
-  if (!isTurnInProgress(lifecycle)) return null;
+  if (onlyRetries || !isTurnInProgress(lifecycle)) return null;
   return <StreamingCursor label={clock ? liveLabel : label} spaceAbove={spaceAbove} />;
 });

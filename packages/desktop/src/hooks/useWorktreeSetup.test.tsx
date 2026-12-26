@@ -1,13 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderHook } from "@testing-library/react";
 
+import { createSessionEntry } from "@/stores/ws-session-types";
+import { useWsSessionStore } from "@/stores/ws-session-store";
 import { useWorktreeSetup, type WorktreeSetupInput } from "./useWorktreeSetup";
 
 const mocks = vi.hoisted(() => ({
   settings: [] as { key: string; value: string }[],
 }));
 
-vi.mock("@/api/generated", () => ({
+vi.mock("@/api/generated", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/api/generated")>()),
   useGetFeatureSettings: () => ({ data: mocks.settings }),
 }));
 vi.mock("@/hooks/useFeatureWorktreePath", () => ({
@@ -20,14 +23,17 @@ const RENAMED = "feature/fix-the-header-8633";
 const input: WorktreeSetupInput = {
   featureId: 4,
   projectId: 1,
-  wsWorktreeStatus: "ready",
-  wsWorktreeBranch: PROVISIONAL,
-  wsWorktreeSetupOutput: ["done"],
+  sessionId: "s1",
 };
 
 describe("useWorktreeSetup branch", () => {
   beforeEach(() => {
     mocks.settings = [];
+    useWsSessionStore.setState({
+      sessions: {
+        s1: { ...createSessionEntry(), worktreeStatus: "ready", worktreeBranch: PROVISIONAL },
+      },
+    });
   });
 
   it("shows the WS-pushed branch until the feature's settings record one", () => {

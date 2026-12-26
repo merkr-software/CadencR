@@ -3,7 +3,8 @@
 use sqlx::SqlitePool;
 
 use super::super::setup_events::{send_error, send_output_snapshot, send_ready, send_running};
-use super::super::setup_finish::{finish_error, finish_ready};
+use super::super::setup_finish::{finish_error, finish_nothing_to_run};
+use super::super::setup_run::recorded_run;
 use super::super::WorktreeSetupRegistry;
 use crate::workflow::worktree::envelope::WsSender;
 use crate::workflow::worktree::get_setting;
@@ -21,9 +22,13 @@ pub(super) async fn replay_or_reconcile_setup(
 ) -> Result<(), String> {
     loop {
         let log = super::setup_log(read_pool, feature_id).await?;
+        let mut run = recorded_run(read_pool, feature_id).await?;
+        if let Some(run) = &mut run {
+            run.follow(&log);
+        }
         if setup_runs
             .if_active(feature_id, || {
-                send_running(feature_id, sender);
+                send_running(feature_id, sender, run.as_ref());
                 send_output_snapshot(feature_id, sender, &log);
             })
             .is_some()
@@ -52,7 +57,8 @@ async fn reconcile_claimed_setup(
         .unwrap_or_else(|| "created".to_string());
     if refreshed_step == "ready" {
         let log = super::setup_log(read_pool, feature_id).await?;
-        permit.finish(|| send_ready(feature_id, sender, &log));
+        let run = recorded_run(read_pool, feature_id).await?;
+        permit.finish(|| send_ready(feature_id, sender, run.as_ref(), &log));
         return Ok(());
     }
     if refreshed_step == "setup_error" {
@@ -61,7 +67,8 @@ async fn reconcile_claimed_setup(
             .map_err(|e| e.to_string())?
             .unwrap_or_default();
         let log = super::setup_log(read_pool, feature_id).await?;
-        permit.finish(|| send_error(feature_id, sender, &error, &log));
+        let run = recorded_run(read_pool, feature_id).await?;
+        permit.finish(|| send_error(feature_id, sender, run.as_ref(), &error, &log));
         return Ok(());
     }
     if refreshed_step != "setup_running" {
@@ -70,7 +77,8 @@ async fn reconcile_claimed_setup(
 
     let log = super::setup_log(read_pool, feature_id).await?;
     match resolve_setup_commands(read_pool, feature_id).await {
-        Ok(None) => finish_ready(write_pool, feature_id, sender, permit, &log, None).await,
+        // Its commands were removed since: what was interrupted no longer counts.
+        Ok(None) => finish_nothing_to_run(write_pool, feature_id, sender, permit).await,
         Ok(Some(_)) => {
             finish_error(
                 write_pool,
@@ -127,6 +135,10 @@ mod tests {
         set_setting(&pool, 1, "worktree_setup_step", "setup_running")
             .await
             .unwrap();
+        let run = r#"{"commands":["pnpm install"],"started_at_ms":1700000000000}"#;
+        set_setting(&pool, 1, "worktree_setup_run", run)
+            .await
+            .unwrap();
         let setup_runs = WorktreeSetupRegistry::new();
         let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
 
@@ -142,6 +154,11 @@ mod tests {
             Some("ready")
         );
         assert_eq!(actions(&mut rx), vec!["worktree.created", "worktree.ready"]);
+        // Not a setup that completed: nothing is left to run.
+        assert_eq!(
+            get_setting(&pool, 1, "worktree_setup_run").await.unwrap(),
+            None
+        );
 
         cadencr_base::settings_store::project_set(&pool, 1, "setup_worktree", "pnpm install")
             .await

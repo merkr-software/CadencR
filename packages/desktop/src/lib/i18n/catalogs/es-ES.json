@@ -2326,11 +2326,6 @@
       "useSideConversationActions": {
         "couldnTKeepTheSideQuestionAsAThread": "No se ha podido conservar la pregunta secundaria como hilo"
       },
-      "useWorktreeSetup": {
-        "createWorktree": "Crear árbol de trabajo",
-        "defineName": "Definir nombre",
-        "runSetupCommands": "Ejecutar comandos de configuración"
-      },
       "webSocketSessionAgentTab": {
         "agentTab": "Agente",
         "keepAttachmentsInTheComposerUntilCompactionFinishes": "Conserva los archivos adjuntos en el editor de mensajes hasta que termine la compactación.",
@@ -2380,14 +2375,16 @@
         "checking": "comprobando",
         "copiedBranchName": "Se ha copiado el nombre de la rama",
         "copyBranchName": "Copiar nombre de la rama",
-        "error": "error",
         "folderAndBranchRemoved": "Carpeta y rama eliminadas",
         "folderRemovedBranchStatusUnknown": "Carpeta eliminada. Se desconoce el estado de la rama",
         "folderRemovedBranchStillExists": "Carpeta eliminada. La rama aún existe",
         "ready": "listo",
         "removed": "eliminado",
-        "running": "en ejecución",
-        "worktreeSetup": "Preparación del árbol de trabajo"
+        "worktreeSetup": "Preparación del árbol de trabajo",
+        "creating": "creando",
+        "settingUp": "preparando",
+        "setupFailed": "error en la preparación",
+        "notCreated": "no creado"
       },
       "worktreeSetupSection": {
         "branchRemoved": "También se ha eliminado la rama {{branch}}.",
@@ -2396,8 +2393,6 @@
         "couldNotVerifyWhetherTheWorktreeAnd": "No se ha podido verificar si el árbol de trabajo y la rama todavía existen.",
         "recordedBranchRemoved": "También se ha eliminado la rama registrada para esta sesión.",
         "recordedBranchStillExists": "La rama registrada para esta sesión sigue existiendo.",
-        "retry": "Reintentar",
-        "setupWorktreeCommands": "Configuración — comandos del árbol de trabajo",
         "worktreeRemoved": "Este árbol de trabajo se ha eliminado del ordenador. {{branchStatus}} Cadencr usa ahora la carpeta del proyecto."
       },
       "autoName": {
@@ -2445,6 +2440,36 @@
         "partlyRestored_many": "{{restored}} de {{count}} sesiones restauradas",
         "partlyRestored_one": "{{restored}} de {{count}} sesión restaurada",
         "partlyRestored_other": "{{restored}} de {{count}} sesiones restauradas"
+      },
+      "launch": {
+        "projectFolder": "Carpeta del proyecto",
+        "branchCreated": "Rama creada",
+        "namingBranch": "Eligiendo el nombre de la rama",
+        "worktreeReady": "Árbol de trabajo listo",
+        "openingWorktree": "Abriendo el árbol de trabajo",
+        "worktreeCreated": "Árbol de trabajo creado",
+        "creatingWorktree": "Creando el árbol de trabajo",
+        "setup": "Preparación",
+        "setupComplete": "Preparación completada",
+        "setupFailed": "Error en la preparación",
+        "settingUp": "Preparando",
+        "setupProgress": "{{position}} de {{total}}",
+        "waitingForBranch": "Espera la rama",
+        "waitingForWorktree": "Espera el árbol de trabajo",
+        "starting": "Iniciando",
+        "readingPrompt": "Lee tu mensaje",
+        "thinking": "Pensando",
+        "agent": "Agente",
+        "label": "Inicio de la conversación",
+        "retrySetup": "Reintentar la preparación",
+        "setupOutput": "Salida de la preparación",
+        "commandsDone_one": "{{count}} comando completado",
+        "commandsDone_many": "{{count}} comandos completados",
+        "commandsDone_other": "{{count}} comandos completados",
+        "commandsLeft_one": "{{count}} comando más",
+        "commandsLeft_many": "{{count}} comandos más",
+        "commandsLeft_other": "{{count}} comandos más",
+        "worktreeNotCreated": "Árbol de trabajo no creado"
       }
     },
     "customActions": {

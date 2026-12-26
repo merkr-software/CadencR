@@ -2210,11 +2210,6 @@
       "useSideConversationActions": {
         "couldnTKeepTheSideQuestionAsAThread": "サイド質問をスレッドとして残せませんでした"
       },
-      "useWorktreeSetup": {
-        "createWorktree": "ワークツリーを作成",
-        "defineName": "名前を決定",
-        "runSetupCommands": "セットアップコマンドを実行"
-      },
       "webSocketSessionAgentTab": {
         "agentTab": "エージェント",
         "keepAttachmentsInTheComposerUntilCompactionFinishes": "圧縮が終わるまで、添付ファイルは入力欄に残しておいてください。",
@@ -2264,14 +2259,16 @@
         "checking": "確認中",
         "copiedBranchName": "ブランチ名をコピーしました",
         "copyBranchName": "ブランチ名をコピー",
-        "error": "エラー",
         "folderAndBranchRemoved": "フォルダーとブランチは削除済み",
         "folderRemovedBranchStatusUnknown": "フォルダーは削除済み、ブランチの状態は不明",
         "folderRemovedBranchStillExists": "フォルダーは削除済み、ブランチは残っています",
         "ready": "準備完了",
         "removed": "削除済み",
-        "running": "実行中",
-        "worktreeSetup": "ワークツリーのセットアップ"
+        "worktreeSetup": "ワークツリーのセットアップ",
+        "creating": "作成中",
+        "settingUp": "セットアップ中",
+        "setupFailed": "セットアップ失敗",
+        "notCreated": "作成失敗"
       },
       "worktreeSetupSection": {
         "branchRemoved": "ブランチ {{branch}} も削除されました。",
@@ -2280,8 +2277,6 @@
         "couldNotVerifyWhetherTheWorktreeAnd": "ワークツリーとブランチが残っているかどうかを確認できませんでした。",
         "recordedBranchRemoved": "このセッションに記録されているブランチも削除されました。",
         "recordedBranchStillExists": "このセッションに記録されているブランチはまだ残っています。",
-        "retry": "再試行",
-        "setupWorktreeCommands": "セットアップ — ワークツリーのコマンド",
         "worktreeRemoved": "このマシンからワークツリーが削除されました。{{branchStatus}} Cadencr は代わりにプロジェクトフォルダーを使用しています。"
       },
       "autoName": {
@@ -2323,6 +2318,32 @@
         "unarchiveFailed": "アーカイブから戻せませんでした",
         "restoreFailed": "セッションを復元できませんでした",
         "partlyRestored_other": "{{count}} 件中 {{restored}} 件のセッションを復元しました"
+      },
+      "launch": {
+        "projectFolder": "プロジェクトフォルダー",
+        "branchCreated": "ブランチを作成しました",
+        "namingBranch": "ブランチ名を決めています",
+        "worktreeReady": "ワークツリーの準備ができました",
+        "openingWorktree": "ワークツリーを開いています",
+        "worktreeCreated": "ワークツリーを作成しました",
+        "creatingWorktree": "ワークツリーを作成しています",
+        "setup": "セットアップ",
+        "setupComplete": "セットアップ完了",
+        "setupFailed": "セットアップに失敗しました",
+        "settingUp": "セットアップ中",
+        "setupProgress": "{{position}}/{{total}}",
+        "waitingForBranch": "ブランチを待っています",
+        "waitingForWorktree": "ワークツリーを待っています",
+        "starting": "起動中",
+        "readingPrompt": "メッセージを読んでいます",
+        "thinking": "考えています",
+        "agent": "エージェント",
+        "label": "会話の開始",
+        "retrySetup": "セットアップを再試行",
+        "setupOutput": "セットアップの出力",
+        "commandsDone_other": "{{count}}件のコマンドが完了",
+        "commandsLeft_other": "ほか{{count}}件のコマンド",
+        "worktreeNotCreated": "ワークツリーを作成できませんでした"
       }
     },
     "customActions": {

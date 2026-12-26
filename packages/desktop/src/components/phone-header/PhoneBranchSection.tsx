@@ -65,7 +65,11 @@ export function PhoneBranchSection({
           <span className="flex min-w-0 flex-1 flex-col">
             <span className="flex min-w-0 items-center gap-2">
               <span className="truncate">{t("phone.header.worktree", "Worktree")}</span>
-              <WorktreeSetupBadge status={worktree.status} setupError={worktree.setupError} />
+              <WorktreeSetupBadge
+                status={worktree.status}
+                setup={worktree.setup}
+                createError={worktree.createError}
+              />
             </span>
             {missing && <span className="truncate text-xs text-destructive">{missing}</span>}
           </span>

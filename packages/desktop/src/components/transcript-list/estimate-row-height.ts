@@ -6,6 +6,8 @@ import type { DisplayItem } from "@/types/agent-stream";
 const VISUAL_ESTIMATE_PX = 400;
 /** A long reply relayed from another conversation, folded (`SessionReplyBody`). */
 const FOLDED_REPLY_ESTIMATE_PX = 260;
+/** A worktree launch with a few setup commands. */
+const LIVE_LAUNCH_ESTIMATE_PX = 180;
 const LINE_PX = 22;
 const CHARS_PER_LINE = 90;
 /** Prose past this is counted no further: the estimate only has to be in the right order. */
@@ -22,6 +24,7 @@ export function estimateRowHeight(item: DisplayItem): number {
   const space = item.spaceBelow ?? 0;
   if (item.kind === "gap") return 24 + space;
   if (item.kind === "flow") return 32 + space;
+  if (item.kind === "launch") return item.live ? LIVE_LAUNCH_ESTIMATE_PX : 24 + space;
   const { type, content } = item.block;
   if (type !== "text" && type !== "user_message" && type !== "tool_result") {
     return (isVisualArtifactCarrier(item.block) ? VISUAL_ESTIMATE_PX : 36) + space;

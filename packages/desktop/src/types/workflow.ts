@@ -13,4 +13,6 @@ export type WorktreeStatus =
   | "created"
   | "setup_running"
   | "ready"
+  /** The worktree could not be made: there is none to set up. */
+  | "create_error"
   | "setup_error";

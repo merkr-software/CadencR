@@ -180,11 +180,12 @@ function useAgentSessionContextValue(
     () => ({
       wsSessionId: wsSessionId ?? null,
       featureId: featureId ?? null,
+      projectId: projectId ?? null,
       projectName,
       sendPrompt: (text: string) => sendRef.current?.(text),
       openModelPicker: () => metaBarRef.current?.openModelPicker(),
     }),
-    [featureId, metaBarRef, projectName, wsSessionId],
+    [featureId, metaBarRef, projectId, projectName, wsSessionId],
   );
   return { sendRef, subagentLink, agentSessionContextValue };
 }
@@ -304,6 +305,7 @@ export const AgentSession = memo(
         summaryMode={s.summaryMode}
         searchEnabled={(props.agentTabActive ?? true) && !props.disableShortcuts}
         messageNavigator={s.messageNavigator}
+        showsLaunch
       />
     );
 

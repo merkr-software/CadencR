@@ -7,6 +7,8 @@ import { changeUiLanguage } from "@/shared/ui-i18n";
 import { DEFAULT_SIDEBAR_CONFIG } from "@/lib/sidebar-config";
 import { useSidebarConfigStore } from "@/stores/sidebar-config-store";
 import { useGitStatusStore } from "@/stores/useGitStatusStore";
+import { useWsSessionStore } from "@/stores/ws-session-store";
+import { createSessionEntry } from "@/stores/ws-session-types";
 import { useFeatureTitle } from "@/hooks/useFeatureTitle";
 import { formatCompactCombo } from "@/lib/shortcuts/format";
 import { getRegistryShortcut } from "@/lib/shortcuts/resolve";
@@ -14,6 +16,13 @@ import { FeatureTopBar } from "./FeatureTopBar";
 
 function hideRail(): void {
   useSidebarConfigStore.setState({ config: { ...DEFAULT_SIDEBAR_CONFIG, rail: "none" } });
+}
+
+/** The session "s1" reports a ready worktree on `branch`. */
+function setWorktree(branch: string): void {
+  useWsSessionStore.setState({
+    sessions: { s1: { ...createSessionEntry(), worktreeStatus: "ready", worktreeBranch: branch } },
+  });
 }
 
 const platformMock = vi.hoisted(() => ({ hasMacWindowControls: false }));
@@ -70,7 +79,8 @@ let mockListedFeature: Record<string, unknown> | undefined;
 vi.mock("@/components/ToastScope", () => ({
   scopedToastDescription: (scope: unknown, description?: unknown) => ({ scope, description }),
 }));
-vi.mock("@/api/generated", () => ({
+vi.mock("@/api/generated", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/api/generated")>()),
   useGetFeature: vi.fn(() => ({ data: mockFeatureData, error: mockFeatureError })),
   useGetFeatureSettings: vi.fn(() => ({
     data: [{ key: "worktree_branch", value: "feature/my-branch" }],
@@ -234,16 +244,12 @@ describe("FeatureTopBar", () => {
     useGitStatusStore
       .getState()
       .setStatus(createMockGitStatus({ feature_id: 1, current_branch: "stale" }));
+    setWorktree("stale");
     render(
       <WorkspaceGitContext
         value={{ hasGit: false, branch: undefined, error: null, retry: vi.fn() }}
       >
-        <FeatureTopBar
-          featureId={1}
-          projectId={1}
-          wsWorktreeStatus="ready"
-          wsWorktreeBranch="stale"
-        />
+        <FeatureTopBar featureId={1} projectId={1} sessionId="s1" />
       </WorkspaceGitContext>,
     );
     expect(screen.getByTestId("custom-actions-bar")).toBeInTheDocument();
@@ -254,26 +260,20 @@ describe("FeatureTopBar", () => {
   });
 
   it("carries the worktree summary inside the header and the details below it", async () => {
-    const { user } = render(
-      <FeatureTopBar
-        featureId={1}
-        projectId={1}
-        wsWorktreeStatus="ready"
-        wsWorktreeBranch="feature/my-branch"
-      />,
-    );
+    setWorktree("feature/my-branch");
+    const { user } = render(<FeatureTopBar featureId={1} projectId={1} sessionId="s1" />);
     const header = screen
       .getByRole("heading", { name: "My Test Feature" })
       .closest("[data-feature-header]");
     expect(header).not.toBeNull();
     const toggle = screen.getByRole("button", { name: /worktree setup/i });
     expect(header).toContainElement(toggle);
-    expect(screen.queryByText("Create worktree")).not.toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: "Conversation launch" })).not.toBeInTheDocument();
 
     await user.click(toggle);
 
     expect(toggle).toHaveAttribute("aria-expanded", "true");
-    expect(header).not.toContainElement(screen.getByText("Create worktree"));
+    expect(header).not.toContainElement(screen.getByRole("list", { name: "Conversation launch" }));
   });
 
   it("renders the feature label next to the title", () => {

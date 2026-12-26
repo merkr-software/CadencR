@@ -187,6 +187,7 @@ function SessionFeatureView({
               enabled={hotkeysEnabled}
             />
             <SessionFeatureTopBar
+              sessionId={props.sessionId}
               featureId={featureId}
               projectId={projectId}
               embedded={embedded}
@@ -348,6 +349,7 @@ function WebSocketSessionFeatureBody(
 }
 
 interface SessionFeatureTopBarProps {
+  sessionId: string;
   featureId: number;
   projectId: number;
   embedded: boolean;
@@ -363,6 +365,7 @@ interface SessionFeatureTopBarProps {
 }
 
 function SessionFeatureTopBar({
+  sessionId,
   featureId,
   projectId,
   embedded,
@@ -382,10 +385,9 @@ function SessionFeatureTopBar({
       projectId={projectId}
       mode="session"
       className={embedded ? "" : "shrink-0"}
-      wsWorktreeStatus={embedded ? data.worktreeStatus : data.session.worktreeStatus}
-      wsWorktreeBranch={embedded ? data.worktreeBranch : data.session.worktreeBranch}
-      wsWorktreeSetupOutput={data.session.worktreeSetupOutput}
-      wsWorktreeError={data.session.worktreeError}
+      sessionId={sessionId}
+      worktreeStatus={data.worktreeStatus}
+      worktreeBranch={data.worktreeBranch}
       onRetryWorktreeSetup={data.handleRetryWorktreeSetup}
       showCustomActions={!embedded}
       showSidebarChrome={!embedded}

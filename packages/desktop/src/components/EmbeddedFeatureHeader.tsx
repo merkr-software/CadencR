@@ -244,7 +244,7 @@ function WorktreeIndicator({
 }): ReactElement | null {
   if (!status || status === "idle") return null;
   const busy = status === "creating" || status === "setup_running";
-  const Icon = status === "setup_error" ? AlertTriangleIcon : busy ? Loader2Icon : GitBranchIcon;
+  const Icon = hasWorktreeFailed(status) ? AlertTriangleIcon : busy ? Loader2Icon : GitBranchIcon;
   const { t } = useUiTranslation();
   const label = worktreeLabel(status, t, branch);
   return (
@@ -260,15 +260,19 @@ function WorktreeIndicator({
   );
 }
 
+function hasWorktreeFailed(status: WorktreeStatus): boolean {
+  return status === "setup_error" || status === "create_error";
+}
+
 function worktreeIndicatorClass(status: WorktreeStatus): string {
   if (status === "ready" || status === "created") return "text-(--acc-green)";
-  if (status === "setup_error") return "text-(--acc-red)";
+  if (hasWorktreeFailed(status)) return "text-(--acc-red)";
   return "text-(--acc-yellow)";
 }
 
 /** One wording for the tooltip and the screen reader alike. */
 function worktreeLabel(status: WorktreeStatus, t: UiTranslator, branch?: string | null): string {
-  if (status === "setup_error")
+  if (hasWorktreeFailed(status))
     return branch
       ? t(
           "conversation.embeddedFeatureHeader.failedWorktreeWithBranch",

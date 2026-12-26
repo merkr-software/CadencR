@@ -2326,11 +2326,6 @@
       "useSideConversationActions": {
         "couldnTKeepTheSideQuestionAsAThread": "Não foi possível manter a pergunta paralela como conversa"
       },
-      "useWorktreeSetup": {
-        "createWorktree": "Criar worktree",
-        "defineName": "Definir nome",
-        "runSetupCommands": "Executar comandos de configuração"
-      },
       "webSocketSessionAgentTab": {
         "agentTab": "Agente",
         "keepAttachmentsInTheComposerUntilCompactionFinishes": "Mantenha os anexos no campo de mensagem até que a compactação termine.",
@@ -2380,14 +2375,16 @@
         "checking": "verificando",
         "copiedBranchName": "Nome da branch copiado",
         "copyBranchName": "Copiar nome da branch",
-        "error": "erro",
         "folderAndBranchRemoved": "Pasta e branch removidas",
         "folderRemovedBranchStatusUnknown": "Pasta removida. Estado da branch desconhecido",
         "folderRemovedBranchStillExists": "Pasta removida. A branch ainda existe",
         "ready": "pronta",
         "removed": "removida",
-        "running": "em execução",
-        "worktreeSetup": "Configuração da worktree"
+        "worktreeSetup": "Configuração da worktree",
+        "creating": "criando",
+        "settingUp": "configurando",
+        "setupFailed": "falha na configuração",
+        "notCreated": "não criada"
       },
       "worktreeSetupSection": {
         "branchRemoved": "A branch {{branch}} também foi removida.",
@@ -2396,8 +2393,6 @@
         "couldNotVerifyWhetherTheWorktreeAnd": "Não foi possível verificar se a worktree e a branch ainda existem.",
         "recordedBranchRemoved": "A branch registrada para esta sessão também foi removida.",
         "recordedBranchStillExists": "A branch registrada para esta sessão ainda existe.",
-        "retry": "Tentar novamente",
-        "setupWorktreeCommands": "Configuração — comandos de worktree",
         "worktreeRemoved": "A worktree foi removida deste computador. {{branchStatus}} O Cadencr passou a usar a pasta do projeto."
       },
       "autoName": {
@@ -2445,6 +2440,36 @@
         "partlyRestored_many": "{{restored}} de {{count}} sessões restauradas",
         "partlyRestored_one": "{{restored}} de {{count}} sessão restaurada",
         "partlyRestored_other": "{{restored}} de {{count}} sessões restauradas"
+      },
+      "launch": {
+        "projectFolder": "Pasta do projeto",
+        "branchCreated": "Branch criada",
+        "namingBranch": "Escolhendo o nome da branch",
+        "worktreeReady": "Worktree pronta",
+        "openingWorktree": "Abrindo a worktree",
+        "worktreeCreated": "Worktree criada",
+        "creatingWorktree": "Criando a worktree",
+        "setup": "Configuração",
+        "setupComplete": "Configuração concluída",
+        "setupFailed": "Falha na configuração",
+        "settingUp": "Configurando",
+        "setupProgress": "{{position}} de {{total}}",
+        "waitingForBranch": "Aguardando a branch",
+        "waitingForWorktree": "Aguardando a worktree",
+        "starting": "Iniciando",
+        "readingPrompt": "Lendo sua mensagem",
+        "thinking": "Pensando",
+        "agent": "Agente",
+        "label": "Início da conversa",
+        "retrySetup": "Repetir a configuração",
+        "setupOutput": "Saída da configuração",
+        "commandsDone_one": "{{count}} comando concluído",
+        "commandsDone_many": "{{count}} comandos concluídos",
+        "commandsDone_other": "{{count}} comandos concluídos",
+        "commandsLeft_one": "mais {{count}} comando",
+        "commandsLeft_many": "mais {{count}} comandos",
+        "commandsLeft_other": "mais {{count}} comandos",
+        "worktreeNotCreated": "Worktree não criada"
       }
     },
     "customActions": {

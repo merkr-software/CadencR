@@ -85,6 +85,11 @@ function buildStyle(bundle: AnserBundle): React.CSSProperties {
 // eslint-disable-next-line no-control-regex
 const OSC_SEQUENCE = /\u001b\][^\u0007\u001b]*(?:\u0007|\u001b\\|\u001b?$)/g;
 
+/** Terminal output as plain text: no styling, no link target. */
+export function stripAnsi(raw: string): string {
+  return Anser.ansiToText(raw.replace(OSC_SEQUENCE, ""));
+}
+
 /**
  * Parse ANSI escape sequences in text and return React nodes with styled spans.
  * OSC sequences are dropped: a hyperlink keeps its text, not its target.

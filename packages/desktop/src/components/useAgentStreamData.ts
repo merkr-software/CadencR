@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { buildToolResultMap } from "@/lib/tool-results";
 import type { AgentBlockData } from "@/types/agent-block";
-import { buildDisplayItems, filterRenderableBlocks } from "@/lib/agent-stream-display";
+import { buildDisplayItems, filterRenderableBlocks, isLaunching } from "@/lib/agent-stream-display";
 import type { DisplayItem, HistoryGap } from "@/types/agent-stream";
 import { NO_HISTORY_GAPS } from "@/stores/ws-history-gaps";
 import { collapseTurnsToSummary } from "@/lib/agent-stream-summary";
@@ -46,7 +46,8 @@ function useAgentDisplayItems(
   verbosityMode: AgentVerbosityMode,
   historyGaps: readonly HistoryGap[] = NO_HISTORY_GAPS,
   visuals: VisualCarrierIndex = EMPTY_VISUAL_CARRIER_INDEX,
-): { displayBlocks: AgentBlockData[]; displayItems: DisplayItem[] } {
+  showsLaunch = false,
+): { displayBlocks: AgentBlockData[]; displayItems: DisplayItem[]; launching: boolean } {
   const displayBlocks = useMemo(() => {
     const filtered = filterRenderableBlocks(rootBlocks);
     if (!summaryMode) return filtered;
@@ -55,16 +56,25 @@ function useAgentDisplayItems(
       visuals,
     });
   }, [isStreaming, rootBlocks, summaryMode, turnActive, visuals]);
+  const launching =
+    showsLaunch && isLaunching(displayBlocks, turnActive ?? !!isStreaming, historyGaps);
+  // Sent, not started: the row waits, so it mounts at its live height.
+  const hasLaunch =
+    showsLaunch && (launching || displayBlocks.some((block) => block.type !== "user_message"));
   const displayItems = useMemo(
     () =>
       buildDisplayItems(displayBlocks, {
         compact: verbosityMode === "compact",
         gaps: historyGaps,
         visuals,
+        launch: hasLaunch ? { live: launching } : undefined,
       }),
-    [displayBlocks, historyGaps, verbosityMode, visuals],
+    [displayBlocks, hasLaunch, historyGaps, launching, verbosityMode, visuals],
   );
-  return useMemo(() => ({ displayBlocks, displayItems }), [displayBlocks, displayItems]);
+  return useMemo(
+    () => ({ displayBlocks, displayItems, launching }),
+    [displayBlocks, displayItems, launching],
+  );
 }
 
 interface AgentStreamRowsOptions {
@@ -77,6 +87,8 @@ interface AgentStreamRowsOptions {
   isStreaming: boolean | undefined;
   verbosityMode: AgentVerbosityMode;
   historyGaps: readonly HistoryGap[];
+  /** Add the row that tells how the conversation got ready. */
+  showsLaunch?: boolean;
 }
 
 /**
@@ -89,7 +101,7 @@ export function useAgentStreamRows(blocks: AgentBlockData[], options: AgentStrea
   const rootBlocks = useRootBlocks(blocks, options.rootBlocks);
   const toolResultMap = useToolResultMap(blocks, options.toolResultMap);
   const visuals = useVisualCarrierIndex(blocks, toolResultMap);
-  const { displayBlocks, displayItems } = useAgentDisplayItems(
+  const { displayBlocks, displayItems, launching } = useAgentDisplayItems(
     rootBlocks,
     options.summaryMode,
     options.turnActive,
@@ -97,9 +109,10 @@ export function useAgentStreamRows(blocks: AgentBlockData[], options: AgentStrea
     options.verbosityMode,
     options.historyGaps,
     visuals,
+    options.showsLaunch,
   );
   return useMemo(
-    () => ({ toolResultMap, visuals, displayBlocks, displayItems }),
-    [displayBlocks, displayItems, toolResultMap, visuals],
+    () => ({ toolResultMap, visuals, displayBlocks, displayItems, launching }),
+    [displayBlocks, displayItems, launching, toolResultMap, visuals],
   );
 }

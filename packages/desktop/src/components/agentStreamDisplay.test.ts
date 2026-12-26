@@ -685,3 +685,69 @@ describe("history gap rows", () => {
     expect(items.map((item) => item.key)).toEqual(["msg-10", "gap:g1", recap.id]);
   });
 });
+
+describe("the launch row", () => {
+  const prompt = (id: string, extra: Partial<AgentBlockData> = {}) =>
+    block(id, "build it", { type: "user_message", ...extra });
+  const launchRows = (
+    blocks: AgentBlockData[],
+    { turnActive = false, historyGaps = NO_HISTORY_GAPS, showsLaunch = true } = {},
+  ) =>
+    renderHook(() =>
+      useAgentStreamRows(blocks, {
+        rootBlocks: undefined,
+        toolResultMap: undefined,
+        summaryMode: false,
+        turnActive,
+        isStreaming: false,
+        verbosityMode: "maximal",
+        historyGaps,
+        showsLaunch,
+      }),
+    ).result.current;
+
+  it("stands under the first prompt, live until the agent shows something", () => {
+    const sent = prompt("p1", { promptDeliveryState: "pending_agent" });
+    const waiting = launchRows([sent], { turnActive: true });
+    expect(waiting.launching).toBe(true);
+    expect(waiting.displayItems).toMatchObject([
+      // The graph tells where the prompt is: its own notice would repeat it.
+      { key: "p1", block: { promptDeliveryState: undefined } },
+      { kind: "launch", live: true, spaceBelow: 0 },
+    ]);
+
+    const answered = launchRows([sent, block("t1", "On it.")], { turnActive: true });
+    expect(answered.launching).toBe(false);
+    expect(answered.displayItems.map((item) => item.key)).toEqual(["p1", "launch", "t1"]);
+    expect(answered.displayItems[0]).toMatchObject({
+      block: { promptDeliveryState: "pending_agent" },
+    });
+  });
+
+  it("keeps its place when a follow-up is sent before the first answer", () => {
+    const { displayItems } = launchRows([prompt("p1"), prompt("p2")], { turnActive: true });
+    expect(displayItems.map((item) => item.key)).toEqual(["p1", "launch", "p2"]);
+  });
+
+  it("spaces the rows around it as if it was not there once settled", () => {
+    const spaces = (showsLaunch: boolean) =>
+      launchRows([prompt("p1"), block("t1", "On it.")], { showsLaunch })
+        .displayItems.filter((item) => item.kind !== "launch")
+        .map((item) => item.spaceBelow);
+    expect(spaces(true)).toEqual(spaces(false));
+  });
+
+  it("waits for the turn, and stays out of a transcript that does not start at the top", () => {
+    const keys = (blocks: AgentBlockData[], options?: Parameters<typeof launchRows>[1]) =>
+      launchRows(blocks, options).displayItems.map((item) => item.key);
+    expect(keys([prompt("p1")])).toEqual(["p1"]);
+    expect(keys([block("t1", "On it.")])).toEqual(["t1"]);
+    expect(keys([prompt("p1")], { turnActive: true, showsLaunch: false })).toEqual(["p1"]);
+    const historyGaps = [{ id: "g1", afterId: null, beforeId: 500 }];
+    expect(keys([prompt("msg-500"), block("msg-501", "ok")], { historyGaps })).toEqual([
+      "gap:g1",
+      "msg-500",
+      "msg-501",
+    ]);
+  });
+});

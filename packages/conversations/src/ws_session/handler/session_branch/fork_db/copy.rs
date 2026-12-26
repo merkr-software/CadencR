@@ -1,24 +1,35 @@
-/// Share the source worktree verbatim. Provisioning then short-circuits on the
-/// existing path instead of attempting a second `git worktree add`.
+/// Share the source worktree. Provisioning then short-circuits on the existing
+/// path instead of attempting a second `git worktree add`.
 ///
 /// `feature_branch` travels with it for the same reason `worktree_branch` does:
 /// a fork works on the source's branch rather than getting its own, so without
 /// it a forked worktree-free feature falls back to whatever the shared project
 /// checkout has on HEAD.
+///
+/// How the worktree was made stays with the source, which the fork did not do:
+/// it starts `ready`, or its first prompt would run the source's setup again.
 pub async fn copy_worktree_settings(
     tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
     new_feature_id: i64,
     source_feature_id: i64,
 ) -> Result<(), sqlx::Error> {
+    let [forked_from, setup_run, setup_error, setup_log] =
+        cadencr_projects::workflow::worktree::WORKTREE_ORIGIN_SETTINGS;
     sqlx::query(
         "INSERT INTO feature_settings (feature_id, key, value) \
-         SELECT ?, key, value FROM feature_settings \
+         SELECT ?, key, CASE key WHEN 'worktree_setup_step' THEN 'ready' ELSE value END \
+         FROM feature_settings \
          WHERE feature_id = ? \
-         AND (key LIKE 'worktree%' OR key = 'skip_worktree' OR key = ?)",
+         AND (key LIKE 'worktree%' OR key = 'skip_worktree' OR key = ?) \
+         AND key NOT IN (?, ?, ?, ?)",
     )
     .bind(new_feature_id)
     .bind(source_feature_id)
     .bind(cadencr_git::service::SETTING_FEATURE_BRANCH)
+    .bind(forked_from)
+    .bind(setup_run)
+    .bind(setup_error)
+    .bind(setup_log)
     .execute(&mut **tx)
     .await?;
     Ok(())

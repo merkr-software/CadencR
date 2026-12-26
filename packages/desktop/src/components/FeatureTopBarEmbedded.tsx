@@ -15,10 +15,11 @@ interface EmbeddedSessionHeaderProps {
   onTogglePin?: () => void;
   onExclude?: () => void;
   className?: string;
-  wsWorktreeStatus?: WorktreeStatus;
-  wsWorktreeBranch?: string | null;
-  wsWorktreeSetupOutput?: string[];
-  wsWorktreeError?: string | null;
+  /** The session reporting the worktree's setup live. */
+  sessionId?: string;
+  /** The embedded header's worktree chip. */
+  worktreeStatus?: WorktreeStatus;
+  worktreeBranch?: string | null;
   onRetryWorktreeSetup?: () => void;
   hideWorktreeSetup?: boolean;
 }
@@ -35,10 +36,9 @@ export function EmbeddedSessionHeader({
   onTogglePin,
   onExclude,
   className,
-  wsWorktreeStatus,
-  wsWorktreeBranch,
-  wsWorktreeSetupOutput,
-  wsWorktreeError,
+  sessionId,
+  worktreeStatus,
+  worktreeBranch,
   onRetryWorktreeSetup,
   hideWorktreeSetup = false,
 }: EmbeddedSessionHeaderProps): ReactElement {
@@ -55,18 +55,15 @@ export function EmbeddedSessionHeader({
         isPinPending={isPinPending}
         onTogglePin={onTogglePin}
         onExclude={onExclude}
-        worktreeStatus={wsWorktreeStatus}
-        worktreeBranch={wsWorktreeBranch}
+        worktreeStatus={worktreeStatus}
+        worktreeBranch={worktreeBranch}
         className={className}
       />
       {!hideWorktreeSetup && (
         <WorktreeSetupSection
           featureId={featureId}
           projectId={projectId}
-          wsWorktreeStatus={wsWorktreeStatus}
-          wsWorktreeBranch={wsWorktreeBranch}
-          wsWorktreeSetupOutput={wsWorktreeSetupOutput}
-          wsWorktreeError={wsWorktreeError}
+          sessionId={sessionId}
           onRetrySetup={onRetryWorktreeSetup}
         />
       )}

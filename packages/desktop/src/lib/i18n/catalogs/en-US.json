@@ -2340,11 +2340,6 @@
       "useSideConversationActions": {
         "couldnTKeepTheSideQuestionAsAThread": "Couldn't keep the side question as a thread"
       },
-      "useWorktreeSetup": {
-        "createWorktree": "Create worktree",
-        "defineName": "Define name",
-        "runSetupCommands": "Run setup commands"
-      },
       "webSocketSessionAgentTab": {
         "agentTab": "Agent",
         "keepAttachmentsInTheComposerUntilCompactionFinishes": "Keep attachments in the composer until compaction finishes.",
@@ -2394,14 +2389,16 @@
         "checking": "checking",
         "copiedBranchName": "Copied branch name",
         "copyBranchName": "Copy branch name",
-        "error": "error",
         "folderAndBranchRemoved": "Folder and branch removed",
         "folderRemovedBranchStatusUnknown": "Folder removed; branch status unknown",
         "folderRemovedBranchStillExists": "Folder removed; branch still exists",
         "ready": "ready",
         "removed": "removed",
-        "running": "running",
-        "worktreeSetup": "Worktree setup"
+        "worktreeSetup": "Worktree setup",
+        "creating": "creating",
+        "settingUp": "setting up",
+        "setupFailed": "setup failed",
+        "notCreated": "not created"
       },
       "worktreeSetupSection": {
         "branchRemoved": "The branch {{branch}} was also removed.",
@@ -2410,8 +2407,6 @@
         "couldNotVerifyWhetherTheWorktreeAnd": "Could not verify whether the worktree and branch still exist.",
         "recordedBranchRemoved": "The branch recorded for this session was also removed.",
         "recordedBranchStillExists": "The branch recorded for this session still exists.",
-        "retry": "Retry",
-        "setupWorktreeCommands": "Setup — worktree commands",
         "worktreeRemoved": "This worktree was removed from the machine. {{branchStatus}} Cadencr is using the project folder instead."
       },
       "autoName": {
@@ -2456,6 +2451,34 @@
         "restoreFailed": "Could not restore session",
         "partlyRestored_one": "{{restored}} of {{count}} session restored",
         "partlyRestored_other": "{{restored}} of {{count}} sessions restored"
+      },
+      "launch": {
+        "projectFolder": "Project folder",
+        "branchCreated": "Branch created",
+        "namingBranch": "Naming the branch",
+        "worktreeReady": "Worktree ready",
+        "openingWorktree": "Opening the worktree",
+        "worktreeCreated": "Worktree created",
+        "creatingWorktree": "Creating the worktree",
+        "setup": "Setup",
+        "setupComplete": "Setup complete",
+        "setupFailed": "Setup failed",
+        "settingUp": "Setting up",
+        "setupProgress": "{{position}} of {{total}}",
+        "waitingForBranch": "Waiting for the branch",
+        "waitingForWorktree": "Waiting for the worktree",
+        "starting": "Starting",
+        "readingPrompt": "Reading your prompt",
+        "thinking": "Thinking",
+        "agent": "Agent",
+        "label": "Conversation launch",
+        "retrySetup": "Retry setup",
+        "setupOutput": "Setup output",
+        "commandsDone_one": "{{count}} command done",
+        "commandsDone_other": "{{count}} commands done",
+        "commandsLeft_one": "{{count}} more command",
+        "commandsLeft_other": "{{count}} more commands",
+        "worktreeNotCreated": "Worktree not created"
       }
     },
     "customActions": {

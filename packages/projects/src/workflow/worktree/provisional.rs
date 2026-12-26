@@ -28,8 +28,8 @@ use cadencr_git::worktree_context::resolve_source_git_root;
 use cadencr_git::{commands, feature_dir};
 
 use super::db::lookup_project;
-use super::envelope::send_envelope;
-use super::{new_branch, persist_and_announce, InitialSetupStep};
+use super::new_branch;
+use super::record::{announce_create_error, persist_and_announce, InitialSetupStep};
 
 #[derive(Debug, Serialize, Deserialize)]
 pub struct ProvisionalWorktree {
@@ -164,12 +164,7 @@ pub async fn adopt_provisional(
     )
     .await;
     if let Err(error) = recorded {
-        send_envelope(
-            ws_sender,
-            "workflow",
-            "worktree.setup_error",
-            serde_json::json!({ "feature_id": worktree.feature_id, "error": error }),
-        );
+        announce_create_error(ws_sender, worktree.feature_id, &error);
         return Err((error, worktree));
     }
     // A marker left behind is dropped by the next start: the worktree is recorded.

@@ -1,3 +1,4 @@
+import { launchWorkspaceOf } from "./ws-launch-state";
 import { createStatusSync } from "./ws-session-status-sync";
 import { translateUi } from "@/lib/i18n/ui";
 import { createPermissionActions } from "./ws-session-permission-actions";
@@ -141,6 +142,11 @@ function dispatchPrompt(
   // Another machine's feature id is not this machine's: its layout and For me are not touched.
   if (session.featureId !== null && !isRemoteSessionId(sessionId)) {
     presentation.onUserPromptDispatched(session.featureId);
+  }
+  // A follow-up sent before the first prompt shows asks for no branch: it does
+  // not move the launch.
+  if (session.blocks.length === 0 && (options.branchSetup || session.launchWorkspace === null)) {
+    set(updateSession(get(), sessionId, { launchWorkspace: launchWorkspaceOf(options) }));
   }
   const messageUuid = options.messageUuid ?? crypto.randomUUID();
   if (session.serverSessionId) {

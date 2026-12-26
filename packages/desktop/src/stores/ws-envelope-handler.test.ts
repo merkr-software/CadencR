@@ -9,7 +9,8 @@ import { handleMessageBatch } from "./ws-message-envelope-handler";
 import { handleEnvelope, type StoreAccessors } from "./ws-envelope-handler";
 import { createSessionEntry, type SessionEntry, type WsSessionStore } from "./ws-session-types";
 import { transitionTurn } from "./ws-turn-lifecycle";
-import { useGitStatusStore } from "./useGitStatusStore";
+import { selectGitDisplayStatus, selectGitStatus, useGitStatusStore } from "./useGitStatusStore";
+import { createMockGitStatus } from "@/test-fixtures";
 import {
   clearRateLimit,
   forceReconnect,
@@ -740,6 +741,22 @@ describe("handleEnvelope workflow worktree events", () => {
     expect(useGitStatusStore.getState().watcherEpoch[42]).toBe(1);
   });
 
+  it("draws the project folder's Git status until the new worktree answers", () => {
+    useGitStatusStore.setState(useGitStatusStore.getInitialState());
+    const folder = createMockGitStatus({ feature_id: 42 });
+    useGitStatusStore.getState().setStatus(folder, null);
+
+    handleEnvelope(createTestContext(createSessionEntry()), "s1", {
+      domain: "workflow",
+      action: "worktree.created",
+      payload: { feature_id: 42, path: "/tmp/wt", branch: "feature/x" },
+    });
+
+    const git = useGitStatusStore.getState();
+    expect(selectGitStatus(42)(git)).toBeUndefined();
+    expect(selectGitDisplayStatus(42)(git)).toEqual(folder);
+  });
+
   it("also bumps on worktree.ready (re-emit path on a fresh frontend session)", () => {
     useGitStatusStore.setState({ ...useGitStatusStore.getInitialState(), watcherEpoch: { 42: 5 } });
     const ctx = createTestContext(createSessionEntry());
@@ -751,6 +768,19 @@ describe("handleEnvelope workflow worktree events", () => {
     });
 
     expect(useGitStatusStore.getState().watcherEpoch[42]).toBe(6);
+  });
+
+  it("keeps the Git status on worktree.ready once worktree.created bound it", () => {
+    useGitStatusStore.setState({ ...useGitStatusStore.getInitialState(), watcherEpoch: { 42: 1 } });
+    const ctx = createTestContext({ ...createSessionEntry(), worktreePath: "/tmp/wt" });
+
+    handleEnvelope(ctx, "s1", {
+      domain: "workflow",
+      action: "worktree.ready",
+      payload: { feature_id: 42 },
+    });
+
+    expect(useGitStatusStore.getState().watcherEpoch[42]).toBe(1);
   });
 
   it("does not bump for unrelated workflow envelopes", () => {

@@ -12,6 +12,7 @@
 //!   used by [`create_project_branch`] (the "From branch" project-path flow).
 //! - [`reuse`] — `WorktreeMode::Reuse` (`attach_to_existing_branch`,
 //!   `WorktreeAttached`).
+//! - [`record`] — what provisioning saves and tells the client.
 //! - [`setup`] — `run_setup_commands`: streams the project's setup script
 //!   into the freshly-created worktree.
 //! - [`destroy`] — `run_destroy_commands`: runs the project's destroy script
@@ -25,12 +26,14 @@ mod envelope;
 pub mod launch_preflight;
 mod new_branch;
 mod provisional;
+mod record;
 mod replay;
 mod reuse;
 mod setup;
 mod setup_events;
 mod setup_finish;
 mod setup_output;
+mod setup_run;
 mod setup_state;
 mod unfinished;
 
@@ -47,6 +50,7 @@ pub use provisional::{
     adopt_provisional, create_provisional, discard_provisional, head_state, head_state_is,
     provisional_markers_dir, sweep_provisional_markers, ProvisionalWorktree,
 };
+pub use record::{announce_branch_created, announce_branch_creating, WORKTREE_ORIGIN_SETTINGS};
 pub use replay::replay_persisted_state;
 pub use reuse::attach_to_existing_branch;
 pub use setup::{cancel_setups, run_setup_commands};
@@ -56,14 +60,17 @@ use std::path::PathBuf;
 
 use sqlx::SqlitePool;
 
-use crate::features::repository::upsert_feature_setting;
 use crate::shared::worktree_paths::compute_worktree_path;
 use cadencr_git::worktree_context::{
     build_worktree_context, resolve_source_git_root, WorktreeContext,
 };
 
 use db::{lookup_project, read_base_branch};
-use envelope::send_envelope;
+use record::{
+    announce_create_error, announce_creating, persist_and_announce, InitialSetupStep,
+    WorktreeToMake,
+};
+use setup_events::send_ready;
 
 /// User-selected worktree provisioning mode for a feature. Read from
 /// `feature_settings` (legacy `skip_worktree=true` is mapped to `Skip`).
@@ -116,12 +123,7 @@ pub async fn ensure_worktree(
     // showing "creating") before the error propagates up to pause the prompt —
     // the caller must never fall back to running the agent in the project root.
     if let Err(ref error) = result {
-        send_envelope(
-            ws_sender,
-            "workflow",
-            "worktree.setup_error",
-            serde_json::json!({ "feature_id": feature_id, "error": error }),
-        );
+        announce_create_error(ws_sender, feature_id, error);
     }
     result
 }
@@ -188,12 +190,7 @@ async fn ensure_skip(
     ws_sender: &WsSender,
 ) -> Result<PathBuf, String> {
     let project_dir = get_project_directory(read_pool, project_id).await?;
-    send_envelope(
-        ws_sender,
-        "workflow",
-        "worktree.ready",
-        serde_json::json!({ "feature_id": feature_id }),
-    );
+    send_ready(feature_id, ws_sender, None, "");
     Ok(PathBuf::from(project_dir))
 }
 
@@ -216,20 +213,20 @@ async fn ensure_new(
         .await
         .map_err(|e| e.to_string())?;
 
-    send_envelope(
+    let base = base_branch.as_deref();
+    announce_creating(
         ws_sender,
-        "workflow",
-        "worktree.creating",
-        serde_json::json!({
-            "feature_id": feature_id,
-            "branch": branch,
-            "path": path_str,
-        }),
+        feature_id,
+        WorktreeToMake {
+            branch: &branch,
+            path: Some(&path_str),
+            base,
+            reused: false,
+        },
     );
 
     let (context, target_branch) =
-        new_branch::create_branch_worktree(&project_dir, &branch, path_str, base_branch.as_deref())
-            .await?;
+        new_branch::create_branch_worktree(&project_dir, &branch, path_str, base).await?;
     let session_cwd_str = context.session_cwd.to_string_lossy().to_string();
     persist_and_announce(
         write_pool,
@@ -258,15 +255,15 @@ async fn ensure_reuse(
     let (project_dir, project_name) = lookup_project(read_pool, project_id).await?;
     // Mirror the `New` envelope sequence so the frontend's worktree state
     // machine has a consistent shape regardless of mode.
-    send_envelope(
+    announce_creating(
         ws_sender,
-        "workflow",
-        "worktree.creating",
-        serde_json::json!({
-            "feature_id": feature_id,
-            "branch": branch,
-            "path": serde_json::Value::Null,
-        }),
+        feature_id,
+        WorktreeToMake {
+            branch,
+            path: None,
+            base: None,
+            reused: true,
+        },
     );
 
     let source_root = resolve_source_git_root(std::path::Path::new(&project_dir)).await?;
@@ -298,12 +295,7 @@ async fn ensure_reuse(
     .await?;
 
     if attached.was_already_attached {
-        send_envelope(
-            ws_sender,
-            "workflow",
-            "worktree.ready",
-            serde_json::json!({ "feature_id": feature_id }),
-        );
+        send_ready(feature_id, ws_sender, None, "");
     } else {
         notify_provider_worktree_created(&context).await?;
     }
@@ -320,77 +312,6 @@ async fn notify_provider_worktree_created(context: &WorktreeContext) -> Result<(
     )
     .await
     .map_err(|e| e.to_string())
-}
-
-/// Persist worktree path + branch to `feature_settings` and emit
-/// `worktree.created` + `feature.updated` envelopes. New branches also record
-/// their fork point as the compare/merge target; reused branches preserve the
-/// target resolver's existing upstream/default behavior.
-/// The setup step a newly recorded worktree starts at.
-#[derive(Clone, Copy)]
-enum InitialSetupStep {
-    /// Its own worktree: the setup commands run next.
-    Created,
-    /// A worktree shared with the feature that set it up.
-    Ready,
-}
-
-/// Record the worktree and tell the client. Step, path and branch are saved
-/// together or not at all: a recorded path is replayed as is on the next
-/// prompt, so it must never exist without the step it starts at.
-async fn persist_and_announce(
-    write_pool: &SqlitePool,
-    feature_id: i64,
-    path_str: &str,
-    branch: &str,
-    target_branch: Option<&str>,
-    step: InitialSetupStep,
-    ws_sender: &WsSender,
-) -> Result<(), String> {
-    let step = match step {
-        InitialSetupStep::Created => "created",
-        InitialSetupStep::Ready => "ready",
-    };
-    let settings = [
-        ("worktree_setup_step", step),
-        ("worktree_path", path_str),
-        ("worktree_branch", branch),
-    ];
-    let target = target_branch.map(|target| ("target_branch", target));
-    let mut tx = write_pool
-        .begin()
-        .await
-        .map_err(|e| format!("DB error recording the worktree: {e}"))?;
-    for (key, value) in settings.into_iter().chain(target) {
-        upsert_feature_setting(&mut *tx, feature_id, key, value)
-            .await
-            .map_err(|e| format!("DB error setting {key}: {e}"))?;
-    }
-    tx.commit()
-        .await
-        .map_err(|e| format!("DB error recording the worktree: {e}"))?;
-
-    send_envelope(
-        ws_sender,
-        "workflow",
-        "worktree.created",
-        serde_json::json!({
-            "feature_id": feature_id,
-            "path": path_str,
-            "branch": branch,
-        }),
-    );
-
-    send_envelope(
-        ws_sender,
-        "feature",
-        "updated",
-        serde_json::json!({
-            "feature_id": feature_id,
-            "changed": ["settings"],
-        }),
-    );
-    Ok(())
 }
 
 #[cfg(test)]
@@ -441,6 +362,37 @@ mod tests {
 
         assert!(saved.is_err());
         assert_eq!(get_setting(&pool, 1, "worktree_path").await.unwrap(), None);
+    }
+
+    /// A folder that is not a Git repository: the client is told the worktree
+    /// was not made, not that its setup commands failed.
+    #[tokio::test]
+    async fn a_worktree_that_cannot_be_made_reports_its_creation() {
+        let dir = tempfile::tempdir().unwrap();
+        let pool = crate::shared::test_query_plan::migrated_pool().await;
+        sqlx::query("INSERT INTO projects (id, name, path) VALUES (1, 'p', ?)")
+            .bind(dir.path().to_string_lossy().as_ref())
+            .execute(&pool)
+            .await
+            .unwrap();
+        sqlx::query(
+            "INSERT INTO features (id, project_id, title, status) VALUES (1, 1, 'A', 'active')",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+        let (sender, mut receiver) = tokio::sync::mpsc::unbounded_channel();
+
+        let made = ensure_worktree(&pool, &pool, &Default::default(), 1, 1, &sender).await;
+
+        assert!(made.is_err(), "{made:?}");
+        let mut last = None;
+        while let Ok(axum::extract::ws::Message::Text(text)) = receiver.try_recv() {
+            last = Some(serde_json::from_str::<serde_json::Value>(&text).unwrap());
+        }
+        let last = last.unwrap();
+        assert_eq!(last["action"], "worktree.setup_error");
+        assert_eq!(last["payload"]["stage"], "create");
     }
 
     /// "From branch" in a folder where `secret.env` is ignored, from a base

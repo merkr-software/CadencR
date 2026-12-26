@@ -2268,11 +2268,6 @@
       "useSideConversationActions": {
         "couldnTKeepTheSideQuestionAsAThread": "Die Nebenfrage konnte nicht als Thread behalten werden"
       },
-      "useWorktreeSetup": {
-        "createWorktree": "Worktree erstellen",
-        "defineName": "Name festlegen",
-        "runSetupCommands": "Einrichtungsbefehle ausführen"
-      },
       "webSocketSessionAgentTab": {
         "agentTab": "Agent",
         "keepAttachmentsInTheComposerUntilCompactionFinishes": "Lass die Anhänge im Eingabefeld, bis die Komprimierung abgeschlossen ist.",
@@ -2322,14 +2317,16 @@
         "checking": "wird geprüft",
         "copiedBranchName": "Branch-Name kopiert",
         "copyBranchName": "Branch-Namen kopieren",
-        "error": "Fehler",
         "folderAndBranchRemoved": "Ordner und Branch entfernt",
         "folderRemovedBranchStatusUnknown": "Ordner entfernt. Status des Branches unbekannt.",
         "folderRemovedBranchStillExists": "Ordner entfernt; Branch noch vorhanden",
         "ready": "bereit",
         "removed": "entfernt",
-        "running": "läuft",
-        "worktreeSetup": "Worktree-Einrichtung"
+        "worktreeSetup": "Worktree-Einrichtung",
+        "creating": "wird erstellt",
+        "settingUp": "Einrichtung",
+        "setupFailed": "Einrichtung fehlgeschlagen",
+        "notCreated": "nicht erstellt"
       },
       "worktreeSetupSection": {
         "branchRemoved": "Der Branch {{branch}} wurde ebenfalls entfernt.",
@@ -2338,8 +2335,6 @@
         "couldNotVerifyWhetherTheWorktreeAnd": "Es konnte nicht geprüft werden, ob der Worktree und der Branch noch vorhanden sind.",
         "recordedBranchRemoved": "Der für diese Sitzung aufgezeichnete Branch wurde ebenfalls entfernt.",
         "recordedBranchStillExists": "Der für diese Sitzung aufgezeichnete Branch existiert immer noch.",
-        "retry": "Erneut versuchen",
-        "setupWorktreeCommands": "Einrichtung: Worktree-Befehle",
         "worktreeRemoved": "Dieser Worktree wurde vom Rechner entfernt. {{branchStatus}} Cadencr verwendet jetzt den Projektordner."
       },
       "autoName": {
@@ -2384,6 +2379,34 @@
         "restoreFailed": "Sitzung konnte nicht wiederhergestellt werden",
         "partlyRestored_one": "{{restored}} von {{count}} Sitzung wiederhergestellt",
         "partlyRestored_other": "{{restored}} von {{count}} Sitzungen wiederhergestellt"
+      },
+      "launch": {
+        "projectFolder": "Projektordner",
+        "branchCreated": "Branch erstellt",
+        "namingBranch": "Branch wird benannt",
+        "worktreeReady": "Worktree bereit",
+        "openingWorktree": "Worktree wird geöffnet",
+        "worktreeCreated": "Worktree erstellt",
+        "creatingWorktree": "Worktree wird erstellt",
+        "setup": "Einrichtung",
+        "setupComplete": "Einrichtung abgeschlossen",
+        "setupFailed": "Einrichtung fehlgeschlagen",
+        "settingUp": "Einrichtung läuft",
+        "setupProgress": "{{position}} von {{total}}",
+        "waitingForBranch": "Wartet auf den Branch",
+        "waitingForWorktree": "Wartet auf den Worktree",
+        "starting": "Startet",
+        "readingPrompt": "Liest deine Nachricht",
+        "thinking": "Denkt nach",
+        "agent": "Agent",
+        "label": "Start der Unterhaltung",
+        "retrySetup": "Einrichtung wiederholen",
+        "setupOutput": "Ausgabe der Einrichtung",
+        "commandsDone_one": "{{count}} Befehl erledigt",
+        "commandsDone_other": "{{count}} Befehle erledigt",
+        "commandsLeft_one": "{{count}} weiterer Befehl",
+        "commandsLeft_other": "{{count}} weitere Befehle",
+        "worktreeNotCreated": "Worktree nicht erstellt"
       }
     },
     "customActions": {

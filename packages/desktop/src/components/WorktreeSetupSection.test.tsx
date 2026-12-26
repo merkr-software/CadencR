@@ -1,5 +1,7 @@
 import { beforeEach, describe, it, expect, vi } from "vitest";
-import { act, render, screen, waitFor } from "@/test-utils";
+import { act, render, screen, within } from "@/test-utils";
+import { useWsSessionStore } from "@/stores/ws-session-store";
+import { createSessionEntry, type SessionEntry } from "@/stores/ws-session-types";
 import { WorktreeSetupSection } from "./WorktreeSetupSection";
 
 const { mockGetSettings, mockListWorktrees } = vi.hoisted(() => ({
@@ -22,7 +24,8 @@ const { mockGetSettings, mockListWorktrees } = vi.hoisted(() => ({
   })),
 }));
 
-vi.mock("@/api/generated", () => ({
+vi.mock("@/api/generated", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/api/generated")>()),
   useGetFeatureSettings: mockGetSettings,
   useListFeatureWorktrees: mockListWorktrees,
 }));
@@ -30,6 +33,14 @@ vi.mock("@/api/generated", () => ({
 function settingsArray(obj: Record<string, string>) {
   return Object.entries(obj).map(([key, value]) => ({ key, value }));
 }
+
+function setSession(patch: Partial<SessionEntry>): void {
+  useWsSessionStore.setState({ sessions: { s1: { ...createSessionEntry(), ...patch } } });
+}
+
+const DETAILS = { name: "Conversation launch" };
+const getDetails = () => screen.getByRole("list", DETAILS);
+const queryDetails = () => screen.queryByRole("list", DETAILS);
 
 describe("WorktreeSetupSection", () => {
   beforeEach(() => {
@@ -161,7 +172,7 @@ describe("WorktreeSetupSection", () => {
       }),
     });
     render(<WorktreeSetupSection featureId={1} projectId={1} />);
-    expect(screen.getByText("error")).toBeInTheDocument();
+    expect(screen.getByText("setup failed")).toBeInTheDocument();
   });
 
   it("keeps a persisted setup error collapsed on mount", () => {
@@ -174,8 +185,8 @@ describe("WorktreeSetupSection", () => {
       }),
     });
     render(<WorktreeSetupSection featureId={1} projectId={1} />);
-    expect(screen.getByText("error")).toBeInTheDocument();
-    expect(screen.queryByText("Run setup commands")).not.toBeInTheDocument();
+    expect(screen.getByText("setup failed")).toBeInTheDocument();
+    expect(queryDetails()).not.toBeInTheDocument();
     expect(screen.queryByText("fnm: command not found")).not.toBeInTheDocument();
   });
 
@@ -193,7 +204,9 @@ describe("WorktreeSetupSection", () => {
       "title",
       "feature/a-very-long-branch-name",
     );
-    expect(screen.getByTitle("Command `pnpm i` exited with status 1")).toHaveTextContent("error");
+    expect(screen.getByTitle("Command `pnpm i` exited with status 1")).toHaveTextContent(
+      "setup failed",
+    );
   });
 
   it("does not surface a stale setup error once the worktree is ready", () => {
@@ -219,7 +232,7 @@ describe("WorktreeSetupSection", () => {
     expect(toggle).toHaveAttribute("aria-expanded", "false");
     await user.click(toggle);
     expect(toggle).toHaveAttribute("aria-expanded", "true");
-    expect(screen.getByText("Define name")).toBeInTheDocument();
+    expect(getDetails()).toBeInTheDocument();
   });
 
   it("keeps a persisted setup error collapsed after settings load", () => {
@@ -235,99 +248,42 @@ describe("WorktreeSetupSection", () => {
 
     rerender(<WorktreeSetupSection featureId={1} projectId={1} />);
 
-    expect(screen.getByText("error")).toBeInTheDocument();
-    expect(screen.queryByText("Run setup commands")).not.toBeInTheDocument();
+    expect(screen.getByText("setup failed")).toBeInTheDocument();
+    expect(queryDetails()).not.toBeInTheDocument();
     expect(screen.queryByText("fnm: command not found")).not.toBeInTheDocument();
   });
 
   it("keeps setup details collapsed while setup runs and completes", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {
-      const { rerender } = render(
-        <WorktreeSetupSection
-          featureId={1}
-          projectId={1}
-          wsWorktreeStatus="created"
-          wsWorktreeBranch="feat/test"
-          wsWorktreeSetupOutput={[]}
-        />,
-      );
+      setSession({ worktreeStatus: "created", worktreeBranch: "feat/test" });
+      render(<WorktreeSetupSection featureId={1} projectId={1} sessionId="s1" />);
 
-      rerender(
-        <WorktreeSetupSection
-          featureId={1}
-          projectId={1}
-          wsWorktreeStatus="setup_running"
-          wsWorktreeBranch="feat/test"
-          wsWorktreeSetupOutput={["installing"]}
-        />,
+      act(() =>
+        setSession({
+          worktreeStatus: "setup_running",
+          worktreeBranch: "feat/test",
+          worktreeSetupOutput: ["installing"],
+        }),
       );
-      expect(screen.getByText("running")).toBeInTheDocument();
-      expect(screen.queryByText("Run setup commands")).not.toBeInTheDocument();
+      expect(screen.getByText("setting up")).toBeInTheDocument();
+      expect(queryDetails()).not.toBeInTheDocument();
 
-      rerender(
-        <WorktreeSetupSection
-          featureId={1}
-          projectId={1}
-          wsWorktreeStatus="ready"
-          wsWorktreeBranch="feat/test"
-          wsWorktreeSetupOutput={["installing", "done"]}
-        />,
+      act(() =>
+        setSession({
+          worktreeStatus: "ready",
+          worktreeBranch: "feat/test",
+          worktreeSetupOutput: ["installing", "done"],
+        }),
       );
       expect(screen.getByText("ready")).toBeInTheDocument();
-      expect(screen.queryByText("Run setup commands")).not.toBeInTheDocument();
+      expect(queryDetails()).not.toBeInTheDocument();
 
       await act(async () => {
         await vi.advanceTimersByTimeAsync(5000);
       });
 
-      expect(screen.queryByText("Run setup commands")).not.toBeInTheDocument();
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
-  it("auto-expands when setup transitions to error", async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true });
-    try {
-      const { rerender } = render(
-        <WorktreeSetupSection
-          featureId={1}
-          projectId={1}
-          wsWorktreeStatus="created"
-          wsWorktreeBranch="feat/test"
-          wsWorktreeSetupOutput={[]}
-        />,
-      );
-
-      rerender(
-        <WorktreeSetupSection
-          featureId={1}
-          projectId={1}
-          wsWorktreeStatus="setup_running"
-          wsWorktreeBranch="feat/test"
-          wsWorktreeSetupOutput={["installing"]}
-        />,
-      );
-      expect(screen.getByText("running")).toBeInTheDocument();
-      expect(screen.queryByText("Run setup commands")).not.toBeInTheDocument();
-
-      rerender(
-        <WorktreeSetupSection
-          featureId={1}
-          projectId={1}
-          wsWorktreeStatus="setup_error"
-          wsWorktreeBranch="feat/test"
-          wsWorktreeSetupOutput={["installing", "boom"]}
-          wsWorktreeError="Setup failed"
-        />,
-      );
-
-      await act(async () => {
-        await vi.advanceTimersByTimeAsync(10000);
-      });
-
-      expect(screen.getByText("Run setup commands")).toBeInTheDocument();
+      expect(queryDetails()).not.toBeInTheDocument();
     } finally {
       vi.useRealTimers();
     }
@@ -349,61 +305,67 @@ describe("WorktreeSetupSection", () => {
       });
       render(<WorktreeSetupSection featureId={1} projectId={1} />);
       // Collapsed at mount
-      expect(screen.queryByText("Run setup commands")).not.toBeInTheDocument();
+      expect(queryDetails()).not.toBeInTheDocument();
 
       await act(async () => {
         await vi.advanceTimersByTimeAsync(5000);
       });
 
       // Still collapsed — no spurious open/close cycle
-      expect(screen.queryByText("Run setup commands")).not.toBeInTheDocument();
+      expect(queryDetails()).not.toBeInTheDocument();
     } finally {
       vi.useRealTimers();
     }
   });
 
-  it("opens when a mounted worktree setup transitions to error", async () => {
-    const { rerender } = render(
-      <WorktreeSetupSection
-        featureId={1}
-        projectId={1}
-        wsWorktreeStatus="ready"
-        wsWorktreeBranch="feat/test"
-        wsWorktreeSetupOutput={[]}
-      />,
-    );
-    expect(screen.queryByText("Run setup commands")).not.toBeInTheDocument();
+  it("stays folded when a mounted worktree setup fails, and opens on demand", async () => {
+    setSession({ worktreeStatus: "ready", worktreeBranch: "feat/test" });
+    const { user } = render(<WorktreeSetupSection featureId={1} projectId={1} sessionId="s1" />);
+    expect(queryDetails()).not.toBeInTheDocument();
 
-    rerender(
-      <WorktreeSetupSection
-        featureId={1}
-        projectId={1}
-        wsWorktreeStatus="setup_error"
-        wsWorktreeBranch="feat/test"
-        wsWorktreeSetupOutput={["pnpm install failed"]}
-        wsWorktreeError="Command `pnpm install` exited with status 1"
-      />,
+    act(() =>
+      setSession({
+        worktreeStatus: "setup_error",
+        worktreeBranch: "feat/test",
+        worktreeSetupOutput: ["pnpm install failed"],
+        worktreeError: "Command `pnpm install` exited with status 1",
+      }),
     );
 
-    await waitFor(() => expect(screen.getByText("Run setup commands")).toBeInTheDocument());
+    expect(screen.getByText("setup failed")).toBeInTheDocument();
+    expect(queryDetails()).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /worktree setup/i }));
+    expect(getDetails()).toBeInTheDocument();
     expect(screen.getByText("Command `pnpm install` exited with status 1")).toBeInTheDocument();
   });
 
-  it("renders setup log with terminal styling in ws mode", async () => {
+  it("says a worktree was not created, with nothing to set up again", async () => {
+    setSession({
+      worktreeStatus: "create_error",
+      worktreeBranch: "feat/test",
+      worktreeError: "Permission denied",
+    });
     const { user } = render(
-      <WorktreeSetupSection
-        featureId={1}
-        projectId={1}
-        wsWorktreeStatus="ready"
-        wsWorktreeBranch="feat/test"
-        wsWorktreeSetupOutput={["installing deps", "all done"]}
-      />,
+      <WorktreeSetupSection featureId={1} projectId={1} sessionId="s1" onRetrySetup={() => {}} />,
     );
+    expect(screen.getByTitle("Permission denied")).toHaveTextContent("not created");
+    await user.click(screen.getByRole("button", { name: /worktree setup/i }));
+    expect(getDetails()).toHaveTextContent("Worktree not created");
+    expect(screen.queryByRole("button", { name: "Retry setup" })).not.toBeInTheDocument();
+  });
+
+  it("renders setup log with terminal styling in ws mode", async () => {
+    setSession({
+      worktreeStatus: "ready",
+      worktreeBranch: "feat/test",
+      worktreeSetupOutput: ["installing deps", "all done"],
+    });
+    const { user } = render(<WorktreeSetupSection featureId={1} projectId={1} sessionId="s1" />);
     await user.click(screen.getByRole("button", { name: /worktree setup/i }));
     const logEl = screen.getByText(
       (_, el) => el?.tagName === "PRE" && el.textContent === "installing deps\nall done",
     );
-    expect(screen.getByText("Setup — worktree commands")).toBeInTheDocument();
+    expect(screen.getByText("Setup output")).toBeInTheDocument();
     expect(logEl.parentElement?.className).toContain("bg-[var(--block-bash-body-bg)]");
   });
 
@@ -416,15 +378,8 @@ describe("WorktreeSetupSection", () => {
         worktree_branch: "feat/resume",
       }),
     });
-    const { user } = render(
-      <WorktreeSetupSection
-        featureId={1}
-        projectId={1}
-        wsWorktreeStatus="ready"
-        wsWorktreeBranch="feat/resume"
-        wsWorktreeSetupOutput={[]}
-      />,
-    );
+    setSession({ worktreeStatus: "ready", worktreeBranch: "feat/resume" });
+    const { user } = render(<WorktreeSetupSection featureId={1} projectId={1} sessionId="s1" />);
     await user.click(screen.getByRole("button", { name: /worktree setup/i }));
     expect(
       screen.getByText(
@@ -444,7 +399,7 @@ describe("WorktreeSetupSection", () => {
     });
     render(<WorktreeSetupSection featureId={1} projectId={1} />);
     expect(screen.getByText("ready")).toBeInTheDocument();
-    expect(screen.queryByText("running")).not.toBeInTheDocument();
+    expect(screen.queryByText("setting up")).not.toBeInTheDocument();
   });
 
   it("maps DB 'setup_running' value to running badge", () => {
@@ -457,7 +412,7 @@ describe("WorktreeSetupSection", () => {
       }),
     });
     render(<WorktreeSetupSection featureId={1} projectId={1} />);
-    expect(screen.getByText("running")).toBeInTheDocument();
+    expect(screen.getByText("setting up")).toBeInTheDocument();
   });
 
   it("maps DB 'setup_error' value to error badge", () => {
@@ -470,10 +425,10 @@ describe("WorktreeSetupSection", () => {
       }),
     });
     render(<WorktreeSetupSection featureId={1} projectId={1} />);
-    expect(screen.getByText("error")).toBeInTheDocument();
+    expect(screen.getByText("setup failed")).toBeInTheDocument();
   });
 
-  it("shows error on 'Run setup commands' step when expanded after setup fails", async () => {
+  it("shows the failure and the log when expanded after setup fails", async () => {
     mockGetSettings.mockReturnValue({
       data: settingsArray({
         worktree_setup_step: "setup_error",
@@ -483,10 +438,7 @@ describe("WorktreeSetupSection", () => {
     });
     const { user } = render(<WorktreeSetupSection featureId={1} projectId={1} />);
     await user.click(screen.getByRole("button", { name: /worktree setup/i }));
-    // Error should show on step 3, not step 2
-    const steps = screen.getAllByText(/Define name|Create worktree|Run setup commands/);
-    expect(steps).toHaveLength(3);
-    // Log output should be visible
+    expect(within(getDetails()).getByText("Setup failed")).toBeInTheDocument();
     expect(screen.getByText("fnm: command not found")).toBeInTheDocument();
   });
 
@@ -501,7 +453,7 @@ describe("WorktreeSetupSection", () => {
     });
     const { user } = render(<WorktreeSetupSection featureId={1} projectId={1} />);
     await user.click(screen.getByRole("button", { name: /worktree setup/i }));
-    expect(screen.getByText("Define name")).toBeInTheDocument();
+    expect(getDetails()).toBeInTheDocument();
   });
 
   it("copies branch name from a dedicated header button without toggling the section", async () => {
@@ -526,7 +478,7 @@ describe("WorktreeSetupSection", () => {
 
     const { user } = render(<WorktreeSetupSection featureId={1} projectId={1} />);
     // Section is collapsed by default when done — steps should not be visible
-    expect(screen.queryByText("Define name")).not.toBeInTheDocument();
+    expect(queryDetails()).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: /worktree setup/i })).toHaveClass(
       "text-muted-foreground",
     );
@@ -536,7 +488,7 @@ describe("WorktreeSetupSection", () => {
     expect(writeText).toHaveBeenCalledWith("feature/add-one-dark-theme");
     expect(screen.getByRole("button", { name: "Copied branch name" })).toBeInTheDocument();
     // stopPropagation prevents expanding the collapsed section
-    expect(screen.queryByText("Define name")).not.toBeInTheDocument();
+    expect(queryDetails()).not.toBeInTheDocument();
 
     vi.restoreAllMocks();
   });

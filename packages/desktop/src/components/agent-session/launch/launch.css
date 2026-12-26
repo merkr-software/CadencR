@@ -1,0 +1,325 @@
+/*
+ * The launch graph (DESIGN.md, "Conversation launch"): what happens between a
+ * conversation's first message and its agent's first words, drawn as the
+ * branch it makes. Everything reads standing still; motion is added only under
+ * `data-motion`, set while the launch is live, and never where Fluid
+ * animations are off.
+ */
+.launch-graph,
+.launch-record {
+  --launch-line: color-mix(in oklab, var(--foreground) 18%, transparent);
+  --launch-active: var(--color-blue-500);
+  --launch-done: var(--acc-green);
+  --launch-error: var(--acc-red);
+}
+
+.launch-graph {
+  position: relative;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.launch-row {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  align-items: center;
+}
+
+.launch-text {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+}
+
+.launch-edges {
+  position: absolute;
+  inset: 0 auto auto 0;
+  overflow: visible;
+  pointer-events: none;
+}
+.launch-edges path {
+  fill: none;
+  stroke: var(--launch-line);
+  stroke-width: 1.5;
+  transition: stroke 400ms var(--ease-fluid);
+}
+.launch-edges path[data-lit] {
+  stroke: color-mix(in oklab, var(--launch-active) 55%, transparent);
+}
+
+/* The branch left behind goes on without this conversation. */
+.launch-trunk {
+  position: absolute;
+  width: 1.5px;
+  background: linear-gradient(to bottom, var(--launch-line), transparent);
+}
+
+/* ---- Nodes ---- */
+
+.launch-node {
+  position: relative;
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  border-radius: 50%;
+  transition: box-shadow 300ms var(--ease-fluid);
+}
+.launch-node > * {
+  grid-area: 1 / 1;
+}
+.launch-node[data-state="idle"] {
+  box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--foreground) 42%, transparent);
+}
+.launch-node[data-state="pending"]:not([data-size="agent"]) {
+  box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--foreground) 22%, transparent);
+}
+/* A bare mark, as large as its node: no disc behind it, which reads as a halo. */
+.launch-node[data-state="done"] {
+  color: var(--launch-done);
+}
+.launch-node[data-state="error"] {
+  color: var(--launch-error);
+}
+/* Commands are the setup's own steps: smaller, filled once run. */
+.launch-node[data-size="command"][data-state="done"] {
+  background: radial-gradient(circle, var(--launch-done) 0 2.5px, transparent 3px);
+}
+.launch-node[data-size="command"][data-state="pending"] {
+  background: radial-gradient(
+    circle,
+    color-mix(in oklab, var(--foreground) 26%, transparent) 0 2px,
+    transparent 2.5px
+  );
+  box-shadow: none;
+}
+
+.launch-ring {
+  width: 100%;
+  height: 100%;
+  border: 2px solid color-mix(in oklab, var(--launch-active) 25%, transparent);
+  border-top-color: var(--launch-active);
+  border-right-color: var(--launch-active);
+  border-radius: 50%;
+  animation: sidebar-status-spin 1s linear infinite;
+}
+.launch-node[data-size="command"] .launch-ring {
+  border-width: 1.5px;
+}
+
+/* The agent is its provider's logo and nothing else: it takes its colors when
+ * the agent starts. What it is doing moves in its text, never around the logo. */
+.launch-logo {
+  transition:
+    opacity 500ms var(--ease-fluid),
+    filter 500ms var(--ease-fluid);
+}
+.launch-node[data-state="pending"] > .launch-logo {
+  filter: grayscale(1);
+  opacity: 0.45;
+}
+
+.launch-glyph {
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* ---- One line of text replacing another ---- */
+
+.launch-swap {
+  position: relative;
+  display: grid;
+  min-width: 0;
+  overflow: hidden;
+}
+.launch-swap > * {
+  grid-area: 1 / 1;
+}
+/* Out of the flow: what follows takes its place at once, not after the swap. */
+.launch-swap > [data-leaving] {
+  position: absolute;
+  inset: 0 auto 0 0;
+  animation: var(--animate-step-out);
+}
+.launch-swap > [data-entering] {
+  animation: var(--animate-step-in);
+}
+
+/* ---- Fluid animations ---- */
+
+/* The graph draws itself: each line runs to its node, which then lands. */
+html:not([data-animations="off"]) .launch-graph[data-motion] {
+  .launch-edges path {
+    stroke-dasharray: 1 1.1;
+    /* About a row's delay: a lane crossing several rows draws as one line. */
+    animation: launch-draw 130ms linear var(--launch-delay, 0ms) both;
+  }
+  .launch-edges path[data-curved] {
+    animation-duration: 340ms;
+    animation-timing-function: var(--ease-fluid);
+  }
+  .launch-node {
+    animation: launch-land 380ms cubic-bezier(0.22, 1.2, 0.36, 1)
+      calc(var(--launch-delay, 0ms) + 140ms) both;
+  }
+  .launch-text {
+    animation: launch-text 300ms var(--ease-fluid) calc(var(--launch-delay, 0ms) + 120ms) both;
+  }
+  .launch-trunk {
+    transform-origin: top;
+    animation: launch-trunk 700ms var(--ease-fluid) 80ms both;
+  }
+
+  /* A finished step signs off: its mark is drawn. */
+  .launch-glyph path {
+    stroke-dasharray: 1 1.1;
+    animation: launch-draw 260ms var(--ease-fluid) calc(var(--launch-delay, 0ms) + 260ms) both;
+  }
+
+  /* What the agent is doing: a light passes over the words. */
+  .launch-stage {
+    color: var(--foreground);
+    mask-image: linear-gradient(100deg, rgb(0 0 0 / 0.6) 40%, #000 50%, rgb(0 0 0 / 0.6) 60%);
+    mask-size: 300% 100%;
+    animation: launch-stage 2.2s linear infinite;
+  }
+}
+
+/* A light runs down the lane to the agent while it gets ready. */
+.launch-comet {
+  display: none;
+}
+html:not([data-animations="off"]) .launch-graph[data-motion] .launch-comet {
+  position: absolute;
+  display: block;
+  width: 2px;
+  overflow: hidden;
+}
+.launch-comet::before {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    to bottom,
+    transparent 55%,
+    color-mix(in oklab, var(--launch-active) 45%, transparent) 85%,
+    var(--launch-active)
+  );
+  content: "";
+  /* It sets off once the lane is drawn. */
+  animation: launch-comet 1.5s cubic-bezier(0.45, 0, 0.35, 1) 800ms infinite backwards;
+}
+
+/* The kill-switch only shortens animations: a loop would keep running. */
+html[data-animations="off"] :is(.launch-ring, .launch-comet::before) {
+  animation: none;
+}
+
+/* A little past the path's length: at exactly 1, a dot of the line shows early. */
+@keyframes launch-draw {
+  from {
+    stroke-dashoffset: 1.05;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes launch-land {
+  from {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes launch-text {
+  from {
+    opacity: 0;
+    transform: translateX(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes launch-trunk {
+  from {
+    opacity: 0;
+    transform: scaleY(0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes launch-stage {
+  from {
+    mask-position: 100% 0;
+  }
+  to {
+    mask-position: 0 0;
+  }
+}
+@keyframes launch-comet {
+  from {
+    transform: translateY(-100%);
+  }
+  to {
+    transform: translateY(100%);
+  }
+}
+
+/*
+ * The first words are here: the graph folds out of their way. Its working
+ * copy's row becomes the record, which glides from there to the top; the rest
+ * fades where it stands. The two share a cell, so neither pushes the other.
+ */
+.launch-fold {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.launch-fold > * {
+  grid-area: 1 / 1;
+  align-self: start;
+}
+.launch-handoff[data-leaving="all"],
+.launch-handoff[data-leaving="record"] .launch-graph > * {
+  opacity: 0;
+  transition: opacity 140ms var(--ease-fluid);
+}
+.launch-handoff[data-leaving="record"] .launch-graph > [data-place] {
+  visibility: hidden;
+}
+html:not([data-animations="off"]) .launch-record-place[data-entering] {
+  .launch-record-line {
+    animation: launch-record 320ms var(--ease-fluid) both;
+  }
+  .launch-record-place-label {
+    animation: launch-record-label 480ms var(--ease-fluid) both;
+  }
+  .launch-record-rest {
+    animation: fade-in 240ms var(--ease-fluid) 120ms both;
+  }
+}
+@keyframes launch-record {
+  from {
+    transform: translate(var(--launch-from-x), var(--launch-from-y));
+  }
+  to {
+    transform: none;
+  }
+}
+@keyframes launch-record-label {
+  from {
+    color: var(--foreground);
+  }
+}
