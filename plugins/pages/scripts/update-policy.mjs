@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Writes the official pages' entries in plugins/release-policy.json: the digest of
-// every file a release packs or shows. Run it after `build.mjs`, then review the
-// diff: these digests are what a release is allowed to contain.
+// every file a release packs or shows, those of dist/ marked as built by CI. Run it
+// after `build.mjs`, then review the diff: these digests are what a release is
+// allowed to contain.
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -25,7 +26,8 @@ function digests(directory, keep = () => true) {
       const sha256 = createHash("sha256")
         .update(readFileSync(join(root, path)))
         .digest("hex");
-      return [path, { sha256, mode: "100644" }];
+      const built = path.startsWith("dist/") ? { built: true } : {};
+      return [path, { sha256, mode: "100644", ...built }];
     }),
   );
 }

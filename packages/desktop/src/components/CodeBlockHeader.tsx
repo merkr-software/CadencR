@@ -1,10 +1,7 @@
 import { useUiTranslation } from "@/lib/i18n/ui";
 import { useState, useCallback, type ReactNode } from "react";
 import { CodeIcon, CopyIcon, CheckIcon, TerminalIcon } from "lucide-react";
-
-/** A header action; 44px tall and wide on the phone layout. */
-export const HEADER_BUTTON_CLASS =
-  "flex items-center gap-1 rounded px-1.5 py-0.5 text-foreground/70 hover:bg-accent hover:text-foreground transition-colors phone:h-11 phone:min-w-11 phone:justify-center";
+import { CODE_BLOCK_HEADER_CLASS, HEADER_BUTTON_CLASS } from "@/components/markdown/shared/classes";
 
 interface CodeBlockHeaderProps {
   language: string;
@@ -40,9 +37,7 @@ export function CodeBlockHeader({
   }, [code, onSendToTerminal]);
 
   return (
-    // Phone layout: a 44px row whose buttons are as tall (DESIGN.md "Hit areas
-    // on phone"); the card's `overflow: hidden` would clip a `hit-area`.
-    <div className="flex items-center gap-1.5 border-b border-border bg-muted px-3 py-1 text-xs text-muted-foreground phone:h-11 phone:py-0 phone:pr-1">
+    <div className={CODE_BLOCK_HEADER_CLASS}>
       {icon ?? <CodeIcon className="size-3" />}
       <span className="flex-1">{language}</span>
       <div className="flex items-center gap-0.5">

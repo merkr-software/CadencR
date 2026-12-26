@@ -39,4 +39,13 @@ describe("customTabShortcutGroups", () => {
       },
     ]);
   });
+
+  it("names a page as a page", () => {
+    const page = { ...pluginTabSummary({ id: "github", shortcuts }), page: { label: "GitHub" } };
+    expect(customTabShortcutGroups([page], {}, true)[0]).toMatchObject({
+      id: "plugin:github",
+      hint: "When the GitHub page has focus.",
+      items: [{ description: "Refresh the graph" }],
+    });
+  });
 });

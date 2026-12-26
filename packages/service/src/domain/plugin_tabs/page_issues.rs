@@ -1,20 +1,48 @@
-//! The issues a page reads through the user's forge connection
-//! (`docs/CUSTOM_TABS.md` §11.3): the plugin API's shapes and error codes over
-//! `domain::git::forge::issues`.
+//! The issues a page reads and answers through the user's forge connection
+//! (`docs/CUSTOM_TABS.md` §11.3), over `domain::git::forge::issues`.
 
+use axum::extract::{Json, Path, Query, State};
 use axum::http::StatusCode;
+use axum::response::Response;
+use axum::routing::{get, put};
+use axum::Router;
 use serde::Deserialize;
 use utoipa::{IntoParams, ToSchema};
 
+use super::page_forge::{
+    project_forge, ImageQuery, PluginCommentText, PluginForgeImage, RepositoryQuery, Subject,
+};
+use super::plugin_routes::granted_manifest;
+use super::principal::PluginPrincipal;
 use crate::app_state::AppState;
 use crate::domain::git::forge::issues::{self, IssueFilter, IssuesError};
 pub use crate::domain::git::forge::issues::{
-    Issue as PluginIssue, IssueDetail as PluginIssueDetail, IssueLabel as PluginIssueLabel,
-    IssuePage as PluginIssuePage, IssueState as PluginIssueState, IssueUser as PluginIssueUser,
+    Comment as PluginComment, Comments as PluginComments, Issue as PluginIssue,
+    IssueDetail as PluginIssueDetail, IssueLabel as PluginIssueLabel, IssuePage as PluginIssuePage,
+    IssueState as PluginIssueState, IssueUser as PluginIssueUser,
 };
 use crate::domain::git::forge::ForgeContext;
-use crate::domain::projects;
 use crate::error::AppError;
+use crate::shared::image_file::image_response;
+
+pub fn issue_router() -> Router<AppState> {
+    let own = |path: &str| format!("/api/plugin-tabs/self/issues{path}");
+    Router::new()
+        .route(&own(""), get(plugin_page_issues_handler))
+        .route(&own("/{number}"), get(plugin_page_issue_handler))
+        .route(
+            &own("/{number}/comments"),
+            get(plugin_page_issue_comments_handler).post(plugin_page_issue_comment_handler),
+        )
+        .route(
+            &own("/{number}/image"),
+            get(plugin_page_issue_image_handler),
+        )
+        .route(
+            &own("/{number}/state"),
+            put(plugin_page_issue_state_handler),
+        )
+}
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize, ToSchema)]
 #[serde(rename_all = "lowercase")]
@@ -50,16 +78,28 @@ pub struct IssueListQuery {
     pub repository: Option<String>,
 }
 
-#[derive(Debug, Deserialize, IntoParams)]
-#[into_params(parameter_in = Query)]
-pub struct IssueQuery {
-    /// The project whose repository is read.
-    pub project_id: i64,
-    /// As in the list.
-    pub repository: Option<String>,
+#[derive(Debug, Deserialize, ToSchema)]
+pub struct PluginIssueStateChange {
+    pub state: PluginIssueState,
 }
 
-pub async fn list(state: &AppState, query: IssueListQuery) -> Result<PluginIssuePage, AppError> {
+/// One page of the issues of a project's repository, most recently updated
+/// first (plugin token, `issues:read`). Read with the account connected in
+/// **Settings → Git**. 422 `ISSUES_NO_REPOSITORY` / `ISSUES_UNSUPPORTED_HOST`,
+/// 409 `ISSUES_NOT_CONNECTED` / `ISSUES_AUTH_REJECTED` /
+/// `ISSUES_REPOSITORY_CHANGED`, 400 `ISSUES_CURSOR_INVALID`, 404
+/// `ISSUES_NOT_FOUND`, 429 `ISSUES_RATE_LIMITED`, 502 `ISSUES_UNAVAILABLE`.
+#[utoipa::path(
+    get,
+    path = "/api/plugin-tabs/self/issues",
+    params(IssueListQuery),
+    responses((status = 200, body = PluginIssuePage))
+)]
+pub async fn plugin_page_issues_handler(
+    State(state): State<AppState>,
+    principal: PluginPrincipal,
+    Query(query): Query<IssueListQuery>,
+) -> Result<Json<PluginIssuePage>, AppError> {
     let filter = IssueFilter {
         state: match query.state {
             IssueStateFilter::Open => Some(PluginIssueState::Open),
@@ -71,49 +111,136 @@ pub async fn list(state: &AppState, query: IssueListQuery) -> Result<PluginIssue
         label: query.label,
         cursor: query.cursor,
     };
-    let forge = project_forge(state, query.project_id, query.repository.as_deref()).await?;
-    issues::list(&forge, &filter).await.map_err(coded)
+    let repository = RepositoryQuery {
+        project_id: query.project_id,
+        repository: query.repository,
+    };
+    let forge = granted(&state, &principal, &repository).await?;
+    issues::list(&forge, &filter).await.map(Json).map_err(coded)
 }
 
-pub async fn detail(
-    state: &AppState,
-    query: IssueQuery,
-    number: u64,
-) -> Result<PluginIssueDetail, AppError> {
-    let forge = project_forge(state, query.project_id, query.repository.as_deref()).await?;
-    issues::detail(&forge, number).await.map_err(coded)
-}
-
-/// The connected forge of a project's `origin` remote, as its folder names it now.
-async fn project_forge(
-    state: &AppState,
-    project_id: i64,
-    expected: Option<&str>,
-) -> Result<ForgeContext, AppError> {
-    let project = projects::repository::get_project(&state.read_pool, project_id).await?;
-    // Stored when it changed, so the project list says the same.
-    let origin = projects::origin::origin_now(&state.write_pool, &project).await?;
-    let url = origin.as_ref().map(|origin| origin.url.as_str());
-    issues::for_repository(&state.git, url, expected)
+/// One issue with its description; same errors as the list (plugin token,
+/// `issues:read`).
+#[utoipa::path(
+    get,
+    path = "/api/plugin-tabs/self/issues/{number}",
+    params(("number" = u64, Path,), RepositoryQuery),
+    responses((status = 200, body = PluginIssueDetail))
+)]
+pub async fn plugin_page_issue_handler(
+    State(state): State<AppState>,
+    principal: PluginPrincipal,
+    Path(number): Path<u64>,
+    Query(query): Query<RepositoryQuery>,
+) -> Result<Json<PluginIssueDetail>, AppError> {
+    let forge = granted(&state, &principal, &query).await?;
+    issues::detail(&forge, number)
         .await
+        .map(Json)
         .map_err(coded)
 }
 
+/// The comments of an issue, oldest first, the 100 latest at most (plugin
+/// token, `issues:read`).
+#[utoipa::path(
+    get,
+    path = "/api/plugin-tabs/self/issues/{number}/comments",
+    params(("number" = u64, Path,), RepositoryQuery),
+    responses((status = 200, body = PluginComments))
+)]
+pub async fn plugin_page_issue_comments_handler(
+    State(state): State<AppState>,
+    principal: PluginPrincipal,
+    Path(number): Path<u64>,
+    Query(query): Query<RepositoryQuery>,
+) -> Result<Json<PluginComments>, AppError> {
+    let forge = granted(&state, &principal, &query).await?;
+    issues::comments(&forge, number)
+        .await
+        .map(Json)
+        .map_err(coded)
+}
+
+/// Comment on an issue, as the connected account (plugin token,
+/// `issues:write`). 400 `ISSUES_INVALID` for an empty text, 422
+/// `ISSUES_REFUSED` with the forge's own words.
+#[utoipa::path(
+    post,
+    path = "/api/plugin-tabs/self/issues/{number}/comments",
+    params(("number" = u64, Path,), RepositoryQuery),
+    request_body = PluginCommentText,
+    responses((status = 200, body = PluginComment))
+)]
+pub async fn plugin_page_issue_comment_handler(
+    State(state): State<AppState>,
+    principal: PluginPrincipal,
+    Path(number): Path<u64>,
+    Query(query): Query<RepositoryQuery>,
+    Json(comment): Json<PluginCommentText>,
+) -> Result<Json<PluginComment>, AppError> {
+    let forge = granted(&state, &principal, &query).await?;
+    issues::comment(&forge, number, &comment.body)
+        .await
+        .map(Json)
+        .map_err(coded)
+}
+
+/// Close or reopen an issue, as the connected account (plugin token,
+/// `issues:write`).
+#[utoipa::path(
+    put,
+    path = "/api/plugin-tabs/self/issues/{number}/state",
+    params(("number" = u64, Path,), RepositoryQuery),
+    request_body = PluginIssueStateChange,
+    responses((status = 204, description = "Changed"))
+)]
+pub async fn plugin_page_issue_state_handler(
+    State(state): State<AppState>,
+    principal: PluginPrincipal,
+    Path(number): Path<u64>,
+    Query(query): Query<RepositoryQuery>,
+    Json(change): Json<PluginIssueStateChange>,
+) -> Result<StatusCode, AppError> {
+    let forge = granted(&state, &principal, &query).await?;
+    issues::set_state(&forge, number, change.state)
+        .await
+        .map_err(coded)?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// An image of an issue's description or comments (plugin token,
+/// `issues:read`), wherever it is hosted: `https:` on a public address, 8 MiB
+/// at most, the account's token sent to the forge only. 404
+/// `ISSUES_IMAGE_NOT_FOUND` for an address neither holds; else the errors of
+/// the list.
+#[utoipa::path(
+    get,
+    path = "/api/plugin-tabs/self/issues/{number}/image",
+    params(("number" = u64, Path,), ImageQuery),
+    responses((status = 200, body = PluginForgeImage, content_type = "image/*"))
+)]
+pub async fn plugin_page_issue_image_handler(
+    State(state): State<AppState>,
+    principal: PluginPrincipal,
+    Path(number): Path<u64>,
+    Query(query): Query<ImageQuery>,
+) -> Result<Response, AppError> {
+    let forge = granted(&state, &principal, &query.repository()).await?;
+    let (bytes, mime) = issues::image(&forge, number, &query.url)
+        .await
+        .map_err(coded)?;
+    image_response(bytes, &mime)
+}
+
+async fn granted(
+    state: &AppState,
+    principal: &PluginPrincipal,
+    repository: &RepositoryQuery,
+) -> Result<ForgeContext, AppError> {
+    granted_manifest(state, principal).await?;
+    project_forge(state, repository, Subject::Issues).await
+}
+
 fn coded(error: IssuesError) -> AppError {
-    let message = error.to_string();
-    let (status, code) = match error {
-        IssuesError::Host(error) => return error,
-        IssuesError::NoRepository => (StatusCode::UNPROCESSABLE_ENTITY, "ISSUES_NO_REPOSITORY"),
-        IssuesError::UnsupportedHost(_) => {
-            (StatusCode::UNPROCESSABLE_ENTITY, "ISSUES_UNSUPPORTED_HOST")
-        }
-        IssuesError::NotConnected(_) => (StatusCode::CONFLICT, "ISSUES_NOT_CONNECTED"),
-        IssuesError::Rejected(_) => (StatusCode::CONFLICT, "ISSUES_AUTH_REJECTED"),
-        IssuesError::NotFound => (StatusCode::NOT_FOUND, "ISSUES_NOT_FOUND"),
-        IssuesError::RepositoryChanged(_) => (StatusCode::CONFLICT, "ISSUES_REPOSITORY_CHANGED"),
-        IssuesError::BadCursor => (StatusCode::BAD_REQUEST, "ISSUES_CURSOR_INVALID"),
-        IssuesError::RateLimited(_) => (StatusCode::TOO_MANY_REQUESTS, "ISSUES_RATE_LIMITED"),
-        IssuesError::Unavailable(_) => (StatusCode::BAD_GATEWAY, "ISSUES_UNAVAILABLE"),
-    };
-    AppError::coded(status, code, message)
+    Subject::Issues.coded(error)
 }

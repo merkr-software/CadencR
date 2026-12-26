@@ -90,42 +90,51 @@ are included. Author scripts, tests and dependencies are not payload.
 Changing a mapped byte or source mode requires a reviewed policy digest update.
 
 Custom tabs and pages use the same mechanism with **already compiled**, reviewed
-tracked web assets and a `tab.json`. The official pages (`plugins/pages`) track
-their `dist/`, which `pnpm check:plugin:pages` rebuilds and compares; no tab
-identity is allowlisted here. Any necessary arbitrary compilation must happen separately in
+web assets and a `tab.json`. The official pages (`plugins/pages`) have CI compile
+their `dist/` ([Built payloads](#built-payloads)); no tab identity is allowlisted
+here. Any necessary arbitrary compilation must happen separately in
 an isolated unprivileged job, without signing/publication credentials.
 
 ### Built payloads
 
-A payload file marked `"built": true` in the policy is an archive CI produces, so
+A payload file marked `"built": true` in the policy is one CI produces, so
 Git ignores it. The policy still reviews its SHA-256 and mode: a build supplies
-bytes, never authority. The 25 language servers use this for `bundle.tar.gz`.
+bytes, never authority. The 25 language servers use this for `bundle.tar.gz`, the
+official pages for their `dist/`.
 
 ```json
 "bundle.tar.gz": { "sha256": "<sha256>", "mode": "100644", "built": true }
 ```
 
-1. Pushing the reviewed tag `lsp-<id>-v<version>` starts
-   [`lsp-catalog-qualification.yml`](../.github/workflows/lsp-catalog-qualification.yml).
-   It has no credential. It builds that one server from its locked sources with the
-   pinned released CLI, fails when a digest differs from the policy, runs the real
-   features on the four hosts, and retains the artifact
-   `official-plugin-built-<commit>` for 30 days.
+1. Pushing the reviewed tag starts the build workflow of its kind, which has no
+   credential and retains the artifact `official-plugin-built-<commit>` for 30 days.
+   - A page (`plugins/page-<id>/v<version>`): the `page` job of
+     [`official-plugin-release.yml`](../.github/workflows/official-plugin-release.yml)
+     compiles it from its sources and the lockfile, and fails when a digest differs
+     from the policy. The preparation job then packs those files.
+   - A language server (`lsp-<id>-v<version>`):
+     [`lsp-catalog-qualification.yml`](../.github/workflows/lsp-catalog-qualification.yml).
+     builds that one server from its locked sources with the pinned released CLI, fails
+     when a digest differs from the policy, and runs the real features on the four hosts.
 2. The author workflow takes the ID of that run as `build_run`. Both of its jobs
    check that the run succeeded, for this workflow, this repository and exactly the
    tagged commit, then download the archives as inert data.
 3. The preparer requires exactly the reviewed digests, one regular file each, and
    refuses a built file that Git also tracks.
 
-If the artifact has expired, dispatch the build workflow again **on the tag**, and
-use the new run. To prepare offline, pass a folder of files named by their SHA-256
+If the artifact has expired, dispatch the language server's workflow again **on the
+tag**, and use the new run; for a page, re-run all the jobs of its tag's run. To prepare offline, pass a folder of files named by their SHA-256
 as the last argument of `scripts/official-plugin-release.sh`.
 
 The first published versions (`0.1.0`, and `0.1.1` for `tsgo` and TypeScript) predate
 this: Git tracks their archive at their tag, which has no build run. The next version of
 each server uses the build.
 
-When a recipe or a source changes, the "Reviewed digests" job of the pull request
+A page's digests change with its sources, and with the kit, the SDK, the desktop
+components they share and the build tools. "Official pages match their sources" fails in
+CI until `pnpm update:plugin:pages` has recorded them.
+
+For a language server, when a recipe or a source changes, the "Reviewed digests" job of the pull request
 fails and its summary lists the new digests. Review them, then update
 `package-template.json` and `release-policy.json` with the `package-template.json`
 of the `lsp-held-candidates-*` artifact.
@@ -332,7 +341,7 @@ the trusted policy already reviews. Both jobs independently reconstruct the same
 | `source_commit`  | Exact reviewed full commit containing approved plugin source/policy                                               |
 | `tag`            | Existing allowlisted `plugins/<kind>-<id>/v<version>` or `lsp-<id>-v<version>` tag at that commit                 |
 | `request_sha256` | Sixty-four zeros inspect only; the emitted digest confirms a later run                                            |
-| `build_run`      | Run ID of the tag's successful build, required for a language server and refused for a plugin without built files |
+| `build_run`      | Run ID of the tag's successful build, required for a language server or a page and refused for a plugin without built files |
 
 Publication is conditional on the exact reconstructed digest and a separate
 `official-plugin-publication` environment. The author secret is available only to

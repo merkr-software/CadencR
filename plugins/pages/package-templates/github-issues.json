@@ -3,8 +3,8 @@
   "package": {
     "tab": {
       "id": "github-issues",
-      "name": "GitHub Issues",
-      "description": "Reads the GitHub issues of your projects and starts conversations about them.",
+      "name": "GitHub",
+      "description": "Read, review and merge the pull requests of your projects, answer their issues, and have agents work on both.",
       "version": "0.1.0",
       "repository": "https://github.com/merkr-software/CadencR",
       "license": "Apache-2.0",

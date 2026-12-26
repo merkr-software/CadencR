@@ -69,8 +69,12 @@ Git, agents and pull requests of a conversation are refused with
 | Scope | Allows |
 | --- | --- |
 | `projects:read` | names of the projects and their repositories: `pluginPageProjects()` |
-| `issues:read` | the issues of a project's GitHub repository, through the account the user connected in Settings → Git: `pluginPageIssues({ project_id, … })`, `pluginPageIssue(number, { project_id })`. The page never sees the token. |
-| `conversations:prepare` | open a composer filled in for the user: `client.conversations.prepare(…)` |
+| `issues:read` | the issues of a project's GitHub repository, through the account the user connected in Settings → Git: `pluginPageIssues({ project_id, … })`, `pluginPageIssue(number, { project_id })`, its comments, and an image of its texts as a `Blob`: `pluginPageIssueImage(number, { project_id, url })`. The page never sees the token. |
+| `issues:write` | comment on those issues, close and reopen them, as the user: `pluginPageIssueComment(…)`, `pluginPageIssueState(…)`. Write only what the user just asked for. |
+| `pulls:read` | the pull requests of those repositories, with their files, threads and checks: `pluginPagePulls({ project_id, … })`, `pluginPagePull(number, { project_id })`, `pluginPagePullFiles(…)` |
+| `pulls:write` | review them, comment, answer and resolve threads, change their state: `pluginPagePullReview(…)` |
+| `pulls:merge` | merge them: `pluginPagePullMerge(…)` |
+| `conversations:prepare` | open a composer filled in for the user: `client.conversations.prepare(…)`. Give it `about` to follow the conversation with `pluginPageConversations({ repository })` and show it with `client.conversations.open(featureId)`. |
 | `workspace:read` | names and status of every conversation. Rarely needed: ask for it only when the page is about conversations. |
 
 Always available without a scope: theme, visibility, `storage`, `state`,
@@ -180,7 +184,7 @@ import {
 
 | Client member | Use |
 | --- | --- |
-| `client.conversations.prepare(…)` | above |
+| `client.conversations.prepare(…)/open(featureId)` | above |
 | `client.net.fetch(url, init)` | egress through Cadencr |
 | `client.exec.run/start/list/stop/watch` | the programs of `commands` |
 | `client.storage.get/set/delete/list` | the page's key/value store, JSON values ≤ 256 KiB, ≤ 500 keys |
@@ -213,6 +217,10 @@ counter, and `host.setConfig(…)` plays a saved settings form.
 
 - Build the UI from `@cadencr/tab-kit` components so the page looks like the
   rest of Cadencr; icons come from `lucide-react`.
+- Show text other people wrote with `Markdown` from `@cadencr/tab-kit/markdown`
+  (add `@import "@cadencr/tab-kit/markdown.css";` after the preset). Give it
+  `onOpenLink` (`client.ui.openExternal`) and `loadImage` (`(src) => Promise<Blob>`),
+  both stable between renders: it reaches no address by itself.
 - Style with the kit's Tailwind tokens (`bg-background`, `text-foreground`,
   `text-muted-foreground`, `border-border`, …). **Never hardcode a color**: the
   user's theme, light or dark, is injected for you. Check both.

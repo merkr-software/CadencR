@@ -26,7 +26,7 @@ use cadencr_service::{
     api,
     app_state::AppState,
     domain::{
-        plugin_tabs::policy::{Binding, PolicyEntry, Scope, POLICY},
+        plugin_tabs::policy::{Binding, PolicyEntry, POLICY},
         settings_store,
     },
     remote::RemoteContext,
@@ -198,9 +198,22 @@ async fn fixture() -> Fixture {
         "workspace:read",
         "projects:read",
         "issues:read",
+        "issues:write",
+        "pulls:read",
+        "pulls:write",
+        "pulls:merge",
     ];
     write_tab(&tabs, "everything", &all, &[&origin]);
-    write_page(&tabs, "tickets", &["projects:read", "issues:read"]);
+    let forge = [
+        "projects:read",
+        "issues:read",
+        "issues:write",
+        "pulls:read",
+        "pulls:write",
+        "pulls:merge",
+        "conversations:prepare",
+    ];
+    write_page(&tabs, "tickets", &forge);
     let repo = root.path().join("repo");
     std::fs::create_dir(&repo).unwrap();
     common::create_test_repo(&repo);
@@ -320,7 +333,7 @@ async fn plugin_tab_api_end_to_end() {
     let graph = token(app, "graph").await;
     enforcement(app, &graph).await;
     every_policy_entry_reaches_its_route(app).await;
-    page_routes(app).await;
+    shared_routes(app).await;
     only_an_open_page_hears_of_its_saved_settings(&fixture).await;
     a_cancelled_conversation_goes_unless_it_was_used(&fixture).await;
     self_routes(app, &graph).await;
@@ -438,9 +451,11 @@ async fn enforcement(app: &Router, graph: &str) {
 
 /// The policy table names routes exactly as registered: a template typo would
 /// surface here as `PLUGIN_SCOPE_DENIED` for a fully scoped, bound grant.
+/// [`shared_routes`] covers what a page reaches too.
 async fn every_policy_entry_reaches_its_route(app: &Router) {
     let all = token(app, "everything").await;
-    for entry in POLICY.iter().filter(|entry| entry.scope.is_some()) {
+    let scoped = |entry: &&PolicyEntry| entry.scope.is_some() && !shared_with_pages(entry);
+    for entry in POLICY.iter().filter(scoped) {
         let (path, query) = match entry.binding {
             Binding::FeaturePath(param) => (
                 entry
@@ -460,7 +475,7 @@ async fn every_policy_entry_reaches_its_route(app: &Router) {
                 String::new(),
             ),
             Binding::Unbound | Binding::SelfPlugin | Binding::Page => {
-                (entry.path.replace("{number}", "1"), String::new())
+                (entry.path.to_string(), String::new())
             }
         };
         let reply = send(
@@ -481,10 +496,15 @@ async fn every_policy_entry_reaches_its_route(app: &Router) {
     }
 }
 
-/// A page grant names no conversation: it reaches the workspace's projects and
-/// issues, as a tab with these scopes does, and none of the conversation routes
-/// a tab reads.
-async fn page_routes(app: &Router) {
+/// The projects and what their repositories hold.
+fn shared_with_pages(entry: &PolicyEntry) -> bool {
+    entry.scope.is_some() && entry.path.starts_with("/api/plugin-tabs/self/")
+}
+
+/// A page grant names no conversation: it reaches the workspace's projects,
+/// issues and pull requests, as a tab with these scopes does, and none of the
+/// conversation routes a tab reads. Only a page follows what it started.
+async fn shared_routes(app: &Router) {
     let everything = token(app, "everything").await;
     let graph = token(app, "graph").await;
     let minted = send(
@@ -497,15 +517,24 @@ async fn page_routes(app: &Router) {
     .await;
     assert_eq!(minted.status, StatusCode::OK);
     let page = minted.json()["token"].as_str().unwrap().to_string();
-    let own =
-        |entry: &&PolicyEntry| matches!(entry.scope, Some(Scope::ProjectsRead | Scope::IssuesRead));
-    for entry in POLICY.iter().filter(own) {
+    for entry in POLICY.iter().filter(|entry| shared_with_pages(entry)) {
         let path = format!(
             "{}?project_id={PROJECT}",
-            entry.path.replace("{number}", "1")
+            entry
+                .path
+                .replace("{number}", "1")
+                .replace("{finding_id}", "1")
         );
-        for holder in [&page, &everything] {
-            let reply = send(app, Method::GET, &path, Auth::Plugin(holder), None).await;
+        let method: Method = entry.method.parse().unwrap();
+        // The project has no repository: a write goes no further than its body.
+        let body = (method != Method::GET).then(|| json!({}));
+        let mut holders = vec![&page];
+        if entry.binding != Binding::Page {
+            holders.push(&everything);
+        }
+        for holder in holders {
+            let auth = Auth::Plugin(holder);
+            let reply = send(app, method.clone(), &path, auth, body.clone()).await;
             assert!(
                 reply.status != StatusCode::UNAUTHORIZED && !reply.code().starts_with("PLUGIN_"),
                 "{path} → {} {}",
@@ -513,7 +542,7 @@ async fn page_routes(app: &Router) {
                 String::from_utf8_lossy(&reply.body)
             );
         }
-        let refused = send(app, Method::GET, &path, Auth::Plugin(&graph), None).await;
+        let refused = send(app, method, &path, Auth::Plugin(&graph), body).await;
         assert_eq!(refused.code(), "PLUGIN_SCOPE_DENIED", "{path}");
     }
     for path in [

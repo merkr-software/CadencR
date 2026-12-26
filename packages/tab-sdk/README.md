@@ -214,7 +214,7 @@ demonstrates this flow with a native background timer.
 Every failure is a `CadencrError` with a `code`: `PLUGIN_API_UNSUPPORTED`,
 `CAPABILITY_DENIED`, `PLUGIN_SCOPE_DENIED`, `PLUGIN_BINDING_DENIED`,
 `PLUGIN_NETWORK_DENIED`, `NOT_FOUND`, `BAD_REQUEST`, `TIMEOUT`, `DISCONNECTED`,
-`HOST_ERROR` — or, from `api.*` helpers, the service's own stable code. HTTP
+`USER_DECLINED` (the user said no to what Cadencr asked them), `HOST_ERROR` — or, from `api.*` helpers, the service's own stable code. HTTP
 errors also carry `status`.
 
 Some `backend.request` failures Cadencr reports to the user itself, with a link
@@ -259,7 +259,8 @@ components that already read them. `applyTheme`, `themeVariables` and
 
 One function per route a custom tab may call, with request and response types,
 generated from the service's plugin surface (its policy table). Call
-`connect()` first; every function resolves the parsed body and throws a
+`connect()` first; every function resolves the parsed body (a `Blob` for an image,
+as `pluginPageIssueImage` answers) and throws a
 `CadencrError` (`PLUGIN_SCOPE_DENIED`, `PLUGIN_BINDING_DENIED`, …) on non-2xx.
 
 ```ts
@@ -274,8 +275,8 @@ const siblings = await listFeatures({ project_id: project.id });
 ```
 
 Calls that name a feature or a project are bound to the tab's own:
-`getFeature(otherId)` fails with `PLUGIN_BINDING_DENIED`. `projects:read` and
-`issues:read` cover every project of the workspace. Every scoped route is generated, whatever
+`getFeature(otherId)` fails with `PLUGIN_BINDING_DENIED`. `projects:read`,
+`issues:*` and `pulls:*` cover every project of the workspace. Every scoped route is generated, whatever
 your manifest asks for; one outside the tab's `permissions` fails with
 `PLUGIN_SCOPE_DENIED`. Each operation in `openapi.plugin.json` carries its
 `x-cadencr-scope` and `x-cadencr-tier` (`proposed` routes may still change).

@@ -109,7 +109,11 @@ function ConsentContent({
                 })
               : t("customTabs.consent.allowTitle", "Allow “{{name}}”?", { name: tab.name })}
           </DialogTitle>
-          <PluginTabAccessBadge level={reviewed.access_level} isPage={reviewed.page != null} />
+          <PluginTabAccessBadge
+            level={reviewed.access_level}
+            isPage={reviewed.page != null}
+            permissions={reviewed.permissions}
+          />
         </div>
         <DialogDescription className="text-xs">
           {update ? <UpdateLead tab={tab} update={update} /> : <ConsentLead tab={tab} />}
@@ -194,8 +198,8 @@ function ConsentLead({ tab }: { tab: PluginTabSummary }): React.JSX.Element {
         />
       ) : (
         <UiTrans
-          i18nKey="customTabs.consent.readOnlyLead"
-          defaults="This custom tab runs code from <directory/>. Only allow tabs you trust: it can read what is listed below."
+          i18nKey="customTabs.consent.uiLead"
+          defaults="This custom tab runs code from <directory/>. Only allow tabs you trust: it can do what is listed below."
           components={{ directory: dir }}
         />
       );

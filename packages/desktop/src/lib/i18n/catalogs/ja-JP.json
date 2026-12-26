@@ -2563,6 +2563,8 @@
         },
         "readOnly": "読み取り専用",
         "readOnlySummary": "許可された権限の範囲でのみ Cadencr のデータを読み取るページを表示します。",
+        "actsForYou": "あなたの名義で操作",
+        "actsForYouSummary": "許可された範囲でのみ、Cadencr のデータを読み取り、あなたの名義でリポジトリに書き込みます。",
         "runsCommands": "コマンドを実行",
         "unavailableHere": "このプラットフォームでは利用できません",
         "unavailableReason": "ネイティブバックエンドは {{platforms}} 向けにのみ提供されているため、このコンピューターではタブを実行できません。"
@@ -2639,7 +2641,7 @@
         "installedVersion": "許可するまで、Cadencr は <version/> を引き続き実行します。",
         "installedVersionFallback": "許可するまで、Cadencr はインストール済みのバージョンを引き続き実行します。",
         "nativeLead": "このカスタムタブには、ユーザーの権限でコンピューター上で動作する <directory/> のプログラムが含まれています。インストールするアプリと同じくらいこのコードを信頼できる場合にのみ許可してください。",
-        "readOnlyLead": "このカスタムタブは <directory/> のコードを実行します。信頼できるタブのみ許可してください。以下に示す情報を読み取れるようになります。",
+        "uiLead": "このカスタムタブは <directory/> のコードを実行します。信頼できるタブのみ許可してください。以下に示すことができるようになります。",
         "stalePermissions": "確認中に、タブが要求する権限が変更されました。更新後の一覧を表示しています。",
         "staleUpdate": "確認中に別のアップデートが準備されました。現在のアップデートが要求する内容を表示しています。",
         "updateTitle": "「{{name}}」を {{version}} に更新しますか？",
@@ -11068,8 +11070,16 @@
         "projectsDescription": "プロジェクトの名前と、それぞれが追跡しているリポジトリを参照します。会話やファイルは参照しません。",
         "issues": "課題",
         "issuesAccess": "Cadencr に接続したアカウントで、プロジェクトのリポジトリの課題を読み取ります。アカウントのトークンがプラグインに見えることはありません。",
-        "prepare": "会話の準備",
-        "prepareDescription": "確認用の下書きとチケットを付けて新しい会話を開きます。送信したり、会話を読んだりすることはできません。"
+        "issuesWrite": "課題へのコメント",
+        "issuesWriteDescription": "Cadencr に接続したアカウントで、あなたの名前で課題にコメントし、課題を閉じたり再開したりします。",
+        "pullsRead": "リポジトリのプルリクエスト",
+        "pullsReadDescription": "プロジェクトのリポジトリのプルリクエストについて、コードの変更、議論、チェックを読み取ります。アカウントのトークンがプラグインに見えることはありません。",
+        "pullsWrite": "プルリクエストのレビュー",
+        "pullsWriteDescription": "Cadencr に接続したアカウントで、あなたの名前でプルリクエストにコメントし、レビューし、閉じたり再開したりします。",
+        "pullsMerge": "プルリクエストのマージ",
+        "pullsMergeDescription": "各リポジトリのルールの範囲内で、あなたの名前でプルリクエストをマージします。Cadencr が毎回確認を求めます。",
+        "startConversations": "会話の開始",
+        "startConversationsDescription": "確認用の下書きとチケットを付けて新しい会話を開き、その後、会話のタイトル、エージェントが作業中かどうか、レビューで見つかった内容を参照します。送信したり、会話を読んだりすることはできません。"
       },
       "activity": {
         "scope": "Cadencr の起動以降を表示しています。",
@@ -11101,6 +11111,13 @@
         "endedBySignal": "{{since}}にシグナルで終了",
         "exited": "{{since}}に終了、終了コード {{code}}",
         "count_other": "バックグラウンドで {{count}} 件のコマンドを実行中"
+      },
+      "shortcuts": {
+        "scopeHint": "{{label}} ページにフォーカスがあるとき。"
+      },
+      "confirmMerge": {
+        "deletesBranch": "その後、ブランチは削除されます",
+        "description": "プラグイン {{name}} が、あなたの名前でこのリポジトリに対して次の操作を求めています:"
       }
     },
     "customPlugins": {

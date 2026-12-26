@@ -15,6 +15,7 @@ import {
   TabsList,
   TabsTrigger,
 } from "@cadencr/tab-kit";
+import { Markdown } from "@cadencr/tab-kit/markdown";
 import "./styles.css";
 
 function Example() {
@@ -55,6 +56,7 @@ function Example() {
           <Progress value={40} />
         </CardContent>
       </Card>
+      <Markdown content={"## Notes\n\n- [x] Read the `diff`\n- [ ] Merge"} />
     </main>
   );
 }

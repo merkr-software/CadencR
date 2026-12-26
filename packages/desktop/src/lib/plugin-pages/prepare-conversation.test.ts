@@ -7,11 +7,17 @@ import { composerKeyFor, useComposerContextStore } from "@/stores/composer-conte
 import { serviceError } from "@/components/settings/custom-tabs/custom-tabs-fixtures";
 import { usePreparedConversationStore } from "@/stores/prepared-conversation-store";
 
-import { discardPreparedConversation, prepareConversation } from "./prepare-conversation";
+import {
+  discardPreparedConversation,
+  openConversation,
+  prepareConversation,
+} from "./prepare-conversation";
 
 const api = vi.hoisted(() => ({
   createFeature: vi.fn(),
   deleteFeature: vi.fn(),
+  getFeature: vi.fn(),
+  linkForgeConversation: vi.fn(),
   setFeatureSetting: vi.fn(),
 }));
 const go = vi.hoisted(() => vi.fn());
@@ -69,6 +75,33 @@ describe("prepareConversation", () => {
     expect(api.deleteFeature).toHaveBeenCalledWith(12, { only_unused: true });
     expect(go).not.toHaveBeenCalled();
     expect(usePreparedConversationStore.getState().records).toEqual({});
+  });
+});
+
+describe("a conversation about a pull request", () => {
+  const about = {
+    kind: "pull",
+    repository: "https://github.com/acme/app",
+    number: 4,
+    purpose: "review",
+  } as const;
+
+  it("is linked to it", async () => {
+    await prepareConversation(app, PLUGIN, { ...REQUEST, about });
+    expect(api.linkForgeConversation).toHaveBeenCalledWith({ feature_id: 12, ...about });
+  });
+
+  it("leaves nothing behind when the link cannot be saved", async () => {
+    api.linkForgeConversation.mockRejectedValueOnce(new Error("disk full"));
+    await expect(prepareConversation(app, PLUGIN, { ...REQUEST, about })).rejects.toThrow();
+    expect(api.deleteFeature).toHaveBeenCalledWith(12, { only_unused: true });
+    expect(go).not.toHaveBeenCalled();
+  });
+
+  it("opens again in its own project", async () => {
+    api.getFeature.mockResolvedValue({ id: 12, project_id: 3 });
+    await openConversation(app.navigate, 12);
+    expect(go).toHaveBeenCalledWith(app.navigate, 3, 12, { featureKnown: true });
   });
 });
 

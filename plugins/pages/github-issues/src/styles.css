@@ -1,0 +1,30 @@
+@import "tailwindcss";
+@import "@cadencr/tab-kit/preset.css";
+@import "@cadencr/tab-kit/markdown.css";
+@import "@cadencr/tab-kit/diff.css";
+@source ".";
+/* The tracked build would keep the classes its sources no longer use. */
+@source not "../dist";
+
+html,
+body,
+#root {
+  height: 100%;
+  /* Only the lists and the readers scroll, never the page around them. */
+  overflow: clip;
+}
+
+/* The title travels between the list and the page it opens; the rest fades. */
+::view-transition-group(subject) {
+  animation-duration: 240ms;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+::view-transition-old(subject),
+::view-transition-new(subject) {
+  height: 100%;
+  width: auto;
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 160ms;
+}

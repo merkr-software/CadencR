@@ -318,6 +318,7 @@ pub fn build_api_routes(state: &AppState, caller: CloneCaller) -> Router<AppStat
         .merge(side_question_router())
         .merge(crate::domain::ui_asks::routes::ui_asks_router())
         .merge(crate::domain::visual_artifacts::routes::visuals_router())
+        .merge(crate::domain::forge_conversations::routes::forge_conversations_router())
         .merge(sessions_router())
         .merge(schedules_router())
         .merge(quotas_router())

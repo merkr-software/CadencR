@@ -29,6 +29,7 @@ import {
   parsePromptReferenceHref,
   PROMPT_REFERENCE_SCHEME,
 } from "@/components/markdown/prompt-reference-href";
+import { MARKDOWN_BODY_CLASS } from "@/components/markdown/shared/classes";
 import { promptRemarkPlugin } from "@/components/markdown/prompt-remark-plugin";
 import "./dracula-highlight.css";
 
@@ -280,11 +281,7 @@ export const Markdown = memo(function Markdown({
 
   return (
     <div
-      className={cn(
-        "wrap-break-word text-sm leading-relaxed text-foreground",
-        isStreaming && "stream-reveal",
-        className,
-      )}
+      className={cn(MARKDOWN_BODY_CLASS, isStreaming && "stream-reveal", className)}
       data-reveal-instant={instant ? "" : undefined}
       // Prose stays selectable on a touch screen, where the app's chrome is
       // not (`touch-press.css`).

@@ -24,7 +24,7 @@ pub const BROWSER_TOOL_NAMES: [&str; 15] = [
     "browser_select_element_context",
 ];
 
-pub const PROJECT_TOOL_NAMES: [&str; 26] = [
+pub const PROJECT_TOOL_NAMES: [&str; 27] = [
     "project_list_sessions",
     "project_read_session",
     "project_read_session_tail",
@@ -51,6 +51,7 @@ pub const PROJECT_TOOL_NAMES: [&str; 26] = [
     "project_visual_create",
     "project_visual_edit",
     "project_visual_read",
+    "project_report_review_findings",
 ];
 
 pub const WORKSPACE_TOOL_NAMES: [&str; 8] = [

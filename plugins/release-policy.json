@@ -1934,55 +1934,71 @@
           "closed_directories": ["dist"],
           "files": {
             "dist/THIRD_PARTY_LICENSES.txt": {
-              "sha256": "f3f6adb9908f5caa65c68287270c2daed1812cecac56eca959c88840b328e451",
-              "mode": "100644"
+              "sha256": "25fd0c0ca421402246cb8155033c1eb2df817a4c9e19f9f45b3a8b6e933b7bce",
+              "mode": "100644",
+              "built": true
+            },
+            "dist/assets/PullPage.js": {
+              "sha256": "004528b8103678208aa71966cdd5d5cd1e59fde91c4e7697802bb9ed38691020",
+              "mode": "100644",
+              "built": true
             },
             "dist/assets/index.css": {
-              "sha256": "1acd9840586b0f22157ed5d28761c965976cf2161beddca7817b627e593fedeb",
-              "mode": "100644"
+              "sha256": "f62a3a2c978e9209708f87c4739dfd77c61ba1d866d56e1c7a5ba2e2155c1b01",
+              "mode": "100644",
+              "built": true
             },
             "dist/assets/index.js": {
-              "sha256": "14535a7a1d9529e648a4ed043c466f2d79d2be8f54c770cfd32ad3e70bd4516c",
-              "mode": "100644"
+              "sha256": "238e846ec6c3e499b3f352b6c477be25aebef28e2b4894e47920d511e527a0e5",
+              "mode": "100644",
+              "built": true
             },
             "dist/assets/inter-cyrillic-ext-wght-normal.woff2": {
               "sha256": "ca157063339ac4ad418f214f3abfed119b0798ab4d377386ce5c9e5a7a435ebd",
-              "mode": "100644"
+              "mode": "100644",
+              "built": true
             },
             "dist/assets/inter-cyrillic-wght-normal.woff2": {
               "sha256": "71d5ee93cc1e9f1d520a3a8b66456de18c7879d8df09d57fcd2eaff75fef0075",
-              "mode": "100644"
+              "mode": "100644",
+              "built": true
             },
             "dist/assets/inter-greek-ext-wght-normal.woff2": {
               "sha256": "6e9e020a25f9b56d418f2c085b1d3c09725a4da23fe693a5b463064606732190",
-              "mode": "100644"
+              "mode": "100644",
+              "built": true
             },
             "dist/assets/inter-greek-wght-normal.woff2": {
               "sha256": "1be3448e292fbf05ffe176fe1e43f135013d50b1e7d324ad1a558f623d3bb6f6",
-              "mode": "100644"
+              "mode": "100644",
+              "built": true
             },
             "dist/assets/inter-latin-ext-wght-normal.woff2": {
               "sha256": "34b9c504cab7a73e37b746343a449132e56cf7b5481af2cb81dc74dcff25c956",
-              "mode": "100644"
+              "mode": "100644",
+              "built": true
             },
             "dist/assets/inter-latin-wght-normal.woff2": {
               "sha256": "3100e775e8616cd2611beecfa23a4263d7037586789b43f035236a2e6fbd4c62",
-              "mode": "100644"
+              "mode": "100644",
+              "built": true
             },
             "dist/assets/inter-vietnamese-wght-normal.woff2": {
               "sha256": "5c66f9e07e90c6d4ac4922cc68d60de26c17b1858e677fb5e603fce3952b3ff2",
-              "mode": "100644"
+              "mode": "100644",
+              "built": true
             },
             "dist/index.html": {
-              "sha256": "a131c7d786be69b47d4fc64bb55bf40dc502208ba6e33468b04450ad4462ec60",
-              "mode": "100644"
+              "sha256": "6c32182a5bbae5e2c63874c87717d062c7db6dbbb8dfdcfad89b6720c1f313df",
+              "mode": "100644",
+              "built": true
             },
             "icon.svg": {
-              "sha256": "f7310ecb55f6dd71e81eccad27cd451cfea89b4a8d26550db2d6036903737389",
+              "sha256": "bce494189797623c34e39a41c2c38a132bdca23ce4e6ac06b70116ed7e91ce26",
               "mode": "100644"
             },
             "tab.json": {
-              "sha256": "5cbfe0bcad861f680d81410f851c01ee9b23ac661eb398923fa6de05be52b541",
+              "sha256": "56e7fc2c280b3926a74745a6f1bab4ae0bba27084232c5780fb940dec9d61f35",
               "mode": "100644"
             }
           }
@@ -1992,19 +2008,23 @@
         "manifest": "plugins/media/page-github-issues/media.json",
         "files": {
           "gallery-1.webp": {
-            "sha256": "bc9d76e76587f433f3961068098bce6c09e55bbb39b9d6b5d5d9d7e59e551e6a",
+            "sha256": "022c07967ec26e206a3a7470cba204b5b6716048a2900ef29df3655828870831",
             "mode": "100644"
           },
           "gallery-2.webp": {
-            "sha256": "433a4bc78b0fda5408de199b7987911f9b9e2080807aecd6980d04e5e1a7f930",
+            "sha256": "dcae757f175cb957061c64bdc5397c000a17a16cd279a556ebe40c60e5f5a1f0",
+            "mode": "100644"
+          },
+          "gallery-3.webp": {
+            "sha256": "50f8b75a5f0943307c214d2c3056b8d1ebeed4b58cbf63c1d839b67cc03aac84",
             "mode": "100644"
           },
           "icon.png": {
-            "sha256": "b612000f9747ddbcf2981ebbffda77d63ce419dcafe633014a9ff8ffc63097aa",
+            "sha256": "8100920a0af854e987a9b804f30c7b563b4ae8f3b4b295a432027209ad06bdfa",
             "mode": "100644"
           },
           "media.json": {
-            "sha256": "a5686ab2bab222205eb9b272cd2e3539019cab0593602f7d209e7bc593fa39cd",
+            "sha256": "d994cb197eb9c6284430ad166d8279f24cb9e831c9597e0178591230c97e5660",
             "mode": "100644"
           }
         }

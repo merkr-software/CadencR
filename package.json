@@ -34,6 +34,7 @@
     "check:plugin:antigravity": "pnpm --filter @cadencr/antigravity-provider run format:plugin:check && pnpm --filter @cadencr/antigravity-provider run lint:plugin",
     "test:plugin:antigravity": "pnpm --filter @cadencr/antigravity-provider run test:plugin",
     "build:plugin:pages": "pnpm --filter @cadencr/tab-kit build && pnpm --filter @cadencr/official-pages run build:plugin",
+    "update:plugin:pages": "pnpm --filter @cadencr/tab-kit build && pnpm --filter @cadencr/official-pages run update:policy",
     "check:plugin:pages": "pnpm --filter @cadencr/tab-kit build && pnpm --filter @cadencr/official-pages run \"/^(format:plugin:check|lint:plugin|ts-check:plugin|check:plugin|check:templates)$/\"",
     "test:plugin:pages": "pnpm --filter @cadencr/tab-kit build && pnpm --filter @cadencr/official-pages run test:plugin",
     "test:plugin:themes": "python3 plugins/themes/scripts/check_contrast.py && python3 -m unittest discover -s plugins/themes/scripts -p 'test_*.py'",

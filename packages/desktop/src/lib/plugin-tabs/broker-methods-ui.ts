@@ -15,7 +15,7 @@ import {
   type MethodHandler,
   type MethodOutcome,
 } from "./broker-runtime";
-import { hasPendingExternalOpen, requestExternalOpen, setPluginTabBadge } from "./runtime-store";
+import { requestConfirmation, setPluginTabBadge } from "./runtime-store";
 
 const MAX_BADGE_CHARS = 4;
 const INDICATORS_PATH = `${SELF}/indicators`;
@@ -60,16 +60,7 @@ async function openExternal(params: unknown, runtime: BrokerRuntime): Promise<Me
       "ui.openExternal only opens https: URLs without credentials or loopback hosts",
     );
   }
-  // One confirmation at a time per tab: a guest calling in a loop must not
-  // queue an endless chain of dialogs.
-  if (hasPendingExternalOpen(runtime.instanceId)) {
-    throw new BrokerError("CAPABILITY_DENIED", "A link confirmation is already open for this tab");
-  }
-  const confirmed = await requestExternalOpen({
-    instanceId: runtime.instanceId,
-    pluginName: runtime.plugin.name,
-    url,
-  });
+  const confirmed = await requestConfirmation(runtime, { kind: "open", url });
   if (!confirmed) throw new BrokerError("CAPABILITY_DENIED", "The user did not open the link");
   try {
     await desktopBridge.openExternal(url);

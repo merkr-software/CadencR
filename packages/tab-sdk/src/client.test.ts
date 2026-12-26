@@ -336,6 +336,8 @@ describe("a page", () => {
     await expect(
       client.conversations.prepare({ projectId: 1, ticket: { ...ticket, url: "file:///x" } }),
     ).rejects.toThrow("https:");
+    await client.conversations.open(7);
+    expect(host.opened).toEqual([7]);
     client.close();
     host.close();
   });

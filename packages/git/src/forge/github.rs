@@ -10,9 +10,9 @@ use super::provider::{
 };
 
 mod comments;
-mod merge;
+pub(super) mod merge;
 mod review_threads;
-pub(super) use review_threads::graphql_url;
+pub(super) use review_threads::{graphql_url, split_full_name};
 
 pub struct GitHubProvider;
 
@@ -103,7 +103,7 @@ impl ForgeProvider for GitHubProvider {
         ctx: &ForgeContext,
         pr: &PrSummary,
     ) -> Result<PrMergeStatus, ForgeError> {
-        merge::merge_status(ctx, pr).await
+        merge::merge_status(ctx, pr.number).await
     }
 
     async fn merge(
@@ -113,11 +113,11 @@ impl ForgeProvider for GitHubProvider {
         command: &MergeCommand,
         _status: &PrMergeStatus,
     ) -> Result<PrMergeResponse, ForgeError> {
-        merge::merge(ctx, pr, command).await
+        merge::merge(ctx, pr.number, command).await
     }
 
     async fn cancel_merge(&self, ctx: &ForgeContext, pr: &PrSummary) -> Result<(), ForgeError> {
-        merge::cancel(ctx, pr).await
+        merge::cancel(ctx, pr.number).await
     }
 }
 
@@ -178,7 +178,7 @@ pub(super) fn map_user(user: GitHubUser) -> ForgeUser {
     }
 }
 
-fn github_check_state(status: &str, conclusion: Option<&str>) -> CiState {
+pub(super) fn github_check_state(status: &str, conclusion: Option<&str>) -> CiState {
     if status != "completed" {
         return CiState::Running;
     }
@@ -191,7 +191,7 @@ fn github_check_state(status: &str, conclusion: Option<&str>) -> CiState {
     }
 }
 
-fn github_status_state(state: &str) -> CiState {
+pub(super) fn github_status_state(state: &str) -> CiState {
     match state {
         "success" => CiState::Passing,
         "failure" | "error" => CiState::Failing,

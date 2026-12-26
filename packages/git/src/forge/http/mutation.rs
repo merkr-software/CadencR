@@ -122,6 +122,19 @@ fn forge_message(body: &str) -> Option<String> {
             .join("; "),
         _ => return None,
     };
+    // GitHub keeps the reason beside a general message: "Unprocessable Entity",
+    // then "Line could not be resolved".
+    let reasons = value.get("errors").and_then(Value::as_array);
+    let reasons: Vec<&str> = reasons
+        .into_iter()
+        .flatten()
+        .filter_map(|reason| reason.as_str().or_else(|| reason["message"].as_str()))
+        .collect();
+    let text = if reasons.is_empty() {
+        text
+    } else {
+        format!("{text}: {}", reasons.join("; "))
+    };
     let text = truncated_detail(text.trim());
     (!text.is_empty()).then_some(text)
 }
@@ -151,6 +164,13 @@ mod tests {
         assert_eq!(
             forge_message(r#"{"message":{"sha":["does not match"]}}"#).as_deref(),
             Some("sha: does not match")
+        );
+        assert_eq!(
+            forge_message(
+                r#"{"message":"Unprocessable Entity","errors":["Line could not be resolved",{"message":"side"}]}"#
+            )
+            .as_deref(),
+            Some("Unprocessable Entity: Line could not be resolved; side")
         );
         assert_eq!(forge_message("<html>nope</html>"), None);
     }

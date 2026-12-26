@@ -74,7 +74,7 @@ pub const MAX_ICON_BYTES: u64 = 32 * 1024;
 pub const REPLACEABLE_TABS: [&str; 4] = ["terminal", "git", "editor", "preview"];
 
 /// Every scope a tab can request (§6), in documentation order.
-pub const SCOPES: [&str; 9] = [
+pub const SCOPES: [&str; 13] = [
     "features:read",
     "git:read",
     "forge:read",
@@ -83,15 +83,23 @@ pub const SCOPES: [&str; 9] = [
     "workspace:read",
     "projects:read",
     "issues:read",
+    "issues:write",
+    "pulls:read",
+    "pulls:write",
+    "pulls:merge",
     "conversations:prepare",
 ];
 
 /// The scopes a page (`contributes.page`) can request; the others need the
 /// conversation a tab is shown in. All but [`PAGE_ONLY_SCOPES`] are a tab's too.
-pub const PAGE_SCOPES: [&str; 4] = [
+pub const PAGE_SCOPES: [&str; 8] = [
     "workspace:read",
     "projects:read",
     "issues:read",
+    "issues:write",
+    "pulls:read",
+    "pulls:write",
+    "pulls:merge",
     "conversations:prepare",
 ];
 

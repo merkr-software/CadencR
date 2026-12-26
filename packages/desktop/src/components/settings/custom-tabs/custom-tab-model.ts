@@ -72,11 +72,39 @@ const scopeDescriptions: Partial<Record<string, (t: UiTranslator) => ScopeCopy>>
       "Read the issues of your projects' repositories, through the accounts connected to Cadencr. The plugin never sees the account's token.",
     ),
   }),
-  "conversations:prepare": (t) => ({
-    title: t("customPages.scope.prepare", "Prepare conversations"),
+  "issues:write": (t) => ({
+    title: t("customPages.scope.issuesWrite", "Comment on issues"),
     description: t(
-      "customPages.scope.prepareDescription",
-      "Open a new conversation with a draft and a ticket for you to review. It can't send anything or read your conversations.",
+      "customPages.scope.issuesWriteDescription",
+      "Comment on, close and reopen issues in your name, through the accounts connected to Cadencr.",
+    ),
+  }),
+  "pulls:read": (t) => ({
+    title: t("customPages.scope.pullsRead", "Repository pull requests"),
+    description: t(
+      "customPages.scope.pullsReadDescription",
+      "Read the pull requests of your projects' repositories: their code changes, discussion and checks. The plugin never sees the account's token.",
+    ),
+  }),
+  "pulls:write": (t) => ({
+    title: t("customPages.scope.pullsWrite", "Review pull requests"),
+    description: t(
+      "customPages.scope.pullsWriteDescription",
+      "Comment on, review, close and reopen pull requests in your name, through the accounts connected to Cadencr.",
+    ),
+  }),
+  "pulls:merge": (t) => ({
+    title: t("customPages.scope.pullsMerge", "Merge pull requests"),
+    description: t(
+      "customPages.scope.pullsMergeDescription",
+      "Merge pull requests in your name, within the rules each repository sets. Cadencr asks you to confirm each one.",
+    ),
+  }),
+  "conversations:prepare": (t) => ({
+    title: t("customPages.scope.startConversations", "Start conversations"),
+    description: t(
+      "customPages.scope.startConversationsDescription",
+      "Open a new conversation with a draft and a ticket for you to review, then see its title, whether its agent is working and what a review found. It can't send anything or read your conversations.",
     ),
   }),
 };

@@ -14,7 +14,11 @@ import type {
   ExecStartParams,
 } from "./exec-protocol.js";
 import type { EditorAppearance, SurfaceIdentity } from "./surface-protocol.js";
-export type { ConversationTicket, PrepareConversationParams } from "./conversations.js";
+export type {
+  ConversationSubject,
+  ConversationTicket,
+  PrepareConversationParams,
+} from "./conversations.js";
 export type {
   ExecProcess,
   ExecProcessEnd,
@@ -53,6 +57,7 @@ export const ERROR_CODES = [
   "BAD_REQUEST",
   "TIMEOUT",
   "DISCONNECTED",
+  "USER_DECLINED",
   "HOST_ERROR",
 ] as const;
 
@@ -340,6 +345,8 @@ export interface MethodMap {
   };
   /** A page only. Resolves once the prepared conversation is on screen. */
   "conversations.prepare": { params: PrepareConversationParams; result: null };
+  /** A page only: a conversation it started. */
+  "conversations.open": { params: { featureId: number }; result: null };
   "ui.toast": { params: ToastParams; result: null };
   "ui.openExternal": { params: { url: string }; result: null };
   "ui.setBadge": { params: { text: string | null }; result: null };
@@ -375,6 +382,7 @@ export const METHOD_NAMES = [
   "backend.unsubscribe",
   "backend.ack",
   "conversations.prepare",
+  "conversations.open",
   "ui.toast",
   "ui.openExternal",
   "ui.setBadge",

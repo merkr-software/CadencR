@@ -83,6 +83,8 @@ export interface TestHost {
   readonly indicators: readonly TabIndicator[];
   /** What the page passed to `conversations.prepare`, in order. */
   readonly prepared: readonly PrepareConversationParams[];
+  /** The conversations the page showed with `conversations.open`, in order. */
+  readonly opened: readonly number[];
   /** What `exec.list` answers; change it with `setProcesses`. */
   readonly processes: readonly ExecProcess[];
   /** Throws for a page. */
@@ -147,6 +149,7 @@ class FakeHost implements TestHost {
       badge: null,
       indicators: [],
       prepared: [],
+      opened: [],
       processes: options.processes ?? [],
       routes: new Map(),
       subscriptions: new Map(),
@@ -190,6 +193,10 @@ class FakeHost implements TestHost {
   }
   get prepared(): readonly PrepareConversationParams[] {
     return this.host.prepared;
+  }
+
+  get opened(): readonly number[] {
+    return this.host.opened;
   }
   get processes(): readonly ExecProcess[] {
     return this.host.processes;

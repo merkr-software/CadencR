@@ -23,7 +23,11 @@ export function TabBadges({
   return (
     <>
       <CustomTabStatusBadge status={glance.status} />
-      <PluginTabAccessBadge level={tab.access_level} isPage={isPage(tab)} />
+      <PluginTabAccessBadge
+        level={tab.access_level}
+        isPage={isPage(tab)}
+        permissions={tab.permissions}
+      />
     </>
   );
 }

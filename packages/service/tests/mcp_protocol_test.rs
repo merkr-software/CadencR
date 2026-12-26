@@ -151,6 +151,7 @@ fn assert_tool_catalog(agent: AgentType, result: &Value) {
             "project_visual_create",
             "project_visual_edit",
             "project_visual_read",
+            "project_report_review_findings",
         ],
         AgentType::Workspace => &[
             "workspace_list_projects",
@@ -206,6 +207,7 @@ fn assert_tool_annotations(agent: AgentType, result: &Value) {
     };
     let additive = [
         "project_ask_ui",
+        "project_report_review_findings",
         "project_visual_create",
         "project_visual_edit",
     ];

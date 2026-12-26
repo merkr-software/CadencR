@@ -28,6 +28,7 @@ pub fn build_cors_layer(frontend_port: u16) -> CorsLayer {
             HeaderName::from_static(super::middleware::AUTH_HEADER),
             HeaderName::from_static(crate::domain::plugin_tabs::principal::PLUGIN_TOKEN_HEADER),
             HeaderName::from_static(crate::domain::plugin_tabs::net::NET_HEADERS_HEADER),
+            HeaderName::from_static(crate::domain::plugin_tabs::page_pull_writes::CONFIRMED_HEADER),
             CONTENT_TYPE,
         ])
         // The renderer is cross-origin (file:// in packaged builds): response
@@ -125,7 +126,7 @@ mod tests {
             .header(header::ACCESS_CONTROL_REQUEST_METHOD, "POST")
             .header(
                 header::ACCESS_CONTROL_REQUEST_HEADERS,
-                "x-cadencr-plugin-token,x-cadencr-net-headers,content-type",
+                "x-cadencr-plugin-token,x-cadencr-net-headers,x-cadencr-confirmed,content-type",
             )
             .body(Body::empty())
             .unwrap();
@@ -135,6 +136,7 @@ mod tests {
             .unwrap()
             .to_string();
         assert!(allowed.contains("x-cadencr-net-headers"), "{allowed}");
+        assert!(allowed.contains("x-cadencr-confirmed"), "{allowed}");
         let request = Request::builder()
             .method(Method::POST)
             .uri("/x")

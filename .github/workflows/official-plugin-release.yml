@@ -13,9 +13,48 @@ permissions:
   contents: read
 
 jobs:
+  # Runs the page's build, so it is kept apart from the preparation and has no
+  # credential. The author workflow downloads what it retains by name.
+  page:
+    name: Build the page and compare it with the reviewed digests
+    if: ${{ startsWith(github.ref, 'refs/tags/plugins/page-') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.ref }}
+          persist-credentials: false
+      - name: Enable pnpm from packageManager
+        run: corepack enable
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Build the page and export its reviewed files
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          pnpm --filter @cadencr/tab-kit build
+          node plugins/pages/scripts/build.mjs --check --tag "$RELEASE_TAG" --store "$RUNNER_TEMP/official-plugin-built"
+      - name: Retain the built files for the protected author workflow
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: official-plugin-built-${{ github.sha }}
+          path: ${{ runner.temp }}/official-plugin-built/
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 30
+
   prepare:
+    needs: page
     # Compiled providers use the native build and protected native author workflows.
-    if: ${{ !startsWith(github.ref, 'refs/tags/plugins/provider-cursor/') && !startsWith(github.ref, 'refs/tags/plugins/provider-antigravity/') }}
+    if: >-
+      ${{ !cancelled() && needs.page.result != 'failure' &&
+      !startsWith(github.ref, 'refs/tags/plugins/provider-cursor/') &&
+      !startsWith(github.ref, 'refs/tags/plugins/provider-antigravity/') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     # Read-only, no environment, credentials, signing, or source build.
@@ -25,11 +64,21 @@ jobs:
           ref: ${{ github.ref }}
           fetch-depth: 1
           persist-credentials: false
+      # Inert data: the preparer accepts only the digests the policy reviews.
+      - name: Download the built page
+        if: ${{ needs.page.result == 'success' }}
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: official-plugin-built-${{ github.sha }}
+          path: ${{ runner.temp }}/official-plugin-built
       - name: Prepare source-bound canonical artifacts (production pins required)
         env:
           SOURCE_COMMIT: ${{ github.sha }}
           RELEASE_TAG: ${{ github.ref_name }}
-        run: sh scripts/official-plugin-release.sh "$GITHUB_WORKSPACE" "$SOURCE_COMMIT" "$RELEASE_TAG" "$RUNNER_TEMP/official-plugin-release"
+        run: |
+          set --
+          if [ -d "$RUNNER_TEMP/official-plugin-built" ]; then set -- "$RUNNER_TEMP/official-plugin-built"; fi
+          sh scripts/official-plugin-release.sh "$GITHUB_WORKSPACE" "$SOURCE_COMMIT" "$RELEASE_TAG" "$RUNNER_TEMP/official-plugin-release" "$@"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: official-plugin-${{ github.sha }}

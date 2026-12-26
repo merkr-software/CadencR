@@ -18,8 +18,8 @@ let current: VisualTheme | null = null;
 let version = 0;
 
 /**
- * The theme for visuals, rebuilt when the shared theme snapshot changes. Fonts
- * are read alongside: a font override alone reaches visuals as they remount.
+ * The theme for visuals, rebuilt when the shared theme snapshot changes, which
+ * carries the code font too.
  */
 function getSnapshot(): VisualTheme {
   const snapshot = currentLiveTheme();

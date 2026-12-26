@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { CadencrError } from "./errors.js";
 import { createPluginFetch, pluginFetch } from "./fetcher.js";
 import { connected } from "./test-utils.js";
@@ -31,6 +31,27 @@ describe("api", () => {
     );
     expect(JSON.parse(echoed.body)).toEqual({ name: "x" });
     expect(echoed.query).toEqual({ project_id: "4", all: "true" });
+    client.close();
+    host.close();
+  });
+
+  it("waits as long as the user does for what Cadencr asks them", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const { host, client } = await connected();
+    let answer = (): void => undefined;
+    const later = new Promise<void>((done) => (answer = done));
+    const reply = (): Promise<ReturnType<typeof jsonResponse>> =>
+      later.then(() => jsonResponse(200, { outcome: "merged" }));
+    host.route("POST", "/api/plugin-tabs/self/pulls/4/merge", reply);
+    host.route("GET", "/api/plugin-tabs/self/pulls/4/merge", reply);
+    const merge = client.api.post("/api/plugin-tabs/self/pulls/4/merge", {});
+    const status = client.api.get("/api/plugin-tabs/self/pulls/4/merge");
+    const refused = expect(status).rejects.toMatchObject({ code: "TIMEOUT" });
+    vi.advanceTimersByTime(10 * 60_000);
+    vi.useRealTimers();
+    await refused;
+    answer();
+    await expect(merge).resolves.toEqual({ outcome: "merged" });
     client.close();
     host.close();
   });

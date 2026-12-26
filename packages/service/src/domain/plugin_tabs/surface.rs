@@ -190,14 +190,16 @@ mod tests {
             .map(|entry| (entry.path.to_string(), entry.method.to_string()))
             .collect();
         assert_eq!(documented, expected);
+        // Of what a plugin does for itself, only what a page's own code calls.
+        let pages = ["projects", "issues", "pulls", "avatar", "conversations"];
         assert!(!surface["paths"]
             .as_object()
             .unwrap()
             .keys()
-            .any(|p| p.contains("grants")
-                || (p.contains("/self/")
-                    && !p.ends_with("/self/projects")
-                    && !p.contains("/self/issues"))));
+            .any(|path| path.contains("grants")
+                || path.split_once("/self/").is_some_and(|(_, own)| {
+                    !pages.contains(&own.split('/').next().unwrap_or(own))
+                })));
         let features = &surface["paths"]["/api/features"]["get"]["x-cadencr-scope"];
         assert_eq!(features, &json!(["features:read", "workspace:read"]));
     }

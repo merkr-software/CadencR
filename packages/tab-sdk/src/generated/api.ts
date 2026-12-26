@@ -614,6 +614,54 @@ export interface FileTreeEntry {
   path: string;
 }
 
+export type ForgeConversationActivity =
+  (typeof ForgeConversationActivity)[keyof typeof ForgeConversationActivity];
+
+export const ForgeConversationActivity = {
+  draft: "draft",
+  working: "working",
+  waiting: "waiting",
+  idle: "idle",
+} as const;
+
+export type ForgeSubjectKind = (typeof ForgeSubjectKind)[keyof typeof ForgeSubjectKind];
+
+export const ForgeSubjectKind = {
+  issue: "issue",
+  pull: "pull",
+} as const;
+
+/**
+ * What the conversation was started for.
+ */
+export type ForgeConversationPurpose =
+  (typeof ForgeConversationPurpose)[keyof typeof ForgeConversationPurpose];
+
+export const ForgeConversationPurpose = {
+  work: "work",
+  review: "review",
+  address: "address",
+  checks: "checks",
+} as const;
+
+export interface ForgeConversation {
+  activity: ForgeConversationActivity;
+  created_at: string;
+  feature_id: number;
+  kind: ForgeSubjectKind;
+  number: number;
+  /** Those the user has not decided on. */
+  open_findings: number;
+  project_id: number;
+  purpose: ForgeConversationPurpose;
+  /**
+   * What the agent last said of the pull request as a whole, in Markdown.
+   * @nullable
+   */
+  report?: string | null;
+  title: string;
+}
+
 export type GateCloseReason = (typeof GateCloseReason)[keyof typeof GateCloseReason];
 
 export const GateCloseReason = {
@@ -827,6 +875,46 @@ export interface GitStatusSnapshot {
 }
 
 /**
+ * What the viewer can do to land the proposal, in the order the pane offers
+ * them — the first one is the primary button.
+ */
+export type MergeAction = (typeof MergeAction)[keyof typeof MergeAction];
+
+export const MergeAction = {
+  merge: "merge",
+  auto_merge: "auto_merge",
+  enqueue: "enqueue",
+  enqueue_when_ready: "enqueue_when_ready",
+} as const;
+
+/**
+ * How a proposal's commits land on the target branch. Each forge offers a
+ * subset, and which one is allowed is a repository (or branch) setting.
+ */
+export type MergeMethod = (typeof MergeMethod)[keyof typeof MergeMethod];
+
+export const MergeMethod = {
+  merge: "merge",
+  squash: "squash",
+  rebase: "rebase",
+  rebase_merge: "rebase_merge",
+  fast_forward: "fast_forward",
+  squash_fast_forward: "squash_fast_forward",
+} as const;
+
+/**
+ * How the user chose to land a proposal, whatever named it. The fields are
+ * those of [`PrMergeRequest`].
+ */
+export interface MergeChoice {
+  action: MergeAction;
+  delete_source_branch?: boolean;
+  /** The head the user confirmed: another one now is a refusal. */
+  expected_head_sha: string;
+  method?: null | MergeMethod;
+}
+
+/**
  * Notification preview: the start of the agent's latest text reply for a
  * feature, cleaned to a single line. `null` when the feature has no agent
  * reply yet (callers fall back to the feature title).
@@ -877,6 +965,48 @@ export interface PluginIssueUser {
   avatar_url?: string | null;
   login: string;
 }
+
+/**
+ * Text another person wrote, except the connected account's own.
+ */
+export interface PluginComment {
+  author?: null | PluginIssueUser;
+  /** In the forge's Markdown. */
+  body_markdown: string;
+  created_at: string;
+  id: string;
+  /** @nullable */
+  url?: string | null;
+}
+
+export interface PluginCommentText {
+  /** In the forge's Markdown. */
+  body: string;
+}
+
+export interface PluginComments {
+  /** Oldest first. */
+  comments: PluginComment[];
+  /** Only the 100 most recent are here: older ones exist. */
+  truncated: boolean;
+}
+
+export type PullFindingStatus = (typeof PullFindingStatus)[keyof typeof PullFindingStatus];
+
+export const PullFindingStatus = {
+  open: "open",
+  taken: "taken",
+  dismissed: "dismissed",
+} as const;
+
+export interface PluginFindingChange {
+  status: PullFindingStatus;
+}
+
+/**
+ * The bytes of an image.
+ */
+export type PluginForgeImage = Blob;
 
 export interface PluginIssueLabel {
   /**
@@ -931,6 +1061,10 @@ export interface PluginIssuePage {
   repository: string;
 }
 
+export interface PluginIssueStateChange {
+  state: PluginIssueState;
+}
+
 export interface PluginPageRepository {
   /** `owner/name` (nested groups included). */
   full_name: string;
@@ -952,18 +1086,172 @@ export interface PluginPageProject {
   repository?: null | PluginPageRepository;
 }
 
-export interface ForgeUser {
-  /** @nullable */
-  avatar_url?: string | null;
-  /** @nullable */
-  display_name?: string | null;
-  username: string;
+export type PluginPullChangeKind = (typeof PluginPullChangeKind)[keyof typeof PluginPullChangeKind];
+
+export const PluginPullChangeKind = {
+  close: "close",
+  reopen: "reopen",
+  ready: "ready",
+  draft: "draft",
+} as const;
+
+export interface PluginPullChange {
+  change: PluginPullChangeKind;
 }
 
-export interface PrComment {
-  author: ForgeUser;
-  body_markdown: string;
+export type CiState = (typeof CiState)[keyof typeof CiState];
+
+export const CiState = {
+  none: "none",
+  running: "running",
+  passing: "passing",
+  failing: "failing",
+} as const;
+
+export type ReviewState = (typeof ReviewState)[keyof typeof ReviewState];
+
+export const ReviewState = {
+  approved: "approved",
+  changes_requested: "changes_requested",
+  pending: "pending",
+  none: "none",
+} as const;
+
+/**
+ * One reviewer's latest position on the proposal.
+ */
+export type ReviewerDecision = (typeof ReviewerDecision)[keyof typeof ReviewerDecision];
+
+export const ReviewerDecision = {
+  approved: "approved",
+  changes_requested: "changes_requested",
+  commented: "commented",
+  pending: "pending",
+} as const;
+
+export interface PluginPullReviewer {
+  decision: ReviewerDecision;
+  user: PluginIssueUser;
+}
+
+export type PrState = (typeof PrState)[keyof typeof PrState];
+
+export const PrState = {
+  open: "open",
+  draft: "draft",
+  merged: "merged",
+  closed: "closed",
+} as const;
+
+export type PluginPullReviewState =
+  (typeof PluginPullReviewState)[keyof typeof PluginPullReviewState];
+
+export const PluginPullReviewState = {
+  approved: "approved",
+  changes_requested: "changes_requested",
+  commented: "commented",
+  dismissed: "dismissed",
+} as const;
+
+export interface PluginPullViewerReview {
+  /**
+   * The commit it was made on: another head means new commits since.
+   * @nullable
+   */
+  head_sha?: string | null;
+  state: PluginPullReviewState;
+  /** @nullable */
+  submitted_at?: string | null;
+}
+
+/**
+ * What the pull request is to the connected account.
+ */
+export interface PluginPullViewer {
+  is_author: boolean;
+  review?: null | PluginPullViewerReview;
+  /** Asked by name or through a team. */
+  review_requested: boolean;
+}
+
+/**
+ * Everything here is text other people wrote.
+ */
+export interface PluginPull {
+  /** @minimum 0 */
+  additions: number;
+  author?: null | PluginIssueUser;
+  base_branch: string;
+  /** @minimum 0 */
+  changed_files: number;
+  checks: CiState;
+  /** @minimum 0 */
+  comments: number;
+  /** It cannot be merged before conflicts are resolved. */
+  conflicts: boolean;
   created_at: string;
+  /** Where it stands with the reviewers the repository's rules ask for. */
+  decision: ReviewState;
+  /** @minimum 0 */
+  deletions: number;
+  head_branch: string;
+  /** The commit the numbers below were read at. */
+  head_sha: string;
+  labels: PluginIssueLabel[];
+  /** @minimum 0 */
+  number: number;
+  /** People and teams, each with their latest position. */
+  reviewers: PluginPullReviewer[];
+  state: PrState;
+  title: string;
+  /**
+   * Of the connected account's own ones only, among the 50 latest.
+   * @minimum 0
+   * @nullable
+   */
+  unresolved_threads?: number | null;
+  updated_at: string;
+  url: string;
+  viewer: PluginPullViewer;
+}
+
+export interface CiCheck {
+  name: string;
+  state: CiState;
+  /** @nullable */
+  url?: string | null;
+}
+
+export interface PluginPullCommit {
+  author?: null | PluginIssueUser;
+  committed_at: string;
+  sha: string;
+  /** The first line of its message. */
+  title: string;
+}
+
+export type PluginPullDetail = PluginPull & {
+  /** The tip of the base branch. */
+  base_sha: string;
+  /** The description, in the forge's Markdown. */
+  body_markdown: string;
+  /** Whether the connected account may close it or mark it ready. */
+  can_update: boolean;
+  /** Those of the head commit. */
+  check_runs: CiCheck[];
+  /** @minimum 0 */
+  commit_count: number;
+  /** Oldest first, the 100 latest. */
+  commits: PluginPullCommit[];
+};
+
+export interface PluginPullReview {
+  author?: null | PluginIssueUser;
+  /** Empty for a review made of line comments only. */
+  body_markdown: string;
+  id: string;
+  state: PluginPullReviewState;
+  submitted_at: string;
   /** @nullable */
   url?: string | null;
 }
@@ -980,6 +1268,162 @@ export const ThreadSide = {
   old: "old",
   new: "new",
 } as const;
+
+export interface PluginPullThread {
+  can_reply: boolean;
+  /** Whether the connected account may resolve it, or reopen it. */
+  can_resolve: boolean;
+  comments: PluginComment[];
+  /** The lines it was written under, as a unified hunk. */
+  diff_hunk: string;
+  id: string;
+  /**
+   * The last line it is about; `None` once the diff no longer has it.
+   * @minimum 0
+   * @nullable
+   */
+  line?: number | null;
+  outdated: boolean;
+  path: string;
+  resolved: boolean;
+  side: ThreadSide;
+  /**
+   * @minimum 0
+   * @nullable
+   */
+  start_line?: number | null;
+}
+
+export interface PluginPullDiscussion {
+  /** Oldest first, as the reviews. */
+  comments: PluginComment[];
+  /** Submitted ones only. */
+  reviews: PluginPullReview[];
+  threads: PluginPullThread[];
+  /** More exists than the 100 of a kind given here. */
+  truncated: boolean;
+}
+
+export interface PluginPullFileText {
+  /**
+   * `None` for a binary file or one GitHub does not give whole.
+   * @nullable
+   */
+  text?: string | null;
+}
+
+export type PluginPullFileStatus = (typeof PluginPullFileStatus)[keyof typeof PluginPullFileStatus];
+
+export const PluginPullFileStatus = {
+  added: "added",
+  removed: "removed",
+  modified: "modified",
+  renamed: "renamed",
+} as const;
+
+export interface PluginPullFile {
+  /** @minimum 0 */
+  additions: number;
+  /** @minimum 0 */
+  deletions: number;
+  /**
+   * Its unified hunks. `None` for a binary file, a plain rename, or one
+   * too large for GitHub to show.
+   * @nullable
+   */
+  patch?: string | null;
+  path: string;
+  /**
+   * Where it was before a rename.
+   * @nullable
+   */
+  previous_path?: string | null;
+  status: PluginPullFileStatus;
+}
+
+export interface PluginPullFiles {
+  files: PluginPullFile[];
+  /**
+   * `None` at the end.
+   * @minimum 0
+   * @nullable
+   */
+  next_page?: number | null;
+}
+
+export interface PluginPullPage {
+  /**
+   * As for issues.
+   * @nullable
+   */
+  next_cursor?: string | null;
+  pulls: PluginPull[];
+  /** The repository read, `owner/name`: the parent's for a fork. */
+  repository: string;
+  /** The connected account's login. */
+  viewer: string;
+}
+
+export interface PluginLineComment {
+  body: string;
+  /**
+   * The last line it is about, on `side`; it must be in the diff.
+   * @minimum 0
+   */
+  line: number;
+  path: string;
+  side: ThreadSide;
+  /**
+   * The first one, when it is about several.
+   * @minimum 0
+   * @nullable
+   */
+  start_line?: number | null;
+}
+
+export type PluginReviewEvent = (typeof PluginReviewEvent)[keyof typeof PluginReviewEvent];
+
+export const PluginReviewEvent = {
+  comment: "comment",
+  approve: "approve",
+  request_changes: "request_changes",
+} as const;
+
+export interface PluginReviewSubmission {
+  /** Required unless it approves or carries line comments. */
+  body?: string;
+  comments?: PluginLineComment[];
+  event: PluginReviewEvent;
+  /** The commit that was read: what the line numbers count on. */
+  head_sha: string;
+}
+
+export interface PluginThreadReply {
+  body: string;
+  /** The `id` of a thread of this pull request. */
+  thread: string;
+}
+
+export interface PluginThreadResolution {
+  resolved: boolean;
+  thread: string;
+}
+
+export interface ForgeUser {
+  /** @nullable */
+  avatar_url?: string | null;
+  /** @nullable */
+  display_name?: string | null;
+  username: string;
+}
+
+export interface PrComment {
+  author: ForgeUser;
+  body_markdown: string;
+  created_at: string;
+  /** @nullable */
+  url?: string | null;
+}
 
 export interface CommentThread {
   comments: PrComment[];
@@ -1012,44 +1456,147 @@ export interface PrCommentsResponse {
   threads: CommentThread[];
 }
 
-export type CiState = (typeof CiState)[keyof typeof CiState];
+export type MergeOutcome = (typeof MergeOutcome)[keyof typeof MergeOutcome];
 
-export const CiState = {
-  none: "none",
-  running: "running",
-  passing: "passing",
-  failing: "failing",
+export const MergeOutcome = {
+  merged: "merged",
+  merging: "merging",
+  auto_merge_enabled: "auto_merge_enabled",
+  queued: "queued",
 } as const;
 
-export interface CiCheck {
-  name: string;
-  state: CiState;
-  /** @nullable */
-  url?: string | null;
+export interface PrMergeResponse {
+  outcome: MergeOutcome;
+  /**
+   * Something the user should know even though the merge went through — a
+   * source branch that could not be deleted, say.
+   * @nullable
+   */
+  warning?: string | null;
+}
+
+export interface PrReviewer {
+  decision: ReviewerDecision;
+  user: ForgeUser;
+}
+
+export interface PrApprovals {
+  /** @minimum 0 */
+  approved_count: number;
+  /**
+   * Approvals the forge's rules demand before merging. `None` when the forge
+   * does not say (no rule, or the token cannot read the rule).
+   * @minimum 0
+   * @nullable
+   */
+  required?: number | null;
+  /** Approvers first, then requested changes, then everyone else. */
+  reviewers: PrReviewer[];
+  /**
+   * Whether the forge considers the approval requirement met. `None` when it
+   * has no opinion — no rule applies, or it cannot be read.
+   * @nullable
+   */
+  satisfied?: boolean | null;
+}
+
+/**
+ * The proposal will merge itself once its checks (and, where the forge
+ * supports it, its approvals) pass.
+ */
+export interface AutoMergeState {
+  enabled_by?: null | ForgeUser;
+  method?: null | MergeMethod;
+}
+
+export interface DeleteSourceBranch {
+  /**
+   * Whether the viewer may choose. False when the repository always deletes
+   * it, or when the source branch lives in another repository (a fork).
+   */
+  configurable: boolean;
+  /** What the forge (or repository setting) would do by default. */
+  default: boolean;
+  /**
+   * Whether the choice also holds when the merge is deferred (auto-merge, a
+   * queue). False when the forge only deletes on an immediate merge: the
+   * repository setting then decides.
+   */
+  deferred: boolean;
+}
+
+/**
+ * A serialized landing lane the forge runs in front of the target branch:
+ * GitHub's merge queue, GitLab's merge trains.
+ */
+export type MergeQueueKind = (typeof MergeQueueKind)[keyof typeof MergeQueueKind];
+
+export const MergeQueueKind = {
+  merge_queue: "merge_queue",
+  merge_train: "merge_train",
+} as const;
+
+export interface MergeQueueEntry {
+  /**
+   * Entries that will land before this one; `None` when the forge does not
+   * report a position.
+   * @minimum 0
+   * @nullable
+   */
+  ahead?: number | null;
+  enqueued_by?: null | ForgeUser;
+}
+
+/**
+ * Where the proposal stands against the target branch's rules.
+ */
+export type MergeReadiness = (typeof MergeReadiness)[keyof typeof MergeReadiness];
+
+export const MergeReadiness = {
+  ready: "ready",
+  blocked: "blocked",
+  checking: "checking",
+  conflicts: "conflicts",
+  behind: "behind",
+  draft: "draft",
+  closed: "closed",
+} as const;
+
+export interface PrMergeStatus {
+  actions: MergeAction[];
+  approvals: PrApprovals;
+  auto_merge?: null | AutoMergeState;
+  /**
+   * Whether the viewer is allowed to merge into the target branch. `None`
+   * when the forge would not say; the merge is then offered and the forge
+   * decides.
+   * @nullable
+   */
+  can_merge?: boolean | null;
+  /** Whether the viewer can take it off auto-merge or out of the queue. */
+  cancellable: boolean;
+  default_method?: null | MergeMethod;
+  delete_source_branch: DeleteSourceBranch;
+  fetched_at: number;
+  /**
+   * The head the forge evaluated. Sent back with a merge so the forge
+   * refuses if someone pushed in between.
+   */
+  head_sha: string;
+  methods: MergeMethod[];
+  /** @minimum 0 */
+  pr_number: number;
+  queue?: null | MergeQueueKind;
+  queue_entry?: null | MergeQueueEntry;
+  readiness: MergeReadiness;
+  /** Why the proposal is not ready, in the forge's terms. Empty when ready. */
+  reasons: string[];
 }
 
 export interface CiRollup {
   checks: CiCheck[];
   state: CiState;
 }
-
-export type ReviewState = (typeof ReviewState)[keyof typeof ReviewState];
-
-export const ReviewState = {
-  approved: "approved",
-  changes_requested: "changes_requested",
-  pending: "pending",
-  none: "none",
-} as const;
-
-export type PrState = (typeof PrState)[keyof typeof PrState];
-
-export const PrState = {
-  open: "open",
-  draft: "draft",
-  merged: "merged",
-  closed: "closed",
-} as const;
 
 export interface PrSummary {
   author: ForgeUser;
@@ -1110,6 +1657,13 @@ export interface PrStatusSnapshot {
    * clear it, and offering "connect a provider" for a 500 would be wrong.
    */
   setup_required: boolean;
+  /**
+   * The forge did not answer the last poll (no network), or its part about
+   * this pull request: what is missing from it stays what the last answer
+   * said, and `error` tells why there is none newer. A conversation has no
+   * news in that, so its sidebar row says nothing.
+   */
+  unreachable?: boolean;
   /**
    * How many review threads the forge still reports as open.
    *
@@ -1175,6 +1729,39 @@ export const PromptReceiptState = {
 export interface PromptReceivedPayload {
   delivery_state: PromptReceiptState;
   message_uuid: string;
+}
+
+export type PullFindingSeverity = (typeof PullFindingSeverity)[keyof typeof PullFindingSeverity];
+
+export const PullFindingSeverity = {
+  must_fix: "must_fix",
+  should_fix: "should_fix",
+  suggestion: "suggestion",
+} as const;
+
+/**
+ * Written by an agent; nobody but the user has read it.
+ */
+export interface PullFinding {
+  /** In Markdown. */
+  body: string;
+  created_at: string;
+  /**
+   * `None` once its conversation is deleted.
+   * @nullable
+   */
+  feature_id?: number | null;
+  /** The commit its lines count on. */
+  head_sha: string;
+  id: number;
+  line: number;
+  path: string;
+  severity: PullFindingSeverity;
+  side: ThreadSide;
+  /** @nullable */
+  start_line?: number | null;
+  status: PullFindingStatus;
+  title: string;
 }
 
 /**
@@ -2265,6 +2852,16 @@ export type GetUncommittedFilesParams = {
   feature_id: number;
 };
 
+export type PluginPageAvatarParams = {
+  /** The `avatar_url` of a person. */
+  url: string;
+};
+
+export type PluginPageConversationsParams = {
+  /** The `web_url` of a repository, as the projects list gives it. */
+  repository: string;
+};
+
 export type PluginPageIssuesParams = {
   /** The project whose repository is read. */
   project_id: number;
@@ -2301,10 +2898,253 @@ export const PluginPageIssuesState = {
 } as const;
 
 export type PluginPageIssueParams = {
+  /** The project whose repository it is. */
+  project_id: number;
+  /**
+   * The `web_url` of the repository the page means, as the projects list
+   * gave it: 409 `…_REPOSITORY_CHANGED` when the project's is another.
+   */
+  repository?: string;
+};
+
+export type PluginPageIssueCommentsParams = {
+  /** The project whose repository it is. */
+  project_id: number;
+  /**
+   * The `web_url` of the repository the page means, as the projects list
+   * gave it: 409 `…_REPOSITORY_CHANGED` when the project's is another.
+   */
+  repository?: string;
+};
+
+export type PluginPageIssueCommentParams = {
+  /** The project whose repository it is. */
+  project_id: number;
+  /**
+   * The `web_url` of the repository the page means, as the projects list
+   * gave it: 409 `…_REPOSITORY_CHANGED` when the project's is another.
+   */
+  repository?: string;
+};
+
+export type PluginPageIssueImageParams = {
+  /** The project whose repository it is. */
+  project_id: number;
+  /** As in the list. */
+  repository?: string;
+  /** The image's address, as the Markdown writes it. */
+  url: string;
+};
+
+export type PluginPageIssueStateParams = {
+  /** The project whose repository it is. */
+  project_id: number;
+  /**
+   * The `web_url` of the repository the page means, as the projects list
+   * gave it: 409 `…_REPOSITORY_CHANGED` when the project's is another.
+   */
+  repository?: string;
+};
+
+export type PluginPagePullsParams = {
+  /** The project whose repository is read. */
+  project_id: number;
+  /** As for issues. */
+  repository?: string;
+  /** `open` when omitted. */
+  state?: PluginPagePullsState;
+  /** As for issues. */
+  search?: string;
+  /**
+   * Only the open ones that involve the connected account: its review is
+   * asked for, it is the author, or it reviewed. One page.
+   */
+  inbox?: boolean;
+  /**
+   * The previous page's `next_cursor`, with the same query. The first page
+   * of open ones starts with those of `inbox`, whatever their age.
+   */
+  cursor?: string;
+};
+
+export type PluginPagePullsState = (typeof PluginPagePullsState)[keyof typeof PluginPagePullsState];
+
+export const PluginPagePullsState = {
+  open: "open",
+  merged: "merged",
+  closed: "closed",
+} as const;
+
+export type PluginPagePullParams = {
+  /** The project whose repository it is. */
+  project_id: number;
+  /**
+   * The `web_url` of the repository the page means, as the projects list
+   * gave it: 409 `…_REPOSITORY_CHANGED` when the project's is another.
+   */
+  repository?: string;
+};
+
+export type PluginPagePullCommentParams = {
+  /** The project whose repository it is. */
+  project_id: number;
+  /**
+   * The `web_url` of the repository the page means, as the projects list
+   * gave it: 409 `…_REPOSITORY_CHANGED` when the project's is another.
+   */
+  repository?: string;
+};
+
+export type PluginPagePullDiscussionParams = {
+  /** The project whose repository it is. */
+  project_id: number;
+  /**
+   * The `web_url` of the repository the page means, as the projects list
+   * gave it: 409 `…_REPOSITORY_CHANGED` when the project's is another.
+   */
+  repository?: string;
+};
+
+export type PluginPagePullFileParams = {
   /** The project whose repository is read. */
   project_id: number;
   /** As in the list. */
   repository?: string;
+  path: string;
+  /** The full SHA of a commit. */
+  sha: string;
+};
+
+export type PluginPagePullFilesParams = {
+  /** The project whose repository is read. */
+  project_id: number;
+  /** As in the list. */
+  repository?: string;
+  /**
+   * From 1; 100 files a page.
+   * @minimum 0
+   */
+  page?: number;
+  /**
+   * The `head_sha` on screen. 409 `PULLS_HEAD_CHANGED` when the pull
+   * request has another one by now.
+   */
+  head?: string;
+  /** With `head`: only what changed between these two commits, in one page. */
+  since?: string;
+};
+
+export type PluginPagePullFindingsParams = {
+  /** The `web_url` of a repository, as the projects list gives it. */
+  repository: string;
+};
+
+export type PluginPagePullImageParams = {
+  /** The project whose repository it is. */
+  project_id: number;
+  /** As in the list. */
+  repository?: string;
+  /** The image's address, as the Markdown writes it. */
+  url: string;
+};
+
+export type PluginPagePullCancelMergeParams = {
+  /** The project whose repository it is. */
+  project_id: number;
+  /**
+   * The `web_url` of the repository the page means, as the projects list
+   * gave it: 409 `…_REPOSITORY_CHANGED` when the project's is another.
+   */
+  repository?: string;
+};
+
+export type PluginPagePullMergeStatusParams = {
+  /** The project whose repository it is. */
+  project_id: number;
+  /**
+   * The `web_url` of the repository the page means, as the projects list
+   * gave it: 409 `…_REPOSITORY_CHANGED` when the project's is another.
+   */
+  repository?: string;
+};
+
+export type PluginPagePullMergeParams = {
+  /** The project whose repository it is. */
+  project_id: number;
+  /**
+   * The `web_url` of the repository the page means, as the projects list
+   * gave it: 409 `…_REPOSITORY_CHANGED` when the project's is another.
+   */
+  repository?: string;
+};
+
+export type PluginPagePullReviewParams = {
+  /** The project whose repository it is. */
+  project_id: number;
+  /**
+   * The `web_url` of the repository the page means, as the projects list
+   * gave it: 409 `…_REPOSITORY_CHANGED` when the project's is another.
+   */
+  repository?: string;
+};
+
+export type PluginPagePullStateParams = {
+  /** The project whose repository it is. */
+  project_id: number;
+  /**
+   * The `web_url` of the repository the page means, as the projects list
+   * gave it: 409 `…_REPOSITORY_CHANGED` when the project's is another.
+   */
+  repository?: string;
+};
+
+export type PluginPagePullReplyParams = {
+  /** The project whose repository it is. */
+  project_id: number;
+  /**
+   * The `web_url` of the repository the page means, as the projects list
+   * gave it: 409 `…_REPOSITORY_CHANGED` when the project's is another.
+   */
+  repository?: string;
+};
+
+export type PluginPagePullResolvedParams = {
+  /** The project whose repository it is. */
+  project_id: number;
+  /**
+   * The `web_url` of the repository the page means, as the projects list
+   * gave it: 409 `…_REPOSITORY_CHANGED` when the project's is another.
+   */
+  repository?: string;
+};
+
+const getHeaders = (
+  ...sources: (RequestInit["headers"] | Record<string, string | undefined>)[]
+) => {
+  const seen = new Set<string>();
+  const layers: [string, string | readonly string[]][][] = [];
+  for (const source of sources.reverse()) {
+    if (!source) continue;
+    const entries =
+      source instanceof Headers
+        ? source.entries()
+        : Symbol.iterator in source
+          ? Array.from(
+              source as Iterable<Iterable<string>>,
+              (entry) => Array.from(entry) as [string, string],
+            )
+          : Object.entries<string | readonly string[] | undefined>(source);
+    const layer: [string, string | readonly string[]][] = [];
+    for (const [name, value] of entries) {
+      if (value !== undefined && !seen.has(name.toLowerCase())) layer.push([name, value]);
+    }
+    for (const [name] of layer) seen.add(name.toLowerCase());
+    layers.push(layer);
+  }
+  return Object.fromEntries(layers.reverse().flat()) as Extract<
+    RequestInit["headers"],
+    Record<string, unknown>
+  >;
 };
 
 export const getContentSearchUrl = (params: ContentSearchParams) => {
@@ -3105,6 +3945,68 @@ export const getUncommittedFiles = async (
   });
 };
 
+export const getPluginPageAvatarUrl = (params: PluginPageAvatarParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/plugin-tabs/self/avatar?${stringifiedParams}`
+    : `/api/plugin-tabs/self/avatar`;
+};
+
+/**
+ * @summary The picture of a person on GitHub (plugin token, `issues:read` or
+`pulls:read`). Only GitHub's avatar host is asked, and only for an account
+number: 400 `PULLS_INVALID` for another address.
+ */
+export const pluginPageAvatar = async (
+  params: PluginPageAvatarParams,
+  options?: Parameters<typeof pluginFetch>[1],
+): Promise<Blob> => {
+  return pluginFetch<Blob>(getPluginPageAvatarUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getPluginPageConversationsUrl = (params: PluginPageConversationsParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/plugin-tabs/self/conversations?${stringifiedParams}`
+    : `/api/plugin-tabs/self/conversations`;
+};
+
+/**
+ * @summary The conversations started about the issues and pull requests of a
+repository, most recent first (plugin token, `conversations:prepare`):
+their titles and what they are doing, not what is said in them.
+ */
+export const pluginPageConversations = async (
+  params: PluginPageConversationsParams,
+  options?: Parameters<typeof pluginFetch>[1],
+): Promise<ForgeConversation[]> => {
+  return pluginFetch<ForgeConversation[]>(getPluginPageConversationsUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
 export const getPluginPageIssuesUrl = (params: PluginPageIssuesParams) => {
   const normalizedParams = new URLSearchParams();
 
@@ -3170,6 +4072,146 @@ export const pluginPageIssue = async (
   });
 };
 
+export const getPluginPageIssueCommentsUrl = (
+  number: number,
+  params: PluginPageIssueCommentsParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/plugin-tabs/self/issues/${number}/comments?${stringifiedParams}`
+    : `/api/plugin-tabs/self/issues/${number}/comments`;
+};
+
+/**
+ * @summary The comments of an issue, oldest first, the 100 latest at most (plugin
+token, `issues:read`).
+ */
+export const pluginPageIssueComments = async (
+  number: number,
+  params: PluginPageIssueCommentsParams,
+  options?: Parameters<typeof pluginFetch>[1],
+): Promise<PluginComments> => {
+  return pluginFetch<PluginComments>(getPluginPageIssueCommentsUrl(number, params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getPluginPageIssueCommentUrl = (
+  number: number,
+  params: PluginPageIssueCommentParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/plugin-tabs/self/issues/${number}/comments?${stringifiedParams}`
+    : `/api/plugin-tabs/self/issues/${number}/comments`;
+};
+
+/**
+ * @summary Comment on an issue, as the connected account (plugin token,
+`issues:write`). 400 `ISSUES_INVALID` for an empty text, 422
+`ISSUES_REFUSED` with the forge's own words.
+ */
+export const pluginPageIssueComment = async (
+  number: number,
+  pluginCommentText: PluginCommentText,
+  params: PluginPageIssueCommentParams,
+  options?: Parameters<typeof pluginFetch>[1],
+): Promise<PluginComment> => {
+  return pluginFetch<PluginComment>(getPluginPageIssueCommentUrl(number, params), {
+    ...options,
+    method: "POST",
+    headers: getHeaders({ "Content-Type": "application/json" }, options?.headers),
+    body: JSON.stringify(pluginCommentText),
+  });
+};
+
+export const getPluginPageIssueImageUrl = (number: number, params: PluginPageIssueImageParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/plugin-tabs/self/issues/${number}/image?${stringifiedParams}`
+    : `/api/plugin-tabs/self/issues/${number}/image`;
+};
+
+/**
+ * @summary An image of an issue's description or comments (plugin token,
+`issues:read`), wherever it is hosted: `https:` on a public address, 8 MiB
+at most, the account's token sent to the forge only. 404
+`ISSUES_IMAGE_NOT_FOUND` for an address neither holds; else the errors of
+the list.
+ */
+export const pluginPageIssueImage = async (
+  number: number,
+  params: PluginPageIssueImageParams,
+  options?: Parameters<typeof pluginFetch>[1],
+): Promise<Blob> => {
+  return pluginFetch<Blob>(getPluginPageIssueImageUrl(number, params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getPluginPageIssueStateUrl = (number: number, params: PluginPageIssueStateParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/plugin-tabs/self/issues/${number}/state?${stringifiedParams}`
+    : `/api/plugin-tabs/self/issues/${number}/state`;
+};
+
+/**
+ * @summary Close or reopen an issue, as the connected account (plugin token,
+`issues:write`).
+ */
+export const pluginPageIssueState = async (
+  number: number,
+  pluginIssueStateChange: PluginIssueStateChange,
+  params: PluginPageIssueStateParams,
+  options?: Parameters<typeof pluginFetch>[1],
+): Promise<void> => {
+  return pluginFetch<void>(getPluginPageIssueStateUrl(number, params), {
+    ...options,
+    method: "PUT",
+    headers: getHeaders({ "Content-Type": "application/json" }, options?.headers),
+    body: JSON.stringify(pluginIssueStateChange),
+  });
+};
+
 export const getPluginPageProjectsUrl = () => {
   return `/api/plugin-tabs/self/projects`;
 };
@@ -3184,6 +4226,527 @@ export const pluginPageProjects = async (
   return pluginFetch<PluginPageProject[]>(getPluginPageProjectsUrl(), {
     ...options,
     method: "GET",
+  });
+};
+
+export const getPluginPagePullsUrl = (params: PluginPagePullsParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/plugin-tabs/self/pulls?${stringifiedParams}`
+    : `/api/plugin-tabs/self/pulls`;
+};
+
+/**
+ * @summary One page of the pull requests of a project's repository, most recently
+updated first (plugin token, `pulls:read`). The errors of issues, under
+`PULLS_…`.
+ */
+export const pluginPagePulls = async (
+  params: PluginPagePullsParams,
+  options?: Parameters<typeof pluginFetch>[1],
+): Promise<PluginPullPage> => {
+  return pluginFetch<PluginPullPage>(getPluginPagePullsUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getPluginPagePullUrl = (number: number, params: PluginPagePullParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/plugin-tabs/self/pulls/${number}?${stringifiedParams}`
+    : `/api/plugin-tabs/self/pulls/${number}`;
+};
+
+/**
+ * @summary One pull request with its description, commits and checks (plugin token,
+`pulls:read`).
+ */
+export const pluginPagePull = async (
+  number: number,
+  params: PluginPagePullParams,
+  options?: Parameters<typeof pluginFetch>[1],
+): Promise<PluginPullDetail> => {
+  return pluginFetch<PluginPullDetail>(getPluginPagePullUrl(number, params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getPluginPagePullCommentUrl = (
+  number: number,
+  params: PluginPagePullCommentParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/plugin-tabs/self/pulls/${number}/comments?${stringifiedParams}`
+    : `/api/plugin-tabs/self/pulls/${number}/comments`;
+};
+
+/**
+ * @summary Comment on the pull request as a whole (plugin token, `pulls:write`).
+ */
+export const pluginPagePullComment = async (
+  number: number,
+  pluginCommentText: PluginCommentText,
+  params: PluginPagePullCommentParams,
+  options?: Parameters<typeof pluginFetch>[1],
+): Promise<PluginComment> => {
+  return pluginFetch<PluginComment>(getPluginPagePullCommentUrl(number, params), {
+    ...options,
+    method: "POST",
+    headers: getHeaders({ "Content-Type": "application/json" }, options?.headers),
+    body: JSON.stringify(pluginCommentText),
+  });
+};
+
+export const getPluginPagePullDiscussionUrl = (
+  number: number,
+  params: PluginPagePullDiscussionParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/plugin-tabs/self/pulls/${number}/discussion?${stringifiedParams}`
+    : `/api/plugin-tabs/self/pulls/${number}/discussion`;
+};
+
+/**
+ * @summary Its comments, reviews and threads on lines (plugin token, `pulls:read`).
+ */
+export const pluginPagePullDiscussion = async (
+  number: number,
+  params: PluginPagePullDiscussionParams,
+  options?: Parameters<typeof pluginFetch>[1],
+): Promise<PluginPullDiscussion> => {
+  return pluginFetch<PluginPullDiscussion>(getPluginPagePullDiscussionUrl(number, params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getPluginPagePullFileUrl = (number: number, params: PluginPagePullFileParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/plugin-tabs/self/pulls/${number}/file?${stringifiedParams}`
+    : `/api/plugin-tabs/self/pulls/${number}/file`;
+};
+
+/**
+ * @summary The text of a file at a commit, for the lines around a hunk (plugin token,
+`pulls:read`).
+ */
+export const pluginPagePullFile = async (
+  number: number,
+  params: PluginPagePullFileParams,
+  options?: Parameters<typeof pluginFetch>[1],
+): Promise<PluginPullFileText> => {
+  return pluginFetch<PluginPullFileText>(getPluginPagePullFileUrl(number, params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getPluginPagePullFilesUrl = (number: number, params: PluginPagePullFilesParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/plugin-tabs/self/pulls/${number}/files?${stringifiedParams}`
+    : `/api/plugin-tabs/self/pulls/${number}/files`;
+};
+
+/**
+ * @summary The files it changes, with their hunks (plugin token, `pulls:read`).
+ */
+export const pluginPagePullFiles = async (
+  number: number,
+  params: PluginPagePullFilesParams,
+  options?: Parameters<typeof pluginFetch>[1],
+): Promise<PluginPullFiles> => {
+  return pluginFetch<PluginPullFiles>(getPluginPagePullFilesUrl(number, params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getPluginPagePullFindingsUrl = (
+  number: number,
+  params: PluginPagePullFindingsParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/plugin-tabs/self/pulls/${number}/findings?${stringifiedParams}`
+    : `/api/plugin-tabs/self/pulls/${number}/findings`;
+};
+
+/**
+ * @summary What agents found while reviewing it, on this computer: none of it is on
+the forge (plugin token, `pulls:read`).
+ */
+export const pluginPagePullFindings = async (
+  number: number,
+  params: PluginPagePullFindingsParams,
+  options?: Parameters<typeof pluginFetch>[1],
+): Promise<PullFinding[]> => {
+  return pluginFetch<PullFinding[]>(getPluginPagePullFindingsUrl(number, params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getPluginPagePullFindingUrl = (number: number, findingId: number) => {
+  return `/api/plugin-tabs/self/pulls/${number}/findings/${findingId}`;
+};
+
+/**
+ * @summary Say what the user decided about a finding (plugin token, `pulls:read`: it
+changes nothing on the forge). 404 `PULLS_FINDING_NOT_FOUND`.
+ */
+export const pluginPagePullFinding = async (
+  number: number,
+  findingId: number,
+  pluginFindingChange: PluginFindingChange,
+  options?: Parameters<typeof pluginFetch>[1],
+): Promise<void> => {
+  return pluginFetch<void>(getPluginPagePullFindingUrl(number, findingId), {
+    ...options,
+    method: "PUT",
+    headers: getHeaders({ "Content-Type": "application/json" }, options?.headers),
+    body: JSON.stringify(pluginFindingChange),
+  });
+};
+
+export const getPluginPagePullImageUrl = (number: number, params: PluginPagePullImageParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/plugin-tabs/self/pulls/${number}/image?${stringifiedParams}`
+    : `/api/plugin-tabs/self/pulls/${number}/image`;
+};
+
+/**
+ * @summary An image of its description, comments or reviews (plugin token,
+`pulls:read`), under the rules of an issue's.
+ */
+export const pluginPagePullImage = async (
+  number: number,
+  params: PluginPagePullImageParams,
+  options?: Parameters<typeof pluginFetch>[1],
+): Promise<Blob> => {
+  return pluginFetch<Blob>(getPluginPagePullImageUrl(number, params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getPluginPagePullCancelMergeUrl = (
+  number: number,
+  params: PluginPagePullCancelMergeParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/plugin-tabs/self/pulls/${number}/merge?${stringifiedParams}`
+    : `/api/plugin-tabs/self/pulls/${number}/merge`;
+};
+
+/**
+ * @summary Take it off auto-merge or out of the merge queue (plugin token,
+`pulls:merge`).
+ */
+export const pluginPagePullCancelMerge = async (
+  number: number,
+  params: PluginPagePullCancelMergeParams,
+  options?: Parameters<typeof pluginFetch>[1],
+): Promise<void> => {
+  return pluginFetch<void>(getPluginPagePullCancelMergeUrl(number, params), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getPluginPagePullMergeStatusUrl = (
+  number: number,
+  params: PluginPagePullMergeStatusParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/plugin-tabs/self/pulls/${number}/merge?${stringifiedParams}`
+    : `/api/plugin-tabs/self/pulls/${number}/merge`;
+};
+
+/**
+ * @summary Whether it can be merged, how, and who approved (plugin token,
+`pulls:read`).
+ */
+export const pluginPagePullMergeStatus = async (
+  number: number,
+  params: PluginPagePullMergeStatusParams,
+  options?: Parameters<typeof pluginFetch>[1],
+): Promise<PrMergeStatus> => {
+  return pluginFetch<PrMergeStatus>(getPluginPagePullMergeStatusUrl(number, params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getPluginPagePullMergeUrl = (number: number, params: PluginPagePullMergeParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/plugin-tabs/self/pulls/${number}/merge?${stringifiedParams}`
+    : `/api/plugin-tabs/self/pulls/${number}/merge`;
+};
+
+/**
+ * @summary Merge it, or have the forge do so once it is ready (plugin token,
+`pulls:merge`), after the user confirmed it in Cadencr: 428
+`PULLS_CONFIRMATION_REQUIRED` otherwise. 422 `PULLS_REFUSED` when the head is not the one the user
+confirmed, or the action is no longer offered.
+ */
+export const pluginPagePullMerge = async (
+  number: number,
+  mergeChoice: MergeChoice,
+  params: PluginPagePullMergeParams,
+  options?: Parameters<typeof pluginFetch>[1],
+): Promise<PrMergeResponse> => {
+  return pluginFetch<PrMergeResponse>(getPluginPagePullMergeUrl(number, params), {
+    ...options,
+    method: "POST",
+    headers: getHeaders({ "Content-Type": "application/json" }, options?.headers),
+    body: JSON.stringify(mergeChoice),
+  });
+};
+
+export const getPluginPagePullReviewUrl = (number: number, params: PluginPagePullReviewParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/plugin-tabs/self/pulls/${number}/reviews?${stringifiedParams}`
+    : `/api/plugin-tabs/self/pulls/${number}/reviews`;
+};
+
+/**
+ * @summary Submit a review with its line comments, in one go (plugin token,
+`pulls:write`).
+ */
+export const pluginPagePullReview = async (
+  number: number,
+  pluginReviewSubmission: PluginReviewSubmission,
+  params: PluginPagePullReviewParams,
+  options?: Parameters<typeof pluginFetch>[1],
+): Promise<void> => {
+  return pluginFetch<void>(getPluginPagePullReviewUrl(number, params), {
+    ...options,
+    method: "POST",
+    headers: getHeaders({ "Content-Type": "application/json" }, options?.headers),
+    body: JSON.stringify(pluginReviewSubmission),
+  });
+};
+
+export const getPluginPagePullStateUrl = (number: number, params: PluginPagePullStateParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/plugin-tabs/self/pulls/${number}/state?${stringifiedParams}`
+    : `/api/plugin-tabs/self/pulls/${number}/state`;
+};
+
+/**
+ * @summary Close it, reopen it, mark it ready or make it a draft again (plugin token,
+`pulls:write`).
+ */
+export const pluginPagePullState = async (
+  number: number,
+  pluginPullChange: PluginPullChange,
+  params: PluginPagePullStateParams,
+  options?: Parameters<typeof pluginFetch>[1],
+): Promise<void> => {
+  return pluginFetch<void>(getPluginPagePullStateUrl(number, params), {
+    ...options,
+    method: "PUT",
+    headers: getHeaders({ "Content-Type": "application/json" }, options?.headers),
+    body: JSON.stringify(pluginPullChange),
+  });
+};
+
+export const getPluginPagePullReplyUrl = (number: number, params: PluginPagePullReplyParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/plugin-tabs/self/pulls/${number}/threads/reply?${stringifiedParams}`
+    : `/api/plugin-tabs/self/pulls/${number}/threads/reply`;
+};
+
+/**
+ * @summary Answer in a thread (plugin token, `pulls:write`). 404 `PULLS_NOT_FOUND` for
+a thread of another pull request.
+ */
+export const pluginPagePullReply = async (
+  number: number,
+  pluginThreadReply: PluginThreadReply,
+  params: PluginPagePullReplyParams,
+  options?: Parameters<typeof pluginFetch>[1],
+): Promise<PluginComment> => {
+  return pluginFetch<PluginComment>(getPluginPagePullReplyUrl(number, params), {
+    ...options,
+    method: "POST",
+    headers: getHeaders({ "Content-Type": "application/json" }, options?.headers),
+    body: JSON.stringify(pluginThreadReply),
+  });
+};
+
+export const getPluginPagePullResolvedUrl = (
+  number: number,
+  params: PluginPagePullResolvedParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/plugin-tabs/self/pulls/${number}/threads/resolved?${stringifiedParams}`
+    : `/api/plugin-tabs/self/pulls/${number}/threads/resolved`;
+};
+
+/**
+ * @summary Resolve a thread or open it again (plugin token, `pulls:write`).
+ */
+export const pluginPagePullResolved = async (
+  number: number,
+  pluginThreadResolution: PluginThreadResolution,
+  params: PluginPagePullResolvedParams,
+  options?: Parameters<typeof pluginFetch>[1],
+): Promise<void> => {
+  return pluginFetch<void>(getPluginPagePullResolvedUrl(number, params), {
+    ...options,
+    method: "PUT",
+    headers: getHeaders({ "Content-Type": "application/json" }, options?.headers),
+    body: JSON.stringify(pluginThreadResolution),
   });
 };
 

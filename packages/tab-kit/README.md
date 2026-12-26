@@ -79,12 +79,14 @@ page, call `connect()` from `@cadencr/tab-sdk` instead.
 
 ## What's inside
 
-| Entry                         | Contents                                                                                                                            |
-| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `@cadencr/tab-kit/tokens.css` | Default `--cadencr-*` values: CadencR Dark on `:root` and `[data-appearance="dark"]`, CadencR Light on `[data-appearance="light"]`. |
-| `@cadencr/tab-kit/fonts.css`  | Inter Variable (100–900), the desktop UI font, bundled.                                                                             |
-| `@cadencr/tab-kit/preset.css` | Imports both, maps Tailwind's theme onto the tokens, sets the base layer, and registers the components' classes.                    |
-| `@cadencr/tab-kit`            | React components and `cn()`.                                                                                                        |
+| Entry                           | Contents                                                                                                                            |
+| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `@cadencr/tab-kit/tokens.css`   | Default `--cadencr-*` values: CadencR Dark on `:root` and `[data-appearance="dark"]`, CadencR Light on `[data-appearance="light"]`. |
+| `@cadencr/tab-kit/fonts.css`    | Inter Variable (100–900), the desktop UI font, bundled.                                                                             |
+| `@cadencr/tab-kit/preset.css`   | Imports both, maps Tailwind's theme onto the tokens, sets the base layer, and registers the components' classes.                    |
+| `@cadencr/tab-kit`              | React components and `cn()`.                                                                                                        |
+| `@cadencr/tab-kit/markdown`     | `Markdown`, for text other people wrote. Apart from the rest because of its size (about 700 kB in a minified build).                |
+| `@cadencr/tab-kit/markdown.css` | Its styles. Import it after the preset.                                                                                             |
 
 ### Utilities
 
@@ -96,7 +98,7 @@ The preset uses the desktop app's utility names: `bg-background`,
 (and `acc-cyan`, `orange`, `pink`, `purple`, `red`, `yellow`, `comment`),
 `text-numstat-add-fg` / `text-numstat-del-fg` (line counts),
 `bg-diff-add-bg` / `bg-diff-del-bg` (+ `-strong`, diff rows),
-`rounded-sm/md/lg/xl`, `font-sans` (Inter) and `font-mono` (the desktop's system monospace stack). `dark:` follows
+`rounded-sm/md/lg/xl`, `font-sans` (Inter) and `font-mono` (the code font chosen in Cadencr's settings, else the system's). `dark:` follows
 the Cadencr theme (`data-appearance`), not the OS setting. Every other theme
 token is available as a CSS variable, e.g. `var(--cadencr-diff-add-bg)`.
 
@@ -105,7 +107,8 @@ token is available as a CSS variable, e.g. `var(--cadencr-diff-add-bg)`.
 `Badge`, `Button`, `Checkbox`, `ContextMenu*`, `DropdownMenu*`, `Input`,
 `Popover*` (+ `PopoverModality`), `Progress`, `ScrollArea`, `Select*`,
 `Separator`, `Skeleton`, `Switch`, `Tabs*`, `Textarea`, `Tooltip*` (wrap the
-tree in `TooltipProvider`), and `cn`. They are the exact components the
+tree in `TooltipProvider`), `cn`, and `shortcutLabel(keys)`, which writes the keys
+of a manifest shortcut for a tooltip (`⌘⇧R`, `Ctrl+Shift+R`). They are the exact components the
 desktop app renders (`packages/desktop/src/components/ui`), compiled — not a
 copy.
 
@@ -114,6 +117,68 @@ kit, styled only with the tokens and following the desktop settings-card
 anatomy): `Card`, `CardHeader`, `CardTitle`, `CardDescription`, `CardContent`,
 `CardFooter` — a recessed `surface-sunken` panel, `rounded-xl`, a 60% hairline;
 `Label`; and `EmptyState({ icon?, title, description?, action? })`.
+
+### Markdown
+
+`Markdown` draws an issue, a comment or a README as the desktop app draws a pull
+request description: tables, task lists, nested lists, colored code with a copy
+button, and the HTML that GitHub accepts.
+
+```css
+@import "@cadencr/tab-kit/preset.css";
+@import "@cadencr/tab-kit/markdown.css";
+```
+
+```tsx
+import { Markdown } from "@cadencr/tab-kit/markdown";
+
+<Markdown content={body} onOpenLink={openLink} loadImage={loadImage} />;
+```
+
+| Prop         | Meaning                                                                                                                                                                                                                                                          |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `content`    | The Markdown.                                                                                                                                                                                                                                                    |
+| `onOpenLink` | Opens an `https:` link, normally with `client.ui.openExternal(url)`. Without it, links are text.                                                                                                                                                                 |
+| `loadImage`  | `(src) => Promise<Blob>`, `src` being the address as the text writes it. A tab reaches no network, so without it an image is its description. The first four load as they come near the screen, the others on request. Keep the function stable between renders. |
+| `lineBreaks` | Keeps the line breaks of the text, as GitHub does in issues and comments. Leave it out for a README.                                                                                                                                                             |
+
+The text is not trusted: scripts, styles and event handlers are removed, no address
+is reached except through these two functions, a text nested too deep is shown as
+written, and past 20,000 characters the reader asks for the rest.
+
+### Diffs
+
+`Diff` draws the changes of one file as Cadencr's Git tab does: same renderer, same
+theme, same code font. It weighs about 3.5 MB (500 KB compressed), mostly grammars, so
+load it with `lazy(() => import(…))` when the diff is not the first thing on screen.
+
+```css
+@import "@cadencr/tab-kit/preset.css";
+@import "@cadencr/tab-kit/diff.css";
+```
+
+```tsx
+import { Diff } from "@cadencr/tab-kit/diff";
+
+<Diff path="src/cart.ts" patch={patch} notes={notes} onPick={setPicked} picked={picked} />;
+```
+
+| Prop        | Meaning                                                                                                                   |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `path`      | The file, whose name says the language.                                                                                   |
+| `patch`     | Its hunks, as git and GitHub write them. Without any, nothing is drawn.                                                   |
+| `split`     | Old beside new, instead of one column.                                                                                    |
+| `wrap`      | Long lines wrap, instead of scrolling.                                                                                    |
+| `notes`     | `{ side: "old" \| "new", line, children }[]`: shown under their line. One about a line the patch leaves out is not shown. |
+| `onPick`    | Lets the reader pick lines, with the mouse or from the keyboard, and hears which: `{ side, from, to }`.                   |
+| `canPick`   | Whether these lines can be picked. All can, by default.                                                                   |
+| `picked`    | The lines to show as picked.                                                                                              |
+| `readFile`  | `() => Promise<string \| null>`, the whole new file: the reader can then open the lines the patch leaves out.             |
+| `stickyTop` | Height, in pixels, of what stays above the lines while the page scrolls.                                                  |
+
+`parsePatch(patch)` gives the hunks and their lines, `numberOn(line, side)` and
+`sideOf(line)` say where a line counts, and `textAt(hunks, range)` gives the text of the
+picked lines.
 
 ### Icons
 
@@ -135,8 +200,9 @@ utilities. Icons inherit `currentColor`.
 
 ### Bundling
 
-Radix, class-variance-authority, clsx, tailwind-merge and lucide-react are
-bundled; only `react` and `react-dom` are runtime peer dependencies. See
+Radix, class-variance-authority, clsx, tailwind-merge, lucide-react, the Markdown
+engine and the diff renderer are bundled; only `react` and `react-dom` are runtime peer
+dependencies. See
 [Install](#install) for the declaration dependencies needed by TypeScript consumers.
 
 ## Troubleshooting

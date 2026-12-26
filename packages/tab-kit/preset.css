@@ -23,9 +23,18 @@
   --font-sans:
     "Inter Variable", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
     Roboto, "Helvetica Neue", Arial, sans-serif;
-  --font-mono:
-    ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New",
-    monospace;
+  /* The code font of the user's settings, once Cadencr sends it. */
+  --font-mono: var(
+    --cadencr-font-mono,
+    ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    Monaco,
+    Consolas,
+    "Liberation Mono",
+    "Courier New",
+    monospace
+  );
   --color-background: var(--cadencr-background);
   --color-foreground: var(--cadencr-foreground);
   --color-card: var(--cadencr-card);

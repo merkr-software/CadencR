@@ -2685,6 +2685,8 @@
         },
         "readOnly": "Somente leitura",
         "readOnlySummary": "Exibe uma página que só pode ler os dados do Cadencr cobertos por suas permissões.",
+        "actsForYou": "Age em seu nome",
+        "actsForYouSummary": "Lê dados do Cadencr e escreve nos seus repositórios em seu nome, somente com as permissões concedidas.",
         "runsCommands": "Executa comandos",
         "unavailableHere": "Indisponível nesta plataforma",
         "unavailableReason": "O executável nativo só está disponível para {{platforms}}, portanto a aba não pode ser executada neste computador."
@@ -2763,7 +2765,7 @@
         "installedVersion": "O Cadencr continua usando <version/> até você autorizar a atualização.",
         "installedVersionFallback": "O Cadencr continua usando a versão instalada até você autorizar a atualização.",
         "nativeLead": "Esta aba personalizada inclui um programa de <directory/> que roda neste computador com suas permissões de usuário. Só permita se você confiar nesse código tanto quanto em um aplicativo que instalaria.",
-        "readOnlyLead": "Esta aba personalizada executa código de <directory/>. Permita apenas abas em que você confia. A aba pode ler os dados listados abaixo.",
+        "uiLead": "Esta aba personalizada executa código de <directory/>. Permita apenas abas em que você confia: ela pode fazer o que está listado abaixo.",
         "stalePermissions": "A aba alterou suas permissões enquanto você as revisava. Esta é a lista atualizada.",
         "staleUpdate": "Outra atualização ficou pendente enquanto você revisava a anterior. Veja as permissões solicitadas agora.",
         "updateTitle": "Atualizar “{{name}}” para {{version}}?",
@@ -11556,8 +11558,16 @@
         "projectsDescription": "Ver os nomes dos seus projetos e o repositório de cada um, não as conversas nem os arquivos.",
         "issues": "Issues",
         "issuesAccess": "Ler as issues dos repositórios dos seus projetos com as contas conectadas ao Cadencr. O plugin nunca vê o token da conta.",
-        "prepare": "Preparar conversas",
-        "prepareDescription": "Abrir uma nova conversa com um rascunho e um ticket para você revisar. Ela não pode enviar nada nem ler suas conversas."
+        "issuesWrite": "Comentar issues",
+        "issuesWriteDescription": "Comentar, fechar e reabrir issues em seu nome com as contas conectadas ao Cadencr.",
+        "pullsRead": "Pull requests dos repositórios",
+        "pullsReadDescription": "Ler os pull requests dos repositórios dos seus projetos: as alterações de código, a discussão e as verificações. O plugin nunca vê o token da conta.",
+        "pullsWrite": "Revisar pull requests",
+        "pullsWriteDescription": "Comentar, revisar, fechar e reabrir pull requests em seu nome com as contas conectadas ao Cadencr.",
+        "pullsMerge": "Fazer merge de pull requests",
+        "pullsMergeDescription": "Fazer merge de pull requests em seu nome, dentro das regras de cada repositório. O Cadencr pede que você confirme cada um.",
+        "startConversations": "Iniciar conversas",
+        "startConversationsDescription": "Abrir uma nova conversa com um rascunho e um ticket para você revisar e depois ver o título dela, se o agente está trabalhando e o que uma revisão encontrou. Ela não pode enviar nada nem ler suas conversas."
       },
       "activity": {
         "scope": "Exibido desde que o Cadencr foi iniciado.",
@@ -11591,6 +11601,13 @@
         "count_one": "{{count}} comando em segundo plano",
         "count_other": "{{count}} comandos em segundo plano",
         "count_many": "{{count}} comandos em segundo plano"
+      },
+      "shortcuts": {
+        "scopeHint": "Quando a página {{label}} está em foco."
+      },
+      "confirmMerge": {
+        "deletesBranch": "A branch é excluída depois",
+        "description": "O plugin {{name}} pede isto, em seu nome, neste repositório:"
       }
     },
     "customPlugins": {

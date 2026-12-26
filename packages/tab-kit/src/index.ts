@@ -8,6 +8,8 @@
  * primitive, so they live here, styled only with the theme tokens.
  */
 export { cn } from "@/lib/utils";
+/** The keys of a manifest shortcut as this system writes them: `⌘⇧R`, `Ctrl+Shift+R`. */
+export { formatCompactCombo as shortcutLabel } from "@/lib/shortcuts/format";
 export { Badge } from "@/components/ui/badge";
 export { Button } from "@/components/ui/button";
 export { Checkbox } from "@/components/ui/checkbox";

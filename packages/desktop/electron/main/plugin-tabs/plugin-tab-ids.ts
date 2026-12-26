@@ -6,12 +6,16 @@ import {
 
 /*
  * Guest-only channels. The sandboxed guest preload (`preload/plugin-tab.ts`)
- * cannot import a shared chunk, so it repeats these three as literals.
+ * cannot import a shared chunk, so it repeats these as literals.
  */
 /** Guest preload → main, synchronous: theme CSS to inject before first paint. */
 export const GUEST_THEME_CSS_CHANNEL = "cadencr-tab:theme-css";
 /** Main → guest preload: replacement theme CSS. */
 export const GUEST_THEME_CHANNEL = "cadencr-tab:theme";
+/** Guest preload → main, synchronous: the app zoom factor to open the document at. */
+export const GUEST_CURRENT_ZOOM_CHANNEL = "cadencr-tab:current-zoom";
+/** Main → guest preload: the new app zoom factor. */
+export const GUEST_ZOOM_CHANNEL = "cadencr-tab:zoom";
 /** Main → guest preload: the guest's end of the broker port. */
 export const GUEST_PORT_CHANNEL = "cadencr-tab:port";
 

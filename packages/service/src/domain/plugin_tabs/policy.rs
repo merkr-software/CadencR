@@ -25,13 +25,22 @@ pub enum Scope {
     /// The issues of those repositories, through the user's connected
     /// forge account. The token stays in the service.
     IssuesRead,
+    /// Comment on those issues, close and reopen them.
+    IssuesWrite,
+    /// The pull requests of those repositories, their code included.
+    PullsRead,
+    /// Review them, comment, answer, resolve threads, change their
+    /// state. Never merge.
+    PullsWrite,
+    /// Merge them.
+    PullsMerge,
     /// Pages: open a conversation's composer with a draft the user then sends
     /// or discards. No route: the host's broker enforces it.
     ConversationsPrepare,
 }
 
 impl Scope {
-    pub const ALL: [Scope; 9] = [
+    pub const ALL: [Scope; 13] = [
         Scope::FeaturesRead,
         Scope::GitRead,
         Scope::ForgeRead,
@@ -40,6 +49,10 @@ impl Scope {
         Scope::WorkspaceRead,
         Scope::ProjectsRead,
         Scope::IssuesRead,
+        Scope::IssuesWrite,
+        Scope::PullsRead,
+        Scope::PullsWrite,
+        Scope::PullsMerge,
         Scope::ConversationsPrepare,
     ];
 
@@ -53,6 +66,10 @@ impl Scope {
             Scope::WorkspaceRead => "workspace:read",
             Scope::ProjectsRead => "projects:read",
             Scope::IssuesRead => "issues:read",
+            Scope::IssuesWrite => "issues:write",
+            Scope::PullsRead => "pulls:read",
+            Scope::PullsWrite => "pulls:write",
+            Scope::PullsMerge => "pulls:merge",
             Scope::ConversationsPrepare => "conversations:prepare",
         }
     }
@@ -83,7 +100,7 @@ pub enum Binding {
     SelfPlugin,
     /// A page's own routes: only a page grant passes.
     Page,
-    /// No feature/project parameter (workspace-wide reads).
+    /// No feature/project parameter (the whole workspace).
     Unbound,
 }
 
@@ -136,6 +153,14 @@ const fn own(method: &'static str, path: &'static str) -> PolicyEntry {
     }
 }
 
+/// What a plugin writes on the forge, as the user, or decides about a finding.
+const fn write(method: &'static str, path: &'static str, scope: Scope) -> PolicyEntry {
+    PolicyEntry {
+        method,
+        ..read(path, scope, Binding::Unbound)
+    }
+}
+
 /// A page's own, like [`own`], refused to a tab.
 const fn page(method: &'static str, path: &'static str) -> PolicyEntry {
     PolicyEntry {
@@ -146,8 +171,8 @@ const fn page(method: &'static str, path: &'static str) -> PolicyEntry {
 
 use Binding::{FeaturePath, FeatureQuery, ProjectQuery, Unbound};
 use Scope::{
-    AgentObserve, FeaturesRead, FilesRead, ForgeRead, GitRead, IssuesRead, ProjectsRead,
-    WorkspaceRead,
+    AgentObserve, ConversationsPrepare, FeaturesRead, FilesRead, ForgeRead, GitRead, IssuesRead,
+    IssuesWrite, ProjectsRead, PullsMerge, PullsRead, PullsWrite, WorkspaceRead,
 };
 
 const FEATURE_ID: Binding = FeatureQuery("feature_id");
@@ -223,11 +248,111 @@ pub static POLICY: &[PolicyEntry] = &[
     read("/api/features/recent", WorkspaceRead, Unbound),
     read("/api/features/active", WorkspaceRead, Unbound),
     read("/api/features/pinned", WorkspaceRead, Unbound),
-    // projects:read, issues:read — the projects and their repositories' issues
-    // across the workspace (§11.3), nothing about conversations.
+    // projects:read, issues:*, pulls:* — the projects and what their repositories
+    // hold, across the workspace (§11.3, §11.6), nothing about conversations.
     read("/api/plugin-tabs/self/projects", ProjectsRead, Unbound),
     read("/api/plugin-tabs/self/issues", IssuesRead, Unbound),
     read("/api/plugin-tabs/self/issues/{number}", IssuesRead, Unbound),
+    read(
+        "/api/plugin-tabs/self/issues/{number}/comments",
+        IssuesRead,
+        Unbound,
+    ),
+    read(
+        "/api/plugin-tabs/self/issues/{number}/image",
+        IssuesRead,
+        Unbound,
+    ),
+    write(
+        "POST",
+        "/api/plugin-tabs/self/issues/{number}/comments",
+        IssuesWrite,
+    ),
+    write(
+        "PUT",
+        "/api/plugin-tabs/self/issues/{number}/state",
+        IssuesWrite,
+    ),
+    read("/api/plugin-tabs/self/pulls", PullsRead, Unbound),
+    read("/api/plugin-tabs/self/pulls/{number}", PullsRead, Unbound),
+    read(
+        "/api/plugin-tabs/self/pulls/{number}/discussion",
+        PullsRead,
+        Unbound,
+    ),
+    read(
+        "/api/plugin-tabs/self/pulls/{number}/files",
+        PullsRead,
+        Unbound,
+    ),
+    read(
+        "/api/plugin-tabs/self/pulls/{number}/file",
+        PullsRead,
+        Unbound,
+    ),
+    read(
+        "/api/plugin-tabs/self/pulls/{number}/image",
+        PullsRead,
+        Unbound,
+    ),
+    read(
+        "/api/plugin-tabs/self/pulls/{number}/findings",
+        PullsRead,
+        Unbound,
+    ),
+    read(
+        "/api/plugin-tabs/self/pulls/{number}/merge",
+        PullsRead,
+        Unbound,
+    ),
+    write(
+        "PUT",
+        "/api/plugin-tabs/self/pulls/{number}/findings/{finding_id}",
+        PullsRead,
+    ),
+    write(
+        "POST",
+        "/api/plugin-tabs/self/pulls/{number}/reviews",
+        PullsWrite,
+    ),
+    write(
+        "POST",
+        "/api/plugin-tabs/self/pulls/{number}/comments",
+        PullsWrite,
+    ),
+    write(
+        "POST",
+        "/api/plugin-tabs/self/pulls/{number}/threads/reply",
+        PullsWrite,
+    ),
+    write(
+        "PUT",
+        "/api/plugin-tabs/self/pulls/{number}/threads/resolved",
+        PullsWrite,
+    ),
+    write(
+        "PUT",
+        "/api/plugin-tabs/self/pulls/{number}/state",
+        PullsWrite,
+    ),
+    write(
+        "POST",
+        "/api/plugin-tabs/self/pulls/{number}/merge",
+        PullsMerge,
+    ),
+    write(
+        "DELETE",
+        "/api/plugin-tabs/self/pulls/{number}/merge",
+        PullsMerge,
+    ),
+    read("/api/plugin-tabs/self/avatar", IssuesRead, Unbound),
+    read("/api/plugin-tabs/self/avatar", PullsRead, Unbound),
+    // conversations:prepare — a page's: the conversations started from it (§11.2).
+    read(
+        "/api/plugin-tabs/self/conversations",
+        ConversationsPrepare,
+        Binding::Page,
+    ),
     // The plugin's own routes: no scope, scoped by the principal.
     own("GET", "/api/plugin-tabs/self/configuration"),
     own("GET", "/api/plugin-tabs/self/storage"),
@@ -321,15 +446,19 @@ mod tests {
     }
 
     #[test]
-    fn scoped_entries_are_reads_and_only_own_routes_are_unscoped() {
+    fn a_scope_is_worth_the_same_everywhere_and_only_own_routes_are_unscoped() {
         for entry in POLICY {
             let path = entry.path;
             if entry.scope.is_some() {
-                assert!(
-                    !matches!(entry.binding, Binding::SelfPlugin | Binding::Page),
-                    "{path}: a scope is worth the same in every part of a plugin"
+                assert_ne!(entry.binding, Binding::SelfPlugin, "{path}");
+                assert_eq!(
+                    entry.binding == Binding::Page,
+                    entry.scope == Some(ConversationsPrepare),
+                    "{path}: a scope is worth the same in every part of a plugin that can ask for it"
                 );
-                assert_eq!(entry.method, "GET", "{path} must be read-only");
+                if entry.binding != Unbound && entry.binding != Binding::Page {
+                    assert_eq!(entry.method, "GET", "{path} must be read-only");
+                }
             } else {
                 assert!(
                     matches!(entry.binding, Binding::SelfPlugin | Binding::Page),
@@ -354,6 +483,25 @@ mod tests {
                     entry.path.contains(&format!("{{{param}}}")),
                     "{} has no {{{param}}}",
                     entry.path
+                );
+            }
+        }
+    }
+
+    /// What reaches the forge as the user needs more than a read permission,
+    /// and merging a permission of its own.
+    #[test]
+    fn a_write_on_the_forge_asks_for_a_write_permission() {
+        for entry in POLICY {
+            let path = entry.path;
+            let on_forge =
+                entry.scope.is_some() && entry.method != "GET" && !path.contains("/findings/");
+            if on_forge && path.ends_with("/merge") {
+                assert_eq!(entry.scope, Some(PullsMerge), "{path}");
+            } else if on_forge {
+                assert!(
+                    matches!(entry.scope, Some(IssuesWrite | PullsWrite)),
+                    "{path}"
                 );
             }
         }

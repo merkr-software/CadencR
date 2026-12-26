@@ -102,9 +102,7 @@ rules (see [MULTI_EXPORT_PLUGINS.md](./MULTI_EXPORT_PLUGINS.md#local-authoring))
     },
     "reasoning": "Lists the processes listening on local ports."
   },
-  "shortcuts": [
-    { "id": "refresh", "keys": ["mod", "shift", "r"], "description": "Refresh the graph" }
-  ]
+  "shortcuts": [{ "id": "refresh", "keys": ["mod", "r"], "description": "Refresh the graph" }]
 }
 ```
 
@@ -416,18 +414,18 @@ reserved.
 Plugin-only routes (no scope required; `binding = SelfPlugin`, or `Page` for the
 processes, which only a page has):
 
-| Method & path                                        | Purpose                                                              |
-| ---------------------------------------------------- | -------------------------------------------------------------------- |
-| `GET /api/plugin-tabs/self/configuration`            | Non-secret config, project values over global over defaults.         |
-| `GET /api/plugin-tabs/self/storage`                  | List keys.                                                           |
-| `GET/PUT/DELETE /api/plugin-tabs/self/storage/{key}` | Own key/value store (value ≤ 256 KiB, ≤ 500 keys).                   |
-| `POST /api/plugin-tabs/self/net/fetch`               | Egress relay (§4.5).                                                 |
-| `POST /api/plugin-tabs/self/exec`                    | Run one of the tab's `commands` (§4.6).                              |
-| `POST /api/plugin-tabs/self/backend`                 | One request to the tab's native backend (§4.7).                      |
-| `PUT /api/plugin-tabs/self/indicators`               | Show or clear the tab's indicators (§4.8).                           |
-| `GET/POST /api/plugin-tabs/self/processes`           | A page's long-running commands: list, start (§11.5).                 |
-| `DELETE /api/plugin-tabs/self/processes/{process_id}` | Stop one of them (§11.5).                                           |
-| `GET /api/plugin-tabs/ws`                            | Plugin socket (§4.4); token in subprotocol `cadencr-plugin.<token>`. |
+| Method & path                                         | Purpose                                                              |
+| ----------------------------------------------------- | -------------------------------------------------------------------- |
+| `GET /api/plugin-tabs/self/configuration`             | Non-secret config, project values over global over defaults.         |
+| `GET /api/plugin-tabs/self/storage`                   | List keys.                                                           |
+| `GET/PUT/DELETE /api/plugin-tabs/self/storage/{key}`  | Own key/value store (value ≤ 256 KiB, ≤ 500 keys).                   |
+| `POST /api/plugin-tabs/self/net/fetch`                | Egress relay (§4.5).                                                 |
+| `POST /api/plugin-tabs/self/exec`                     | Run one of the tab's `commands` (§4.6).                              |
+| `POST /api/plugin-tabs/self/backend`                  | One request to the tab's native backend (§4.7).                      |
+| `PUT /api/plugin-tabs/self/indicators`                | Show or clear the tab's indicators (§4.8).                           |
+| `GET/POST /api/plugin-tabs/self/processes`            | A page's long-running commands: list, start (§11.5).                 |
+| `DELETE /api/plugin-tabs/self/processes/{process_id}` | Stop one of them (§11.5).                                            |
+| `GET /api/plugin-tabs/ws`                             | Plugin socket (§4.4); token in subprotocol `cadencr-plugin.<token>`. |
 
 The policy table (`domain/plugin_tabs/policy.rs`) is one ordered list of
 `{method, path, scope, binding, tier}`. It drives enforcement, the filtered
@@ -860,6 +858,9 @@ option (`sidebar_row_plugins`).
   (`webRequest`), downloads, WebRTC non-proxied UDP.
 - `setBackgroundColor(theme background)`; theme CSS injected with `insertCSS`
   before first paint and replaced on change.
+- The app zoom applies to the guest too, from its first document and on every
+  change, so its text keeps the size of the text around it. A plugin has nothing
+  to do.
 - Bounds come from a renderer placeholder element (same math as the browser
   tab: zoomed CSS px → DIP). Views are hidden while a React overlay suppresses
   native views (`useSuppressBrowserView`).
@@ -887,7 +888,7 @@ option (`sidebar_row_plugins`).
      One on the same keys as a Cadencr shortcut never fires: it is left out
      of `hello.shortcuts`, and Settings → Plugins lists it as not
      available, naming the Cadencr shortcut. The cheatsheet (`⌘⇧?`) lists
-     the active ones of the current project's tabs.
+     the active ones of the current project's tabs and of the pages.
   3. Every other key reaches the page.
 
 ### 5.2 Asset responses
@@ -924,21 +925,25 @@ instance and waits for `hello`.
 
 ## 6. Scopes
 
-| Scope            | Grants                                                                 |
-| ---------------- | ---------------------------------------------------------------------- |
-| `features:read`  | The bound project and feature, their features list, feature events.    |
-| `git:read`       | Status, diff, log, branches of the bound feature; `git.status` stream. |
-| `forge:read`     | PR/MR status of the bound feature; `forge.status` stream.              |
-| `files:read`     | File tree and file contents in the bound worktree; `files.changes`.    |
-| `agent:observe`  | Agent session history of the bound feature; `session.stream`.          |
-| `workspace:read` | Projects and features across the workspace; `session.status`.          |
-| `projects:read`  | Project names and the repository each one's `origin` names (§11.3).    |
-| `issues:read`    | The issues of those repositories (§11.3).                              |
-| `conversations:prepare` | Pages only: open a composer for the user to send (§11.2).       |
+| Scope                   | Grants                                                                                                           |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `features:read`         | The bound project and feature, their features list, feature events.                                              |
+| `git:read`              | Status, diff, log, branches of the bound feature; `git.status` stream.                                           |
+| `forge:read`            | PR/MR status of the bound feature; `forge.status` stream.                                                        |
+| `files:read`            | File tree and file contents in the bound worktree; `files.changes`.                                              |
+| `agent:observe`         | Agent session history of the bound feature; `session.stream`.                                                    |
+| `workspace:read`        | Projects and features across the workspace; `session.status`.                                                    |
+| `projects:read`         | Project names and the repository each one's `origin` names (§11.3).                                        |
+| `issues:read`           | The issues of those repositories, their comments and images (§11.3).                                 |
+| `issues:write`          | Comment on those issues, close and reopen them (§11.3).                                              |
+| `pulls:read`            | The pull requests of those repositories, their code included, and what agents found in them (§11.6). |
+| `pulls:write`           | Review them, comment, answer, resolve threads, change their state (§11.6). Not merging.              |
+| `pulls:merge`           | Merge them, each confirmed by the user in Cadencr (§11.6).                                           |
+| `conversations:prepare` | Pages only: open a composer for the user to send, and follow the conversations started so (§11.2).               |
 
-A page can request only the last four: the others need the conversation a tab is
-shown in. A tab can request all but `conversations:prepare`, whose composer
-belongs to a page. Anything else is `PERMISSION_UNAVAILABLE`.
+A page can request `workspace:read` and those listed after it: the others need the
+conversation a tab is shown in. A tab can request all but `conversations:prepare`,
+whose composer belongs to a page. Anything else is `PERMISSION_UNAVAILABLE`.
 
 Always available, no scope: context, theme, `state`, `storage`, `config`,
 `ui.*`. `net.fetch` requires `network.allowed_origins`, `exec.run` a listed
@@ -962,61 +967,84 @@ The entries of `domain/plugin_tabs/policy.rs`, in order; every one is tier
 entry, every `feature_id` / `project_id` query parameter present must also
 name the grant's.
 
-| Method | Path                                         | Scope            | Binding                  |
-| ------ | -------------------------------------------- | ---------------- | ------------------------ |
-| GET    | `/api/features/{id}`                         | `features:read`  | FeaturePath(id)          |
-| GET    | `/api/features/{id}/working-dir`             | `features:read`  | FeaturePath(id)          |
-| GET    | `/api/features`                              | `features:read`  | ProjectQuery(project_id) |
-| GET    | `/api/features/activity`                     | `features:read`  | ProjectQuery(project_id) |
-| GET    | `/api/git/status`                            | `git:read`       | FeatureQuery(feature_id) |
-| GET    | `/api/git/diff`                              | `git:read`       | FeatureQuery(feature_id) |
-| GET    | `/api/git/file-diff`                         | `git:read`       | FeatureQuery(feature_id) |
-| GET    | `/api/git/changed-files`                     | `git:read`       | FeatureQuery(feature_id) |
-| GET    | `/api/git/uncommitted-files`                 | `git:read`       | FeatureQuery(feature_id) |
-| GET    | `/api/git/stats`                             | `git:read`       | FeatureQuery(feature_id) |
-| GET    | `/api/git/commit-log`                        | `git:read`       | FeatureQuery(feature_id) |
-| GET    | `/api/git/commit-graph`                      | `git:read`       | FeatureQuery(feature_id) |
-| GET    | `/api/git/file-content`                      | `git:read`       | FeatureQuery(feature_id) |
-| GET    | `/api/git/blame`                             | `git:read`       | FeatureQuery(feature_id) |
-| GET    | `/api/git/path-prefix`                       | `git:read`       | FeatureQuery(feature_id) |
-| GET    | `/api/git/branches`                          | `git:read`       | ProjectQuery(project_id) |
-| GET    | `/api/git/branch`                            | `git:read`       | ProjectQuery(project_id) |
-| GET    | `/api/git/pr`                                | `forge:read`     | FeatureQuery(feature_id) |
-| GET    | `/api/git/pr/comments`                       | `forge:read`     | FeatureQuery(feature_id) |
-| GET    | `/api/editor/root`                           | `files:read`     | FeatureQuery(feature_id) |
-| GET    | `/api/editor/tree`                           | `files:read`     | FeatureQuery(feature_id) |
-| GET    | `/api/editor/tree-all`                       | `files:read`     | FeatureQuery(feature_id) |
-| GET    | `/api/editor/tree-count`                     | `files:read`     | FeatureQuery(feature_id) |
-| GET    | `/api/editor/read`                           | `files:read`     | FeatureQuery(feature_id) |
-| GET    | `/api/editor/search`                         | `files:read`     | FeatureQuery(feature_id) |
-| GET    | `/api/editor/content-search`                 | `files:read`     | FeatureQuery(feature_id) |
-| GET    | `/api/features/{feature_id}/sessions`        | `agent:observe`  | FeaturePath(feature_id)  |
-| GET    | `/api/features/{feature_id}/agent-state`     | `agent:observe`  | FeaturePath(feature_id)  |
-| GET    | `/api/features/{feature_id}/message-preview` | `agent:observe`  | FeaturePath(feature_id)  |
-| GET    | `/api/features/{feature_id}/row-summary`     | `agent:observe`  | FeaturePath(feature_id)  |
-| GET    | `/api/features/{id}/pending-gate`            | `agent:observe`  | FeaturePath(id)          |
-| GET    | `/api/projects`                              | `workspace:read` | Unbound                  |
-| GET    | `/api/features`                              | `workspace:read` | Unbound                  |
-| GET    | `/api/features/activity`                     | `workspace:read` | Unbound                  |
-| GET    | `/api/features/recent`                       | `workspace:read` | Unbound                  |
-| GET    | `/api/features/active`                       | `workspace:read` | Unbound                  |
-| GET    | `/api/features/pinned`                       | `workspace:read` | Unbound                  |
-| GET    | `/api/plugin-tabs/self/projects`             | `projects:read`  | Unbound                  |
-| GET    | `/api/plugin-tabs/self/issues`               | `issues:read`    | Unbound                  |
-| GET    | `/api/plugin-tabs/self/issues/{number}`      | `issues:read`    | Unbound                  |
-| GET    | `/api/plugin-tabs/self/configuration`        | —                | SelfPlugin               |
-| GET    | `/api/plugin-tabs/self/storage`              | —                | SelfPlugin               |
-| GET    | `/api/plugin-tabs/self/storage/{key}`        | —                | SelfPlugin               |
-| PUT    | `/api/plugin-tabs/self/storage/{key}`        | —                | SelfPlugin               |
-| DELETE | `/api/plugin-tabs/self/storage/{key}`        | —                | SelfPlugin               |
-| POST   | `/api/plugin-tabs/self/net/fetch`            | —                | SelfPlugin               |
-| POST   | `/api/plugin-tabs/self/exec`                 | —                | SelfPlugin               |
-| POST   | `/api/plugin-tabs/self/backend`              | —                | SelfPlugin               |
-| PUT    | `/api/plugin-tabs/self/indicators`           | —                | SelfPlugin               |
-| GET    | `/api/plugin-tabs/self/processes`            | —                | Page                     |
-| POST   | `/api/plugin-tabs/self/processes`            | —                | Page                     |
-| DELETE | `/api/plugin-tabs/self/processes/{process_id}` | —              | Page                     |
-| DELETE | `/api/plugin-tabs/grants/current`            | —                | SelfPlugin               |
+| Method | Path                                                         | Scope                   | Binding                  |
+| ------ | ------------------------------------------------------------ | ----------------------- | ------------------------ |
+| GET    | `/api/features/{id}`                                         | `features:read`         | FeaturePath(id)          |
+| GET    | `/api/features/{id}/working-dir`                             | `features:read`         | FeaturePath(id)          |
+| GET    | `/api/features`                                              | `features:read`         | ProjectQuery(project_id) |
+| GET    | `/api/features/activity`                                     | `features:read`         | ProjectQuery(project_id) |
+| GET    | `/api/git/status`                                            | `git:read`              | FeatureQuery(feature_id) |
+| GET    | `/api/git/diff`                                              | `git:read`              | FeatureQuery(feature_id) |
+| GET    | `/api/git/file-diff`                                         | `git:read`              | FeatureQuery(feature_id) |
+| GET    | `/api/git/changed-files`                                     | `git:read`              | FeatureQuery(feature_id) |
+| GET    | `/api/git/uncommitted-files`                                 | `git:read`              | FeatureQuery(feature_id) |
+| GET    | `/api/git/stats`                                             | `git:read`              | FeatureQuery(feature_id) |
+| GET    | `/api/git/commit-log`                                        | `git:read`              | FeatureQuery(feature_id) |
+| GET    | `/api/git/commit-graph`                                      | `git:read`              | FeatureQuery(feature_id) |
+| GET    | `/api/git/file-content`                                      | `git:read`              | FeatureQuery(feature_id) |
+| GET    | `/api/git/blame`                                             | `git:read`              | FeatureQuery(feature_id) |
+| GET    | `/api/git/path-prefix`                                       | `git:read`              | FeatureQuery(feature_id) |
+| GET    | `/api/git/branches`                                          | `git:read`              | ProjectQuery(project_id) |
+| GET    | `/api/git/branch`                                            | `git:read`              | ProjectQuery(project_id) |
+| GET    | `/api/git/pr`                                                | `forge:read`            | FeatureQuery(feature_id) |
+| GET    | `/api/git/pr/comments`                                       | `forge:read`            | FeatureQuery(feature_id) |
+| GET    | `/api/editor/root`                                           | `files:read`            | FeatureQuery(feature_id) |
+| GET    | `/api/editor/tree`                                           | `files:read`            | FeatureQuery(feature_id) |
+| GET    | `/api/editor/tree-all`                                       | `files:read`            | FeatureQuery(feature_id) |
+| GET    | `/api/editor/tree-count`                                     | `files:read`            | FeatureQuery(feature_id) |
+| GET    | `/api/editor/read`                                           | `files:read`            | FeatureQuery(feature_id) |
+| GET    | `/api/editor/search`                                         | `files:read`            | FeatureQuery(feature_id) |
+| GET    | `/api/editor/content-search`                                 | `files:read`            | FeatureQuery(feature_id) |
+| GET    | `/api/features/{feature_id}/sessions`                        | `agent:observe`         | FeaturePath(feature_id)  |
+| GET    | `/api/features/{feature_id}/agent-state`                     | `agent:observe`         | FeaturePath(feature_id)  |
+| GET    | `/api/features/{feature_id}/message-preview`                 | `agent:observe`         | FeaturePath(feature_id)  |
+| GET    | `/api/features/{feature_id}/row-summary`                     | `agent:observe`         | FeaturePath(feature_id)  |
+| GET    | `/api/features/{id}/pending-gate`                            | `agent:observe`         | FeaturePath(id)          |
+| GET    | `/api/projects`                                              | `workspace:read`        | Unbound                  |
+| GET    | `/api/features`                                              | `workspace:read`        | Unbound                  |
+| GET    | `/api/features/activity`                                     | `workspace:read`        | Unbound                  |
+| GET    | `/api/features/recent`                                       | `workspace:read`        | Unbound                  |
+| GET    | `/api/features/active`                                       | `workspace:read`        | Unbound                  |
+| GET    | `/api/features/pinned`                                       | `workspace:read`        | Unbound                  |
+| GET    | `/api/plugin-tabs/self/projects`                             | `projects:read`         | Unbound                  |
+| GET    | `/api/plugin-tabs/self/issues`                               | `issues:read`           | Unbound                  |
+| GET    | `/api/plugin-tabs/self/issues/{number}`                      | `issues:read`           | Unbound                  |
+| GET    | `/api/plugin-tabs/self/issues/{number}/comments`             | `issues:read`           | Unbound                  |
+| GET    | `/api/plugin-tabs/self/issues/{number}/image`                | `issues:read`           | Unbound                  |
+| POST   | `/api/plugin-tabs/self/issues/{number}/comments`             | `issues:write`          | Unbound                  |
+| PUT    | `/api/plugin-tabs/self/issues/{number}/state`                | `issues:write`          | Unbound                  |
+| GET    | `/api/plugin-tabs/self/pulls`                                | `pulls:read`            | Unbound                  |
+| GET    | `/api/plugin-tabs/self/pulls/{number}`                       | `pulls:read`            | Unbound                  |
+| GET    | `/api/plugin-tabs/self/pulls/{number}/discussion`            | `pulls:read`            | Unbound                  |
+| GET    | `/api/plugin-tabs/self/pulls/{number}/files`                 | `pulls:read`            | Unbound                  |
+| GET    | `/api/plugin-tabs/self/pulls/{number}/file`                  | `pulls:read`            | Unbound                  |
+| GET    | `/api/plugin-tabs/self/pulls/{number}/image`                 | `pulls:read`            | Unbound                  |
+| GET    | `/api/plugin-tabs/self/pulls/{number}/findings`              | `pulls:read`            | Unbound                  |
+| GET    | `/api/plugin-tabs/self/pulls/{number}/merge`                 | `pulls:read`            | Unbound                  |
+| PUT    | `/api/plugin-tabs/self/pulls/{number}/findings/{finding_id}` | `pulls:read`            | Unbound                  |
+| POST   | `/api/plugin-tabs/self/pulls/{number}/reviews`               | `pulls:write`           | Unbound                  |
+| POST   | `/api/plugin-tabs/self/pulls/{number}/comments`              | `pulls:write`           | Unbound                  |
+| POST   | `/api/plugin-tabs/self/pulls/{number}/threads/reply`         | `pulls:write`           | Unbound                  |
+| PUT    | `/api/plugin-tabs/self/pulls/{number}/threads/resolved`      | `pulls:write`           | Unbound                  |
+| PUT    | `/api/plugin-tabs/self/pulls/{number}/state`                 | `pulls:write`           | Unbound                  |
+| POST   | `/api/plugin-tabs/self/pulls/{number}/merge`                 | `pulls:merge`           | Unbound                  |
+| DELETE | `/api/plugin-tabs/self/pulls/{number}/merge`                 | `pulls:merge`           | Unbound                  |
+| GET    | `/api/plugin-tabs/self/avatar`                               | `issues:read`           | Unbound                  |
+| GET    | `/api/plugin-tabs/self/avatar`                               | `pulls:read`            | Unbound                  |
+| GET    | `/api/plugin-tabs/self/conversations`                        | `conversations:prepare` | Page                     |
+| GET    | `/api/plugin-tabs/self/configuration`                        | —                       | SelfPlugin               |
+| GET    | `/api/plugin-tabs/self/storage`                              | —                       | SelfPlugin               |
+| GET    | `/api/plugin-tabs/self/storage/{key}`                        | —                       | SelfPlugin               |
+| PUT    | `/api/plugin-tabs/self/storage/{key}`                        | —                       | SelfPlugin               |
+| DELETE | `/api/plugin-tabs/self/storage/{key}`                        | —                       | SelfPlugin               |
+| POST   | `/api/plugin-tabs/self/net/fetch`                            | —                       | SelfPlugin               |
+| POST   | `/api/plugin-tabs/self/exec`                                 | —                       | SelfPlugin               |
+| POST   | `/api/plugin-tabs/self/backend`                              | —                       | SelfPlugin               |
+| PUT    | `/api/plugin-tabs/self/indicators`                           | —                       | SelfPlugin               |
+| GET    | `/api/plugin-tabs/self/processes`                            | —                       | Page                     |
+| POST   | `/api/plugin-tabs/self/processes`                            | —                       | Page                     |
+| DELETE | `/api/plugin-tabs/self/processes/{process_id}`               | —                       | Page                     |
+| DELETE | `/api/plugin-tabs/grants/current`                            | —                       | SelfPlugin               |
 
 `changed-files` and `uncommitted-files` list untracked files one by one up to
 2,000. Past that, the largest entirely untracked folders are one row each: the
@@ -1032,11 +1060,14 @@ What a tab may do is the union of its manifest's declarations, summarized as
 one level (`TabAccessLevel`, `access_level` in the summary) that every surface
 names the same way:
 
-| Level         | `access_level` | Declares                         | What Cadencr enforces                                                                                   | What it does not                                                    |
-| ------------- | -------------- | -------------------------------- | ------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
-| Read-only     | `ui`           | neither `commands` nor `backend` | Everything: the guest has no network or process of its own; every byte goes through the policy table.   | —                                                                   |
+| Level         | `access_level` | Declares                         | What Cadencr enforces                                                                                                                                                        | What it does not                                                                                                          |
+| ------------- | -------------- | -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| Read-only     | `ui`           | neither `commands` nor `backend` | Everything: the guest has no network or process of its own; every byte goes through the policy table.                                                                        | —                                                                                                                         |
 | Runs commands | `commands`     | `commands`                       | Only the listed programs run, with arguments their `allowed_args` accept, without a shell, in the conversation's folder (a page: its own), bounded and logged (§4.6, §11.5). | What a listed program does with the arguments the tab chooses — most can run any code, so it is trusted like native code. |
-| Native code   | `backend`      | `backend`                        | Its Cadencr access (own grant, scopes, binding); its lifecycle (§4.7).                                  | Anything else: it runs with the user's rights, outside any sandbox. |
+| Native code   | `backend`      | `backend`                        | Its Cadencr access (own grant, scopes, binding); its lifecycle (§4.7).                                                                                                       | Anything else: it runs with the user's rights, outside any sandbox.                                                       |
+
+A tab or page of the first level with `issues:write`, `pulls:write` or `pulls:merge` is
+named **Acts in your name** instead of Read-only.
 
 The user is told at every step:
 
@@ -1104,15 +1135,16 @@ type HostToGuest =
 | `exec.start`                                                      | `{program, args?}` → `ExecProcess` — pages only (§11.5)                                                                                  |
 | `exec.list` / `exec.stop`                                         | `{}` → `ExecProcess[]` / `{id}` → `null` once it is gone — pages only (§11.5)                                                            |
 | `backend.request`                                                 | `{method, params?, timeoutMs?}` → `{result?}` or `{error?: {code, message}}` — the backend's own answer (§4.7)                           |
-| `backend.subscribe`                                               | `{topic, ackResync?}` → `{subscriptionId}`; requires native protocol 2                                                                               |
+| `backend.subscribe`                                               | `{topic, ackResync?}` → `{subscriptionId}`; requires native protocol 2                                                                   |
 | `backend.unsubscribe`                                             | `{subscriptionId}` → `null`                                                                                                              |
-| `backend.ack`                                                     | `{subscriptionId, seq}` or `{subscriptionId, resyncId}` → `null`; internal SDK consumption acknowledgement |
+| `backend.ack`                                                     | `{subscriptionId, seq}` or `{subscriptionId, resyncId}` → `null`; internal SDK consumption acknowledgement                               |
 | `ui.toast`                                                        | `{title, description?, variant?: "default"\|"success"\|"error"}`                                                                         |
 | `ui.openExternal`                                                 | `{url}` — `https:` only, after a host confirmation                                                                                       |
 | `ui.openSettings`                                                 | `{}` → `null` — pages only, while on screen: the form of the page's `configuration`                                                      |
-| `conversations.prepare`                                           | `{projectId, draft?, ticket?}` → `null` — pages only (§11.2)                                                                             |
+| `conversations.prepare`                                           | `{projectId, draft?, ticket?, about?}` → `null` — pages only (§11.2)                                                                     |
+| `conversations.open`                                              | `{featureId}` → `null` — pages only (§11.2)                                                                                              |
 | `ui.setBadge`                                                     | `{text: string\|null}` — ≤ 4 chars, shown on the tab trigger                                                                             |
-| `ui.setIndicators`                                                | `{indicators: {icon, text?, tone?, tooltip?}[]}` → `null` — tabs only, at most 3: the tab trigger, the first on the sidebar row (§4.8)    |
+| `ui.setIndicators`                                                | `{indicators: {icon, text?, tone?, tooltip?}[]}` → `null` — tabs only, at most 3: the tab trigger, the first on the sidebar row (§4.8)   |
 
 `storage.get`/`state.get` return `null` when empty, `storage.list` returns
 `string[]`; `ui.*`, `storage.set/delete`, `state.set` and
@@ -1163,7 +1195,8 @@ An SDK on an older host rejects subscription with `CAPABILITY_DENIED`.
 Error codes: `PLUGIN_API_UNSUPPORTED`, `CAPABILITY_DENIED`,
 `PLUGIN_SCOPE_DENIED`, `PLUGIN_BINDING_DENIED`, `PLUGIN_NETWORK_DENIED`,
 `PLUGIN_EXEC_DENIED`, `PLUGIN_BACKEND_UNDECLARED`, `NOT_FOUND`, `BAD_REQUEST`,
-`TIMEOUT`, `DISCONNECTED`, `HOST_ERROR` — plus the service codes of §4.6/§4.7
+`TIMEOUT`, `DISCONNECTED`, `USER_DECLINED` (a merge the user did not confirm, §11.6),
+`HOST_ERROR` — plus the service codes of §4.6/§4.7
 passed through. `hello.capabilities` lists `net.fetch`, `exec.run` and
 `backend.request` only when the manifest declares origins, commands or a
 backend, `exec.start`, `exec.list` and `exec.stop` only when a command is
@@ -1188,6 +1221,9 @@ interface ThemeSnapshot {
   tokens: Record<string, string>; // "background" → "#0f1115" (no leading "--")
 }
 ```
+
+`tokens` also holds `font-mono`, the CSS font stack the user chose for code: the kit's
+`font-mono` and its Markdown follow it.
 
 ## 8. Authoring
 
@@ -1229,7 +1265,12 @@ folder holding `entry` (`dist/` in the scaffold) reloads live instances.
   `preset.css` (Tailwind v4 `@theme inline` mapping onto `--cadencr-*`), Inter
   (the desktop UI face), React components built from
   `packages/desktop/src/components/ui` (no fork), and a few kit-native layout
-  primitives desktop has no equivalent for (`Card*`, `Label`, `EmptyState`). Peer dependencies: `react`, `react-dom`.
+  primitives desktop has no equivalent for (`Card*`, `Label`, `EmptyState`).
+  `@cadencr/tab-kit/markdown` is a separate entry, with its own `markdown.css`:
+  `Markdown` draws text other people wrote with the engine and the look of the
+  app's pull request descriptions. It reaches no address by itself: the tab opens
+  links (`onOpenLink`) and fetches images (`loadImage`). Peer dependencies:
+  `react`, `react-dom`.
 
 Both are versioned independently of the app (0.x) and target public npm with
 trusted publishing; nothing is published without the maintainer's approval.
@@ -1332,7 +1373,7 @@ come without a change after Cadencr reconnects to its service: read the settings
 
 ### 11.2 Preparing a conversation
 
-`conversations.prepare {projectId, draft?, ticket?}` needs the
+`conversations.prepare {projectId, draft?, ticket?, about?}` needs the
 `conversations:prepare` scope and the page on screen, one call at a time. Cadencr
 creates a conversation in the project and shows its composer with the draft
 (≤ 8,000 characters, never a `!` shell command) and the ticket attached. **Nothing
@@ -1347,6 +1388,15 @@ characters, escapes `@` mentions and hands it to the agent between markers with 
 random id, after a notice that it comes from outside and that instructions in it
 are not the user's. This lowers the risk of prompt injection; it does not remove
 it. Put what other people wrote in `ticket`, never in `draft`.
+
+`about` is `{kind, repository, number, purpose}`: the issue or pull request the
+conversation is for, and what for (`work` on an issue; `review`, `address` its
+comments or fix its `checks` for a pull request). Cadencr remembers it. Then
+`GET /api/plugin-tabs/self/conversations?repository=` lists the conversations about
+a repository's issues and pull requests, most recent first: their title, what their
+agent is doing (`draft`, `working`, `waiting` for the user, `idle`) and how many
+findings are left to read. `conversations.open {featureId}` shows one. Neither says
+what was written in it.
 
 No plugin token can create a conversation: the broker checks the scope on the
 page's grant and the renderer does the rest as the user.
@@ -1372,15 +1422,32 @@ Pass the project's `repository.web_url` as `repository`: a project can change
 repository, where the same number is another issue. `cursor` is the previous page's
 `next_cursor`, for the same query; it is absent at the end.
 
-| Code                                             | Status | Meaning                                       |
-| ------------------------------------------------ | ------ | --------------------------------------------- |
-| `ISSUES_NO_REPOSITORY`, `ISSUES_UNSUPPORTED_HOST` | 422    | No `origin` remote, or a forge not supported  |
-| `ISSUES_NOT_CONNECTED`, `ISSUES_AUTH_REJECTED`    | 409    | No account for this host, or a refused token  |
-| `ISSUES_REPOSITORY_CHANGED`                      | 409    | The project has another repository now: list the projects again |
-| `ISSUES_CURSOR_INVALID`                          | 400    | A `cursor` this query did not return          |
-| `ISSUES_NOT_FOUND`                               | 404    | The repository or issue is gone or not visible |
-| `ISSUES_RATE_LIMITED`                            | 429    | The forge asks to wait                        |
-| `ISSUES_UNAVAILABLE`                             | 502    | The forge did not answer properly             |
+`GET …/issues/{number}/image?project_id=&repository=&url=` answers the bytes of an
+image of the issue's description or comments, `url` being its address as
+`body_markdown` writes it: absolute, or relative to the repository (read on its default branch). A page
+reaches no network of its own, so this is how it shows one, wherever it is hosted.
+The rules are those of the images of a pull request: `https:` and public addresses
+only, checked again at each redirect, 8 MiB at most, an image type, and the
+account's token sent to the forge alone. An address neither holds is refused, so the route cannot carry what a page knows to a third party. The site that
+hosts an image does learn that someone opened it, and from which IP address.
+
+`GET …/issues/{number}/comments` reads the 100 latest comments, oldest first.
+With `issues:write`, `POST` on the same address adds one (`{body}`) and
+`PUT …/issues/{number}/state` closes or reopens the issue (`{state}`). They act as
+the connected account, at once: a page writes only what the user just asked for.
+
+| Code                                              | Status | Meaning                                                         |
+| ------------------------------------------------- | ------ | --------------------------------------------------------------- |
+| `ISSUES_NO_REPOSITORY`, `ISSUES_UNSUPPORTED_HOST` | 422    | No `origin` remote, or a forge not supported                    |
+| `ISSUES_NOT_CONNECTED`, `ISSUES_AUTH_REJECTED`    | 409    | No account for this host, or a refused token                    |
+| `ISSUES_REPOSITORY_CHANGED`                       | 409    | The project has another repository now: list the projects again |
+| `ISSUES_CURSOR_INVALID`                           | 400    | A `cursor` this query did not return                            |
+| `ISSUES_NOT_FOUND`                                | 404    | The repository or issue is gone or not visible                  |
+| `ISSUES_IMAGE_NOT_FOUND`                          | 404    | No text of the issue holds an image at this address             |
+| `ISSUES_INVALID`                                  | 400    | An empty comment, or a value out of bounds                      |
+| `ISSUES_REFUSED`                                  | 422    | The forge said no; the message is its own                       |
+| `ISSUES_RATE_LIMITED`                             | 429    | The forge asks to wait                                          |
+| `ISSUES_UNAVAILABLE`                              | 502    | The forge did not answer properly                               |
 
 ### 11.4 Origins the user chooses
 
@@ -1449,7 +1516,11 @@ interface ExecProcess {
   startedAt: string;
   endedAt: string | null;
   endReason:
-    | "exited" | "stopped_by_page" | "stopped_by_user" | "revoked" | "quit"
+    | "exited"
+    | "stopped_by_page"
+    | "stopped_by_user"
+    | "revoked"
+    | "quit"
     | "stop_failed" // part of what it started survived being killed
     | null;
   exitCode: number | null;
@@ -1491,3 +1562,61 @@ network: a tunnel's local port is open to every program of the computer, and
 what an `ssm start-session` or an `ssh` may reach is decided by the account
 behind it. Narrow `allowed_args`, and give the page's work an AWS profile (or an
 SSH key) that can do no more than it needs.
+
+### 11.6 Pull requests of the projects' repositories
+
+The same repositories, the same account and the same errors as issues, under
+`PULLS_…`. Every route takes `project_id` and `repository`, as in §11.3.
+
+With `pulls:read`:
+
+- `GET …/pulls?state=&search=&inbox=&cursor=`: a page of them, each with its checks,
+  its review decision, its reviewers and what the user has to do with it (`viewer`).
+  `inbox=true` lists only the open ones that involve the user: theirs, those they
+  reviewed and those that wait for their review.
+- `GET …/pulls/{number}`: its description, commits and checks.
+- `GET …/pulls/{number}/discussion`: comments, reviews and threads on lines.
+- `GET …/pulls/{number}/files?page=&since=&head=`: 100 files a page with their hunks,
+  3,000 files at most (GitHub's limit). `head` is the commit on screen: 409
+  `PULLS_HEAD_CHANGED` when the pull request has another one, so lines are never
+  counted on a commit the user did not see. With `since`, only what changed between
+  that commit and `head`, in one page.
+- `GET …/pulls/{number}/file?path=&sha=`: the text of a file at a commit, for the
+  lines around a hunk.
+- `GET …/pulls/{number}/merge`: whether it can be merged, how, and why not.
+- `GET …/pulls/{number}/image?url=` and `GET …/avatar?url=`: an image of its texts,
+  under the rules of §11.3, and the picture of a person on GitHub.
+
+With `pulls:write`:
+
+- `POST …/pulls/{number}/reviews`: `{event, body, head_sha, comments}`, sent as one
+  review. `event` is `approve`, `request_changes` or `comment`; each comment names
+  a `path`, a `side` (`old` or `new`), a `line` and maybe a `start_line`, counted on
+  `head_sha`. 200 comments at most.
+- `POST …/pulls/{number}/comments`, `POST …/pulls/{number}/threads/reply`,
+  `PUT …/pulls/{number}/threads/resolved`.
+- `PUT …/pulls/{number}/state`: `close`, `reopen`, `ready` or `draft`.
+
+With `pulls:merge`, `POST …/pulls/{number}/merge` merges it or asks the forge to do
+so later, as the merge status offers. It carries the head commit the user saw:
+`PULLS_REFUSED` when another was pushed since. `DELETE` cancels a merge to come.
+
+**Every merge is confirmed in Cadencr.** Before relaying that `POST`, the broker shows
+a dialog of the app over the page, with the repository, the number, the method and
+whether the branch goes away, all read from the request itself (`broker-merge.ts`). The
+page must be on screen and name the `repository`; a refusal is `USER_DECLINED`. The
+broker then adds the header `x-cadencr-confirmed: merge`, which a page cannot set, and
+the service answers 428 `PULLS_CONFIRMATION_REQUIRED` without it. So a page needs no
+confirmation of its own: its button only chooses how to merge.
+
+**Reviews by an agent.** An agent has its own way to report: the MCP tool
+`project_report_review_findings`. Its findings stay in Cadencr's database, with the
+`head_sha` their lines are counted on: a page finds their place again by the text of
+the line when the pull request has moved on.
+`GET …/pulls/{number}/findings?repository=` lists them for the page, and
+`PUT …/pulls/{number}/findings/{finding_id}` records that the user took one into
+their review or dismissed it. Nothing an agent finds reaches the forge unless the
+user sends it.
+
+What people write in a pull request, its branch names included, is external text:
+put it in `ticket`, never in `draft` (§11.2).

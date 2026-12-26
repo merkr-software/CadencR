@@ -13,3 +13,10 @@
 # Patch payloads include their own diff markers before upstream indentation;
 # do not treat those markers as source-code whitespace.
 patches/@pierre__trees@1.0.0-beta.4.patch -whitespace
+
+# Written by a build or a generator, and checked against it in CI: GitHub folds
+# them in a pull request and leaves them out of the language statistics.
+packages/desktop/src/api/generated/** linguist-generated
+packages/desktop/src/routeTree.gen.ts linguist-generated
+packages/tab-sdk/src/generated/** linguist-generated
+packages/tab-kit/tokens.css linguist-generated

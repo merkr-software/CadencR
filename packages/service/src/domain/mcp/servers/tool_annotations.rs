@@ -41,10 +41,11 @@ const OUTSIDE_READS: &[&str] = &[
     "browser_get_network",
 ];
 
-/// Only add something: a visual, a new version of one (the older ones stay), or
+/// Only add something: a visual, a review finding, a new version of one (the older ones stay), or
 /// a question to the user.
 const ADDITIONS: &[&str] = &[
     "project_ask_ui",
+    "project_report_review_findings",
     "project_visual_create",
     "project_visual_edit",
 ];

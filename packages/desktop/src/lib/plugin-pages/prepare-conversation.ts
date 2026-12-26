@@ -2,7 +2,13 @@ import type { PrepareConversationParams } from "@cadencr/tab-sdk/protocol";
 import type { QueryClient } from "@tanstack/react-query";
 import type { useNavigate } from "@tanstack/react-router";
 
-import { createFeature, deleteFeature, setFeatureSetting } from "@/api/generated";
+import {
+  createFeature,
+  deleteFeature,
+  getFeature,
+  linkForgeConversation,
+  setFeatureSetting,
+} from "@/api/generated";
 import { forgetDeletedFeature } from "@/components/project-feature-navigation";
 import { FEATURE_DRAFT_KEY } from "@/hooks/usePromptDraft";
 import { apiErrorCode } from "@/lib/api-errors";
@@ -51,11 +57,12 @@ export async function discardPreparedConversation(
 export async function prepareConversation(
   app: AppHandles,
   plugin: PluginIdentity,
-  { projectId, draft, ticket }: PrepareConversationParams,
+  { projectId, draft, ticket, about }: PrepareConversationParams,
 ): Promise<void> {
   try {
     const feature = await createFeature({ project_id: projectId, type: "ws-session" });
     try {
+      if (about) await linkForgeConversation({ feature_id: feature.id, ...about });
       if (draft?.trim()) {
         await setFeatureSetting(feature.id, { key: FEATURE_DRAFT_KEY, value: draft });
       }
@@ -73,6 +80,19 @@ export async function prepareConversation(
     }
     void invalidateFeatureLists(app.queryClient, projectId);
     navigateToConversation(app.navigate, projectId, feature.id, { featureKnown: true });
+  } catch (error) {
+    throw errorFromAxios(error);
+  }
+}
+
+/** `conversations.open`: the feature says which project it is in, or that it is gone. */
+export async function openConversation(
+  navigate: AppHandles["navigate"],
+  featureId: number,
+): Promise<void> {
+  try {
+    const feature = await getFeature(featureId);
+    navigateToConversation(navigate, feature.project_id, feature.id, { featureKnown: true });
   } catch (error) {
     throw errorFromAxios(error);
   }

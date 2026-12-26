@@ -9,20 +9,20 @@
     "build:plugin": "node scripts/build.mjs",
     "check:plugin": "node scripts/build.mjs --check",
     "check:templates": "node scripts/check-templates.mjs",
-    "format:plugin": "oxfmt shared scripts */src *.ts *.json",
-    "format:plugin:check": "oxfmt --check shared scripts */src *.ts *.json",
-    "lint:plugin": "oxlint shared scripts github-issues/src",
+    "format:plugin": "oxfmt scripts */src *.ts *.json",
+    "format:plugin:check": "oxfmt --check scripts */src *.ts *.json",
+    "lint:plugin": "oxlint scripts github-issues/src",
     "test:plugin": "vitest run",
     "ts-check:plugin": "tsc --noEmit",
-    "update:policy": "node scripts/update-policy.mjs && pnpm --workspace-root exec oxfmt plugins/release-policy.json"
+    "update:policy": "node scripts/build.mjs && node scripts/update-policy.mjs && pnpm --workspace-root exec oxfmt plugins/release-policy.json"
   },
   "dependencies": {
     "@cadencr/tab-kit": "workspace:*",
     "@cadencr/tab-sdk": "workspace:*",
+    "@tanstack/react-query": "^5.108.2",
     "lucide-react": "^1.77.0",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1",
-    "react-virtuoso": "^4.18.24"
+    "react-dom": "^19.3.1"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.5",

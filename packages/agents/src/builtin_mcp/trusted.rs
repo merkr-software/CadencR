@@ -35,6 +35,10 @@ const DRAWS_VISUALS: [&str; 3] = [
     "project_visual_read",
 ];
 
+/// A project tool also allowed in every permission mode: it keeps an agent's
+/// review where the user reads it, and publishes nothing.
+const REPORTS_TO_THE_USER: &str = "project_report_review_findings";
+
 /// The built-in servers attached to this runtime, minus any shadowed names.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct CadencrMcpTrust {
@@ -89,7 +93,8 @@ impl CadencrMcpTrust {
                     && AgentType::Project.owns_tool(tool)
                     && (automatic
                         || ASKS_THE_USER_ITSELF.contains(&tool)
-                        || DRAWS_VISUALS.contains(&tool))
+                        || DRAWS_VISUALS.contains(&tool)
+                        || tool == REPORTS_TO_THE_USER)
                     && !matches!(tool, "project_respond_gate" | "project_update_settings")
             }
             "cadencr-workspace" => {
@@ -325,11 +330,14 @@ mod tests {
     }
 
     #[test]
-    fn visual_tools_need_no_permission_prompt_in_any_mode() {
+    fn visuals_and_review_findings_need_no_permission_prompt_in_any_mode() {
         let servers = super::test_support::injected_servers(&["project"]);
         let trust = CadencrMcpTrust::injected_in(Some(&servers));
         for automatic in [false, true] {
-            for tool in super::DRAWS_VISUALS {
+            for tool in super::DRAWS_VISUALS
+                .into_iter()
+                .chain([super::REPORTS_TO_THE_USER])
+            {
                 let name = format!("mcp__cadencr-project__{tool}");
                 assert!(trust.allows_in_mode(&name, automatic), "{name}");
                 assert!(AgentType::Project.owns_tool(tool), "{tool}");
