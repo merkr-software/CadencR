@@ -68,27 +68,35 @@ test("the service links independent host, ACP engine and adapter graphs", () => 
   assert.ok(host.includes(dir("agents")));
   assert.ok(host.includes(dir("projects")));
   assert.ok(host.includes(dir("conversations")));
+  assert.ok(host.includes(dir("mesh")));
   assert.ok(!graph("base").includes(dir("git")), "base depends on git");
   const agents = graph("agents");
   assert.ok(agents.includes(dir("base")));
-  for (const name of ["host", "service", "conversations", "projects", "acp-runtime", ...runtimes.flat()]) {
+  for (const name of ["host", "service", "mesh", "conversations", "projects", "acp-runtime", ...runtimes.flat()]) {
     assert.ok(!agents.includes(dir(name)), `agents depends on ${name}`);
   }
   const projects = graph("projects");
   for (const below of ["base", "git", "agents"]) assert.ok(projects.includes(dir(below)), below);
-  for (const name of ["host", "service", "conversations", "acp-runtime", ...runtimes.flat()]) {
+  for (const name of ["host", "service", "mesh", "conversations", "acp-runtime", ...runtimes.flat()]) {
     assert.ok(!projects.includes(dir(name)), `projects depends on ${name}`);
   }
   const conversations = graph("conversations");
   for (const below of ["base", "git", "agents", "projects"]) {
     assert.ok(conversations.includes(dir(below)), below);
   }
-  for (const name of ["host", "service", "acp-runtime", ...runtimes.flat()]) {
+  for (const name of ["host", "service", "mesh", "acp-runtime", ...runtimes.flat()]) {
     assert.ok(!conversations.includes(dir(name)), `conversations depends on ${name}`);
+  }
+  const mesh = graph("mesh");
+  for (const below of ["base", "git", "agents", "projects", "conversations"]) {
+    assert.ok(mesh.includes(dir(below)), below);
+  }
+  for (const name of ["host", "service", "acp-runtime", ...runtimes.flat()]) {
+    assert.ok(!mesh.includes(dir(name)), `mesh depends on ${name}`);
   }
   for (const below of ["base", "git"]) {
     const deps = graph(below);
-    for (const name of ["host", "service", "conversations", "projects", "agents", "acp", "acp-runtime", ...runtimes.flat()]) {
+    for (const name of ["host", "service", "mesh", "conversations", "projects", "agents", "acp", "acp-runtime", ...runtimes.flat()]) {
       assert.ok(!deps.includes(dir(name)), `${below} depends on ${name}`);
     }
   }
@@ -111,7 +119,7 @@ function isolatedGraph(name, { allowAcp = false } = {}) {
   for (const dep of graph) {
     assert.doesNotMatch(
       dep,
-      /^(cadencr-service|cadencr-host|cadencr-base|cadencr-git|cadencr-agents|cadencr-projects|cadencr-conversations|axum|sqlx|rusqlite)(-|$)/,
+      /^(cadencr-service|cadencr-host|cadencr-base|cadencr-git|cadencr-agents|cadencr-projects|cadencr-conversations|cadencr-mesh|axum|sqlx|rusqlite)(-|$)/,
     );
     if (!allowAcp) assert.doesNotMatch(dep, /^(agent-client-protocol|cadencr-acp)(-|$)/);
   }
@@ -170,6 +178,7 @@ test("agent contracts and standalone adapters stay independent of the host", () 
     "cadencr-agents",
     "cadencr-projects",
     "cadencr-conversations",
+    "cadencr-mesh",
     "cadencr-host",
   ]) {
     assert.equal(packages.get(name).version, packages.get("cadencr-service").version, name);
@@ -206,6 +215,7 @@ test("agent contracts and standalone adapters stay independent of the host", () 
       "cadencr-agents",
       "cadencr-projects",
       "cadencr-conversations",
+      "cadencr-mesh",
     ]) {
       assert.ok(!transport.has(dep), `${sdkName} depends on ${dep}`);
     }

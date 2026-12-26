@@ -48,7 +48,7 @@ flowchart TD
   adds the launch credential to eligible requests from the trusted frame.
 - **Remote.** A browser can load the built renderer and exchange a pairing code
   at `POST /api/remote/pair` before it has a device token. The token protects
-  the shared API and `/ws`. [Code issuance and device revocation](../packages/service/src/domain/remote/routes.rs)
+  the shared API and `/ws`. [Code issuance and device revocation](../packages/mesh/src/remote/routes.rs)
   stay on loopback. See [security boundaries](./SECURITY.md).
 - **Storage.** [`run_server`](../packages/service/src/startup.rs) locks the database,
   runs [migrations](../packages/base/src/shared/migrate/mod.rs) and builds
@@ -101,18 +101,20 @@ them. Each layer uses only itself and the layers to its left:
 `base` → `git` → `agents` → `projects` → `conversations` → `mesh` → `plugins` →
 `schedules` → `editor` → `terminal` → `mcp` → `server`
 
-The first five are the crates [cadencr-base](../packages/base/src/lib.rs),
+The first six are the crates [cadencr-base](../packages/base/src/lib.rs),
 [cadencr-git](../packages/git/src/lib.rs), [cadencr-agents](../packages/agents/src/lib.rs),
-[cadencr-projects](../packages/projects/src/lib.rs) and
-[cadencr-conversations](../packages/conversations/src/lib.rs): the compiler refuses a link from
+[cadencr-projects](../packages/projects/src/lib.rs),
+[cadencr-conversations](../packages/conversations/src/lib.rs) and
+[cadencr-mesh](../packages/mesh/src/lib.rs): the compiler refuses a link from
 them to a higher layer. For the others,
 [domains.py](../scripts/complexity/domains.py) says
 which module belongs to which layer. The links that still point the wrong way are counted in the
 [complexity baseline](../scripts/complexity/README.md#domain-links), which only shrinks.
 When a lower layer needs something above it, the caller passes it in, or the lower layer
-exposes a hook that the server fills: [ProjectsHost](../packages/projects/src/host.rs) and
-[ConversationsHost](../packages/conversations/src/host.rs) are what
-`projects` and `conversations` ask of the domains above them. `git` runs worktree commands; `projects` decides when
+exposes a hook that the server fills: [ProjectsHost](../packages/projects/src/host.rs),
+[ConversationsHost](../packages/conversations/src/host.rs) and
+[MeshHost](../packages/mesh/src/host.rs) are what `projects`, `conversations` and `mesh`
+ask of the domains above them. `git` runs worktree commands; `projects` decides when
 to create, prepare or remove a worktree.
 
 - **Paths.** The CLI and service use [app-paths-rs](../packages/app-paths-rs/)
@@ -126,8 +128,9 @@ to create, prepare or remove a worktree.
   domain and no provider. [cadencr-git](../packages/git/src/lib.rs) sits between the two, with its own
   routes and [state](../packages/git/src/state.rs), which `AppState` holds. So does
   [cadencr-agents](../packages/agents/src/lib.rs), with [AgentsState](../packages/agents/src/state.rs),
-  [cadencr-projects](../packages/projects/src/lib.rs), with [ProjectsState](../packages/projects/src/state.rs), and
-  [cadencr-conversations](../packages/conversations/src/lib.rs), with [ConversationsState](../packages/conversations/src/state.rs).
+  [cadencr-projects](../packages/projects/src/lib.rs), with [ProjectsState](../packages/projects/src/state.rs),
+  [cadencr-conversations](../packages/conversations/src/lib.rs), with [ConversationsState](../packages/conversations/src/state.rs), and
+  [cadencr-mesh](../packages/mesh/src/lib.rs), with [MeshState](../packages/mesh/src/state.rs).
   The host, ACP runtime, Claude Code, Codex and OpenCode are independent production dependencies of the service. Unit tests of
   the host and of the agents, projects and conversations crates link the same assembly through development dependencies. Library clients use
   `cadencr_service` so the table is available even before settings initialization.
@@ -149,11 +152,11 @@ to create, prepare or remove a worktree.
   changes with the same decoder, without building a file list. File listings, checkout
   validation and index selection read the same rows. With `-z`, whitespace in a path is
   significant, including immediately after the field separator.
-- **Queued mesh launches.** The [launch queue](../packages/service/src/domain/mesh/launch_queue/deliver.rs) claims a
-  launch under a lease. One [attempt](../packages/service/src/domain/mesh/launch_queue/attempt.rs) bound to that lease
+- **Queued mesh launches.** The [launch queue](../packages/mesh/src/launch_queue/deliver.rs) claims a
+  launch under a lease. One [attempt](../packages/mesh/src/launch_queue/attempt.rs) bound to that lease
   checks the launch UUID on the peer before requesting a project, marks the launch sent
   before the spawn, then settles or retries it. Pending first prompts reuse the same
-  [retry policy](../packages/service/src/domain/mesh/launch_queue/retry.rs). See [the offline queue](MESH.md#offline-queue).
+  [retry policy](../packages/mesh/src/launch_queue/retry.rs). See [the offline queue](MESH.md#offline-queue).
 - **Project MCP tools.** The [MCP domain](../packages/service/src/domain/mcp/) owns the project tools end to end:
   transport, source identity, target selection, permissions and effects.
   [project_schema.rs](../packages/service/src/domain/mcp/servers/project_schema.rs) takes each tool's description and

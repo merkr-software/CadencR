@@ -4,7 +4,10 @@ Every CadencR install (desktop app or `cadencr serve`) is a machine with an id
 (`<data>/node.json`) and a row in `mesh_nodes`. Machines pair with each other,
 keep each other current, and let a device paired with one machine use every
 other machine directly. There is no central machine. Code:
-`packages/service/src/domain/mesh/`.
+`packages/mesh/`, the crate `cadencr-mesh`, with the listener for remote
+devices in its `remote` module. What it asks of the schedules and of the API
+router goes through `MeshHost`. The routes a machine calls to hand over or read
+a conversation are served by `packages/service/src/domain/mcp/control/peer_routes.rs`.
 
 User guide: `packages/landing/src/pages/docs/machines.mdx`.
 
@@ -56,11 +59,11 @@ is refused, since ids compare as text.
 ### Machine keys
 
 Each machine has a long-lived X25519 key pair in `<data>/node.key`, beside
-`node.json` (`domain::mesh::machine_key`): created once (the first process
+`node.json` (`cadencr_mesh::machine_key`): created once (the first process
 to write it wins), owner-only (`0600`) on macOS and Linux, never replaced.
 Its public half (base64url) is `key` in the machine's pairing code and
 adverts. Peers pin it to the machine id in `mesh_nodes.identity_key`
-(`domain::mesh::identity_keys`):
+(`cadencr_mesh::identity_keys`):
 
 - Learned from the first advert that names it: the pairing (code and
   answer) or the machine's own sync (authenticated by its node token, or by
@@ -103,7 +106,7 @@ itself (a pairing code, its own sync; not a relay): a tunnel terminates TLS
 with its own certificate, so that call trusts the web PKI for the name the
 peer advertised. IP URLs are pinned only.
 
-Addresses (`domain::mesh::address`): a peer URL must be an `https://host[:port]`
+Addresses (`cadencr_mesh::address`): a peer URL must be an `https://host[:port]`
 origin (no credentials, path, query or fragment) and is stored in that form.
 Loopback, unspecified, link-local (`169.254.0.0/16`, `fe80::/10`: cloud
 metadata), multicast and broadcast addresses and `localhost` names are
@@ -128,7 +131,7 @@ machine's key, so the machine that asked never sees it; it records that
 machine (`introduced_by`), which vouched for the introduced one, so
 unpairing it revokes them too. A peer sends it as
 `X-Cadencr-Node-Token`, on the remote listener only. The token reaches only
-the routes listed in `domain::mesh::scopes::NODE_ROUTES`, and only with the
+the routes listed in `cadencr_mesh::scopes::NODE_ROUTES`, and only with the
 route's scope; everything else answers `403 MESH_SCOPE_DENIED`, an unknown
 token `401`. In a route, `{id}` matches digits only (a row id), so a literal
 sibling such as `/api/features/active` stays out of reach; other `{name}`
@@ -829,7 +832,7 @@ says where a new task should run:
   parallel, 4 s each), reads the project's `preferred_machine` pin (for a
   project this machine lacks, the pin the mesh holds for its repository: see
   below) and runs
-  `domain::mesh::placement::place`. A peer that cannot answer is excluded with
+  `cadencr_mesh::placement::place`. A peer that cannot answer is excluded with
   `project_unavailable` and the error in `detail`; a project without a git
   remote only runs where it is.
 - Answer: `{chosen: {node_id, name} | null, ranked: [{node_id, name, is_self,

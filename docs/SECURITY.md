@@ -146,7 +146,7 @@ falls back to the system trust store when the pin fails (`docs/MESH.md`).
 Each machine mints its peers node tokens: 256-bit randoms stored as
 `sha256(pepper || token)` in `mesh_node_tokens` (a peer keeps its two latest),
 sent as `X-Cadencr-Node-Token`, accepted on the remote listener only and only
-on the routes their scopes name (`domain::mesh::scopes`); a node token never
+on the routes their scopes name (`cadencr_mesh::scopes`); a node token never
 reaches the device API, and an unpaired machine's token is refused. The
 tokens a machine must present (to call a peer, and the device tokens peers
 provisioned through it) are stored sealed (ChaCha20-Poly1305) with a key

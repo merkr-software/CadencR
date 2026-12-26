@@ -8,6 +8,7 @@ paths:
   - "packages/agents/**"
   - "packages/projects/**"
   - "packages/conversations/**"
+  - "packages/mesh/**"
   - "packages/agent-api/**"
   - "packages/codex/**"
   - "packages/acp/**"

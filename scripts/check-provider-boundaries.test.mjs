@@ -97,8 +97,13 @@ function registryFixture(context) {
   );
   write(
     "packages/conversations/src/lib.rs",
-    "use cadencr_acp::host;\nuse cadencr_base::error;\nuse cadencr_agents::runtime;\nuse cadencr_projects::state;\nuse cadencr_host::State;\nuse cadencr_acme::Adapter;",
+    "use cadencr_acp::host;\nuse cadencr_base::error;\nuse cadencr_agents::runtime;\nuse cadencr_projects::state;\nuse cadencr_mesh::state;\nuse cadencr_host::State;\nuse cadencr_acme::Adapter;",
   );
+  write(
+    "packages/mesh/src/lib.rs",
+    "use cadencr_acp::host;\nuse cadencr_base::error;\nuse cadencr_projects::state;\nuse cadencr_conversations::state;\nuse cadencr_host::State;\nuse cadencr_acme::Adapter;",
+  );
+  write("packages/mesh/src/test_support.rs", 'pub const PROVIDER: &str = "acme_cli";');
   write("packages/service/src/api/agents.rs", "use cadencr_agents::{acme, runtime};");
   write(
     "packages/base/src/error.rs",
@@ -183,8 +188,17 @@ test("new registry entries extend id and grouped-import enforcement automaticall
   );
   assert.deepEqual(
     dependencies("packages/conversations/src/lib.rs"),
-    ["cadencr_acme", "cadencr_acp", "cadencr_host"],
+    ["cadencr_acme", "cadencr_acp", "cadencr_host", "cadencr_mesh"],
     "the conversations domain may use the layers below it, not an adapter nor the ACP client",
+  );
+  assert.deepEqual(
+    dependencies("packages/mesh/src/lib.rs"),
+    ["cadencr_acme", "cadencr_acp", "cadencr_host"],
+    "the mesh domain may use the layers below it, not an adapter nor the ACP client",
+  );
+  assert.ok(
+    !violations.some(({ path }) => path === "packages/mesh/src/test_support.rs"),
+    "fixtures may name a provider, as tests do",
   );
   assert.deepEqual(dependencies("packages/agents/src/acme/mod.rs"), []);
   assert.deepEqual(
