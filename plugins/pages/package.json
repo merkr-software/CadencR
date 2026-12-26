@@ -19,8 +19,8 @@
   "dependencies": {
     "@cadencr/tab-kit": "workspace:*",
     "@cadencr/tab-sdk": "workspace:*",
-    "@tanstack/react-query": "^5.108.2",
-    "lucide-react": "^1.77.0",
+    "@tanstack/react-query": "^5.108.7",
+    "lucide-react": "^1.90.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
@@ -37,7 +37,7 @@
     "happy-dom": "21.0.4",
     "oxfmt": "^0.82.0",
     "oxlint": "^1.97.0",
-    "radix-ui": "^1.8.1",
+    "radix-ui": "^1.8.4",
     "tailwindcss": "^4.3.5",
     "typescript": "^5.7.0",
     "vite": "8.4.2",
