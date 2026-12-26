@@ -19,9 +19,10 @@ Pi is maintained outside this repository as
 [edjubert's independent connector](https://github.com/edjubert/cadencr-plugin-provider-pi).
 The registry handoff of `pi` follows the [ownership handoff contract](../docs/PI_PROVIDER_HANDOFF.md).
 
-The TypeScript LSP source is a reviewed prepared snapshot of two locked official
-npm distributions, including TypeScript and their notices. A single canonical
-archive is tracked for trusted reconstruction of the three qualified targets.
+The TypeScript LSP source locks two official npm distributions, including
+TypeScript and their notices. CI builds the single canonical archive of its three
+qualified targets, which Git does not track: see
+[Built payloads](RELEASING.md#built-payloads).
 Its minimum app version is `0.16.1`; publishing GitHub assets does not admit it to
 the production marketplace.
 

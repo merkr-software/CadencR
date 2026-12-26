@@ -6,8 +6,8 @@
 //! boundary, under the two names coding agents load on their own).
 //!
 //! Templates are `.tmpl` files so no repository tooling (oxlint, tsc, pnpm)
-//! mistakes them for code of this repository. The SDK and kit are vendored as
-//! tarballs until they are published to npm.
+//! mistakes them for code of this repository. The SDK and kit are embedded as
+//! tarballs that `scripts/vendor-tab-packages.mjs` builds from this repository.
 
 use std::path::Path;
 

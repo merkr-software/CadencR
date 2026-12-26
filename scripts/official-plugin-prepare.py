@@ -1,7 +1,8 @@
 """Trusted orchestration only; Rust owns archive and registry business rules.
 
 Never import, build, or execute candidate content. Prepared payloads must already
-be reviewed tracked blobs with an exact policy allowlist, including file modes.
+be reviewed files with an exact policy allowlist, including file modes: tracked
+blobs, or files a separate CI build produced with the reviewed SHA-256.
 """
 import contextlib
 import os
@@ -12,7 +13,8 @@ import subprocess
 import sys
 import tempfile
 
-from official_plugin_git import MAX_FILE, git, read_blobs, tracked_tree
+from official_plugin_built import is_built, open_store, read_built
+from official_plugin_git import MAX_FILE, MAX_TREE, git, read_blobs, tracked_tree
 from official_plugin_media import prepare_media
 from official_plugin_pack import REPOSITORY, WEB_KINDS, body_key, digest, fail, json_bytes, pack, parse_json, relative
 from official_plugin_tags import release_tag
@@ -61,12 +63,8 @@ def read_policy(repo, commit, tag, mode):
     return policy, entry, plugin, version
 
 
-def stage_payload(repo, commit, entry, target, specification, stage):
-    if set(specification) - {"directory", "files", "closed_directories"} or not {"directory", "files"} <= set(specification):
-        fail("invalid reviewed payload specification")
-    directory = relative(specification["directory"])
-    if directory != entry["source_path"] and not directory.startswith(entry["source_path"] + "/"):
-        fail("payload directory escapes official source root")
+def reviewed_files(specification):
+    """The payload's file allowlist, with the source path each destination maps to."""
     files = specification["files"]
     if not isinstance(files, dict) or not files or len(files) > 4096:
         fail("invalid reviewed payload file allowlist")
@@ -74,45 +72,71 @@ def stage_payload(repo, commit, entry, target, specification, stage):
     for name, declaration in files.items():
         relative(name)
         if (not isinstance(declaration, dict)
-                or set(declaration) - {"sha256", "mode", "source", "source_mode"}
+                or set(declaration) - {"sha256", "mode", "source", "source_mode", "built"}
                 or not {"sha256", "mode"} <= set(declaration)):
             fail("invalid reviewed payload file")
         sources[name] = relative(declaration.get("source", name))
+    return files, sources
+
+
+def check_closed_directories(specification, actual, tracked):
     # Closed runtime directories reject extra modules; unrelated author source is
     # deliberately not copied. Mapping blobs is not executing a build script.
     closed = specification.get("closed_directories", ["."])
     if not isinstance(closed, list) or not closed:
         fail("reviewed closed runtime directories required")
-    actual = tracked_tree(repo, commit, directory)
     for subtree in closed:
         prefix = "" if subtree == "." else relative(subtree) + "/"
         if ({name for name in actual if name.startswith(prefix)}
-                != {name for name in sources.values() if name.startswith(prefix)}):
+                != {name for name in tracked if name.startswith(prefix)}):
             fail("reviewed payload contains missing or extra source content")
+
+
+def stage_payload(repo, commit, entry, target, specification, stage, store):
+    if set(specification) - {"directory", "files", "closed_directories"} or not {"directory", "files"} <= set(specification):
+        fail("invalid reviewed payload specification")
+    directory = relative(specification["directory"])
+    if directory != entry["source_path"] and not directory.startswith(entry["source_path"] + "/"):
+        fail("payload directory escapes official source root")
+    files, sources = reviewed_files(specification)
+    built = {name for name in files if is_built(files[name])}
+    actual = tracked_tree(repo, commit, directory)
+    if any(sources[name] in actual for name in built):
+        fail("a built payload file must not be tracked")
+    check_closed_directories(specification, actual, {sources[name] for name in files if name not in built})
     stage.mkdir()
     objects = []
     for name, declaration in sorted(files.items()):
         file_mode = declaration["mode"]
         source_mode = declaration.get("source_mode", file_mode)
         if (file_mode not in ("100644", "100755") or source_mode not in ("100644", "100755")
-                or actual.get(sources[name], ())[:2] != (source_mode, "blob")):
+                or (name not in built and actual.get(sources[name], ())[:2] != (source_mode, "blob"))):
             fail("unreviewed payload mode or non-regular file")
         if (entry["kind"] != "provider" and not (entry["kind"] == "tab" and target.startswith("backend-"))
                 and file_mode != "100644"):
             fail("web/declarative payload must be non-executable")
         if not re.fullmatch("[0-9a-f]{64}", declaration["sha256"]):
             fail("payload digest review is PENDING")
-        objects.append((name, actual[sources[name]][2]))
-    limits = {"max_file": MAX_LSP_FILE, "max_tree": MAX_LSP_TREE} if entry["kind"] == "lsp" else {}
-    with contextlib.closing(read_blobs(repo, objects, **limits)) as blobs:
+        if name not in built:
+            objects.append((name, actual[sources[name]][2]))
+
+    def place(name, data):
+        declaration = files[name]
+        if digest(data) != declaration["sha256"]:
+            fail("reviewed payload content mismatch")
+        destination = stage / name
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        destination.write_bytes(data)
+        destination.chmod(0o755 if declaration["mode"] == "100755" else 0o644)
+
+    max_file, remaining = (MAX_LSP_FILE, MAX_LSP_TREE) if entry["kind"] == "lsp" else (MAX_FILE, MAX_TREE)
+    for name in sorted(built):
+        data = read_built(store[files[name]["sha256"]], min(max_file, remaining))
+        remaining -= len(data)
+        place(name, data)
+    with contextlib.closing(read_blobs(repo, objects, max_file=max_file, max_tree=remaining)) as blobs:
         for name, data in blobs:
-            declaration = files[name]
-            if digest(data) != declaration["sha256"]:
-                fail("reviewed payload content mismatch")
-            destination = stage / name
-            destination.parent.mkdir(parents=True, exist_ok=True)
-            destination.write_bytes(data)
-            destination.chmod(0o755 if declaration["mode"] == "100755" else 0o644)
+            place(name, data)
 
 
 def metadata(repo, commit, entry, version):
@@ -217,7 +241,7 @@ def write_release(out, work, release, metadata_file, media_assets=None):
         raise
 
 
-def prepare(mode, repo, commit, tag, output):
+def prepare(mode, repo, commit, tag, output, built_store=None):
     if mode not in ("production", "qualification", "author-approved"):
         fail("invalid preparation mode")
     if not re.fullmatch("[0-9a-f]{40}", commit):
@@ -251,11 +275,12 @@ def prepare(mode, repo, commit, tag, output):
             payloads = entry.get("payloads")
             if not isinstance(payloads, dict) or not payloads:
                 fail("reviewed payload targets are PENDING")
+            store = open_store(built_store, entry)
             for index, (target, specification) in enumerate(sorted(payloads.items())):
                 parent = work / ("payload-" + str(index))
                 parent.mkdir()
                 stage = parent / (entry["id"] if entry["kind"] in WEB_KINDS else "stage")
-                stage_payload(repo, commit, entry, target, specification, stage)
+                stage_payload(repo, commit, entry, target, specification, stage, store)
                 stages[target] = stage
             # Media is checked before the CLI runs; absent, every output is unchanged.
             media = prepare_media(repo, commit, entry, plugin, tag)

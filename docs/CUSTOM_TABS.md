@@ -1210,8 +1210,8 @@ Inherit choice settles the setup, so opening the project later never overrides
 it. A folder copied in by hand never had a pending setup and stays off.
 
 The scaffold is a Vite + React + Tailwind v4 app depending on
-`@cadencr/tab-sdk` and `@cadencr/tab-kit` (vendored tarballs under `vendor/`
-until the packages are on npm), with `INSTRUCTION.md`, `AGENTS.md` and
+`@cadencr/tab-sdk` and `@cadencr/tab-kit` (tarballs under `vendor/`, built from
+this repository with the app and embedded in the service), with `INSTRUCTION.md`, `AGENTS.md` and
 `CLAUDE.md` telling the author's agent the contract, and `npm run build` /
 `npm run dev` (`vite build --watch`). Every change to `tab.json` or to the
 folder holding `entry` (`dist/` in the scaffold) reloads live instances.

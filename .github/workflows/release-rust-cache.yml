@@ -40,7 +40,6 @@ jobs:
       - name: Enable pnpm from packageManager
         run: corepack enable
 
-      # No node_modules needed to run the Cargo environment wrapper.
       # actions/setup-node@v7.1.0
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with:
@@ -57,6 +56,13 @@ jobs:
         id: rust-cache
         with:
           shared-key: desktop-release-${{ matrix.os }}
+
+      # The service embeds both packages (packages/host/build.rs).
+      - name: Build the tab SDK and kit archives
+        if: steps.rust-cache.outputs.cache-hit != 'true'
+        run: |
+          pnpm install --frozen-lockfile --filter @cadencr/tab-sdk --filter @cadencr/tab-kit
+          node scripts/vendor-tab-packages.mjs
 
       - name: Compile release dependencies
         if: steps.rust-cache.outputs.cache-hit != 'true'

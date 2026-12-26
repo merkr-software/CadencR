@@ -1,7 +1,7 @@
 #!/bin/sh
 # Trusted-main orchestrator. Candidate Git objects are data, never executable.
 set -eu
-[ "$#" -eq 5 ] || { echo AUTHOR_INPUT_INVALID >&2; exit 2; }
+[ "$#" -eq 5 ] || [ "$#" -eq 6 ] || { echo AUTHOR_INPUT_INVALID >&2; exit 2; }
 ROOT=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd -P)
 export ROOT
 python3 - "$@" <<'PY'
@@ -15,10 +15,12 @@ def tracked(path):
     entry = git('ls-tree', commit, '--', path).decode().split()
     if not entry or entry[0] != '100644': fail('AUTHOR_SOURCE_INVALID')
     return git('show', commit + ':' + path)
-repo, commit, tag, expected_digest, output = sys.argv[1:]
+repo, commit, tag, expected_digest, output = sys.argv[1:6]
+build_run = ''.join(sys.argv[6:])
 root = pathlib.Path(os.environ['ROOT'])
 sys.path.insert(0, str(root/'scripts'))
 from official_plugin_author_review import validate_review_policy, validate_remote_reviewers
+from official_plugin_built import built_digests, fetch_store
 from official_plugin_tags import release_tag, release_notes
 if not re.fullmatch('[0-9a-f]{40}', commit) or not re.fullmatch('[0-9a-f]{64}', expected_digest): fail('AUTHOR_INPUT_INVALID')
 try:
@@ -43,6 +45,9 @@ try:
     entry = release.get('plugins',{}).get(plugin)
     if release.get('schema_version') != 2 or not isinstance(entry,dict) or entry.get('version') != version or entry.get('preparation') != 'READY': fail('AUTHOR_PLUGIN_UNAPPROVED')
     notes = release_notes(entry, tag)
+    # Built payload files come from a named run of their reviewed build workflow.
+    needs_build = bool(built_digests(entry))
+    if needs_build != bool(build_run): fail('AUTHOR_BUILD_RUN_REQUIRED' if needs_build else 'AUTHOR_INPUT_INVALID')
     if git('rev-parse','--verify', 'refs/tags/'+tag+'^{commit}').decode().strip() != commit: fail('AUTHOR_TAG_INVALID')
     # Numeric repository identity is checked independently of origin spelling.
     url = 'https://api.github.com/repos/'+policy['repository']
@@ -83,7 +88,12 @@ try:
     # The caller owns this scratch space even if the preparer is killed on timeout.
     with tempfile.TemporaryDirectory(prefix='official-plugin-author-') as scratch:
         env = dict(os.environ, TMPDIR=scratch)
-        subprocess.run(['sh',str(root/'scripts/official-plugin-release.sh'),'--author-approved',repo,commit,tag,output],
+        store = []
+        if needs_build:
+            store = [str(pathlib.Path(scratch)/'built')]
+            try: fetch_store(api, os.environ.get('AUTHOR_READ_TOKEN',''), build_run, entry, commit, policy['repository_id'], store[0])
+            except (ValueError, OSError, subprocess.SubprocessError): fail('AUTHOR_BUILD_INVALID')
+        subprocess.run(['sh',str(root/'scripts/official-plugin-release.sh'),'--author-approved',repo,commit,tag,output,*store],
                        env=env,check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,timeout=600)
     metadata = json.loads((out/'release.json').read_bytes())
     def asset(name):

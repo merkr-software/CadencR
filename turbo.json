@@ -37,22 +37,28 @@
       "cache": false
     },
     "@cadencr/service#dev": {
+      "dependsOn": ["@cadencr/tab-sdk#build", "@cadencr/tab-kit#build"],
       "cache": false,
       "persistent": true
     },
     "@cadencr/service#build": {
+      "dependsOn": ["@cadencr/tab-sdk#build", "@cadencr/tab-kit#build"],
       "cache": false
     },
     "@cadencr/service#build:local": {
+      "dependsOn": ["@cadencr/tab-sdk#build", "@cadencr/tab-kit#build"],
       "cache": false
     },
     "@cadencr/service#build:debug": {
+      "dependsOn": ["@cadencr/tab-sdk#build", "@cadencr/tab-kit#build"],
       "cache": false
     },
     "@cadencr/service#test": {
+      "dependsOn": ["@cadencr/tab-sdk#build", "@cadencr/tab-kit#build"],
       "cache": false
     },
     "@cadencr/service#lint": {
+      "dependsOn": ["@cadencr/tab-sdk#build", "@cadencr/tab-kit#build"],
       "cache": false
     },
     "@cadencr/service#format:check": {

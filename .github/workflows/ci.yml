@@ -31,9 +31,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     env:
-      # The service scripts only need Node to run the cargo wrapper; skip
-      # pnpm's implicit install-before-run so this job never installs
-      # node_modules.
+      # Only the tab packages' dependencies are installed (see below); skip
+      # pnpm's implicit install-before-run, which would install every other one.
       pnpm_config_verify_deps_before_run: "false"
       # Keep CI artifacts free of incremental build state, as in local builds.
       CARGO_INCREMENTAL: "0"
@@ -49,6 +48,14 @@ jobs:
         with:
           node-version-file: .nvmrc
           package-manager-cache: false
+
+      # The service embeds both packages (packages/host/build.rs). No pnpm cache:
+      # under the key the other jobs share, this partial store would replace theirs.
+      - name: Build the tab SDK and kit archives
+        timeout-minutes: 5
+        run: |
+          pnpm install --frozen-lockfile --filter @cadencr/tab-sdk --filter @cadencr/tab-kit
+          node scripts/vendor-tab-packages.mjs
 
       # With no argument, rustup installs the toolchain and components pinned
       # by rust-toolchain.toml.

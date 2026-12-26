@@ -1,13 +1,20 @@
 name: Qualify held LSP catalog candidates
 
 # Candidate evidence only. This workflow never publishes, signs or activates a feed.
+# On a language server's release tag it builds that one package with the pinned
+# released CLI and retains its archives for the protected author workflow.
 on:
+  push:
+    tags:
+      # Discovery only: the reviewed release policy decides which tags exist.
+      - "lsp-*-v*"
   pull_request:
     paths:
       - ".github/workflows/lsp-catalog-qualification.yml"
       - "plugins/lsp/**"
       - "scripts/lsp-catalog-*/**"
       - "scripts/lsp-native-prepare/**"
+      - "scripts/official_plugin_built.py"
       - "scripts/official_plugin_lsp*.py"
       - "packages/cli/**"
       - "packages/registry-core/**"
@@ -34,6 +41,9 @@ concurrency:
 env:
   pnpm_config_verify_deps_before_run: "false"
   TURBO_TELEMETRY_DISABLED: "1"
+  # A release tag, pushed or dispatched again after its artifact expired, always uses the released CLI.
+  LSP_TAG: ${{ startsWith(github.ref, 'refs/tags/lsp-') && github.ref_name || '' }}
+  CLI_MODE: ${{ startsWith(github.ref, 'refs/tags/lsp-') && 'released' || inputs.cli_mode || 'source' }}
 
 jobs:
   package:
@@ -55,11 +65,13 @@ jobs:
           node-version-file: ".nvmrc"
           package-manager-cache: false
       - name: Enable pnpm and install the pinned Rust toolchain
+        if: ${{ env.CLI_MODE == 'source' }}
         run: |
           corepack enable
           rustup show
       # Dedicated CLI cache avoids restoring the much larger application target cache.
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
+        if: ${{ env.CLI_MODE == 'source' }}
         with:
           prefix-key: lsp-catalog-cli-v1
           shared-key: linux-canonical-cli-01511
@@ -71,10 +83,10 @@ jobs:
           python3 -B -m unittest discover -s scripts/lsp-native-prepare -p 'test_*.py'
           node --test scripts/lsp-catalog-prepare/*.test.mjs
       - name: Build the source CLI (not a released-binary qualification)
-        if: ${{ github.event_name != 'workflow_dispatch' || inputs.cli_mode == 'source' }}
+        if: ${{ env.CLI_MODE == 'source' }}
         run: pnpm rust -- build --locked --release -p cadencr-cli
       - name: Capture the exact source CLI for separate qualification
-        if: ${{ github.event_name != 'workflow_dispatch' || inputs.cli_mode == 'source' }}
+        if: ${{ env.CLI_MODE == 'source' }}
         env:
           SOURCE_COMMIT: ${{ github.sha }}
           SOURCE_CLI_DIR: ${{ runner.temp }}/lsp-source-cli
@@ -97,7 +109,7 @@ jobs:
           (output / "source-cli.json").write_text(json.dumps(metadata, indent=2, sort_keys=True) + "\n")
           PY
       - name: Retain the source CLI separately from the held data handoff
-        if: ${{ github.event_name != 'workflow_dispatch' || inputs.cli_mode == 'source' }}
+        if: ${{ env.CLI_MODE == 'source' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: lsp-source-cli-linux-x86_64-${{ github.run_id }}-${{ github.run_attempt }}
@@ -105,7 +117,7 @@ jobs:
           if-no-files-found: error
           retention-days: 7
       - name: Fetch the checked-in released CLI pin
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.cli_mode == 'released' }}
+        if: ${{ env.CLI_MODE == 'released' }}
         run: |
           sh tooling/marketplace-registry/scripts/ci/fetch-released-cli.sh \
             scripts/cli-qualification.env "$RUNNER_TEMP/lsp-released-cli"
@@ -113,7 +125,6 @@ jobs:
         id: prepare
         env:
           SOURCE_COMMIT: ${{ github.sha }}
-          CLI_MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.cli_mode || 'source' }}
         run: |
           set -eu
           mkdir "$RUNNER_TEMP/lsp-package-logs"
@@ -124,6 +135,7 @@ jobs:
             cli="$GITHUB_WORKSPACE/target/release/cadencr"
             set -- --cli-origin source-build
           fi
+          if [ -n "$LSP_TAG" ]; then set -- "$@" --tag "$LSP_TAG"; fi
           cli_sha256=$(sha256sum "$cli" | cut -d ' ' -f 1)
           python3 -B scripts/lsp-catalog-qa/prepare.py --cli "$cli" --cli-sha256 "$cli_sha256" \
             --source-commit "$SOURCE_COMMIT" --work "$RUNNER_TEMP/lsp-package-work" \
@@ -151,6 +163,43 @@ jobs:
             ${{ runner.temp }}/lsp-package-work/diagnostics/
           if-no-files-found: warn
           retention-days: 7
+
+  reviewed:
+    name: Reviewed digests
+    needs: package
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          artifact-ids: ${{ needs.package.outputs.artifact_id }}
+          path: ${{ runner.temp }}/lsp-handoff
+          merge-multiple: true
+      - name: Compare the built archives with the reviewed release policy
+        env:
+          SOURCE_COMMIT: ${{ github.sha }}
+          MANIFEST_SHA256: ${{ needs.package.outputs.manifest_sha256 }}
+        run: |
+          set -eu
+          set --
+          if [ -n "$LSP_TAG" ]; then set -- --tag "$LSP_TAG" --store "$RUNNER_TEMP/official-plugin-built"; fi
+          python3 -B scripts/lsp-catalog-qa/reviewed.py --handoff "$RUNNER_TEMP/lsp-handoff" \
+            --manifest-sha256 "$MANIFEST_SHA256" --source-commit "$SOURCE_COMMIT" "$@"
+      # The author workflow downloads this by name, then checks every digest again.
+      - name: Retain the release archives for the protected author workflow
+        if: ${{ env.LSP_TAG != '' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: official-plugin-built-${{ github.sha }}
+          path: ${{ runner.temp }}/official-plugin-built/
+          if-no-files-found: error
+          compression-level: 0
+          overwrite: true
+          retention-days: 30
 
   runtime:
     name: Exact candidate features on ${{ matrix.label }}

@@ -34,6 +34,7 @@ const RUST_LAUNCHERS = [
   "scripts/git-test-env.mjs",
   "scripts/rust-tests.mjs",
   "scripts/rust-tests/",
+  "scripts/vendor-tab-packages.mjs",
 ];
 
 /** Whether changing `path`, outside the Cargo workspace, can change the result of a Rust check. */
