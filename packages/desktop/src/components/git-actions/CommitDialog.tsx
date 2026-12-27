@@ -11,7 +11,7 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { KbdShortcut } from "@/components/KbdShortcut";
+import { DialogSubmitHint, KbdShortcut } from "@/components/KbdShortcut";
 import { type UncommittedFile, useGetUncommittedFiles } from "@/api/generated";
 import { commitOutput } from "@/stores/useCommitOutputStore";
 import { GitRunOutputPane } from "./GitRunOutputPane";
@@ -23,7 +23,6 @@ import { useDialogSubmitShortcut } from "./useDialogSubmitShortcut";
 import type { CommitSubmissionController } from "./useCommitSubmission";
 
 const ESC_KEYS: string[] = ["esc"];
-const SUBMIT_KEYS: string[] = ["cmd", "enter"];
 
 interface CommitDialogProps {
   featureId: number;
@@ -217,7 +216,7 @@ function CommitFooter({
         {failed
           ? t("workspace.git.commitDialog.retryCommit", "Retry commit")
           : t("workspace.git.commitDialog.commit", "Commit")}
-        <KbdShortcut keys={SUBMIT_KEYS} variant="hint" />
+        <DialogSubmitHint />
       </Button>
     </DialogFooter>
   );

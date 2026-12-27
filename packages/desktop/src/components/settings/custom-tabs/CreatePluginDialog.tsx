@@ -1,6 +1,7 @@
 import { useCallback, useId, useState, type FormEvent } from "react";
 import { AlertCircle, Loader2 } from "lucide-react";
 import { useDialogSubmitShortcut } from "@/components/git-actions/useDialogSubmitShortcut";
+import { DialogSubmitHint } from "@/components/KbdShortcut";
 import { BLOCKING_BANNER_CLASS } from "@/components/settings/SettingsWarningsBanner";
 import { Button } from "@/components/ui/button";
 import {
@@ -108,6 +109,7 @@ function CreateControls({
           {busy
             ? t("customTabs.createCustomTabDialog.creating", "Creating…")
             : t("customPlugins.create.title", "Create plugin")}
+          {busy ? null : <DialogSubmitHint />}
         </Button>
       </DialogFooter>
       <p aria-live="polite" className="sr-only">
