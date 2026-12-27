@@ -3749,7 +3749,6 @@
             "preparing": "Preparando pacote da aba personalizada…",
             "reviewed": "Revisei os dados e os metadados da aba personalizada",
             "reviewedSentence": "Revisei os dados e os metadados da aba personalizada.",
-            "subtitle": "Interface web compilada e manifesto",
             "title": "Preparar um pacote de aba personalizada"
           },
           "tabDescription": "O Cadencr gera uma cópia de tab.json, do ícone declarado e do diretório web compilado. Compile a aba primeiro. O código-fonte, node_modules e o histórico do Git ficam de fora. Abas instaladas exigem consentimento antes da ativação.",
@@ -3763,7 +3762,6 @@
             "preparing": "Preparando pacote do tema…",
             "reviewed": "Revisei os dados e metadados do tema",
             "reviewedSentence": "Revisei os dados e metadados do tema.",
-            "subtitle": "Apenas dados independentes da plataforma",
             "title": "Preparar um pacote de tema declarativo"
           },
           "themeDescription": "O Cadencr gera uma cópia apenas do theme.json validado e da imagem raster declarada no projeto do autor. O histórico do Git, os arquivos de estrutura inicial e outros arquivos ficam de fora. O pacote não inclui executáveis, comandos nem um ambiente de execução ACP."
@@ -3775,7 +3773,6 @@
           "loadingTargets": "Carregando destinos compatíveis…",
           "localBundleNotice": "Os dados de entrada e o repositório ficam intactos. Esta ação não executa o conector, não publica no GitHub, não cria uma versão, não envia arquivos a nenhum destino e não aprova conformidade.",
           "localBundlePrepared": "Pacote local preparado",
-          "localFileCreation": "Criação explícita de arquivos locais",
           "localResultNotice": "Apenas arquivos locais. Nada foi publicado ou aprovado.",
           "metadata": "Metadados",
           "metadataHelp": "Use o JSON existente do pacote gerenciado, sem usar um descritor do host. O Cadencr utiliza os valores informados para publicador, versão e URLs. Declare todas as plataformas da versão. A URL da plataforma escolhida deve terminar em .tar.gz ou .tgz.",
@@ -3825,7 +3822,6 @@
           },
           "checksPass": "Todas as verificações de preparação local passaram",
           "checksScope": "Passar nestas verificações não significa que o plugin esteja publicado ou inteiramente pronto para lançamento.",
-          "localChecksOnly": "Apenas verificações locais",
           "noBlockingIssues": "Nenhum impedimento local encontrado",
           "providerBlocked": "Há impedimentos para preparar o pacote local. Mesmo após passar nas verificações, ainda é preciso avaliar o empacotamento, a conformidade do conector, a versão do código-fonte, o mantenedor e o registro.",
           "providerDescription": "Revise os pré-requisitos locais do provedor. Esta ação não publica no GitHub, não cria uma versão nem envia nada a um registro.",
@@ -4696,10 +4692,8 @@
         "projectColor": "Cor do projeto"
       },
       "colorPicker": {
-        "custom": "Personalizada",
         "customHex": "Código hexadecimal personalizado",
         "default": "(padrão)",
-        "hideHex": "Ocultar código hexadecimal",
         "projectColor": "Cor do projeto"
       },
       "editorToolingSettings": {
@@ -4711,7 +4705,8 @@
         "off": "Desativado",
         "oxfmtDescription": "Formatador do oxc, via “Formatar documento” ({{combo}}).",
         "prettierDescription": "prettier --stdin-filepath, via “Formatar documento” ({{combo}}).",
-        "unknownValue": "O Cadencr não reconhece este valor."
+        "unknownValue": "O Cadencr não reconhece este valor.",
+        "formatting": "Formatação"
       },
       "featureContextMenu": {
         "branchCopied": "Nome da branch copiado",
@@ -4750,14 +4745,13 @@
         "noCandidates": "Nenhum arquivo de logotipo encontrado neste repositório. Escolha um manualmente.",
         "pickerFailed": "Não foi possível abrir o seletor de arquivos",
         "projectIcon": "Ícone do projeto",
-        "removeIcon": "Remover ícone",
-        "removeIconHint": "Remover ícone e usar indicador colorido",
         "rescan": "Buscar novamente",
         "scanErrorHint": "A busca falhou. Verifique se o projeto é um repositório Git.",
         "scanFailed": "Não foi possível buscar logotipos neste projeto",
         "scanForLogos": "Buscar logotipos",
         "scanningRepositoryForLogos": "Buscando logotipos no repositório…",
-        "usingPath": "Usando <path>{{path}}</path>"
+        "usingPath": "Usando <path>{{path}}</path>",
+        "colorDot": "Ponto de cor"
       },
       "location": {
         "absolutePathRequired": "Informe um caminho absoluto que comece com /.",
@@ -4815,26 +4809,20 @@
         "rename": "Renomear…"
       },
       "settingsDialog": {
-        "activeCheckouts": "Checkouts ativos",
         "changesSaveAutomatically": "As alterações são salvas automaticamente.",
-        "colorIconDisplay": "Cor · Ícone · Exibição",
-        "configuration": "Configuração",
         "customActions": "Ações personalizadas",
         "customActionsDescription": "As ações próprias deste projeto aparecem no cabeçalho antes das globais (Configurações → Ações personalizadas).",
-        "editJsonCopyPath": "Editar JSON · Copiar caminho",
         "editorTooling": "Ferramentas do editor",
         "editorToolingDescription": "Configura o verificador de tipos, o linter e o formatador deste projeto. Cada opção usa o padrão global quando não está definida.",
         "gitAutomation": "Git e automação",
-        "headerLauncher": "Menu de ações no cabeçalho",
-        "identity": "Identidade",
-        "languageServersFormatter": "Servidores de linguagem · Formatador",
-        "title": "Configurações do projeto — <project>{{name}}</project>",
-        "worktreeDefaults": "Padrões de worktree",
         "worktreeDefaultsDescription": "Opções padrão aplicadas às worktrees criadas neste projeto.",
         "worktrees": "Worktrees",
         "worktreesDescription": "Worktrees do Git criadas para as conversas deste projeto.",
         "machines": "Máquinas",
-        "autoPlacement": "Escolha automática da máquina"
+        "general": "Geral",
+        "generalDescription": "Como você reconhece este projeto na barra lateral e onde quer que o nome dele apareça.",
+        "publication": "Publicação",
+        "publicationDescription": "Verifique os arquivos deste plugin e prepare o que o marketplace precisa."
       },
       "tree": {
         "addFailed": "Não foi possível adicionar o projeto",
@@ -4852,30 +4840,31 @@
         "expandChildSessions": "Expandir sessões filhas"
       },
       "worktreeList": {
-        "activeFeature": "Conversa ativa",
-        "archivedFeature": "Conversa arquivada",
         "clickAgainToConfirm": "Clique novamente para confirmar",
         "dirtyWorktreeDescription": "O Git recusou a remoção desta worktree porque há arquivos sem commit ou não rastreados. Force a remoção apenas se tiver certeza de que pode descartar esses arquivos.",
         "failedToRemoveWorktree": "Não foi possível remover a worktree",
         "forceRemoveWorktree": "Forçar remoção da worktree",
         "loadingWorktrees": "Carregando worktrees…",
-        "noLinkedFeature": "Nenhuma conversa vinculada",
         "noWorktrees": "Nenhuma worktree",
         "removeWorktree": "Remover worktree",
         "worktreeHasLocalChanges": "A worktree tem alterações locais",
         "destroyScriptFailed": "Os comandos de destruição falharam",
-        "destroyScriptFailedDescription": "Os comandos de destruição do projeto são executados antes de a worktree ser removida. Um deles falhou, então a worktree foi mantida. Corrija-os em Git e automação e tente novamente, ou remova a worktree sem executá-los."
+        "destroyScriptFailedDescription": "Os comandos de destruição do projeto são executados antes de a worktree ser removida. Um deles falhou, então a worktree foi mantida. Corrija-os em Git e automação e tente novamente, ou remova a worktree sem executá-los.",
+        "activeGroup": "Conversas ativas",
+        "archivedGroup": "Conversas arquivadas",
+        "unlinkedGroup": "Sem conversa vinculada",
+        "removing": "Removendo a worktree…",
+        "loadFailed": "Não foi possível carregar as worktrees: {{error}}",
+        "emptyHint": "Uma conversa iniciada na própria worktree a adiciona aqui."
       },
       "worktreeSetupFields": {
         "branchPrefix": "Prefixo de branch",
         "branchPrefixDescription": "Prefixo acrescentado aos nomes das branches das worktrees.",
         "branchPrefixExample": "por exemplo, feature/",
         "commandsDescription": "Comandos do shell executados após criar uma worktree, um por linha.",
-        "oneCommandPerLine": "um comando por linha",
         "worktreeSetupCommands": "Comandos de configuração da worktree",
         "worktreeDestroyCommands": "Comandos de destruição da worktree",
-        "destroyCommandsDescription": "Sua própria limpeza, executada dentro da worktree <strong>antes</strong> de o CadencR excluí-la (um por linha). Se um comando falhar, a worktree é mantida.",
-        "runsBeforeRemoval": "executados antes de a worktree ser removida · um comando por linha"
+        "destroyCommandsDescription": "Sua própria limpeza, executada dentro da worktree <strong>antes</strong> de o CadencR excluí-la (um por linha). Se um comando falhar, a worktree é mantida."
       },
       "clone": {
         "error": {

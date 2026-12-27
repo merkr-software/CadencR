@@ -17,8 +17,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { SettingsCard } from "@/components/settings/SettingsCard";
-import { SettingsSection } from "@/components/settings/SettingsSection";
+import { SettingsGroup } from "@/components/settings/SettingsGroup";
 import { apiErrorMessage } from "@/lib/api-errors";
 import { PublicationError } from "./PublicationError";
 import { bundleIdFromArchivePath, ProviderPublicationRelease } from "./ProviderPublicationRelease";
@@ -111,30 +110,23 @@ export function ProviderPublicationPackagePreparation({
 function ProviderPackageSection({ children }: { children: React.ReactNode }): React.JSX.Element {
   const { t } = useUiTranslation();
   return (
-    <SettingsSection
-      size="sm"
+    <SettingsGroup
       title={t("marketplace.publication.providerPackage.title", "Prepare a local provider bundle")}
-      subtitle={t(
-        "marketplace.publication.providerPackage.localFileCreation",
-        "Explicit local file creation",
-      )}
       description={t(
         "marketplace.publication.providerPackage.description",
         "Create an archive and managed package.json in a new app-owned folder. This action writes files, unlike the read-only checks above.",
       )}
     >
-      <SettingsCard padded>
-        <div className="space-y-4">
-          <p className="text-xs text-muted-foreground">
-            {t(
-              "marketplace.publication.providerPackage.localBundleNotice",
-              "Your input and repository remain unchanged. This does not run the connector, publish to GitHub, create a release, submit anywhere, or approve conformance.",
-            )}
-          </p>
-          {children}
-        </div>
-      </SettingsCard>
-    </SettingsSection>
+      <div className="space-y-4 p-5 phone:p-4">
+        <p className="text-xs text-muted-foreground">
+          {t(
+            "marketplace.publication.providerPackage.localBundleNotice",
+            "Your input and repository remain unchanged. This does not run the connector, publish to GitHub, create a release, submit anywhere, or approve conformance.",
+          )}
+        </p>
+        {children}
+      </div>
+    </SettingsGroup>
   );
 }
 

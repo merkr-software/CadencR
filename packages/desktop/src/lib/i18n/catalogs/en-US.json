@@ -3744,7 +3744,6 @@
             "preparing": "Preparing custom tab bundle…",
             "reviewed": "I reviewed the custom tab data and metadata",
             "reviewedSentence": "I reviewed the custom tab data and metadata.",
-            "subtitle": "Compiled web interface and manifest",
             "title": "Prepare a custom tab bundle"
           },
           "tabDescription": "Cadencr snapshots tab.json, the declared icon and the compiled web directory. Build the tab first; sources, node_modules and Git history are excluded. Installed tabs require consent before activation.",
@@ -3758,7 +3757,6 @@
             "preparing": "Preparing theme bundle…",
             "reviewed": "I reviewed the theme data and metadata",
             "reviewedSentence": "I reviewed the theme data and metadata.",
-            "subtitle": "Platform-independent data only",
             "title": "Prepare a declarative theme bundle"
           },
           "themeDescription": "Cadencr snapshots only validated theme.json and its declared raster asset from this author project. Git history, scaffolding and other files are excluded. No executable, command or ACP runtime is included."
@@ -3770,7 +3768,6 @@
           "loadingTargets": "Loading supported targets…",
           "localBundleNotice": "Your input and repository remain unchanged. This does not run the connector, publish to GitHub, create a release, submit anywhere, or approve conformance.",
           "localBundlePrepared": "Local bundle prepared",
-          "localFileCreation": "Explicit local file creation",
           "localResultNotice": "Local files only; nothing was published or approved.",
           "metadata": "Metadata",
           "metadataHelp": "Use the existing managed package JSON, not a host descriptor. Cadencr does not guess publisher, version, or URLs. Declare every release target; the selected target URL must end in .tar.gz or .tgz.",
@@ -3820,7 +3817,6 @@
           "checksPass": "All local preparation checks pass",
           "checksScope": "Passing these checks does not mean the plugin is published or fully release-ready.",
           "checkWarning": "warning",
-          "localChecksOnly": "Local checks only",
           "noBlockingIssues": "No blocking local issues found",
           "providerBlocked": "Local package preparation has blocking issues. Passing these checks still requires packaging, connector conformance, source-release, maintainer, and registry verification.",
           "providerDescription": "Review local provider prerequisites. This does not publish to GitHub, create a release, or submit to a registry.",
@@ -4682,10 +4678,8 @@
         "projectColor": "Project color"
       },
       "colorPicker": {
-        "custom": "Custom",
         "customHex": "Custom hex",
         "default": "(default)",
-        "hideHex": "Hide hex",
         "projectColor": "Project color"
       },
       "editorToolingSettings": {
@@ -4697,7 +4691,8 @@
         "off": "Off",
         "oxfmtDescription": "oxc formatter, via “Format document” ({{combo}}).",
         "prettierDescription": "prettier --stdin-filepath, via “Format document” ({{combo}}).",
-        "unknownValue": "Not a value Cadencr recognizes."
+        "unknownValue": "Not a value Cadencr recognizes.",
+        "formatting": "Formatting"
       },
       "featureContextMenu": {
         "branchCopied": "Branch copied",
@@ -4735,14 +4730,13 @@
         "noCandidates": "No logo files found in this repository. Pick one manually instead.",
         "pickerFailed": "Could not open the file picker",
         "projectIcon": "Project icon",
-        "removeIcon": "Remove icon",
-        "removeIconHint": "Remove icon and use the color dot",
         "rescan": "Rescan",
         "scanErrorHint": "The scan failed — check that this project is a git repository.",
         "scanFailed": "Could not scan this project for logos",
         "scanForLogos": "Scan for logos",
         "scanningRepositoryForLogos": "Scanning repository for logos…",
-        "usingPath": "Using <path>{{path}}</path>"
+        "usingPath": "Using <path>{{path}}</path>",
+        "colorDot": "Color dot"
       },
       "location": {
         "absolutePathRequired": "Enter an absolute path, starting with /.",
@@ -4800,26 +4794,20 @@
         "rename": "Rename…"
       },
       "settingsDialog": {
-        "activeCheckouts": "Active checkouts",
         "changesSaveAutomatically": "Changes save automatically.",
-        "colorIconDisplay": "Color · Icon · Display",
-        "configuration": "Configuration",
         "customActions": "Custom actions",
         "customActionsDescription": "This project's own actions, shown in its header before the global ones (Settings → Custom actions).",
-        "editJsonCopyPath": "Edit JSON · Copy path",
         "editorTooling": "Editor Tooling",
         "editorToolingDescription": "Type checker, linter, and formatter for this project's editor. Each falls back to the global default when unset.",
         "gitAutomation": "Git & Automation",
-        "headerLauncher": "Header launcher",
-        "identity": "Identity",
-        "languageServersFormatter": "Language servers · Formatter",
-        "title": "Project settings — <project>{{name}}</project>",
-        "worktreeDefaults": "Worktree defaults",
         "worktreeDefaultsDescription": "Defaults applied to worktrees created for this project.",
         "worktrees": "Worktrees",
-        "worktreesDescription": "Git worktrees created for this project's features.",
+        "worktreesDescription": "Git worktrees created for this project's conversations.",
         "machines": "Machines",
-        "autoPlacement": "Auto placement"
+        "general": "General",
+        "generalDescription": "How you recognize this project in the sidebar and wherever its name appears.",
+        "publication": "Publication",
+        "publicationDescription": "Check this plugin's files, then prepare what the marketplace needs."
       },
       "tree": {
         "addFailed": "Couldn't add the project",
@@ -4837,30 +4825,31 @@
         "expandChildSessions": "Expand child sessions"
       },
       "worktreeList": {
-        "activeFeature": "Active feature",
-        "archivedFeature": "Archived feature",
         "clickAgainToConfirm": "Click again to confirm",
         "dirtyWorktreeDescription": "Git refused to remove this worktree because it has uncommitted or untracked files. You can force removal if you are sure those files can be discarded.",
         "failedToRemoveWorktree": "Failed to remove worktree",
         "forceRemoveWorktree": "Force remove worktree",
         "loadingWorktrees": "Loading worktrees…",
-        "noLinkedFeature": "No linked feature",
         "noWorktrees": "No worktrees",
         "removeWorktree": "Remove worktree",
         "worktreeHasLocalChanges": "Worktree has local changes",
         "destroyScriptFailed": "Destroy commands failed",
-        "destroyScriptFailedDescription": "The project's destroy commands run before the worktree is removed. One of them failed, so the worktree was kept. Fix them in Git & Automation and retry, or remove the worktree without running them."
+        "destroyScriptFailedDescription": "The project's destroy commands run before the worktree is removed. One of them failed, so the worktree was kept. Fix them in Git & Automation and retry, or remove the worktree without running them.",
+        "activeGroup": "Active conversations",
+        "archivedGroup": "Archived conversations",
+        "unlinkedGroup": "No linked conversation",
+        "removing": "Removing worktree…",
+        "loadFailed": "Could not load worktrees: {{error}}",
+        "emptyHint": "A conversation started in its own worktree adds it here."
       },
       "worktreeSetupFields": {
         "branchPrefix": "Branch prefix",
         "branchPrefixDescription": "Prefix added to worktree branch names.",
         "branchPrefixExample": "e.g. feature/",
         "commandsDescription": "Shell commands to run after creating a worktree (one per line).",
-        "oneCommandPerLine": "one command per line",
         "worktreeSetupCommands": "Worktree setup commands",
         "worktreeDestroyCommands": "Worktree destroy commands",
-        "destroyCommandsDescription": "Your own cleanup, run inside the worktree <strong>before</strong> CadencR deletes it (one per line). If a command fails, the worktree is kept.",
-        "runsBeforeRemoval": "runs before the worktree is removed · one command per line"
+        "destroyCommandsDescription": "Your own cleanup, run inside the worktree <strong>before</strong> CadencR deletes it (one per line). If a command fails, the worktree is kept."
       },
       "clone": {
         "error": {

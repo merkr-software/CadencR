@@ -1,51 +1,36 @@
 import { translateUi, UiTrans, useUiTranslation } from "@/lib/i18n/ui";
 import { useCallback, useEffect } from "react";
 import { toast } from "sonner";
-import { FolderOpen, Loader2, RefreshCw, X } from "lucide-react";
-import { useScanProjectIcons, type ProjectIconCandidate } from "@/api/generated";
+import { FolderOpen, RefreshCw } from "lucide-react";
+import { useScanProjectIcons } from "@/api/generated";
 import { Button } from "@/components/ui/button";
-import { ProjectBadge } from "@/components/ProjectBadge";
+import { SettingsGroup } from "@/components/settings/SettingsGroup";
 import { ProjectIconCandidateGrid } from "@/components/settings/ProjectIconCandidateGrid";
 import { desktopBridge, isDesktopShell } from "@/lib/desktop-bridge";
 import { apiErrorMessage } from "@/lib/api-errors";
 import { PROJECT_ICON_SETTING_KEY } from "@/lib/project-icon";
 
-function ProjectIconScanResult({
-  candidates,
+/** What the scan has to say when it adds no tile to the grid. */
+function ProjectIconScanNote({
+  empty,
   error,
-  isFetching,
-  projectId,
-  selectedPath,
-  onSelect,
+  scanning,
 }: {
-  candidates: ProjectIconCandidate[] | undefined;
+  empty: boolean;
   error: unknown;
-  isFetching: boolean;
-  projectId: number;
-  selectedPath: string;
-  onSelect: (path: string) => void;
-}): React.JSX.Element {
+  scanning: boolean;
+}): React.JSX.Element | null {
   const { t } = useUiTranslation();
-  if (isFetching) {
+  if (scanning) {
     return (
-      <div className="flex items-center gap-2 text-xs text-muted-foreground">
-        <Loader2 className="size-3.5 animate-spin" aria-hidden />
+      <p role="status" className="sr-only">
         {t("project.iconField.scanningRepositoryForLogos", "Scanning repository for logos…")}
-      </div>
+      </p>
     );
   }
-  if (candidates && candidates.length > 0) {
-    return (
-      <ProjectIconCandidateGrid
-        projectId={projectId}
-        candidates={candidates}
-        selectedPath={selectedPath}
-        onSelect={onSelect}
-      />
-    );
-  }
+  if (!error && !empty) return null;
   return (
-    <p className="text-xs text-muted-foreground">
+    <p role={error ? "alert" : undefined} className="text-xs text-muted-foreground">
       {error
         ? t(
             "project.iconField.scanErrorHint",
@@ -99,7 +84,7 @@ function usePickProjectIcon(
  * presents them ranked; the scan is re-runnable at any time and the user can
  * always point at a file themselves via the native dialog. Shared by the
  * Project Settings dialog and the new-project onboarding modal, so both stay in
- * lockstep — the caller owns the surrounding chrome and persistence.
+ * lockstep — the caller owns the persistence.
  */
 export function ProjectIconField({
   projectId,
@@ -128,84 +113,94 @@ export function ProjectIconField({
 
   const handlePickFile = usePickProjectIcon(onSave);
 
-  const handleSelect = useCallback(
+  const selectIcon = useCallback(
     (path: string): void => {
-      // Clicking the current icon again clears it, so the tile doubles as a toggle.
-      onSave(PROJECT_ICON_SETTING_KEY, path === selectedPath ? "" : path);
+      if (path !== selectedPath) onSave(PROJECT_ICON_SETTING_KEY, path);
     },
     [onSave, selectedPath],
   );
 
   return (
-    <div className="space-y-3">
-      <div className="flex items-start justify-between gap-3">
-        <div className="space-y-1">
-          <div className="text-sm font-medium">
-            {t("project.iconField.projectIcon", "Project icon")}
-          </div>
-          {hasGit && (
-            <p className="text-xs text-muted-foreground">
-              {t(
-                "project.iconField.description",
-                "Show a logo from this repository instead of the color dot.",
-              )}
-            </p>
-          )}
-        </div>
-        <div className="flex shrink-0 items-center gap-2">
-          <ProjectBadge projectId={projectId} size="md" />
-          {selectedPath ? (
-            <Button
-              variant="ghost"
-              size="icon-xs"
-              title={t("project.iconField.removeIconHint", "Remove icon and use the color dot")}
-              aria-label={t("project.iconField.removeIcon", "Remove icon")}
-              onClick={() => onSave(PROJECT_ICON_SETTING_KEY, "")}
-            >
-              <X className="size-3.5" />
-            </Button>
-          ) : null}
-        </div>
-      </div>
-
-      {selectedPath ? (
-        <p className="truncate text-xs text-muted-foreground" title={selectedPath}>
-          <UiTrans
-            i18nKey="project.iconField.usingPath"
-            defaults="Using <path>{{path}}</path>"
-            components={{ path: <span className="font-mono" /> }}
-            values={{ path: selectedPath }}
-          />
-        </p>
-      ) : null}
-
-      {hasGit && (
-        <ProjectIconScanResult
-          candidates={candidates}
-          error={error}
-          isFetching={isFetching}
-          projectId={projectId}
-          selectedPath={selectedPath}
-          onSelect={handleSelect}
+    <SettingsGroup
+      title={t("project.iconField.projectIcon", "Project icon")}
+      description={
+        hasGit
+          ? t(
+              "project.iconField.description",
+              "Show a logo from this repository instead of the color dot.",
+            )
+          : undefined
+      }
+      action={
+        <ProjectIconActions
+          scan={hasGit ? () => void refetch() : undefined}
+          scanned={candidates !== undefined}
+          scanning={isFetching}
+          onPickFile={() => void handlePickFile()}
         />
-      )}
-
-      <div className="flex flex-wrap items-center gap-2">
-        {hasGit && (
-          <Button variant="outline" size="sm" onClick={() => void refetch()} disabled={isFetching}>
-            <RefreshCw className={isFetching ? "size-3.5 animate-spin" : "size-3.5"} aria-hidden />
-            {candidates
-              ? t("project.iconField.rescan", "Rescan")
-              : t("project.iconField.scanForLogos", "Scan for logos")}
-          </Button>
-        )}
-        {isDesktopShell() ? (
-          <Button variant="ghost" size="sm" onClick={() => void handlePickFile()}>
-            <FolderOpen className="size-3.5" aria-hidden />
-            {t("project.iconField.chooseFile", "Choose file…")}
-          </Button>
+      }
+    >
+      <div className="flex flex-col gap-3 p-3">
+        <ProjectIconCandidateGrid
+          projectId={projectId}
+          candidates={(hasGit ? candidates : undefined) ?? []}
+          scanning={hasGit && isFetching}
+          selectedPath={selectedPath}
+          onSelect={selectIcon}
+        />
+        {hasGit ? (
+          <div className="px-2 empty:hidden">
+            <ProjectIconScanNote
+              empty={candidates?.length === 0}
+              error={error}
+              scanning={isFetching}
+            />
+          </div>
+        ) : null}
+        {selectedPath ? (
+          <p className="truncate px-2 text-xs text-muted-foreground" title={selectedPath}>
+            <UiTrans
+              i18nKey="project.iconField.usingPath"
+              defaults="Using <path>{{path}}</path>"
+              components={{ path: <span className="font-mono" /> }}
+              values={{ path: selectedPath }}
+            />
+          </p>
         ) : null}
       </div>
+    </SettingsGroup>
+  );
+}
+
+function ProjectIconActions({
+  scan,
+  scanned,
+  scanning,
+  onPickFile,
+}: {
+  /** Absent for a folder without Git: the scan reads tracked files. */
+  scan: (() => void) | undefined;
+  scanned: boolean;
+  scanning: boolean;
+  onPickFile: () => void;
+}): React.JSX.Element {
+  const { t } = useUiTranslation();
+  return (
+    <div className="flex items-center gap-2 phone:[&>*]:min-h-11">
+      {scan ? (
+        <Button variant="ghost" size="sm" onClick={scan} disabled={scanning}>
+          <RefreshCw className={scanning ? "size-3.5 animate-spin" : "size-3.5"} aria-hidden />
+          {scanned
+            ? t("project.iconField.rescan", "Rescan")
+            : t("project.iconField.scanForLogos", "Scan for logos")}
+        </Button>
+      ) : null}
+      {isDesktopShell() ? (
+        <Button variant="outline" size="sm" onClick={onPickFile}>
+          <FolderOpen className="size-3.5" aria-hidden />
+          {t("project.iconField.chooseFile", "Choose file…")}
+        </Button>
+      ) : null}
     </div>
   );
 }

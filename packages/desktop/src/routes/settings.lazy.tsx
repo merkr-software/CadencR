@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createLazyFileRoute, useNavigate } from "@tanstack/react-router";
-import { ArrowLeft, ChevronLeft } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import { useShortcut } from "@/hooks/useShortcut";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import { Button } from "@/components/ui/button";
@@ -8,6 +8,7 @@ import { useUiTranslation } from "@/lib/i18n/ui";
 import { cn } from "@/lib/utils";
 import { SidebarCollapsedChrome } from "@/components/SidebarCollapsedChrome";
 import { useSidebarCollapsed } from "@/components/SidebarContext";
+import { SettingsIndexButton } from "@/components/settings/SettingsNavItem";
 import { SettingsNavSidebar } from "@/components/settings/SettingsNavSidebar";
 import { SettingsPageContent } from "@/components/settings/SettingsPageContent";
 import {
@@ -124,15 +125,9 @@ function SettingsPage() {
               )}
             >
               {isMobile ? (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="-ml-2 mb-3 h-8 gap-1 px-2 text-muted-foreground"
+                <SettingsIndexButton
                   onClick={() => void navigate({ to: "/settings", search: {} })}
-                >
-                  <ChevronLeft aria-hidden className="size-4" />
-                  {t("settings.nav.all", "All settings")}
-                </Button>
+                />
               ) : null}
               <SettingsPageContent pageId={pageId} />
             </div>

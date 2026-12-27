@@ -11,6 +11,7 @@ beforeEach(rejectApiRequests);
 
 const generatedMocks = vi.hoisted(() => ({
   getProjectSettings: vi.fn(),
+  getSettingsFile: vi.fn(),
   getBranch: vi.fn(),
   getPublicationReadiness: vi.fn(),
   preparePublicationPackage: vi.fn(),
@@ -30,13 +31,10 @@ vi.mock("@tanstack/react-router", async (importOriginal) => ({
   }) => <a href={search ? `${to}?${new URLSearchParams(search)}` : to}>{children}</a>,
 }));
 
-vi.mock("../api/generated", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../api/generated")>()),
+vi.mock("@/api/generated", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/api/generated")>()),
   useScanProjectIcons: () => ({ data: [], isFetching: false }),
-  useGetProjectSettingsFile: () => ({
-    data: { path: "settings.json", content: "{}", warnings: [] },
-    isLoading: false,
-  }),
+  useGetProjectSettingsFile: generatedMocks.getSettingsFile,
   useGetBranch: generatedMocks.getBranch,
   useGetProjectSettings: generatedMocks.getProjectSettings,
   listPublicationOperations: async () => ({ operations: [] }),
@@ -53,14 +51,18 @@ vi.mock("../api/generated", async (importOriginal) => ({
 }));
 
 // The custom actions list is covered by its own tests.
-vi.mock("./custom-actions/CustomActionsManager", () => ({
+vi.mock("@/components/custom-actions/CustomActionsManager", () => ({
   CustomActionsManager: () => null,
 }));
 const layout = vi.hoisted(() => ({ phone: false }));
 vi.mock("@/hooks/useIsMobile", () => ({ useIsMobile: () => layout.phone }));
-vi.mock("./ModelSelector", () => ({
+vi.mock("@/components/ModelSelector", () => ({
   ModelSelector: () => <div data-testid="model-selector" />,
 }));
+
+type User = ReturnType<typeof render>["user"];
+const openPage = (user: User, name: RegExp): Promise<void> =>
+  user.click(screen.getByRole("button", { name }));
 
 describe("ProjectSettingsDialog", () => {
   beforeEach(() => {
@@ -68,6 +70,10 @@ describe("ProjectSettingsDialog", () => {
     generatedMocks.getBranch.mockReturnValue({ data: { has_git: true, branch: "main" } });
     generatedMocks.getPublicationReadiness.mockClear();
     generatedMocks.getProjectSettings.mockReturnValue({ data: [] });
+    generatedMocks.getSettingsFile.mockReturnValue({
+      data: { path: "settings.json", content: "{}", warnings: [] },
+      isLoading: false,
+    });
     generatedMocks.getPublicationReadiness.mockReturnValue({
       data: undefined,
       isLoading: true,
@@ -90,8 +96,8 @@ describe("ProjectSettingsDialog", () => {
     expect(container.querySelector("[role='dialog']")).not.toBeInTheDocument();
   });
 
-  it("renders dialog title with project name when open", () => {
-    render(
+  it("names the project and opens on its general page", async () => {
+    const { user } = render(
       <ProjectSettingsDialog
         projectId={1}
         projectName="My Project"
@@ -100,7 +106,12 @@ describe("ProjectSettingsDialog", () => {
       />,
     );
     expect(screen.getByText("My Project")).toBeInTheDocument();
-    expect(screen.getByText(/Project settings/i)).toBeInTheDocument();
+    expect(
+      screen.getByRole("dialog", { name: /My Project.*Project settings/ }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "General" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "General" })).toHaveAttribute("aria-current", "page");
+    await openPage(user, /Editor Tooling/);
     expect(screen.getByRole("link", { name: "Browse language servers" })).toHaveAttribute(
       "href",
       "/marketplace?kind=lsp",
@@ -121,10 +132,58 @@ describe("ProjectSettingsDialog", () => {
     expect(dialog()).toHaveClass("phone-page-dialog");
   });
 
-  it("renders branch prefix input", () => {
-    render(
+  it("opens on the list of pages on a phone, and comes back to it", async () => {
+    layout.phone = true;
+    const { user } = render(
+      <ProjectSettingsDialog projectId={1} projectName="My Project" open onOpenChange={vi.fn()} />,
+    );
+    expect(screen.queryByRole("heading", { name: "General" })).not.toBeInTheDocument();
+    await openPage(user, /Git & Automation/);
+    expect(screen.getByRole("heading", { name: "Git & Automation" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "General" })).not.toBeInTheDocument();
+    await openPage(user, /All settings/);
+    expect(screen.getByRole("button", { name: "General" })).toBeInTheDocument();
+  });
+
+  it("says a broken settings file once, on the phone's list of pages too", async () => {
+    layout.phone = true;
+    generatedMocks.getSettingsFile.mockReturnValue({
+      data: undefined,
+      error: new Error("permission denied"),
+      isLoading: false,
+    });
+    const { user } = render(
+      <ProjectSettingsDialog projectId={1} projectName="My Project" open onOpenChange={vi.fn()} />,
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent("permission denied");
+    await openPage(user, /General/);
+    await openPage(user, /All settings/);
+    await openPage(user, /Git & Automation/);
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
+  });
+
+  it("keeps an edit when another page is opened before the pause", async () => {
+    const { user } = render(
+      <ProjectSettingsDialog projectId={1} projectName="Test" open onOpenChange={vi.fn()} />,
+    );
+    await openPage(user, /Git & Automation/);
+    await user.type(screen.getByPlaceholderText(/pnpm install/i), "make");
+    await openPage(user, /General/);
+    await waitFor(() =>
+      expect(generatedMocks.setProjectSetting).toHaveBeenCalledExactlyOnceWith({
+        id: 1,
+        data: { key: "setup_worktree", value: "make" },
+      }),
+    );
+    await openPage(user, /Git & Automation/);
+    expect(screen.getByPlaceholderText(/pnpm install/i)).toHaveValue("make");
+  });
+
+  it("renders branch prefix input", async () => {
+    const { user } = render(
       <ProjectSettingsDialog projectId={1} projectName="Test" open={true} onOpenChange={vi.fn()} />,
     );
+    await openPage(user, /Git & Automation/);
     expect(screen.getByPlaceholderText(/e.g. feature\//i)).toBeInTheDocument();
   });
 
@@ -137,17 +196,19 @@ describe("ProjectSettingsDialog", () => {
     expect(screen.queryByText(/Rescan|Scan for logos/)).not.toBeInTheDocument();
   });
 
-  it("renders setup worktree label", () => {
-    render(
+  it("renders setup worktree label", async () => {
+    const { user } = render(
       <ProjectSettingsDialog projectId={1} projectName="Test" open={true} onOpenChange={vi.fn()} />,
     );
+    await openPage(user, /Git & Automation/);
     expect(screen.getByText("Worktree setup commands")).toBeInTheDocument();
   });
 
-  it("renders setup worktree commands as a shell editor", () => {
-    render(
+  it("renders setup worktree commands as a shell editor", async () => {
+    const { user } = render(
       <ProjectSettingsDialog projectId={1} projectName="Test" open={true} onOpenChange={vi.fn()} />,
     );
+    await openPage(user, /Git & Automation/);
     expect(screen.getAllByText("Shell")).toHaveLength(2);
     expect(screen.getByPlaceholderText(/pnpm install/i)).toHaveClass("font-mono");
   });
@@ -159,12 +220,10 @@ describe("ProjectSettingsDialog", () => {
     const { user } = render(
       <ProjectSettingsDialog projectId={1} projectName="Test" open={true} onOpenChange={vi.fn()} />,
     );
+    await openPage(user, /Git & Automation/);
     const destroyInput = screen.getByRole("textbox", { name: "Worktree destroy commands" });
     expect(destroyInput).toHaveValue("docker compose down");
     expect(screen.getByText("before")).toBeInTheDocument();
-    expect(
-      screen.getByText("runs before the worktree is removed · one command per line"),
-    ).toBeInTheDocument();
 
     await user.type(destroyInput, " -v");
 
@@ -186,7 +245,7 @@ describe("ProjectSettingsDialog", () => {
     expect(screen.queryByText(/QA testing procedure/i)).not.toBeInTheDocument();
   });
 
-  it("shows publication preparation only for an explicit provider authoring project", () => {
+  it("shows publication preparation only for an explicit provider authoring project", async () => {
     const props = {
       projectId: 1,
       projectName: "Provider",
@@ -194,7 +253,8 @@ describe("ProjectSettingsDialog", () => {
       open: true,
       onOpenChange: vi.fn(),
     };
-    const { rerender } = render(<ProjectSettingsDialog {...props} />);
+    const { user, rerender } = render(<ProjectSettingsDialog {...props} />);
+    await openPage(user, /Publication/);
 
     expect(screen.getByText("Provider publication preparation")).toBeInTheDocument();
     expect(screen.getByText("Prepare a local provider bundle")).toBeInTheDocument();
@@ -239,6 +299,7 @@ describe("ProjectSettingsDialog", () => {
       onOpenChange: vi.fn(),
     };
     const { user, rerender } = render(<ProjectSettingsDialog {...props} />);
+    await openPage(user, /Git & Automation/);
     const setupInput = screen.getByPlaceholderText(/pnpm install/i);
 
     await user.type(setupInput, "pnpm install");
@@ -252,7 +313,22 @@ describe("ProjectSettingsDialog", () => {
     expect(screen.getByPlaceholderText(/pnpm install/i)).toHaveValue("pnpm install");
   });
 
-  it("resets dirty setup command edits when switching projects", async () => {
+  it("saves the last edit when the dialog goes before the pause", async () => {
+    generatedMocks.getProjectSettings.mockReturnValue({ data: [] });
+    const { user, unmount } = render(
+      <ProjectSettingsDialog projectId={1} projectName="Test" open onOpenChange={vi.fn()} />,
+    );
+    await openPage(user, /Git & Automation/);
+    await user.type(screen.getByPlaceholderText(/pnpm install/i), "make");
+    expect(generatedMocks.setProjectSetting).not.toHaveBeenCalled();
+    unmount();
+    expect(generatedMocks.setProjectSetting).toHaveBeenCalledExactlyOnceWith({
+      id: 1,
+      data: { key: "setup_worktree", value: "make" },
+    });
+  });
+
+  it("starts another project from its own values, the last edit saved to the first", async () => {
     generatedMocks.getProjectSettings.mockImplementation((projectId: number) => ({
       data:
         projectId === 2
@@ -268,6 +344,7 @@ describe("ProjectSettingsDialog", () => {
         onOpenChange={onOpenChange}
       />,
     );
+    await openPage(user, /Git & Automation/);
     const setupInput = screen.getByPlaceholderText(/pnpm install/i);
 
     await user.clear(setupInput);
@@ -283,6 +360,11 @@ describe("ProjectSettingsDialog", () => {
       />,
     );
 
+    expect(generatedMocks.setProjectSetting).toHaveBeenCalledExactlyOnceWith({
+      id: 1,
+      data: { key: "setup_worktree", value: "local unsaved edit" },
+    });
+    await openPage(user, /Git & Automation/);
     expect(screen.getByPlaceholderText(/pnpm install/i)).toHaveValue(
       "pnpm install --frozen-lockfile",
     );

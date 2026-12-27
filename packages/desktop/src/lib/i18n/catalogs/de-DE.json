@@ -3672,7 +3672,6 @@
             "preparing": "Paket für benutzerdefinierten Tab wird vorbereitet …",
             "reviewed": "Ich habe die Daten und Metadaten des benutzerdefinierten Tabs geprüft",
             "reviewedSentence": "Ich habe die Daten und Metadaten des benutzerdefinierten Tabs geprüft.",
-            "subtitle": "Kompilierte Weboberfläche und Manifest",
             "title": "Paket für benutzerdefinierten Tab vorbereiten"
           },
           "tabDescription": "Cadencr erstellt eine Momentaufnahme von tab.json, dem angegebenen Symbol und dem Verzeichnis mit den kompilierten Webdateien. Erstelle zuerst den Build des Tabs. Quelldateien, node_modules und der Git-Verlauf sind ausgeschlossen. Installierte Tabs erfordern vor der Aktivierung deine Zustimmung.",
@@ -3686,7 +3685,6 @@
             "preparing": "Design-Paket wird vorbereitet …",
             "reviewed": "Ich habe die Daten und Metadaten des Designs geprüft",
             "reviewedSentence": "Ich habe die Daten und Metadaten des Designs geprüft.",
-            "subtitle": "Nur plattformunabhängige Daten",
             "title": "Deklaratives Design-Paket vorbereiten"
           },
           "themeDescription": "Cadencr übernimmt aus diesem Autorenprojekt ausschließlich die geprüfte Datei theme.json und die darin angegebene Rastergrafik. Git-Verlauf, Projektgerüst und weitere Dateien sind ausgeschlossen. Das Paket enthält keine ausführbare Datei, keinen Befehl und keine ACP-Laufzeit."
@@ -3698,7 +3696,6 @@
           "loadingTargets": "Unterstützte Ziele werden geladen …",
           "localBundleNotice": "Deine Eingabe und dein Repository bleiben unverändert. Dabei wird weder der Konnektor ausgeführt noch auf GitHub veröffentlicht, ein Release erstellt, etwas eingereicht oder die Konformität bestätigt.",
           "localBundlePrepared": "Lokales Paket vorbereitet",
-          "localFileCreation": "Explizite lokale Dateierstellung",
           "localResultNotice": "Nur lokale Dateien. Es wurde nichts veröffentlicht oder genehmigt.",
           "metadata": "Metadaten",
           "metadataHelp": "Verwende die vorhandene JSON-Datei des verwalteten Pakets, keinen Host-Deskriptor. Cadencr ermittelt weder Publisher noch Version oder URLs automatisch. Gib alle Release-Ziele an. Die URL des gewählten Ziels muss auf .tar.gz oder .tgz enden.",
@@ -3748,7 +3745,6 @@
           },
           "checksPass": "Alle lokalen Vorprüfungen bestanden",
           "checksScope": "Die bestandenen Prüfungen bestätigen weder die Veröffentlichung des Plugins noch seine vollständige Freigabereife.",
-          "localChecksOnly": "Nur lokale Prüfungen",
           "noBlockingIssues": "Lokal wurden keine blockierenden Probleme gefunden",
           "providerBlocked": "Lokale Probleme blockieren die Paketvorbereitung. Auch nach bestandenen Prüfungen müssen Paket, Konformität des Konnektors, Quellcode-Release, Maintainer und Registry noch geprüft werden.",
           "providerDescription": "Prüfe die lokalen Voraussetzungen des Anbieters. Dabei wird weder auf GitHub veröffentlicht noch ein Release erstellt oder etwas bei einer Registry eingereicht.",
@@ -4610,10 +4606,8 @@
         "projectColor": "Projektfarbe"
       },
       "colorPicker": {
-        "custom": "Benutzerdefiniert",
         "customHex": "Eigener Hex-Farbwert",
         "default": "(Standard)",
-        "hideHex": "Hex-Wert ausblenden",
         "projectColor": "Projektfarbe"
       },
       "editorToolingSettings": {
@@ -4625,7 +4619,8 @@
         "off": "Aus",
         "oxfmtDescription": "oxc-Formatierer über „Dokument formatieren“ ({{combo}}).",
         "prettierDescription": "prettier --stdin-filepath über „Dokument formatieren“ ({{combo}}).",
-        "unknownValue": "Kein Wert, den Cadencr erkennt."
+        "unknownValue": "Kein Wert, den Cadencr erkennt.",
+        "formatting": "Formatierung"
       },
       "featureContextMenu": {
         "branchCopied": "Branch kopiert",
@@ -4663,14 +4658,13 @@
         "noCandidates": "Keine Logo-Dateien in diesem Repository gefunden. Wähle stattdessen selbst eine Datei aus.",
         "pickerFailed": "Die Dateiauswahl konnte nicht geöffnet werden",
         "projectIcon": "Projektsymbol",
-        "removeIcon": "Symbol entfernen",
-        "removeIconHint": "Symbol entfernen und den Farbpunkt verwenden",
         "rescan": "Erneut suchen",
         "scanErrorHint": "Die Suche ist fehlgeschlagen. Prüfe, ob dieses Projekt ein Git-Repository ist.",
         "scanFailed": "Dieses Projekt konnte nicht nach Logos durchsucht werden",
         "scanForLogos": "Nach Logos suchen",
         "scanningRepositoryForLogos": "Repository wird nach Logos durchsucht …",
-        "usingPath": "Verwendet <path>{{path}}</path>"
+        "usingPath": "Verwendet <path>{{path}}</path>",
+        "colorDot": "Farbpunkt"
       },
       "location": {
         "absolutePathRequired": "Gib einen absoluten Pfad ein, beginnend mit /.",
@@ -4728,26 +4722,20 @@
         "rename": "Umbenennen …"
       },
       "settingsDialog": {
-        "activeCheckouts": "Aktive Checkouts",
         "changesSaveAutomatically": "Änderungen werden automatisch gespeichert.",
-        "colorIconDisplay": "Farbe · Symbol · Anzeige",
-        "configuration": "Konfiguration",
         "customActions": "Benutzerdefinierte Aktionen",
         "customActionsDescription": "Die eigenen Aktionen dieses Projekts, die in der Kopfzeile vor den globalen angezeigt werden (Einstellungen → Benutzerdefinierte Aktionen).",
-        "editJsonCopyPath": "JSON bearbeiten · Pfad kopieren",
         "editorTooling": "Editor-Werkzeuge",
         "editorToolingDescription": "Typprüfer, Linter und Formatierer für den Editor dieses Projekts. Ohne eigene Einstellung gilt jeweils der globale Standard.",
         "gitAutomation": "Git und Automatisierung",
-        "headerLauncher": "Starter in der Kopfzeile",
-        "identity": "Identität",
-        "languageServersFormatter": "Sprachserver · Formatierer",
-        "title": "Projekteinstellungen — <project>{{name}}</project>",
-        "worktreeDefaults": "Worktree-Standardeinstellungen",
         "worktreeDefaultsDescription": "Standardeinstellungen für in diesem Projekt erstellte Worktrees.",
         "worktrees": "Worktrees",
         "worktreesDescription": "Git-Worktrees für die Unterhaltungen dieses Projekts.",
         "machines": "Rechner",
-        "autoPlacement": "Automatische Platzierung"
+        "general": "Allgemein",
+        "generalDescription": "Woran du dieses Projekt in der Seitenleiste und überall dort erkennst, wo sein Name erscheint.",
+        "publication": "Veröffentlichung",
+        "publicationDescription": "Prüfe die Dateien dieses Plugins und bereite dann vor, was der Marktplatz benötigt."
       },
       "tree": {
         "addFailed": "Das Projekt konnte nicht hinzugefügt werden",
@@ -4765,30 +4753,31 @@
         "expandChildSessions": "Untergeordnete Sitzungen ausklappen"
       },
       "worktreeList": {
-        "activeFeature": "Aktive Unterhaltung",
-        "archivedFeature": "Archivierte Unterhaltung",
         "clickAgainToConfirm": "Klicke erneut, um zu bestätigen",
         "dirtyWorktreeDescription": "Git hat das Entfernen dieses Worktrees abgelehnt, weil er nicht committete Änderungen oder nicht verfolgte Dateien enthält. Erzwinge das Entfernen nur, wenn du sicher bist, dass diese Dateien verworfen werden können.",
         "failedToRemoveWorktree": "Worktree konnte nicht entfernt werden",
         "forceRemoveWorktree": "Entfernen des Worktrees erzwingen",
         "loadingWorktrees": "Worktrees werden geladen …",
-        "noLinkedFeature": "Keine verknüpfte Unterhaltung",
         "noWorktrees": "Keine Worktrees",
         "removeWorktree": "Worktree entfernen",
         "worktreeHasLocalChanges": "Worktree hat lokale Änderungen",
         "destroyScriptFailed": "Abbaubefehle fehlgeschlagen",
-        "destroyScriptFailedDescription": "Die Abbaubefehle des Projekts laufen, bevor der Worktree entfernt wird. Einer davon ist fehlgeschlagen, daher wurde der Worktree behalten. Korrigiere sie unter Git und Automatisierung und versuche es erneut, oder entferne den Worktree, ohne sie auszuführen."
+        "destroyScriptFailedDescription": "Die Abbaubefehle des Projekts laufen, bevor der Worktree entfernt wird. Einer davon ist fehlgeschlagen, daher wurde der Worktree behalten. Korrigiere sie unter Git und Automatisierung und versuche es erneut, oder entferne den Worktree, ohne sie auszuführen.",
+        "activeGroup": "Aktive Unterhaltungen",
+        "archivedGroup": "Archivierte Unterhaltungen",
+        "unlinkedGroup": "Ohne zugehörige Unterhaltung",
+        "removing": "Worktree wird entfernt …",
+        "loadFailed": "Worktrees konnten nicht geladen werden: {{error}}",
+        "emptyHint": "Eine Unterhaltung, die in einem eigenen Worktree startet, fügt ihn hier hinzu."
       },
       "worktreeSetupFields": {
         "branchPrefix": "Branch-Präfix",
         "branchPrefixDescription": "Präfix für die Branchnamen von Worktrees.",
         "branchPrefixExample": "z. B. feature/",
         "commandsDescription": "Shell-Befehle, die nach dem Erstellen eines Worktrees ausgeführt werden (einer pro Zeile).",
-        "oneCommandPerLine": "ein Befehl pro Zeile",
         "worktreeSetupCommands": "Worktree-Einrichtungsbefehle",
         "worktreeDestroyCommands": "Worktree-Abbaubefehle",
-        "destroyCommandsDescription": "Deine eigene Bereinigung, ausgeführt im Worktree, <strong>bevor</strong> CadencR ihn löscht (ein Befehl pro Zeile). Schlägt ein Befehl fehl, bleibt der Worktree erhalten.",
-        "runsBeforeRemoval": "läuft vor dem Entfernen des Worktrees · ein Befehl pro Zeile"
+        "destroyCommandsDescription": "Deine eigene Bereinigung, ausgeführt im Worktree, <strong>bevor</strong> CadencR ihn löscht (ein Befehl pro Zeile). Schlägt ein Befehl fehl, bleibt der Worktree erhalten."
       },
       "clone": {
         "error": {

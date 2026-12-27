@@ -169,7 +169,7 @@ vi.mock("@/components/ProjectBadge", () => ({
 }));
 
 // Mock ProjectSettingsDialog
-vi.mock("./ProjectSettingsDialog", () => ({
+vi.mock("./project-settings/ProjectSettingsDialog", () => ({
   ProjectSettingsDialog: mockProjectSettingsDialog,
 }));
 

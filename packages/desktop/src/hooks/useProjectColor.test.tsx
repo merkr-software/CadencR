@@ -26,6 +26,11 @@ describe("useProjectColor", () => {
     expect(renderHook(() => useProjectColor(1)).result.current).toBe("3b82f6");
   });
 
+  it("returns default color once the color is reset, which stores an empty value", () => {
+    mockUseGetProjectSettings.mockReturnValue({ data: [{ key: "color", value: "" }] });
+    expect(renderHook(() => useProjectColor(1)).result.current).toBe("3b82f6");
+  });
+
   it("returns default color when settings are undefined", () => {
     mockUseGetProjectSettings.mockReturnValue({ data: undefined });
     expect(renderHook(() => useProjectColor(1)).result.current).toBe("3b82f6");

@@ -3749,7 +3749,6 @@
             "preparing": "Préparation du paquet de l’onglet personnalisé…",
             "reviewed": "J'ai examiné les données et métadonnées de l'onglet personnalisé",
             "reviewedSentence": "J'ai examiné les données et métadonnées de l'onglet personnalisé.",
-            "subtitle": "Interface web et manifeste compilés",
             "title": "Préparer un paquet d’onglet personnalisé"
           },
           "tabDescription": "Cadencr copie tab.json, l’icône déclarée et le dossier web compilé. Compilez d’abord l’onglet. Les sources, node_modules et l’historique Git sont exclus. Le consentement de l’utilisateur est requis avant d’activer un onglet installé.",
@@ -3763,7 +3762,6 @@
             "preparing": "Préparation du paquet de thème…",
             "reviewed": "J’ai examiné les données et les métadonnées du thème",
             "reviewedSentence": "J’ai examiné les données et les métadonnées du thème.",
-            "subtitle": "Données indépendantes de la plateforme uniquement",
             "title": "Préparer un paquet de thème déclaratif"
           },
           "themeDescription": "Cadencr copie uniquement le fichier theme.json validé et l’image matricielle déclarée dans ce projet. L’historique Git, les fichiers de démarrage et les autres fichiers sont exclus. Aucun exécutable, aucune commande et aucun environnement d’exécution ACP ne sont inclus."
@@ -3775,7 +3773,6 @@
           "loadingTargets": "Chargement des cibles prises en charge…",
           "localBundleNotice": "Votre saisie et votre dépôt restent intacts. Cette étape n’exécute pas le connecteur, ne publie rien sur GitHub, ne crée pas de version, n’envoie aucune soumission et ne valide pas la conformité.",
           "localBundlePrepared": "Paquet local prêt",
-          "localFileCreation": "Création de fichiers locaux à la demande",
           "localResultNotice": "Fichiers locaux uniquement. Rien n’a été publié ni approuvé.",
           "metadata": "Métadonnées",
           "metadataHelp": "Utilisez le JSON du paquet géré existant, et non le descripteur de l’hôte. Cadencr ne déduit ni l’éditeur, ni la version, ni les URL. Déclarez chaque cible de publication. L’URL de la cible sélectionnée doit se terminer par .tar.gz ou .tgz.",
@@ -3825,7 +3822,6 @@
           },
           "checksPass": "Toutes les vérifications de préparation locale ont réussi",
           "checksScope": "La réussite de ces vérifications ne signifie pas que le plugin est publié ou prêt à être distribué.",
-          "localChecksOnly": "Vérifications locales uniquement",
           "noBlockingIssues": "Aucun problème bloquant détecté localement",
           "providerBlocked": "Des problèmes empêchent la préparation locale du paquet. Même si ces vérifications réussissent, il reste à vérifier la création du paquet, la conformité du connecteur, la version des sources, le responsable du projet et le registre.",
           "providerDescription": "Vérifiez les prérequis locaux du fournisseur. Cette étape ne publie rien sur GitHub, ne crée pas de version et ne soumet rien à un registre.",
@@ -4696,10 +4692,8 @@
         "projectColor": "Couleur du projet"
       },
       "colorPicker": {
-        "custom": "Personnalisée",
         "customHex": "Code hexadécimal personnalisé",
         "default": "(par défaut)",
-        "hideHex": "Masquer le code hexadécimal",
         "projectColor": "Couleur du projet"
       },
       "editorToolingSettings": {
@@ -4711,7 +4705,8 @@
         "off": "Désactivé",
         "oxfmtDescription": "Utilise l’outil de formatage oxc via « Formater le document » ({{combo}}).",
         "prettierDescription": "prettier --stdin-filepath, via « Formater le document » ({{combo}}).",
-        "unknownValue": "Cadencr ne reconnaît pas cette valeur."
+        "unknownValue": "Cadencr ne reconnaît pas cette valeur.",
+        "formatting": "Formatage"
       },
       "featureContextMenu": {
         "branchCopied": "Branche copiée",
@@ -4750,14 +4745,13 @@
         "noCandidates": "Aucun fichier de logo trouvé dans ce dépôt. Choisissez-en un manuellement.",
         "pickerFailed": "Impossible d’ouvrir le sélecteur de fichiers",
         "projectIcon": "Icône du projet",
-        "removeIcon": "Supprimer l'icône",
-        "removeIconHint": "Supprimer l’icône et utiliser la pastille de couleur",
         "rescan": "Relancer l’analyse",
         "scanErrorHint": "L'analyse a échoué — vérifiez que ce projet est un dépôt Git.",
         "scanFailed": "Impossible de rechercher des logos dans ce projet",
         "scanForLogos": "Rechercher des logos",
         "scanningRepositoryForLogos": "Recherche de logos dans le dépôt…",
-        "usingPath": "Fichier utilisé : <path>{{path}}</path>"
+        "usingPath": "Fichier utilisé : <path>{{path}}</path>",
+        "colorDot": "Pastille"
       },
       "location": {
         "absolutePathRequired": "Saisissez un chemin absolu, en commençant par /.",
@@ -4815,26 +4809,20 @@
         "rename": "Renommer…"
       },
       "settingsDialog": {
-        "activeCheckouts": "Copies de travail actives",
         "changesSaveAutomatically": "Les modifications s'enregistrent automatiquement.",
-        "colorIconDisplay": "Couleur · Icône · Affichage",
-        "configuration": "Configuration",
         "customActions": "Actions personnalisées",
         "customActionsDescription": "Les actions propres à ce projet, affichées dans son en-tête avant les actions globales (Réglages → Actions personnalisées).",
-        "editJsonCopyPath": "Modifier JSON · Copier le chemin",
         "editorTooling": "Outils de l’éditeur",
         "editorToolingDescription": "Configurez le vérificateur de types, l’analyseur de code et l’outil de formatage de ce projet. Chaque outil utilise le réglage global si vous ne choisissez rien.",
         "gitAutomation": "Git et automatisation",
-        "headerLauncher": "Lanceur de l’en-tête",
-        "identity": "Identité",
-        "languageServersFormatter": "Serveurs de langage · Outil de formatage",
-        "title": "Réglages du projet — <project>{{name}}</project>",
-        "worktreeDefaults": "Réglages par défaut des arbres de travail",
         "worktreeDefaultsDescription": "Réglages par défaut des arbres de travail créés pour ce projet.",
         "worktrees": "Arbres de travail",
         "worktreesDescription": "Arbres de travail Git créés pour les conversations du projet.",
         "machines": "Machines",
-        "autoPlacement": "Placement automatique"
+        "general": "Général",
+        "generalDescription": "Ce qui vous permet de reconnaître ce projet dans la barre latérale et partout où son nom apparaît.",
+        "publication": "Publication",
+        "publicationDescription": "Vérifiez les fichiers de ce plugin, puis préparez ce dont la marketplace a besoin."
       },
       "tree": {
         "addFailed": "Impossible d'ajouter le projet",
@@ -4852,30 +4840,31 @@
         "expandChildSessions": "Déplier les sessions enfants"
       },
       "worktreeList": {
-        "activeFeature": "Conversation active",
-        "archivedFeature": "Conversation archivée",
         "clickAgainToConfirm": "Cliquez à nouveau pour confirmer",
         "dirtyWorktreeDescription": "Git a refusé de supprimer cet arbre de travail. Il contient des fichiers modifiés ou non suivis. Si vous pouvez perdre ces fichiers, vous pouvez forcer la suppression.",
         "failedToRemoveWorktree": "Impossible de supprimer l'arbre de travail",
         "forceRemoveWorktree": "Forcer la suppression de l’arbre de travail",
         "loadingWorktrees": "Chargement des arbres de travail…",
-        "noLinkedFeature": "Aucune conversation associée",
         "noWorktrees": "Aucun arbre de travail",
         "removeWorktree": "Supprimer l'arbre de travail",
         "worktreeHasLocalChanges": "L’arbre de travail contient des modifications locales",
         "destroyScriptFailed": "Les commandes de destruction ont échoué",
-        "destroyScriptFailedDescription": "Les commandes de destruction du projet s’exécutent avant la suppression de l’arbre de travail. L’une d’elles a échoué : l’arbre de travail a été conservé. Corrigez-les dans Git et automatisation puis réessayez, ou supprimez l’arbre de travail sans les exécuter."
+        "destroyScriptFailedDescription": "Les commandes de destruction du projet s’exécutent avant la suppression de l’arbre de travail. L’une d’elles a échoué : l’arbre de travail a été conservé. Corrigez-les dans Git et automatisation puis réessayez, ou supprimez l’arbre de travail sans les exécuter.",
+        "activeGroup": "Conversations actives",
+        "archivedGroup": "Conversations archivées",
+        "unlinkedGroup": "Sans conversation associée",
+        "removing": "Suppression de l'arbre de travail…",
+        "loadFailed": "Impossible de charger les arbres de travail : {{error}}",
+        "emptyHint": "Une conversation lancée dans son propre arbre de travail l'ajoute ici."
       },
       "worktreeSetupFields": {
         "branchPrefix": "Préfixe de la branche",
         "branchPrefixDescription": "Préfixe ajouté au nom des branches des arbres de travail.",
         "branchPrefixExample": "p. ex. feature/",
         "commandsDescription": "Commandes shell à exécuter après la création d’un arbre de travail (une par ligne).",
-        "oneCommandPerLine": "une commande par ligne",
         "worktreeSetupCommands": "Commandes d’initialisation de l’arbre de travail",
         "worktreeDestroyCommands": "Commandes de destruction de l’arbre de travail",
-        "destroyCommandsDescription": "Votre propre nettoyage, exécuté dans l’arbre de travail <strong>avant</strong> que CadencR ne le supprime (une par ligne). Si une commande échoue, l’arbre de travail est conservé.",
-        "runsBeforeRemoval": "s’exécute avant la suppression de l’arbre de travail · une commande par ligne"
+        "destroyCommandsDescription": "Votre propre nettoyage, exécuté dans l’arbre de travail <strong>avant</strong> que CadencR ne le supprime (une par ligne). Si une commande échoue, l’arbre de travail est conservé."
       },
       "clone": {
         "error": {

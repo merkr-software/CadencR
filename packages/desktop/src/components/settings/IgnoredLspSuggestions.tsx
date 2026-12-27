@@ -60,7 +60,7 @@ export function IgnoredLspSuggestions({ projectId }: { projectId: number }) {
       : null;
   if (!ignored.languages.length && !error) return null;
   return (
-    <div className="space-y-2 border-t border-border pt-3">
+    <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 px-5 py-4">
       <p className="text-xs text-muted-foreground">
         {t("workspace.editor.ignoredLspSuggestions.summary", {
           count: ignored.languages.length,
@@ -81,7 +81,7 @@ export function IgnoredLspSuggestions({ projectId }: { projectId: number }) {
           : t("workspace.editor.ignoredLspSuggestions.restore", "Show language suggestions again")}
       </Button>
       {error && (
-        <p role="alert" className="text-xs text-destructive">
+        <p role="alert" className="w-full text-xs text-destructive">
           {error}
         </p>
       )}

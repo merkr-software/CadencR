@@ -22,7 +22,8 @@ export function useProjectColor(projectId: number): string {
   const settings = useProjectSettingsList(projectId);
   if (sample) return sample.projectColors.get(projectId) ?? DEFAULT_PROJECT_COLOR;
   const colorSetting = settings?.find((s) => s.key === "color");
-  return colorSetting?.value ?? DEFAULT_PROJECT_COLOR;
+  // Reset stores an empty value.
+  return colorSetting?.value || DEFAULT_PROJECT_COLOR;
 }
 
 /**

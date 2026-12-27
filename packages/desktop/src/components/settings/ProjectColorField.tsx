@@ -1,6 +1,7 @@
 import { useUiTranslation } from "@/lib/i18n/ui";
 import { useCallback } from "react";
 import { ProjectColorPicker } from "@/components/settings/ProjectColorPicker";
+import { SettingsGroup } from "@/components/settings/SettingsGroup";
 import { useSyncedSettingInput } from "@/hooks/useSyncedSettingInput";
 
 /** Project setting key owned by this field. */
@@ -8,9 +9,8 @@ export const PROJECT_COLOR_SETTING_KEY = "color" as const;
 
 /**
  * Project accent-color picker with the shared dirty-tracked autosave. Shared by
- * the Project Settings dialog (Identity section) and the new-project onboarding
- * modal so the two stay in lockstep. Callers own the surrounding card/section
- * chrome and the actual persistence via `onSave`.
+ * the Project Settings dialog (General page) and the new-project onboarding
+ * modal so the two stay in lockstep. Callers own the persistence via `onSave`.
  */
 export function ProjectColorField({
   resetKeyPrefix,
@@ -35,14 +35,14 @@ export function ProjectColorField({
   );
 
   return (
-    <div className="space-y-2">
-      <div className="text-sm font-medium">
-        {t("project.colorField.projectColor", "Project color")}
-      </div>
-      <p className="text-xs text-muted-foreground">
-        {t("project.colorField.description", "Accent dot used for this project in the sidebar.")}
-      </p>
+    <SettingsGroup
+      title={t("project.colorField.projectColor", "Project color")}
+      description={t(
+        "project.colorField.description",
+        "Accent dot used for this project in the sidebar.",
+      )}
+    >
       <ProjectColorPicker value={colorInput.value} onChange={commitColor} />
-    </div>
+    </SettingsGroup>
   );
 }
