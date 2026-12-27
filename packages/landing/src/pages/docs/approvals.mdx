@@ -1,20 +1,21 @@
 ---
 layout: "@/layouts/DocLayout.astro"
 title: "Approvals & permissions"
-description: "Choose provider modes and answer plan, tool, and question requests."
-lastReviewed: "2026-10-13"
-version: "0.13.0"
+description: "Choose how much an agent may do alone, and answer its plans, permissions, and questions."
+lastReviewed: "2026-12-27"
+version: "0.18.0"
 ---
 
 import DocScreenshot from "@/components/docs/DocScreenshot.astro";
-import pageImage from "@/assets/docs/v0.13.0/approvals.png";
+import pageImage from "@/assets/docs/v0.18.0/approvals.png";
+import questionImage from "@/assets/docs/v0.18.0/question.png";
 
-CadencR displays the requests and controls provided by the selected agent runtime. A plan approval, a tool permission, and a structured question are different interactions.
+An agent can stop and wait for you in three ways: to have a plan approved, to use a tool, or to ask a question. How often it does depends on the mode you give it.
 
 <DocScreenshot
   src={pageImage}
-  alt="A tool-permission card in the current conversation UI. The request is example data."
-  caption="A tool-permission card in the current conversation UI. The request is example data."
+  alt="The storefront conversation asks to run npm test: Allow once, Allow future requests, or Deny. The sidebar lists what waits under For me."
+  caption="The agent waits for a decision before it runs a command."
   bordered={false}
   rounded
   elevated
@@ -22,42 +23,51 @@ CadencR displays the requests and controls provided by the selected agent runtim
 
 ## Plan approval
 
-A planning workflow can pause with a proposed plan. Review the plan, then approve it, request changes with feedback, or reject it. The plan-approval keyboard scope is active while that request is visible.
+In Plan mode, the agent proposes a plan before it changes anything. **Approve & Execute** starts the work, **Request Changes** sends your feedback for a new plan, and **Reject & Stop** ends the turn. The keys are `Cmd/Ctrl+Y`, `Cmd/Ctrl+N`, and `Esc`.
 
 ## Tool permission
 
-A permission card shows the tool, command, or input requiring a decision. Available choices come from the provider: they can include allowing once, allowing future matching requests, allowing for the session, or denying.
+A permission card shows the command, file, or tool the agent wants to use. The choices come from the provider, so read the label: **Allow once** covers this request, **Allow for this session** covers similar ones until the session ends, and **Always allow** also covers future sessions. When you deny, you can tell the agent why. `Esc` dismisses the request and stops the agent.
 
-Inspect the option's actual label before choosing it. A persistent allowance and a session-only allowance are not interchangeable. Multiple pending permissions remain separate requests.
+You can also answer permissions and questions from the [sidebar](../sidebar/#answer-from-the-sidebar), or from a pane of the [Agents page](../unified-agent-list/). **For me** gathers what waits for you across projects. On a phone, **Later** hides a request and leaves the agent waiting.
 
-You can also answer pending permissions and questions from their sidebar indicators without opening the whole conversation. **For me** gathers conversations that need attention across projects.
+## Questions
 
-## Structured questions
+The agent asks one or several questions, each with options and an **Other…** field for your own answer. Number keys pick an option, `Enter` submits or goes to the next question, and the left and right arrows move between questions. `Esc` dismisses the question.
 
-The question drawer displays the provider's questions and options, with free-text input when supported. Use number keys for options, Enter to submit, and the question-navigation controls for a batch. The [shortcut tables](../shortcuts/) list the live question-drawer bindings.
+<DocScreenshot
+  src={questionImage}
+  alt="A question from the agent about where a delivery date should appear, with three numbered options and a field for another answer."
+  caption="The agent asks before it chooses for you."
+  bordered={false}
+  rounded
+  elevated
+/>
 
-## Collaboration and access modes
+An agent can also ask with a [form](../prompting/#answer-with-a-form) in the conversation.
 
-These are separate concepts: collaboration mode describes how the agent should work, while access mode describes the runtime's permissions. The composer only offers modes the provider supports.
+## Modes
 
-| Provider            | Current behavior to understand                                                                                                                                                              |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Claude Code         | New conversations default to **Auto**; a model known not to support it falls back to **Accept Edits**. Plan and opt-in Bypass are available as supported by the runtime.                    |
-| Codex               | Planning/default collaboration controls pair with its configured approval and sandbox policy. Opt-in Full Access changes that access boundary. Native profiles can supply runtime defaults. |
-| Cursor plugin       | Collaboration and access choices, including Auto Review, are per-conversation settings from the plugin. Some upstream question and tool details remain limited.                             |
-| OpenCode            | Build/Plan and other advertised controls come from its ACP session. Do not apply Claude-only modes to it.                                                                                   |
-| Local ACP connector | Models, modes, permission choices, and resume behavior depend on the connector's live handshake.                                                                                            |
+The mode, in the composer, says how much the agent may do before it asks. `Shift+Tab` goes through the ones the provider offers. Some providers split it in two: how the agent works, such as planning first, and what it may access.
 
-Manage provider access settings in **Settings → Providers**. Mode changes can apply to the next request or require a runtime restart depending on the provider.
+| Provider         | What to know                                                                                                                                                                                                                                                    |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Claude Code      | **Auto**, the default, runs safe actions and blocks risky ones; a model without it falls back to **Auto-Accept Edits**. **Default** asks before each edit or command. **Plan** changes nothing. **Bypass** skips every check and must be turned on in Settings. |
+| Codex            | **Default** or **Plan**, with an access mode beside it: **Default** works in a sandbox and asks you when it needs more, **Auto Review** lets Codex review those requests, and **Full Access** removes the sandbox and the requests.                             |
+| Cursor plugin    | **Agent**, **Plan**, or **Ask**, with an access mode: **Default**, **Auto Review**, or **Full Access**. Chosen per conversation.                                                                                                                                |
+| OpenCode         | **Build** has all tools; **Plan** analyzes without changing anything. Agents from your OpenCode configuration appear too.                                                                                                                                       |
+| Other connectors | Modes and choices are the ones the connector reports.                                                                                                                                                                                                           |
 
-A worktree separates a task's checkout from another checkout. It does **not** enforce a filesystem or network sandbox. Bypass or unrestricted access still follows the provider's actual policy.
+Set each provider's access options in **Settings → Providers**.
+
+A worktree keeps a task's files apart from the others. It is **not** a sandbox: an agent in Bypass or Full Access can still reach the rest of your computer and the network.
 
 ## Stop or continue
 
-Use Stop or the active conversation's stop binding to interrupt work. The workspace-wide stop command stops all running agents. A stopped conversation can be continued with a follow-up; stopping a delegated child is an interruption rather than a completed failure result.
+Select **Stop**, or press `Esc` twice in the message field, to interrupt the agent. `Cmd/Ctrl+Esc` stops all running agents. Send another message to continue.
 
 ## Related guides
 
-- [Providers](../providers/) — supported controls and profiles.
-- [Sidebar](../sidebar/) — pending requests and attention views.
-- [MCP & orchestration](../mcp/) — linked child gates.
+- [Providers](../providers/): access options and profiles.
+- [Sidebar](../sidebar/): quick replies and **For me**.
+- [MCP & orchestration](../mcp/): requests from conversations an agent started.

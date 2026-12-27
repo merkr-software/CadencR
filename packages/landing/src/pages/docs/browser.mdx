@@ -2,13 +2,13 @@
 layout: "@/layouts/DocLayout.astro"
 title: "Browser"
 description: "Preview local apps, keep browser tabs scoped to a feature, and send page context back to an agent."
-lastReviewed: "2026-10-13"
-version: "0.13.0"
+lastReviewed: "2026-12-27"
+version: "0.18.0"
 ---
 
 import DocScreenshot from "@/components/docs/DocScreenshot.astro";
-import browser_previewImage from "@/assets/docs/v0.13.0/browser-preview.png";
-import pageImage from "@/assets/docs/v0.13.0/browser.png";
+import browser_previewImage from "@/assets/docs/v0.18.0/browser-preview.png";
+import pageImage from "@/assets/docs/v0.18.0/browser.png";
 
 import DocCallout from "@/components/docs/DocCallout.astro";
 import Kbd from "@/components/ui/Kbd.astro";
@@ -17,8 +17,8 @@ The Browser tab gives each feature workspace a built-in web browser. Use it when
 
 <DocScreenshot
   src={pageImage}
-  alt="The current desktop Browser toolbar with responsive viewport controls."
-  caption="The current desktop Browser toolbar with responsive viewport controls."
+  alt="An example checkout page open in the Browser tab, with its address bar, zoom, and Add comment button."
+  caption="A local page in the Browser tab, next to the conversation that builds it."
   bordered={false}
   rounded
   elevated
@@ -28,8 +28,8 @@ The Browser tab gives each feature workspace a built-in web browser. Use it when
 
 <DocScreenshot
   src={browser_previewImage}
-  alt="An example storefront loaded in the actual embedded Chromium page."
-  caption="An example storefront loaded in the actual embedded Chromium page."
+  alt="The same checkout page at 390 by 844 pixels with the Mobile preset, a device pixel ratio of 3, and touch controls."
+  caption="Responsive mode shows the page at a phone's size."
   rounded
   elevated
 />
@@ -42,7 +42,7 @@ Use it to:
 - keep web research or product docs next to the agent conversation,
 - test a page in the same workspace as the files and Git diff,
 - add page comments and send them to the agent as context,
-- let trusted browser tools open URLs in the right feature tab.
+- let an agent open and check a local page in the right conversation.
 
 <DocCallout title="Feature-scoped tabs" variant="note">
   Browser tabs are scoped to the current feature workspace. A tab opened for one feature does not
@@ -53,44 +53,44 @@ Use it to:
 
 The Browser has the usual basics: tabs, back / forward, reload / stop, an address bar, page loading state, favicons, and DevTools access. The address bar accepts normal URLs and local addresses like `localhost:3000`.
 
-New tabs use a browser profile and cookie mode. The normal/private distinction is:
+The menu beside the new-tab button chooses how a tab stores its data:
 
 | Mode        | What it means                                      | Use it when...                                               |
 | ----------- | -------------------------------------------------- | ------------------------------------------------------------ |
 | **Normal**  | Reuses the normal browser session and its cookies. | You want existing logins, app state, or repeated test setup. |
 | **Private** | Uses an in-memory session cleared when closed.     | You want a fresh login state or a clean browser context.     |
 
-Set defaults for new tabs in **Settings → Browser**. That section also selects the search engine for address-bar searches and the domains whose conversation/terminal links open in CadencR rather than your system browser.
+Set defaults for new tabs in **Settings → Browser**. That section also selects the search engine for address-bar searches, whether opening a page rearranges the panes, and which conversation and terminal links open in CadencR rather than in your default browser.
 
 ## Profiles and site controls
 
-Use browser profiles to choose persistent or isolated browsing state. Site controls expose permissions, stored site data, and agent access for the current site. Inspect them when testing a fresh login, clearing test data, or choosing which page an agent may drive.
+Normal tabs keep their cookies and logins on disk and share them across conversations. Private tabs keep everything in memory and discard it when closed. Either way, a tab stays in the conversation that opened it.
 
-Persistent profiles keep their cookies and logins on disk. Private tabs use an in-memory session that is discarded when closed. A conversation's tabs remain scoped to that conversation even when a profile is persistent.
+Open the site information from the address bar to see and change what the current site may use: camera, microphone, location, and clipboard. **Clear data for this site…** removes its cookies and storage, which is useful to test a first visit. The same panel shares the tab with an agent or takes that access back.
 
 ## History, bookmarks, and tabs
 
-The address bar suggests pages from local history and bookmarks. Bookmark a page you expect to revisit; use browser-tab organization controls to manage larger groups of tabs.
+The address bar suggests pages from local history and bookmarks. Bookmark a page you expect to revisit; bookmarks cannot be added from a private tab. Pin, duplicate, or reopen the last closed tab from the tab menu, and search your tabs when there are many.
 
-Saved tabs restore lazily, loading when needed instead of opening every saved page at once. Back/forward, reload/stop, and page-loading state help distinguish a restored tab from one that has finished loading.
+Saved tabs load only when you open them. Tabs showing a local file are not restored.
 
 ## Find, zoom, and responsive previews
 
 Use **Find in page** to locate text in the active page. Page zoom changes that tab's content independently from the workspace's overall UI zoom.
 
-The responsive viewport controls emulate different screen sizes inside the embedded browser. Inspect your layout at a narrow or wide viewport; screenshots and element annotations follow the emulated page coordinates.
+Responsive mode shows the page at a **Desktop**, **Tablet**, **Mobile**, or custom size, with a choice of pixel ratio, touch input, orientation, and light or dark color scheme. Screenshots and page comments follow the emulated page. The page still runs in Chromium: this does not reproduce Safari on an iPhone.
 
 ## Popups and downloads
 
-Browser popup handling reports blocked popups and offers the available controls for opening them. Secondary-click link actions can open the intended destination without replacing your current page.
+A blocked popup is reported, and you can allow it once or open it in your default browser. Secondary-click link actions can open the intended destination without replacing your current page.
 
-Downloads belong to the workspace. The download controls show progress and let you pause, resume, cancel, and reveal a completed file in its folder. Destination handling avoids silently overwriting an existing file.
+Downloads belong to the workspace. The download controls show progress and let you pause, resume, cancel, and reveal a completed file. Files go to your Downloads folder, and an existing file is never overwritten.
 
 ## Desktop and remote devices
 
 The embedded browser uses the **desktop Electron app**. A remote browser/PWA cannot host that native pane; its Browser tab explains the requirement. On a paired device, open a reachable preview in that device's own browser. See [Remote access](../remote-access/).
 
-Opening a browser page can use **Auto layout** to keep the agent beside it. Turn off the conversation/workspace option or undo the rearrangement when you prefer another layout.
+Opening a browser page can use **Auto layout** to keep the agent beside it. Turn it off, or undo the rearrangement, when you prefer another layout.
 
 ## Page comments
 
@@ -100,23 +100,34 @@ A common loop looks like this:
 
 1. open the page in the Browser tab,
 2. click the comment control or press <Kbd>⌘</Kbd> <Kbd>S</Kbd>,
-3. mark the relevant page area and write the note,
-4. send the collected comments to the agent.
+3. click the element concerned and write the note,
+4. repeat for other elements, then send the collected comments to the agent.
+
+Each comment is marked by a numbered circle on the page; click it to edit the note.
 
 That keeps visual feedback close to the page instead of turning it into a vague prompt like “the button looks weird.”
 
 ## Local files and permission-gated URLs
 
-The Browser can open local files and external URLs, but CadencR treats that as part of the same permission-aware workflow as the rest of the app. The goal is simple: make previews convenient without quietly handing an agent unlimited browsing power.
+You can open a local file from the address bar. Agents cannot: their tools refuse local files and CadencR's own pages.
 
-If a provider or trusted browser tool opens a URL, CadencR reuses the active Browser tab for that feature when it can. That keeps browser-driven agent work attached to the same workspace you are already reviewing.
+The two agent tools that open a URL have deliberately different boundaries:
 
-The two agent-facing URL tools have deliberately different boundaries:
+| Tool                        | Allowed target                                              | Permission                                                                                                                                              |
+| --------------------------- | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `browser_open_url`          | `http(s)` pages served by this machine, such as `localhost` | Runs without a permission prompt.                                                                                                                       |
+| `browser_open_external_url` | Any other `http(s)` site                                    | Follows the provider's normal permission flow. Approval covers the origin that was requested, not one it redirects to, and ends when the tab leaves it. |
 
-| Tool                        | Allowed target                                                   | Permission and automation behavior                                                                                                                             |
-| --------------------------- | ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `browser_open_url`          | Loopback `http(s)` URLs such as `localhost`, plus `file://` URLs | Trusted for local development. Loopback pages can be automated; local files can be inspected but not mutated.                                                  |
-| `browser_open_external_url` | Any valid `http(s)` URL                                          | Goes through the provider's normal permission flow. Approval unlocks automation only for the opened origin; navigating to another origin locks mutation again. |
+### Approve access to your own tabs
+
+A tab you opened is yours until you share it. When an agent wants to use one, a banner in the Browser names the tab and its origin and waits for **Allow access** or **Deny**. Until you allow it, the agent sees only the site's address, not the page or its title.
+
+You can also share a tab first, with **Share this tab with agent…** in the site information. A shared tab is labelled **Shared with agent**. Choose **Revoke agent access** in the tab menu to take it back; a normal tab also loses the access when it moves to another site.
+
+<DocCallout title="A normal tab carries your logins" variant="warning">
+  An agent you allow into a normal tab acts with your signed-in session on that site. Use a private
+  tab, or ask the agent to open its own tab, when it does not need your account.
+</DocCallout>
 
 ## Ask an agent to use the Browser
 
@@ -148,15 +159,15 @@ likely component in the codebase. Do not edit anything yet.
 
 ## Browser MCP tool reference
 
-Browser MCP tools default to the active tab in the current feature. Pass `tab_id` only when the agent must target a different tab. URL openers reuse the active tab by default; pass `new_tab: true` only when another tab is intentional.
+Browser MCP tools default to the active tab in the current feature. Pass `tab_id` only when the agent must target a different tab. URL openers reuse the active tab by default, which asks for your approval when the tab is yours; `new_tab: true` opens a separate tab for the agent.
 
 ### Open and inspect
 
 | Tool                        | What it does                                                                                                                      | Important inputs                                                                 |
 | --------------------------- | --------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| `browser_list_tabs`         | Lists feature-scoped tabs with IDs, titles, URLs, load state, and the active tab.                                                 | None                                                                             |
-| `browser_open_url`          | Opens a loopback or `file://` URL, reusing the active tab unless told otherwise, and waits for loading to settle.                 | Required `url`; optional `tab_id`, `new_tab`                                     |
-| `browser_open_external_url` | Permission-gated opener for an external `http(s)` site. Approval also allows automation while the tab remains on that origin.     | Required `url`; optional `tab_id`, `new_tab`                                     |
+| `browser_list_tabs`         | Lists the conversation's tabs with IDs, URLs, load state, the active tab, and whether each one still needs your approval.         | None                                                                             |
+| `browser_open_url`          | Opens a page served by this machine, reusing the active tab unless told otherwise, and waits for loading to settle.               | Required `url`; optional `tab_id`, `new_tab`                                     |
+| `browser_open_external_url` | Opens an external `http(s)` site after approval. The agent can then use the page while the tab stays on that origin.              | Required `url`; optional `tab_id`, `new_tab`                                     |
 | `browser_get_snapshot`      | Preferred page-inspection tool. Returns a compact accessibility-style outline with stable element refs such as `e1`, or raw HTML. | Optional `tab_id`, `format` (`outline` or `html`), `selector`, `max_length`      |
 | `browser_screenshot`        | Captures the whole viewport, one element selected by ref/CSS, or an explicit rectangular clip as a PNG.                           | Optional `tab_id`, `ref`, `selector`, or `clip` with `x`, `y`, `width`, `height` |
 | `browser_get_console`       | Returns recent console messages, newest last.                                                                                     | Optional `tab_id`, `level`, `limit`                                              |
@@ -181,11 +192,11 @@ Browser MCP tools default to the active tab in the current feature. Pass `tab_id
 | `browser_evaluate`               | Runs JavaScript in the page and returns the last expression's value.                                                                                                      | Required `script`; optional `tab_id`                               |
 | `browser_select_element_context` | Puts the Browser into a user-selection mode, then returns selector candidates, attributes, computed styles, a region screenshot, and diagnostics for the clicked element. | Optional `tab_id`                                                  |
 
-Mutation tools (`click`, `fill`, `hover`, `type`, `keypress`, and `evaluate`) work on loopback pages by default. They also work on the exact external origin approved through `browser_open_external_url`. Snapshots, screenshots, console reads, network reads, waits, and user-selected element context remain useful for inspection-first workflows.
+Tools that act on the page (`click`, `fill`, `hover`, `type`, `keypress`, and `evaluate`) work on pages served by this machine and on the external origin you approved. `browser_evaluate` follows the provider's permission flow like `browser_open_external_url`; the other browser tools run without a prompt once the agent has access to the tab.
 
 ### A reliable browser-agent loop
 
-1. Open the URL and reuse the active feature tab.
+1. Open the URL, in a new tab when the active one belongs to the user.
 2. Call `browser_get_snapshot` before interacting.
 3. Target elements by `ref` rather than guessed coordinates.
 4. Use `browser_wait_for` to confirm that an action landed.
@@ -203,12 +214,15 @@ The Browser has its own shortcut scope. The full list appears on [Shortcuts](../
 | <Kbd>⌘</Kbd> <Kbd>L</Kbd>              | Focus the address bar   |
 | <Kbd>⌘</Kbd> <Kbd>R</Kbd>              | Reload the page         |
 | <Kbd>⌘</Kbd> <Kbd>S</Kbd>              | Add a page comment      |
-| <Kbd>⌘</Kbd> <Kbd>⌥</Kbd> <Kbd>I</Kbd> | Toggle Browser DevTools |
+| <Kbd>⌘</Kbd> <Kbd>F</Kbd>              | Find in page            |
+| <Kbd>⌘</Kbd> <Kbd>⇧</Kbd> <Kbd>M</Kbd> | Toggle responsive mode  |
+| <Kbd>⌘</Kbd> <Kbd>⇧</Kbd> <Kbd>J</Kbd> | Show downloads          |
+| <Kbd>F12</Kbd>                         | Toggle Browser DevTools |
 
 ## Related docs
 
-- [Feature workspace](../feature-workspace/) — where the Browser sits next to Agent, Editor, Terminal, and Git
-- [Prompt](../prompting/) — send page context and screenshots back into a session
-- [MCP & orchestration](../mcp/) — workspace and project MCP tools plus `cadencr:*` commands
-- [Settings](../settings/) — default Browser mode and related preferences
-- [Shortcuts](../shortcuts/) — the complete Browser shortcut scope
+- [Feature workspace](../feature-workspace/): where the Browser sits next to Agent, Editor, Terminal, and Git
+- [Prompt](../prompting/): send page context and screenshots back into a session
+- [MCP & orchestration](../mcp/): workspace and project MCP tools plus `cadencr:*` commands
+- [Settings](../settings/): default Browser mode and related preferences
+- [Shortcuts](../shortcuts/): the complete Browser shortcut scope

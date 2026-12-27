@@ -1,11 +1,11 @@
 ---
 layout: "@/layouts/DocLayout.astro"
-title: "@cadencr/tab-kit — custom tab UI"
-description: "Build theme-aware custom tabs with React components, bundled fonts, and a Tailwind CSS v4 preset."
-lastReviewed: "2026-12-26"
+title: "@cadencr/tab-kit: custom tab UI"
+description: "Build theme-aware custom tabs and pages with React components, bundled fonts, and a Tailwind CSS v4 preset."
+lastReviewed: "2026-12-27"
 ---
 
-`@cadencr/tab-kit` gives custom tabs Cadencr's React components, theme tokens, bundled Inter font, and a Tailwind CSS v4 preset. The [tab SDK](/docs/tab-sdk/) applies the live host theme; the kit supplies the styles and components that use it.
+`@cadencr/tab-kit` gives custom tabs and pages CadencR's React components, theme tokens, bundled Inter font, and a Tailwind CSS v4 preset. The [tab SDK](/docs/tab-sdk/) applies the live host theme; the kit supplies the styles and components that use it.
 
 [npm package](https://www.npmjs.com/package/@cadencr/tab-kit) · [README and source](https://github.com/merkr-software/CadencR/tree/main/packages/tab-kit) · [Create a tab](/docs/libraries/#create-your-first-custom-tab)
 
@@ -48,9 +48,9 @@ Import the preset after Tailwind in your main stylesheet:
 @import "@cadencr/tab-kit/preset.css";
 ```
 
-The preset registers the compiled components as a Tailwind source, imports bundled fonts and animations, and maps utilities to Cadencr's CSS variables. No Tailwind v3 configuration file or extra content glob is needed for kit components.
+The preset registers the compiled components as a Tailwind source, imports bundled fonts and animations, and maps utilities to CadencR's CSS variables. No Tailwind v3 configuration file or extra content glob is needed for kit components.
 
-`base: "./"` makes the production bundle work under the custom tab's origin. Use `vite build --watch` while authoring; Cadencr loads the static bundle rather than the Vite development server.
+`base: "./"` makes the production bundle work under the custom tab's origin. Use `vite build --watch` while authoring; CadencR loads the static bundle rather than the Vite development server.
 
 ## Build a themed panel
 
@@ -92,7 +92,7 @@ function FeaturePanel() {
 }
 ```
 
-The SDK provider applies `--cadencr-*` variables, `data-appearance`, and `color-scheme` on the document. Theme changes update the UI automatically. The kit's `dark:` variant follows Cadencr's appearance, including custom themes.
+The SDK provider applies `--cadencr-*` variables, `data-appearance`, and `color-scheme` on the document. Theme changes update the UI automatically. The kit's `dark:` variant follows CadencR's appearance, including custom themes.
 
 ## CSS entry points
 
@@ -102,6 +102,7 @@ The SDK provider applies `--cadencr-*` variables, `data-appearance`, and `color-
 | `@cadencr/tab-kit/tokens.css`   | Default dark/light `--cadencr-*` values; usable without React or Tailwind.                       |
 | `@cadencr/tab-kit/fonts.css`    | Locally bundled Inter Variable, weights 100–900.                                                 |
 | `@cadencr/tab-kit/markdown.css` | Styles of `Markdown`, to import after the preset.                                                |
+| `@cadencr/tab-kit/diff.css`     | Styles of `Diff`, to import after the preset.                                                    |
 
 For plain CSS, import `tokens.css` and use variables directly:
 
@@ -119,23 +120,25 @@ Without a host connection, the default tokens let you preview the UI. A live SDK
 
 ## Components and utilities
 
-| Family             | Exports                                                             |
-| ------------------ | ------------------------------------------------------------------- |
-| Actions and forms  | `Button`, `Input`, `Textarea`, `Checkbox`, `Switch`, `Label`.       |
-| Menus and overlays | `ContextMenu*`, `DropdownMenu*`, `Popover*`, `Select*`, `Tooltip*`. |
-| Structure          | `Tabs*`, `ScrollArea`, `Separator`, `Card*`.                        |
-| Feedback           | `Badge`, `Progress`, `Skeleton`, `EmptyState`.                      |
-| Class composition  | `cn()`.                                                             |
+| Family             | Exports                                                                                 |
+| ------------------ | --------------------------------------------------------------------------------------- |
+| Actions and forms  | `Button`, `Input`, `Textarea`, `Checkbox`, `Switch`, `Label`.                           |
+| Menus and overlays | `ContextMenu*`, `DropdownMenu*`, `Popover*`, `Select*`, `Tooltip*`.                     |
+| Structure          | `Tabs*`, `ScrollArea`, `Separator`, `Card*`.                                            |
+| Feedback           | `Badge`, `Progress`, `Skeleton`, `EmptyState`.                                          |
+| Utilities          | `cn()` joins class names; `shortcutLabel(keys)` writes a shortcut the way CadencR does. |
 
 The `*` families include their compound parts, such as `SelectTrigger`, `SelectContent`, and `SelectItem`. Import these by name from `@cadencr/tab-kit`. Wrap tooltips in `TooltipProvider` and give icon-only buttons an accessible label.
 
 Most components are compiled directly from the desktop's own UI modules. `Card*`, `Label`, and `EmptyState` are kit-specific primitives. Use `EmptyState` with `title`, optional `description`, `icon`, and `action`.
 
-Common utilities include `bg-background`, `text-foreground`, `text-muted-foreground`, `border-border`, `bg-surface-sunken`, `text-acc-green`, and `text-numstat-add-fg`. `font-sans` uses Inter; `font-mono` uses the code font chosen in Cadencr's settings, or the system monospace stack. The [README](https://github.com/merkr-software/CadencR/tree/main/packages/tab-kit) lists more token mappings.
+Common utilities include `bg-background`, `text-foreground`, `text-muted-foreground`, `border-border`, `bg-surface-sunken`, `text-acc-green`, and `text-numstat-add-fg`. `font-sans` uses Inter; `font-mono` uses the code font chosen in CadencR's settings, or the system monospace stack. The [README](https://github.com/merkr-software/CadencR/tree/main/packages/tab-kit) lists more token mappings.
+
+`Markdown`, `Diff`, and `shortcutLabel` need a version newer than **0.1.4**. A project made with **Create plugin** includes the version its CadencR ships.
 
 ### Markdown
 
-`Markdown` draws text other people wrote, such as an issue, the way Cadencr draws a pull request description: tables, task lists, colored code, and the HTML GitHub accepts. It has its own entry, so tabs that do not use it stay small.
+`Markdown` draws text other people wrote, such as an issue, the way CadencR draws a pull request description: tables, task lists, colored code, and the HTML GitHub accepts. It has its own entry, so tabs that do not use it stay small.
 
 ```css
 @import "@cadencr/tab-kit/markdown.css";
@@ -194,7 +197,7 @@ Lucide is not re-exported by the kit. Kit components size child SVG icons and ic
 | ----------------------------------------------- | ------------------------------------------------------------------------------- |
 | Components have no layout or colors             | Import the preset after Tailwind and enable a Tailwind v4 build integration.    |
 | Theme stays at the default                      | Connect the SDK or mount `CadencrProvider`; keep `applyTheme` enabled.          |
-| Styles or fonts fail only inside Cadencr        | Use relative build URLs and bundle all assets locally.                          |
+| Styles or fonts fail only inside CadencR        | Use relative build URLs and bundle all assets locally.                          |
 | Type declarations cannot resolve Radix/CVA/clsx | Install the declaration dependencies listed above.                              |
 | Browser preview cannot connect                  | Preview defaults locally or use the SDK fake host; host APIs need a custom tab. |
 

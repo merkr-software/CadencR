@@ -122,7 +122,7 @@ the tab's Activity.
 
 Handlers are `Send + Sync + 'static` and can run concurrently. Store durable
 backend state in `state_dir()`, not in the project's worktree or process
-memory: the host can stop an idle process. The state directory is shared by
+memory: the host stops the process once its tab is closed. The state directory is shared by
 the tab's conversations: coordinate concurrent writes with feature-specific
 subdirectories or file locks. Never log the token in `hello()`.
 Native backends run with the user's OS rights; Cadencr enforces API scopes

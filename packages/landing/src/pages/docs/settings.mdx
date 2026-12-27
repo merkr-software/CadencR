@@ -1,22 +1,24 @@
 ---
 layout: "@/layouts/DocLayout.astro"
 title: "Settings"
-description: "Find the current settings sections and the workflows they control."
-lastReviewed: "2026-10-13"
-version: "0.13.0"
+description: "What each settings page holds, from language and notifications to privacy and storage."
+lastReviewed: "2026-12-27"
+version: "0.18.0"
 ---
 
 import DocScreenshot from "@/components/docs/DocScreenshot.astro";
-import auto_namingImage from "@/assets/docs/v0.13.0/auto-naming.png";
-import storageImage from "@/assets/docs/v0.13.0/storage.png";
-import pageImage from "@/assets/docs/v0.13.0/settings.png";
+import auto_namingImage from "@/assets/docs/v0.18.0/auto-naming.png";
+import projectSettingsImage from "@/assets/docs/v0.18.0/project-settings.png";
+import storageImage from "@/assets/docs/v0.18.0/storage.png";
+import pageImage from "@/assets/docs/v0.18.0/settings.png";
+import processesImage from "@/assets/docs/v0.18.0/processes.png";
 
-Open **Settings** from the sidebar or its shortcut. Workspace and project preferences are JSON-backed; the interface validates updates and reports invalid configuration instead of silently applying it.
+Open **Settings** from the sidebar or its shortcut. Changes apply as you make them. They are kept in one JSON file, which you can open, edit, or copy from **General → Configuration file**; CadencR reports a value it cannot use.
 
 <DocScreenshot
   src={pageImage}
-  alt="The current Settings navigation and appearance controls in CadencR v0.13.0."
-  caption="The current Settings navigation and appearance controls in CadencR v0.13.0."
+  alt="The Settings page open on General, with sections grouped under Preferences, Agents, Tools, and System."
+  caption="Sections are grouped by what they change, and searchable."
   bordered={false}
   rounded
   elevated
@@ -26,101 +28,144 @@ Open **Settings** from the sidebar or its shortcut. Workspace and project prefer
 
 Settings shows one page at a time, picked from a rail grouped by what it configures. The search field at the top of the rail (⌘F on macOS, Ctrl+F on Linux) finds a page or a single setting by name or by the words people use for it ("vim", "token", "zoom"); Enter opens the first result and outlines the setting it points at. Every page and setting is also a command in the ⌘K / Ctrl+K palette.
 
-| Group / page                | What you configure                                                                        | Guide                                           |
-| --------------------------- | ----------------------------------------------------------------------------------------- | ----------------------------------------------- |
-| Preferences → General       | Interface zoom, keyboard shortcuts, resuming agents after a restart, the settings file    | Below                                           |
-| Preferences → Appearance    | Theme, animations, season mode, monospace font, theme library, how agent transcripts read | [Themes](../themes/)                            |
-| Preferences → Sidebar       | Presets, row details, blocks, grouping, sorting, rail, live preview, saved views          | [Sidebar](../sidebar/)                          |
-| Preferences → Notifications | Notification destination, push on paired devices, the macOS notch, a test notification    | Below                                           |
-| Agents → Agents             | Conversation names: the naming model and its instructions                                 | Below                                           |
-| Agents → Providers          | Provider versions and updates, which install is used, profiles, models and access options | [Providers](../providers/)                      |
-| Agents → MCP servers        | Browser, Project, and Workspace tool servers exposed to agents                            | [MCP & orchestration](../mcp/)                  |
-| Tools → Editor              | Vim mode, auto-save, Git blame, open-tab limit, language servers, file-tree icons         | [Editor](../editor/)                            |
-| Tools → Git                 | Merge strategy, diff layout, and remote-host connections                                  | [Git](../git/)                                  |
-| Tools → Browser             | Auto layout, default mode, search engine, and links opened in Cadencr's browser           | [Browser](../browser/)                          |
-| Tools → Plugins             | Tabs, pages, providers and themes you made here or installed; built-in tab replacements   | [Libraries](../libraries/)                      |
-| Tools → Custom actions      | Commands you run from a conversation                                                      | Below                                           |
-| System → Usage              | Durable token/message activity and daily details                                          | [Usage Stats](../usage-stats/)                  |
-| System → Processes          | CPU and memory of every process your conversations run on this machine, live              | Below                                           |
-| System → Storage            | Optional archived-output retention and manual maintenance                                 | Below                                           |
-| System → About              | Version, updates, privacy and telemetry, and diagnostic exports                           | [Privacy and telemetry](#privacy-and-telemetry) |
+| Group / page                | What you configure                                                                        | Guide                                                                             |
+| --------------------------- | ----------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| Preferences → General       | Language, zoom, shortcuts, resuming agents after a restart, `cadencr` command, JSON file  | Below                                                                             |
+| Preferences → Appearance    | Theme, animations, season mode, code font, layout, how agent transcripts read             | [Themes](../themes/), [Session view](../session-view/#read-at-the-level-you-need) |
+| Preferences → Sidebar       | Presets, row details, blocks, grouping, sorting, rail, live preview, saved views          | [Sidebar](../sidebar/)                                                            |
+| Preferences → Notifications | Notification destination, push on paired devices, the macOS notch, a test notification    | Below                                                                             |
+| Agents → Agents             | Conversation names: the naming model and its instructions                                 | Below                                                                             |
+| Agents → Providers          | Provider versions and updates, which install is used, profiles, models and access options | [Providers](../providers/)                                                        |
+| Agents → MCP servers        | Browser, Project, and Workspace tool servers exposed to agents                            | [MCP & orchestration](../mcp/)                                                    |
+| Tools → Editor              | Vim mode, auto-save, Git blame, open-tab limit, language servers, file-tree icons         | [Editor](../editor/)                                                              |
+| Tools → Git                 | Merge strategy, diff layout, and remote-host connections                                  | [Git](../git/)                                                                    |
+| Tools → Browser             | Auto layout, default mode, search engine, and links opened in CadencR's browser           | [Browser](../browser/)                                                            |
+| Tools → Plugins             | Tabs, pages, providers and themes you made here or installed; built-in tab replacements   | [Libraries](../libraries/)                                                        |
+| Tools → Custom actions      | Commands you run from a conversation                                                      | [Custom actions](../custom-actions/)                                              |
+| System → Machines           | This machine, your paired machines, phones and browsers, and remote access                | [Machines](../machines/), [Remote access](../remote-access/)                      |
+| System → Usage              | Plan limits of each account, and your tokens and messages over time                       | [Usage and plan limits](../usage-stats/)                                          |
+| System → Processes          | CPU and memory of every process your conversations run on this machine, live              | Below                                                                             |
+| System → Storage            | Shortening the output of old archived conversations                                       | Below                                                                             |
+| System → About              | Version, updates, privacy and telemetry, and diagnostic exports                           | [Privacy and telemetry](#privacy-and-telemetry)                                   |
 
-Older links to a settings section (for example `?section=interface` or `?section=auto-naming`) still open the page that now holds it.
+## Language
+
+CadencR speaks English, Spanish, German, Japanese, French, and Brazilian Portuguese. A new installation follows your system's language when it is one of these, and uses English otherwise. Choose another one in **General → Language**. This changes the interface only: agents answer in the language you write in.
+
+## Restarts
+
+**Resume agents after a restart**, on the General page, is on by default. After an update, a service restart, or a crash, CadencR resumes the agents that were working and asks them to redo what was cut off. When you quit with agents at work, you choose whether to resume them next time.
 
 ## Privacy and telemetry
 
-Starting with **v0.16.0**, open **Settings → About Cadencr → Privacy and telemetry** on the host desktop to inspect the data examples, change each setting, check delivery status, or reset your random installation identifier.
+Open **Settings → About → Privacy and telemetry** to see examples of what is sent, change each setting, check whether it is active, or reset your random installation identifier. The choices apply to this computer, including work started from a paired device.
 
-| Setting                                | Default                                       | What is sent                                                                                                                                                                                                                                                |
-| -------------------------------------- | --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Diagnostics — Sentry                   | Off; requires your permission                 | Filtered failure categories, version, OS family, architecture, process, available positions in CadencR's own code, and, from fixed lists, the Git command name of a Git failure or the kind of a database failure                                           |
-| Detailed usage — PostHog               | Off; requires your permission                 | Session starts, successful project additions, provider availability, the first successful turn, turn outcomes with provider and approximate duration, and, once a day each, the names of the features used and a summary of a few settings and rough counts |
-| Monthly installation counter — PostHog | On when configured; independently disableable | One minimal signal per UTC calendar month, with a fresh identifier used only for that signal                                                                                                                                                                |
+| Setting                            | Default                                       | What is sent                                                                                                                                                                                                                                                |
+| ---------------------------------- | --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Technical diagnostics (Sentry)     | Off; requires your permission                 | Filtered failure categories, version, OS family, architecture, process, available positions in CadencR's own code, and, from fixed lists, the Git command name of a Git failure or the kind of a database failure                                           |
+| Usage analytics (PostHog)          | Off; requires your permission                 | Session starts, successful project additions, provider availability, the first successful turn, turn outcomes with provider and approximate duration, and, once a day each, the names of the features used and a summary of a few settings and rough counts |
+| Monthly audience counter (PostHog) | On when configured; independently disableable | One minimal signal per UTC calendar month, with a fresh identifier used only for that signal                                                                                                                                                                |
 
-Existing users make an explicit choice about detailed telemetry after upgrading; new users make it during onboarding, including when skipping the other steps. Declining detailed telemetry lets you continue normally and preserves the monthly counter's current setting. The counter runs independently of that decision and has its own off switch here.
+CadencR asks for your choice during onboarding, even if you skip the rest of it. Declining changes nothing in the app. The monthly counter does not depend on that choice; it has its own switch here.
 
 The names of the features used come from a fixed list, which shows what nobody uses. If you accepted usage analytics before they covered features, CadencR asks you again, and sends nothing about features until you answer.
 
-Diagnostics and detailed usage use the same random, resettable installation identifier when enabled. It identifies an installation, not an account or a person. Resetting it changes future events; it does not delete events already received by either service. Disabling a category stops future delivery and discards its pending events.
+Diagnostics and usage analytics use the same random, resettable installation identifier when enabled. It identifies an installation, not an account or a person. Resetting it changes future events; it does not delete events already received by either service. Disabling a category stops future delivery and discards its pending events.
 
 Remote telemetry excludes prompts, responses, conversation content, your code, project names and paths, terminal output, credentials, raw error messages, and diagnostic report files. Features are recorded by name, never by what you typed or opened in them. There is no automatic click capture or session replay. PostHog events disable person profiles and geolocation; the services still receive the source IP at the network level.
 
 The service also keeps a local log of its errors and activity, so a failure can be explained after the fact; it is never uploaded, excludes prompts and raw agent messages, and Privacy and telemetry shows where it is.
 
-The monthly counter estimates active installations, not unique people: separate computers or fresh settings can count the same person more than once, while offline or failed sends can be missed. Restarting, resetting the detailed identifier, or toggling the counter does not create a second attempt in the same month. Detailed usage also does not report model choice, token counts, or cost; its actor field currently cannot distinguish human, delegated, and scheduled turns.
+The monthly counter estimates active installations, not unique people: separate computers or fresh settings can count the same person more than once, while offline or failed sends can be missed. Restarting, resetting the detailed identifier, or toggling the counter does not create a second attempt in the same month. Usage analytics do not report models, token counts, or cost.
 
 **Ready** means a channel is enabled and configured, not that its events have been received. Delivery is bounded and best effort. Exported diagnostic reports remain a separate local support tool: inspect their contents before choosing to share them.
 
-## Notification destinations
+## Notifications
 
-On macOS, the notch can show live agent activity, brief previews for completed turns and requests, and an attention-first conversation list. Hover to expand it; click a row to open that conversation.
+CadencR tells you when an agent finishes or needs you. Choose where in **Settings → Notifications**:
 
-**Always on** controls its presence between notifications. **Always animate** controls the compact logo's movement. macOS installs use the notch destination while preserving notifications that were explicitly disabled. Unsupported devices fall back to system notifications.
+| Destination | What you get                                                                                   |
+| ----------- | ---------------------------------------------------------------------------------------------- |
+| Notch       | macOS only: agents live in the notch, or in a virtual one at the top of a screen that has none |
+| System      | A notification of your operating system, visible when CadencR is in the background             |
+| In app      | A message inside CadencR, visible while it is open                                             |
+| Off         | Nothing                                                                                        |
 
-Paired browser/PWA clients can enable Web Push. Push depends on the host running and the device granting notification permission. The test notification exercises the system-notification path for diagnosis.
+With **Notch**, finished and blocked agents peek out of it. Hover it to see every agent, and select one to open its conversation. **Always on** keeps the activity visible while agents work, **Always animate** keeps it moving, and **Show notch on** picks the displays.
+
+A paired phone or browser has its own switch, in the same place on that device. On iOS, add CadencR to the Home Screen first. The computer that runs the agents must be on.
+
+**Send test** always uses your operating system's notifications. If nothing shows, allow CadencR in your system settings.
 
 ## Name new conversations your way
 
 <DocScreenshot
   src={auto_namingImage}
-  alt="Auto-naming has its own model and editable instructions."
-  caption="Auto-naming has its own model and editable instructions."
+  alt="Settings › Agents with the naming model set to Haiku 5.5 and the editable naming prompt."
+  caption="The model and the prompt that name new conversations."
   rounded
   elevated
 />
 
-**Conversation names** (Agents page) lets you select a naming model and edit its system prompt. The editor starts with the built-in instructions and offers a reset. Adjust the language, length, or naming conventions you want for new tasks.
+CadencR titles each new conversation. **Settings → Agents → Conversation names** sets the model that does it and its instructions, for example to ask for another language or a naming convention. You can go back to the built-in instructions at any time.
 
-The naming model is separate from the provider/model used for task prompts. New task conversations follow your last accepted manual prompt across projects, with conversation overrides taking priority.
+This model only names conversations. There is no default model for the conversations themselves: a new one starts on the model you last used.
 
 ## Processes
 
 **Settings → Processes** lists every process your conversations run on this machine: agents, the commands and MCP servers they start, and your terminals. They are grouped by conversation, each with its total; select a title to open the conversation, or fold the groups to compare totals only. Select **CPU** or **Memory** in the header to sort by it, or **Flat list** to rank all processes together. The bars compare each figure with the largest one listed.
 
+<DocScreenshot
+  src={processesImage}
+  alt="Settings › Processes with one conversation unfolded: a development server, its Node.js process, and shells, each with CPU and memory."
+  caption="Processes grouped by conversation. The other groups are folded."
+  bordered={false}
+  rounded
+  elevated
+/>
+
 - **100% CPU** is one full core, so a parallel build can go past it.
 - **terminal** marks what runs in one of the conversation's terminals, **detached** what still runs in its worktree after whatever started it exited, such as a forgotten dev server.
 - CadencR itself is not counted, but the helpers it starts for each agent are, under the name `cadencr-service`. Nothing is measured while the page is closed.
 
-To check a single conversation, hover its provider logo in the sidebar.
+To check a single conversation, rest the pointer on its row in the sidebar.
 
 ## Storage maintenance
 
 <DocScreenshot
   src={storageImage}
-  alt="Storage controls let you opt into archived-output retention and inspect maintenance."
-  caption="Storage controls let you opt into archived-output retention and inspect maintenance."
+  alt="Settings › Storage with Compact archived features turned off, the waiting period in days, and Run cleanup now."
+  caption="Shortening old tool output in archived conversations is off until you turn it on."
   rounded
   elevated
 />
 
-Background optimization deduplicates verified command output and moves pasted images into durable blob storage. Progress is visible and work can resume after interruption.
+CadencR stores repeated command output once and moves pasted images out of the database. Nothing is lost, and there is nothing to set.
 
-Storage also offers an opt-in **1–365 day** policy and a manual run that, in inactive archived conversations, removes images from tool output and shortens large tool output to its beginning and end. This policy does not delete conversations, messages, user text, agent replies, sub-agent reports, or tool commands and patches. A compacted conversation stays marked as compacted, even after you restore it. Read the selected retention scope before running it.
+**Compact archived features** goes further and is off by default. Once an archived conversation has been quiet for the number of days you choose, from 1 to 365, CadencR removes the images from its tool output and shortens large tool output to its beginning and end. Conversations, messages, agent replies, sub-agent reports, commands, and patches are kept. What was shortened cannot be brought back, even if you restore the conversation. **Run now** does it without waiting for the next pass.
 
-Space freed by these passes returns to disk in the background, in small steps that do not hold up running agents. A database created by an earlier Cadencr version cannot do that yet: its freed space stays inside the database file, where new data reuses it, until at least 64 MiB and 5 % of the file are free. The next launch then rewrites the database once, which the startup screen shows, and from then on space returns to disk in the background.
+Space freed by these passes returns to disk in the background, in small steps that do not hold up running agents. A database created by an earlier CadencR version cannot do that yet: its freed space stays inside the database file, where new data reuses it, until at least 64 MiB and 5 % of the file are free. The next launch then rewrites the database once, which the startup screen shows, and from then on space returns to disk in the background.
 
-## Provider and project preferences
+## Project settings
 
-Providers expose their own supported profiles, models, thinking levels, and access controls. Local connector registration requires a restart after changes.
+Each project has its own settings, opened with **Project Settings** in its menu in the sidebar. Changes save as you make them.
 
-Project settings hold task defaults such as accent, worktree setup, and Git context. Inspect the conversation's resolved controls when you need to know what its next prompt will actually use.
+<DocScreenshot
+  src={projectSettingsImage}
+  alt="Project settings for storefront on the General page: the list of pages on the left, then the project's color, its icon, and its preferred machine."
+  caption="A project's settings, on the General page."
+  bordered={false}
+  rounded
+  elevated
+/>
+
+| Page                 | What it holds                                                                                                                                                               |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **General**          | The project's color, its icon (a color dot, a logo found in the repository, or a file you choose), and its [preferred machine](../machines/) once another machine is paired |
+| **Git & Automation** | The branch prefix, and the commands run when a worktree is [created or removed](../worktrees/#setup-commands-and-progress)                                                  |
+| **Worktrees**        | The project's worktrees, grouped by active conversations, archived ones, and no conversation, each with a button to remove it                                               |
+| **Custom actions**   | The project's own [actions](../custom-actions/)                                                                                                                             |
+| **Editor Tooling**   | Its language servers, linters, and formatter; what you leave unset follows **Settings → Editor**                                                                            |
+| **Publication**      | For plugins and themes created in CadencR: file checks and [marketplace preparation](../marketplace-publishing/)                                                            |
+
+A folder that is not a Git repository has no **Git & Automation** or **Worktrees** page. **Edit JSON**, under the list of pages, opens the project's settings file.

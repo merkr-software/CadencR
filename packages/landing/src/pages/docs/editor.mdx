@@ -2,19 +2,19 @@
 layout: "@/layouts/DocLayout.astro"
 title: "Editor"
 description: "Navigate files, edit with language tooling, draw diagrams, or use your own Neovim."
-lastReviewed: "2026-10-13"
-version: "0.13.0"
+lastReviewed: "2026-12-27"
+version: "0.18.0"
 ---
 
 import DocScreenshot from "@/components/docs/DocScreenshot.astro";
-import pageImage from "@/assets/docs/v0.13.0/editor.png";
+import pageImage from "@/assets/docs/v0.18.0/editor.png";
 
 Open **Editor** to inspect and change files in the conversation's working folder. Use CodeMirror for the built-in editing surface or switch to a real Neovim instance.
 
 <DocScreenshot
   src={pageImage}
-  alt="The current editor showing the example checkout calculation and file tree."
-  caption="The current editor showing the example checkout calculation and file tree."
+  alt="The Editor tab with src/checkout.ts open, change markers in the margin, and the project's file tree."
+  caption="A file the agent changed, open in the editor."
   bordered={false}
   rounded
   elevated
@@ -22,34 +22,53 @@ Open **Editor** to inspect and change files in the conversation's working folder
 
 ## Find and open files
 
-Use the file tree when you know the folder, or `Cmd/Ctrl+P` in the editor scope for quick open. Content search finds text across the project. Tabs and split panes let you keep related files visible.
+Use the file tree when you know the folder, or `Cmd/Ctrl+P` in the editor scope for quick open. Content search finds text across the project and says when it skipped files because of their size. Tabs and split panes let you keep related files visible.
 
-File-and-line references such as `src/checkout.ts:6` in an agent reply can open that location directly. Auto layout can place the file beside the conversation. **Copy Path** copies the project-relative path from the active file or tree.
+File-and-line references such as `src/checkout.ts:6` in an agent reply can open that location directly; right-click one to copy its path or its path with the line. Auto layout can place the file beside the conversation. **Copy Path** copies the project-relative path from the active file or tree.
+
+An agent sometimes names a file outside the conversation's folder: in the main checkout, behind a symbolic link, or in a worktree that no longer exists. CadencR opens the matching file when it finds one, and a label such as **Main repository**, **External file**, or **Read-only** tells you that you are not looking at the conversation's own copy.
 
 ## Edit and inspect code
 
 | Feature                              | Use it for                                                             |
 | ------------------------------------ | ---------------------------------------------------------------------- |
 | Git gutter and read-only diffs       | Inspect changed lines and compare revisions                            |
+| Find and replace, go to line         | Search and edit within the open file                                   |
 | Blame                                | See the commit responsible for a line                                  |
 | Definitions, references, and symbols | Navigate code when its language server supports the operation          |
 | Diagnostics and rename               | Inspect errors and perform supported symbol refactors                  |
 | Formatting                           | Apply the configured language formatter and inspect any reported error |
 | Language mode                        | Override detection for one file or persist a choice for its extension  |
 
-Language tooling depends on available servers. The editor shows their status rather than assuming every language has identical features. Oversized files can open in read-only large-file mode.
+Very large files open read-only with language features off. Choose **Edit anyway** to change one.
 
-Unsaved buffers are preserved across formatting and external file updates. Review the visible state before deciding whether to save or adopt an external change.
+Select code and press `Cmd/Ctrl+Shift+Enter` to add it to the prompt with its file and lines.
+
+### Install language servers
+
+Definitions, diagnostics, and rename need a language server, and formatting may need one. Install them from the [Marketplace](../marketplace/), where official ones cover TypeScript, Python, Rust, Go, C/C++, and more, along with linters such as ESLint and Ruff. The editor suggests the matching ones when you open a file whose language has none; you can ignore the suggestion for the project.
+
+Choose which server and linters each language uses in **Settings → Editor**. A project can differ from that choice in **Project Settings → Editor Tooling**.
+
+### When a file changes on disk
+
+If an agent changes a file you have edited but not saved, your text stays in place and auto-save pauses. **Reload** takes the version on disk; **Overwrite disk** keeps yours.
+
+In a file with merge conflicts, each conflict offers the current side, the incoming side, or both.
 
 ## Preview documents and diagrams
 
-Markdown preview renders diagrams and sanitized HTML. Repository-relative images resolve from the document's project context, with visible loading and error states.
+The editor previews Markdown, HTML, and SVG files. Markdown preview renders diagrams and sanitized HTML. Repository-relative images resolve from the document's project context, with visible loading and error states.
 
 Opening an `.excalidraw` file launches the embedded diagram editor rather than raw JSON. It tracks dirty state, supports auto-save, and accepts `Cmd/Ctrl+S`.
 
+PDF, Word, Excel, PowerPoint, and CSV files open in a **Preview** tab when you click them in the conversation, or with **Open in Preview** in the file tree. Password-protected files and the older `.doc`, `.xls`, and `.ppt` formats cannot be previewed.
+
 ## Use Neovim
 
-Select Neovim in **Settings → Editor**. CadencR runs a real instance using your own configuration and plugins. Its file tree, quick-open navigation, and file-and-line references open in the active editor backend.
+Under **Settings → Editor → Editor backend**, choose **Full Neovim**. CadencR runs a real instance using your own configuration and plugins. CadencR's file tree, quick-open navigation, and file-and-line references open in the active editor backend. Files outside the conversation's folder always open in the built-in editor.
+
+An installed plugin that provides an editor appears in the same list. To keep the built-in editor and only edit with Vim keys, turn on **Vim motions** instead.
 
 Neovim accepts keyboard and mouse input. If the process exits, use the restart control in the pane. Terminal and Neovim resolve the same configured font family and size, including Nerd Font glyphs. Configuration errors are shown without discarding an editor that is already running.
 
@@ -61,6 +80,6 @@ Use [Shortcuts](../shortcuts/) for the editor and editor-buffer scopes. Editor a
 
 ## Related guides
 
-- [Git](../git/) — review, stage, and resolve conflicts.
-- [Terminal](../terminal/) — commands and shared font settings.
-- [Feature workspace](../feature-workspace/) — layouts beside the agent.
+- [Git](../git/): review, stage, and resolve conflicts.
+- [Terminal](../terminal/): commands and shared font settings.
+- [Feature workspace](../feature-workspace/): layouts beside the agent.

@@ -1,7 +1,7 @@
 # Privacy and telemetry
 
 CadencR remains local-first. **Diagnostics and usage analytics are separate opt-ins,
-both off by default.** Open **Settings → About Cadencr → Privacy and telemetry**
+both off by default.** Open **Settings → About → Privacy and telemetry**
 to change them, inspect the payload examples and delivery status, or reset the
 random installation identity. Existing installations also start with both off.
 
@@ -102,7 +102,7 @@ The app explains the counter and lets users disable it at any time.
 
 Turn duration buckets are `under_one_second`, `under_ten_seconds`,
 `under_one_minute`, `under_five_minutes` and `five_minutes_or_more`. Actor remains
-`unknown` in this MVP; human and agent turns cannot be distinguished.
+`unknown`: human and agent turns are not distinguished.
 
 These events support opted-in active-installation counts, project/provider/first
 turn activation, turn outcomes, and which features are used. They do not measure all
@@ -179,7 +179,7 @@ set once and then never touched:
 
 Settings that hold a name, a path, a prompt, a model or a theme are never listed.
 
-To add a feature, add its name to `telemetry/features.rs`, record it in one of the
+To add a feature, add its name to `packages/service/src/domain/telemetry/features.rs`, record it in one of the
 places above, run `pnpm --filter @cadencr/desktop run generate:api`, and list it here
 and in the query below; a test fails while this page and the catalog differ. A new
 kind of data needs a new decision version (see the top of this page).
@@ -259,8 +259,7 @@ that only installations that opted in are counted. For a setting, break
 - Renderer: `react_boundary`, `renderer_unhandled_error`,
   `renderer_unhandled_rejection`, `renderer_recoverable`.
 - Electron: `electron_main` and `renderer_process_exit`. The accepted
-  `electron_preload` and `service_process_exit` categories have no capture hooks
-  in this MVP.
+  `electron_preload` and `service_process_exit` categories have no capture hooks.
 - Service: `service_internal`, `service_database`, `service_database_busy`,
   `service_git`, `service_panic`.
 
@@ -521,6 +520,6 @@ node scripts/upload-sentry-renderer-maps.mjs
 
 Verify release, `dist` and bundle name against `build-info.json` before trusting
 symbolication. End-to-end Sentry symbolication requires a configured real project
-and a controlled error in that exact packaged build. This MVP uploads renderer
+and a controlled error in that exact packaged build. The workflow uploads renderer
 maps only; Electron main/preload and Rust native symbols are not generated or
-uploaded by this workflow.
+uploaded.

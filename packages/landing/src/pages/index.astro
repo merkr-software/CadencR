@@ -2,20 +2,19 @@
 import BaseLayout from "@/layouts/BaseLayout.astro";
 import Hero from "@/components/Hero.astro";
 import Compatibility from "@/components/Compatibility.astro";
-import FeatureStream from "@/components/FeatureStream.astro";
+import FeatureMarketplace from "@/components/FeatureMarketplace.astro";
 import FeatureAgentCockpit from "@/components/FeatureAgentCockpit.astro";
 import FeatureGit from "@/components/FeatureGit.astro";
 import FeatureBrowser from "@/components/FeatureBrowser.astro";
 import FeatureBento from "@/components/FeatureBento.astro";
+import FeatureBeyond from "@/components/FeatureBeyond.astro";
 import FAQ from "@/components/FAQ.astro";
 import CloserCTA from "@/components/CloserCTA.astro";
 import { DISPLAY_VERSION, LINUX_AVAILABLE } from "@/lib/downloads";
-import { SITE_URL, ORG_REF } from "@/lib/seo";
+import { ORG_REF, SITE_DESCRIPTION, SITE_URL } from "@/lib/seo";
 import { FAQ_ITEMS } from "@/lib/faq";
 
-const title = "CadencR · Agent IDE for Claude Code, OpenCode, and Codex";
-const description =
-  "CadencR is a local agent IDE for Claude Code, OpenCode, and Codex. Read streams, manage worktrees, inspect diffs, and ship from one desktop workspace.";
+const title = "CadencR · Agent IDE for Claude Code, Codex, OpenCode, and Cursor";
 
 const softwareApplication = {
   "@type": "SoftwareApplication",
@@ -26,7 +25,7 @@ const softwareApplication = {
   applicationSubCategory: "IDE",
   operatingSystem: LINUX_AVAILABLE ? ["macOS", "Linux"] : ["macOS"],
   softwareVersion: DISPLAY_VERSION,
-  description,
+  description: SITE_DESCRIPTION,
   url: `${SITE_URL}/`,
   downloadUrl: `${SITE_URL}/download/`,
   installUrl: `${SITE_URL}/download/`,
@@ -40,11 +39,15 @@ const softwareApplication = {
   publisher: ORG_REF,
   offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
   featureList: [
-    "Unified workspace for Claude Code, OpenCode, and Codex agents",
-    "Readable agent stream with tool-call pills and inline diffs",
-    "Per-task Git worktrees with visible, reviewable commits",
+    "One workspace for Claude Code, Codex, OpenCode, Cursor, and Antigravity agents",
+    "Agents page with whole conversations side by side and pending requests first",
+    "Readable agent output that folds tool calls into one line",
+    "Per-task Git worktrees, diff comments, and pull request review",
     "Embedded browser with per-task tabs and agent-driven QA",
     "Built-in terminal and editor next to the agent",
+    "Orchestration skills that split work, compare models, and merge results",
+    "Work across paired machines, and from a phone or tablet",
+    "Marketplace for themes, agents, language servers, custom tabs, pages, skills, and MCP servers",
   ],
 };
 
@@ -60,16 +63,17 @@ const faqPage = {
 
 const structuredData = [softwareApplication, faqPage];
 ---
-<BaseLayout title={title} description={description} structuredData={structuredData}>
+<BaseLayout title={title} description={SITE_DESCRIPTION} structuredData={structuredData}>
   <div class="sheet">
     <Hero />
     <Compatibility />
     <div id="features" class="scroll-mt-16">
       <FeatureAgentCockpit />
-      <FeatureStream />
+      <FeatureMarketplace />
       <FeatureGit />
       <FeatureBrowser />
       <FeatureBento />
+      <FeatureBeyond />
     </div>
     <FAQ />
     <CloserCTA />

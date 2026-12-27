@@ -1,16 +1,16 @@
 # Migrating full Neovim to the Neovim plugin
 
-Status: coexistence (plan
-[`plans/2026-11-04-generic-plugin-backends-neovim.md`](./plans/2026-11-04-generic-plugin-backends-neovim.md),
-commit 6). The built-in full Neovim editor keeps working; the standalone
-`cadencr-plugin-tab-neovim` plugin can replace it progressively.
+The built-in full Neovim editor and an [editor plugin](./CUSTOM_TABS.md#31-editor-contribution)
+with the id `neovim` coexist. The built-in editor keeps working; the plugin,
+developed and released apart from Cadencr, can take its place.
 
 ## For users
 
 If your editor is **Full Neovim**, Settings → Editor shows a
 "Move full Neovim to the Neovim plugin" panel.
 
-- Install the `neovim` plugin from the Marketplace, then review its consent
+- Install the `neovim` plugin. The switch stays unavailable until it is installed,
+  and nothing changes if the Marketplace does not list it. Then review its consent
   and enable it in Settings → Plugins. The plugin runs the `nvim` already
   installed on your machine, with your own configuration — CadencR never
   installs or downloads Neovim for you.
@@ -46,7 +46,5 @@ The migration is a narrowly scoped, temporary host API (main token only):
   is idempotent: a second call reports `migrated: false`. Successful
   migrations are logged as an audit event (`tracing`, plugin/key/value).
 
-The built-in editor, its routes and its WebSocket stay in place for the whole
-coexistence period; removal is a later, separately gated step (plan commit 7)
-that requires a published coexistence release, an available plugin and
-validated migration paths.
+The built-in editor, its routes and its WebSocket stay in place while both
+exist. Removing them requires an available plugin and a validated migration.

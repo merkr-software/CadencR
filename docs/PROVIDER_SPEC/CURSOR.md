@@ -1,26 +1,17 @@
 # Provider status — Cursor
 
-> Reviewed on 2026-11-01 when the built-in Cursor adapter was extracted into an
-> external provider plugin. This is a source/design review of the new boundary,
-> not an end-to-end parity certification of every Cursor CLI release.
-
 Status of the Cursor provider against [`FEATURES.md`](./FEATURES.md).
 
-Cursor is no longer a built-in Cadencr adapter. It ships as an **official
-marketplace provider plugin**: a Rust ACP v1 connector whose source lives in
-`plugins/providers/cursor/`. The service, desktop app, and SDK crates contain no
-Cursor code: there is no `packages/agents/src/cursor/` adapter, no
-`cursor-agent-sdk-rs` crate, no Cursor CLI discovery, and no `cursor_cli_path`
-setting. The workspace access default uses the provider-neutral
+Cursor ships as an **official marketplace provider plugin**: a Rust ACP v1
+connector whose source lives in `plugins/providers/cursor/`. The service, desktop
+app, and SDK crates contain no Cursor code. The workspace access default uses the provider-neutral
 `provider_access_mode.cursor` key; at startup the host copies a former
 `cursor_access_mode` value there once, unless the new key is already set.
 
 The plugin installs through the generic installed-provider path: a signed
 package with a descriptor, the
 connector executable, and a connector-owned `icon.svg` that the runtime catalog
-serves to the desktop. The provider id stays `cursor`, so existing Cursor
-conversations keep their provider identity once the plugin is installed.
-Cadencr runs the connector through `GenericAcpAdapter`. Nothing in shared host
+serves to the desktop. Cadencr runs the connector through `GenericAcpAdapter`. Nothing in shared host
 code branches on the `cursor` id.
 
 ## Install
@@ -114,9 +105,8 @@ behavior lives in the connector:
   `.grok`, `.agents` `skills/`, then the same under `~`, with
   `(builtin skill)` / `(project skill)` / `(user skill)` suffixes, the folder
   name as id, `user-invocable: false` and non-CLI `metadata.surfaces` hidden.
-  Probed live on 2026-11-01 in two scratch repositories (52 and 50 entries,
-  real user skills included): after removing the server-side entries, the
-  connector's output matched name, description and order exactly. The proxy
+  Server-side entries aside, the result matches Cursor's own list in name,
+  description and order. The proxy
   applies the same normalization to live `available_commands_update` frames:
   names with whitespace (listed by Cursor but not invocable) are dropped,
   duplicate names (a command and a skill called alike) keep the first entry,
@@ -127,8 +117,7 @@ behavior lives in the connector:
   run's end (`subagent_state_update`) finishes it with
   `_meta.cadencr.subagent.status` and the child's last text as summary. With
   this capability Cursor holds the turn open until background runs finish,
-  then adds a summary message (58 s instead of 9 s for a `sleep 40` run,
-  measured live).
+  then adds a summary message.
 - **Plan follow-up inside the same turn.** After the user accepts a plan, the
   connector switches Cursor from `plan` to `agent` mode and sends the execution
   follow-up within the same ACP prompt turn. Cadencr does not need a
@@ -158,34 +147,17 @@ behavior lives in the connector:
 
 Legend: ✅ implemented · 🟡 partial · ❌ missing.
 
-## Changes from the former built-in adapter
+## Host-side notes
 
-- **Access default key.** The workspace default moved from `cursor_access_mode`
-  to `provider_access_mode.cursor`; the host carries an existing value over
-  once at startup and keeps the old key. The composer access chip and the
-  Settings → Providers Cursor row work as before, from the catalog.
-- **No `/compact` action.** The built-in adapter offered `/compact` and sent
-  `/compress`, which Cursor's ACP server treats as an ordinary prompt, so it
-  never compacted. The action is no longer offered.
-- **No terminal resume command.** The built-in "resume in terminal" shortcut
-  ran `agent --resume <id>` with the ACP session id, which opens an empty chat.
-  The connector declares no `resumeCommand`, so the shortcut is not offered.
-- **Worktree config copy and slash commands come from the connector.** The
-  `.cursor/*` worktree paths come from `host-integration`, and the pre-session
-  `/` list from `slash-commands`, instead of built-in host code.
 - **Attachments follow the advertised prompt capabilities.** Images and PDFs
   are offered only when Cursor's `initialize` advertises `image` /
   `embeddedContext`; text-like files are always accepted.
-- **CLI lookup.** The first executable `agent` found on `PATH`, then in the
-  installer and well-known directories, is used, as a shell would. The
-  built-in adapter ran `agent --version` on every candidate and kept the
-  newest; the connector skips that probe (one Node start per candidate on
-  every launch). `CADENCR_CURSOR_COMMAND` pins a specific executable.
-- **Plugin icon.** The bundled desktop Cursor logo was removed. The icon comes
-  from the connector's `icon.svg` through the runtime catalog.
-- **Existing sessions.** Conversations created by the built-in adapter keep the
-  `cursor` provider id. They resume only after the plugin is installed and only
-  where Cursor's `session/load` still accepts the stored session id.
+- **CLI lookup.** The connector uses the first executable `agent` on `PATH`, then
+  in the installer and well-known directories, as a shell would, and does not
+  compare versions. `CADENCR_CURSOR_COMMAND` pins a specific executable.
+- **Older conversations.** Conversations from the time Cursor was built in keep the
+  `cursor` provider id. They resume once the plugin is installed, where Cursor's
+  `session/load` still accepts the stored session id.
 
 ## Known upstream/contract limitations
 

@@ -75,7 +75,8 @@ when both are present, so the desktop tag would block them there.
 
 ## Local credentials and filesystem access
 
-Forge credentials are stored as plaintext in `~/.cadencr/forge/tokens.json`.
+Forge credentials are stored as plaintext in `forge/tokens.json` in the data
+directory: `~/.cadencr/` on macOS, `$XDG_DATA_HOME/cadencr/` on Linux.
 Settings documents can also contain provider credentials. On Unix, Cadencr creates
 private directories with mode `0700` and credential/settings/database files with
 mode `0600`; startup tightens existing settings and SQLite database/WAL/SHM files
@@ -113,15 +114,17 @@ only changes the hash of a tab already on the pairing screen, so a used code nev
 stays in the tab's history. Codes remain single-use and expire after two minutes. Treat the entire pairing link as a credential until used or
 expired.
 
-For LAN pairing, the host initially shows only a plain connection address. The
-user opens that address on the other device, inspects its certificate viewer,
-and enters the complete SHA-256 fingerprint for comparison on the host before a
-pairing code is minted/displayed. The gate resets when the selected origin or
-host certificate changes, or the dialog is reopened; a missing fingerprint
-blocks LAN pairing. This is a manual comparison gate: Cadencr cannot inspect the
-other device's browser certificate and does not implement TLS pinning for it.
+The host shows the QR code and the link as soon as a pairing code is minted. For
+a LAN address, the steps beside them quote the first eight bytes of the
+certificate's SHA-256 fingerprint, and the LAN section shows the whole value, so
+that the user can compare it with the certificate the other device displays
+before accepting the browser's warning. The comparison is manual: Cadencr cannot
+read the other device's certificate viewer and does not pin the certificate
+there. While the dialog stays open, an expired code is replaced up to four times;
+renewal stops if the address or the host certificate changes. Tunnel addresses
+rely on ordinary browser certificate trust and show no fingerprint.
 A private Tailscale connection with a browser-trusted certificate is recommended;
-the configured private-tunnel route relies on ordinary browser certificate trust.
+a tunnel removes both the warning and the comparison.
 
 New remote-browser pairings default to `sessionStorage`, so the device token is
 not retained after the tab session closes. Explicit **Trust this device** consent
@@ -130,9 +133,12 @@ active session; storage is a mirror, not protection from same-origin scripts.
 
 Pair attempts are limited to five per source IP per minute. Failed HTTP and
 WebSocket authentication share a separate budget of twenty failures per source
-IP per minute. Once exhausted, subsequent remote requests are rejected before
-authentication until the window expires, including valid credentials from that
-same IP. Known authenticated loopback and plugin traffic retain isolated buckets.
+IP per minute. Once it is exhausted, anonymous requests and tokens already
+refused are rejected before authentication until the window expires. A device
+that authenticated before keeps its own budget, keyed by a fingerprint of its
+token, so one failing client cannot lock out the others behind the same IP; a
+token not seen yet gets up to ten verifications per minute during the lockout.
+Authenticated loopback and plugin traffic have isolated buckets.
 The broad request ceiling remains an additional backstop.
 
 ## Mesh authentication
@@ -163,47 +169,16 @@ longer be called. Pages served by
 paired machines are the only cross-origin clients the remote listener admits
 (CORS, WebSocket `Origin`, CSP `connect-src`).
 
-## Rust dependency review: 2026-10-23
+## Dependency advisories
 
-The review used RustSec advisory database commit
-`84d943a6deeb8cc6c6f632531aaf4f1c62275239` (updated 2026-10-23).
-Run the audit without suppressions:
+`pnpm rust -- deny check advisories licenses` checks every Rust crate against the
+RustSec database and the license list. [`deny.toml`](../deny.toml) names each
+accepted advisory with the reason it does not apply and what would remove it; add
+an entry there rather than suppressing one on the command line. CI does not run
+this check: run it when `Cargo.lock` changes. The
+[dependency audit workflow](../.github/workflows/dependency-audit.yml) runs
+`pnpm audit` on the JavaScript lockfile every day.
 
-```sh
-pnpm rust -- audit
-pnpm rust -- tree --edges normal -i rsa -p cadencr-service
-pnpm rust -- tree --edges normal -i zip@0.6.6 -p cadencr-service
-```
-
-| Dependency         | Reviewed lockfile version                     |
-| ------------------ | --------------------------------------------- |
-| `rustls`           | `0.23.46`                                     |
-| `rustls-webpki`    | `0.103.16`                                    |
-| `webpki-roots`     | `1.0.11`                                      |
-| `ctutils`          | `0.4.5`                                       |
-| `quinn-proto`      | `0.11.19`                                     |
-| `tokio`            | `1.54.1`                                      |
-| Direct `zip`       | `9.0.5`                                       |
-| `chacha20` / `der` | `0.10.2` / `0.8.2` (replaced yanked versions) |
-
-The direct ZIP version also addresses the upstream
-[dual-header advisory](https://github.com/zip-rs/zip2/security/advisories/GHSA-m665-v7pm-7grj),
-whose patch is `9.0.5`. Provider package extraction validates paths, entry types,
-permissions and size budgets itself instead of using `ZipArchive::extract()`.
-Legacy ZIP decoding and AES encryption are disabled on the direct dependency.
-
-The audit decreased from **19 to 4 vulnerability findings** and still exits
-unsuccessfully. No advisory is ignored:
-
-| Residual finding                                                                                                                                                                                                            | Active dependency path and assessment                                                                                                                                                                                                                                                                                                                                         |
-| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [`RUSTSEC-2023-0071`](https://rustsec.org/advisories/RUSTSEC-2023-0071.html), `rsa 0.9.10`                                                                                                                                  | `service → web-push → jwt-simple → superboring → rsa`, also directly through the service's `jwt-simple`. Upstream reports no patched version. Cadencr's VAPID path generates/signs ES256 keys; it does not call RSA private-key operations. The affected crate remains in the active build graph.                                                                             |
-| [`RUSTSEC-2026-0367`](https://rustsec.org/advisories/RUSTSEC-2026-0367.html), [`0368`](https://rustsec.org/advisories/RUSTSEC-2026-0368.html), [`0369`](https://rustsec.org/advisories/RUSTSEC-2026-0369.html), `zip 0.6.6` | `service → ironcalc 0.8.3 → zip 0.6.6`. The pinned spreadsheet engine has no compatible dependency update to ZIP 9. Cadencr uses `load_from_xlsx_bytes`; this reads named XML entries in memory and does not call the filesystem extraction APIs implicated by these three advisories. The older parser remains active for workbook recalculation and is not claimed patched. |
-
-The same audit retains maintenance warnings for `paste 1.0.15` (through
-`utoipa-axum`) and `tokio-io 0.1.13` (through the futures compatibility graph), plus
-an unsoundness warning for `rand 0.7.3` through `nvim-rs → parity-tokio-ipc`,
-and a yanked-package warning for `spin 0.9.8` through `flume`/`lazy_static`.
-These transitive dependencies remain; upgrading the surrounding libraries or
-replacing them needs separate compatibility work. This review is a dated
-assessment of the active paths, not a clean-audit claim.
+Provider package extraction validates paths, entry types, permissions and size
+budgets itself instead of using `ZipArchive::extract()`. Legacy ZIP decoding and
+AES encryption are disabled on the direct `zip` dependency.

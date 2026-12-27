@@ -2,19 +2,19 @@
 layout: "@/layouts/DocLayout.astro"
 title: "Terminal"
 description: "Run commands in persistent shell panes tied to your conversation."
-lastReviewed: "2026-10-13"
-version: "0.13.0"
+lastReviewed: "2026-12-27"
+version: "0.18.0"
 ---
 
 import DocScreenshot from "@/components/docs/DocScreenshot.astro";
-import pageImage from "@/assets/docs/v0.13.0/terminal.png";
+import pageImage from "@/assets/docs/v0.18.0/terminal.png";
 
 The Terminal pane gives you a shell in the conversation's working folder. Use it for interactive commands, dev servers, tests, and checks you want to run directly.
 
 <DocScreenshot
   src={pageImage}
-  alt="A real shell in the example project, with the current terminal pane and its working directory."
-  caption="A real shell in the example project, with the current terminal pane and its working directory."
+  alt="The Terminal tab split in two: a finished npm test run, and a development server that is still running."
+  caption="Two terminals of one conversation, side by side."
   bordered={false}
   rounded
   elevated
@@ -28,19 +28,19 @@ The pane's context menu offers its available controls. Use [Shortcuts](../shortc
 
 ## Check the working folder
 
-Shells start in the task's working context. CadencR shows a warning when a shell drifts to another folder.
+Shells start in the task's working context. When a conversation moves to a worktree while a terminal still runs in the project's main folder, CadencR warns you and offers **Restart here**.
 
-When a new worktree is created, idle shells can move to it automatically. A busy shell is left running with a warning instead of being killed. Check the folder before running a command that changes files.
+When a new worktree is created, idle shells can move to it automatically. A busy shell is left running with that warning instead of being killed. Check the folder before running a command that changes files.
 
 ## Match your terminal preferences
 
-CadencR uses **CeleriTTY**, a WebGPU terminal backed by Rust/WASM. It reads an available Alacritty configuration for font, colors, cursor, and scrollback, including files loaded through `general.import`. A common configuration path is `~/.config/alacritty/alacritty.toml`; without one, defaults are used.
+CadencR uses **CeleriTTY**, a WebGPU terminal backed by Rust/WASM. It reads an available Alacritty configuration for font, colors, cursor, and scrollback, including files loaded through `general.import`. A common configuration path is `~/.config/alacritty/alacritty.toml`; without one, defaults are used, including 10,000 lines of scrollback. If WebGPU is not available on your machine, CadencR uses a compatibility terminal instead.
 
 Colors left unset fall back to your selected CadencR theme. A configuration that only overrides `red` changes exactly that color.
 
-Appearance's **Monospace font** setting also applies across terminals, editor surfaces, and code snippets. Neovim uses the same font family and size resolution. Applicable terminal configuration changes are applied live.
+Appearance's **Monospace font** setting takes precedence over the font family of the Alacritty file, and also applies to the editor and code snippets. Neovim uses the same font family and size resolution. Applicable terminal configuration changes are applied live.
 
-Copy and paste use the terminal selection and paste controls. A terminal canvas is not ordinary page text selection.
+Copy and paste use the terminal selection and paste controls. A selection can also be added to the prompt, to show the agent an error for example.
 
 ## Open links from command output
 
@@ -48,22 +48,26 @@ Use `Cmd/Ctrl` click or the link context menu. Local addresses can open in the c
 
 Listening servers associated with a conversation can appear as port badges in the sidebar. Use those badges to find an active preview without searching old output.
 
+## See what uses your machine
+
+**Settings → Processes** lists the CPU and memory used by each conversation: its agent, its terminals, and what they started. The same figures appear when you hover the conversation in the sidebar.
+
 ## Terminal, shell prompts, or custom actions?
 
-| Surface                 | Best fit                                                                         |
-| ----------------------- | -------------------------------------------------------------------------------- |
-| Terminal                | Interactive commands, long-running servers, and manual investigation             |
-| Composer `!` shell mode | A supported command whose result should stay in agent context                    |
-| Custom action           | A reusable project command, optionally run in a terminal split or at an interval |
+| Surface                 | Best fit                                                                                  |
+| ----------------------- | ----------------------------------------------------------------------------------------- |
+| Terminal                | Interactive commands, long-running servers, and manual investigation                      |
+| Composer `!` shell mode | A supported command whose result should stay in agent context                             |
+| Custom action           | A reusable project command, run from the conversation's header, a shortcut, or a schedule |
 
 ## Remote access and cleanup
 
-Paired browser clients can use terminals through [remote access](../remote-access/). Their shell still runs on the host machine.
+Paired browser clients can use terminals through [remote access](../remote-access/). Their shell still runs on the host machine. A phone gets a bar with the keys its keyboard lacks, such as Escape, Tab, and Control.
 
 Archive and delete dialogs offer terminal cleanup when shells are running. Sidebar conversation menus can close a task's terminals and browser tabs without opening it. Inspect the options before confirming cleanup.
 
 ## Related guides
 
-- [Prompt](../prompting/) — shell mode and context.
-- [Custom actions](../custom-actions/) — repeat commands.
-- [Worktrees](../worktrees/) — working folders and branch setup.
+- [Prompt](../prompting/): shell mode and context.
+- [Custom actions](../custom-actions/): repeat commands.
+- [Worktrees](../worktrees/): working folders and branch setup.

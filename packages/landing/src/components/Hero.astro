@@ -11,10 +11,11 @@ const base = import.meta.env.BASE_URL;
 // Fully-qualified tap form so it works without a separate `brew tap` step.
 const brewCommand = "brew install --cask merkr-software/cadencr/cadencr";
 
-// The five surfaces CadencR unifies — a quiet strip under the headline,
+// The surfaces CadencR unifies: a quiet strip under the headline,
 // each linking to the section that shows it.
 const surfaces = [
-  { label: "Agent", anchor: "agent-cockpit" },
+  { label: "Agents", anchor: "agent-cockpit" },
+  { label: "Marketplace", anchor: "marketplace" },
   { label: "Git", anchor: "git" },
   { label: "Browser", anchor: "browser" },
   { label: "Editor", anchor: "editor" },
@@ -50,7 +51,7 @@ const [latestNews] = (await getCollection("news")).sort(
         class="hero-rise hero-rise-2 mt-6 max-w-[58ch] text-[16px] leading-[1.65] text-muted-foreground [text-wrap:pretty] [&_.em]:font-medium [&_.em]:text-foreground"
       >
         CadencR is the desktop workspace around the agent CLIs you already run:
-        <span class="em">bring your own Claude Code, OpenCode, or Codex</span>
+        <span class="em">bring your own Claude Code, Codex, OpenCode, Cursor, or Antigravity</span>
         and read, steer, and ship from one place, with your whole dev environment in view.
       </p>
 
@@ -90,6 +91,19 @@ const [latestNews] = (await getCollection("news")).sort(
       </div>
 
       {
+        LINUX_AVAILABLE && (
+          <p class="hero-rise hero-rise-3 mt-3 text-[13px] text-muted-foreground">
+            Linux (alpha):{" "}
+            <a
+              href={`${base}download/`}
+              class="text-foreground underline decoration-foreground/25 underline-offset-4 hover:decoration-foreground/60"
+            >AppImage, DEB, or RPM</a>{" "}
+            for x86-64
+          </p>
+        )
+      }
+
+      {
         latestNews && (
           <a
             href={`${base}news/${latestNews.id}/`}
@@ -111,7 +125,7 @@ const [latestNews] = (await getCollection("news")).sort(
     </div>
   </Wrap>
 
-  <!-- The five unified surfaces — a quiet centered strip, no rules. -->
+  <!-- The unified surfaces: a quiet centered strip, no rules. -->
   <div class="hero-rise hero-rise-4 mt-12">
     <Wrap>
       <ul class="flex flex-wrap items-center justify-center gap-2.5" role="list">
@@ -177,7 +191,7 @@ const [latestNews] = (await getCollection("news")).sort(
 </script>
 
 <style>
-  /* Surface chips — machined pills for the five unified surfaces. A soft
+  /* Surface chips: machined pills for the unified surfaces. A soft
      wash with an inset top highlight at rest; hover warms the wash and
      rims the pill with a faint emerald light. */
   .surface-chip {

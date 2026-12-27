@@ -1,11 +1,5 @@
 # Provider status — OpenCode (ACP)
 
-> Reviewed against v0.13.0 source and release changes on 2026-10-13, with the
-> OpenCode 2.x path added against `@opencode/cli` 2.3.2. This is not an
-> end-to-end parity certification of every OpenCode CLI version.
-
-![Current OpenCode settings](../../packages/landing/src/assets/docs/v0.13.0/provider-opencode.png)
-
 The [OpenCode adapter](../../packages/opencode/src/lib.rs) uses the shared
 `cadencr-acp` client and hooks to launch `opencode acp` over stdio. The service
 façade links the `cadencr-acp-runtime` engine and connects the adapter to
@@ -25,8 +19,6 @@ protocol (`opencode_sdk_rs::OpenCodeGeneration`, a version it cannot read keeps
   point-in-time branching (`packages/opencode/src/acp/upstream_workaround/`).
 - **2.x** (npm `@opencode/cli`): see [OpenCode 2.x](#opencode-2x). Its
   `opencode acp` speaks stdio only and keeps its server private.
-
-Neither path is the removed legacy long-lived HTTP conversation runtime.
 
 ## Coverage
 
@@ -100,9 +92,7 @@ plan gate as available merely because the provider advertises a Plan mode.
 ## MCP injection and observed status
 
 The shared ACP handshake carries configured MCP servers in `session/new`, stable
-`session/resume`, or legacy `session/load`. The old audit's claim that the ACP
-path never loads MCP servers because it skips a worktree `opencode.json` writer
-no longer describes the implementation.
+`session/resume`, or legacy `session/load`.
 
 `OpenCodeAcpAdapter::available_mcp_servers` shares a `ResolvedMcpConfig` read
 with the host's browser trust check. The SDK reads the CLI's resolved server
@@ -264,7 +254,7 @@ current code in the same worktree. A rewind restores code only when a checkpoint
 exists and the restore succeeds. Branch failures abort before the conversation
 is replaced with an untrimmed native history.
 
-## Evidence and remaining limitations
+## Sources and known limits
 
 - Source anchors: `packages/opencode/src/lib.rs`, `packages/opencode/src/acp/{mod,adapter}.rs`,
   `packages/opencode/src/branching.rs`, and `packages/acp-runtime/src/runtime/lifecycle.rs`.
@@ -272,6 +262,3 @@ is replaced with an untrimmed native history.
   live capabilities and acknowledgments are authoritative.
 - The dedicated plan-approval handoff remains absent; use explicit mode switching.
 - MCP status can remain unknown even when the configured server was injected.
-- The earlier first-cut audit's proposed fixes are historical evidence, not a
-  current backlog. Verify a suspected regression against current code/live CLI
-  before reintroducing it as an outstanding issue.

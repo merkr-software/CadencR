@@ -2,19 +2,20 @@
 layout: "@/layouts/DocLayout.astro"
 title: "Providers & profiles"
 description: "Configure local agent CLIs, select native profiles, or author a local ACP connector."
-lastReviewed: "2026-11-03"
-version: "0.16.0"
+lastReviewed: "2026-12-27"
+version: "0.18.0"
 ---
 
+import DocCallout from "@/components/docs/DocCallout.astro";
 import DocScreenshot from "@/components/docs/DocScreenshot.astro";
-import pageImage from "@/assets/docs/v0.13.0/providers.png";
+import pageImage from "@/assets/docs/v0.18.0/providers.png";
 
-CadencR runs agent CLIs installed on your host. Built-in integrations support **Claude Code, Codex, and OpenCode**. **Cursor** is available as an official provider plugin from the marketplace. You can also create or import a local **ACP** connector.
+CadencR runs agent CLIs installed on your host. Built-in integrations support **Claude Code, Codex, and OpenCode**. **Cursor** and **Google Antigravity** are available as official provider plugins from the marketplace. You can also create or import a local **ACP** connector.
 
 <DocScreenshot
   src={pageImage}
-  alt="CLI Providers settings from v0.13.0. Availability is discovered from installed local CLIs."
-  caption="Built-in CLI provider settings in v0.13.0. In the current version, install additional connectors through Marketplace."
+  alt="Versions and updates in Settings › Providers: Claude Code has an update available, and Codex CLI and OpenCode show their installed versions."
+  caption="CadencR finds the CLIs installed on your machine and tells you when one has an update."
   bordered={false}
   rounded
   elevated
@@ -28,11 +29,15 @@ CadencR runs agent CLIs installed on your host. Built-in integrations support **
 4. Choose a discovered model in a conversation.
 5. Review the thinking, collaboration, access, and profile controls the runtime actually exposes.
 
-Unavailable local providers are not selectable. A moved or upgraded OpenCode installation can be rediscovered when its saved executable becomes stale. Errors in discovery or persistence are visible.
+OpenCode works in both its 1.x and 2.x versions. An unavailable provider cannot be selected, and its error is shown in the same settings. Long model catalogs load on demand: choose **Load models…** when a provider offers it.
+
+### Keep the CLIs up to date
+
+**Versions & updates**, in the same settings, compares the installed version of each CLI with the latest one, at launch and every six hours. Update from there, or pick another version when the provider allows it.
 
 ## Install the Cursor plugin
 
-Cursor is no longer built in. It runs through an official provider plugin, a connector that CadencR installs like any other marketplace provider.
+Cursor runs through an official provider plugin, a connector that CadencR installs like any other marketplace provider.
 
 1. Install the Cursor CLI: `curl https://cursor.com/install -fsS | bash`.
 2. Authenticate it with `agent login`.
@@ -41,29 +46,55 @@ Cursor is no longer built in. It runs through an official provider plugin, a con
 
 Settings has no Cursor tab, and the plugin finds the `agent` CLI itself. Cursor's access mode (Default, Full Access, or Auto Review) is a setting of each conversation in its session configuration. It is not a workspace default. Existing Cursor conversations keep their provider and can continue once the plugin is installed.
 
+## Install the Google Antigravity plugin
+
+The plugin runs on macOS and Linux.
+
+1. Install Antigravity's `agy` CLI.
+2. Run `agy` once in a terminal and sign in.
+3. Install **Google Antigravity** from the marketplace's **Providers** section, then restart CadencR when prompted.
+4. Choose an Antigravity model in a conversation.
+
 ## Controls are capability-based
 
 Models, thinking levels, modes, permission options, attachments, context usage, and resume support vary by provider. CadencR displays supported controls through a shared interface; it does not invent missing ACP information.
 
-The Cursor plugin does not report authoritative context usage and exposes limited live sub-agent detail. Its structured questions and plan approval are available when Cursor emits them; some models or turns may not. CadencR's `/compact` action is not available for Cursor. Any plugin or local connector only exposes the capabilities it implements and negotiates.
+The Cursor plugin does not report context usage. Its structured questions and plan approval are available when Cursor emits them; some models or turns may not. CadencR's `/compact` action is not available for Cursor, and a Cursor conversation cannot be [rewound or forked](../rewind-and-fork/). Any plugin or local connector only exposes the capabilities it implements and negotiates.
 
 ## Provider and model selection
 
-New conversations inherit the provider and model from the last accepted manual prompt across projects. Explicit conversation overrides take priority. Model favorites are provider-aware and shared across the workspace.
+New conversations inherit the provider and model from the last accepted manual prompt across projects. They also inherit its profile, thinking level, and access mode. Explicit conversation overrides take priority. Model favorites are provider-aware and shared across the workspace.
 
 Thinking choices resolve against the selected model and profile. Switching to a model without the previous option clears it instead of sending an invalid configuration. Supported Codex models expose persistent Fast mode using the priority service tier.
 
+## Plan limits
+
+CadencR shows how much of your plan's limits you have used, and when they reset, under **Settings → Usage → Plan limits** and in the sidebar. The information comes from the provider: Claude Code, Codex, and recent versions of Antigravity report it.
+
+When a limit stops a conversation, a **Usage limit reached** card says when it resets. **Resume after the reset** plans the restart for you, and sending a message yourself cancels it. **Resume now** tries at once, for example after switching to another profile.
+
+## When an agent stops by itself
+
+If an agent's process dies in the middle of a turn, or its provider stays unreachable, CadencR resumes the turn with its context and marks the place in the conversation. After three resumes that lead nowhere, or three within ten minutes, it stops and leaves you the **Resume** button.
+
+After an update, a service restart, or a crash of CadencR, agents that were working resume the same way. Turn this off with **Resume agents after a restart** in **Settings → General**.
+
 ## Named profiles
 
-Provider profiles select provider-specific configuration. Claude profile changes for new conversations do not replace the profile already used by an existing one.
+A profile is a named configuration of a provider, for example one per account. A Claude Code profile is a set of environment variables. Changing the profile for new conversations does not change the one an existing conversation uses.
 
-Codex supports named profiles with optional native **`config.toml`** and environment overrides. Manage profiles and the default in CLI Providers, then select a supported conversation override in **Info**. Model catalogs and runtime controls follow the selected profile. Explicit profile choices are respected when applying defaults such as thinking or reasoning-summary behavior.
+A Codex profile can point to its own **`config.toml`**, by absolute path, and set or remove environment variables. The folder that holds the file becomes Codex's home for that profile. Manage profiles and the default in **Settings → Providers**, then select a supported conversation override in **Info**. Model catalogs and runtime controls follow the selected profile. Explicit profile choices are respected when applying defaults such as thinking or reasoning-summary behavior.
 
 CadencR does not collect or broker the account credentials of a local connector. Authenticate its native agent first.
 
+<DocCallout title="Profile values are not encrypted" variant="warning">
+  Environment variables you type in a profile are stored in CadencR's settings files on this machine
+  as plain text.
+</DocCallout>
+
 ## Create a local ACP connector
 
-Use the provider-development action to create a connector project. It contains **README.md** and **INSTRUCTION.md** describing the executable, model-discovery, ACP v1, validation, and lifecycle contract.
+In **Settings → Providers → Build a provider connector**, choose **Create new**. The generated project contains **README.md** and **INSTRUCTION.md** describing the executable, model-discovery, ACP v1, validation, and lifecycle contract.
 
 Ask an agent to read those instructions and implement the connector. The generated project is a scaffold, not an already working provider. Build it at the required stable output, normally `bin/provider` or `bin/provider.exe` on Windows.
 
@@ -71,14 +102,14 @@ Restart CadencR after connector or registration changes. Then choose its discove
 
 ## Import an existing connector
 
-Import an existing **Git repository** whose connector is already built at the required path. The host validates the executable and discovers its models. Importing source alone does not build the connector for you.
+Choose **From existing folder** in the same section to import a **Git repository** whose connector is already built at the required path. The host validates the executable and discovers its models. Importing source alone does not build the connector for you.
 
 Local connector projects and their registrations are distinct from signed published packages. To distribute a connector, prepare its platform bundles, publish an author GitHub release, and submit a registry PR. Follow [Publish to the marketplace](../marketplace-publishing/); a generated project alone is not publicly installable.
 
 ## Related guides
 
-- [Marketplace](../marketplace/) — install, enable, update, and remove provider plugins.
-- [Publish to the marketplace](../marketplace-publishing/) — release your own connector.
-- [Prompt](../prompting/) — per-conversation runtime controls.
-- [Approvals & permissions](../approvals/) — modes and gates.
-- [MCP & orchestration](../mcp/) — built-in tools exposed to agents.
+- [Marketplace](../marketplace/): install, enable, update, and remove provider plugins.
+- [Publish to the marketplace](../marketplace-publishing/): release your own connector.
+- [Prompt](../prompting/): per-conversation runtime controls.
+- [Approvals & permissions](../approvals/): modes and gates.
+- [MCP & orchestration](../mcp/): built-in tools exposed to agents.

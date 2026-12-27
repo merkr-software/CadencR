@@ -3,8 +3,8 @@
 The first-party Pi connector is retired in favor of
 [edjubert's independent connector](https://github.com/edjubert/cadencr-plugin-provider-pi).
 The [namespace authorization](https://github.com/merkr-software/cadencr-registry/pull/22#issuecomment-6630319571)
-assigns `pi` / **Pi** to publisher `edjubert` and that repository. Admission of a
-replacement package remains a separate maintainer decision.
+assigns `pi` / **Pi** to publisher `edjubert` and that repository. The first-party
+versions are retired and the marketplace lists the independent connector.
 
 ## Signed contract
 
@@ -21,20 +21,19 @@ publication remain mandatory.
 
 ## Client compatibility
 
-| Consumer | Catalog | Policies |
-| --- | --- | --- |
-| Existing clients | `marketplace-v2` | Existing legacy URLs |
-| Handoff-compatible clients | `marketplace-v2-admin` | Existing legacy URLs |
+| Consumer                   | Catalog                                                               | Policies             |
+| -------------------------- | --------------------------------------------------------------------- | -------------------- |
+| Existing clients           | `marketplace-v2`                                                      | Existing legacy URLs |
+| Handoff-compatible clients | `marketplace-v2-admin`, or `marketplace-v2-media` since listing media | Existing legacy URLs |
 
 Older clients reject the signed handoff field. Never publish it on the legacy
 channel. Compatible clients use an independent administrative cache/high-water
 mark, with no fallback that restores a retired listing or relaxes verification.
 
-Before delivering compatible clients, seed the administrative branch from the
-exact authenticated legacy head. Retain both histories; do not replace the
-baseline with an empty bootstrap. Qualify the released CLI and compatible clients,
-then separately review and publish the retirement-only signed request. Merging
-source code does not update the live catalog.
+A new channel is seeded from the exact authenticated head of the previous one,
+never from an empty bootstrap, and every history is retained. A handoff is
+reviewed and published as its own signed request: merging source code does not
+update the live catalog.
 
 ## Installed providers and sessions
 

@@ -10,7 +10,7 @@ web
 
 ## Users
 
-Senior individual contributors and tech leads who run several AI coding agents (Claude Code, Codex, Cursor, OpenCode, ACP connectors) in parallel, across projects and git worktrees. They read code, know what a worktree is, and prefer dense, keyboard-driven IDEs over chat-style UIs. A smaller audience are plugin authors who build themes and provider connectors inside their own Cadencr instance.
+Senior individual contributors and tech leads who run several AI coding agents (Claude Code, Codex and OpenCode built in; Cursor, Antigravity and other ACP agents as provider plugins) in parallel, across projects and git worktrees. They read code, know what a worktree is, and prefer dense, keyboard-driven IDEs over chat-style UIs. A smaller audience are plugin authors who build tabs, pages, themes and provider connectors.
 
 ## Product Purpose
 
@@ -18,7 +18,7 @@ Cadencr is a desktop IDE that wraps multiple AI coding agents behind one workspa
 
 ## Positioning
 
-Provider-neutral workspace: Cadencr is the supervision surface, not a model vendor. Extensibility (themes, bring-your-own ACP agents, custom tabs) keeps it neutral, with signed, verified distribution rather than arbitrary third-party code in the renderer.
+Provider-neutral workspace: Cadencr is the supervision surface, not a model vendor. Extensibility (themes, bring-your-own ACP agents, custom tabs and pages) keeps it neutral, with signed, verified distribution rather than arbitrary third-party code in the renderer.
 
 ## Operating Context
 
@@ -26,9 +26,9 @@ Long sessions on a desktop monitor, often next to a terminal and a browser; the 
 
 ## Capabilities and Constraints
 
-- Marketplace (visible in every build; browsing and installing need the catalog feed compiled into the service): a signed, verified catalog that today serves **themes** and **provider connectors**, each package one kind. Install, update, enable/disable, remove, restart-required state, history, quarantine, signing trust and blocklist diagnostics exist.
-- Target content kinds for the marketplace (user, 2026-10-17): MCP servers, skills, themes, providers, custom tabs, custom pages; one plugin may contribute several kinds. Only kinds the catalog actually serves may be shown — no placeholder categories or fabricated listings (user decision 2026-10-17: this iteration covers what the catalog serves).
-- The marketplace is for discovery and management; author publication flows stay outside it (user decision 2026-10-17).
+- Marketplace (visible in every build; browsing and installing need the catalog feed compiled into the service): a signed, verified catalog of themes, custom tabs, sidebar pages, language servers and provider connectors. One plugin may contribute several parts. MCP servers and skills are listed beside them and installed into the agents' own CLIs. Install, update, enable/disable, remove, restart-required state, history, quarantine, signing trust and blocklist diagnostics exist.
+- Show only kinds and listings the catalog actually serves: no placeholder categories or fabricated listings.
+- The marketplace is for discovery and management; author publication flows stay outside it.
 - Signed revisions are immutable; installation and activation are separate choices.
 - Never invent ratings, download counts, reviews or popularity: the catalog carries none.
 

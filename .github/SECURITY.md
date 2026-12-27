@@ -25,7 +25,9 @@ Cadencr is a local-first desktop app. The most relevant attack surfaces are:
 
 - The local Rust service (HTTP + WebSocket) and its auth-token handling.
 - The Electron shell and any filesystem / IPC boundary it exposes.
-- The bundled agent SDKs (`claude-agent-sdk-rs`, `opencode-sdk-rs`) and how they spawn and stream local CLI processes.
+- The bundled agent SDKs (`claude-agent-sdk-rs`, `codex-app-server-sdk-rs`, `opencode-sdk-rs`) and how they spawn and stream local CLI processes.
+- Remote access and paired machines: pairing, device and node tokens, and the network listener.
+- The marketplace: signature checks, installation, and the authority given to plugins.
 - Handling of user-provided project paths, prompts, and agent output.
 
 Issues that require a pre-compromised machine (for example, arbitrary code execution when the attacker already has shell access as the user) are generally out of scope.

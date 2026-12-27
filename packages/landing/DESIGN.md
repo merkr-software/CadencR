@@ -135,7 +135,7 @@ A graphite instrument palette: near-black rail, slightly lighter main ground, co
 
 ### Status
 - **Alarm Red** (oklch(0.682 0.206 24.421)): error semantics only (brew-copy failure). Never decorative.
-- **ANSI set** (Dracula hexes, `--color-drac-*`): reserved exclusively for terminal/app depictions (StreamTerminal fixture, the brew-copy success tick). Never page chrome.
+- **ANSI set** (Dracula hexes, `--color-drac-*`): reserved for docs code and the brew-copy success tick. Never page chrome.
 
 ### Named Rules
 **The Product-Is-The-Color Rule.** Page chrome stays within the neutral ramp plus one emerald. The app captures are the only saturated, multi-hue objects. If a decorative element wants a second color, it is wrong.
@@ -208,10 +208,10 @@ The ring geometry, the two cuts, and the palette all live in the `@cadencr/brand
 `.spec-list`: the bullet replacement. Open rows (no rules), 14px, emerald mono `+` tick at left, `strong` in Ink 560. Used for every feature enumeration.
 
 ### Compatibility grid
-A 2-up grid of `.soft-panel` cards, 10px gaps, sat beside the section copy: a rounded 48px logo tile on Rail above the provider name (14.5px 600), centered. No description, no support tag — the logos carry it.
+Two labelled groups beside the section copy, **Built in** and **Official plugins**, each a row of `.soft-panel` cards with 10px gaps: a rounded 48px logo tile on Rail above the provider name (14px 600), centered. The group label carries the support level; the cards have no description or tag.
 
-### Compare slider (signature)
-Range-input-driven before/after in a `.frame`: neutral ink divider + round borderless handle, mono pill corner labels, keyboard-operable, no-JS degrades to a 50% split.
+### Theme switcher (signature)
+`ThemeSwitcher.astro`: one `.frame` holding the same app window captured in several themes, and a row of soft chips under it, each with a two-tone dot in the theme's own ground and accent. Radio inputs and CSS do the switching, so it is keyboard-operable and works without JavaScript. The chip dots are depictions of the app, not page chrome.
 
 ### FAQ rows
 `details` on `.soft-panel` rows with 10px gaps: mono `01`-style index, 15px question, round wash-filled plus toggle that rotates 45° and turns emerald on `open`; the open row's panel brightens to Ink 5%. Answers are 14px/1.65 Soft, ≤62ch.
@@ -227,6 +227,7 @@ Sticky bar on Ground at 90% with blur, a 50% hairline bottom edge plus a soft sh
 - **Do** keep chrome near-monochrome with the single emerald accent and exactly one accent-filled CTA per view.
 - **Do** render the logo from tokens via `LogoMark.astro`; use the favicon cut for ≤32px rasters and Emerald Deep on light grounds.
 - **Do** give every animation a `prefers-reduced-motion` fallback and keep content visible without JavaScript (`.js`-gated reveals, native `details`).
+- **Do** write site copy without em dashes: use a colon, a comma, or two sentences.
 - **Do** spell the brand "CadencR" in prose and `CADENCR` in the wordmark; keep entity disambiguation intact (PRODUCT.md: disambiguation-first SEO).
 - **Do** carry this direction into the desktop defaults: Graphite Ground, Ink, Hairline, Emerald, with distinct semantic tool colors (see root `DESIGN.md`, "Brand identity").
 
@@ -238,4 +239,4 @@ Sticky bar on Ground at 90% with blur, a 50% hairline bottom edge plus a soft sh
 - **Don't** reintroduce the per-section Dracula accent spectrum in page chrome. ANSI colors live inside terminal/app depictions only.
 - **Don't** let all-caps leave the fig-label + wordmark tiers, or mono leave the annotation layer.
 - **Don't** use a second display face, a width axis, or a light theme. Ground (#131416) is the only body color.
-- **Don't** animate layout or add entrance choreography beyond the single rise-and-settle; the sheet is calm. One deliberate exception: the StreamTerminal fixture's tiny status text stays intentionally terminal-faithful — its illegibility is the argument.
+- **Don't** animate layout or add entrance choreography beyond the single rise-and-settle; the sheet is calm.

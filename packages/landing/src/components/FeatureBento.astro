@@ -23,9 +23,10 @@ import editorImage from "@/assets/editor.png";
         <div class="-mx-5 -mt-4 sm:-mx-6 sm:-mt-5">
           <FeatureMedia
             src={terminalImage}
-            alt="CadencR terminal pane: an xterm.js PTY rooted at the session's worktree, with a branch-aware prompt"
+            alt="CadencR terminal pane beside the agent, split in three: a dev server, a passing test run, and the git diff of the change"
             bleed={false}
             height="h-[300px] md:h-[380px] lg:h-[330px] xl:h-[420px]"
+            sizes="(min-width: 1024px) 544px, 100vw"
           />
         </div>
         <div class="mt-6">
@@ -34,14 +35,14 @@ import editorImage from "@/assets/editor.png";
             A real terminal, next to the agent.
           </h3>
           <p class="mt-2 text-[14px] leading-[1.6] text-muted-foreground [&_.em]:text-foreground">
-            Every session gets a real terminal (a PTY) rooted at its own worktree — <span class="em">for
+            Every conversation gets a real terminal (a PTY) rooted at its own worktree, <span class="em">for
             the things the agent shouldn't do</span>: ssh, dev servers, ad-hoc scripts. Split the
             pane any time; both see the same filesystem, in real time.
           </p>
           <BulletList>
-            <li><strong>One PTY per session</strong>, rooted at the worktree.</li>
-            <li><strong>Split view</strong> — agent left, terminal right, or stacked.</li>
-            <li><strong>xterm.js</strong> — true color, correct scrollback, correct cursor.</li>
+            <li><strong>Persistent shells</strong> that survive closing the pane.</li>
+            <li><strong>Splits</strong>: a server and a prompt side by side, next to the agent.</li>
+            <li><strong>GPU-rendered</strong> with CeleriTTY, using your Alacritty settings if you have them.</li>
           </BulletList>
         </div>
       </article>
@@ -53,24 +54,25 @@ import editorImage from "@/assets/editor.png";
         <div class="-mx-5 -mt-4 sm:-mx-6 sm:-mt-5">
           <FeatureMedia
             src={editorImage}
-            alt="CadencR editor showing the file tree, an open file, and the agent commit summary panel on the right"
+            alt="CadencR editor beside the agent: the file tree with modified files marked, and ThemeProvider.tsx open with its changed lines in the gutter"
             bleed={false}
             height="h-[300px] md:h-[380px] lg:h-[330px] xl:h-[420px]"
+            sizes="(min-width: 1024px) 544px, 100vw"
           />
         </div>
         <div class="mt-6">
           <Eyebrow>Editor</Eyebrow>
           <h3 class="mt-2.5 text-[19px] font-semibold leading-[1.25] tracking-[-0.015em]">
-            A real editor — not a viewer.
+            A real editor, not a viewer.
           </h3>
           <p class="mt-2 text-[14px] leading-[1.6] text-muted-foreground [&_.em]:text-foreground">
-            Open any file the agent touched and <span class="em">edit it on the spot</span> — no
-            jumping to another app to fix a typo, tweak a prompt, or unwind a chunk.
+            Open any file the agent touched and <span class="em">edit it on the spot</span>, without
+            jumping to another app to fix a typo, tweak a prompt, or resolve a conflict.
           </p>
           <BulletList>
-            <li><strong>Quick open</strong> — jump to any file in the worktree instantly.</li>
-            <li><strong>Inline diffs</strong> — accept, revert, or rewrite chunks in place.</li>
-            <li><strong>File tree</strong> — browse the full worktree without leaving the session.</li>
+            <li><strong>Language servers</strong>: definitions, references, diagnostics, and rename.</li>
+            <li><strong>Your own Neovim</strong>, with your configuration, if you prefer it.</li>
+            <li><strong>Previews</strong>: Markdown, PDF, Word, Excel, PowerPoint, and CSV.</li>
           </BulletList>
         </div>
       </article>

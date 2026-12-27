@@ -7,7 +7,7 @@
   headless for paired devices. User documentation:
   `packages/landing/src/pages/docs/cli.mdx`.
 - **Marketplace authors and maintainers** (`plugin`, `registry`): headless plugin
-  validation, theme/provider/tab packaging, registry index signing and verified
+  validation, packaging of every plugin kind, registry index signing and verified
   publication staging.
 
 ## User commands
@@ -89,16 +89,20 @@ release into an existing empty or partial directory, never from author sources.
 cadencr plugin validate <folder> --descriptor <descriptor.json>
 cadencr plugin validate <folder> --kind theme
 cadencr plugin validate <folder> --kind tab [--no-run]
-cadencr plugin validate <folder> --kind lsp
+cadencr plugin validate <folder> --kind page
+cadencr plugin validate <folder> --kind lsp [--target <target>] [--archive <archive.tar.gz>]
 cadencr plugin validate <folder> --kind plugin [--no-run]
-cadencr registry validate --base <directory> --candidate <directory>
+cadencr plugin inspect-release --request <request.json> --directory <artifacts>
+cadencr plugin publish-release --request <request.json> --directory <artifacts> \
+  --confirm-request-sha256 <sha256-of-exact-request-bytes>
+cadencr registry validate --base <directory> --candidate <directory> [--administrative]
 cadencr registry validate-metadata <file.json>...  # 1–32 local files; NOT authentication
 cadencr registry validate-submission <submission.json>...  # 1–32 local files
 cadencr registry inspect-media --file <image> --url <release-asset-url> [--caption <text>]
 cadencr registry check-metadata-expiry <envelope.json>... [--warning-hours <1..336>]
 cadencr registry build-index --packages <directory> \
   --generated-at <timestamp> --expires-at <timestamp> \
-  [--schema-version <1|2>] [--output <new-file>]
+  [--schema-version <1|2>] [--provider-handoffs <file.json>] [--output <new-file>]
 cadencr registry pack-provider --package <metadata.json> --target <target> \
   --directory <staging-directory> --output <new-archive.tar.gz>
 cadencr registry pack-theme --directory <theme-staging-directory> \
@@ -132,6 +136,10 @@ cadencr registry sign-provider-blocklist --payload <provider-policy.json> \
   --private-key <private.pem> --key-id <key-id> --output <new-envelope.json>
 cadencr registry verify-provider-blocklist --index <provider-envelope.json> \
   --public-key <public.pem> --key-id <key-id> [--allow-expired]
+cadencr registry sign-trust-manifest --payload <trust.json> \
+  --root-private-key <root.pem> --root-key-id <key-id> --output <new-envelope.json>
+cadencr registry verify-trust-manifest --manifest <trust-envelope.json> \
+  --root-public-key <root-public.pem> --root-key-id <key-id> [--minimum-generation <n>]
 cadencr registry renew-policy --kind <provider|theme|tab|lsp> --current <envelope.json> \
   --public-key <public.pem> --key-id <key-id> --private-key <private.pem> \
   --expires-at <YYYY-MM-DDTHH:mm:ssZ> --output <new-envelope.json>
@@ -196,10 +204,11 @@ not; otherwise it is run, from the tab folder and with the manifest's
 `backend.protocol`, through the protocol conformance checks of
 `cadencr-tab-backend` (`docs/TAB_BACKEND_PROTOCOL.md`), and a failed check fails
 the command with `TAB_BACKEND_CONFORMANCE_FAILED`. `--no-run` skips that run,
-for machines that cannot execute the binary. `--kind plugin` validates a
+for machines that cannot execute the binary. `--kind page` applies the same rules and
+requires `contributes.page`; a page has no backend. `--kind plugin` validates a
 multi-export plugin folder: its `plugin.json` (schema 1, closed, at most 64 KiB:
 `id`, `name`, `version`, optional `description`, and 1–6 `contributes` members
-of kind `provider`, `theme` or `tab`, each naming a distinct, non-nested
+of kind `provider`, `theme`, `tab`, `page` or `lsp`, each naming a distinct, non-nested
 relative `path`, a provider also its `descriptor` file), then every member
 folder with the validator of its kind as above (a tab member's backend runs
 unless `--no-run`), then that every tab manifest `version` and provider
@@ -514,24 +523,11 @@ version retain clap's human-readable output.
 |  `2` | Invalid CLI usage                            |
 |  `3` | Generated output could not be written safely |
 
-## Migration status
-
-The shared Rust CLI/libraries are the sole registry business implementation;
-replaced JavaScript validators, packers and publishers have been removed. Thin
-CI orchestration and independent test/cryptography helpers remain JavaScript.
-Source readiness does not deploy the real registry or activate desktop UI.
-
-The candidate template pins qualified `0.13.1-dev.39108033875.1` for existing CI
-commands. The three standalone commands below were added **after that release**:
-merge this source, publish/qualify a new CLI, then review its exact pin and
-regenerated registry delivery payload. Do not run the full migrated template
-against the old binary or infer release qualification from a local build.
-
-### Standalone metadata diagnostics
+## Standalone metadata diagnostics
 
 | Command                                                                | Contract                                                                                                                                                                                                                                                                       |
 | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `registry validate-metadata <files>...`                                | 1–32 local package/unsigned-index/signed-index files; all three package kinds; strict semantic shape validation, **not** signature authentication                                                                                                                              |
+| `registry validate-metadata <files>...`                                | 1–32 local package/unsigned-index/signed-index files; every package kind; strict semantic shape validation, **not** signature authentication                                                                                                                                   |
 | `registry validate-submission <files>...`                              | 1–32 source-pinned submissions; shared ownership/URL/kind rules; no network, archive download or executable invocation                                                                                                                                                         |
 | `registry inspect-media --file <image> --url <url> [--caption <text>]` | Prints one listing-media image object (`url`, `sha256`, `size`, `media_type`, `width`, `height`[, `caption`]) of a complete, still local PNG, JPEG or WebP (at most 8 MiB); no network. Placement and limits are `validate-submission`'s; errors use `MEDIA_INSPECTION_FAILED` |
 | `registry check-metadata-expiry <files>...`                            | 1–3 local signed envelopes, including domain policies; read-only timestamp scheduling, **not** contract/signature verification                                                                                                                                                 |
@@ -553,12 +549,12 @@ in existing receipts. Catalog publication and stable discovery are explicit;
 protected pipeline orchestration and verified fresh-runner state recovery are
 implemented locally. Released-artifact parity and deployment remain gates.
 
-## Initial release runtime
+## Standalone binary
 
-The first downloadable Linux binary targets the registry's Ubuntu 24.04 x86-64
-CI runners, matching its build and execution-smoke environment. Its GNU target
-name is not a promise of compatibility with older Linux distributions. General
-CLI platform distribution remains outside this initial registry-only release.
+The desktop app and the server archive carry `cadencr` for every platform they
+support. The standalone release of the CLI is one Linux x86-64 binary, built for
+the registry's Ubuntu 24.04 runners. Its GNU target name does not promise that it
+runs on older distributions.
 
 ## Protected registry pipeline
 
@@ -607,8 +603,8 @@ tags.
 ## Stable CLI releases
 
 The CLI has its own semver, independent of the desktop app: an app release
-neither bumps it nor ships it (app releases up to `v0.14.0` carried a Linux CLI
-asset, which stays on those releases). To release a CLI version, bump `version`
+neither bumps it nor publishes the standalone binary (app releases up to `v0.14.0`
+carried a Linux CLI asset, which stays on those releases). To release a CLI version, bump `version`
 in `packages/cli/Cargo.toml` and `packages/cli/package.json` (and the
 `cadencr-cli` entry of `Cargo.lock`) in a normal PR; `scripts/cli-version.test.mjs`
 keeps the three equal. Once it is on `main` with green CI, launch **Release CLI**
@@ -642,8 +638,7 @@ bump the version and release again.
 
 ## Manual development CLI releases
 
-After `.github/workflows/cli-dev-release.yml` is merged and pushed to `main`,
-launch **Release development CLI** from GitHub Actions on `main` and supply its
+Launch **Release development CLI** (`.github/workflows/cli-dev-release.yml`) from GitHub Actions on `main` and supply its
 full reviewed current commit SHA:
 
 ```bash
@@ -683,9 +678,7 @@ The trusted downloader accepts this exact tag/version binding, the stable
 `cli/vX.Y.Z` binding above, and legacy two-field pins, which resolve to the
 application release `vX.Y.Z` that carried CLIs up to `0.14.0`. Independently verify the published source
 binding, checksum and downloaded binary before selecting a candidate for QA.
-No workflow run changes the checked-in qualification or production pins; the
-production pair remains `PENDING` until real lifecycle qualification is complete.
-Marketplace UI remains hidden in production.
+No workflow run changes the checked-in qualification or production pins.
 
 ## Language-server authoring
 
@@ -697,8 +690,10 @@ validation reads `lsp.json` and checks each entry's signed size, SHA-256 and nat
 platform, without starting it. The registry staging boundary verifies complete
 archives before publication.
 
-These commands describe the source CLI in this checkout. The registry template's
-qualified released CLI pin remains a separate release and adoption decision.
+This page describes the CLI in this checkout. The registry runs the released
+version pinned in
+[`ci/released-cli.env`](../../tooling/marketplace-registry/ci/released-cli.env),
+which can lag behind: `0.15.11` does not know pages.
 
 ## Administrative provider retirement and handoff
 

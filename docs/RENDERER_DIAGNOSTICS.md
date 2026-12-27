@@ -8,7 +8,7 @@ name the throw site rather than the component responsible for repeated updates.
 
 1. On the crash screen, click **Export diagnostic report**. **Copy error details**
    also copies the JavaScript stack, React component stack and crash context.
-2. After restarting, use **Settings → About Cadencr → Diagnostics → Export
+2. After restarting, use **Settings → About → Diagnostics → Export
    diagnostic report** to retrieve retained errors.
 3. Share the JSON report with the issue, the approximate incident time and the
    actions immediately preceding it. Inspect it before sharing: error messages,

@@ -1,11 +1,6 @@
 # Provider status — Codex
 
-> Reviewed against v0.13.0 source and release changes on 2026-10-13. This is a
-> source review, not a new end-to-end parity certification of every local CLI.
-
-![Current provider settings](../../packages/landing/src/assets/docs/v0.13.0/provider-codex.png)
-
-The Phase 0 catalog contract is pinned by
+The catalog contract is pinned by
 [`codex_catalog.json`](../../packages/codex/tests/fixtures/provider_parity/v1/codex_catalog.json)
 and asserted by an inline adapter test. It covers identity, model capability
 projection, access modes, and default selection using deterministic synthetic
@@ -34,7 +29,7 @@ unidirectional notifications for streaming events
 | 3 | Partial / streaming messages | ✅ | `item/started`, `item/agentMessage/delta`, `item/completed` → standard `MessageStart` / `ContentBlockStart` / `Delta` / `Stop`. Indexes assigned by `IndexState`. |
 | 4 | Bash tool calls + outputs | ✅ | `item/commandExecution` start + `outputDelta` + `completed`; output aggregated in `command_outputs` and surfaced via `InputJson` deltas. |
 | 5 | Edits / Writes / Patch | ✅ | `item/fileChange` normalized to `ApplyPatch`; patch text streams via `patchUpdated`. |
-| 6 | Sub-agents | ✅ | Both raw `spawn_agent` function_call and `collabAgentToolCall { tool: "spawnAgent" }`; `SubagentRegistry` stamps `parent_tool_use_id` on every child event. |
+| 6 | Sub-agents | ✅ | Both raw `spawn_agent` function_call and `collabAgentToolCall { tool: "spawnAgent" }`; the adapter's thread routes stamp `parent_tool_use_id` on every child event. |
 | 7 | Todo | ✅ | `update_plan` switched on per thread (off by default in Codex); `turn/plan/updated` mapped to `TodoWrite` with status normalized to snake_case; index reused for in-place updates. |
 | 8 | Thinking level changes | ✅ | `effort` parameter on every `turn/start`; also surfaced via `collaborationMode.settings.reasoning_effort`. Stored in `CodexSession.effort`. |
 | 9 | Model selection changes | ✅ | `model` parameter on every `turn/start`; provider selection and Codex catalog ownership determine the adapter. |
@@ -43,7 +38,7 @@ unidirectional notifications for streaming events
 | 12 | Plan approval | ✅ | `item/completed` for type `Plan` synthesizes an `ExitPlanMode` `ToolUse` plus a `PlanApproval` permission request. |
 | 13 | Context usage | ✅ | `thread/tokenUsage/updated` → usage; `modelContextWindow` minus `CONTEXT_USAGE_BASELINE_TOKENS` reported as the user-visible window. |
 | 14 | Compaction | ✅ | User-initiated via `thread/compact/start` RPC; provider-initiated via `thread/compacted` notification. Both emit `CompactBoundary`. |
-| 15 | Command + skill list | ✅ | `list_commands_in_directory()` RPC returns commands + skills with their `kind`; mapped 1:1 to `RuntimeSlashCommand`. |
+| 15 | Command + skill list | ✅ | `skills/list` RPC plus a hand-kept list of built-in commands, both mapped to `RuntimeSlashCommand`. |
 | 16 | Replay / send-target detection | ✅ | `thread/resume` when `resume_session_id` set, else `thread/start`. Active turn id tracked in `event_loop` to keep per-turn caches isolated. |
 
 Legend: ✅ implemented · 🟡 partial · ❌ missing.
@@ -62,7 +57,12 @@ fields in `turn/start.params` (`packages/codex/src/turn_start.rs`,
 |---|---|---|---|
 | `Default` / `AcceptEdits` / `Auto` | `on-request` | `workspaceWrite` | `default` |
 | `Plan` | `on-request` | `workspaceWrite` | `plan` |
-| `BypassPermissions` / `DontAsk` | `never` | `dangerFullAccess` | `default` |
+| `Ask` | `never` | `readOnly` | `default` |
+| `BypassPermissions` | `never` | `dangerFullAccess` | `default` |
+| `DontAsk` | `never` | `workspaceWrite` | `default` |
+
+The access mode comes on top: Full Access gives `never` and `dangerFullAccess`
+whatever the mode, and Auto Review sets `approvalsReviewer: auto_review`.
 
 Plan mode does **not** narrow the sandbox: it sets
 `collaborationMode.mode = "plan"` and lets per-tool approval gate risky
@@ -126,10 +126,10 @@ inside `event_loop` so deltas always carry the cumulative buffer. If
 result on the `item/completed` path so the UI never sees a result
 without a header.
 
-Some `commandExecution` items are "exploring actions" (e.g. read-only
-metadata calls) and are filtered out by
-`event_command_actions::is_exploring_action` so they don't clutter the
-chat.
+When Codex describes a command only as reads, listings or searches
+(`commandActions`), `event_command_actions.rs` shows those actions in place of
+the `Bash` block. A successful one reports no result; a failed one carries the
+command's output or exit status.
 
 ### 5. Edits / Writes / Patch
 
@@ -162,8 +162,8 @@ so the adapter has to do the routing. Two paths are supported:
    `ContentBlockStart { name: "Agent", input }`.
 2. Its `function_call_output` carries
    `agentsStates: { <thread_id>: { status, message } }`. The adapter
-   registers `thread_id → parent_tool_use_id` in `SubagentRegistry`
-   and synthesizes a Text block under the parent if `message` is
+   records the route `thread_id → parent_tool_use_id`
+   (`event_subagent_routes.rs`) and synthesizes a Text block under the parent if `message` is
    present.
 
 **Collab shape**:
@@ -174,7 +174,7 @@ so the adapter has to do the routing. Two paths are supported:
 2. Other collab ops (`send_input`, `wait_agent`, `close_agent`) keep
    their own tool names; they don't register new threads.
 
-Once registered, every event carrying a `threadId` in the registry is
+Once a route exists, every event carrying its `threadId` is
 post-processed in `notification_events` to set
 `parent_tool_use_id`, ensuring the UI nests the child stream under the
 correct `Agent` tool block. `wait_agent` outputs that carry a final
@@ -278,7 +278,7 @@ Consequences of approvals fixed for as long as the thread is open:
 - A thread opened in Plan mode has none, so after the plan is approved Codex
   still reviews the tools trusted only automatically, until the next respawn.
 
-### 11. Plan approval
+### 12. Plan approval
 
 When the session is in plan mode, Codex eventually emits an
 `item/completed` of type `Plan` carrying the plan text. The adapter
@@ -294,7 +294,7 @@ permission. On `Allow`, shared session code calls
 `approvalPolicy` / `collaborationMode.mode = "default"` on the next
 `turn/start`).
 
-### 12. Context usage
+### 13. Context usage
 
 `thread/tokenUsage/updated` notifications carry:
 
@@ -305,8 +305,8 @@ permission. On `Allow`, shared session code calls
 `event_usage.rs` reports input/output/total tokens and computes a
 "usable" window:
 
-- If `modelContextWindow ≤ CONTEXT_USAGE_BASELINE_TOKENS` (128K from
-  the SDK constant), report raw values.
+- If `modelContextWindow ≤ CONTEXT_USAGE_BASELINE_TOKENS` (12,000, an SDK
+  constant), report raw values.
 - Otherwise subtract the baseline from both `totalTokens` and
   `modelContextWindow` so the percentage shown matches what the user
   actually controls.
@@ -317,7 +317,7 @@ The result populates `RuntimeEventMetadata.usage` and
 ### Usage limits
 
 `account/rateLimits/read` gives the account's windows, plan and credits without
-a thread (`codex/src/quota.rs`); `account/rateLimits/updated` then sends sparse
+a thread (`packages/codex/src/quota.rs`); `account/rateLimits/updated` then sends sparse
 changes during a session, merged into the last reading. `primary` and
 `secondary` say nothing about length: the window is named after
 `windowDurationMins`, since `primary` can be the weekly one. An API key account
@@ -327,7 +327,7 @@ reads as "not applicable", a signed-out one as an error. A turn refused by a lim
 ### Goals
 
 `thread/goal/updated` and `thread/goal/cleared` report the thread's goal: text,
-state, tokens, time, and a budget when it has one (`codex/src/goal.rs`). The
+state, tokens, time, and a budget when it has one (`packages/codex/src/goal.rs`). The
 app-server does not run `/goal` itself, so the adapter does, with the TUI's
 arguments: `/goal <objective>`, `/goal pause`, `/goal resume`, `/goal clear`.
 
@@ -352,8 +352,6 @@ arguments: `/goal <objective>`, `/goal pause`, `/goal resume`, `/goal clear`.
 - A Codex without these methods answers `/goal` with an error that says to
   update it.
 
-### 13. Bash tool calls — see §4.
-
 ### 14. Compaction
 
 Two flows:
@@ -369,16 +367,14 @@ Either path lands in `events.rs::notification_events` matching
 `RuntimeEventKind::CompactBoundary { metadata: { trigger, pre_tokens } }`.
 
 `supports_builtin_compact_command()` returns `true` so Cadencr's
-`/compact` slash command takes the user-initiated path rather than
-the `SummaryReplay` fallback.
+`/compact` slash command takes the user-initiated path.
 
 ### 15. Command + skill list
 
-`list_commands_in_directory(cwd)` is a JSON-RPC call returning an
-array of entries with `name`, `description`, and a `kind` of
-`Command` or `Skill`. The adapter maps each entry directly to
-`RuntimeSlashCommand` and exposes them through
-`/agents/codex/slash-commands`.
+The app-server lists skills only (`skills/list`, read by the SDK's
+`list_commands_in_directory(cwd)`), so the adapter adds the commands it supports
+from a hand-kept table (`packages/codex/src/commands.rs`). Both become
+`RuntimeSlashCommand` entries.
 
 The list is CWD-scoped — switching projects re-queries.
 
@@ -420,7 +416,9 @@ right block in the UI.
 ## Conversation branching
 
 `packages/codex/src/branching.rs` resolves the selected profile, reads the source thread, forks
-it, then rolls the new thread back to the turn before the cut.
+it, then cuts the new thread before the selected turn with `thread/revert`
+(`thread/rollback` on app-servers without it). A fork whose cut failed is
+archived.
 
 The cut must be the first user message in its native turn. A cut inside a turn
 with several user messages is refused instead of moving the cut silently. See

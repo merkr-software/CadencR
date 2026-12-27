@@ -1,44 +1,26 @@
 # Independent official plugin releases
 
-## TypeScript LSP publication — 2026-11-04
-
-The author pin (`scripts/official-plugin-author-cli.env`) selects the qualified
-CLI. The approved author policy and protected `official-plugin-publication`
-environment govern publication. Source, policy, account, repository identity,
-exact request digest and environment protections are rechecked independently by
-the inspection and publication jobs; no protection or author authority is changed.
-
-The allowlisted `typescript-language-server` package uses the separate tag
-`lsp-typescript-language-server-v<version>`, not a desktop `v*` tag. It is prepared from
-its [tracked source lock](lsp/typescript-language-server/README.md) and the
-[archive CI builds](#built-payloads) with the reviewed digest.
-The preparer verifies every locked regular file before the shared Rust CLI packs
-each declared target twice and compares the result with the qualified bytes.
-Neither the server nor any candidate script executes during publication.
-
-Use the manual `official-plugin-author.yml` workflow with the actual primary
-source commit, its existing exact tag, and a zero request digest for inspection.
-Review the reconstructed inputs, then publish with the exact inspected digest
-through the unchanged protected environment. The author job reconstructs again
-from Git blobs and the named build; the inspection artifact is never a publication input.
-The CLI uploads the three archives and full `package.json` metadata.
-
-This is package publication only: minimum app `0.16.1`, production catalog LSP
-admission, revocation-feed activation and application release remain distinct.
-The prepared Node bundle retains both upstream license notices and requires an
-existing Node.js >=20; runtime qualification used Node.js `22.19.0` on Linux,
-macOS ARM and macOS Intel. Packaged-client lifecycle, native server distribution
-and the minimum macOS version remain separate qualification work.
-
 ## Scope
 
-- Tags: `plugins/theme-graphite/v0.1.0`,
-  `plugins/theme-ember/v0.1.0`, `plugins/theme-fjord/v0.1.0`,
-  `plugins/theme-cadencr-{mono,cobalt,amber,violet}-{dark,light}/v0.1.0`.
+| Source              | Tag                                | Path                                                                  |
+| ------------------- | ---------------------------------- | --------------------------------------------------------------------- |
+| Cursor, Antigravity | `plugins/provider-<id>/v<version>` | [Compiled providers](#compiled-providers)                             |
+| Official themes     | `plugins/theme-<id>/v<version>`    | [Tracked payloads](#tracked-payloads)                                 |
+| Official pages      | `plugins/page-<id>/v<version>`     | [Tracked payloads](#tracked-payloads), [built](#built-payloads) by CI |
+| Language servers    | `lsp-<id>-v<version>`              | [Tracked payloads](#tracked-payloads), [built](#built-payloads) by CI |
+
 - Never use desktop `v*` tags. Plugin versions do not change app versions.
-- `release-policy.json` records the explicit source identities, independent versions
+- `release-policy.json` records the exact source identities, independent versions
   and reviewed blob mappings. Source templates carry full registry metadata.
-- This preparation adds no tags, releases, registry entries or marketplace activation.
+- Publishing the assets does not list a plugin: the registry reviews, mirrors and
+  signs it separately.
+
+The author pin (`scripts/official-plugin-author-cli.env`) selects the qualified
+CLI. The approved author policy and the protected `official-plugin-publication`
+environment govern publication. Source, policy, account, repository identity,
+exact request digest and environment protections are checked again by both the
+inspection and the publication jobs. No server or candidate script executes
+during publication.
 
 ## Preparation contract
 
@@ -298,7 +280,7 @@ alternate JavaScript publication path.
 
 ## Shared original-author engine
 
-`cadencr-registry-publisher::author_release` now owns the original-author GitHub
+`cadencr-registry-publisher::author_release` owns the original-author GitHub
 inspection, content-bound draft publication and reconciliation state machine.
 The desktop service delegates to this same library while retaining credentials,
 project/database access, confirmation and operation journaling in the service.
@@ -306,11 +288,11 @@ Registry mirrors and signed catalog publication remain distinct operations.
 
 The shared engine preserves the connected account, numeric repository identity,
 exact source-tag commit, notes, binding digest and every expected archive/metadata
-asset. It supports namespaced tags such as `plugins/theme-graphite/v0.1.0`, without
+asset. It supports namespaced tags such as `plugins/theme-graphite/v0.1.1`, without
 allowing slashes in asset names. Fixture tests cover interrupted writes, exact
 read-only retries, changed sources and safe tag URL encoding.
 
-The CLI now exposes two thin commands over that engine:
+The CLI exposes two thin commands over that engine:
 
 ```sh
 cadencr plugin inspect-release --request request.json --directory /canonical/artifacts
@@ -332,15 +314,15 @@ cadencr plugin publish-release --request request.json --directory /canonical/art
 ## Protected manual author workflow
 
 `official-plugin-author.yml` runs only from trusted `main`. It reads candidate
-provider/theme/tab/LSP Git objects as data and never executes candidate scripts. The only
+provider/theme/tab/page/LSP Git objects as data and never executes candidate scripts. The only
 artifact it accepts from another run holds [built payloads](#built-payloads), whose digests
 the trusted policy already reviews. Both jobs independently reconstruct the same source-bound request.
 
-| Dispatch input   | Meaning                                                                                                           |
-| ---------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `source_commit`  | Exact reviewed full commit containing approved plugin source/policy                                               |
-| `tag`            | Existing allowlisted `plugins/<kind>-<id>/v<version>` or `lsp-<id>-v<version>` tag at that commit                 |
-| `request_sha256` | Sixty-four zeros inspect only; the emitted digest confirms a later run                                            |
+| Dispatch input   | Meaning                                                                                                                     |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `source_commit`  | Exact reviewed full commit containing approved plugin source/policy                                                         |
+| `tag`            | Existing allowlisted `plugins/<kind>-<id>/v<version>` or `lsp-<id>-v<version>` tag at that commit                           |
+| `request_sha256` | Sixty-four zeros inspect only; the emitted digest confirms a later run                                                      |
 | `build_run`      | Run ID of the tag's successful build, required for a language server or a page and refused for a plugin without built files |
 
 Publication is conditional on the exact reconstructed digest and a separate

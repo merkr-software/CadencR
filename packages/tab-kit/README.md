@@ -87,6 +87,8 @@ page, call `connect()` from `@cadencr/tab-sdk` instead.
 | `@cadencr/tab-kit`              | React components and `cn()`.                                                                                                        |
 | `@cadencr/tab-kit/markdown`     | `Markdown`, for text other people wrote. Apart from the rest because of its size (about 700 kB in a minified build).                |
 | `@cadencr/tab-kit/markdown.css` | Its styles. Import it after the preset.                                                                                             |
+| `@cadencr/tab-kit/diff`         | `Diff`, for the changes of one file, drawn as the Git tab does. About 500 kB compressed: load it when a diff opens.                 |
+| `@cadencr/tab-kit/diff.css`     | Its styles. Import it after the preset.                                                                                             |
 
 ### Utilities
 

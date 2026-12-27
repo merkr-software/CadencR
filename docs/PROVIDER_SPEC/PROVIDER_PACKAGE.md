@@ -1,29 +1,9 @@
 # Cadencr code-backed provider package contract
 
-> Pi is maintained outside this repository as
-> [edjubert's connector](https://github.com/edjubert/cadencr-plugin-provider-pi);
-> Pi details below describe the retired first-party implementation.
-
-> - **Status:** Local v1 code-and-icon plus managed package/install/conformance backend implemented; release trust pins and marketplace UI deferred
-> - **Plan reviewed:** 2026-09-05; see [remaining work and release gates](./BOUNDARIES.md#implementation-audit--2026-09-05)
-> - **Contract version:** `acp-config-options-v1` + `acp-v1`
-> - **Reference SDK:** `packages/provider-plugin-sdk-rs/`
-> - **External reference provider:** `cadencr-plugin-provider-pi` — native `pi --mode rpc`, no `pi-acp`
-
-Session-scoped resume eligibility and signed catalog acquisition now have
-working-tree implementations under review. The historical audit/checklists below
-remain evidence of their recorded baseline, not an assertion that those newer
-changes are committed or fully QA-verified.
-
-## Marketplace delivery decision — 2026-09-11
-
-The accepted distribution plan is [GitHub-only Marketplace V1](../MARKETPLACE_V1.md):
-metadata PRs in a public registry, approved archives mirrored into Cadencr-owned
-GitHub Releases, protected Actions publishing the signed index/blocklist, and
-in-app discovery and installation. No S3, required website or publisher portal.
-This decision does not mark publication infrastructure or marketplace UI as
-implemented; the existing backend and all trust, isolation and packaged-app QA
-gates below remain in force. Follow the linked R1–R9 checklist for delivery.
+- **Contract version:** `acp-config-options-v1` + `acp-v1`
+- **Reference SDK:** `packages/provider-plugin-sdk-rs/`
+- **Connectors in this repository:** `plugins/providers/cursor/`, `plugins/providers/antigravity/`
+- **Publication and in-app installation:** [Marketplace](../MARKETPLACE_V1.md)
 
 ## Why providers require code
 
@@ -542,7 +522,7 @@ rather than silently creating empty provider context. It uses this precedence:
 6. advertise `sessionCapabilities.close` and implement `session/close` when the
    connector can release an active native session cleanly.
 
-Cadencr will send an advertised close request with a bounded timeout before it
+Cadencr sends an advertised close request with a bounded timeout before it
 drains and terminates the connector process. Resume and close support never
 appears in the descriptor. `session/resume` is preferred because it restores
 provider context without transcript replay; Cadencr already owns the visible
@@ -606,31 +586,15 @@ Rust is the supported reference implementation, not a protocol requirement.
 A package written in another language is compatible only if it implements the
 same executable contract and passes the same conformance tests.
 
-## Pi reference mapping
+## Existing connectors
 
-The independent reference connector owns the ACP server and maps native
-`pi --mode rpc` directly; it does not use `pi-acp`:
+- [Cursor](../../plugins/providers/cursor/README.md) and
+  [Antigravity](../../plugins/providers/antigravity/README.md) are written in Rust with the
+  SDK and published through the marketplace.
+- [Pi](https://github.com/edjubert/cadencr-plugin-provider-pi) is maintained outside this
+  repository. It maps native `pi --mode rpc` to ACP directly.
 
-- `models` launches `pi --mode rpc --no-session --no-approve` in the requested
-  workspace, calls `get_available_models` and `get_state`, and emits the exact
-  `${provider}/${id}` values accepted by its live ACP model selector;
-- `run` starts the connector's ACP v1 stdio server, and each ACP session owns a
-  persistent Pi RPC child in the requested workspace;
-- native `set_model`, thinking-level, message/thinking streams, tool lifecycle,
-  permissions, cancellation, commands, context/cost, compaction, and queue
-  controls map to the closest standard ACP v1 shapes without host-side Pi
-  branches;
-- durable restore validates a workspace-bound opaque ID and starts a new
-  `pi --mode rpc --session <native-id>` process;
-- `CADENCR_PI_COMMAND` may override the native Pi executable, without introducing
-  a second ACP adapter dependency.
-
-`cadencr-plugin-provider-pi` is a separately versioned, dependency-free Node 22
-source repository and integration reference. Cadencr sees only its signed
-package/index metadata and the provider-neutral executable contract. An end
-user never clones or modifies Cadencr, and the connector's existence does not
-justify a `pi` branch, dependency, asset, model parser, or release step in the
-registry, generic adapter, catalog, desktop, or Cadencr build.
+The host contains no dependency, asset or model parser for any of them.
 
 ## Developer workspace generator
 
@@ -686,12 +650,12 @@ UI fallback; it does not make an otherwise runnable connector unavailable.
 ## Managed package/index contract
 
 The executable contract now has a strict, versioned downloadable-package
-envelope and backend in `providers/installed/managed/`. It is intentionally a
-loopback service API with no normal-user marketplace surface. A release must
-still provision its real signing key and HTTPS blocklist source before it can
-admit third-party packages.
+envelope and backend in `packages/agents/src/providers/installed/managed/`. The
+in-app marketplace drives it through the loopback API below. A build admits
+packages only when it carries the signing key and the HTTPS blocklist source
+([release configuration](../MARKETPLACE_RELEASE_CONFIG.md)).
 
-### Package/index contract
+### Package and index
 
 The portable agent payload remains a lossless ACP Registry entry. A separate,
 versioned Cadencr envelope supplies host policy without adding runtime
@@ -804,7 +768,7 @@ resume/load keeps rejecting absent conversation IDs without starting anew.
 
 ### Registry, blocklist, and process policy
 
-The backend now provides:
+The backend provides:
 
 - signed-index ingestion through a host-pinned Ed25519 keyring, with the exact
   signed envelope retained in every immutable receipt;
@@ -826,11 +790,8 @@ The backend now provides:
   quarantine evidence. Mutations are restart-gated because the runtime registry
   remains immutable for one service process.
 
-The normal-user marketplace browser and install/manage UI is explicitly
-deferred. The remaining release gates are provisioning a real reviewed signing
-key and blocklist URL, deciding the OS sandbox requirement, and exercising a
-real signed package end-to-end in a packaged app. The local developer substrate
-remains separate and is not a general-purpose "add any CLI" flow.
+The local developer workflow remains separate and is not a general-purpose "add
+any CLI" flow.
 
 ### Local integrity boundary
 
@@ -845,8 +806,7 @@ alone would also not pin a script interpreter's subsequently loaded files.
 
 Keep launch-time verification on every `models` and `run` invocation. Do not
 describe it as atomic verify-and-execute or treat process containment as a
-filesystem/network sandbox. Stronger local isolation remains part of the
-explicit sandbox/release-policy decision, not a solved guarantee of this backend.
+filesystem/network sandbox.
 
 ### Managed lifecycle API
 
@@ -869,7 +829,7 @@ version—not a public key, registry URL, arbitrary executable, or credential.
 Responses report active/current-versus-next-restart state, retained history,
 quarantine records, blocklist health, and applied/unavailable process controls.
 
-### Review hardening invariants
+### Invariants
 
 - TAR parsing counts all physical headers toward the 4,096-entry limit and
   bounds the entire decompressed stream, including padding and trailing data.
@@ -903,4 +863,4 @@ quarantine records, blocklist health, and applied/unavailable process controls.
   admission filesystem work is dispatched to blocking workers.
 - Concurrent commits of an identical immutable revision verify and reuse the
   winning destination; a differing revision's metadata or payload remains an
-  error. No new UI or hot reload is implied by these backend changes.
+  error.

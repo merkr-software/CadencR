@@ -4,11 +4,6 @@ The single source of truth for Cadencr's brand: the Index Dots mark's geometry,
 the Emerald Reserve palette, and every icon and social image generated from
 them. Change the logo here and one command updates the whole repo.
 
-Before this package existed, the mark lived in two generator scripts that each
-kept their own copy of the palette, reached across package boundaries by
-relative path, were wired to no npm script, and had nothing checking that the
-committed assets still matched. Two assets had already drifted off-brand.
-
 ## Changing the brand
 
 ```bash
@@ -42,8 +37,10 @@ process.
 
 ## README product assets
 
-The README uses three compositions captured from v0.14.1 with example
-conversations in an isolated workspace. Their recipe imports the same mark, outlined Figtree
+The README uses three compositions of real product captures, taken with
+example conversations in an isolated workspace. The
+[asset inventory](../../.github/assets/readme/README.md) names the captured
+version. Their recipe imports the same mark, outlined Figtree
 wordmark, and palette as the other brand assets. It adds framing without
 redrawing or fabricating product UI.
 
@@ -54,7 +51,7 @@ pnpm --filter @cadencr/brand readme:check
 
 When refreshing the screenshots, update the versioned source directory and
 recipes in `scripts/readme-assets.mjs`, regenerate, and update the README's
-captions and the [asset inventory](../../.github/assets/readme/README.md).
+captions and the asset inventory.
 The package's `test` command checks these compositions for drift too, using
 decoded pixels rather than encoded PNG bytes.
 
@@ -92,8 +89,7 @@ paths. This is not premature cleverness: librsvg **silently ignores
 `@font-face` with a base64 `src`**, so `<text>` renders in whatever font the
 host machine happens to have — verified by rendering the wordmark three ways
 (`sans-serif`, `Figtree`, and `Figtree` with an inlined base64 face) and getting
-byte-identical output all three times. That is why the previous `og-image.png`
-was set in a fallback grotesk rather than Figtree.
+byte-identical output all three times.
 
 To regenerate (needs `fontkit` and `wawoff2`; install them **outside** this repo
 so they stay out of the lockfile):

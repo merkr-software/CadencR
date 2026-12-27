@@ -117,10 +117,9 @@ at initialization and the service [publishes `session.prompt_steering`](../packa
   or [successful response](../packages/acp-runtime/src/runtime/prompt_settlement.rs)
   can confirm `received_agent`. A [failed delivery](../packages/conversations/src/ws_session/runtime/prompt/prompt_receipt.rs)
   can set `delivery_failed`. ACP steering keeps pending rows in submission order.
-- Without acknowledged steering, [`useEnterOrQueue`](../packages/desktop/src/components/useAgentPromptBarController.tsx)
-  puts eligible text in the **session queue** while the agent works.
-  [`useQueueSend`](../packages/desktop/src/components/composer/useQueueSend.ts)
-  also offers explicit queueing with Cmd/Ctrl+Enter. The [HTTP endpoint](../packages/conversations/src/prompt_queue/routes.rs)
+- When the session reports no steering, [`useQueueSend`](../packages/desktop/src/components/composer/useQueueSend.ts)
+  makes Enter put a prompt without attachments in the **session queue** while
+  the agent works. Cmd/Ctrl+Enter queues explicitly for every provider. The [HTTP endpoint](../packages/conversations/src/prompt_queue/routes.rs)
   `POST /api/sessions/{session_id}/prompt-queue` accepts editable text.
   [`defer_if_required`](../packages/conversations/src/prompt_queue/acceptance.rs)
   can also queue typed WebSocket input during compaction, preserving its UUID.

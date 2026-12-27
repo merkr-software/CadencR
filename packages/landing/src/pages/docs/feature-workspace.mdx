@@ -1,20 +1,21 @@
 ---
 layout: "@/layouts/DocLayout.astro"
 title: "Feature workspace"
-description: "Work with an agent, files, a browser, terminal, and Git in one task workspace."
-lastReviewed: "2026-10-13"
-version: "0.13.0"
+description: "Work with an agent, files, a browser, a terminal, and Git, in the layout you choose."
+lastReviewed: "2026-12-27"
+version: "0.18.0"
 ---
 
 import DocScreenshot from "@/components/docs/DocScreenshot.astro";
-import pageImage from "@/assets/docs/v0.13.0/feature-workspace.png";
+import pageImage from "@/assets/docs/v0.18.0/feature-workspace.png";
+import launchImage from "@/assets/docs/v0.18.0/launch-graph.png";
 
-A feature workspace holds one conversation and the working context around it. Keep a task here while you ask for changes, inspect files, run checks, and review Git.
+A feature workspace holds one conversation and everything around it: ask for changes, inspect files, run checks, and review Git without leaving the task.
 
 <DocScreenshot
   src={pageImage}
-  alt="An example checkout task with the next-prompt provider profile open in Session Info."
-  caption="An example checkout task with the next-prompt provider profile open in Session Info."
+  alt="A conversation on the left and the Git tab on the right, showing the diff of the change the agent describes."
+  caption="The conversation beside the change it made."
   bordered={false}
   rounded
   elevated
@@ -22,41 +23,65 @@ A feature workspace holds one conversation and the working context around it. Ke
 
 ## Read the header
 
-The title block includes the conversation title, worktree branch, and setup state. Open the setup details to inspect progress or errors. Setup output persists when you reopen a conversation or reconnect; interrupted setup can be retried.
+The header shows the project, the conversation's title and label, and its worktree with its state: **creating**, **setting up**, **ready**, or **removed**. Select the worktree to read the setup output or retry a setup that failed; the output is kept when you reopen the conversation.
 
-The header also gives access to conversation information, custom actions, Git controls, and archive actions. Conversation Info exposes runtime details such as the provider profile and connected MCP servers when supported.
+On the right are your [custom actions](../custom-actions/), the Git button for commit, push, merge, and pull requests, and the branch. Open the menu on the title to rename the conversation, name it again automatically, or copy its name.
+
+## Follow the start of a conversation
+
+After your first prompt, CadencR draws how the conversation gets ready: the branch it starts from, the branch and worktree it creates, each setup command, and the agent. The agent starts without waiting for the setup commands to finish.
+
+<DocScreenshot
+  src={launchImage}
+  alt="A new conversation drawn as a Git graph: the main branch, the new worktree, two setup commands, and Claude at work."
+  caption="The start of a conversation: branch, worktree, setup commands, and agent."
+  bordered={false}
+  rounded
+  elevated
+/>
+
+Once the agent answers, the drawing folds into one line under your message. Select the line to see the steps and the setup output again. If a setup command fails, **Retry setup** is there.
 
 ## Choose a pane
 
 | Pane     | What you can do                                                                          |
 | -------- | ---------------------------------------------------------------------------------------- |
-| Agent    | Read the transcript, send prompts, answer requests, and navigate earlier messages        |
+| Agent    | Read the conversation, send prompts, answer requests, and go back to earlier messages    |
 | Editor   | Open files, follow file-and-line links, use language tooling, or run Neovim              |
 | Terminal | Run commands in the conversation's working folder                                        |
 | Browser  | Preview pages, manage browser state, and send visual comments to the agent               |
 | Git      | Review changes, stage files, update the branch, inspect history, and follow PR/MR review |
+| Preview  | Read a PDF, Office, or CSV file; the tab opens with the document                         |
 
-## Automatic and manual layouts
+Plugins can add [tabs of their own](../marketplace/), or take the place of a built-in one in **Settings → Plugins**.
 
-**Auto layout** opens browser pages and file references beside the agent. It is enabled by default and remembers pane sizes. Manual layout changes are respected, and automatic rearrangements offer undo.
+## Arrange the panes
 
-Use the conversation and workspace controls to disable it where needed. Split or resize panes when a different arrangement makes the work easier to inspect.
+Drag a tab to the edge of a pane to split it, drag the space between two panes to resize them, and use the fullscreen button to show only the current tab. **Pop pane** folds a split pane to its header until you focus it.
 
-## Keep the task's context clear
+**Auto layout** is on by default. When the agent opens a page, or you follow a link to a page, a file, or a document, that tab opens beside the agent instead of hiding it. The agent does this at most once per turn, and not while you are arranging panes. Turn it off for one conversation with the button beside the layout menu, or for all of them in **Settings → Browser**.
 
-Before the first prompt, check the selected branch and worktree behavior. The task can use a new checkout, reuse one, or work in the project folder. A branch operation may wait until the first prompt starts setup; its pending state is shown in the interface.
+The layout menu can undo the last automatic change, reset the layout, and save the current one under a name. Set a saved layout as the default for new conversations, or give it a keyboard shortcut.
 
-The provider and model for a new conversation follow your last accepted manual prompt across projects unless the conversation has an explicit override. Profiles, thinking, modes, and Fast controls appear according to provider capabilities.
+## Check where the task runs
 
-## Archive with the cleanup options you intend
+Before the first prompt, the composer shows the machine, the branch, and the working folder the task will use: a new worktree, an existing one, or the project folder. A new branch or worktree is created when you send the prompt. See [Worktrees](../worktrees/) and [Work across machines](../machines/).
 
-Archiving removes a conversation from the active list while preserving its history. The confirmation dialog can optionally include its parent or descendants and shows linked-conversation counts.
+A new conversation starts on the provider and model you last sent a prompt with, in any project. Profile, thinking effort, modes, and Fast appear when the provider supports them.
 
-Worktree removal, branch removal, and terminal cleanup are separate options when applicable. Review the checked options and any warnings before confirming. Deleting an already archived conversation is a separate permanent action; do not assume it has the same effect as archiving.
+## Archive a conversation
+
+Archiving takes a conversation off the active list and keeps its history. Its schedules are paused. The confirmation can also archive its parent and the conversations it started.
+
+Closing its terminals, removing its worktree, and removing its branch are separate choices. Read the warnings before you confirm: removing a worktree with uncommitted changes, or a branch that is not merged, loses that work. The dialog closes at once, a notification follows the cleanup, and an interrupted cleanup can be resumed.
+
+The same notification offers **Undo**, which brings the conversation back. Closed terminals and browser tabs stay closed, and its schedules stay paused.
+
+Deleting an archived conversation is a separate action, and it is permanent.
 
 ## Related guides
 
-- [Session view](../session-view/) — read and steer the conversation.
-- [Worktrees](../worktrees/) — branches, reuse, and cleanup.
-- [Git](../git/) — review before publishing.
-- [Custom actions](../custom-actions/) — repeat project commands.
+- [Session view](../session-view/): read and steer the conversation.
+- [Worktrees](../worktrees/): branches, reuse, and cleanup.
+- [Git](../git/): review before publishing.
+- [Custom actions](../custom-actions/): repeat project commands.

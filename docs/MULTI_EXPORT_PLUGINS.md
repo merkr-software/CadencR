@@ -1,8 +1,8 @@
 # Multi-export plugins
 
 A **plugin** is one marketplace package that contributes several kinds at
-once — for example a theme, a provider (agent CLI connector) and a custom tab,
-in any combination. It is released, signed, listed and updated as one unit,
+once: providers (agent CLI connectors), themes, custom tabs, pages and language
+servers, in any combination. It is released, signed, listed and updated as one unit,
 while each member keeps its own installer, receipts, switch and revocation. Its
 tabs and pages share one set of [permissions](#permissions).
 
@@ -58,8 +58,8 @@ A schema-2 catalog entry of kind `plugin`:
 }
 ```
 
-- A member's `kind` is `provider`, `theme`, `tab` or `page`; a page's body is a
-  tab's, under `package.tab`.
+- A member's `kind` is `provider`, `theme`, `tab`, `page` or `lsp`; a page's body
+  is a tab's, under `package.tab`.
 - `contributes` holds 1–6 **complete standalone entries**, validated by their
   own kind's rules, sorted by kind then id. Plugins never nest.
 - Every member carries the plugin's `version`, `repository`, `host.publisher`
@@ -91,7 +91,7 @@ unknown kind. A new kind is therefore never signed into a channel those
 releases read (`marketplace-v2`, `marketplace-v2-admin`); it ships on a new
 channel only builds that handle it read, as listing media does on
 `marketplace-v2-media` (see
-[Marketplace release configuration](./MARKETPLACE_RELEASE_CONFIG.md#listing-media-rollout)).
+[Marketplace release configuration](./MARKETPLACE_RELEASE_CONFIG.md#listing-media-channel)).
 
 ## Permissions
 
@@ -191,15 +191,15 @@ both can make this machine run a program as an agent. A change to `plugin.json`,
 to a provider's build or to its descriptor is announced as `app/plugin_tab_changed` with the
 plugin's id.
 
-## Rollout and open items
+## Limits
 
-- **Registry cutover.** The registry workflows run a pinned released `cadencr`
-  CLI, which refuses `kind: plugin` until a CLI built from this change is
-  released, qualified and pinned (`docs/MARKETPLACE_RELEASE_CONFIG.md`). Only
-  after that can a plugin be submitted.
+- **Pages need a newer CLI.** The registry workflows run the released `cadencr`
+  CLI pinned in
+  [`ci/released-cli.env`](../tooling/marketplace-registry/ci/released-cli.env).
+  A CLI up to `0.15.11` accepts `kind: plugin` but refuses a `page` member.
 - **Official plugins.** `scripts/official-plugin-prepare.py`,
-  `official_plugin_pack.py` and the tag globs know the three single kinds only.
-  An official multi-kind plugin needs them extended.
+  `official_plugin_pack.py` and the tag globs handle single kinds only. An
+  official multi-kind plugin needs them extended.
 - **Packing from the app.** Project settings check a plugin built here, but do
   not pack or release it: each part is packed with the `cadencr` command line.
 - **Atomicity.** A plugin install is a sequence of member installs. A failure

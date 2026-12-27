@@ -1,9 +1,6 @@
-# Rewind & Fork — current implementation
+# Rewind & Fork
 
-> Reviewed against v0.13.0 source on 2026-10-13.
-> User workflow: [Rewind & Fork guide](../packages/landing/src/pages/docs/rewind-and-fork.mdx).
-
-![Current message branching actions, with example conversation data](../packages/landing/src/assets/docs/v0.13.0/rewind-and-fork.png)
+User workflow: [Rewind & Fork guide](../packages/landing/src/pages/docs/rewind-and-fork.mdx).
 
 ## Behavior
 
@@ -82,6 +79,4 @@ and `BranchForked`; the originating client navigates to the new feature.
 | Native context cuts | `packages/codex/src/branching.rs`, `packages/claude-code/src/branching.rs`, `packages/opencode/src/branching.rs` |
 
 Tests include native cut/ordinal handling, rejection of Codex multi-prompt cuts,
-fork prefix/worktree preservation, and checkpoint/rewind persistence. The current
-documentation review exercised visible actions with example data; it did not
-perform destructive rewinds on real user conversations.
+fork prefix/worktree preservation, and checkpoint/rewind persistence.
