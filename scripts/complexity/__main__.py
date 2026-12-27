@@ -20,11 +20,14 @@ from metrics import (
 
 def parse_baseline(baseline_text, cycles_text, base=False):
     data = json.loads(baseline_text)
-    # A base revision may predate a metric, which then has no budget to compare with.
-    expected = {group: limit for group, limit in LIMITS.items() if not base or group in data["limits"]}
-    if data["limits"] != expected:
+    limits, expected = data["limits"], LIMITS
+    if base:
+        # A base revision may lack a metric added since, or have one removed since.
+        shared = limits.keys() & LIMITS.keys()
+        limits, expected = ({group: values[group] for group in shared} for values in (limits, LIMITS))
+    if limits != expected:
         raise ValueError("Thresholds differ from the reviewed baseline")
-    exceptions = {group: data["exceptions"].get(group, {}) for group in data["limits"]}
+    exceptions = {group: data["exceptions"].get(group, {}) for group in limits}
     return {**exceptions, "cycle_edges": dict.fromkeys(cycles_text.splitlines(), 1)}
 
 
@@ -80,8 +83,6 @@ def describe(report, group, key):
         return f"{file}:{location} {name}"
     if group == "duplicate_bodies" and location:
         return ", ".join(location)
-    if group == "domain_links" and location:
-        return "\n    ".join([key, *location])
     return key
 
 

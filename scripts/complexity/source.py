@@ -7,7 +7,7 @@ from tree_sitter import Language, Parser
 import tree_sitter_rust
 import tree_sitter_typescript
 
-from dependencies import rust_path_targets, rust_targets, typescript_target
+from dependencies import rust_targets, typescript_target
 
 PARSERS = {
     "rs": Parser(Language(tree_sitter_rust.language())),
@@ -36,7 +36,6 @@ def production(file):
 class Source:
     edges: set = field(default_factory=set)
     # Modules named by a full `crate::` path outside a `use`.
-    paths: set = field(default_factory=set)
     functions: list = field(default_factory=list)
     lines: set = field(default_factory=set)
     clones: list = field(default_factory=list)
@@ -94,8 +93,6 @@ def analyze(file, data, files):
                 result.edges.add(target)
         elif kind == "use_declaration":
             result.edges.update(rust_targets(file, node, files, inline))
-        elif kind in ("scoped_identifier", "scoped_type_identifier", "token_tree"):
-            result.paths.update(rust_path_targets(file, node.text.decode(), files))
         elif kind == "mod_item":
             inline = (*inline, label(node))
         if not node.child_count:
@@ -123,5 +120,4 @@ def analyze(file, data, files):
 
     visit(tree.root_node, (), ())
     result.edges.discard(file)
-    result.paths.discard(file)
     return result

@@ -1,23 +1,14 @@
 import json
 import os
 from pathlib import Path
-import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
-from unittest.mock import patch
 
 from dependencies import cyclic_edges
-import domains
-from domains import wrong_way_links
 from metrics import LIMITS
 from source import analyze, production
-
-
-# Layers of an invented service: the real ones leave `domains.py` as they become crates.
-INVENTED_SERVICE = {"RANK": {"low": 0, "high": 1, "server": 2},
-                    "LAYER": {"lamp": "low", "roof": "high"}}
 
 
 class SyntaxTests(unittest.TestCase):
@@ -86,39 +77,6 @@ class SyntaxTests(unittest.TestCase):
         graph = {"a": {"b", "c"}, "b": {"a"}, "c": {"d"}, "d": {"c"}}
         self.assertEqual(set(cyclic_edges(graph)), {"a -> b", "b -> a", "c -> d", "d -> c"})
 
-    def test_rust_paths_outside_imports(self):
-        root = "packages/demo/src/"
-        files = {root + p for p in ("a.rs", "b.rs", "c/mod.rs", "d.rs")}
-        source = b"""
-          fn run(x: crate::a::Thing) { crate::b::go(); log!("{}", crate::c::name()); }
-          #[cfg(test)]
-          fn check() { crate::d::go(); }
-        """
-        result = analyze(root + "app.rs", source, files)
-        self.assertEqual(result.paths, {root + p for p in ("a.rs", "b.rs", "c/mod.rs")})
-        self.assertFalse(result.edges)
-
-    def test_domain_links_follow_the_layers(self):
-        root = "packages/service/src/"
-        lamp, roof, state = (root + p for p in ("domain/lamp/mod.rs", "domain/roof/mod.rs",
-                                                "app_state.rs"))
-        graph = {
-            lamp: {roof, state, root + "domain/mod.rs"},
-            roof: {lamp, state},
-            root + "domain/mod.rs": {lamp},
-            "packages/demo/src/lamp.rs": {roof},
-        }
-        upward = {"low -> high": [f"{lamp} uses roof"]}
-        with patch.multiple(domains, **INVENTED_SERVICE, CLOSED=set()):
-            self.assertEqual(wrong_way_links(graph), upward)
-        with patch.multiple(domains, **INVENTED_SERVICE, CLOSED={"low"}):
-            self.assertEqual(wrong_way_links(graph),
-                             upward | {"low -> server": [f"{lamp} uses app_state"]})
-
-    def test_new_domain_module_needs_a_layer(self):
-        with self.assertRaisesRegex(ValueError, "add `novel` to a layer"):
-            wrong_way_links({"packages/service/src/domain/novel/routes.rs": set()})
-
 
 class CommandTests(unittest.TestCase):
     def setUp(self):
@@ -134,13 +92,6 @@ class CommandTests(unittest.TestCase):
         self.write_caps({})
         (directory / "cycle_edges.txt").write_text("")
         self.git("init", "-q")
-
-    def use_layers_of_the_invented_service(self):
-        temp = tempfile.TemporaryDirectory()
-        self.addCleanup(temp.cleanup)
-        self.tool = shutil.copytree(self.tool, Path(temp.name) / "tool")
-        with (self.tool / "domains.py").open("a") as file:
-            file.writelines(f"{name} = {value}\n" for name, value in INVENTED_SERVICE.items())
 
     def write_caps(self, caps):
         budgets = {"cyclomatic": caps, "tiny_files": {}, "duplicate_bodies": {}}
@@ -206,24 +157,22 @@ class CommandTests(unittest.TestCase):
         self.assertEqual(len(report["metrics"]["cycle_edges"]), 2)
         self.assertIn("a.ts:1", error)
 
-    def test_domain_link_rejected_even_against_a_base_without_the_metric(self):
-        self.use_layers_of_the_invented_service()
-        source = self.root / "packages/service/src/domain/lamp/mod.rs"
-        target = self.root / "packages/service/src/domain/roof/mod.rs"
-        for file in (source, target):
-            file.parent.mkdir(parents=True)
-            file.write_text("fn run() {}")
+    def test_base_with_other_metrics_still_limits_the_shared_ones(self):
+        file = self.src / "a.ts"
+        self.write_caps({"packages/demo/src/a.ts::run": 21})
+        file.write_text("function run() {" + "if(x)y();" * 20 + "}")
         old = json.loads(self.baseline.read_text())
-        del old["limits"]["domain_links"]
+        old["limits"]["removed_since"] = 0
+        old["exceptions"]["removed_since"] = {"some key": 3}
+        del old["limits"]["tiny_files"]
         self.baseline.write_text(json.dumps(old))
         self.commit()
-        self.write_caps({})
-        self.git("add", ".")
+        self.write_caps({"packages/demo/src/a.ts::run": 21})
         self.run_tool("--check", "--base", "HEAD")
-        source.write_text("use crate::domain::roof::run;")
+        file.write_text("function run() {" + "if(x)y();" * 21 + "}")
+        self.write_caps({"packages/demo/src/a.ts::run": 22})
         error, _ = self.run_tool("--check", "--base", "HEAD", status=1)
-        self.assertIn("domain_links grew from 0 to 1: low -> high", error)
-        self.assertIn("domain/lamp/mod.rs uses roof", error)
+        self.assertIn("21 to 22", error)
 
     def test_moved_code_keeps_its_allowances(self):
         big = "function run() {" + "if(x)y();" * 21 + "}\n"

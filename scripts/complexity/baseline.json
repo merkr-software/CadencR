@@ -85,7 +85,6 @@
       "plugins/providers/cursor/src/normalize.rs::canonical_tool_name": 23,
       "plugins/providers/cursor/src/proxy/child_messages.rs::Proxy.attached_mcp_approval": 29
     },
-    "domain_links": {},
     "duplicate_bodies": {
       "1a9b68cc10918b5ad79b": 2,
       "211c984168d113db94ff": 2,
@@ -114,7 +113,6 @@
   "limits": {
     "cycle_edges": 0,
     "cyclomatic": 20,
-    "domain_links": 0,
     "duplicate_bodies": 1,
     "tiny_files": 5
   }
