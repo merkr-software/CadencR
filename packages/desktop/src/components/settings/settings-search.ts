@@ -6,7 +6,7 @@ import {
   type SettingsPageMeta,
 } from "./settings-catalog";
 
-export interface SettingsSearchPageResult {
+interface SettingsSearchPageResult {
   page: SettingsPageMeta;
   /** Whether the page's own name matched. */
   pageMatched: boolean;

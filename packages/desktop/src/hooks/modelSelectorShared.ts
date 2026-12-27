@@ -54,7 +54,7 @@ export function getProviderLabel(
   return providers.find((provider) => provider.id === providerId)?.label ?? providerId;
 }
 
-export function getModelOption(
+function getModelOption(
   providers: AgentCatalog["providers"] | undefined,
   providerId: string,
   modelId: string,

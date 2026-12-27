@@ -28,7 +28,7 @@ interface RemoteReasonTooltipProps {
 }
 
 /** A greyed entry's tooltip: its name, then where it runs. */
-export function RemoteReasonTooltip({
+function RemoteReasonTooltip({
   label,
   machineName,
   keys,

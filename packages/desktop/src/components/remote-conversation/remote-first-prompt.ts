@@ -13,7 +13,7 @@ import { resolveFirstPromptExtras, type FirstPromptExtras } from "./first-prompt
 const PERSISTED_WAIT_MS = 60_000;
 
 /** A setting picked for the conversation that its machine did not confirm: the prompt is held. */
-export class FirstPromptSettingsRefused extends Error {
+class FirstPromptSettingsRefused extends Error {
   constructor(machineName: string) {
     super(
       translateUi(
@@ -61,7 +61,7 @@ export function promptInHistory(sessionId: string, messageUuid: string): boolean
  * copy, with a database id); false when it does not within `timeoutMs`, or
  * the socket drops first (the reconnect checks the history again).
  */
-export function waitForPromptInHistory(
+function waitForPromptInHistory(
   sessionId: string,
   messageUuid: string,
   timeoutMs = PERSISTED_WAIT_MS,

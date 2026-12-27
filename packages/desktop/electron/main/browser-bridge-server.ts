@@ -5,7 +5,7 @@ import { optionalNumber, requiredRecord, requiredString } from "./browser-arg-va
 import { authenticateBridgeCaller } from "./browser-bridge-auth";
 import type { BrowserBridgeResult } from "./browser-mcp-dispatch";
 
-export interface BrowserBridgeRequestPayload {
+interface BrowserBridgeRequestPayload {
   tool_name: string;
   args: Record<string, unknown>;
   // Feature the calling MCP subprocess is pinned to; used as the browser scope so

@@ -99,7 +99,7 @@ export interface FeatureLayoutState {
   autoShares?: AutoShares;
 }
 
-export type AutoShares = Partial<Record<TabKind, number>>;
+type AutoShares = Partial<Record<TabKind, number>>;
 
 /** Bounds a remembered auto-layout share is clamped to, in percent. */
 const MIN_AUTO_SHARE = 20;
@@ -373,10 +373,6 @@ export function parseLayoutState(input: unknown): FeatureLayoutState | null {
     appliedLayoutId,
     ...(autoShares ? { autoShares } : {}),
   };
-}
-
-export function serializeLayoutState(state: FeatureLayoutState): string {
-  return JSON.stringify(state);
 }
 
 /**

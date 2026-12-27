@@ -8,12 +8,7 @@
  * when each store has its own dedicated suite.
  */
 import { beforeEach, describe, expect, it } from "vitest";
-import {
-  selectCommitOutput,
-  selectCommitOutcome,
-  selectCommitRunning,
-  useCommitOutputStore,
-} from "./useCommitOutputStore";
+import { commitOutput, useCommitOutputStore } from "./useCommitOutputStore";
 
 beforeEach(() => {
   useCommitOutputStore.setState({ byFeature: {} });
@@ -25,8 +20,8 @@ describe("useCommitOutputStore lifecycle", () => {
     store.append(1, "stale chunk from a previous run");
     store.start(1);
     const s = useCommitOutputStore.getState();
-    expect(selectCommitOutput(1)(s)).toBe("");
-    expect(selectCommitRunning(1)(s)).toBe(true);
+    expect(commitOutput.selectOutput(1)(s)).toBe("");
+    expect(commitOutput.selectRunning(1)(s)).toBe(true);
   });
 
   it("append() concatenates chunks in order", () => {
@@ -34,7 +29,7 @@ describe("useCommitOutputStore lifecycle", () => {
     store.start(1);
     store.append(1, "[main abc1234] feat: x\n");
     store.append(1, " 1 file changed\n");
-    expect(selectCommitOutput(1)(useCommitOutputStore.getState())).toBe(
+    expect(commitOutput.selectOutput(1)(useCommitOutputStore.getState())).toBe(
       "[main abc1234] feat: x\n 1 file changed\n",
     );
   });
@@ -53,7 +48,9 @@ describe("useCommitOutputStore lifecycle", () => {
     store.append(1, "already streamed\n");
     store.start(1);
 
-    expect(selectCommitOutput(1)(useCommitOutputStore.getState())).toBe("already streamed\n");
+    expect(commitOutput.selectOutput(1)(useCommitOutputStore.getState())).toBe(
+      "already streamed\n",
+    );
   });
 
   it("complete() flips running=false but preserves the buffer", () => {
@@ -62,19 +59,19 @@ describe("useCommitOutputStore lifecycle", () => {
     store.append(1, "ok\n");
     store.complete(1, true);
     const s = useCommitOutputStore.getState();
-    expect(selectCommitRunning(1)(s)).toBe(false);
-    expect(selectCommitOutput(1)(s)).toBe("ok\n");
-    expect(selectCommitOutcome(1)(s)).toBe("success");
+    expect(commitOutput.selectRunning(1)(s)).toBe(false);
+    expect(commitOutput.selectOutput(1)(s)).toBe("ok\n");
+    expect(commitOutput.selectOutcome(1)(s)).toBe("success");
   });
 
   it("records a failed outcome until the next run starts", () => {
     const store = useCommitOutputStore.getState();
     store.start(1);
     store.complete(1, false);
-    expect(selectCommitOutcome(1)(useCommitOutputStore.getState())).toBe("error");
+    expect(commitOutput.selectOutcome(1)(useCommitOutputStore.getState())).toBe("error");
 
     store.start(1);
-    expect(selectCommitOutcome(1)(useCommitOutputStore.getState())).toBeNull();
+    expect(commitOutput.selectOutcome(1)(useCommitOutputStore.getState())).toBeNull();
   });
 
   it("records a failure detail and terminal state atomically", () => {
@@ -84,8 +81,8 @@ describe("useCommitOutputStore lifecycle", () => {
     store.fail(1, "lint failed");
 
     const state = useCommitOutputStore.getState();
-    expect(selectCommitOutcome(1)(state)).toBe("error");
-    expect(selectCommitOutput(1)(state)).toBe("hook output\n\nlint failed\n");
+    expect(commitOutput.selectOutcome(1)(state)).toBe("error");
+    expect(commitOutput.selectOutput(1)(state)).toBe("hook output\n\nlint failed\n");
   });
 
   it("append() to one feature does not affect another feature's buffer", () => {
@@ -97,8 +94,8 @@ describe("useCommitOutputStore lifecycle", () => {
     store.append(1, "\nfeature-1 again");
 
     const s = useCommitOutputStore.getState();
-    expect(selectCommitOutput(1)(s)).toBe("feature-1 chunk\nfeature-1 again");
-    expect(selectCommitOutput(2)(s)).toBe("feature-2 chunk");
+    expect(commitOutput.selectOutput(1)(s)).toBe("feature-1 chunk\nfeature-1 again");
+    expect(commitOutput.selectOutput(2)(s)).toBe("feature-2 chunk");
   });
 
   it("complete() on one feature does not flip another feature's running flag", () => {
@@ -107,8 +104,8 @@ describe("useCommitOutputStore lifecycle", () => {
     store.start(2);
     store.complete(1, true);
     const s = useCommitOutputStore.getState();
-    expect(selectCommitRunning(1)(s)).toBe(false);
-    expect(selectCommitRunning(2)(s)).toBe(true);
+    expect(commitOutput.selectRunning(1)(s)).toBe(false);
+    expect(commitOutput.selectRunning(2)(s)).toBe(true);
   });
 
   it("reset() removes both buffer and running flag for a feature", () => {
@@ -117,8 +114,8 @@ describe("useCommitOutputStore lifecycle", () => {
     store.append(1, "data");
     store.reset(1);
     const s = useCommitOutputStore.getState();
-    expect(selectCommitOutput(1)(s)).toBe("");
-    expect(selectCommitRunning(1)(s)).toBe(false);
-    expect(selectCommitOutcome(1)(s)).toBeNull();
+    expect(commitOutput.selectOutput(1)(s)).toBe("");
+    expect(commitOutput.selectRunning(1)(s)).toBe(false);
+    expect(commitOutput.selectOutcome(1)(s)).toBeNull();
   });
 });

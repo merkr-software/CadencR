@@ -11,7 +11,7 @@ function selfMachine(state: RegistryState): RowMachine | null {
 }
 
 /** Where each of the other machines' conversations runs, by `rowMachineKey`. */
-export function rowMachinesFromRegistry(state: RegistryState): Map<string, RowMachine> {
+function rowMachinesFromRegistry(state: RegistryState): Map<string, RowMachine> {
   const machines = new Map<string, RowMachine>();
   for (const nodeId of state.peerIds) {
     const machine = state.machines[nodeId];

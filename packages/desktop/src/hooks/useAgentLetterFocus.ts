@@ -19,13 +19,13 @@ interface UseAgentLetterFocusOptions {
   onFocus: () => void;
 }
 
-export function isAgentFocusLetterKey(event: KeyboardEvent): boolean {
+function isAgentFocusLetterKey(event: KeyboardEvent): boolean {
   if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return false;
   if (event.isComposing || event.key === "Process") return false;
   return event.key.length === 1 && /^\p{L}$/u.test(event.key);
 }
 
-export function shouldFocusAgentFromKeydown(event: KeyboardEvent): boolean {
+function shouldFocusAgentFromKeydown(event: KeyboardEvent): boolean {
   if (!isAgentFocusLetterKey(event)) return false;
   const focusZone = getActiveFocusZone();
   if (focusZone && focusZone !== "main-content") return false;

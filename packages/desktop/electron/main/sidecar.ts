@@ -28,12 +28,12 @@ import { stopLiveWorkForQuit } from "./shutdown-intent";
 import { createExitedSidecarQuit } from "./sidecar-quit-cleanup";
 
 export { ensureLinuxSidecarExecutable } from "./sidecar-executable";
-export { describeStartupFailure, parsePhaseLine } from "./sidecar-process";
+export { describeStartupFailure } from "./sidecar-process";
 export type { SidecarPhase, SidecarStatusUpdate } from "./sidecar-process";
 
 const DEFAULT_DEV_API_BASE_URL = "http://127.0.0.1:5005";
 /** Tells the service to shut down when its stdin closes (see `ServiceProcess`). */
-export const EXIT_WITH_PARENT_FLAG = "--exit-with-parent";
+const EXIT_WITH_PARENT_FLAG = "--exit-with-parent";
 
 /** How a running service ended without Electron asking it to. */
 export interface SidecarExit {

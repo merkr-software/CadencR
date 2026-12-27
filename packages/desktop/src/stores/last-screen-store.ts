@@ -14,7 +14,7 @@ import { create } from "zustand";
  * In-memory only by design: on first launch (or a hard reload) we fall back
  * to `/`, which is fine — the drawer is global and works there too.
  */
-export interface LastScreen {
+interface LastScreen {
   pathname: string;
   search: Record<string, unknown>;
 }

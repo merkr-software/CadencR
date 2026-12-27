@@ -6,7 +6,7 @@ import { useSetting } from "@/hooks/useSetting";
  * resume the agent turns it interrupted. Read by the service's
  * `restart_continuations` startup pass. Defaults to enabled.
  */
-export const AGENT_RESTART_RESUME_SETTING_KEY = "agent_restart_resume_enabled";
+const AGENT_RESTART_RESUME_SETTING_KEY = "agent_restart_resume_enabled";
 
 export interface UseRestartResumeResult {
   enabled: boolean;

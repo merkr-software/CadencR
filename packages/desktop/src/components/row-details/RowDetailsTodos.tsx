@@ -24,7 +24,7 @@ interface TodoWindow {
  * A list too long to show whole keeps what is left to do, the todos under way
  * first; the ones done, then the ones that don't fit, come down to a count.
  */
-export function todoWindow(todos: readonly TodoItem[]): TodoWindow {
+function todoWindow(todos: readonly TodoItem[]): TodoWindow {
   if (todos.length <= MAX_ENTRIES) return { shown: todos, done: 0, more: 0 };
   const left = todos.filter((todo) => todo.status !== "completed");
   const done = todos.length - left.length;

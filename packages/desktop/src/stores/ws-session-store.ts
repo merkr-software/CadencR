@@ -35,14 +35,6 @@ import {
 import { sendSessionCommand, type SessionCommandSpec } from "./ws-session-commands";
 
 export type { PermissionMode, PendingPlanApproval } from "./ws-session-types";
-export {
-  type StreamingState,
-  type BlockMutation,
-  blocksPatchWithDerived,
-  createStreamingState,
-  processSdkMessage,
-  applyMutations,
-} from "./ws-message-processing";
 
 /** Whether the prompt waits for the agent's receipt: a follow-up sent mid-turn, or a widget's answer. */
 function shouldTrackPromptReceipt(session: SessionEntry, options: PromptDispatchOptions): boolean {

@@ -35,8 +35,7 @@ import { useManualConversationOrder } from "@/hooks/useManualConversationOrder";
 import { useDormantSplit } from "@/hooks/useDormantSplit";
 import { useFeatureArchiveConfirmation } from "@/components/useFeatureArchiveConfirmation";
 
-export const ACTIVE_FEATURE_STATUS: FeatureStatus = "active";
-export const ARCHIVED_FEATURE_STATUS: FeatureStatus = "archived";
+const ACTIVE_FEATURE_STATUS: FeatureStatus = "active";
 
 export interface ProjectFeaturesProps {
   projectId: number;

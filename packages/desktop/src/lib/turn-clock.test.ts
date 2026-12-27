@@ -2,11 +2,11 @@ import { afterEach, describe, expect, it } from "vitest";
 import { observeServerClock, resetServerClock } from "@/lib/server-clock";
 import {
   elapsedTurnClock,
-  formatWorkedLabel,
   formatWorkingLabel,
   parseModelSwitch,
   parseTurnSummary,
   turnClockFromStatus,
+  workedParts,
 } from "./turn-clock";
 
 afterEach(() => resetServerClock());
@@ -59,13 +59,16 @@ describe("turn clock", () => {
 });
 
 describe("persisted transcript rows", () => {
-  it("reads a turn summary as Worked - model - total - waiting - agent", () => {
+  it("reads a turn summary's model, total, waiting and agent time", () => {
     const summary = parseTurnSummary(
       JSON.stringify({ totalMs: 125_000, waitingMs: 5_000, agentMs: 120_000, models: ["gpt-5.5"] }),
     );
-    expect(summary && formatWorkedLabel(summary)).toBe(
-      "Worked - gpt-5.5 - 2m 5s - Waiting 5s - Agent 2m 0s",
-    );
+    expect(summary && workedParts(summary)).toEqual({
+      models: "gpt-5.5",
+      total: "2m 5s",
+      waiting: "5s",
+      agent: "2m 0s",
+    });
   });
 
   it("splits whole seconds so waiting and agent time add up to the total shown", () => {
@@ -77,18 +80,24 @@ describe("persisted transcript rows", () => {
         models: ["gpt-6.1-terra"],
       }),
     );
-    expect(summary && formatWorkedLabel(summary)).toBe(
-      "Worked - gpt-6.1-terra - 34s - Waiting 24s - Agent 10s",
-    );
+    expect(summary && workedParts(summary)).toEqual({
+      models: "gpt-6.1-terra",
+      total: "34s",
+      waiting: "24s",
+      agent: "10s",
+    });
   });
 
   it("joins the models a turn switched between and tolerates a malformed row", () => {
     const summary = parseTurnSummary(
       JSON.stringify({ totalMs: 3_000, waitingMs: 0, models: ["opus", "sonnet"] }),
     );
-    expect(summary && formatWorkedLabel(summary)).toBe(
-      "Worked - opus → sonnet - 3s - Waiting 0s - Agent 3s",
-    );
+    expect(summary && workedParts(summary)).toEqual({
+      models: "opus → sonnet",
+      total: "3s",
+      waiting: "0s",
+      agent: "3s",
+    });
     expect(parseTurnSummary("not json")).toBeNull();
     expect(parseTurnSummary(JSON.stringify({ models: [] }))).toBeNull();
   });

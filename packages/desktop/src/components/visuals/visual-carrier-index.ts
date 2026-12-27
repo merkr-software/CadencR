@@ -33,7 +33,7 @@ export function useVisualCarrierIndex(
 }
 
 /** The index of the stream being rendered (empty outside one). */
-export function useStreamVisualCarrierIndex(): VisualCarrierIndex {
+function useStreamVisualCarrierIndex(): VisualCarrierIndex {
   return useContext(VisualCarrierIndexContext);
 }
 

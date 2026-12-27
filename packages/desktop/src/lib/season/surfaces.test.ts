@@ -1,11 +1,9 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  collectSeasonSurfaces,
-  measureSurfaces,
-  scanSeasonSurfaces,
-  scrollerGroup,
-} from "./surfaces";
+import { measureSurfaces, scanSeasonSurfaces, scrollerGroup } from "./surfaces";
+
+/** The rects alone: these tests are about where snow can rest, not which element holds it. */
+const collectSeasonSurfaces = () => scanSeasonSurfaces().map((entry) => entry.rect);
 
 interface Box {
   x: number;

@@ -18,7 +18,7 @@ export const queryClient = new QueryClient({
  * prefixes.
  *
  * Orval emits per-endpoint query keys keyed by URL string (e.g.
- * `["/api/features", { project_id }]`, `["/api/features/123/plan/progress"]`).
+ * `["/api/features", { project_id }]`, `["/api/features/123/diff-comments"]`).
  * React Query's default prefix matching only matches *array* prefixes, so a
  * key like `["/api/features"]` will NOT match `["/api/features/123"]` — the
  * first elements are different strings. This helper bridges that gap by doing

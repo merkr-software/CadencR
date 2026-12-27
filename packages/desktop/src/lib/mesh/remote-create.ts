@@ -11,17 +11,14 @@ import {
 import type { MachineClient } from "./machine-client";
 
 /** What a launch key made on the machine, as it answers it. */
-export type LaunchOutcome =
+type LaunchOutcome =
   | { kind: "made"; featureId: number }
   | { kind: "none" }
   /** No answer, or a machine whose build predates launch keys. */
   | { kind: "unknown"; error: unknown };
 
 /** Ask the machine whether a request under `launchKey` created a conversation there. */
-export async function lookUpLaunch(
-  client: MachineClient,
-  launchKey: string,
-): Promise<LaunchOutcome> {
+async function lookUpLaunch(client: MachineClient, launchKey: string): Promise<LaunchOutcome> {
   try {
     const feature = await getMachineFeatureByLaunchKey(client, launchKey);
     return { kind: "made", featureId: feature.id };

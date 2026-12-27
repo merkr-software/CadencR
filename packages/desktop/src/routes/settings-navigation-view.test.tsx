@@ -3,7 +3,7 @@ import { cleanup, render, screen, fireEvent, act } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ComponentType } from "react";
-import { collectSeasonSurfaces } from "@/lib/season/surfaces";
+import { scanSeasonSurfaces } from "@/lib/season/surfaces";
 
 const mocks = vi.hoisted(() => ({
   search: {} as { tab?: string; section?: string },
@@ -273,10 +273,12 @@ describe("Settings page", () => {
     const surfaceBounds = vi.spyOn(surface, "getBoundingClientRect");
 
     surfaceBounds.mockReturnValue(new DOMRect(20, 54, 100, 30));
-    expect(collectSeasonSurfaces()).toEqual([expect.objectContaining({ id: "settings-preview" })]);
+    expect(scanSeasonSurfaces().map(({ rect }) => rect)).toEqual([
+      expect.objectContaining({ id: "settings-preview" }),
+    ]);
 
     surfaceBounds.mockReturnValue(new DOMRect(20, 34, 100, 30));
-    expect(collectSeasonSurfaces()).toEqual([]);
+    expect(scanSeasonSurfaces().map(({ rect }) => rect)).toEqual([]);
   });
 
   it.each([{ tab: "marketplace" }, { section: "marketplace" }])(

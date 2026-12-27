@@ -2,7 +2,7 @@ import { create } from "zustand";
 import type { SidebarOptionId, SidebarSectionId } from "@/lib/sidebar-config";
 
 /** The header button that opened the display options. */
-export interface SidebarOptionsOrigin {
+interface SidebarOptionsOrigin {
   /**
    * Where it stood then: the popover opens level with it, and stays put while
    * the sidebar swaps in the samples.

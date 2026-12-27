@@ -1,8 +1,8 @@
 import type { SlashCommandKind } from "@/lib/slash-command";
 
 export type PromptCommandTriggerChar = "/" | "$";
-export type PromptCommandPlacement = "prompt_start" | "anywhere";
-export type SkillReferenceTrigger = "slash" | "dollar";
+type PromptCommandPlacement = "prompt_start" | "anywhere";
+type SkillReferenceTrigger = "slash" | "dollar";
 
 export interface PromptCommandPolicy {
   slashCommandPlacement: PromptCommandPlacement;

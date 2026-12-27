@@ -15,7 +15,7 @@ import { trackGitView } from "@/lib/feature-usage";
 export const GIT_VIEW_MODE_SETTING = "git_view_mode";
 const GIT_SIDEBAR_COLLAPSED_SETTING = "git_sidebar_collapsed";
 
-export function isGitViewMode(value: string | undefined): value is GitViewMode {
+function isGitViewMode(value: string | undefined): value is GitViewMode {
   return (
     value === "uncommitted" ||
     value === "vs-target" ||

@@ -28,13 +28,9 @@ const PERSISTED_ROUTES: readonly RegExp[] = [
   "/api/features/recent",
   `/api/features/${ID}`,
   `/api/features/${ID}/settings`,
-  `/api/features/${ID}/model-settings`,
-  `/api/features/${ID}/provider-settings`,
   `/api/features/${ID}/row-summary`,
   "/api/workspace/settings",
   `/api/workspace/settings/${ID}`,
-  "/api/workspace/model-settings",
-  "/api/workspace/provider-settings",
   "/api/agent-catalog",
 ].map((route) => new RegExp(`^${route}(?:\\?.*)?$`));
 

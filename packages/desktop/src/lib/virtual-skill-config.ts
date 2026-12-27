@@ -109,7 +109,7 @@ export function parseVirtualSkillConfig(raw: string | null | undefined): ParsedV
   return { config: value, error: null };
 }
 
-export function isEmptyVirtualSkillConfig(config: VirtualSkillConfig): boolean {
+function isEmptyVirtualSkillConfig(config: VirtualSkillConfig): boolean {
   return (
     !config.target &&
     !config.thinking &&

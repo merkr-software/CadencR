@@ -6,24 +6,6 @@ import {
   type SessionStatusState,
 } from "@/stores/session-status-store";
 
-export function aggregateFeatureStatus(entries: readonly SessionStatusEntry[]): {
-  status: LiveAgentStatus;
-  kind: PendingKind | null;
-} {
-  let best: { status: LiveAgentStatus; kind: PendingKind | null } = {
-    status: "idle",
-    kind: null,
-  };
-  for (const e of entries) {
-    if (e.status === "question") {
-      if (best.status !== "question") best = { status: "question", kind: e.kind };
-    } else if (e.status === "agent" && best.status === "idle") {
-      best = { status: "agent", kind: null };
-    }
-  }
-  return best;
-}
-
 /** Whether any session of `featureId` is waiting on the user. */
 export function isFeatureWaiting(
   bySession: Record<number, SessionStatusEntry>,
@@ -35,7 +17,7 @@ export function isFeatureWaiting(
 }
 
 /**
- * Each feature's aggregated status (as `aggregateFeatureStatus` ranks it), in
+ * Each feature's aggregated status (`question` over `agent` over `idle`), in
  * `featureIds` order, from one pass over the sessions.
  */
 export function aggregateFeatureStatuses(
@@ -131,16 +113,6 @@ export function useFeatureStatus(featureId: number | null | undefined): {
       featureId == null ? EMPTY_FEATURE_STATUS : featureStatusIn(s.bySession, featureId),
     ),
   );
-}
-
-export function useLiveWorkingCount(sessionIds: readonly number[]): number {
-  return useSessionStatusStore((s) => {
-    let count = 0;
-    for (const id of sessionIds) {
-      if (s.bySession[id]?.status === "agent") count++;
-    }
-    return count;
-  });
 }
 
 /** How many sessions have an agent mid-turn (gates waiting on the user excluded). */

@@ -50,7 +50,7 @@ export interface ActiveMatchTarget {
   occurrenceInBlock: number;
 }
 
-export function supportsHighlightApi(): boolean {
+function supportsHighlightApi(): boolean {
   return (
     typeof CSS !== "undefined" &&
     "highlights" in CSS &&

@@ -10,7 +10,7 @@ import { parseRecordedSetupRun, type WorktreeSetupRun } from "./setup-run";
 
 export type LaunchStepState = "pending" | "active" | "done" | "error";
 
-export interface LaunchCommand {
+interface LaunchCommand {
   text: string;
   state: LaunchStepState;
 }

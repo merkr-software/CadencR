@@ -338,7 +338,7 @@ interface SaveDialogOptions {
   title?: string;
 }
 
-export function parseSaveDialogOptions(rawOpts: unknown): SaveDialogOptions {
+function parseSaveDialogOptions(rawOpts: unknown): SaveDialogOptions {
   if (!rawOpts || typeof rawOpts !== "object") {
     throw new Error("Expected save-dialog options.");
   }

@@ -24,7 +24,7 @@ import { createdKind, type CreatedKind, type PluginPart } from "./plugin-parts";
 import { refreshCustomTabLists } from "./refresh-lists";
 import { goToCustomTabWorkspace, type AuthoringWorkspace } from "./useOpenCustomTabProject";
 
-export interface CreateRequest {
+interface CreateRequest {
   name: string;
   description: string;
   /** What it starts with: at least one. */

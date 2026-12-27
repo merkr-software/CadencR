@@ -28,7 +28,6 @@ export type {
   BrowserSitePermissionDecision,
   BrowserSitePermissionRequest,
   BrowserShortcut,
-  BrowserShortcutBinding,
   BrowserStateSnapshot,
   BrowserTabError,
   BrowserTabErrorKind,
@@ -37,8 +36,6 @@ export type {
 } from "../../src/shared/browser-types";
 
 export type {
-  BrowserResponsiveColorScheme,
-  BrowserResponsivePreset,
   BrowserResponsiveRequest,
   BrowserResponsiveState,
 } from "../../src/shared/browser-responsive";
@@ -46,7 +43,6 @@ export type {
 export {
   BROWSER_SITE_PERMISSIONS,
   BROWSER_SITE_PERMISSION_DECISIONS,
-  MAX_BROWSER_FAVICON_DATA_URL_LENGTH,
   MAX_BROWSER_FIND_QUERY_LENGTH,
   MAX_BROWSER_LIBRARY_QUERY_LENGTH,
   MAX_BROWSER_LIBRARY_URL_LENGTH,

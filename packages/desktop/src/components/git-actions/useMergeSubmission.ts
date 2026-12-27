@@ -17,7 +17,7 @@ import {
   type GitOutputSubmissionResult,
 } from "./useGitOutputSubmission";
 
-export interface MergeSubmissionArgs {
+interface MergeSubmissionArgs {
   mode: GitMergeMode;
   saveAsDefault: boolean;
 }

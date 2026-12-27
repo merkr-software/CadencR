@@ -30,14 +30,6 @@ function mostRecentPendingEntry(
   return best;
 }
 
-/** The feature of `mostRecentPendingEntry`. */
-export function mostRecentPendingFeatureId(
-  bySession: SessionStatusState["bySession"],
-  accept?: (entry: SessionStatusEntry) => boolean,
-): number | null {
-  return mostRecentPendingEntry(bySession, accept)?.featureId ?? null;
-}
-
 interface PendingRowFilter {
   /** Requests that don't count (plans). Already left out of `remote`. */
   skipRequestIds?: ReadonlySet<string>;

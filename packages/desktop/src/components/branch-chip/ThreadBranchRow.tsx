@@ -17,7 +17,7 @@ import { useUnlinkFeatureBranch, type BranchOrigin, type ThreadBranch } from "@/
 import { prStatusLabel, PrToneDot } from "@/components/PrStatusIndicators";
 import { Button } from "@/components/ui/button";
 import { toastError } from "@/lib/api-errors";
-import { openPullRequestExternally } from "@/lib/open-pull-request";
+import { openPullRequestExternally } from "@/lib/pr-merge";
 import type { ThreadPr } from "@/lib/thread-prs";
 import { cn } from "@/lib/utils";
 import { BRANCH_NAME_CLASS } from "./BranchPickerParts";

@@ -141,14 +141,6 @@ useUnreadStore.subscribe((state, previous) => {
   saveUnreadMarks(state);
 });
 
-/**
- * Narrow per-feature subscription: re-renders the consumer only when *this*
- * feature's unread flag flips — safe to call in the memoized sidebar row.
- */
-export function useIsFeatureUnread(featureId: number): boolean {
-  return useUnreadStore((s) => s.byFeature[featureId] === true);
-}
-
 /** Whether the feature has an unread reply or an unseen failure. */
 export function useIsFeatureMarked(featureId: number): boolean {
   return useUnreadStore((s) => featureMark(s, featureId) !== "none");

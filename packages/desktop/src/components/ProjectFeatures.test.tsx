@@ -60,13 +60,11 @@ async function openLabelEditor(user: UserEvent, featureText: string): Promise<vo
 }
 
 const mockNavigate = vi.fn();
-const _mockInvalidate = vi.fn();
 const mockUpdateLabel = vi.fn();
 const mockUpdateStatus = vi.fn();
 const mockUpdatePinned = vi.fn();
 const mockDelete = vi.fn();
 const mockDeleteWorktree = vi.fn();
-const mockDeleteBranch = vi.fn();
 const mockDisconnectSession = vi.fn();
 
 const { mockCopyToClipboard, mockListFeatureLabels } = vi.hoisted(() => ({
@@ -223,7 +221,6 @@ vi.mock("@/api/generated", async (importOriginal) => ({
     }),
   ),
   useDeleteWorktree: vi.fn(() => ({ mutateAsync: mockDeleteWorktree })),
-  useDeleteFeatureBranch: vi.fn(() => ({ mutateAsync: mockDeleteBranch })),
   useKillTerminalSessions: vi.fn(() => ({ mutateAsync: vi.fn() })),
   useCheckBranchDelete: vi.fn(() => ({
     data: { branch: "feature/a", target_branch: "main", merged: true },
@@ -278,7 +275,6 @@ describe("ProjectFeatures", () => {
     mockUpdatePinned.mockClear();
     mockDelete.mockClear();
     mockDeleteWorktree.mockClear();
-    mockDeleteBranch.mockClear();
     mockDisconnectSession.mockClear();
     mockCopyToClipboard.mockClear();
     mockListFeatureWorktrees.mockReturnValue({ data: [] });

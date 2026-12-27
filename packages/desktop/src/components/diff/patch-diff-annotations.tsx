@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import type { CommentThread } from "@/api/generated";
 import type { PrThreadLine } from "@/lib/pr-review-threads";
 import { CommentExtendLine, CommentWidgetLine, type DiffComment } from "./DiffCommentWidget";
-import type { ActiveWidget, CommentCallbacks, CommentLineData } from "./diff-comment-decorations";
+import type { ActiveWidget, CommentCallbacks, CommentLineData } from "./diff-comment-types";
 import { PrReviewThreadAnnotation } from "./PrReviewThreadAnnotation";
 
 export type CommentSide = "old" | "new";

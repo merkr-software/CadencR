@@ -1,11 +1,11 @@
 import { type UiTranslator } from "@/lib/i18n/ui";
 export const GIT_DIFF_VIEW_MODE_KEY = "git_diff_view_mode";
 
-export const GIT_DIFF_VIEW_MODES = ["unified", "split"] as const;
+const GIT_DIFF_VIEW_MODES = ["unified", "split"] as const;
 
 export type GitDiffViewMode = (typeof GIT_DIFF_VIEW_MODES)[number];
 
-export const DEFAULT_GIT_DIFF_VIEW_MODE: GitDiffViewMode = "unified";
+const DEFAULT_GIT_DIFF_VIEW_MODE: GitDiffViewMode = "unified";
 
 export interface GitDiffViewModeOption {
   value: GitDiffViewMode;

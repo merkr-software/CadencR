@@ -2,7 +2,7 @@ import { create } from "zustand";
 import { composerKeyFor } from "./composer-context-store";
 
 /** How long the first Esc keeps "stop" armed before it lapses. */
-export const STOP_ARM_WINDOW_MS = 1600;
+const STOP_ARM_WINDOW_MS = 1600;
 
 interface StopArmState {
   /** Composer (session key) whose next Esc stops the agent, or null. */

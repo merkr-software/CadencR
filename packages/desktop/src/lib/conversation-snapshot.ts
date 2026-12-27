@@ -1,5 +1,5 @@
 import type { FeatureAgentStateResponse } from "@/api/generated";
-import { serverBlocksToAgentBlocks } from "@/hooks/useFeatureAgentState";
+import { serverBlocksToAgentBlocks } from "@/lib/agent-state-blocks";
 import type { PersistedStatePayload } from "@/stores/ws-session-types";
 import { savedTodosOf } from "@/stores/ws-task-todos";
 import { persistedSessionToLifecycle } from "@/stores/ws-turn-lifecycle";

@@ -48,8 +48,6 @@ import {
 import { verbosityControlsCollapse, type AgentVerbosityMode } from "@/lib/agent-verbosity";
 import { blockMessageDbId } from "@/stores/ws-message-identity";
 import type { SessionReplyEnvelope } from "@/lib/session-reply";
-
-export type { AgentBlockData, BlockType } from "@/types/agent-block";
 import {
   rendersStandaloneToolResult,
   rendersToolCall,

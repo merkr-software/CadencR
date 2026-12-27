@@ -1,7 +1,7 @@
 import { create } from "zustand";
 
 /** A file `cadencr open` asked for, waiting for its conversation's workspace. */
-export interface PendingCliFileOpen {
+interface PendingCliFileOpen {
   featureId: number;
   /** Relative to the conversation's editor root. */
   relativePath: string;

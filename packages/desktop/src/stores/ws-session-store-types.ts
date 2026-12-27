@@ -22,7 +22,7 @@ import type {
 } from "./ws-session-types";
 
 /** A pending dirty-worktree confirmation for a rewind, surfaced as a dialog. */
-export interface BranchConfirmState {
+interface BranchConfirmState {
   /** Store key of the session being rewound. */
   sessionId: string;
   messageId: number;
@@ -31,7 +31,7 @@ export interface BranchConfirmState {
 }
 
 /** One-shot signal to prefill a session's composer with a rewound/forked draft. */
-export interface ComposerPrefill {
+interface ComposerPrefill {
   /** Store key of the session whose composer should receive the text. */
   sessionId: string;
   text: string;
@@ -44,7 +44,7 @@ export interface ComposerPrefill {
  * feature. The store can't navigate, so `forkFromMessage` parks the target here
  * and the source session's `AgentSession` effect performs the navigation.
  */
-export interface ForkNavigation {
+interface ForkNavigation {
   /** Store key of the session that initiated the fork (only it navigates). */
   sessionId: string;
   projectId: number;

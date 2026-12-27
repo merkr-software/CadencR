@@ -33,7 +33,7 @@ import { apiErrorMessage } from "@/lib/api-errors";
 import { StashChangesDialogBody, type StashDialogViewModel } from "./StashChangesDialogBody";
 import { useStashDialogShortcuts } from "./useStashDialogShortcuts";
 
-export interface StashChangesDialogProps {
+interface StashChangesDialogProps {
   featureId: number;
   open: boolean;
   onOpenChange: (open: boolean) => void;

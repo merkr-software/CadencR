@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it } from "vitest";
 import type { AgentBlockData } from "@/types/agent-block";
 import { promptImageSrc, resetPromptBlobCacheForTest } from "@/lib/prompt-image-cache";
-import { buildUserMessageContent, parseUserMessageContent } from "@/types/agent-types";
+import { buildUserMessageContent } from "@/test-fixtures/user-message-content";
+import { parseUserMessageContent } from "@/types/agent-types";
 import {
   canonicalUserMessageBlock,
   mergeCanonicalBlocks,

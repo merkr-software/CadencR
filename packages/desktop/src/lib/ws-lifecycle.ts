@@ -41,11 +41,11 @@ import {
 /** Closed on purpose: nothing went wrong. */
 export const WS_CLOSE_NORMAL = 1000;
 /** The service is overloaded or rate-limited: retry later. */
-export const WS_CLOSE_TRY_AGAIN_LATER = 1013;
+const WS_CLOSE_TRY_AGAIN_LATER = 1013;
 /** Backend close reason for single-socket outbound backpressure (not a global rate limit). */
 const WS_CLOSE_REASON_OVERLOADED = "overloaded";
 /** No close frame: the transport failed, or the upgrade was refused. */
-export const WS_CLOSE_ABNORMAL = 1006;
+const WS_CLOSE_ABNORMAL = 1006;
 /** The service refused what the socket carries (plugin grant revoked or expired). */
 export const WS_CLOSE_POLICY_VIOLATION = 1008;
 

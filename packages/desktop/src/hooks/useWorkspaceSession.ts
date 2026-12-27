@@ -138,9 +138,9 @@ function workspaceSessionSource(activity: WorkspaceActivity, sessionId: string):
 }
 
 /**
- * A workspace's session entry: the live store slice while the workspace is on
- * screen, a sample of it taken after it changes while it is kept mounted but
- * hidden.
+ * A slice of a workspace's session entry: the live store slice while the
+ * workspace is on screen, a sample of it taken after it changes while it is kept
+ * mounted but hidden.
  *
  * A session entry changes with every stream delta. Rendering each one in a
  * workspace nobody is looking at would make every hidden agent cost as much as
@@ -148,20 +148,12 @@ function workspaceSessionSource(activity: WorkspaceActivity, sessionId: string):
  * never shown stale, and a session that did not change while hidden re-renders
  * nothing at all on either transition. Every consumer of one session in one
  * workspace shares a single sampler, so they render together, on one sample.
- */
-export function useWorkspaceSession(sessionId: string): SessionEntry | undefined {
-  const activity = useWorkspaceActivity();
-  const source = useMemo(() => workspaceSessionSource(activity, sessionId), [activity, sessionId]);
-  return useSyncExternalStore(source.subscribe, source.getSnapshot);
-}
-
-/**
- * A slice of the workspace's session entry (same live / sampled rule as
- * `useWorkspaceSession`), kept while it stays shallow-equal: the consumer
- * re-renders only when a selected field changes, not on every stream delta.
- * A notification that left this session's entry unchanged (another session
- * streaming) costs no `select` call; pass a module-level `select` so a
- * re-render does not call it again either.
+ *
+ * The slice is kept while it stays shallow-equal: the consumer re-renders only
+ * when a selected field changes, not on every stream delta. A notification that
+ * left this session's entry unchanged (another session streaming) costs no
+ * `select` call; pass a module-level `select` so a re-render does not call it
+ * again either.
  */
 export function useWorkspaceSessionSelector<T extends object>(
   sessionId: string,

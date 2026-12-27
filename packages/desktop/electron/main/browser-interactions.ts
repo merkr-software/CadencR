@@ -23,7 +23,7 @@ export interface BrowserWaitResult {
   elapsedMs: number;
 }
 
-export const DEFAULT_WAIT_TIMEOUT_MS = 5_000;
+const DEFAULT_WAIT_TIMEOUT_MS = 5_000;
 
 export async function resolveTarget(
   wc: WebContents,

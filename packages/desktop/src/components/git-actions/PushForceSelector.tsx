@@ -74,7 +74,7 @@ function pushForceOptions(t: UiTranslator): ReadonlyArray<RadioCardOption<PushFo
  * the two in step; the backend echoes this same string as the first line of
  * the terminal pane, so a drift is visible the moment a push starts.
  */
-export function pushCommandLine(force: PushForceMode): string {
+function pushCommandLine(force: PushForceMode): string {
   const flag =
     force === PushForceMode.force
       ? " --force"

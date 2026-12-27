@@ -3,7 +3,8 @@ import { updateQuestionDraft, useQuestionDraftStore } from "./question-drafts";
 // @vitest-environment happy-dom
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { toast } from "sonner";
-import { useWsSessionStore, applyMutations, createStreamingState } from "./ws-session-store";
+import { useWsSessionStore } from "./ws-session-store";
+import { applyMutations, createStreamingState } from "./ws-message-processing";
 import { BLOCK_CONTENT_MAX_CHARS, TRUNCATION_NOTICE } from "@/lib/block-content-budget";
 import { updateSession } from "./ws-session-types";
 import { savedTodosOf } from "./ws-task-todos";

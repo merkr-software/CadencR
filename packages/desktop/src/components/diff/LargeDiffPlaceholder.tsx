@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { formatBytes } from "@/lib/diff-thresholds";
 import { NumStat } from "@/components/NumStat";
 
-export type LargeDiffPlaceholderVariant = "large" | "binary";
+type LargeDiffPlaceholderVariant = "large" | "binary";
 
 interface LargeDiffPlaceholderProps {
   variant: LargeDiffPlaceholderVariant;

@@ -828,11 +828,6 @@
           "read": "Read-only",
           "sheetTitle": "Mode"
         },
-        "modelPickerRow": {
-          "inheritModel": "Inherit ({{model}})",
-          "noOptionFound": "No option found.",
-          "searchOptions": "Search options..."
-        },
         "modelSelector": {
           "failedToLoadProviderCatalog": "Failed to load provider catalog.",
           "failedToLoadTheModelSelection": "Failed to load the model selection.",
@@ -1357,9 +1352,6 @@
       "plan": {
         "sendFailed": "Couldn't send your plan decision",
         "timeout": "The plan response timed out."
-      },
-      "question": {
-        "numbered": "Question {{number}}"
       },
       "referencedWorktreeTip": {
         "checkingTheReferencedConversationForAWorktree": "Checking the referenced conversation for a worktree…",
@@ -9208,16 +9200,6 @@
           "typeParam": "type param",
           "variable": "variable"
         },
-        "template": {
-          "date": "Current date (YYYY-MM-DD)",
-          "feature_description": "Feature description (PRD or user input)",
-          "feature_title": "The user-provided feature name",
-          "phase_name": "Name of the current phase",
-          "phaseArtifact": "Artifact from '{{phase}}' phase",
-          "prior_artifacts": "Concatenated artifacts from input phases",
-          "project_name": "Project name",
-          "project_path": "Project filesystem path"
-        },
         "transport": {
           "connectFailed": "LSP connect failed",
           "disconnected": "LSP transport is not connected",
@@ -9435,7 +9417,6 @@
           "pushed": "Pushed"
         },
         "diffHeader": {
-          "filesChanged_zero": "{{count, number}} files changed",
           "filesChanged_one": "{{count, number}} file changed",
           "filesChanged_other": "{{count, number}} files changed"
         },
@@ -9453,31 +9434,6 @@
         "diffLayout": {
           "expandGitFileList": "Expand Git file list",
           "resizeGitFileList": "Resize Git file list"
-        },
-        "diffSearch": {
-          "clearSearchEscape": "Clear search (Escape)",
-          "nextMatchEnter": "Next match (Enter)",
-          "previousMatchShortcut": "Previous match ({{shortcut}})",
-          "searchInDiff": "Search in diff"
-        },
-        "diffSettings": {
-          "autoLoadFullDiff": "AutoLoad FullDiff",
-          "diffMode": "Diff Mode",
-          "diffSettings": "Diff settings",
-          "disable": "Disable",
-          "enable": "Enable",
-          "fontSize": "Font Size",
-          "highlightEngine": "Highlight Engine",
-          "highlightMode": "Highlight Mode",
-          "large": "Large",
-          "lineMode": "Line Mode",
-          "medium": "Medium",
-          "noWrap": "No Wrap",
-          "reloadReq": "(reload req.)",
-          "small": "Small",
-          "split": "Split",
-          "unified": "Unified",
-          "wrap": "Wrap"
         },
         "diffViewer": {
           "loadingDiff": "Loading diff...",

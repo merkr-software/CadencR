@@ -103,7 +103,7 @@ interface SidebarNavigateDetail {
  * focused row to the next one in `featureIndexes`, mounting it if needed, or
  * into the list from its first or last row.
  */
-export function useVirtualListNavigation(
+function useVirtualListNavigation(
   rootRef: RefObject<HTMLDivElement | null>,
   featureIndexes: readonly number[],
   focusIndex: (index: number) => void,

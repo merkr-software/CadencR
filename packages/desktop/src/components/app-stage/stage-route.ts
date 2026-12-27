@@ -5,11 +5,11 @@
  */
 
 /** The `ws-session` page: every conversation shares this key. */
-export const CONVERSATION_CONTENT_KEY = "/ws-session";
+const CONVERSATION_CONTENT_KEY = "/ws-session";
 /** The list and every detail page of the marketplace share this key. */
 const MARKETPLACE_CONTENT_KEY = "/marketplace";
 /** `#/`: the phone layout's inbox (or, with `?projectId=`, the project's restore). */
-export const HOME_CONTENT_KEY = "/";
+const HOME_CONTENT_KEY = "/";
 
 /**
  * What the routed page is keyed on. Every conversation shares one key: the

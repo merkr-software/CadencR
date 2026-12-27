@@ -7,7 +7,7 @@ import type { VisualIconTable } from "./visual-icons";
 import { VISUAL_KIT_CSS } from "./visual-kit";
 
 /** Libraries an HTML visual can load with `<script src="cadencr:<name>">`. */
-export const VISUAL_LIBRARIES = ["d3", "chart.js", "diagram"] as const;
+const VISUAL_LIBRARIES = ["d3", "chart.js", "diagram"] as const;
 export type VisualLibrary = (typeof VISUAL_LIBRARIES)[number];
 
 const LIBRARY_TAG = /<script\b[^>]*?\bsrc\s*=\s*(["'])cadencr:([\w.-]+)\1[^>]*>\s*<\/script\s*>/gi;

@@ -5,7 +5,6 @@ import {
   SIDEBAR_OPTIONS,
 } from "./sidebar-config";
 import {
-  matchSidebarPreset,
   nearestSidebarPreset,
   SIDEBAR_PRESETS,
   sidebarDisplayValues,
@@ -27,6 +26,12 @@ const BEHAVIOUR_KEYS = [
   "sidebar_block_order",
   "sidebar_folded_blocks",
 ];
+
+/** The preset a config matches exactly, or null once it is customized. */
+function matchSidebarPreset(config: Parameters<typeof nearestSidebarPreset>[0]) {
+  const { preset, changes } = nearestSidebarPreset(config);
+  return changes === 0 ? preset.id : null;
+}
 
 describe("sidebar presets", () => {
   it("makes Classic the defaults", () => {

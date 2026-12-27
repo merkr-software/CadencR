@@ -38,7 +38,7 @@ export interface StartupRecoveryState {
   dbPath: string | null;
 }
 
-export const NEWER_DATABASE_MARKER = "updated by a newer version of Cadencr";
+const NEWER_DATABASE_MARKER = "updated by a newer version of Cadencr";
 export function isNewerDatabaseStartupFailure(message: string): boolean {
   return message.includes(NEWER_DATABASE_MARKER);
 }

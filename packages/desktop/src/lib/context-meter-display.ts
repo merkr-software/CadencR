@@ -9,7 +9,7 @@ export const CONTEXT_METER_DISPLAYS = ["bar_percent", "percent", "tokens", "left
 
 export type ContextMeterDisplay = (typeof CONTEXT_METER_DISPLAYS)[number];
 
-export const DEFAULT_CONTEXT_METER_DISPLAY: ContextMeterDisplay = "bar_percent";
+const DEFAULT_CONTEXT_METER_DISPLAY: ContextMeterDisplay = "bar_percent";
 
 const DISPLAY_LABEL: Record<ContextMeterDisplay, (t: UiTranslator) => string> = {
   bar_percent: (t) => t("conversation.composer.contextMeter.barPercent", "Bar + percentage"),

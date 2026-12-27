@@ -44,7 +44,7 @@ export function isSvgFile(filePath: string): boolean {
   return getFileExtension(filePath) === "svg";
 }
 
-export function isDelimitedTextFile(filePath: string): boolean {
+function isDelimitedTextFile(filePath: string): boolean {
   const ext = getFileExtension(filePath);
   return ext === "csv" || ext === "tsv";
 }

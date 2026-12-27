@@ -32,7 +32,7 @@ export function assertBrowserMutationAllowed(liveUrl: string): void {
  * the origin-store's history helper this is intentionally scheme-agnostic — it
  * backs the external-automation check, which only ever compares http(s) origins.
  */
-export function originOf(url: string): string | null {
+function originOf(url: string): string | null {
   try {
     return new URL(url).origin;
   } catch {

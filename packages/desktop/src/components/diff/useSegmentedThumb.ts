@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 
-export interface SegmentedThumb {
+interface SegmentedThumb {
   left: number;
   width: number;
   /** True only when the selection moved, so the thumb slides between tabs and snaps everywhere else. */

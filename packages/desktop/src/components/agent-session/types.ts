@@ -10,8 +10,7 @@ import type { TodoItem } from "@/types/agent";
 import type { ContextUsageState } from "@/types/agent";
 import type { PendingPermission } from "@/types/agent-permission";
 // `AgentSession` is a live UI consumer — it reads the canonical 3-value
-// status pushed by the backend. Workflow-level lifecycle decisions live
-// elsewhere (and use the legacy `AgentStatus`).
+// status pushed by the backend.
 import type { LiveAgentStatus as AgentStatus } from "@/types/agent";
 import type { SlashCommand } from "@/lib/slash-command";
 import type { PromptCommandPolicy } from "@/lib/prompt-command-policy";

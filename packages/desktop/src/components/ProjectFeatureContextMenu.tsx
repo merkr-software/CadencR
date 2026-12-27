@@ -30,7 +30,7 @@ import { useArchiveCleanupReviewStore } from "@/stores/archive-cleanup-review-st
 import { closeFeatureActivityNoun } from "@/lib/feature-activity-close";
 import { useProjectGit } from "@/hooks/useProjectGit";
 import { copyToClipboard } from "@/lib/clipboard";
-import { openPullRequestExternally, prNoun } from "@/lib/open-pull-request";
+import { openPullRequestExternally, prNoun } from "@/lib/pr-merge";
 import { archiveActionLabel, pinActionLabel } from "@/components/ProjectFeatureRowParts";
 import { useIsFeatureMarked, useUnreadStore } from "@/stores/unread-store";
 import { useSidebarRenameStore } from "@/stores/sidebar-rename-store";

@@ -11,7 +11,7 @@ import { isLiveStatusKnown } from "@/stores/session-status-selectors";
 import { useSessionStatusStore } from "@/stores/session-status-store";
 
 /** One section's rows and whether more may still arrive. */
-export interface InboxSection<T> {
+interface InboxSection<T> {
   rows: readonly T[];
   /** True while rows may still arrive: a skeleton holds the place of an empty list. */
   loading: boolean;

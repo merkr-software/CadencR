@@ -6,7 +6,7 @@ import { ImportConversationPickerStep } from "./ImportConversationPickerStep";
 import { ImportProgressStep } from "./ImportProgressStep";
 import { PROVIDER_IDS, getProviderMetadata, type ProviderId } from "@/lib/providers";
 
-export type ImportStep = "provider" | "list" | "importing";
+type ImportStep = "provider" | "list" | "importing";
 
 interface ImportConversationsDialogProps {
   projectId: number;

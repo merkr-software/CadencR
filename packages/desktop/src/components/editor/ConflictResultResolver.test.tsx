@@ -26,7 +26,7 @@ vi.mock("./useEditorSave", () => ({
     errorMessage: null,
   }),
 }));
-vi.mock("./editorSaveRegistry", () => ({ registerSave: vi.fn(), unregisterSave: vi.fn() }));
+vi.mock("./editorSaveRegistry", () => ({ registerSave: vi.fn() }));
 vi.mock("./BaseCodeMirrorEditor", () => ({
   default: ({
     initialContent,

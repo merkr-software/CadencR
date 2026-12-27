@@ -1,6 +1,4 @@
 import type { AgentBlockData } from "@/types/agent-block";
-import type { DisplayItem } from "@/types/agent-stream";
-import { displayItemBlocks } from "@/lib/agent-stream-display";
 import { DEFAULT_BASH_LINES } from "@/components/BashBlock";
 import { extractBashCommand, extractBashOutput, extractBashResultOutput } from "@/lib/tool-adapter";
 import { isVisualArtifactCarrier } from "@/lib/visual-artifact";
@@ -85,10 +83,6 @@ export function blockSearchableText(
   }
 }
 
-function blocksOf(item: DisplayItem): readonly AgentBlockData[] {
-  return displayItemBlocks(item);
-}
-
 export function normalizeConversationQuery(query: string): string {
   return query.trim().toLowerCase();
 }
@@ -104,36 +98,4 @@ export function countConversationOccurrences(haystackLower: string, needleLower:
     from = idx + needleLower.length;
   }
   return count;
-}
-
-/**
- * Flatten every query occurrence across the conversation into an ordered list.
- * Matching is case-insensitive and literal (no regex). An empty or
- * whitespace-only query yields no matches.
- *
- * This full-scan helper is kept for one-shot callers and focused matching
- * tests. The streaming search hook uses `ConversationSearchIndex` instead, so
- * unchanged blocks do not get rescanned or rematerialized on every chunk.
- */
-export function computeConversationMatches(
-  items: readonly DisplayItem[],
-  query: string,
-  toolResultMap?: ReadonlyMap<string, AgentBlockData>,
-): ConversationMatch[] {
-  const needle = normalizeConversationQuery(query);
-  if (!needle) return [];
-
-  const matches: ConversationMatch[] = [];
-  for (let rowIndex = 0; rowIndex < items.length; rowIndex += 1) {
-    for (const block of blocksOf(items[rowIndex])) {
-      const occurrences = countConversationOccurrences(
-        blockSearchableText(block, toolResultMap).toLowerCase(),
-        needle,
-      );
-      for (let occurrenceInBlock = 0; occurrenceInBlock < occurrences; occurrenceInBlock += 1) {
-        matches.push({ blockId: block.id, rowIndex, occurrenceInBlock });
-      }
-    }
-  }
-  return matches;
 }

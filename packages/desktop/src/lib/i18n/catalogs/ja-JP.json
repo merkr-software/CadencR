@@ -743,11 +743,6 @@
           "read": "読み取り専用",
           "sheetTitle": "モード"
         },
-        "modelPickerRow": {
-          "inheritModel": "継承（{{model}}）",
-          "noOptionFound": "オプションが見つかりませんでした。",
-          "searchOptions": "オプションを検索…"
-        },
         "modelSelector": {
           "failedToLoadProviderCatalog": "プロバイダーのカタログを読み込めませんでした。",
           "failedToLoadTheModelSelection": "モデルの選択を読み込めませんでした。",
@@ -1251,9 +1246,6 @@
       "plan": {
         "sendFailed": "プランへの回答を送信できませんでした",
         "timeout": "プランへの応答がタイムアウトしました。"
-      },
-      "question": {
-        "numbered": "質問 {{number}}"
       },
       "referencedWorktreeTip": {
         "checkingTheReferencedConversationForAWorktree": "参照先の会話にワークツリーがあるか確認中…",
@@ -9025,16 +9017,6 @@
           "typeParam": "型パラメーター",
           "variable": "変数"
         },
-        "template": {
-          "date": "現在の日付（YYYY-MM-DD）",
-          "feature_description": "会話の説明（PRD またはユーザーの入力）",
-          "feature_title": "ユーザーが指定した会話の名前",
-          "phaseArtifact": "フェーズ「{{phase}}」のアーティファクト",
-          "phase_name": "現在のフェーズの名前",
-          "prior_artifacts": "入力元のフェーズのアーティファクトを連結したもの",
-          "project_name": "プロジェクト名",
-          "project_path": "プロジェクトのファイルシステム上のパス"
-        },
         "transport": {
           "connectFailed": "LSP に接続できませんでした",
           "disconnected": "LSP トランスポートが接続されていません",
@@ -9246,8 +9228,7 @@
           "pushed": "プッシュ済み"
         },
         "diffHeader": {
-          "filesChanged_other": "{{count, number}} 個のファイルを変更",
-          "filesChanged_zero": "{{count, number}} 個のファイルを変更"
+          "filesChanged_other": "{{count, number}} 個のファイルを変更"
         },
         "diffImageView": {
           "added": "追加",
@@ -9263,31 +9244,6 @@
         "diffLayout": {
           "expandGitFileList": "Git のファイル一覧を展開",
           "resizeGitFileList": "Git のファイル一覧の幅を変更"
-        },
-        "diffSearch": {
-          "clearSearchEscape": "検索をクリア（Escape）",
-          "nextMatchEnter": "次の一致箇所（Enter）",
-          "previousMatchShortcut": "前の一致箇所（{{shortcut}}）",
-          "searchInDiff": "差分内を検索"
-        },
-        "diffSettings": {
-          "autoLoadFullDiff": "差分全体を自動読み込み",
-          "diffMode": "差分モード",
-          "diffSettings": "差分の設定",
-          "disable": "無効にする",
-          "enable": "有効にする",
-          "fontSize": "文字サイズ",
-          "highlightEngine": "ハイライトエンジン",
-          "highlightMode": "ハイライトモード",
-          "large": "大",
-          "lineMode": "行の表示",
-          "medium": "中",
-          "noWrap": "折り返さない",
-          "reloadReq": "（再読み込みが必要）",
-          "small": "小",
-          "split": "分割",
-          "unified": "統合",
-          "wrap": "折り返す"
         },
         "diffViewer": {
           "loadingDiff": "差分を読み込んでいます…",

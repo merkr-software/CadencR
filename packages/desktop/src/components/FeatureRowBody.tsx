@@ -16,7 +16,7 @@ import type { NextActionKind } from "@/lib/next-actions";
 import type { RowFacts } from "@/components/row-details/RowDetails";
 import type { Attention } from "@/lib/sidebar-attention";
 import type { SidebarConfig } from "@/lib/sidebar-config";
-import { hasTodoChip, rowMetaOptions, type RowMetaInput } from "@/lib/sidebar-row-meta";
+import { hasTodoChip, rowMetaOptions } from "@/lib/sidebar-row-meta";
 import {
   fixedRowLineCount,
   rowLayout,

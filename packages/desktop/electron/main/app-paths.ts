@@ -80,10 +80,6 @@ export function resolveDatabasePath(overrides?: AppPathsOverrides): string {
   return path.join(resolveDataDir(overrides), "database", "cadencr.db");
 }
 
-export function resolveWorktreesDir(overrides?: AppPathsOverrides): string {
-  return path.join(resolveDataDir(overrides), "worktrees");
-}
-
 export function resolveLogsDir(overrides?: AppPathsOverrides): string {
   return path.join(resolveCacheDir(overrides), "logs");
 }

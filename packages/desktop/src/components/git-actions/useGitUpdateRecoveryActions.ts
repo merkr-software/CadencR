@@ -12,7 +12,7 @@ import { apiErrorMessage } from "@/lib/api-errors";
 import { describeGitUpdateConflictFiles } from "./gitUpdateMessages";
 import { gitUpdateMutationKey, useGitUpdatePending } from "./useGitUpdatePending";
 
-export type GitUpdateControlAction = "continue" | "abort";
+type GitUpdateControlAction = "continue" | "abort";
 
 interface UseGitUpdateRecoveryActionsOptions {
   featureId: number;

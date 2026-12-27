@@ -39,7 +39,7 @@ const WIRE_HEADERS: ReadonlySet<string> = new Set(["content-encoding", "content-
  * What goes to the machine: the renderer's headers, its device token for that
  * machine included, but never the launch credential of the local service.
  */
-export function peerRequestHeaders(
+function peerRequestHeaders(
   headers: ReadonlyArray<readonly [string, string]>,
   launchToken: string | null | undefined,
 ): Record<string, string> {

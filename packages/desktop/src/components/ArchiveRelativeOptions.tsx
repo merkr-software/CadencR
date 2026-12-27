@@ -6,7 +6,7 @@ import { CleanupOption } from "@/components/CleanupOption";
 import { Button } from "@/components/ui/button";
 import { apiErrorMessage } from "@/lib/api-errors";
 
-export type ArchiveRelativeSelection = Required<
+type ArchiveRelativeSelection = Required<
   Pick<ArchiveRequest, "include_parent" | "include_descendants">
 >;
 

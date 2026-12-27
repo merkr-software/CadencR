@@ -1,15 +1,10 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from "vitest";
 import type { AgentBlockData } from "@/types/agent-block";
-import type { DisplayItem } from "@/types/agent-stream";
-import { blockSearchableText, computeConversationMatches } from "./matches";
+import { blockSearchableText } from "./matches";
 
 function block(id: string, content: string, type: AgentBlockData["type"] = "text"): AgentBlockData {
   return { id, type, content };
-}
-
-function row(b: AgentBlockData): DisplayItem {
-  return { kind: "block", key: b.id, block: b };
 }
 
 describe("blockSearchableText", () => {
@@ -168,43 +163,5 @@ describe("blockSearchableText", () => {
     expect(text).toContain("run pipeline");
     expect(text).toContain("needle in tail");
     expect(text).not.toContain("needle in head");
-    expect(computeConversationMatches([row(bash)], "needle")).toHaveLength(1);
-  });
-});
-
-describe("computeConversationMatches", () => {
-  const items: DisplayItem[] = [
-    row(block("a", "The quick brown fox")),
-    row(block("b", "fox fox fox", "user_message")),
-  ];
-
-  it("returns no matches for an empty or whitespace query", () => {
-    expect(computeConversationMatches(items, "")).toEqual([]);
-    expect(computeConversationMatches(items, "   ")).toEqual([]);
-  });
-
-  it("matches case-insensitively across blocks in document order", () => {
-    const matches = computeConversationMatches(items, "FOX");
-    expect(matches).toHaveLength(4);
-    expect(matches.map((m) => m.blockId)).toEqual(["a", "b", "b", "b"]);
-    expect(matches.map((m) => m.rowIndex)).toEqual([0, 1, 1, 1]);
-    expect(matches.map((m) => m.occurrenceInBlock)).toEqual([0, 0, 1, 2]);
-  });
-
-  it("counts every occurrence within a block separately", () => {
-    const matches = computeConversationMatches([row(block("x", "aaaa"))], "aa");
-    // Non-overlapping scan: "aaaa" contains "aa" twice.
-    expect(matches).toHaveLength(2);
-  });
-
-  it("searches every block inside a compact flow row", () => {
-    const flow: DisplayItem = {
-      kind: "flow",
-      key: "flow",
-      blocks: [block("c1", "needle one", "tool_call"), block("c2", "needle two", "tool_call")],
-    };
-    const matches = computeConversationMatches([flow], "needle");
-    expect(matches.map((m) => m.blockId)).toEqual(["c1", "c2"]);
-    expect(matches.every((m) => m.rowIndex === 0)).toBe(true);
   });
 });

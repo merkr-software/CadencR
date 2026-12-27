@@ -2,7 +2,7 @@ import type { translateUi } from "./ui-i18n";
 
 type Translator = typeof translateUi;
 
-export interface BrowserTabSessionIssue {
+interface BrowserTabSessionIssue {
   kind: "tabSession";
   reason: "corrupt" | "invalid" | "storageLimit" | "scopeLimit" | "cleanupFailed";
   diagnostics?: readonly string[];

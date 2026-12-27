@@ -15,7 +15,7 @@ export const VISUAL_TONES = {
 export type VisualTone = keyof typeof VISUAL_TONES;
 
 /** Step states (`.steps > li`, `.status-dot`) and the tone each one paints with. */
-export const VISUAL_STEP_STATES = {
+const VISUAL_STEP_STATES = {
   done: "success",
   active: "primary",
   blocked: "danger",

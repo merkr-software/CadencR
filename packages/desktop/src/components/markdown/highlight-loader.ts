@@ -27,7 +27,7 @@ function subscribe(listener: () => void): () => void {
   };
 }
 
-export function getHighlightLoaderState(): HighlightLoaderState {
+function getHighlightLoaderState(): HighlightLoaderState {
   return state;
 }
 

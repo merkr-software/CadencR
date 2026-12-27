@@ -38,7 +38,7 @@ export const STATUS_GROUP_ORDER: readonly AttentionState[] = [
   "idle",
 ];
 
-export const DATE_GROUP_ORDER = ["today", "yesterday", "week", "older"] as const;
+const DATE_GROUP_ORDER = ["today", "yesterday", "week", "older"] as const;
 export type DateGroup = (typeof DATE_GROUP_ORDER)[number];
 
 /** A conversation's last activity: its last prompt, else its creation (SQLite UTC text). */

@@ -166,7 +166,6 @@ function executeJump(view: EditorView, plugin: LSPPlugin): void {
   });
 }
 
-/** @public */
 export const jumpToDefinitionCommand: Command = runJumpToDefinition;
 
 /** F12 binding for the toast-wrapped jump. */

@@ -19,7 +19,7 @@ export const MODEL_SEGMENT = "inline-flex h-full items-center gap-1.5 px-2.5 tra
 // In the composer these answer to the instrument row they sit in (either of
 // the card's two rows, which share its width): labels hold until the card
 // itself gets genuinely tight.
-export const INSTRUMENT_LABELS = "@max-[26rem]:hidden";
+const INSTRUMENT_LABELS = "@max-[26rem]:hidden";
 
 interface ThinkingEffortSegmentProps {
   displayedThinkingEffort: ThinkingEffortLevel;

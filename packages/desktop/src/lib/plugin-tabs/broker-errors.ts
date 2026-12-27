@@ -31,7 +31,7 @@ const CODE_BY_STATUS: Record<number, string> = {
 };
 
 /** Protocol code for an HTTP status the service answered without a `code`. */
-export function codeForStatus(status: number): string {
+function codeForStatus(status: number): string {
   return CODE_BY_STATUS[status] ?? "HOST_ERROR";
 }
 

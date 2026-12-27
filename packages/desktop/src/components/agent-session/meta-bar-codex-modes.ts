@@ -82,7 +82,7 @@ export interface AccessModeDefinition {
 
 // Access modes are a sandbox axis, so they share the shield family — and never
 // reuse a mode or Fast icon: the composer shows them side by side.
-export const ACCESS_MODE_DEFINITIONS: AccessModeDefinition[] = [
+const ACCESS_MODE_DEFINITIONS: AccessModeDefinition[] = [
   {
     id: "default",
     get label() {

@@ -90,13 +90,7 @@ export function DetailPage({
   );
 }
 
-export function DetailHeader({
-  kind,
-  name,
-}: {
-  kind: MarketplaceKind;
-  name: string;
-}): React.JSX.Element {
+function DetailHeader({ kind, name }: { kind: MarketplaceKind; name: string }): React.JSX.Element {
   const { t } = useUiTranslation();
   const { collapsed, setCollapsed } = useSidebarCollapsed();
   return (

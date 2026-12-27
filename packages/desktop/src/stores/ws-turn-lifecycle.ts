@@ -15,7 +15,7 @@ interface PersistedLifecycleOptions {
   runningStatus?: "idle" | "active";
 }
 
-export type TurnPauseReason =
+type TurnPauseReason =
   | "permission"
   | "question"
   | "planApproval"
@@ -107,7 +107,7 @@ export function transitionTurn(current: TurnLifecycle, event: TurnEvent): TurnLi
   }
 }
 
-export function persistedStatusToLifecycle(
+function persistedStatusToLifecycle(
   status: DbSessionStatus | string,
   options?: PersistedLifecycleOptions,
 ): TurnLifecycle {

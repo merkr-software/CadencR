@@ -9,7 +9,7 @@ export function defaultWorktreeModeMutationKey(projectId: number) {
   return ["project-setting", projectId, DEFAULT_WORKTREE_MODE_KEY] as const;
 }
 
-export function parseDefaultWorktreeMode(value: string | null | undefined): DefaultWorktreeMode {
+function parseDefaultWorktreeMode(value: string | null | undefined): DefaultWorktreeMode {
   return value === "skip" ? "skip" : "new";
 }
 

@@ -79,7 +79,7 @@ function selectedMachineWarning(
 }
 
 /** Why a machine cannot take the session: Auto's exclusions, else what the mesh says. */
-export function machineStatus(t: UiTranslator, option: SkillMachineOption): string | null {
+function machineStatus(t: UiTranslator, option: SkillMachineOption): string | null {
   if (option.exclusions.length > 0) return exclusionsLineOf(option.exclusions, t);
   return option.unavailable ? unavailableLabel(t, option.unavailable) : null;
 }

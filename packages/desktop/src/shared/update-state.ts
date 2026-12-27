@@ -50,6 +50,12 @@ export interface UpdateSnapshot {
 /** Main → renderer: every new `UpdateSnapshot`. */
 export const UPDATE_STATE_CHANNEL = "update:state";
 
+/** An image referenced by release notes, fetched by the main process for the renderer. */
+export interface ChangelogImageBytes {
+  data: Uint8Array<ArrayBuffer>;
+  mimeType: string;
+}
+
 /** One thing the main process learned about the update, from electron-updater or a check. */
 export const updateEventSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("checking") }),

@@ -248,7 +248,7 @@ function armAckTimer(ctx: StoreAccessors, sessionId: string, command: PendingSes
  * What a waiting setting is: its action, or for a runtime override patch the
  * fields it sets (a model change must not replace a waiting effort change).
  */
-export function commandKind(envelope: WsEnvelope): string {
+function commandKind(envelope: WsEnvelope): string {
   if (envelope.action !== "runtime_overrides.set") return envelope.action;
   const payload = envelope.payload;
   const patch =

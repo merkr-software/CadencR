@@ -9,7 +9,7 @@ const GATE_NOTE = "mesh_follow_gate";
 const REPLY_NOTE = "mesh_follow_reply";
 
 /** The followed conversation on another machine an envelope comes from. */
-export interface RemoteSessionOrigin {
+interface RemoteSessionOrigin {
   nodeId: string;
   machineName: string;
   sessionUuid: string;

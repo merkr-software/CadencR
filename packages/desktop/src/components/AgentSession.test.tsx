@@ -1,8 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { act, screen, waitFor } from "@/test-utils";
 import userEvent from "@testing-library/user-event";
-import { AgentSession, shallowEqualSkipFunctions } from "./agent-session";
-import type { AgentSessionProps } from "./agent-session";
+import { AgentSession } from "./agent-session/AgentSession";
+import { shallowEqualSkipFunctions } from "./agent-session/shallowEqualSkipFunctions";
+import type { AgentSessionProps } from "./agent-session/types";
 import type { AgentBlockData } from "@/types/agent-block";
 import type { HotkeyCallback } from "@tanstack/hotkeys";
 import { invokeRegisteredHotkey } from "@/test/hotkeys";
@@ -76,10 +77,6 @@ vi.mock("../api/agentRuntime", () => ({
 }));
 
 // Mock hooks to avoid cascading tRPC dependencies
-vi.mock("@/hooks/useBackgroundTasks", () => ({
-  useBackgroundTasks: vi.fn(() => ({ tasks: [], activeCount: 0 })),
-}));
-
 vi.mock("@/hooks/usePromptDraft", () => ({
   usePromptDraft: vi.fn(() => ({ saveDraft: vi.fn() })),
 }));

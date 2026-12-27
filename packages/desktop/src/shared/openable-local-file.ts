@@ -8,7 +8,7 @@
  * (`EditorFileErrorState.tsx`) so UI affordances never drift from the main-
  * process allowlist.
  */
-export const OPENABLE_LOCAL_FILE_EXTENSIONS = new Set([
+const OPENABLE_LOCAL_FILE_EXTENSIONS = new Set([
   ".avif",
   ".bmp",
   ".csv",
@@ -49,7 +49,7 @@ export const OPENABLE_LOCAL_FILE_EXTENSIONS = new Set([
   ".yml",
 ]);
 
-export function localFileExtension(filePath: string): string {
+function localFileExtension(filePath: string): string {
   const slash = Math.max(filePath.lastIndexOf("/"), filePath.lastIndexOf("\\"));
   const base = filePath.slice(slash + 1);
   const dot = base.lastIndexOf(".");

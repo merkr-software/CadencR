@@ -18,8 +18,6 @@
       "packages/desktop/src/components/onboarding/OnboardingGate.tsx::LocalOnboardingGate": 43,
       "packages/desktop/src/components/settings/LanguageServerSettings.tsx::useLanguageServerSettings": 21,
       "packages/desktop/src/components/settings/custom-tabs/CustomTabDetails.tsx::CustomTabDetails": 21,
-      "packages/desktop/src/hooks/useFeatureAgentState-merge.ts::mergeIncrementalBlocks": 25,
-      "packages/desktop/src/hooks/useFeatureAgentState.ts::toFeatureSession": 21,
       "packages/desktop/src/hooks/useProjectArchivedFeatures.ts::useProjectArchivedFeatures": 21,
       "packages/desktop/src/hooks/ws-session-snapshot.ts::selectControlState": 31,
       "packages/desktop/src/lib/lsp/lsp-position.ts::symbolKindLabel": 27,

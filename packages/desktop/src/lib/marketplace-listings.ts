@@ -37,7 +37,6 @@ export {
   type ListingKind,
   type MarketplaceListing,
   type PluginKind,
-  type PluginMemberRef,
 } from "./marketplace-listing-base";
 type ManagedThemeEntry = z.infer<typeof managedThemeEntrySchema>;
 

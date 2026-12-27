@@ -18,8 +18,6 @@ describe("persistedQueries", () => {
     expect(shouldDehydrateQuery(makeQuery("/api/projects"))).toBe(true);
     expect(shouldDehydrateQuery(makeQuery("/api/features"))).toBe(true);
     expect(shouldDehydrateQuery(makeQuery("/api/workspace/settings"))).toBe(true);
-    expect(shouldDehydrateQuery(makeQuery("/api/workspace/model-settings"))).toBe(true);
-    expect(shouldDehydrateQuery(makeQuery("/api/workspace/provider-settings"))).toBe(true);
     expect(shouldDehydrateQuery(makeQuery("/api/agent-catalog"))).toBe(true);
   });
 

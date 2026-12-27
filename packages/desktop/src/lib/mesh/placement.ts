@@ -32,7 +32,7 @@ export interface PlacementInput {
   excluded: readonly string[];
 }
 
-export function placementQueryKey(input: PlacementInput) {
+function placementQueryKey(input: PlacementInput) {
   return [
     "mesh-placement",
     input.projectId,
@@ -148,7 +148,7 @@ export function hasPreferredMachine(settings: readonly ProjectSetting[]): boolea
 }
 
 /** One reason, as a few words. */
-export function reasonLabel(code: ReasonCode, t: UiTranslator): string {
+function reasonLabel(code: ReasonCode, t: UiTranslator): string {
   switch (code) {
     case ReasonCode.pinned:
       return t("mesh.placement.reason.pinned", "pinned");
@@ -172,7 +172,7 @@ export function reasonLabel(code: ReasonCode, t: UiTranslator): string {
 }
 
 /** One exclusion, as a few words. */
-export function exclusionLabel(code: ExclusionCode, t: UiTranslator): string {
+function exclusionLabel(code: ExclusionCode, t: UiTranslator): string {
   switch (code) {
     case ExclusionCode.offline:
       return t("mesh.placement.exclusion.offline", "offline");

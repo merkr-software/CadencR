@@ -10,7 +10,7 @@ export const THEME_USER_DISABLED_SETTING_KEY = "theme_user_disabled";
 
 export const DEFAULT_SYSTEM_LIGHT_THEME_ID: ThemeId = "cadencr-light";
 export const DEFAULT_SYSTEM_DARK_THEME_ID: ThemeId = DEFAULT_THEME_ID;
-export const DEFAULT_SYSTEM_APPEARANCE: ThemeAppearance = "dark";
+const DEFAULT_SYSTEM_APPEARANCE: ThemeAppearance = "dark";
 export const SYSTEM_DARK_MEDIA_QUERY = "(prefers-color-scheme: dark)";
 
 export interface ResolveActiveThemeOptions {

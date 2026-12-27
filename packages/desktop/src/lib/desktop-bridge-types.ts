@@ -7,9 +7,8 @@ import type {
   NotchSnapshot,
 } from "@/shared/notch";
 import type { CliInstallOptions, CliInstallStatus, CliRendererItem } from "@/shared/cli-bridge";
-import type { ChangelogImageBytes } from "@/shared/changelog-image";
 import type { RendererErrorReportPayload } from "@/shared/renderer-error";
-import type { UpdateSnapshot } from "@/shared/update-state";
+import type { ChangelogImageBytes, UpdateSnapshot } from "@/shared/update-state";
 import type { LinkHoverContext, LinkMenuOpenPayload } from "@/lib/link-routing";
 import type {
   BrowserBounds,
@@ -41,7 +40,7 @@ export interface RuntimeConfig {
   preferredLanguages?: readonly string[];
 }
 
-export type RouteType = "session";
+type RouteType = "session";
 export type DesktopTheme = "light" | "dark";
 
 /** A notification's click: a conversation of this machine, or one running on another machine. */
@@ -60,7 +59,7 @@ export interface NotificationFallbackPayload {
  * resolved in the renderer (we just skip the bridge call entirely), so
  * the bridge only ever sees these two modes.
  */
-export type NotifyMode = "native" | "in_app";
+type NotifyMode = "native" | "in_app";
 
 export type NotifyBridgeOptions = {
   title: string;

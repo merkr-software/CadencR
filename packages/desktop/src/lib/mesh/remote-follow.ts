@@ -40,7 +40,7 @@ export interface RemoteFollowLookup {
 export type FollowOwner = { nodeId: string; client: () => MachineClient } | null;
 
 /** Another machine's follows of its conversation `featureId`: ids collide across machines. */
-export function machineRemoteFollowsKey(nodeId: string, featureId?: number): readonly unknown[] {
+function machineRemoteFollowsKey(nodeId: string, featureId?: number): readonly unknown[] {
   return featureId === undefined
     ? ["mesh", nodeId, "remote-follows"]
     : ["mesh", nodeId, "remote-follows", featureId];

@@ -50,7 +50,6 @@ export interface UseLspResult {
   onRetry: () => void;
 }
 
-/** @public */
 export function useLsp({
   workspaceRoot,
   filePath,

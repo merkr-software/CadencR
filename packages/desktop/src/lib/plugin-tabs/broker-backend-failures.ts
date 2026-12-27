@@ -115,7 +115,7 @@ const SURFACED_COPY: Readonly<Record<HostReportedBackendCode, () => SurfacedCopy
 };
 const SURFACED: ReadonlyMap<string, () => SurfacedCopy> = new Map(Object.entries(SURFACED_COPY));
 
-export interface BackendFailure {
+interface BackendFailure {
   instanceId: string;
   /** `Ports: its backend is not code-signed`. */
   title: string;

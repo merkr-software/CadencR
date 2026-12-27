@@ -1,6 +1,6 @@
 import { translateUi } from "../../src/shared/ui-i18n";
 import { app } from "electron";
-import type { ChangelogImageBytes } from "../../src/shared/changelog-image";
+import type { ChangelogImageBytes } from "../../src/shared/update-state";
 import { declaredTooLarge, readBounded } from "./bounded-body";
 import { GH_OWNER, GH_REPO } from "./release-repo";
 

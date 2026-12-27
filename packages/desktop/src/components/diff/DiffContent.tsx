@@ -7,7 +7,7 @@ import type { DiffMode } from "./useDiffData";
 import { DiffRow } from "./DiffRow";
 import { DiffVirtualizer } from "./DiffVirtualizer";
 import type { CommentSide } from "./PatchDiffView";
-import type { ActiveWidget, CommentCallbacks, CommentLineData } from "./diff-comment-decorations";
+import type { ActiveWidget, CommentCallbacks, CommentLineData } from "./diff-comment-types";
 import type { GitFileIndexActions } from "./useGitFileIndexActions";
 import type { OpenDiffInEditor } from "./OpenDiffInEditorContext";
 import { sortChangedFilesForDiff } from "./useGitDiffFileTreeModel";

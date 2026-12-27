@@ -1,6 +1,6 @@
 import { mergeCanonicalBlocks } from "./ws-user-message-reconciliation";
 import { HistoryReadError } from "@/lib/history-read-error";
-import { serverBlocksToAgentBlocks } from "@/hooks/useFeatureAgentState-merge";
+import { serverBlocksToAgentBlocks } from "@/lib/agent-state-blocks";
 import { AGENT_STATE_OLDER_MESSAGE_LIMIT } from "@/lib/agent-state-limits";
 import type { AgentBlockData } from "@/types/agent-block";
 import { fetchSessionAgentState } from "./ws-session-targets";

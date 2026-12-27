@@ -13,7 +13,6 @@ import type { BrowserInspectionController } from "./browser-inspection-controlle
 import type { BrowserLibraryController } from "./browser-library-controller";
 import { createBrowserDownloadManager } from "./browser-manager-downloads";
 import { BrowserManagerState } from "./browser-manager-state";
-import { MAX_NETWORK_PER_TAB } from "./browser-manager-tabs";
 import { applyTabAgentAccess, profileFromSelection, pushBounded } from "./browser-manager-utils";
 import { BrowserNetworkCollector } from "./browser-network-collector";
 import { BrowserOpenController, type EnsureAgentAccessOptions } from "./browser-open-controller";
@@ -32,6 +31,8 @@ import type { BrowserTabSessionStore } from "./browser-tab-session-store";
 import { BrowserTabWorkspaceController } from "./browser-tab-workspace-controller";
 import type { BrowserStateSnapshot, BrowserTabError, BrowserTabMetadata } from "./browser-types";
 import type { BrowserViewLayout } from "./browser-view-layout";
+
+const MAX_NETWORK_PER_TAB = 2000;
 
 export interface BrowserManagerControllers {
   workspace: BrowserTabWorkspaceController;

@@ -3,10 +3,10 @@ import { AppWindow, Bell, BellOff, LaptopMinimal, type LucideIcon } from "lucide
 
 export const NOTIFICATION_MODE_KEY = "notification_mode";
 
-export const NOTIFICATION_MODE_VALUES = ["native", "in_app", "notch", "off"] as const;
+const NOTIFICATION_MODE_VALUES = ["native", "in_app", "notch", "off"] as const;
 export type NotificationMode = (typeof NOTIFICATION_MODE_VALUES)[number];
 
-export const DEFAULT_NOTIFICATION_MODE: NotificationMode = "native";
+const DEFAULT_NOTIFICATION_MODE: NotificationMode = "native";
 
 export interface NotificationModeOption {
   value: NotificationMode;

@@ -16,7 +16,7 @@ export interface BufferSearchQuery {
   regex: boolean;
 }
 
-export interface BufferMatch {
+interface BufferMatch {
   from: number;
   to: number;
 }
@@ -41,9 +41,9 @@ const INITIAL_STATE: BufferSearchState = {
   error: null,
 };
 
-export const setBufferSearchQueryEffect = StateEffect.define<BufferSearchQuery>();
+const setBufferSearchQueryEffect = StateEffect.define<BufferSearchQuery>();
 export const setBufferActiveIndexEffect = StateEffect.define<number>();
-export const closeBufferSearchEffect = StateEffect.define<void>();
+const closeBufferSearchEffect = StateEffect.define<void>();
 
 const matchMark = Decoration.mark({ class: "cm-buffer-search-match" });
 const activeMatchMark = Decoration.mark({

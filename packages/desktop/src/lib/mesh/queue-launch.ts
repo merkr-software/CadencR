@@ -53,7 +53,7 @@ export function enqueueRequest(
  * without Fast mode: the queue carries neither. Refused before queuing (the
  * composer keeps the draft) rather than started without them unsaid.
  */
-export class QueueDropsSettingsError extends Error {
+class QueueDropsSettingsError extends Error {
   constructor(machine: string) {
     super(
       translateUi(
@@ -67,7 +67,7 @@ export class QueueDropsSettingsError extends Error {
 }
 
 /** What the queue cannot carry of the composer's settings: refused, never dropped. */
-export function assertQueueable(payload: FirstPromptPayload, machine: string): void {
+function assertQueueable(payload: FirstPromptPayload, machine: string): void {
   const { claudeProfile, fastMode } = payload.settings;
   if (claudeProfile !== undefined || fastMode === true) throw new QueueDropsSettingsError(machine);
 }

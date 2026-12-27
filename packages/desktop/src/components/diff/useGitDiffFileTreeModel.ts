@@ -60,7 +60,7 @@ export function buildGitDiffTreePaths(files: readonly Pick<ChangedFile, "file">[
   return [...paths];
 }
 
-export function statusFromChangedFile(file: ChangedFile): PierreGitStatus {
+function statusFromChangedFile(file: ChangedFile): PierreGitStatus {
   const stageState = resolvedStageState(file);
   if (stageState === FileStageState.conflicted) return "modified";
   if (stageState === FileStageState.untracked) return "untracked";
@@ -82,7 +82,7 @@ export function resolvedStageState(file: ChangedFile): FileStageStateValue {
 }
 
 /** 0 = conflicted (sort first), 1 = everything else. */
-export function conflictSortRank(file: ChangedFile): 0 | 1 {
+function conflictSortRank(file: ChangedFile): 0 | 1 {
   return resolvedStageState(file) === FileStageState.conflicted ? 0 : 1;
 }
 

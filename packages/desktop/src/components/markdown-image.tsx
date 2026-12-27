@@ -41,7 +41,7 @@ export interface MarkdownImageProps {
  * agent posts; pull requests and the changelog proxy remote images); left null
  * elsewhere, where images are rendered as a plain `<img>`.
  */
-export type MarkdownImageRenderer = ComponentType<MarkdownImageProps>;
+type MarkdownImageRenderer = ComponentType<MarkdownImageProps>;
 
 const MarkdownImageContext = createContext<MarkdownImageRenderer | null>(null);
 export const MarkdownImageProvider = MarkdownImageContext.Provider;

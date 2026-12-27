@@ -83,7 +83,6 @@ export function __setHoverForTest(view: EditorView, range: Range | null): void {
   view.dispatch({ effects: setHoverRange.of(range) });
 }
 
-/** @public */
 export function lspModHoverExtension(): Extension {
   const handlers = EditorView.domEventHandlers({
     mousemove(event, view) {

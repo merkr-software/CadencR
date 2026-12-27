@@ -53,7 +53,7 @@ export function reloadLivePluginTab(instanceId: string): boolean {
 }
 
 /** Refetch every plugin-tab read: the list, one tab, its configuration, the sidebar's indicators, the plugins built here. */
-export function refreshPluginTabReads(): Promise<void> {
+function refreshPluginTabReads(): Promise<void> {
   // They name and draw the plugins on the sidebar's rows.
   rereadPluginIndicators(queryClient);
   return invalidateByUrlPrefix(queryClient, [

@@ -28,7 +28,7 @@ const enum MessageType {
 }
 
 /** Show via toast, picking severity from the LSP type. */
-export function showLspMessage(params: ShowMessageParams): void {
+function showLspMessage(params: ShowMessageParams): void {
   const { type, message } = params;
   switch (type) {
     case MessageType.Error:
