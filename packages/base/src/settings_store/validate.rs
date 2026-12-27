@@ -6,6 +6,7 @@
 //!   in-code default (or drop the key when the spec has no default, so the
 //!   consumer's own fallback applies).
 //! - Known key without a spec (free-form), or written by the app itself → keep verbatim.
+//! - Retired key → keep verbatim.
 //! - Unknown key → warn but keep verbatim (the file belongs to the user; we
 //!   never silently discard their data).
 
@@ -45,7 +46,10 @@ pub fn validate(
                     }
                 }
             }
-        } else if scope.is_key_known(&key) || scope.is_key_managed(&key) {
+        } else if scope.is_key_known(&key)
+            || scope.is_key_managed(&key)
+            || scope.is_key_retired(&key)
+        {
             clean.insert(key, value);
         } else {
             warnings.push(SettingWarning::new(
@@ -85,7 +89,7 @@ mod tests {
         let (clean, warnings) = validate(Scope::Workspace, map(&[("editor_auto_save", "maybe")]));
         assert_eq!(
             clean.get("editor_auto_save").map(String::as_str),
-            Some("true")
+            Some("false")
         );
         assert_eq!(warnings.len(), 1);
         assert_eq!(warnings[0].key, "editor_auto_save");
@@ -119,6 +123,15 @@ mod tests {
 
         let (_, warnings) = validate(Scope::Project, map(&[(key, "a-uuid")]));
         assert_eq!(warnings.len(), 1);
+    }
+
+    #[test]
+    fn retired_key_is_kept_without_a_warning() {
+        for key in crate::settings_allowlist::RETIRED_WORKSPACE_KEYS {
+            let (clean, warnings) = validate(Scope::Workspace, map(&[(key, "x")]));
+            assert_eq!(clean.get(*key).map(String::as_str), Some("x"));
+            assert!(warnings.is_empty(), "{key}");
+        }
     }
 
     #[test]

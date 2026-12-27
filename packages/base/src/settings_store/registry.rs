@@ -166,14 +166,13 @@ pub fn workspace_spec(key: &str) -> Option<SettingSpec> {
     let spec = match key {
         // Booleans default to "false" — the historical "unset == off" behavior.
         "editor_vim_mode"
+        | "editor_auto_save"
         | "editor_git_blame"
         | "sidebar_collapsed"
-        | "sidebar_right_collapsed"
         | "editor_sidebar_collapsed"
         | "git_sidebar_collapsed"
         | "theme_follow_system"
         | "notch_always_animate"
-        | "notch_default_applied"
         | "claude_bypass_permissions_enabled"
         | "codex_full_access_enabled"
         | "onboarding_intro_shown"
@@ -181,15 +180,15 @@ pub fn workspace_spec(key: &str) -> Option<SettingSpec> {
         | "layout_root_pane_card"
         | "ui_language_initialized" => SettingSpec::new(BOOL, Some("false")),
         // These default on.
-        "editor_auto_save"
-        | "sidebar_provider_logos"
+        "sidebar_provider_logos"
         | "layout_auto_mode_default"
-        | "animations_enabled"
         | "notch_always_on"
         | "browser_mcp_enabled"
         | "project_mcp_enabled"
         | "workspace_mcp_enabled"
         | "agent_restart_resume_enabled" => SettingSpec::new(BOOL, Some("true")),
+        // Unset or invalid → the system's reduced motion preference decides.
+        "animations_enabled" => SettingSpec::new(BOOL, None),
         "ui_language" => SettingSpec::new(
             ValueKind::Enum(super::interface_language::VALUES),
             Some("system"),
@@ -289,7 +288,15 @@ mod tests {
         assert!(spec.is_valid("true"));
         assert!(spec.is_valid("false"));
         assert!(!spec.is_valid("yes"));
-        assert_eq!(spec.default, Some("true"));
+        // As the editor reads it unset: auto-save is off until turned on.
+        assert_eq!(spec.default, Some("false"));
+    }
+
+    #[test]
+    fn animations_have_no_default_of_their_own() {
+        let spec = workspace_spec("animations_enabled").unwrap();
+        assert!(spec.is_valid("false") && !spec.is_valid("yes"));
+        assert_eq!(spec.default, None);
     }
 
     #[test]

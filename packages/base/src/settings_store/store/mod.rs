@@ -332,7 +332,7 @@ mod tests {
         let (clean, _) = load(&path, Scope::Workspace);
         assert_eq!(
             clean.get("editor_auto_save").map(String::as_str),
-            Some("true")
+            Some("false")
         );
     }
 

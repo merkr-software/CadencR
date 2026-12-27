@@ -418,7 +418,7 @@ mod tests {
                 .cloned()
         };
         assert_eq!(entry("editor_auto_save").unwrap()["type"], "boolean");
-        assert_eq!(entry("editor_auto_save").unwrap()["default"], "true");
+        assert_eq!(entry("editor_auto_save").unwrap()["default"], "false");
         assert_eq!(entry("notification_mode").unwrap()["allowed"][0], "native");
         assert_eq!(
             entry("retention_compact_archived_days").unwrap()["max"],

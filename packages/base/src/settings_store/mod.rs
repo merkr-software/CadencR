@@ -135,6 +135,12 @@ impl Scope {
             && crate::settings_allowlist::WORKSPACE_MANAGED_KEYS.contains(&key)
     }
 
+    /// Whether the app stopped using `key`: a file may still carry it, nothing writes it.
+    pub fn is_key_retired(&self, key: &str) -> bool {
+        *self == Scope::Workspace
+            && crate::settings_allowlist::RETIRED_WORKSPACE_KEYS.contains(&key)
+    }
+
     pub fn spec(&self, key: &str) -> Option<registry::SettingSpec> {
         match self {
             Scope::Workspace => registry::workspace_spec(key),
