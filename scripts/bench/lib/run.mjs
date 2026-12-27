@@ -25,7 +25,7 @@ const TRACK_B = ["B1", "B2", "B3"];
 const TRACK_C = ["A12"];
 
 /** `vm.loadavg` as `[1 min, 5 min, 15 min]`, and whether the 1-minute load exceeds the core count. */
-export function loadSample() {
+function loadSample() {
   const [one, five, fifteen] = os.loadavg();
   return {
     at: new Date().toISOString(),

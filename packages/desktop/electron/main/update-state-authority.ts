@@ -34,7 +34,7 @@ export class UpdateStateAuthority {
 }
 
 /** Dev-build test hook: a JSON array of `UpdateEvent`s to replay at startup. */
-export const DEV_UPDATE_EVENTS_ENV = "CADENCR_DEV_UPDATE_EVENTS";
+const DEV_UPDATE_EVENTS_ENV = "CADENCR_DEV_UPDATE_EVENTS";
 
 /**
  * Dev builds have no update feed. To exercise the updater UI (and its survival

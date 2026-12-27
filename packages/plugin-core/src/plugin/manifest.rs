@@ -32,7 +32,7 @@ pub struct PluginManifest {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(deny_unknown_fields)]
 pub struct PluginMember {
-    /// `provider`, `theme`, `tab` or `lsp`.
+    /// `provider`, `theme`, `tab`, `page` or `lsp`.
     pub kind: String,
     /// The member folder, relative to the plugin folder.
     pub path: String,
@@ -50,22 +50,32 @@ impl PluginMember {
 }
 
 /// The single kinds a plugin may contribute.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, ToSchema)]
+#[serde(rename_all = "lowercase")]
 pub enum PluginMemberKind {
     Provider,
     Theme,
     Tab,
+    /// A tab folder whose `tab.json` contributes a page.
+    Page,
     Lsp,
 }
 
 impl PluginMemberKind {
-    pub const ALL: [Self; 4] = [Self::Provider, Self::Theme, Self::Tab, Self::Lsp];
+    pub const ALL: [Self; 5] = [
+        Self::Provider,
+        Self::Theme,
+        Self::Tab,
+        Self::Page,
+        Self::Lsp,
+    ];
 
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Provider => "provider",
             Self::Theme => "theme",
             Self::Tab => "tab",
+            Self::Page => "page",
             Self::Lsp => "lsp",
         }
     }
@@ -81,11 +91,16 @@ impl std::fmt::Display for PluginMemberKind {
     }
 }
 
-/// Lowercase ASCII letters and digits in segments joined by single `-`, at
-/// most [`MAX_ID_BYTES`] — the registry's plugin id grammar.
+/// The registry's plugin id grammar.
 pub fn is_valid_plugin_id(id: &str) -> bool {
+    is_hyphenated_id(id, MAX_ID_BYTES)
+}
+
+/// Lowercase ASCII letters and digits in segments joined by single `-`, at
+/// most `max_bytes`: the grammar of every id in the registry.
+pub fn is_hyphenated_id(id: &str, max_bytes: usize) -> bool {
     !id.is_empty()
-        && id.len() <= MAX_ID_BYTES
+        && id.len() <= max_bytes
         && id.split('-').all(|segment| {
             !segment.is_empty()
                 && segment
@@ -198,13 +213,17 @@ fn validate_member(index: usize, member: &PluginMember, findings: &mut PluginFin
                 format!("{field}.descriptor"),
                 "must be a normalized relative file path inside the plugin folder",
             ),
-        (PluginMemberKind::Theme | PluginMemberKind::Tab | PluginMemberKind::Lsp, Some(_)) => {
-            findings.error(
-                Code::MemberDescriptorUnexpected,
-                format!("{field}.descriptor"),
-                format!("{kind} members declare no descriptor"),
-            )
-        }
+        (
+            PluginMemberKind::Theme
+            | PluginMemberKind::Tab
+            | PluginMemberKind::Page
+            | PluginMemberKind::Lsp,
+            Some(_),
+        ) => findings.error(
+            Code::MemberDescriptorUnexpected,
+            format!("{field}.descriptor"),
+            format!("{kind} members declare no descriptor"),
+        ),
         _ => {}
     }
 }

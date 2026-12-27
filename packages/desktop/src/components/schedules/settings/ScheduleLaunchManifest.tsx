@@ -90,8 +90,8 @@ export function ScheduleLaunchManifest({
       }
       worktreeModes={SCHEDULE_WORKTREE_MODES}
       // The editor renders outside `FeatureLayoutContext`, so the "agent" scope
-      // gate can't hold the cycle key — it would answer from anywhere.
-      enableModeShortcut={false}
+      // gate can't hold the shortcuts — they would answer from anywhere.
+      enableShortcuts={false}
     />
   );
 }

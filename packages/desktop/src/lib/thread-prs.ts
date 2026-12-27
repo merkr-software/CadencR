@@ -14,9 +14,21 @@ export interface ThreadPr {
   pr: PrSummary;
   ci?: CiRollup | null;
   unresolved_threads?: number | null;
-  /** Only the current proposal carries the forge refresh error. */
+  /** Only the current proposal carries the forge refresh error, none while the forge is out of reach. */
   error?: string | null;
+  /** The forge left the last poll unanswered: what it never said is unknown, not absent. */
+  unreachable?: boolean;
   isCurrent: boolean;
+}
+
+/**
+ * What went wrong with this conversation's proposals. A forge that does not
+ * answer (no network) is not that: it holds for every conversation at once.
+ */
+export function snapshotError(
+  snapshot: { error?: string | null; unreachable?: boolean } | undefined,
+): string | null {
+  return (!snapshot?.unreachable && snapshot?.error) || null;
 }
 
 export function threadPrs(snapshot: PrStatusSnapshot | undefined): ThreadPr[] {
@@ -28,7 +40,8 @@ export function threadPrs(snapshot: PrStatusSnapshot | undefined): ThreadPr[] {
       pr: snapshot.pr,
       ci: snapshot.ci,
       unresolved_threads: snapshot.unresolved_threads,
-      error: snapshot.error,
+      error: snapshotError(snapshot),
+      unreachable: snapshot.unreachable,
       isCurrent: true,
     });
   }

@@ -1,6 +1,5 @@
 import { HistoryReadError } from "@/lib/history-read-error";
-import { isAxiosError } from "axios";
-import { apiErrorMessage } from "@/lib/api-errors";
+import { apiErrorMessage, isNetworkError } from "@/lib/api-errors";
 import type { WsConnection } from "@/lib/ws-connection";
 import { RECONNECT_INTERVAL_MS } from "@/lib/ws-reconnect";
 import type { AgentBlockData } from "@/types/agent-block";
@@ -11,11 +10,6 @@ import { sameTranscript, updateSession, WS_RECONNECTING_CODE } from "./ws-sessio
 export function withoutReconnectNotices(blocks: AgentBlockData[]): AgentBlockData[] {
   if (!blocks.some((block) => block.errorCode === WS_RECONNECTING_CODE)) return blocks;
   return blocks.filter((block) => block.errorCode !== WS_RECONNECTING_CODE);
-}
-
-/** The service could not be reached: it is down or restarting. */
-export function isNetworkError(error: unknown): boolean {
-  return isAxiosError(error) && error.code === "ERR_NETWORK";
 }
 
 /** `connection` is still the session's socket, and open. */

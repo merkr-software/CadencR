@@ -32,6 +32,8 @@ interface GroupOptions {
    * version folds like any tool call; the rest set the rows' spacing.
    */
   visuals?: VisualCarrierIndex;
+  /** The transcript has a launch row; `live` while the first turn shows nothing. */
+  launch?: { live: boolean };
 }
 
 /**
@@ -99,14 +101,47 @@ export function liveDisplayItemKey(items: DisplayItem[], turnRunning: boolean): 
   return turnRunning ? (items.at(-1)?.key ?? null) : null;
 }
 
-/** The blocks a row renders, in order: none for a history gap. */
+/** The blocks a row renders, in order: none for a history gap or the launch. */
 export function displayItemBlocks(item: DisplayItem): readonly AgentBlockData[] {
   if (item.kind === "flow") return item.blocks;
   return item.kind === "block" ? [item.block] : [];
 }
 
 export function buildDisplayItems(blocks: AgentBlockData[], options: GroupOptions): DisplayItem[] {
-  return spaceRows(groupDisplayItems(blocks, options), options.visuals);
+  const items = groupDisplayItems(blocks, options);
+  return spaceRows(
+    options.launch ? withLaunchRow(items, options.launch.live) : items,
+    options.visuals,
+  );
+}
+
+/**
+ * Whether a conversation's first turn has shown nothing yet: its prompts are
+ * all there is, and no history is left to load between them.
+ */
+export function isLaunching(
+  blocks: readonly AgentBlockData[],
+  turnActive: boolean,
+  gaps: readonly HistoryGap[],
+): boolean {
+  return (
+    turnActive &&
+    gaps.length === 0 &&
+    blocks.length > 0 &&
+    blocks.every((block) => block.type === "user_message")
+  );
+}
+
+/** The launch row goes right under the conversation's first prompt. */
+function withLaunchRow(items: DisplayItem[], live: boolean): DisplayItem[] {
+  const [first, ...rest] = items;
+  if (first?.kind !== "block" || first.block.type !== "user_message") return items;
+  // The live graph says where the prompt is on its way to the agent.
+  const quiet = live && first.block.promptDeliveryState === "pending_agent";
+  const prompt = quiet
+    ? { ...first, block: { ...first.block, promptDeliveryState: undefined } }
+    : first;
+  return [prompt, { kind: "launch", key: "launch", live }, ...rest];
 }
 
 /**
@@ -146,7 +181,7 @@ function gapCursor(
 }
 
 function groupDisplayItems(blocks: AgentBlockData[], options: GroupOptions): DisplayItem[] {
-  // Keys must be unique across the whole Virtuoso list — duplicate block ids
+  // Keys must be unique across the whole list — duplicate block ids
   // (e.g. re-prepended history batches) get suffixed deterministically so
   // re-renders stay stable.
   const seenCounts = new Map<string, number>();
@@ -161,7 +196,7 @@ function groupDisplayItems(blocks: AgentBlockData[], options: GroupOptions): Dis
   let buffer: AgentBlockData[] = [];
   const flushBuffer = (): void => {
     // A run with nothing to draw (todo updates only) would be a zero-height
-    // Virtuoso row; its blocks render nothing in this mode anyway.
+    // row; its blocks render nothing in this mode anyway.
     if (buffer.some(hasCompactLine)) {
       items.push({ kind: "flow", key: nextKey(`flow:${buffer[0].id}`), blocks: buffer });
     }
@@ -249,11 +284,10 @@ export function compactFlowBlockFrom(
 }
 
 /**
- * Number of Virtuoso rows `AgentStream` renders for `blocks` under the given
- * display mode. Follows the AgentStream pipeline (filter → optional summary
- * collapse → buildDisplayItems) because it drives Virtuoso's `firstItemIndex`
- * prepend anchoring — a mismatch shifts every row key and jumps the scroll on
- * history load. It intentionally omits `activeStreaming`: callers diff two
+ * Number of rows `AgentStream` renders for `blocks` under the given display
+ * mode, by the AgentStream pipeline (filter → optional summary collapse →
+ * buildDisplayItems): it tells whether a history page added anything to read.
+ * It intentionally omits `activeStreaming`: callers diff two
  * counts (merged − current), so the in-flight tail turn cancels out either way.
  * `blocks` hold their tool results, so the visual call index is the stream's.
  */

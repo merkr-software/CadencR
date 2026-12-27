@@ -12,7 +12,7 @@ function hash(value) {
   return createHash("sha256").update(value).digest("hex");
 }
 
-export async function readRollout(path) {
+async function readRollout(path) {
   const input = createReadStream(path, { encoding: "utf8" });
   const lines = createInterface({ input, crlfDelay: Infinity });
   const activities = [];

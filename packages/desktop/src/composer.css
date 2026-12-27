@@ -1,3 +1,5 @@
+@import "./components/composer/picker/picker.css";
+
 /* -------------------------------------------------------------------------
  * The composer — the instrument the user plays all day.
  *
@@ -15,6 +17,12 @@
   /* Every instrument — text or icon, read-out or Send — shares one height,
    * and every icon-only one is that size square. */
   --composer-instrument-size: 1.75rem;
+  /* The room each row of instruments takes besides them: a pane of the Agents
+   * page counts on it (`--composer-gain`, agents-view.css). */
+  --composer-top-inset: 0.5rem;
+  --composer-bottom-inset: 0.5rem;
+  /* Why it is capped, and why it has a floor: `AgentPromptBar`. */
+  --composer-max-height: max(calc(var(--app-vh, 100dvh) * 0.4), 16rem);
 }
 @media (pointer: coarse) {
   :root {
@@ -280,13 +288,14 @@
 }
 [data-shell="phone"]
   [data-composer-instruments]
-  [data-composer-action]:has(+ [data-composer-action-compact]) {
+  :has(+ [data-composer-action-compact])
+  > [data-composer-action] {
   --hit-left: min(0px, calc(100% - 44px));
   --hit-right: 0px;
 }
 [data-shell="phone"]
   [data-composer-instruments]
-  [data-composer-action]
+  :has(> [data-composer-action])
   + [data-composer-action-compact] {
   --hit-left: 0px;
 }
@@ -320,6 +329,9 @@
 /* Neutral sections (help, skill wizard) keep the tray's own wash. */
 [data-stack-tone]:not([data-stack-tone="neutral"]) {
   background-color: color-mix(in oklab, var(--stack-tone) 5%, transparent);
+}
+[data-stack-tone="goal"] {
+  --stack-tone: var(--acc-green);
 }
 /* The blue of a working agent everywhere (sidebar ring, sub-agent card). */
 [data-stack-tone="agents"] {

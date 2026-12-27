@@ -21,18 +21,25 @@ describe("FeatureRowReply", () => {
     expect(element.style.height).toBe("3.75rem");
   });
 
+  it("clamps apart from the fixed box, so no cut line shows in its spare pixels", () => {
+    const element = reply(SUMMARY, 3);
+    const clamp = element.querySelector<HTMLElement>(".line-clamp-1");
+    expect(element).not.toHaveClass("line-clamp-1");
+    expect(clamp).toHaveTextContent("Wiring the toggle");
+    expect(clamp?.style.height).toBe("");
+  });
+
   it("marks a missing reply as a placeholder", () => {
     const element = reply({ ...SUMMARY, preview: null });
-    expect(element).toHaveTextContent("No reply yet");
+    expect(element).toHaveTextContent("No message yet");
     expect(element).toHaveAttribute("data-feature-preview", "empty");
     expect(element).toHaveClass("italic");
   });
 
-  it("marks a reply that couldn't load as a placeholder, naming why on hover", () => {
+  it("marks a reply that couldn't load as a placeholder", () => {
     const element = reply({ ...SUMMARY, error: "summary failed" });
     expect(element).toHaveTextContent("Preview unavailable");
     expect(element).toHaveAttribute("data-feature-preview", "empty");
-    expect(element).toHaveAttribute("title", "summary failed");
     expect(element).toHaveClass("italic");
   });
 

@@ -11,7 +11,7 @@ import type { AgentPromptBarController } from "./useAgentPromptBarController";
 
 /**
  * The composer card's stack, top to bottom: what runs in this conversation
- * (agents, side questions), what will reach it later (schedules, the queue),
+ * (agents, side questions, the goal), what will reach it later (schedules, the queue),
  * what waits on the user, then what the draft itself calls up (worktree tip,
  * help, skill wizard) — closest to the prompt it belongs to.
  */
@@ -70,8 +70,8 @@ export function AgentPromptStack({
 
 /**
  * The stack while a permission, plan or question stands in for the composer:
- * only what stays true around it — the agents at work (often the one asking)
- * and what is scheduled. The rest belongs to the draft, hidden meanwhile.
+ * only what stays true around it — the agents at work (often the one asking),
+ * the goal and what is scheduled. The rest belongs to the draft, hidden meanwhile.
  */
 export function AgentGateStack({ schedules }: { schedules: ReactNode }): ReactElement {
   return (

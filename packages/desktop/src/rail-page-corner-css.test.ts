@@ -7,9 +7,8 @@ import { readCssRules } from "@/test/css-rules";
  * Neither happy-dom nor jsdom computes this cascade, so this pins the rules.
  * The page shell stops clipping to its rounded corner only where the root pane
  * paints that corner itself: a shell marked `data-root-pane-corner` (a solo
- * page, or a split whose top-left pane is the root). The Agents page grid also
- * carries `data-feature-layout-shell` without the mark, its rows scroll through
- * the corner, and there the rounded clip must stay.
+ * page, or a split whose top-left pane is the root). Where another pane holds
+ * the corner, the rounded clip must stay.
  */
 describe("rail page corner CSS", () => {
   const corner = readCssRules(new URL("./rail-page-corner.css", import.meta.url));
@@ -21,12 +20,11 @@ describe("rail page corner CSS", () => {
         /^:root\[data-chassis="rail"\]:where\(:not\(\[data-shell="phone"\]\)\)/,
       );
       expect(selector).toContain("[data-feature-layout-shell][data-root-pane-corner]");
-      expect(selector).toContain(':not([data-feature-chrome="embedded"] *)');
     }
   });
 
   it("moves the clip off the rounded shell and rounds the root pane instead", () => {
-    const shell = corner.find(({ selector }) => selector.endsWith("*)"));
+    const shell = corner.find(({ selector }) => selector.endsWith("[data-root-pane-corner]"));
     expect(shell?.body).toBe("overflow: visible;");
     const frame = corner.find(({ selector }) => selector.endsWith('[data-pane-frame="root"]'));
     expect(frame?.body).toBe("overflow: hidden;");

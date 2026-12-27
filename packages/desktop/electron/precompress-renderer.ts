@@ -78,7 +78,7 @@ async function precompressFile(file: string): Promise<boolean> {
 /**
  * Writes a high-quality Brotli copy beside each compressible file under
  * `dir`, which the service's remote listener sends as is to a browser that
- * accepts `br` (see `packages/service/src/remote/spa.rs`) instead of
+ * accepts `br` (see `packages/service/src/api/remote_spa.rs`) instead of
  * compressing the file again on every request, and removes any `.br` that
  * no longer matches a source. Returns how many it wrote.
  */

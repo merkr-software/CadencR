@@ -16,6 +16,16 @@ describe("app zoom", () => {
     expect(zoom.current()).toBe(1.3);
   });
 
+  it("tells who follows it about each new factor, once", () => {
+    const zoom = new AppZoom();
+    const follow = vi.fn();
+    zoom.onChange(follow);
+    zoom.remember(1.3);
+    zoom.remember(1.3);
+    zoom.remember(1);
+    expect(follow.mock.calls).toEqual([[1.3], [1]]);
+  });
+
   it("opens at the stored desktop level, read with the service credential", async () => {
     const zoom = new AppZoom();
     const fetchImpl = respond({ value: "120" });

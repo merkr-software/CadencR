@@ -1,9 +1,8 @@
-# Installed code-backed providers (local substrate)
+# Installed code-backed providers
 
-> - **Status:** Backend and developer-project substrate implemented; general-purpose desktop installation deliberately withdrawn
-> - **Last reviewed:** 2026-10-13 against v0.13.0 (local creation/import and inactive public marketplace)
-> - **Code:** `packages/service/src/domain/agents/providers/installed/`
-> - **Executable contract:** [`PROVIDER_PACKAGE.md`](./PROVIDER_PACKAGE.md)
+- **Code:** `packages/agents/src/providers/installed/`
+- **Executable contract:** [`PROVIDER_PACKAGE.md`](./PROVIDER_PACKAGE.md)
+- **User guide:** [Providers](../../packages/landing/src/pages/docs/providers.mdx)
 
 A provider joins the runtime registry through a descriptor, but the descriptor
 is only identity and host launch policy. The referenced executable must contain
@@ -20,25 +19,23 @@ code, and it does not change the user's ordinary pane or worktree layout. See
 
 The user configures and authenticates the provider's native CLI before using the
 connector. Provider-account authentication is outside Cadencr: descriptors and
-future packages cannot contain credentials or authentication behavior, and the
+packages cannot contain credentials or authentication behavior, and the
 generic adapter does not broker ACP authentication. Cadencr's loopback API
 authentication and package signature/checksum verification are separate host
 security requirements.
 
-## Local creation and import in v0.13.0
+## Local creation and import
 
-![Current provider connector entry point](../../packages/landing/src/assets/docs/v0.13.0/providers.png)
-
-Settings → CLI Providers → Add provider can also import an existing Git repository
+Settings → Providers → **Add provider** can also import an existing Git repository
 whose code-backed connector has already been built at the required executable
 path. Importing source does not build or install dependencies. Validation and
 model discovery use the same executable contract as a generated connector.
 Restart Cadencr after registration or descriptor changes to activate them.
 
-Public marketplace browsing, package installation, and publication are inactive
-in this release. The developer-project flow and local descriptor lifecycle remain
-available. See [release configuration](../MARKETPLACE_RELEASE_CONFIG.md) and the
-[user guide](../../packages/landing/src/pages/docs/providers.mdx).
+Published connectors come from the [marketplace](../MARKETPLACE_V1.md), which
+installs signed packages through the
+[managed backend](./PROVIDER_PACKAGE.md#managed-packageindex-contract) and writes
+the same kind of descriptor.
 
 ## Where descriptors live
 
@@ -137,20 +134,17 @@ capabilities come from `initialize` and session setup. Such a descriptor field
 is rejected with `DESCRIPTOR_SCHEMA_VIOLATION`. The user preconfigures the native
 CLI outside Cadencr.
 
-## What this build does and does not do
+## Supported and not supported
 
-| Supported                                                                                    | Deferred                                                                                 |
-| -------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| Code-backed `models` discovery plus ACP v1 runtime                                           | ACP v2                                                                                   |
-| An explicitly selected local provider-package executable                                     | Normal-user marketplace browsing/install UI                                              |
-| Startup loading plus durable add/enable/disable/remove HTTP operations                       | Hot activation / reload                                                                  |
-| Explicit `restart_required` activation semantics                                             | General-purpose desktop provider installation                                            |
-| Strict descriptor validation and lossless typed round-trip                                   | Portable registry import/export workflow (managed signed-index ingestion is implemented) |
-| Provider-neutral live select/boolean configuration snapshot plus authenticated WS get/set    | Richer ACP configuration types beyond the v1 baseline                                    |
-| Connector-owned `icon.svg`, bounded and inlined from its host-declared package root          | Release signing-key/blocklist provisioning                                               |
-| Pre-prompt validation that live ACP still contains and confirms the selected model           | Packaged-app validation of a real signed distribution                                    |
-| Opaque option IDs and authoritative replacement from `session/set_config_option`             | Category-specific placement and built-in-control migration                               |
-| Stable durable restore (`session/resume`, legacy `session/load` fallback) and graceful close | Marketplace package-management UI                                                        |
+| Supported                                                                            | Not supported                                            |
+| ------------------------------------------------------------------------------------ | -------------------------------------------------------- |
+| Code-backed `models` discovery plus the ACP v1 runtime                               | ACP v2                                                   |
+| A local provider executable, or a signed marketplace package                         | An arbitrary ACP executable without the `models` command |
+| Loading at startup; add, enable, disable and remove with explicit `restart_required` | Hot activation or reload                                 |
+| Strict descriptor validation and lossless round-trip of the portable entry           | Importing or exporting registry entries                  |
+| Select and boolean session configuration, read and set over the WebSocket            | Other ACP configuration types                            |
+| Connector-owned `icon.svg`, bounded and inlined from its package root                | Third-party interface code                               |
+| Durable restore (`session/resume`, else `session/load`) and graceful close           | Starting fresh when an explicit resume fails             |
 
 ## Requirements on the provider executable
 
@@ -160,7 +154,8 @@ provider available when `models` returns a verified non-empty model catalog and
 a default belonging to that catalog. Discovery failures remain visible as an
 unavailable provider; they never fall through to a speculative first prompt.
 
-The runtime baseline from `BOUNDARIES.md` §"Minimum ACP v1 admission contract":
+The runtime baseline is the
+[minimum ACP v1 admission contract](./BOUNDARIES.md#minimum-acp-v1-admission-contract):
 `initialize` at protocol version 1, `session/new`, `session/prompt`,
 `session/cancel`, and `session/update`, with standard JSON-RPC errors for
 optional methods it does not implement. A turn that failed answers
@@ -196,8 +191,7 @@ cover the optional `slash-commands` command and `--live-commands` sends an
 `GET /api/prompt-commands`.
 `tests/installed_acp_provider_test.rs` drives those modes through the runtime
 registry and the Cadencr host-authenticated HTTP + real WebSocket surfaces, including
-interruption of an active turn and subprocess-restart resume. ACP v2 lifecycle
-remains separate, deferred coverage.
+interruption of an active turn and subprocess-restart resume.
 
 Stable v1 restore prefers `sessionCapabilities.resume` plus `session/resume`,
 retains legacy load only as fallback, and sends an advertised, bounded
@@ -342,6 +336,25 @@ returned as `error` on `GET /api/prompt-commands` and on the WebSocket
 usable. `_meta.cadencr.kind: "skill"` on a live `availableCommands` entry
 groups it with skills. Nothing here branches on a provider id.
 
+## Host conventions for usage limits
+
+The limits of an installed provider come from the optional `quota` command
+([`PROVIDER_PACKAGE.md`](./PROVIDER_PACKAGE.md#quota-command)) and from
+`_meta.cadencr.quota` on a live `session_info_update`. An invalid live quota is
+logged and dropped; the session goes on. A package has no host-managed profiles,
+so it has one account: the native CLI's. `GET /api/quotas?provider=<id>` returns
+the last reading, `POST /api/quotas/refresh` reads again, and
+`app/quotas_changed` tells viewers that it changed.
+
+## Host conventions for goals
+
+A goal comes from `_meta.cadencr.goal` on a live `session_info_update`
+([`PROVIDER_PACKAGE.md`](./PROVIDER_PACKAGE.md#goals)). The host keeps the last
+one with its native conversation, so it outlives the agent process and the
+service, and hides a goal that is over at the next prompt or when the user hides it.
+`GET /api/sessions/{id}/goal` returns it, `POST /api/sessions/{id}/goal/actions`
+changes it, and `app/session_goal_changed` tells viewers to read it again.
+
 ## Attached MCP server status
 
 On macOS and Linux, the host observes its own browser, project and workspace
@@ -426,15 +439,13 @@ process registry.
 The free-form **Add local ACP provider** dialog is intentionally not shipped.
 Model discovery and native-to-ACP mapping require provider-owned code, while a
 simple path/arguments/environment form falsely implies that any ACP executable
-is sufficient. The local lifecycle API remains developer-only. The signed
-code-and-assets transaction, conformance, install-history, blocklist, and
-process-policy backends now exist behind separate host-authenticated loopback
-APIs. The normal-user marketplace UI remains a later slice, gated on a real
-release signing key/blocklist source and packaged-app verification.
+is sufficient. The local lifecycle API serves the developer workflow; the
+marketplace uses the separate
+[managed lifecycle API](./PROVIDER_PACKAGE.md#managed-lifecycle-api).
 
-Installed providers still carry `origin: "installed_local"` in the service
+Installed providers carry `origin: "installed_local"` in the service
 catalog. Shared desktop/runtime code may use this provider-neutral origin and
-generic session-configuration snapshots; it must never add a `pi` or other
+generic session-configuration snapshots; it must never add a
 provider-ID branch.
 
 Lifecycle-specific refusal codes use the standard `{ error, code }` envelope:
@@ -493,7 +504,7 @@ provider and resume id; until a provider with that id is installed, opening
 them fails with `UNSUPPORTED_PROVIDER` instead of starting another provider.
 
 `executable` is reported without its argument vector because arbitrary local
-arguments cannot be generically redacted. Future downloaded packages cannot put
+arguments cannot be generically redacted. Downloaded packages cannot put
 provider credentials in arguments or environment; the native CLI is already
 configured outside Cadencr.
 
@@ -512,8 +523,8 @@ process boundary is **not** an OS sandbox — it points at a binary the develope
 chose. Managed packages add signed-index/checksum/full-tree verification,
 prompt-free conformance, sanitized environments, process-tree termination,
 platform resource controls, redacted quarantine, and a cached signed blocklist.
-They still do not claim filesystem/network sandboxing; that release gate remains
-explicit in `BOUNDARIES.md` Phase 8.
+None of this is a filesystem or network sandbox; see the
+[host policy](./BOUNDARIES.md#host-policy-for-installed-providers).
 
 ## Steering a running prompt
 

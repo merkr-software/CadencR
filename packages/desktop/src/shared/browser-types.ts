@@ -368,7 +368,7 @@ export type BrowserShortcut =
   | "navigate-forward";
 
 /** The feature-pane switches (⌘⇧A/T/G/E/B): the only chords a custom-tab guest relays. */
-export const PANE_SHORTCUTS = [
+const PANE_SHORTCUTS = [
   "pane-agent",
   "pane-terminal",
   "pane-git",

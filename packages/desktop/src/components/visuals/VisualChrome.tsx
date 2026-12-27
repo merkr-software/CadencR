@@ -1,13 +1,13 @@
-import { useUiTranslation } from "@/lib/i18n/ui";
-import { useState, type ReactNode } from "react";
-import { CodeIcon, Maximize2Icon } from "lucide-react";
+import { useCallback, useState, type ReactNode } from "react";
+import { Maximize2Icon } from "lucide-react";
 import { CodeBlockShell } from "@/components/CodeBlockShell";
-import { CopyButton } from "@/components/CopyButton";
 import { HighlightedCode } from "@/components/markdown/HighlightedCode";
 import { isLargeCodeBlock, LargeCodeBlock } from "@/components/markdown/LargeCodeBlock";
-import { Button } from "@/components/ui/button";
-import { SourceToggle } from "@/components/visuals/SourceToggle";
+import { MediaButton, MediaToolbar } from "@/components/media/MediaToolbar";
+import { VisualActions } from "@/components/visuals/VisualActions";
 import { VISUAL_BLOCK_MARGIN } from "@/components/visuals/VisualStatus";
+import { useIsMobile } from "@/hooks/useIsMobile";
+import { useUiTranslation } from "@/lib/i18n/ui";
 import { cn } from "@/lib/utils";
 
 interface VisualFenceInfo {
@@ -28,7 +28,7 @@ export function VisualSource({ code, language }: { code: string; language: strin
   );
 }
 
-/** The fence as a regular code block (virtualized when large), with `actions` in its header. */
+/** The fence as a code block (virtualized when large), with `actions` as its header's. */
 export function VisualSourceBlock({
   label,
   icon,
@@ -43,12 +43,19 @@ export function VisualSourceBlock({
         icon={icon}
         code={code}
         showTerminalButton={false}
-        leadingActions={actions}
+        actions={actions}
+        className={VISUAL_BLOCK_MARGIN}
       />
     );
   }
   return (
-    <CodeBlockShell language={label} icon={icon} code={code} leadingActions={actions}>
+    <CodeBlockShell
+      language={label}
+      icon={icon}
+      code={code}
+      actions={actions}
+      className={VISUAL_BLOCK_MARGIN}
+    >
       <VisualSource code={code} language={sourceLanguage} />
     </CodeBlockShell>
   );
@@ -56,8 +63,9 @@ export function VisualSourceBlock({
 
 /**
  * A rendered visual sits straight on the transcript, without a code-block
- * frame: its source and copy actions float over its corner on hover (always
- * shown on touch), and "Source" swaps it for the fence as a code block.
+ * frame: its actions stand in the room above it (`MediaToolbar`), and "View
+ * source" swaps it for the fence as a code block with the same actions. The
+ * phone layout keeps Full screen alone there, where the others are 44px.
  */
 export function VisualChrome({
   children,
@@ -65,52 +73,37 @@ export function VisualChrome({
   ...fence
 }: VisualFenceInfo & { children: ReactNode; onExpand?: () => void }) {
   const { t } = useUiTranslation();
+  const phone = useIsMobile();
   const [showSource, setShowSource] = useState(false);
+  const toggleSource = useCallback(() => setShowSource((shown) => !shown), []);
+  const actions = (
+    <VisualActions
+      label={fence.label}
+      code={fence.code}
+      showingSource={showSource}
+      onToggleSource={toggleSource}
+      onExpand={onExpand}
+      buttonClassName="phone:size-11"
+    />
+  );
 
-  if (showSource) {
-    return (
-      <VisualSourceBlock
-        {...fence}
-        actions={
-          <SourceToggle
-            showingSource
-            renderedLabel={fence.label}
-            onToggle={() => setShowSource(false)}
-          />
-        }
-      />
-    );
-  }
+  if (showSource) return <VisualSourceBlock {...fence} actions={actions} />;
 
   return (
-    <div data-visual className={cn("group/visual relative", VISUAL_BLOCK_MARGIN)}>
-      <div className="absolute right-0 top-0 z-10 flex items-center gap-0.5 rounded-md border border-border bg-background/80 p-0.5 opacity-0 backdrop-blur-sm transition-opacity group-hover/visual:opacity-100 focus-within:opacity-100">
-        <Button
-          variant="ghost"
-          size="icon-xs"
-          onClick={() => setShowSource(true)}
-          title={t("conversation.stream.visualChrome.viewSource", "View source")}
-          aria-label={t("conversation.stream.visualChrome.viewSource", "View source")}
-        >
-          <CodeIcon />
-        </Button>
-        <CopyButton
-          text={fence.code}
-          label={t("conversation.stream.visualChrome.copySource", "Copy source")}
-          className="flex size-6 items-center justify-center rounded-md hover:bg-accent hover:text-foreground"
-        />
-        {onExpand && (
-          <Button
-            variant="ghost"
-            size="icon-xs"
-            onClick={onExpand}
-            title={t("conversation.stream.visualChrome.fullScreen", "Full screen")}
-            aria-label={t("conversation.stream.visualChrome.fullScreen", "Full screen")}
-          >
-            <Maximize2Icon />
-          </Button>
-        )}
-      </div>
+    <div data-visual className={cn("group/media relative", VISUAL_BLOCK_MARGIN)}>
+      <MediaToolbar>
+        {!phone
+          ? actions
+          : onExpand && (
+              <MediaButton
+                label={t("conversation.stream.visualChrome.fullScreen", "Full screen")}
+                onClick={onExpand}
+                className="hit-area"
+              >
+                <Maximize2Icon />
+              </MediaButton>
+            )}
+      </MediaToolbar>
       {children}
     </div>
   );

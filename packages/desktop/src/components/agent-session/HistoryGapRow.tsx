@@ -6,7 +6,7 @@ import type { HistoryGap } from "@/types/agent-stream";
 import {
   HISTORY_GAP_ATTRIBUTE,
   HISTORY_GAP_HAS_ABOVE_ATTRIBUTE,
-} from "./agent-session-scroll-utils";
+} from "@/components/transcript-list/gap-rows";
 import type { HistoryGapStatus } from "./useHistoryGapFiller";
 
 interface HistoryGapRowProps {
@@ -18,9 +18,8 @@ interface HistoryGapRowProps {
 /**
  * Saved history between two loaded rows that is not loaded yet. Says so in the
  * transcript's divider grammar instead of letting the rows on either side read
- * as consecutive, and loads itself as it nears the viewport: mounting (Virtuoso
- * mounts rows a screen or so ahead) registers it with the gap filler. While a programmatic
- * jump settles, it waits; after a failure it says why and offers a retry.
+ * as consecutive, and loads itself as it nears the viewport: mounting (a screen
+ * or so ahead) registers it with the gap filler. After a failure it says why and offers a retry.
  */
 export const HistoryGapRow = memo(function HistoryGapRow({
   gap,

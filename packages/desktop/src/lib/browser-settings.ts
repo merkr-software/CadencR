@@ -13,7 +13,7 @@ export type CookieMode = "normal" | "private";
 /** Profile id passed to the backend for each mode. "default" → persistent partition, "fresh" → ephemeral. */
 export const PROFILE_ID: Record<CookieMode, string> = { normal: "default", private: "fresh" };
 
-export const DEFAULT_COOKIE_MODE: CookieMode = "normal";
+const DEFAULT_COOKIE_MODE: CookieMode = "normal";
 export const DEFAULT_BROWSER_SEARCH_ENGINE: BrowserSearchEngine = "google";
 
 export type BrowserSearchEngine = "google" | "duckduckgo" | "bing" | "brave";

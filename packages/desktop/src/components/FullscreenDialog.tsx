@@ -43,7 +43,7 @@ interface FullscreenDialogProps {
 
 /**
  * Shared opaque full-window Radix dialog shell for rendered-content viewers
- * (`MermaidFullscreenHost`, `VisualFullscreenHost`, `RichContentViewerHost`).
+ * (`VisualFullscreenHost`, `RichContentViewerHost`).
  * Escape closes it and never leaks to the agent's "stop" shortcut while open.
  * Closing returns focus to what had it when it opened (the Expand button):
  * these hosts open from a store, with no Radix trigger to fall back to.

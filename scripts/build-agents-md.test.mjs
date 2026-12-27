@@ -166,7 +166,7 @@ test("mapRuleToDirs keeps rust and broad or unmatched globs root-only", () => {
   assert.deepEqual(mapRuleToDirs(["packages/desktop/**"]), []);
   assert.deepEqual(mapRuleToDirs([]), []);
   assert.deepEqual(
-    mapRuleToDirs(["packages/service/src/shared/db.rs", "packages/service/migrations/**"]),
+    mapRuleToDirs(["packages/base/src/shared/db.rs", "packages/service/migrations/**"]),
     ["packages/service/migrations"],
   );
 });

@@ -8,7 +8,7 @@ import {
   useFeatureLayoutStore,
 } from "@/stores/feature-layout-store";
 import { useWsSessionStore } from "@/stores/ws-session-store";
-import { createSessionEntry } from "@/stores/ws-session-types";
+import { createSessionEntry, type SessionEntry } from "@/stores/ws-session-types";
 import type { TabKind } from "@/stores/feature-layout-schema";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { WorkspacePool } from "./WorkspacePool";
@@ -31,13 +31,14 @@ const mocks = vi.hoisted(() => ({
 // session sampler and the side-tab gate and stagger.
 vi.mock("@/components/WebSocketSessionFeatureBlock", async () => {
   const { useEffect } = await import("react");
-  const { useWorkspaceSession } = await import("@/hooks/useWorkspaceSession");
+  const { useWorkspaceSessionSelector } = await import("@/hooks/useWorkspaceSession");
   const { useAgentFirstNonAgentWork, useStaggeredTabReadiness } =
     await import("@/components/useAgentFirstNonAgentWork");
+  const selectEntry = (entry: SessionEntry | undefined) => ({ entry });
   return {
     WebSocketSessionFeatureBlock: ({ sessionId }: { sessionId: string }) => {
       mocks.renders.set(sessionId, (mocks.renders.get(sessionId) ?? 0) + 1);
-      useWorkspaceSession(sessionId);
+      useWorkspaceSessionSelector(sessionId, selectEntry);
       const workEnabled = useAgentFirstNonAgentWork({
         enabled: true,
         immediate: false,
@@ -331,6 +332,8 @@ describe("WorkspacePool", () => {
 
     // A switch made without a press: from the keyboard, or programmatically.
     view.rerender(<WorkspacePool target={target(2)} />);
+    // Radix answers a replayed click in a microtask, still before the next paint.
+    await act(() => Promise.resolve());
 
     expect(screen.queryByText("Stashed drafts")).not.toBeInTheDocument();
   });

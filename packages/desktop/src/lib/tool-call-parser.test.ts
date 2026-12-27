@@ -287,6 +287,14 @@ describe("getToolActivityLabel", () => {
 });
 
 describe("parseMcpTool", () => {
+  it("names the server the CLI registers, never an app behind a shared one", () => {
+    expect(parseMcpTool("mcp__linear__list_issues")?.registeredServer).toBe("linear");
+    expect(parseMcpTool("mcp__cadencr-browser__browser_click")?.registeredServer).toBeUndefined();
+    expect(
+      parseMcpTool("mcp__codex_apps__github___search_commits")?.registeredServer,
+    ).toBeUndefined();
+  });
+
   it("returns undefined for non-MCP tools", () => {
     expect(parseMcpTool("Read")).toBeUndefined();
   });

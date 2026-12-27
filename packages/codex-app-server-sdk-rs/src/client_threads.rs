@@ -148,6 +148,39 @@ impl CodexAppServerClient {
             .map(|_| ())
     }
 
+    /// The thread's goal, `null` when it has none. Works on a thread that is
+    /// not loaded, like the two calls below.
+    pub async fn thread_goal_get(&self, thread_id: &str) -> Result<Value, SdkError> {
+        self.request("thread/goal/get", json!({ "threadId": thread_id }))
+            .await
+            .map(goal_of)
+    }
+
+    /// Change the fields `changes` holds (`objective`, `status`,
+    /// `tokenBudget`) and return the goal. Setting the status `active` on an
+    /// idle loaded thread starts a turn.
+    pub async fn thread_goal_set(
+        &self,
+        thread_id: &str,
+        changes: Value,
+    ) -> Result<Value, SdkError> {
+        let mut params = json!({ "threadId": thread_id, "origin": "user" });
+        if let (Some(params), Value::Object(changes)) = (params.as_object_mut(), changes) {
+            params.extend(changes);
+        }
+        self.request("thread/goal/set", params).await.map(goal_of)
+    }
+
+    /// Forget the thread's goal; a thread without one is left as it is.
+    pub async fn thread_goal_clear(&self, thread_id: &str) -> Result<(), SdkError> {
+        self.request(
+            "thread/goal/clear",
+            json!({ "threadId": thread_id, "origin": "user" }),
+        )
+        .await
+        .map(|_| ())
+    }
+
     pub async fn thread_compact_start(&self, thread_id: &str) -> Result<(), SdkError> {
         self.request("thread/compact/start", json!({ "threadId": thread_id }))
             .await
@@ -168,6 +201,10 @@ impl CodexAppServerClient {
         .await
         .map(|_| ())
     }
+}
+
+fn goal_of(mut response: Value) -> Value {
+    response["goal"].take()
 }
 
 fn thread_shell_command_params(thread_id: &str, command: &str) -> Value {

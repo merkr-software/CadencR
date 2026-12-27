@@ -69,6 +69,35 @@ describe("CustomTabConsentDialog levels", () => {
     }
   });
 
+  it("shows what a page may run, with which arguments and for how long", () => {
+    const { dialog } = renderDialog(
+      tabFixture({
+        name: "Servers",
+        access_level: "commands",
+        page: { label: "Servers" },
+        permissions: [],
+        commands: [
+          {
+            program: "aws",
+            reasoning: "Opens tunnels.",
+            allowed_args: [
+              ["ec2", "describe-instances"],
+              ["ssm", "start-session"],
+            ],
+            long_running: true,
+          },
+          { program: "git", reasoning: "Reads tags." },
+        ],
+      }),
+    );
+    expect(within(dialog).getByText("aws ec2 describe-instances …")).toBeInTheDocument();
+    expect(within(dialog).getByText("aws ssm start-session …")).toBeInTheDocument();
+    expect(within(dialog).getAllByText(/Can keep running in the background/)).toHaveLength(1);
+    expect(within(dialog).getAllByText("With any arguments.")).toHaveLength(1);
+    expect(dialog).toHaveTextContent(/in a folder of the page's own/);
+    expect(dialog).not.toHaveTextContent(/conversation/);
+  });
+
   it("says a read-only tab only reads, with no acknowledgment", async () => {
     const { onAccept, dialog } = renderDialog(tabFixture());
     expect(within(dialog).getByText("Read-only")).toBeInTheDocument();
@@ -149,11 +178,20 @@ describe("CustomTabConsentDialog reviewing an update", () => {
 
   it("marks the permissions, sites, commands and program the update adds", () => {
     const dialog = renderUpdate(
-      tabFixture({ network: { allowed_origins: ["https://a.example"], reasoning: "Docs." } }),
+      tabFixture({
+        network: {
+          allowed_origins: ["https://a.example"],
+          user_origins: [],
+          secret_origins: [],
+          reasoning: "Docs.",
+        },
+      }),
       pendingUpdateFixture({
         permissions: ["features:read", "workspace:read"],
         network: {
           allowed_origins: ["https://a.example", "https://b.example"],
+          user_origins: [],
+          secret_origins: [],
           reasoning: "Docs.",
         },
         commands: [{ program: "git", reasoning: "Reads history." }],
@@ -186,5 +224,48 @@ describe("CustomTabConsentDialog reviewing an update", () => {
     );
     expect(within(dialog).queryByText("The native program changes")).toBeNull();
     expect(within(dialog).getByText("It asks for nothing new since 0.1.0.")).toBeInTheDocument();
+  });
+});
+
+describe("CustomTabConsentDialog for a part of a plugin", () => {
+  const part = tabFixture({
+    plugin_id: "aurora",
+    permissions: ["projects:read", "git:read"],
+  });
+
+  it("says the whole plugin is allowed, and marks nothing the first time", () => {
+    const { dialog } = renderDialog(part);
+    expect(dialog).toHaveTextContent(/holds for the whole plugin/);
+    expect(dialog).not.toHaveTextContent(/marked as new/);
+    expect(dialog).not.toHaveTextContent(/native program is allowed for its own part/);
+    expect(within(dialog).queryByText("New")).toBeNull();
+  });
+
+  it("marks only what the plugin is not allowed yet", () => {
+    const { dialog } = renderDialog({
+      ...part,
+      backend: BACKEND.backend,
+      access_level: "backend",
+      new_access: {
+        permissions: ["git:read"],
+        allowed_origins: [],
+        user_origins: [],
+        secret_origins: [],
+        commands: [],
+        backend: true,
+      },
+    });
+    expect(dialog).toHaveTextContent(/Only what is marked as new/);
+    expect(dialog).toHaveTextContent(/native program is allowed for its own part only/);
+    const permissions = within(dialog).getByRole("list", { name: "Permissions" });
+    const line = (scope: string) => within(permissions).getByText(scope).closest("li")!;
+    expect(within(line("git:read")).getByText("New")).toBeInTheDocument();
+    expect(within(line("projects:read")).queryByText("New")).toBeNull();
+    expect(within(dialog).getAllByText("New")).toHaveLength(2);
+  });
+
+  it("says nothing of a plugin for a tab published on its own", () => {
+    const { dialog } = renderDialog(tabFixture());
+    expect(dialog).not.toHaveTextContent(/whole plugin/);
   });
 });

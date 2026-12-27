@@ -1,0 +1,56 @@
+[package]
+name = "cadencr-mcp"
+version = "0.17.3"
+edition = "2021"
+license.workspace = true
+publish = false
+
+[dependencies]
+anyhow = "1"
+async-trait = "0.1"
+axum = "0.8"
+bon.workspace = true
+cadencr-agents = { path = "../agents" }
+cadencr-base = { path = "../base" }
+cadencr-conversations = { path = "../conversations" }
+cadencr-git = { path = "../git" }
+cadencr-mesh = { path = "../mesh" }
+cadencr-plugin-core = { path = "../plugin-core" }
+cadencr-projects = { path = "../projects" }
+cadencr-schedules = { path = "../schedules" }
+chrono = { version = "0.4", features = ["serde"] }
+futures = "0.3"
+reqwest = { version = "0.12", features = ["json", "stream"] }
+rmcp = { version = "3.11", features = ["server", "transport-io"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["raw_value"] }
+sqlx = { version = "0.9.1", default-features = false, features = ["sqlite", "runtime-tokio", "migrate", "macros", "chrono", "uuid", "json"] }
+tokio = { version = "1", features = ["full"] }
+tracing = "0.1"
+utoipa = { version = "5", features = ["axum_extras"] }
+uuid = { version = "1", features = ["v4", "v5"] }
+
+[features]
+# Fixtures the tests of the crates above also need.
+test-support = []
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+axum = { version = "0.8", features = ["ws"] }
+# Unit tests link the provider table of the service (`packages/service/src/assembly/`).
+cadencr-acp-runtime = { path = "../acp-runtime", features = ["test-support"] }
+cadencr-claude-code = { path = "../claude-code", features = ["test-support"] }
+cadencr-codex = { path = "../codex" }
+cadencr-opencode = { path = "../opencode" }
+linkme.workspace = true
+cadencr-agents = { path = "../agents", features = ["test-support"] }
+cadencr-base = { path = "../base", features = ["test-support"] }
+cadencr-conversations = { path = "../conversations", features = ["test-support"] }
+cadencr-mesh = { path = "../mesh", features = ["test-support"] }
+cadencr-projects = { path = "../projects", features = ["test-support"] }
+cadencr-schedules = { path = "../schedules", features = ["test-support"] }
+tempfile = "3"
+tokio = { version = "1", features = ["full", "test-util"] }
+tower = { version = "0.5", features = ["util"] }

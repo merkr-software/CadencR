@@ -61,11 +61,16 @@ describe("DiffRow", () => {
     expect(container.querySelectorAll("[data-file]")).toHaveLength(200);
     expect(screen.getByText("src/file-199.ts")).toBeInTheDocument();
     expect(blockRenders).not.toHaveBeenCalled();
+    // The browser skips the names off screen, not the blocks: a block's height
+    // changes while it is away (its diff loads, a comment grows).
+    expect(container.querySelectorAll(".deferred-paint")).toHaveLength(200);
 
     const target = container.querySelector('[data-file="src/file-150.ts"]');
     report(target, true);
     expect(screen.getByTestId("block-src/file-150.ts")).toHaveTextContent("visible");
     expect(new Set(blockRenders.mock.calls.flat())).toEqual(new Set(["src/file-150.ts"]));
+
+    expect(target).not.toHaveClass("deferred-paint");
 
     // It may hold a comment being written: scrolling away must not drop it.
     report(target, false);

@@ -36,10 +36,10 @@ import { clickThread, seedTurn } from "./track-a-speed.mjs";
 import { STREAM_MS, startStreams, waitStreamsEnd } from "./track-a-weight.mjs";
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-export const ADEMARK_WINDOW_MIN = 30;
+const ADEMARK_WINDOW_MIN = 30;
 // Five streams take the app from rest to its working set in about 15 min. Past that, what still grows is
 // drift plus state that scales with the threads the work keeps creating (5 per batch).
-export const STEADY_FROM_MIN = 15;
+const STEADY_FROM_MIN = 15;
 // A step failing this many times in a row means the work stopped: the window is invalid.
 const MAX_FAILURES_IN_A_ROW = 3;
 const CHECKPOINT_MS = 5 * 60_000;

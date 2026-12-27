@@ -15,6 +15,7 @@ import {
   type TriState,
 } from "./custom-tab-model";
 import { enablementKey, type CustomTabEnablement } from "./useCustomTabEnablement";
+import { isPage } from "@/hooks/usePluginPages";
 import { cn } from "@/lib/utils";
 
 /** The list grows with the workspace up to this height (`max-h-64`), then scrolls. */
@@ -33,7 +34,7 @@ function triStateOptions(t: UiTranslator): readonly SegmentedOption<TriState>[] 
 /**
  * Where the tab shows: one global switch, and a per-project choice that either
  * follows it (Inherit) or overrides it. An invalid tab can be switched off but
- * never on — the service would refuse it.
+ * never on — the service would refuse it. A page has only the switch.
  */
 export function CustomTabAvailability({
   tab,
@@ -50,6 +51,7 @@ export function CustomTabAvailability({
   const switchId = useId();
   const global = tab.enablement.global === true;
   const invalid = !canTurnOn(tab);
+  const page = isPage(tab);
   const globalPending = enablement.pendingKey === enablementKey(tab.id, null);
 
   return (
@@ -57,13 +59,17 @@ export function CustomTabAvailability({
       <div className="flex items-start justify-between gap-6">
         <label htmlFor={switchId} className="min-w-0 cursor-pointer">
           <span className="block text-sm font-medium leading-tight">
-            {t("customTabs.customTabAvailability.enableInAllProjects", "Enable in all projects")}
+            {page
+              ? t("customPages.availability.show", "Show in the sidebar")
+              : t("customTabs.customTabAvailability.enableInAllProjects", "Enable in all projects")}
           </span>
           <span className="mt-0.5 block text-xs leading-snug text-muted-foreground">
-            {t(
-              "customTabs.customTabAvailability.projectsSetToInheritBelowFollowThis",
-              "Projects set to Inherit below follow this switch.",
-            )}
+            {page
+              ? t("customPages.availability.showDescription", "Turning it off stops the page.")
+              : t(
+                  "customTabs.customTabAvailability.projectsSetToInheritBelowFollowThis",
+                  "Projects set to Inherit below follow this switch.",
+                )}
           </span>
         </label>
         <Switch
@@ -73,7 +79,7 @@ export function CustomTabAvailability({
           onCheckedChange={(checked) => enablement.change(tab, null, checked)}
         />
       </div>
-      {projects.length === 0 ? (
+      {page ? null : projects.length === 0 ? (
         <p className="text-xs text-muted-foreground">
           {t("customTabs.customTabAvailability.noProjectsYet", "No projects yet.")}
         </p>

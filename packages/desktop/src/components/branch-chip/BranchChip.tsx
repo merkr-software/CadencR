@@ -18,18 +18,23 @@ import { memo, useState, type ReactElement } from "react";
 import { GitBranch } from "lucide-react";
 
 import { prIndicatorTone, PrToneDot } from "@/components/PrStatusIndicators";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import {
+  AdaptivePopover,
+  AdaptivePopoverContent,
+  AdaptivePopoverTrigger,
+} from "@/components/PhoneSheetMenu";
 import { otherOpenPrs, prForBranch, threadPrs, type ThreadPr } from "@/lib/thread-prs";
 import { cn } from "@/lib/utils";
 import { selectGitDisplayStatus, useGitStatusStore } from "@/stores/useGitStatusStore";
 import { selectPrStatus, usePrStatusStore } from "@/stores/usePrStatusStore";
+import { BRANCH_NAME_CLASS } from "./BranchPickerParts";
 import { checkoutOf, threadBranchesOf, type ThreadCheckout } from "./thread-branches";
 import { ThreadBranchesPanel } from "./ThreadBranchesPanel";
 
 interface BranchChipProps {
   featureId: number;
   projectId: number;
-  /** `row`: a full-width 44px row of a phone sheet, the name untruncated up to the row's end. */
+  /** `row`: a full-width 44px row of a phone sheet, a long name wrapped so it shows whole. */
   variant?: "chip" | "row";
 }
 
@@ -61,14 +66,14 @@ export const BranchChip = memo(function BranchChip({
   const checkoutPr = checkout.branch ? prForBranch(prs, checkout.branch) : undefined;
   const others = branches.filter((branch) => branch.name !== checkout.name).length;
   return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
+    <AdaptivePopover open={open} onOpenChange={setOpen}>
+      <AdaptivePopoverTrigger asChild>
         <button
           type="button"
           data-branch-chip
           className={cn(
             "inline-flex min-w-0 items-center gap-1 rounded px-1 py-0.5 text-xs hover:bg-accent",
-            variant === "row" && "min-h-11 w-full gap-2 px-2 text-sm",
+            variant === "row" && "min-h-11 w-full gap-2 px-2 text-left text-sm",
           )}
           title={chipTitle(checkout, t)}
           aria-label={t(
@@ -80,8 +85,7 @@ export const BranchChip = memo(function BranchChip({
           <GitBranch className="size-3 shrink-0 text-muted-foreground" />
           <span
             className={cn(
-              "truncate font-mono",
-              variant === "chip" && "max-w-[160px]",
+              variant === "chip" ? "max-w-[160px] truncate font-mono" : BRANCH_NAME_CLASS,
               !checkout.branch && "text-muted-foreground",
             )}
           >
@@ -90,15 +94,19 @@ export const BranchChip = memo(function BranchChip({
           {checkoutPr && <PrToneDot health={checkoutPr} data-branch-chip-pr />}
           <OtherBranchesCount count={others} prs={prs} shown={checkoutPr} />
         </button>
-      </PopoverTrigger>
-      <PopoverContent
+      </AdaptivePopoverTrigger>
+      <AdaptivePopoverContent
         className="w-[26rem] max-w-[calc(100vw-2rem)] p-0"
         align="end"
         onOpenAutoFocus={focusCurrentTarget}
+        sheetTitle={t(
+          "workspace.git.threadBranchesPanel.conversationBranches",
+          "Conversation branches",
+        )}
       >
         <ThreadBranchesPanel featureId={featureId} projectId={projectId} snapshot={snapshot} />
-      </PopoverContent>
-    </Popover>
+      </AdaptivePopoverContent>
+    </AdaptivePopover>
   );
 });
 

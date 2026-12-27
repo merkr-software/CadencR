@@ -1,10 +1,10 @@
 import { useCallback, useMemo } from "react";
 import {
   appendComposerContext,
-  composerKeyFor,
   useComposerContextItems,
   useComposerContextStore,
 } from "@/stores/composer-context-store";
+import { endLaunchPlan } from "@/lib/mesh/launch-plan";
 import type { SendFn } from "../agent-prompt-send";
 import { settleSentReviewComments } from "./review-comments";
 import { useSideQuestionRoute } from "./useSideQuestionRoute";
@@ -17,26 +17,40 @@ import { useSideQuestionRoute } from "./useSideQuestionRoute";
  *
  * A `/cadencr:side` prompt is routed to a side conversation first, and keeps
  * the tray for the agent's own next prompt. `decorate` rewrites the typed text
- * first (the skill wizard's flags after the command); the draft, history and a
- * failed send's restore all keep the text as typed.
+ * first (the skill wizard's flags after the command, for the machine the
+ * conversation's launch plan runs it on); the draft, history and a failed
+ * send's restore all keep the text as typed.
  */
 export function useContextualSend(
-  featureId: number | undefined,
-  sessionId: number | undefined,
-  decorate: (text: string) => string,
+  key: string,
+  conversation: {
+    featureId?: number;
+    sessionId?: number;
+    /** Its ws session: a launch plan the wizard asked for ends with the send. */
+    wsSessionId?: string;
+  },
+  decorate: (text: string) => string | Promise<string>,
 ) {
-  const key = composerKeyFor(featureId);
+  const { featureId, sessionId, wsSessionId } = conversation;
   const items = useComposerContextItems(key);
   const routeSideQuestion = useSideQuestionRoute(sessionId, featureId);
   const withContext = useCallback(
     (send: SendFn): SendFn =>
       routeSideQuestion(async (text, attachments) => {
         const snapshot = useComposerContextStore.getState().items[key] ?? [];
-        await send(appendComposerContext(decorate(text), snapshot), attachments);
+        // Only a skill wizard that places its session waits; every other prompt leaves at once.
+        try {
+          const decorated = decorate(text);
+          const outgoing = typeof decorated === "string" ? decorated : await decorated;
+          await send(appendComposerContext(outgoing, snapshot), attachments);
+        } finally {
+          // The launch plan the wizard asked for lives for this send only.
+          if (wsSessionId) endLaunchPlan(wsSessionId);
+        }
         useComposerContextStore.getState().remove(key, ...snapshot.map((item) => item.id));
         void settleSentReviewComments(featureId, snapshot);
       }),
-    [decorate, featureId, key, routeSideQuestion],
+    [decorate, featureId, key, routeSideQuestion, wsSessionId],
   );
   const contextItemCount = items.length;
   return useMemo(() => ({ contextItemCount, withContext }), [contextItemCount, withContext]);

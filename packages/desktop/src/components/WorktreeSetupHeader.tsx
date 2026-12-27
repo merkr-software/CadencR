@@ -8,27 +8,33 @@ import {
   GitBranchIcon,
   Loader2Icon,
 } from "lucide-react";
+import { setupProgress } from "@/components/agent-session/launch/launch-labels";
 import { Badge } from "@/components/ui/badge";
 import { CopyButton } from "@/components/CopyButton";
+import type { LaunchSetup } from "@/lib/launch/launch-plan";
 import { cn } from "@/lib/utils";
 
 export interface WorktreeSetupHeaderProps {
   branch: string;
   branchExists: boolean | null;
   status: WorktreeSetupDisplayStatus;
-  /** Shown as the status badge tooltip while setup has failed. */
-  setupError?: string;
+  /** How far the setup commands are; its error is the badge's tooltip. */
+  setup?: LaunchSetup | null;
+  /** Why the worktree could not be made: the badge's tooltip then. */
+  createError?: string | null;
   isOpen: boolean;
   onToggle: () => void;
   className?: string;
 }
 
 export type WorktreeSetupDisplayStatus =
-  | "running"
+  | "creating"
+  | "setting-up"
   | "checking"
   | "ready"
   | "removed"
   | "health-error"
+  | "create-error"
   | "setup-error";
 
 /**
@@ -40,7 +46,8 @@ export function WorktreeSetupHeader({
   branch,
   branchExists,
   status,
-  setupError,
+  setup,
+  createError,
   isOpen,
   onToggle,
   className,
@@ -102,7 +109,7 @@ export function WorktreeSetupHeader({
             className="shrink-0 hover:text-foreground"
           />
         )}
-        <WorktreeSetupBadge status={status} setupError={setupError} />
+        <WorktreeSetupBadge status={status} setup={setup} createError={createError} />
         {missing && (
           <span className="min-w-0 truncate text-destructive" title={missing}>
             {missing}
@@ -115,14 +122,15 @@ export function WorktreeSetupHeader({
 
 export function WorktreeSetupBadge({
   status,
-  setupError,
-}: Pick<WorktreeSetupHeaderProps, "status" | "setupError">): ReactElement {
+  setup,
+  createError,
+}: Pick<WorktreeSetupHeaderProps, "status" | "setup" | "createError">): ReactElement {
   const { t } = useUiTranslation();
-  const badge = badgeContent(status, t);
+  const badge = badgeContent(status, setup, t);
   return (
     <Badge
       variant="secondary"
-      title={status === "setup-error" && setupError ? setupError : undefined}
+      title={(status === "setup-error" ? setup?.error : createError) || undefined}
       className={cn("shrink-0 gap-1 px-1.5 py-0 text-[10px]", badge.style)}
     >
       {badge.content}
@@ -132,6 +140,7 @@ export function WorktreeSetupBadge({
 
 function badgeContent(
   status: WorktreeSetupDisplayStatus,
+  setup: LaunchSetup | null | undefined,
   t: UiTranslator,
 ): {
   content: ReactElement;
@@ -181,12 +190,16 @@ function badgeContent(
       style: "bg-green-500/15 text-green-400",
     };
   }
-  if (status === "running") {
+  if (status === "creating" || status === "setting-up") {
+    const progress = setup ? setupProgress(setup, t) : null;
     return {
       content: (
         <>
           <Loader2Icon className="size-2.5 animate-spin" />{" "}
-          {t("conversation.worktreeSetupHeader.running", "running")}
+          {status === "creating"
+            ? t("conversation.worktreeSetupHeader.creating", "creating")
+            : t("conversation.worktreeSetupHeader.settingUp", "setting up")}
+          {progress && <span className="tabular-nums">{progress}</span>}
         </>
       ),
       style: "bg-blue-500/15 text-blue-400",
@@ -196,7 +209,9 @@ function badgeContent(
     content: (
       <>
         <AlertCircleIcon className="size-2.5" />{" "}
-        {t("conversation.worktreeSetupHeader.error", "error")}
+        {status === "create-error"
+          ? t("conversation.worktreeSetupHeader.notCreated", "not created")
+          : t("conversation.worktreeSetupHeader.setupFailed", "setup failed")}
       </>
     ),
     style: "bg-red-500/15 text-red-400",

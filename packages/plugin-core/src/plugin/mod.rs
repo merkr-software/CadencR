@@ -17,7 +17,8 @@ pub use binding::{bind_members, normalized_member_id, MemberIdentity};
 pub use folder::{inspect_plugin_folder, PluginFolderReport, ResolvedMember};
 pub use issues::{describe_all, PluginFindings, PluginIssue, PluginIssueCode};
 pub use manifest::{
-    is_valid_plugin_id, validate_manifest, PluginManifest, PluginMember, PluginMemberKind,
+    is_hyphenated_id, is_valid_plugin_id, validate_manifest, PluginManifest, PluginMember,
+    PluginMemberKind,
 };
 
 pub const MANIFEST_FILE_NAME: &str = "plugin.json";

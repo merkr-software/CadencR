@@ -85,7 +85,11 @@ const REVIEW_SKILL: VirtualSkillPayload = {
   description: "Spawn an independent reviewer session on this worktree",
   details: "Starts a separate, read-only reviewer session.",
   argument_hint: "unstaged (default) or branch",
-  parameters: { agent: true, worktrees: ["same", "new", "project"] },
+  parameters: {
+    agent: true,
+    worktrees: ["same", "new", "project"],
+    machine_worktrees: ["pushed", "new", "project"],
+  },
 };
 
 beforeEach(() => {

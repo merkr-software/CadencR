@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, fireEvent, render, screen } from "@/test-utils";
+import { act, fireEvent, screen } from "@/test-utils";
+import { noPluginIndicators, renderWithQueries } from "@/test-fixtures/render-with-queries";
 import type { Feature } from "@/api/generated";
 import { ShortcutHintsProvider } from "@/hooks/useNavShortcutHints";
 import { PLATFORM_IS_MAC } from "@/lib/shortcuts/format";
@@ -7,6 +8,8 @@ import { dispatchSidebarRowAction, type SidebarRowAction } from "@/lib/sidebar-r
 import { useSidebarPointedFeatureStore } from "@/stores/sidebar-pointed-feature-store";
 import { PinnedConversationRow } from "./PinnedConversationRow";
 import { rejectApiRequests } from "@/test/reject-api-requests";
+
+const render = renderWithQueries(noPluginIndicators);
 
 beforeEach(rejectApiRequests);
 
@@ -30,7 +33,11 @@ beforeEach(() => {
 });
 
 vi.mock("@/components/ProjectBadge", () => ({ ProjectBadge: () => <span>Project</span> }));
-vi.mock("@/hooks/useFeaturePrefetch", () => ({ useFeaturePrefetch: () => mocks.prefetch }));
+vi.mock("@/hooks/useFeatureRowSummary", () => ({ useFeatureRowSummary: () => undefined }));
+vi.mock("@/hooks/useConversationPreloadIntent", () => ({
+  useFeaturePrefetch: () => mocks.prefetch,
+}));
+vi.mock("@/hooks/useRouteFeatureIds", () => ({ useIsRouteFeature: () => false }));
 vi.mock("@/hooks/useFeatureTitle", () => ({
   useFeatureTitle: () => mocks.title,
 }));
@@ -140,18 +147,6 @@ describe("PinnedConversationRow", () => {
     const { user, onNavigate } = renderRow();
     await user.click(screen.getByText("Pinned conversation"));
     expect(onNavigate).toHaveBeenCalledTimes(1);
-  });
-  it("holds season-mode snow only while its conversation is the active one", () => {
-    const { unmount } = renderRow(feature.id);
-    const active = screen.getByText("Pinned conversation").closest("[data-season-surface]");
-    expect(active).toHaveAttribute("data-season-surface", `feature-${feature.id}`);
-    expect(active).not.toHaveAttribute("data-season-inert");
-    unmount();
-
-    renderRow();
-    const inactive = screen.getByText("Pinned conversation").closest("[data-season-surface]");
-    expect(inactive).toHaveAttribute("data-season-surface", `feature-${feature.id}`);
-    expect(inactive).toHaveAttribute("data-season-inert");
   });
   it("does not navigate when the row is already active", async () => {
     const { user, onNavigate } = renderRow(feature.id);

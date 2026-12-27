@@ -1,11 +1,13 @@
 ---
 layout: "@/layouts/DocLayout.astro"
 title: "Custom actions"
-description: "Reusable shell commands you run from a conversation's header, the command palette or a shortcut, with per-conversation variables, their output and runs in the launcher's menu, and schedules."
-lastReviewed: "2026-10-30"
-version: "0.16.0"
+description: "Reusable shell commands you run on demand, from a shortcut, or on a schedule, with their output and past runs kept in the conversation."
+lastReviewed: "2026-12-27"
+version: "0.18.0"
 ---
 
+import DocScreenshot from "@/components/docs/DocScreenshot.astro";
+import projectActionsImage from "@/assets/docs/v0.18.0/project-settings-actions.png";
 import DocCallout from "@/components/docs/DocCallout.astro";
 
 Custom actions are **shell commands you run often** in a conversation's working copy: tests, linters, deploys, dev servers. You define them once, for one project or for every project, and run them from the conversation header, the command palette or a keyboard shortcut. Their output, runs and settings live in the launcher's menu.
@@ -67,7 +69,16 @@ There are no implicit variables: the action already runs in the worktree, so use
 Actions are managed in two places:
 
 - **Settings → Custom actions** lists the actions shared by **all projects**, and any one project's own actions.
-- **Project settings → Custom actions** lists that project's actions.
+- **Project Settings → Custom actions** lists that project's actions.
+
+<DocScreenshot
+  src={projectActionsImage}
+  alt="Project settings for storefront on the Custom actions page, listing Run tests, Preview, and Lint with their commands."
+  caption="One project's own actions."
+  bordered={false}
+  rounded
+  elevated
+/>
 
 In a conversation's header, a project's own actions come first, then the global ones, each in the order set in these lists. Drag a row by its grip to reorder it, or use **Move up / Move down** in its menu. **New action** is also in the launcher's list, and an action can be edited or deleted from its page there.
 

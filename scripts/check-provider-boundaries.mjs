@@ -1,16 +1,27 @@
 import { readdirSync, readFileSync } from "node:fs";
-import { extname, join, relative, resolve, sep } from "node:path";
+import { dirname, extname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
+import { SERVICE_LAYERS } from "./cargo-workspace.mjs";
+import { PROVIDER_ASSEMBLY, readProviderManifest } from "./provider-boundary-manifest.mjs";
+
 const ROOT = resolve(fileURLToPath(new URL("..", import.meta.url)));
-const SCAN_ROOTS = ["packages/service/src", "packages/desktop/src"];
+const layerSource = (layer) => `packages/${layer}/src`;
+const layerCrate = (layer) => `cadencr_${layer}`;
+const SCAN_ROOTS = [
+  "packages/service/src",
+  ...SERVICE_LAYERS.map(layerSource),
+  "packages/agent-api/src",
+  "packages/desktop/src",
+];
 
 const STATIC_ALLOWED_PREFIXES = [
-  "packages/service/src/domain/agents/providers/registry",
-  "packages/service/src/domain/agents/providers/opencode/",
+  // The provider table, and the services the host lends each adapter.
+  `${dirname(PROVIDER_ASSEMBLY)}/`,
+  "packages/agents/src/providers/registry/builtin_metadata.rs",
   // Import adapters translate provider-owned history into neutral records.
-  "packages/service/src/domain/imports/",
-  "packages/service/src/domain/usage_stats/history_import/",
+  "packages/agents/src/imports/",
+  "packages/conversations/src/usage_stats/history_import/",
   // The desktop has one reviewed built-in metadata table until the deferred UI phase.
   "packages/desktop/src/lib/providers.ts",
   "packages/desktop/src/components/settings/ProvidersSection.tsx",
@@ -27,15 +38,13 @@ const LEGACY_NAMED_DEPENDENCY_FILES = new Set([
   "packages/service/src/api/openapi.rs",
   "packages/service/src/main.rs",
   // OpenCode agent modes still use their legacy wire codec from shared mode parsing.
-  "packages/service/src/domain/agents/permission_modes.rs",
-  "packages/service/src/domain/mcp/control/spawn_resolve.rs",
-  "packages/service/src/domain/ws_session/routes.rs",
-  "packages/service/src/domain/ws_session/slash_commands/mod.rs",
-  "packages/service/src/domain/ws_session/handler/commands.rs",
-  "packages/service/src/domain/ws_session/handler/session_compact.rs",
-  "packages/service/src/domain/ws_session/handler/session_control/mode.rs",
-  "packages/service/src/domain/ws_session/handler/session_control/provider.rs",
-  "packages/service/src/domain/ws_session/handler/session_init.rs",
+  "packages/agents/src/permission_modes.rs",
+  "packages/conversations/src/ws_session/routes.rs",
+  "packages/conversations/src/ws_session/handler/commands.rs",
+  "packages/conversations/src/ws_session/handler/session_compact.rs",
+  "packages/conversations/src/ws_session/handler/session_control/mode.rs",
+  "packages/conversations/src/ws_session/handler/session_control/provider.rs",
+  "packages/conversations/src/ws_session/handler/session_init.rs",
 ]);
 
 function walk(directory) {
@@ -50,6 +59,8 @@ function isTestOrGenerated(path) {
     /(?:^|\/)(?:tests?|__tests__)(?:\/|$)/.test(path) ||
     /\.(?:test|spec)\.[^.]+$/.test(path) ||
     /_tests\.rs$/.test(path) ||
+    // Fixtures the tests of other crates share (feature `test-support`).
+    /\/test_support\.rs$/.test(path) ||
     path === "packages/desktop/src/api/generated/index.ts" ||
     path.endsWith("routeTree.gen.ts")
   );
@@ -135,20 +146,10 @@ export function stringLiterals(line, extension) {
   return values;
 }
 
-function codeBeforeComment(line) {
-  let quote = null;
-  for (let index = 0; index < line.length - 1; index += 1) {
-    const char = line[index];
-    if (quote) {
-      if (char === "\\") index += 1;
-      else if (char === quote) quote = null;
-    } else if (char === '"' || char === "`") {
-      quote = char;
-    } else if (char === "/" && line[index + 1] === "/") {
-      return line.slice(0, index);
-    }
-  }
-  return line;
+// Rust log filters and diagnostics can name crates without importing them.
+// Check literal provider IDs separately, even on lines containing imports.
+function rustCode(line) {
+  return line.replace(/"(?:\\.|[^"\\])*"|\/\/.*/g, " ");
 }
 
 function escapeRegex(value) {
@@ -156,7 +157,7 @@ function escapeRegex(value) {
 }
 
 function dynamicAllowedPrefixes(modules) {
-  return modules.map((module) => `packages/service/src/domain/agents/${module}/`);
+  return modules.map((module) => `packages/agents/src/${module}/`);
 }
 
 function allowed(path, providerId, allowedPrefixes) {
@@ -170,64 +171,14 @@ function allowedNamedDependency(path, allowedPrefixes) {
   return (
     allowedPrefixes.some(
       (prefix) =>
-        prefix.startsWith("packages/service/") && (path === prefix || path.startsWith(prefix)),
+        /^packages\/(?:service|agents|conversations)\//.test(prefix) &&
+        (path === prefix || path.startsWith(prefix)),
     ) || LEGACY_NAMED_DEPENDENCY_FILES.has(path)
   );
 }
 
-function packageName(source, manifest) {
-  const name = source.match(/^name\s*=\s*"([^"]+)"\s*$/m)?.[1];
-  if (!name) throw new Error(`could not read package name from ${manifest}`);
-  return name;
-}
-
-/// `*-sdk-rs` folders that are not a provider's transport: the custom-tab
-/// backend SDK carries the tab backend protocol, which the service speaks
-/// for every tab regardless of provider.
-const NON_PROVIDER_SDK_DIRS = new Set(["tab-backend-sdk-rs"]);
-
-function providerSdkMetadata(root) {
-  return readdirSync(join(root, "packages"), { withFileTypes: true })
-    .filter(
-      (entry) =>
-        entry.isDirectory() &&
-        entry.name.endsWith("-sdk-rs") &&
-        !NON_PROVIDER_SDK_DIRS.has(entry.name),
-    )
-    .map((entry) => {
-      const manifest = `packages/${entry.name}/Cargo.toml`;
-      const source = readFileSync(join(root, manifest), "utf8");
-      return {
-        manifest,
-        crate: packageName(source, manifest).replaceAll("-", "_"),
-        source,
-      };
-    });
-}
-
-/// Derive the boundary vocabulary from the registry table the service compiles,
-/// so adding a built-in automatically extends the scanner.
 export function providerBoundaryManifest(root = ROOT) {
-  const registry = readFileSync(
-    join(root, "packages/service/src/domain/agents/providers/registry.rs"),
-    "utf8",
-  );
-  const modules = [
-    ...registry.matchAll(/\bid:\s*super::super::([a-z][a-z0-9_]*)::PROVIDER_ID\b/g),
-  ].map((match) => match[1]);
-  if (modules.length === 0) throw new Error("BUILTIN_PROVIDERS contains no provider modules");
-
-  const uniqueModules = [...new Set(modules)];
-  const ids = uniqueModules.map((module) => {
-    const source = readFileSync(
-      join(root, `packages/service/src/domain/agents/${module}/mod.rs`),
-      "utf8",
-    );
-    const id = source.match(/\bpub const PROVIDER_ID:\s*&str\s*=\s*"([^"]+)"\s*;/)?.[1];
-    if (!id) throw new Error(`could not derive PROVIDER_ID for ${module}`);
-    return id;
-  });
-  return { modules: uniqueModules, ids, sdk: providerSdkMetadata(root) };
+  return readProviderManifest(root);
 }
 
 function sourceWithLineMap(lines) {
@@ -235,7 +186,7 @@ function sourceWithLineMap(lines) {
   const offsets = [];
   for (const item of lines) {
     offsets.push({ offset: source.length, line: item.line });
-    source += `${codeBeforeComment(item.text)}\n`;
+    source += `${rustCode(item.text)}\n`;
   }
   return { source, offsets };
 }
@@ -249,13 +200,13 @@ function originalLine(offsets, index) {
   return line;
 }
 
-function namedDependencies(lines, modules, sdkCrates) {
+/// The agents domain, by its crate name, from inside its crate, or as the host re-exports it.
+const AGENTS_PATH = "(?:crate::domain::agents|cadencr_agents|crate)";
+
+function namedDependencies(lines, modules, crateNames) {
   const { source, offsets } = sourceWithLineMap(lines);
   const dependencies = [];
-  const direct = new RegExp(
-    `crate::domain::agents::(${modules.map(escapeRegex).join("|")})\\b`,
-    "g",
-  );
+  const direct = new RegExp(`\\b${AGENTS_PATH}::(${modules.map(escapeRegex).join("|")})\\b`, "g");
   for (const match of source.matchAll(direct)) {
     dependencies.push({ providerId: match[1], line: originalLine(offsets, match.index) });
   }
@@ -266,7 +217,7 @@ function namedDependencies(lines, modules, sdkCrates) {
   for (const match of source.matchAll(relative)) {
     dependencies.push({ providerId: match[1], line: originalLine(offsets, match.index) });
   }
-  for (const match of source.matchAll(/crate::domain::agents::\{([\s\S]*?)\}/g)) {
+  for (const match of source.matchAll(new RegExp(`\\b${AGENTS_PATH}::\\{([\\s\\S]*?)\\}`, "g"))) {
     for (const module of modules) {
       const moduleMatch = new RegExp(`\\b${escapeRegex(module)}\\b`).exec(match[1]);
       if (moduleMatch) {
@@ -275,9 +226,9 @@ function namedDependencies(lines, modules, sdkCrates) {
       }
     }
   }
-  if (sdkCrates.length > 0) {
-    const sdkPattern = new RegExp(`\\b(${sdkCrates.map(escapeRegex).join("|")})\\b`, "g");
-    for (const match of source.matchAll(sdkPattern)) {
+  if (crateNames.length > 0) {
+    const cratePattern = new RegExp(`\\b(${crateNames.map(escapeRegex).join("|")})\\b`, "g");
+    for (const match of source.matchAll(cratePattern)) {
       dependencies.push({ providerId: match[1], line: originalLine(offsets, match.index) });
     }
   }
@@ -290,7 +241,44 @@ export function scanProviderBoundaries(root = ROOT) {
   const providerIds = new Set(manifest.ids);
   const allowedPrefixes = [...dynamicAllowedPrefixes(manifest.modules), ...STATIC_ALLOWED_PREFIXES];
 
-  for (const scanRoot of SCAN_ROOTS) {
+  const adapters = manifest.adapters.map((entry) => entry.crate);
+  const named = [...adapters, ...manifest.sdk.map((entry) => entry.crate)];
+  const facade = ["cadencr_service", "cadencr_host"];
+  const host = [...facade, ...SERVICE_LAYERS.map(layerCrate)];
+  const acp = ["cadencr_acp", "cadencr_acp_runtime"];
+  const rules = SCAN_ROOTS.map((src) => {
+    if (src === "packages/service/src") return { src, forbidden: named };
+    const layer = SERVICE_LAYERS.findIndex((name) => layerSource(name) === src);
+    if (layer < 0) return { src, forbidden: [...named, ...host, ...acp] };
+    // Each domain uses the crates below it, and nothing else of the service.
+    const above = [...facade, ...SERVICE_LAYERS.slice(layer + 1).map(layerCrate)];
+    // The agents domain hosts the ACP client; the engine stays out of reach.
+    const layerAcp = SERVICE_LAYERS[layer] === "agents" ? ["cadencr_acp_runtime"] : acp;
+    return { src, forbidden: [...named, ...above, ...layerAcp] };
+  });
+  for (const shared of manifest.shared) {
+    rules.push({ ...shared, checkIds: true, forbidden: [...host, ...named] });
+  }
+  for (const adapter of manifest.adapters) {
+    const forbiddenAcp = adapter.crate === "cadencr_opencode" ? ["cadencr_acp_runtime"] : acp;
+    rules.push({ ...adapter, forbidden: [...host, ...forbiddenAcp] });
+  }
+  for (const sdk of manifest.sdk) {
+    rules.push({ ...sdk, forbidden: [...host, ...adapters, "cadencr_agent_api", ...acp] });
+  }
+
+  for (const { src: scanRoot, manifest: cargo, dependencies, forbidden, checkIds } of rules) {
+    for (const name of dependencies ?? []) {
+      if (forbidden.includes(name.replaceAll("-", "_"))) {
+        violations.push({
+          path: cargo,
+          line: 1,
+          providerId: name,
+          source: `forbidden dependency on ${name}`,
+          kind: "dependency",
+        });
+      }
+    }
     const absoluteRoot = join(root, scanRoot);
     for (const absolutePath of walk(absoluteRoot)) {
       const path = relative(root, absolutePath).split(sep).join("/");
@@ -298,19 +286,17 @@ export function scanProviderBoundaries(root = ROOT) {
       if (![".rs", ".ts", ".tsx"].includes(extension) || isTestOrGenerated(path)) continue;
       const source = readFileSync(absolutePath, "utf8");
       const lines = productionLines(source, extension);
-      for (const { text, line } of lines) {
-        for (const providerId of stringLiterals(text, extension)) {
-          if (providerIds.has(providerId) && !allowed(path, providerId, allowedPrefixes)) {
-            violations.push({ path, line, providerId, source: text.trim() });
+      if (!cargo || checkIds) {
+        for (const { text, line } of lines) {
+          for (const providerId of stringLiterals(text, extension)) {
+            if (providerIds.has(providerId) && !allowed(path, providerId, allowedPrefixes)) {
+              violations.push({ path, line, providerId, source: text.trim() });
+            }
           }
         }
       }
-      if (path.startsWith("packages/service/") && !allowedNamedDependency(path, allowedPrefixes)) {
-        for (const dependency of namedDependencies(
-          lines,
-          manifest.modules,
-          manifest.sdk.map((entry) => entry.crate),
-        )) {
+      if (scanRoot !== "packages/desktop/src" && !allowedNamedDependency(path, allowedPrefixes)) {
+        for (const dependency of namedDependencies(lines, manifest.modules, forbidden)) {
           const text = lines.find(({ line }) => line === dependency.line)?.text ?? "";
           violations.push({
             path,
@@ -324,17 +310,6 @@ export function scanProviderBoundaries(root = ROOT) {
     }
   }
 
-  for (const sdk of manifest.sdk) {
-    if (/cadencr-service|packages\/service/.test(sdk.source)) {
-      violations.push({
-        path: sdk.manifest,
-        line: 1,
-        providerId: "cadencr-service",
-        source: "provider SDK depends on the service crate",
-        kind: "dependency",
-      });
-    }
-  }
   return violations;
 }
 

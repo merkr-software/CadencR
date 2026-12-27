@@ -10,6 +10,7 @@ import {
   Folder,
   GitBranch,
   List,
+  Monitor,
   Sparkles,
   Tag,
   type LucideIcon,
@@ -44,6 +45,8 @@ function headerName(lens: SidebarLens, viewName: string | undefined): string {
       return translateUi("sidebar.lensMenu.byWorktree", "By worktree");
     case "provider":
       return translateUi("sidebar.lensMenu.byProvider", "By provider");
+    case "machine":
+      return translateUi("sidebar.lensMenu.byMachine", "By machine");
     case "label":
       return translateUi("sidebar.lensMenu.byLabel", "By label");
     case "date":
@@ -57,6 +60,7 @@ const LENS_ICONS: Record<SidebarLens, LucideIcon> = {
   status: CircleDot,
   worktree: GitBranch,
   provider: Sparkles,
+  machine: Monitor,
   label: Tag,
   date: CalendarDays,
   flat: List,

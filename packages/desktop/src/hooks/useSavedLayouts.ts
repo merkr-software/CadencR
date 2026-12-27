@@ -25,6 +25,7 @@ import {
   useFeatureLayoutStore,
   useLayoutFullscreenStore,
 } from "@/stores/feature-layout-store";
+import { trackFeature } from "@/lib/feature-usage";
 
 function useLayoutMutationRunner() {
   const queryClient = useQueryClient();
@@ -236,6 +237,7 @@ export function useApplySavedLayout(featureId: number): (layout: FeatureLayout) 
       };
       noteUserLayoutChange(featureId, { structural: true });
       setStoreState(featureId, next);
+      trackFeature("layout_apply");
       useLayoutFullscreenStore.getState().exit();
     },
     [featureId, setStoreState],

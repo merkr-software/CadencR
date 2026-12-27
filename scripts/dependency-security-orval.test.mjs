@@ -10,7 +10,7 @@ const desktopRequire = createRequire(new URL("../packages/desktop/package.json",
 const orvalManifestPath = desktopRequire.resolve("orval/package.json");
 const orvalManifest = JSON.parse(readFileSync(orvalManifestPath, "utf8"));
 const orvalBin = join(dirname(orvalManifestPath), orvalManifest.bin.orval);
-const typescript = desktopRequire("typescript");
+const typescript = desktopRequire("@typescript/typescript6");
 const PROCESS_TIMEOUT_MS = 10_000;
 
 function fixture(context, input = "./openapi.json") {

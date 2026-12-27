@@ -10,7 +10,10 @@ vi.mock("sonner", () => ({
   },
 }));
 vi.mock("@/lib/queryClient", () => ({ queryClient: { invalidateQueries: vi.fn() } }));
+const getFeatureAgentState = vi.hoisted(() => vi.fn());
 vi.mock("@/api/generated", () => ({
+  getFeatureAgentState,
+  getGetFeatureRowSummaryQueryKey: (featureId: number) => ["row-summary", featureId],
   getListFeaturesQueryKey: (params: { project_id: number }) => ["/api/features", params],
 }));
 import { toast } from "sonner";
@@ -18,6 +21,7 @@ import type { AgentBlockData } from "@/types/agent-block";
 import { createSessionEntry, type WsSessionStore } from "./ws-session-types";
 import {
   BRANCH_REPLY_TIMEOUT_MS,
+  applyRewind,
   forkFromMessage,
   resolveBranchConfirm,
   rewindToMessage,
@@ -194,6 +198,111 @@ describe("rewindToMessage", () => {
     expect(sendRequest).toHaveBeenCalledOnce();
     expect(getState().sessions["ws-1"].blocks.map((b) => b.id)).toEqual(["msg-1", "msg-2"]);
     expect(getState().composerPrefill).toMatchObject({ sessionId: "ws-1", text: "second" });
+  });
+
+  describe("the todo list", () => {
+    const reply = { sessionId: "55", messageId: 3, draftText: "second", codeRestored: true };
+    const todo = (content: string, status: "pending" | "completed") => ({
+      content,
+      status,
+      activeForm: "",
+    });
+
+    function rewindable() {
+      const harness = makeHarness(reply);
+      const session = harness.getState().sessions["ws-1"];
+      const items = [todo("Kept", "completed"), todo("Rewound", "pending")];
+      harness.deps.set({
+        sessions: {
+          "ws-1": {
+            ...session,
+            sessionDbId: 55,
+            todos: items,
+            savedTodos: { items, fromMessageId: 1 },
+          },
+        },
+      });
+      return harness;
+    }
+
+    it("goes back to what the service has left of it", async () => {
+      const { deps, getState } = rewindable();
+      const kept = { ...todo("Kept", "completed"), taskId: "1" };
+      getFeatureAgentState.mockResolvedValueOnce({
+        sessions: [{ sessionDbId: 55, todos: [kept], oldestMessageId: 2 }],
+      });
+
+      await rewindToMessage(deps, "ws-1", 3);
+
+      await vi.waitFor(() => {
+        const session = getState().sessions["ws-1"];
+        expect(session.todos).toEqual([kept]);
+        expect(session.savedTodos).toEqual({ items: [kept], fromMessageId: 3 });
+      });
+      expect(getFeatureAgentState).toHaveBeenCalledWith(7, { session: 55, limit: 1 });
+    });
+
+    it("ignores the deleted calls a view keeps when it never loaded the cut", async () => {
+      const { deps, getState } = rewindable();
+      const args = JSON.stringify({ todos: [todo("Deleted", "completed")] });
+      const stale = { ...block("msg-340", "tool_call", args), toolName: "TodoWrite" };
+      const session = getState().sessions["ws-1"];
+      deps.set({ sessions: { "ws-1": { ...session, blocks: [stale] } } });
+      const kept = { ...todo("Kept", "pending"), taskId: "1" };
+      getFeatureAgentState.mockResolvedValueOnce({
+        sessions: [{ sessionDbId: 55, todos: [kept], oldestMessageId: 199 }],
+      });
+
+      applyRewind(deps.get, deps.set, "ws-1", 200);
+
+      await vi.waitFor(() => expect(getState().sessions["ws-1"].todos).toEqual([kept]));
+    });
+
+    it("drops the answer to an earlier rewind that arrives last", async () => {
+      const { deps, getState } = rewindable();
+      const answer = (content: string) => ({
+        sessions: [{ sessionDbId: 55, todos: [todo(content, "pending")] }],
+      });
+      let answerFirst = (_: unknown): void => {};
+      getFeatureAgentState
+        .mockReturnValueOnce(new Promise((resolve) => (answerFirst = resolve)))
+        .mockResolvedValueOnce(answer("After the second rewind"));
+
+      applyRewind(deps.get, deps.set, "ws-1", 4);
+      applyRewind(deps.get, deps.set, "ws-1", 3);
+      const shown = () => getState().sessions["ws-1"].todos.map((item) => item.content);
+      await vi.waitFor(() => expect(shown()).toEqual(["After the second rewind"]));
+      answerFirst(answer("After the first rewind"));
+      await new Promise((resolve) => setTimeout(resolve));
+
+      expect(shown()).toEqual(["After the second rewind"]);
+    });
+
+    it("empties when every task was created after the cut", async () => {
+      const { deps, getState } = rewindable();
+      getFeatureAgentState.mockResolvedValueOnce({
+        sessions: [{ sessionDbId: 55, todos: null, oldestMessageId: 2 }],
+      });
+
+      await rewindToMessage(deps, "ws-1", 3);
+
+      await vi.waitFor(() => expect(getState().sessions["ws-1"].todos).toEqual([]));
+    });
+
+    it("says so when it can't be read again", async () => {
+      const { deps } = rewindable();
+      vi.mocked(toast.error).mockClear();
+      getFeatureAgentState.mockRejectedValueOnce(new Error("offline"));
+
+      await rewindToMessage(deps, "ws-1", 3);
+
+      await vi.waitFor(() =>
+        expect(toast.error).toHaveBeenCalledWith(
+          "Rewound, but the todo list couldn't be updated.",
+          expect.anything(),
+        ),
+      );
+    });
   });
 
   it("warns but still rewinds when code restore failed", async () => {

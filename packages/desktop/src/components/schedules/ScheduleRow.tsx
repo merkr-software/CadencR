@@ -29,6 +29,7 @@ import {
 import { describeLastCheck } from "@/lib/schedules/condition";
 import { scheduleState, scheduleStateLabel, type ScheduleState } from "@/lib/schedules/status";
 import { cn } from "@/lib/utils";
+import { ScheduleMachineChip, ScheduleMachineRunLine } from "./ScheduleMachineLabel";
 
 /** Each state owns a token-backed dot colour; the dot is the meaning. */
 const STATE_DOT: Record<ScheduleState, string> = {
@@ -118,10 +119,12 @@ export const ScheduleRow = memo(function ScheduleRow({
             <TargetIcon className="size-3 shrink-0" />
             <span className="truncate">{describeTarget(schedule)}</span>
           </span>
+          <ScheduleMachineChip schedule={schedule} />
           {schedule.condition && <ConditionLabel t={t} command={schedule.condition.command} />}
         </div>
 
         <NextRunLine schedule={schedule} state={state} nextRun={nextRun} />
+        <ScheduleMachineRunLine schedule={schedule} />
         {/* A check that couldn't run is also a failed run, which the line
             above already explains. */}
         {schedule.last_check && schedule.last_check.status !== "error" && state !== "completed" && (

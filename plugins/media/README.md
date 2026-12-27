@@ -11,7 +11,7 @@ provider and language-server packages never include these files.
 ```text
 plugins/media/
 ├── README.md
-└── <kind>-<id>/          kind: provider | theme | lsp
+└── <kind>-<id>/          kind: provider | theme | lsp | page
     ├── media.json
     ├── icon.png          512 × 512
     └── gallery-<n>.webp  2880 × 1800 (1440 × 900 CSS px at 2×)
@@ -22,6 +22,7 @@ plugins/media/
 | `provider-cursor`                | [`providers/cursor`](../providers/cursor)                             |
 | `provider-antigravity`           | [`providers/antigravity`](../providers/antigravity)                   |
 | `theme-<id>` (11 folders)        | [`themes/<id>`](../themes)                                            |
+| `page-<id>` (1 folder)           | [`pages/<id>`](../pages)                                              |
 | `lsp-typescript-language-server` | [`lsp/typescript-language-server`](../lsp/typescript-language-server) |
 
 Each `<kind>-<id>/` folder is closed: it contains `media.json` and exactly the
@@ -80,6 +81,14 @@ declared values must match the bytes.
   [`ts-logo-512.svg`](https://github.com/microsoft/TypeScript-Website/blob/v2/packages/typescriptlang-org/static/branding/ts-logo-512.svg)
   from the TypeScript website's branding assets, drawn full bleed. Microsoft
   owns the logo.
+
+- **Pages.** The official mark of the tool, the same as the page's sidebar icon
+  (`pages/<id>/icon.svg`), in white at 320 px on the `#111213` tile
+  `4,4 504×504 rx112` with a 6-unit `#2a2c2e` edge. The tool's owner owns the mark,
+  and the Apache-2.0 license does not cover it.
+  - `github-issues`: `mark-github-24.svg` of
+    [Octicons](https://github.com/primer/octicons), used to say which service the page
+    reads ([GitHub's rules](https://github.com/logos)).
 
 SVGs are rasterized with headless Chrome at 4× (`--force-device-scale-factor=4`,
 transparent background) and downsampled to 512 × 512 with ImageMagick
@@ -157,6 +166,19 @@ updates the host's real CLI.
      Approve only read-only requests such as `git status` and `git diff`.
 2. The model picker open on the provider's models.
 3. The mode (autonomy) picker open.
+
+### Pages
+
+A page is a native view above the window, so `Page.captureScreenshot` on the
+window leaves its place empty. Capture both targets in the same state (the window,
+then `cadencr-tab://<id>/`) and place the second at the bounds of the
+`data-plugin-page` element; nothing else is composed. The pull requests come from a
+local server standing in for the tool ([dev hosts](../../docs/CUSTOM_TABS_GUIDE.md#try-a-page-against-a-local-server)),
+never from a real account.
+
+1. The changes of a pull request, on what a real agent turn found in it.
+2. The list of pull requests of one repository.
+3. The overview of the same pull request.
 
 ### TypeScript language server
 

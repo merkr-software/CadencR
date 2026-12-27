@@ -8,10 +8,10 @@ import { BENCH_APP_ID, BENCH_PRODUCT } from "./build.mjs";
 import { api, clockOffset, connectPage, installProbe, waitForMainTarget } from "./cdp.mjs";
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-export const WINDOW = { width: 1600, height: 1000 };
+const WINDOW = { width: 1600, height: 1000 };
 
 /** The bench app's Electron profile: its own folder, never the shipped app's. */
-export function benchUserData() {
+function benchUserData() {
   const dir = path.join(os.homedir(), "Library", "Application Support", BENCH_PRODUCT);
   if (!dir.endsWith(`${path.sep}${BENCH_PRODUCT}`)) throw new Error(`refusing to touch ${dir}`);
   return dir;
@@ -155,7 +155,7 @@ export async function seedFirstRun(page, arena) {
   );
   const project =
     existing ?? (await api(page, "POST", "/api/projects", { name: "arena", path: arena }));
-  // Holiday season invite: answered once per device, like a user who saw it.
+  // Builds up to v0.17 open a holiday invite until January 6th: answered, like a user who saw it.
   await page.evaluate("localStorage.setItem('cadencr.seasonModeOffered', '2026'), true");
   return project;
 }
@@ -205,7 +205,7 @@ export async function quitApp({ native, root, seen, onSlow = null, timeoutMs = 4
 }
 
 /** Running copies of any bench build: they would share this app's userData and instance lock. */
-export function runningBenchApps(procs) {
+function runningBenchApps(procs) {
   const suffix = `/${BENCH_PRODUCT}.app/Contents/MacOS/${BENCH_PRODUCT}`;
   return procs.filter((proc) => proc.path.endsWith(suffix));
 }

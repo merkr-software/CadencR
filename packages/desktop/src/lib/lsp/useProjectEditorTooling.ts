@@ -33,7 +33,6 @@ function resolve(
   return project[key] ?? global ?? fallback;
 }
 
-/** @public */
 export function useProjectEditorTooling(projectId: number | undefined): ProjectEditorTooling {
   const { data: projectSettings } = useGetProjectSettings(projectId ?? 0, {
     query: { enabled: projectId != null },

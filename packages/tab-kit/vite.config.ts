@@ -4,10 +4,25 @@ import { thirdPartyLicenses } from "./scripts/third-party-licenses";
 
 const desktopSrc = resolve(__dirname, "../desktop/src");
 
+/** Built one at a time (`--mode <entry>`), so a tab never carries the other's code. */
+const ENTRIES: Record<string, string> = {
+  index: "src/index.ts",
+  markdown: "src/markdown.tsx",
+  diff: "src/diff.tsx",
+};
+
 /** Library build: desktop UI components with radix/cva/clsx/tailwind-merge/
  *  lucide bundled in; only React stays external (a peer dependency). */
-export default defineConfig({
-  resolve: { alias: { "@": desktopSrc } },
+export default defineConfig(({ mode }) => ({
+  resolve: {
+    alias: [
+      { find: "@", replacement: desktopSrc },
+      // The diff library takes every language and theme there is.
+      { find: /^shiki$/, replacement: resolve(__dirname, "src/diff/shiki.ts") },
+      { find: "shiki/wasm", replacement: resolve(__dirname, "src/diff/no-wasm.ts") },
+      { find: "@pierre/theming/themes", replacement: resolve(__dirname, "src/diff/no-themes.ts") },
+    ],
+  },
   oxc: { jsx: { runtime: "automatic" } },
   plugins: [thirdPartyLicenses()],
   build: {
@@ -16,11 +31,13 @@ export default defineConfig({
     minify: false,
     sourcemap: false,
     lib: {
-      entry: resolve(__dirname, "src/index.ts"),
+      entry: resolve(__dirname, ENTRIES[mode] ?? `unknown entry ${mode}`),
       formats: ["es"],
-      fileName: () => "index.js",
+      fileName: () => `${mode}.js`,
     },
     rolldownOptions: {
+      // Streamdown loads two renderers on demand, which the kit replaces.
+      output: { codeSplitting: false },
       external: [/^react($|\/)/, /^react-dom($|\/)/],
       onwarn(warning, warn) {
         // Radix (and a few desktop components) start with "use client", which
@@ -30,4 +47,4 @@ export default defineConfig({
       },
     },
   },
-});
+}));

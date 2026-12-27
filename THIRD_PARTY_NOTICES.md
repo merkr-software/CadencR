@@ -58,13 +58,9 @@ Cadencr bundles third-party logos to identify the coding agents and tools it int
 
 Files under `packages/desktop/assets/providers/`:
 
-- **`claude.png`** — Anthropic "Claude" mark. © Anthropic. Used here solely to label the Claude Code integration.
-- **`codex.png`** — OpenAI "Codex" mark. © OpenAI. Used here solely to label the Codex integration.
-- **`opencode.png`** — OpenCode project mark. © OpenCode authors. Used here solely to label the OpenCode integration.
-
-Files under `packages/desktop/assets/`:
-
-- **`zed-logo.png`** — Zed Industries mark. © Zed Industries. Used here solely to label the Zed integration where applicable.
+- **`claude.webp`, `claude-mono.webp`** — Anthropic "Claude" mark. © Anthropic. Used here solely to label the Claude Code integration.
+- **`codex.webp`, `codex-mono.webp`** — OpenAI "Codex" mark. © OpenAI. Used here solely to label the Codex integration.
+- **`opencode.webp`, `opencode-mono.webp`** — OpenCode project mark. © OpenCode authors. Used here solely to label the OpenCode integration.
 
 If you own one of these marks and want the asset removed or replaced, please open an issue or email **raphael.leminor@gmail.com** and it will be addressed promptly.
 

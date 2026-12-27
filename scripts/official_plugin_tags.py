@@ -2,7 +2,7 @@
 import re
 
 SEMVER = r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)"
-LEGACY_TAG = re.compile(r"plugins/((?:provider|theme|tab)-[a-z][a-z0-9-]*)/v(" + SEMVER + r")")
+LEGACY_TAG = re.compile(r"plugins/((?:provider|theme|tab|page)-[a-z][a-z0-9-]*)/v(" + SEMVER + r")")
 LSP_TAG = re.compile(r"(lsp-[a-z][a-z0-9-]*)-v(" + SEMVER + r")")
 
 

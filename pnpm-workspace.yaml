@@ -1,6 +1,7 @@
 packages:
   - "packages/*"
   - "plugins/providers/*"
+  - "plugins/pages"
 
 nodeLinker: hoisted
 engineStrict: true
@@ -120,7 +121,7 @@ overrides:
   # Keep direct and transitive consumers on the same release.
   "@codemirror/language": 6.13.1
   "@codemirror/state": 6.7.6
-  "@codemirror/view": 6.43.15
+  "@codemirror/view": 6.44.3
   "@lezer/common": 1.5.3
   "@lezer/highlight": 1.2.5
   # Apply the HTML tag-closing fix inside Markdown as well as standalone HTML.
@@ -136,11 +137,17 @@ overrides:
   "cross-spawn@>=7.0.0 <7.1.1": 7.1.2
   # GHSA-4x64-245j-54h4, GHSA-2xp8-p559-r942, GHSA-9j36-46c5-8qff: svgo pins ^7.
   "css-what@>=2.0.0 <8.1.0": 8.1.0
+  # GHSA-42h4-gpjh-8xhf, GHSA-67qx-9g9r-35qr and related: only domutils 4.1 is
+  # fixed. css-select 7 is the first release on domutils 4 (svgo pins ^6).
+  "css-select@>=6.0.0 <7.0.0": 7.0.0
+  "domutils@>=4.0.0 <4.1.0": 4.1.2
   "devalue@>=5.0.0 <5.9.3": 5.9.3
-  # GHSA-hrxw-jjj6-2g2j: 3.5.0 is the first fixed release (mermaid pins ^3).
-  "dompurify@>=3.0.0 <3.5.0": 3.5.0
+  # GHSA-hrxw-jjj6-2g2j is fixed from 3.5.0; mermaid pins ^3 and shares our release.
+  "dompurify@>=3.0.0 <3.5.1": 3.5.1
   # GHSA-474x-hrwr-fgx4: first published fix within the RSS dependency range.
   "@astrojs/rss>fast-xml-parser@<=5.12.0": 5.12.1
+  # GHSA-mc5p-3gj7-h877 is fixed from 1.53.1; stay within the mermaid range (^1.45.1).
+  "es-toolkit@>=1.26.0 <1.54.0": 1.54.0
   "fast-uri@>=3.0.0 <3.1.9": 3.1.9
   "follow-redirects@>=1.16.0 <1.16.2": 1.16.2
   # GHSA-c6wh-w8c3-cv3g has no fix in glob 7. Its last two consumers move to
@@ -180,7 +187,7 @@ overrides:
   "semver@>=6.0.0 <6.3.2": 6.3.2
   "semver@>=7.0.0 <7.8.6": 7.8.6
   "seroval@>=0.12.0 <1.6.11": 1.6.11
-  "sharp@>=0.35.0 <0.35.5": 0.35.5
+  "sharp@>=0.35.0 <0.35.6": 0.35.6
   "smol-toml@>=1.0.0 <1.9.0": 1.9.0
   "source-map-js@>=1.0.0 <1.2.2": 1.2.2
   "svgo@>=4.0.0 <4.1.0": 4.1.0

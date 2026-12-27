@@ -4,12 +4,9 @@ import {
   useOpenDiffInEditor,
   useRevealFileInFileManager,
 } from "@/components/diff/OpenDiffInEditorContext";
-import {
-  fileLinkActions,
-  formatFileLocation,
-  type FileLinkTarget,
-} from "@/components/markdown/file-link-target";
+import { fileLinkActions, type FileLinkTarget } from "@/components/markdown/file-link-target";
 import { FileLinkPathPreview } from "@/components/markdown/FileLinkPathPreview";
+import { formatFileLocation } from "@/components/prompt-editor/file-reference";
 import { ContextMenuGroup, ContextMenuSeparator } from "@/components/ui/context-menu";
 import { useUiTranslation } from "@/lib/i18n/ui";
 

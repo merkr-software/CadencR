@@ -9,6 +9,7 @@ import { CliRequestBridge } from "@/components/cli/CliRequestBridge";
 import { CustomActionEditorHost } from "@/components/custom-actions/CustomActionEditorDialog";
 import { RunVariablesDialogHost } from "@/components/custom-actions/RunVariablesDialog";
 import { NotchChannelBridge } from "@/components/notch/NotchChannelBridge";
+import { PluginPagesHost } from "@/components/plugin-pages/PluginPagesHost";
 import { RootOverlays } from "@/components/RootOverlays";
 import { useUiTranslation } from "@/lib/i18n/ui";
 import { SidebarContext } from "@/components/SidebarContext";
@@ -55,6 +56,7 @@ const RootHosts = memo(function RootHosts() {
       <CliRequestBridge />
       <CustomActionEditorHost />
       <RunVariablesDialogHost />
+      <PluginPagesHost />
     </>
   );
 });

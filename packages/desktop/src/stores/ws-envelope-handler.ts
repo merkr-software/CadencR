@@ -21,7 +21,7 @@ import {
   parseProfilePayload,
 } from "./ws-envelope-payload";
 import { normalizeContextWindow } from "@/types/agent";
-import { truncateBlocksAtMessage } from "./ws-session-branch";
+import { applyRewind } from "./ws-session-branch";
 import {
   handleCompactOk,
   handleCompactStarted,
@@ -102,24 +102,7 @@ export function handleEnvelope(
   }
 
   if (envelope.domain === "workflow") {
-    // `worktree.created` / `worktree.ready` are the moments when the
-    // backend has just written `worktree_path` to the DB and the
-    // git-status watcher needs to be re-bound to the new path. Bump the
-    // per-feature epoch so any mounted `useGitStatusSubscription` re-issues
-    // its subscribe envelope (which makes the backend re-resolve the path).
-    if (envelope.action === "worktree.created" || envelope.action === "worktree.ready") {
-      const featureId =
-        isRecord(envelope.payload) && typeof envelope.payload.feature_id === "number"
-          ? envelope.payload.feature_id
-          : null;
-      if (featureId != null) {
-        if (envelope.action === "worktree.created") {
-          clearGitCheckoutQueries(queryClient, featureId);
-          useGitStatusStore.getState().discardSnapshot(featureId);
-        }
-        useGitStatusStore.getState().bumpWatcherEpoch(featureId);
-      }
-    }
+    rebindGitStatus(ctx, sessionId, envelope);
     handleWorktreeEvent(ctx, sessionId, envelope.action, envelope.payload);
     return;
   }
@@ -127,6 +110,33 @@ export function handleEnvelope(
   if (envelope.domain !== "session") return;
 
   handleSessionAction(ctx, sessionId, envelope);
+}
+
+/**
+ * `worktree.created` / `worktree.ready` are the moments when the backend has
+ * just written `worktree_path` to the DB and the git-status watcher needs to be
+ * re-bound to the new path. Bump the per-feature epoch so any mounted
+ * `useGitStatusSubscription` re-issues its subscribe envelope (which makes the
+ * backend re-resolve the path). `ready` after `created` is the same checkout,
+ * its setup done: binding again would blank its Git status for a moment.
+ */
+function rebindGitStatus(
+  ctx: StoreAccessors,
+  sessionId: string,
+  { action, payload }: { action: string; payload: unknown },
+): void {
+  const created = action === "worktree.created";
+  const firstReady = action === "worktree.ready" && !ctx.getSession(sessionId).worktreePath;
+  if (!created && !firstReady) return;
+  if (!isRecord(payload) || typeof payload.feature_id !== "number") return;
+  const featureId = payload.feature_id;
+  if (created) {
+    clearGitCheckoutQueries(queryClient, featureId);
+    useGitStatusStore.getState().discardSnapshot(featureId);
+  }
+  // The Git controls keep what they showed, disabled, until the new worktree
+  // answers: a "Loading…" in between would resize the header twice.
+  useGitStatusStore.getState().bumpWatcherEpoch(featureId, { keepShown: created });
 }
 
 // Commands domain
@@ -177,14 +187,12 @@ const ignoreSessionAction: SessionActionHandler = () => {};
  * Replaces the three hand-mirrored string switches this file used to chain.
  * Exhaustive over `SessionActionName`, so adding a backend action to the
  * contract fails the type-check until it is handled (or explicitly ignored).
- * Two actions are excluded. The socket handler coalesces every `session.message`
+ * One action is excluded: the socket handler coalesces every `session.message`
  * stream delta (`ws-session-socket-handler.ts`), so none reaches this table.
- * `session.deleted` only ever answers a `session.delete` request, which the
- * desktop never sends.
  */
 type HandledSessionAction = Exclude<
   SessionActionName | LegacySessionActionName,
-  typeof SESSION_ACTION.message | typeof SESSION_ACTION.deleted
+  typeof SESSION_ACTION.message
 >;
 
 const SESSION_ACTION_HANDLERS: Record<HandledSessionAction, SessionActionHandler> = {
@@ -194,8 +202,6 @@ const SESSION_ACTION_HANDLERS: Record<HandledSessionAction, SessionActionHandler
   [SESSION_ACTION.retry_worktree_setupok]: ignoreSessionAction,
   [SESSION_ACTION.historyresult]: ignoreSessionAction,
   [SESSION_ACTION.historyadded]: ignoreSessionAction,
-  [SESSION_ACTION.draftresult]: ignoreSessionAction,
-  [SESSION_ACTION.draftsaved]: ignoreSessionAction,
   [SESSION_ACTION.branchneeds_confirm]: ignoreSessionAction,
   [SESSION_ACTION.runtime_session_id]: handleRuntimeSessionId,
   [SESSION_ACTION.prompt_steering]: handlePromptSteering,
@@ -265,7 +271,7 @@ function handleBranchRewoundBroadcast(
   payload: unknown,
 ): void {
   if (!isRecord(payload) || typeof payload.messageId !== "number") return;
-  truncateBlocksAtMessage(ctx.get, ctx.set, sessionId, payload.messageId);
+  applyRewind(ctx.get, ctx.set, sessionId, payload.messageId);
 }
 
 function handleProviderSetOk(ctx: StoreAccessors, sessionId: string, payload: unknown): void {

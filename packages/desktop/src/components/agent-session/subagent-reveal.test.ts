@@ -20,11 +20,11 @@ describe("findSubagentRow", () => {
   ] as unknown as DisplayItem[];
 
   it("finds a top-level carrier's own row", () => {
-    expect(findSubagentRow(items, "toolu_parent")).toEqual({ rowIndex: 2, blockId: "carrier" });
+    expect(findSubagentRow(items, "toolu_parent")).toBe("2");
   });
 
   it("finds a nested sub-agent through its root card", () => {
-    expect(findSubagentRow(items, "toolu_child")).toEqual({ rowIndex: 2, blockId: "carrier" });
+    expect(findSubagentRow(items, "toolu_child")).toBe("2");
   });
 
   it("answers null for a card outside the loaded transcript", () => {

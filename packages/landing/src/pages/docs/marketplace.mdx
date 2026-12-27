@@ -1,19 +1,19 @@
 ---
 layout: "@/layouts/DocLayout.astro"
 title: "Marketplace"
-description: "Discover, install, update, and manage plugins, themes, providers, custom tabs, skills, and MCP servers."
-lastReviewed: "2026-11-03"
-version: "0.16.0"
+description: "Discover, install, update, and manage themes, agent providers, custom tabs, sidebar pages, language servers, skills, and MCP servers."
+lastReviewed: "2026-12-27"
+version: "0.18.0"
 ---
 
 import DocScreenshot from "@/components/docs/DocScreenshot.astro";
-import marketplaceImage from "@/assets/news/v0.16.0/marketplace.webp";
+import marketplaceImage from "@/assets/docs/v0.18.0/marketplace.png";
 
 Open **Marketplace** in the sidebar, above **Agents**. Use it to extend CadencR itself or add skills and MCP servers to your installed agent CLIs.
 
 <DocScreenshot
   src={marketplaceImage}
-  alt="Marketplace Discover view with theme previews, a provider, search, and category filters."
+  alt="Marketplace Discover view with a featured theme, search, and categories for themes, providers, custom tabs, language servers, skills, and MCP servers."
   caption="Browse by category, inspect an extension, and choose what to install. Catalog contents vary over time."
   bordered={false}
   rounded
@@ -32,21 +32,22 @@ Open **Marketplace** in the sidebar, above **Agents**. Use it to extend CadencR 
 
 ## Choose the right category
 
-| Category        | What it adds                                                       | Where it is managed                                                             |
-| --------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------------------- |
-| **Themes**      | Declarative colors and supported raster assets; no executable code | CadencR's signed plugin catalog and appearance settings                         |
-| **Providers**   | An executable connector for another coding agent over ACP          | CadencR's signed plugin catalog; the agent's CLI handles account authentication |
-| **Custom tabs** | A workspace web interface, sometimes with a native backend         | CadencR's signed plugin catalog and tab permission controls                     |
-| **Plugins**     | Several provider, theme, or tab contributions released together    | One marketplace detail page, with the included members listed                   |
-| **Skills**      | Skill packs offered by an agent CLI's own plugin marketplaces      | Each selected CLI's own plugin installation                                     |
-| **MCP servers** | Local tools or remote services from the official MCP Registry      | Each selected CLI's own MCP configuration                                       |
+| Category             | What it adds                                                           | Where it is managed                                                             |
+| -------------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| **Themes**           | Declarative colors and supported raster assets; no executable code     | CadencR's signed plugin catalog and appearance settings                         |
+| **Providers**        | An executable connector for another coding agent over ACP              | CadencR's signed plugin catalog; the agent's CLI handles account authentication |
+| **Custom tabs**      | A tab beside Agent, Terminal, and Git, sometimes with a native backend | CadencR's signed plugin catalog; permissions in **Settings → Plugins**          |
+| **Pages**            | A page with its own sidebar entry, for the whole workspace             | CadencR's signed plugin catalog; permissions in **Settings → Plugins**          |
+| **Language servers** | Completions, navigation, and diagnostics for a language                | CadencR's signed plugin catalog and the editor's language server settings       |
+| **Skills**           | Skill packs offered by an agent CLI's own plugin marketplaces          | Each selected CLI's own plugin installation                                     |
+| **MCP servers**      | Local tools or remote services from the official MCP Registry          | Each selected CLI's own MCP configuration                                       |
 
-An entry can appear in several categories when it contributes more than one kind of extension. Skills and MCP servers have their own sources and CLI support; they are not packages from CadencR's signed plugin catalog.
+A plugin can contain several parts, such as a tab and a page. It appears in each of their categories, and its detail page lists the parts under **Includes**. Skills and MCP servers have their own sources and CLI support; they are not packages from CadencR's signed plugin catalog.
 
 ## Install a CadencR plugin
 
-1. Open the theme, provider, custom tab, or plugin detail page.
-2. Read its description, publisher, source repository, license, and included contributions. For a tab, review permissions and any native backend declaration.
+1. Open the detail page of a theme, provider, tab, page, language server, or plugin.
+2. Read its description, publisher, source repository, license, and included contributions. For a tab or a page, review the permissions, the programs it runs, and any native backend.
 3. Use the **Exact version** selector. The page marks the recommended version for your machine and explains unavailable or incompatible versions.
 4. Choose **Install** for that version and wait for the result.
 5. Complete the activation appropriate to its kind:
@@ -55,8 +56,10 @@ An entry can appear in several categories when it contributes more than one kind
 | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Theme                       | Choose **Use this theme**. Manage light, dark, and system-following choices in **Settings → Appearance**.                                                                                                                                   |
 | Provider                    | Install and authenticate the underlying agent CLI as its README requires. Enable the connector, restart CadencR when prompted, then select its models in a conversation. See the [Cursor example](../providers/#install-the-cursor-plugin). |
-| Custom tab                  | Choose **Enable** and review the requested permissions before accepting. Custom tab web views run in the desktop app; remote/mobile clients show a placeholder.                                                                             |
-| Plugin with several members | Inspect **Includes** and the status of each member. Complete any provider restart or tab consent that remains.                                                                                                                              |
+| Custom tab                  | Choose **Enable** and review the requested permissions before accepting. Custom tabs and pages run in the desktop app; remote and mobile clients show a placeholder.                                                                        |
+| Page                        | Review the permissions CadencR shows once it is installed and accept them: the page turns on and appears in the sidebar. If you decline, it stays installed and off, and **Enable** asks again.                                             |
+| Plugin with several members | Inspect **Includes** and the status of each member. Its tabs and pages share one set of permissions, so CadencR asks only for what is new. Complete any provider restart, and enable the tabs you want.                                     |
+| Language server             | It starts when you open a matching file. See [Editor](../editor/) for its settings.                                                                                                                                                         |
 
 A native tab backend runs code with your user account's rights. Its supported platform and protocol must match this machine and CadencR version. Review the source and the stated reason for native execution before enabling it.
 
@@ -84,8 +87,8 @@ MCP Registry entries are published by their authors and are not reviewed by Cade
 
 - **CadencR plugins:** open **Updates**, inspect the chosen exact version, and select **Update to**. A tab update that needs permission review remains staged until you accept it. Use **Review permissions** when offered.
 - **Skills and MCP servers:** use the actions on the relevant CLI row. Available update actions depend on that CLI and how the extension was installed. Removing one CLI's copy leaves the others in place.
-- **Disable:** providers and custom tabs can be disabled without removing their installed files. Provider changes may need a restart.
-- **Remove:** open an installed plugin's detail page and confirm **Remove**. Removing a provider keeps existing conversations; removing a tab keeps its configuration and retained revisions. A removed theme's active selections return to a built-in theme. Removing a plugin with several members removes its installed members.
+- **Disable:** providers, custom tabs, and pages can be disabled without removing their installed files. Provider changes may need a restart.
+- **Remove:** open an installed plugin's detail page and confirm **Remove**. Removing a provider keeps existing conversations; removing a tab or a page keeps its configuration. A removed theme's active selections return to a built-in theme. Removing a plugin with several members removes its installed members.
 - **Edit a marketplace theme:** use **Duplicate** to create an editable author project. Installed signed revisions stay immutable. See [Themes](../themes/).
 
 ## When installation is unavailable
@@ -101,4 +104,4 @@ MCP Registry entries are published by their authors and are not reviewed by Cade
 
 ## Publish your own extension
 
-Follow [Publish to the marketplace](../marketplace-publishing/) to package a provider, theme, custom tab, or multi-export plugin, publish its author release, and submit it for registry review.
+Follow [Publish to the marketplace](../marketplace-publishing/) to package a provider, theme, tab, page, or plugin with several parts, publish its author release, and submit it for registry review.

@@ -2,7 +2,7 @@ import type { ReactElement } from "react";
 
 const MARKDOWN_CACHE_MAX = 200;
 const MARKDOWN_CACHE_MAX_WEIGHT = 4 * 1024 * 1024;
-const callbackIds = new WeakMap<(command: string) => void, number>();
+const callbackIds = new WeakMap<object, number>();
 let nextCallbackId = 1;
 
 interface MarkdownCacheIdentity {
@@ -11,7 +11,8 @@ interface MarkdownCacheIdentity {
   sendToTerminal?: (command: string) => void;
 }
 
-function callbackIdentity(callback: ((command: string) => void) | undefined): string {
+/** A string for a function's identity, where only a string fits. */
+export function callbackIdentity(callback: object | undefined): string {
   if (callback === undefined) return "none";
   let id = callbackIds.get(callback);
   if (id === undefined) {

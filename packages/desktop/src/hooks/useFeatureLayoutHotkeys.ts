@@ -10,6 +10,7 @@ import { noteUserLayoutChange } from "@/lib/auto-layout/auto-layout-controller";
 import type { BuiltinTabKind } from "@/stores/feature-layout-schema";
 import type { FeatureTabActivationHandlers } from "@/components/feature-layout/types";
 import { releaseFocusOutsideTab } from "@/components/feature-layout/tab-focus-preservation";
+import { trackPane } from "@/lib/feature-usage";
 
 type FeatureLayoutHotkeysOptions = FeatureTabActivationHandlers & { enabled?: boolean };
 
@@ -44,6 +45,7 @@ export function useFeatureLayoutHotkeys(
     (tab: BuiltinTabKind) => {
       requestTabChange(featureId, tab, () => {
         if (!activateFeatureTab(featureId, tab)) return;
+        trackPane(featureId, tab);
         noteUserLayoutChange(featureId);
         if (tab === "terminal") onTerminalActivate?.();
         if (tab === "editor") onEditorActivate?.();
@@ -99,9 +101,11 @@ export function useFeatureLayoutHotkeys(
   // Relay path: when a browser guest page holds keyboard focus the renderer's
   // window never sees ⌘⇧A/T/G/E/B, so the main process forwards them. Only the
   // active feature (hotkeys enabled) reacts, since the relay carries no scope.
-  useBrowserShortcutRelay((shortcut: BrowserShortcut) => {
-    if (!enabled) return;
-    const tab = PANE_BY_SHORTCUT[shortcut];
-    if (tab) activate(tab);
-  });
+  useBrowserShortcutRelay(
+    (shortcut: BrowserShortcut) => {
+      const tab = PANE_BY_SHORTCUT[shortcut];
+      if (tab) activate(tab);
+    },
+    { enabled },
+  );
 }

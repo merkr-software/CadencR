@@ -3,14 +3,36 @@
 use std::collections::BTreeSet;
 
 use super::issues::{TabFindings, TabIssueCode as Code};
-use super::manifest::TabNetwork;
+use super::manifest::{TabManifest, TabNetwork};
 
 pub(crate) const MAX_ALLOWED_ORIGINS: usize = 16;
 
 /// Hosts for which plain `http://` is accepted (with a warning): a local dev server.
 const LOOPBACK_HOSTS: [&str; 2] = ["localhost", "127.0.0.1"];
 
-pub(super) fn validate(network: &TabNetwork, findings: &mut TabFindings) {
+/// Whether `origin` is one the relay can reach: `https://host[:port]`, or
+/// plain http on this computer, in canonical form.
+pub fn is_origin(origin: &str) -> bool {
+    classify(origin).is_ok()
+}
+
+pub(super) fn validate(manifest: &TabManifest, findings: &mut TabFindings) {
+    let undeclared = TabNetwork::default();
+    let network = manifest.network.as_ref().unwrap_or(&undeclared);
+    validate_origins(network, findings);
+    let reasoning = network.reasoning.as_deref().unwrap_or_default().trim();
+    let reaches_out =
+        !network.allowed_origins.is_empty() || manifest.origin_fields().next().is_some();
+    if reaches_out && reasoning.is_empty() {
+        findings.error(
+            Code::NetworkReasoningRequired,
+            "network.reasoning",
+            "explain why the tab needs network access; it is shown at consent time",
+        );
+    }
+}
+
+fn validate_origins(network: &TabNetwork, findings: &mut TabFindings) {
     let origins = &network.allowed_origins;
     if origins.len() > MAX_ALLOWED_ORIGINS {
         findings.error(
@@ -36,14 +58,6 @@ pub(super) fn validate(network: &TabNetwork, findings: &mut TabFindings) {
                 }
             }
         }
-    }
-    let reasoning = network.reasoning.as_deref().unwrap_or_default().trim();
-    if !origins.is_empty() && reasoning.is_empty() {
-        findings.error(
-            Code::NetworkReasoningRequired,
-            "network.reasoning",
-            "explain why the tab needs network access; it is shown at consent time",
-        );
     }
 }
 
@@ -86,14 +100,24 @@ mod tests {
 
     fn check(origins: &[&str], reasoning: Option<&str>) -> TabFindings {
         let mut findings = TabFindings::default();
-        validate(
-            &TabNetwork {
-                allowed_origins: origins.iter().map(|origin| origin.to_string()).collect(),
-                reasoning: reasoning.map(str::to_string),
-            },
-            &mut findings,
-        );
+        let manifest = crate::tab::test_support::manifest(serde_json::json!({
+            "network": {"allowed_origins": origins, "reasoning": reasoning}
+        }));
+        validate(&manifest, &mut findings);
         findings
+    }
+
+    #[test]
+    fn an_origin_setting_needs_a_reason_too() {
+        let manifest = crate::tab::test_support::manifest(serde_json::json!({
+            "network": null,
+            "configuration": [
+                {"key": "site", "type": "origin", "label": "Site", "scope": "global"}
+            ]
+        }));
+        let mut findings = TabFindings::default();
+        validate(&manifest, &mut findings);
+        assert_eq!(codes(&findings.errors), ["NETWORK_REASONING_REQUIRED"]);
     }
 
     #[test]

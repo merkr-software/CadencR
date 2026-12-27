@@ -109,56 +109,6 @@ pub enum MessagePart {
     Other(Value),
 }
 
-impl MessagePart {
-    pub fn id(&self) -> Option<&str> {
-        match self {
-            Self::Text { id, .. }
-            | Self::ToolUse { id, .. }
-            | Self::ToolResult { id, .. }
-            | Self::Thinking { id, .. }
-            | Self::StepFinish { id, .. } => Some(id.as_str()),
-            Self::Other(_) => None,
-        }
-    }
-
-    pub fn is_subtask_launch(&self) -> bool {
-        matches!(
-            self,
-            Self::ToolUse { name, .. } if matches!(name.as_str(), "Task" | "Agent")
-        )
-    }
-
-    pub fn expects_tool_result(&self) -> bool {
-        matches!(
-            self,
-            Self::ToolUse { name, .. }
-                if matches!(
-                    name.as_str(),
-                    "Bash"
-                        | "Read"
-                        | "Write"
-                        | "Edit"
-                        | "Glob"
-                        | "Grep"
-                        | "ApplyPatch"
-                        | "TodoWrite"
-                        | "WebFetch"
-                        | "WebSearch"
-                        | "Skill"
-                        | "ToolSearch"
-                )
-        )
-    }
-
-    pub fn requires_follow_up_work(&self) -> bool {
-        self.expects_tool_result() || self.is_subtask_launch()
-    }
-
-    pub fn is_terminal_stop(&self) -> bool {
-        matches!(self, Self::StepFinish { reason, .. } if reason == "stop")
-    }
-}
-
 #[derive(Debug, Clone, PartialEq)]
 pub struct Message {
     pub id: String,
@@ -181,11 +131,7 @@ pub struct Message {
     pub variant: Option<String>,
 }
 
-impl Message {
-    pub fn is_terminal_turn_message(&self) -> bool {
-        self.finished && !self.parts.iter().any(MessagePart::requires_follow_up_work)
-    }
-}
+impl Message {}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ModelRef {

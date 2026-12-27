@@ -143,4 +143,35 @@ describe("ProviderPublicationPreparation", () => {
     await user.click(screen.getByRole("button", { name: "Refresh checks" }));
     expect(generatedMocks.refetch).toHaveBeenCalledOnce();
   });
+
+  it("names the checks of a plugin's parts after their folder", () => {
+    const check = (id: string, label: string) => ({
+      id,
+      label,
+      status: "pass" as const,
+      detail: "ok",
+    });
+    generatedMocks.readiness.mockReturnValue({
+      data: {
+        project_id: 7,
+        local_preparation: "prepared",
+        checks: [
+          check("plugin-manifest", "service label"),
+          check("aurora-tab/tab-build", "service label"),
+          check("aurora-lsp/from-a-newer-service", "aurora-lsp · Newer"),
+        ],
+      },
+      error: null,
+      isError: false,
+      isLoading: false,
+      isRefetching: false,
+      refetch: generatedMocks.refetch,
+    });
+    render(<ProviderPublicationPreparation projectId={7} enabled pluginKind="plugin" />);
+
+    expect(screen.getByText("Plugin publication preparation")).toBeInTheDocument();
+    expect(screen.getByText("Plugin manifest")).toBeInTheDocument();
+    expect(screen.getByText("aurora-tab · Compiled custom tab")).toBeInTheDocument();
+    expect(screen.getByText("aurora-lsp · Newer")).toBeInTheDocument();
+  });
 });

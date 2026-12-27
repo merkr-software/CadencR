@@ -1,8 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderHook, act } from "@testing-library/react";
-import { createRef } from "react";
-import type { VirtuosoHandle } from "react-virtuoso";
+import { TranscriptScroll } from "@/components/transcript-list/transcript-scroll";
 import type { AgentBlockData } from "@/types/agent-block";
 import type { DisplayItem } from "@/types/agent-stream";
 import { useConversationSearch } from "./useConversationSearch";
@@ -15,17 +14,15 @@ function row(id: string, content: string): DisplayItem {
 const items: DisplayItem[] = [row("a", "fox and fox"), row("b", "another fox")];
 
 function renderSearch() {
-  const virtuosoRef = createRef<VirtuosoHandle>();
-  const scrollerRef = createRef<HTMLElement>();
-  return renderHook(() => useConversationSearch({ items, virtuosoRef, scrollerRef }));
+  const transcript = new TranscriptScroll();
+  return renderHook(() => useConversationSearch({ items, transcript }));
 }
 
 function renderSearchWith(initialItems: DisplayItem[]) {
-  const virtuosoRef = createRef<VirtuosoHandle>();
-  const scrollerRef = createRef<HTMLElement>();
+  const transcript = new TranscriptScroll();
   return renderHook(
     ({ currentItems }: { currentItems: DisplayItem[] }) =>
-      useConversationSearch({ items: currentItems, virtuosoRef, scrollerRef }),
+      useConversationSearch({ items: currentItems, transcript }),
     { initialProps: { currentItems: initialItems } },
   );
 }

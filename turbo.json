@@ -37,22 +37,28 @@
       "cache": false
     },
     "@cadencr/service#dev": {
+      "dependsOn": ["@cadencr/tab-sdk#build", "@cadencr/tab-kit#build"],
       "cache": false,
       "persistent": true
     },
     "@cadencr/service#build": {
+      "dependsOn": ["@cadencr/tab-sdk#build", "@cadencr/tab-kit#build"],
       "cache": false
     },
     "@cadencr/service#build:local": {
+      "dependsOn": ["@cadencr/tab-sdk#build", "@cadencr/tab-kit#build"],
       "cache": false
     },
     "@cadencr/service#build:debug": {
+      "dependsOn": ["@cadencr/tab-sdk#build", "@cadencr/tab-kit#build"],
       "cache": false
     },
     "@cadencr/service#test": {
+      "dependsOn": ["@cadencr/tab-sdk#build", "@cadencr/tab-kit#build"],
       "cache": false
     },
     "@cadencr/service#lint": {
+      "dependsOn": ["@cadencr/tab-sdk#build", "@cadencr/tab-kit#build"],
       "cache": false
     },
     "@cadencr/service#format:check": {
@@ -85,6 +91,17 @@
     },
     "test": {
       "dependsOn": ["transit"],
+      "outputs": []
+    },
+    "@cadencr/desktop#test": {
+      "dependsOn": ["transit"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/packages/agents/src/orchestration_skills/prompts/ui_catalog.md",
+        "$TURBO_ROOT$/packages/mcp/src/control/settings_docs/general.json",
+        "$TURBO_ROOT$/packages/mcp/src/control/settings_docs/sidebar.json",
+        "$TURBO_ROOT$/packages/service/tests/fixtures/browser-bridge-vector.json"
+      ],
       "outputs": []
     },
     "@cadencr/landing#test": {
@@ -123,6 +140,10 @@
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/packages/desktop/src/components/ui/**",
+        "$TURBO_ROOT$/packages/desktop/src/components/markdown/shared/**",
+        "$TURBO_ROOT$/packages/desktop/src/components/markdown/highlight-cache.tsx",
+        "$TURBO_ROOT$/packages/desktop/src/components/pr-markdown.ts",
+        "$TURBO_ROOT$/packages/desktop/src/components/dracula-highlight.css",
         "$TURBO_ROOT$/packages/desktop/src/lib/utils.ts"
       ],
       "outputs": ["dist/**"]
@@ -132,6 +153,10 @@
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/packages/desktop/src/components/ui/**",
+        "$TURBO_ROOT$/packages/desktop/src/components/markdown/shared/**",
+        "$TURBO_ROOT$/packages/desktop/src/components/markdown/highlight-cache.tsx",
+        "$TURBO_ROOT$/packages/desktop/src/components/pr-markdown.ts",
+        "$TURBO_ROOT$/packages/desktop/src/components/dracula-highlight.css",
         "$TURBO_ROOT$/packages/desktop/src/lib/utils.ts",
         "$TURBO_ROOT$/packages/desktop/src/lib/themes/tokens.ts",
         "$TURBO_ROOT$/packages/desktop/src/theme-cadencr.css"
@@ -143,6 +168,10 @@
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/packages/desktop/src/components/ui/**",
+        "$TURBO_ROOT$/packages/desktop/src/components/markdown/shared/**",
+        "$TURBO_ROOT$/packages/desktop/src/components/markdown/highlight-cache.tsx",
+        "$TURBO_ROOT$/packages/desktop/src/components/pr-markdown.ts",
+        "$TURBO_ROOT$/packages/desktop/src/components/dracula-highlight.css",
         "$TURBO_ROOT$/packages/desktop/src/lib/utils.ts"
       ],
       "outputs": []
@@ -155,6 +184,10 @@
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/packages/desktop/src/components/ui/**",
+        "$TURBO_ROOT$/packages/desktop/src/components/markdown/shared/**",
+        "$TURBO_ROOT$/packages/desktop/src/components/markdown/highlight-cache.tsx",
+        "$TURBO_ROOT$/packages/desktop/src/components/pr-markdown.ts",
+        "$TURBO_ROOT$/packages/desktop/src/components/dracula-highlight.css",
         "$TURBO_ROOT$/packages/desktop/src/lib/utils.ts"
       ],
       "outputs": []

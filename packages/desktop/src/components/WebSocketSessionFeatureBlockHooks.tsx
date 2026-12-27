@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, type RefObject } from "react";
-import type { AgentSessionHandle } from "@/components/agent-session";
+import type { AgentSessionHandle } from "@/components/agent-session/types";
 import type { FeatureTerminalTabHandle } from "@/components/FeatureTerminalTab";
 import { useGetFeatureSettings, useListProjects } from "@/api/generated";
 import { settingsArrayToMap } from "@/api/settings";
@@ -10,7 +10,6 @@ import { focusInSkillWizard } from "@/components/composer/skill-wizard-focus";
 import { nextThinkingEffort } from "@/shared/thinking-effort";
 import { useWsSessionStore } from "@/stores/ws-session-store";
 import type { FeatureEditorTabHandle } from "@/components/editor/FeatureEditorTab";
-import type { WorktreeStatus } from "@/types/workflow";
 import type { SessionControls } from "@/components/WebSocketSessionControls";
 import { applyThinkingEffort } from "@/components/sessionThinkingEffort";
 import { hasPendingWorktreeChoice } from "@/lib/default-worktree-mode";
@@ -28,6 +27,20 @@ export { useSessionControls } from "@/components/WebSocketSessionControls";
 export function claudeProfileForPrompt(controls: SessionControls): string | undefined {
   return controls.supportsProfiles || controls.activeProviderId === PROVIDER_IDS.CLAUDE_CODE
     ? controls.claudeProfile.promptProfile
+    : undefined;
+}
+
+/**
+ * The profile a conversation started on another machine carries: only one the
+ * user picked here. Without a pick, that machine uses its own active profile.
+ */
+export function launchProfileForPrompt(
+  controls: SessionControls,
+  explicit: string | undefined,
+): string | undefined {
+  const picked = explicit ?? claudeProfileForPrompt(controls);
+  return picked !== undefined && picked !== controls.claudeProfile.activeClaudeProfile
+    ? picked
     : undefined;
 }
 
@@ -49,8 +62,6 @@ interface SessionFeatureData {
   /** The fields of the session entry the workspace reads; not its transcript. */
   session: WorkspaceSessionState;
   effectiveCwd: string;
-  worktreeStatus: WorktreeStatus;
-  worktreeBranch: string | null;
   requestSlashCommands: ReturnType<typeof useWsSessionStore.getState>["requestSlashCommands"];
   handleRetryWorktreeSetup: () => void;
 }
@@ -102,11 +113,6 @@ export function useSessionFeatureData(
     worktreePath === undefined
       ? (session.worktreePath ?? featureSettings.worktree_path ?? cwd)
       : (worktreePath ?? featureSettings.worktree_path ?? projectPath ?? cwd);
-  const worktreeStatus =
-    session.worktreeStatus && session.worktreeStatus !== "idle"
-      ? session.worktreeStatus
-      : statusFromFeatureSettings(featureSettings);
-  const worktreeBranch = recordedOrLiveBranch ?? null;
   const handleRetryWorktreeSetup = useCallback(
     (): void => retryWorktreeSetup(sessionId),
     [retryWorktreeSetup, sessionId],
@@ -123,8 +129,6 @@ export function useSessionFeatureData(
       featureSettings,
       session,
       effectiveCwd,
-      worktreeStatus,
-      worktreeBranch,
       requestSlashCommands,
       handleRetryWorktreeSetup,
     }),
@@ -140,23 +144,9 @@ export function useSessionFeatureData(
       projectPath,
       requestSlashCommands,
       session,
-      worktreeBranch,
       worktreePath,
-      worktreeStatus,
     ],
   );
-}
-
-function statusFromFeatureSettings(settings: Record<string, string>): WorktreeStatus {
-  const raw = settings.worktree_setup_step;
-  if (raw === "ready") return "ready";
-  if (raw === "setup_running" || raw === "setup") return "setup_running";
-  if (raw === "setup_error" || raw === "error") return "setup_error";
-  if (raw === "created") return "created";
-  if (raw === "creating" || raw === "naming" || raw === "named") {
-    return "creating";
-  }
-  return settings.worktree_path || settings.worktree_branch ? "ready" : "idle";
 }
 
 interface WsSessionEffectsArgs {
@@ -169,7 +159,6 @@ interface WsSessionEffectsArgs {
   focusedTabId: string;
   hotkeysEnabled: boolean;
   autoFocusPrompt: boolean;
-  autoInitSession: boolean;
 }
 
 function useSessionInitialization({
@@ -178,20 +167,19 @@ function useSessionInitialization({
   featureId,
   data,
   controls,
-  autoInitSession,
 }: WsSessionEffectsArgs): void {
   const { initSession, isConnected } = controls.ws;
   const serverSessionId = data.session.serverSessionId;
   const pendingPermissionMode = data.session.pendingInitPermissionMode;
   const persistedLoaded = data.session.persistedLoaded ?? false;
-  // Embedded cards skip init on mount, but a prompt sent from one is only
-  // queued until `session.initialized` — so init on demand (issue #251). The
-  // in-flight guard also lets a refused or socket-dropped init be retried by
-  // the next queued prompt instead of looping on mount.
+  // The init is what subscribes this view to the conversation's live events. A
+  // prompt is only queued until its reply: the in-flight guard lets a refused
+  // or socket-dropped init be retried by the next queued prompt instead of
+  // looping on mount (issue #251).
   const needsOnDemandInit = data.session.hasQueuedPrompts && data.session.initRequestId === null;
   useEffect(() => {
     if (!isConnected || serverSessionId !== "" || !persistedLoaded) return;
-    const initOnMount = autoInitSession && controls.initializedRef.current !== sessionId;
+    const initOnMount = controls.initializedRef.current !== sessionId;
     if (!initOnMount && !needsOnDemandInit) return;
     // A card and the full view can share this session; read the live entry so
     // two effects in one commit don't both send an init.
@@ -210,7 +198,6 @@ function useSessionInitialization({
         (latest ? latest.pendingInitPermissionMode : pendingPermissionMode) ?? undefined,
     });
   }, [
-    autoInitSession,
     controls.initializedRef,
     cwd,
     data.effectiveCwd,

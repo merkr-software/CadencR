@@ -14,7 +14,7 @@ use support::mcp_control::{
 async fn send_now_surfaces_runtime_dispatch_failure_and_keeps_retryable_identity() {
     let pool = seeded_control_pool().await;
     seed_target_session(&pool, 888, 43, "paused", Some("missing_provider")).await;
-    let app = control_router().with_state(AppState::with_pool(pool.clone()));
+    let app = control_router().with_state(AppState::with_pool(pool.clone()).mcp_control_context());
 
     let response = app.oneshot(send_message_request("send_now")).await.unwrap();
 
@@ -90,8 +90,12 @@ async fn send_now_broadcasts_canonical_user_message_before_dispatch_failure() {
     seed_target_session(&pool, 888, 43, "paused", Some("missing_provider")).await;
     let state = AppState::with_pool(pool.clone());
     let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<Message>();
-    state.ws_feature_senders.register(43, tx).await;
-    let app = control_router().with_state(state);
+    state
+        .conversations
+        .ws_feature_senders
+        .register(43, tx)
+        .await;
+    let app = control_router().with_state(state.mcp_control_context());
 
     let response = app.oneshot(send_message_request("send_now")).await.unwrap();
 
@@ -110,7 +114,7 @@ async fn send_now_broadcasts_canonical_user_message_before_dispatch_failure() {
 #[tokio::test]
 async fn spawn_with_initial_message_persists_single_generated_prompt() {
     let pool = seeded_control_pool().await;
-    let app = control_router().with_state(AppState::with_pool(pool.clone()));
+    let app = control_router().with_state(AppState::with_pool(pool.clone()).mcp_control_context());
 
     let response = app
         .oneshot(spawn_request_with_branch(json!({ "mode": "none" }), true))

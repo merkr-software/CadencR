@@ -1,20 +1,21 @@
 ---
 layout: "@/layouts/DocLayout.astro"
 title: "Workspace pages"
-description: "Find conversations, schedules, tools, and settings in the current workspace."
-lastReviewed: "2026-10-13"
-version: "0.13.0"
+description: "Find your way around: command palette, pages, projects, first setup, and the phone layout."
+lastReviewed: "2026-12-27"
+version: "0.18.0"
 ---
 
 import DocScreenshot from "@/components/docs/DocScreenshot.astro";
-import pageImage from "@/assets/docs/v0.13.0/unified-agent-list.png";
+import pageImage from "@/assets/docs/v0.18.0/agents-page.png";
+import githubImage from "@/assets/docs/v0.18.0/github-page.png";
 
 Use the sidebar to choose work, then use the workspace panes to inspect and continue it.
 
 <DocScreenshot
   src={pageImage}
-  alt="The Agents page and sidebar give access to conversations across projects. Conversation content is an example."
-  caption="The Agents page and sidebar give access to conversations across projects. Conversation content is an example."
+  alt="The Agents page with six conversations, and the sidebar with its links to Marketplace, Agents, and Schedules."
+  caption="The Agents page, one of the pages that cover every project. The conversations are examples."
   bordered={false}
   rounded
   elevated
@@ -22,36 +23,86 @@ Use the sidebar to choose work, then use the workspace panes to inspect and cont
 
 ## Where to go
 
-| Surface                  | Use it for                                                                  | Learn more                                   |
-| ------------------------ | --------------------------------------------------------------------------- | -------------------------------------------- |
-| Project list and sidebar | Search, group, sort, pin, and open conversations across projects            | [Sidebar](../sidebar/)                       |
-| Conversation workspace   | Agent history beside code, a terminal, browser pages, and Git               | [Feature workspace](../feature-workspace/)   |
-| Agents                   | A live cockpit of conversations, with filtering and adjustable grid density | [Unified agent list](../unified-agent-list/) |
-| Schedules                | Review, create, edit, or pause scheduled agent prompts                      | [Schedules](../schedules/)                   |
-| Marketplace              | Discover, install, update, and manage plugins, skills, and MCP servers      | [Marketplace](../marketplace/)               |
-| Settings                 | Appearance, providers, sidebar, notifications, storage, naming, and usage   | [Settings](../settings/)                     |
-| Remote access            | Pair a browser or PWA on another device                                     | [Remote access](../remote-access/)           |
+| Surface                  | Use it for                                                              | Learn more                                 |
+| ------------------------ | ----------------------------------------------------------------------- | ------------------------------------------ |
+| Project list and sidebar | Search, group, sort, pin, and open conversations across projects        | [Sidebar](../sidebar/)                     |
+| Command palette          | Go to a conversation, project, or file; search messages; run a command  | [Below](#the-command-palette)              |
+| Conversation workspace   | Agent history beside code, a terminal, browser pages, and Git           | [Feature workspace](../feature-workspace/) |
+| Agents                   | Several live conversations side by side, in grids that you compose      | [Agents page](../unified-agent-list/)      |
+| Schedules                | Review, create, edit, or pause scheduled prompts and custom actions     | [Schedules](../schedules/)                 |
+| Marketplace              | Discover, install, update, and manage plugins, skills, and MCP servers  | [Marketplace](../marketplace/)             |
+| Plugin pages             | Pages added by plugins, such as GitHub, each with its own entry         | [Below](#pages-from-plugins)               |
+| Settings                 | Appearance, providers, sidebar, notifications, machines, usage, storage | [Settings](../settings/)                   |
+| Machines                 | Pair phones and browsers, and your other computers                      | [Work across machines](../machines/)       |
+
+## The command palette
+
+`Cmd/Ctrl+K`, or **Search** in the sidebar, finds conversations, projects, commands, and settings in one field. From three characters it also looks inside messages. Start with a sign to search one thing only:
+
+| Sign | Searches                                     |
+| ---- | -------------------------------------------- |
+| `>`  | Commands                                     |
+| `@`  | Files of the current conversation's checkout |
+| `#`  | Words said in any conversation               |
+
+`Alt+S` switches between everything, this project, and active conversations only. `Tab` lists what you can do with the selected result.
+
+## Pages from plugins
+
+A plugin can add a full page to CadencR, with its own entry in the sidebar under **Schedules**. The official **GitHub** page lists the pull requests and issues of your projects, lets you review, answer, and merge them, and can prepare a conversation to work on one. A conversation prepared by a page sends nothing until you send it.
+
+<DocScreenshot
+  src={githubImage}
+  alt="The GitHub page reviewing a pull request: the changed files, a diff, and a remark from an agent with Add to my review and Dismiss."
+  caption="A pull request review in the official GitHub page. The repository is an example."
+  bordered={false}
+  rounded
+  elevated
+/>
+
+Install pages from the [Marketplace](../marketplace/). What a page may see or change is asked when you install it. Turn a page off, or change its settings, in **Settings → Plugins**. Plugin pages open in the desktop app only.
 
 ## Move between tools
 
-Open **Agent**, **Editor**, **Terminal**, **Git**, or **Browser** from the workspace. Panes can be split and resized, so a file or preview stays beside the conversation.
+Open **Agent**, **Editor**, **Terminal**, **Git**, or **Browser** from the workspace. Panes can be split and resized, so a file or preview stays beside the conversation. See [Feature workspace](../feature-workspace/#arrange-the-panes) for layouts.
 
-**Auto layout** is enabled by default. Opening a browser page or a file reference can arrange it beside the agent. It remembers pane sizes and respects manual layout changes. Use its undo action or turn it off for the conversation or workspace when you want to manage the arrangement yourself.
-
-Keyboard bindings depend on focus: `Cmd/Ctrl+P` opens the model picker in the composer and file search in the editor. Use the [shortcuts reference](../shortcuts/) to see each scope.
+Keyboard shortcuts depend on what has focus: `Cmd/Ctrl+P` opens the model picker in the composer and file search in the editor. The [shortcuts reference](../shortcuts/) lists them by place.
 
 ## First-run setup
 
-The onboarding flow has six steps: **Welcome**, **Detect CLIs**, **Choose folder**, **Agent & model**, **Preferences**, and **Get started**. It discovers your installed providers and lets you choose initial preferences. A project setup dialog can also set its accent and worktree behavior.
+Onboarding has eight steps: **Welcome**, **Detect CLIs**, **Choose folder**, **Agent & model**, **Notifications**, **Preferences**, **Privacy**, and **Get started**. You can skip it; the privacy choice is the one question it still asks. Everything it sets can be changed later in Settings.
 
-Replay onboarding from **Settings → About**. Provider-account authentication is handled by each provider's own CLI.
+Signing in to a provider happens in that provider's own CLI. CadencR never stores its keys or tokens.
+
+When you add a project, a short dialog can set its color, icon, and worktree setup commands.
+
+## Add and manage projects
+
+**Add project**, in the sidebar's Projects header, opens a folder or clones a repository from its URL. From a project's menu you can:
+
+- **Import existing sessions** from Claude Code, Codex, or OpenCode, to continue them in CadencR.
+- **Rename** the project and, if you like, its folder, or **move** the folder. Conversations and worktrees follow.
+- **Locate folder** when you moved it outside CadencR.
+- Open [**Project Settings**](../settings/#project-settings) for its color and icon, worktree commands, custom actions, language servers, and preferred machine.
 
 ## A practical daily loop
 
-1. Use **For me** to find pending requests, failures, and unread replies.
-2. Open the conversation that needs attention.
-3. Inspect the result in Editor, Browser, or Git.
+1. Start with **For me** in the sidebar: requests to answer, failures, pull requests to fix or merge, and unread replies.
+2. Open the conversation that needs attention, or answer from the sidebar.
+3. Check the result in Editor, Browser, or Git.
 4. Send a follow-up, answer a request, or review the next change.
-5. Use **In progress** or **Agents** to supervise parallel work.
+5. Use [Agents](../unified-agent-list/) to follow several conversations side by side.
 
-Before a new conversation's first prompt, its usage grid shows the last 30 days. Use it to inspect activity before starting another task.
+An empty conversation shows your messages, or tokens, over the last 30 days.
+
+## On a phone or a foldable
+
+A paired phone gets its own layout:
+
+- The home page, **Agents** in the menu, gathers what waits for you, what works, and what is recent.
+- In a conversation, **Agent**, **Terminal**, **Git**, and **Files** sit in a bar at the bottom. **More** holds the other tabs.
+- The conversation's actions button groups branch, worktree, Git, and custom actions.
+- Long-press a conversation in the list for its details and its menu.
+- Return adds a line in the message field; the send button sends.
+
+On an unfolded foldable, a small tablet in portrait, or a phone on its side, the tabs move to a column on the right, and the sidebar stays on screen when there is room. A tablet at least 1024 pixels wide gets the desktop layout. See [Remote access](../remote-access/) to pair a device.

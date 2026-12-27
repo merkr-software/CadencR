@@ -22,11 +22,14 @@ import type {
   BrowserAgentAccessRequest,
   BrowserAgentActivity,
 } from "../main/browser-types";
-import type { ChangelogImageBytes } from "../../src/shared/changelog-image";
 import type { RendererErrorReportPayload } from "../../src/shared/renderer-error";
 import type { AppCloseAnswer, AppCloseRequest } from "../../src/shared/app-close";
 import type { ServiceStatus } from "../../src/shared/service-status";
-import { UPDATE_STATE_CHANNEL, type UpdateSnapshot } from "../../src/shared/update-state";
+import {
+  UPDATE_STATE_CHANNEL,
+  type ChangelogImageBytes,
+  type UpdateSnapshot,
+} from "../../src/shared/update-state";
 import { FIRST_FRAME_CHANNEL } from "../../src/shared/first-frame";
 import {
   WINDOW_STATE_NOTICE_CHANNEL,
@@ -37,17 +40,16 @@ import { applyDocumentAppZoom, setAppZoom } from "./app-zoom";
 import { cliHostBridge } from "./cli-host-bridge";
 import { notchHostBridge } from "./notch-host-bridge";
 import { installPluginTabPortRelay, pluginTabsHostBridge } from "./plugin-tabs-host-bridge";
+import { meshPeerBridge } from "./mesh-peer";
 
 applyDocumentAppZoom();
 
 type RouteType = "workflow" | "session";
 type DesktopTheme = "light" | "dark";
 
-interface NotificationClickPayload {
-  feature_id: number;
-  project_id: number;
-  route_type: RouteType;
-}
+type NotificationClickPayload =
+  | { route_type: RouteType; feature_id: number; project_id: number }
+  | { route_type: "machine"; machine_id: string; conversation_uuid: string };
 
 interface NotificationFallbackPayload {
   title: string;
@@ -57,14 +59,14 @@ interface NotificationFallbackPayload {
 
 type NotifyMode = "native" | "in_app";
 
-interface NotifyOptions {
+type NotifyOptions = {
   title: string;
   body: string;
-  featureId: number;
-  projectId: number;
-  routeType: RouteType;
   mode: NotifyMode;
-}
+} & (
+  | { routeType: RouteType; featureId: number; projectId: number }
+  | { routeType: "machine"; machineId: string; conversationUuid: string }
+);
 
 interface FileDropItem {
   handle: string;
@@ -168,6 +170,7 @@ contextBridge.exposeInMainWorld("cadencr", {
   },
   setInterfaceLanguage: (language: string): Promise<void> =>
     ipcRenderer.invoke("app:set-interface-language", language),
+  ...meshPeerBridge,
   readFileBase64: (handle: string): Promise<string> =>
     ipcRenderer.invoke("fs:read-file-base64", handle),
   suppressNextNativeContextMenu: (): void => {

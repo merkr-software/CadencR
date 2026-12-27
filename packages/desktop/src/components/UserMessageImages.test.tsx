@@ -3,7 +3,8 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it } from "vitest";
 import { extractPromptBlobs, resetPromptBlobCacheForTest } from "@/lib/prompt-image-cache";
 import { useImageLightboxStore } from "@/stores/image-lightbox-store";
-import { buildUserMessageContent, parseUserMessageContent } from "@/types/agent-types";
+import { buildUserMessageContent } from "@/test-fixtures/user-message-content";
+import { parseUserMessageContent } from "@/types/agent-types";
 import { UserMessageBlock } from "./UserMessageBlock";
 
 const PNG_BASE64 =

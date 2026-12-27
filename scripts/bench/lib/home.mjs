@@ -48,7 +48,7 @@ function gitArena(cwd, ...args) {
 }
 
 /** A fresh git repo of ADEMark's arena at `dest`, one commit on `main`. Returns its commit. */
-export function prepareArena(ademarkDir, dest) {
+function prepareArena(ademarkDir, dest) {
   rmSync(dest, { recursive: true, force: true });
   cpSync(path.join(ademarkDir, "arena"), dest, { recursive: true });
   gitArena(dest, "init", "-q", "-b", "main");

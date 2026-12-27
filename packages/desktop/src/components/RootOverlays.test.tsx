@@ -1,7 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import userEvent from "@testing-library/user-event";
 import { screen, waitFor } from "@/test-utils";
-import { renderWithQueries, seedQuery } from "@/test-fixtures/render-with-queries";
+import {
+  noPluginIndicators,
+  renderWithQueries,
+  seedQuery,
+} from "@/test-fixtures/render-with-queries";
 import { RootOverlays, type ConfirmFeatureAction } from "@/components/RootOverlays";
 import { FEATURE_WORKTREES_STALE_MS } from "@/lib/sidebar-queries";
 import {
@@ -14,6 +18,7 @@ import {
 const features: Feature[] = [
   {
     id: 1,
+    uuid: "feature-uuid-1",
     title: "Feature One",
     status: "active",
     type: "ws-session",
@@ -23,6 +28,7 @@ const features: Feature[] = [
   },
   {
     id: 2,
+    uuid: "feature-uuid-2",
     title: "Feature Two",
     status: "active",
     type: "ws-session",
@@ -32,7 +38,7 @@ const features: Feature[] = [
   },
 ];
 
-const render = renderWithQueries((client) => {
+const render = renderWithQueries(noPluginIndicators, (client) => {
   seedQuery<Setting[]>(client, getGetProjectSettingsQueryKey(features[0].project_id), [
     { key: "destroy_worktree", value: "docker compose down" },
   ]);

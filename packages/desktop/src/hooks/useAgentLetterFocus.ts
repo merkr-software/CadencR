@@ -25,7 +25,7 @@ export function isAgentFocusLetterKey(event: KeyboardEvent): boolean {
   return event.key.length === 1 && /^\p{L}$/u.test(event.key);
 }
 
-export function shouldFocusAgentFromKeydown(event: KeyboardEvent): boolean {
+function shouldFocusAgentFromKeydown(event: KeyboardEvent): boolean {
   if (!isAgentFocusLetterKey(event)) return false;
   const focusZone = getActiveFocusZone();
   if (focusZone && focusZone !== "main-content") return false;

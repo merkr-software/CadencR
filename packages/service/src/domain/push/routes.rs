@@ -14,8 +14,8 @@ use super::models::{
     PushSubscribeRequest, PushSubscriptionResponse, PushUnsubscribeRequest, VapidKeyResponse,
 };
 use super::repo;
-use crate::api::middleware::DeviceId;
 use crate::app_state::AppState;
+use crate::domain::remote::DeviceId;
 use crate::error::AppError;
 
 /// Shared (loopback + remote): exposes the VAPID public key.

@@ -36,6 +36,7 @@ export const DISPLAY_GROUPS: readonly DisplayGroup[] = [
       "titleSource",
       "label",
       "provider",
+      "machine",
       "preview",
       "uniformRows",
       "compactRows",
@@ -80,6 +81,16 @@ export const DISPLAY_GROUPS: readonly DisplayGroup[] = [
       return translateUi("sidebar.displayGroups.DISPLAYGROUPS.attention.label", "Attention");
     },
     items: ["gatePopover", "flashOnChange"],
+  },
+  {
+    id: "details",
+    get label() {
+      return translateUi(
+        "sidebar.displayGroups.DISPLAYGROUPS.details.label",
+        "Conversation details",
+      );
+    },
+    items: ["detailsPr"],
   },
   {
     id: "collapsing",

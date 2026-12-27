@@ -1,24 +1,32 @@
 import { wasTabbedTo } from "@/lib/focus-navigation";
 import { isEditableShortcutElement } from "@/lib/shortcuts/dom-targets";
 
-const PROMPT_INTERACTIVE_SELECTOR = [
+const INTERACTIVE_SELECTOR = [
   "button",
   "a",
   "input",
   "textarea",
   "select",
   "label",
+  "summary",
   '[contenteditable="true"]',
   '[role="button"]',
   '[role="textbox"]',
   '[role="combobox"]',
   '[role="menuitem"]',
   '[role="option"]',
+  '[role="slider"]',
+  '[data-slot="slider"]',
 ].join(", ");
+
+/** Whether a click there belongs to a control, not to the surface around it. */
+export function isInteractiveTarget(target: Element): boolean {
+  return target.closest(INTERACTIVE_SELECTOR) !== null;
+}
 
 export function shouldFocusPromptFromSurfaceClick(target: EventTarget | null): boolean {
   if (!(target instanceof Element)) return true;
-  return target.closest(PROMPT_INTERACTIVE_SELECTOR) === null;
+  return !isInteractiveTarget(target);
 }
 
 /** Tab does not move the focus from here: the prompt gives it to the shortcut, a menu ignores it. */

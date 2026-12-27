@@ -5,7 +5,7 @@ background thread. The guest subscribes before `start`, renders the process
 identity and counter, and requests `snapshot` after a resync. No API scope is
 needed beyond explicit consent to the native backend.
 
-This example uses the unreleased SDK in this checkout. From the repository root:
+This example uses the SDK in this checkout. From the repository root:
 
 ```bash
 pnpm rust -- build -p cadencr-tab-backend --example clock

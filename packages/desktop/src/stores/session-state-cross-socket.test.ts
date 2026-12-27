@@ -10,7 +10,8 @@ import { getListFeaturesQueryKey, type Feature } from "@/api/generated";
 import { installSessionIntegration } from "@/lib/session-integration";
 
 vi.mock("@/lib/worktreeQueries", () => ({ invalidateWorktreeQueries: vi.fn() }));
-vi.mock("@/lib/notify-agent-done", () => ({
+vi.mock("@/lib/notify-agent-done", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/notify-agent-done")>()),
   isViewingFeature: vi.fn(() => false),
   notifyAgentDone: vi.fn(),
   notifyAgentNeedsInput: vi.fn(),

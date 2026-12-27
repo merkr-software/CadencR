@@ -12,9 +12,8 @@ import {
 } from "@/api/generated";
 import type { ConfirmFeatureAction } from "@/components/RootOverlays";
 import {
-  closeFeatureSession,
+  forgetDeletedFeature,
   navigateToFeatureIdOrHome,
-  removeFeatureFromCachedLists,
 } from "@/components/project-feature-navigation";
 import { useAppClose } from "@/hooks/useAppClose";
 import { useArchiveFeatureAction } from "@/hooks/useArchiveFeatureAction";
@@ -40,9 +39,10 @@ import {
   listenForNotificationFailures,
   listenForNotificationFallbacks,
 } from "@/lib/notify-agent-done";
-import { forgetFeatureProject } from "@/lib/plugin-tabs/feature-projects";
 import { invalidateFeatureLists } from "@/lib/featureUpdated";
 import { listenForPushNavigation } from "@/lib/remote/push-register";
+import { onMeshNodesChanged, startMachineRegistry } from "@/lib/mesh/machine-registry";
+import { startRowMachineFeeder } from "@/lib/mesh/row-machine-feeder";
 import { isInCodeMirrorEditor, isInTerminalFocusZone } from "@/lib/shortcuts/dom-targets";
 import { toastError } from "@/lib/api-errors";
 import { busySessionTargets, MID_TURN } from "@/stores/busy-session-targets";
@@ -53,6 +53,27 @@ import { useShortcutsHelpStore } from "@/stores/shortcuts-help-store";
 import { useLayoutFullscreenStore } from "@/stores/feature-layout-store";
 import { useWsSessionStore } from "@/stores/ws-session-store";
 import { type SidebarController, useSidebarController } from "./useSidebarController";
+import { trackFeature } from "@/lib/feature-usage";
+
+/**
+ * Follow the mesh for the app's lifetime: the machine registry and the
+ * sidebar's machine seam. Each reconnect of this machine's app socket reads
+ * the bundle again, as a `mesh_nodes_changed` sent meanwhile was missed.
+ */
+function useMachineRegistryLifecycle(): void {
+  useEffect(() => {
+    const stopFeeder = startRowMachineFeeder();
+    const stopRegistry = startMachineRegistry();
+    return () => {
+      stopRegistry();
+      stopFeeder();
+    };
+  }, []);
+  const connectionEpoch = useSessionStatusStore((state) => state.connectionEpoch);
+  useEffect(() => {
+    if (connectionEpoch > 1) onMeshNodesChanged();
+  }, [connectionEpoch]);
+}
 
 function useRootEnvironment(isMobile: boolean) {
   useRemotePairingToast();
@@ -63,6 +84,7 @@ function useRootEnvironment(isMobile: boolean) {
   useRemoteSleepGuard();
   useAutoUpdateBridge();
   useAppZoom();
+  useMachineRegistryLifecycle();
   useVisualViewportHeight(isMobile);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -81,17 +103,25 @@ function useRootEnvironment(isMobile: boolean) {
 
 /**
  * Navigating closes the mobile drawer. A leaf of its own: it follows the
- * pathname, which the root layout itself never needs to render for.
+ * location, which the root layout itself never needs to render for.
  */
 export const MobileDrawerRouteCloser = memo(function MobileDrawerRouteCloser({
   close,
 }: {
   close: () => void;
 }): null {
-  const pathname = useRouterState({ select: (state) => state.location.pathname });
+  // The marketplace's views share one pathname and the drawer links to two of
+  // them, so its view counts. No other search param is a navigation: they
+  // follow tab focus, or a search still being typed.
+  const destination = useRouterState({
+    select: ({ location }) =>
+      location.pathname === "/marketplace"
+        ? `${location.pathname}#${location.search.view ?? ""}`
+        : location.pathname,
+  });
   useEffect(() => {
     close();
-  }, [close, pathname]);
+  }, [close, destination]);
   return null;
 });
 
@@ -141,14 +171,12 @@ function useRootFeatureActions(route: RootRouteIds) {
       },
     },
   });
-  const { mutate: deleteFeatureMutate } = useDeleteFeature({
+  const { mutateAsync: deleteFeatureMutate } = useDeleteFeature({
     mutation: {
       onError: () =>
         toast.error(translateUi("projects.conversation.deleteFailed", "Failed to delete feature")),
       onSuccess: (_data, variables) => {
-        removeFeatureFromCachedLists(queryClient, variables.id);
-        closeFeatureSession(variables.id);
-        forgetFeatureProject(variables.id);
+        forgetDeletedFeature(queryClient, variables.id);
         void invalidateFeatureLists(queryClient, route.activeProjectId);
         if (route.activeProjectId == null) return;
         const targetId = deleteNavTargetRef.current;
@@ -163,7 +191,11 @@ function useRootFeatureActions(route: RootRouteIds) {
     projectId: route.activeProjectId,
   });
   const deleteFeature = useCallback(
-    (featureId: number): void => deleteFeatureMutate({ id: featureId }),
+    (featureId: number, onDeleted?: () => void): void => {
+      trackFeature("conversation_delete");
+      // The mutation's `onError` reports a failure.
+      deleteFeatureMutate({ id: featureId }).then(onDeleted, () => undefined);
+    },
     [deleteFeatureMutate],
   );
   const appClose = useAppClose(route.activeFeatureId);
@@ -235,6 +267,8 @@ function useRootShortcuts(
 ) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  // The Agents page binds the same chord to its own panes.
+  const onAgentsPage = useRouterState({ select: (state) => state.location.pathname === "/agents" });
   useShortcut("toggle-sidebar", (event) => {
     event.preventDefault();
     sidebar.setCollapsed(!sidebar.collapsed);
@@ -243,9 +277,11 @@ function useRootShortcuts(
     "layout-fullscreen",
     (event) => {
       event.preventDefault();
-      if (!event.repeat) useLayoutFullscreenStore.getState().toggle();
+      if (event.repeat) return;
+      trackFeature("pane_fullscreen");
+      useLayoutFullscreenStore.getState().toggle();
     },
-    { enabled: !isMobile },
+    { enabled: !isMobile && !onAgentsPage },
   );
   useShortcut("open-settings", (event) => {
     event.preventDefault();

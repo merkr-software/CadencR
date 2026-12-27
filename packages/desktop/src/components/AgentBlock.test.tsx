@@ -3,7 +3,7 @@ import { render, screen } from "@/test-utils";
 import userEvent from "@testing-library/user-event";
 import { AgentBlock } from "./AgentBlock";
 import type { AgentBlockData } from "@/types/agent-block";
-import { serverBlocksToAgentBlocks } from "@/hooks/useFeatureAgentState-merge";
+import { serverBlocksToAgentBlocks } from "@/lib/agent-state-blocks";
 import {
   applyBlockContentBudget,
   TRUNCATION_NOTICE,
@@ -262,16 +262,6 @@ describe("AgentBlock", () => {
       );
       expect(screen.getByText("typescript")).toBeInTheDocument();
       expect(screen.getByText("const x = 1;")).toBeInTheDocument();
-    });
-
-    it("is a season-mode snow surface", () => {
-      const { container } = render(
-        <AgentBlock block={makeBlock({ type: "code", content: "const x = 1;", language: "ts" })} />,
-      );
-      expect(container.querySelector("[data-code-block]")).toHaveAttribute(
-        "data-season-surface",
-        "code",
-      );
     });
 
     it("renders code without language", () => {

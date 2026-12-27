@@ -11,6 +11,7 @@ import userEvent from "@testing-library/user-event";
 import { AxiosError, AxiosHeaders, type AxiosRequestConfig } from "axios";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TELEMETRY_QUERY_KEY, type TelemetryState } from "@/api/telemetry";
+import { useTrackFeature } from "@/lib/feature-usage";
 import { LanguageProvider } from "@/lib/i18n/LanguageProvider";
 import { invalidateSettingsDerivedQueries } from "@/lib/settingsInvalidation";
 import { OnboardingGate } from "./OnboardingGate";
@@ -108,14 +109,17 @@ function renderGate() {
   const project = createRoute({
     getParentRoute: () => root,
     path: PROJECT_ROUTE,
-    component: () => (
-      <>
-        <h1>Project workspace</h1>
-        <button type="button" onClick={stop}>
-          Stop
-        </button>
-      </>
-    ),
+    component: function ProjectWorkspace() {
+      useTrackFeature("agents_page");
+      return (
+        <>
+          <h1>Project workspace</h1>
+          <button type="button" onClick={stop}>
+            Stop
+          </button>
+        </>
+      );
+    },
   });
   const settings = createRoute({
     getParentRoute: () => root,
@@ -152,6 +156,35 @@ async function advanceToRecheck(delay: 2_000 | 5_000 = 2_000) {
   await act(() => vi.advanceTimersByTimeAsync(1));
   expect(request).toHaveBeenCalledTimes(reads + 2);
 }
+
+describe("OnboardingGate feature reports", () => {
+  beforeEach(() => {
+    request.mockReset();
+  });
+  afterEach(() => {
+    cleanup();
+    history?.destroy();
+  });
+
+  it.each([
+    [true, ["agents_page"]],
+    [false, []],
+  ])("with usage analytics at %s, counts %j of the page it opens", async (enabled, counted) => {
+    const reported: unknown[] = [];
+    request.mockImplementation(async ({ url, data }) => {
+      if (url === "/api/telemetry")
+        return { ...SAVED_DECISION, decision_version: 2, usage_enabled: enabled };
+      if (url === "/api/telemetry/feature-use") {
+        reported.push((data as { feature: string }).feature);
+        return undefined;
+      }
+      return { value: url === ONBOARDING_URL ? "completed" : null };
+    });
+    renderGate();
+    await screen.findByRole("heading", { name: "Project workspace" });
+    expect(reported).toEqual(counted);
+  });
+});
 
 describe("OnboardingGate settings repair", () => {
   beforeEach(() => {

@@ -1,3 +1,6 @@
+import { useEffect } from "react";
+import { flushSync } from "react-dom";
+
 /**
  * "Did this focus come from the user tabbing around?"
  *
@@ -41,6 +44,11 @@ export function noteFocusNavigationKey(event: KeyboardEvent): void {
   if (event.key === "Tab") lastTabAt = lastNavigationAt;
 }
 
+/** A shortcut whose whole point is to move the focus (the sidebar's ⌘⌥↑/↓) is about to. */
+export function noteFocusNavigation(): void {
+  lastNavigationAt = performance.now();
+}
+
 /**
  * True for the *first* focus that follows a focus-moving key, and consumed on
  * read: one keypress grants one focus its tooltip, so a later programmatic
@@ -75,6 +83,39 @@ export function notePointerPress(): void {
  */
 export function wasTabbedTo(element: Element): boolean {
   return tabbedElement?.deref() === element;
+}
+
+/**
+ * After `closed` (a popover, a card) took the focus away with it: back to
+ * `target`, unless something else took it in the meantime.
+ */
+export function returnLostFocus(
+  closed: EventTarget | null,
+  target: Element | null,
+  options?: FocusOptions,
+): void {
+  const active = document.activeElement;
+  const lost =
+    !active || active === document.body || (closed instanceof Node && closed.contains(active));
+  if (lost && target instanceof HTMLElement && target.isConnected) target.focus(options);
+}
+
+/**
+ * A pointer resting on something must not cost the user an Esc: Radix consumes
+ * the key from a document listener while its bubble is mounted, so what a
+ * hover opened unmounts just before, and the Esc reaches what it was meant for
+ * (stop the agent, close the dialog). `active` while the pointer holds it
+ * open; `close` must unmount it at once, without a closing animation.
+ */
+export function useCloseBeforeEscape(active: boolean, close: () => void): void {
+  useEffect(() => {
+    if (!active) return undefined;
+    const closeOnEscape = (event: KeyboardEvent): void => {
+      if (event.key === "Escape") flushSync(close);
+    };
+    window.addEventListener("keydown", closeOnEscape, { capture: true });
+    return () => window.removeEventListener("keydown", closeOnEscape, { capture: true });
+  }, [active, close]);
 }
 
 if (typeof window !== "undefined") {

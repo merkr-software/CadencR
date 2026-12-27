@@ -50,4 +50,12 @@ describe("conversation reference serialization", () => {
       "[@@Trailing](cadencr-conversation:feature/4)",
     );
   });
+
+  it("names the same conversation as the service when a reference is left open before it", () => {
+    const text = "[@@open [@@qa / Fix](cadencr-conversation:feature/4)";
+    expect(parseConversationReferences(text)).toEqual([
+      { featureId: 4, label: "qa / Fix", start: 8, end: text.length },
+    ]);
+    expect(parseConversationReferences("[@@a]b](cadencr-conversation:feature/4)")).toEqual([]);
+  });
 });

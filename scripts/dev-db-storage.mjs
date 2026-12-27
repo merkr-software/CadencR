@@ -7,7 +7,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 
 const BACKUP_SUFFIX = ".cadencr.backup.db";
-// Mirrors parse_snapshot in packages/service/src/shared/migrate/backup_rotation/naming.rs:
+// Mirrors parse_snapshot in packages/base/src/shared/migrate/backup_rotation/naming.rs:
 // `db-<hex identity>.<version>.<timestamp>.cadencr.backup.db`.
 const MANAGED_BACKUP = /^db-(?:[0-9a-f]{2})+\.[^.]+(?:\.[^.]+)*\.[^.]+\.cadencr\.backup\.db$/;
 

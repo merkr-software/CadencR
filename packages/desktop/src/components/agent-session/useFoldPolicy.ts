@@ -73,8 +73,8 @@ interface FoldState {
 /**
  * Whether the verbosity mode folds a stream row, known on the row's first
  * render. Deriving it in an effect painted every folded row open for one frame
- * before it collapsed — a layout jump on every mount, Virtuoso recycling
- * included, that the scroll anchor then had to absorb.
+ * before it collapsed — a layout jump on every mount, scrolling back
+ * included, that the transcript then had to absorb.
  */
 export function useFoldPolicy({
   block,

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { PrStatusSnapshot } from "@/api/generated";
+import { snapshotError } from "@/lib/thread-prs";
 
 /**
  * Marks the PR/MR tab when its provider-visible state changes while the user
@@ -45,7 +46,7 @@ export function prAttentionSignal(status: PrStatusSnapshot | undefined): string 
           checks: status.ci.checks.map((check) => [check.name, check.state, check.url]),
         }
       : null,
-    error: status.error ?? null,
+    error: snapshotError(status),
     setupRequired: status.setup_required,
   });
 }

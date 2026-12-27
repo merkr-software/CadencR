@@ -3,7 +3,7 @@ import { useCallback, type ReactElement } from "react";
 import { AlertTriangle, ArrowRight, RefreshCw } from "lucide-react";
 
 import type { GitStatusSnapshot, UpdateBranchStrategy } from "@/api/generated";
-import { KeyboardOnlyShortcutHint } from "@/components/KbdShortcut";
+import { DialogSubmitHint, KeyboardOnlyShortcutHint } from "@/components/KbdShortcut";
 import { RadioCardGroup, type RadioCardOption } from "@/components/settings/RadioCardGroup";
 import { Button } from "@/components/ui/button";
 import {
@@ -23,7 +23,6 @@ import { useDialogSubmitShortcut } from "./useDialogSubmitShortcut";
 import type { UpdateSubmissionController } from "./useUpdateSubmission";
 
 const ESC_KEYS: string[] = ["esc"];
-const SUBMIT_KEYS: string[] = ["cmd", "enter"];
 
 function strategyOptions(t: UiTranslator): readonly RadioCardOption<UpdateBranchStrategy>[] {
   return [
@@ -277,7 +276,7 @@ function UpdateBranchFooter({
         {failed
           ? t("workspace.git.updateBranchDialog.retryUpdate", "Retry update")
           : t("workspace.git.updateBranchDialog.updateBranch", "Update branch")}
-        <KeyboardOnlyShortcutHint keys={SUBMIT_KEYS} />
+        <DialogSubmitHint />
       </Button>
     </DialogFooter>
   );

@@ -1,7 +1,7 @@
-import { type PointerEvent, type ReactNode, useEffect, useRef, useState } from "react";
+import { type PointerEvent, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 
 import { KbdShortcut } from "@/components/KbdShortcut";
-import { focusFollowedKeyboardNavigation } from "@/lib/focus-navigation";
+import { focusFollowedKeyboardNavigation, useCloseBeforeEscape } from "@/lib/focus-navigation";
 import { useUiTranslation } from "@/lib/i18n/ui";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useIsMobile } from "@/hooks/useIsMobile";
@@ -58,19 +58,22 @@ export function ShortcutTooltip({
   disabled,
 }: ShortcutTooltipProps) {
   const { t } = useUiTranslation();
-  const [visible, setVisible] = useState(false);
+  const [openedBy, setOpenedBy] = useState<"pointer" | "focus" | null>(null);
   const suppressUntilLeaveRef = useRef(false);
   const isMobile = useIsMobile();
 
   useEffect(() => {
     if (!disabled) return;
-    setVisible(false);
+    setOpenedBy(null);
     suppressUntilLeaveRef.current = true;
   }, [disabled]);
 
-  function show(): void {
+  const close = useCallback(() => setOpenedBy(null), []);
+  useCloseBeforeEscape(openedBy === "pointer", close);
+
+  function show(by: "pointer" | "focus"): void {
     if (disabled || isMobile || suppressUntilLeaveRef.current) return;
-    setVisible(true);
+    setOpenedBy(by);
   }
 
   /**
@@ -82,12 +85,12 @@ export function ShortcutTooltip({
    */
   function handlePointerEnter(event: PointerEvent<HTMLDivElement>): void {
     if (event.pointerType === "touch") return;
-    show();
+    show("pointer");
   }
 
   function hide(): void {
     suppressUntilLeaveRef.current = false;
-    setVisible(false);
+    setOpenedBy(null);
   }
 
   /**
@@ -97,7 +100,7 @@ export function ShortcutTooltip({
    */
   function handleFocus(): void {
     if (!focusFollowedKeyboardNavigation()) return;
-    show();
+    show("focus");
   }
 
   const side = toRight ? "right" : toLeft ? "left" : above ? "top" : "bottom";
@@ -105,7 +108,7 @@ export function ShortcutTooltip({
 
   return (
     <TooltipProvider>
-      <Tooltip open={visible && !disabled && !isMobile}>
+      <Tooltip open={openedBy !== null && !disabled && !isMobile}>
         <TooltipTrigger asChild>
           <div
             className={cn("relative inline-flex", className)}

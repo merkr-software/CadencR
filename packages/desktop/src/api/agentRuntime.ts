@@ -1,7 +1,7 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { customInstance } from "./client";
-import { AGENT_TYPES, type AgentTypeSetting } from "../shared/models";
+import type { AgentTypeSetting } from "../shared/models";
 import type { AccessMode } from "@/types/access-mode";
 import type { PermissionMode } from "@/types/permission-mode";
 import type {
@@ -10,6 +10,7 @@ import type {
   ProviderCatalogResponseEntry,
   ProviderModeAccent,
   ProviderOrigin,
+  ReadOnlyGuarantee,
   UpsertCustomModelRequest,
 } from "./generated";
 import { getGetAgentSelectionQueryKey } from "./generated";
@@ -22,10 +23,17 @@ import {
 import { withProviderDefault } from "@/lib/provider-model-aliases";
 import { PROVIDER_IDS } from "@/lib/providers";
 import { invalidateExtensionInventories } from "@/lib/agent-extensions";
+import { requireMachineClient } from "@/lib/mesh/machine-registry";
+
+/** Where a provider's models are loaded on demand: a folder, on this machine or another one. */
+export interface ModelDiscovery {
+  cwd?: string;
+  machine?: string;
+}
 
 export type RuntimeModelOption = {
   [Key in keyof ModelCatalogEntry]: Exclude<ModelCatalogEntry[Key], null>;
-} & { discovery?: { cwd?: string }; providerDefault?: boolean };
+} & { discovery?: ModelDiscovery; providerDefault?: boolean };
 
 export interface RuntimeProviderOption extends ProviderHostCapabilityFields {
   id: string;
@@ -43,6 +51,8 @@ export interface RuntimeProviderOption extends ProviderHostCapabilityFields {
   profile_capability?: ProviderCatalogResponseEntry["profile_capability"];
   /** Mid-turn prompts are delivered into the running turn and acknowledged. */
   steering_acknowledged?: boolean;
+  /** What keeps a session started read-only from writing; unset when unknown. */
+  read_only?: ReadOnlyGuarantee | null;
 }
 
 export interface RuntimeProviderModeOption {
@@ -77,15 +87,9 @@ export interface AgentProfilesResponse {
   profiles: AgentProfileOption[];
 }
 
-export type ProviderSettings = Record<AgentTypeSetting, string>;
-
 interface ProviderMutationCallbacks<TVariables> {
   onSuccess?: (_data: unknown, variables: TVariables) => void;
   onError?: (_error: unknown, variables: TVariables) => void;
-}
-
-function defaultProviderSettings(): ProviderSettings {
-  return Object.fromEntries(AGENT_TYPES.map((agentType) => [agentType, ""])) as ProviderSettings;
 }
 
 interface QueryExtras {
@@ -95,6 +99,29 @@ interface QueryExtras {
   cwd?: string;
   provider?: string;
   profile?: string;
+  /**
+   * Another machine of the mesh (its node id) to ask instead of this one: a
+   * conversation running there picks among its agents, models and profiles.
+   */
+  machine?: string;
+}
+
+/** A GET on this machine's service, or on another machine through its client. */
+function getOn<T>(
+  machine: string | undefined,
+  url: string,
+  params: Record<string, unknown> | undefined,
+): Promise<T> {
+  if (machine) return requireMachineClient(machine).get<T>(url, { params });
+  return customInstance<T>({ method: "GET", url, params });
+}
+
+/** Another machine's answers are cached apart: its catalog is not this machine's. */
+export function machineKey(
+  machine: string | undefined,
+  key: readonly unknown[],
+): readonly unknown[] {
+  return machine ? ["mesh", machine, ...key] : key;
 }
 
 function readQueryExtras(arg: boolean | QueryExtras | undefined): QueryExtras {
@@ -116,30 +143,41 @@ function servesLastKnownCatalog(catalog: AgentCatalog | undefined): boolean {
   return catalog?.providers.some((provider) => provider.refresh_error) ?? false;
 }
 
-export async function fetchAgentCatalog(params?: GetAgentCatalogParams) {
-  const catalog = await customInstance<AgentCatalog>({
-    method: "GET",
-    url: "/api/agent-catalog",
-    params,
-  });
+/** The catalog of this machine, or of another one (`machine`, its node id). */
+export async function fetchAgentCatalog(
+  params?: GetAgentCatalogParams,
+  machine?: string,
+): Promise<AgentCatalog> {
+  const catalog = await getOn<AgentCatalog>(machine, "/api/agent-catalog", params);
   return {
     ...catalog,
     providers: catalog.providers.map((raw) =>
-      withProviderDefault(validateHostCapabilityFields(raw), params?.cwd),
+      withProviderDefault(validateHostCapabilityFields(raw), params?.cwd, machine),
     ),
   };
 }
 
-export function useAgentCatalog(extras?: QueryExtras) {
-  const { cwd, provider, profile, ...queryExtras } = extras ?? {};
+type CatalogScope = Pick<QueryExtras, "cwd" | "provider" | "profile" | "machine">;
+
+/** The agent catalog query, shared by its hook and by reads outside React. */
+export function agentCatalogQueryOptions({ cwd, provider, profile, machine }: CatalogScope = {}) {
   // The Claude model probe is profile-dependent (Bedrock/Vertex expose
   // different model ids), so `profile` is part of the cache key — switching the
   // prompt-area profile selector refetches the catalog for that profile rather
   // than serving the active profile's stale models.
-  const query = useQuery({
-    queryKey: agentCatalogKey(cwd, provider, profile),
+  return queryOptions({
+    queryKey: machineKey(machine, agentCatalogKey(cwd, provider, profile)),
     queryFn: () =>
-      fetchAgentCatalog(cwd || provider || profile ? { cwd, provider, profile } : undefined),
+      fetchAgentCatalog(
+        cwd || provider || profile
+          ? {
+              ...(cwd ? { cwd } : {}),
+              ...(provider ? { provider } : {}),
+              ...(profile ? { profile } : {}),
+            }
+          : undefined,
+        machine,
+      ),
     staleTime: (catalogQuery) =>
       servesLastKnownCatalog(catalogQuery.state.data)
         ? AGENT_CATALOG_LAST_KNOWN_POLL_MS
@@ -147,12 +185,20 @@ export function useAgentCatalog(extras?: QueryExtras) {
     refetchInterval: (catalogQuery) =>
       servesLastKnownCatalog(catalogQuery.state.data) ? AGENT_CATALOG_LAST_KNOWN_POLL_MS : false,
     gcTime: AGENT_CATALOG_GC_MS,
+  });
+}
+
+export function useAgentCatalog(extras?: QueryExtras) {
+  const { cwd, provider, profile, machine, ...queryExtras } = extras ?? {};
+  const query = useQuery({
+    ...agentCatalogQueryOptions({ cwd, provider, profile, machine }),
     ...queryExtras,
   });
   // Also runs for a hydrated cache hit, where `queryFn` may not execute.
+  // Only this machine's catalog describes the providers this client runs.
   // Skip reading `query.data` when disabled/unsubscribed so dormant callers
   // (e.g. inactive composers) stay untracked and avoid redundant metadata sync.
-  const active = queryExtras.enabled !== false && queryExtras.subscribed !== false;
+  const active = !machine && queryExtras.enabled !== false && queryExtras.subscribed !== false;
   const catalogProviders = active ? query.data?.providers : undefined;
   useEffect(() => {
     if (catalogProviders) setProviderCatalogMetadata(catalogProviders);
@@ -160,39 +206,28 @@ export function useAgentCatalog(extras?: QueryExtras) {
   return query;
 }
 
-export function useAgentProfiles(provider: string | undefined, cwd?: string) {
-  return useQuery({
-    queryKey: ["agent-profiles", provider ?? null, cwd ?? null],
+/** A provider's profiles query, shared by its hook and by reads outside React. */
+export function agentProfilesQueryOptions(provider: string, cwd?: string, machine?: string) {
+  return queryOptions({
+    queryKey: machineKey(machine, ["agent-profiles", provider, cwd ?? null]),
     queryFn: () =>
-      customInstance<AgentProfilesResponse>({
-        method: "GET",
-        url: "/api/agent-profiles",
-        params: { provider, ...(cwd ? { cwd } : {}) },
+      getOn<AgentProfilesResponse>(machine, "/api/agent-profiles", {
+        provider,
+        ...(cwd ? { cwd } : {}),
       }),
-    enabled: provider != null,
   });
 }
 
-export function useGetWorkspaceProviderSettings(arg: boolean | QueryExtras = true) {
-  const { enabled = true, staleTime } = readQueryExtras(arg);
+export function useAgentProfiles(provider: string | undefined, cwd?: string, machine?: string) {
   return useQuery({
-    queryKey: ["workspace", "provider-settings"],
-    queryFn: async () => {
-      const data = await customInstance<ProviderSettings>({
-        method: "GET",
-        url: "/api/workspace/provider-settings",
-      });
-      return { ...defaultProviderSettings(), ...data };
-    },
-    enabled,
-    staleTime,
+    ...agentProfilesQueryOptions(provider ?? "", cwd, machine),
+    enabled: provider != null,
   });
 }
 
 export function useSetWorkspaceProviderSetting(
   callbacks?: ProviderMutationCallbacks<{ agentType: AgentTypeSetting; providerId: string }>,
 ) {
-  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({ agentType, providerId }: { agentType: AgentTypeSetting; providerId: string }) =>
       customInstance<{ value: string }>({
@@ -200,10 +235,7 @@ export function useSetWorkspaceProviderSetting(
         url: "/api/workspace/provider-settings",
         data: { agent_type: agentType, provider_id: providerId },
       }),
-    onSuccess: async (data, variables) => {
-      await queryClient.invalidateQueries({ queryKey: ["workspace", "provider-settings"] });
-      callbacks?.onSuccess?.(data, variables);
-    },
+    onSuccess: (data, variables) => callbacks?.onSuccess?.(data, variables),
     onError: (error, variables) => callbacks?.onError?.(error, variables),
   });
 }
@@ -345,23 +377,6 @@ export function useDeleteClaudeCodeCustomModel() {
   });
 }
 
-export function useGetFeatureProviderSettings(
-  featureId: number,
-  arg: boolean | QueryExtras = true,
-) {
-  const { enabled = true, staleTime } = readQueryExtras(arg);
-  return useQuery({
-    queryKey: ["features", "provider-settings", featureId],
-    queryFn: () =>
-      customInstance<ProviderSettings>({
-        method: "GET",
-        url: `/api/features/${featureId}/provider-settings`,
-      }),
-    enabled,
-    staleTime,
-  });
-}
-
 export function useSetFeatureProviderSetting(
   callbacks?: ProviderMutationCallbacks<{
     featureId: number;
@@ -369,7 +384,6 @@ export function useSetFeatureProviderSetting(
     provider: string;
   }>,
 ) {
-  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({
       featureId,
@@ -385,12 +399,7 @@ export function useSetFeatureProviderSetting(
         url: `/api/features/${featureId}/provider-settings`,
         data: { provider_type: providerType, provider },
       }),
-    onSuccess: async (data, variables) => {
-      await queryClient.invalidateQueries({
-        queryKey: ["features", "provider-settings", variables.featureId],
-      });
-      callbacks?.onSuccess?.(data, variables);
-    },
+    onSuccess: (data, variables) => callbacks?.onSuccess?.(data, variables),
     onError: (error, variables) => callbacks?.onError?.(error, variables),
   });
 }

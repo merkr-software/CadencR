@@ -13,6 +13,7 @@ import {
   firstPromptBranchEffect,
   isWorktreeModeDisabled,
   nextWorktreeMode,
+  resolveLaunchWorktreeChoice,
   resolveWorktreeChoice,
 } from "./worktree-mode";
 
@@ -285,5 +286,47 @@ describe("resolveWorktreeChoice", () => {
         defaultBranch: "main",
       }),
     ).toEqual({ backendMode: "new", baseBranch: null });
+  });
+});
+
+describe("resolveLaunchWorktreeChoice", () => {
+  // This checkout is on `release`; the destination may be on `main`.
+  const pick = (
+    mode: Parameters<typeof resolveLaunchWorktreeChoice>[0]["mode"],
+    selected: string | null,
+  ) => resolveLaunchWorktreeChoice({ mode, selectedBranch: selected, defaultBranch: "release" });
+
+  it("keeps a pick equal to this checkout's branch: the destination decides", () => {
+    expect(pick("on_branch", "release")).toEqual({ backendMode: "skip", checkout: "release" });
+    expect(pick("from_branch", "release")).toEqual({
+      backendMode: "project_branch",
+      base: "release",
+    });
+    expect(pick("from_branch_worktree", "release")).toEqual({
+      backendMode: "new",
+      baseBranch: "release",
+    });
+  });
+
+  it("sends the shown branch when nothing is picked", () => {
+    expect(pick("on_branch", null)).toEqual({ backendMode: "skip", checkout: "release" });
+    expect(pick("from_branch", null)).toEqual({ backendMode: "project_branch", base: "release" });
+    expect(pick("from_branch_worktree", null)).toEqual({
+      backendMode: "new",
+      baseBranch: "release",
+    });
+  });
+
+  it("leaves an unknown current branch to the destination's HEAD", () => {
+    const unknown = resolveLaunchWorktreeChoice({
+      mode: "from_branch_worktree",
+      selectedBranch: null,
+      defaultBranch: undefined,
+    });
+    expect(unknown).toEqual({ backendMode: "new", baseBranch: null });
+  });
+
+  it("reuses the shown branch's worktree as before", () => {
+    expect(pick("branch_worktree", null)).toEqual({ backendMode: "reuse", reuseBranch: "release" });
   });
 });

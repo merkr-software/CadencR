@@ -21,7 +21,8 @@ export function getDisplayMode(
   t: UiTranslator = translateUi,
 ): DisplayModeDefinition | null {
   if (!activeMode) return null;
-  if (providerId !== PROVIDER_IDS.CODEX_CLI) return providerDisplayMode(activeMode, t);
+  if (providerId !== PROVIDER_IDS.CODEX_CLI || activeMode.heldOnly)
+    return providerDisplayMode(activeMode, t);
   return codexPlanDisplayMode(activeMode, permissionMode, t);
 }
 
@@ -81,7 +82,7 @@ export interface AccessModeDefinition {
 
 // Access modes are a sandbox axis, so they share the shield family — and never
 // reuse a mode or Fast icon: the composer shows them side by side.
-export const ACCESS_MODE_DEFINITIONS: AccessModeDefinition[] = [
+const ACCESS_MODE_DEFINITIONS: AccessModeDefinition[] = [
   {
     id: "default",
     get label() {

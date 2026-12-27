@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { AxiosError, AxiosHeaders } from "axios";
 import {
   apiErrorMessage,
+  isUnanswered,
   retryUnlessRefusedForSize,
   retryUnlessSearchRootUnreadable,
   toastError,
@@ -98,5 +100,30 @@ describe("retryUnlessSearchRootUnreadable", () => {
 
   it("never retries a root folder that can't be read: the answer would not change", () => {
     expect(retryUnlessSearchRootUnreadable(0, refused("FILE_SEARCH_ROOT_UNREADABLE"))).toBe(false);
+  });
+});
+
+describe("isUnanswered", () => {
+  function answered(status: number, data: unknown): AxiosError {
+    const config = { headers: new AxiosHeaders() };
+    const response = { data, status, statusText: "", headers: {}, config };
+    return new AxiosError(`status ${status}`, "ERR_BAD_RESPONSE", config, null, response);
+  }
+
+  it.each([
+    ["no network", new AxiosError("Network Error", "ERR_NETWORK")],
+    ["a request that timed out", new AxiosError("timeout of 30000ms exceeded", "ECONNABORTED")],
+    ["a tunnel that can't reach the service", answered(502, "<html>Bad gateway</html>")],
+  ])("holds for %s", (_name, error) => {
+    expect(isUnanswered(error)).toBe(true);
+  });
+
+  it.each([
+    ["the service's own refusal", answered(503, { error: "busy", code: "SERVICE_UNAVAILABLE" })],
+    ["a failure of the service", answered(500, { error: "boom", code: "INTERNAL" })],
+    ["a cancelled request", new AxiosError("canceled", "ERR_CANCELED")],
+    ["anything else", new Error("Network Error")],
+  ])("not for %s", (_name, error) => {
+    expect(isUnanswered(error)).toBe(false);
   });
 });

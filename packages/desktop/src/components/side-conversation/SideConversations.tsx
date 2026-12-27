@@ -185,7 +185,7 @@ function SideAnswer({
         <VisualCarrierIndexProvider value={visuals}>
           <AgentImageScope featureId={featureId}>
             {displayItems.map((item) =>
-              item.kind === "gap" ? null : item.kind === "flow" ? (
+              item.kind === "gap" || item.kind === "launch" ? null : item.kind === "flow" ? (
                 <CompactFlowRow
                   key={item.key}
                   blocks={item.blocks}

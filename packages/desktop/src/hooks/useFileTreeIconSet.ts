@@ -9,10 +9,10 @@ import { useSetting } from "@/hooks/useSetting";
 export type FileTreeIconSet = "minimal" | "standard" | "complete";
 
 /** Persisted workspace key. Allowlisted in `settings_allowlist.rs`. */
-export const FILE_TREE_ICON_SET_KEY = "editor_file_tree_icon_set";
+const FILE_TREE_ICON_SET_KEY = "editor_file_tree_icon_set";
 
 /** Default when the user has never written the setting. */
-export const DEFAULT_FILE_TREE_ICON_SET: FileTreeIconSet = "standard";
+const DEFAULT_FILE_TREE_ICON_SET: FileTreeIconSet = "standard";
 
 const ALLOWED: readonly FileTreeIconSet[] = ["minimal", "standard", "complete"] as const;
 

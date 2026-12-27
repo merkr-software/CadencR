@@ -203,7 +203,7 @@ function TranscriptArea({
     // The padding sits on that inner wrapper so the scroller can collapse
     // to 0px: on the outer box it was 48px the composer could never have.
     return (
-      <div className="min-h-0 flex-1 overflow-y-auto">
+      <div data-empty-conversation className="min-h-0 flex-1 overflow-y-auto">
         <div className="flex min-h-full items-center justify-center px-4 pt-4 pb-8">
           {historyFailed ? (
             <AgentSessionHistoryFailure sessionId={wsSessionId} variant="empty" />

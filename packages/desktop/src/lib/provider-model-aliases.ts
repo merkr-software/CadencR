@@ -7,6 +7,7 @@ export const DEFERRED_DEFAULT = "__cadencr_provider_default__";
 export function withProviderDefault(
   entry: RuntimeProviderOption,
   cwd?: string,
+  machine?: string,
 ): RuntimeProviderOption {
   if (entry.origin !== "installed_local" || !entry.default_model) return entry;
   return {
@@ -14,7 +15,7 @@ export function withProviderDefault(
     models: entry.models.map((model) => {
       if (model.id !== entry.default_model) return model;
       return model.id === DEFERRED_DEFAULT
-        ? { ...model, discovery: { cwd } }
+        ? { ...model, discovery: { cwd, machine } }
         : { ...model, providerDefault: true };
     }),
   };
@@ -26,10 +27,7 @@ export interface CatalogModelLike {
   label: string;
 }
 
-export type ProviderModelAliasResolver = (
-  modelId: string,
-  models: readonly CatalogModelLike[],
-) => string;
+type ProviderModelAliasResolver = (modelId: string, models: readonly CatalogModelLike[]) => string;
 
 const MODEL_FAMILY_LABELS: Record<string, string> = {
   sonnet: "Sonnet",
@@ -38,10 +36,9 @@ const MODEL_FAMILY_LABELS: Record<string, string> = {
 };
 
 /**
- * Mirror of the backend `resolve_model_alias` (Rust:
- * packages/service/src/domain/agents/claude_code/model_alias.rs). Maps a coarse
- * Claude family alias (`sonnet`/`opus`/`haiku`, optionally with a `[1m]` suffix)
- * to the concrete catalog id the active Claude backend advertises. It is a
+ * Mirrors `resolve_model_alias` in `packages/claude-code/src/model_alias.rs`.
+ * Maps a Claude family alias (`sonnet`/`opus`/`haiku`, optionally with a
+ * `[1m]` suffix) to the concrete id the active backend advertises. It is a
  * no-op when the id is already a catalog entry, so the persisted value remains
  * portable while the UI can highlight the active catalog row.
  */

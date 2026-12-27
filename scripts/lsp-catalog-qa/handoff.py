@@ -108,6 +108,11 @@ def provenance(origin, cli_sha256, source_commit, pin_sha256=None, *, version_so
     return value
 
 
+def payload_folder(selected, target):
+    """Native servers have one payload per target; Node servers share one."""
+    return target if selected["runtime"] == "native" else "all"
+
+
 def data_paths(packages):
     expected = {"preparation.json"}
     for package in packages:

@@ -66,7 +66,7 @@ describe("useSendPendingComments", () => {
     expect(result.current.buttonLabel).toBe("Send 0 comments");
   });
 
-  it("uses the provided verb in the button label", () => {
+  it("counts the comments in the button label", () => {
     const { result } = renderHook(
       () =>
         useSendPendingComments({
@@ -74,11 +74,10 @@ describe("useSendPendingComments", () => {
           pendingComments: sampleComments,
           toAgentPath: asIs,
           onSend: vi.fn(),
-          verb: "Fix",
         }),
       { wrapper: makeWrapper() },
     );
-    expect(result.current.buttonLabel).toBe("Fix 2 comments");
+    expect(result.current.buttonLabel).toBe("Send 2 comments");
     expect(result.current.shouldRender).toBe(true);
     expect(result.current.disabled).toBe(false);
   });

@@ -46,8 +46,8 @@ export function McpToggleList(): React.JSX.Element {
       <SettingsSwitchRow
         label={t("settings.mcp.workspaceTools", "Workspace memory for agents")}
         description={t(
-          "settings.mcp.workspaceToolsDescription",
-          "Expose the cadencr-workspace MCP so agents can search conversation history and message sessions across all Cadencr projects. Takes effect on the next agent turn.",
+          "settings.mcp.workspaceToolsManageDescription",
+          "Expose the cadencr-workspace MCP so agents can search conversation history, message sessions, and rename, label, or archive conversations across all Cadencr projects. Takes effect on the next agent turn.",
         )}
         checked={workspaceMcp.enabled}
         onCheckedChange={workspaceMcp.setEnabled}

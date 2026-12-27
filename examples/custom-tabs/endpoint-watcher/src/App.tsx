@@ -33,7 +33,7 @@ function Body({ state, onRetry }: { state: FeedState; onRetry: () => void }) {
       <EmptyState
         icon={<Settings />}
         title="Pick a repository"
-        description="Set “Repository (owner/name)” for this project in Settings → Custom tabs → Endpoint watcher, e.g. merkr-software/CadencR."
+        description="Set “Repository (owner/name)” for this project in Settings → Plugins → Endpoint watcher, e.g. merkr-software/CadencR."
       />
     );
   }

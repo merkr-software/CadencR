@@ -47,6 +47,14 @@ vi.mock("@/hooks/useEditorBackend", () => ({
   useEditorBackend: () => ({ kind: "codemirror", id: "codemirror" }),
 }));
 vi.mock("@/hooks/useOpenEditorFile", () => ({ useOpenEditorFile: () => vi.fn() }));
+// Starting on another machine is covered by its own tests: here every send stays local.
+vi.mock("@/hooks/useLaunchOnMachine", () => ({ useLaunchOnMachine: () => async () => false }));
+vi.mock("@/lib/mesh/launch-plan", () => ({
+  planLaunch: () => Promise.resolve({ kind: "here" }),
+  registerLaunchPlanner: () => () => undefined,
+  sharedLaunchPlan: () => null,
+  endLaunchPlan: () => undefined,
+}));
 
 vi.mock("@tanstack/react-router", () => ({
   createFileRoute: (_path: string) => (opts: { component: unknown; validateSearch: unknown }) => ({
@@ -327,10 +335,6 @@ vi.mock("@/api/generated", () => ({
   })),
   useSetFeatureSetting: vi.fn(() => ({ mutateAsync: mocks.mockSetFeatureSettingMutateAsync })),
   useCheckoutBranch: vi.fn(() => ({ mutateAsync: mocks.mockCheckoutBranchMutateAsync })),
-  useValidateCheckout: vi.fn(() => ({
-    mutateAsync: vi.fn().mockResolvedValue({ success: true }),
-    isPending: false,
-  })),
   useStartRoute: vi.fn(() => ({ mutateAsync: vi.fn().mockResolvedValue(undefined as never) })),
   useOpenFileRoute: vi.fn(() => ({ mutateAsync: vi.fn().mockResolvedValue(undefined as never) })),
   getListBranchesQueryKey: vi.fn((params: { project_id: number }) => [

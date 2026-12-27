@@ -2,13 +2,13 @@ import { AlertTriangleIcon, Loader2Icon } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 /**
- * Room above and below a visual inside a reply: with the neighbouring lines'
- * leading (and a `cadencr-html` frame's 2px kit padding), a visual sits about
- * the stream's 24px gap (`stream-rhythm.ts`) from the prose around it, even
- * when its content runs to its edges. Its loader keeps the same room, so
- * nothing moves as it paints.
+ * Room above and below everything a message draws (an image, a diagram, a
+ * chart, a visual, an interactive UI): it stands clear of the prose around it
+ * even when its content runs to its edges, and its actions fit in the room
+ * above it (`MediaToolbar`, 28px) instead of over it. Its loader keeps the
+ * same room, so nothing moves as it paints.
  */
-export const VISUAL_BLOCK_MARGIN = "my-4.5";
+export const VISUAL_BLOCK_MARGIN = "my-7";
 
 interface VisualLoadingProps {
   /** What is happening right now: "Writing chart…", "Loading d3…". */
@@ -16,20 +16,24 @@ interface VisualLoadingProps {
   detail?: string;
   /** Cover the (still blank) visual instead of standing in for it. */
   overlay?: boolean;
+  /** The height the visual had last time (`rememberedHeight`): its place is held at once. */
+  height?: number;
 }
 
 /**
  * Holds a visual's place until it has painted and says which step it is at,
  * since visuals have no frame of their own to show that something is coming.
  */
-export function VisualLoading({ label, detail, overlay = false }: VisualLoadingProps) {
+export function VisualLoading({ label, detail, overlay = false, height }: VisualLoadingProps) {
   return (
     <div
       role="status"
       className={cn(
-        "flex min-h-24 items-center justify-center gap-2 rounded-md bg-muted/40 px-3 text-xs text-muted-foreground",
+        "flex items-center justify-center gap-2 rounded-md bg-muted/40 px-3 text-xs text-muted-foreground",
+        height === undefined && "min-h-24",
         overlay ? "absolute inset-0" : VISUAL_BLOCK_MARGIN,
       )}
+      style={height === undefined ? undefined : { height }}
     >
       <Loader2Icon className="size-3 shrink-0 animate-spin" />
       <span>{label}</span>

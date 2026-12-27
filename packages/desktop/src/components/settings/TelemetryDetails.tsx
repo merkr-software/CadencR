@@ -7,7 +7,7 @@ const paths = ["posthog", "sentry"] as const;
 
 const examples = {
   posthog: {
-    event: "app_session_started",
+    event: "feature_used",
     distinct_id: identity,
     timestamp: "2026-11-01T12:00:00Z",
     properties: {
@@ -19,6 +19,8 @@ const examples = {
       process: "service",
       schema_version: 1,
       arch: "aarch64",
+      feature: "git_commit",
+      source: "desktop",
     },
   },
   sentry: {

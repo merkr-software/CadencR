@@ -13,6 +13,8 @@ pub enum MarketplacePackage {
     Provider(ProviderPackage),
     Theme(ThemePackage),
     Tab(TabPackage),
+    /// A tab package whose manifest contributes a page.
+    Page(TabPackage),
     Lsp(crate::LspPackage),
     Plugin(PluginPackage),
 }

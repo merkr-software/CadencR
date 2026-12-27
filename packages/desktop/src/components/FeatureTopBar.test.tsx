@@ -7,12 +7,22 @@ import { changeUiLanguage } from "@/shared/ui-i18n";
 import { DEFAULT_SIDEBAR_CONFIG } from "@/lib/sidebar-config";
 import { useSidebarConfigStore } from "@/stores/sidebar-config-store";
 import { useGitStatusStore } from "@/stores/useGitStatusStore";
+import { useWsSessionStore } from "@/stores/ws-session-store";
+import { createSessionEntry } from "@/stores/ws-session-types";
+import { useFeatureTitle } from "@/hooks/useFeatureTitle";
 import { formatCompactCombo } from "@/lib/shortcuts/format";
 import { getRegistryShortcut } from "@/lib/shortcuts/resolve";
 import { FeatureTopBar } from "./FeatureTopBar";
 
 function hideRail(): void {
   useSidebarConfigStore.setState({ config: { ...DEFAULT_SIDEBAR_CONFIG, rail: "none" } });
+}
+
+/** The session "s1" reports a ready worktree on `branch`. */
+function setWorktree(branch: string): void {
+  useWsSessionStore.setState({
+    sessions: { s1: { ...createSessionEntry(), worktreeStatus: "ready", worktreeBranch: branch } },
+  });
 }
 
 const platformMock = vi.hoisted(() => ({ hasMacWindowControls: false }));
@@ -54,7 +64,7 @@ const mockSetFeatureSetting = vi.fn();
 const mockAutoName = vi.fn();
 let mockAutoNameError: unknown = null;
 
-let mockFeatureData: Record<string, unknown> = {
+let mockFeatureData: Record<string, unknown> | undefined = {
   id: 1,
   title: "My Test Feature",
   type: "ws-session",
@@ -62,11 +72,16 @@ let mockFeatureData: Record<string, unknown> = {
   created_at: "2024-01-01",
 };
 
+let mockFeatureError: Error | null = null;
+/** What the sidebar's list holds: it stands in while the feature itself is missing. */
+let mockListedFeature: Record<string, unknown> | undefined;
+
 vi.mock("@/components/ToastScope", () => ({
   scopedToastDescription: (scope: unknown, description?: unknown) => ({ scope, description }),
 }));
-vi.mock("@/api/generated", () => ({
-  useGetFeature: vi.fn(() => ({ data: mockFeatureData })),
+vi.mock("@/api/generated", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/api/generated")>()),
+  useGetFeature: vi.fn(() => ({ data: mockFeatureData, error: mockFeatureError })),
   useGetFeatureSettings: vi.fn(() => ({
     data: [{ key: "worktree_branch", value: "feature/my-branch" }],
   })),
@@ -93,17 +108,18 @@ vi.mock("@/api/generated", () => ({
   useListBranches: vi.fn(() => ({ data: [], isLoading: false, isError: false })),
   useUpdateTargetBranch: vi.fn(() => ({ mutateAsync: vi.fn() })),
   getCompareUrl: vi.fn(),
-  // Season-mode button in the collapsed sidebar chrome (useSeasonMode → useDebouncedSetting).
-  useGetWorkspaceSetting: vi.fn(() => ({ data: { value: null }, isLoading: false })),
-  useSetWorkspaceSetting: vi.fn(() => ({ mutate: vi.fn(), isPending: false })),
-  getGetWorkspaceSettingQueryKey: vi.fn((key: string) => ["workspace", "setting", key]),
 }));
+
+// The collapsed chrome gains a season button during an event: keep the date out of these tests.
+vi.mock("@/lib/season/season-events", () => ({ useSeasonEvent: () => null }));
 
 // The embedded (unified-grid) header reads live attention; the full store
 // graph would need the whole generated API client.
 vi.mock("@/hooks/useFeatureAttention", () => ({
   useFeatureAttention: () => ({ state: "idle", sourceFeatureId: 0 }),
 }));
+
+vi.mock("@/stores/session-status-handlers", () => ({ lookupFeature: () => mockListedFeature }));
 
 vi.mock("@/stores/session-status-selectors", () => ({
   useFeatureStatus: () => ({ status: "idle", kind: null }),
@@ -152,6 +168,8 @@ describe("FeatureTopBar", () => {
     mockSetCollapsed.mockClear();
     mockAutoName.mockClear();
     mockAutoNameError = null;
+    mockFeatureError = null;
+    mockListedFeature = undefined;
     mockSidebarCollapsed = false;
     platformMock.hasMacWindowControls = false;
     useSidebarConfigStore.setState({ config: DEFAULT_SIDEBAR_CONFIG });
@@ -165,6 +183,56 @@ describe("FeatureTopBar", () => {
     };
   });
 
+  describe("before the feature has loaded", () => {
+    beforeEach(() => {
+      mockFeatureData = undefined;
+    });
+
+    it("is there without a title, then only gains it", () => {
+      const { container, rerender } = render(<FeatureTopBar featureId={1} projectId={1} />);
+      const header = container.querySelector("[data-feature-header]");
+      expect(header).toBeInTheDocument();
+      // As tall as the title's 28px line: 20px and a 4px margin on each side.
+      expect(header?.querySelector(".animate-pulse")).toHaveClass("h-5", "my-1");
+      expect(screen.queryByRole("heading")).not.toBeInTheDocument();
+
+      mockFeatureData = { id: 1, title: "My Test Feature" };
+      rerender(<FeatureTopBar featureId={1} projectId={1} />);
+      expect(screen.getByRole("heading", { name: "My Test Feature" })).toBeInTheDocument();
+      expect(container.querySelector("[data-feature-header]")).toBe(header);
+    });
+
+    it("takes its title and label from the sidebar's list", () => {
+      mockListedFeature = { id: 1, title: "Listed title", label: "Review" };
+      render(<FeatureTopBar featureId={1} projectId={1} />);
+      expect(screen.getByRole("heading", { name: "Listed title" })).toBeInTheDocument();
+      expect(screen.getByText("Review")).toBeInTheDocument();
+    });
+
+    it("shows the live title", () => {
+      vi.mocked(useFeatureTitle).mockReturnValueOnce({ title: "Live title", isAutoNaming: false });
+      render(<FeatureTopBar featureId={1} projectId={1} />);
+      expect(screen.getByRole("heading", { name: "Live title" })).toBeInTheDocument();
+    });
+
+    it("keeps the listed title when the feature cannot be loaded", () => {
+      mockFeatureError = new Error("");
+      mockListedFeature = { id: 1, title: "Listed title" };
+      render(<FeatureTopBar featureId={1} projectId={1} />);
+      expect(screen.getByRole("heading", { name: "Listed title" })).toBeInTheDocument();
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    });
+
+    it("stays when neither can name the feature, and says why", () => {
+      mockFeatureError = new Error("");
+      const { container } = render(<FeatureTopBar featureId={1} projectId={1} />);
+      expect(container.querySelector("[data-feature-header]")).toBeInTheDocument();
+      const alert = screen.getByRole("alert", { name: "Could not load this conversation" });
+      expect(alert).toHaveClass("leading-7");
+      expect(screen.queryByRole("heading")).not.toBeInTheDocument();
+    });
+  });
+
   it("renders the feature title without the legacy status badge", () => {
     render(<FeatureTopBar featureId={1} projectId={1} />);
     expect(screen.getByText("My Test Feature")).toBeInTheDocument();
@@ -175,16 +243,12 @@ describe("FeatureTopBar", () => {
     useGitStatusStore
       .getState()
       .setStatus(createMockGitStatus({ feature_id: 1, current_branch: "stale" }));
+    setWorktree("stale");
     render(
       <WorkspaceGitContext
         value={{ hasGit: false, branch: undefined, error: null, retry: vi.fn() }}
       >
-        <FeatureTopBar
-          featureId={1}
-          projectId={1}
-          wsWorktreeStatus="ready"
-          wsWorktreeBranch="stale"
-        />
+        <FeatureTopBar featureId={1} projectId={1} sessionId="s1" />
       </WorkspaceGitContext>,
     );
     expect(screen.getByTestId("custom-actions-bar")).toBeInTheDocument();
@@ -195,26 +259,20 @@ describe("FeatureTopBar", () => {
   });
 
   it("carries the worktree summary inside the header and the details below it", async () => {
-    const { user } = render(
-      <FeatureTopBar
-        featureId={1}
-        projectId={1}
-        wsWorktreeStatus="ready"
-        wsWorktreeBranch="feature/my-branch"
-      />,
-    );
+    setWorktree("feature/my-branch");
+    const { user } = render(<FeatureTopBar featureId={1} projectId={1} sessionId="s1" />);
     const header = screen
       .getByRole("heading", { name: "My Test Feature" })
       .closest("[data-feature-header]");
     expect(header).not.toBeNull();
     const toggle = screen.getByRole("button", { name: /worktree setup/i });
     expect(header).toContainElement(toggle);
-    expect(screen.queryByText("Create worktree")).not.toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: "Conversation launch" })).not.toBeInTheDocument();
 
     await user.click(toggle);
 
     expect(toggle).toHaveAttribute("aria-expanded", "true");
-    expect(header).not.toContainElement(screen.getByText("Create worktree"));
+    expect(header).not.toContainElement(screen.getByRole("list", { name: "Conversation launch" }));
   });
 
   it("renders the feature label next to the title", () => {
@@ -274,7 +332,7 @@ describe("FeatureTopBar", () => {
       "SETTINGS_INVALID",
       "settings_prompt",
       "The settings for the auto-naming system prompt are invalid.",
-      "Les réglages concernant l’invite système de renommage automatique sont invalides. Vérifiez-les via Modifier le JSON dans les réglages de l’espace de travail.",
+      "Les réglages concernant le prompt système de renommage automatique sont invalides. Vérifiez-les via Modifier le JSON dans les réglages de l’espace de travail.",
     ],
     [
       "SETTINGS_INVALID",
@@ -367,6 +425,17 @@ describe("FeatureTopBar", () => {
     render(<FeatureTopBar featureId={1} projectId={1} />);
     expect(screen.getByTitle(EXPAND_TITLE)).toBeInTheDocument();
     expect(screen.getByText("Settings")).toBeInTheDocument();
+  });
+
+  // The classes of `SidebarHeader`. A height left to the content grew when the
+  // worktree line arrived, and pushed the conversation down.
+  it.each([
+    { controls: "macOS", hasMacWindowControls: true, height: "h-18" },
+    { controls: "other", hasMacWindowControls: false, height: "h-16" },
+  ])("is as tall as the sidebar header with $controls window controls", (platform) => {
+    platformMock.hasMacWindowControls = platform.hasMacWindowControls;
+    const { container } = render(<FeatureTopBar featureId={1} projectId={1} />);
+    expect(container.querySelector("[data-feature-header]")).toHaveClass(platform.height);
   });
 
   it("keeps the Mac header's expanded height when the sidebar collapses", () => {

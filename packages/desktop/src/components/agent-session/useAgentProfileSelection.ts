@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAgentProfiles, type AgentProfileOption } from "@/api/agentRuntime";
 import type { ClaudeProfileSelection } from "./useClaudeProfileSelection";
+import { trackFeature } from "@/lib/feature-usage";
 
 const EMPTY_PROFILES: AgentProfileOption[] = [];
 
@@ -13,6 +14,7 @@ export function useAgentProfileSelection({
   wsSessionId,
   sessionProfile,
   onSessionProfileChange,
+  machine,
 }: {
   providerId: string;
   supportsProfiles: boolean;
@@ -20,8 +22,10 @@ export function useAgentProfileSelection({
   wsSessionId?: string;
   sessionProfile?: string;
   onSessionProfileChange?: (profile: string) => void;
+  /** The machine the conversation runs on, when it is another one: its profiles. */
+  machine?: string;
 }): ClaudeProfileSelection {
-  const query = useAgentProfiles(supportsProfiles ? providerId : undefined, cwd);
+  const query = useAgentProfiles(supportsProfiles ? providerId : undefined, cwd, machine);
   const touched = useRef(false);
   const scope = useRef(`${wsSessionId ?? ""}:${providerId}`);
   const profiles = query.data?.profiles ?? EMPTY_PROFILES;
@@ -41,6 +45,7 @@ export function useAgentProfileSelection({
         : localProfile;
   const change = useCallback(
     (profile: string) => {
+      trackFeature("provider_profile_switch");
       touched.current = true;
       if (!sessionProfile) setSelected(profile);
       onSessionProfileChange?.(profile);

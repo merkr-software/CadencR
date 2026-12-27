@@ -19,12 +19,18 @@ import { SidebarSampleRail } from "./SidebarSampleRail";
 import { SidebarSampleRow } from "./SidebarSampleRow";
 import { SidebarSampleTree } from "./SidebarSampleTree";
 import { getGetStatsQueryKey, getGetProjectSettingsQueryKey, type GitStats } from "@/api/generated";
-import { renderWithQueries, unsetSettings, seedQuery } from "@/test-fixtures/render-with-queries";
+import {
+  noPluginIndicators,
+  renderWithQueries,
+  seedQuery,
+  unsetSettings,
+} from "@/test-fixtures/render-with-queries";
 import { rejectApiRequests } from "@/test/reject-api-requests";
 
 beforeEach(rejectApiRequests);
 
 const render = renderWithQueries(
+  noPluginIndicators,
   unsetSettings(SIDEBAR_VIEWS_KEY, SIDEBAR_ACTIVE_VIEW_KEY),
   (client) => {
     seedQuery(client, getGetProjectSettingsQueryKey(-2), []);
@@ -36,7 +42,8 @@ const render = renderWithQueries(
   },
 );
 
-vi.mock("@/hooks/useFeaturePrefetch", () => ({ useFeaturePrefetch: () => vi.fn() }));
+vi.mock("@/hooks/useConversationPreloadIntent", () => ({ useFeaturePrefetch: () => vi.fn() }));
+vi.mock("@/hooks/useRouteFeatureIds", () => ({ useIsRouteFeature: () => false }));
 vi.mock("@/components/ShortcutTooltip", () => ({
   ShortcutTooltip: ({ children }: { children: unknown }) => children,
 }));
@@ -198,22 +205,14 @@ describe("sidebar sample preview", () => {
     expect(renders).toBe(1);
   });
 
-  it("is a season-mode surface, holding snow only on the samples that are open", async () => {
+  it("opens the sample that is clicked", async () => {
     const { user } = renderPreview();
-    const rows = () => [...document.querySelectorAll<HTMLElement>("[data-sidebar-sample-row]")];
-    const holding = () =>
-      rows().filter(
-        (row) => row.hasAttribute("data-season-surface") && !row.hasAttribute("data-season-inert"),
-      );
-    expect(rows().length).toBeGreaterThan(1);
-    expect(rows().every((row) => row.hasAttribute("data-season-surface"))).toBe(true);
-    expect(holding()).not.toHaveLength(0);
-
-    const target = rows().find((row) => !holding().includes(row));
-    if (!target) throw new Error("every sample row already holds snow");
-    expect(target).toHaveAttribute("data-season-surface", expect.stringMatching(/^feature-/));
+    const target = [...document.querySelectorAll("[data-sidebar-sample-row]")].find(
+      (row) => !row.classList.contains("bg-sidebar-accent"),
+    );
+    if (!target) throw new Error("every sample row is already open");
     await user.click(target);
-    expect(holding()).toContain(target);
+    expect(target).toHaveClass("bg-sidebar-accent");
   });
 
   it("regroups the samples by the chosen lens, and sorts projects by name", () => {

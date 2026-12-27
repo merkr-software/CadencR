@@ -124,10 +124,10 @@ fn verify_entry_artifact(
             cadencr_registry_core::read_lsp_archive(&bytes, target, &signed)?;
         }
         Some("theme") => cadencr_registry_core::verify_theme_archive(archive)?,
-        Some("tab") => {
+        Some(kind) if cadencr_registry_core::is_tab_package_kind(kind) => {
             let backend = cadencr_registry_core::signed_tab_backend(entry)
                 .map_err(cadencr_registry_core::RegistryError::from)?;
-            verify_tab_artifact(&entry["package"], backend.as_ref(), target, archive)?
+            verify_tab_artifact(kind, &entry["package"], backend.as_ref(), target, archive)?
         }
         _ => {}
     }
@@ -138,6 +138,7 @@ fn verify_entry_artifact(
 /// backend platform (`backend-<platform>`); each is verified against the
 /// mirrored package (and its signed `backend`) without being executed.
 fn verify_tab_artifact(
+    kind: &str,
     package: &Value,
     backend: Option<&cadencr_registry_core::SignedTabBackend>,
     target: &str,
@@ -150,7 +151,8 @@ fn verify_tab_artifact(
             "staged tab archive",
         )?;
         let files = cadencr_registry_core::read_tab_archive_bytes(&bytes)?;
-        cadencr_registry_core::validate_tab_package_files(package, &files)?;
+        let manifest = cadencr_registry_core::validate_tab_package_files(package, &files)?;
+        cadencr_registry_core::validate_tab_entry_kind(kind, &manifest)?;
         return Ok(());
     }
     let platform = cadencr_registry_core::plan_target_platform(target)

@@ -2,8 +2,8 @@
 layout: "@/layouts/DocLayout.astro"
 title: "Publish to the marketplace"
 description: "Prepare an extension, publish immutable GitHub Release assets, and submit a marketplace registry pull request."
-lastReviewed: "2026-11-03"
-version: "0.16.0"
+lastReviewed: "2026-12-27"
+version: "0.18.0"
 ---
 
 Publishing a CadencR extension has three stages: **prepare a local bundle**, **publish an author GitHub release**, and **submit a registry pull request**. After review, maintainers mirror the accepted assets and publish the signed catalog that users browse in the [Marketplace](../marketplace/).
@@ -17,9 +17,13 @@ Creating a project, exporting a theme, or publishing a GitHub release alone does
 | Provider            | Implement model discovery and ACP v1; test the connector with its native agent CLI | One compiled executable archive per declared platform                       |
 | Theme               | Validate `theme.json` and any declared raster asset                                | One platform-independent data archive                                       |
 | Custom tab          | Build its web interface; validate `tab.json`, permissions, and allowed origins     | One web archive, plus separate platform archives if it has a native backend |
-| Multi-export plugin | Validate `plugin.json` and every provider, theme, or tab member                    | Each member's archives, all in one author release                           |
+| Page                | Build its web interface; validate `tab.json`, permissions, and allowed origins     | One web archive                                                             |
+| Language server     | Pack the server for each platform and check its declared commands                  | One archive per declared platform                                           |
+| Multi-export plugin | Validate `plugin.json` and every member                                            | Each member's archives, all in one author release                           |
 
-Start with [Themes](../themes/) for a theme project or [Libraries](../libraries/) for custom tabs and providers. A local host descriptor or `tab.json` describes runtime behavior; **marketplace package metadata** additionally declares publisher, version, license, repository, host compatibility, and immutable archive URLs and checksums.
+A **multi-export plugin** combines several of these, installed, updated, and removed together. Create one in **Settings → Plugins → Create plugin** and choose what it contains: a conversation tab, a sidebar page, an agent provider, a theme. CadencR sets up one project with a starter for each part and runs the parts from that folder while you build them. The plugin's card in the same settings page shows what each part still needs: a build, your approval, or a restart for a provider.
+
+Start with [Themes](../themes/) for a theme project or [Libraries](../libraries/) for custom tabs, pages, and providers. Language servers are packaged with the CLI only; see [the official language servers](https://github.com/merkr-software/CadencR/tree/main/plugins/lsp) for the format. A local host descriptor or `tab.json` describes runtime behavior; **marketplace package metadata** additionally declares publisher, version, license, repository, host compatibility, and immutable archive URLs and checksums.
 
 Skills are published through the marketplaces supported by their agent CLI. MCP servers are published through the official MCP Registry. See the separate [skill](../marketplace/#install-skills-in-an-agent-cli) and [MCP server](../marketplace/#add-an-mcp-server) installation workflows; they do not use the CadencR registry submission below.
 
@@ -37,15 +41,15 @@ The registry records a full source commit, tag, repository, and changelog alongs
 
 ## Publish from the desktop app
 
-The guided workflow is available in **Project settings** for projects marked as a **provider**, **theme**, or **custom tab** author project. It supports web-only tabs; tabs with native backends and multi-export plugins use the CLI workflow below. An ordinary project does not show the bundle preparation controls.
+The guided workflow is available in **Project Settings → Publication** for the projects CadencR created for a **provider**, a **theme**, a **custom tab**, or a **page**. It supports pages and web-only tabs; tabs with native backends and multi-export plugins use the CLI workflow below. The settings of a multi-export plugin's project list the local checks of every part, without the preparation controls. An ordinary project has no Publication page.
 
 ### 1. Prepare a local bundle
 
-| Author project | Action and inputs                                                                                                                                                                                                                      |
-| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Provider       | Open **Prepare a local provider bundle**, supply managed package metadata, select a declared binary target, and choose an absolute staging directory outside the project tree. Include only reviewed distributable files.              |
-| Theme          | Open **Prepare a declarative theme bundle** and supply theme package metadata. CadencR snapshots the validated theme document and its declared raster asset.                                                                           |
-| Custom tab     | Open **Prepare a custom tab bundle** after building the web interface. Supply tab package metadata. CadencR snapshots the manifest, icon, and compiled web directory. Use the CLI workflow below for separate native backend archives. |
+| Author project     | Action and inputs                                                                                                                                                                                                                                                                |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Provider           | Open **Prepare a local provider bundle**, supply managed package metadata, select a declared binary target, and choose an absolute staging directory outside the project tree. Include only reviewed distributable files.                                                        |
+| Theme              | Open **Prepare a declarative theme bundle** and supply theme package metadata. CadencR snapshots the validated theme document and its declared raster asset.                                                                                                                     |
+| Custom tab or page | Open **Prepare a custom tab bundle** after building the web interface. Supply its package metadata, with `"kind": "tab"` or `"kind": "page"`. CadencR snapshots the manifest, icon, and compiled web directory. Use the CLI workflow below for separate native backend archives. |
 
 Acknowledge the file review and choose the preparation action. The result shows the archive path, SHA-256, and size. Keep the **Prepared bundle UUID**, taken from the archive's parent directory, for later review or retries.
 
@@ -76,7 +80,7 @@ If publication or PR creation times out, inspect the operation status and GitHub
 
 ## Package and submit with the CLI
 
-Use this route for scripted releases, multi-export plugins, or custom tabs with native backends. The Rust **`cadencr` CLI** is distributed separately from the desktop app; consult the [CLI reference](https://github.com/merkr-software/CadencR/blob/main/packages/cli/README.md) for release artifacts and command contracts. In a source checkout, the equivalent command prefix is `pnpm rust -- run -p cadencr-cli --` in place of `cadencr`.
+Use this route for scripted releases, multi-export plugins, or custom tabs with native backends. The **`cadencr` CLI** [ships with the desktop app](../cli/#install-the-command) and is also released on its own for Linux x86-64; consult the [CLI reference](https://github.com/merkr-software/CadencR/blob/main/packages/cli/README.md) for release artifacts and command contracts. In a source checkout, the equivalent command prefix is `pnpm rust -- run -p cadencr-cli --` in place of `cadencr`.
 
 ### Validate and package
 
@@ -85,6 +89,7 @@ Use this route for scripted releases, multi-export plugins, or custom tabs with 
 cadencr plugin validate ./my-provider --descriptor ./my-provider/my-provider.json
 cadencr plugin validate ./my-theme --kind theme
 cadencr plugin validate ./my-tab --kind tab
+cadencr plugin validate ./my-page --kind page
 cadencr plugin validate ./my-plugin --kind plugin
 ```
 
@@ -102,7 +107,7 @@ cadencr registry pack-provider --package ./package.json \
 cadencr registry pack-theme --directory ./theme-stage \
   --output ./out/theme.tar.gz
 
-# Tab: stage tab.json, its icon, and the compiled web root.
+# Tab or page: stage tab.json, its icon, and the compiled web root.
 cadencr registry pack-tab --directory ./tab-stage --output ./out/tab.tar.gz
 
 # Native tab backend: repeat for every declared backend platform.
@@ -112,7 +117,9 @@ cadencr registry pack-tab-backend --directory ./my-tab \
 
 Packers do not build the extension. Outputs must be new files outside staging. Copy the returned SHA-256 and any required size and executable fields into the metadata. Provider packaging needs structurally valid metadata beforehand; a 64-zero digest may be used locally for that first pack, then replaced with the actual digest before submission.
 
-For a native tab, keep the executable out of the web archive. Set `tab.backend` to the manifest's protocol and reasoning, and populate `tab.distribution.binary` from each backend packer's output. Supported backend keys are `darwin-aarch64`, `darwin-x86_64`, and `linux-x86_64`. Validate the final web/metadata binding with `pack-tab --package ./package.json` using a new output path. See the [native tab authoring contract](https://github.com/merkr-software/CadencR/blob/main/tooling/marketplace-registry/AUTHORING.md#custom-tabs-with-a-native-backend) for exact fields and executable requirements.
+A page uses the tab format: its entry has `"kind": "page"`, and its body stays under `package.tab`. Set its `min_app_version` to `0.18.0` or later, since an older CadencR does not know pages. The `page` kind also needs a `cadencr` CLI newer than 0.15.11.
+
+For a native tab, keep the executable out of the web archive. Set `tab.backend` to the manifest's protocol (`1`, or `2` when the backend sends events) and reasoning, and populate `tab.distribution.binary` from each backend packer's output. Supported backend keys are `darwin-aarch64`, `darwin-x86_64`, and `linux-x86_64`. Validate the final web/metadata binding with `pack-tab --package ./package.json` using a new output path. See the [native tab authoring contract](https://github.com/merkr-software/CadencR/blob/main/tooling/marketplace-registry/AUTHORING.md#custom-tabs-with-a-native-backend) for exact fields and executable requirements.
 
 ### Write the package and source-pinned submission
 

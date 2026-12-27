@@ -678,8 +678,8 @@ async fn exercise_http_and_websocket(cwd: &Path) {
     let adapter = provider_registry().adapter(HOST_PROVIDER_ID).unwrap();
     let workspace = server.repo_path();
     let (a, b) = tokio::join!(
-        adapter.catalog_snapshot(&server.pool, Some(&workspace), None),
-        adapter.catalog_snapshot(&server.pool, Some(other.path()), None)
+        adapter.catalog_snapshot(Some(&workspace), None),
+        adapter.catalog_snapshot(Some(other.path()), None)
     );
     let (a, b) = (a.unwrap(), b.unwrap());
     assert!(

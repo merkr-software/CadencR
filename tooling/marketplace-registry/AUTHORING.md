@@ -73,8 +73,8 @@ and tested. The eventual official platform support policy is a separate gate.
 
 ## Prepare a bundle from Cadencr (E2)
 
-For a project explicitly marked as a provider, open **Project Settings → Prepare
-a local provider bundle**. This is separate from the readonly readiness checks.
+For a project explicitly marked as a provider, open **Project Settings →
+Publication → Prepare a local provider bundle**. This is separate from the readonly readiness checks.
 
 1. Supply your managed package JSON, not the local host descriptor. The provider
    ID must match the project's plugin ID. Choose the publisher, exact version and
@@ -123,8 +123,8 @@ E3 publishes one previously prepared E2 bundle. Before starting:
   tags;
 - retain the E2 bundle UUID. Only one binary target is supported by this flow.
 
-In **Project Settings → Prepare a local provider bundle**, enter the prepared
-bundle UUID and release notes, then choose **Review GitHub publication**. Review
+In **Project Settings → Publication → Prepare a local provider bundle**, enter
+the prepared bundle UUID and release notes, then choose **Review GitHub publication**. Review
 does not write to GitHub. It reloads and validates the app-owned bundle and shows
 the exact destination, connected actor, tag, source commit, archive name/size and
 digest, metadata digest, target, version, channel and release notes.
@@ -270,15 +270,32 @@ signed catalog treat a newer platform or protocol as "not installable here"
 rather than rejecting the catalog. Paths are compared case-insensitively when
 checking that an executable stays out of the web archive.
 
+## Pages
+
+A [page](../../docs/CUSTOM_TABS.md#11-pages) is packaged like a custom tab: its
+`tab.json` declares `contributes.page`, `pack-tab` builds the archive, and the
+metadata body stays under `package.tab`. Three things differ:
+
+- the catalog kind is `page`, in the package, the submission and listing media.
+  A page submitted as `tab`, or the reverse, is refused;
+- validate it with `cadencr plugin validate <folder> --kind page`;
+- `min_app_version` is `0.18.0` or later, the first Cadencr that knows pages.
+
+Reviewers check the same points as for a tab, and which sites the page contacts:
+an `origin` field lets each user name one, so `network.reasoning` must say what is
+sent there.
+
 ## Multi-export plugins
 
 A multi-export plugin ships several single-kind members — an ACP provider, a
-custom tab, a theme, in any combination of 1 to 6 — as one marketplace entry
+custom tab, a page, a theme, in any combination of 1 to 6 — as one marketplace entry
 (`kind: "plugin"`) that releases and updates them together. Each member is
 still a complete provider, tab or theme: it is packed, verified, installed and
 revoked exactly like a standalone one, under its own id.
 
-Keep the members in one author folder with a `plugin.json` at its root:
+Keep the members in one author folder with a `plugin.json` at its root. Cadencr
+creates one, with a working starter for each part, from **Settings → Plugins
+→ Create plugin**, and runs the parts from that folder while you build them:
 
 ```text
 aurora/
@@ -313,14 +330,15 @@ aurora/
 lowercase ASCII letters and digits in segments joined by single `-`, at most
 64 bytes; `version` is a semantic version every member ships at; `name` is
 required and `description` optional. Each member names its `kind`
-(`provider`, `theme` or `tab`) and a normalized relative `path` (no `..`,
+(`provider`, `theme`, `tab` or `page`) and a normalized relative `path` (no `..`,
 leading `/`, backslash or `:`) to a directory inside the plugin folder; member
 paths are distinct and never nested in one another (compared
 case-insensitively). Provider members, and only they, name their host
 `descriptor` file the same way. Each member keeps its own kind's rules: a tab
 folder is named after its `tab.json` `id`, a descriptor file after its
-`agent.id`, and the descriptor's `installation.executable.command` is the
-absolute path of that member's `bin/provider`.
+`agent.id`, and the descriptor's `installation.executable.command` is
+`bin/provider`, relative to the member's folder (the absolute path of that file
+is accepted too, but only holds on one computer).
 
 ```bash
 cadencr plugin validate ./aurora --kind plugin [--no-run]
@@ -425,7 +443,7 @@ catalog.
 A marketplace entry may show an **icon** (its main visual, typically a logo)
 on its tiles and detail page, and a **gallery** of up to eight images on its
 detail page. Media is optional and belongs to a schema-2 submission of any
-top-level kind: provider, theme, custom tab, language server or plugin. A
+top-level kind: provider, theme, custom tab, page, language server or plugin. A
 plugin carries one icon and gallery for the whole plugin; its members carry
 none of their own.
 

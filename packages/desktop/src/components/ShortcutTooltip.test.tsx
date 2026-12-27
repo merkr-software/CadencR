@@ -1,5 +1,6 @@
-import { beforeEach, describe, it, expect } from "vitest";
+import { beforeEach, describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent } from "@/test-utils";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { focusFollowedKeyboardNavigation } from "@/lib/focus-navigation";
 import { ShortcutTooltip } from "./ShortcutTooltip";
 
@@ -108,6 +109,46 @@ describe("ShortcutTooltip", () => {
 
     fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
     expect(document.querySelector('[data-slot="tooltip-content"]')).toBeNull();
+  });
+
+  it("lets Esc through a bubble the pointer merely rests under", () => {
+    const onEscape = vi.fn();
+    const listener = (event: KeyboardEvent): void => onEscape(event.defaultPrevented);
+    document.addEventListener("keydown", listener);
+    render(
+      <ShortcutTooltip label="Send">
+        <button>Send</button>
+      </ShortcutTooltip>,
+    );
+    fireEvent.pointerEnter(screen.getByText("Send").parentElement!, MOUSE);
+    expect(tooltipContent()).toHaveTextContent("Send");
+
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    document.removeEventListener("keydown", listener);
+
+    expect(onEscape).toHaveBeenCalledExactlyOnceWith(false);
+    expect(document.querySelector('[data-slot="tooltip-content"]')).toBeNull();
+  });
+
+  it("lets one Esc close the dialog around a hovered trigger", () => {
+    const onOpenChange = vi.fn();
+    render(
+      <Dialog open onOpenChange={onOpenChange}>
+        <DialogContent>
+          <DialogTitle>Commit</DialogTitle>
+          <ShortcutTooltip label="Push">
+            <button>Push</button>
+          </ShortcutTooltip>
+        </DialogContent>
+      </Dialog>,
+    );
+    const trigger = screen.getByText("Push");
+    fireEvent.pointerEnter(trigger.parentElement!, MOUSE);
+    expect(tooltipContent()).toHaveTextContent("Push");
+
+    // `false`: the dialog consumed the key, so nothing behind it answers too.
+    expect(fireEvent.keyDown(trigger, { key: "Escape" })).toBe(false);
+    expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(false);
   });
 
   it("ignores focus a pane shortcut moved for us", () => {

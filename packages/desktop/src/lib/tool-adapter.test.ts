@@ -5,7 +5,6 @@ import {
   extractTaskOutput,
   isToolCallRunning,
   isToolCallError,
-  extractInlineDiffPreview,
   extractInlineDiffPreviews,
   isFileChangeTool,
   isStructuredBashPayload,
@@ -150,67 +149,75 @@ describe("isToolCallError", () => {
   });
 });
 
-describe("extractInlineDiffPreview", () => {
+describe("extractInlineDiffPreviews", () => {
   it("extracts Codex ApplyPatch previews from patch fields", () => {
     expect(
-      extractInlineDiffPreview(
+      extractInlineDiffPreviews(
         "ApplyPatch",
         JSON.stringify({
           patch_text: "*** Begin Patch\n*** Add File: src/codex.txt\n+hello codex\n*** End Patch\n",
         }),
       ),
-    ).toEqual({
-      filePath: "src/codex.txt",
-      oldContent: "",
-      newContent: "hello codex",
-    });
+    ).toEqual([
+      {
+        filePath: "src/codex.txt",
+        oldContent: "",
+        newContent: "hello codex",
+      },
+    ]);
   });
 
   it("extracts patch preview from apply_patch args", () => {
     expect(
-      extractInlineDiffPreview(
+      extractInlineDiffPreviews(
         "apply_patch",
         JSON.stringify({
           patch_text: "*** Begin Patch\n*** Add File: toto.txt\n+hello\n*** End Patch\n",
         }),
       ),
-    ).toEqual({
-      filePath: "toto.txt",
-      oldContent: "",
-      newContent: "hello",
-    });
+    ).toEqual([
+      {
+        filePath: "toto.txt",
+        oldContent: "",
+        newContent: "hello",
+      },
+    ]);
   });
 
   it("extracts update preview from ApplyPatch args", () => {
     expect(
-      extractInlineDiffPreview(
+      extractInlineDiffPreviews(
         "ApplyPatch",
         JSON.stringify({
           patch_text:
             "*** Begin Patch\n*** Update File: /workspace/toto.txt\n@@\n-Hello Cadencr\n+Hello Cadencr 2\n*** End Patch",
         }),
       ),
-    ).toEqual({
-      filePath: "/workspace/toto.txt",
-      oldContent: "Hello Cadencr",
-      newContent: "Hello Cadencr 2",
-    });
+    ).toEqual([
+      {
+        filePath: "/workspace/toto.txt",
+        oldContent: "Hello Cadencr",
+        newContent: "Hello Cadencr 2",
+      },
+    ]);
   });
 
   it("extracts update preview from canonical ApplyPatch args", () => {
     expect(
-      extractInlineDiffPreview(
+      extractInlineDiffPreviews(
         "ApplyPatch",
         JSON.stringify({
           patch_text:
             "*** Begin Patch\n*** Update File: /workspace/toto.txt\n@@\n-before\n+after\n*** End Patch",
         }),
       ),
-    ).toEqual({
-      filePath: "/workspace/toto.txt",
-      oldContent: "before",
-      newContent: "after",
-    });
+    ).toEqual([
+      {
+        filePath: "/workspace/toto.txt",
+        oldContent: "before",
+        newContent: "after",
+      },
+    ]);
   });
 
   it("extracts every OpenCode ApplyPatch preview from multi-file patchText args", () => {
@@ -228,32 +235,22 @@ describe("extractInlineDiffPreview", () => {
     ]);
   });
 
-  it("keeps singular ApplyPatch preview behavior for multi-file patchText args", () => {
-    expect(
-      extractInlineDiffPreview(
-        "ApplyPatch",
-        JSON.stringify({
-          patchText:
-            "*** Begin Patch\n*** Update File: src/a.ts\n@@\n-a\n+b\n*** Update File: src/b.ts\n@@\n-c\n+d\n*** End Patch",
-        }),
-      ),
-    ).toBeNull();
-  });
-
   it("falls back to the partial extractor for streaming ApplyPatch JSON", () => {
     // Truncated mid-string — JSON.parse fails, but the tolerant extractor
     // can still surface the partial diff so the inline view doesn't stay blank
     // for the duration of the stream.
     const partial =
       '{"patch_text": "*** Begin Patch\\n*** Update File: src/foo.ts\\n@@\\n-old\\n+new';
-    expect(extractInlineDiffPreview("ApplyPatch", partial)).toEqual({
-      filePath: "src/foo.ts",
-      oldContent: "old",
-      newContent: "new",
-    });
+    expect(extractInlineDiffPreviews("ApplyPatch", partial)).toEqual([
+      {
+        filePath: "src/foo.ts",
+        oldContent: "old",
+        newContent: "new",
+      },
+    ]);
   });
 
-  it("returns null for non-ApplyPatch tools when args are unparseable", () => {
-    expect(extractInlineDiffPreview("Edit", '{"file_path":')).toBeNull();
+  it("returns nothing for non-ApplyPatch tools when args are unparseable", () => {
+    expect(extractInlineDiffPreviews("Edit", '{"file_path":')).toEqual([]);
   });
 });

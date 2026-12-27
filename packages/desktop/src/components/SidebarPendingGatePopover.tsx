@@ -21,6 +21,7 @@ import {
   planReadyLabel,
   triggerPendingKind,
 } from "@/components/sidebar-pending-gate";
+import { useRowFeatureStatus } from "@/hooks/feature-gate-transport";
 import { useFeaturePendingGate } from "@/hooks/useFeaturePendingGate";
 import { useGateCloseFocus } from "@/hooks/useGateCloseFocus";
 import { usePendingGatePopoverOpen } from "@/hooks/usePendingGatePopoverOpen";
@@ -32,7 +33,7 @@ import {
   useGatePopoverOriginOn,
   usePendingGatePopoverStore,
 } from "@/stores/pending-gate-popover-store";
-import { useFeatureStatus } from "@/stores/session-status-selectors";
+import { holdRowPopover, leaveRowPopover } from "@/stores/row-details-store";
 import { useSidebarOption } from "@/stores/sidebar-config-store";
 import { SidebarSurfaceContext, type SidebarSurface } from "@/stores/sidebar-surface-store";
 import type { PendingKind } from "@/types/agent";
@@ -60,7 +61,7 @@ export const SidebarPendingGatePopover = memo(function SidebarPendingGatePopover
   onOpenConversation,
 }: SidebarPendingGatePopoverProps): ReactElement {
   const mode = useSidebarOption("gatePopover");
-  const { kind: livePendingKind } = useFeatureStatus(featureId);
+  const { kind: livePendingKind } = useRowFeatureStatus(featureId);
   // Shares its query with the request line: a plan is only known once fetched.
   const { gate, conversationOnly } = useFeaturePendingGate({
     featureId,
@@ -200,7 +201,15 @@ function QuickReply({
         // composer's Stop included). In the deny field it only cancels the field.
         onEscapeKeyDown={keepEscapeInDenyField}
         onCloseAutoFocus={onCloseAutoFocus}
-        {...popover.hoverHandlers}
+        // Opened by pointing at the row or at its icon: it lasts while the pointer is on it.
+        onPointerEnter={() => {
+          holdRowPopover();
+          popover.hoverHandlers?.onPointerEnter();
+        }}
+        onPointerLeave={() => {
+          leaveRowPopover();
+          popover.hoverHandlers?.onPointerLeave();
+        }}
       >
         {shownOrigin ? (
           <GatePopoverFrame

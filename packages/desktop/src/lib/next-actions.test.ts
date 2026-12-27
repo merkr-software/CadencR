@@ -101,6 +101,15 @@ describe("prActionKind", () => {
     expect(prActionKind({ ...pr(1, { ci: "failing" }), error: "rate limited" })).toBeNull();
   });
 
+  it("keeps asking what it did while the forge is out of reach, but no merge on checks it never told", () => {
+    const lost = { error: "Could not reach github.com", unreachable: true };
+    expect(prActionKind({ ...pr(1, { ci: "failing" }), ...lost })).toBe("fix_ci");
+    expect(prActionKind({ ...pr(1, { review: "approved", ci: "passing" }), ...lost })).toBe(
+      "merge",
+    );
+    expect(prActionKind({ ...pr(1, { review: "approved", ci: null }), ...lost })).toBeNull();
+  });
+
   it("puts failing checks before a requested change", () => {
     expect(prActionKind(pr(1, { ci: "failing", review: "changes_requested" }))).toBe("fix_ci");
     expect(prActionKind(pr(1, { review: "changes_requested", ci: "passing" }))).toBe(

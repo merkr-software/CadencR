@@ -11,13 +11,13 @@ import {
   type BrowserSearchEngine,
 } from "./browser-settings";
 
-export const MAX_OMNIBOX_SUGGESTIONS = 8;
+const MAX_OMNIBOX_SUGGESTIONS = 8;
 
 export type OmniboxResolution =
   | { kind: "url"; url: string }
   | { kind: "search"; url: string; query: string };
 
-export type BrowserOmniboxSuggestionSource = "tab" | "bookmark" | "history" | "search";
+type BrowserOmniboxSuggestionSource = "tab" | "bookmark" | "history" | "search";
 
 export interface BrowserOmniboxSuggestion {
   id: string;
@@ -28,7 +28,7 @@ export interface BrowserOmniboxSuggestion {
   historyId?: string;
 }
 
-export class OmniboxInputError extends Error {
+class OmniboxInputError extends Error {
   constructor(message: string) {
     super(message);
     this.name = "OmniboxInputError";
@@ -151,7 +151,7 @@ function isNavigableHost(rawHostname: string): boolean {
     .every((label) => /^[a-z\d](?:[a-z\d-]{0,61}[a-z\d])?$/i.test(label));
 }
 
-export function isLocalOrPrivateHost(rawHostname: string): boolean {
+function isLocalOrPrivateHost(rawHostname: string): boolean {
   const hostname = withoutIpv6Brackets(rawHostname).toLowerCase().replace(/\.$/, "");
   if (hostname === "localhost" || hostname.endsWith(".localhost")) return true;
   if (hostname.includes(":")) {

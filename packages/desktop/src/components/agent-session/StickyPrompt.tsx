@@ -1,8 +1,12 @@
 import { memo, type ReactElement } from "react";
 import { ArrowUpIcon } from "lucide-react";
+import { PromptInlineText } from "@/components/prompt-editor/reference";
+import { usePromptCommandMatcher } from "@/hooks/usePromptCommandMatcher";
 import { useUiTranslation } from "@/lib/i18n/ui";
+import { promptPlainText } from "@/lib/prompt-plain-text";
 import type { UserMessageMark } from "@/lib/agent-message-navigator";
 import { cn } from "@/lib/utils";
+import { useAgentSessionContext } from "./agent-session-context";
 
 /** Longest prompt text carried into the hover title. */
 const TITLE_MAX_CHARS = 240;
@@ -25,10 +29,12 @@ export const StickyPrompt = memo(function StickyPrompt({
   onJump,
 }: StickyPromptProps): ReactElement {
   const { t } = useUiTranslation();
+  const { wsSessionId, projectName: currentProject } = useAgentSessionContext();
+  const isCommand = usePromptCommandMatcher(wsSessionId);
   // A prompt of images or files alone has no text to recall.
   const text =
     mark.text || t("conversation.stream.stickyPrompt.attachmentsOnly", "Message with attachments");
-  const title = text.length > TITLE_MAX_CHARS ? `${text.slice(0, TITLE_MAX_CHARS)}…` : text;
+  const title = promptPlainText(text, { currentProject, maxChars: TITLE_MAX_CHARS });
   return (
     // Mirrors the reading column (stream-column.css): the chip lines up with
     // the bubbles' right edge. Only the chip takes the pointer.
@@ -48,7 +54,7 @@ export const StickyPrompt = memo(function StickyPrompt({
           className={cn(
             // A 44px target in the phone layout (`hit-area`, which an `overflow-hidden` would clip).
             "group/sticky pointer-events-auto relative flex max-w-[80%] min-w-0 items-center gap-1.5 phone:hit-area",
-            "rounded-md border border-primary/30 bg-popover px-2.5 py-1 text-xs text-foreground/85 shadow-md",
+            "rounded-md border border-primary/30 bg-popover px-2.5 py-0.5 text-xs leading-5 text-foreground/85 shadow-md",
             "transition-colors hover:border-primary/50 hover:text-foreground",
             "focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none",
             "animate-in fade-in-0 slide-in-from-top-1 duration-150 ease-out",
@@ -63,7 +69,9 @@ export const StickyPrompt = memo(function StickyPrompt({
             aria-hidden
             className="relative size-3 shrink-0 text-primary/80 transition-transform group-hover/sticky:-translate-y-px"
           />
-          <span className="relative min-w-0 truncate">{text}</span>
+          <span className="relative min-w-0 truncate">
+            <PromptInlineText text={text} isCommand={isCommand} currentProject={currentProject} />
+          </span>
         </button>
       </div>
     </div>

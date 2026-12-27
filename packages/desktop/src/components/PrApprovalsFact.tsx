@@ -3,8 +3,8 @@ import { CheckIcon, CircleDashedIcon, MessageSquareIcon, XIcon } from "lucide-re
 import type { ReactElement } from "react";
 import type { PrApprovals, PrReviewer, ReviewerDecision } from "@/api/generated";
 import { ForgeAvatar } from "@/components/ForgeImage";
-import { PR_ICON_STYLE, type PrIndicatorTone } from "@/components/PrStatusIndicators";
-import { factShellClass, TONE_TEXT } from "@/components/PrStatusBandChecks";
+import { PR_ICON_STYLE, TONE_TEXT, type PrIndicatorTone } from "@/components/PrStatusIndicators";
+import { factShellClass } from "@/components/PrStatusBandChecks";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { approvalsSummary, approvalsTone } from "@/lib/pr-merge";
 import { cn } from "@/lib/utils";

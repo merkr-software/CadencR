@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { useUiTranslation } from "@/lib/i18n/ui";
 import { cn } from "@/lib/utils";
 import { settingsNavGroups, type SettingsNavGroup, type SettingsPageId } from "./settings-catalog";
+import { moveSettingsNavFocus, SettingsNavItem } from "./SettingsNavItem";
 import { firstSearchTarget, highlightRanges, searchSettings } from "./settings-search";
 
 /**
@@ -79,7 +80,7 @@ function SettingsNavSidebarImpl({
             ? t("settings.nav.search.results", "Search results")
             : t("settings.nav.sidebar.pages", "Settings pages")
         }
-        onKeyDown={(event) => moveFocus(event, listRef.current, inputRef.current)}
+        onKeyDown={(event) => moveSettingsNavFocus(event, listRef.current, inputRef.current)}
         className={cn("min-h-0 flex-1 overflow-y-auto pb-4", variant === "rail" ? "px-2" : "px-3")}
       >
         {searching ? (
@@ -88,7 +89,7 @@ function SettingsNavSidebarImpl({
           navGroups.map((group) => (
             <NavGroup key={group.englishLabel ?? group.label} label={group.label}>
               {group.pages.map((page) => (
-                <NavItem
+                <SettingsNavItem
                   key={page.id}
                   icon={page.icon}
                   active={page.id === activePageId}
@@ -96,7 +97,7 @@ function SettingsNavSidebarImpl({
                   trailing={variant === "index" ? <ChevronRight aria-hidden /> : null}
                 >
                   {page.label}
-                </NavItem>
+                </SettingsNavItem>
               ))}
             </NavGroup>
           ))
@@ -171,48 +172,6 @@ function NavGroup({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-function NavItem({
-  icon,
-  active = false,
-  onClick,
-  trailing,
-  children,
-}: {
-  icon: ReactNode;
-  active?: boolean;
-  onClick: () => void;
-  trailing?: ReactNode;
-  children: ReactNode;
-}): React.JSX.Element {
-  return (
-    <button
-      type="button"
-      data-settings-nav-item=""
-      onClick={onClick}
-      aria-current={active ? "page" : undefined}
-      className={cn(
-        "relative flex min-h-8 w-full items-center gap-2.5 rounded-md px-2.5 py-1.5 text-left text-[13px] outline-none transition-colors duration-100 focus-visible:ring-2 focus-visible:ring-ring/50 phone:min-h-11",
-        active
-          ? "bg-accent font-medium text-foreground"
-          : "text-muted-foreground hover:bg-accent/60 hover:text-foreground",
-      )}
-    >
-      <span
-        className={cn(
-          "grid size-4 shrink-0 place-items-center",
-          active ? "text-primary" : "text-muted-foreground",
-        )}
-      >
-        {icon}
-      </span>
-      <span className="min-w-0 flex-1 truncate">{children}</span>
-      {trailing ? (
-        <span className="shrink-0 text-muted-foreground [&_svg]:size-4">{trailing}</span>
-      ) : null}
-    </button>
-  );
-}
-
 function SearchResults({
   results,
   query,
@@ -246,9 +205,9 @@ function SearchResults({
         <NavGroup key={group.englishLabel ?? group.label} label={group.label}>
           {group.pages.map(({ page, entries }) => (
             <div key={page.id}>
-              <NavItem icon={page.icon} onClick={() => onNavigate(page.id)}>
+              <SettingsNavItem icon={page.icon} onClick={() => onNavigate(page.id)}>
                 <Highlighted text={page.label} query={query} />
-              </NavItem>
+              </SettingsNavItem>
               {entries.map((entry) => (
                 <button
                   key={entry.englishLabel ?? entry.label}
@@ -272,20 +231,4 @@ function SearchResults({
 
 function Highlighted({ text, query }: { text: string; query: string }): ReactNode {
   return <HighlightedText text={text} ranges={highlightRanges(text, query)} />;
-}
-
-/** Arrow keys walk the rail's buttons; Up from the first returns to the search field. */
-function moveFocus(
-  event: KeyboardEvent<HTMLElement>,
-  list: HTMLElement | null,
-  search: HTMLInputElement | null,
-): void {
-  if (!list || (event.key !== "ArrowDown" && event.key !== "ArrowUp")) return;
-  const items = [...list.querySelectorAll<HTMLElement>("[data-settings-nav-item]")];
-  const index = items.indexOf(document.activeElement as HTMLElement);
-  if (index === -1) return;
-  event.preventDefault();
-  const next = event.key === "ArrowDown" ? items[index + 1] : items[index - 1];
-  if (next) next.focus();
-  else if (event.key === "ArrowUp") search?.focus();
 }

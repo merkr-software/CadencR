@@ -7,7 +7,7 @@ import { useSetting } from "@/hooks/useSetting";
  * "true" / "false"; missing/unset means the modal still shows for new
  * projects.
  */
-export const PROJECT_ONBOARDING_DISMISSED_SETTING_KEY = "project_onboarding_dismissed";
+const PROJECT_ONBOARDING_DISMISSED_SETTING_KEY = "project_onboarding_dismissed";
 
 export interface UseProjectOnboardingDismissedResult {
   dismissed: boolean;
@@ -37,7 +37,7 @@ export function useProjectOnboardingDismissed(): UseProjectOnboardingDismissedRe
 }
 
 /** A freshly-created project awaiting its onboarding modal. */
-export interface OnboardingProject {
+interface OnboardingProject {
   id: number;
   name: string;
 }

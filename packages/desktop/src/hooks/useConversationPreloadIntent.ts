@@ -1,11 +1,13 @@
 import { useEffect } from "react";
-import { getListProjectsQueryKey, type Project } from "@/api/generated";
+import { useQueryClient } from "@tanstack/react-query";
+import { getGetBranchQueryOptions, getListProjectsQueryKey, type Project } from "@/api/generated";
 import { prefetchAgentSession } from "@/components/lazy/agent-session-chunk";
 import { requestWorkspacePrewarm } from "@/components/workspace-pool/workspace-prewarm";
 import { preloadConversation } from "@/lib/conversation-preload";
 import { queryClient } from "@/lib/queryClient";
 import { idleCallbacksAvailable, scheduleIdle } from "@/lib/schedule-idle";
 import { wsSessionIdFromFeature } from "@/lib/ws-session-id";
+import { useDebouncedCallback, type DebouncedCallback } from "@/hooks/useDebouncedCallback";
 import { ROW_SWIPE_INTENT_PX, ROW_SWIPE_TRAY_SELECTOR } from "@/hooks/useRowSwipe";
 import { useSessionStatusStore } from "@/stores/session-status-store";
 
@@ -31,6 +33,39 @@ export const PRESS_SNAPSHOT_REFRESH_MS = 1_000;
 export function preloadPressedConversation(featureId: number): void {
   void prefetchAgentSession();
   void preloadConversation(featureId, PRESS_SNAPSHOT_REFRESH_MS);
+}
+
+/**
+ * How long the pointer rests on a row before its conversation is fetched.
+ * Shorter than a deliberate hover, longer than a row takes to cross in a
+ * cursor sweep down the sidebar.
+ */
+const PREFETCH_DWELL_MS = 60;
+
+/**
+ * Debounced prefetch of what opening a feature row needs: the conversation's
+ * first page and layout (`preloadConversation`, the snapshot its workspace
+ * opens on) and the git branch (per project). Not the git stats: opening reads
+ * them again once the checkout answers. Wire onto `onMouseEnter` and `onFocus`
+ * so keyboard users get the same warm start (per `keyboard-shortcuts.md`), and
+ * its `cancel` onto `onMouseLeave` and `onBlur`.
+ *
+ * Each row has its own dwell: cancelling it when the pointer leaves is what
+ * stops a fast cursor sweep across the sidebar from firing one request per row
+ * crossed; a single prefetch lands once the user pauses on a row.
+ */
+export function useFeaturePrefetch(
+  featureId: number | undefined,
+  projectId: number | undefined,
+): DebouncedCallback<[]> {
+  const queryClient = useQueryClient();
+
+  return useDebouncedCallback(() => {
+    if (featureId == null) return;
+    preloadConversation(featureId);
+    if (projectId == null) return;
+    void queryClient.prefetchQuery(getGetBranchQueryOptions({ project_id: projectId }));
+  }, PREFETCH_DWELL_MS);
 }
 
 function rowFeatureId(row: Element): number | null {

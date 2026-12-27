@@ -6,6 +6,7 @@ import type {
   BackendSubscription,
 } from "./backend-streams.js";
 import type { ExecRunResult, JsonValue } from "./protocol.js";
+import type { CadencrProcesses } from "./processes.js";
 import type { Requester } from "./requester.js";
 
 export interface ExecRunOptions {
@@ -14,9 +15,10 @@ export interface ExecRunOptions {
 }
 
 /** Runs the programs listed in `tab.json` `commands` (docs/CUSTOM_TABS.md §4.6). */
-export interface CadencrExec {
+export interface CadencrExec extends CadencrProcesses {
   /**
-   * Run `program` with `args` in the conversation's folder, without a shell.
+   * Run `program` with `args` in the conversation's folder (a page: its own),
+   * without a shell.
    * Resolves for any exit status; rejects when the program is not listed
    * (`PLUGIN_EXEC_DENIED`), not installed, too slow or too chatty.
    */
@@ -53,8 +55,9 @@ const DEFAULT_TIMEOUT_MS = 30_000;
 /** Room for the hop through the host beyond the service's own timeout. */
 const HOST_MARGIN_MS = 5_000;
 
-export function createExec(send: Requester): CadencrExec {
+export function createExec(send: Requester, processes: CadencrProcesses): CadencrExec {
   return {
+    ...processes,
     run: (program, args = [], options = {}) =>
       send(
         "exec.run",

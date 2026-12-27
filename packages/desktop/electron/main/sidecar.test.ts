@@ -5,7 +5,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   describeStartupFailure,
   ensureLinuxSidecarExecutable,
-  parsePhaseLine,
   productionDbPath,
   rethrowAfterCleanup,
   resolveSettingsDir,
@@ -16,6 +15,7 @@ import {
   type ServiceProcessWatch,
   type SidecarExit,
 } from "./sidecar";
+import { parsePhaseLine } from "./sidecar-process";
 
 afterEach(() => {
   vi.useRealTimers();

@@ -57,17 +57,23 @@ def fetch(url, maximum):
     return data
 
 
-def download(package, cache):
-    integrity = package.get("integrity", "")
-    require(re.fullmatch(r"sha512-[A-Za-z0-9+/]+=*", integrity), "exact SHA512 npm integrity required")
-    cache_path = cache / (hashlib.sha256(integrity.encode()).hexdigest() + ".tgz")
-    data = cache_path.read_bytes() if cache_path.exists() else fetch(package["resolved"], 64 * 1024 * 1024)
-    require("sha512-" + base64.b64encode(hashlib.sha512(data).digest()).decode() == integrity,
-            "npm lock SHA512 integrity mismatch")
+def cached(cache_path, url, intact, message):
+    """The tarball at `url`, fetched once and checked every time."""
+    data = cache_path.read_bytes() if cache_path.exists() else fetch(url, 64 * 1024 * 1024)
+    require(intact(data), message)
     if not cache_path.exists():
         with cache_path.open("xb") as stream:
             stream.write(data)
     return data
+
+
+def download(package, cache):
+    integrity = package.get("integrity", "")
+    require(re.fullmatch(r"sha512-[A-Za-z0-9+/]+=*", integrity), "exact SHA512 npm integrity required")
+    cache_path = cache / (hashlib.sha256(integrity.encode()).hexdigest() + ".tgz")
+    return cached(cache_path, package["resolved"],
+                  lambda data: "sha512-" + base64.b64encode(hashlib.sha512(data).digest()).decode() == integrity,
+                  "npm lock SHA512 integrity mismatch")
 
 
 def unpack(data, destination):
@@ -105,6 +111,21 @@ def unpack(data, destination):
                 metadata = json.loads(content)
     require(metadata is not None, "upstream package metadata missing")
     return sorted(files, key=lambda value: value["path"]), expanded, metadata
+
+
+def acquire_locked(lock, destination, cache):
+    """Rebuild the exact tree a reviewed source lock lists, from its own npm tarballs."""
+    destination.mkdir()
+    for source in lock["sources"]:
+        data = cached(cache / (source["sha256"] + ".tgz"), source["url"],
+                      lambda data: digest(data) == source["sha256"],
+                      "npm tarball differs from the reviewed source lock")
+        root = destination if source["destination"] == "." else destination / relative(source["destination"])
+        files, expanded, metadata = unpack(data, root)
+        require(files == sorted(source["files"], key=lambda value: value["path"])
+                and expanded == source["expanded_size"]
+                and (metadata["name"], metadata["version"]) == (source["name"], source["version"]),
+                "npm inventory differs from the reviewed source lock")
 
 
 def package_source(path, package, output, cache):

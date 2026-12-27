@@ -84,29 +84,23 @@ fn turn_requests(h: &Harness) -> usize {
 }
 
 async fn expect_settings_refusal(socket: &mut Socket, session: i64, code: &str) {
-    let envelope = WsEnvelope::new(
-        "session",
+    let id = send(
+        socket,
         "prompt.send",
         json!({
             "session_id":session.to_string(),
             "text":"Do not send during settings repair",
             "message_uuid":uuid::Uuid::new_v4().to_string()
         }),
-    );
-    let id = envelope.id.clone();
-    socket
-        .send(Message::Text(String::from(envelope).into()))
-        .await
-        .unwrap();
+    )
+    .await;
     tokio::time::timeout(Duration::from_secs(10), async {
         loop {
-            if let Message::Text(text) = socket.next().await.unwrap().unwrap() {
-                let event: Value = serde_json::from_str(&text).unwrap();
-                if event["ref"] == id {
-                    assert_eq!(event["action"], "error", "{event}");
-                    assert_eq!(event["payload"]["code"], code, "{event}");
-                    break;
-                }
+            let event = ws::next(socket).await;
+            if event["ref"] == id {
+                assert_eq!(event["action"], "error", "{event}");
+                assert_eq!(event["payload"]["code"], code, "{event}");
+                break;
             }
         }
     })
@@ -221,6 +215,35 @@ pub(super) async fn deferred_retransmissions_run_once(h: &Harness) {
             .count(),
         1
     );
+    socket.close(None).await.unwrap();
+}
+
+/// The desktop records /compact in history before it sends Stop. Keep the
+/// launch blocked until the same socket proves the control lane ran.
+pub(super) async fn stop_overtakes_history_while_compaction_resumes(h: &Harness) {
+    let (mut socket, session) = h.session(true).await;
+    let resume = ProviderGate::arm(&h.repo, "resume-reply");
+    let payload = json!({"session_id": session.to_string()});
+    let compact = send(&mut socket, "compact", payload.clone()).await;
+    resume.wait().await;
+    let history = send(
+        &mut socket,
+        "history.add",
+        json!({"project_id": 1, "content": "/compact"}),
+    )
+    .await;
+    send(&mut socket, "interrupt", payload).await;
+
+    // Stop has no success reply. The next control's correlated rejection
+    // proves Stop completed before the provider was allowed to resume.
+    let probe = send(&mut socket, "interrupt", json!({"session_id": "invalid"})).await;
+    let rejection = until(&mut socket, "error").await;
+    assert_eq!(rejection["ref"], probe);
+    assert_eq!(rejection["payload"]["code"], "INVALID_SESSION_ID");
+    resume.release();
+    assert_eq!(until(&mut socket, "compact.stopped").await["ref"], compact);
+    assert_eq!(until(&mut socket, "history.added").await["ref"], history);
+    h.wait_idle(session).await;
     socket.close(None).await.unwrap();
 }
 

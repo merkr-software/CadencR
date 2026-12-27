@@ -45,7 +45,7 @@ pub struct Config {
     /// Directory holding the built SPA assets, served over HTTPS to remote
     /// devices. The desktop shell passes its packaged `renderer` dir; dev runs
     /// leave it unset (Vite serves the renderer, so remote access is a
-    /// packaged-build-only feature — see `remote::RemoteError::NoRendererDir`).
+    /// packaged-build-only feature — see `domain::remote::RemoteError::NoRendererDir`).
     #[arg(long, env = "CADENCR_RENDERER_DIR")]
     pub renderer_dir: Option<String>,
 
@@ -54,6 +54,17 @@ pub struct Config {
     /// because both interfaces can't share one port.
     #[arg(long, default_value = "5006", env = "CADENCR_REMOTE_PORT")]
     pub remote_port: u16,
+
+    /// Run as `cadencr serve`, without the desktop app: this machine then
+    /// describes itself as headless. An env var rather than only a flag, so an
+    /// older service started by a newer CLI ignores it instead of failing.
+    /// Reads `1`/`0`, `true`/`false`, `yes`/`no` and `on`/`off`, like a shell.
+    #[arg(
+        long,
+        env = "CADENCR_HEADLESS",
+        value_parser = clap::builder::BoolishValueParser::new()
+    )]
+    pub headless: bool,
 
     /// Start on loopback without restoring a saved remote-access listener.
     #[arg(long)]
@@ -118,9 +129,41 @@ mod tests {
     use clap::Parser;
 
     #[test]
+    fn only_a_loopback_start_leaves_saved_remote_access_off() {
+        let parse = |flag| Config::try_parse_from(["cadencr-service", flag]).unwrap();
+        assert!(parse("--skip-remote-restore").skip_remote_restore);
+        assert!(!parse("--exit-with-parent").skip_remote_restore);
+    }
+
+    #[test]
     fn the_data_root_is_opt_in() {
         let qa = Config::try_parse_from(["cadencr-service", "--data-dir", "/qa/data"]).unwrap();
         assert_eq!(qa.data_dir, Some(std::path::PathBuf::from("/qa/data")));
+    }
+
+    #[test]
+    fn headless_reads_the_env_values_people_and_the_cli_write() {
+        use clap::{CommandFactory, FromArgMatches};
+        // An env value goes through the same parser as a default value, and
+        // the test must not set a process-wide env var.
+        let parse = |value: &'static str| {
+            let command = Config::command().mut_arg("headless", |arg| arg.default_value(value));
+            command
+                .try_get_matches_from(["cadencr-service"])
+                .and_then(|matches| Config::from_arg_matches(&matches))
+                .map(|config| config.headless)
+        };
+        for (value, expected) in [("1", true), ("true", true), ("yes", true), ("0", false)] {
+            assert_eq!(parse(value).unwrap(), expected, "{value}");
+        }
+        assert!(parse("maybe").is_err());
+        let flag = Config::try_parse_from(["cadencr-service", "--headless"]).unwrap();
+        assert!(flag.headless);
+        assert!(
+            !Config::try_parse_from(["cadencr-service"])
+                .unwrap()
+                .headless
+        );
     }
 
     #[test]

@@ -125,9 +125,9 @@ export function promptImageSrc(image: ParsedUserMessageImage): string | null {
   return null;
 }
 
-/** Re-encode a blob as base64 without its `data:` URL prefix. */
-export async function readBlobBase64(blob: Blob): Promise<string> {
-  const dataUrl = await new Promise<string>((resolve, reject) => {
+/** Re-encode a blob as a `data:` URL. */
+export function readBlobDataUrl(blob: Blob): Promise<string> {
+  return new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
     reader.addEventListener("load", () => resolve(reader.result as string));
     reader.addEventListener("error", () =>
@@ -137,6 +137,11 @@ export async function readBlobBase64(blob: Blob): Promise<string> {
     );
     reader.readAsDataURL(blob);
   });
+}
+
+/** Re-encode a blob as base64 without its `data:` URL prefix. */
+export async function readBlobBase64(blob: Blob): Promise<string> {
+  const dataUrl = await readBlobDataUrl(blob);
   return dataUrl.slice(dataUrl.indexOf(",") + 1);
 }
 

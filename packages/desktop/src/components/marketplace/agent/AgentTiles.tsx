@@ -7,6 +7,7 @@ import type {
   SkillListing,
 } from "@/api/generated";
 import {
+  mcpIcons,
   mcpTitle,
   mcpUpdateVersion,
   skillMarketplaces,
@@ -14,7 +15,7 @@ import {
 } from "@/lib/agent-extensions";
 import { TileFrame } from "../MarketplaceTile";
 import { AgentArt } from "./AgentArt";
-import { AgentStateBadge } from "./AgentBits";
+import { AgentMark, AgentStateBadge } from "./AgentBits";
 
 const MCP_CHIPS = ["mcp"] as const;
 const SKILL_CHIPS = ["skill"] as const;
@@ -71,6 +72,7 @@ export const McpTile = memo(function McpTile({
           update={listing ? mcpUpdateVersion(listing) : undefined}
         />
       }
+      mark={<AgentMark kind="mcp" name={name} icons={mcpIcons(server, listing)} size={20} />}
       art={<AgentArt command={command} clis={clis} carriedBy={carriedBy} />}
     />
   );

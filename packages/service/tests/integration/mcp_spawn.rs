@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::time::Duration;
 
-use cadencr_service::domain::mcp::servers::{mcp_server_name, AgentType};
+use cadencr_service::domain::agents::builtin_mcp::{mcp_server_name, AgentType};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::process::{Child, ChildStdin, ChildStdout, Command};
 

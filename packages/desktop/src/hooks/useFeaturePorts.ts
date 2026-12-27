@@ -6,7 +6,7 @@ import {
   useListFeaturePorts,
   type AllocatedPort,
 } from "@/api/generated";
-import { apiErrorCode, apiErrorMessage } from "@/lib/api-errors";
+import { apiErrorCode, apiErrorMessage, isUnanswered } from "@/lib/api-errors";
 import { useSidebarCollapsed } from "@/components/SidebarContext";
 import { useConnectionStatusStore } from "@/stores/connection-status-store";
 import { sidebarPollInterval } from "@/lib/sidebar-queries";
@@ -76,7 +76,8 @@ export function useFeaturePorts(
   });
 
   useEffect(() => {
-    if (!portsQuery.error) return;
+    // A lost connection shows in the sidebar's footer, for everything at once.
+    if (!portsQuery.error || isUnanswered(portsQuery.error)) return;
     toast.error(
       apiErrorMessage(
         portsQuery.error,

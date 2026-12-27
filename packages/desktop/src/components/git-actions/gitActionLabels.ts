@@ -1,6 +1,6 @@
 import type { GitOperationKind, PrSummary } from "@/api/generated";
 import type { UiTranslator } from "@/lib/i18n/ui";
-import { prNoun } from "@/lib/open-pull-request";
+import { prNoun } from "@/lib/pr-merge";
 import type { PrimaryGitAction } from "./useGitAction";
 
 export function updateBlockedReason(

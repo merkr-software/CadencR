@@ -1,10 +1,12 @@
 import { useUiTranslation } from "@/lib/i18n/ui";
 import { useCallback, useEffect, useRef, useState, type ReactElement } from "react";
-import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
+import { ChevronLeftIcon, ChevronRightIcon, Loader2Icon } from "lucide-react";
 import * as DialogPrimitive from "radix-ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogOverlay, DialogPortal, DialogTitle } from "@/components/ui/dialog";
 import { useSuppressBrowserView } from "@/lib/browser-suppression";
+import { HAS_MAC_WINDOW_CONTROLS } from "@/lib/mac-window-controls";
+import { cn } from "@/lib/utils";
 import { useImageLightboxStore, type LightboxImage } from "@/stores/image-lightbox-store";
 import { LightboxCanvas } from "./image-lightbox/LightboxCanvas";
 import { LightboxRail } from "./image-lightbox/LightboxRail";
@@ -14,7 +16,7 @@ import {
   downloadLightboxImage,
   lightboxFileName,
 } from "./image-lightbox/lightbox-actions";
-import { useLightboxZoom } from "./image-lightbox/useLightboxZoom";
+import { useLightboxZoom, type LightboxZoom } from "./image-lightbox/useLightboxZoom";
 
 /**
  * The app's single image viewer, mounted once beside the other root overlays.
@@ -48,10 +50,13 @@ function LightboxCaption({
   index,
   count,
   dimensions,
+  expanding,
 }: {
   index: number;
   count: number;
   dimensions: Dimensions | null;
+  /** The conversation's other images are being listed. */
+  expanding: boolean;
 }) {
   const { t } = useUiTranslation();
   const position =
@@ -63,7 +68,40 @@ function LightboxCaption({
       : null;
   const size = dimensions ? `${dimensions.width} × ${dimensions.height}` : null;
   const caption = [position, size].filter(Boolean).join(" · ");
-  return caption ? <p className="font-mono text-[11px] text-white/55">{caption}</p> : null;
+  if (!caption && !expanding) return null;
+  return (
+    <p className="flex items-center gap-1.5 font-mono text-[11px] text-white/55">
+      {caption}
+      {expanding && <Loader2Icon className="size-3 animate-spin" aria-hidden="true" />}
+    </p>
+  );
+}
+
+/**
+ * Modal-local keys: deliberately not in the shortcut registry, which is for
+ * app-wide customizable bindings.
+ */
+function useLightboxKeys(
+  step: (delta: number) => void,
+  { zoomIn, zoomOut, reset }: LightboxZoom,
+): (event: React.KeyboardEvent) => void {
+  return useCallback(
+    (event) => {
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      const action = {
+        ArrowLeft: () => step(-1),
+        ArrowRight: () => step(1),
+        "+": zoomIn,
+        "=": zoomIn,
+        "-": zoomOut,
+        "0": reset,
+      }[event.key];
+      if (!action) return;
+      event.preventDefault();
+      action();
+    },
+    [reset, step, zoomIn, zoomOut],
+  );
 }
 
 function LightboxContent({ onClose }: { onClose: () => void }): ReactElement | null {
@@ -75,11 +113,14 @@ function LightboxContent({ onClose }: { onClose: () => void }): ReactElement | n
   const index = useImageLightboxStore((s) => s.index);
   const setIndex = useImageLightboxStore((s) => s.setIndex);
   const step = useImageLightboxStore((s) => s.step);
+  const reveal = useImageLightboxStore((s) => s.reveal);
+  const expanding = useImageLightboxStore((s) => s.expanding);
   const [dimensions, setDimensions] = useState<Dimensions | null>(null);
   const surfaceRef = useRef<HTMLDivElement>(null);
+  const imageRef = useRef<HTMLImageElement>(null);
 
   const image: LightboxImage | undefined = images[index];
-  const zoom = useLightboxZoom(image?.id ?? index, surfaceRef);
+  const zoom = useLightboxZoom(image?.id ?? index, surfaceRef, imageRef);
 
   // The caption would otherwise keep the previous image's size until the new
   // one decodes — and forever if it fails.
@@ -92,34 +133,7 @@ function LightboxContent({ onClose }: { onClose: () => void }): ReactElement | n
     });
   }, []);
 
-  const handleKeyDown = useCallback(
-    (event: React.KeyboardEvent) => {
-      // Modal-local keys: deliberately not in the shortcut registry, which is
-      // for app-wide customizable bindings.
-      switch (event.key) {
-        case "ArrowLeft":
-          step(-1);
-          break;
-        case "ArrowRight":
-          step(1);
-          break;
-        case "+":
-        case "=":
-          zoom.zoomIn();
-          break;
-        case "-":
-          zoom.zoomOut();
-          break;
-        case "0":
-          zoom.reset();
-          break;
-        default:
-          return;
-      }
-      event.preventDefault();
-    },
-    [step, zoom],
-  );
+  const handleKeyDown = useLightboxKeys(step, zoom);
 
   if (!image) return null;
   const fileName = lightboxFileName(image.fileName, image.mediaType);
@@ -135,10 +149,23 @@ function LightboxContent({ onClose }: { onClose: () => void }): ReactElement | n
         <DialogTitle className="sr-only">
           {image.alt || t("conversation.stream.markdownImage.image", "image")}
         </DialogTitle>
-        <header className="flex shrink-0 items-start justify-between gap-4 p-4">
-          <div className="min-w-0 rounded-lg border border-white/10 bg-black/45 px-3 py-2 backdrop-blur-md">
+        <header
+          className={cn(
+            "flex shrink-0 items-start justify-between gap-4 p-4",
+            // Too narrow for both side by side: the name, then the actions.
+            "phone:flex-col phone:items-end phone:gap-2 phone:p-3 phone:pt-[calc(env(safe-area-inset-top)+0.75rem)]",
+            // The window's own buttons sit over this corner.
+            HAS_MAC_WINDOW_CONTROLS && "pl-22",
+          )}
+        >
+          <div className="max-w-full min-w-0 rounded-lg border phone:self-start border-white/10 bg-black/45 px-3 py-2 backdrop-blur-md">
             <p className="truncate text-sm font-medium text-white/90">{image.title ?? fileName}</p>
-            <LightboxCaption index={index} count={images.length} dimensions={dimensions} />
+            <LightboxCaption
+              index={index}
+              count={images.length}
+              dimensions={dimensions}
+              expanding={expanding}
+            />
           </div>
           <LightboxToolbar
             scale={zoom.scale}
@@ -155,10 +182,11 @@ function LightboxContent({ onClose }: { onClose: () => void }): ReactElement | n
           image={image}
           zoom={zoom}
           surfaceRef={surfaceRef}
+          imageRef={imageRef}
           onLoad={handleLoad}
           onDismiss={onClose}
         />
-        <LightboxRail images={images} index={index} onSelect={setIndex} />
+        <LightboxRail images={images} index={index} onSelect={setIndex} onReveal={reveal} />
         {images.length > 1 && (
           <>
             <StepButton side="left" onClick={() => step(-1)} />

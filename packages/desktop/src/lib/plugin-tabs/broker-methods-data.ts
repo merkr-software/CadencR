@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { BrokerError, badRequest, errorFromResponse, unexpectedShape } from "./broker-errors";
 import { MAX_RELAY_BODY_BYTES, SELF, jsonText, readJson } from "./broker-http";
+import { confirmedHeaders } from "./broker-merge";
 import {
   NULL_OUTCOME,
   parseParams,
@@ -66,6 +67,7 @@ async function apiRequest(params: unknown, runtime: BrokerRuntime): Promise<Meth
     method: request.method,
     path: request.path,
     query: request.query,
+    headers: await confirmedHeaders(request, runtime),
     body: request.body,
     contentType: request.body === undefined ? undefined : "application/json",
   });
@@ -161,10 +163,10 @@ function relayedHead(response: Response): { status: number; headers: Record<stri
  */
 async function netFetch(params: unknown, runtime: BrokerRuntime): Promise<MethodOutcome> {
   const request = parseParams(netFetchSchema, params, "net.fetch");
-  if (runtime.plugin.allowedOrigins.length === 0) {
+  if (!runtime.plugin.networked) {
     throw new BrokerError(
       "PLUGIN_NETWORK_DENIED",
-      "This tab declares no network.allowed_origins in tab.json",
+      "This tab declares no network origin in tab.json",
     );
   }
   const headers = request.headers ? asciiJson(request.headers) : undefined;

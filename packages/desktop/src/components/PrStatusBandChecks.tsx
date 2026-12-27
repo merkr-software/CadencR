@@ -10,23 +10,10 @@ import {
 } from "lucide-react";
 import { useCallback, useState, type ReactElement, type ReactNode } from "react";
 import type { CiCheck, CiState, PrStatusSnapshot, ReviewState } from "@/api/generated";
-import { PR_ICON_STYLE, type PrIndicatorTone } from "@/components/PrStatusIndicators";
+import { PR_ICON_STYLE, TONE_TEXT, type PrIndicatorTone } from "@/components/PrStatusIndicators";
 import { CollapsibleSection } from "@/components/ui/collapsible-section";
 import { openExternalUrl } from "@/lib/open-external";
 import { cn } from "@/lib/utils";
-
-/**
- * Amber and yellow as *text*, pulled a fifth of the way toward the foreground.
- * Raw, `--acc-orange` measured 4.49:1 on the light band at 11.5px — just under
- * the bar — and the yellow sits lower still; the mix clears it in light and
- * only brightens them in dark. Rings and icons keep the raw hue
- * (`PR_ICON_STYLE`): they are non-text and their bar is 3:1.
- */
-export const TONE_TEXT: Record<PrIndicatorTone, string> = {
-  ...PR_ICON_STYLE,
-  blocked: "text-[color-mix(in_oklab,var(--acc-orange)_80%,var(--foreground))]",
-  unresolved: "text-[color-mix(in_oklab,var(--acc-yellow)_80%,var(--foreground))]",
-};
 
 const FACT_RING: Record<PrIndicatorTone, string> = {
   blocked: "ring-[var(--acc-orange)]/30",

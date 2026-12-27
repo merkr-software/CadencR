@@ -37,3 +37,30 @@ export function hasActiveTextSelection(): boolean {
   const selection = document.getSelection();
   return selection != null && !selection.isCollapsed;
 }
+
+const OPEN_OVERLAY_SELECTOR = [
+  "[data-slot='dialog-content'][data-state='open']",
+  "[data-slot='popover-content'][data-state='open']",
+  "[data-slot='dropdown-menu-content'][data-state='open']",
+  "[data-slot='dropdown-menu-sub-content'][data-state='open']",
+  "[data-slot='context-menu-content'][data-state='open']",
+  "[data-slot='context-menu-sub-content'][data-state='open']",
+  "[data-slot='select-content'][data-state='open']",
+  "[role='dialog'][data-state='open']",
+  "[role='menu'][data-state='open']",
+  "[role='listbox'][data-state='open']",
+  "[role='dialog']:not([data-state]):not([aria-hidden='true'])",
+  "[role='menu']:not([data-state]):not([aria-hidden='true'])",
+  "[role='listbox']:not([data-state]):not([aria-hidden='true'])",
+].join(",");
+
+/**
+ * Whether a dialog, a menu or a list is open, which the bare keys belong to.
+ * An overlay left open in an inert subtree (a conversation workspace kept
+ * mounted but hidden, a collapsed sidebar) owns no key: only reachable ones count.
+ */
+export function hasOpenOverlay(): boolean {
+  return Array.from(document.querySelectorAll(OPEN_OVERLAY_SELECTOR)).some(
+    (overlay) => overlay.closest("[inert]") === null,
+  );
+}

@@ -15,22 +15,6 @@ describe("ThinkingBlock", () => {
 
     expect(container).toBeEmptyDOMElement();
   });
-
-  it("is a season-mode snow surface — the whole box, not just the header", () => {
-    render(<ThinkingBlock content="Weighing two approaches" />);
-
-    const box = screen.getByRole("button", { name: /thinking/i }).closest("[data-season-surface]");
-    expect(box).toHaveAttribute("data-season-surface", "thinking");
-    // The surface is the bordered box that also contains the reasoning body.
-    expect(box).toContainElement(screen.getByText("Weighing two approaches"));
-  });
-
-  it("keeps the same surface when collapsed, so its drift stays put", () => {
-    render(<ThinkingBlock content="Weighing two approaches" expanded={false} />);
-
-    const box = screen.getByRole("button", { name: /thinking/i }).closest("[data-season-surface]");
-    expect(box).toHaveAttribute("data-season-surface", "thinking");
-  });
 });
 
 describe("thinkingPreview", () => {

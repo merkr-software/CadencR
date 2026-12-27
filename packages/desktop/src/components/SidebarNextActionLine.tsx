@@ -11,7 +11,7 @@ import { useFeaturePendingGate } from "@/hooks/useFeaturePendingGate";
 import { prAction, type NextActionKind } from "@/lib/next-actions";
 import { cn } from "@/lib/utils";
 import type { PendingKind } from "@/types/agent";
-import { useFeatureStatus } from "@/stores/session-status-selectors";
+import { useRowFeatureStatus } from "@/hooks/feature-gate-transport";
 
 type VerbTone = "permission" | "question" | "failed" | "quiet";
 
@@ -180,7 +180,7 @@ export function actionView(
  */
 export function useWaitingActionView(featureId: number): NextActionView {
   const { t } = useUiTranslation();
-  const { kind: liveKind } = useFeatureStatus(featureId);
+  const { kind: liveKind } = useRowFeatureStatus(featureId);
   const { gate, conversationOnly, errorMessage } = useFeaturePendingGate({
     featureId,
     enabled: true,
@@ -239,18 +239,11 @@ function prObject(kind: NextActionKind, prStatus: PrStatusSnapshot | undefined):
 
 function ActionLine({ view, kind }: { view: NextActionView; kind: NextActionKind }): ReactElement {
   const { label, className, detail, object } = view;
-  const { t } = useUiTranslation();
   return (
     <span
       data-feature-next-action-line
-      title={
-        object
-          ? t("sidebar.nextAction.withObject", "{{action}}: {{object}}", {
-              action: label,
-              object,
-            })
-          : detail
-      }
+      // What the line names, the row's details tell in full.
+      title={object ? undefined : detail}
       className="flex min-w-0 items-baseline gap-1 text-[11px] leading-4"
     >
       <span data-feature-next-action={kind} className={cn("shrink-0 whitespace-nowrap", className)}>

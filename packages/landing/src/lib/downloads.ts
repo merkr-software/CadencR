@@ -56,7 +56,7 @@ function macAsset(
  * the macOS version: set it once that workflow has succeeded and the checklist
  * passes.
  */
-export const LINUX_ALPHA_RELEASE: string | null = null;
+export const LINUX_ALPHA_RELEASE: string | null = "0.17.3";
 
 /** `version` is a parameter only so tests can cover both states of the flag. */
 export function linuxReleaseAssets(version: string | null): DownloadAsset[] {
@@ -78,17 +78,17 @@ export function linuxReleaseAssets(version: string | null): DownloadAsset[] {
     linuxAsset(`Cadencr-${version}-x86_64.AppImage`, "portable", {
       href: "#linux-appimage",
       label: "Linux x86-64 AppImage",
-      size: "152 MB",
+      size: "205 MB",
     }),
     linuxAsset(`Cadencr-${version}-amd64.deb`, "installer", {
       href: "#linux-deb",
       label: "Linux x86-64 DEB",
-      size: "122 MB",
+      size: "169 MB",
     }),
     linuxAsset(`Cadencr-${version}-x86_64.rpm`, "installer", {
       href: "#linux-rpm",
       label: "Linux x86-64 RPM",
-      size: "122 MB",
+      size: "150 MB",
     }),
   ];
 }
@@ -103,22 +103,22 @@ export const DOWNLOAD_ASSETS: DownloadAsset[] = [
   macAsset("arm64", "installer", {
     href: "#macos-arm64-dmg",
     label: "macOS Apple Silicon DMG",
-    size: "146 MB",
+    size: "200 MB",
   }),
   macAsset("x64", "installer", {
     href: "#macos-intel-dmg",
     label: "macOS Intel DMG",
-    size: "152 MB",
+    size: "207 MB",
   }),
   macAsset("arm64", "archive", {
     href: "#macos-arm64-zip",
     label: "macOS Apple Silicon ZIP",
-    size: "140 MB",
+    size: "195 MB",
   }),
   macAsset("x64", "archive", {
     href: "#macos-intel-zip",
     label: "macOS Intel ZIP",
-    size: "147 MB",
+    size: "201 MB",
   }),
   ...linuxReleaseAssets(LINUX_ALPHA_RELEASE),
 ];

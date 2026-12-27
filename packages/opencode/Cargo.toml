@@ -1,0 +1,31 @@
+[package]
+name = "cadencr-opencode"
+version = "0.17.3"
+edition = "2021"
+license.workspace = true
+publish = false
+
+[dependencies]
+async-trait = "0.1"
+bon.workspace = true
+cadencr-acp = { path = "../acp" }
+cadencr-agent-api = { path = "../agent-api" }
+cli-discovery = { path = "../cli-discovery" }
+futures = "0.3"
+linkme.workspace = true
+opencode-sdk-rs = { path = "../opencode-sdk-rs" }
+reqwest = { version = "0.12", features = ["json"] }
+serde_json = "1"
+tempfile = "3"
+tokio = { version = "1", features = ["macros", "process", "rt", "sync", "time"] }
+tracing = "0.1"
+
+[dev-dependencies]
+axum = "0.8"
+cadencr-agent-api = { path = "../agent-api", features = ["test-support"] }
+cadencr-acp = { path = "../acp", features = ["test-support"] }
+cadencr-process = { path = "../process", features = ["test-support"] }
+tokio = { version = "1", features = ["test-util"] }
+
+[lints]
+workspace = true

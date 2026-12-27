@@ -1,7 +1,43 @@
 // The Cargo workspace's members, read from the root manifest so that every
 // crate added there runs the Rust checks without editing the hook.
 import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { join } from "node:path";
+
+// Doctor imports the watcher before dependencies are installed.
+const require = createRequire(import.meta.url);
+
+/**
+ * The crates under the host, bottom-up: `packages/<layer>/`, crate
+ * `cadencr-<layer>`. Each may use only the ones before it
+ * (docs/ARCHITECTURE.md, Service domains).
+ */
+export const SERVICE_LAYERS = [
+  "base",
+  "git",
+  "agents",
+  "projects",
+  "conversations",
+  "plugins",
+  "mesh",
+  "schedules",
+  "editor",
+  "terminal",
+  "mcp",
+];
+
+export function parseCrateManifest(source) {
+  return require("smol-toml").parse(source);
+}
+
+/** Cargo dependencies include platform-specific tables and renamed packages. */
+export function* crateDependencies(cargo, { includeDev = false } = {}) {
+  const tables = ["dependencies", "build-dependencies"];
+  if (includeDev) tables.push("dev-dependencies");
+  for (const scope of [cargo, ...Object.values(cargo.target ?? {})]) {
+    for (const table of tables) yield* Object.entries(scope[table] ?? {});
+  }
+}
 
 /**
  * The `members` of the root manifest's `[workspace]` table. Globs are refused

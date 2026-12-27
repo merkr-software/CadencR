@@ -17,8 +17,7 @@ import {
   type PrSummary,
 } from "@/api/generated";
 import { PrMergeDialog } from "@/components/PrMergeDialog";
-import { PR_ICON_STYLE, type PrIndicatorTone } from "@/components/PrStatusIndicators";
-import { TONE_TEXT } from "@/components/PrStatusBandChecks";
+import { PR_ICON_STYLE, TONE_TEXT, type PrIndicatorTone } from "@/components/PrStatusIndicators";
 import { Button } from "@/components/ui/button";
 import { apiErrorMessage } from "@/lib/api-errors";
 import {

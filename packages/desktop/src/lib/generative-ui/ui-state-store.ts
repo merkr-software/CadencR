@@ -4,7 +4,7 @@ import { getAtPointer, setAtPointer } from "@/lib/generative-ui/json-safety";
 
 /**
  * What the user typed or chose in each settled `cadencr-ui` widget, kept
- * outside the transcript's React tree: Virtuoso drops a row scrolled away
+ * outside the transcript's React tree: a row scrolled away is unmounted
  * and the markdown tree cache rebuilds it later, so the widget's own state
  * would otherwise reset. Drafts are keyed by `widgetKey()`; the least
  * recently used go first past `MAX_DRAFTS`. A widget's answer is not a

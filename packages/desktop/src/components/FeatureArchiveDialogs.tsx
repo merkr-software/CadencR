@@ -1,10 +1,9 @@
-import { useUiTranslation } from "@/lib/i18n/ui";
 import { memo, type ReactElement } from "react";
 import { ArchiveFeatureDialog } from "@/components/ArchiveFeatureDialog";
 import type { ArchiveFeatureOptions } from "@/hooks/useArchiveFeatureAction";
-import { ConfirmDialog } from "@/components/ConfirmDialog";
+import type { DeleteFeature } from "@/hooks/useFeatureRowMutations";
+import { FeatureDeleteDialog } from "@/components/FeatureDeleteDialog";
 import type { useFeatureArchiveConfirmation } from "@/components/useFeatureArchiveConfirmation";
-import { deleteFeatureDialogTitle } from "@/lib/feature-archive-decision";
 
 interface FeatureArchiveDialogsProps {
   projectId: number;
@@ -13,7 +12,7 @@ interface FeatureArchiveDialogsProps {
   confirmation: ReturnType<typeof useFeatureArchiveConfirmation>;
   onClose: () => void;
   onArchive: (featureId: number, options: ArchiveFeatureOptions) => void;
-  onDelete: (featureId: number) => void;
+  onDelete: DeleteFeature;
 }
 
 /**
@@ -31,7 +30,6 @@ export const FeatureArchiveDialogs = memo(function FeatureArchiveDialogs({
   onArchive,
   onDelete,
 }: FeatureArchiveDialogsProps): ReactElement {
-  const { t } = useUiTranslation();
   const onOpenChange = (open: boolean): void => {
     if (!open) onClose();
   };
@@ -48,19 +46,11 @@ export const FeatureArchiveDialogs = memo(function FeatureArchiveDialogs({
         onOpenChange={onOpenChange}
         onArchive={onArchive}
       />
-      <ConfirmDialog
+      <FeatureDeleteDialog
         open={confirmFeatureId != null && confirmation.action === "delete"}
+        feature={confirmation.feature}
         onOpenChange={onOpenChange}
-        title={deleteFeatureDialogTitle(confirmation.feature, t)}
-        description={t(
-          "conversation.featureArchiveDialogs.thisCannotBeUndone",
-          "This cannot be undone.",
-        )}
-        confirmText={t("common.delete", "Delete")}
-        variant="destructive"
-        onConfirm={() => {
-          if (confirmFeatureId != null) onDelete(confirmFeatureId);
-        }}
+        onDelete={onDelete}
       />
     </>
   );

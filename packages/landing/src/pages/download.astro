@@ -19,8 +19,8 @@ const downloadGroups = [
   { title: "Linux", stage: "Alpha", note: "x86-64 · AppImage, DEB, RPM", assets: linuxAssets },
 ].filter((group) => group.assets.length > 0);
 const pageTitle = LINUX_AVAILABLE
-  ? "Download CadencR for macOS and Linux (alpha) — agent IDE"
-  : "Download CadencR for macOS — agent IDE";
+  ? "Download CadencR for macOS and Linux (alpha) · agent IDE"
+  : "Download CadencR for macOS · agent IDE";
 const pageDescription = LINUX_AVAILABLE
   ? "Download CadencR for macOS or Linux. Choose Apple Silicon or Intel on macOS, or the Linux x86-64 alpha as an AppImage, DEB, or RPM."
   : "Download CadencR for macOS on Apple Silicon or Intel.";
@@ -82,7 +82,7 @@ const structuredData = [softwareApplication, breadcrumbs];
         </h2>
         <p class="mt-2 min-h-[44px] text-[13.5px] leading-[1.6] text-muted-foreground" data-download-copy>
           {defaultDownload
-            ? "Defaults to Apple Silicon — the right build for every Mac since 2020. On an Intel Mac, pick the Intel target below."
+            ? "Defaults to Apple Silicon, the right build for every Mac since 2020. On an Intel Mac, pick the Intel target below."
             : "We could not determine a shipped build for this device yet."}
         </p>
         <div class="mt-5 flex flex-wrap gap-2">

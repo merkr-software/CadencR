@@ -6,6 +6,19 @@ use cadencr_plugin_core::plugin::{
     ResolvedMember,
 };
 
+/// What `plugin validate` inspects.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
+pub(crate) enum PluginKind {
+    Provider,
+    Theme,
+    Tab,
+    /// A tab folder whose `tab.json` contributes a page.
+    Page,
+    Lsp,
+    /// A multi-export plugin: `plugin.json` and each member folder it names.
+    Plugin,
+}
+
 const FAILED: &str = "PLUGIN_VALIDATION_FAILED";
 
 /// The id and version a member's own document declares; neither for a
@@ -125,8 +138,12 @@ fn check_member(
             let agent = &provider.descriptor.agent;
             Ok((Declared::of(&agent.id, &agent.version), message))
         }
-        PluginMemberKind::Tab => crate::tab::validate_folder(&member.directory, run_backend)
-            .map(|(manifest, message)| (Declared::of(&manifest.id, &manifest.version), message)),
+        PluginMemberKind::Tab | PluginMemberKind::Page => crate::tab::validate_folder(
+            &member.directory,
+            run_backend,
+            member.kind == PluginMemberKind::Page,
+        )
+        .map(|(manifest, message)| (Declared::of(&manifest.id, &manifest.version), message)),
         PluginMemberKind::Lsp => {
             crate::lsp::validate_folder(&member.directory).map(|(descriptor, message)| {
                 (Declared::of(&descriptor.id, &descriptor.version), message)

@@ -22,7 +22,7 @@ export function isDockerfilePath(filePath: string): boolean {
 /**
  * True when `filePath` looks like an env file: `.env`, `.env.local`,
  * `local.env`, `development.env`, `api.env`, etc. Matches the backend
- * helper in `packages/service/src/shared/env_file.rs` so the editor's
+ * helper in `packages/base/src/shared/env_file.rs` so the editor's
  * language detection and the file-listing endpoints agree.
  */
 export function isEnvFilePath(filePath: string): boolean {
@@ -44,7 +44,7 @@ export function isSvgFile(filePath: string): boolean {
   return getFileExtension(filePath) === "svg";
 }
 
-export function isDelimitedTextFile(filePath: string): boolean {
+function isDelimitedTextFile(filePath: string): boolean {
   const ext = getFileExtension(filePath);
   return ext === "csv" || ext === "tsv";
 }

@@ -4,10 +4,10 @@ import { CADENCR_DARK_THEME } from "@/lib/themes/cadencr-dark";
 /**
  * Base palette used when the backend has nothing to fall back to either
  * (no `alacritty.toml`, and no override). Mirrors the eight ANSI colors the
- * service itself hardcodes as `AppState.fallback_palette`
- * (`packages/service/src/app_state.rs`) — same values, so there is no visual
- * discontinuity between "no config" and "config exists but is silent about
- * colors" states.
+ * service itself hardcodes as `fallback_palette`
+ * (`packages/terminal/src/terminal/alacritty_config.rs`) — same values,
+ * so there is no visual discontinuity between "no config" and "config exists
+ * but is silent about colors" states.
  *
  * `XTermPalette` (CadencR's theme type) and `TerminalPalette` (celeritty's)
  * carry the same sixteen ANSI slots plus foreground/background/cursor; only

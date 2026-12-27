@@ -76,6 +76,7 @@ use walk::MESSAGE_BATCH;
 mod tests {
     use super::test_support::*;
     use super::*;
+    use cadencr_projects::host::test_support::QuietHost;
 
     const BASH_OUTPUT: compaction::ToolRow = compaction::ToolRow::Output { keep_diff: false };
 
@@ -654,7 +655,7 @@ mod tests {
             .content_compacted_at;
         assert!(marked.is_some());
 
-        update_status(&pool, 1, FeatureStatus::Active)
+        update_status(&pool, 1, FeatureStatus::Active, &QuietHost)
             .await
             .unwrap();
         sqlx::query(
@@ -664,7 +665,7 @@ mod tests {
         .execute(&pool)
         .await
         .unwrap();
-        update_status(&pool, 1, FeatureStatus::Archived)
+        update_status(&pool, 1, FeatureStatus::Archived, &QuietHost)
             .await
             .unwrap();
 

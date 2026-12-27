@@ -5,6 +5,7 @@ import { buildFeatureForest, descendantIdsOf } from "./feature-hierarchy";
 function feature(id: number, parent?: number): Feature {
   return {
     id,
+    uuid: `feature-uuid-${id}`,
     project_id: 1,
     title: `Feature ${id}`,
     status: "active",

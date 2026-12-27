@@ -1,44 +1,54 @@
 ---
 layout: "@/layouts/DocLayout.astro"
-title: "Usage Stats"
-description: "Inspect durable token and message activity by day, provider, model, and thinking level."
-lastReviewed: "2026-10-13"
-version: "0.13.0"
+title: "Usage and plan limits"
+description: "See what is left of your plans, and your tokens and messages by day, provider, and model."
+lastReviewed: "2026-12-27"
+version: "0.18.0"
 ---
 
 import DocScreenshot from "@/components/docs/DocScreenshot.astro";
-import messagesImage from "@/assets/docs/v0.13.0/usage-messages.png";
-import pageImage from "@/assets/docs/v0.13.0/usage-stats.png";
+import messagesImage from "@/assets/docs/v0.18.0/usage-messages.png";
+import pageImage from "@/assets/docs/v0.18.0/usage-stats.png";
 
-Open **Settings → Usage** to inspect recorded activity across conversations. A new conversation also shows a daily grid for the last **30 days** before its first prompt.
+**Settings → Usage** shows two things: what is left of the plan of each provider account, and the tokens and messages you have used over time. An empty conversation also shows your last 30 days.
 
 <DocScreenshot
   src={pageImage}
-  alt="The current daily usage view with synthetic activity for the documentation example."
-  caption="The current daily usage view with synthetic activity for the documentation example."
+  alt="The Usage page with tokens per day over 30 days, split by provider."
+  caption="Tokens by provider over 30 days. These counts are example data."
   bordered={false}
   rounded
   elevated
 />
 
-## Messages or tokens
+## Plan limits
 
-Switch between **Messages** and **Tokens**. The choice is remembered. Daily cells show activity at a glance; open a day for provider/model detail.
+Each account shows its limits as the provider reports them: how much is left, and when each one resets. A limit is shared by every conversation on that account. Several profiles of one provider each have their own line.
 
-| Measure                         | Meaning                                                             |
-| ------------------------------- | ------------------------------------------------------------------- |
-| Messages                        | Recorded user-message activity, including totals and daily averages |
-| Input tokens                    | Provider-native input usage when reported                           |
-| Output tokens                   | Provider-native output usage when reported                          |
-| Provider/model/effort breakdown | Attribution for the recorded activity                               |
+Claude Code and Codex report limits, and so does the Antigravity plugin. OpenCode does not. An account billed by usage has no plan limit to show.
 
-These are recorded usage counts, not an invoice or a provider-independent price estimate. Models and providers can report different details.
+The limits also stand above **Settings** in the sidebar, one figure per provider. Hover a figure to see the details and choose which limit it stands for; by default it is the lowest. Turn an account off here to hide it from the sidebar.
+
+When a limit stops an agent, its conversation offers to [resume after the reset](../session-view/#resume-after-a-usage-limit).
+
+## Read the chart
+
+| Control    | Choices                                                                         |
+| ---------- | ------------------------------------------------------------------------------- |
+| Measure    | Total, input, or output tokens, or messages you sent                            |
+| Group by   | Provider, or provider and model                                                 |
+| Scale      | **Absolute** compares days with the busiest one; **Share** shows each day's mix |
+| Time range | 7, 30, or 90 days                                                               |
+
+Hover a day for its breakdown. The tiles sum up the period, with your daily average and your top provider or model.
+
+Tokens come from each provider's own reports, and providers do not all count the same way. These are usage counts, not a bill or a price estimate. Days follow UTC.
 
 ## Message activity
 
 <DocScreenshot
   src={messagesImage}
-  alt="Usage Stats in Messages mode with example counts by provider."
+  alt="The Usage page in Messages mode, with messages per day split by provider."
   caption="Messages mode shows sent prompts, a daily average, and provider activity. These counts are example data."
   rounded
   elevated
@@ -46,26 +56,18 @@ These are recorded usage counts, not an invoice or a provider-independent price 
 
 ## Durable totals
 
-Usage records are stored separately from the conversation transcript. Archiving or deleting a conversation does not erase already recorded totals.
-
-The initial history import covers the previous 30 days from supported local **Claude Code, Codex, and OpenCode** histories. Providers without equivalent local history support do not automatically gain an imported history from another provider.
-
-New records use the provider's accounting and deduplication rules. Codex completed responses are recorded once across resume/replay; fixes to new recording do not rewrite previously stored totals.
+Usage is stored apart from conversations: archiving or deleting one does not erase its figures. On first launch, CadencR also imports the last 30 days from the local histories of **Claude Code, Codex, and OpenCode**.
 
 ## Read warnings and missing data
 
-Shutdown or recording failures can leave activity incomplete. CadencR surfaces that risk visibly. A missing report is not evidence of zero provider usage, and historical records may not contain every metric added in a later version.
+If some usage could not be recorded, the page says so: the totals are then too low. A provider that reports nothing shows no tokens, which does not mean it used none.
 
 ## Context usage is a different view
 
-The conversation's context indicator measures its current context from provider-reported information. It can show known token counts while waiting for the window size. Usage Stats aggregates durable activity across time and conversations.
-
-## Use the view in a workflow
-
-Check the last month before starting a new task, inspect a busy day for its provider/model mix, or compare message counts and tokens when understanding how your work changed. Use the filters and details actually available in the view rather than treating unlike provider metrics as identical.
+The gauge in the composer shows how full one conversation's context window is. This page adds up activity across conversations and time.
 
 ## Related guides
 
-- [Session view](../session-view/) — context counts and compaction.
-- [Providers](../providers/) — model and effort controls.
-- [Settings](../settings/) — where Stats lives.
+- [Session view](../session-view/): context, compaction, and resuming after a limit.
+- [Sidebar](../sidebar/): plan limits at a glance.
+- [Providers](../providers/): accounts and profiles.

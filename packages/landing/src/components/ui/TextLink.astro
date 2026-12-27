@@ -1,0 +1,15 @@
+---
+import type { HTMLAttributes } from "astro/types";
+
+/** A quiet underlined link for the end of a text block, where a button would be too loud. */
+type Props = HTMLAttributes<"a">;
+
+const { class: className, ...rest } = Astro.props;
+---
+<a
+  class:list={[
+    "text-[13.5px] font-medium text-foreground/80 underline decoration-foreground/25 underline-offset-4 hover:text-foreground hover:decoration-foreground/60",
+    className,
+  ]}
+  {...rest}
+><slot /></a>

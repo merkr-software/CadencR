@@ -1,5 +1,5 @@
 import { translateUi } from "@/lib/i18n/ui";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useUpdateFeatureLabel, type Feature } from "@/api/generated";
 import type { FeatureLabelEditing } from "@/components/ProjectFeatureRowParts";
@@ -56,4 +56,27 @@ export function useRowLabelEditor() {
     }),
     [cancel, draft, editingFeatureId, isPending, mutate, start],
   );
+}
+
+/**
+ * "Set label" from a row's context menu: `start` runs once the menu has fully
+ * closed. Opening the editor straight from `onSelect` races Radix's focus and
+ * pointer teardown.
+ */
+export function useLabelEditAfterMenu(start: () => void): {
+  request: () => void;
+  onCloseAutoFocus: (event: Event) => void;
+} {
+  const requestedRef = useRef(false);
+  return {
+    request: () => {
+      requestedRef.current = true;
+    },
+    onCloseAutoFocus: (event) => {
+      if (!requestedRef.current) return;
+      requestedRef.current = false;
+      event.preventDefault();
+      start();
+    },
+  };
 }

@@ -1,5 +1,6 @@
 import { useId } from "react";
 import { FolderOpen, Loader2 } from "lucide-react";
+import { DialogSubmitHint } from "@/components/KbdShortcut";
 import { Button } from "@/components/ui/button";
 import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -74,6 +75,7 @@ export function ProviderDialogFooter({
                   "settings.providers.createProviderWorkspaceDialog.create",
                   "Create provider project",
                 )}
+          {isCreating ? null : <DialogSubmitHint />}
         </Button>
       </DialogFooter>
       <p aria-live="polite" className="sr-only">

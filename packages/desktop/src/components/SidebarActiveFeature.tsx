@@ -16,9 +16,14 @@ import { SidebarAttentionShortcuts } from "@/components/SidebarShortcuts";
 import { SidebarSections } from "@/components/SidebarSections";
 import { useIsHomeRoute, useRouteFeatureId, useRouteProjectId } from "@/hooks/useRouteFeatureIds";
 import { useSidebarKeyboardNavigation } from "@/hooks/useSidebarKeyboardNavigation";
+import { useIsRemoteConversationRoute } from "@/lib/mesh/remote-conversation-route";
 
 interface SidebarSelection {
-  /** The last active conversation: remembered on non-home pages (e.g. Settings), cleared on `/`. */
+  /**
+   * The last active conversation: remembered on non-home pages (e.g.
+   * Settings), cleared on `/` and on another machine's conversation (row
+   * actions and shortcuts must not act on a conversation that isn't on screen).
+   */
   selectedFeatureId: number | null;
 }
 
@@ -46,18 +51,26 @@ export function SidebarActiveFeatureProvider({ children }: { children: ReactNode
 /**
  * Keeps the remembered sidebar selection in sync with route navigations that
  * bypass row clicks (such as archiving or deleting the open conversation), and
- * clears it on the home screen where no conversation is open.
+ * clears it where no conversation of this machine is open: the home screen
+ * and another machine's conversation.
  */
 function SidebarSelectionRouteSync(): null {
   const store = useSelectionStore();
   const routeFeatureId = useRouteFeatureId();
-  const isHome = useIsHomeRoute();
+  const isHome = useNoLocalConversationRoute();
   useEffect(() => {
     const current = store.getState().selectedFeatureId;
     const next = routeFeatureId ?? (isHome ? null : current);
     if (next !== current) store.setState({ selectedFeatureId: next });
   }, [isHome, routeFeatureId, store]);
   return null;
+}
+
+/** The home screen, or another machine's conversation: no conversation of this machine is open. */
+function useNoLocalConversationRoute(): boolean {
+  const isHome = useIsHomeRoute();
+  const isRemote = useIsRemoteConversationRoute();
+  return isHome || isRemote;
 }
 
 function useSelectionStore(): SidebarSelectionStore {
@@ -78,7 +91,7 @@ interface SidebarActiveIds {
 function useSidebarActiveIds(): SidebarActiveIds {
   const activeProjectId = useRouteProjectId();
   const routeFeatureId = useRouteFeatureId();
-  const isHome = useIsHomeRoute();
+  const isHome = useNoLocalConversationRoute();
   const effectiveFeatureId = useStore(
     useSelectionStore(),
     (state) => routeFeatureId ?? (isHome ? null : state.selectedFeatureId),

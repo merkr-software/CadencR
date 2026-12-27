@@ -13,6 +13,7 @@ import {
   isToolCallError,
 } from "@/lib/tool-adapter";
 import { ToolCallBlock } from "@/components/AgentToolCallBlock";
+import { MessageIdContext } from "@/components/image-lightbox/conversation-gallery";
 import { renderFileChangeBlocks } from "@/components/file-change-block";
 import { UserMessageBlock } from "@/components/UserMessageBlock";
 import { WidgetActionScope } from "@/components/generative-ui/ConversationUiActionsContext";
@@ -48,8 +49,6 @@ import {
 import { verbosityControlsCollapse, type AgentVerbosityMode } from "@/lib/agent-verbosity";
 import { blockMessageDbId } from "@/stores/ws-message-identity";
 import type { SessionReplyEnvelope } from "@/lib/session-reply";
-
-export type { AgentBlockData, BlockType } from "@/types/agent-block";
 import {
   rendersStandaloneToolResult,
   rendersToolCall,
@@ -76,7 +75,9 @@ interface AgentBlockProps {
 export const AgentBlock = memo(function AgentBlock(props: AgentBlockProps) {
   return (
     <WidgetActionScope block={props.block}>
-      <AgentBlockBody {...props} />
+      <MessageIdContext.Provider value={blockMessageDbId(props.block)}>
+        <AgentBlockBody {...props} />
+      </MessageIdContext.Provider>
     </WidgetActionScope>
   );
 });
@@ -96,7 +97,7 @@ function AgentBlockBody({
   const loadedFullContent = contentMode === "loaded-full";
   const actions = contentMode !== "preview";
   // Cache the rendered markdown tree for STABLE blocks (keyed by block id) so
-  // Virtuoso recycling reuses it across mounts. The actively streaming block is
+  // a row scrolling back reuses it across mounts. The actively streaming block is
   // deliberately NOT cached: its content changes every batch, so caching each
   // partial snapshot would churn the LRU with entries never read again. Its
   // re-parse is instead bounded by `useStreamingMarkdownReveal` in the leaf

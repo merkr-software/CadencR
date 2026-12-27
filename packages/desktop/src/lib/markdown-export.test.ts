@@ -32,6 +32,26 @@ describe("toPlainText", () => {
   it("strips strikethrough", () => {
     expect(toPlainText("~~gone~~")).toBe("gone");
   });
+
+  it.each([
+    ["a path with underscores", "@src/__tests__/a_b_c.ts"],
+    ["a quoted path", '@"src/my __files__/a_b_c.ts"'],
+  ])("keeps %s as written", (_case, reference) => {
+    expect(toPlainText(`- **see** ${reference} and _then_ ${reference}`)).toBe(
+      `see ${reference} and then ${reference}`,
+    );
+    expect(toPlainText(`**read ${reference} first**`)).toBe(`read ${reference} first`);
+  });
+
+  it("drops a conversation's link, which names nothing outside Cadencr, but not its title", () => {
+    const reference = "[@@qa_project / Fix _flaky_ tests](cadencr-conversation:feature/42)";
+    expect(toPlainText(`- **see** ${reference}`)).toBe("see @@qa_project / Fix _flaky_ tests");
+  });
+
+  it("strips everything else as before, text that looks held included", () => {
+    expect(toPlainText("`@src/a_b_c.ts` and me@x_y_z.dev")).toBe("@src/abc.ts and me@xyz.dev");
+    expect(toPlainText("\u00017\u0001 **b** @src/a.ts")).toBe("\u00017\u0001 b @src/a.ts");
+  });
 });
 
 describe("toSlackMrkdwn", () => {

@@ -1,6 +1,7 @@
 /*
- * Rendering-cost utilities for the agent conversation, which holds the heaviest
- * content in the app and has to stay responsive on low-end CPUs.
+ * Rendering-cost utilities for the agent conversation and the Git diff list,
+ * which hold the heaviest content in the app and have to stay responsive on
+ * low-end CPUs.
  */
 
 /**

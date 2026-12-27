@@ -19,7 +19,7 @@ export const MODEL_SEGMENT = "inline-flex h-full items-center gap-1.5 px-2.5 tra
 // In the composer these answer to the instrument row they sit in (either of
 // the card's two rows, which share its width): labels hold until the card
 // itself gets genuinely tight.
-export const INSTRUMENT_LABELS = "@max-[26rem]:hidden";
+const INSTRUMENT_LABELS = "@max-[26rem]:hidden";
 
 interface ThinkingEffortSegmentProps {
   displayedThinkingEffort: ThinkingEffortLevel;
@@ -31,6 +31,8 @@ interface ThinkingEffortSegmentProps {
   trailingSegment: boolean;
   /** Composer instrument row: neutral bars, the effort named beside them. */
   instrument?: boolean;
+  /** Off where the shortcut sets another session's effort. */
+  showShortcut?: boolean;
 }
 
 /**
@@ -46,6 +48,7 @@ export function ThinkingEffortSegment({
   onChange,
   trailingSegment,
   instrument = false,
+  showShortcut = true,
 }: ThinkingEffortSegmentProps): ReactNode {
   const { t } = useUiTranslation();
   const thinkingKeys = useShortcutKeys("agent-thinking");
@@ -75,7 +78,7 @@ export function ThinkingEffortSegment({
             effort: thinkingEffortLabel(displayedThinkingEffort),
           },
         )}
-        keys={thinkingKeys}
+        keys={showShortcut ? thinkingKeys : undefined}
       >
         {phone ? (
           <ThinkingEffortMenu

@@ -3,7 +3,9 @@
 
 mod audience;
 mod configuration;
-mod git_subcommand;
+mod daily;
+mod feature_routes;
+mod features;
 pub mod models;
 mod payload;
 mod preferences;
@@ -12,14 +14,14 @@ mod runtime;
 
 use std::sync::{Arc, OnceLock};
 
+use crate::domain::settings_store;
 use crate::error::AppError;
-use models::{
-    DiagnosticCategory, DiagnosticFrame, DiagnosticReport, ProductEvent, TelemetryConsent,
-    TelemetryPreferences, TurnOutcome, TurnSummary,
-};
+use crate::shared::diagnostics::{self, DiagnosticCategory, DiagnosticFrame, DiagnosticReport};
+use models::{ProductEvent, TelemetryConsent, TelemetryPreferences, TurnOutcome, TurnSummary};
 use runtime::{Event, Telemetry};
 
-pub use git_subcommand::GitSubcommand;
+pub use feature_routes::{command_used, feature_usage_middleware};
+pub use features::{FeatureSource, FeatureUse, TrackedFeature};
 
 static TELEMETRY: OnceLock<Arc<Telemetry>> = OnceLock::new();
 static MUTATION: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
@@ -32,28 +34,19 @@ pub fn initialize(app_version: Option<&str>) {
     );
     if TELEMETRY.set(runtime.clone()).is_ok() {
         runtime.spawn();
+        diagnostics::set_reporter(capture_diagnostic);
+        settings_store::on_global_edit(settings_changed);
         let previous = std::panic::take_hook();
         std::panic::set_hook(Box::new(move |info| {
-            let frames = info.location().and_then(source_frame).into_iter().collect();
+            let frames = info
+                .location()
+                .and_then(diagnostics::source_frame)
+                .into_iter()
+                .collect();
             diagnostic(DiagnosticCategory::ServicePanic, frames);
             previous(info);
         }));
     }
-}
-
-/// Only CadencR service source positions (`src/…`): no dependency, toolchain or machine paths.
-pub fn source_frame(location: &std::panic::Location<'_>) -> Option<DiagnosticFrame> {
-    let filename = location.file().split("packages/service/").last()?;
-    (filename.starts_with("src/")
-        && filename.len() <= 180
-        && filename
-            .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || b"/_.-".contains(&b)))
-    .then(|| DiagnosticFrame {
-        filename: filename.into(),
-        lineno: location.line(),
-        colno: location.column(),
-    })
 }
 
 pub fn snapshot() -> Result<TelemetryPreferences, AppError> {
@@ -83,11 +76,29 @@ pub async fn update(
 }
 
 /// Called only after local desktop authentication; service/MCP startup is not activity.
-pub async fn activity() {
-    let _guard = MUTATION.lock().await;
-    if let Some(runtime) = TELEMETRY.get() {
+pub async fn activity(pool: &sqlx::SqlitePool) {
+    let Some(runtime) = TELEMETRY.get() else {
+        return;
+    };
+    {
+        let _guard = MUTATION.lock().await;
         runtime.activity().await;
     }
+    if !runtime.daily_activity_due() {
+        return;
+    }
+    match daily::read(pool).await {
+        Ok(summary) => runtime.capture(Event::Product(ProductEvent::AppActiveDaily(summary))),
+        Err(error) => {
+            tracing::warn!(%error, "could not summarize the daily activity");
+            runtime.fail_usage();
+        }
+    }
+}
+
+/// A person or an agent used `feature`. Sent once per UTC day and source.
+pub fn feature_used(feature: TrackedFeature, source: FeatureSource) {
+    product(ProductEvent::FeatureUsed(feature, source));
 }
 
 pub fn capture_diagnostic(report: DiagnosticReport) {

@@ -14,9 +14,12 @@ afterEach(() => {
 });
 describe("foreground monthly audience activity", () => {
   it("does not call protected activity until enabled and configured, and stops on opt-out", async () => {
-    const { rerender, unmount } = renderHook(({ enabled }) => useTelemetryActivity(enabled), {
-      initialProps: { enabled: false },
-    });
+    const { rerender, unmount } = renderHook(
+      ({ enabled }) => useTelemetryActivity(enabled, false),
+      {
+        initialProps: { enabled: false },
+      },
+    );
     expect(recordActivity).not.toHaveBeenCalled();
     rerender({ enabled: true });
     await act(async () => {});
@@ -35,9 +38,20 @@ describe("foreground monthly audience activity", () => {
     expect(recordActivity).toHaveBeenCalledTimes(2);
     unmount();
   });
+  it("records at once when usage analytics are turned on", async () => {
+    const { rerender, unmount } = renderHook(({ usage }) => useTelemetryActivity(true, usage), {
+      initialProps: { usage: false },
+    });
+    await act(async () => {});
+    expect(recordActivity).toHaveBeenCalledTimes(1);
+    rerender({ usage: true });
+    await act(async () => {});
+    expect(recordActivity).toHaveBeenCalledTimes(2);
+    unmount();
+  });
   it("waits while hidden, then records when visible", async () => {
     const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
-    const { unmount } = renderHook(() => useTelemetryActivity(true));
+    const { unmount } = renderHook(() => useTelemetryActivity(true, false));
     expect(recordActivity).not.toHaveBeenCalled();
     visibility.mockReturnValue("visible");
     await act(async () => {
@@ -49,7 +63,7 @@ describe("foreground monthly audience activity", () => {
   });
   it("surfaces activity errors and clears them after a successful retry", async () => {
     vi.mocked(recordActivity).mockRejectedValue(new Error("Service unavailable"));
-    const { result, unmount } = renderHook(() => useTelemetryActivity(true));
+    const { result, unmount } = renderHook(() => useTelemetryActivity(true, false));
     await act(async () => {});
     expect(result.current).toBe("Service unavailable");
     vi.mocked(recordActivity).mockResolvedValue(undefined);

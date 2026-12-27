@@ -1,17 +1,21 @@
 import { WorkspaceGitContext } from "@/hooks/useProjectGit";
 import { useState, type ReactElement } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import userEvent from "@testing-library/user-event";
 import { toast } from "sonner";
 import { act, createTestQueryClient, screen, waitFor } from "@/test-utils";
 import * as apiClient from "@/api/client";
 import {
   getGetWorkspaceSettingQueryKey,
+  type MeshNode,
+  type PlacementEntry,
   type SetSettingRequest,
   type SettingValueResponse,
   type VirtualSkillPayload,
 } from "@/api/generated";
 import type { PromptEditorHandle } from "@/components/prompt-editor/PromptEditor";
+import { endLaunchPlan, registerLaunchPlanner } from "@/lib/mesh/launch-plan";
+import { useMachineRegistryStore } from "@/stores/machine-registry-store";
 import { CLAUDE_BYPASS_PERMISSIONS_SETTING_KEY } from "@/shared/permission-mode-settings";
 import { focusInSkillWizard } from "./skill-wizard-focus";
 import { useVirtualSkillWizard } from "./useVirtualSkillWizard";
@@ -36,16 +40,26 @@ const render = renderWithQueries(
 );
 beforeEach(rejectApiRequests);
 
-const { mockUseListVirtualSkills, mockAgentCatalog, mockSetWorkspaceSetting } = vi.hoisted(() => ({
+const {
+  mockUseListVirtualSkills,
+  mockAgentCatalog,
+  mockSetWorkspaceSetting,
+  mockUseListMeshNodes,
+  mockPlaceTask,
+} = vi.hoisted(() => ({
   mockUseListVirtualSkills: vi.fn(),
   mockAgentCatalog: vi.fn(),
   mockSetWorkspaceSetting:
     vi.fn<(key: string, body: SetSettingRequest) => Promise<SettingValueResponse>>(),
+  mockUseListMeshNodes: vi.fn(),
+  mockPlaceTask: vi.fn(),
 }));
 
 vi.mock("@/api/generated", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/api/generated")>()),
   useListVirtualSkills: (...args: unknown[]) => mockUseListVirtualSkills(...args),
+  useListMeshNodes: (...args: unknown[]) => mockUseListMeshNodes(...args),
+  placeTask: (...args: unknown[]) => mockPlaceTask(...args),
   setWorkspaceSetting: (key: string, body: SetSettingRequest) => mockSetWorkspaceSetting(key, body),
 }));
 
@@ -60,29 +74,58 @@ const SKILLS: VirtualSkillPayload[] = [
     description: "Spawn an independent reviewer session on this worktree",
     details: "Starts a separate, read-only reviewer session.",
     argument_hint: "unstaged (default) or branch",
-    parameters: { agent: true, worktrees: ["same", "new", "project"] },
+    parameters: {
+      agent: true,
+      worktrees: ["same", "new", "project"],
+      machine_worktrees: ["pushed", "new", "project"],
+    },
   },
   {
     command: "cadencr:handoff",
     description: "Transfer this work to a successor session",
     details: "Writes a self-contained brief and hands work to a successor session.",
     argument_hint: "Who to hand off to, or why",
-    parameters: { agent: true, worktrees: ["same", "new", "project"] },
+    parameters: {
+      agent: true,
+      worktrees: ["same", "new", "project"],
+      machine_worktrees: ["pushed", "new", "project"],
+    },
   },
   {
     command: "cadencr:parallelize",
     description: "Fan out independent sub-tasks into isolated worktrees",
     details: "Spawns one session per sub-task in its own new worktree.",
     argument_hint: "The independent sub-tasks",
-    parameters: { agent: true, worktrees: ["new"] },
+    parameters: { agent: true, worktrees: ["new"], machine_worktrees: ["new"] },
   },
   {
     command: "cadencr:status",
     description: "Render the live tree",
     details: "Read-only.",
     argument_hint: null,
-    parameters: { agent: false, worktrees: [] },
+    parameters: { agent: false, worktrees: [], machine_worktrees: [] },
   },
+];
+
+function meshNode(overrides: Partial<MeshNode> & Pick<MeshNode, "id" | "name">): MeshNode {
+  return {
+    arch: "aarch64",
+    cadencr_version: "0.18.0",
+    headless: false,
+    is_self: false,
+    linked: true,
+    online: true,
+    os: "macos",
+    urls: [],
+    urls_from_self: true,
+    ...overrides,
+  };
+}
+
+const MESH: MeshNode[] = [
+  meshNode({ id: "node-z", name: "Zed box", online: false }),
+  meshNode({ id: "node-b", name: "Linux box" }),
+  meshNode({ id: "node-a", name: "Studio", is_self: true }),
 ];
 
 const AGENT_CATALOG = {
@@ -132,8 +175,16 @@ const AGENT_CATALOG = {
 const focusPrompt = vi.fn();
 const editorRef = { current: { focus: focusPrompt } as unknown as PromptEditorHandle };
 
-function Harness({ text }: { text: string }): ReactElement {
-  const wizard = useVirtualSkillWizard(text);
+function Harness({
+  text,
+  projectId,
+  wsSessionId,
+}: {
+  text: string;
+  projectId?: number;
+  wsSessionId?: string;
+}): ReactElement {
+  const wizard = useVirtualSkillWizard(text, { projectId, providerId: "claude_code", wsSessionId });
   const [sent, setSent] = useState("");
   return (
     <>
@@ -143,7 +194,11 @@ function Harness({ text }: { text: string }): ReactElement {
         type="button"
         data-busy-now={wizard.isBusyNow()}
         disabled={wizard.isBusy}
-        onClick={() => setSent(wizard.decorate(text))}
+        onClick={() => {
+          const outgoing = wizard.decorate(text);
+          if (typeof outgoing === "string") setSent(outgoing);
+          else void outgoing.then(setSent);
+        }}
       >
         send
       </button>
@@ -162,12 +217,19 @@ function seedSkillPreference(
 
 beforeEach(() => {
   focusPrompt.mockReset();
+  mockPlaceTask.mockReset();
   mockSetWorkspaceSetting.mockReset();
   mockSetWorkspaceSetting.mockImplementation(async (_key, body) => ({ value: body.value }));
   mockUseListVirtualSkills.mockReturnValue({
     data: SKILLS,
     isLoading: false,
     isError: false,
+  });
+  mockUseListMeshNodes.mockReturnValue({
+    data: MESH,
+    error: null,
+    isError: false,
+    refetch: vi.fn(),
   });
   mockAgentCatalog.mockReturnValue({
     data: AGENT_CATALOG,
@@ -725,4 +787,264 @@ describe("VirtualSkillWizard", () => {
     await user.keyboard("{Escape}");
     expect(focusPrompt).toHaveBeenCalledOnce();
   });
+
+  it("hides the machine choice while the mesh holds only this machine", () => {
+    mockUseListMeshNodes.mockReturnValue({
+      data: [MESH[2]],
+      error: null,
+      isError: false,
+      refetch: vi.fn(),
+    });
+    render(<Harness text="/cadencr:review" />);
+    expect(screen.queryByRole("combobox", { name: /Runs on/ })).not.toBeInTheDocument();
+  });
+
+  it("runs on another machine: its peers, the pushed branch and the flag", async () => {
+    const user = userEvent.setup();
+    render(<Harness text="/cadencr:review branch" />);
+    await user.click(screen.getByRole("combobox", { name: "Runs on: This machine" }));
+    const options = await screen.findAllByRole("option");
+    // This machine, then the peers that can take it, an offline one last and disabled.
+    expect(options.map((option) => option.textContent)).toEqual([
+      "StudioThis machine",
+      "Linux box",
+      "Zed boxoffline",
+    ]);
+    expect(options[2]).toHaveAttribute("aria-disabled", "true");
+    await user.click(options[1]);
+
+    expect(screen.getByRole("combobox", { name: "Runs on: Linux box" })).toBeInTheDocument();
+    // The same worktree cannot follow: the pushed branch takes its place.
+    expect(
+      screen.getByRole("button", { name: "Where it works: Same branch, pushed" }),
+    ).toBeInTheDocument();
+    // Followed from here like a session here: no degraded-follow warning.
+    expect(screen.queryByText(/does not come back from/)).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "send" }));
+    await vi.waitFor(() =>
+      expect(screen.getByTestId("sent")).toHaveTextContent(
+        "/cadencr:review --machine=node-b branch",
+      ),
+    );
+
+    await user.click(screen.getByRole("combobox", { name: "Runs on: Linux box" }));
+    await user.click(await screen.findByRole("option", { name: /Studio/ }));
+    expect(
+      screen.getByRole("button", { name: "Where it works: Same worktree" }),
+    ).toBeInTheDocument();
+  });
+
+  it("keeps the machine and its worktree for this composer only", async () => {
+    const user = userEvent.setup();
+    const queryClient = createTestQueryClient();
+    const saved = JSON.stringify({ worktree: "project" });
+    seedSkillPreference(queryClient, "virtual_skill_config.review", saved);
+    const { unmount } = render(<Harness text="/cadencr:review" />, { queryClient });
+    await user.click(screen.getByRole("combobox", { name: "Runs on: This machine" }));
+    await user.click(await screen.findByRole("option", { name: /Linux box/ }));
+    await user.click(screen.getByRole("button", { name: "Where it works: Project folder" }));
+    await user.click(await screen.findByRole("menuitem", { name: /New worktree/ }));
+    expect(
+      screen.getByTitle("Added after the command: --machine=node-b --worktree=new"),
+    ).toBeInTheDocument();
+    expect(mockSetWorkspaceSetting).not.toHaveBeenCalled();
+
+    // The agent picked there is saved, with this machine's own placement.
+    await user.click(
+      screen.getByRole("button", { name: "Model: the agent picks. Choose a model" }),
+    );
+    await user.click(await screen.findByRole("option", { name: /^Haiku/ }));
+    await waitFor(() =>
+      expect(mockSetWorkspaceSetting).toHaveBeenCalledWith("virtual_skill_config.review", {
+        value: JSON.stringify({
+          target: { providerId: "claude_code", modelId: "haiku" },
+          worktree: "project",
+        }),
+        expected_value: saved,
+      }),
+    );
+    expect(screen.getByRole("combobox", { name: "Runs on: Linux box" })).toBeInTheDocument();
+
+    // Another composer starts from this machine again.
+    unmount();
+    render(<Harness text="/cadencr:review" />, { queryClient });
+    expect(screen.getByRole("combobox", { name: "Runs on: This machine" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Where it works: Project folder" }),
+    ).toBeInTheDocument();
+  });
+
+  it("warns when the chosen machine goes offline", async () => {
+    const user = userEvent.setup();
+    render(<Harness text="/cadencr:review" />);
+    await user.click(screen.getByRole("combobox", { name: "Runs on: This machine" }));
+    await user.click(await screen.findByRole("option", { name: /Linux box/ }));
+    mockUseListMeshNodes.mockReturnValue({
+      data: [MESH[2], meshNode({ id: "node-b", name: "Linux box", online: false })],
+      error: null,
+      isError: false,
+      refetch: vi.fn(),
+    });
+    // The next render reads the refreshed list (react-query re-renders on its own).
+    await user.click(screen.getByRole("button", { name: "Where it works: Same branch, pushed" }));
+    await user.click(await screen.findByRole("menuitem", { name: /New worktree/ }));
+    expect(
+      screen.getByText("Linux box cannot take the session right now (offline)."),
+    ).toBeInTheDocument();
+  });
+
+  it("ranks the machines like Auto and explains each excluded one", async () => {
+    mockPlaceTask.mockResolvedValue(LINUX_FIRST);
+    const user = userEvent.setup();
+    render(<Harness text="/cadencr:review" projectId={3} />);
+    await user.click(screen.getByRole("combobox", { name: "Runs on: This machine" }));
+    await vi.waitFor(() =>
+      expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual([
+        "AutoLinux box — has the project, less busy",
+        "Linux boxhas the project, less busy",
+        "StudioThis machinewill clone the project, this machine",
+        "Zed boxoffline",
+      ]),
+    );
+    expect(mockPlaceTask).toHaveBeenCalledWith(
+      expect.objectContaining({ project_id: 3, provider_id: "claude_code" }),
+      expect.anything(),
+    );
+  });
+
+  it("asks Auto nothing while the draft runs here and the menu stays closed", async () => {
+    mockPlaceTask.mockResolvedValue(LINUX_FIRST);
+    const user = userEvent.setup();
+    render(<Harness text="/cadencr:review" projectId={3} />);
+    await screen.findByRole("combobox", { name: "Runs on: This machine" });
+    expect(mockPlaceTask).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("combobox", { name: "Runs on: This machine" }));
+    await vi.waitFor(() => expect(mockPlaceTask).toHaveBeenCalled());
+  });
+
+  it("Auto shows its choice before Send and writes the machine it resolves to", async () => {
+    mockPlaceTask.mockResolvedValue(LINUX_FIRST);
+    const user = userEvent.setup();
+    render(<Harness text="/cadencr:review branch" projectId={3} />);
+    await user.click(screen.getByRole("combobox", { name: "Runs on: This machine" }));
+    await user.click(await screen.findByRole("option", { name: /^Auto/ }));
+    expect(
+      await screen.findByText("Auto: Linux box — has the project, less busy"),
+    ).toBeInTheDocument();
+    // Where it works follows the machine Auto picks now.
+    expect(
+      screen.getByRole("button", { name: "Where it works: Same branch, pushed" }),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "send" }));
+    await vi.waitFor(() =>
+      expect(screen.getByTestId("sent")).toHaveTextContent(
+        "/cadencr:review --machine=node-b branch",
+      ),
+    );
+    // Resolved this machine: no flag, the worktree stays here.
+    mockPlaceTask.mockResolvedValue(STUDIO_FIRST);
+    await user.click(screen.getByRole("button", { name: "send" }));
+    await vi.waitFor(() =>
+      expect(screen.getByTestId("sent")).toHaveTextContent(/^\/cadencr:review branch$/),
+    );
+  });
 });
+
+describe("VirtualSkillWizard inside a conversation that starts on another machine", () => {
+  let unregister: () => void = () => undefined;
+  afterEach(() => {
+    unregister();
+    endLaunchPlan("ws-feature-9");
+    useMachineRegistryStore.setState({ selfId: null });
+  });
+
+  async function sendWithAuto(placed: typeof LINUX_FIRST): Promise<void> {
+    mockPlaceTask.mockResolvedValue(placed);
+    const user = userEvent.setup();
+    render(<Harness text="/cadencr:review branch" projectId={3} wsSessionId="ws-feature-9" />);
+    await user.click(screen.getByRole("combobox", { name: "Runs on: This machine" }));
+    await user.click(await screen.findByRole("option", { name: /^Auto/ }));
+    await user.click(screen.getByRole("button", { name: "send" }));
+  }
+
+  beforeEach(() => {
+    useMachineRegistryStore.setState({ selfId: "node-a" });
+    // The conversation itself runs on the Linux box.
+    unregister = registerLaunchPlanner("ws-feature-9", () =>
+      Promise.resolve({ kind: "machine", nodeId: "node-b" }),
+    );
+  });
+
+  it("names this client's machine when Auto picks it: there, no flag means the Linux box", async () => {
+    await sendWithAuto(STUDIO_FIRST);
+    await vi.waitFor(() =>
+      expect(screen.getByTestId("sent")).toHaveTextContent(
+        "/cadencr:review --machine=node-a branch",
+      ),
+    );
+  });
+
+  it("writes no flag when Auto picks the machine that runs the conversation", async () => {
+    await sendWithAuto(LINUX_FIRST);
+    await vi.waitFor(() =>
+      expect(screen.getByTestId("sent")).toHaveTextContent(/^\/cadencr:review branch$/),
+    );
+  });
+});
+
+describe("VirtualSkillWizard inside a conversation of another machine", () => {
+  const REMOTE = "ws-remote-node-b-7";
+  beforeEach(() => useMachineRegistryStore.setState({ selfId: "node-a" }));
+  afterEach(() => useMachineRegistryStore.setState({ selfId: null }));
+
+  it("names this client's machine: the conversation's machine reads a missing flag as itself", async () => {
+    const user = userEvent.setup();
+    render(<Harness text="/cadencr:review branch" wsSessionId={REMOTE} />);
+    await user.click(screen.getByRole("button", { name: "send" }));
+    await vi.waitFor(() =>
+      expect(screen.getByTestId("sent")).toHaveTextContent(
+        "/cadencr:review --machine=node-a branch",
+      ),
+    );
+  });
+
+  it("writes no flag for the conversation's own machine", async () => {
+    const user = userEvent.setup();
+    render(<Harness text="/cadencr:review branch" wsSessionId={REMOTE} />);
+    await user.click(screen.getByRole("combobox", { name: "Runs on: This machine" }));
+    await user.click(await screen.findByRole("option", { name: /Linux box/ }));
+    await user.click(screen.getByRole("button", { name: "send" }));
+    await vi.waitFor(() =>
+      expect(screen.getByTestId("sent")).toHaveTextContent(/^\/cadencr:review branch$/),
+    );
+  });
+});
+
+const LINUX_FIRST = {
+  chosen: { node_id: "node-b", name: "Linux box" },
+  pinned_node_id: null,
+  ranked: [
+    entry("node-b", "Linux box", { reasons: ["has_project", "less_loaded"] }),
+    entry("node-a", "Studio", { is_self: true, reasons: ["will_clone", "requesting_machine"] }),
+    entry("node-z", "Zed box", { eligible: false, exclusions: ["offline"] }),
+  ],
+};
+
+const STUDIO_FIRST = {
+  chosen: { node_id: "node-a", name: "Studio" },
+  pinned_node_id: null,
+  ranked: [entry("node-a", "Studio", { is_self: true, reasons: ["has_project"] })],
+};
+
+function entry(node_id: string, name: string, overrides: Partial<PlacementEntry>): PlacementEntry {
+  return {
+    node_id,
+    name,
+    is_self: false,
+    eligible: true,
+    reasons: [],
+    exclusions: [],
+    detail: null,
+    ...overrides,
+  };
+}

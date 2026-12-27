@@ -33,11 +33,11 @@ const ROW_GAP_PX = 24;
 const STEP_GAP_PX = 12;
 
 /**
- * A visual's own room: `VISUAL_BLOCK_MARGIN` (18px) and its frame's 2px kit
- * padding, which keep it ~24px from the prose around it inside a reply. A
- * visual drawn as its own row keeps that same distance from its neighbours.
+ * A visual's own room: `VISUAL_BLOCK_MARGIN` (28px) and its frame's 2px kit
+ * padding. It is more than the gap, so a visual drawn as its own row adds none
+ * and keeps the distance it has from the prose inside a reply.
  */
-const VISUAL_INK_INSET_PX = 20;
+const VISUAL_INK_INSET_PX = 30;
 
 /** Room above the transcript's first row, constant so a history load moves nothing. */
 export const STREAM_TOP_GAP_PX = ROW_GAP_PX;
@@ -61,7 +61,7 @@ function blockFamily(block: AgentBlockData, visuals: VisualCarrierIndex): RowFam
 }
 
 function rowFamily(item: DisplayItem, visuals: VisualCarrierIndex): RowFamily {
-  if (item.kind === "flow") return "step";
+  if (item.kind === "flow" || item.kind === "launch") return "step";
   // A gap row is one line of type with no leading to take off, like a prompt's box.
   return item.kind === "gap" ? "prompt" : blockFamily(item.block, visuals);
 }
@@ -85,7 +85,9 @@ export function spaceRows(
     const item = items[index];
     const family = rowFamily(item, visuals);
     item.spaceBelow = below === null ? 0 : spaceBetween(family, below);
-    below = family;
+    // A settled launch may show nothing: the row above is spaced from the one
+    // after it, and the launch pads itself when it does show.
+    if (item.kind !== "launch" || below === null) below = family;
   }
   return items;
 }

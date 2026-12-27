@@ -11,6 +11,8 @@ import {
   unregisterReconnector,
   WS_RATE_LIMIT_RETRY_MS,
 } from "@/lib/ws-reconnect";
+import { QueryObserver } from "@tanstack/react-query";
+import { queryClient } from "@/lib/queryClient";
 import { createAppWsConnection } from "./session-status-connection";
 import {
   installSessionStatusEffects,
@@ -158,6 +160,42 @@ describe("app socket lifecycle", () => {
     expect(second.subscriptions()).toEqual(subscribed);
     expect(store.getState().connectionEpoch).toBe(2);
     expect(useConnectionStatusStore.getState().sources["app-ws"]?.status).toBe("connected");
+    store.getState().disconnect();
+  });
+
+  it("reads limits again after a reconnect: a change sent meanwhile was missed", async () => {
+    const invalidate = vi.spyOn(queryClient, "invalidateQueries").mockResolvedValue();
+    const quotaReads = () =>
+      invalidate.mock.calls.filter(([filters]) => filters?.queryKey?.[0] === "/api/quotas").length;
+    const store = harness();
+    store.getState().connect();
+    MockWebSocket.instances[0].open();
+    const before = quotaReads();
+    MockWebSocket.instances[0].drop(1013);
+    await vi.advanceTimersByTimeAsync(WS_RATE_LIMIT_RETRY_MS + 100);
+    MockWebSocket.instances[1].open();
+    expect(quotaReads()).toBe(before + 1);
+    store.getState().disconnect();
+    invalidate.mockRestore();
+  });
+
+  it("reads goals again after a reconnect: a change sent meanwhile was missed", async () => {
+    const read = vi.fn(() => Promise.resolve(null));
+    const observer = new QueryObserver(queryClient, {
+      queryKey: ["/api/sessions/7/goal"],
+      queryFn: read,
+      staleTime: Infinity,
+    });
+    const unsubscribe = observer.subscribe(() => {});
+    const store = harness();
+    store.getState().connect();
+    await vi.advanceTimersByTimeAsync(0);
+    read.mockClear();
+    MockWebSocket.instances[0].open();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(read).toHaveBeenCalledOnce();
+    unsubscribe();
+    queryClient.removeQueries({ queryKey: ["/api/sessions/7/goal"] });
     store.getState().disconnect();
   });
 

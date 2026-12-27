@@ -1,6 +1,7 @@
 import { SessionTransportRegistry } from "./ws-session-transport";
 import { AxiosError } from "axios";
 import { describe, expect, it, vi, beforeEach } from "vitest";
+import type { TodoItem } from "@/types/agent";
 import type { AgentBlockData } from "@/types/agent-block";
 import {
   createSessionEntry,
@@ -10,7 +11,9 @@ import {
   type WsSessionStore,
 } from "./ws-session-types";
 import { repairPersistedBlocksAfterTurn, resyncMessagesOnReconnect } from "./ws-session-resync";
+import { handleError } from "./ws-envelope-error-handler";
 import type { StoreAccessors } from "./ws-envelope-handler";
+import { handleMessageBatch } from "./ws-message-envelope-handler";
 
 const apiMocks = vi.hoisted(() => ({
   getFeatureAgentState: vi.fn(),
@@ -78,6 +81,135 @@ describe("resyncMessagesOnReconnect", () => {
   beforeEach(() => {
     apiMocks.getFeatureAgentState.mockReset();
   });
+
+  it("applies the task updates missed while disconnected to the todo list", async () => {
+    const task = { taskId: "3", content: "Older task", activeForm: "" };
+    const ctx = createCtx({
+      ...createSession([makeBlock("msg-10", "before the drop")], 10),
+      todos: [{ content: "Older task", activeForm: "", status: "in_progress" }],
+      savedTodos: { items: [{ ...task, status: "in_progress" }], fromMessageId: 10 },
+    });
+    const args = JSON.stringify({ taskId: "3", status: "completed" });
+    apiMocks.getFeatureAgentState.mockResolvedValue({
+      sessions: [
+        {
+          sessionDbId: 2586,
+          blocks: [
+            {
+              id: "msg-11",
+              type: "tool_call",
+              toolName: "TaskUpdate",
+              content: args,
+              toolArgs: args,
+            },
+          ],
+          todos: [{ ...task, status: "completed" }],
+          maxMessageId: 11,
+        },
+      ],
+    });
+
+    await resyncMessagesOnReconnect(ctx, "s1");
+
+    expect(ctx.getSession("s1").todos).toEqual([
+      { content: "Older task", activeForm: "", status: "completed" },
+    ]);
+  });
+
+  it.each([
+    ["resync", resyncMessagesOnReconnect],
+    ["turn repair", repairPersistedBlocksAfterTurn],
+  ])("a %s takes the plan its row, above the loaded messages, was edited to", async (_, read) => {
+    const step = (status: string) => ({ content: "Step", activeForm: "", status });
+    const ctx = createCtx({
+      ...createSession([makeBlock("msg-10", "the last message")], 10),
+      todos: [step("in_progress") as TodoItem],
+      savedTodos: { items: [step("in_progress") as TodoItem], fromMessageId: 10 },
+    });
+    apiMocks.getFeatureAgentState.mockResolvedValue({
+      sessions: [
+        {
+          sessionDbId: 2586,
+          blocks: [makeBlock("msg-10", "the last message")],
+          todos: [step("completed")],
+          maxMessageId: 10,
+        },
+      ],
+    });
+
+    await read(ctx, "s1");
+
+    expect(ctx.getSession("s1").todos).toEqual([step("completed")]);
+  });
+
+  it("keeps the list shown when the read reports none", async () => {
+    const live = { content: "Written live", activeForm: "", status: "completed" as const };
+    const ctx = createCtx({
+      ...createSession([makeBlock("msg-10", "the last message")], 10),
+      todos: [live],
+      savedTodos: { items: [{ ...live, content: "At opening" }], fromMessageId: 10 },
+    });
+    apiMocks.getFeatureAgentState.mockResolvedValue({
+      sessions: [{ sessionDbId: 2586, blocks: [], todos: null, maxMessageId: 10 }],
+    });
+
+    await resyncMessagesOnReconnect(ctx, "s1");
+
+    expect(ctx.getSession("s1").todos).toEqual([live]);
+  });
+
+  it("recognizes a divider and an error shown live once their saved rows are read", async () => {
+    const ctx = createCtx(createSession([makeBlock("msg-10", "before")], 10));
+    const boundary = (id: number) => ({
+      type: "system",
+      subtype: "compact_boundary",
+      agent_message_id: id,
+      compact_metadata: { trigger: "manual", pre_tokens: null },
+    });
+    handleMessageBatch(ctx, "s1", [{ blocks: [boundary(11)] }]);
+    // A second compaction right after the first is a divider of its own.
+    handleMessageBatch(ctx, "s1", [{ blocks: [boundary(12)] }]);
+    handleError(ctx, "s1", { code: "SDK_ERROR", message: "Overloaded", agent_message_id: 13 });
+    const live = ctx.getSession("s1").blocks.map((block) => block.type);
+    expect(live).toEqual(["text", "compact_divider", "compact_divider", "error"]);
+    const divider = { type: "compact_divider", content: '{"trigger":"manual"}' };
+    apiMocks.getFeatureAgentState.mockResolvedValue({
+      sessions: [
+        {
+          sessionDbId: 2586,
+          blocks: [
+            { id: "msg-11", ...divider },
+            { id: "msg-12", ...divider },
+            { id: "msg-13", type: "error", content: "Overloaded" },
+          ],
+          maxMessageId: 13,
+        },
+      ],
+    });
+
+    await resyncMessagesOnReconnect(ctx, "s1");
+
+    expect(ctx.getSession("s1").blocks.map((block) => block.id)).toEqual([
+      "msg-10",
+      "msg-11",
+      "msg-12",
+      "msg-13",
+    ]);
+  });
+
+  it.each(["SDK_ERROR", "SETTINGS_INVALID"])(
+    "shows once a %s whose saved row was read before its event arrived",
+    (code) => {
+      const saved: AgentBlockData = { id: "msg-11", type: "error", content: "Overloaded" };
+      const ctx = createCtx(createSession([makeBlock("msg-10", "before"), saved], 11));
+
+      handleError(ctx, "s1", { code, message: "Overloaded", agent_message_id: 11 });
+
+      const { blocks } = ctx.getSession("s1");
+      expect(blocks.map((block) => block.id)).toEqual(["msg-10", "msg-11"]);
+      expect(blocks[1].errorCode).toBe(code);
+    },
+  );
 
   it("isolates simultaneous offline reads for the same key in independent stores", async () => {
     const first = createCtx(createSession([], 10));

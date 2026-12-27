@@ -9,7 +9,6 @@ import {
   LAYOUT_STATE_KEY,
   ROOT_LEAF_ID,
   parseLayoutState,
-  serializeLayoutState,
   type FeatureLayoutState,
 } from "@/stores/feature-layout-schema";
 import { findPaneContaining, useFeatureLayoutStore } from "@/stores/feature-layout-store";
@@ -97,9 +96,9 @@ describe("feature layout hydration and persistence", () => {
   it("hydrates from feature_settings.layout_state before the default layout", () => {
     const savedCurrent = makeLayout("editor");
     const defaultLayout = makeLayout("git");
-    mocks.settings = [{ key: LAYOUT_STATE_KEY, value: serializeLayoutState(savedCurrent) }];
+    mocks.settings = [{ key: LAYOUT_STATE_KEY, value: JSON.stringify(savedCurrent) }];
     mocks.layouts = [
-      { id: 12, name: "Default", config: serializeLayoutState(defaultLayout), is_default: true },
+      { id: 12, name: "Default", config: JSON.stringify(defaultLayout), is_default: true },
     ];
 
     renderHook(() => useFeatureLayoutHydration(FEATURE_ID));
@@ -115,7 +114,7 @@ describe("feature layout hydration and persistence", () => {
   it("falls back to the default layout when layout_state is absent", () => {
     const defaultLayout = makeLayout("git");
     mocks.layouts = [
-      { id: 12, name: "Default", config: serializeLayoutState(defaultLayout), is_default: true },
+      { id: 12, name: "Default", config: JSON.stringify(defaultLayout), is_default: true },
     ];
 
     renderHook(() => useFeatureLayoutHydration(FEATURE_ID));
@@ -132,7 +131,7 @@ describe("feature layout hydration and persistence", () => {
     const defaultLayout = makeLayout("git");
     mocks.settings = [{ key: LAYOUT_STATE_KEY, value: "not-json" }];
     mocks.layouts = [
-      { id: 12, name: "Default", config: serializeLayoutState(defaultLayout), is_default: true },
+      { id: 12, name: "Default", config: JSON.stringify(defaultLayout), is_default: true },
     ];
 
     renderHook(() => useFeatureLayoutHydration(FEATURE_ID));

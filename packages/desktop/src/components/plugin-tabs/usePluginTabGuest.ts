@@ -2,6 +2,4 @@
 export {
   usePluginSurface as usePluginTabGuest,
   type GuestPhase,
-  type PluginSurfaceOptions as PluginTabGuestOptions,
-  type PluginSurface as PluginTabGuest,
 } from "../plugin-surfaces/usePluginSurface";

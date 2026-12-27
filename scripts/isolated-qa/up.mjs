@@ -61,7 +61,7 @@ function git(cwd, args) {
 }
 
 /** The commit under test: the evidence must never name an empty or guessed SHA. */
-export function gitFacts(repoRoot) {
+function gitFacts(repoRoot) {
   return {
     sha: git(repoRoot, ["rev-parse", "HEAD"]),
     branch: git(repoRoot, ["rev-parse", "--abbrev-ref", "HEAD"]),

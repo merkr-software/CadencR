@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, within } from "@/test-utils";
+import { screen, within } from "@/test-utils";
+import { noPluginIndicators, renderWithQueries } from "@/test-fixtures/render-with-queries";
 import type { Feature } from "@/api/generated";
 import type { PinnedActivity } from "@/hooks/usePinnedActivity";
 import { DEFAULT_SIDEBAR_CONFIG } from "@/lib/sidebar-config";
@@ -8,7 +9,11 @@ import { useSidebarConfigStore } from "@/stores/sidebar-config-store";
 import { useSidebarLensStore } from "@/stores/sidebar-lens-store";
 import { SidebarLensList } from "./SidebarLensList";
 
-vi.mock("@/hooks/useFeaturePrefetch", () => ({ useFeaturePrefetch: () => vi.fn() }));
+const render = renderWithQueries(noPluginIndicators);
+
+vi.mock("@/hooks/useFeatureRowSummary", () => ({ useFeatureRowSummary: () => undefined }));
+vi.mock("@/hooks/useConversationPreloadIntent", () => ({ useFeaturePrefetch: () => vi.fn() }));
+vi.mock("@/hooks/useRouteFeatureIds", () => ({ useIsRouteFeature: () => false }));
 vi.mock("@/hooks/useCrossProjectNavigate", () => ({ useCrossProjectNavigate: () => vi.fn() }));
 vi.mock("@/components/ProjectBadge", () => ({ ProjectBadge: () => null }));
 vi.mock("@/hooks/useFeaturePorts", async (importOriginal) => ({
@@ -28,6 +33,7 @@ const activity: PinnedActivity = {
 function feature(id: number, title: string): Feature {
   return {
     id,
+    uuid: `feature-uuid-${id}`,
     project_id: 1,
     title,
     status: "active",

@@ -1,32 +1,48 @@
 import type { JsonValue } from "@cadencr/tab-sdk/protocol";
 import { create } from "zustand";
 
-/** A guest's request to open a link, waiting on the user's confirmation. */
-export interface ExternalOpenRequest {
+import type { MergeAction, MergeMethod } from "@/api/generated";
+
+import { BrokerError } from "./broker-errors";
+
+/** What a guest asks for that only the user can grant. */
+type ConfirmationSubject =
+  | { kind: "open"; url: string }
+  | {
+      kind: "merge";
+      /** The `web_url` of the repository. */
+      repository: string;
+      number: number;
+      action: MergeAction;
+      method: MergeMethod | null;
+      deletesBranch: boolean;
+    };
+
+/** One such request, waiting on the user. */
+export type PluginConfirmation = {
   id: number;
   instanceId: string;
   pluginName: string;
-  url: string;
   resolve: (confirmed: boolean) => void;
-}
+} & ConfirmationSubject;
 
 interface PluginTabRuntimeState {
   /** `ui.setBadge` text per instance (absent = no badge). */
   badges: Record<string, string>;
-  /** Pending `ui.openExternal` confirmations, oldest first. */
-  externalOpens: ExternalOpenRequest[];
+  /** What waits for the user's confirmation, oldest first. */
+  confirmations: PluginConfirmation[];
   /** The instance whose Activity dialog is open, if any. */
   activityOpen: string | null;
 }
 
 /**
  * Renderer-side state of live custom tabs that React renders: tab badges,
- * link confirmations and the open Activity dialog. Brokers and menus write
+ * confirmations and the open Activity dialog. Brokers and menus write
  * it; tab triggers and dialogs read it.
  */
 export const usePluginTabRuntimeStore = create<PluginTabRuntimeState>(() => ({
   badges: {},
-  externalOpens: [],
+  confirmations: [],
   activityOpen: null,
 }));
 
@@ -45,40 +61,41 @@ export function setPluginTabBadge(instanceId: string, text: string | null): void
   });
 }
 
-let nextExternalOpenId = 1;
+let nextConfirmationId = 1;
 
-export function hasPendingExternalOpen(instanceId: string): boolean {
-  return usePluginTabRuntimeStore
-    .getState()
-    .externalOpens.some((entry) => entry.instanceId === instanceId);
-}
-
-/** Queue a confirmation; resolves with the user's answer. */
-export function requestExternalOpen(
-  request: Omit<ExternalOpenRequest, "id" | "resolve">,
+/**
+ * Asks the user; resolves with their answer. One at a time per guest: one
+ * calling in a loop must not queue an endless chain of dialogs.
+ */
+export function requestConfirmation(
+  { instanceId, plugin }: { instanceId: string; plugin: { name: string } },
+  subject: ConfirmationSubject,
 ): Promise<boolean> {
+  const { confirmations } = usePluginTabRuntimeStore.getState();
+  if (confirmations.some((entry) => entry.instanceId === instanceId)) {
+    throw new BrokerError("CAPABILITY_DENIED", "A confirmation is already open for this plugin");
+  }
   return new Promise((resolve) => {
-    const entry: ExternalOpenRequest = { ...request, id: nextExternalOpenId++, resolve };
-    usePluginTabRuntimeStore.setState((state) => ({
-      externalOpens: [...state.externalOpens, entry],
-    }));
+    const id = nextConfirmationId++;
+    const entry = { ...subject, id, instanceId, pluginName: plugin.name, resolve };
+    usePluginTabRuntimeStore.setState({ confirmations: [...confirmations, entry] });
   });
 }
 
 /** Answer (and drop) a pending confirmation. */
-export function settleExternalOpen(id: number, confirmed: boolean): void {
-  const entry = usePluginTabRuntimeStore.getState().externalOpens.find((item) => item.id === id);
+export function settleConfirmation(id: number, confirmed: boolean): void {
+  const entry = usePluginTabRuntimeStore.getState().confirmations.find((item) => item.id === id);
   if (!entry) return;
   usePluginTabRuntimeStore.setState((state) => ({
-    externalOpens: state.externalOpens.filter((item) => item.id !== id),
+    confirmations: state.confirmations.filter((item) => item.id !== id),
   }));
   entry.resolve(confirmed);
 }
 
 /** A closed tab declines whatever it was still asking. */
 export function releasePluginTabInstance(instanceId: string): void {
-  for (const entry of usePluginTabRuntimeStore.getState().externalOpens) {
-    if (entry.instanceId === instanceId) settleExternalOpen(entry.id, false);
+  for (const entry of usePluginTabRuntimeStore.getState().confirmations) {
+    if (entry.instanceId === instanceId) settleConfirmation(entry.id, false);
   }
 }
 

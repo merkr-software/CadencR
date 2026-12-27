@@ -29,6 +29,7 @@ const mocks = vi.hoisted(() => ({
   navigate: vi.fn(() => Promise.resolve()),
   tabs: [] as PluginTabSummary[],
   noteUserLayoutChange: vi.fn(),
+  trackPane: vi.fn(),
   replacements: null as string | null,
 }));
 
@@ -37,6 +38,7 @@ vi.mock("@/lib/auto-layout/auto-layout-controller", async (importOriginal) => ({
   noteUserLayoutChange: mocks.noteUserLayoutChange,
 }));
 
+vi.mock("@/lib/feature-usage", () => ({ trackPane: mocks.trackPane }));
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => mocks.navigate }));
 vi.mock("@/api/generated", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/api/generated")>()),
@@ -103,6 +105,8 @@ describe("PluginTabAddMenu", () => {
     const { user } = await openMenu();
     await user.click(screen.getByRole("menuitem", { name: "Pipelines" }));
     expect(placedTabs()).toEqual(["plugin:ci"]);
+    // Its frame hides every click inside it: opening it is what counts.
+    expect(mocks.trackPane).toHaveBeenCalledWith(7, "plugin:ci");
     // A structural edit, so an auto-layout Undo can't drop the new tab.
     expect(mocks.noteUserLayoutChange).toHaveBeenCalledWith(7, { structural: true });
 
@@ -117,13 +121,13 @@ describe("PluginTabAddMenu", () => {
     await user.click(screen.getByRole("menuitem", { name: /Create custom tab/ }));
     expect(mocks.navigate).toHaveBeenCalledWith({
       to: "/settings",
-      search: { section: "custom-tabs", action: "create" },
+      search: { section: "plugins", action: "create" },
     });
     await user.click(screen.getByRole("button", { name: "Add custom tab" }));
     await user.click(screen.getByRole("menuitem", { name: /Manage custom tabs/ }));
     expect(mocks.navigate).toHaveBeenLastCalledWith({
       to: "/settings",
-      search: { section: "custom-tabs" },
+      search: { section: "plugins" },
     });
   });
 

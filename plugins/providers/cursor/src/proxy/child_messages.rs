@@ -93,7 +93,12 @@ impl Proxy {
                     rewrite_tool_update(update, tools);
                     let is_todo = update.get("name").and_then(Value::as_str) == Some("TodoWrite");
                     if let (true, Some(session)) = (is_todo, sessions.get_mut(&session_id)) {
-                        session.todos.rewrite_tool_input(update);
+                        // The live list comes from `cursor/update_todos`: this
+                        // call cannot say whether it replaces the list.
+                        if session.prompt_in_flight {
+                            return;
+                        }
+                        session.todos.replay_tool_input(update);
                     }
                 }
                 ("available_commands_update", Some(update)) => {
@@ -276,7 +281,7 @@ impl Proxy {
             state.session_for(params).map(|session_id| {
                 let mut update = match method {
                     "cursor/update_todos" => match state.sessions.get_mut(&session_id) {
-                        Some(session) => plan_update(&session.todos.merge(params)),
+                        Some(session) => plan_update(&session.todos.apply(params)),
                         None => plan_update(params),
                     },
                     "cursor/task" => extension_tool_update(

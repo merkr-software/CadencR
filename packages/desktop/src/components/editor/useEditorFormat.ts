@@ -48,7 +48,6 @@ function applyFormatted(view: EditorView, formatted: string): void {
   });
 }
 
-/** @public */
 export function useEditorFormat({
   projectId,
   featureId,

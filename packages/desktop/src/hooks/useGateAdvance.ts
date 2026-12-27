@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import { useGateQueueIds } from "@/hooks/useGateQueue";
 import { useOpenGateQuickReply } from "@/hooks/useOpenGateQuickReply";
 import { usePendingGatePopoverStore } from "@/stores/pending-gate-popover-store";
-import { useFeatureStatus } from "@/stores/session-status-selectors";
+import { useRowFeatureStatus } from "@/hooks/feature-gate-transport";
 
 /**
  * A request's next gate can follow its answer within moments (stacked gates):
@@ -38,7 +38,7 @@ export function useGateAdvance(): void {
   const openQuickReply = useOpenGateQuickReply();
   // A display options preview sample has no live status to watch.
   const featureId = open && !open.preview ? open.featureId : null;
-  const waiting = useFeatureStatus(featureId).status === "question";
+  const waiting = useRowFeatureStatus(featureId).status === "question";
   // The queue as of the last render the open request still waited in.
   const queueWhileWaiting = useRef<readonly number[]>(queue);
   if (waiting) queueWhileWaiting.current = queue;

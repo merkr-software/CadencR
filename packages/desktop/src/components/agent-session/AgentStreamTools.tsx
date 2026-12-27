@@ -1,5 +1,5 @@
-import { memo, type ReactElement, type RefObject } from "react";
-import type { VirtuosoHandle } from "react-virtuoso";
+import { memo, type ReactElement } from "react";
+import type { TranscriptScroll } from "@/components/transcript-list/transcript-scroll";
 import type { AgentBlockData } from "@/types/agent-block";
 import type { DisplayItem } from "@/types/agent-stream";
 import { ConversationSearch } from "./ConversationSearch";
@@ -10,8 +10,7 @@ import { useSubagentCardsStream } from "./subagent-reveal";
 interface AgentStreamToolsProps {
   items: DisplayItem[];
   toolResultMap: Map<string, AgentBlockData>;
-  virtuosoRef: RefObject<VirtuosoHandle | null>;
-  scrollerRef: RefObject<HTMLElement | null>;
+  transcript: TranscriptScroll;
   /** Agent tab focused: gates ⌘F search and the navigator's ⌥↑ / ⌥↓. */
   shortcutsEnabled: boolean;
   /** Null hides the prompt rail (Settings → Appearance → Agent transcript). */
@@ -27,13 +26,12 @@ interface AgentStreamToolsProps {
 export const AgentStreamTools = memo(function AgentStreamTools({
   items,
   toolResultMap,
-  virtuosoRef,
-  scrollerRef,
+  transcript,
   shortcutsEnabled,
   messageNavigator,
   onSearchBlockChange,
 }: AgentStreamToolsProps): ReactElement {
-  useSubagentCardsStream(items, virtuosoRef, scrollerRef);
+  useSubagentCardsStream(items);
   return (
     <>
       {shortcutsEnabled && (
@@ -41,16 +39,13 @@ export const AgentStreamTools = memo(function AgentStreamTools({
           enabled
           items={items}
           toolResultMap={toolResultMap}
-          virtuosoRef={virtuosoRef}
-          scrollerRef={scrollerRef}
+          transcript={transcript}
           onActiveBlockChange={onSearchBlockChange}
         />
       )}
       {messageNavigator && (
         <MessageNavigator
           items={items}
-          virtuosoRef={virtuosoRef}
-          scrollerRef={scrollerRef}
           controls={messageNavigator}
           shortcutsEnabled={shortcutsEnabled}
         />

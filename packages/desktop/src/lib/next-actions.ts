@@ -44,7 +44,8 @@ const TIER: Record<NextActionKind, number> = {
  * What a pull request asks of the user, if anything. "Merge" takes the row's
  * PR chip verdict (`prIndicatorTone`), so the two never disagree: no merge
  * while threads are unresolved or checks still run. A snapshot the forge
- * failed to refresh asks nothing: its state may be stale.
+ * refused to refresh asks nothing: its state may be stale. One it did not
+ * answer for (no network) still asks what it last did.
  */
 function entryActionKind(entry: ThreadPr): NextActionKind | null {
   const { pr } = entry;

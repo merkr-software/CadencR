@@ -1,15 +1,38 @@
 import { useUiTranslation, UiTrans } from "@/lib/i18n/ui";
 import { useEffect, useId, useMemo, useState, type ReactElement } from "react";
 import { Archive, CornerDownLeft, History, Search, X } from "lucide-react";
+import { PromptInlineText } from "@/components/prompt-editor/reference";
 import { useShortcutLabel } from "@/hooks/useShortcutLabel";
 import { KBD_HINT_PROPS } from "@/components/KbdShortcut";
 import { matchesSidebarFilter, sidebarFilterTerms } from "@/lib/sidebar-filter";
 import { usePromptStashStore, type StashedDraft } from "@/stores/prompt-stash-store";
 import { ComposerPopoverGroup, ComposerPopoverOption, composerOptionId } from "./ComposerPopover";
+import { usePromptReading } from "./usePromptReading";
 
 type Row = { kind: "stash"; text: string; draft: StashedDraft } | { kind: "history"; text: string };
 
 const EMPTY_STASH: StashedDraft[] = [];
+
+/** What the search leaves: the project's stashed drafts, then its recent prompts. */
+function useHistoryRows(projectId: number, history: string[], query: string): Row[] {
+  const stash = usePromptStashStore((state) => state.byProject[projectId] ?? EMPTY_STASH);
+  useEffect(() => {
+    usePromptStashStore.getState().load(projectId);
+  }, [projectId]);
+
+  return useMemo<Row[]>(() => {
+    const terms = sidebarFilterTerms(query);
+    return [
+      ...stash
+        .filter((draft) => matchesSidebarFilter(terms, [draft.text]))
+        .map((draft): Row => ({ kind: "stash", text: draft.text, draft })),
+      ...history
+        .filter((entry) => matchesSidebarFilter(terms, [entry]))
+        .slice(0, 50)
+        .map((entry): Row => ({ kind: "history", text: entry })),
+    ];
+  }, [history, query, stash]);
+}
 
 /** Searchable list: stashed drafts first, then recent prompts. Enter restores. */
 export function HistoryPanel({
@@ -25,23 +48,8 @@ export function HistoryPanel({
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState(0);
   const listId = useId();
-  const stash = usePromptStashStore((state) => state.byProject[projectId] ?? EMPTY_STASH);
-  useEffect(() => {
-    usePromptStashStore.getState().load(projectId);
-  }, [projectId]);
-
-  const rows = useMemo<Row[]>(() => {
-    const terms = sidebarFilterTerms(query);
-    return [
-      ...stash
-        .filter((draft) => matchesSidebarFilter(terms, [draft.text]))
-        .map((draft): Row => ({ kind: "stash", text: draft.text, draft })),
-      ...history
-        .filter((entry) => matchesSidebarFilter(terms, [entry]))
-        .slice(0, 50)
-        .map((entry): Row => ({ kind: "history", text: entry })),
-    ];
-  }, [history, query, stash]);
+  const reading = usePromptReading();
+  const rows = useHistoryRows(projectId, history, query);
   useEffect(() => setSelected(0), [query]);
 
   const pick = (row: Row | undefined): void => {
@@ -57,6 +65,7 @@ export function HistoryPanel({
         row.kind === "stash" ? `s-${row.draft.stashedAt}` : `h-${index}-${row.text.slice(0, 24)}`
       }
       row={row}
+      reading={reading}
       listId={listId}
       index={index}
       selected={index === selected}
@@ -146,6 +155,7 @@ function HistoryKeysLegend(): ReactElement {
 
 function HistoryRow({
   row,
+  reading,
   listId,
   index,
   selected,
@@ -153,6 +163,7 @@ function HistoryRow({
   onDelete,
 }: {
   row: Row;
+  reading: ReturnType<typeof usePromptReading>;
   listId: string;
   index: number;
   selected: boolean;
@@ -171,7 +182,7 @@ function HistoryRow({
     >
       <Icon className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
       <span className="line-clamp-2 min-w-0 flex-1 whitespace-pre-wrap break-words text-[13px]">
-        {row.text}
+        <PromptInlineText text={row.text} {...reading} />
       </span>
       {row.kind === "stash" && (
         <button

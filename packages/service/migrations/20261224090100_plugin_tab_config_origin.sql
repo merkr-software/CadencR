@@ -1,0 +1,11 @@
+-- The origin each plugin setting was saved for (`docs/CUSTOM_TABS.md` §11.4).
+--
+-- On an `origin` setting: the origin the user agreed to when saving it. On a
+-- secret: the only origin it may be sent to ('' when it is bound to a setting
+-- that had no value yet, so it goes nowhere).
+--
+-- NULL on every existing row: a value saved before this column was never
+-- agreed to as an origin. A secret saved unbound goes to whichever
+-- origins its plugin is allowed, until its field names one: the user then enters
+-- it again. Additive, no row is rewritten.
+ALTER TABLE plugin_tab_config ADD COLUMN origin TEXT;

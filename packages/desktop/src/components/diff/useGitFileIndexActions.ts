@@ -15,7 +15,7 @@ import { displayGitPath } from "@/lib/git-display-path";
 
 export type GitFileIndexAction = "stage" | "reset";
 
-export interface GitFileIndexError {
+interface GitFileIndexError {
   action: GitFileIndexAction;
   filePath: string;
   message: string;
@@ -24,7 +24,7 @@ export interface GitFileIndexError {
 type IndexFailure = Pick<GitFileIndexError, "action" | "filePath"> &
   ({ kind: "backend"; rawMessage: string } | { kind: "root-loading" | "dirty-buffer" });
 
-export interface StageFileOptions {
+interface StageFileOptions {
   /** When true, toast a warning after a successful stage (unresolved conflict path). */
   conflicted?: boolean;
 }

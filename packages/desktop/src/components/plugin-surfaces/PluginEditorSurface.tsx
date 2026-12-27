@@ -6,8 +6,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useDocumentVisible } from "@/hooks/useDocumentVisible";
 import { pluginTabsAvailable } from "@/lib/plugin-tabs/availability";
 import { pluginEditorInstanceId } from "@/lib/plugin-tabs/instance-id";
-import { staticOverlayState } from "../plugin-tabs/PluginTabView";
-import { PluginTabExternalOpenDialog } from "../plugin-tabs/PluginTabExternalOpenDialog";
+import { staticOverlayState } from "../plugin-tabs/plugin-tab-static-state";
+import { PluginConfirmationDialog } from "../plugin-tabs/PluginConfirmationDialog";
 import { PluginTabActivityDialog } from "../plugin-tabs/PluginTabActivityDialog";
 import { useActiveTabShortcuts } from "../plugin-tabs/useTabShortcuts";
 import { useEditorAppearance } from "./useEditorAppearance";
@@ -31,7 +31,7 @@ export interface PluginEditorSurfaceProps {
   visible: boolean;
 }
 
-/** @public Host primitive consumed by editor routing independently of the tab strip. */
+/** Host primitive consumed by editor routing independently of the tab strip. */
 export const PluginEditorSurface = memo(function PluginEditorSurface({
   featureId,
   summary,
@@ -112,7 +112,7 @@ export const PluginEditorSurface = memo(function PluginEditorSurface({
           )}
         </div>
       )}
-      {live && <PluginTabExternalOpenDialog instanceId={instanceId} />}
+      {live && <PluginConfirmationDialog instanceId={instanceId} />}
       <PluginTabActivityDialog instanceId={instanceId} featureId={featureId} summary={summary} />
     </div>
   );

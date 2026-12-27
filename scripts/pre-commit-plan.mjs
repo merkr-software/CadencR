@@ -2,7 +2,8 @@
 // Re-exported from scripts/pre-commit.mjs so existing callers and tests import from one place.
 import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { workspaceMembers } from "./cargo-workspace.mjs";
+import { SERVICE_LAYERS, workspaceMembers } from "./cargo-workspace.mjs";
+import { isReadByRust, SERVICE_CONTRACTS } from "./pre-commit-inputs.mjs";
 
 const repoRoot = dirname(dirname(fileURLToPath(import.meta.url)));
 
@@ -13,6 +14,8 @@ const JS_PACKAGES = {
   "tab-sdk": "@cadencr/tab-sdk",
   "tab-kit": "@cadencr/tab-kit",
 };
+// Their checks are the Rust steps, which cover the whole Cargo workspace.
+const NOT_RUST = ["!@cadencr/service", "!@cadencr/cli"];
 const RUST_ROOT_FILES = new Set([
   "Cargo.toml",
   "Cargo.lock",
@@ -46,11 +49,14 @@ const DESKTOP_FULL_SUITE =
   /^packages\/desktop\/(vitest\.[^/]+|package\.json|src\/test-setup[^/]*\.tsx?|src\/test\/)/;
 // packages/landing type-checks and tests the desktop shortcut registry.
 const LANDING_READS_DESKTOP = /^packages\/desktop\/src\/(lib\/shortcuts|shared)\//;
-// packages/tab-kit compiles the desktop UI components and derives its tokens.
+// packages/tab-kit compiles the desktop UI components and Markdown parts, and
+// derives its tokens.
 const TAB_KIT_READS_DESKTOP =
-  /^packages\/desktop\/src\/(components\/ui\/|lib\/utils\.ts$|lib\/themes\/tokens\.ts$|theme-cadencr\.css$)/;
+  /^packages\/desktop\/src\/(components\/(ui\/|markdown\/(shared\/|highlight-cache\.tsx$)|pr-markdown\.ts$|dracula-highlight\.css$)|lib\/utils\.ts$|lib\/themes\/tokens\.ts$|theme-cadencr\.css$)/;
 const MODULE_FILE = /\.(c|m)?[jt]sx?$|\.css$|\.json$/;
-const PROVIDER_BOUNDARY_ROOTS = /^packages\/(service|desktop)\/src\//;
+const PROVIDER_BOUNDARY_ROOTS = new RegExp(
+  `^packages/(?:(?:service|host|${SERVICE_LAYERS.join("|")}|agent-api|acp|acp-runtime|process|claude-code|codex|opencode|[^/]+-sdk-rs)/(?:src/|Cargo\\.toml$)|desktop/src/)`,
+);
 
 // Must match scripts/complexity/source.py `production(file)`.
 const COMPLEXITY_SOURCE_ROOT =
@@ -75,28 +81,60 @@ export function isComplexityToolFile(path) {
   return path.startsWith("scripts/complexity/") && !/\.mdx?$/.test(path);
 }
 
+// What a step may carry besides its label and command:
+// - `lane`: steps of different lanes run side by side (scripts/pre-commit-run.mjs);
+//   without one, a step waits for its turn in the main lane;
+// - `inputs`: the rule (scripts/pre-commit-inputs.mjs) that says which files it reads.
+//   The step is skipped when it already passed on the same ones;
+// - `heavy`: it compiles the Rust workspace. The disk check guards these.
 const STEP = {
   agentsMd: ["AGENTS.md matches .claude/rules", ["node", "scripts/build-agents-md.mjs", "--check"]],
   providerBoundaries: ["provider boundaries", ["pnpm", "run", "check:provider-boundaries"]],
-  rootTests: ["root script tests", ["pnpm", "run", "test:scripts"]],
+  rootTests: [
+    "root script tests",
+    ["pnpm", "run", "test:scripts:repository"],
+    { inputs: "repository" },
+  ],
   providerPluginChecks: ["provider plugin static checks", ["pnpm", "run", "check:plugin:cursor"]],
   providerPluginTests: ["provider plugin tests", ["pnpm", "run", "test:plugin:cursor"]],
   themePluginTests: ["theme plugin checks", ["pnpm", "run", "test:plugin:themes"]],
   releaseTests: ["release script tests", ["pnpm", "run", "test:release-scripts"]],
-  rustFormat: ["Rust format", ["pnpm", "--filter", "@cadencr/service", "run", "format:check"]],
+  rustFormat: [
+    "Rust format",
+    ["pnpm", "--filter", "@cadencr/service", "run", "format:check"],
+    { inputs: "rustSources" },
+  ],
+  rustFeatures: [
+    "Cargo features",
+    ["node", "scripts/check-cargo-features.mjs"],
+    { inputs: "rustSources" },
+  ],
   rustLint: [
     "Rust clippy",
     ["pnpm", "--filter", "@cadencr/service", "run", "lint"],
-    { heavy: true },
+    { heavy: true, lane: "clippy", inputs: "rustSources" },
   ],
   rustTest: [
     "Rust tests",
     ["pnpm", "--filter", "@cadencr/service", "run", "test"],
-    { heavy: true },
+    { heavy: true, lane: "rust tests", inputs: "rustTests" },
   ],
 };
+// The other groups of root script tests, each at the end of a lane it can share:
+// the registry's builds the CLI, and Cargo runs one build at a time per target.
+const PLUGIN_TESTS = [
+  [
+    "plugin publishing script tests",
+    ["pnpm", "run", "test:scripts:publishing"],
+    { lane: "clippy", inputs: "pluginPublishing" },
+  ],
+  [
+    "registry tooling tests",
+    ["pnpm", "run", "test:scripts:registry"],
+    { lane: "rust tests", inputs: "registryTooling" },
+  ],
+];
 
-// `heavy` steps compile the Rust workspace or run every suite: the disk check guards them.
 // Every package of the Cargo workspace runs the Rust checks. Connectors under
 // plugins/providers/ keep their finer rule (RUST_PLUGIN) above.
 const RUST_PACKAGES = workspaceMembers(repoRoot)
@@ -143,13 +181,16 @@ export function classifyPath(path) {
     if (isComplexitySource(path)) areas.push("complexity");
     return areas;
   }
-  if (path.startsWith("plugins/themes/")) return ["other", "themePlugins"];
-  if (path.startsWith("plugins/")) return ["other", "providerPlugins", "themePlugins"];
-  if (isDocs(path)) return ["docs"];
+  const readByRust = isReadByRust(path) ? ["rust"] : [];
+  if (path.startsWith("plugins/themes/")) return ["other", "themePlugins", ...readByRust];
+  if (path.startsWith("plugins/")) {
+    return ["other", "providerPlugins", "themePlugins", ...readByRust];
+  }
+  if (isDocs(path)) return readByRust.length > 0 ? ["docs", "other", "rust"] : ["docs"];
   if (FULL_ROOT_FILES.has(path) || FULL_PREFIXES.some((prefix) => path.startsWith(prefix))) {
     return ["full"];
   }
-  const areas = ["other"];
+  const areas = ["other", ...readByRust];
   if (RUST_ROOT_FILES.has(path) || RUST_PACKAGES.some((member) => path.startsWith(member))) {
     areas.push("rust");
   }
@@ -158,6 +199,7 @@ export function classifyPath(path) {
   if (LANDING_READS_DESKTOP.test(path)) areas.push("landing");
   if (TAB_KIT_READS_DESKTOP.test(path)) areas.push("tab-kit");
   if (path.startsWith("packages/brand/src/")) areas.push("desktop", "landing");
+  if (path in SERVICE_CONTRACTS) areas.push("desktop");
   if (RELEASE_INPUTS.some((pattern) => pattern.test(path))) areas.push("release");
   if (PROVIDER_BOUNDARY_ROOTS.test(path)) areas.push("boundaries");
   if (isComplexityToolFile(path)) areas.push("complexityTool");
@@ -167,7 +209,9 @@ export function classifyPath(path) {
 
 /** Files `vitest related` should trace, relative to packages/desktop. */
 function desktopRelatedFiles(entries) {
-  return entries
+  // A test may read its contract from the disk, which no import graph shows: name the test.
+  const contractTests = entries.flatMap(({ path }) => SERVICE_CONTRACTS[path] ?? []);
+  const traced = entries
     .filter(({ path, deleted }) => !deleted && MODULE_FILE.test(path))
     .flatMap(({ path }) => {
       if (/^packages\/desktop\/(src|electron)\//.test(path)) {
@@ -175,12 +219,17 @@ function desktopRelatedFiles(entries) {
       }
       return path.startsWith("packages/brand/src/") ? [`../${path.slice("packages/".length)}`] : [];
     });
+  return [...new Set([...traced, ...contractTests])];
 }
 
 function desktopTestSteps(entries) {
   if (entries.some(({ path }) => DESKTOP_FULL_SUITE.test(path))) {
     return [
-      { label: "desktop tests (full suite)", command: turbo(["test"], [JS_PACKAGES.desktop]) },
+      {
+        label: "desktop tests (full suite)",
+        command: turbo(["test"], [JS_PACKAGES.desktop]),
+        lane: "js",
+      },
     ];
   }
   const related = desktopRelatedFiles(entries);
@@ -199,26 +248,35 @@ function desktopTestSteps(entries) {
         "--passWithNoTests",
         ...related,
       ],
+      lane: "js",
+      inputs: "desktopTests",
+      files: related,
     },
   ];
 }
 
-function fullPlan(reason, complexityBase) {
+function fullPlan(reason, { complexityBase, fresh = false }) {
   return {
     mode: "full",
+    fresh,
     reasons: [reason],
     steps: [
       step(STEP.agentsMd),
       step(STEP.providerBoundaries),
       complexityStep({ withTests: true, base: complexityBase }),
+      step(STEP.rustFormat),
+      step(STEP.rustFeatures),
       step(STEP.rootTests),
       step(STEP.releaseTests),
       step(STEP.themePluginTests),
       {
         label: "workspace checks",
-        command: turbo(["format:check", "lint", "ts-check", "test", "knip"], []),
-        heavy: true,
+        command: turbo(["format:check", "lint", "ts-check", "test", "knip"], NOT_RUST),
+        lane: "js",
       },
+      step(STEP.rustLint),
+      step(STEP.rustTest),
+      ...PLUGIN_TESTS.map(step),
     ],
   };
 }
@@ -240,14 +298,15 @@ function describeAreas(entries) {
  * @param {{ full?: boolean, complexityBase?: string | null }} [options]
  */
 export function buildPrecommitPlan(entries, { full = false, complexityBase = "HEAD" } = {}) {
-  if (full) return fullPlan("CADENCR_PRECOMMIT_FULL=1", complexityBase);
+  // Asked for by name: repeat even the checks that passed before.
+  if (full) return fullPlan("CADENCR_PRECOMMIT_FULL=1", { complexityBase, fresh: true });
   const byArea = describeAreas(entries);
   const reasons = [...byArea].map(([area, paths]) => {
     const more = paths.length > 1 ? ` (+${paths.length - 1} more)` : "";
     return `${area}: ${paths[0]}${more}`;
   });
   if (byArea.has("full")) {
-    return fullPlan(`root tooling changed: ${byArea.get("full")[0]}`, complexityBase);
+    return fullPlan(`root tooling changed: ${byArea.get("full")[0]}`, { complexityBase });
   }
 
   const steps = [step(STEP.agentsMd)];
@@ -257,6 +316,8 @@ export function buildPrecommitPlan(entries, { full = false, complexityBase = "HE
   if (byArea.has("complexityTool"))
     steps.push(complexityStep({ withTests: true, base: complexityBase }));
   else if (byArea.has("complexity")) steps.push(complexityStep({ base: complexityBase }));
+  // Before the root script tests, which take longer: a format error stops the plan sooner.
+  if (byArea.has("rust")) steps.push(step(STEP.rustFormat), step(STEP.rustFeatures));
   steps.push(step(STEP.rootTests));
   // Workspace Rust checks already cover the remaining Cursor connector.
   if (byArea.has("providerPlugins") && !byArea.has("rust")) {
@@ -264,7 +325,6 @@ export function buildPrecommitPlan(entries, { full = false, complexityBase = "HE
   }
   if (byArea.has("themePlugins")) steps.push(step(STEP.themePluginTests));
   if (byArea.has("release")) steps.push(step(STEP.releaseTests));
-  if (byArea.has("rust")) steps.push(step(STEP.rustFormat));
 
   const jsAreas = ["desktop", "landing", "brand", "tab-sdk", "tab-kit"].filter((area) =>
     byArea.has(area),
@@ -274,17 +334,20 @@ export function buildPrecommitPlan(entries, { full = false, complexityBase = "HE
     steps.push({
       label: `format, lint, types, knip (${jsAreas.join(", ")})`,
       command: turbo(["format:check", "lint", "ts-check", "knip"], packages),
+      lane: "js",
     });
     const otherTests = packages.filter((name) => name !== JS_PACKAGES.desktop);
     if (otherTests.length > 0) {
       steps.push({
         label: `tests (${otherTests.join(", ")})`,
         command: turbo(["test"], otherTests),
+        lane: "js",
       });
     }
     if (byArea.has("desktop")) steps.push(...desktopTestSteps(entries));
   }
   if (byArea.has("rust")) steps.push(step(STEP.rustLint), step(STEP.rustTest));
+  steps.push(...PLUGIN_TESTS.map(step));
   return { mode: "scoped", reasons, steps };
 }
 

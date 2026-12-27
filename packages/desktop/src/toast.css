@@ -30,6 +30,31 @@
   outline-offset: 2px;
 }
 
+/* In the sidebar a toast comes and goes through the window's left edge. Sonner's
+ * own slide goes through the bottom, over the sidebar footer (plan limits).
+ * `[data-mounted]` is always there: with it the exit rules out-rank Sonner's,
+ * and `data-styled` would leave out the `toast.custom` ones. */
+[data-sonner-toaster] [data-sonner-toast][data-y-position="bottom"]:not([data-mounted="true"]) {
+  --y: translateX(calc(-100% - 16px));
+}
+[data-sonner-toaster]
+  [data-sonner-toast][data-mounted][data-y-position="bottom"][data-removed="true"][data-swipe-out="false"] {
+  --y: translateX(calc(-100% - 16px));
+}
+[data-sonner-toaster]
+  [data-sonner-toast][data-mounted][data-y-position="bottom"][data-removed="true"][data-swipe-out="false"][data-expanded="true"] {
+  --y: translateY(calc(var(--lift) * var(--offset))) translateX(calc(-100% - 16px));
+}
+/* Sonner fixes the height of an expanded toast to the one it measured first:
+ * content that grew since would spill out below, over the footer. */
+[data-sonner-toaster] [data-sonner-toast][data-y-position="bottom"] {
+  interpolate-size: allow-keywords;
+}
+[data-sonner-toaster]
+  [data-sonner-toast][data-y-position="bottom"][data-mounted="true"][data-expanded="true"] {
+  height: auto;
+}
+
 [data-sonner-toaster] [data-sonner-toast][data-type="success"] {
   --toast-tone: var(--acc-green);
 }

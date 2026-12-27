@@ -1,5 +1,12 @@
 import { translateUi, useUiTranslation } from "@/lib/i18n/ui";
-import { useCallback, useEffect, useState, type ComponentProps, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useState,
+  type ComponentProps,
+  type ReactNode,
+} from "react";
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { apiErrorCode, apiErrorMessage, isSettingsRepairError, toastError } from "@/lib/api-errors";
@@ -18,6 +25,7 @@ import { TelemetryDecisionDialog } from "@/components/telemetry/TelemetryDecisio
 import { LazyBoundary } from "@/components/lazy/LazyBoundary";
 import { lazyChunk } from "@/components/lazy/lazy-chunk";
 import { reportFirstFrame } from "@/lib/first-frame";
+import { setFeatureReporting } from "@/lib/feature-usage";
 import { SettingsUnreadableDialog } from "./SettingsUnreadableDialog";
 
 interface OnboardingGateProps {
@@ -77,14 +85,13 @@ function LocalOnboardingGate({
   const visibleRepairError = repairError ?? repair?.error;
   const needsRepair = visibleRepairError !== undefined;
   const repairOpened = repair?.opened === true;
+  const { reportsUsage, countsAudience } = useActiveReports(state);
   const activityError = useTelemetryActivity(
-    Boolean(
-      !needsRepair &&
+    !needsRepair &&
       !preferencesError &&
       (!workspaceWasReady || hasDecision) &&
-      state?.audience_enabled &&
-      state.audience_configured,
-    ),
+      (countsAudience || reportsUsage),
+    reportsUsage,
   );
   const { retry, verifyingDecision } = useSettingsRecheck({
     onboarding,
@@ -144,9 +151,25 @@ function LocalOnboardingGate({
       {workspaceReady && !needsRepair && preferencesError ? (
         <PrivacyRefreshNotice error={preferencesError} busy={telemetry.isFetching} retry={retry} />
       ) : null}
-      {activityError && !preferencesError ? <AudienceErrorNotice error={activityError} /> : null}
+      {activityError && !preferencesError ? <ActivityErrorNotice error={activityError} /> : null}
     </>
   );
+}
+
+/** What this installation sends of its use, which also turns feature reports on. */
+function useActiveReports(state: TelemetryState | undefined): {
+  reportsUsage: boolean;
+  countsAudience: boolean;
+} {
+  const reportsUsage = Boolean(
+    state?.usage_enabled && state.usage_configured && !needsTelemetryDecision(state),
+  );
+  // Before the effects of the page the gate lets in, which may count that page.
+  useLayoutEffect(() => setFeatureReporting(reportsUsage), [reportsUsage]);
+  return {
+    reportsUsage,
+    countsAudience: Boolean(state?.audience_enabled && state.audience_configured),
+  };
 }
 
 function onboardingLoading(
@@ -166,14 +189,14 @@ function useReportFirstFrameOnce(settled: boolean): void {
   }, [settled]);
 }
 
-function AudienceErrorNotice({ error }: { error: string }): React.JSX.Element {
+function ActivityErrorNotice({ error }: { error: string }): React.JSX.Element {
   const { t } = useUiTranslation();
   return (
     <p
       role="status"
       className="fixed bottom-4 left-4 z-50 max-w-md rounded-md border border-border bg-background p-3 text-xs text-muted-foreground"
     >
-      {t("telemetry.gate.audienceError", "Monthly audience counter: {{error}}", { error })}
+      {t("telemetry.gate.activityError", "Usage and audience counts: {{error}}", { error })}
     </p>
   );
 }

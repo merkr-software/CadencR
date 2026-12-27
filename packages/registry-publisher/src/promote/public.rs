@@ -89,9 +89,12 @@ fn verify_with_policy(
 fn web_archive_kind(kind: Option<&str>, name: &str) -> Option<&'static str> {
     match kind {
         Some("plugin") => cadencr_registry_core::plugin_web_archive_kind(name),
-        _ => ["theme", "tab"]
-            .into_iter()
-            .find(|web| kind == Some(*web) && name == format!("{web}.tar.gz")),
+        _ => {
+            let archive = kind.map(cadencr_registry_core::descriptor_key);
+            ["theme", "tab"]
+                .into_iter()
+                .find(|web| archive == Some(*web) && name == format!("{web}.tar.gz"))
+        }
     }
 }
 
@@ -172,6 +175,11 @@ mod tests {
         );
         assert_eq!(web_archive_kind(Some("tab"), "tab.tar.gz"), Some("tab"));
         assert_eq!(web_archive_kind(Some("tab"), "theme.tar.gz"), None);
+        assert_eq!(web_archive_kind(Some("page"), "tab.tar.gz"), Some("tab"));
+        assert_eq!(
+            web_archive_kind(Some("plugin"), "page-issues-tab.tar.gz"),
+            Some("tab")
+        );
         assert_eq!(web_archive_kind(None, "theme.tar.gz"), None);
         let plugin = Some("plugin");
         assert_eq!(

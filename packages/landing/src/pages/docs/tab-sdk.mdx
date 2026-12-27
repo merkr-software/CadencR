@@ -1,11 +1,11 @@
 ---
 layout: "@/layouts/DocLayout.astro"
-title: "@cadencr/tab-sdk — custom tab SDK"
-description: "Connect a custom tab to Cadencr, call typed APIs, subscribe to events, and test with a fake host."
-lastReviewed: "2026-10-31"
+title: "@cadencr/tab-sdk: custom tab SDK"
+description: "Connect a custom tab or page to CadencR, call typed APIs, subscribe to events, and test with a fake host."
+lastReviewed: "2026-12-27"
 ---
 
-`@cadencr/tab-sdk` connects a custom tab's web UI to the Cadencr host over a `MessagePort`. It has no runtime dependencies. React bindings, generated API functions, and a fake host are separate entry points.
+`@cadencr/tab-sdk` connects the web UI of a custom tab or a sidebar page to the CadencR host over a `MessagePort`. It has no runtime dependencies. React bindings, generated API functions, and a fake host are separate entry points.
 
 [npm package](https://www.npmjs.com/package/@cadencr/tab-sdk) · [README and source](https://github.com/merkr-software/CadencR/tree/main/packages/tab-sdk) · [Create a tab](/docs/libraries/#create-your-first-custom-tab)
 
@@ -21,7 +21,9 @@ For React bindings, also install React 19 and React DOM 19:
 npm install react@^19 react-dom@^19
 ```
 
-The published package is ESM and includes TypeScript declarations. The core entry does not require React. Run the page inside a Cadencr custom tab, or pass a test transport.
+The published package is ESM and includes TypeScript declarations. The core entry does not require React. It connects only inside CadencR, or with a test transport.
+
+Pages, indicators, and long-running commands described below need version **0.4** or later. A project made with **Create plugin** starts with the version its CadencR ships.
 
 ## Connect and read data
 
@@ -94,7 +96,7 @@ function Feature() {
 }
 ```
 
-The provider connects on mount and closes on unmount. Inside it, use `useCadencr()` for the client, `useTheme()` for live theme tokens, `useStorage(key, initial)` for project storage, and `useShortcut(id, handler)` for a shortcut declared in the manifest. The provider owns the connection; no additional `connect()` call is needed.
+The provider connects on mount and closes on unmount. Inside it, use `useCadencr()` for the client, `useTheme()` for live theme tokens, `useStorage(key, initial)` for project storage, `useConfig()` for the user's settings, `useProcesses()` for the commands a page keeps running, and `useShortcut(id, handler)` for a shortcut declared in the manifest. The provider owns the connection; no additional `connect()` call is needed.
 
 ## Streams and reconnection
 
@@ -157,21 +159,73 @@ The helper coalesces triggers from the same turn and runs one refresh at a time,
 | `session.stream` | `agent:observe`     |
 | `session.status` | `workspace:read`    |
 
+Pages follow their own long-running commands with `client.exec.watch()`.
+
 ## Storage, native work, and network
 
-| Client member                | Use                                                                                 |
-| ---------------------------- | ----------------------------------------------------------------------------------- |
-| `context`, `onContextChange` | Current project, feature, pull request, and session.                                |
-| `storage`                    | JSON key/value storage scoped to the plugin and project; 256 KiB maximum per value. |
-| `state`                      | Per-instance memory that survives recreation of the view.                           |
-| `config.get()`               | Non-secret manifest configuration values.                                           |
-| `net.fetch()`                | Host network relay for origins in `network.allowed_origins`.                        |
-| `exec.run()`                 | Run a program listed in `commands`, without a shell.                                |
-| `backend.request()`          | Call the tab's [native backend](/docs/tab-backend/), started on first use.          |
-| `ui`                         | Show toasts, open a confirmed external HTTPS link, or set a tab badge.              |
-| `capabilities`               | Inspect features announced by the host.                                             |
+| Client member                                 | Use                                                                                                                       |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `context`, `onContextChange`                  | Current project, feature, pull request, and session. Tabs only: a page has none, and reading it throws.                   |
+| `storage`                                     | JSON key/value storage scoped to the plugin and project, or to the whole workspace for a page; 256 KiB maximum per value. |
+| `state`                                       | Per-instance memory that survives recreation of the view.                                                                 |
+| `config.get()`                                | The user's values for the manifest's `configuration`, without secrets.                                                    |
+| `net.fetch()`                                 | Host network relay for origins in `network.allowed_origins`.                                                              |
+| `exec.run()`                                  | Run a program listed in `commands`, without a shell.                                                                      |
+| `exec.start()`, `list()`, `stop()`, `watch()` | Pages only: keep a command declared `long_running` running, such as a tunnel.                                             |
+| `backend.request()`                           | Call the tab's [native backend](/docs/tab-backend/), started on first use.                                                |
+| `backend.subscribe()`                         | Receive events from a native backend that uses protocol 2.                                                                |
+| `conversations.prepare()`, `open()`           | Pages only: open a composer filled in for the user, or show a conversation.                                               |
+| `ui`                                          | Show toasts, open a confirmed external HTTPS link, set a badge or indicators, open a page's settings.                     |
+| `capabilities`                                | Inspect features announced by the host.                                                                                   |
 
 The guest has no direct network or Node.js access. Secret configuration values stay on the host; use `{{secret:<key>}}` in relay header values. API access requires a declared permission and is bound to the tab's own project/feature unless the route explicitly supports workspace access.
+
+## Build a page
+
+A [page](/docs/libraries/#create-a-page-instead) uses the same client, without `client.context`. It names the project itself. This prepares a conversation and needs the `projects:read` and `conversations:prepare` permissions:
+
+```ts
+import { connect } from "@cadencr/tab-sdk";
+import { pluginPageProjects } from "@cadencr/tab-sdk/api";
+
+const client = await connect();
+const projects = await pluginPageProjects();
+const project = projects[0];
+if (project) {
+  await client.conversations.prepare({
+    projectId: project.id,
+    draft: "Work on ABC-123.",
+    ticket: {
+      key: "ABC-123",
+      title: "Search ignores accents",
+      url: "https://tickets.example.com/ABC-123",
+      body: "Searching for cafe should find café.",
+    },
+  });
+}
+```
+
+The user reads the prompt, edits it, then sends or cancels. Put text written by other people in `ticket`: CadencR hands it to the agent marked as external content. A page keeps running after the user leaves it, so pause polling while `client.visible` is false.
+
+## Show indicators
+
+A tab can report on its conversation while the user works in another one. Its button shows up to three indicators, and the conversation's sidebar row shows the first one, so put the most important first:
+
+```ts
+await client.ui.setIndicators([
+  { icon: "x", text: "2", tone: "error", tooltip: "2 checks failed" },
+  { icon: "check", text: "14", tone: "success", tooltip: "14 checks passed" },
+  { icon: "clock", text: "3", tooltip: "3 checks are waiting" },
+]);
+await client.ui.setIndicators([]); // Clear them.
+```
+
+- `icon` is a name from `INDICATOR_ICONS`. CadencR draws it, in the user's theme.
+- `text` holds at most 4 characters. Without it, the icon stands alone.
+- `tone` is `neutral` (default), `info`, `success`, `warning` or `error`.
+- `tooltip` is one sentence of at most 200 characters, shown on hover. Always give one: it is what the icon means.
+
+CadencR keeps the last list when the tab's view closes and after a restart. It goes when you clear it, when the user closes the tab, or when the plugin is turned off or removed. Set it again from the current state each time the tab connects. Check `client.capabilities.isSupported("ui.setIndicators")` first: an older CadencR rejects the call, and a page has no conversation to report on. To update it while the conversation is off screen, use a [native backend](/docs/tab-backend/).
 
 ## Handle errors
 
@@ -186,7 +240,7 @@ Use `toCadencrError(error)` to normalize errors. `code` identifies the failure a
 | `PLUGIN_NETWORK_DENIED`  | Check the manifest's allowed origins.                                     |
 | `DISCONNECTED`           | Wait for `onConnectionChange` before retrying.                            |
 
-For backend startup failures, `isReportedByHost(error)` identifies failures Cadencr already displays with an Activity link. Display other backend errors yourself. A command's non-zero exit is a result (`success: false`), so inspect it explicitly.
+For backend startup failures, `isReportedByHost(error)` identifies failures CadencR already displays with an Activity link. Display other backend errors yourself. A command's non-zero exit is a result (`success: false`), so inspect it explicitly.
 
 ## Test without the desktop app
 

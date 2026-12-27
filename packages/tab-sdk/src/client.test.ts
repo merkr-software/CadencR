@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { CadencrError } from "./errors.js";
 import { connected, flush } from "./test-utils.js";
 import { createTabContext } from "./testing/index.js";
 
@@ -113,11 +114,83 @@ describe("requests", () => {
     await client.ui.setBadge("3");
     expect(host.badge).toBe("3");
     await expect(client.ui.setBadge("12345")).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    const failed = { icon: "x", text: "2", tone: "error", tooltip: "2 jobs failed" } as const;
+    await client.ui.setIndicators([failed, { icon: "clock" }]);
+    expect(host.indicators).toEqual([failed, { icon: "clock" }]);
+    for (const refused of [
+      [failed, { icon: "x", text: "12345" }],
+      [{ icon: "x", tooltip: "x".repeat(201) }],
+      [failed, failed, failed, failed],
+    ] as const) {
+      await expect(client.ui.setIndicators(refused)).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    }
+    await client.ui.setIndicators([]);
+    expect(host.indicators).toEqual([]);
     await expect(client.ui.openExternal("http://x.test")).rejects.toMatchObject({
       code: "BAD_REQUEST",
     });
     await client.ui.openExternal("https://x.test");
     expect(host.requests.map((r) => r.method)).toContain("ui.openExternal");
+    client.close();
+    host.close();
+  });
+
+  it("sends one list of indicators at a time, and only the last one asked for", async () => {
+    const { host, client } = await connected();
+    const received: unknown[] = [];
+    const answers: (() => void)[] = [];
+    host.handle("ui.setIndicators", async ({ indicators }) => {
+      received.push(indicators);
+      await new Promise<void>((resolve) => answers.push(resolve));
+      return null;
+    });
+    const indicator = { icon: "x" as const, text: "1" };
+    const first = client.ui.setIndicators([indicator]);
+    indicator.text = "9";
+    const second = client.ui.setIndicators([{ icon: "x", text: "2" }]);
+    const last = client.ui.setIndicators([]);
+    await flush();
+    expect(received).toEqual([[{ icon: "x", text: "1" }]]);
+
+    answers[0]!();
+    await first;
+    await flush();
+    expect(received).toEqual([[{ icon: "x", text: "1" }], []]);
+    answers[1]!();
+    await Promise.all([second, last]);
+
+    const again = client.ui.setIndicators([{ icon: "clock" }]);
+    await flush();
+    answers[2]!();
+    await again;
+    expect(received).toHaveLength(3);
+    client.close();
+    host.close();
+  });
+
+  it("goes on after a list the host refused", async () => {
+    const { host, client } = await connected();
+    let refuses = true;
+    host.handle("ui.setIndicators", async () => {
+      if (!refuses) return null;
+      refuses = false;
+      throw new CadencrError("INTERNAL", "disk full");
+    });
+    const refused = client.ui.setIndicators([{ icon: "x" }]);
+    const next = client.ui.setIndicators([{ icon: "clock" }]);
+    await expect(refused).rejects.toMatchObject({ code: "INTERNAL" });
+    await expect(next).resolves.toBeUndefined();
+    client.close();
+    host.close();
+  });
+
+  it("refuses a page's indicators: a page has no conversation", async () => {
+    const { host, client } = await connected({
+      surface: { kind: "page", instanceId: "page:tickets" },
+    });
+    await expect(client.ui.setIndicators([{ icon: "x" }])).rejects.toMatchObject({
+      code: "CAPABILITY_DENIED",
+    });
     client.close();
     host.close();
   });
@@ -240,6 +313,40 @@ describe("editor surfaces", () => {
     expect(client.surface).toEqual({ kind: "tab", instanceId: client.instanceId });
     expect(client.focused).toBe(false);
     expect(client.editorAppearance).toBeNull();
+    client.close();
+    host.close();
+  });
+});
+
+describe("a page", () => {
+  it("has no context, prepares conversations and hears its settings change", async () => {
+    const surface = { kind: "page", instanceId: "page:tickets" } as const;
+    const { host, client } = await connected({ surface, config: { site: "a" } });
+    expect(client.surface).toEqual(surface);
+    expect(() => client.context).toThrow("no context");
+    const changed = vi.fn();
+    client.onConfigChange(changed);
+    host.setConfig({ site: "b" });
+    await flush();
+    expect(changed).toHaveBeenCalledOnce();
+    await expect(client.config.get()).resolves.toEqual({ site: "b" });
+    const ticket = { key: "ABC-1", title: "Crash", url: "https://jira.test/ABC-1" };
+    await client.conversations.prepare({ projectId: 1, draft: "Fix it", ticket });
+    expect(host.prepared).toEqual([{ projectId: 1, draft: "Fix it", ticket }]);
+    await expect(
+      client.conversations.prepare({ projectId: 1, ticket: { ...ticket, url: "file:///x" } }),
+    ).rejects.toThrow("https:");
+    await client.conversations.open(7);
+    expect(host.opened).toEqual([7]);
+    client.close();
+    host.close();
+  });
+
+  it("is the only surface that prepares a conversation", async () => {
+    const { host, client } = await connected();
+    await expect(client.conversations.prepare({ projectId: 1 })).rejects.toMatchObject({
+      code: "CAPABILITY_DENIED",
+    });
     client.close();
     host.close();
   });

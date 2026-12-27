@@ -42,7 +42,7 @@ describe("VisualChrome", () => {
     expect(screen.getByTitle("View visual")).toBeInTheDocument();
   });
 
-  it("copies the source from the floating actions", async () => {
+  it("copies the source from the actions above it", async () => {
     renderChrome();
     const writeText = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue();
     fireEvent.click(screen.getByRole("button", { name: "Copy source" }));

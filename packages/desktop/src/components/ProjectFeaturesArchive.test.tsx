@@ -7,15 +7,28 @@ import { useFeatureLayoutStore } from "@/stores/feature-layout-store";
 import { resetPersistedIdSets } from "@/test/persisted-id-set-mock";
 import { DEFAULT_SIDEBAR_CONFIG } from "@/lib/sidebar-config";
 import { useSidebarConfigStore } from "@/stores/sidebar-config-store";
-import { renderWithQueries, seedQuery } from "@/test-fixtures/render-with-queries";
+import {
+  noPluginIndicators,
+  renderWithQueries,
+  seedQuery,
+} from "@/test-fixtures/render-with-queries";
 import { rejectApiRequests } from "@/test/reject-api-requests";
 import { getListArchiveCleanupsQueryKey } from "@/api/generated";
 
-const render = renderWithQueries((client) =>
+const render = renderWithQueries(noPluginIndicators, (client) =>
   seedQuery(client, getListArchiveCleanupsQueryKey(), []),
 );
 beforeEach(rejectApiRequests);
 
+// The mesh rows (launch queue, other machines' projects) have their own tests.
+vi.mock("@/components/QueuedLaunchRows", () => ({ QueuedLaunchRows: () => null }));
+vi.mock("@/components/SidebarRemoteProjects", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  RemoteProjectRows: () => null,
+}));
+
+vi.mock("@/hooks/useFeatureRowSummary", () => ({ useFeatureRowSummary: () => undefined }));
+vi.mock("@/hooks/useRouteFeatureIds", () => ({ useIsRouteFeature: () => false }));
 vi.mock("@/hooks/usePersistedIdSet", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   ...(await import("@/test/persisted-id-set-mock")),
@@ -107,7 +120,7 @@ vi.mock("@/api/generated", async (importOriginal) => ({
   useUpdateFeaturePinned: vi.fn(() => ({ mutate: vi.fn() })),
   useDeleteFeature: vi.fn(
     (opts?: { mutation?: { onSuccess?: (data: unknown, variables: { id: number }) => void } }) => ({
-      mutate: (data: { id: number }) => {
+      mutateAsync: async (data: { id: number }) => {
         mockDelete(data);
         opts?.mutation?.onSuccess?.({}, data);
       },
@@ -115,7 +128,6 @@ vi.mock("@/api/generated", async (importOriginal) => ({
   ),
   useUpdateFeatureLabel: vi.fn(() => ({ mutate: vi.fn(), isPending: false })),
   useDeleteWorktree: vi.fn(() => ({ mutateAsync: vi.fn() })),
-  useDeleteFeatureBranch: vi.fn(() => ({ mutateAsync: vi.fn() })),
   useKillTerminalSessions: vi.fn(() => ({ mutateAsync: vi.fn() })),
   useCheckBranchDelete: vi.fn(() => ({
     data: { branch: "feature/a", target_branch: "main", merged: true },

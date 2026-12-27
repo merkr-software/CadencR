@@ -47,7 +47,7 @@ CadencR already had the project and workspace MCP foundation for agent coordinat
 
 The composer now exposes five provider-neutral CadencR skills in both the `/` and `$` menus.
 
-### `/cadencr:review` — bring in an independent reviewer
+### `/cadencr:review`: bring in an independent reviewer
 
 `/cadencr:review` starts a fresh reviewer session against either the **current uncommitted work** or the **whole branch**. The reviewer reuses the exact worktree so it sees the real changes, but its instructions are strictly read-only.
 
@@ -57,25 +57,25 @@ This turns independent review into a repeatable loop:
 
 **implement → inspect the real diff → return findings → decide what to fix**
 
-### `/cadencr:rescue` — change perspective when a task is stuck
+### `/cadencr:rescue`: change perspective when a task is stuck
 
 `/cadencr:rescue` is the escape hatch for a conversation that has exhausted its current approach. It builds a self-contained summary of the goal, failed attempts, exact blocker, relevant files, and constraints, then deliberately sends that brief to a **different model or provider**.
 
 The rescue session shares the current worktree so it can inspect the same state. It returns **one concrete next step and one alternative**, giving the parent session a focused way forward rather than another broad restatement of the problem.
 
-### `/cadencr:status` — read the live agent organization
+### `/cadencr:status`: read the live agent organization
 
 `/cadencr:status` is a read-only operational loop. It reads the relationship graph, resolves the related sessions, checks their live state, and surfaces any pending gates.
 
 The output is a compact tree showing which sessions are **active**, **idle**, or **blocked**, plus the permission, question, or plan that needs attention. It does not message, spawn, or modify anything.
 
-### `/cadencr:parallelize` — fan out without edit collisions
+### `/cadencr:parallelize`: fan out without edit collisions
 
 `/cadencr:parallelize` takes independent sub-tasks and starts them concurrently. Each child gets a **self-contained instruction** and a **new isolated worktree**, so parallel edits cannot collide with the parent or with another child.
 
 Replies return to the parent as they finish and are consolidated by sub-task, including failures and worktree details when available. The loop is deliberately for independent work: tasks with ordering dependencies or overlapping edits should stay sequential.
 
-### `/cadencr:handoff` — transfer ownership without losing the thread
+### `/cadencr:handoff`: transfer ownership without losing the thread
 
 `/cadencr:handoff` prepares a successor session with a concise brief containing the goal, constraints, decisions, worktree and branch state, changed files, verification results, and the next concrete step.
 

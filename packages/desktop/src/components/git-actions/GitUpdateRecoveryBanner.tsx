@@ -69,7 +69,7 @@ interface GitUpdateRecoveryBannerProps {
   conflictCount: number;
 }
 
-export const GitUpdateRecoveryBanner = memo(function GitUpdateRecoveryBanner({
+const GitUpdateRecoveryBanner = memo(function GitUpdateRecoveryBanner({
   featureId,
   operation,
   conflictCount,

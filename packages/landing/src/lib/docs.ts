@@ -18,49 +18,53 @@ const DOC_PAGES: DocPage[] = [
     slug: "",
     title: "Docs",
     navLabel: "Overview",
-    description: "Practical guides to the current CadencR workspace, agents, and review workflows.",
+    description:
+      "Practical guides to CadencR: agents, workspace, review, extensions, and machines.",
     section: "Start Here",
   },
   {
     slug: "installation",
     title: "Install CadencR on macOS and Linux",
     navLabel: "Installation",
-    description: "Download, install, update, and uninstall CadencR on macOS and Linux.",
+    description:
+      "Download, install, update, and uninstall CadencR on supported macOS and Linux systems.",
     section: "Start Here",
   },
   {
     slug: "concept",
     title: "The IDE for the era of agents",
     navLabel: "Concept",
-    description: "How projects, conversations, agents, and worktrees fit together.",
+    description: "How projects, conversations, agents, worktrees, and machines fit together.",
     section: "Start Here",
   },
   {
     slug: "workspace-pages",
     title: "Workspace pages",
     navLabel: "Workspace Pages",
-    description: "Find conversations, schedules, tools, and settings in the current workspace.",
+    description:
+      "Find your way around: command palette, pages, projects, first setup, and the phone layout.",
     section: "Start Here",
   },
   {
     slug: "feature-workspace",
     title: "Feature workspace",
     navLabel: "Feature Workspace",
-    description: "Work with an agent, files, a browser, terminal, and Git in one task workspace.",
+    description:
+      "Work with an agent, files, a browser, a terminal, and Git, in the layout you choose.",
     section: "Core Views",
   },
   {
     slug: "session-view",
     title: "Session view",
     navLabel: "Session View",
-    description: "Read, navigate, copy, and continue an agent conversation.",
+    description: "Read a conversation, follow its goal, and continue, stop, or resume the agent.",
     section: "Core Views",
   },
   {
     slug: "unified-agent-list",
-    title: "Unified agent list",
-    navLabel: "Unified Agent List",
-    description: "Supervise several conversations in a searchable, adjustable live grid.",
+    title: "Agents page",
+    navLabel: "Agents Page",
+    description: "Follow and answer several agents at once, each conversation whole, side by side.",
     section: "Core Views",
   },
   {
@@ -68,14 +72,14 @@ const DOC_PAGES: DocPage[] = [
     title: "Sidebar",
     navLabel: "Sidebar",
     description:
-      "Shape conversation navigation around focus, supervision, and the work that needs you.",
+      "See what needs you, answer from the list, and choose what each conversation shows.",
     section: "Core Views",
   },
   {
     slug: "prompting",
     title: "Prompt",
     navLabel: "Prompt",
-    description: "Give agents context, choose their runtime, and send or schedule work.",
+    description: "Give an agent context, send, steer or queue messages, and choose its model.",
     section: "Features",
   },
   {
@@ -83,7 +87,7 @@ const DOC_PAGES: DocPage[] = [
     title: "Git in CadencR",
     navLabel: "Git",
     description:
-      "Review changes, manage branches and stashes, and work with GitHub or GitLab review.",
+      "Review changes, manage branches and stashes, and review pull requests on GitHub, GitLab, or Bitbucket.",
     section: "Features",
   },
   {
@@ -122,7 +126,7 @@ const DOC_PAGES: DocPage[] = [
     title: "Custom actions",
     navLabel: "Custom Actions",
     description:
-      "Reusable shell commands you can run on demand or on a schedule against any feature, with project-defined variables.",
+      "Reusable shell commands you run on demand, from a shortcut, or on a schedule, with their output and past runs kept in the conversation.",
     section: "Features",
   },
   {
@@ -130,6 +134,14 @@ const DOC_PAGES: DocPage[] = [
     title: "Schedules",
     navLabel: "Schedules",
     description: "Send agent prompts once or on a recurring rule, in the conversation you choose.",
+    section: "Features",
+  },
+  {
+    slug: "machines",
+    title: "Work across machines",
+    navLabel: "Machines",
+    description:
+      "Pair your computers and servers, then start, follow and hand off agent work on any of them.",
     section: "Features",
   },
   {
@@ -142,10 +154,10 @@ const DOC_PAGES: DocPage[] = [
   },
   {
     slug: "usage-stats",
-    title: "Usage Stats",
-    navLabel: "Usage Stats",
+    title: "Usage and plan limits",
+    navLabel: "Usage & Plan Limits",
     description:
-      "Inspect durable token and message activity by day, provider, model, and thinking level.",
+      "See what is left of your plans, and your tokens and messages by day, provider, and model.",
     section: "Features",
   },
   {
@@ -153,7 +165,7 @@ const DOC_PAGES: DocPage[] = [
     title: "Marketplace",
     navLabel: "Marketplace",
     description:
-      "Discover, install, update, and manage plugins, themes, providers, custom tabs, skills, and MCP servers.",
+      "Discover, install, update, and manage themes, agent providers, custom tabs, sidebar pages, language servers, skills, and MCP servers.",
     section: "Features",
   },
   {
@@ -167,15 +179,15 @@ const DOC_PAGES: DocPage[] = [
     slug: "shortcuts",
     title: "Shortcuts",
     navLabel: "Shortcuts",
-    description:
-      "A practical keyboard shortcuts guide for moving around CadencR with less mouse travel and less hunting around.",
+    description: "Every keyboard shortcut of CadencR, by place in the app.",
     section: "Features",
   },
   {
     slug: "approvals",
     title: "Approvals & permissions",
     navLabel: "Approvals & Permissions",
-    description: "Choose provider modes and answer plan, tool, and question requests.",
+    description:
+      "Choose how much an agent may do alone, and answer its plans, permissions, and questions.",
     section: "Reference",
   },
   {
@@ -212,15 +224,16 @@ const DOC_PAGES: DocPage[] = [
     slug: "settings",
     title: "Settings",
     navLabel: "Settings",
-    description: "Find the current settings sections and the workflows they control.",
+    description:
+      "What each settings page holds, from language and notifications to privacy and storage.",
     section: "Reference",
   },
   {
     slug: "libraries",
-    title: "Cadencr libraries for custom tabs and providers",
+    title: "CadencR libraries for custom tabs and providers",
     navLabel: "Libraries overview",
     description:
-      "Choose an npm package or Rust crate to build a Cadencr custom tab or agent provider.",
+      "Choose an npm package or Rust crate to build a CadencR custom tab, sidebar page, or agent provider.",
     section: "Libraries",
   },
   {
@@ -233,23 +246,23 @@ const DOC_PAGES: DocPage[] = [
   },
   {
     slug: "tab-sdk",
-    title: "@cadencr/tab-sdk — custom tab SDK",
+    title: "@cadencr/tab-sdk: custom tab SDK",
     navLabel: "@cadencr/tab-sdk",
     description:
-      "Connect a custom tab to Cadencr, call typed APIs, subscribe to events, and test with a fake host.",
+      "Connect a custom tab or page to CadencR, call typed APIs, subscribe to events, and test with a fake host.",
     section: "npm packages",
   },
   {
     slug: "tab-kit",
-    title: "@cadencr/tab-kit — custom tab UI",
+    title: "@cadencr/tab-kit: custom tab UI",
     navLabel: "@cadencr/tab-kit",
     description:
-      "Build theme-aware custom tabs with React components, bundled fonts, and a Tailwind CSS v4 preset.",
+      "Build theme-aware custom tabs and pages with React components, bundled fonts, and a Tailwind CSS v4 preset.",
     section: "npm packages",
   },
   {
     slug: "tab-backend",
-    title: "cadencr-tab-backend — native custom tab backends",
+    title: "cadencr-tab-backend: native custom tab backends",
     navLabel: "cadencr-tab-backend",
     description:
       "Write a Rust backend for a custom tab with stdio framing, scoped API access, and conformance checks.",
@@ -257,10 +270,10 @@ const DOC_PAGES: DocPage[] = [
   },
   {
     slug: "provider-sdk",
-    title: "cadencr-provider-sdk — agent provider harness",
+    title: "cadencr-provider-sdk: agent provider harness",
     navLabel: "cadencr-provider-sdk",
     description:
-      "Implement the command contract for a native Cadencr agent provider speaking ACP v1.",
+      "Implement the command contract for a native CadencR agent provider speaking ACP v1.",
     section: "Rust crates",
   },
 ];

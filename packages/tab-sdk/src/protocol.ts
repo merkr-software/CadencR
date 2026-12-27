@@ -6,7 +6,26 @@
  * the renderer broker imports the same types for the host side. It must stay
  * dependency-free and side-effect-free.
  */
+import type { PrepareConversationParams } from "./conversations.js";
+import type {
+  ExecProcess,
+  ExecRunParams,
+  ExecRunResult,
+  ExecStartParams,
+} from "./exec-protocol.js";
 import type { EditorAppearance, SurfaceIdentity } from "./surface-protocol.js";
+export type {
+  ConversationSubject,
+  ConversationTicket,
+  PrepareConversationParams,
+} from "./conversations.js";
+export type {
+  ExecProcess,
+  ExecProcessEnd,
+  ExecRunParams,
+  ExecRunResult,
+  ExecStartParams,
+} from "./exec-protocol.js";
 export type {
   EditorAppearance,
   EditorOpenFileParams,
@@ -38,6 +57,7 @@ export const ERROR_CODES = [
   "BAD_REQUEST",
   "TIMEOUT",
   "DISCONNECTED",
+  "USER_DECLINED",
   "HOST_ERROR",
 ] as const;
 
@@ -131,7 +151,9 @@ export type StreamTopic =
   | "files.changes"
   | "forge.status"
   | "feature.events"
-  | "session.status";
+  | "session.status"
+  /** A page's own long-running commands changed (docs/CUSTOM_TABS.md §11.5). */
+  | "exec.processes";
 
 export type ToastVariant = "default" | "success" | "error";
 
@@ -156,7 +178,8 @@ export interface HelloResult {
   apiVersion: number;
   instanceId: string;
   plugin: { id: string; version: string };
-  context: TabContext;
+  /** `null` for a page: it belongs to no conversation. */
+  context: TabContext | null;
   theme: ThemeSnapshot;
   capabilities: string[];
   /** Whether the tab is shown right now; later changes arrive as `visibility.changed`. */
@@ -195,25 +218,6 @@ export interface NetFetchResult {
   body: ArrayBuffer;
 }
 
-/** `exec.run`: one of the programs listed in `tab.json` `commands`. */
-export interface ExecRunParams {
-  program: string;
-  args?: string[];
-  /** 1 ms – 120 s; 30 s when omitted. */
-  timeoutMs?: number;
-}
-
-/** A finished command. A non-zero exit is a result, not an error. */
-export interface ExecRunResult {
-  /** `null` when the process was ended by a signal. */
-  exitCode: number | null;
-  success: boolean;
-  /** UTF-8, at most 1 MiB per stream. */
-  stdout: string;
-  stderr: string;
-  durationMs: number;
-}
-
 /** `backend.request`: a call to the tab's own native backend. */
 export interface BackendRequestParams {
   method: string;
@@ -232,6 +236,73 @@ export interface ToastParams {
   title: string;
   description?: string;
   variant?: ToastVariant;
+}
+
+export type IndicatorTone = "neutral" | "info" | "success" | "warning" | "error";
+
+/** The icons an indicator can carry: Cadencr draws them, in the user's theme. */
+export const INDICATOR_ICONS = [
+  "check",
+  "x",
+  "alert",
+  "info",
+  "question",
+  "clock",
+  "hourglass",
+  "play",
+  "pause",
+  "stop",
+  "refresh",
+  "bug",
+  "test",
+  "build",
+  "rocket",
+  "package",
+  "tag",
+  "commit",
+  "branch",
+  "pull-request",
+  "merge",
+  "message",
+  "bell",
+  "mail",
+  "user",
+  "users",
+  "eye",
+  "server",
+  "database",
+  "cloud",
+  "globe",
+  "terminal",
+  "activity",
+  "gauge",
+  "zap",
+  "file",
+  "folder",
+  "list",
+  "link",
+  "lock",
+  "shield",
+  "star",
+  "flag",
+  "calendar",
+  "money",
+] as const;
+
+export type IndicatorIcon = (typeof INDICATOR_ICONS)[number];
+
+/** How many indicators a tab shows at once. */
+export const MAX_INDICATORS = 3;
+
+/** One thing a tab says about its conversation: an icon, and a few characters beside it. */
+export interface TabIndicator {
+  icon: IndicatorIcon;
+  /** At most 4 characters; without it, the icon alone. */
+  text?: string;
+  /** Default: `neutral`. */
+  tone?: IndicatorTone;
+  /** One sentence shown on hover, at most 200 characters. */
+  tooltip?: string;
 }
 
 type NoParams = Record<string, never>;
@@ -257,6 +328,11 @@ export interface MethodMap {
   "config.get": { params: NoParams; result: Record<string, unknown> };
   "net.fetch": { params: NetFetchParams; result: NetFetchResult };
   "exec.run": { params: ExecRunParams; result: ExecRunResult };
+  /** A page only, like `exec.list` and `exec.stop`. */
+  "exec.start": { params: ExecStartParams; result: ExecProcess };
+  "exec.list": { params: NoParams; result: ExecProcess[] };
+  /** Resolves once the process is gone. */
+  "exec.stop": { params: { id: string }; result: null };
   "backend.request": { params: BackendRequestParams; result: BackendRequestResult };
   "backend.subscribe": {
     params: { topic: string; ackResync?: boolean };
@@ -267,9 +343,17 @@ export interface MethodMap {
     params: { subscriptionId: string } & ({ seq: number } | { resyncId: number });
     result: null;
   };
+  /** A page only. Resolves once the prepared conversation is on screen. */
+  "conversations.prepare": { params: PrepareConversationParams; result: null };
+  /** A page only: a conversation it started. */
+  "conversations.open": { params: { featureId: number }; result: null };
   "ui.toast": { params: ToastParams; result: null };
   "ui.openExternal": { params: { url: string }; result: null };
   "ui.setBadge": { params: { text: string | null }; result: null };
+  /** A tab only: a page is in no conversation. */
+  "ui.setIndicators": { params: { indicators: TabIndicator[] }; result: null };
+  /** A page only: shows its settings form over it. */
+  "ui.openSettings": { params: NoParams; result: null };
 }
 
 export type MethodName = keyof MethodMap;
@@ -290,13 +374,20 @@ export const METHOD_NAMES = [
   "config.get",
   "net.fetch",
   "exec.run",
+  "exec.start",
+  "exec.list",
+  "exec.stop",
   "backend.request",
   "backend.subscribe",
   "backend.unsubscribe",
   "backend.ack",
+  "conversations.prepare",
+  "conversations.open",
   "ui.toast",
   "ui.openExternal",
   "ui.setBadge",
+  "ui.setIndicators",
+  "ui.openSettings",
 ] as const satisfies readonly MethodName[];
 
 /** A request narrowed to one method. */
@@ -328,6 +419,8 @@ export interface EventMap {
   "backend.error": { subscriptionId: string; error: WireError };
   /** One of the manifest's `shortcuts` was pressed while the tab had focus. */
   shortcut: { id: string };
+  /** The user saved the page's settings: read `config.get` again. */
+  "config.changed": Record<string, never>;
 }
 
 export type EventName = keyof EventMap;
@@ -345,6 +438,7 @@ export const EVENT_NAMES = [
   "backend.resync",
   "backend.error",
   "shortcut",
+  "config.changed",
 ] as const satisfies readonly EventName[];
 
 /** An event narrowed to one name. */

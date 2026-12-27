@@ -333,6 +333,10 @@ html[data-animations="off"] .mp-spotlight-enter {
 .mp-kind-tab {
   --mp-kind: var(--chart-3);
 }
+/* Kin of a custom tab: between its tone and the language servers'. */
+.mp-kind-page {
+  --mp-kind: color-mix(in oklch, var(--chart-3), var(--chart-5));
+}
 
 /* Skills and MCP servers install into the agent CLIs, not into Cadencr. */
 /* --chart-6 is optional: a theme without it gets a mix no other kind uses. */

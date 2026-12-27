@@ -1,29 +1,9 @@
 # Cadencr code-backed provider package contract
 
-> Pi is maintained outside this repository as
-> [edjubert's connector](https://github.com/edjubert/cadencr-plugin-provider-pi);
-> Pi details below describe the retired first-party implementation.
-
-> - **Status:** Local v1 code-and-icon plus managed package/install/conformance backend implemented; release trust pins and marketplace UI deferred
-> - **Plan reviewed:** 2026-09-05; see [remaining work and release gates](./BOUNDARIES.md#implementation-audit--2026-09-05)
-> - **Contract version:** `acp-config-options-v1` + `acp-v1`
-> - **Reference SDK:** `packages/provider-plugin-sdk-rs/`
-> - **External reference provider:** `cadencr-plugin-provider-pi` — native `pi --mode rpc`, no `pi-acp`
-
-Session-scoped resume eligibility and signed catalog acquisition now have
-working-tree implementations under review. The historical audit/checklists below
-remain evidence of their recorded baseline, not an assertion that those newer
-changes are committed or fully QA-verified.
-
-## Marketplace delivery decision — 2026-09-11
-
-The accepted distribution plan is [GitHub-only Marketplace V1](../MARKETPLACE_V1.md):
-metadata PRs in a public registry, approved archives mirrored into Cadencr-owned
-GitHub Releases, protected Actions publishing the signed index/blocklist, and
-in-app discovery and installation. No S3, required website or publisher portal.
-This decision does not mark publication infrastructure or marketplace UI as
-implemented; the existing backend and all trust, isolation and packaged-app QA
-gates below remain in force. Follow the linked R1–R9 checklist for delivery.
+- **Contract version:** `acp-config-options-v1` + `acp-v1`
+- **Reference SDK:** `packages/provider-plugin-sdk-rs/`
+- **Connectors in this repository:** `plugins/providers/cursor/`, `plugins/providers/antigravity/`
+- **Publication and in-app installation:** [Marketplace](../MARKETPLACE_V1.md)
 
 ## Why providers require code
 
@@ -73,6 +53,7 @@ Descriptor arguments are appended after the reserved command arguments.
 | `update [--version <version>]` _(optional)_                                            | Upgrade the provider                    | Exit `0` on success                   |
 | `host-integration --format cadencr-host-integration-v1` _(optional)_                   | Declare host conventions                | One JSON object on `stdout`; exit `0` |
 | `slash-commands --format cadencr-slash-commands-v1 --cwd <absolute-path>` _(optional)_ | List the `/` commands for a directory   | One JSON array on `stdout`; exit `0`  |
+| `quota --format cadencr-quota-v1` _(optional)_                                         | Report the account's usage limits       | One JSON object on `stdout`; exit `0` |
 
 Diagnostics belong on `stderr`. The `models` command must not write logs,
 progress, or banners to `stdout`.
@@ -109,7 +90,7 @@ how that CLI was installed and where its releases are published, so it — not
 Cadencr — reports versions and performs upgrades. Cadencr renders the report in
 Settings → Providers → **Versions & updates**, toasts each newly detected
 version once, and runs `update` on request. Built-in providers implement the
-same host interface natively (`domain/agents/updates/`).
+same host interface natively (`packages/agents/src/updates/`).
 
 `updates --format cadencr-updates-v1` prints one JSON object:
 
@@ -384,6 +365,131 @@ Host commands and CadencR orchestration skills keep their names and precedence. 
 `availableCommands` entry may carry `_meta.cadencr.kind: "skill"` (SDK:
 `meta::slash_command_kind_meta`) so live entries group like listed ones.
 
+## Quota command
+
+`quota --format cadencr-quota-v1` is optional. It reports how full each usage
+limit of the native agent's account is and when it resets. The host runs it
+with or without a session, so it must not send a prompt or consume usage. It
+prints one JSON object on `stdout`:
+
+```json
+{
+  "supported": true,
+  "quota": {
+    "plan": "Pro",
+    "windows": [
+      {
+        "id": "gemini-weekly",
+        "scope": "Gemini Models",
+        "model_keys": ["gemini"],
+        "duration_minutes": 10080,
+        "used_percent": 42.5,
+        "resets_at": 1798000000,
+        "reached": false
+      }
+    ],
+    "credits": { "available": false, "unlimited": false, "balance": null }
+  }
+}
+```
+
+`{"supported": false}` means the native agent offers no way to read its limits;
+`{"supported": true, "quota": null}` means this account has none (pay as you
+go, an API key). Both are shown as such, never as "0% used".
+
+| Field              | Rule                                                                                                                                                         |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `plan`             | Optional plan name, shown as sent.                                                                                                                           |
+| `windows`          | Required, at most 32. An empty list means the agent answered and listed no limit.                                                                            |
+| `id`               | Required and unique. Stable for the account: a later update names the window it changes.                                                                     |
+| `scope`            | Optional: the models the window covers, when not all of them.                                                                                                |
+| `model_keys`       | At most 32. What the ids of the models behind `scope` contain (compared without case): the host counts the window only in conversations on those models.     |
+| `duration_minutes` | Optional. Names the window: `300` reads "5-hour limit", `10080` "Weekly limit".                                                                              |
+| `used_percent`     | Optional, 0 or more (over 100 is shown as 100). **Leave it out when the agent did not report it**: missing reads as unknown, `0` as nothing used.            |
+| `resets_at`        | Optional, Unix seconds (2000 to 2100). Without it the host cannot offer to resume a conversation the limit stopped.                                          |
+| `reached`          | Optional, defaults to `false`. The agent refuses work counted in this window until it resets.                                                                |
+| `credits`          | Optional paid usage beyond the windows. `available` or `unlimited`: work goes on once a window is full. `balance` is shown as sent, in the agent's own unit. |
+
+Texts are 1-80 printable characters. Unknown fields are ignored; breaking a rule
+rejects the whole report.
+
+The command runs like `updates`: direct exec, 1 MiB output bound, 20-second
+timeout, from the user's home directory, with `stdin` closed. The host keeps the
+last reading in memory. It reads again when a viewer asks and the reading is over
+five minutes old, after a turn once it is over two minutes old, right after a turn
+that failed, and when a window resets.
+
+- **A failure the package reports** (a non-zero exit with `{"message": "..."}`),
+  a crash, a timeout and a rejected report are errors: the interface shows them
+  next to the last figures. The host tries again after 30 seconds at the
+  earliest.
+- **Any other non-zero exit** is read as a package built before this command
+  existed: "unavailable", not an error.
+
+### Limits during a session
+
+A connector that learns of a change while a session runs can send it at once in
+a `session_info_update`, under `update._meta.cadencr.quota`, in the shape of the
+`quota` object above (Rust SDK: `meta::quota_meta`). Send the windows that
+changed: a window left out, or a field left empty, keeps its last value. The
+update never enters the transcript, and a session whose connector does not
+implement the command can still send it.
+
+### A turn that ends on a limit
+
+When a turn fails and a window that counts for its model is `reached`, not
+covered by credits and has a future `resets_at`, the host offers the user to
+resume the conversation after that reset. A connector only has to end the
+prompt with an error and report the window. Nothing resumes without the user's
+answer.
+
+## Goals
+
+Some agents work towards a goal across turns until it is met. A connector whose
+native agent reports one sends it in a `session_info_update`, under
+`update._meta.cadencr.goal`, each time it changes and once after a session is
+resumed (Rust SDK: `meta::goal_meta`):
+
+```json
+{
+  "objective": "Make every test pass",
+  "status": "active",
+  "tokens_used": 12400,
+  "token_budget": 31000,
+  "time_used_seconds": 65,
+  "note": "Two tests still fail",
+  "controls": [
+    { "action": "pause", "prompt": "/goal pause" },
+    { "action": "stop", "prompt": "/goal clear" }
+  ]
+}
+```
+
+- `status`: `active`, `paused`, `blocked` (needs the user), `usage_limited` (the
+  account's limit stopped it), `budget_limited` (its own token budget is used
+  up) or `complete`. `null` in place of the object says there is no goal any
+  more.
+- `tokens_used`, `token_budget`, `time_used_seconds` and `note` are optional.
+  Leave out what the agent does not report: the interface shows a share only
+  when there is a budget, and no figure it was not given.
+- `controls` lists what the agent takes in this state, out of `pause`, `resume`
+  and `stop`, with the prompt that performs each. The host shows these buttons
+  and no other, sends the prompt when the user presses one, and shows the
+  change once a new goal object reports it. Pausing or stopping an active goal
+  ends the running turn first. A `blocked` goal without any is over, as a
+  `complete` one is: the user can hide it, and their next prompt does.
+
+A goal belongs to the native session that reported it: one is shown only for a
+connector whose sessions can be resumed, and no longer after `/clear` or a rewind.
+
+Report the native turns an agent chains for its goal as one: each turn end
+tells the user the agent has finished. A joined turn that opens with text starts
+it with a blank line, as neighbouring texts are read back end to end.
+
+An object that breaks a rule is dropped with a warning in the service log. A
+connector that sends none shows nothing: the host never guesses a goal from
+what the user typed. The update stays out of the transcript.
+
 ## Session-time reconciliation
 
 The pre-session result is necessary for selection but is not trusted forever.
@@ -416,7 +522,7 @@ rather than silently creating empty provider context. It uses this precedence:
 6. advertise `sessionCapabilities.close` and implement `session/close` when the
    connector can release an active native session cleanly.
 
-Cadencr will send an advertised close request with a bounded timeout before it
+Cadencr sends an advertised close request with a bounded timeout before it
 drains and terminates the connector process. Resume and close support never
 appears in the descriptor. `session/resume` is preferred because it restores
 provider context without transcript replay; Cadencr already owns the visible
@@ -473,37 +579,22 @@ fn main() -> ExitCode {
 
 Optional commands are trait methods with defaults: `updates` / `update`,
 `host_integration()` and `slash_commands(cwd)` (default `None`: exits
-non-zero, read as "not supported"; an `Err` is printed as `{"message"}`).
+non-zero, read as "not supported"; an `Err` is printed as `{"message"}`), and
+`quota()` (default `QuotaReport::NotSupported`).
 
 Rust is the supported reference implementation, not a protocol requirement.
 A package written in another language is compatible only if it implements the
 same executable contract and passes the same conformance tests.
 
-## Pi reference mapping
+## Existing connectors
 
-The independent reference connector owns the ACP server and maps native
-`pi --mode rpc` directly; it does not use `pi-acp`:
+- [Cursor](../../plugins/providers/cursor/README.md) and
+  [Antigravity](../../plugins/providers/antigravity/README.md) are written in Rust with the
+  SDK and published through the marketplace.
+- [Pi](https://github.com/edjubert/cadencr-plugin-provider-pi) is maintained outside this
+  repository. It maps native `pi --mode rpc` to ACP directly.
 
-- `models` launches `pi --mode rpc --no-session --no-approve` in the requested
-  workspace, calls `get_available_models` and `get_state`, and emits the exact
-  `${provider}/${id}` values accepted by its live ACP model selector;
-- `run` starts the connector's ACP v1 stdio server, and each ACP session owns a
-  persistent Pi RPC child in the requested workspace;
-- native `set_model`, thinking-level, message/thinking streams, tool lifecycle,
-  permissions, cancellation, commands, context/cost, compaction, and queue
-  controls map to the closest standard ACP v1 shapes without host-side Pi
-  branches;
-- durable restore validates a workspace-bound opaque ID and starts a new
-  `pi --mode rpc --session <native-id>` process;
-- `CADENCR_PI_COMMAND` may override the native Pi executable, without introducing
-  a second ACP adapter dependency.
-
-`cadencr-plugin-provider-pi` is a separately versioned, dependency-free Node 22
-source repository and integration reference. Cadencr sees only its signed
-package/index metadata and the provider-neutral executable contract. An end
-user never clones or modifies Cadencr, and the connector's existence does not
-justify a `pi` branch, dependency, asset, model parser, or release step in the
-registry, generic adapter, catalog, desktop, or Cadencr build.
+The host contains no dependency, asset or model parser for any of them.
 
 ## Developer workspace generator
 
@@ -537,7 +628,7 @@ contract. No arbitrary executable, argument, or environment form is exposed to
 normal users.
 
 The checked-in authoring template at
-`packages/service/src/domain/agents/providers/development/templates/INSTRUCTION.md`
+`packages/plugins/src/plugin_bundles/provider/templates/INSTRUCTION.md`
 is the exact file copied into new repositories. Keep changes to the executable
 contract synchronized with that template so provider authors and the public
 specification receive the same requirements.
@@ -559,12 +650,12 @@ UI fallback; it does not make an otherwise runnable connector unavailable.
 ## Managed package/index contract
 
 The executable contract now has a strict, versioned downloadable-package
-envelope and backend in `providers/installed/managed/`. It is intentionally a
-loopback service API with no normal-user marketplace surface. A release must
-still provision its real signing key and HTTPS blocklist source before it can
-admit third-party packages.
+envelope and backend in `packages/agents/src/providers/installed/managed/`. The
+in-app marketplace drives it through the loopback API below. A build admits
+packages only when it carries the signing key and the HTTPS blocklist source
+([release configuration](../MARKETPLACE_RELEASE_CONFIG.md)).
 
-### Package/index contract
+### Package and index
 
 The portable agent payload remains a lossless ACP Registry entry. A separate,
 versioned Cadencr envelope supplies host policy without adding runtime
@@ -621,8 +712,9 @@ For install or update, the backend performs this ordered transaction:
 9. record source, digest, installed version, previous version, conformance
    receipt, activation state, and timestamps in durable install history;
 10. leave prior immutable versions, history, and redacted quarantine evidence
-    retained. Garbage collection and an explicit retention cap are deferred;
-    current uninstall removes activation, not audit or rollback bytes.
+    retained, except that a launch refused repeatedly for one cause keeps its
+    latest record only. Garbage collection and an explicit retention cap are
+    deferred; current uninstall removes activation, not audit or rollback bytes.
 
 A failure before activation removes only staging data and leaves the current
 version unchanged. Cleanup failures are returned and the stable failure gate is
@@ -636,8 +728,12 @@ then performs the same activation compare-and-swap.
 
 Disable, uninstall, update, and rollback never delete Cadencr sessions or
 transcripts. An active provider ID remains reserved until restart, matching the
-immutable runtime-registry rule. Managed descriptors cannot be modified through
-the local-descriptor lifecycle API; callers receive `USE_MANAGED_PROVIDER_API`.
+immutable runtime-registry rule. After an update or rollback the running process
+keeps launching the revision it started with, under the same launch checks, until
+the restart that applies the change. Disable and removal refuse new launches at
+once; a removal also ends every earlier revision, even after a reinstall.
+Managed descriptors cannot be modified through the local-descriptor lifecycle
+API; callers receive `USE_MANAGED_PROVIDER_API`.
 
 ### Bounded conformance before activation
 
@@ -672,7 +768,7 @@ resume/load keeps rejecting absent conversation IDs without starting anew.
 
 ### Registry, blocklist, and process policy
 
-The backend now provides:
+The backend provides:
 
 - signed-index ingestion through a host-pinned Ed25519 keyring, with the exact
   signed envelope retained in every immutable receipt;
@@ -694,11 +790,8 @@ The backend now provides:
   quarantine evidence. Mutations are restart-gated because the runtime registry
   remains immutable for one service process.
 
-The normal-user marketplace browser and install/manage UI is explicitly
-deferred. The remaining release gates are provisioning a real reviewed signing
-key and blocklist URL, deciding the OS sandbox requirement, and exercising a
-real signed package end-to-end in a packaged app. The local developer substrate
-remains separate and is not a general-purpose "add any CLI" flow.
+The local developer workflow remains separate and is not a general-purpose "add
+any CLI" flow.
 
 ### Local integrity boundary
 
@@ -713,8 +806,7 @@ alone would also not pin a script interpreter's subsequently loaded files.
 
 Keep launch-time verification on every `models` and `run` invocation. Do not
 describe it as atomic verify-and-execute or treat process containment as a
-filesystem/network sandbox. Stronger local isolation remains part of the
-explicit sandbox/release-policy decision, not a solved guarantee of this backend.
+filesystem/network sandbox.
 
 ### Managed lifecycle API
 
@@ -737,7 +829,7 @@ version—not a public key, registry URL, arbitrary executable, or credential.
 Responses report active/current-versus-next-restart state, retained history,
 quarantine records, blocklist health, and applied/unavailable process controls.
 
-### Review hardening invariants
+### Invariants
 
 - TAR parsing counts all physical headers toward the 4,096-entry limit and
   bounds the entire decompressed stream, including padding and trailing data.
@@ -749,6 +841,9 @@ quarantine records, blocklist health, and applied/unavailable process controls.
   unrelated package changes. The selected signed package and immutable launch,
   asset, checksum, and payload metadata must still agree; the original receipt
   and its signed evidence are retained.
+- The quarantine ledger records package failures. Launches refused because the
+  user disabled or removed the provider are not recorded, and a launch refused
+  repeatedly for one cause keeps its latest record only.
 - Quarantine append operations serialize the complete read/modify/write cycle.
   A corrupt provider state, receipt, or quarantine ledger produces per-entry
   `error_code` / redacted `error` diagnostics instead of hiding other installs or
@@ -768,4 +863,4 @@ quarantine records, blocklist health, and applied/unavailable process controls.
   admission filesystem work is dispatched to blocking workers.
 - Concurrent commits of an identical immutable revision verify and reuse the
   winning destination; a differing revision's metadata or payload remains an
-  error. No new UI or hot reload is implied by these backend changes.
+  error.

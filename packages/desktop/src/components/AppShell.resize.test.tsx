@@ -12,6 +12,7 @@ import {
   unregisterHandle,
 } from "@/lib/resize-coordinator";
 import { AppShell } from "./AppShell";
+import { panelShare } from "@/test/panel-share";
 
 vi.mock("@/components/Sidebar", () => ({
   Sidebar: () => <div data-testid="sidebar-content" />,
@@ -33,10 +34,8 @@ const GROUP_HEIGHT = 600;
 const DEFAULT_WIDTH = 256;
 
 function panelWidth(element: HTMLElement): number {
-  const flexGrow = Number.parseFloat(element.style.flexGrow);
-  if (Number.isFinite(flexGrow) && !(element.id === "main" && flexGrow === 1)) {
-    return (flexGrow / 100) * GROUP_WIDTH;
-  }
+  const share = panelShare(element);
+  if (share !== null) return share * GROUP_WIDTH;
 
   const flexBasis = Number.parseFloat(element.style.flexBasis);
   if (Number.isFinite(flexBasis) && flexBasis > 0) return flexBasis;

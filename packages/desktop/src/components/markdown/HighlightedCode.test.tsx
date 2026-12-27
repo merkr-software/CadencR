@@ -24,6 +24,9 @@ describe("HighlightedCode lazy syntax highlighting", () => {
     );
 
     expect(screen.getByRole("status")).toHaveTextContent("Highlighting…");
+    // Out of the flow: its leaving must not move what is around the block.
+    expect(screen.getByRole("status")).toHaveClass("absolute");
+    expect(screen.getByRole("status").parentElement).toHaveClass("h-0");
     expect(container.querySelector("code.hljs")).toHaveAttribute("aria-busy", "true");
     expect(container.querySelector("code.hljs")).toHaveTextContent("const x = 1;");
 

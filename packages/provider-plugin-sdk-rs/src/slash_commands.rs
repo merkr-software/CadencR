@@ -13,9 +13,8 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 
 use serde::{Deserialize, Serialize};
-use serde_json::json;
 
-use super::{CadencrProvider, ProviderError};
+use super::{report_failure, CadencrProvider, ProviderError};
 
 pub const SLASH_COMMANDS_FORMAT: &str = "cadencr-slash-commands-v1";
 /// At most this many entries per list.
@@ -196,13 +195,6 @@ fn parse_args(args: &[OsString]) -> Result<PathBuf, ProviderError> {
         ));
     }
     Ok(cwd)
-}
-
-/// A failed listing is reported as stdout `{"message"}` so the host can show
-/// it; stderr may hold credentials and is never surfaced.
-fn report_failure(error: &ProviderError) -> ExitCode {
-    println!("{}", json!({ "message": error.to_string() }));
-    ExitCode::FAILURE
 }
 
 #[cfg(test)]

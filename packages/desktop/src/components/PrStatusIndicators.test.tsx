@@ -92,7 +92,7 @@ describe("prIndicatorTone", () => {
     );
   });
 
-  it("names the outstanding threads in the chip tooltip", () => {
+  it("names the outstanding threads in the chip's label", () => {
     const label = (overrides?: Partial<PrStatusSnapshot>): string =>
       prStatusLabel(threadPrs(snapshot(overrides))[0]!);
     expect(label({ unresolved_threads: 2 })).toContain("2 unresolved threads");
@@ -102,18 +102,6 @@ describe("prIndicatorTone", () => {
 });
 
 describe("FeaturePrIndicator", () => {
-  it("renders a right-side viewport-safe tooltip for the sidebar chip", () => {
-    render(<FeaturePrIndicator snapshot={snapshot()} />);
-    const chip = screen.getByLabelText("Pull request #20 · approved · checks passing");
-    fireEvent.pointerEnter(chip.parentElement!, { pointerType: "mouse" });
-    const tip = document.querySelector<HTMLElement>('[data-slot="tooltip-content"]')!;
-    const positioner = tip.parentElement!;
-    expect(tip).toHaveTextContent("Pull request #20 · approved · checks passing");
-    expect(positioner.style.position).toBe("fixed");
-    expect(tip.className).toContain("max-w-[calc(100vw-1rem)]");
-    expect(positioner.parentElement).toBe(document.body);
-  });
-
   it("stays flat once the checks have settled", () => {
     render(<FeaturePrIndicator snapshot={snapshot()} />);
 
@@ -136,6 +124,19 @@ describe("FeaturePrIndicator", () => {
     expect(screen.getByLabelText("Forge status error: Bad credentials")).toBeInTheDocument();
   });
 
+  it("says nothing of a forge out of reach: the network is no news of this conversation", () => {
+    const lost = { error: "Could not reach github.com", unreachable: true };
+    const { container } = render(<FeaturePrIndicator snapshot={snapshot({ ...lost, pr: null })} />);
+    expect(container).toBeEmptyDOMElement();
+
+    // The last known proposal keeps the tone it had.
+    expect(prIndicatorTone(snapshot(lost))).toBe(prIndicatorTone(snapshot()));
+    expect(threadPrs(snapshot(lost))[0]?.error).toBeNull();
+    // Checks it never told are no reason to call the proposal ready.
+    const [unread] = threadPrs(snapshot({ ...lost, ci: null }));
+    expect(prIndicatorTone(unread)).toBe("neutral");
+  });
+
   it("stays silent about a forge the user never connected", () => {
     // The reason is written for the PR pane's onboarding prompt. Painting it as
     // a red dot here would mark every row on a fresh install as broken.
@@ -152,7 +153,7 @@ describe("FeaturePrIndicator", () => {
     expect(container).toBeEmptyDOMElement();
   });
 
-  it("counts the conversation's other open proposals and names them in the tooltip", () => {
+  it("counts the conversation's other open proposals and names them in its label", () => {
     const base = snapshot();
     const other = (number: number, state: "open" | "merged", ci: "failing" | "passing") => ({
       branch: `fix/${number}`,
@@ -205,22 +206,6 @@ describe("FeaturePrIndicator", () => {
       ],
     };
   }
-
-  it("gives every proposal its own tooltip line", async () => {
-    render(<FeaturePrIndicator snapshot={twoProposals()} />);
-
-    fireEvent.pointerEnter(document.querySelector("[data-feature-pr]")!.parentElement!, {
-      pointerType: "mouse",
-    });
-
-    const lines = await screen.findAllByRole("listitem");
-    expect(lines).toHaveLength(2);
-    expect(lines[1]).toHaveTextContent("#21");
-    // The tail is what tells two branches of one conversation apart.
-    expect(lines[1]).toHaveTextContent("flaky-retry");
-    expect(lines[1]).not.toHaveTextContent("fix/");
-    expect(lines[1]).toHaveTextContent("checks failing");
-  });
 
   it("opens the proposal it shows, without the row navigating first", () => {
     const onOpen = vi.fn();

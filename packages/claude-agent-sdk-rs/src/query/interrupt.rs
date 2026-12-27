@@ -38,18 +38,12 @@ impl Default for InterruptTimeouts {
 
 impl Query {
     /// Interrupt the agent and wait until the CLI reports the interrupted turn
-    /// as complete, within the [default](InterruptTimeouts::default) timeouts.
-    /// This keeps a replayed steering prompt from being written while Claude
-    /// Code is still winding down the old turn.
+    /// as complete, within `timeouts`. This keeps a replayed steering prompt
+    /// from being written while Claude Code is still winding down the old turn.
     ///
     /// [`SdkError::Timeout`] means the CLI ignored the stop: it did not
     /// acknowledge it, or the turn it was running never ended. The caller
     /// decides whether to [`kill`](Query::kill) it.
-    pub async fn interrupt(&self) -> Result<(), SdkError> {
-        self.interrupt_within(InterruptTimeouts::default()).await
-    }
-
-    /// [`interrupt`](Query::interrupt) with caller-chosen timeouts.
     pub async fn interrupt_within(&self, timeouts: InterruptTimeouts) -> Result<(), SdkError> {
         // SIGINT terminates recent stream-json CLIs. The protocol interrupt
         // cancels only the turn and leaves stdin available for follow-ups.
@@ -60,12 +54,6 @@ impl Query {
         .await?;
         self.wait_for_interrupted_turn_complete(timeouts.turn_complete)
             .await
-    }
-
-    /// The longest [`interrupt`](Query::interrupt) waits before reporting
-    /// [`SdkError::Timeout`].
-    pub fn interrupt_timeout() -> Duration {
-        InterruptTimeouts::default().total()
     }
 
     async fn wait_for_interrupted_turn_complete(&self, limit: Duration) -> Result<(), SdkError> {
@@ -137,7 +125,11 @@ else:
         .await
         .unwrap();
         q.next().await.unwrap().unwrap();
-        let outcome = timeout(Duration::from_secs(3), q.interrupt()).await;
+        let outcome = timeout(
+            Duration::from_secs(3),
+            q.interrupt_within(InterruptTimeouts::default()),
+        )
+        .await;
         if reject {
             assert!(
                 matches!(outcome.unwrap(), Err(SdkError::ControlRequestFailed { subtype, .. }) if subtype == "interrupt")
@@ -267,10 +259,13 @@ sys.stdin.readline()
             TurnState::TurnComplete { .. }
         ));
 
-        timeout(Duration::from_secs(3), q.interrupt())
-            .await
-            .expect("an interrupt with no running turn must not wait for a result")
-            .unwrap();
+        timeout(
+            Duration::from_secs(3),
+            q.interrupt_within(InterruptTimeouts::default()),
+        )
+        .await
+        .expect("an interrupt with no running turn must not wait for a result")
+        .unwrap();
         q.close().await;
     }
 
@@ -341,7 +336,6 @@ for line in sys.stdin:
     fn default_timeouts_keep_the_stop_contract() {
         let limits = InterruptTimeouts::default();
         assert_eq!(limits.total(), Duration::from_secs(25));
-        assert_eq!(crate::Query::interrupt_timeout(), limits.total());
     }
 
     #[tokio::test]

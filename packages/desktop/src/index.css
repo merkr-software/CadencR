@@ -29,7 +29,7 @@
 @import "./auto-layout.css";
 @import "./marketplace.css";
 @import "./marketplace-media.css";
-@import "./unified-agents.css";
+@import "./agents-view.css";
 @import "./command-palette.css";
 @import "./composer.css";
 @import "./feature-panes.css";
@@ -39,7 +39,7 @@
 @import "./touch-press.css";
 @import "./phone-tab-bar.css";
 @import "./phone-side-strip.css";
-@import "./season.css";
+@import "./modal-shield.css";
 
 /* Reveal-on-hover only where hover actually exists. On touch devices (no hover)
  * `can-hover:` rules never apply, so hover-gated affordances stay fully visible
@@ -287,8 +287,7 @@ html {
   }
 }
 
-/* Active unified-agent card. The shadow needs `overflow: visible` on the
- * surrounding ResizablePanelGroup/Panel — see UnifiedAgentsGrid.tsx. */
+/* The active pane of the Agents page. */
 @keyframes unified-agent-focus-flash {
   0% {
     border-color: var(--primary);
@@ -371,30 +370,6 @@ html[data-animations="off"] .user-message-arrival-flash {
 html[data-animations="off"] [data-settings-flash] {
   animation-name: none;
   outline-color: var(--flash-color);
-}
-
-/* A far message-navigator jump: Virtuoso reaches an unmeasured row through a
- * few estimate corrections, so the list hides (instantly) while the jump
- * settles and fades back in on landing. */
-[data-testid="agent-stream-scroller"] [data-testid="virtuoso-item-list"] {
-  transition: opacity 140ms var(--ease-fluid);
-}
-
-[data-testid="agent-stream-scroller"][data-nav-jumping] [data-testid="virtuoso-item-list"] {
-  opacity: 0;
-  transition-duration: 0ms;
-}
-
-/* Every row keeps its margins inside its box. Virtuoso sizes a row by that box,
- * so a margin collapsing out of it (a tool card's `my-1`) is space its
- * size table never sees: index scrolls land short of the bottom, and a row
- * mounting or unmounting at the edge of the rendered range changes the
- * transcript's height, which moves the range back — a scroll/mount loop that
- * ran every frame. The tail preview's rows (`TranscriptTailPreview`) follow the
- * same rule, so a row takes the same height in both. */
-[data-testid="agent-stream-scroller"] [data-testid="virtuoso-item-list"] > [data-index],
-[data-testid="agent-stream-tail-preview"] [data-tail-row] {
-  display: flow-root;
 }
 
 /* Sidebar pull/merge-request chip whose checks are still running: a breathing
@@ -487,7 +462,7 @@ html[data-animations="off"] .pr-chip-checks-running::after {
 .titlebar-drag select,
 .titlebar-drag [role="button"],
 .titlebar-drag [data-slot="context-menu-trigger"],
-body > :not(#root),
+body > :not(#root):not([data-modal-shield]),
 body > :not(#root) > *,
 [data-sonner-toast],
 [role="dialog"],

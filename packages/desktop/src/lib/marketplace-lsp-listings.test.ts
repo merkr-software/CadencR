@@ -5,6 +5,7 @@ import { lspCatalogSchema, type LspInventory } from "./lsp/marketplace";
 import { catalogMembers, signedMixedCatalogSchema } from "./marketplace-catalog";
 import { auroraPlugin, auroraTheme, signedCatalog } from "./marketplace-plugin-fixtures";
 import { versionProblem } from "./marketplace-listing-base";
+import { offeredVersion } from "./marketplace-listings";
 import { browsableListings } from "./marketplace-platform";
 import {
   installedPluginMembers,
@@ -237,6 +238,19 @@ describe("marketplace LSP listings", () => {
       version: null,
       error: "Revocation policy expired",
     });
+  });
+
+  it("reports an update for managed servers only, and offers it to adopt an external one", () => {
+    const newer = entry();
+    newer.package.lsp.version = "1.1.0";
+    const source = catalog({ recommended_versions: { "custom-server": "1.1.0" } }, [newer]);
+    const [external] = lspListings(source, inventory);
+    expect(external.update).toBeUndefined();
+    expect(offeredVersion(external)).toBe("1.1.0");
+    const [managed] = lspListings(source, {
+      servers: [{ ...inventory.servers[0], status: "managed" }],
+    });
+    expect(managed.update).toBe("1.1.0");
   });
 
   it("still installs a managed plugin member when an external server has the same version", () => {

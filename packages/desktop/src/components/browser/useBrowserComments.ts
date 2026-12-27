@@ -18,6 +18,7 @@ import {
 import type { BrowserWorkspaceModel } from "./useBrowserWorkspaceModel";
 import { showBrowserError } from "./browser-errors";
 import { formatComments, type BrowserComment } from "./format-context";
+import { trackFeature } from "@/lib/feature-usage";
 
 interface UseBrowserCommentsArgs {
   runForActive: BrowserWorkspaceModel["runForActive"];
@@ -245,6 +246,7 @@ export function useBrowserComments(args: UseBrowserCommentsArgs): BrowserComment
 
   const addComment = useCallback((): void => {
     if (picking) return;
+    trackFeature("browser_comment");
     setPicking(true);
     const anchorId = crypto.randomUUID();
     void runForActive(async (tab) => {

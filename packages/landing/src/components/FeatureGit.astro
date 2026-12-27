@@ -13,19 +13,19 @@ import gitImage from "@/assets/git.png";
   <FeatureMedia
     slot="media"
     src={gitImage}
-    alt="CadencR git panel showing staged diffs, pending commits, and working changes alongside the code editor and agent stream"
-    caption="Actual capture · staged diff review"
+    alt="CadencR Git panel beside the agent: the diff of ThemeProvider.tsx, with a comment on the storage key line ready to send to the agent"
+    caption="Actual capture · a review comment on the agent's diff"
   />
   <Fragment slot="lede">
     <Lede>
-      Agents don't edit in place — they land commits. CadencR shows the staged diff and the pending message
-      <span class="em">before</span> anything ships. You review, edit the message, commit.
+      Read what the agent changed <span class="em">before</span> anything ships. Comment on a line and
+      send it back to the agent, or stage the files, edit the message, and commit.
     </Lede>
   </Fragment>
   <Fragment slot="bullets">
-    <li><strong>Per-session branch</strong> with auto-generated names you can rename.</li>
-    <li><strong>Commit previews</strong> before every tool-group lands.</li>
-    <li><strong>Stash &amp; checkout</strong> from the keyboard, no terminal detour.</li>
-    <li><strong>Graph view</strong> of sessions × branches.</li>
+    <li><strong>A worktree and branch per task</strong>, so parallel agents never share files by accident.</li>
+    <li><strong>Line comments</strong> that go to the agent with the code they point at.</li>
+    <li><strong>Pull and merge requests</strong>: checks, review threads, and merge on GitHub, GitLab, and Bitbucket.</li>
+    <li><strong>Commit graph, branches, and stashes</strong> without a terminal detour.</li>
   </Fragment>
 </FeatureSection>

@@ -7,7 +7,6 @@ import { useShowsKeyboardHints } from "@/hooks/useShowsKeyboardHints";
 import { CustomActionsManager } from "@/components/custom-actions/CustomActionsManager";
 import { SettingsGroup } from "@/components/settings/SettingsGroup";
 import { SettingsPageSection } from "@/components/settings/SettingsPageSection";
-import { SettingsSubsection } from "@/components/settings/SettingsSubsection";
 import type { SettingsPageId } from "@/components/settings/settings-catalog";
 import {
   Select,
@@ -17,7 +16,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 
-export const CUSTOM_ACTIONS_SECTION_ID = "actions" satisfies SettingsPageId;
+const CUSTOM_ACTIONS_SECTION_ID = "actions" satisfies SettingsPageId;
 
 /**
  * Settings → Custom actions: the one place to see and arrange every action.
@@ -56,9 +55,7 @@ export function CustomActionsSettingsSection(): ReactElement {
           "Offered in every project's conversations.",
         )}
       >
-        <SettingsSubsection>
-          <CustomActionsManager scope="global" />
-        </SettingsSubsection>
+        <CustomActionsManager scope="global" />
       </SettingsGroup>
       {projects.length > 0 && shownProjectId != null && (
         <SettingsGroup
@@ -89,9 +86,7 @@ export function CustomActionsSettingsSection(): ReactElement {
             </Select>
           }
         >
-          <SettingsSubsection>
-            <CustomActionsManager key={shownProjectId} scope="project" projectId={shownProjectId} />
-          </SettingsSubsection>
+          <CustomActionsManager key={shownProjectId} scope="project" projectId={shownProjectId} />
         </SettingsGroup>
       )}
     </SettingsPageSection>

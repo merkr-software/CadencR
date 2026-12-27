@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 
+import { translateUi } from "@/lib/i18n/ui";
+
 import { linuxOnlyBackendTab, pluginTabSummary } from "./plugin-tab-fixtures";
 import {
+  accessLevelCopy,
   backendUnavailableHere,
   reasonClause,
   reasonSentence,
@@ -17,6 +20,15 @@ describe("plugin tab access copy", () => {
     expect(`Not installed: ${reasonClause("Revoked.")}.`).toBe("Not installed: Revoked.");
     expect(reasonSentence("Revoked")).toBe("Revoked.");
     expect(reasonSentence("Revoked?")).toBe("Revoked?");
+  });
+
+  it("never calls read-only a plugin that may write in the user's name", () => {
+    const label = (permissions: string[]) =>
+      accessLevelCopy("ui", translateUi, { permissions }).label;
+    expect(label(["projects:read", "pulls:read"])).toBe("Read-only");
+    for (const permission of ["issues:write", "pulls:write", "pulls:merge"]) {
+      expect(label(["pulls:read", permission])).toBe("Acts in your name");
+    }
   });
 
   it("names where a backend that can't run here does ship", () => {

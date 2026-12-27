@@ -22,6 +22,9 @@
     "brand:check": "pnpm --filter @cadencr/brand check",
     "test": "node scripts/disk-space.mjs \"pnpm test\" && node scripts/cargo-env.mjs turbo run test && pnpm run test:scripts",
     "test:scripts": "node scripts/toolchain-env.mjs -- node --test scripts/*.test.mjs scripts/*.test.mts",
+    "test:scripts:repository": "node scripts/toolchain-env.mjs -- node scripts/script-tests.mjs repository",
+    "test:scripts:publishing": "node scripts/toolchain-env.mjs -- node scripts/script-tests.mjs publishing",
+    "test:scripts:registry": "node scripts/toolchain-env.mjs -- node scripts/script-tests.mjs registry",
     "build:plugin:cursor": "pnpm --filter @cadencr/cursor-provider run build:plugin",
     "package:plugin:cursor": "pnpm --filter @cadencr/cursor-provider run package:plugin",
     "check:plugin:cursor": "pnpm --filter @cadencr/cursor-provider run format:plugin:check && pnpm --filter @cadencr/cursor-provider run lint:plugin",
@@ -30,11 +33,16 @@
     "package:plugin:antigravity": "pnpm --filter @cadencr/antigravity-provider run package:plugin",
     "check:plugin:antigravity": "pnpm --filter @cadencr/antigravity-provider run format:plugin:check && pnpm --filter @cadencr/antigravity-provider run lint:plugin",
     "test:plugin:antigravity": "pnpm --filter @cadencr/antigravity-provider run test:plugin",
+    "build:plugin:pages": "pnpm --filter @cadencr/tab-kit build && pnpm --filter @cadencr/official-pages run build:plugin",
+    "update:plugin:pages": "pnpm --filter @cadencr/tab-kit build && pnpm --filter @cadencr/official-pages run update:policy",
+    "check:plugin:pages": "pnpm --filter @cadencr/tab-kit build && pnpm --filter @cadencr/official-pages run \"/^(format:plugin:check|lint:plugin|ts-check:plugin|knip:plugin|check:plugin|check:templates)$/\"",
+    "test:plugin:pages": "pnpm --filter @cadencr/tab-kit build && pnpm --filter @cadencr/official-pages run test:plugin",
     "test:plugin:themes": "python3 plugins/themes/scripts/check_contrast.py && python3 -m unittest discover -s plugins/themes/scripts -p 'test_*.py'",
-    "test:plugins": "pnpm run test:plugin:themes",
+    "test:plugins": "pnpm run test:plugin:themes && pnpm run test:plugin:pages",
     "lint": "pnpm run check:provider-boundaries && node scripts/cargo-env.mjs turbo run lint",
     "check:provider-boundaries": "node scripts/check-provider-boundaries.mjs",
     "check:complexity": "node scripts/check-complexity.mjs",
+    "knip:scripts": "knip",
     "vendor:tab-packages": "node scripts/vendor-tab-packages.mjs",
     "test:release-scripts": "env -u BASH_ENV bash scripts/release-notes.test.sh && env -u BASH_ENV bash scripts/update-homebrew-cask.test.sh && env -u BASH_ENV bash scripts/desktop-release-workflow.test.sh && env -u BASH_ENV bash scripts/package-cli-release.test.sh && env -u BASH_ENV bash scripts/package-server-archive.test.sh",
     "format": "turbo run format",
@@ -55,8 +63,9 @@
   },
   "devDependencies": {
     "husky": "^9.1.7",
-    "oxfmt": "^0.79.0",
-    "turbo": "^2.11.13"
+    "knip": "^6.55.0",
+    "oxfmt": "^0.82.0",
+    "turbo": "^2.11.14"
   },
   "engines": {
     "node": ">=22.23.5 <23.0.0"

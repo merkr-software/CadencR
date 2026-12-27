@@ -5,7 +5,7 @@ export const GIT_MERGE_MODES = ["default", "no_ff", "ff_only", "squash"] as cons
 
 export type GitMergeMode = (typeof GIT_MERGE_MODES)[number];
 
-export const DEFAULT_GIT_MERGE_MODE: GitMergeMode = "no_ff";
+const DEFAULT_GIT_MERGE_MODE: GitMergeMode = "no_ff";
 
 export interface GitMergeModeOption {
   value: GitMergeMode;

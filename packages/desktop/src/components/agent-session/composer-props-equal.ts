@@ -8,7 +8,6 @@ const TRANSCRIPT_KEYS: ReadonlySet<string> = new Set([
   "blocks",
   "rootBlocks",
   "toolResultMap",
-  "historyPrependDisplayOffset",
   "historyGaps",
   "lifecycle",
   "turnClock",

@@ -6,7 +6,7 @@ import { resolveProviderModelAlias } from "@/lib/provider-model-aliases";
 import { availableCatalogProviders, DEFAULT_PROVIDER } from "@/shared/models";
 import { supportedThinkingEffortLevels } from "@/shared/thinking-effort";
 
-export type ModelSelectionStatus = "catalog-loading" | "selection-pending" | "ready";
+type ModelSelectionStatus = "catalog-loading" | "selection-pending" | "ready";
 
 interface UseAgentSessionModelStateParams {
   agentCatalog: AgentCatalog | undefined;

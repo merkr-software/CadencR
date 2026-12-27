@@ -29,7 +29,7 @@ pub struct SessionState {
     /// true once a prompt returned or the host loaded/resumed the session.
     /// Cursor writes nothing for a `session/new` before its first prompt.
     pub persisted: bool,
-    /// Cursor's full todo list: its updates carry only the changed todos.
+    /// Cursor's full todo list: its updates can carry only the changed todos.
     pub todos: TodoBoard,
 }
 

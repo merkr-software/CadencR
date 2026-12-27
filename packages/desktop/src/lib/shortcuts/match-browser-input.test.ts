@@ -1,8 +1,17 @@
 import { describe, expect, it } from "vitest";
 
-import { matchesBrowserShortcutInput } from "./match-browser-input";
+import { compileBrowserShortcutBinding, type BrowserShortcutInput } from "./match-browser-input";
 
-describe("matchesBrowserShortcutInput", () => {
+type CompileArgs = Parameters<typeof compileBrowserShortcutBinding>;
+
+function matchesBrowserShortcutInput(
+  input: BrowserShortcutInput,
+  ...[binding, platform]: CompileArgs
+): boolean {
+  return compileBrowserShortcutBinding(binding, platform)(input);
+}
+
+describe("compileBrowserShortcutBinding", () => {
   it.each(["mac", "linux"] as const)(
     "preserves distinct glyph and Shift chords on %s",
     (platform) => {

@@ -1,44 +1,22 @@
-pub mod agents;
-pub mod blobs;
-pub mod checkpoints;
-pub mod custom_actions;
-pub mod diff_comments;
-pub mod editor;
-pub mod feature_events;
-pub mod feature_layouts;
-pub mod features;
-pub mod gate_registry;
-pub mod git;
-pub mod imports;
-pub mod lsp;
 pub mod maintenance;
-pub mod marketplace;
-pub mod mcp;
-pub mod neovim;
-pub mod permission_bridge;
-pub mod plugin_tabs;
-pub mod ports;
-pub mod projects;
-pub mod prompt_queue;
 pub mod push;
-pub mod remote;
-pub mod restart_continuations;
-pub mod runtime_stream;
-pub mod schedules;
-pub mod search;
-pub mod session_status;
-pub mod sessions;
-pub mod settings;
-pub mod settings_allowlist;
-pub mod settings_store;
-pub mod subagents;
 pub mod telemetry;
-pub mod terminal;
-pub mod themes;
-pub mod ui_asks;
-pub mod usage_stats;
-pub mod visual_artifacts;
-pub mod visual_frame;
-pub mod workflow;
-pub mod workspace;
-pub mod ws_session;
+
+pub use cadencr_agents::{self as agents, imports, subagents};
+pub use cadencr_base::{settings, settings_allowlist, settings_store};
+pub use cadencr_conversations::{
+    blobs, forge_conversations, gate_registry, goals, permission_bridge, prompt_queue,
+    restart_continuations, runtime_stream, session_status, sessions, ui_asks, usage_stats,
+    visual_artifacts, visual_frame, ws_session,
+};
+pub use cadencr_editor::{editor, lsp};
+pub use cadencr_git::{self as git, checkpoints};
+pub use cadencr_mcp as mcp;
+pub use cadencr_mesh::{self as mesh, remote};
+pub use cadencr_plugins::{marketplace, plugin_bundles, plugin_tabs, themes};
+pub use cadencr_projects::{
+    custom_actions, diff_comments, feature_events, feature_layouts, features, projects, search,
+    workflow, workspace,
+};
+pub use cadencr_schedules::{quotas, schedules};
+pub use cadencr_terminal::{neovim, ports, resources, terminal};

@@ -63,6 +63,8 @@ export function ScheduleComposer({
     [catalog.commands, canSuggest],
   );
 
+  const commandPolicy = useMemo(() => ({ ...catalog.policy, userShell: false }), [catalog.policy]);
+
   // The session composer's card: launch line (where each run works), the
   // editor, then the instrument row. `data-composer-card` also anchors the
   // editor's `@` and `/` menus to the card, as in a conversation.
@@ -108,7 +110,7 @@ export function ScheduleComposer({
           // had no commands, so the resolve counts as part of the load.
           slashCommandsLoading={runtime.isResolving || catalog.isLoading}
           slashCommandsError={catalog.error}
-          promptCommandPolicy={{ ...catalog.policy, userShell: false }}
+          promptCommandPolicy={commandPolicy}
         />
       </div>
       <ScheduleInstruments target={target} onChange={onTargetChange} runtime={runtime} />

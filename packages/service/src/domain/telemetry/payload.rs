@@ -1,9 +1,10 @@
 use serde_json::{json, Value};
 
-use super::models::{DiagnosticReport, ProductEvent};
+use super::models::ProductEvent;
+use crate::shared::diagnostics::DiagnosticReport;
 
 pub(super) fn product(
-    event: ProductEvent,
+    event: &ProductEvent,
     installation_id: &str,
     release: &str,
     key: &str,
@@ -12,11 +13,24 @@ pub(super) fn product(
         "$process_person_profile": false, "$geoip_disable": true, "$ip": "0.0.0.0",
         "release": release, "os": os(), "arch":std::env::consts::ARCH, "process": "service", "schema_version": 1,
     });
-    if let ProductEvent::TurnCompleted(summary) = event {
-        properties["outcome"] = json!(summary.outcome);
-        properties["provider"] = json!(summary.provider);
-        properties["duration_bucket"] = json!(summary.duration_bucket);
-        properties["actor"] = json!(summary.actor);
+    match event {
+        ProductEvent::TurnCompleted(summary) => {
+            properties["outcome"] = json!(summary.outcome);
+            properties["provider"] = json!(summary.provider);
+            properties["duration_bucket"] = json!(summary.duration_bucket);
+            properties["actor"] = json!(summary.actor);
+        }
+        ProductEvent::AppActiveDaily(summary) => {
+            summary.write_to(properties.as_object_mut().expect("literal object"));
+        }
+        ProductEvent::FeatureUsed(feature, source) => {
+            properties["feature"] = json!(feature.as_str());
+            properties["source"] = json!(source);
+        }
+        ProductEvent::AppSessionStarted
+        | ProductEvent::ProjectAdded
+        | ProductEvent::ProviderReady
+        | ProductEvent::FirstTurnCompleted => {}
     }
     json!({"api_key": key, "event": event.name(), "distinct_id": installation_id,
         "timestamp": chrono::Utc::now().to_rfc3339(), "properties": properties})
@@ -101,14 +115,13 @@ fn os() -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::domain::telemetry::models::{
-        DiagnosticCategory, DiagnosticFrame, TurnOutcome, TurnSummary,
-    };
+    use crate::domain::telemetry::models::{TurnOutcome, TurnSummary};
+    use crate::shared::diagnostics::{DiagnosticCategory, DiagnosticFrame};
 
     #[test]
     fn minimal_protocols_include_no_ambient_metadata() {
         let value = product(
-            ProductEvent::TurnCompleted(TurnSummary::new(
+            &ProductEvent::TurnCompleted(TurnSummary::new(
                 TurnOutcome::Completed,
                 "secret-custom-provider",
                 12,
@@ -159,6 +172,23 @@ mod tests {
             })
         );
         assert_private_context_absent(&event);
+    }
+
+    #[test]
+    fn a_feature_use_carries_its_name_and_source_only() {
+        use crate::domain::telemetry::features::{FeatureSource, TrackedFeature};
+        let common = product(&ProductEvent::ProjectAdded, "id", "cadencr@1", "key");
+        let mut value = product(
+            &ProductEvent::FeatureUsed(TrackedFeature::GitCommit, FeatureSource::Remote),
+            "id",
+            "cadencr@1",
+            "key",
+        );
+        assert_eq!(value["event"], "feature_used");
+        let properties = value["properties"].as_object_mut().unwrap();
+        assert_eq!(properties.remove("feature").unwrap(), "git_commit");
+        assert_eq!(properties.remove("source").unwrap(), "remote");
+        assert_eq!(value["properties"], common["properties"]);
     }
 
     #[test]
@@ -246,8 +276,7 @@ mod tests {
     /// anywhere in the event.
     #[test]
     fn a_git_failure_is_tagged_with_its_curated_subcommand_only() {
-        use crate::domain::telemetry::models::DiagnosticTag;
-        use crate::domain::telemetry::GitSubcommand;
+        use crate::shared::diagnostics::{DiagnosticTag, GitSubcommand};
         let args = [
             "-C",
             "/Users/private/repo",
@@ -259,7 +288,7 @@ mod tests {
             category: DiagnosticCategory::ServiceGit,
             build_id: None,
             frames: vec![DiagnosticFrame {
-                filename: "src/domain/git/commands/worktree.rs".into(),
+                filename: "packages/git/src/commands/worktree.rs".into(),
                 lineno: 42,
                 colno: 9,
             }],
@@ -274,7 +303,7 @@ mod tests {
             json!([
                 "{{ default }}",
                 "service_git",
-                "src/domain/git/commands/worktree.rs"
+                "packages/git/src/commands/worktree.rs"
             ])
         );
         for private in ["private", "secret-branch"] {
@@ -297,8 +326,7 @@ mod tests {
     /// table and column names, paths) is not anywhere in the event.
     #[test]
     fn a_database_failure_is_tagged_with_its_curated_kind_only() {
-        use crate::domain::telemetry::models::DiagnosticTag;
-        use crate::error::DatabaseFailure;
+        use crate::shared::diagnostics::{DatabaseFailure, DiagnosticTag};
         let secret = "SELECT secret_column FROM private_table WHERE path = '/Users/private/db'";
         for (category, error, failure) in [
             (
@@ -316,7 +344,7 @@ mod tests {
                 category,
                 build_id: None,
                 frames: vec![DiagnosticFrame {
-                    filename: "src/domain/mcp/control/read_audit.rs".into(),
+                    filename: "packages/mcp/src/control/read_audit.rs".into(),
                     lineno: 55,
                     colno: 10,
                 }],
@@ -336,7 +364,7 @@ mod tests {
                 json!([
                     "{{ default }}",
                     category,
-                    "src/domain/mcp/control/read_audit.rs"
+                    "packages/mcp/src/control/read_audit.rs"
                 ])
             );
             for private in ["secret", "private", "SELECT"] {

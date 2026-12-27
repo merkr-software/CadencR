@@ -3,7 +3,7 @@ import { z } from "zod";
 /**
  * Sidebar display options: one typed workspace setting per option. The value
  * sets mirror the Rust validators in
- * `packages/service/src/domain/settings_store/registry/sidebar.rs`.
+ * `packages/base/src/settings_store/registry/sidebar.rs`.
  */
 
 interface EnumOption<V extends string> {
@@ -58,7 +58,7 @@ function listOption<const V extends string>(
  * The sidebar's sections, top to bottom by default: the blocks, then the
  * project list. The values of `sidebar_block_order` and `sidebar_folded_blocks`.
  */
-export const SIDEBAR_SECTION_IDS = ["for-me", "working", "recent", "pinned", "projects"] as const;
+const SIDEBAR_SECTION_IDS = ["for-me", "working", "recent", "pinned", "projects"] as const;
 export type SidebarSectionId = (typeof SIDEBAR_SECTION_IDS)[number];
 
 export const SIDEBAR_OPTIONS = {
@@ -78,10 +78,15 @@ export const SIDEBAR_OPTIONS = {
   activity: boolOption("sidebar_row_activity", true),
   label: enumOption("sidebar_row_label", ["chip", "dot", "hidden"], "chip"),
   provider: enumOption("sidebar_row_provider", ["logo", "logo_model", "hidden"], "logo"),
+  /** Where a conversation runs: `auto` names only another machine's. */
+  machine: enumOption("sidebar_row_machine", ["auto", "name", "icon", "hidden"], "auto"),
   typeToFilter: boolOption("sidebar_type_to_filter", false),
   pendingRequest: boolOption("sidebar_row_pending_request", true),
   preview: enumOption("sidebar_row_preview", ["none", "last_message"], "none"),
-  todos: boolOption("sidebar_row_todos", false),
+  todos: boolOption("sidebar_row_todos", true),
+  plugins: boolOption("sidebar_row_plugins", true),
+  /** Pull requests and their checks in a conversation's details, whatever its row shows. */
+  detailsPr: boolOption("sidebar_details_pr", true),
   uniformRows: boolOption("sidebar_uniform_rows", true),
   compactRows: boolOption("sidebar_compact_rows", false),
   projectBadges: enumOption("sidebar_project_badges", ["count", "dot", "none"], "count"),
@@ -101,7 +106,7 @@ export const SIDEBAR_OPTIONS = {
   autoCollapse: boolOption("sidebar_auto_collapse", false),
   lens: enumOption(
     "sidebar_lens",
-    ["project", "status", "worktree", "provider", "label", "date", "flat"],
+    ["project", "status", "worktree", "provider", "machine", "label", "date", "flat"],
     "project",
   ),
   conversationSort: enumOption(

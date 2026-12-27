@@ -3,14 +3,15 @@
 use std::collections::BTreeSet;
 
 use super::issues::{TabFindings, TabIssueCode as Code};
-use super::manifest::{TabConfigField, TabConfigFieldType};
+use super::manifest::{TabConfigField, TabConfigFieldType, TabManifest};
 use super::validate::text_within;
 
 pub(crate) const MAX_CONFIG_FIELDS: usize = 32;
 pub const MAX_CONFIG_KEY_LEN: usize = 48;
 pub const MAX_CONFIG_LABEL_CHARS: usize = 64;
 
-pub(super) fn validate(fields: &[TabConfigField], findings: &mut TabFindings) {
+pub(super) fn validate(manifest: &TabManifest, findings: &mut TabFindings) {
+    let fields = manifest.configuration.as_slice();
     if fields.len() > MAX_CONFIG_FIELDS {
         findings.error(
             Code::ConfigTooMany,
@@ -42,6 +43,7 @@ pub(super) fn validate(fields: &[TabConfigField], findings: &mut TabFindings) {
             );
         }
         validate_shape(field, findings, &at);
+        validate_origin(manifest, field, findings, &at);
     }
 }
 
@@ -78,6 +80,39 @@ fn validate_shape(field: &TabConfigField, findings: &mut TabFindings, at: &dyn F
             "does not match the field's type or options",
         );
     }
+}
+
+/// An origin the user has not typed cannot have been allowed, so an `origin`
+/// field has no default; and a secret bound to an origin must name one.
+fn validate_origin(
+    manifest: &TabManifest,
+    field: &TabConfigField,
+    findings: &mut TabFindings,
+    at: &dyn Fn(&str) -> String,
+) {
+    if field.field_type == TabConfigFieldType::Origin && field.default.is_some() {
+        findings.error(
+            Code::ConfigOriginInvalid,
+            at("default"),
+            "the user chooses the origin; it cannot have a default",
+        );
+    }
+    let Some(origin) = &field.origin else {
+        return;
+    };
+    let known = manifest.allowed_origins().contains(origin)
+        || manifest
+            .origin_fields()
+            // A project's origin could redirect a secret every project shares.
+            .any(|candidate| candidate.key == *origin && candidate.scope == field.scope);
+    let problem = if field.field_type != TabConfigFieldType::Secret {
+        "only secret fields are bound to an origin"
+    } else if !known {
+        "must be one of network.allowed_origins, or the key of an origin field of the same scope"
+    } else {
+        return;
+    };
+    findings.error(Code::ConfigOriginInvalid, at("origin"), problem);
 }
 
 /// Each option is a choice the settings form lists: a blank one (a select
@@ -118,10 +153,45 @@ mod tests {
     use serde_json::{json, Value};
 
     fn check(fields: Value) -> TabFindings {
-        let fields: Vec<TabConfigField> = serde_json::from_value(fields).unwrap();
+        let manifest = crate::tab::test_support::manifest(json!({
+            "configuration": fields,
+            "network": {"allowed_origins": ["https://api.example.com"], "reasoning": "r"}
+        }));
         let mut findings = TabFindings::default();
-        validate(&fields, &mut findings);
+        validate(&manifest, &mut findings);
         findings
+    }
+
+    #[test]
+    fn a_secret_is_bound_to_a_known_origin() {
+        let site = json!({ "key": "site", "type": "origin", "label": "Site", "scope": "global" });
+        let secret = |origin: &str, scope: &str| json!({ "key": "token", "type": "secret", "label": "T", "scope": scope, "origin": origin });
+        for origin in ["site", "https://api.example.com"] {
+            let findings = check(json!([site.clone(), secret(origin, "global")]));
+            assert!(findings.is_valid(), "{origin}: {findings:?}");
+        }
+        for (origin, scope) in [
+            ("other", "global"),
+            ("https://evil.example", "global"),
+            ("token", "global"),
+            ("site", "project"),
+        ] {
+            let findings = check(json!([site.clone(), secret(origin, scope)]));
+            assert_eq!(
+                codes(&findings.errors),
+                ["CONFIG_ORIGIN_INVALID"],
+                "{origin}"
+            );
+        }
+        let findings = check(json!([
+            { "key": "a", "type": "origin", "label": "A", "scope": "global",
+              "default": "https://a.example" },
+            { "key": "b", "type": "string", "label": "B", "scope": "global", "origin": "a" }
+        ]));
+        assert_eq!(
+            codes(&findings.errors),
+            ["CONFIG_ORIGIN_INVALID", "CONFIG_ORIGIN_INVALID"]
+        );
     }
 
     #[test]

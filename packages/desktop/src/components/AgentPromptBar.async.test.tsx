@@ -49,8 +49,10 @@ const enqueue = vi.hoisted(() =>
 );
 vi.mock("@/api/generated", async (original) => ({
   ...(await original<typeof import("@/api/generated")>()),
-  useEnqueueSessionPrompt: () => ({ mutateAsync: enqueue, isPending: false }),
-  useListSessionPromptQueue: () => ({ data: [] }),
+  // The composer queues through its target's transport, which calls these.
+  enqueueSessionPrompt: (sessionId: number, data: EnqueueSessionPromptMutationVariables["data"]) =>
+    enqueue({ sessionId, data }),
+  listSessionPromptQueue: () => Promise.resolve([]),
 }));
 
 const draftMocks = vi.hoisted(() => ({ saveDraft: vi.fn() }));

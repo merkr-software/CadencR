@@ -42,7 +42,7 @@ export function PhoneSheetContent({
           backdrop, Escape or an action closes it. */}
       <div
         aria-hidden="true"
-        className="mx-auto mt-2 mb-1 h-1 w-9 shrink-0 rounded-full bg-muted-foreground/30"
+        className="relative z-10 mx-auto mt-2 mb-1 h-1 w-9 shrink-0 rounded-full bg-muted-foreground/30"
       />
       {children}
     </DialogContent>
@@ -55,6 +55,9 @@ export const PHONE_SHEET_ROW_CLASS = cn(
   "outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring",
   "disabled:pointer-events-none disabled:text-muted-foreground",
 );
+
+/** A command list in a phone sheet: it takes the sheet's height, its rows 44px touch targets. */
+export const PHONE_SHEET_COMMAND_LIST_CLASS = "max-h-none min-h-0 flex-1 [&_[cmdk-item]]:min-h-11";
 
 /** The type of a phone sheet's headings, its title shown included. */
 const PHONE_SHEET_HEADING_CLASS = "px-4 pb-1 text-xs font-medium text-muted-foreground";

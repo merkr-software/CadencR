@@ -1,46 +1,78 @@
 ---
 layout: "@/layouts/DocLayout.astro"
 title: "Prompt"
-description: "Give agents context, choose their runtime, and send or schedule work."
-lastReviewed: "2026-10-13"
-version: "0.13.0"
+description: "Give an agent context, send, steer or queue messages, and choose its model."
+lastReviewed: "2026-12-27"
+version: "0.18.0"
 ---
 
 import DocScreenshot from "@/components/docs/DocScreenshot.astro";
-import pageImage from "@/assets/docs/v0.13.0/prompting.png";
+import pageImage from "@/assets/docs/v0.18.0/prompting.png";
 
-The composer holds your prompt, context references, attachments, and runtime controls. Drafts are preserved per conversation when you switch tasks.
+The composer holds your prompt, the context you attach, and the controls of the agent. Each conversation keeps its own draft.
 
 <DocScreenshot
   src={pageImage}
-  alt="The current composer in an example checkout conversation. Provider controls depend on the selected runtime."
-  caption="The current composer in an example checkout conversation. Provider controls depend on the selected runtime."
+  alt="The message field with a bold word, a list, inline code, and two attached files shown as chips."
+  caption="Markdown is styled as you type, and files become chips. The controls below depend on the provider and model."
   bordered={false}
   rounded
   elevated
 />
 
-## Send and steer
+## Send, steer, or queue
 
-Write the result you want and the constraints that matter. `Cmd/Ctrl+Enter` sends; plain `Enter` adds a newline. A follow-up sent during an active turn can steer the agent. Watch the prompt's delivery receipt, especially after reconnecting.
+Write the result you want and the constraints that matter.
 
-Use the send button's scheduling action to open the same editor used by the [Schedules](../schedules/) page. Scheduling requires CadencR to remain running.
+| Key              | When the agent is idle | While it works                                      |
+| ---------------- | ---------------------- | --------------------------------------------------- |
+| `Enter`          | Send                   | Steer: the agent reads the message at its next step |
+| `Cmd/Ctrl+Enter` | Send                   | Queue: the message leaves when the turn ends        |
+| `Shift+Enter`    | New line               | New line                                            |
+| `Esc`, twice     | Nothing                | Stop the agent                                      |
+
+Queued messages wait above the composer. You can edit, remove, or send each one now. Some providers take no message during a turn: yours is then queued.
+
+On a phone, Return adds a line and the send button sends.
+
+The menu beside the send button can also **schedule** the message for later, or on a condition. [Schedules](../schedules/) only run while CadencR is running.
+
+## Write with Markdown
+
+Markdown is styled as you type: bold, code, lists, and code blocks look like what they will be, and their marks stay visible but dimmed. A list goes on by itself on the next line.
+
+## Find an earlier prompt or set a draft aside
+
+- `Up` and `Down` go through the prompts you sent.
+- `Ctrl+R` searches your prompts and the drafts you set aside.
+- `Ctrl+S` sets the current draft aside, so you can write something else first.
+
+These two use `Ctrl` on macOS too. The composer's menu has a **Keys & syntax** page with everything it understands.
 
 ## Add context
 
-| Input                  | What it does                                                                          |
-| ---------------------- | ------------------------------------------------------------------------------------- |
-| `@`                    | Search current project files and insert a file or folder reference                    |
-| `@@`                   | Search conversations across registered projects and add a clickable history reference |
-| `/`                    | Find provider commands and CadencR orchestration commands                             |
-| `$`                    | Insert supported skill references, including CadencR orchestration skills             |
-| Paste, drop, or attach | Add images and provider-supported files                                               |
+| Input                  | What it does                                                         |
+| ---------------------- | -------------------------------------------------------------------- |
+| `@`                    | Search current project files and insert a file or folder reference   |
+| `@@`                   | Search conversations across your projects and add a reference to one |
+| `/`                    | Find provider commands and CadencR orchestration commands            |
+| `$`                    | Insert a skill, including CadencR's orchestration skills             |
+| `!`                    | At the start of a prompt, run a shell command yourself               |
+| Paste, drop, or attach | Add images and the files the provider accepts                        |
 
-An `@@` reference gives the agent a route to the selected history through Workspace MCP. If the task should continue in that conversation's live checkout, use the offered **reuse worktree** action and check the resulting branch/worktree selection before sending.
+References appear as short chips in the text. You can also select text in the Editor or the Terminal and press `Cmd/Ctrl+Shift+Enter` to add it to the prompt. If you paste a pull request link, CadencR offers to attach it or to work on its branch.
+
+An `@@` reference lets the agent read the selected history through Workspace MCP. If the task should continue in that conversation's live checkout, use the offered **reuse worktree** action and check the resulting branch/worktree selection before sending.
 
 ### Commands and skills vary by provider
 
-Claude slash commands can appear within a prompt. OpenCode slash commands are anchored at its start. Codex skill references use `$`. CadencR's virtual `cadencr:*` skills accept either `/` or `$` and expand at send time; see [MCP & orchestration](../mcp/).
+Claude slash commands can appear within a prompt. OpenCode slash commands go at its start. Codex skill references use `$`. CadencR's own `cadencr:*` skills accept either `/` or `$`. For those that start other conversations, a panel above the composer sets the model, mode, worktree, and machine before you send.
+
+Two of them put several models on one task: `/cadencr:council` has them discuss a question, and `/cadencr:race` has each one build the same thing in its own worktree. See [MCP & orchestration](../mcp/).
+
+## Ask on the side
+
+`/cadencr:side` followed by a question asks it in a separate conversation that knows this one, without interrupting the agent. The answer appears above the message field. Close it when you are done, or choose **Keep as thread** to keep it as a conversation of its own.
 
 ## Ask for a chart or a visual
 
@@ -55,7 +87,11 @@ Claude slash commands can appear within a prompt. OpenCode slash commands are an
 - **Changes to an HTML visual** you ask for in a follow-up message edit the same visual: the agent sends only the parts that change, and the new version appears where it made the change. Earlier versions fold to one line where they were drawn, and **Show** opens them again. This uses the [Project MCP](../mcp/#show-visuals) visual tools; without them, the agent writes the HTML in its reply and redraws it whole for each change.
 - **Source** in a block's header shows the spec or HTML behind it, and **Copy** copies it.
 
-Visuals run offline: they can't reach the network, CadencR's API or your browser storage, and they can't navigate away. A blocked request or a script error appears as a message below the visual. A visual taller than the conversation's limit fades out at the bottom, and **Show the whole visual** expands it. Mermaid diagrams keep working as before.
+Visuals run offline: they can't reach the network, CadencR's API or your browser storage, and they can't navigate away. A blocked request or a script error appears as a message below the visual. A visual taller than the conversation's limit fades out at the bottom, and **Show the whole visual** expands it.
+
+## Answer with a form
+
+An agent can ask you something with a form instead of text: options to compare, a checklist to go through, fields, or a table you can sort and filter. Fill it in and submit; it locks on your answer, which goes back to the agent. Ask for one with `/cadencr:ui` followed by what you want to decide.
 
 ## Run a shell command with `!`
 
@@ -69,27 +105,34 @@ CadencR uses provider-native shell execution where available and a worktree-awar
 
 ## Select provider, model, and profile
 
-Open the model picker with its button or `Cmd/Ctrl+P` while the composer is focused. Search the catalog, expand a provider group, and star models you use often. Favorites are stored by provider and remain available across conversations.
+Open the model picker with its button or `Cmd/Ctrl+P` while the composer is focused. Search the catalog, expand a provider group, and star models you use often. Starred models are listed first in every conversation.
 
-New conversations use the provider and model from the last accepted manual prompt across projects. Explicit conversation choices take priority. Scheduled or delegated work does not replace that manual-prompt preference.
+A new conversation starts on the provider and model you last sent a prompt with, in any project. Scheduled and delegated prompts do not change that. You can switch model at any time; the conversation goes on.
 
-Provider profiles can change the available model catalog and runtime configuration. Codex supports named profiles, including native `config.toml` and environment overrides. Manage them in **Settings → Providers**; select a conversation profile in its supported session controls.
+Provider profiles can change the available model catalog and runtime configuration. Codex supports named profiles, including native `config.toml` and environment overrides. Manage them in **Settings → Providers**, and pick one for the conversation in its session details.
 
 ### Thinking, modes, and Fast
 
 The selected model determines available thinking levels. CadencR remembers applicable choices and clears options the next model does not support. Profile defaults can supply a choice when you have not set one explicitly.
 
-Collaboration and access modes are provider capabilities. Use the modes displayed in the composer; `Shift+Tab` cycles the appropriate control. Supported Codex models also expose **Fast** mode, which uses the priority service tier. A provider may offer other model-specific controls.
+The mode says how much the agent may do without asking; `Shift+Tab` goes through the modes the provider offers. See [Approvals & permissions](../approvals/). **Fast** appears next to the thinking level for models that support it.
 
 ## Attachments and images
 
-Accepted types depend on the active provider. Codex can receive supported documents, including PDFs and spreadsheets, through temporary file references. Images appear as previews in the composer and transcript.
+Accepted types depend on the provider:
 
-Open an image to zoom, pan, navigate attachments, copy, or save it. Unsent images stay with the draft when switching conversations. If an attachment is no longer available during a retry, CadencR reports the problem instead of silently dropping it.
+| Provider    | Accepts                                                           |
+| ----------- | ----------------------------------------------------------------- |
+| Claude Code | Images, PDFs, and text files such as TXT, CSV, Markdown, and JSON |
+| Codex       | Images, PDFs, and Excel spreadsheets                              |
+| OpenCode    | Images, audio, PDFs, text files, and common documents             |
+
+Open an image to zoom, pan, navigate attachments, copy, or save it. Unsent images stay with the draft when you switch conversations. A queued message cannot hold images: press `Enter` to send them to the agent now.
 
 ## Related guides
 
-- [Providers](../providers/) — profiles, discovery, and local connectors.
-- [Approvals & permissions](../approvals/) — access and request handling.
-- [Worktrees](../worktrees/) — choose where the prompt runs.
-- [Schedules](../schedules/) — recurring or delayed prompts.
+- [Providers](../providers/): profiles, discovery, and local connectors.
+- [Approvals & permissions](../approvals/): modes and requests.
+- [Worktrees](../worktrees/): choose where the prompt runs.
+- [Work across machines](../machines/): run the prompt on another of your machines.
+- [Schedules](../schedules/): recurring or delayed prompts.

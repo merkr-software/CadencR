@@ -2,20 +2,23 @@ import { describe, expect, it } from "vitest";
 import type { RuntimeProviderOption } from "@/api/agentRuntime";
 import type { VirtualSkillPayload } from "@/api/generated";
 import { parseThinkingEffort } from "@/shared/thinking-effort";
+import { isValidFlagToken } from "./virtual-skill-catalog";
 import {
+  AUTO_MACHINE,
   applyVirtualSkillConfig,
   EMPTY_VIRTUAL_SKILL_CONFIG,
-  explicitSkillWorktree,
   hasVirtualSkillParameters,
-  isValidFlagToken,
   normalizeVirtualSkillConfig,
   parseVirtualSkillConfig,
   reconcileVirtualSkillConfig,
   resolveSkillWorktree,
   serializeVirtualSkillConfig,
-  virtualSkillCommandOf,
+  virtualSkillFlags,
+  virtualSkillWorktrees,
+  withVirtualSkillMachine,
   virtualSkillConfigSettingKey,
 } from "./virtual-skill-config";
+import { typedSkillFlags, virtualSkillCommandOf } from "./virtual-skill-flags";
 
 function skill(overrides: Partial<VirtualSkillPayload> = {}): VirtualSkillPayload {
   return {
@@ -23,10 +26,16 @@ function skill(overrides: Partial<VirtualSkillPayload> = {}): VirtualSkillPayloa
     description: "Review",
     details: "Spawns a reviewer.",
     argument_hint: "unstaged or branch",
-    parameters: { agent: true, worktrees: ["same", "new", "project"] },
+    parameters: {
+      agent: true,
+      worktrees: ["same", "new", "project"],
+      machine_worktrees: ["pushed", "new", "project"],
+    },
     ...overrides,
   };
 }
+
+const LOCAL_ONLY = { machine_worktrees: [] };
 
 describe("virtualSkillCommandOf", () => {
   it("reads the command from either trigger at the prompt start", () => {
@@ -41,7 +50,7 @@ describe("virtualSkillCommandOf", () => {
   });
 });
 
-describe("explicitSkillWorktree", () => {
+describe("typedSkillFlags", () => {
   it.each([
     ["cadencr:review --worktree=new --worktree=project", "project"],
     ["$cadencr:review --model=opus[1m] --worktree=same", "same"],
@@ -50,18 +59,22 @@ describe("explicitSkillWorktree", () => {
     ["/cadencr:review --mode=bad! --worktree=new", undefined],
     ["/cadencr:review --worktree=other --worktree=new", undefined],
   ])("matches the leading options of %s", (text, expected) => {
-    expect(explicitSkillWorktree(text, skill())).toBe(expected);
+    expect(typedSkillFlags(text, skill()).worktree).toBe(expected);
   });
 });
 
 describe("hasVirtualSkillParameters", () => {
   it("skips skills with nothing to configure", () => {
     expect(hasVirtualSkillParameters(skill())).toBe(true);
-    expect(hasVirtualSkillParameters(skill({ parameters: { agent: false, worktrees: [] } }))).toBe(
-      false,
-    );
     expect(
-      hasVirtualSkillParameters(skill({ parameters: { agent: false, worktrees: ["new"] } })),
+      hasVirtualSkillParameters(
+        skill({ parameters: { ...LOCAL_ONLY, agent: false, worktrees: [] } }),
+      ),
+    ).toBe(false);
+    expect(
+      hasVirtualSkillParameters(
+        skill({ parameters: { ...LOCAL_ONLY, agent: false, worktrees: ["new"] } }),
+      ),
     ).toBe(false);
   });
 });
@@ -103,6 +116,90 @@ describe("applyVirtualSkillConfig", () => {
         target: { providerId: "codex", modelId: "gpt-5" },
       }),
     ).toBe("/cadencr:handoff");
+  });
+});
+
+describe("another machine", () => {
+  it("offers a choice of machine on its own", () => {
+    expect(
+      hasVirtualSkillParameters(
+        skill({
+          parameters: {
+            agent: false,
+            worktrees: [],
+            machine_worktrees: ["new"],
+          },
+        }),
+      ),
+    ).toBe(true);
+  });
+
+  it("names the machine and measures the placement against the pushed branch", () => {
+    const config = withVirtualSkillMachine(skill(), {}, "node-b");
+    expect(virtualSkillWorktrees(skill(), config)).toEqual(["pushed", "new", "project"]);
+    expect(virtualSkillFlags(skill(), config)).toEqual(["--machine=node-b"]);
+    expect(virtualSkillFlags(skill(), { ...config, worktree: "new" })).toEqual([
+      "--machine=node-b",
+      "--worktree=new",
+    ]);
+  });
+
+  it("swaps this worktree for the pushed branch and back", () => {
+    const there = withVirtualSkillMachine(skill(), { worktree: "same" }, "node-b");
+    expect(there.worktree).toBe("pushed");
+    const back = withVirtualSkillMachine(skill(), there, undefined);
+    expect(back).toEqual({ machine: undefined, worktree: "same" });
+    expect(withVirtualSkillMachine(skill(), { worktree: "project" }, "node-b").worktree).toBe(
+      "project",
+    );
+  });
+
+  it("falls back to the default a machine does not offer", () => {
+    const parallelize = skill({
+      parameters: {
+        agent: true,
+        worktrees: ["new", "project"],
+        machine_worktrees: ["new"],
+      },
+    });
+    expect(withVirtualSkillMachine(parallelize, { worktree: "project" }, "node-b").worktree).toBe(
+      undefined,
+    );
+  });
+
+  it("keeps the machine while reconciling but never stores it", () => {
+    const config = { machine: "node-b", worktree: "new" } as const;
+    expect(reconcileVirtualSkillConfig(skill(), config)).toEqual(config);
+    expect(serializeVirtualSkillConfig(config)).toBe(JSON.stringify({ worktree: "new" }));
+  });
+
+  it("reads a worktree typed after a machine", () => {
+    const typed = "/cadencr:review --machine=node-b --worktree=pushed branch";
+    expect(typedSkillFlags(typed, skill()).worktree).toBe("pushed");
+    const local = skill({ parameters: { agent: true, worktrees: ["same", "new"], ...LOCAL_ONLY } });
+    expect(typedSkillFlags(typed, local).worktree).toBeUndefined();
+  });
+
+  it("never writes a machine for a skill that stays here", () => {
+    const orchestrate = skill({ parameters: { agent: true, worktrees: ["new"], ...LOCAL_ONLY } });
+    expect(virtualSkillFlags(orchestrate, { machine: "node-b" })).toEqual([]);
+  });
+
+  it("keeps Auto as --machine=auto only for a scheduled prompt", () => {
+    expect(virtualSkillFlags(skill(), { machine: AUTO_MACHINE })).toEqual([]);
+    expect(virtualSkillFlags(skill(), { machine: AUTO_MACHINE }, { scheduled: true })).toEqual([
+      "--machine=auto",
+    ]);
+    expect(
+      applyVirtualSkillConfig(
+        "/cadencr:review branch",
+        skill(),
+        { machine: AUTO_MACHINE },
+        {
+          scheduled: true,
+        },
+      ),
+    ).toBe("/cadencr:review --machine=auto branch");
   });
 });
 
@@ -212,7 +309,7 @@ describe("normalizeVirtualSkillConfig, reconcileVirtualSkillConfig & resolveSkil
   it("strips options a skill does not support and defaults", () => {
     const parallelize = skill({
       command: "cadencr:parallelize",
-      parameters: { agent: true, worktrees: ["new"] },
+      parameters: { agent: true, worktrees: ["new"], ...LOCAL_ONLY },
     });
     expect(
       normalizeVirtualSkillConfig(parallelize, {

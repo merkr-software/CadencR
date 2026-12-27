@@ -8,13 +8,46 @@ import { uiI18n } from "@/lib/i18n/ui";
 import frFR from "@/lib/i18n/catalogs/fr-FR.json";
 import { showRemoteConnectedToast } from "@/lib/remote/connection-toast";
 import * as deviceToken from "@/lib/remote/device-token";
-import { useRemoteDialogStore } from "@/stores/remote-dialog-store";
 import { useRemoteStore } from "@/stores/remote-store";
-import { act, render, screen } from "@/test-utils";
+import { act, render, screen, waitFor } from "@/test-utils";
+import { DeviceList } from "@/components/settings/machines/DeviceList";
+import { DevicesGroup } from "@/components/settings/machines/DevicesGroup";
 import { RemoteAccessButton } from "./RemoteAccessButton";
 import { RemoteActivitySection } from "./RemoteActivitySection";
 import { RemoteLanSection } from "./RemoteLanSection";
-import { RemoteDevicesSection } from "./RemoteDevicesSection";
+
+const mocks = vi.hoisted(() => ({
+  navigate: vi.fn(async () => undefined),
+  router: { state: { location: { pathname: "/", search: {} } } },
+}));
+
+vi.mock("@/router", () => ({
+  router: { navigate: mocks.navigate, state: mocks.router.state },
+}));
+vi.mock("@tanstack/react-router", () => ({
+  useRouterState: ({ select }: { select: (state: typeof mocks.router.state) => unknown }) =>
+    select(mocks.router.state),
+  Link: ({
+    children,
+    to,
+    search,
+    ...rest
+  }: {
+    children: React.ReactNode;
+    to: string;
+    search?: { section?: string };
+  }) => (
+    <a href={`#${to}?section=${search?.section ?? ""}`} {...rest}>
+      {children}
+    </a>
+  ),
+}));
+vi.mock("@/api/generated", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/api/generated")>()),
+  useListMeshNodes: () => ({
+    data: [{ id: "6f1c2b9e-5a40-4a8e-9a3b-1c2d3e4f5a6b", name: "devbox-01" }],
+  }),
+}));
 
 vi.mock("@/lib/remote/device-token", () => ({
   isBrowserRemote: () => true,
@@ -37,7 +70,7 @@ afterEach(async () => {
   await switchLanguage("en");
   uiI18n.removeResourceBundle("fr", "ui");
   vi.restoreAllMocks();
-  useRemoteDialogStore.setState({ open: false, focusDevicesNonce: 0 });
+  useRemoteStore.setState({ phase: "idle", error: null, pollError: null });
   sessionStorage.clear();
   toast.dismiss();
 });
@@ -55,13 +88,21 @@ it("formats the host badge and paired-device count for the display language", as
       devices: Array.from({ length: count }, (_, id) => ({
         id,
         created_at: "2026-11-25 12:00:00",
+        uuid: `device-${id}`,
+        connected: id < count,
       })),
     },
   });
 
-  const view = render(<RemoteAccessButton />);
+  const view = render(
+    <>
+      <RemoteAccessButton />
+      <DevicesGroup />
+    </>,
+  );
   try {
-    const badge = screen.getByRole("button", { name: /Remote access ON/ });
+    const badge = screen.getByRole("link", { name: /Remote access ON/ });
+    expect(badge).toHaveAttribute("href", "#/settings?section=machine-devices");
     const english = new Intl.NumberFormat("en").format(count);
     expect(badge.textContent).toBe(english);
     expect(badge).toHaveAttribute("aria-label", `Remote access ON — ${english} devices connected`);
@@ -74,17 +115,13 @@ it("formats the host badge and paired-device count for the display language", as
       frFR.ui.remote.host.connected_other.replace("{{count, number}}", french),
     );
 
-    await view.user.click(badge);
     const frenchDevices = frFR.ui.remote.host.status.devices_other
       .replace("{{count, number}}", french)
       .replace("{{connected, number}}", french);
-    // The dialog is its own chunk, slow to transform on a cold run.
     const spaced = (text: string): string => text.replace(/\s+/gu, " ");
     const devices = await screen.findByText(
       (_, node) =>
         node?.tagName === "P" && spaced(node.textContent ?? "") === spaced(frenchDevices),
-      undefined,
-      { timeout: 10_000 },
     );
     await switchLanguage("en");
     expect(devices.textContent).toBe(`${english} devices paired · ${english} connected`);
@@ -99,12 +136,22 @@ it("updates device and activity labels during a pending revoke, preserving raw d
   vi.spyOn(Date, "now").mockReturnValue(now);
   const date = new Date(now - 1234 * 86_400_000).toISOString();
   const request = Promise.withResolvers<void>();
-  const revoke = vi
-    .spyOn(useRemoteStore.getState(), "revokeDevice")
-    .mockReturnValue(request.promise);
+  const revoke = vi.spyOn(useRemoteStore.getState(), "revokeDevice").mockImplementation(() => {
+    useRemoteStore.setState({ phase: "mutating" });
+    return request.promise.then(() => useRemoteStore.setState({ phase: "idle" }));
+  });
   const status: RemoteStatus = {
     ...remoteStatus,
-    devices: [{ id: 5, label: "iPhone d’Ada", created_at: date }],
+    devices: [
+      {
+        id: 5,
+        label: "iPhone d’Ada",
+        created_at: date,
+        uuid: "device-5",
+        connected: false,
+        provisioned_by: "6f1c2b9e-5a40-4a8e-9a3b-1c2d3e4f5a6b",
+      },
+    ],
     audit_tail: [
       { event: "pair", detail: "Safari 18.1", created_at: date },
       { event: "future_event", created_at: "raw timestamp" },
@@ -112,14 +159,20 @@ it("updates device and activity labels during a pending revoke, preserving raw d
   };
   const { user } = render(
     <>
-      <RemoteDevicesSection status={status} />
+      <DeviceList devices={status.devices} />
       <RemoteActivitySection status={status} />
     </>,
   );
-  const button = screen.getByRole("button", { name: "Revoke iPhone d’Ada" });
-  expect(screen.getByText("Last seen never · paired 1,234d ago")).toBeVisible();
-  await user.click(button);
-  expect(button).toBeDisabled();
+  expect(
+    screen.getByText("Last seen never · paired 1,234d ago · added through devbox-01"),
+  ).toBeVisible();
+  await user.click(screen.getByRole("button", { name: "Revoke iPhone d’Ada" }));
+  expect(
+    screen.getByText(/signed out of every one of your machines, not only this one/),
+  ).toBeVisible();
+  const confirm = screen.getByRole("button", { name: "Revoke everywhere" });
+  await user.click(confirm);
+  expect(confirm).toBeDisabled();
 
   uiI18n.addResourceBundle("fr", "ui", {
     remote: {
@@ -127,37 +180,40 @@ it("updates device and activity labels during a pending revoke, preserving raw d
         timestamps: "Associé {{pairedAt}} · dernière activité {{lastSeen}}",
         revoke: "Révoquer",
         revokeNamed: "Révoquer {{name}}",
-        revokeTitle: "Révoquer cet appareil",
       },
       activity: { devicePaired: "Appareil associé" },
       age: { never: "jamais" },
     },
+    settings: {
+      machines: {
+        devices: { provisionedBy: "ajouté via {{machine}}" },
+      },
+    },
     time: { relative: { daysAgo: "il y a {{number}} j" } },
   });
   await switchLanguage("fr");
-  expect(screen.getByRole("button", { name: "Révoquer iPhone d’Ada" })).toBe(button);
-  expect(button).toBeDisabled();
-  expect(button).toHaveAttribute("title", "Révoquer cet appareil");
-  expect(button).toHaveAttribute("aria-busy", "true");
+  // Behind the open confirmation, the row is hidden from the accessibility tree.
+  expect(
+    screen.getByRole("button", { name: "Révoquer iPhone d’Ada", hidden: true }),
+  ).toBeInTheDocument();
+  expect(confirm).toBeDisabled();
+  expect(confirm).toHaveAttribute("aria-busy", "true");
   const days = new Intl.NumberFormat("fr").format(1234);
   expect(
-    screen.getByText(`Associé il y a ${days} j · dernière activité jamais`, {
+    screen.getByText(`Associé il y a ${days} j · dernière activité jamais · ajouté via devbox-01`, {
       normalizer: (value) => value,
     }),
-  ).toBeVisible();
-  expect(screen.getByText("Appareil associé")).toBeVisible();
-  expect(screen.getByText("iPhone d’Ada")).toBeVisible();
-  expect(screen.getByText("Safari 18.1")).toBeVisible();
-  expect(screen.getByText("future_event")).toBeVisible();
-  expect(screen.getByText("raw timestamp")).toBeVisible();
+  ).toBeInTheDocument();
+  expect(screen.getByText("Appareil associé")).toBeInTheDocument();
+  expect(screen.getByText("Safari 18.1")).toBeInTheDocument();
+  expect(screen.getByText("future_event")).toBeInTheDocument();
+  expect(screen.getByText("raw timestamp")).toBeInTheDocument();
 
   await switchLanguage("en");
-  expect(screen.getByRole("button", { name: "Revoke iPhone d’Ada" })).toBe(button);
-  expect(screen.getByText("Device paired")).toBeVisible();
-  expect(button).toBeDisabled();
+  expect(screen.getByText("Device paired")).toBeInTheDocument();
   expect(revoke).toHaveBeenCalledExactlyOnceWith(5);
   await act(async () => request.resolve());
-  expect(button).toBeEnabled();
+  await waitFor(() => expect(confirm).not.toBeInTheDocument());
 });
 
 function RemoteToasts() {
@@ -166,7 +222,7 @@ function RemoteToasts() {
   return <Toaster />;
 }
 
-it("retranslates remote toast actions in place and preserves the device dialog target", async () => {
+it("retranslates remote toast actions in place and opens the devices in Settings", async () => {
   sessionStorage.setItem("cadencr.remoteJustPaired", "session");
   const { user } = render(<RemoteToasts />);
   act(() => showRemoteConnectedToast());
@@ -201,7 +257,12 @@ it("retranslates remote toast actions in place and preserves the device dialog t
   expect(screen.getByRole("button", { name: "Stay signed in" })).toBe(staySignedIn);
   expect(screen.getAllByRole("button", { name: "Close toast" })).toHaveLength(3);
   await user.click(devices);
-  expect(useRemoteDialogStore.getState()).toMatchObject({ open: true, focusDevicesNonce: 1 });
+  await waitFor(() =>
+    expect(mocks.navigate).toHaveBeenCalledWith({
+      to: "/settings",
+      search: { section: "machine-devices" },
+    }),
+  );
 });
 
 it("keeps clipboard feedback in the active language during and after a pending write", async () => {

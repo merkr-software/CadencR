@@ -24,6 +24,10 @@
   object-fit: cover;
   border-radius: inherit;
 }
+/* A registry icon comes in any shape: whole, never cropped to the tile. */
+.mp-mark .mp-mark-logo {
+  object-fit: contain;
+}
 
 /* A signed screenshot over a kind's schematic art, anchored at its top left. */
 .mp-art-cover {

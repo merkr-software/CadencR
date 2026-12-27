@@ -207,7 +207,7 @@ describe("BashBlock server-truncated output", () => {
 
     expect(await screen.findByText("Loading full output…")).toBeInTheDocument();
     // Do not expand the cached preview while waiting: the height jump can
-    // unmount the row in Virtuoso and cancel the pending request.
+    // unmount the row and cancel the pending request.
     expect(screen.getByText(/line-19/).textContent).toBe(
       truncated.split("\n").slice(-10).join("\n"),
     );
@@ -226,16 +226,5 @@ describe("BashBlock server-truncated output", () => {
 
     expect(fireEvent.contextMenu(block)).toBe(true);
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
-  });
-});
-
-describe("BashBlock snow surface", () => {
-  it("offers the whole shell card as a season-mode snow surface", () => {
-    const { container } = render(<BashBlock command="echo hi" content="hi" />);
-
-    const block = container.querySelector("[data-bash-block]");
-    expect(block).toHaveAttribute("data-season-surface", "shell");
-    // The surface is the card itself, not a sibling or an inner row.
-    expect(block).toContainElement(screen.getByText("hi"));
   });
 });

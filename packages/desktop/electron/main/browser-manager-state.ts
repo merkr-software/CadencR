@@ -1,6 +1,5 @@
 import type { BrowserWindow } from "electron";
 import { relayGuestShortcut } from "./browser-manager-utils";
-import { tabCountRecordsEqual } from "./browser-manager-tabs";
 import type { BrowserScopeState } from "./browser-scope-state";
 import type { ManagedTab } from "./browser-tab-events";
 import type { BrowserTabWorkspaceController } from "./browser-tab-workspace-controller";
@@ -10,6 +9,17 @@ import type {
   BrowserStateSnapshot,
 } from "./browser-types";
 import { sendToWindow } from "./safe-send";
+
+function tabCountRecordsEqual(
+  left: Record<number, number>,
+  right: Record<number, number>,
+): boolean {
+  const leftKeys = Object.keys(left);
+  return (
+    leftKeys.length === Object.keys(right).length &&
+    leftKeys.every((key) => left[Number(key)] === right[Number(key)])
+  );
+}
 
 /** Builds and publishes authoritative snapshots without renderer-side reconstruction. */
 export class BrowserManagerState {

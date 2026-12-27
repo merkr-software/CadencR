@@ -29,12 +29,12 @@ import { translateUi } from "@/lib/i18n/ui";
  */
 import { LSPClient } from "@codemirror/lsp-client";
 import { type WebSocketLspTransport } from "./transport";
-import { CadencrWorkspace, type DisplayFileHandler } from "./cadencr-workspace";
+import { CadencrWorkspace } from "./cadencr-workspace";
 import { buildSession, backoffDelayMs } from "./lsp-session";
 import { apiErrorMessage } from "@/lib/api-errors";
 
 /** Coarse connection status for an entry, mirrored into the UI. */
-export type LspEntryStatus = "connecting" | "ready" | "reconnecting" | "error";
+type LspEntryStatus = "connecting" | "ready" | "reconnecting" | "error";
 
 interface ClientEntry {
   client: LSPClient;
@@ -85,8 +85,6 @@ export interface LspEntrySnapshot {
  * Subscribe to status transitions for `(workspaceRoot, lspId)`. The
  * callback fires on every status change (and reconnect-driven client swap).
  * Returns an unsubscribe function. Safe to call before the entry exists.
- *
- * @public
  */
 export function subscribeLspStatus(
   workspaceRoot: string,
@@ -111,8 +109,6 @@ export function subscribeLspStatus(
 /**
  * Read the current status snapshot for `(workspaceRoot, lspId)`, or
  * `null` if no entry exists yet.
- *
- * @public
  */
 export function getLspStatus(workspaceRoot: string, lspId: string): LspEntrySnapshot | null {
   const entry = clients.get(keyFor(workspaceRoot, lspId));
@@ -124,8 +120,6 @@ export function getLspStatus(workspaceRoot: string, lspId: string): LspEntrySnap
  * Read the live `{client, workspace}` for `(workspaceRoot, lspId)`, or
  * `null` if no entry exists. Always returns the *current* client, which
  * changes identity after a reconnect — callers re-read on each `notify`.
- *
- * @public
  */
 export function getLspClient(
   workspaceRoot: string,
@@ -161,8 +155,6 @@ function setStatus(key: string, status: LspEntryStatus, errorMessage: string | n
  * `lspId` resolves to the language default. Bumps the refcount and cancels any
  * pending shutdown timer. Pair every call with [`releaseLspClient`] on
  * cleanup. Throws on server resolve / transport failure — surface a toast.
- *
- * @public
  */
 export async function acquireLspClient(
   workspaceRoot: string,
@@ -200,8 +192,6 @@ export async function acquireLspClient(
  * Decrement the refcount for `(workspaceRoot, lspId)`. When it
  * reaches zero we arm a grace timer; the entry stays alive (and warm) for
  * `SHUTDOWN_GRACE_MS` so a quick re-acquire avoids a respawn.
- *
- * @public
  */
 export function releaseLspClient(workspaceRoot: string, lspId: string): void {
   const key = keyFor(workspaceRoot, lspId);
@@ -221,8 +211,6 @@ export function releaseLspClient(workspaceRoot: string, lspId: string): void {
 /**
  * Force a fresh connection attempt for an entry that gave up (`error`). The
  * status bar wires this to the clickable error indicator.
- *
- * @public
  */
 export function retryLspClient(workspaceRoot: string, lspId: string): void {
   const key = keyFor(workspaceRoot, lspId);
@@ -367,40 +355,4 @@ function scheduleRetry(
     entry.reconnectTimer = null;
     void reconnect(key, workspaceRoot, lspId, languageId);
   }, delay);
-}
-
-// ---------------------------------------------------------------------------
-// Display-file handler + test reset
-// ---------------------------------------------------------------------------
-
-/**
- * Register a host-provided `displayFile` handler with the workspace for
- * `(workspaceRoot, lspId)`. The handler bridges LSP-driven navigation
- * into Cadencr's tab system. Returns an unregister function.
- *
- * @public
- */
-export function setDisplayFileHandler(
-  workspaceRoot: string,
-  lspId: string,
-  handler: DisplayFileHandler,
-): () => void {
-  const entry = clients.get(keyFor(workspaceRoot, lspId));
-  if (!entry) return () => {};
-  entry.workspace.setDisplayFileHandler(handler);
-  return () => {
-    // Only clear if no other handler has replaced ours in the meantime.
-    entry.workspace.setDisplayFileHandler(null);
-  };
-}
-
-/** Test-only: tear down every cached client. */
-/** @public */
-export function __resetLspClientsForTest(): void {
-  for (const [key, entry] of clients) {
-    teardownEntry(key, entry);
-  }
-  clients.clear();
-  pending.clear();
-  subscribers.clear();
 }

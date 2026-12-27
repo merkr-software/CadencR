@@ -17,6 +17,7 @@ import {
 import { isAbsolutePath } from "@/lib/relative-path";
 import { hasUnsavedEditorWork } from "@/stores/editor-helpers";
 import { useEditorStore } from "@/stores/editor-store";
+import { trackPane } from "@/lib/feature-usage";
 import { activateBuiltinFeatureTab, isReplacementShown } from "@/lib/plugin-tabs/builtin-fallback";
 import { useIsMobile } from "./useIsMobile";
 import { useSetting } from "./useSetting";
@@ -36,7 +37,7 @@ import {
 } from "@/stores/feature-layout-store";
 import { requestTabMount } from "@/stores/tab-host-registry";
 
-export interface OpenEditorFileOptions {
+interface OpenEditorFileOptions {
   /** True when the target file lives outside the feature's active workspace. */
   outsideWorkspace?: boolean;
 }
@@ -192,7 +193,11 @@ export function useEditorFileNavigator() {
             },
             params,
             outsideWorkspace,
-            reveal: () => focus.reveal(show),
+            reveal: () => {
+              if (!focus.reveal(show)) return false;
+              trackPane(layoutFeatureId, "editor");
+              return true;
+            },
             preparePluginSurface: () =>
               activity.isActive() &&
               !isReplacementShown(layoutFeatureId, "editor") &&

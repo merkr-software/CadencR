@@ -16,7 +16,7 @@ export interface MediaTarget {
   version: string;
 }
 
-export type MediaType = "image/png" | "image/jpeg" | "image/webp";
+type MediaType = "image/png" | "image/jpeg" | "image/webp";
 
 export interface MediaImage {
   /** `icon` or `gallery-<n>`: the image's signed position, as the service names it. */
@@ -62,14 +62,18 @@ const describedSchema = z.object({
 });
 const identitySchema = z.object({ id: z.string(), version: z.string() });
 
+/** Where a kind's body keeps its id and version. */
+function bodyKey(kind: ListingKind): string {
+  if (kind === "provider") return "agent";
+  return kind === "page" ? "tab" : kind;
+}
+
 /** The kind, id and version of a top-level entry media may describe. */
 function targetOf(raw: unknown): MediaTarget | null {
   const entry = describedSchema.safeParse(raw);
   if (!entry.success || !isListingKind(entry.data.kind)) return null;
   const kind = entry.data.kind;
-  const identity = identitySchema.safeParse(
-    entry.data.package[kind === "provider" ? "agent" : kind],
-  );
+  const identity = identitySchema.safeParse(entry.data.package[bodyKey(kind)]);
   return identity.success ? { kind, id: identity.data.id, version: identity.data.version } : null;
 }
 

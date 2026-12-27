@@ -15,7 +15,7 @@ import { useGitStageControlState } from "./useGitStageControlState";
 import { usePhoneDiffSteps, usePhoneNavigationAdapter } from "./usePhoneDiffSteps";
 
 /** Renders the shared diff pane (`DiffContent`) for the given files, none collapsed. */
-export type RenderDiffFiles = (files: ChangedFile[]) => ReactElement;
+type RenderDiffFiles = (files: ChangedFile[]) => ReactElement;
 
 export interface PhoneDiffViewerProps {
   featureId: number;

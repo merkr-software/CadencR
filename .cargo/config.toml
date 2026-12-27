@@ -1,0 +1,8 @@
+# Read by every Cargo command in this checkout, with or without `pnpm rust`:
+# a flag set in one place only would compile SQLite and the host twice.
+[env]
+# SQLite counts its memory use by default, under one mutex that every allocation
+# of every connection takes. Nothing here reads those counters, and SQLite's
+# docs recommend turning them off (https://sqlite.org/compile.html). With them,
+# the threads of the host's test binary mostly wait for each other.
+LIBSQLITE3_FLAGS = "-DSQLITE_DEFAULT_MEMSTATUS=0"

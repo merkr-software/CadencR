@@ -22,13 +22,13 @@ describe("settings navigation", () => {
     });
   });
 
-  it("keeps the Custom tabs create action and drops unknown actions", () => {
-    expect(parseSettingsSearch({ section: "custom-tabs", action: "create" })).toEqual({
-      section: "custom-tabs",
+  it("keeps the Plugins create action and drops unknown actions", () => {
+    expect(parseSettingsSearch({ section: "plugins", action: "create" })).toEqual({
+      section: "plugins",
       action: "create",
     });
     expect(parseSettingsSearch({ action: "delete" }).action).toBeUndefined();
-    expect(resolveSettingsTarget("custom-tabs")?.page.id).toBe("custom-tabs");
+    expect(resolveSettingsTarget("plugins")?.page.id).toBe("plugins");
   });
 
   it("does not offer Marketplace as a settings page", () => {
@@ -49,7 +49,7 @@ describe("resolveSettingsTarget", () => {
     ["sidebar-views", "sidebar", "sidebar-views"],
     ["notifications", "notifications", null],
     ["browser", "browser", null],
-    ["custom-tabs", "custom-tabs", null],
+    ["custom-tabs", "plugins", "custom-tabs"],
     ["actions", "actions", null],
     ["storage", "storage", null],
     ["mcp", "mcp", null],

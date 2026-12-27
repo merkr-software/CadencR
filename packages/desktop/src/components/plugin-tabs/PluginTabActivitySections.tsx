@@ -50,15 +50,23 @@ function outcomeText(record: PluginTabExecRecord, t: UiTranslator): string {
 }
 
 /** Every command the tab asked for here, newest first, refusals included. */
-export function CommandList({ records }: { records: PluginTabExecRecord[] }): ReactElement {
+export function CommandList({
+  records,
+  isPage,
+}: {
+  records: PluginTabExecRecord[];
+  isPage: boolean;
+}): ReactElement {
   const { t } = useUiTranslation();
   if (records.length === 0) {
     return (
       <p className="text-xs text-muted-foreground">
-        {t(
-          "customTabs.pluginTabActivitySections.noCommandHasRunInThisConversation",
-          "No command has run in this conversation yet.",
-        )}
+        {isPage
+          ? t("customPages.activity.noCommands", "No command has run yet.")
+          : t(
+              "customTabs.pluginTabActivitySections.noCommandHasRunInThisConversation",
+              "No command has run in this conversation yet.",
+            )}
       </p>
     );
   }
@@ -216,33 +224,58 @@ export function BackendPanel({
           ) : null}
         </p>
         {running || failing ? (
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="shrink-0"
-            onClick={onStop}
-            disabled={stopping}
-          >
-            {stopping ? (
-              <Loader2Icon className="animate-spin" aria-hidden />
-            ) : (
-              <SquareIcon aria-hidden />
-            )}
+          <StopButton stopping={stopping} onStop={onStop}>
             {running
               ? t("customTabs.activity.stop", "Stop")
               : t("customTabs.activity.allowRestart", "Allow restart")}
-          </Button>
+          </StopButton>
         ) : null}
       </div>
-      {status && status.stderr_tail.length > 0 ? (
-        <pre
-          aria-label={t("customTabs.pluginTabActivitySections.backendLog", "Backend log")}
-          className="max-h-48 overflow-auto rounded-md border border-border bg-[var(--surface-sunken)] px-3 py-2 font-mono text-[11px] leading-relaxed whitespace-pre-wrap break-all text-muted-foreground"
-        >
-          {status.stderr_tail.join("\n")}
-        </pre>
-      ) : null}
+      <OutputLog
+        label={t("customTabs.pluginTabActivitySections.backendLog", "Backend log")}
+        lines={status?.stderr_tail ?? []}
+      />
     </div>
+  );
+}
+
+/** Ends something the plugin runs; `label` names it when the text does not. */
+export function StopButton({
+  stopping,
+  onStop,
+  label,
+  children,
+}: {
+  stopping: boolean;
+  onStop: () => void;
+  label?: string;
+  children: ReactNode;
+}): ReactElement {
+  return (
+    <Button
+      type="button"
+      variant="outline"
+      size="sm"
+      className="shrink-0"
+      onClick={onStop}
+      disabled={stopping}
+      aria-label={label}
+    >
+      {stopping ? <Loader2Icon className="animate-spin" aria-hidden /> : <SquareIcon aria-hidden />}
+      {children}
+    </Button>
+  );
+}
+
+/** The last lines a process wrote; nothing when it wrote none. */
+export function OutputLog({ label, lines }: { label: string; lines: string[] }): ReactNode {
+  if (lines.length === 0) return null;
+  return (
+    <pre
+      aria-label={label}
+      className="max-h-48 overflow-auto rounded-md border border-border bg-[var(--surface-sunken)] px-3 py-2 font-mono text-[11px] leading-relaxed whitespace-pre-wrap break-all text-muted-foreground"
+    >
+      {lines.join("\n")}
+    </pre>
   );
 }

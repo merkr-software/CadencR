@@ -9,13 +9,12 @@ import {
   keepTypingInQuickReply,
 } from "@/components/sidebar-gate-popover/gate-content-events";
 import { useGateCloseFocus } from "@/hooks/useGateCloseFocus";
-import { useFeatureStatus } from "@/stores/session-status-selectors";
+import { useRowFeatureStatus, useRowPendingRequestId } from "@/hooks/feature-gate-transport";
 import {
   gateRequestKey,
   usePendingGatePopoverStore,
   type OpenGatePopover,
 } from "@/stores/pending-gate-popover-store";
-import { useFeaturePendingRequestId } from "@/stores/pending-gate-popover-selectors";
 
 /**
  * A phone's quick reply: a bottom sheet over the conversation (the drawer's
@@ -43,8 +42,8 @@ function OpenSheet({
 }): ReactElement {
   const { t } = useUiTranslation();
   const { featureId, origin } = open;
-  const { kind: liveKind } = useFeatureStatus(featureId);
-  const requestKey = gateRequestKey(featureId, useFeaturePendingRequestId(featureId));
+  const { kind: liveKind } = useRowFeatureStatus(featureId);
+  const requestKey = gateRequestKey(featureId, useRowPendingRequestId(featureId));
   const titleId = useId();
   const onCloseAutoFocus = useGateCloseFocus(origin);
   const close = (): void => usePendingGatePopoverStore.getState().closeGate(requestKey);

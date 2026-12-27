@@ -98,10 +98,11 @@ export function selectPrStatus(
  * backend's `PrStatusSnapshot::semantic_eq`: anything the backend bothers to
  * broadcast but this call treats as equal is a push the UI silently drops.
  */
-export function prStatusSnapshotsEqual(a: PrStatusSnapshot, b: PrStatusSnapshot): boolean {
+function prStatusSnapshotsEqual(a: PrStatusSnapshot, b: PrStatusSnapshot): boolean {
   return (
     a.feature_id === b.feature_id &&
     a.setup_required === b.setup_required &&
+    (a.unreachable ?? false) === (b.unreachable ?? false) &&
     a.error === b.error &&
     a.unresolved_threads === b.unresolved_threads &&
     prSummariesEqual(a.pr, b.pr) &&

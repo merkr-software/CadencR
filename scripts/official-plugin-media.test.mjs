@@ -52,7 +52,7 @@ test("header sniffing, limits and captions mirror registry-core", () => {
 });
 
 test("media is opt-in: undeclared media sources leave every output byte for byte unchanged", (t) => {
-  for (const kind of ["theme", "provider", "tab"]) {
+  for (const kind of ["theme", "provider", "tab", "page"]) {
     const f = fixture(t, kind);
     const before = f.run();
     assert.equal(before.status, 0, before.stderr);
@@ -69,7 +69,7 @@ test("media is opt-in: undeclared media sources leave every output byte for byte
   }
 });
 
-for (const kind of ["theme", "provider", "tab"]) {
+for (const kind of ["theme", "provider", "tab", "page"]) {
   test(`${kind}: reviewed media become source-release assets bound in every output`, (t) => {
     const f = fixture(t, kind);
     const images = defaultImages();

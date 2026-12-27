@@ -7,13 +7,13 @@ import { useSystemReducedMotion } from "./useSystemReducedMotion";
  * "use the OS default" — the frontend falls back to `prefers-reduced-motion`.
  *
  * Mirrors `animations_enabled` in
- * `packages/service/src/domain/settings_allowlist.rs`.
+ * `packages/base/src/settings_allowlist.rs`.
  */
-export const ANIMATIONS_ENABLED_SETTING_KEY = "animations_enabled";
+const ANIMATIONS_ENABLED_SETTING_KEY = "animations_enabled";
 
-export type AnimationsPreference = "on" | "off" | "system";
+type AnimationsPreference = "on" | "off" | "system";
 
-export function parseAnimationsPreference(value: string | null): AnimationsPreference {
+function parseAnimationsPreference(value: string | null): AnimationsPreference {
   if (value === "true") return "on";
   if (value === "false") return "off";
   return "system";

@@ -72,7 +72,13 @@ describe("managed theme response boundaries", () => {
     expect(
       duplicateThemeResponseSchema.parse({
         theme: { ...theme, id: "copy" },
-        workspace: { project_id: 1, feature_id: 2, cwd: "/copy", created: true },
+        workspace: {
+          project_id: 1,
+          feature_id: 2,
+          cwd: "/copy",
+          file: "theme.json",
+          created: true,
+        },
         warning,
       }).warning,
     ).toBe(warning);
@@ -105,7 +111,13 @@ describe("managed theme response boundaries", () => {
     expect(
       duplicateThemeResponseSchema.safeParse({
         theme: { ...theme, id: "midnight-copy" },
-        workspace: { project_id: 1, feature_id: 2, cwd: "/themes/copy", created: true },
+        workspace: {
+          project_id: 1,
+          feature_id: 2,
+          cwd: "/themes/copy",
+          file: "theme.json",
+          created: true,
+        },
       }).success,
     ).toBe(true);
     expect(
@@ -164,7 +176,13 @@ describe("managed theme texture", () => {
       (texture) =>
         duplicateThemeResponseSchema.parse({
           theme: { ...themeWithTexture(texture), id: "midnight-copy" },
-          workspace: { project_id: 1, feature_id: 2, cwd: "/copy", created: true },
+          workspace: {
+            project_id: 1,
+            feature_id: 2,
+            cwd: "/copy",
+            file: "theme.json",
+            created: true,
+          },
         }).theme.theme.chrome?.texture,
     ],
   ];

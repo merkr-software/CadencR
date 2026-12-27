@@ -1,7 +1,5 @@
-import { useUiTranslation } from "@/lib/i18n/ui";
 import { useId, type ReactNode } from "react";
-import { LoaderCircle } from "lucide-react";
-import { Switch } from "@/components/ui/switch";
+import { SavingSwitch } from "./SavingSwitch";
 import { SettingsRow } from "./SettingsRow";
 import { IconTile, type IconTileTint } from "./IconTile";
 
@@ -40,7 +38,6 @@ export function SettingsSwitchRow({
   divided?: boolean;
   className?: string;
 }): React.JSX.Element {
-  const { t } = useUiTranslation();
   const fallbackId = useId();
   const switchId = id ?? fallbackId;
 
@@ -54,22 +51,14 @@ export function SettingsSwitchRow({
       align={align}
       className={className}
       control={
-        <span className="inline-flex items-center gap-2">
-          {saving && (
-            <LoaderCircle
-              aria-label={t("common.savingStatus", "Saving")}
-              className="size-3.5 animate-spin"
-            />
-          )}
-          <Switch
-            id={switchId}
-            checked={checked}
-            onCheckedChange={onCheckedChange}
-            disabled={disabled || saving}
-            aria-label={ariaLabel}
-            aria-busy={saving}
-          />
-        </span>
+        <SavingSwitch
+          id={switchId}
+          checked={checked}
+          onCheckedChange={onCheckedChange}
+          disabled={disabled}
+          saving={saving}
+          ariaLabel={ariaLabel}
+        />
       }
     />
   );

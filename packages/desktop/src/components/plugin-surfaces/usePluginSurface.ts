@@ -7,6 +7,7 @@ import { createBrowserViewportBoundsTracker } from "@/components/useBrowserViewp
 import { apiErrorMessage } from "@/lib/api-errors";
 import { desktopBridge } from "@/lib/desktop-bridge";
 import { PluginTabBroker } from "@/lib/plugin-tabs/broker";
+import type { PluginTabBrokerDeps } from "@/lib/plugin-tabs/broker-options";
 import type { PluginIdentity } from "@/lib/plugin-tabs/broker-runtime";
 import { registerLivePluginTab, reloadLivePluginTab } from "@/lib/plugin-tabs/live-instances";
 import { acquirePluginSurfacePresence } from "@/lib/plugin-tabs/surface-presence";
@@ -94,9 +95,11 @@ function reportBridgeError(error: unknown, what: string): void {
 
 export interface PluginSurfaceOptions {
   instanceId: string;
-  featureId: number;
+  /** `null` for a page. */
+  featureId: number | null;
   plugin: PluginIdentity;
-  context: TabContext;
+  /** `null` for a page. */
+  context: TabContext | null;
   /** Whether a guest should run at all (desktop, valid, on, built). */
   live: boolean;
   /** The tab is its pane's active tab and the window is visible. */
@@ -107,6 +110,8 @@ export interface PluginSurfaceOptions {
   shortcuts: readonly PluginTabOwnShortcut[];
   surface?: SurfaceIdentity;
   appearance?: EditorAppearance;
+  /** What a page may ask the app for. Read when the guest starts: keep it stable. */
+  page?: PluginTabBrokerDeps["page"];
 }
 
 export interface PluginSurface {
@@ -116,11 +121,12 @@ export interface PluginSurface {
 
 interface StartGuestArgs {
   instanceId: string;
-  featureId: number;
+  featureId: number | null;
   pluginId: string;
+  page: PluginTabBrokerDeps["page"];
   initial: {
     plugin: PluginIdentity;
-    context: TabContext;
+    context: TabContext | null;
     visible: boolean;
     surface?: SurfaceIdentity;
     appearance?: EditorAppearance;
@@ -134,6 +140,7 @@ function startGuest({
   instanceId,
   featureId,
   pluginId,
+  page,
   initial,
   setPhase,
   brokerRef,
@@ -146,7 +153,7 @@ function startGuest({
       : undefined;
   const broker: PluginTabBroker = new PluginTabBroker(
     { instanceId, featureId, ...initial },
-    { connectionChanged: editor?.connectionChanged },
+    { connectionChanged: editor?.connectionChanged, page },
   );
   brokerRef.current = broker;
   setPhase(LOADING);
@@ -186,6 +193,8 @@ function startGuest({
       broker.resetGrant();
       reloadGuest();
     },
+    // Only a page is told: a tab reads its settings when it starts.
+    configChanged: page ? () => broker.configChanged() : undefined,
   });
   const opened = initial.surface
     ? bridge.open(instanceId, pluginId, { kind: initial.surface.kind })
@@ -222,9 +231,24 @@ function useEditorSurfacePresence({
   const hasBackend = plugin.hasBackend;
   const name = plugin.name;
   useEffect(() => {
-    if (!live || !isEditor || !hasBackend) return;
+    if (!live || !isEditor || !hasBackend || featureId === null) return;
     return acquirePluginSurfacePresence({ instanceId, pluginId, featureId, name });
   }, [featureId, hasBackend, instanceId, isEditor, live, name, pluginId]);
+}
+
+/** Matched in the main process, which forgets them when the guest closes. */
+function useGuestShortcuts({ instanceId, live, shortcuts }: PluginSurfaceOptions): void {
+  useEffect(() => {
+    if (!live) return;
+    void desktopBridge.pluginTabs
+      .setTabShortcuts(instanceId, shortcuts)
+      .catch((error: unknown) =>
+        reportBridgeError(
+          error,
+          translateUi("customTabs.guest.shortcutsError", "its shortcuts could not be set"),
+        ),
+      );
+  }, [instanceId, live, shortcuts]);
 }
 
 /**
@@ -242,9 +266,9 @@ export function usePluginSurface(options: PluginSurfaceOptions): PluginSurface {
     live,
     visible,
     placeholder,
-    shortcuts,
     surface,
     appearance,
+    page,
   } = options;
   const [phase, setPhase] = useState<GuestPhase>(LOADING);
   const brokerRef = useRef<PluginTabBroker | null>(null);
@@ -258,13 +282,15 @@ export function usePluginSurface(options: PluginSurfaceOptions): PluginSurface {
       instanceId,
       featureId,
       pluginId,
+      page,
       initial: latest.current,
       setPhase,
       brokerRef,
     });
-  }, [featureId, instanceId, live, pluginId]);
+  }, [featureId, instanceId, live, page, pluginId]);
 
   useEditorSurfacePresence(options);
+  useGuestShortcuts(options);
 
   useEffect(() => {
     brokerRef.current?.setContext(context);
@@ -277,19 +303,6 @@ export function usePluginSurface(options: PluginSurfaceOptions): PluginSurface {
   useEffect(() => {
     if (appearance) brokerRef.current?.setEditorAppearance(appearance);
   }, [appearance]);
-
-  // Matched in the main process, which forgets them when the guest closes.
-  useEffect(() => {
-    if (!live) return;
-    void desktopBridge.pluginTabs
-      .setTabShortcuts(instanceId, shortcuts)
-      .catch((error: unknown) =>
-        reportBridgeError(
-          error,
-          translateUi("customTabs.guest.shortcutsError", "its shortcuts could not be set"),
-        ),
-      );
-  }, [instanceId, live, shortcuts]);
 
   // Over the live-guest cap a hidden guest is destroyed; showing it again
   // recreates it.

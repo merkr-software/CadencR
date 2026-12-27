@@ -12,7 +12,7 @@ import type { BrowserResponsiveGeometry } from "../../src/shared/browser-respons
  * keeps it swallowing mouse clicks meant for React overlays. Parking it
  * off-screen *while still visible* before hiding moves the hit region off too.
  */
-export function placeView(view: WebContentsView, visible: boolean, bounds: BrowserBounds): void {
+function placeView(view: WebContentsView, visible: boolean, bounds: BrowserBounds): void {
   if (visible) {
     view.setVisible(true);
     view.setBounds(bounds);

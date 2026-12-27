@@ -1,9 +1,9 @@
-import type { ReactNode } from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { act, screen, waitFor } from "@/test-utils";
 import userEvent from "@testing-library/user-event";
-import { AgentSession, shallowEqualSkipFunctions } from "./agent-session";
-import type { AgentSessionProps } from "./agent-session";
+import { AgentSession } from "./agent-session/AgentSession";
+import { shallowEqualSkipFunctions } from "./agent-session/shallowEqualSkipFunctions";
+import type { AgentSessionProps } from "./agent-session/types";
 import type { AgentBlockData } from "@/types/agent-block";
 import type { HotkeyCallback } from "@tanstack/hotkeys";
 import { invokeRegisteredHotkey } from "@/test/hotkeys";
@@ -23,34 +23,6 @@ const render = renderWithQueries(
   noUsageStats,
 );
 beforeEach(rejectApiRequests);
-
-// Mock Virtuoso so JSDOM tests render all items synchronously instead of
-// relying on layout/IntersectionObserver. We don't need true virtualization
-// here — the assertions check that block content is reachable in the DOM.
-vi.mock("react-virtuoso", () => ({
-  Virtuoso: ({
-    data,
-    itemContent,
-    components,
-    context,
-  }: {
-    data?: AgentBlockData[];
-    itemContent?: (index: number, block: AgentBlockData, context: unknown) => ReactNode;
-    components?: {
-      Header?: () => ReactNode;
-      Footer?: (props: { context?: unknown }) => ReactNode;
-    };
-    context?: unknown;
-  }) => (
-    <div data-testid="virtuoso-mock">
-      {components?.Header ? <components.Header /> : null}
-      {data?.map((item, i) => (
-        <div key={item.id}>{itemContent?.(i, item, context)}</div>
-      ))}
-      {components?.Footer ? <components.Footer context={context} /> : null}
-    </div>
-  ),
-}));
 
 const hotkeyHandlers = new Map<string, (event: KeyboardEvent) => void>();
 
@@ -105,10 +77,6 @@ vi.mock("../api/agentRuntime", () => ({
 }));
 
 // Mock hooks to avoid cascading tRPC dependencies
-vi.mock("@/hooks/useBackgroundTasks", () => ({
-  useBackgroundTasks: vi.fn(() => ({ tasks: [], activeCount: 0 })),
-}));
-
 vi.mock("@/hooks/usePromptDraft", () => ({
   usePromptDraft: vi.fn(() => ({ saveDraft: vi.fn() })),
 }));

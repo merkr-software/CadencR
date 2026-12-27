@@ -36,8 +36,8 @@ function migrationHint(data: NeovimMigrationStatus): React.JSX.Element {
         {data.plugin === "consent_required"
           ? "Review and accept the Neovim plugin's permissions, then enable it."
           : "Enable the Neovim plugin first."}{" "}
-        <Link to="/settings" search={{ section: "custom-tabs" }} className="underline">
-          Open Custom tabs
+        <Link to="/settings" search={{ section: "plugins" }} className="underline">
+          Open Plugins
         </Link>
       </p>
     );

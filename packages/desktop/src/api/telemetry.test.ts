@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { readTelemetry } from "./telemetry";
+import { needsTelemetryDecision, readTelemetry, usageScopeWidened } from "./telemetry";
 
 const mockCustomInstance = vi.fn();
 vi.mock("./client", () => ({
@@ -44,5 +44,20 @@ describe("telemetry state", () => {
       expect(state.decision_version).toBe(1);
       expect(state.service_log).toEqual({ state: "off", reason: "unknown" });
     }
+  });
+});
+
+describe("the decision to ask for", () => {
+  it.each([
+    [null, false, { asks: true, widened: false }],
+    [1, true, { asks: true, widened: true }],
+    [1, false, { asks: false, widened: false }],
+    [2, true, { asks: false, widened: false }],
+  ])("version %s with usage %s", async (decision_version, usage_enabled, expected) => {
+    mockCustomInstance.mockResolvedValue({ ...preferences, decision_version, usage_enabled });
+    const state = await readTelemetry();
+    expect({ asks: needsTelemetryDecision(state), widened: usageScopeWidened(state) }).toEqual(
+      expected,
+    );
   });
 });

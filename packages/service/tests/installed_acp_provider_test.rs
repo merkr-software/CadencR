@@ -12,9 +12,8 @@
 //! `providers/installed/loader.rs`, which exercise the same pure `load_from_dir`
 //! without a subprocess.
 //!
-//! Own test binary: it calls `settings_store::init` (a first-call-wins
-//! `OnceLock`) and then `provider_registry()`, which scans the providers dir
-//! exactly once per process.
+//! Own test binary: look up built-ins before `settings_store::init`, then
+//! verify that the same registry still scans the configured directory once.
 
 mod common;
 
@@ -35,6 +34,7 @@ use cadencr_service::domain::agents::providers::installed::routes::{
 };
 use cadencr_service::domain::agents::providers::provider_registry;
 use cadencr_service::domain::agents::runtime::ProviderStatus;
+use cadencr_service::domain::mcp::servers::project_spawn_session_schema;
 use cadencr_service::domain::ws_session::protocol::{
     CommandsUpdatedPayload, PermissionDecision, PermissionRequestPayload, PermissionRespondPayload,
     PromptSendPayload, SessionActionPayload, SessionConfigSetPayload, SessionConfigSnapshotPayload,
@@ -470,10 +470,34 @@ fn prompt_payload(session_id: &str, text: &str) -> PromptSendPayload {
     }
 }
 
+fn assert_spawn_catalog() {
+    let schema = project_spawn_session_schema();
+    let properties = &schema["properties"];
+    let registry = provider_registry();
+    assert_eq!(
+        properties["provider"]["enum"],
+        json!(registry.provider_ids())
+    );
+    let description = properties["model"]["description"].as_str().unwrap();
+    for provider in registry.iter() {
+        if let Some(text) = provider.metadata().model_guidance() {
+            assert!(description.contains(&format!("{}: {text}", provider.id())));
+        }
+    }
+}
+
 /// The headline case: drop a descriptor next to the settings, and the agent is
 /// selectable, can create a session, streams a prompt, and cancels.
 #[tokio::test]
 async fn a_local_acp_executable_is_selectable_and_drives_a_full_turn() {
+    let early = provider_registry();
+    assert_spawn_catalog();
+    assert_eq!(
+        early.provider_ids(),
+        ["claude_code", "codex_cli", "opencode"]
+    );
+    assert_eq!(early.default_provider_id(), "claude_code");
+    let claude = early.adapter("claude_code").unwrap();
     let home = tempfile::tempdir().expect("settings dir");
     let providers = home.path().join("providers");
     std::fs::create_dir_all(&providers).expect("providers dir");
@@ -542,9 +566,22 @@ async fn a_local_acp_executable_is_selectable_and_drives_a_full_turn() {
         ),
     );
     cadencr_service::domain::settings_store::init(home.path().to_path_buf());
+    // Only Codex is available among the built-ins. The client must fall back
+    // to it without probing the developer's installed CLIs.
+    claude_agent_sdk_rs::set_binary_override(Some(home.path().join("no-claude")));
+    codex_app_server_sdk_rs::set_binary_override(Some(
+        agent.with_file_name("fake_codex_conversation.py"),
+    ));
+    opencode_sdk_rs::set_binary_override(Some(home.path().join("no-opencode")));
 
     // --- catalog -----------------------------------------------------------
     let registry = provider_registry();
+    assert!(std::ptr::eq(early, registry));
+    assert_spawn_catalog();
+    assert!(std::ptr::addr_eq(
+        claude.as_adapter(),
+        registry.adapter("claude_code").unwrap().as_adapter()
+    ));
     let ids = registry.provider_ids();
     assert_eq!(
         ids,
@@ -736,26 +773,26 @@ async fn a_local_acp_executable_is_selectable_and_drives_a_full_turn() {
         .json()
         .await
         .expect("catalog JSON");
-    assert!(catalog["providers"]
-        .as_array()
-        .expect("provider catalog")
-        .iter()
-        .filter(|entry| {
-            entry["id"] == PROVIDER_ID
-                || entry["id"] == RICH_PROVIDER_ID
-                || entry["id"] == DURABLE_PROVIDER_ID
-                || entry["id"] == MIXED_CAPABILITY_PROVIDER_ID
-        })
-        .all(|entry| entry["origin"] == "installed_local"));
-    assert!(catalog["providers"]
-        .as_array()
-        .expect("provider catalog")
-        .iter()
-        .filter(|entry| entry["id"] == "claude_code" || entry["id"] == "codex_cli")
-        .all(|entry| entry["origin"] == "built_in"));
-    assert!(catalog["providers"]
-        .as_array()
-        .expect("provider catalog")
+    let listed = catalog["providers"].as_array().expect("provider catalog");
+    assert_eq!(catalog["default_provider"], "codex_cli");
+    assert_eq!(
+        listed
+            .iter()
+            .map(|entry| (
+                entry["id"].as_str().unwrap(),
+                entry["origin"].as_str().unwrap()
+            ))
+            .collect::<Vec<_>>(),
+        [
+            ("codex_cli", "built_in"),
+            (PROVIDER_ID, "installed_local"),
+            (CONFIG_PROVIDER_ID, "installed_local"),
+            (DURABLE_PROVIDER_ID, "installed_local"),
+            (MIXED_CAPABILITY_PROVIDER_ID, "installed_local"),
+            (RICH_PROVIDER_ID, "installed_local"),
+        ]
+    );
+    assert!(listed
         .iter()
         .find(|entry| entry["id"] == PROVIDER_ID)
         .and_then(|entry| entry["icon_data"].as_str())
@@ -1162,7 +1199,7 @@ async fn a_local_acp_executable_is_selectable_and_drives_a_full_turn() {
     blocks.extend(collect_rich_after_permission(&mut socket).await);
     let projected = serde_json::to_string(&blocks).expect("rich blocks serialize");
     for expected in [
-        "sessionUpdate\":\"plan",
+        "TodoWrite",
         "Inspect the workspace",
         "Bash",
         "rich-acp",

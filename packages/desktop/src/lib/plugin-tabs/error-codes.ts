@@ -1,6 +1,6 @@
 /**
  * The service's custom tab refusals the desktop answers in its own way
- * (`AppError` codes, `packages/service/src/domain/plugin_tabs`). One spelling,
+ * (`AppError` codes, `packages/plugins/src/plugin_tabs`). One spelling,
  * so a renamed code fails the type check instead of silently missing.
  */
 export const PLUGIN_TAB_ERROR = {

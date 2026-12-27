@@ -3,9 +3,12 @@ import { updateQuestionDraft, useQuestionDraftStore } from "./question-drafts";
 // @vitest-environment happy-dom
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { toast } from "sonner";
-import { useWsSessionStore, applyMutations, createStreamingState } from "./ws-session-store";
+import { useWsSessionStore } from "./ws-session-store";
+import { applyMutations, createStreamingState } from "./ws-message-processing";
 import { BLOCK_CONTENT_MAX_CHARS, TRUNCATION_NOTICE } from "@/lib/block-content-budget";
 import { updateSession } from "./ws-session-types";
+import { savedTodosOf } from "./ws-task-todos";
+import { resetRowSummaryRefreshForTest } from "@/lib/row-summary-refresh";
 import { invalidateWorktreeQueries } from "@/lib/worktreeQueries";
 import { forceReconnectAll } from "@/lib/ws-reconnect";
 import { queryClient } from "@/lib/queryClient";
@@ -2913,6 +2916,106 @@ describe("ws-session-store", () => {
     ]);
   });
 
+  it("keeps counting older tasks after a live update, and refreshes the sidebar row", async () => {
+    resetRowSummaryRefreshForTest();
+    const invalidate = vi.spyOn(queryClient, "invalidateQueries");
+    const store = useWsSessionStore.getState();
+    store.connect("s1");
+    await tick();
+    const task = (id: number, status: "completed" | "in_progress") => ({
+      taskId: String(id),
+      content: `Task ${id}`,
+      status,
+      activeForm: "",
+    });
+    store.setPersistedState("s1", {
+      blocks: [{ id: "msg-90", type: "text", content: "the last message" }],
+      lifecycle: { phase: "terminal", reason: "completed" },
+      featureId: 7,
+      sessionDbId: 11,
+      oldestMessageId: 90,
+      savedTodos: {
+        items: [task(1, "completed"), task(2, "in_progress")],
+        fromMessageId: 90,
+      },
+    });
+    const statuses = () =>
+      useWsSessionStore.getState().sessions["s1"].todos.map((todo) => todo.status);
+    expect(statuses()).toEqual(["completed", "in_progress"]);
+
+    const input = { taskId: "2", status: "completed" };
+    getWs().simulateMessage({
+      domain: "session",
+      action: "message",
+      payload: {
+        blocks: [
+          {
+            type: "assistant",
+            message: { content: [{ type: "tool_use", id: "tu-1", name: "TaskUpdate", input }] },
+          },
+        ],
+      },
+    });
+    expect(statuses()).toEqual(["completed", "completed"]);
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["/api/features/7/row-summary"] });
+    invalidate.mockRestore();
+  });
+
+  it("follows a plan whose row is above the loaded messages", async () => {
+    resetRowSummaryRefreshForTest();
+    const invalidate = vi.spyOn(queryClient, "invalidateQueries");
+    const store = useWsSessionStore.getState();
+    store.connect("s1");
+    await tick();
+    const plan = (...statuses: string[]) =>
+      statuses.map((status, step) => ({ content: `Step ${step}`, status, activeForm: "" }));
+    store.setPersistedState("s1", {
+      blocks: [{ id: "msg-100", type: "text", content: "the last message" }],
+      lifecycle: { phase: "active" },
+      featureId: 8,
+      sessionDbId: 11,
+      oldestMessageId: 100,
+      savedTodos: savedTodosOf({
+        todos: plan("in_progress", "pending"),
+        oldestMessageId: 100,
+      }),
+    });
+    const restate = (...statuses: string[]) =>
+      getWs().simulateMessage({
+        domain: "session",
+        action: "message",
+        payload: {
+          blocks: [
+            {
+              type: "stream_event",
+              session_id: "thread",
+              agent_message_id: 50,
+              tool_use_id: "plan-1",
+              tool_name: "TodoWrite",
+              event: {
+                type: "content_block_delta",
+                index: 4,
+                delta: {
+                  type: "input_json_delta",
+                  partial_json: JSON.stringify({ todos: plan(...statuses) }),
+                },
+              },
+            },
+          ],
+        },
+      });
+    const statuses = () =>
+      useWsSessionStore.getState().sessions["s1"].todos.map((todo) => todo.status);
+
+    restate("completed", "in_progress");
+    expect(statuses()).toEqual(["completed", "in_progress"]);
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["/api/features/8/row-summary"] });
+
+    restate("completed", "completed");
+    expect(statuses()).toEqual(["completed", "completed"]);
+    invalidate.mockRestore();
+  });
+
   it("setPersistedState extracts todos from child blocks", () => {
     useWsSessionStore.getState().connect("s1");
     const blocks = [
@@ -3986,15 +4089,153 @@ describe("ws-session-store", () => {
       expect(output).toEqual(["restored one\nrestored two"]);
     });
 
+    it("follows the setup commands through what the shell echoes", async () => {
+      useWsSessionStore.getState().connect("s1");
+      await tick();
+      const ws = getWs();
+      const workflow = (action: string, payload: Record<string, unknown>) =>
+        ws.simulateMessage({ domain: "workflow", action, payload });
+      const session = () => useWsSessionStore.getState().sessions["s1"];
+
+      workflow("worktree.creating", { branch: "feature/a", path: "/tmp/wt", base: "main" });
+      workflow("worktree.created", { branch: "feature/a", path: "/tmp/wt" });
+      expect(session().worktreeBase).toBe("main");
+
+      const run = { commands: ["pnpm i", "pnpm build"], started_at_ms: 5 };
+      workflow("worktree.setup_running", { run });
+      expect(session().worktreeSetupRun).toEqual({
+        commands: ["pnpm i", "pnpm build"],
+        startedAtMs: 5,
+        endedAtMs: null,
+      });
+      expect(session().worktreeSetupReached).toBe(-1);
+
+      workflow("worktree.setup_output", { line: "$ pnpm i" });
+      workflow("worktree.setup_output", { line: "resolved 12" });
+      expect(session().worktreeSetupReached).toBe(0);
+
+      // A reconnect replays the end of the log as one snapshot: the run tells
+      // which command it is on.
+      workflow("worktree.setup_running", { run: { ...run, reached: 1 } });
+      workflow("worktree.setup_output", { line: "…\n$ pnpm i\nbuilding", replace: true });
+      expect(session().worktreeSetupReached).toBe(1);
+
+      // The log is saved after it is sent: the run may be told behind.
+      workflow("worktree.setup_running", { run: { ...run, reached: 0 } });
+      expect(session().worktreeSetupReached).toBe(1);
+
+      // A retry starts over.
+      workflow("worktree.setup_running", { run: { ...run, started_at_ms: 9 } });
+      expect(session()).toMatchObject({ worktreeSetupReached: -1, worktreeSetupOutput: [] });
+    });
+
+    it("follows a new branch made in the project folder", async () => {
+      useWsSessionStore.getState().connect("s1");
+      await tick();
+      const ws = getWs();
+      const branch = () => useWsSessionStore.getState().sessions["s1"].projectBranch;
+      ws.simulateMessage({
+        domain: "workflow",
+        action: "branch.creating",
+        payload: { base: "dev" },
+      });
+      expect(branch()).toEqual({ created: false, base: "dev", name: null });
+      ws.simulateMessage({
+        domain: "workflow",
+        action: "branch.created",
+        payload: { branch: "feature/b" },
+      });
+      expect(branch()).toEqual({ created: true, base: "dev", name: "feature/b" });
+    });
+
+    it("remembers where the first prompt asked to run, not the ones after it", async () => {
+      const store = useWsSessionStore.getState();
+      store.connect("s1");
+      await tick();
+      getWs().simulateMessage({
+        domain: "session",
+        action: "initialized",
+        payload: { session_id: "db-1" },
+      });
+      const asked = () => useWsSessionStore.getState().sessions["s1"].launchWorkspace;
+      expect(asked()).toBeNull();
+      store.sendPrompt("s1", "build it", {
+        branchSetup: { kind: "project_branch", base: null },
+      });
+      expect(asked()).toBe("project_branch");
+      store.sendPrompt("s1", "and test it");
+      expect(asked()).toBe("project_branch");
+    });
+
     it("handles worktree.ready event", async () => {
       useWsSessionStore.getState().connect("s1");
       await tick();
       getWs().simulateMessage({
         domain: "workflow",
         action: "worktree.ready",
-        payload: {},
+        payload: { run: { commands: ["pnpm i"], started_at_ms: 1_000, ended_at_ms: 4_000 } },
       });
-      expect(useWsSessionStore.getState().sessions["s1"].worktreeStatus).toBe("ready");
+      expect(useWsSessionStore.getState().sessions["s1"]).toMatchObject({
+        worktreeStatus: "ready",
+        worktreeSetupRun: { commands: ["pnpm i"], startedAtMs: 1_000, endedAtMs: 4_000 },
+      });
+    });
+
+    it("keeps the setup's result when its events are replayed", async () => {
+      useWsSessionStore.getState().connect("s1");
+      await tick();
+      const ws = getWs();
+      const workflow = (action: string, payload: Record<string, unknown>) =>
+        ws.simulateMessage({ domain: "workflow", action, payload });
+      const session = () => useWsSessionStore.getState().sessions["s1"];
+      const run = { commands: ["pnpm i"], started_at_ms: 1_000, ended_at_ms: 4_000 };
+      workflow("worktree.created", { branch: "feature/a", path: "/tmp/wt" });
+      workflow("worktree.ready", { run });
+      const before = session().worktreeSetupRun;
+
+      workflow("worktree.created", { branch: "feature/a", path: "/tmp/wt" });
+      expect(session().worktreeStatus).toBe("ready");
+      expect(session().worktreeSetupRun).toEqual(before);
+
+      // Another worktree starts from its creation.
+      workflow("worktree.created", { branch: "feature/b", path: "/tmp/other" });
+      expect(session().worktreeStatus).toBe("created");
+    });
+
+    it("tells the retry that failed while the connection was down", async () => {
+      useWsSessionStore.getState().connect("s1");
+      await tick();
+      const ws = getWs();
+      const workflow = (action: string, payload: Record<string, unknown>) =>
+        ws.simulateMessage({ domain: "workflow", action, payload });
+      const run = { commands: ["pnpm i", "pnpm build"], started_at_ms: 5 };
+      workflow("worktree.setup_running", { run });
+      workflow("worktree.setup_output", { line: "$ pnpm build" });
+      workflow("worktree.setup_error", { run: { ...run, reached: 1 }, error: "status 1" });
+      const retry = { commands: ["pnpm i --force"], started_at_ms: 9, ended_at_ms: 12, reached: 0 };
+      workflow("worktree.setup_error", { run: retry, error: "status 2" });
+      expect(useWsSessionStore.getState().sessions["s1"]).toMatchObject({
+        worktreeError: "status 2",
+        worktreeSetupReached: 0,
+        worktreeSetupRun: { commands: ["pnpm i --force"], startedAtMs: 9, endedAtMs: 12 },
+      });
+    });
+
+    it("forgets the failed run once a retry had nothing to run", async () => {
+      useWsSessionStore.getState().connect("s1");
+      await tick();
+      const ws = getWs();
+      const workflow = (action: string, payload: Record<string, unknown>) =>
+        ws.simulateMessage({ domain: "workflow", action, payload });
+      workflow("worktree.setup_running", { run: { commands: ["pnpm i"], started_at_ms: 5 } });
+      workflow("worktree.setup_error", { error: "exited with status 1", output: "boom" });
+      workflow("worktree.ready", { run: null });
+      expect(useWsSessionStore.getState().sessions["s1"]).toMatchObject({
+        worktreeStatus: "ready",
+        worktreeSetupRun: null,
+        worktreeSetupOutput: [],
+        worktreeError: null,
+      });
     });
 
     it("handles worktree.setup_error event", async () => {
@@ -4008,6 +4249,19 @@ describe("ws-session-store", () => {
       const session = useWsSessionStore.getState().sessions["s1"];
       expect(session.worktreeStatus).toBe("setup_error");
       expect(session.worktreeError).toBe("pnpm install failed");
+    });
+
+    it("tells a worktree that was never made from a setup that failed", async () => {
+      useWsSessionStore.getState().connect("s1");
+      await tick();
+      getWs().simulateMessage({
+        domain: "workflow",
+        action: "worktree.setup_error",
+        payload: { stage: "create", error: "Permission denied" },
+      });
+      const session = useWsSessionStore.getState().sessions["s1"];
+      expect(session.worktreeStatus).toBe("create_error");
+      expect(session.worktreeError).toBe("Permission denied");
     });
 
     it("replaces streamed setup output with the terminal error snapshot", async () => {

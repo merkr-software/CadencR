@@ -29,7 +29,9 @@ import { handleSidebarTypeToFilter, SidebarFilterInput } from "@/components/Side
 import { AppEnvironmentBadge } from "@/components/AppEnvironmentBadge";
 import { CadencrLogo } from "@/components/CadencrLogo";
 import { MarketplaceSidebarLink } from "@/components/MarketplaceSidebarLink";
+import { PluginPageSidebarLinks } from "@/components/plugin-pages/PluginPageSidebarLinks";
 import { SchedulesSidebarLink } from "@/components/SchedulesSidebarLink";
+import { SidebarQuotas } from "@/components/quota/SidebarQuotas";
 import {
   PhoneInboxSidebarLink,
   UnifiedAgentsSidebarLink,
@@ -119,6 +121,7 @@ export const Sidebar = memo(function Sidebar({ onSearch }: { onSearch: () => voi
                     <MarketplaceSidebarLink />
                     {!isMobile && <UnifiedAgentsSidebarLink />}
                     <SchedulesSidebarLink />
+                    <PluginPageSidebarLinks />
                   </div>
                   <SidebarSampleBanner />
                   {!showsSamples && <SidebarFilterInput />}
@@ -365,10 +368,13 @@ function SidebarFooter({ anchorsToasts }: { anchorsToasts: boolean }): ReactElem
   useToastAnchor(settingsRowRef, anchorsToasts);
   return (
     <div data-sidebar-footer className="flex flex-col items-center gap-1 py-2">
-      <SidebarFullscreenButton />
-      <SidebarPushButton />
       <SidebarUpdateButton />
       <StorageMaintenanceProgress />
+      {/* In the footer, so that toasts, anchored to its top edge, stack above it. */}
+      <SidebarQuotas />
+      {/* This device's own controls stay with Settings, under the plan limits. */}
+      <SidebarFullscreenButton />
+      <SidebarPushButton />
       <div
         ref={settingsRowRef}
         data-sidebar-settings-row

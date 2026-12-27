@@ -29,7 +29,7 @@ export function parentFolder(path: string): string {
   return `/${segments.slice(0, -1).join("/")}`;
 }
 
-export function joinFolder(parent: string, name: string): string {
+function joinFolder(parent: string, name: string): string {
   return `${parent.replace(/\/+$/, "")}/${name}`;
 }
 
@@ -38,7 +38,7 @@ export function folderNameFor(projectName: string): string {
   return projectName.trim().replaceAll("/", "-");
 }
 
-export function folderNameError(name: string): string | null {
+function folderNameError(name: string): string | null {
   const trimmed = name.trim();
   if (trimmed.length === 0)
     return translateUi("project.location.folderNameRequired", "Enter a folder name.");
@@ -49,7 +49,7 @@ export function folderNameError(name: string): string | null {
   return null;
 }
 
-export function absolutePathError(path: string): string | null {
+function absolutePathError(path: string): string | null {
   const trimmed = path.trim();
   if (trimmed.length === 0)
     return translateUi("project.location.folderRequired", "Choose a folder.");

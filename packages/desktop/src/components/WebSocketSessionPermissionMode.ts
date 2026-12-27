@@ -3,6 +3,16 @@ import type { RuntimeProviderModeOption } from "@/api/agentRuntime";
 import { nextProviderMode } from "@/lib/provider-modes";
 import { useWsSessionStore } from "@/stores/ws-session-store";
 import type { PermissionMode } from "@/types/permission-mode";
+import { trackFeature } from "@/lib/feature-usage";
+
+/** The user picked `mode`: the store also changes it on its own, uncounted. */
+function changePermissionMode(sessionId: string, mode: PermissionMode): void {
+  const store = useWsSessionStore.getState();
+  const session = store.sessions[sessionId];
+  if (!session || session.permissionMode === mode) return;
+  trackFeature("permission_mode_change");
+  store.setPermissionMode(sessionId, mode);
+}
 
 /**
  * Returns a handler that advances the session's permission mode through the
@@ -17,8 +27,7 @@ export function usePermissionModeToggle(
   providerModes: readonly RuntimeProviderModeOption[] | undefined,
 ): () => void {
   return useCallback((): void => {
-    const store = useWsSessionStore.getState();
-    const session = store.sessions[sessionId];
+    const session = useWsSessionStore.getState().sessions[sessionId];
     if (!session) return;
     const next = nextProviderMode(
       activeProviderId,
@@ -26,7 +35,7 @@ export function usePermissionModeToggle(
       enabledOptInModes,
       providerModes,
     );
-    if (next !== session.permissionMode) store.setPermissionMode(sessionId, next);
+    changePermissionMode(sessionId, next);
   }, [activeProviderId, enabledOptInModes, providerModes, sessionId]);
 }
 
@@ -34,9 +43,7 @@ export function usePermissionModeToggle(
 export function usePermissionModeSet(sessionId: string): (mode: PermissionMode) => void {
   return useCallback(
     (mode: PermissionMode): void => {
-      const store = useWsSessionStore.getState();
-      const session = store.sessions[sessionId];
-      if (session && session.permissionMode !== mode) store.setPermissionMode(sessionId, mode);
+      changePermissionMode(sessionId, mode);
     },
     [sessionId],
   );

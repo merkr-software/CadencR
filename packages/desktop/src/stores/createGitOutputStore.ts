@@ -7,7 +7,7 @@ const TRIM_TO = 75 * 1024;
 export type GitOutputStatus = "running" | "success" | "error";
 export type GitOutputOutcome = Exclude<GitOutputStatus, "running"> | null;
 
-export interface GitOutputEntry {
+interface GitOutputEntry {
   output: string;
   status: GitOutputStatus;
 }

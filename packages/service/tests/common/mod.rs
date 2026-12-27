@@ -10,13 +10,16 @@
 
 #![allow(dead_code)]
 
+pub mod logs;
+pub mod mesh;
+pub mod mesh_follow;
 pub mod worktree;
 
 use std::process::Command;
 use std::str::FromStr;
 
 use reqwest::header::{HeaderMap, HeaderValue};
-use reqwest::Client;
+use reqwest::{Client, Response};
 use sqlx::sqlite::{SqliteConnectOptions, SqliteJournalMode, SqlitePoolOptions, SqliteSynchronous};
 use sqlx::SqlitePool;
 use tempfile::TempDir;
@@ -29,17 +32,27 @@ use cadencr_service::shared::migrate::{run_migrations, MigrationContext};
 
 pub const TEST_AUTH_TOKEN: &str = "test-token";
 
-/// Full RFC 6455 header set; axum's extractor rejects the request before
-/// our handler runs if any are missing.
-pub fn apply_ws_upgrade_headers(
-    req: reqwest::RequestBuilder,
+/// Ask to upgrade `path` to a WebSocket, as a page of `origin` offering
+/// `protocol` does. Sends the full RFC 6455 header set: axum's extractor
+/// rejects the request before our handler runs if any are missing.
+pub async fn upgrade_ws(
+    client: &Client,
+    base_url: &str,
+    path: &str,
     origin: &str,
-) -> reqwest::RequestBuilder {
-    req.header("Upgrade", "websocket")
+    protocol: Option<&str>,
+) -> Response {
+    let mut request = client
+        .get(format!("{base_url}{path}"))
+        .header("Upgrade", "websocket")
         .header("Connection", "Upgrade")
         .header("Sec-WebSocket-Version", "13")
         .header("Sec-WebSocket-Key", "dGhlIHNhbXBsZSBub25jZQ==")
-        .header("Origin", origin)
+        .header("Origin", origin);
+    if let Some(protocol) = protocol {
+        request = request.header("Sec-WebSocket-Protocol", protocol);
+    }
+    request.send().await.expect("WebSocket upgrade request")
 }
 
 /// Run a `git` command in `dir` with hermetic env (no system/global config,
@@ -129,6 +142,7 @@ async fn create_schema(pool: &SqlitePool) {
     sqlx::query(
         r#"CREATE TABLE features (
         id INTEGER PRIMARY KEY, project_id INTEGER NOT NULL, title TEXT,
+        uuid TEXT UNIQUE DEFAULT (lower(hex(randomblob(16)))),
         status TEXT NOT NULL DEFAULT 'active',
         type TEXT NOT NULL DEFAULT 'ws-session',
         label TEXT,
@@ -165,6 +179,7 @@ async fn create_schema(pool: &SqlitePool) {
     sqlx::query(
         r#"CREATE TABLE agent_sessions (
         id INTEGER PRIMARY KEY AUTOINCREMENT, feature_id INTEGER NOT NULL,
+        uuid TEXT UNIQUE DEFAULT (lower(hex(randomblob(16)))),
         agent_type TEXT NOT NULL DEFAULT 'session', status TEXT NOT NULL DEFAULT 'idle',
         runtime_provider TEXT, runtime_session_id TEXT, claude_session_id TEXT,
         model TEXT, permission_mode TEXT, codex_permission_mode TEXT, profile TEXT,
@@ -318,7 +333,7 @@ async fn serve_test_server(tmp_dir: TempDir, pool: SqlitePool) -> TestServer {
 
     let mut state = AppState::with_pool(pool.clone());
     state.auth_token = TEST_AUTH_TOKEN.to_string();
-    state.port = port;
+    state.set_port(port);
 
     let app = api::build_router(state).layer(tower_http::cors::CorsLayer::permissive());
 

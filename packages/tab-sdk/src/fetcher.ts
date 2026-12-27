@@ -1,13 +1,13 @@
 import type { CadencrClient } from "./client.js";
 import { CadencrError } from "./errors.js";
 import type { HttpMethod } from "./protocol.js";
-import { createApiResponse, readJsonBody } from "./response.js";
+import { createApiResponse, readBody } from "./response.js";
 
 /**
  * The seam for the generated, typed client of the plugin API surface: an
  * orval `fetch` client with a custom mutator calls this with a service URL
- * (`/api/…?query`) and a `RequestInit`. Resolves the parsed JSON body;
- * throws `CadencrError` on non-2xx.
+ * (`/api/…?query`) and a `RequestInit`. Resolves the parsed JSON body, or a
+ * `Blob` when the service answers an image; throws `CadencrError` on non-2xx.
  */
 export type PluginFetch = <T>(url: string, init?: RequestInit) => Promise<T>;
 
@@ -55,7 +55,7 @@ export function createPluginFetch(client: CallClient): PluginFetch {
       query: Object.fromEntries(parsed.searchParams),
       body: bodyText(init.body),
     });
-    return readJsonBody<T>(createApiResponse(wire));
+    return readBody<T>(createApiResponse(wire));
   };
 }
 

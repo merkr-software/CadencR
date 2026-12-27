@@ -7,7 +7,8 @@ import {
   resetPromptBlobCacheForTest,
   stashPromptBlob,
 } from "./prompt-image-cache";
-import { buildUserMessageContent, parseUserMessageContent } from "@/types/agent-types";
+import { buildUserMessageContent } from "@/test-fixtures/user-message-content";
+import { parseUserMessageContent } from "@/types/agent-types";
 
 // 1×1 transparent PNG.
 const PNG_BASE64 =

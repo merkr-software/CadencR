@@ -15,6 +15,7 @@ const mocks = vi.hoisted(() => ({
   toast: vi.fn(),
   mobile: false,
   planFeatureIds: new Set<number>(),
+  remoteGates: [] as Array<{ rowId: number; waitingSinceMs: number }>,
 }));
 
 vi.mock("sonner", () => ({ toast: { message: mocks.toast, error: vi.fn() } }));
@@ -44,6 +45,9 @@ vi.mock("@/components/sidebar-gate/PendingGateBody", () => ({
   PendingGateBody: ({ featureId, touch }: { featureId: number; touch?: boolean }) => (
     <div data-testid="gate-body">{`body ${featureId}${touch ? " touch" : ""}`}</div>
   ),
+}));
+vi.mock("@/stores/remote-pending-gates", () => ({
+  useRemotePendingGates: () => mocks.remoteGates,
 }));
 vi.mock("@/api/generated", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/api/generated")>()),
@@ -84,6 +88,7 @@ beforeEach(() => {
   mocks.shortcut = null;
   mocks.mobile = false;
   mocks.planFeatureIds = new Set();
+  mocks.remoteGates = [];
   mocks.navigate.mockReset();
   mocks.toast.mockReset();
   useSidebarConfigStore.setState({ config: DEFAULT_SIDEBAR_CONFIG });
@@ -210,5 +215,20 @@ describe("Answer newest request shortcut", () => {
     pressShortcut();
     expect(mocks.toast).toHaveBeenLastCalledWith(expect.stringContaining("Quick reply is off"));
     expect(usePendingGatePopoverStore.getState().open).toBeNull();
+  });
+
+  it("opens another machine's newer request, queued after this machine's", async () => {
+    mocks.remoteGates = [{ rowId: -4, waitingSinceMs: 9_000 }];
+    useSessionStatusStore.setState({
+      bySession: { 11: { ...entry(1, 1, "r1"), waitingSinceMs: 1_000 } },
+    });
+    mocks.mobile = true;
+    render(host());
+    pressShortcut();
+    expect(usePendingGatePopoverStore.getState().open).toMatchObject({
+      featureId: -4,
+      origin: "user",
+    });
+    expect(await screen.findByText("4 of 4")).toBeInTheDocument();
   });
 });

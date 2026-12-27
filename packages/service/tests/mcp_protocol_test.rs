@@ -10,12 +10,13 @@ use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
 use axum::{http::StatusCode, response::IntoResponse, routing::post, Json, Router};
-use cadencr_service::app_state::{BROWSER_BRIDGE_TOKEN_ENV, BROWSER_BRIDGE_URL_ENV};
+use cadencr_service::domain::agents::builtin_mcp::AgentType;
 use cadencr_service::domain::mcp::{
     control_grant::McpControlServer,
-    servers::{create_mcp_server, AgentType, McpServer},
+    servers::{create_mcp_server, McpServer},
     McpContext,
 };
+use cadencr_service::shared::security::{BROWSER_BRIDGE_TOKEN_ENV, BROWSER_BRIDGE_URL_ENV};
 use rmcp::ServiceExt;
 use serde_json::{json, Value};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader, DuplexStream, ReadHalf, WriteHalf};
@@ -128,6 +129,7 @@ fn assert_tool_catalog(agent: AgentType, result: &Value) {
             "project_read_session",
             "project_read_session_tail",
             "project_get_session_status",
+            "project_read_session_outcomes",
             "project_get_worktree_status",
             "project_find_related_sessions",
             "project_compare_sessions",
@@ -150,26 +152,97 @@ fn assert_tool_catalog(agent: AgentType, result: &Value) {
             "project_visual_create",
             "project_visual_edit",
             "project_visual_read",
+            "project_report_review_findings",
+            "project_set_goal",
         ],
         AgentType::Workspace => &[
             "workspace_list_projects",
+            "workspace_list_conversations",
             "workspace_read_session",
             "workspace_read_sessions",
+            "workspace_read_session_outcomes",
             "workspace_session_graph",
             "workspace_recent_activity",
             "workspace_send_session_message",
+            "workspace_update_session",
+            "workspace_archive_session",
+            "workspace_unarchive_session",
             "workspace_get_settings",
             "workspace_update_settings",
         ],
     };
-    let mut actual: Vec<&str> = tools
+    let actual: Vec<&str> = tools
         .iter()
         .map(|tool| tool["name"].as_str().expect("tool name"))
         .collect();
-    let mut expected = expected.to_vec();
-    actual.sort_unstable();
-    expected.sort_unstable();
     assert_eq!(actual, expected, "{} catalog", agent.short_name());
+}
+
+/// The annotations clients base their approvals on, spelled as on the wire.
+fn assert_tool_annotations(agent: AgentType, result: &Value) {
+    let tools = result["tools"].as_array().expect("tools array");
+    // Keep the expected public contract independent of the production lists.
+    let read_only: &[&str] = match agent {
+        AgentType::Browser => &[
+            "browser_get_console",
+            "browser_get_network",
+            "browser_list_tabs",
+        ],
+        AgentType::Project => &[
+            "project_compare_sessions",
+            "project_find_related_sessions",
+            "project_get_session_status",
+            "project_get_settings",
+            "project_get_ui_catalog",
+            "project_get_worktree_status",
+            "project_list_agent_providers",
+            "project_list_pending_gates",
+            "project_list_schedules",
+            "project_list_sessions",
+            "project_read_session",
+            "project_read_session_outcomes",
+            "project_read_session_tail",
+            "project_visual_read",
+        ],
+        AgentType::Workspace => &[
+            "workspace_get_settings",
+            "workspace_list_conversations",
+            "workspace_list_projects",
+            "workspace_read_session",
+            "workspace_read_session_outcomes",
+            "workspace_read_sessions",
+            "workspace_recent_activity",
+            "workspace_session_graph",
+        ],
+    };
+    let additive = [
+        "project_ask_ui",
+        "project_report_review_findings",
+        "project_visual_create",
+        "project_visual_edit",
+    ];
+    for tool in tools {
+        let name = tool["name"].as_str().expect("tool name");
+        let hints = &tool["annotations"];
+        if read_only.contains(&name) {
+            // What a page or a provider CLI says comes from outside CadencR.
+            let open_world = agent == AgentType::Browser || name == "project_list_agent_providers";
+            assert_eq!(
+                *hints,
+                json!({"readOnlyHint": true, "openWorldHint": open_world}),
+                "{name}"
+            );
+        } else if additive.contains(&name) {
+            assert_eq!(
+                *hints,
+                json!({"readOnlyHint": false, "destructiveHint": false, "openWorldHint": false}),
+                "{name}"
+            );
+        } else {
+            // Nothing that lets a client skip its approval.
+            assert_eq!(*hints, json!({"readOnlyHint": false}), "{name}");
+        }
+    }
 }
 
 #[tokio::test]
@@ -198,6 +271,7 @@ async fn discovery_first_lists_tools_and_dispatches_calls_for_every_server() {
             .request(json!(1), "tools/list", json!({"_meta": modern_meta()}))
             .await;
         assert_tool_catalog(agent, &tools);
+        assert_tool_annotations(agent, &tools);
         // SEP-2549 requires these fields. Omitting them caused issue #208.
         assert_eq!(tools["resultType"], "complete");
         assert_eq!(tools["ttlMs"], 0);
@@ -246,6 +320,7 @@ async fn legacy_clients_still_initialize_and_list_tools_without_metadata() {
                 .await;
             let tools = client.request(json!(1), "tools/list", json!({})).await;
             assert_tool_catalog(agent, &tools);
+            assert_tool_annotations(agent, &tools);
             assert!(tools.get("resultType").is_none(), "{tools}");
         }
     }
@@ -415,4 +490,83 @@ async fn browser_list_tabs_schema_has_no_tab_id_and_omitted_arguments_forward_em
     assert_eq!(forwarded["feature_id"], 1);
 
     bridge_server.abort();
+}
+
+#[tokio::test]
+async fn project_spawn_uses_the_caller_grant_and_validates_before_creating_a_session() {
+    let pool = support::mcp_control::seeded_control_pool().await;
+    let _project = support::mcp_control::temp_project_path(&pool).await;
+    sqlx::query("UPDATE agent_sessions SET runtime_provider = 'claude_code', permission_mode = 'plan' WHERE id = 777")
+        .execute(&pool).await.unwrap();
+    let ctx = served_mcp_context(pool.clone(), McpControlServer::Project, 42, 777).await;
+    let mut client = WireClient::with_context(AgentType::Project, ctx);
+    client
+        .request(json!(0), "server/discover", json!({"_meta": modern_meta()}))
+        .await;
+    let spawn = |arguments: Value| {
+        json!({
+            "name": "project_spawn_session", "arguments": arguments, "_meta": modern_meta()
+        })
+    };
+    let denied = client
+        .request(
+            json!(1),
+            "tools/call",
+            spawn(json!({
+                "title": "Rejected", "branch": {"mode": "reuse_worktree", "reuse_branch": "  "}
+            })),
+        )
+        .await;
+    assert_eq!(denied["isError"], true, "{denied}");
+    let error = denied["content"][0]["text"]
+        .as_str()
+        .unwrap()
+        .strip_prefix("Control endpoint returned 400 Bad Request: ")
+        .unwrap();
+    let error: Value = serde_json::from_str(error).unwrap();
+    assert_eq!(error["code"], "BAD_REQUEST");
+    assert_eq!(
+        error["error"],
+        "Bad request: branch.reuse_branch is required for reuse_worktree"
+    );
+    let counts: (i64, i64) = sqlx::query_as(
+        "SELECT (SELECT COUNT(*) FROM features), (SELECT COUNT(*) FROM agent_sessions)",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(counts, (1, 1));
+
+    let result = client
+        .request(
+            json!(2),
+            "tools/call",
+            spawn(json!({
+                "title": "Child", "source_feature_id": 9, "source_session_id": 10,
+                "provider": "claude_code", "permission_mode": "inherit",
+                "follow": {"completion": false}, "await_result": true
+            })),
+        )
+        .await;
+    assert_eq!(result["isError"], false, "{result}");
+    let child: Value =
+        serde_json::from_str(result["content"][0]["text"].as_str().unwrap()).unwrap();
+    assert_eq!(
+        child["follow"],
+        json!({
+            "gates": true, "completion": false, "delivery": "steer_current_turn", "pollingRequired": false
+        })
+    );
+    let children: Vec<(i64, String)> = sqlx::query_as(
+        "SELECT s.id, s.permission_mode FROM agent_sessions s
+         JOIN agent_session_links l ON l.target_session_id = s.id
+         WHERE l.source_session_id = 777 AND l.link_type = 'spawned'",
+    )
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+    assert_eq!(
+        children,
+        [(child["sessionId"].as_i64().unwrap(), "plan".to_string())]
+    );
 }

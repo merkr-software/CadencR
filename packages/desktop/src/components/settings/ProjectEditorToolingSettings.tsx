@@ -1,18 +1,4 @@
 import { useUiTranslation } from "@/lib/i18n/ui";
-/**
- * Per-project editor tooling pickers (Phase 4): TypeScript server, linter,
- * formatter, and format-on-save. Each falls back to the workspace-scoped global
- * default when unset on the project; the control shows the effective value.
- *
- * Three dropdowns on one row rather than three stacked card grids: eleven
- * option cards spent most of the Project settings dialog on choices that are
- * set once and never revisited. The hint under each control keeps describing
- * the *selected* option, so compacting the picker doesn't cost the explanation
- * of what is currently running.
- *
- * Writes go to `PUT /api/projects/{id}/settings` (project scope). The global
- * defaults live on the Settings → Editor page (workspace scope).
- */
 import type { ReactElement } from "react";
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
@@ -27,8 +13,9 @@ import {
 } from "@/components/ui/select";
 import { formatCompactCombo } from "@/lib/shortcuts/format";
 import { getRegistryShortcut } from "@/lib/shortcuts/resolve";
-import { LabeledControl } from "./LabeledControl";
-import { LanguageServerSettings } from "./LanguageServerSettings";
+import { BrowseLanguageServersButton, LanguageServerSettings } from "./LanguageServerSettings";
+import { SettingsGroup } from "./SettingsGroup";
+import { SettingsRow } from "./SettingsRow";
 import { SettingsSwitchRow } from "./SettingsSwitchRow";
 
 interface ToolingOption {
@@ -84,6 +71,12 @@ function useFormatterOptions(): readonly ToolingOption[] {
   ];
 }
 
+/**
+ * What the project's editor runs: its formatter and its language servers. Each
+ * falls back to the global default (Settings → Editor) when unset on the
+ * project; the controls show the effective value. The note under the formatter
+ * describes the selected one.
+ */
 export function ProjectEditorToolingSettings({
   projectId,
   enabled,
@@ -114,9 +107,8 @@ export function ProjectEditorToolingSettings({
   };
 
   return (
-    <div className="space-y-4">
-      {enabled && <LanguageServerSettings projectId={projectId} />}
-      <div className="grid gap-4">
+    <>
+      <SettingsGroup title={t("project.editorToolingSettings.formatting", "Formatting")}>
         <ToolingSelect
           label={t("project.editorToolingSettings.formatter", "Formatter")}
           value={tooling.formatter}
@@ -124,20 +116,30 @@ export function ProjectEditorToolingSettings({
           disabled={setSetting.isPending}
           onChange={(next) => update("editor_formatter", next)}
         />
-      </div>
-
-      <SettingsSwitchRow
-        label={t("project.editorToolingSettings.formatOnSave", "Format on save")}
+        <SettingsSwitchRow
+          label={t("project.editorToolingSettings.formatOnSave", "Format on save")}
+          description={t(
+            "project.editorToolingSettings.formatOnSaveDescription",
+            "Run the configured formatter every time the buffer is saved.",
+          )}
+          align="center"
+          checked={tooling.formatOnSave}
+          onCheckedChange={(next) => update("editor_format_on_save", next ? "true" : "false")}
+          disabled={setSetting.isPending || tooling.formatter === "off"}
+          divided
+        />
+      </SettingsGroup>
+      <SettingsGroup
+        title={t("workspace.editor.editorPage.languageServers", "Language servers")}
         description={t(
-          "project.editorToolingSettings.formatOnSaveDescription",
-          "Run the configured formatter every time the buffer is saved.",
+          "workspace.editor.languageServers.installServersInTheMarketplaceThenChoose",
+          "Install servers in the marketplace, then choose a primary server and optional linters for each language.",
         )}
-        checked={tooling.formatOnSave}
-        onCheckedChange={(next) => update("editor_format_on_save", next ? "true" : "false")}
-        disabled={setSetting.isPending || tooling.formatter === "off"}
-        divided
-      />
-    </div>
+        action={<BrowseLanguageServersButton />}
+      >
+        {enabled && <LanguageServerSettings projectId={projectId} />}
+      </SettingsGroup>
+    </>
   );
 }
 
@@ -173,19 +175,23 @@ function ToolingSelect({
         },
       ];
   return (
-    <LabeledControl label={label} hint={selected?.description ?? items.at(-1)?.description}>
-      <Select value={value} onValueChange={onChange} disabled={disabled}>
-        <SelectTrigger size="sm" className="w-full" aria-label={label}>
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          {items.map((option) => (
-            <SelectItem key={option.value} value={option.value}>
-              {option.label}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-    </LabeledControl>
+    <SettingsRow
+      label={label}
+      description={selected?.description ?? items.at(-1)?.description}
+      control={
+        <Select value={value} onValueChange={onChange} disabled={disabled}>
+          <SelectTrigger size="sm" className="w-56" aria-label={label}>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent align="end">
+            {items.map((option) => (
+              <SelectItem key={option.value} value={option.value}>
+                {option.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      }
+    />
   );
 }

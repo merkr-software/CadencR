@@ -28,9 +28,9 @@ interface FeatureRowLanesProps extends RowMetaInput {
 
 /**
  * A fixed row's lines under its title, every one of them filled: a "For me"
- * row's next action, the request it waits on, then the agent's last reply,
+ * row's next action, the request it waits on, then the agent's last message,
  * the code (branch, diff, pull request) and the activity around it (label,
- * todos, shells and tabs, ports, model). Each kind of content keeps a line of
+ * todos, plugins, shells and tabs, ports, model). Each kind of content keeps a line of
  * its own and the reply wraps over the lines this row's details leave
  * (`fixedRowLines`), so every row of a list ends on the same line.
  */
@@ -50,6 +50,8 @@ export function FeatureRowLanes({
     activity: meta.labelEditor !== undefined || hasActivityItems(rowMetaPart(items, "activity")),
     editingLabel: meta.labelEditor !== undefined,
     hasSubagents: items.subagents > 0,
+    namesMachine: items.machine != null,
+    showsIndicators: items.indicators.length > 0,
   });
   return (
     <>

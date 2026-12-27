@@ -5,7 +5,7 @@ export const APP_SHORTCUTS = [
   {
     // ⌘K — the global command-palette / "search everything" chord, matching
     // Linear / Slack / Raycast. It also drives the sidebar Search button.
-    // ⌘⇧P is deliberately NOT used here: that chord is the unified-agents
+    // ⌘⇧P is deliberately NOT used here: that chord is the Agents page's
     // "Pin / unpin" local shortcut (`agents-pin`). Inside the CodeMirror
     // buffer ⌘K stays "Delete line" — the root handler defers to the editor
     // via `isInCodeMirrorEditor`.
@@ -86,7 +86,7 @@ export const APP_SHORTCUTS = [
     id: "open-unified-agents",
     keys: ["mod", "shift", "r"],
     describe(t) {
-      return t("shortcuts.descriptions.open-unified-agents", "Open unified agents view");
+      return t("shortcuts.descriptions.open-unified-agents", "Open the Agents page");
     },
     scope: "global",
   },
@@ -196,79 +196,6 @@ export const APP_SHORTCUTS = [
     },
     scope: "settings",
     aliases: ["find"],
-  },
-  // ─── Unified Agents ──────────────────────────────────────────────────
-  {
-    id: "agents-search",
-    keys: ["mod", "shift", "f"],
-    describe(t) {
-      return t("shortcuts.descriptions.agents-search", "Focus agents search");
-    },
-    scope: "unified-agents",
-  },
-  {
-    id: "agents-pin",
-    keys: ["mod", "shift", "p"],
-    describe(t) {
-      return t("shortcuts.descriptions.agents-pin", "Pin / unpin active agent");
-    },
-    scope: "unified-agents",
-  },
-  {
-    id: "agents-hide",
-    keys: ["mod", "shift", "h"],
-    describe(t) {
-      return t("shortcuts.descriptions.agents-hide", "Hide active agent from this view");
-    },
-    scope: "unified-agents",
-  },
-  {
-    id: "agents-navigate-left",
-    keys: ["mod", "alt", "left"],
-    describe(t) {
-      return t("shortcuts.descriptions.agents-navigate-left", "Move selection left");
-    },
-    scope: "unified-agents",
-  },
-  {
-    id: "agents-navigate-right",
-    keys: ["mod", "alt", "right"],
-    describe(t) {
-      return t("shortcuts.descriptions.agents-navigate-right", "Move selection right");
-    },
-    scope: "unified-agents",
-  },
-  {
-    id: "agents-navigate-up",
-    keys: ["mod", "alt", "up"],
-    describe(t) {
-      return t("shortcuts.descriptions.agents-navigate-up", "Move selection up");
-    },
-    scope: "unified-agents",
-  },
-  {
-    id: "agents-navigate-down",
-    keys: ["mod", "alt", "down"],
-    describe(t) {
-      return t("shortcuts.descriptions.agents-navigate-down", "Move selection down");
-    },
-    scope: "unified-agents",
-  },
-  {
-    id: "agents-open-feature",
-    keys: ["mod", "shift", "o"],
-    describe(t) {
-      return t("shortcuts.descriptions.agents-open-feature", "Open active agent's feature page");
-    },
-    scope: "unified-agents",
-  },
-  {
-    id: "agents-new-feature",
-    keys: ["mod", "shift", "n"],
-    describe(t) {
-      return t("shortcuts.descriptions.agents-new-feature", "New session (pick a project)");
-    },
-    scope: "unified-agents",
   },
   // ─── Feature panes ───────────────────────────────────────────────────
   {

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, type MouseEvent, type PointerEvent } from "
 import { getCoarsePointerSnapshot } from "@/lib/form-factor";
 
 /** iOS starts its own text selection a little later; stay ahead of it. */
-const LONG_PRESS_MS = 450;
+export const LONG_PRESS_MS = 450;
 /** A finger drifting further than this is scrolling, not pressing. */
 const MOVE_TOLERANCE_PX = 10;
 /** How long after the finger lifts the press still claims a trailing click. */

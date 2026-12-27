@@ -5,7 +5,6 @@ import {
   SIDEBAR_OPTIONS,
 } from "./sidebar-config";
 import {
-  matchSidebarPreset,
   nearestSidebarPreset,
   SIDEBAR_PRESETS,
   sidebarDisplayValues,
@@ -17,6 +16,7 @@ const BEHAVIOUR_KEYS = [
   "sidebar_type_to_filter",
   "sidebar_reveal_active",
   "sidebar_gate_popover",
+  "sidebar_details_pr",
   "sidebar_auto_collapse",
   "sidebar_lens",
   "sidebar_conversation_sort",
@@ -27,12 +27,23 @@ const BEHAVIOUR_KEYS = [
   "sidebar_folded_blocks",
 ];
 
+/** The preset a config matches exactly, or null once it is customized. */
+function matchSidebarPreset(config: Parameters<typeof nearestSidebarPreset>[0]) {
+  const { preset, changes } = nearestSidebarPreset(config);
+  return changes === 0 ? preset.id : null;
+}
+
 describe("sidebar presets", () => {
   it("makes Classic the defaults", () => {
     expect(matchSidebarPreset(DEFAULT_SIDEBAR_CONFIG)).toBe("classic");
     expect(Object.values(sidebarPresetValues("classic")).every((value) => value === null)).toBe(
       true,
     );
+  });
+
+  it("shows todo progress in every preset but Focus, whose rows keep to their title", () => {
+    const shown = SIDEBAR_PRESETS.filter((preset) => preset.config.todos);
+    expect(shown.map((preset) => preset.id)).toEqual(["classic", "supervise", "detailed"]);
   });
 
   it("recognizes each preset and nothing once an option is customized", () => {

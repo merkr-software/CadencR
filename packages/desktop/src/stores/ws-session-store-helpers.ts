@@ -21,11 +21,11 @@ export { buildSlashCommandsKey } from "@/lib/slash-command-key";
 export function makeErrorBlock(
   session: SessionEntry,
   content: string,
-  options: { code?: string; idPrefix?: string } = {},
+  options: { code?: string; idPrefix?: string; blockId?: string | null } = {},
 ): AgentBlockData {
   session.streamingState.counter += 1;
   return {
-    id: `${options.idPrefix ?? "ws-err"}-${session.streamingState.counter}`,
+    id: options.blockId ?? `${options.idPrefix ?? "ws-err"}-${session.streamingState.counter}`,
     type: "error",
     content,
     ...(options.code ? { errorCode: options.code } : {}),

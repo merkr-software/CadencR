@@ -11,56 +11,53 @@ Use the [operator runbook](../tooling/marketplace-registry/OPERATIONS.md)
 for renewal, failure alerts, revocation and rotation preparation. This
 repository provisions no owner, alert destination or private key.
 The registry template also carries an automatic, renewal-only workflow for the
-catalog and the three revocation policies (daily, renewing when due) and a read-only
+catalogs and the revocation policies (daily, renewing when due) and a read-only
 expiry watch (daily); see
 [Automatic catalog and policy renewal and expiry watch](../tooling/marketplace-registry/OPERATIONS.md#automatic-catalog-and-policy-renewal-and-expiry-watch).
 Here they are templates; the deployed copies run in the registry repository,
 configured as described below.
 
-## Activation gate
+## Release gate
 
-Activated since v0.16.0. Both desktop release workflows run
+The marketplace is active in published builds since v0.16.0. Both desktop release workflows run
 `node scripts/validate-marketplace-build-env.mjs --require-catalog`, so a release
 without the root-authorized trust and the catalog feeds fails before compiling
 the service.
 
-### Activation runbook
+### Configure the release variables
 
-Everything below is public data; no secret is involved. Do it only on the
-release owner's explicit go, right before the activation release.
+Everything below is public data; no secret is involved. Change it only on the
+release owner's explicit go: the next release compiles these values.
 
-1. **Show the marketplace in every build.** The UI gate is gone since v0.16.0;
-   nothing to do unless it was restored.
-
-2. **Compile the production trust and feeds into releases.** From the
-   repository root:
+1. **Set the production trust and feeds.** From the repository root:
 
    ```sh
    R=merkr-software/CadencR
-   B=https://raw.githubusercontent.com/merkr-software/cadencr-registry/refs/heads/marketplace-v2
+   B=https://raw.githubusercontent.com/merkr-software/cadencr-registry/refs/heads
    jq -c . docs/marketplace-trust/signed-trust-gen1.json | gh variable set CADENCR_REGISTRY_TRUST_MANIFEST_JSON -R $R
    gh variable set CADENCR_REGISTRY_ROOT_KEY_ID -R $R -b cadencr-root-1
    gh variable set CADENCR_REGISTRY_ROOT_PUBLIC_KEY_BASE64 -R $R -b 'qUXWCxcpNirGB4FE6xSo9azWv3RR2Fu+szGlS39074Q='
    gh variable set CADENCR_REGISTRY_TRUST_MIN_GENERATION -R $R -b 1
-   gh variable set CADENCR_MANAGED_PROVIDER_INDEX_URL -R $R -b "$B/managed-index.json"
-   gh variable set CADENCR_MANAGED_PROVIDER_BLOCKLIST_URL -R $R -b "$B/managed-blocklist.json"
-   gh variable set CADENCR_MANAGED_THEME_INDEX_URL -R $R -b "$B/managed-index.json"
-   gh variable set CADENCR_MANAGED_THEME_BLOCKLIST_URL -R $R -b "$B/managed-theme-blocklist.json"
-   gh variable set CADENCR_MANAGED_TAB_BLOCKLIST_URL -R $R -b "$B/managed-tab-blocklist.json"
+   gh variable set CADENCR_MANAGED_PROVIDER_INDEX_URL -R $R -b "$B/marketplace-v2-media/managed-index.json"
+   gh variable set CADENCR_MANAGED_PROVIDER_BLOCKLIST_URL -R $R -b "$B/marketplace-v2/managed-blocklist.json"
+   gh variable set CADENCR_MANAGED_THEME_INDEX_URL -R $R -b "$B/marketplace-v2-media/managed-index.json"
+   gh variable set CADENCR_MANAGED_THEME_BLOCKLIST_URL -R $R -b "$B/marketplace-v2/managed-theme-blocklist.json"
+   gh variable set CADENCR_MANAGED_TAB_BLOCKLIST_URL -R $R -b "$B/marketplace-v2/managed-tab-blocklist.json"
+   gh variable set CADENCR_MANAGED_LSP_BLOCKLIST_URL -R $R -b "$B/marketplace-v2/managed-lsp-blocklist.json"
    ```
 
    Check them with the same validator the release workflows run:
 
    ```sh
    eval "$(gh variable list -R $R --json name,value --jq '.[] | select(.name|test("^CADENCR_(MANAGED|REGISTRY)_")) | "export \(.name)=\(.value|@sh)"')"
-   node scripts/validate-marketplace-build-env.mjs
+   node scripts/validate-marketplace-build-env.mjs --require-catalog
    ```
 
-3. **Before the release, check the registry is healthy:** the latest
+2. **Before the release, check the registry is healthy:** the latest
    `watch-registry-expiry` run on `merkr-software/cadencr-registry` is green and
    the catalog has more than 72 hours of validity left.
 
-4. **Release and verify the artifact before publishing.** Open the release DMG
+3. **Release and verify the artifact before publishing.** Open the release DMG
    on a machine where no other Cadencr runs (the packaged service always binds
    `127.0.0.1:5004`): the Marketplace entry is in the sidebar, Discover lists
    the signed catalog, a theme installs and applies.
@@ -69,13 +66,14 @@ For a local packaged check, export the same variables and run
 `node scripts/validate-marketplace-build-env.mjs -- pnpm build:local`; turbo
 passes `CADENCR_MANAGED_*` and `CADENCR_REGISTRY_*` through.
 
-To deactivate, restore the UI gate (`82c0b4263`), drop `--require-catalog`
-from the release workflows and delete the nine variables.
+To release without the catalog, drop `--require-catalog` from the release
+workflows and delete the ten variables. The page then says that the catalog is not
+available.
 
 The desktop release workflow forwards public repository variables into service
 compilation. It does **not** provision trust, deploy feeds, generate signing keys,
-or activate the public marketplace. Leaving every variable unset preserves
-existing releases: catalog acquisition remains disabled. Empty workflow values
+or activate the public marketplace. In a build without them, catalog acquisition
+is disabled. Empty workflow values
 are removed before compilation, not embedded as empty `option_env!` pins.
 
 `node scripts/validate-marketplace-build-env.mjs -- <build command>` validates and
@@ -89,9 +87,9 @@ blocklist checks remain authoritative; build validation does not replace them.
 | -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `CADENCR_MANAGED_PROVIDER_KEY_ID`            | Host-owned signing key ID; starts with an ASCII alphanumeric character, followed by ASCII alphanumeric, `.`, `_`, or `-`; at most 128 bytes.                                                                                                                                                                                                               |
 | `CADENCR_MANAGED_PROVIDER_PUBLIC_KEY_BASE64` | Canonical base64 representation of the host-owned 32-byte Ed25519 public key. Never a private key.                                                                                                                                                                                                                                                         |
-| `CADENCR_MANAGED_PROVIDER_INDEX_URL`         | Credential-free HTTPS provider catalog URL. Existing schema-1 feeds remain supported; current clients may point at the signed mixed schema-2 feed.                                                                                                                                                                                                         |
+| `CADENCR_MANAGED_PROVIDER_INDEX_URL`         | Credential-free HTTPS provider catalog URL. Existing schema-1 feeds remain supported; releases point at the signed mixed feed, `marketplace-v2-media/managed-index.json`.                                                                                                                                                                                                         |
 | `CADENCR_MANAGED_PROVIDER_BLOCKLIST_URL`     | Credential-free HTTPS signed policy URL, configured together with the provider catalog and both key variables.                                                                                                                                                                                                                                             |
-| `CADENCR_MANAGED_THEME_INDEX_URL`            | Additional activation pair with the theme blocklist, requiring the complete four-variable trust group. Use the registry's `marketplace-v2/managed-index.json` or, for clients supporting administrative handoffs, `marketplace-v2-admin/managed-index.json` on `raw.githubusercontent.com/<owner>/<repository>/refs/heads/`. |
+| `CADENCR_MANAGED_THEME_INDEX_URL`            | Additional activation pair with the theme blocklist, requiring the complete four-variable trust group. Use the registry's `marketplace-v2-media/managed-index.json` (`marketplace-v2-admin` and `marketplace-v2` serve older releases) on `raw.githubusercontent.com/<owner>/<repository>/refs/heads/`. |
 | `CADENCR_MANAGED_THEME_BLOCKLIST_URL`        | Theme-only signed revocation policy at `https://raw.githubusercontent.com/<owner>/<repository>/refs/heads/marketplace-v2/managed-theme-blocklist.json`; same reviewed repository as the mixed catalog.                                                                                                                                                     |
 | `CADENCR_MANAGED_TAB_BLOCKLIST_URL`          | Custom-tab-only signed revocation policy (`kind: "tab-blocklist"`), e.g. `https://raw.githubusercontent.com/<owner>/<repository>/refs/heads/marketplace-v2/managed-tab-blocklist.json`; same signing key and reviewed repository as the mixed catalog.                                                                                                     |
 | `CADENCR_MANAGED_LSP_BLOCKLIST_URL`          | Optional LSP-only signed revocation policy (`kind: "lsp-blocklist"`) at `https://raw.githubusercontent.com/<owner>/<repository>/refs/heads/marketplace-v2/managed-lsp-blocklist.json`; requires shared trust and the mixed catalog in the same reviewed repository. Without it, marketplace LSP servers neither install nor start; other kinds are unaffected. |
@@ -99,7 +97,7 @@ blocklist checks remain authoritative; build validation does not replace them.
 The first four variables are all-or-none. The two theme feeds are also all-or-none.
 The tab policy URL goes with the theme feeds: the desktop release workflow forwards it, and
 `validate-marketplace-build-env.mjs` requires it whenever the theme feeds are set, in the same
-reviewed repository. A build without it blocks nothing and refuses nothing
+reviewed repository. A build without it fails closed
 (see [Custom tab revocation](#custom-tab-revocation)).
 Theme acquisition without a current verified revocation policy fails closed. Theme and provider acquisition use the
 same pinned host-owned key; there is no independent theme signing-key input.
@@ -121,7 +119,7 @@ an error.
 | `CADENCR_REGISTRY_ADMINISTRATIVE_CATALOG_URL`                                                                                                           | Administrative catalog feed; independently enables `renew-administrative-catalog` and its expiry watch. |
 | `CADENCR_REGISTRY_MEDIA_CATALOG_URL`                                                                                                                    | Listing-media catalog feed (`marketplace-v2-media`); independently enables `renew-media-catalog` and its expiry watch. |
 | `CADENCR_REGISTRY_LSP_BLOCKLIST_URL`                                                                                                                    | Legacy `marketplace-v2/managed-lsp-blocklist.json` URL; includes the signed LSP policy in legacy renewal and expiry monitoring. |
-| `CADENCR_REGISTRY_PROVIDER_BLOCKLIST_URL`, `CADENCR_REGISTRY_THEME_BLOCKLIST_URL`, `CADENCR_REGISTRY_TAB_BLOCKLIST_URL`                                 | The three signed revocation policy feeds the watch checks (mirrors the desktop `*_BLOCKLIST_URL` pins). |
+| `CADENCR_REGISTRY_PROVIDER_BLOCKLIST_URL`, `CADENCR_REGISTRY_THEME_BLOCKLIST_URL`, `CADENCR_REGISTRY_TAB_BLOCKLIST_URL`                                 | The provider, theme and tab revocation policy feeds the watch checks (mirrors the desktop `*_BLOCKLIST_URL` pins). |
 | `CADENCR_REGISTRY_KEY_ID`, `CADENCR_REGISTRY_PUBLIC_KEY_PEM`                                                                                            | Public signing identity (PEM, not the base64 form used by desktop builds); no private material.         |
 | `CADENCR_REGISTRY_TRUST_MANIFEST_JSON`, `CADENCR_REGISTRY_ROOT_KEY_ID`, `CADENCR_REGISTRY_ROOT_PUBLIC_KEY_PEM`, `CADENCR_REGISTRY_TRUST_MIN_GENERATION` | Optional root trust profile (the request's `trust` object); the first three are all-or-none.            |
 
@@ -169,7 +167,7 @@ version range or specific digest is blocked; automation does not make that decis
 
 ## Policy publication and renewal
 
-The provider, theme and custom tab policies share one command family. The provider
+The provider, theme, custom tab and language server policies share one command family. The provider
 policy is the closed document `{schema_version, generated_at, expires_at, entries}`
 (no `kind`; entries `provider_id`, optional `version_requirement`, optional lowercase
 `archive_sha256`, `reason`, sorted and unique, no explicit `null`), signed with the same key:
@@ -184,7 +182,7 @@ cadencr registry verify-provider-blocklist --index new-signed-provider-policy.js
 
 Each policy lives at one fixed path on the discovery branch: provider
 `managed-blocklist.json`, theme `managed-theme-blocklist.json`, tab
-`managed-tab-blocklist.json` (the `*_BLOCKLIST_URL` pins above point at them).
+`managed-tab-blocklist.json`, language server `managed-lsp-blocklist.json` (the `*_BLOCKLIST_URL` pins above point at them).
 
 **Renew** (the routine, automated case): same entries, strictly newer generation, later
 expiry inside the 14-day maximum. The current policy must authenticate with the pinned
@@ -193,16 +191,16 @@ again before it is written, and the command refuses a kind that does not match t
 document, a signing key other than the pinned one, and an existing output file.
 
 ```sh
-cadencr registry renew-policy --kind provider|theme|tab --current current-signed.json \
+cadencr registry renew-policy --kind provider|theme|tab|lsp --current current-signed.json \
   --public-key reviewed-public.pem --key-id reviewed-key-id \
-  --private-key /protected/signing.pem --expires-at 2026-11-08T00:00:00Z \
+  --private-key /protected/signing.pem --expires-at <YYYY-MM-DDTHH:mm:ssZ> \
   --output renewed-signed.json
 ```
 
 **Publish** (token in `CADENCR_REGISTRY_GITHUB_TOKEN`, never on the command line):
 
 ```sh
-cadencr registry publish-policy --kind provider|theme|tab --signed renewed-signed.json \
+cadencr registry publish-policy --kind provider|theme|tab|lsp --signed renewed-signed.json \
   --repository <owner>/<repository> --discovery-branch marketplace-v2 \
   --public-key reviewed-public.pem --key-id reviewed-key-id [--bootstrap | --renewal] [--receipt receipt.json]
 ```
@@ -280,7 +278,7 @@ already released older applications.
    optional `--trust-minimum-generation`. Candidate public/private keys still
    identify the active metadata signer B; they are not the offline root.
 5. Ship the reviewed envelope/root pins in a supported app build before switching
-   feeds to B. Publish B-signed catalog and both policies. Verify A-cache→B-cache
+   feeds to B. Publish B-signed catalogs and every policy. Verify A-cache→B-cache
    migration and installed historical receipts on that build. Retired-key policy
    baselines protect high-water continuity but do not make old policies usable
    as current revocation authority.
@@ -424,7 +422,7 @@ A stolen or lost laptop with an unlocked Keychain is a suspected compromise.
 ## One revocation rule
 
 Every kind — themes, custom tabs, LSP servers, providers — applies the same rule
-to its own signed feed (`domain/marketplace/revocation.rs`). A policy is
+to its own signed feed (`packages/plugins/src/marketplace/revocation.rs`). A policy is
 **available** when an authenticated policy is cached and unexpired, fetched now
 or served from the cache while the feed is unreachable; it is **unavailable**
 when the build compiles no feed, nothing was fetched yet, or it expired.
@@ -441,7 +439,8 @@ and the blocklist, and without a policy the host cannot learn of a revocation.
 
 ## Custom tab revocation
 
-Custom tabs have their own signed feed, separate from the theme and provider
+Custom tabs and pages share one signed feed (a page is named by its id in
+`tab_id`), separate from the theme and provider
 policies and signed with the same host-owned key. The service compiles its URL in
 with `option_env!("CADENCR_MANAGED_TAB_BLOCKLIST_URL")` (empty values count as unset);
 there is no runtime override. Tests configure a fixture feed per storage root.
@@ -509,15 +508,15 @@ Client behavior:
   checkpoint list `recovery_tab_policy_sha256` in the registry trust manifest. A theme or
   provider checkpoint never authenticates a tab policy.
 
-## Language server rollout
+## Language server channel
 
 The registry template pins the qualified CLI in
 [`ci/released-cli.env`](../tooling/marketplace-registry/ci/released-cli.env),
 including the LSP package and policy commands.
 
 Production LSP packages are available to `v0.16.1` and later through the signed
-`marketplace-v2-admin` catalog. Compatible builds point both provider and theme
-catalog variables at that channel. The signed LSP policy remains on
+`marketplace-v2-admin` catalog, and through `marketplace-v2-media` for builds that
+read listing media. The signed LSP policy remains on
 `marketplace-v2/managed-lsp-blocklist.json`; older clients retain their legacy
 catalog and policy URLs.
 
@@ -536,7 +535,7 @@ Administrative maintenance covers only its catalog. Keep the legacy
 LSP policy. A fresh catalog cannot extend that policy's signed expiry; an expired
 policy prevents LSP installation even when the catalog remains valid.
 
-## Listing media rollout
+## Listing media channel
 
 [Listing media](./MARKETPLACE_V1.md#listing-media) is signed into its own
 discovery channel, `marketplace-v2-media`, and never into a channel a released
@@ -545,8 +544,8 @@ on any catalog entry of a kind they do not know (the Rust service has skipped
 such entries since `0.16.0`, the desktop has not), so a `media` entry on
 `marketplace-v2` or `marketplace-v2-admin` would break every one of them.
 
-`marketplace-v2-media` succeeds `marketplace-v2-admin` for builds from this
-change: it carries provider handoffs **and** media. The shared validators
+`marketplace-v2-media` succeeds `marketplace-v2-admin` for builds that know
+listing media: it carries provider handoffs **and** media. The shared validators
 enforce the split before any publication write: a payload with a `media` entry
 is refused on every other branch (`validate-submission` is unaffected; the
 check is on the signed catalog's channel). One publication is signed into each
@@ -555,7 +554,7 @@ entry; on `marketplace-v2` and `marketplace-v2-admin` the same entry is signed
 without it. The mirrored images are assets of the entry's registry release in
 both cases; on the older channels no catalog names them.
 
-Activate it in this order:
+The channel is live. Another registry activates it in this order:
 
 1. Release a CLI built from a source with listing media support (`cli/vX.Y.Z`),
    qualify it, and pin it in
@@ -576,7 +575,7 @@ Activate it in this order:
    [operator runbook](../tooling/marketplace-registry/OPERATIONS.md#listing-media-catalog-channel)).
    Keep the legacy and administrative renewals enabled: their channels stay live
    for released clients.
-4. Point builds from this change at the media channel for their catalog feeds:
+4. Point media-capable builds at the media channel for their catalog feeds:
    `CADENCR_MANAGED_PROVIDER_INDEX_URL` and `CADENCR_MANAGED_THEME_INDEX_URL`
    name `refs/heads/marketplace-v2-media/managed-index.json` (the shared mixed
    catalog, custom tabs and language servers included). Revocation policy URLs

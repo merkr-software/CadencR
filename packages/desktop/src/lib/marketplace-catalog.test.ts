@@ -26,7 +26,7 @@ const memberIds = (packages: unknown[]) =>
   catalogMembers(packages).map((entry) =>
     entry.kind === "theme"
       ? entry.package.theme.id
-      : entry.kind === "tab"
+      : entry.kind === "tab" || entry.kind === "page"
         ? entry.package.tab.id
         : entry.kind === "lsp"
           ? entry.package.lsp.id
@@ -34,6 +34,15 @@ const memberIds = (packages: unknown[]) =>
   );
 
 describe("signed catalog parsing", () => {
+  it("reads a page as a tab package of its own kind", () => {
+    const tab = auroraTab("1.0.0");
+    const page = { ...tab, kind: "page" as const };
+    const index = signedCatalog([page]);
+    expect(memberIds(index.signed.packages)).toEqual(["aurora-tab"]);
+    const groups = groupTabPackages({ verified: true, recommended_versions: {}, index });
+    expect(groups.get("aurora-tab")).toEqual({ kind: "page", versions: [tab.package] });
+  });
+
   it("accepts plugin entries and entries of kinds this build does not know", () => {
     const catalog = signedCatalog([
       auroraPlugin("1.0.0"),
@@ -118,7 +127,10 @@ describe("catalog members", () => {
       ["1.0.0"],
     ]);
     const tabs = groupTabPackages({ verified: true, recommended_versions: {}, index });
-    expect(tabs.get("aurora-tab")?.map((item) => item.tab.version)).toEqual(["1.0.0", "2.0.0"]);
+    expect(tabs.get("aurora-tab")?.versions.map((item) => item.tab.version)).toEqual([
+      "1.0.0",
+      "2.0.0",
+    ]);
     expect(providerCatalogPackages(index)).toEqual([
       auroraAgent("1.0.0").package,
       auroraAgent("2.0.0").package,

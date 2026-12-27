@@ -5,19 +5,32 @@ import { invalidateChangedDocuments } from "@/lib/document-file";
 import { scheduleSettingsInvalidation } from "@/lib/settingsInvalidation";
 import { scheduleThemeInvalidation } from "@/lib/themeInvalidation";
 import { handlePluginTabChanged } from "@/lib/plugin-tabs/live-instances";
+import { applyPluginIndicatorsEvent } from "@/lib/plugin-tabs/indicators";
+import { refreshPageProcesses } from "@/hooks/usePluginPageProcesses";
 import {
   getAlacrittyConfigRouteQueryKey,
   getGetFeatureQueryKey,
   getListFeaturesQueryKey,
+  getListLaunchesQueryKey,
+  getListMeshNodesQueryKey,
   type Feature,
 } from "@/api/generated";
+import { onMeshNodesChanged } from "@/lib/mesh/machine-registry";
+import { invalidateRemoteFollows } from "@/lib/mesh/remote-follow";
 import { invalidateScheduleLists } from "@/lib/schedules/invalidate";
 import { invalidatePromptQueue } from "@/lib/prompt-queue";
 import { invalidateUiAsks } from "@/lib/generative-ui/ui-ask-invalidation";
+import { invalidateGoals } from "@/lib/goal/invalidate";
+import { invalidateQuotas } from "@/lib/quota/invalidate";
 import { optionalNumber } from "@/stores/ws-envelope-payload-primitives";
 import { applyCustomActionEvent } from "@/lib/custom-actions/events";
 import { invalidateFeatureLists, invalidateFeatureQueries } from "@/lib/featureUpdated";
-import { isViewingFeature, notifyAgentDone, notifyAgentNeedsInput } from "@/lib/notify-agent-done";
+import {
+  isViewingFeature,
+  notifyAgentDone,
+  notifyAgentNeedsInput,
+  transitionNotifyStatus,
+} from "@/lib/notify-agent-done";
 import { openingClearsForMe } from "@/stores/for-me-ack";
 import { useUnreadStore } from "@/stores/unread-store";
 import { handleGitEnvelope } from "@/stores/ws-git-status-handler";
@@ -65,7 +78,8 @@ export function notifyTransition(
   nextStatus: LiveAgentStatus,
   failed = false,
 ): void {
-  const endedTurn = nextStatus === "idle" && (failed || prevStatus === "agent");
+  const status = transitionNotifyStatus(prevStatus, nextStatus, failed);
+  const endedTurn = status === "completed" || status === "error";
   markUnseenOutcome(featureId, nextStatus, endedTurn, failed);
   const feature = lookupFeature(featureId);
   if (!feature) return;
@@ -75,11 +89,8 @@ export function notifyTransition(
     projectId: feature.project_id,
     routeType: "session" as const,
   };
-  if (nextStatus === "question" && prevStatus !== "question") {
-    notifyAgentNeedsInput(opts);
-  } else if (endedTurn) {
-    notifyAgentDone({ ...opts, status: failed ? "error" : "completed" });
-  }
+  if (status === "needs_input") notifyAgentNeedsInput(opts);
+  else if (status) notifyAgentDone({ ...opts, status });
 }
 
 /**
@@ -134,6 +145,53 @@ export function scheduleEditorInvalidation(): void {
 /** Test-only: cancel the pending trailing timer between cases. */
 export function resetEditorInvalidationSchedulingForTest(): void {
   editorInvalidationCoalescer.reset();
+}
+
+/** The mesh's app events: machines, follows of their conversations, the launch queue. */
+function handleMeshEnvelope(action: string, payload: Record<string, unknown>): boolean {
+  switch (action) {
+    case "mesh_follow_changed":
+      invalidateRemoteFollows(queryClient, optionalNumber(payload, "feature_id"));
+      return true;
+    case "mesh_nodes_changed":
+      void queryClient.invalidateQueries({ queryKey: getListMeshNodesQueryKey() });
+      onMeshNodesChanged();
+      return true;
+    case "mesh_queue_changed":
+      // A launch moved ({uuid, state}): the queue list says where it stands.
+      // A read already running is replaced, so the last state of a burst wins.
+      void queryClient.invalidateQueries({ queryKey: getListLaunchesQueryKey() });
+      return true;
+    default:
+      return false;
+  }
+}
+
+/** Bare pings naming what to re-fetch, or nothing after a lagged stream. */
+function handleRefetchPing(action: string, payload: Record<string, unknown>): boolean {
+  switch (action) {
+    case "prompt_queue_changed":
+      invalidatePromptQueue(optionalNumber(payload, "session_id"));
+      return true;
+    case "quotas_changed": {
+      const provider = typeof payload.provider === "string" ? payload.provider : undefined;
+      invalidateQuotas(queryClient, { provider, featureId: optionalNumber(payload, "feature_id") });
+      return true;
+    }
+    case "session_goal_changed":
+      void invalidateGoals(queryClient, optionalNumber(payload, "session_id"));
+      return true;
+    case "page_processes_changed":
+      void refreshPageProcesses(
+        typeof payload.plugin_id === "string" ? payload.plugin_id : undefined,
+      );
+      return true;
+    case "ui_asks_changed":
+      invalidateUiAsks(queryClient, optionalNumber(payload, "feature_id"));
+      return true;
+    default:
+      return false;
+  }
 }
 
 /**
@@ -220,22 +278,17 @@ export function handleAppEnvelope(
     scheduleThemeInvalidation(queryClient, typeof payload.id === "string" ? payload.id : undefined);
     return true;
   }
-  if (domain === "app" && action === "prompt_queue_changed") {
-    // Bare ping ({session_id}, or nothing after a lagged stream): re-fetch.
-    invalidatePromptQueue(typeof payload.session_id === "number" ? payload.session_id : undefined);
-    return true;
-  }
-  if (domain === "app" && action === "ui_asks_changed") {
-    // Bare ping ({feature_id}, or nothing after a lagged stream): re-fetch.
-    invalidateUiAsks(queryClient, optionalNumber(payload, "feature_id"));
-    return true;
-  }
+  if (domain === "app" && handleRefetchPing(action, payload)) return true;
   if (domain === "app" && action === "custom_action_event") {
     applyCustomActionEvent(queryClient, payload);
     return true;
   }
   if (domain === "app" && action === "plugin_tab_changed") {
     handlePluginTabChanged(payload);
+    return true;
+  }
+  if (domain === "app" && action === "plugin_indicators_changed") {
+    applyPluginIndicatorsEvent(queryClient, payload);
     return true;
   }
   if (domain === "app" && action === "alacritty_config_event") {
@@ -246,35 +299,41 @@ export function handleAppEnvelope(
     void queryClient.invalidateQueries({ queryKey: getAlacrittyConfigRouteQueryKey() });
     return true;
   }
+  if (domain === "app" && handleMeshEnvelope(action, payload)) return true;
   if (domain === "app" && action === "feature_event") {
-    // A feature changed (possibly on another device). An "updated" event (e.g.
-    // auto-name) also changed a title, so refresh the individual feature — an
-    // open conversation header falls back to the REST title when this device
-    // has no live WS title — via the shared invalidation helper. "reordered"
-    // (a new user message changed the most-recent-user-message sort key)
-    // reshuffles its own project's list, scoped to that project. That prompt
-    // also recorded the provider, model and effort it was sent with, which the
-    // individual record shows too (the "For me" rows read it).
-    // create/delete reshape the lists too — scoped to `project_id` when the
-    // event carries it, falling back to every project's list otherwise. The
-    // single-feature refetch (a guaranteed 404 after a delete) is skipped for
-    // all but "updated".
-    const featureId = typeof payload.feature_id === "number" ? payload.feature_id : null;
-    const eventProjectId = typeof payload.project_id === "number" ? payload.project_id : null;
-    if (payload.action === "updated" && featureId != null) {
-      invalidateFeatureQueries(featureId, ["title"]);
-      return true;
-    }
-    if (payload.action === "reordered" && featureId != null) {
-      void queryClient.invalidateQueries({ queryKey: getGetFeatureQueryKey(featureId) });
-      void invalidateFeatureLists(
-        queryClient,
-        eventProjectId ?? lookupFeature(featureId)?.project_id,
-      );
-      return true;
-    }
-    void invalidateFeatureLists(queryClient, eventProjectId);
+    handleFeatureEvent(payload);
     return true;
   }
   return false;
+}
+
+/** `feature_event`: refresh what the changed feature shows, scoped as narrowly as the event allows. */
+function handleFeatureEvent(payload: Record<string, unknown>): void {
+  // A feature changed (possibly on another device). An "updated" event (e.g.
+  // auto-name) also changed a title, so refresh the individual feature — an
+  // open conversation header falls back to the REST title when this device
+  // has no live WS title — via the shared invalidation helper. "reordered"
+  // (a new user message changed the most-recent-user-message sort key)
+  // reshuffles its own project's list, scoped to that project. That prompt
+  // also recorded the provider, model and effort it was sent with, which the
+  // individual record shows too (the "For me" rows read it).
+  // create/delete reshape the lists too — scoped to `project_id` when the
+  // event carries it, falling back to every project's list otherwise. The
+  // single-feature refetch (a guaranteed 404 after a delete) is skipped for
+  // all but "updated".
+  const featureId = typeof payload.feature_id === "number" ? payload.feature_id : null;
+  const eventProjectId = typeof payload.project_id === "number" ? payload.project_id : null;
+  if (payload.action === "updated" && featureId != null) {
+    invalidateFeatureQueries(featureId, ["title"]);
+    return;
+  }
+  if (payload.action === "reordered" && featureId != null) {
+    void queryClient.invalidateQueries({ queryKey: getGetFeatureQueryKey(featureId) });
+    void invalidateFeatureLists(
+      queryClient,
+      eventProjectId ?? lookupFeature(featureId)?.project_id,
+    );
+    return;
+  }
+  void invalidateFeatureLists(queryClient, eventProjectId);
 }

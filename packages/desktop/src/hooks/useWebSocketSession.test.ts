@@ -25,6 +25,9 @@ import { AGENT_STATE_INITIAL_MESSAGE_LIMIT } from "@/lib/agent-state-limits";
 import { useWsSessionStore } from "@/stores/ws-session-store";
 import { useUnreadStore } from "@/stores/unread-store";
 import { useSessionStatusStore } from "@/stores/session-status-store";
+import { applyRemoteStatusEnvelope, dropRemoteStatus } from "@/stores/remote-status-store";
+import { remoteSessionId } from "@/stores/ws-session-targets";
+import { createSessionEntry } from "@/stores/ws-session-types";
 import { installSessionIntegration } from "@/lib/session-integration";
 
 // --- Mock WebSocket ---
@@ -205,6 +208,44 @@ describe("useWebSocketSession", () => {
     expect(result.current.blocks.some((block) => block.type === "turn_summary")).toBe(false);
   });
 
+  it("reads another machine's compaction from that machine's book, not this one's", async () => {
+    const sessionId = remoteSessionId("node-b", 7);
+    const { result } = renderHook(() => useWebSocketSession(sessionId));
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    // Its id on node-b, as that machine's history gave it.
+    act(() => {
+      useWsSessionStore.setState((state) => ({
+        sessions: {
+          ...state.sessions,
+          [sessionId]: { ...createSessionEntry(), sessionDbId: 123, featureId: 7 },
+        },
+      }));
+    });
+    // This machine's own session 123 compacting says nothing about node-b's.
+    act(() => {
+      useSessionStatusStore.setState({
+        bySession: { 123: { status: "agent", featureId: 7, compacting: true } as never },
+      });
+    });
+    expect(result.current.isCompacting).toBe(false);
+    // Another device started a compaction there: this composer sees it too.
+    act(() => {
+      applyRemoteStatusEnvelope("node-b", "session_status.update", {
+        session_id: 123,
+        feature_id: 7,
+        status: "agent",
+        seq: 1,
+        waiting_ms: 0,
+        compacting: true,
+      });
+    });
+    expect(result.current.isCompacting).toBe(true);
+    act(() => dropRemoteStatus("node-b"));
+  });
+
   it("loads persisted history with the initial message limit", async () => {
     const { useGetFeatureAgentState } = await import("@/api/generated");
     const mockedQuery = useGetFeatureAgentState as ReturnType<typeof vi.fn>;
@@ -225,30 +266,6 @@ describe("useWebSocketSession", () => {
         query: expect.objectContaining({ enabled: true, gcTime: 0 }),
       }),
     ]);
-  });
-
-  it("can skip persisted history loading when a caller already hydrated the session", async () => {
-    const { useGetFeatureAgentState } = await import("@/api/generated");
-    const mockedQuery = useGetFeatureAgentState as ReturnType<typeof vi.fn>;
-    mockedQuery.mockClear();
-
-    renderHook(() =>
-      useWebSocketSession("snapshot-hydrated", 42, {
-        loadPersisted: false,
-      }),
-    );
-    await act(async () => {
-      await Promise.resolve();
-      await Promise.resolve();
-    });
-
-    expect(mockedQuery).toHaveBeenCalledWith(
-      42,
-      { limit: AGENT_STATE_INITIAL_MESSAGE_LIMIT },
-      expect.objectContaining({
-        query: expect.objectContaining({ enabled: false }),
-      }),
-    );
   });
 
   it("settles persistedLoaded with a visible failure when the snapshot fetch fails", async () => {

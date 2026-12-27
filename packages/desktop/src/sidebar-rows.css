@@ -137,7 +137,13 @@
   }
   &
     [data-feature-title-line]
-    > :is([data-sidebar-status], svg, [data-feature-model], [data-sidebar-identity-slot]),
+    > :is(
+      [data-sidebar-status],
+      svg,
+      [data-feature-model],
+      [data-feature-todos],
+      [data-sidebar-identity-slot]
+    ),
   & [data-feature-trailing] > :is(.sidebar-row-actions, [data-feature-time]) {
     height: 1.5rem;
   }
@@ -369,6 +375,7 @@ html[data-animations="off"] :is(.sidebar-status-working, .sidebar-status-dot-wor
 [data-sidebar-highlight="time"] [data-feature-time],
 [data-sidebar-highlight="label"] [data-feature-label],
 [data-sidebar-highlight="provider"] :is(.sidebar-provider-logo, [data-feature-model]),
+[data-sidebar-highlight="machine"] [data-feature-machine],
 [data-sidebar-highlight="pendingRequest"] [data-feature-pending-request],
 [data-sidebar-highlight="worktreeIcon"] [data-feature-worktree-icon],
 [data-sidebar-highlight="branch"] [data-feature-branch],
@@ -377,6 +384,7 @@ html[data-animations="off"] :is(.sidebar-status-working, .sidebar-status-dot-wor
 [data-sidebar-highlight="ports"] [data-feature-ports-badge],
 [data-sidebar-highlight="activity"] [data-feature-activity-indicators],
 [data-sidebar-highlight="todos"] [data-feature-todos],
+[data-sidebar-highlight="plugins"] [data-feature-indicator],
 [data-sidebar-highlight="preview"] [data-feature-preview],
 [data-sidebar-highlight="uniformRows"] [data-feature-title-fold],
 [data-sidebar-highlight="compactRows"] .sidebar-row,

@@ -10,7 +10,7 @@ import {
 
 import { customTabStatus, isSwitchedOnAnywhere, type ProjectOverride } from "./custom-tab-model";
 
-/** One built-in tab in Settings → Custom tabs → Replace built-in tabs. */
+/** One built-in tab in Settings → Plugins → Replace built-in tabs. */
 export interface ReplacementSlot {
   tab: ReplaceableTab;
   /** Valid or not, every tab whose manifest lists this built-in in `tab.replaces`. */

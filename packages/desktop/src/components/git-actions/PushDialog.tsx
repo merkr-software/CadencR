@@ -45,7 +45,7 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { KbdShortcut } from "@/components/KbdShortcut";
+import { DialogSubmitHint, KbdShortcut } from "@/components/KbdShortcut";
 import { RunInBackgroundFooter } from "./RunInBackgroundFooter";
 import { PushForceMode, usePushInput } from "@/api/generated";
 import { selectPushOutput, usePushOutputStore } from "@/stores/usePushOutputStore";
@@ -59,7 +59,6 @@ import type { PushSubmissionController } from "./usePushSubmission";
 // Hoisted so the `keys` prop is reference-stable across re-renders (streaming
 // buffer chunks re-render this dialog frequently).
 const ESC_KEYS: string[] = ["esc"];
-const SUBMIT_KEYS: string[] = ["cmd", "enter"];
 
 function pushSubmitLabel(force: PushForceMode, failed: boolean, t: UiTranslator): string {
   switch (force) {
@@ -299,7 +298,7 @@ function PushFooter({
         onClick={onSubmit}
       >
         {pushSubmitLabel(force, failed, t)}
-        <KbdShortcut keys={SUBMIT_KEYS} variant="hint" />
+        <DialogSubmitHint />
       </Button>
     </DialogFooter>
   );

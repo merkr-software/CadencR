@@ -1,13 +1,9 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { render, screen } from "@/test-utils";
 import { setProviderCatalogMetadata } from "@/lib/provider-catalog-registry";
 import { DEFAULT_SIDEBAR_CONFIG } from "@/lib/sidebar-config";
 import { useSidebarConfigStore } from "@/stores/sidebar-config-store";
 import { SidebarProviderBadge } from "./SidebarProviderBadge";
-
-vi.mock("@/components/ShortcutTooltip", () => ({
-  ShortcutTooltip: ({ children }: { children: unknown }) => children,
-}));
 
 describe("SidebarProviderBadge", () => {
   beforeEach(() => {

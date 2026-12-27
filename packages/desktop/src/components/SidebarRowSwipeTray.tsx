@@ -5,7 +5,7 @@ import type { RowSwipe } from "@/hooks/useRowSwipe";
 import { cn } from "@/lib/utils";
 
 /** One action's width in the tray: a thumb's target, with room for its label. */
-export const ROW_SWIPE_ACTION_WIDTH = 56;
+const ROW_SWIPE_ACTION_WIDTH = 56;
 
 export interface RowSwipeAction {
   key: string;

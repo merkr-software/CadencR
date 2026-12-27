@@ -6,6 +6,7 @@ import { FolderOpen, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { useUpdateProject } from "@/api/generated";
 import { useDialogSubmitShortcut } from "@/components/git-actions/useDialogSubmitShortcut";
+import { DialogSubmitHint } from "@/components/KbdShortcut";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -153,6 +154,7 @@ export function ProjectLocationDialog({
             <Button type="submit" disabled={!canSubmit}>
               {update.isPending ? <Loader2 className="animate-spin" aria-hidden /> : null}
               {update.isPending ? copy.busy : copy.action}
+              {update.isPending ? null : <DialogSubmitHint />}
             </Button>
           </DialogFooter>
         </form>

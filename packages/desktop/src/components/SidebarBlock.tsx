@@ -162,7 +162,11 @@ function BlockCounter({
   const mode = useSidebarOption("blockCounts");
   const detail =
     strongCount > 0
-      ? t("sidebar.block.needingAction", ", {{count}} need an action", { count: strongCount })
+      ? t("sidebar.block.needingAction", {
+          count: strongCount,
+          defaultValue_one: ", {{count}} needs an action",
+          defaultValue_other: ", {{count}} need an action",
+        })
       : "";
   if (mode === "none" || count === 0) {
     return detail ? <span className="sr-only">{detail}</span> : null;
@@ -174,14 +178,12 @@ function BlockCounter({
         data-sidebar-block-counter
         aria-label={
           strongCount > 0
-            ? t(
-                "sidebar.block.countAndNeedingAction",
-                "{{count}}, {{strongCount}} need an action",
-                {
-                  count,
-                  strongCount,
-                },
-              )
+            ? t("sidebar.block.countAndNeedingAction", {
+                total: count,
+                count: strongCount,
+                defaultValue_one: "{{total}}, {{count}} needs an action",
+                defaultValue_other: "{{total}}, {{count}} need an action",
+              })
             : String(count)
         }
         className={cn(

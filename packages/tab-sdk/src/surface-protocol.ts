@@ -1,6 +1,6 @@
 /** Immutable identity of the native surface containing this guest. */
 export interface SurfaceIdentity {
-  kind: "tab" | "editor";
+  kind: "tab" | "editor" | "page";
   instanceId: string;
 }
 
@@ -25,7 +25,7 @@ export function isSurfaceIdentity(value: unknown): value is SurfaceIdentity {
     typeof value === "object" &&
     value !== null &&
     "kind" in value &&
-    (value.kind === "tab" || value.kind === "editor") &&
+    (value.kind === "tab" || value.kind === "editor" || value.kind === "page") &&
     "instanceId" in value &&
     typeof value.instanceId === "string" &&
     value.instanceId.length > 0

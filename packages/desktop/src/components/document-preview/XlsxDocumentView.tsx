@@ -37,7 +37,7 @@ export default function XlsxDocumentView({
     },
     [fileName],
   );
-  const { containerRef, state, viewer, scale } = useOfficeViewer(data, create);
+  const { containerRef, state, viewer, zoomControls, scale } = useOfficeViewer(data, create);
   useEffect(() => {
     if (!viewer) return;
     setSheetName(viewer.sheetNames[viewer.sheetIndex] ?? null);
@@ -56,7 +56,7 @@ export default function XlsxDocumentView({
       />
       <DocumentStatusBar status={sheetName ? `${fileName} · ${sheetName}` : fileName}>
         {formulas && <FormulaRecalcNotice formulas={formulas} />}
-        <DocumentZoomControls viewer={viewer} scale={scale} />
+        <DocumentZoomControls viewer={zoomControls} scale={scale} />
       </DocumentStatusBar>
     </>
   );

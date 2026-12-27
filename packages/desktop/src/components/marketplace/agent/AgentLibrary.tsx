@@ -23,6 +23,7 @@ import {
   matchesMcpListing,
   skillIsChangeable,
   matchesSkillListing,
+  mcpIcons,
   mcpUpdates,
   skillUpdates,
   type AgentExtensionKind,
@@ -154,7 +155,12 @@ const LibraryRow = memo(function LibraryRow({
         KINDS[row.kind].tone,
       )}
     >
-      <AgentMark kind={row.kind} name={row.listing.name} size={36} />
+      <AgentMark
+        kind={row.kind}
+        name={row.listing.name}
+        icons={row.kind === "mcp" ? mcpIcons(row.listing.registry, row.listing) : undefined}
+        size={36}
+      />
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2">
           <Link
@@ -367,11 +373,13 @@ function UpdateAllBar({
   return (
     <div className="flex flex-wrap items-center gap-3">
       <p className="min-w-0 flex-1 text-xs text-muted-foreground">
-        {t(
-          "marketplace.agent.agentLibrary.availableUpdates",
-          "{{count, number}} updates available in your agent CLIs. Each one runs the CLI's own command.",
-          { count: actions.length },
-        )}
+        {t("marketplace.agent.agentLibrary.availableUpdates", {
+          count: actions.length,
+          defaultValue_one:
+            "{{count, number}} update available in your agent CLIs. It runs the CLI's own command.",
+          defaultValue_other:
+            "{{count, number}} updates available in your agent CLIs. Each one runs the CLI's own command.",
+        })}
       </p>
       <Button
         size="sm"

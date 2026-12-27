@@ -7,13 +7,14 @@ or application qualification.
 
 ## Workflow and provenance
 
-`.github/workflows/lsp-catalog-qualification.yml` runs for relevant pull requests
-and explicit manual dispatches. Its only repository permission is `contents: read`;
-checkout never persists credentials.
+`.github/workflows/lsp-catalog-qualification.yml` runs for relevant pull requests,
+explicit manual dispatches and language server release tags. Its only repository
+permission is `contents: read`; checkout never persists credentials.
 
 | Stage | Host | What it establishes |
 | --- | --- | --- |
 | Canonical preparation | Ubuntu 24.04 | Reviewed acquisition, committed overlays, exact CLI receipts and two byte-identical packs per target |
+| Reviewed digests | Ubuntu 24.04 | Every built archive and package template equals the reviewed release policy |
 | Runtime baseline | Ubuntu 22.04, x86_64 | Real features using the exact handed-off Linux archive |
 | Runtime current | Ubuntu 24.04, x86_64 | Real features using that same Linux archive |
 | Runtime Apple Silicon | macOS 15, ARM64 | Real features using the handed-off ARM archive |
@@ -47,6 +48,12 @@ version receipt as a separate `lsp-source-cli-linux-x86_64-*` artifact. It stays
 outside the closed data handoff and grants no publication authority. Downstream
 CLI QA must verify its hash against this receipt and the handoff's CLI provenance.
 
+On a tag `lsp-<id>-v<version>` the run builds that one server, always with the
+released CLI, and `reviewed.py --store` exports its archives as
+`official-plugin-built-<commit>`, one file per SHA-256. The protected author workflow
+downloads them and checks each digest again; see
+[Built payloads](../../plugins/RELEASING.md#built-payloads).
+
 Manual `cli_mode: released` fetches only `scripts/cli-qualification.env`, and fails
 unless that checked-in pin names `cli/v0.15.6`, the exact binary checksum and the
 expected version. Its evidence says `released-pin` and records the pin-file digest.
@@ -59,7 +66,8 @@ Updating or promoting that pin remains a separate reviewed release operation.
   lifecycle, adapter or language server runs during preparation.
 - The handoff contains only archive, source-lock, recipe and package metadata files,
   plus preparation and hash manifests. Full paths, sizes and raw SHA-256 values form
-  a closed inventory. The TypeScript baseline must retain published archive digest
+  a closed inventory. The TypeScript baseline is rebuilt from the npm tarballs of its
+  source lock and must retain published archive digest
   `295472a5ede14af100e3a0fb0eb121d71d2818ee05399ffb3dac3290b0ec7286`.
 - Runtime jobs download the **exact upload artifact ID from their package job**, then
   check the independent job-output hash of `handoff.json`, source commit, CLI
@@ -117,6 +125,14 @@ python3 -B scripts/lsp-catalog-qa/prepare.py \
   --source-commit "$SOURCE_COMMIT" --cli /absolute/path/to/cadencr \
   --cli-sha256 "$CLI_SHA256" --cli-origin source-build \
   --work /tmp/lsp-preparation-work --output /tmp/lsp-handoff
+```
+
+`--ids` or `--tag` limits the preparation to some servers, or to the one a release tag
+names. Compare the result with the reviewed policy:
+
+```sh
+python3 -B scripts/lsp-catalog-qa/reviewed.py --handoff /tmp/lsp-handoff \
+  --manifest-sha256 "$HANDOFF_SHA256" --source-commit "$SOURCE_COMMIT"
 ```
 
 For a data-only dry run, validate and unpack a handoff without launching any payload:

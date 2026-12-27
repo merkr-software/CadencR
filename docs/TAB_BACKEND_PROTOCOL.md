@@ -440,7 +440,7 @@ not repeat them. `@cadencr/tab-sdk` exports this set as
 | `PLUGIN_BACKEND_NOT_NATIVE` | yes | The binary is a script, another OS's format or another CPU's code (§2.2). |
 | `PLUGIN_BACKEND_UNSIGNED` | yes | arm64 code without a code signature, which Apple silicon kills (§2.2). |
 | `PLUGIN_BACKEND_TAMPERED` | yes | A marketplace binary that differs from its signed digest. |
-| `MANAGED_TAB_POLICY_UNAVAILABLE` | yes | A revocation feed is configured but no fresh policy is cached: the backend does not start. |
+| `MANAGED_TAB_POLICY_UNAVAILABLE` | yes | No fresh signed policy, a build without the revocation feed included: a marketplace backend does not start. |
 | `PLUGIN_TAB_BLOCKED` | yes | The tab (or this version, archive or executable) is revoked. |
 | `PLUGIN_BACKEND_NOT_READY` | yes | No `ready` line in time (§4.2). |
 | `PLUGIN_BACKEND_PROTOCOL_MISMATCH` | yes | The first stdout line is not `ready`, or names another protocol (§4.2). |

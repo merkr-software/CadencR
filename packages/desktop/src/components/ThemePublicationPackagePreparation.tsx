@@ -8,8 +8,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Textarea } from "@/components/ui/textarea";
-import { SettingsCard } from "@/components/settings/SettingsCard";
-import { SettingsSection } from "@/components/settings/SettingsSection";
+import { SettingsGroup } from "@/components/settings/SettingsGroup";
 import { PublicationError } from "./PublicationError";
 import { bundleIdFromArchivePath, ProviderPublicationRelease } from "./ProviderPublicationRelease";
 
@@ -36,64 +35,62 @@ export function ThemePublicationPackagePreparation({
     prepare.reset();
   };
   return (
-    <SettingsSection size="sm" title={labels.title} subtitle={labels.subtitle}>
-      <SettingsCard padded>
-        <div className="space-y-4">
-          <BundleDescription isTab={isTab} />
-          {readiness.isLoading && <p role="status">{labels.checking}</p>}
-          {readiness.isError && (
-            <PublicationError prefix={labels.checkFailed} error={readiness.error} />
-          )}
-          <label className="block space-y-1.5 text-sm font-medium">
-            {labels.metadata}
-            <Textarea
-              value={metadata}
-              disabled={prepare.isPending}
-              className="min-h-32 font-mono text-xs"
-              placeholder={`{"kind":"${pluginKind}","package":{"${pluginKind}":{...},"host":{...}}}`}
-              onChange={(event) => {
-                setMetadata(event.target.value);
-                invalidate();
-              }}
-            />
-            <span className="block text-xs font-normal text-muted-foreground">
-              {t(
-                "marketplace.publication.portablePackage.metadataHelp",
-                "Declare identity, version, publisher, repository, compatibility and the single archive URL. No platform target is needed.",
-              )}
-            </span>
-          </label>
-          <label className="flex items-start gap-2 text-sm">
-            <Checkbox
-              checked={reviewed}
-              disabled={prepare.isPending}
-              aria-label={labels.reviewed}
-              onCheckedChange={(value) => {
-                setReviewed(value === true);
-                invalidate();
-              }}
-            />
-            {labels.reviewedSentence}
-          </label>
-          {prepare.isError && (
-            <PublicationError prefix={labels.prepareFailed} error={prepare.error} />
-          )}
-          {prepared && <PreparedBundleResult prepared={prepared} status={labels.prepared} />}
-          <Button
-            disabled={!canPrepare || prepare.isPending}
-            onClick={() => prepare.mutate({ id: projectId, data: { metadata_json: metadata } })}
-          >
-            {prepare.isPending ? labels.preparing : labels.prepare}
-          </Button>
-          <ProviderPublicationRelease
-            key={prepared?.archive_path ?? "theme-release"}
-            pluginKind={pluginKind}
-            projectId={projectId}
-            initialBundleId={prepared ? bundleIdFromArchivePath(prepared.archive_path) : ""}
+    <SettingsGroup title={labels.title}>
+      <div className="space-y-4 p-5 phone:p-4">
+        <BundleDescription isTab={isTab} />
+        {readiness.isLoading && <p role="status">{labels.checking}</p>}
+        {readiness.isError && (
+          <PublicationError prefix={labels.checkFailed} error={readiness.error} />
+        )}
+        <label className="block space-y-1.5 text-sm font-medium">
+          {labels.metadata}
+          <Textarea
+            value={metadata}
+            disabled={prepare.isPending}
+            className="min-h-32 font-mono text-xs"
+            placeholder={`{"kind":"${pluginKind}","package":{"${pluginKind}":{...},"host":{...}}}`}
+            onChange={(event) => {
+              setMetadata(event.target.value);
+              invalidate();
+            }}
           />
-        </div>
-      </SettingsCard>
-    </SettingsSection>
+          <span className="block text-xs font-normal text-muted-foreground">
+            {t(
+              "marketplace.publication.portablePackage.metadataHelp",
+              "Declare identity, version, publisher, repository, compatibility and the single archive URL. No platform target is needed.",
+            )}
+          </span>
+        </label>
+        <label className="flex items-start gap-2 text-sm">
+          <Checkbox
+            checked={reviewed}
+            disabled={prepare.isPending}
+            aria-label={labels.reviewed}
+            onCheckedChange={(value) => {
+              setReviewed(value === true);
+              invalidate();
+            }}
+          />
+          {labels.reviewedSentence}
+        </label>
+        {prepare.isError && (
+          <PublicationError prefix={labels.prepareFailed} error={prepare.error} />
+        )}
+        {prepared && <PreparedBundleResult prepared={prepared} status={labels.prepared} />}
+        <Button
+          disabled={!canPrepare || prepare.isPending}
+          onClick={() => prepare.mutate({ id: projectId, data: { metadata_json: metadata } })}
+        >
+          {prepare.isPending ? labels.preparing : labels.prepare}
+        </Button>
+        <ProviderPublicationRelease
+          key={prepared?.archive_path ?? "theme-release"}
+          pluginKind={pluginKind}
+          projectId={projectId}
+          initialBundleId={prepared ? bundleIdFromArchivePath(prepared.archive_path) : ""}
+        />
+      </div>
+    </SettingsGroup>
   );
 }
 
@@ -147,10 +144,6 @@ function packageLabels(kind: "tab" | "theme", t: UiTranslator) {
           "marketplace.publication.portablePackage.tab.title",
           "Prepare a custom tab bundle",
         ),
-        subtitle: t(
-          "marketplace.publication.portablePackage.tab.subtitle",
-          "Compiled web interface and manifest",
-        ),
         checking: t(
           "marketplace.publication.portablePackage.tab.checking",
           "Checking custom tab project…",
@@ -192,10 +185,6 @@ function packageLabels(kind: "tab" | "theme", t: UiTranslator) {
         title: t(
           "marketplace.publication.portablePackage.theme.title",
           "Prepare a declarative theme bundle",
-        ),
-        subtitle: t(
-          "marketplace.publication.portablePackage.theme.subtitle",
-          "Platform-independent data only",
         ),
         checking: t(
           "marketplace.publication.portablePackage.theme.checking",

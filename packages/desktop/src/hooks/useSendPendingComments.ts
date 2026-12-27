@@ -1,4 +1,4 @@
-import { translateUi } from "@/lib/i18n/ui";
+import { translateUi, useUiTranslation } from "@/lib/i18n/ui";
 import { useCallback, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -31,8 +31,6 @@ export interface UseSendPendingCommentsParams {
   onSend?: (message: string) => void;
   /** Runs after a successful dispatch (e.g. close a modal). */
   onAfterSend?: () => void;
-  /** Verb used in the button label. Defaults to "Send". */
-  verb?: "Send" | "Fix";
 }
 
 export interface UseSendPendingCommentsResult {
@@ -52,7 +50,8 @@ export interface UseSendPendingCommentsResult {
 export function useSendPendingComments(
   params: UseSendPendingCommentsParams,
 ): UseSendPendingCommentsResult {
-  const { featureId, pendingComments, toAgentPath, onSend, onAfterSend, verb = "Send" } = params;
+  const { featureId, pendingComments, toAgentPath, onSend, onAfterSend } = params;
+  const { t } = useUiTranslation();
   const [sending, setSending] = useState(false);
   const queryClient = useQueryClient();
   const deletePending = useDeletePendingDiffComments();
@@ -60,7 +59,11 @@ export function useSendPendingComments(
   const count = pendingComments.length;
   const shouldRender = !!onSend && count > 0;
   const disabled = sending || count === 0 || !onSend || !toAgentPath;
-  const buttonLabel = `${verb} ${count} ${count === 1 ? "comment" : "comments"}`;
+  const buttonLabel = t("workspace.git.useSendPendingComments.sendComments", {
+    count,
+    defaultValue_one: "Send {{count, number}} comment",
+    defaultValue_other: "Send {{count, number}} comments",
+  });
 
   const send = useCallback(async () => {
     if (disabled || !onSend || !toAgentPath) return;

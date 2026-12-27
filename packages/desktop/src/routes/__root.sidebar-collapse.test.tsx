@@ -6,8 +6,11 @@ import {
   useSyncExternalStore,
 } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, render, screen } from "@/test-utils";
+import { act, screen } from "@/test-utils";
+import { noPluginIndicators, renderWithQueries } from "@/test-fixtures/render-with-queries";
 import { useSidebarCollapsed } from "@/components/SidebarContext";
+
+const render = renderWithQueries(noPluginIndicators);
 
 /**
  * Guards the 0.11.3 regression where `Cmd+B` faded the sidebar out but left its
@@ -30,6 +33,12 @@ const mocks = vi.hoisted(() => {
     },
   };
 });
+
+// The machine registry (mesh) has its own tests.
+vi.mock("@/lib/mesh/machine-registry", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  startMachineRegistry: () => () => undefined,
+}));
 
 vi.mock("@tanstack/react-router", () => ({
   createRootRoute: (opts: { component: unknown }) => ({ options: opts }),
@@ -93,6 +102,7 @@ vi.mock("@/components/Sidebar", () => ({
 vi.mock("@/components/CommandPalette", () => ({ CommandPalette: () => null }));
 
 import { Route } from "./__root";
+import { panelShare } from "@/test/panel-share";
 import { setupRootLayout } from "@/test/root-layout";
 
 beforeEach(setupRootLayout);
@@ -113,7 +123,7 @@ function sidebarPanel(): HTMLElement {
 }
 
 function sidebarWidth(): number {
-  return (Number(sidebarPanel().style.flexGrow) / 100) * GROUP_WIDTH;
+  return (panelShare(sidebarPanel()) ?? 0) * GROUP_WIDTH;
 }
 
 describe("global sidebar collapse", () => {
@@ -147,8 +157,7 @@ describe("global sidebar collapse", () => {
       this: HTMLElement,
     ) {
       if (!this.hasAttribute("data-panel")) return 0;
-      const grow = Number.parseFloat(this.style.flexGrow);
-      return Number.isFinite(grow) ? (grow / 100) * GROUP_WIDTH : GROUP_WIDTH / 2;
+      return (panelShare(this) ?? 1 / 2) * GROUP_WIDTH;
     });
     // The width query has not started yet: not loading, but not fetched either.
     mocks.width = { value: null, isFetched: false };

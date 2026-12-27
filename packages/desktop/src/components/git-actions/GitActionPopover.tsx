@@ -33,7 +33,7 @@ import {
 } from "./gitActivity";
 import type { GitAction, GitActionState } from "./useGitAction";
 
-export interface GitActionRegistration {
+interface GitActionRegistration {
   label: (t: UiTranslator) => string;
   icon: ComponentType<{ className?: string }>;
   searchTerms?: readonly string[];
@@ -42,7 +42,7 @@ export interface GitActionRegistration {
 /**
  * Additive registration seam for action-picker entries.
  */
-export const GIT_ACTION_REGISTRATIONS: Readonly<Record<GitAction, GitActionRegistration>> = {
+const GIT_ACTION_REGISTRATIONS: Readonly<Record<GitAction, GitActionRegistration>> = {
   commit: { label: (t) => t("workspace.git.gitActionPopover.commit", "Commit"), icon: GitCommit },
   stash: {
     label: (t) => t("workspace.git.gitActionPopover.stashChanges", "Stash changes"),

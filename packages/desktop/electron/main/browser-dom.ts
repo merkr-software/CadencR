@@ -36,8 +36,8 @@ export interface BrowserDomOutline {
   error?: string;
 }
 
-export const DEFAULT_DOM_MAX_LENGTH = 500_000;
-export const DEFAULT_OUTLINE_MAX_LENGTH = 40_000;
+const DEFAULT_DOM_MAX_LENGTH = 500_000;
+const DEFAULT_OUTLINE_MAX_LENGTH = 40_000;
 
 async function cdp(
   wc: WebContents,

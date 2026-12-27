@@ -6,7 +6,10 @@ import tarfile
 import tempfile
 import unittest
 
-from node_acquire import unpack, relative
+from unittest.mock import patch
+
+import node_acquire
+from node_acquire import acquire_locked, unpack, relative
 from node_overlay import archive_bytes, source_bindings
 
 
@@ -40,6 +43,37 @@ class NodeAcquisitionTest(unittest.TestCase):
             with self.subTest(members=members), tempfile.TemporaryDirectory() as directory:
                 with self.assertRaises(ValueError):
                     unpack(archive(members), Path(directory))
+
+    def test_a_reviewed_lock_rebuilds_its_tree_and_refuses_any_other_npm_content(self):
+        packages = {".": {"package.json": b'{"name":"server","version":"1.0.0"}', "lib/cli.js": b"inert"},
+                    "node_modules/dependency": {"package.json": b'{"name":"dependency","version":"2.0.0"}'}}
+        tarballs, sources = {}, []
+        for destination, contents in packages.items():
+            data = archive([("package/" + name, value, tarfile.REGTYPE) for name, value in contents.items()])
+            name = "server" if destination == "." else "dependency"
+            url = f"https://registry.npmjs.org/{name}/-/{name}.tgz"
+            tarballs[url] = data
+            sources.append({"name": name, "version": "1.0.0" if destination == "." else "2.0.0", "url": url,
+                            "sha256": hashlib.sha256(data).hexdigest(), "destination": destination,
+                            "expanded_size": sum(map(len, contents.values())),
+                            "files": [{"path": path, "sha256": hashlib.sha256(value).hexdigest(), "size": len(value),
+                                       "mode": "100644"} for path, value in contents.items()]})
+        with tempfile.TemporaryDirectory() as directory, \
+             patch.object(node_acquire, "fetch", side_effect=lambda url, maximum: tarballs[url]) as fetch:
+            root = Path(directory)
+            (root / "cache").mkdir()
+            for tree in ("first", "second"):
+                acquire_locked({"sources": sources}, root / tree, root / "cache")
+                self.assertEqual({path.relative_to(root / tree).as_posix(): path.read_bytes()
+                                  for path in (root / tree).rglob("*") if path.is_file()},
+                                 {"package.json": packages["."]["package.json"], "lib/cli.js": b"inert",
+                                  "node_modules/dependency/package.json":
+                                      packages["node_modules/dependency"]["package.json"]})
+            self.assertEqual(fetch.call_count, 2)
+            for index, (field, value) in enumerate((("sha256", "0" * 64), ("version", "1.0.1"), ("expanded_size", 1),
+                                                    ("files", sources[0]["files"][:1]))):
+                with self.subTest(field=field), self.assertRaises(ValueError):
+                    acquire_locked({"sources": [{**sources[0], field: value}]}, root / f"refused-{index}", root / "cache")
 
     def test_runtime_dollar_and_dotfiles_are_safe_but_dot_segments_are_not(self):
         relative("lib/common/protocol.$.js")

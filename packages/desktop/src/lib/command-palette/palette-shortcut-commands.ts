@@ -246,6 +246,77 @@ export const PALETTE_SHORTCUT_COMMANDS = {
         "plan, auto, accept edits, bypass",
       ),
   },
+  "agents-add": {
+    title: (t) => t("palette.shortcuts.agents-add", "Add an agent to the screen…"),
+    group: "View",
+    keywords: (t) =>
+      localizedSearchKeywords(
+        t,
+        "palette.shortcutKeywords.agents-add",
+        "new, start, create, bring, show, pane",
+      ),
+  },
+  "agents-next-calling": {
+    title: (t) => t("palette.shortcuts.agents-next-calling", "Next agent waiting for you"),
+    group: "View",
+    keywords: (t) =>
+      localizedSearchKeywords(
+        t,
+        "palette.shortcutKeywords.agents-next-calling",
+        "question, approval, failed, attention, jump",
+      ),
+  },
+  "agents-enlarge": {
+    title: (t) => t("palette.shortcuts.agents-enlarge", "Enlarge the active agent"),
+    group: "View",
+    keywords: (t) =>
+      localizedSearchKeywords(
+        t,
+        "palette.shortcutKeywords.agents-enlarge",
+        "fullscreen, maximize, zoom, focus, big",
+      ),
+  },
+  "agents-tidy": {
+    title: (t) =>
+      t("palette.shortcuts.agents-refresh", "Refresh the grid and tidy up finished agents"),
+    group: "View",
+    keywords: (t) =>
+      localizedSearchKeywords(
+        t,
+        "palette.shortcutKeywords.agents-refresh",
+        "reload, update, clean, clear, remove, done, hide",
+      ),
+  },
+  "agents-compose": {
+    title: (t) => t("palette.shortcuts.agents-compose", "Choose the agents of the grid…"),
+    group: "View",
+    keywords: (t) =>
+      localizedSearchKeywords(
+        t,
+        "palette.shortcutKeywords.agents-compose",
+        "compose, edit, follow, add, remove, grid, selection",
+      ),
+  },
+  "agents-new-grid": {
+    title: (t) => t("palette.shortcuts.agents-new-grid", "New grid of agents"),
+    group: "View",
+    keywords: (t) =>
+      localizedSearchKeywords(
+        t,
+        "palette.shortcutKeywords.agents-new-grid",
+        "tab, create, compose, mission, project",
+      ),
+  },
+  "agents-layout": {
+    title: (t) => t("palette.shortcuts.agents-layout", "Switch the agents layout"),
+    group: "View",
+    keywords: (t) =>
+      localizedSearchKeywords(
+        t,
+        "palette.shortcutKeywords.agents-layout",
+        "grid, columns, large, split, arrange",
+      ),
+  },
 } satisfies Partial<Record<ShortcutId, PaletteShortcutMeta>>;
 
 export type PaletteShortcutId = keyof typeof PALETTE_SHORTCUT_COMMANDS;

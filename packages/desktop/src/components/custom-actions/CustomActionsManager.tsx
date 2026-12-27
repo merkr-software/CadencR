@@ -29,7 +29,8 @@ export function moveId(ids: readonly number[], id: number, toIndex: number): num
 /**
  * One list of actions — the global ones, or one project's — to add, edit,
  * reorder (drag, or the row menu) and delete. The header shows the project's
- * actions first, then the global ones, each in this order.
+ * actions first, then the global ones, each in this order. Rows for a
+ * `SettingsCard`, which the caller owns.
  */
 export function CustomActionsManager(props: ManagerScope): ReactElement {
   const { t } = useUiTranslation();
@@ -49,37 +50,32 @@ export function CustomActionsManager(props: ManagerScope): ReactElement {
 
   if (query.isPending)
     return (
-      <LoadingRow
-        label={t("customActions.customActionsManager.loadingActions", "Loading actions…")}
-      />
+      <div className="p-4">
+        <LoadingRow
+          label={t("customActions.customActionsManager.loadingActions", "Loading actions…")}
+        />
+      </div>
     );
   if (query.isError) {
     return (
-      <ErrorRow
-        label={t("customActions.manager.loadFailed", "Could not load actions: {{error}}", {
-          error: apiErrorMessage(query.error, t("common.unknownError", "Unknown error")),
-        })}
-      />
+      <div className="p-4">
+        <ErrorRow
+          label={t("customActions.manager.loadFailed", "Could not load actions: {{error}}", {
+            error: apiErrorMessage(query.error, t("common.unknownError", "Unknown error")),
+          })}
+        />
+      </div>
     );
   }
   return (
-    <div className="space-y-2">
-      {actions.length === 0 ? (
-        <p className="text-sm text-muted-foreground">
-          {props.scope === "global"
-            ? t("customActions.manager.globalEmpty", "No action is shared by every project yet.")
-            : t(
-                "customActions.manager.projectEmpty",
-                "This project has no actions of its own yet.",
-              )}
-        </p>
-      ) : (
+    <div className="divide-y divide-border">
+      {actions.length > 0 && (
         <ol
           aria-label={t(
             "customActions.customActionsManager.actionsInHeaderOrder",
             "Actions, in header order",
           )}
-          className="divide-y divide-border rounded-md border"
+          className="divide-y divide-border"
         >
           {actions.map((action, index) => (
             <CustomActionManagerRow
@@ -101,20 +97,35 @@ export function CustomActionsManager(props: ManagerScope): ReactElement {
           ))}
         </ol>
       )}
-      <div className="flex items-center gap-2">
-        <Button size="sm" variant="outline" onClick={() => openEditor()}>
+      <div className="flex min-h-14 flex-wrap items-center justify-between gap-x-4 gap-y-2 px-5 py-3">
+        <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+          {actions.length === 0 ? (
+            <EmptyActionsNote scope={props.scope} />
+          ) : reorder.isPending ? (
+            <>
+              <Loader2Icon className="size-3 animate-spin" aria-hidden />
+              {t("customActions.customActionsManager.savingOrder", "Saving order…")}
+            </>
+          ) : null}
+        </p>
+        <Button size="sm" variant="outline" className="phone:min-h-11" onClick={() => openEditor()}>
           <PlusIcon />
           {t("customActions.new", "New action")}
         </Button>
-        {reorder.isPending && (
-          <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
-            <Loader2Icon className="size-3 animate-spin" aria-hidden />{" "}
-            {t("customActions.customActionsManager.savingOrder", "Saving order…")}
-          </span>
-        )}
       </div>
       <DeleteCustomActionDialog action={deleting} onClose={() => setDeleting(null)} />
     </div>
+  );
+}
+
+function EmptyActionsNote({ scope }: { scope: ManagerScope["scope"] }): ReactElement {
+  const { t } = useUiTranslation();
+  return (
+    <>
+      {scope === "global"
+        ? t("customActions.manager.globalEmpty", "No action is shared by every project yet.")
+        : t("customActions.manager.projectEmpty", "This project has no actions of its own yet.")}
+    </>
   );
 }
 

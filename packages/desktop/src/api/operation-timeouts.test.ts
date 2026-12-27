@@ -5,6 +5,7 @@ import {
   archiveOperationTimeout,
   autoNameOperationTimeout,
   isNoTimeoutPath,
+  meshOperationTimeout,
   neovimOperationTimeout,
   projectUpdateOperationTimeout,
   worktreeRemovalOperationTimeout,
@@ -58,7 +59,7 @@ describe("Neovim initialization request timeout", () => {
 
   it.each([
     { method: "GET", url: "/api/neovim/start" },
-    { method: "POST", url: "/api/neovim/stop" },
+    { method: "POST", url: "/api/neovim/migration" },
     { method: "POST", url: "/api/features/7/neovim/open/extra" },
     { method: "POST", url: "/api/features/not-a-number/neovim/open" },
   ])("keeps unrelated requests on their normal timeout", (config) => {
@@ -139,7 +140,6 @@ describe("project update request timeout", () => {
 
 describe("worktree removal request timeout", () => {
   it.each([
-    "/api/git/worktree?project_id=1&feature_id=2",
     "/api/git/worktree/safe?project_id=1&feature_id=2&force=false",
     "/api/git/worktree/orphan",
   ])("waits for the project's destroy commands before %s", async (url) => {
@@ -158,8 +158,7 @@ describe("worktree removal request timeout", () => {
   });
 
   it.each([
-    { method: "GET", url: "/api/git/worktree/info?project_id=1&feature_id=2" },
-    { method: "POST", url: "/api/git/worktree" },
+    { method: "GET", url: "/api/git/worktree/safe?project_id=1&feature_id=2" },
     { method: "DELETE", url: "/api/git/worktrees" },
   ])("keeps $method $url on its normal timeout", (config) => {
     expect(worktreeRemovalOperationTimeout(config)).toBeUndefined();
@@ -174,8 +173,7 @@ describe("long-running git and LSP no-timeout paths", () => {
     "/api/git/update-branch/continue",
     "/api/git/update-branch/abort",
     "/api/git/merge",
-    "/api/git/fetch",
-    "/api/git/fetch?feature_id=1",
+    "/api/git/merge?feature_id=1",
     "/api/lsp/sessions",
   ])("disables the 30s Axios timeout for %s", async (url) => {
     expect(isNoTimeoutPath(url)).toBe(true);
@@ -194,7 +192,6 @@ describe("long-running git and LSP no-timeout paths", () => {
   });
 
   it.each([
-    "/api/git/merge-conflicts",
     "/api/git/commit-log",
     "/api/git/commit-graph",
     "/api/git/push-input",
@@ -213,5 +210,36 @@ describe("long-running git and LSP no-timeout paths", () => {
       }),
     });
     expect(timeout).toBe(30000);
+  });
+});
+
+describe("mesh pairing request timeout", () => {
+  // The service's pairing deadline is 45 s and unpairing waits up to 30 s on
+  // the machine first: the default 30 s cut lost their answer (and its code).
+  it.each([
+    { method: "POST", url: "/api/mesh/pair" },
+    { method: "DELETE", url: "/api/mesh/nodes/22222222-2222-4222-8222-222222222222" },
+  ])("waits a minute for $method $url", async ({ method, url }) => {
+    const timeout = await customInstance<number>({
+      method,
+      url,
+      params: { force: true },
+      adapter: async (config) => ({
+        data: config.timeout,
+        status: 200,
+        statusText: "OK",
+        headers: {},
+        config,
+      }),
+    });
+    expect(timeout).toBe(60000);
+  });
+
+  it.each([
+    { method: "POST", url: "/api/mesh/pairing-code" },
+    { method: "GET", url: "/api/mesh/nodes" },
+    { method: "POST", url: "/api/mesh/sync-now" },
+  ])("keeps $method $url on its normal timeout", (config) => {
+    expect(meshOperationTimeout(config)).toBeUndefined();
   });
 });

@@ -26,6 +26,8 @@
 - [ ] Claude provider
 - [ ] Codex provider
 - [ ] OpenCode provider
+- [ ] Provider plugin (Cursor, Antigravity, ...)
+- [ ] Marketplace / plugins
 - [ ] Database / migration
 - [ ] API surface
 - [ ] Docs
@@ -73,5 +75,5 @@ Manual flows verified:
 ## Checklist
 
 - [ ] Commits follow the [Conventional Commits](https://www.conventionalcommits.org/) style.
-- [ ] Rebased onto the latest `main`.
+- [ ] Rebased onto the target version branch (`vX.Y.Z`).
 - [ ] Docs (README, CONTRIBUTING, etc.) updated for any user-visible change.

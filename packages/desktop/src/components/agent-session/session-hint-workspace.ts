@@ -13,8 +13,8 @@ export const SESSION_WORKSPACE_HINTS: readonly ((t: UiTranslator) => string)[] =
     ),
   (t) =>
     t(
-      "conversation.stream.sessionTips.paneNavigationIsConsistentEverywhereTheSame",
-      "Pane navigation is consistent everywhere: the same modifier + arrow keys move focus in the Editor, the Terminal, and the Unified Agents grid.",
+      "conversation.stream.sessionTips.paneNavigationSameKeys",
+      "Pane navigation is consistent everywhere: the same modifier + arrow keys move focus in the Editor, the Terminal, and the Agents page.",
     ),
   (t) =>
     t(
@@ -83,18 +83,18 @@ export const SESSION_WORKSPACE_HINTS: readonly ((t: UiTranslator) => string)[] =
     ),
   (t) =>
     t(
-      "conversation.stream.sessionTips.theUnifiedAgentsGridLetsYouArrow",
-      "The Unified Agents grid lets you arrow-key between every active session across every feature, so a busy workspace stays scannable.",
+      "conversation.stream.sessionTips.agentsPageNextWaiting",
+      "On the Agents page, one shortcut jumps to the next agent waiting for you, even if it is not on screen.",
     ),
   (t) =>
     t(
-      "conversation.stream.sessionTips.theUnifiedAgentsFilterSupportsExcludeAnd",
-      "The Unified Agents filter supports `/exclude:` and per-card hide actions when one noisy session should disappear from the current scan.",
+      "conversation.stream.sessionTips.agentsPageFind",
+      "On the Agents page, one field finds an agent by name and keeps only a project, a state, or a label. A filter you use often can be saved as a view.",
     ),
   (t) =>
     t(
-      "conversation.stream.sessionTips.theUnifiedAgentsViewCanCreateA",
-      "The Unified Agents view can create a new session directly with a project picker, no sidebar detour required.",
+      "conversation.stream.sessionTips.agentsPageAdd",
+      "The + button of the Agents page starts an agent in any project without leaving the page.",
     ),
   (t) =>
     t(

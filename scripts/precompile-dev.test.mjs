@@ -81,6 +81,7 @@ function fixture(t) {
       "precompile-dev.sh",
       "precompile-dev.mjs",
       "cargo-env.mjs",
+      "git-test-env.mjs",
       "disk-space.mjs",
       "git-worktrees.mts",
       "isolated-qa/build.mjs",

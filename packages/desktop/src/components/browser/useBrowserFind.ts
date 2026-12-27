@@ -16,6 +16,7 @@ import {
 } from "@/lib/desktop-bridge";
 
 import { showBrowserError } from "./browser-errors";
+import { trackFeature } from "@/lib/feature-usage";
 
 export interface BrowserFindModel {
   open: boolean;
@@ -118,6 +119,7 @@ export function useBrowserFind(activeTab: BrowserTabMetadata | null): BrowserFin
   }, [open]);
 
   const openFind = useCallback((): void => {
+    trackFeature("browser_find");
     // Repeated Find while the toolbar is already mounted should still reclaim
     // focus and select the current query.
     inputRef.current?.focus();

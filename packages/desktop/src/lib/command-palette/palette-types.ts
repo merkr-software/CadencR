@@ -26,6 +26,11 @@ export interface PaletteCommand {
   shortcutId?: ShortcutId;
   /** One line for the preview pane. */
   description?: string;
+  /**
+   * Why it cannot run here (another machine's conversation): the row shows
+   * greyed with this reason, and `run` only says it.
+   */
+  unavailableReason?: string;
   /** Runs once the palette has closed and handed focus back. */
   run?: () => void | Promise<void>;
   /** Opens a sub-view instead of closing. */

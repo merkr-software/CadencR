@@ -1,6 +1,6 @@
 import type { ReactElement } from "react";
 import { Maximize2Icon } from "lucide-react";
-import { HEADER_BUTTON_CLASS } from "@/components/CodeBlockHeader";
+import { HEADER_BUTTON_CLASS } from "@/components/markdown/shared/classes";
 import { useUiTranslation } from "@/lib/i18n/ui";
 
 /**

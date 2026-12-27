@@ -1,8 +1,9 @@
 use super::response::{misdirected, unauthorized};
+use super::ws::admit_ws;
 use crate::app_state::AppState;
 use crate::domain::editor::path_resolve::PathAccessScope;
-use crate::domain::mcp::control_grant::McpControlGrant;
 use crate::domain::plugin_tabs::principal::{self, PLUGIN_TOKEN_HEADER};
+use crate::domain::plugin_tabs::socket::SOCKET_PATH;
 use crate::domain::visual_frame::VISUAL_FRAME_PATH;
 use crate::error::AppError;
 use crate::shared::security::constant_time_str_eq;
@@ -16,7 +17,6 @@ use axum::{
 /// Non-CORS-safelisted header name, so any cross-origin `fetch` must trigger
 /// a preflight — which our CORS layer denies.
 pub const AUTH_HEADER: &str = "x-cadencr-token";
-pub const MCP_CONTROL_HEADER: &str = "x-cadencr-mcp-token";
 
 pub async fn auth_middleware(
     State(state): State<AppState>,
@@ -33,10 +33,22 @@ pub async fn auth_middleware(
         return next.run(request).await;
     }
 
-    // Only known WebSocket routes authenticate inside their upgrade handler.
+    // Only known WebSocket routes read their credential from the upgrade.
     // An Upgrade header on an ordinary API route must not bypass token checks.
-    if is_websocket_upgrade(&request) && is_known_loopback_ws_path(request.uri().path()) {
-        return next.run(request).await;
+    if is_websocket_upgrade(&request) {
+        let path = request.uri().path();
+        if is_known_ws_path(path) {
+            return match admit_ws(&state, None, request).await {
+                Ok(request) => next.run(request).await,
+                Err(response) => response,
+            };
+        }
+        // The plugin socket's handler authenticates its `cadencr-plugin.<token>`
+        // subprotocol. Not in `is_known_ws_path`, which the remote listener
+        // shares: there the path is that of `GET /api/plugin-tabs/{id}`.
+        if path == SOCKET_PATH {
+            return next.run(request).await;
+        }
     }
 
     if request.uri().path().starts_with("/internal/mcp/") {
@@ -80,7 +92,9 @@ const MAX_MCP_CONTROL_BODY_BYTES: usize = 2 * 1024 * 1024;
 /// another server's route, 400 `MCP_CONTROL_REQUEST_INVALID` when its source
 /// cannot be read. The request comes back with its body restored.
 async fn authorize_mcp_control(state: &AppState, request: Request) -> Result<Request, Response> {
-    let grant = McpControlGrant::from_headers(request.headers(), &state.mcp_control_secret)
+    let grant = state
+        .mcp
+        .grant_of(request.headers())
         .ok_or_else(unauthorized)?;
     let (parts, body) = request.into_parts();
     let bytes = axum::body::to_bytes(body, MAX_MCP_CONTROL_BODY_BYTES)
@@ -119,7 +133,7 @@ async fn authorize_plugin(
         .and_then(|value| value.to_str().ok())
         .unwrap_or_default()
         .to_string();
-    principal::authorize(&state.plugin_tab_grants, &token, parts).await
+    principal::authorize(&state.plugins.grants, &token, parts).await
 }
 
 pub(crate) fn is_websocket_upgrade(request: &Request) -> bool {
@@ -130,21 +144,14 @@ pub(crate) fn is_websocket_upgrade(request: &Request) -> bool {
         .is_some_and(|v| v.eq_ignore_ascii_case("websocket"))
 }
 
-/// The routes that self-authenticate via `middleware::authenticate_ws`.
-/// A new socket route must be added deliberately and wired to that check.
+/// The routes whose upgrades [`admit_ws`] authenticates, in place of the bearer
+/// check. A new socket route must be added deliberately, and take the
+/// `WsClient` it hands over.
 pub(super) fn is_known_ws_path(path: &str) -> bool {
     path == "/ws"
         || path == "/api/terminal/ws"
         || path == "/api/neovim/ws"
         || (path.starts_with("/api/lsp/sessions/") && path.ends_with("/connect"))
-}
-
-/// The loopback listener also hosts the plugin socket (self-authenticated by
-/// its `cadencr-plugin.<token>` subprotocol). It is deliberately not in
-/// [`is_known_ws_path`], which the remote listener shares: there the path is
-/// unrouted and would otherwise reach `GET /api/plugin-tabs/{id}` unauthenticated.
-fn is_known_loopback_ws_path(path: &str) -> bool {
-    is_known_ws_path(path) || path == crate::domain::plugin_tabs::socket::SOCKET_PATH
 }
 
 /// DNS-rebinding defense: `Host` must name the loopback interface and carry
@@ -189,6 +196,11 @@ fn split_host_port(host: &str) -> Option<(&str, Option<u16>)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::domain::mcp::control_grant::{
+        test_mcp_control_secret, McpControlGrant, McpControlServer, MCP_CONTROL_HEADER,
+    };
+    use crate::domain::mcp::state::McpState;
+    use crate::shared::ws_upgrade::WsClient;
     use axum::{
         body::Body,
         http::{Request as HttpRequest, StatusCode},
@@ -205,14 +217,14 @@ mod tests {
             .expect("pool");
         let mut state = AppState::with_pool(pool);
         state.auth_token = token.to_string();
-        state.port = TEST_PORT;
+        state.set_port(TEST_PORT);
         Router::new()
             .route("/api/health", get(|| async { "ok" }))
             .route(
                 "/api/projects/1/publication-release",
                 post(|| async { "ok" }),
             )
-            .route("/ws", get(|| async { "ok" }))
+            .route("/ws", get(|_client: WsClient| async { "ok" }))
             // Reads its source like the real control handlers do.
             .route(
                 "/internal/mcp/project/send-message",
@@ -247,12 +259,11 @@ mod tests {
 
     /// The project MCP grant of feature 42 / session 777 in a test state.
     fn control_token() -> String {
-        McpControlGrant {
-            server: crate::domain::mcp::control_grant::McpControlServer::Project,
+        McpState::new(test_mcp_control_secret().to_string(), None).mint(McpControlGrant {
+            server: McpControlServer::Project,
             feature_id: 42,
             session_id: 777,
-        }
-        .mint(crate::domain::mcp::control_grant::test_mcp_control_secret())
+        })
     }
 
     #[tokio::test]
@@ -312,15 +323,24 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn skips_known_ws_upgrades() {
-        let req = req_builder()
-            .uri("/ws")
-            .header(header::UPGRADE, "websocket")
-            .header(header::CONNECTION, "Upgrade")
-            .body(Body::empty())
-            .unwrap();
-        let resp = app_with_token("secret").await.oneshot(req).await.unwrap();
-        assert_eq!(resp.status(), StatusCode::OK);
+    async fn known_ws_upgrades_carry_their_credential_in_a_subprotocol() {
+        let app = app_with_token("secret").await;
+        for (protocol, expected) in [
+            (Some("cadencr-token.secret"), StatusCode::OK),
+            (Some("cadencr-token.wrong"), StatusCode::UNAUTHORIZED),
+            (None, StatusCode::UNAUTHORIZED),
+        ] {
+            let mut builder = req_builder()
+                .uri("/ws")
+                .header(header::UPGRADE, "websocket")
+                .header(header::CONNECTION, "Upgrade");
+            if let Some(protocol) = protocol {
+                builder = builder.header(header::SEC_WEBSOCKET_PROTOCOL, protocol);
+            }
+            let request = builder.body(Body::empty()).unwrap();
+            let response = app.clone().oneshot(request).await.unwrap();
+            assert_eq!(response.status(), expected, "{protocol:?}");
+        }
     }
 
     #[tokio::test]
@@ -435,7 +455,7 @@ mod tests {
             // The process secret itself is not a grant.
             (
                 "/internal/mcp/project/send-message",
-                crate::domain::mcp::control_grant::test_mcp_control_secret().into(),
+                test_mcp_control_secret().into(),
                 own,
                 StatusCode::UNAUTHORIZED,
             ),
@@ -553,13 +573,14 @@ mod tests {
             .expect("pool");
         let mut state = AppState::with_pool(pool);
         state.auth_token = "ui-secret".to_string();
-        state.port = TEST_PORT;
+        state.set_port(TEST_PORT);
 
-        let minted = state.plugin_tab_grants.mint(
+        let minted = state.plugins.grants.mint(
             GrantRequest::builder()
                 .plugin_id("test-tab".to_string())
-                .project_id(1)
-                .feature_id(2)
+                .place(crate::domain::plugin_tabs::grants::Place::conversation(
+                    1, 2,
+                ))
                 .scopes(vec![Scope::FilesRead])
                 .permissions_hash("hash".to_string())
                 .build(),

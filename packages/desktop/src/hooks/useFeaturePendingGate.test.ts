@@ -232,7 +232,7 @@ describe("useFeaturePendingGate", () => {
   });
 
   it("still reports a failure that is not the service's no-gate answer", async () => {
-    getPendingGate.mockRejectedValueOnce(new AxiosError("Network Error", "ERR_NETWORK"));
+    getPendingGate.mockRejectedValueOnce(new Error("database is locked"));
     useSessionStatusStore.setState({
       bySession: {
         1: { status: "question", kind: "permission", featureId: 10, seq: 1, requestId: "req-1" },
@@ -243,6 +243,25 @@ describe("useFeaturePendingGate", () => {
     });
     await waitFor(() => expect(result.current.isError).toBe(true));
     expect(result.current.errorMessage).toBeTruthy();
+  });
+
+  it("keeps loading through a lost connection, then shows the request", async () => {
+    getPendingGate
+      .mockRejectedValueOnce(new AxiosError("Network Error", "ERR_NETWORK"))
+      .mockResolvedValue({ kind: "permission", request_id: "req-1", payload: {} });
+    useSessionStatusStore.setState({
+      bySession: {
+        1: { status: "question", kind: "permission", featureId: 10, seq: 1, requestId: "req-1" },
+      },
+    });
+    const { result } = renderHook(() => useFeaturePendingGate({ featureId: 10, enabled: true }), {
+      wrapper: wrapper(),
+    });
+    await waitFor(() => expect(getPendingGate).toHaveBeenCalledTimes(1));
+    expect(result.current.isLoading).toBe(true);
+    expect(result.current.errorMessage).toBeNull();
+
+    await waitFor(() => expect(result.current.gate?.request_id).toBe("req-1"), { timeout: 3_000 });
   });
 
   it("does not fetch while disabled (popover closed)", () => {

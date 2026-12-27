@@ -5,12 +5,17 @@ import { CpuIcon, TerminalIcon } from "lucide-react";
 import type { TabAccessLevel } from "@/api/generated";
 import { cn } from "@/lib/utils";
 
-import { accessLevelCopy, ACCESS_LEVEL_TONE } from "./plugin-tab-access";
+import { accessLevelCopy, ACCESS_LEVEL_TONE, type AccessLevelContext } from "./plugin-tab-access";
 
-/** The level as a pill: "Read-only", "Runs commands" or "Native code". */
-export function PluginTabAccessBadge({ level }: { level: TabAccessLevel }): ReactElement {
+/** The level as a pill: "Read-only", "Acts in your name", "Runs commands" or "Native code". */
+export function PluginTabAccessBadge({
+  level,
+  ...context
+}: {
+  level: TabAccessLevel;
+} & AccessLevelContext): ReactElement {
   const { t } = useUiTranslation();
-  const copy = accessLevelCopy(level, t);
+  const copy = accessLevelCopy(level, t, context);
   return (
     <span
       data-access-level={level}

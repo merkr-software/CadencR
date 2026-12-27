@@ -18,19 +18,19 @@ interface FaqItem {
 export const FAQ_ITEMS: FaqItem[] = [
   {
     q: "What is CadencR?",
-    a: "CadencR is a free, open-source desktop IDE that unifies AI coding agents — Claude Code, OpenCode, and Codex — into one local workspace. Every task gets its own agent session, Git worktree, editor, terminal, and review flow, so you can read, steer, and ship without alt-tabbing between windows.",
+    a: "CadencR is a free, open-source desktop IDE that brings AI coding agents (Claude Code, Codex, OpenCode, Cursor, and Antigravity) into one local workspace. Each task has its own conversation, with a Git worktree, editor, terminal, browser, and review flow around it, so you can read, steer, and ship without alt-tabbing between windows.",
   },
   {
     q: "Is CadencR the same thing as Cadence?",
-    a: "No. CadencR — spelled C-A-D-E-N-C-R — is a desktop IDE for AI coding agents. It is not affiliated with Cadence Design Systems, the word cadence, or any other product named Cadence.",
+    a: "No. CadencR, spelled C-A-D-E-N-C-R, is a desktop IDE for AI coding agents. It is not affiliated with Cadence Design Systems, the word cadence, or any other product named Cadence.",
   },
   {
     q: "Which coding agents does CadencR support?",
-    a: "CadencR works with Claude Code, OpenCode, and Codex. It is provider-neutral by design, so each agent is surfaced through the same shared workflows instead of hardcoded, provider-specific assumptions.",
+    a: "Claude Code, OpenCode, and Codex are built in. Cursor and Antigravity are official plugins you install from the marketplace, and you can write a connector for any other agent that speaks the Agent Client Protocol (ACP). Every agent goes through the same workflows; the models, permission modes, and options depend on what each one supports.",
   },
   {
     q: "Is CadencR free and open source?",
-    a: "Yes. CadencR is free and open source under the Apache-2.0 license. You can read the source on GitHub, build it yourself, and bring your own Claude, OpenCode, or Codex credentials.",
+    a: "Yes. CadencR is free and open source under the Apache-2.0 license. You can read the source on GitHub, and build it yourself. You sign in to each agent with your own account, and its own pricing and limits apply.",
   },
   {
     q: "What platforms does CadencR run on?",

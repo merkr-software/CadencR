@@ -7,7 +7,8 @@ import {
   type ConversationUiActions,
 } from "@/components/generative-ui/ConversationUiActionsContext";
 import { openWorkspaceFile } from "@/components/generative-ui/widget-actions";
-import { VisualFrame, type VisualAction } from "@/components/visuals/VisualFrame";
+import type { VisualAction } from "@/components/visuals/useVisualFrameLifecycle";
+import { VisualFrame } from "@/components/visuals/VisualFrame";
 import { useVisualTheme } from "@/lib/visuals/live-theme";
 import { openVisualFullscreen } from "@/stores/visual-fullscreen-store";
 
@@ -15,6 +16,8 @@ interface HtmlVisualProps {
   code: string;
   variant?: "inline" | "fullscreen";
   onEscape?: () => void;
+  /** Another name its height is remembered under, for what holds its place before `code` is known. */
+  heightAlias?: string;
   /** The full-screen view's conversation actions; `undefined` reads the conversation's. */
   actions?: ConversationUiActions | null;
 }
@@ -28,6 +31,7 @@ const HtmlVisual = memo(function HtmlVisual({
   code,
   variant = "inline",
   onEscape,
+  heightAlias,
   actions: actionsOverride,
 }: HtmlVisualProps) {
   const { t } = useUiTranslation();
@@ -49,6 +53,7 @@ const HtmlVisual = memo(function HtmlVisual({
       html={code}
       theme={theme}
       variant={variant}
+      heightAlias={heightAlias}
       onEscape={onEscape}
       onAction={onAction}
     />

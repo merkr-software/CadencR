@@ -18,6 +18,7 @@ import {
  * stack at once (`composer.css`, `[data-stack-tone]`).
  */
 export type StackTone =
+  | "goal"
   | "agents"
   | "side"
   | "schedule"
@@ -29,7 +30,7 @@ export type StackTone =
 
 /**
  * Everything stacked on the composer card's top edge — running agents, side
- * questions, schedules, the queue, deferred requests, then what the draft
+ * questions, the goal, schedules, the queue, deferred requests, then what the draft
  * itself calls up (worktree tip, help, skill wizard) — as one tray: one
  * `--muted` wash and hairline, sections parted by hairlines. Empty, it is
  * not drawn. Crowded, its sections fold to one line each but the one open

@@ -8,7 +8,5 @@
  * - `reconnecting`: the socket died unexpectedly and the manager is rebuilding
  *   the session with backoff.
  * - `error`: session-open or transport failure (or reconnect gave up).
- *
- * @public
  */
 export type LspStatus = "unsupported" | "starting" | "ready" | "reconnecting" | "error";

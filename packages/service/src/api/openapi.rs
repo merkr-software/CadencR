@@ -5,12 +5,11 @@ use utoipa::OpenApi;
 
 use crate::app_state::AppState;
 use crate::domain::agents::claude_code::routes as claude_code_routes;
-use crate::domain::agents::codex::routes as codex_routes;
+use crate::domain::agents::codex_profiles::{self, routes as codex_routes};
 use crate::domain::agents::discovery::routes as discovery_routes;
 use crate::domain::agents::extensions as agent_extensions;
 use crate::domain::agents::extensions::routes as agent_extension_routes;
 use crate::domain::agents::orchestration_skills::routes as virtual_skills_routes;
-use crate::domain::agents::providers::development::routes as provider_development_routes;
 use crate::domain::agents::providers::installed::managed::routes as managed_provider_routes;
 use crate::domain::agents::providers::installed::routes as installed_provider_routes;
 use crate::domain::agents::updates::routes as provider_update_routes;
@@ -23,17 +22,22 @@ use crate::domain::editor::routes as editor_routes;
 use crate::domain::feature_layouts::models as feature_layouts_models;
 use crate::domain::feature_layouts::routes as feature_layouts_routes;
 use crate::domain::features::archive_routes as features_archive_routes;
-use crate::domain::features::auto_name_route as features_auto_name_route;
 use crate::domain::features::models as features_models;
 use crate::domain::features::recent_routes as features_recent_routes;
 use crate::domain::features::routes as features_routes;
 use crate::domain::features::settings_routes as features_settings_routes;
+use crate::domain::goals::models as goals_models;
+use crate::domain::goals::routes as goals_routes;
 use crate::domain::imports::models as imports_models;
 use crate::domain::imports::routes as imports_routes;
 use crate::domain::lsp::routes as lsp_routes;
+use crate::domain::mesh::models as mesh_models;
+use crate::domain::mesh::routes as mesh_routes;
+use crate::domain::mesh::{devices as mesh_devices, link_routes as mesh_link_routes};
 use crate::domain::neovim::migration as neovim_migration;
 use crate::domain::neovim::protocol as neovim_protocol;
 use crate::domain::neovim::routes as neovim_routes;
+use crate::domain::plugin_bundles::provider::routes as provider_development_routes;
 use crate::domain::ports::models as ports_models;
 use crate::domain::ports::routes as ports_routes;
 use crate::domain::projects::icon as projects_icon;
@@ -43,16 +47,22 @@ use crate::domain::prompt_queue::routes as prompt_queue_routes;
 use crate::domain::prompt_queue::store as prompt_queue_store;
 use crate::domain::push::models as push_models;
 use crate::domain::push::routes as push_routes;
+use crate::domain::quotas::models as quotas_models;
+use crate::domain::quotas::routes as quotas_routes;
 use crate::domain::remote::models as remote_models;
 use crate::domain::remote::routes as remote_routes;
+use crate::domain::resources::models as resources_models;
+use crate::domain::resources::routes as resources_routes;
 use crate::domain::restart_continuations::routes as restart_routes;
 use crate::domain::schedules::models as schedules_models;
 use crate::domain::schedules::recurrence as schedules_recurrence;
 use crate::domain::schedules::routes as schedules_routes;
 use crate::domain::sessions::activity_digest as sessions_activity_digest;
+use crate::domain::sessions::conversation_images as sessions_conversation_images;
 use crate::domain::sessions::models as sessions_models;
 use crate::domain::sessions::prompt_index as sessions_prompt_index;
 use crate::domain::sessions::routes as sessions_routes;
+use crate::domain::sessions::todo_models as session_todo_models;
 use crate::domain::terminal::alacritty_config as terminal_alacritty_config;
 use crate::domain::terminal::routes as terminal_routes;
 use crate::domain::themes::chrome as themes_chrome;
@@ -63,6 +73,7 @@ use crate::domain::usage_stats::models as usage_stats_models;
 use crate::domain::usage_stats::routes as usage_stats_routes;
 use crate::domain::workspace::models as workspace_models;
 use crate::domain::workspace::routes as workspace_routes;
+use crate::domain::ws_session::auto_name::routes as auto_name_routes;
 use crate::domain::ws_session::control_routes as ws_control_routes;
 use crate::domain::ws_session::protocol as ws_protocol;
 use crate::domain::ws_session::routes as ws_routes;
@@ -77,6 +88,7 @@ use crate::domain::ws_session::routes as ws_routes;
         crate::domain::telemetry::routes::reset_identity,
         crate::domain::telemetry::routes::ingest_diagnostic,
         crate::domain::telemetry::routes::activity,
+        crate::domain::telemetry::routes::feature_use,
         openapi_spec,
         restart_routes::get_active_close_work,
         restart_routes::stop_live_work,
@@ -105,11 +117,9 @@ use crate::domain::ws_session::routes as ws_routes;
         workspace_routes::set_workspace_settings_batch_handler,
         workspace_routes::get_settings_file_handler,
         workspace_routes::put_settings_file_handler,
-        workspace_routes::get_model_settings_handler,
         workspace_routes::set_model_setting_handler,
-        workspace_routes::get_provider_settings_handler,
         workspace_routes::set_provider_setting_handler,
-        workspace_routes::get_auto_name_prompt_handler,
+        auto_name_routes::get_auto_name_prompt_handler,
         projects_routes::list_projects_handler,
         projects_routes::create_project_handler,
         projects_routes::delete_project_handler,
@@ -128,11 +138,17 @@ use crate::domain::ws_session::routes as ws_routes;
         projects_routes::get_project_settings_file_handler,
         projects_routes::put_project_settings_file_handler,
         projects_icon::scan_project_icons_handler,
+        crate::domain::projects::clone::routes::get_project_by_origin_handler,
+        crate::domain::projects::clone::routes::get_portable_settings_handler,
+        crate::domain::projects::clone::routes::clone_project_handler,
+        crate::domain::projects::clone::routes::get_clone_job_handler,
+        crate::domain::projects::clone::routes::cancel_clone_job_handler,
         features_routes::list_features_handler,
         features_routes::list_feature_activity_handler,
         features_routes::get_archived_feature_count_handler,
         features_routes::list_feature_labels_handler,
         ports_routes::list_feature_ports_handler,
+        resources_routes::list_feature_resources_handler,
         features_routes::list_pinned_features_handler,
         features_recent_routes::list_recent_features_handler,
         features_recent_routes::list_active_features_handler,
@@ -140,6 +156,9 @@ use crate::domain::ws_session::routes as ws_routes;
         crate::domain::search::routes::search_messages_handler,
         features_routes::create_feature_handler,
         features_routes::get_feature_handler,
+        crate::domain::features::launch_key::get_feature_by_launch_key_handler,
+        crate::domain::features::launch_key::discard_unused_launch_handler,
+        crate::domain::features::by_uuid::get_feature_by_uuid_handler,
         features_routes::delete_feature_handler,
         features_routes::update_feature_title_handler,
         features_routes::update_feature_status_handler,
@@ -154,14 +173,12 @@ use crate::domain::ws_session::routes as ws_routes;
         features_routes::is_empty_handler,
         features_settings_routes::get_feature_settings_handler,
         features_settings_routes::set_feature_setting_handler,
-        features_settings_routes::get_feature_model_settings_handler,
         features_settings_routes::set_feature_model_setting_handler,
-        features_settings_routes::get_feature_provider_settings_handler,
         features_settings_routes::set_feature_provider_setting_handler,
         features_routes::get_working_dir_handler,
-        crate::domain::features::pending_gate::get_pending_gate_handler,
-        crate::domain::features::pending_gate::respond_gate_handler,
-        features_auto_name_route::auto_name_feature_handler,
+        crate::domain::mcp::control::gate_routes::get_pending_gate_handler,
+        crate::domain::mcp::control::gate_routes::respond_gate_handler,
+        auto_name_routes::auto_name_feature_handler,
         custom_actions_routes::list_actions_handler,
         custom_actions_routes::create_action_handler,
         custom_actions_routes::update_action_handler,
@@ -173,9 +190,15 @@ use crate::domain::ws_session::routes as ws_routes;
         custom_actions_routes::resolve_command_handler,
         custom_actions_routes::list_runs_handler,
         custom_actions_routes::cancel_run_handler,
+        quotas_routes::get_account_quota_handler,
+        quotas_routes::refresh_account_quota_handler,
+        quotas_routes::get_quota_pause_handler,
+        quotas_routes::schedule_quota_resume_handler,
+        quotas_routes::dismiss_quota_pause_handler,
+        goals_routes::get_session_goal_handler,
+        goals_routes::act_on_session_goal_handler,
         schedules_routes::list_schedules_handler,
         schedules_routes::create_schedule_handler,
-        schedules_routes::get_schedule_by_id_handler,
         schedules_routes::update_schedule_handler,
         schedules_routes::delete_schedule_handler,
         schedules_routes::set_schedule_enabled_handler,
@@ -203,24 +226,21 @@ use crate::domain::ws_session::routes as ws_routes;
         diff_comments_routes::create_diff_comment_handler,
         diff_comments_routes::update_diff_comment_handler,
         diff_comments_routes::delete_diff_comment_handler,
-        diff_comments_routes::mark_diff_comments_sent_handler,
         diff_comments_routes::delete_pending_diff_comments_handler,
         diff_comments_routes::list_diff_viewed_handler,
         diff_comments_routes::mark_diff_viewed_handler,
         diff_comments_routes::unmark_diff_viewed_handler,
-        diff_comments_routes::clear_all_diff_viewed_handler,
         sessions_routes::get_sessions_handler,
         sessions_routes::list_conversation_references_handler,
         sessions_routes::get_feature_agent_state_handler,
-        sessions_routes::get_unified_agents_handler,
         sessions_routes::get_agent_activity_digest_handler,
         sessions_routes::list_session_prompts_handler,
-        sessions_routes::get_draft_handler,
-        sessions_routes::save_draft_handler,
+        sessions_routes::list_conversation_images_handler,
         sessions_routes::refresh_session_handler,
         sessions_routes::get_message_full_content_handler,
         sessions_routes::get_message_preview_handler,
         sessions_routes::get_feature_row_summary_handler,
+        sessions_routes::get_feature_row_details_handler,
         terminal_routes::list_terminal_sessions_handler,
         terminal_routes::kill_terminal_sessions_handler,
         terminal_routes::alacritty_config_route,
@@ -241,6 +261,7 @@ use crate::domain::ws_session::routes as ws_routes;
         agent_extension_routes::search_mcp_registry,
         agent_extension_routes::get_mcp_registry_server,
         agent_extension_routes::list_installed_mcp_servers,
+        agent_extension_routes::get_mcp_server_icons,
         agent_extension_routes::install_mcp_server,
         agent_extension_routes::remove_mcp_server,
         agent_extension_routes::update_mcp_server,
@@ -280,11 +301,25 @@ use crate::domain::ws_session::routes as ws_routes;
         usage_stats_routes::dismiss_usage_recording_issue_handler,
         crate::domain::maintenance::routes::run_archived_cleanup_handler,
         crate::domain::lsp::root::lsp_root_handler,
-        imports_routes::list_claude_code_conversations_handler,
         imports_routes::list_provider_conversations_handler,
-        imports_routes::start_claude_code_import_handler,
         imports_routes::start_provider_import_handler,
         imports_routes::get_import_job_handler,
+        mesh_routes::get_self_node,
+        mesh_routes::update_self_node,
+        mesh_routes::refresh_self_capabilities,
+        mesh_link_routes::list_mesh_nodes,
+        mesh_link_routes::get_device_bundle,
+        mesh_link_routes::create_machine_pairing_code,
+        mesh_link_routes::pair_machine,
+        mesh_link_routes::unpair_machine,
+        mesh_link_routes::sync_mesh_now,
+        crate::domain::mcp::control::mesh_follow::list_remote_follows,
+        crate::domain::mesh::placement_routes::place_task,
+        crate::domain::mesh::launch_queue::routes::list_launches,
+        crate::domain::mesh::launch_queue::routes::enqueue_launch,
+        crate::domain::mesh::launch_queue::routes::cancel_launch,
+        crate::domain::mesh::launch_queue::routes::retry_launch,
+        crate::domain::mesh::launch_origin::get_launch_origin,
         remote_routes::status_handler,
         remote_routes::browser_origins_handler,
         remote_routes::enable_handler,
@@ -301,14 +336,12 @@ use crate::domain::ws_session::routes as ws_routes;
         crate::domain::themes::managed::routes::refresh_managed_theme_catalog,
         crate::domain::themes::managed::routes::install_managed_theme,
         crate::domain::themes::managed::routes::preview_managed_theme_package,
-        crate::domain::themes::managed::routes::preview_managed_theme,
         crate::domain::themes::managed::routes::apply_managed_theme,
         crate::domain::themes::managed::routes::update_managed_theme,
         crate::domain::themes::managed::routes::remove_managed_theme,
         crate::domain::themes::managed::routes::duplicate_managed_theme,
         themes_routes::list_themes_handler,
         themes_routes::create_theme_handler,
-        themes_routes::write_theme_handler,
         themes_routes::delete_theme_handler,
         themes_routes::theme_workspace_handler,
         crate::domain::plugin_tabs::managed::routes::get_managed_tabs,
@@ -328,6 +361,38 @@ use crate::domain::ws_session::routes as ws_routes;
         crate::domain::plugin_tabs::routes::plugin_tab_authoring_handler,
         crate::domain::plugin_tabs::routes::plugin_tab_workspace_handler,
         crate::domain::plugin_tabs::plugin_routes::plugin_tab_create_grant_handler,
+        crate::domain::plugin_tabs::page_routes::plugin_tab_create_page_grant_handler,
+        crate::domain::plugin_tabs::page_routes::plugin_page_projects_handler,
+        crate::domain::plugin_tabs::page_issues::plugin_page_issues_handler,
+        crate::domain::plugin_tabs::page_issues::plugin_page_issue_handler,
+        crate::domain::plugin_tabs::page_issues::plugin_page_issue_comments_handler,
+        crate::domain::plugin_tabs::page_issues::plugin_page_issue_comment_handler,
+        crate::domain::plugin_tabs::page_issues::plugin_page_issue_state_handler,
+        crate::domain::plugin_tabs::page_issues::plugin_page_issue_image_handler,
+        crate::domain::plugin_tabs::page_pulls::plugin_page_pulls_handler,
+        crate::domain::plugin_tabs::page_pulls::plugin_page_pull_handler,
+        crate::domain::plugin_tabs::page_pulls::plugin_page_pull_discussion_handler,
+        crate::domain::plugin_tabs::page_pulls::plugin_page_pull_files_handler,
+        crate::domain::plugin_tabs::page_pulls::plugin_page_pull_file_handler,
+        crate::domain::plugin_tabs::page_pulls::plugin_page_pull_image_handler,
+        crate::domain::plugin_tabs::page_pulls::plugin_page_pull_merge_status_handler,
+        crate::domain::plugin_tabs::page_pulls::plugin_page_pull_findings_handler,
+        crate::domain::plugin_tabs::page_pulls::plugin_page_pull_finding_handler,
+        crate::domain::plugin_tabs::page_pulls::plugin_page_avatar_handler,
+        crate::domain::plugin_tabs::page_pulls::plugin_page_conversations_handler,
+        crate::domain::plugin_tabs::page_pull_writes::plugin_page_pull_review_handler,
+        crate::domain::plugin_tabs::page_pull_writes::plugin_page_pull_comment_handler,
+        crate::domain::plugin_tabs::page_pull_writes::plugin_page_pull_reply_handler,
+        crate::domain::plugin_tabs::page_pull_writes::plugin_page_pull_resolved_handler,
+        crate::domain::plugin_tabs::page_pull_writes::plugin_page_pull_state_handler,
+        crate::domain::plugin_tabs::page_pull_writes::plugin_page_pull_merge_handler,
+        crate::domain::plugin_tabs::page_pull_writes::plugin_page_pull_cancel_merge_handler,
+        crate::domain::forge_conversations::routes::link_forge_conversation_handler,
+        crate::domain::plugin_tabs::process_routes::plugin_page_self_processes_handler,
+        crate::domain::plugin_tabs::process_routes::plugin_page_start_process_handler,
+        crate::domain::plugin_tabs::process_routes::plugin_page_self_stop_process_handler,
+        crate::domain::plugin_tabs::process_routes::plugin_page_processes_handler,
+        crate::domain::plugin_tabs::process_routes::plugin_page_stop_process_handler,
         crate::domain::plugin_tabs::plugin_routes::plugin_tab_revoke_current_grant_handler,
         crate::domain::plugin_tabs::plugin_routes::plugin_tab_self_configuration_handler,
         crate::domain::plugin_tabs::plugin_routes::plugin_tab_self_storage_list_handler,
@@ -341,12 +406,17 @@ use crate::domain::ws_session::routes as ws_routes;
         crate::domain::plugin_tabs::runtime_routes::plugin_tab_stop_backend_handler,
         crate::domain::plugin_tabs::runtime_routes::plugin_tab_renew_presence_handler,
         crate::domain::plugin_tabs::runtime_routes::plugin_tab_release_presence_handler,
+        crate::domain::plugin_tabs::indicator_routes::plugin_indicators_handler,
+        crate::domain::plugin_bundles::routes::plugin_bundle_list_handler,
+        crate::domain::plugin_bundles::routes::plugin_bundle_create_handler,
+        crate::domain::plugin_bundles::routes::plugin_bundle_workspace_handler,
+        crate::domain::plugin_bundles::routes::plugin_bundle_register_provider_handler,
+        crate::domain::plugin_tabs::indicator_routes::plugin_tab_self_set_indicators_handler,
+        crate::domain::plugin_tabs::indicator_routes::plugin_tab_close_indicators_handler,
         push_routes::vapid_key_handler,
         push_routes::subscribe_handler,
         push_routes::unsubscribe_handler,
         neovim_routes::start_route,
-        neovim_routes::stop_route,
-        neovim_routes::detect_route,
         neovim_routes::open_file_route,
         neovim_migration::migration_status_route,
         neovim_migration::migrate_to_plugin_route,
@@ -357,9 +427,11 @@ use crate::domain::ws_session::routes as ws_routes;
         crate::domain::telemetry::models::DeliveryStatus,
         crate::shared::service_log::ServiceLogStatus,
         crate::shared::service_log::ServiceLogOffReason,
-        crate::domain::telemetry::models::DiagnosticReport,
-        crate::domain::telemetry::models::DiagnosticCategory,
-        crate::domain::telemetry::models::DiagnosticFrame,
+        crate::shared::diagnostics::DiagnosticReport,
+        crate::domain::telemetry::FeatureUse,
+        crate::domain::telemetry::TrackedFeature,
+        crate::shared::diagnostics::DiagnosticCategory,
+        crate::shared::diagnostics::DiagnosticFrame,
         prompt_queue_store::QueuedPrompt,
         prompt_queue_store::QueuedPromptStatus,
         crate::domain::subagents::SubagentRun,
@@ -377,8 +449,8 @@ use crate::domain::ws_session::routes as ws_routes;
         crate::domain::marketplace::trust::MarketplaceTrustStatus,
         crate::domain::marketplace::trust::MarketplaceTrustState,
         crate::domain::marketplace::trust::MarketplaceTrustRecovery,
-        crate::domain::marketplace::models::SignedMixedCatalog,
-        crate::domain::marketplace::models::MixedCatalogPayload,
+        crate::domain::agents::providers::installed::managed::mixed_catalog::SignedMixedCatalog,
+        crate::domain::agents::providers::installed::managed::mixed_catalog::MixedCatalogPayload,
         crate::domain::themes::managed::models::InstallManagedThemeRequest,
         crate::domain::themes::managed::models::ManagedThemeInventoryEntry,
         crate::domain::themes::managed::models::RemoveManagedThemeRequest,
@@ -386,7 +458,7 @@ use crate::domain::ws_session::routes as ws_routes;
         crate::domain::themes::managed::models::DuplicateManagedThemeRequest,
         crate::domain::themes::managed::models::ManagedThemeDuplicateResponse,
         crate::domain::marketplace::models::ManagedThemeCatalogResponse,
-        crate::domain::marketplace::models::TabVersionUnavailable,
+        crate::domain::agents::providers::installed::managed::mixed_catalog::TabVersionUnavailable,
         themes_models::UserTheme,
         themes_models::ThemeDocument,
         themes_models::ThemeAppearance,
@@ -403,8 +475,6 @@ use crate::domain::ws_session::routes as ws_routes;
         themes_models::XtermPalette,
         themes_models::CreateThemeRequest,
         themes_models::CreateThemeResponse,
-        themes_models::WriteThemeRequest,
-        themes_models::WriteThemeResponse,
         themes_models::DeleteThemeResponse,
         crate::domain::themes::workspace::ThemeWorkspace,
         crate::domain::plugin_tabs::managed::InstallManagedTabRequest,
@@ -413,6 +483,8 @@ use crate::domain::ws_session::routes as ws_routes;
         crate::domain::plugin_tabs::managed::policy::PolicyFreshness,
         crate::domain::plugin_tabs::models::PluginTabSummary,
         crate::domain::plugin_tabs::models::PluginTabNetwork,
+        crate::domain::plugin_tabs::models::PluginTabNewAccess,
+        crate::domain::plugin_tabs::models::PluginTabSecretOrigin,
         crate::domain::plugin_tabs::models::PluginTabStatus,
         crate::domain::plugin_tabs::models::PluginTabEnablement,
         crate::domain::plugin_tabs::models::PluginTabProjectOverride,
@@ -434,10 +506,71 @@ use crate::domain::ws_session::routes as ws_routes;
         crate::domain::plugin_tabs::models::TabCommand,
         crate::domain::plugin_tabs::models::TabBackend,
         crate::domain::plugin_tabs::models::TabEditorContribution,
+        crate::domain::plugin_tabs::models::TabPageContribution,
+        crate::domain::plugin_tabs::page_routes::PluginPageProject,
+        crate::domain::plugin_tabs::page_routes::PluginPageRepository,
+        crate::domain::plugin_tabs::page_issues::PluginIssue,
+        crate::domain::plugin_tabs::page_issues::PluginIssueDetail,
+        crate::domain::plugin_tabs::page_forge::PluginCommentText,
+        crate::domain::plugin_tabs::page_forge::PluginForgeImage,
+        crate::domain::plugin_tabs::page_issues::PluginComment,
+        crate::domain::plugin_tabs::page_issues::PluginComments,
+        crate::domain::plugin_tabs::page_issues::PluginIssueStateChange,
+        crate::domain::plugin_tabs::page_pulls::PluginFindingChange,
+        crate::domain::plugin_tabs::page_pull_writes::PluginPullChange,
+        crate::domain::plugin_tabs::page_pull_writes::PluginThreadReply,
+        crate::domain::plugin_tabs::page_pull_writes::PluginThreadResolution,
+        crate::domain::git::forge::pulls::FileStatus,
+        crate::domain::git::forge::pulls::LineComment,
+        crate::domain::git::forge::pulls::Pull,
+        crate::domain::git::forge::pulls::PullChange,
+        crate::domain::git::forge::pulls::PullCommit,
+        crate::domain::git::forge::pulls::PullDetail,
+        crate::domain::git::forge::pulls::PullDiscussion,
+        crate::domain::git::forge::pulls::PullFile,
+        crate::domain::git::forge::pulls::PullFileText,
+        crate::domain::git::forge::pulls::PullFiles,
+        crate::domain::git::forge::pulls::PullPage,
+        crate::domain::git::forge::pulls::PullReview,
+        crate::domain::git::forge::pulls::PullReviewer,
+        crate::domain::git::forge::pulls::PullReviewState,
+        crate::domain::git::forge::pulls::PullThread,
+        crate::domain::git::forge::pulls::PullViewer,
+        crate::domain::git::forge::pulls::PullViewerReview,
+        crate::domain::git::forge::pulls::ReviewEvent,
+        crate::domain::git::forge::pulls::ReviewSubmission,
+        crate::domain::git::forge::merging::MergeChoice,
+        crate::domain::forge_conversations::ConversationActivity,
+        crate::domain::forge_conversations::Finding,
+        crate::domain::forge_conversations::FindingSeverity,
+        crate::domain::forge_conversations::FindingStatus,
+        crate::domain::forge_conversations::ForgeConversation,
+        crate::domain::forge_conversations::ForgeConversationLink,
+        crate::domain::forge_conversations::Purpose,
+        crate::domain::forge_conversations::SubjectKind,
+        crate::domain::plugin_tabs::page_issues::PluginIssueLabel,
+        crate::domain::plugin_tabs::page_issues::PluginIssuePage,
+        crate::domain::plugin_tabs::page_issues::PluginIssueState,
+        crate::domain::plugin_tabs::page_issues::PluginIssueUser,
         crate::domain::plugin_tabs::models::PluginTabBackendAvailability,
         crate::domain::plugin_tabs::models::PluginTabPendingUpdate,
         crate::domain::plugin_tabs::models::PluginTabBackendBinary,
         crate::domain::plugin_tabs::models::TabPlatform,
+        crate::domain::plugin_tabs::indicator_routes::PluginIndicatorList,
+        crate::domain::plugin_bundles::models::CreatePluginBundleRequest,
+        crate::domain::plugin_bundles::models::PluginBundleWorkspace,
+        crate::domain::plugin_bundles::models::PluginBundleSummary,
+        crate::domain::plugin_bundles::models::PluginBundleMember,
+        crate::domain::plugin_bundles::models::PluginBundleMemberState,
+        cadencr_plugin_core::plugin::PluginIssue,
+        cadencr_plugin_core::plugin::PluginIssueCode,
+        cadencr_plugin_core::plugin::PluginMemberKind,
+        crate::domain::plugin_tabs::indicator_routes::PluginIndicatorSource,
+        crate::domain::plugin_tabs::indicator_routes::SetPluginIndicatorsRequest,
+        crate::domain::plugin_tabs::indicators::PluginIndicator,
+        crate::domain::plugin_tabs::indicators::PluginIndicatorIcon,
+        crate::domain::plugin_tabs::indicators::PluginIndicatorTone,
+        crate::domain::plugin_tabs::indicators::PluginTabIndicators,
         crate::domain::plugin_tabs::exec::PluginExecRequest,
         crate::domain::plugin_tabs::exec::PluginExecResult,
         crate::domain::plugin_tabs::backend::models::PluginBackendRequest,
@@ -451,6 +584,7 @@ use crate::domain::ws_session::routes as ws_routes;
         crate::domain::plugin_tabs::runtime_routes::PluginTabPresenceRequest,
         crate::domain::agents::runtime::AgentCatalogResponse,
         crate::domain::agents::runtime::ProviderCatalogResponseEntry,
+        crate::domain::agents::adapter::ReadOnlyGuarantee,
         crate::domain::agents::runtime::ProviderProfileCapability,
         crate::domain::agents::runtime::ProviderResumeCommand,
         crate::domain::agents::runtime::ProviderPromptCapabilities,
@@ -458,10 +592,10 @@ use crate::domain::ws_session::routes as ws_routes;
         crate::domain::agents::runtime::ProviderProfilesResponse,
         crate::domain::agents::adapter::RuntimeConfigOverrides,
         crate::domain::agents::adapter::RuntimeEffectiveConfig,
-        crate::domain::agents::codex::profiles::CodexProfileView,
-        crate::domain::agents::codex::profiles::ProfileDraft,
-        crate::domain::agents::codex::profiles::ProfileUpdate,
-        crate::domain::agents::codex::profiles::ValidationResult,
+        codex_profiles::CodexProfileView,
+        codex_profiles::ProfileDraft,
+        codex_profiles::ProfileUpdate,
+        codex_profiles::ValidationResult,
         codex_routes::ProfilesResponse,
         codex_routes::SetActiveProfileRequest,
         codex_routes::SuccessResponse,
@@ -480,6 +614,9 @@ use crate::domain::ws_session::routes as ws_routes;
         agent_extensions::McpTransport,
         agent_extensions::McpRegistryPage,
         agent_extensions::McpRegistryServer,
+        agent_extensions::McpIcon,
+        agent_extensions::McpIconTheme,
+        agent_extensions::McpServerIcons,
         agent_extensions::McpInstallOption,
         agent_extensions::McpInput,
         agent_extensions::McpInputKind,
@@ -510,8 +647,8 @@ use crate::domain::ws_session::routes as ws_routes;
         restart_routes::DesktopQuitRequest,
         crate::domain::restart_continuations::RestartContinuationEntry,
         crate::domain::restart_continuations::RestartContinuationOutcome,
-        crate::domain::agents::providers::development::CreateProviderWorkspaceRequest,
-        crate::domain::agents::providers::development::ProviderWorkspace,
+        crate::domain::plugin_bundles::provider::CreateProviderWorkspaceRequest,
+        crate::domain::plugin_bundles::provider::ProviderWorkspace,
         installed_provider_routes::InstalledProvidersResponse,
         installed_provider_routes::InstalledProviderEntry,
         installed_provider_routes::InstalledProviderRejection,
@@ -579,19 +716,29 @@ use crate::domain::ws_session::routes as ws_routes;
         editor_mutation_routes::TrashPathResponse,
         editor_mutation_routes::EditorRootResponse,
         workspace_models::Setting,
-        workspace_models::ModelSettings,
-        workspace_models::AgentProviderSettings,
         workspace_models::SetSettingRequest,
         workspace_models::SetSettingsBatchRequest,
         workspace_models::SetModelSettingRequest,
         workspace_models::SetProviderSettingRequest,
         workspace_routes::SettingValueResponse,
-        workspace_routes::AutoNamePromptResponse,
+        auto_name_routes::AutoNamePromptResponse,
         workspace_routes::SettingsFileResponse,
         workspace_routes::WriteSettingsFileRequest,
         workspace_routes::WriteSettingsFileResponse,
         crate::domain::settings_store::SettingWarning,
         projects_models::Project,
+        crate::domain::projects::portable_settings::PortableProjectSettings,
+        crate::domain::projects::portable_settings::ExcludedSetting,
+        crate::domain::projects::portable_settings::ExclusionReason,
+        crate::domain::projects::clone::CloneProjectRequest,
+        crate::domain::projects::clone::jobs::CloneJob,
+        crate::domain::projects::clone::jobs::CloneJobStatus,
+        crate::domain::projects::clone::jobs::CloneOutcome,
+        crate::domain::projects::clone::progress::CloneProgress,
+        crate::domain::projects::clone::progress::CloneStage,
+        crate::domain::projects::clone::error::CloneError,
+        crate::domain::projects::clone::error::CloneErrorCode,
+        crate::domain::projects::clone::error::CloneErrorDetail,
         projects_models::PublicationReadinessResponse,
         crate::domain::projects::publication_package::PreparePublicationPackageRequest,
         crate::domain::projects::publication_package::PreparedPublicationPackage,
@@ -628,6 +775,7 @@ use crate::domain::ws_session::routes as ws_routes;
         crate::domain::search::models::ConversationIndexEntry,
         crate::domain::search::models::MessageSearchHit,
         features_models::CreateFeatureRequest,
+        crate::domain::features::launch_branch::LaunchBranch,
         features_models::CreateFeatureResponse,
         features_models::ArchivePreview,
         features_models::ArchiveRequest,
@@ -647,20 +795,21 @@ use crate::domain::ws_session::routes as ws_routes;
         features_models::WorkingDirResponse,
         features_models::FeatureSetting,
         features_models::SetFeatureSettingRequest,
-        features_models::FeatureModelSettings,
-        features_models::FeatureProviderSettings,
         features_models::SetFeatureModelSettingRequest,
         features_models::SetFeatureProviderSettingRequest,
         features_routes::SuccessResponse,
         ports_models::AllocatedPort,
         ports_models::FeaturePorts,
         ports_models::PortSource,
-        crate::domain::features::pending_gate::FeaturePendingGateResponse,
-        crate::domain::features::pending_gate::FeatureRespondGateRequest,
-        crate::domain::features::pending_gate::FeatureRespondGateResponse,
-        crate::domain::features::pending_gate::FeatureGateDecision,
-        crate::domain::features::pending_gate::FeaturePermissionAction,
-        crate::domain::features::pending_gate::FeaturePlanAction,
+        resources_models::FeatureResources,
+        resources_models::ProcessResources,
+        resources_models::ResourceSource,
+        crate::domain::mcp::control::gate_routes::FeaturePendingGateResponse,
+        crate::domain::mcp::control::gate_routes::FeatureRespondGateRequest,
+        crate::domain::mcp::control::gate_routes::FeatureRespondGateResponse,
+        crate::domain::mcp::control::gate_routes::FeatureGateDecision,
+        crate::domain::mcp::control::gate_routes::FeaturePermissionAction,
+        crate::domain::mcp::control::gate_routes::FeaturePlanAction,
         custom_actions_models::CustomAction,
         custom_actions_models::CustomActionVariable,
         custom_actions_models::CustomActionRun,
@@ -674,6 +823,21 @@ use crate::domain::ws_session::routes as ws_routes;
         custom_actions_models::Scope,
         custom_actions_models::TriggeredBy,
         custom_actions_models::SuccessResponse,
+        quotas_models::AccountQuota,
+        quotas_models::RefreshQuotaRequest,
+        quotas_models::QuotaPause,
+        quotas_models::ScheduleQuotaResumeRequest,
+        quotas_models::QuotaPauseDismissed,
+        goals_models::SessionGoal,
+        goals_models::SessionGoalRequest,
+        goals_models::SessionGoalActionBody,
+        goals_models::SessionGoalActionAck,
+        crate::domain::agents::adapter::GoalStatus,
+        crate::domain::agents::adapter::GoalAction,
+        crate::domain::agents::adapter::QuotaSnapshot,
+        crate::domain::agents::adapter::QuotaWindow,
+        crate::domain::agents::adapter::QuotaCredits,
+        crate::domain::agents::adapter::QuotaUnavailable,
         schedules_models::Schedule,
         schedules_models::ScheduleTarget,
         schedules_models::ScheduleContext,
@@ -691,6 +855,7 @@ use crate::domain::ws_session::routes as ws_routes;
         ws_control_routes::AgentSessionControlAck,
         virtual_skills_routes::VirtualSkillPayload,
         virtual_skills_routes::VirtualSkillParametersPayload,
+        crate::domain::agents::orchestration_skills::SkillMembers,
         crate::domain::agents::orchestration_skills::SkillWorktree,
         ws_protocol::SlashCommandPayload,
         ws_protocol::SlashCommandKindPayload,
@@ -706,30 +871,26 @@ use crate::domain::ws_session::routes as ws_routes;
         diff_comments_models::DiffComment,
         diff_comments_models::CreateDiffCommentRequest,
         diff_comments_models::UpdateDiffCommentRequest,
-        diff_comments_models::UpdatedResponse,
         diff_comments_models::DeletedResponse,
         sessions_models::AgentSessionRow,
         sessions_models::AgentBlock,
+        sessions_models::AgentImageSize,
         sessions_models::SessionState,
         sessions_models::FeatureAgentStateResponse,
-        sessions_models::UnifiedAgentsMode,
-        sessions_models::UnifiedAgentProject,
-        sessions_models::UnifiedAgentFeature,
-        sessions_models::UnifiedAgentEntry,
-        sessions_models::UnifiedAgentsResponse,
         sessions_activity_digest::AgentDigestToolCall,
         sessions_activity_digest::AgentDigestToolOutcome,
         sessions_activity_digest::AgentActivityDigestEntry,
         sessions_activity_digest::AgentActivityDigestResponse,
+        sessions_conversation_images::ConversationImage,
         sessions_prompt_index::SessionPrompt,
         sessions_prompt_index::SessionPromptsResponse,
-        sessions_models::DraftResponse,
-        sessions_models::SaveDraftRequest,
-        sessions_models::SaveDraftResponse,
         sessions_models::MessageFullContentResponse,
         sessions_models::MessagePreviewResponse,
         sessions_models::FeatureRowSummaryResponse,
-        sessions_models::TodoProgress,
+        session_todo_models::TodoProgress,
+        session_todo_models::TodoStatus,
+        session_todo_models::TodoEntry,
+        session_todo_models::FeatureRowDetailsResponse,
         sessions_models::RefreshSessionResponse,
         terminal_routes::TerminalSessionInfo,
         terminal_routes::KillTerminalsResponse,
@@ -760,16 +921,16 @@ use crate::domain::ws_session::routes as ws_routes;
         crate::domain::maintenance::routes::ArchivedCleanupRunStatus,
         crate::domain::maintenance::routes::ArchivedCleanupRunResponse,
         crate::domain::lsp::root::LspRootResponse,
-        crate::domain::lsp::probe::ServerProbe,
-        crate::domain::lsp::probe::LspLanguage,
-        crate::domain::lsp::managed::LspCatalogResponse,
-        crate::domain::lsp::managed::LspVersionUnavailable,
-        crate::domain::lsp::managed::InstallLspRequest,
-        crate::domain::lsp::managed::RemoveLspRequest,
+        crate::domain::lsp::ServerProbe,
+        crate::domain::lsp::LspLanguage,
+        crate::domain::lsp::LspCatalogResponse,
+        crate::domain::lsp::LspVersionUnavailable,
+        crate::domain::lsp::InstallLspRequest,
+        crate::domain::lsp::RemoveLspRequest,
         crate::domain::lsp::selection::LspResolveResponse,
         crate::domain::lsp::selection::LspSuggestion,
-        crate::domain::lsp::probe::ServerProbeStatus,
-        crate::domain::lsp::catalog::ServerRole,
+        crate::domain::lsp::ServerProbeStatus,
+        crate::domain::lsp::ServerRole,
         imports_models::ImportConversationSummary,
         imports_models::ListImportConversationsResponse,
         imports_models::StartImportRequest,
@@ -779,9 +940,35 @@ use crate::domain::ws_session::routes as ws_routes;
         imports_models::ImportedRecord,
         imports_models::SkippedRecord,
         imports_models::SkipReason,
+        mesh_models::NodeInfo,
+        mesh_models::NodeCapabilities,
+        mesh_models::ProviderCapability,
+        mesh_models::GitCapability,
+        mesh_models::UpdateSelfNodeRequest,
+        crate::domain::mesh::view::MeshNode,
+        crate::domain::mcp::control::mesh_follow::RemoteFollow,
+        crate::domain::mesh::load::NodeLoad,
+        crate::domain::mesh::placement_query::PlacementQuery,
+        crate::domain::mesh::placement_query::PlacementAnswer,
+        crate::domain::mesh::launch_queue::model::QueuedLaunch,
+        crate::domain::mesh::launch_origin::LaunchOrigin,
+        crate::domain::mesh::launch_queue::model::LaunchState,
+        crate::domain::mesh::launch_queue::model::LaunchError,
+        crate::domain::mesh::launch_queue::model::EnqueueLaunchRequest,
+        crate::domain::mesh::session_wire::PeerBranch,
+        crate::domain::mesh::placement_query::PlacementEntry,
+        crate::domain::mesh::placement_query::PlacedMachine,
+        crate::domain::features::placement::ReasonCode,
+        crate::domain::mesh::placement::ExclusionCode,
+        crate::domain::features::placement::PlacementSummary,
+        crate::domain::mesh::pairing::MachinePairingCode,
+        crate::domain::mesh::pairing::PairMachineRequest,
+        mesh_devices::DeviceBundle,
+        mesh_devices::BundleMachine,
+        mesh_devices::BundleError,
         remote_models::RemoteStatus,
         remote_models::RemoteBrowserOrigins,
-        crate::remote::pairing::PairingState,
+        crate::domain::remote::pairing::PairingState,
         remote_models::RemoteDevice,
         remote_models::RemoteAuditEntry,
         remote_models::PairingCodeResponse,
@@ -794,7 +981,6 @@ use crate::domain::ws_session::routes as ws_routes;
         push_models::PushSubscriptionKeys,
         push_models::PushSubscriptionResponse,
         neovim_protocol::NeovimStartResponse,
-        neovim_protocol::NeovimDetectResponse,
         neovim_protocol::OpenFileRequest,
         neovim_migration::NeovimMigrationStatus,
         neovim_migration::NeovimMigrationResponse,
@@ -817,23 +1003,18 @@ use crate::domain::ws_session::routes as ws_routes;
         ws_protocol::SessionTranscriptBlockPayload,
         ws_protocol::SessionCompactStartedPayload,
         ws_protocol::SessionCompactStoppedPayload,
-        ws_protocol::SessionDeletedPayload,
         ws_protocol::SessionClearedPayload,
         ws_protocol::SessionMcpServersPayload,
         ws_protocol::SessionPromptSteeringPayload,
         ws_protocol::McpServerStatusPayload,
         ws_protocol::HistoryResultPayload,
         ws_protocol::HistoryAddedPayload,
-        ws_protocol::DraftResultPayload,
-        ws_protocol::DraftSavedPayload,
         ws_protocol::BranchNeedsConfirmPayload,
         ws_protocol::WsSessionCommand,
         ws_protocol::AccessModeSetPayload,
         ws_protocol::BranchPayload,
         ws_protocol::HistoryGetPayload,
         ws_protocol::HistoryAddPayload,
-        ws_protocol::DraftGetPayload,
-        ws_protocol::DraftSavePayload,
         ws_protocol::RetryWorktreeSetupPayload,
         ws_protocol::RetryWorktreeSetupOkPayload,
         ws_protocol::PermissionDecision,
@@ -916,6 +1097,7 @@ async fn openapi_spec() -> Json<utoipa::openapi::OpenApi> {
 pub fn api_doc() -> utoipa::openapi::OpenApi {
     let mut document = ApiDoc::openapi();
     document.merge(crate::domain::git::openapi::api_doc());
+    document.merge(crate::domain::workflow::worktree_lifecycle::routes::api_doc());
     document
 }
 
@@ -936,7 +1118,7 @@ mod tests {
         let document = serde_json::to_value(api_doc()).unwrap();
         let schemas = &document["components"]["schemas"];
         let variants = schemas["WsSessionCommand"]["oneOf"].as_array().unwrap();
-        assert_eq!(variants.len(), 28);
+        assert_eq!(variants.len(), 25);
         for variant in variants {
             let action = variant["properties"]["action"]["enum"][0].as_str().unwrap();
             assert!(
@@ -959,7 +1141,6 @@ mod tests {
             ("access_mode.set", "AccessModeSetPayload"),
             ("branch.rewind", "BranchPayload"),
             ("history.add", "HistoryAddPayload"),
-            ("draft.save", "DraftSavePayload"),
             ("retry_worktree_setup", "RetryWorktreeSetupPayload"),
         ] {
             let variant = variants
@@ -1069,6 +1250,129 @@ mod tests {
             }
             serde_json::Value::Array(values) => values.iter().any(contains_null_schema),
             _ => false,
+        }
+    }
+}
+
+/// The table of what a plugin token may call, and the document its SDK's
+/// client is generated from, against the routes documented here.
+#[cfg(test)]
+mod plugin_surface_tests {
+    use std::collections::BTreeSet;
+
+    use serde_json::{json, Value};
+
+    use super::api_doc;
+    use crate::domain::plugin_tabs::policy::{self, POLICY};
+    use crate::domain::plugin_tabs::socket::SOCKET_PATH;
+    use crate::domain::plugin_tabs::surface::plugin_surface;
+
+    fn surface() -> Value {
+        plugin_surface(&api_doc()).unwrap()
+    }
+
+    #[test]
+    fn keeps_exactly_the_scoped_policy_operations() {
+        let surface = surface();
+        let mut documented = BTreeSet::new();
+        for (path, item) in surface["paths"].as_object().unwrap() {
+            for (verb, operation) in item.as_object().unwrap() {
+                documented.insert((path.clone(), verb.to_ascii_uppercase()));
+                assert!(operation["x-cadencr-scope"]
+                    .as_array()
+                    .is_some_and(|s| !s.is_empty()));
+                assert_eq!(operation["x-cadencr-tier"], "proposed");
+                let id = operation["operationId"].as_str().unwrap();
+                assert!(!id.ends_with("_handler"), "{id}");
+            }
+        }
+        let expected: BTreeSet<(String, String)> = policy::surface()
+            .map(|entry| (entry.path.to_string(), entry.method.to_string()))
+            .collect();
+        assert_eq!(documented, expected);
+        // Of what a plugin does for itself, only what a page's own code calls.
+        let pages = ["projects", "issues", "pulls", "avatar", "conversations"];
+        assert!(!surface["paths"]
+            .as_object()
+            .unwrap()
+            .keys()
+            .any(|path| path.contains("grants")
+                || path.split_once("/self/").is_some_and(|(_, own)| {
+                    !pages.contains(&own.split('/').next().unwrap_or(own))
+                })));
+        let features = &surface["paths"]["/api/features"]["get"]["x-cadencr-scope"];
+        assert_eq!(features, &json!(["features:read", "workspace:read"]));
+    }
+
+    #[test]
+    fn carries_every_referenced_schema_and_the_stream_payloads() {
+        let surface = surface();
+        let schemas = surface["components"]["schemas"].as_object().unwrap();
+        let text = surface.to_string();
+        let referenced = text.split("\"$ref\":\"#/components/schemas/").skip(1);
+        assert_ne!(referenced.clone().count(), 0);
+        for rest in referenced {
+            let name = rest.split('"').next().unwrap();
+            assert!(schemas.contains_key(name), "missing component {name}");
+        }
+        assert!(schemas.contains_key("GitStatusSnapshot"));
+        assert!(schemas.contains_key("WsSessionAction"));
+        assert!(schemas.contains_key("WsSessionEvent"));
+        assert!(schemas.contains_key("WsEnvelope"));
+        assert!(schemas.contains_key("Feature"));
+        assert!(!schemas.contains_key("PluginTabSummary"));
+        assert_eq!(
+            surface["x-cadencr-stream-topics"].as_array().unwrap().len(),
+            6
+        );
+    }
+
+    #[test]
+    fn generated_operation_names_are_unique() {
+        let surface = surface();
+        let mut ids = BTreeSet::new();
+        for item in surface["paths"].as_object().unwrap().values() {
+            for operation in item.as_object().unwrap().values() {
+                let id = operation["operationId"].as_str().unwrap().to_string();
+                assert!(ids.insert(id.clone()), "duplicate operationId {id}");
+            }
+        }
+    }
+
+    /// The table cannot rot: every entry is a documented route with that verb.
+    #[test]
+    fn every_entry_is_a_registered_route() {
+        let document = serde_json::to_value(api_doc()).unwrap();
+        for entry in POLICY {
+            let operation =
+                &document["paths"][entry.path][entry.method.to_ascii_lowercase().as_str()];
+            assert!(
+                operation.is_object(),
+                "{} {} is not in the OpenAPI document",
+                entry.method,
+                entry.path
+            );
+        }
+    }
+
+    /// A tab id equal to a static `/api/plugin-tabs/<segment>` would have its
+    /// `/api/plugin-tabs/{id}/…` routes shadowed by the host's own.
+    #[test]
+    fn every_static_plugin_tabs_segment_is_a_reserved_id() {
+        let document = serde_json::to_value(api_doc()).unwrap();
+        let documented = document["paths"].as_object().unwrap().keys().cloned();
+        let socket = std::iter::once(SOCKET_PATH.to_string());
+        for path in documented.chain(socket) {
+            let Some(rest) = path.strip_prefix("/api/plugin-tabs/") else {
+                continue;
+            };
+            let segment = rest.split('/').next().unwrap_or_default();
+            if !segment.starts_with('{') {
+                assert!(
+                    cadencr_plugin_core::tab::RESERVED_IDS.contains(&segment),
+                    "`{segment}` ({path}) must be in RESERVED_IDS"
+                );
+            }
         }
     }
 }

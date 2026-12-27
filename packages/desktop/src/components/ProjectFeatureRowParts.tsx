@@ -13,10 +13,12 @@ import {
 import { AgentIcon } from "@/components/AgentIcon";
 import type { Feature } from "@/api/generated";
 import { Button } from "@/components/ui/button";
+import { FeatureIndicatorBadges } from "@/components/FeatureIndicatorBadges";
 import { FeatureLabelChip } from "@/components/FeatureLabelChip";
 import { FeatureMetaBadge } from "@/components/FeatureMetaBadge";
 import { FeaturePortsBadge } from "@/components/FeaturePortsBadge";
 import { FeatureLabelEditor } from "@/components/FeatureLabelEditor";
+import { FeatureMachineBadge } from "@/components/FeatureMachineBadge";
 import { FeaturePrIndicator } from "@/components/PrStatusIndicators";
 import { FeatureTodoProgress } from "@/components/FeatureRowSummaryParts";
 import { NumStat } from "@/components/NumStat";
@@ -24,6 +26,7 @@ import { useSidebarConfigStore } from "@/stores/sidebar-config-store";
 import { useShallow } from "zustand/react/shallow";
 import type { SidebarConfig } from "@/lib/sidebar-config";
 import {
+  besideTitle,
   hasActivityItems,
   hasCodeItems,
   rowMetaItems,
@@ -46,6 +49,8 @@ interface FeatureRowMetaLineProps extends RowMetaInput {
   inline?: boolean;
   /** One part of the details on a line of its own (a fixed row's code or activity line). */
   part?: RowMetaPart;
+  /** The machine, the todo progress and the plugin indicators show elsewhere (`RowBeside`, where they never wrap out of sight). */
+  omitBeside?: boolean;
 }
 
 export interface FeatureLabelEditing {
@@ -57,16 +62,21 @@ export interface FeatureLabelEditing {
 }
 
 /**
- * A sidebar feature row's details: label, branch, diff stat, pull-request
- * state, todo progress and running-activity badges, each one switchable in the
- * display options. Its own line under the title, or (`inline`) items that sit
+ * A sidebar feature row's details: label, branch, machine, diff stat, pull-request
+ * state, todo progress, plugin indicators and running-activity badges, each one
+ * switchable in the display options. Its own line under the title, or (`inline`) items that sit
  * beside the title as far as they fit. Renders nothing when the row has none of
  * them to show, so a bare row stays a single line.
  */
 export function FeatureRowMetaLine(props: FeatureRowMetaLineProps): ReactElement | null {
   const show = useSidebarConfigStore(useShallow((state) => rowMetaOptions(state.config)));
+  const items = rowMetaItems(show, props);
   return (
-    <FeatureRowMetaItems {...props} items={rowMetaItems(show, props)} labelStyle={show.label} />
+    <FeatureRowMetaItems
+      {...props}
+      items={props.omitBeside ? besideTitle(items) : items}
+      labelStyle={show.label}
+    />
   );
 }
 
@@ -92,8 +102,6 @@ export function FeatureRowMetaItems({
   const items = rowMetaPart(all, part);
   const { branch, model, stats, todos } = items;
   const { t } = useUiTranslation();
-  const modelLabel =
-    model && (feature.model_session?.trim() || t("sidebar.provider.defaultModel", "Default"));
   // The label editor belongs with the label, never on the code line.
   const editor = part === "code" ? undefined : labelEditor;
   if (!editor && !hasCodeItems(items) && !hasActivityItems(items)) return null;
@@ -116,7 +124,6 @@ export function FeatureRowMetaItems({
       {branch && (
         <span
           data-feature-branch
-          title={branch}
           className="inline-flex min-w-0 items-center gap-1 text-muted-foreground"
         >
           <GitBranchIcon className="size-3 shrink-0" aria-hidden />
@@ -127,15 +134,8 @@ export function FeatureRowMetaItems({
           </span>
         </span>
       )}
-      {model && (
-        <span
-          data-feature-model
-          title={modelLabel ?? undefined}
-          className="min-w-0 truncate font-mono text-[10.5px] text-muted-foreground"
-        >
-          {modelLabel}
-        </span>
-      )}
+      {items.machine && <FeatureMachineBadge badge={items.machine} />}
+      {model && <MetaLineModel feature={feature} />}
       {stats && (
         <span data-feature-diff className="inline-flex shrink-0">
           <NumStat
@@ -152,6 +152,7 @@ export function FeatureRowMetaItems({
       )}
       {items.pr && <FeaturePrIndicator snapshot={prStatus} onOpen={onOpenPr} />}
       {todos && <FeatureTodoProgress summary={todos} />}
+      {items.indicators.length > 0 && <FeatureIndicatorBadges indicators={items.indicators} />}
       {items.activity && (
         <FeatureActivityIndicators
           shellCount={shellCount}
@@ -161,6 +162,20 @@ export function FeatureRowMetaItems({
       )}
       {items.ports && <FeaturePortsBadge ports={ports} onOpenPort={onOpenPort} />}
     </div>
+  );
+}
+
+/** The conversation's model, or "Default" when it runs the provider's own. */
+function MetaLineModel({ feature }: { feature: Feature }): ReactElement {
+  const { t } = useUiTranslation();
+  const label = feature.model_session?.trim() || t("sidebar.provider.defaultModel", "Default");
+  return (
+    <span
+      data-feature-model
+      className="min-w-0 truncate font-mono text-[10.5px] text-muted-foreground"
+    >
+      {label}
+    </span>
   );
 }
 
@@ -201,7 +216,7 @@ function MetaLineLabel({
   );
 }
 
-/** The quiet label style: a dot that names the label on hover. */
+/** The quiet label style: a dot, the label itself left to the row's details. */
 function FeatureLabelDot({ label }: { label: string | null | undefined }): ReactElement | null {
   const { t } = useUiTranslation();
   if (!label) return null;
@@ -210,7 +225,6 @@ function FeatureLabelDot({ label }: { label: string | null | undefined }): React
       role="img"
       data-feature-label
       aria-label={t("sidebar.row.label", "Label: {{label}}", { label })}
-      title={label}
       className="size-1.5 shrink-0 rounded-full bg-primary"
     />
   );

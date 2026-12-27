@@ -23,9 +23,19 @@ interface Props {
    * differently sized captures still align their text blocks.
    */
   height?: string;
+  /** Displayed width, when it differs from a two-column section's media. */
+  sizes?: string;
 }
 
-const { src, alt, reverse = false, bleed = true, caption, height } = Astro.props;
+const {
+  src,
+  alt,
+  reverse = false,
+  bleed = true,
+  caption,
+  height,
+  sizes = "(min-width: 768px) 850px, 100vw",
+} = Astro.props;
 
 const bleedClass = !bleed
   ? ""
@@ -44,7 +54,7 @@ const bleedClass = !bleed
       src={src}
       alt={alt}
       widths={[900, 1200, 1800, 2400]}
-      sizes="(min-width: 768px) 850px, 100vw"
+      sizes={sizes}
       format="webp"
       quality={95}
       loading="lazy"

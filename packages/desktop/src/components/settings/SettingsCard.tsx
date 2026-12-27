@@ -9,7 +9,7 @@ import { SettingsHeading } from "./SettingsHeading";
  * `SettingsSubsection`s, separated by hairline dividers.
  *
  * `padded` / `title` / `description` / `action` remain for the simple
- * single-block case (and the project-settings modal). When a card hosts
+ * single-block case. When a card hosts
  * multiple `SettingsSubsection`s, omit the card-level `title` and let each
  * sub-section render its own header + divider.
  */

@@ -62,6 +62,7 @@ const EVENT_PAYLOADS: { [E in EventName]: (payload: Record<string, unknown>) => 
       (Number.isSafeInteger(payload.resyncId) && Number(payload.resyncId) > 0)),
   "backend.error": (payload) => hasSubscription(payload) && isWireError(payload.error),
   shortcut: ({ id }) => typeof id === "string",
+  "config.changed": () => true,
 };
 
 function isEventName(value: unknown): value is EventName {

@@ -15,9 +15,8 @@ pnpm --filter @cadencr/desktop exec vite build --config ../../examples/custom-ta
 ```
 
 Install the folder as a local tab and enable it with native-backend consent.
-The tab strip opens its `tab` surface. `PluginEditorSurface` is the host
-primitive for embedding the same page in an editor pane; editor selection and
-file navigation are connected in the following implementation step.
+The tab strip opens its `tab` surface. To open files in it, choose it as the editor
+in **Settings → Editor** ([contract](../../../docs/CUSTOM_TABS.md#31-editor-contribution)).
 
-The example uses the checkout's unreleased SDK. Only copy a binary built for
+The example uses the SDK in this checkout. Only copy a binary built for
 the platform on which the example will run.

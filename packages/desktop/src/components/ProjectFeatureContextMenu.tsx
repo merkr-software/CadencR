@@ -19,6 +19,7 @@ import {
   XIcon,
 } from "lucide-react";
 import { ContextMenuSeparator } from "@/components/ui/context-menu";
+import { OpenInGridMenu } from "@/components/agents-view/OpenInGridMenu";
 import { ContextMenuActionItem } from "@/components/ContextMenuActionItem";
 import {
   useListArchiveCleanups,
@@ -30,7 +31,7 @@ import { useArchiveCleanupReviewStore } from "@/stores/archive-cleanup-review-st
 import { closeFeatureActivityNoun } from "@/lib/feature-activity-close";
 import { useProjectGit } from "@/hooks/useProjectGit";
 import { copyToClipboard } from "@/lib/clipboard";
-import { openPullRequestExternally, prNoun } from "@/lib/open-pull-request";
+import { openPullRequestExternally, prNoun } from "@/lib/pr-merge";
 import { archiveActionLabel, pinActionLabel } from "@/components/ProjectFeatureRowParts";
 import { useIsFeatureMarked, useUnreadStore } from "@/stores/unread-store";
 import { useSidebarRenameStore } from "@/stores/sidebar-rename-store";
@@ -88,6 +89,7 @@ export function ProjectFeatureContextMenu({
       <ContextMenuActionItem icon={ArrowRightIcon} onSelect={() => onNavigate(feature)}>
         {t("common.open", "Open")}
       </ContextMenuActionItem>
+      {!isArchived && <OpenInGridMenu feature={feature} />}
       {!isArchived && (
         <ContextMenuActionItem
           icon={isPinned ? PinOffIcon : PinIcon}
@@ -198,6 +200,16 @@ function CopyWorktreeItems({
       >
         {t("project.featureContextMenu.copyWorktreePath", "Copy worktree path")}
       </ContextMenuActionItem>
+    </>
+  );
+}
+
+/** The copy entries of another machine's row: it has no branch or worktree here, so those stay greyed. */
+export function CopyRemoteFeatureItems({ featureTitle }: { featureTitle: string }): ReactNode {
+  return (
+    <>
+      <CopyWorktreeItems branch="" worktreePath="" />
+      <CopyTitleItem featureTitle={featureTitle} />
     </>
   );
 }

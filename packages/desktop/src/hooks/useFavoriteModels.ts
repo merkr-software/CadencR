@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { useSettingWriter } from "./useSetting";
 import { settingsArrayToMap, useGetWorkspaceSettings } from "@/api/settings";
 import { FAVORITE_MODELS_SETTING_KEY, parseFavoriteModels } from "@/lib/favorite-models";
+import { trackFeature } from "@/lib/feature-usage";
 
 export interface FavoriteModelsResult {
   /** `provider:model` keys the user has starred. */
@@ -58,6 +59,7 @@ export function useFavoriteModels(): FavoriteModelsResult {
 
   const toggleFavorite = useCallback(
     (key: string) => {
+      trackFeature("model_favorite");
       // From the confirmed list as the write goes out, so quick toggles compose.
       void setValue((confirmed) => {
         // A list that can't be read was already reported; the toggle replaces it.

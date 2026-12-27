@@ -1,0 +1,12 @@
+/*
+ * @cadencr/tab-kit/diff: the styles of `Diff`. Import it after the preset:
+ *
+ *   @import "@cadencr/tab-kit/preset.css";
+ *   @import "@cadencr/tab-kit/diff.css";
+ *
+ * The lines have their own styles, out of the page's reach; these are for what
+ * the kit adds around them.
+ */
+
+/* The component ships pre-built; let Tailwind see its classes. */
+@source "./dist/diff.js";

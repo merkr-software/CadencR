@@ -7,7 +7,7 @@ import type { UiTranslator } from "./i18n/ui";
  * imperceptible — on Apple Silicon a 200 KB code-shaped file already takes
  * ~150 ms. Past that we render a placeholder ("Display diff" button) instead
  * of letting the main thread freeze. Mirrored on the backend
- * (`packages/service/src/domain/git/file_size.rs::LARGE_FILE_BYTES`) — keep
+ * (`packages/git/src/file_size.rs::LARGE_FILE_BYTES`) — keep
  * the two in sync.
  */
 export const LARGE_DIFF_BYTES = 200_000;

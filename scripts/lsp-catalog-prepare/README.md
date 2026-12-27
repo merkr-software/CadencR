@@ -22,6 +22,10 @@ python3 -B scripts/lsp-catalog-prepare/node_acquire.py \
 
 For an adapter recipe, acquisition uses its `upstream_entry`. Astro explicitly includes optional compiler packages `node_modules/@astrojs/compiler-binding-darwin-arm64`, `node_modules/@astrojs/compiler-binding-darwin-x64` and `node_modules/@astrojs/compiler-binding-linux-x64-gnu` with three `--include-optional` arguments. Other-target native packages are documented omissions; Pyright's optional `fsevents` accelerator is omitted.
 
+`acquire_locked` goes the other way for a package whose source lock is already
+complete: it rebuilds the exact tree from the lock's own tarballs. The published
+TypeScript package uses it, so no archive has to be tracked.
+
 ## Immutable first-party overlays
 
 ESLint, Astro and Svelte use the data-driven `adapter.mjs` with reviewed per-package configuration. Vue uses its own adapter around unmodified upstream Vue and TypeScript processes. SDK paths are resolved from the installed bundle. ESLint configuration fills empty host defaults and preserves explicit host values. The Vue adapter bridges upstream custom notifications and maps TypeScript diagnostics, hover, completion, definitions and references to original Vue source positions.

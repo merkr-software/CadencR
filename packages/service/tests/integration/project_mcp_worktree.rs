@@ -33,7 +33,7 @@ async fn worktree_ctx() -> Arc<McpContext> {
         INSERT INTO feature_settings (feature_id, key, value) VALUES
             (100, 'worktree_mode', 'new'),
             (100, 'worktree_path', '/tmp/current/wt-main'),
-            (100, 'worktree_reuse_branch', 'feature/main'),
+            (100, 'worktree_branch', 'feature/main'),
             (101, 'worktree_mode', 'reuse'),
             (101, 'worktree_path', '/tmp/current/wt-helper'),
             (101, 'worktree_reuse_branch', 'feature/helper'),
@@ -64,6 +64,8 @@ async fn project_get_worktree_status_lists_current_project_session_worktrees() {
     assert_eq!(sessions[0]["session"]["id"], 1000);
     assert_eq!(sessions[0]["worktree"]["mode"], "new");
     assert_eq!(sessions[0]["worktree"]["path"], "/tmp/current/wt-main");
+    assert_eq!(sessions[0]["worktree"]["branch"], "feature/main");
+    assert!(sessions[0].get("files").is_none(), "a listing stays light");
     assert_eq!(sessions[1]["session"]["id"], 1001);
     assert_eq!(sessions[1]["worktree"]["branch"], "feature/helper");
 }

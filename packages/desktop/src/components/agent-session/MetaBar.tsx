@@ -157,6 +157,7 @@ const MetaBarImpl = forwardRef<MetaBarHandle, MetaBarProps>(function MetaBar(pro
           section={section}
           providerId={displayProviderId}
           permissionMode={props.permissionMode}
+          accessMode={props.accessMode}
           enabledOptInModes={props.enabledOptInModes}
           providerModes={props.providerModes}
           onPermissionModeSet={props.onPermissionModeSet}

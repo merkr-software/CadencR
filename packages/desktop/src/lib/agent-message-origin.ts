@@ -11,6 +11,14 @@ export function isAgentSentMessage(
   return block.type === "user_message" && block.origin?.originKind === "session_generated";
 }
 
+/**
+ * Whether the message folds when it is long. One the service cut short does
+ * not: it already sits behind a "Show all" of its own.
+ */
+export function foldsAsReply(block: AgentBlockData): boolean {
+  return isAgentSentMessage(block) && block.truncatedContent !== true;
+}
+
 /** `turn_interrupted` content the service writes when a restart cut the turn off. */
 export const RESTART_INTERRUPTION = "restart";
 

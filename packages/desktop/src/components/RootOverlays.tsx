@@ -8,7 +8,6 @@ import { AppCloseDialog } from "@/components/AppCloseDialog";
 import { ServiceStatusNotifier } from "@/components/ServiceStatusNotifier";
 import { WindowStateNotifier } from "@/components/WindowStateNotifier";
 import { ImageLightboxHost } from "@/components/ImageLightbox";
-import { MermaidFullscreenHost } from "@/components/MermaidFullscreen";
 import { VisualFullscreenHost } from "@/components/visuals/VisualFullscreen";
 import { RichContentViewerHost } from "@/components/markdown/RichContentViewer";
 import { KeyboardShortcutsModal } from "@/components/KeyboardShortcutsModal";
@@ -17,18 +16,21 @@ import { UnifiedAgentsShortcut } from "@/components/UnifiedAgentsShortcut";
 import { LaunchDialogs } from "@/components/LaunchDialogs";
 import { SeasonEffects } from "@/components/season/SeasonEffects";
 import { ThemeDrawer } from "@/components/theme/ThemeDrawer";
+import { PluginIndicatorKeeper } from "@/components/plugin-tabs/PluginIndicatorKeeper";
 import { PluginTabPresenceKeeper } from "@/components/plugin-tabs/PluginTabPresenceKeeper";
 import { PluginEditorPresenceKeeper } from "@/components/editor/PluginEditorPresenceKeeper";
 import { PluginTabShortcutRelay } from "@/components/plugin-tabs/PluginTabShortcutRelay";
 import { useRemoteUpdateCheck } from "@/hooks/useRemoteUpdateCheck";
 import { useRouteFeatureIds, useRouteProjectId } from "@/hooks/useRouteFeatureIds";
 import type { AppCloseState } from "@/hooks/useAppClose";
+import type { DeleteFeature } from "@/hooks/useFeatureRowMutations";
 import { useShortcutsHelpStore } from "@/stores/shortcuts-help-store";
 import { useListFeatureWorktrees, type Feature } from "@/api/generated";
 import { getArchiveCleanupAvailability } from "@/components/archive-cleanup-availability";
 import { type FeatureArchiveAction } from "@/lib/feature-archive-decision";
 import { FEATURE_WORKTREES_STALE_MS } from "@/lib/sidebar-queries";
 import type { ArchiveFeatureOptions } from "@/hooks/useArchiveFeatureAction";
+import { useTrackFeature } from "@/lib/feature-usage";
 
 export interface ConfirmFeatureAction {
   action: FeatureArchiveAction;
@@ -41,7 +43,7 @@ interface RootOverlaysProps {
   confirmAction: ConfirmFeatureAction | null;
   setConfirmAction: Dispatch<SetStateAction<ConfirmFeatureAction | null>>;
   onArchiveFeature: (featureId: number, options: ArchiveFeatureOptions) => void;
-  onDeleteFeature: (featureId: number) => void;
+  onDeleteFeature: DeleteFeature;
   appClose: AppCloseState;
 }
 
@@ -84,6 +86,7 @@ export const RootOverlays = memo(function RootOverlays({
       <UnifiedAgentsShortcut />
       <SchedulesShortcut />
       <PluginTabPresenceKeeper />
+      <PluginIndicatorKeeper />
       <PluginEditorPresenceKeeper />
       <PluginTabShortcutRelay />
       <ShortcutsHelpHost />
@@ -93,7 +96,6 @@ export const RootOverlays = memo(function RootOverlays({
       <ThemeDrawer />
       <SeasonEffects />
       <ImageLightboxHost />
-      <MermaidFullscreenHost />
       <VisualFullscreenHost />
       <RichContentViewerHost />
       <ArchiveFeatureDialog
@@ -112,6 +114,7 @@ export const RootOverlays = memo(function RootOverlays({
       <FeatureDeleteDialog
         open={deleteConfirmAction != null}
         feature={deleteConfirmAction?.feature}
+        initialFocus="delete"
         onOpenChange={(open) => {
           if (!open) setConfirmAction(null);
         }}
@@ -151,6 +154,7 @@ function RouteCommandPalette({
  */
 function ShortcutsHelpHost(): ReactElement {
   const open = useShortcutsHelpStore((s) => s.open);
+  useTrackFeature("shortcuts_help", open);
   const setOpen = useShortcutsHelpStore((s) => s.setOpen);
   const projectId = useRouteProjectId();
   return <KeyboardShortcutsModal open={open} onOpenChange={setOpen} projectId={projectId} />;

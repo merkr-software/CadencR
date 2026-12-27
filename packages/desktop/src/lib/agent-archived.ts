@@ -5,7 +5,7 @@ import { cleanupReportSchema } from "@/lib/archive-cleanup-events";
 import { doneSummary, stepsNeedingAttention } from "@/lib/archive-cleanup-report";
 import { invalidateByUrlPrefix, queryClient } from "@/lib/queryClient";
 
-/** `app/agent_archived`: an agent archived a conversation with `project_archive_session`. */
+/** `app/agent_archived`: an agent archived a conversation with an archive tool. */
 const agentArchivedSchema = z.object({
   project_id: z.number(),
   feature_id: z.number(),

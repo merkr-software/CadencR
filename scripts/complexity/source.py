@@ -35,6 +35,7 @@ def production(file):
 @dataclass
 class Source:
     edges: set = field(default_factory=set)
+    # Modules named by a full `crate::` path outside a `use`.
     functions: list = field(default_factory=list)
     lines: set = field(default_factory=set)
     clones: list = field(default_factory=list)

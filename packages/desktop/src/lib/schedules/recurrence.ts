@@ -13,10 +13,10 @@ import { translateUi } from "@/lib/i18n/ui";
 
 export type IntervalUnit = "minutes" | "hours";
 
-export const UNIT_SECONDS: Record<IntervalUnit, number> = { minutes: 60, hours: 3600 };
+const UNIT_SECONDS: Record<IntervalUnit, number> = { minutes: 60, hours: 3600 };
 
 /** Matches the backend's floor; anything shorter is a runaway loop. */
-export const MIN_INTERVAL_SECONDS = 60;
+const MIN_INTERVAL_SECONDS = 60;
 
 export interface RecurrenceDraft {
   kind: RecurrenceKind;
@@ -101,7 +101,7 @@ function intervalToUnitValue(seconds: number): {
   return { intervalValue: Math.round(seconds / 60), intervalUnit: "minutes" };
 }
 
-export function draftIntervalSeconds(draft: RecurrenceDraft): number {
+function draftIntervalSeconds(draft: RecurrenceDraft): number {
   return Math.round(draft.intervalValue) * UNIT_SECONDS[draft.intervalUnit];
 }
 

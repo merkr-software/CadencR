@@ -43,6 +43,11 @@ interface AgentQuestionContentProps {
   onLater?: () => void;
   questionCount: number;
   isSubmitting?: boolean;
+  /**
+   * The answer's field takes the keyboard as it appears. Not beside other
+   * conversations: the user may be typing in one of them.
+   */
+  takesFocus: boolean;
 }
 
 /**
@@ -65,6 +70,7 @@ function AgentQuestionContent({
   onLater,
   questionCount,
   isSubmitting,
+  takesFocus,
 }: AgentQuestionContentProps): React.ReactElement {
   const { t } = useUiTranslation();
   const currentQuestion = form.currentQuestion!;
@@ -127,7 +133,7 @@ function AgentQuestionContent({
               inline &&
                 "h-8 border-border/50 bg-muted/40 shadow-none focus-visible:ring-1 focus-visible:ring-ring/40",
             )}
-            autoFocus
+            autoFocus={takesFocus}
           />
         </div>
       )}
@@ -210,6 +216,7 @@ export function AgentQuestionDrawer({
         onCancel={onCancel}
         onLater={phoneLater}
         questionCount={questions.length}
+        takesFocus={!disableShortcuts}
       />
     </fieldset>
   );

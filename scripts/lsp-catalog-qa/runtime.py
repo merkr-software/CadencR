@@ -9,7 +9,7 @@ import platform
 import subprocess
 import sys
 
-from handoff import ROOT, TARGETS, digest, hex_digest, regular, require, verify
+from handoff import ROOT, TARGETS, digest, hex_digest, payload_folder, regular, require, verify
 import isolation
 sys.path.insert(0, str(ROOT / "scripts"))
 from official_plugin_lsp_archive import inventory, unpack
@@ -87,8 +87,7 @@ def package_input(handoff, record, target, work):
             and descriptor["version"] == recipe["package_version"]
             and descriptor["distribution"]["binary"] == record["targets"], "candidate identity or target bindings differ")
     selected = record["targets"][target]
-    folder = target if selected["runtime"] == "native" else "all"
-    stage = source / "payload" / folder
+    stage = source / "payload" / payload_folder(selected, target)
     archive = regular(stage / "bundle.tar.gz", 64 * 1024 * 1024)
     require(digest(archive) == selected["sha256"] and len(archive) == selected["size"], "candidate archive differs from signed target")
     lock_raw = regular(stage / "source-lock.json", 16 * 1024 * 1024)

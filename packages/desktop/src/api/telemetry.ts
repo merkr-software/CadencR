@@ -68,8 +68,19 @@ export async function resetTelemetryIdentity(): Promise<TelemetryState> {
 }
 
 export const TELEMETRY_QUERY_KEY = ["telemetry-preferences"] as const;
-export const TELEMETRY_DECISION_VERSION = 1;
+/** The first choice whose usage analytics cover feature uses and the daily summary. */
+const FEATURE_USAGE_DECISION_VERSION = 2;
 
+/** Usage analytics were accepted before they covered which features are used. */
+export function usageScopeWidened(state: TelemetryState): boolean {
+  return (
+    state.decision_version != null &&
+    state.decision_version < FEATURE_USAGE_DECISION_VERSION &&
+    state.usage_enabled
+  );
+}
+
+/** Someone who turned usage analytics off has nothing new to agree to. */
 export function needsTelemetryDecision(state: TelemetryState): boolean {
-  return (state.decision_version ?? 0) < TELEMETRY_DECISION_VERSION;
+  return state.decision_version == null || usageScopeWidened(state);
 }

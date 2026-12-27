@@ -21,6 +21,15 @@ export const SWITCH_ROWS: readonly SidebarToggle[] = [
       ),
   ),
   displayToggle(
+    "detailsPr",
+    () => translateUi("sidebar.display.detailsPr.label", "Pull requests and checks"),
+    () =>
+      translateUi(
+        "sidebar.display.detailsPr.description",
+        "Each pull or merge request with its CI checks and reviews, in the details a conversation opens on hover, or on a long press on a phone.",
+      ),
+  ),
+  displayToggle(
     "forMe",
     () => translateUi("sidebar.display.forMe.label", "For me block"),
     () =>
@@ -172,6 +181,15 @@ export const ROW_ELEMENTS: readonly SidebarToggle[] = [
       translateUi(
         "sidebar.display.rowElement.todos.description",
         "How many of the agent's todos are done, until it finishes them all.",
+      ),
+  ),
+  displayToggle(
+    "plugins",
+    () => translateUi("sidebar.display.rowElement.plugins.label", "Plugin indicators"),
+    () =>
+      translateUi(
+        "sidebar.display.rowElement.plugins.description",
+        "What your plugins report about the conversation: an icon and a few characters, in a status color.",
       ),
   ),
 ];

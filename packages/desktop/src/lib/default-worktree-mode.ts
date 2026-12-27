@@ -9,7 +9,7 @@ export function defaultWorktreeModeMutationKey(projectId: number) {
   return ["project-setting", projectId, DEFAULT_WORKTREE_MODE_KEY] as const;
 }
 
-export function parseDefaultWorktreeMode(value: string | null | undefined): DefaultWorktreeMode {
+function parseDefaultWorktreeMode(value: string | null | undefined): DefaultWorktreeMode {
   return value === "skip" ? "skip" : "new";
 }
 
@@ -23,7 +23,9 @@ export function defaultWorktreeModeFromSettings(
 
 /** An older client may have saved a choice that never produced a checkout.
  * Never redirect an existing worktree or retry a failed setup in the project. */
-export function hasPendingWorktreeChoice(settings: Record<string, string>): boolean {
+export function hasPendingWorktreeChoice(
+  settings: Readonly<Partial<Record<string, string>>>,
+): boolean {
   return (
     settings.skip_worktree !== "true" &&
     (settings.worktree_mode === "new" || settings.worktree_mode === "reuse") &&

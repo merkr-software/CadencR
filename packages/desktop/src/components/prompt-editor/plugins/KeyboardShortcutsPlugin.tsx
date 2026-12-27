@@ -9,6 +9,7 @@ import {
 } from "lexical";
 import { setEditorText } from "../editor-utils";
 import { useIsMobile } from "@/hooks/useIsMobile";
+import type { PromptEditorSyntax } from "../prompt-command-syntax";
 
 interface KeyboardShortcutsPluginProps {
   onEnterSend?: () => boolean;
@@ -21,22 +22,41 @@ interface KeyboardShortcutsPluginProps {
    * walking history wherever the caret is, so one press per entry suffices.
    */
   isBrowsingHistory?: () => boolean;
-  shellCommandsEnabled: boolean;
+  /** How a recalled prompt is drawn. Keep it stable. */
+  syntax: PromptEditorSyntax;
 }
 
-function hasDomSiblingInDirection(
+/** A `<br>` gives an empty line its height, or the caret its place after a token. */
+function isScaffolding(node: Node): boolean {
+  return node.nodeName === "BR";
+}
+
+/** Whether a line or text stands before (after) the caret, anywhere up to the root. */
+function hasContentInDirection(
   rootElement: HTMLElement,
-  node: Node,
-  direction: "previous" | "next",
+  anchor: Node,
+  offset: number,
+  boundary: "start" | "end",
 ): boolean {
-  let current: Node | null = node;
-
-  while (current && current !== rootElement) {
-    const sibling = direction === "previous" ? current.previousSibling : current.nextSibling;
-    if (sibling) return true;
-    current = current.parentNode;
+  const isContent = (node: ChildNode): boolean => !isScaffolding(node);
+  if (anchor.nodeType === Node.TEXT_NODE) {
+    if (boundary === "start" ? offset > 0 : offset < (anchor.textContent?.length ?? 0)) return true;
+  } else {
+    const children = [...anchor.childNodes];
+    const beside = boundary === "start" ? children.slice(0, offset) : children.slice(offset);
+    if (beside.some(isContent)) return true;
   }
-
+  for (
+    let current: Node | null = anchor;
+    current && current !== rootElement;
+    current = current.parentNode
+  ) {
+    let sibling = boundary === "start" ? current.previousSibling : current.nextSibling;
+    while (sibling && !isContent(sibling)) {
+      sibling = boundary === "start" ? sibling.previousSibling : sibling.nextSibling;
+    }
+    if (sibling) return true;
+  }
   return false;
 }
 
@@ -52,22 +72,7 @@ function isCursorAtDocumentBoundary(
 
   const anchorNode = selection.anchorNode;
   if (!anchorNode || !rootElement.contains(anchorNode)) return false;
-
-  if (anchorNode.nodeType === Node.TEXT_NODE) {
-    const textLength = anchorNode.textContent?.length ?? 0;
-    if (boundary === "start" && selection.anchorOffset > 0) return false;
-    if (boundary === "end" && selection.anchorOffset < textLength) return false;
-  } else {
-    const childCount = anchorNode.childNodes.length;
-    if (boundary === "start" && selection.anchorOffset > 0) return false;
-    if (boundary === "end" && selection.anchorOffset < childCount) return false;
-  }
-
-  return !hasDomSiblingInDirection(
-    rootElement,
-    anchorNode,
-    boundary === "start" ? "previous" : "next",
-  );
+  return !hasContentInDirection(rootElement, anchorNode, selection.anchorOffset, boundary);
 }
 
 /**
@@ -81,7 +86,7 @@ export function KeyboardShortcutsPlugin({
   onArrowUp,
   onArrowDown,
   isBrowsingHistory,
-  shellCommandsEnabled,
+  syntax,
 }: KeyboardShortcutsPluginProps) {
   const [editor] = useLexicalComposerContext();
   // On phones the soft keyboard has no Shift+Enter, so plain Enter must insert
@@ -120,7 +125,7 @@ export function KeyboardShortcutsPlugin({
           const result = callback();
           event?.preventDefault();
           if (result === null) return true;
-          setEditorText(editor, result, true, shellCommandsEnabled);
+          setEditorText(editor, result, syntax);
           return true;
         },
         COMMAND_PRIORITY_NORMAL,
@@ -137,13 +142,13 @@ export function KeyboardShortcutsPlugin({
     };
   }, [
     editor,
+    isBrowsingHistory,
     isMobile,
+    onArrowDown,
+    onArrowUp,
     onEnterSend,
     onModEnterSend,
-    onArrowUp,
-    onArrowDown,
-    isBrowsingHistory,
-    shellCommandsEnabled,
+    syntax,
   ]);
 
   return null;

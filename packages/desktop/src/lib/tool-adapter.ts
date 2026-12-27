@@ -1,6 +1,5 @@
 import {
   type ApplyPatchPreview,
-  extractApplyPatchPreviewPartial,
   extractApplyPatchPreviewsPartial,
   isApplyPatchToolName,
 } from "@/lib/apply-patch";
@@ -26,6 +25,11 @@ export function isFileChangeTool(toolName: string | undefined): boolean {
 
 export function isTaskTodoTool(toolName: string | undefined): boolean {
   return toolName != null && TASK_TODO_TOOLS.has(toolName);
+}
+
+/** A tool that writes the agent's todo list: whole (`TodoWrite`) or task by task. */
+export function isTodoTool(toolName: string | undefined): boolean {
+  return toolName === "TodoWrite" || isTaskTodoTool(toolName);
 }
 
 export function extractBashOutput(toolArgs?: string): string | undefined {
@@ -153,7 +157,7 @@ export function extractTaskOutput(toolArgs?: string): string | undefined {
   return trimmed || undefined;
 }
 
-export function extractToolStatus(toolArgs?: string): string | undefined {
+function extractToolStatus(toolArgs?: string): string | undefined {
   const args = parseToolArgsObject(toolArgs);
   return args ? toolStatusOf(args) : undefined;
 }
@@ -193,16 +197,6 @@ export function isToolCallError(toolArgs?: string): boolean {
 
 export function isFailedToolStatus(status: string | undefined): boolean {
   return status === "failed" || status === "error";
-}
-
-export function extractInlineDiffPreview(
-  toolName: string,
-  toolArgs?: string,
-): InlineDiffPreview | null {
-  if (isApplyPatchToolName(toolName)) {
-    return toolArgs ? extractApplyPatchPreviewPartial(toolArgs) : null;
-  }
-  return extractInlineDiffPreviews(toolName, toolArgs)[0] ?? null;
 }
 
 export function extractInlineDiffPreviews(

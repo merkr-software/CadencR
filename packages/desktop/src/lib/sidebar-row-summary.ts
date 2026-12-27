@@ -2,7 +2,7 @@ import type { TodoProgress } from "@/api/generated";
 import type { AttentionState } from "@/lib/sidebar-attention";
 import type { SidebarConfig } from "@/lib/sidebar-config";
 
-/** What a row previews of its conversation: the agent's last reply and its todo progress. */
+/** What a row previews of its conversation: the agent's last message and its todo progress. */
 export interface RowSummary {
   preview: string | null;
   todos: TodoProgress | null;
@@ -16,17 +16,17 @@ export interface RowLayout {
   compact: boolean;
   /** The details sit beside the title instead of on their own line (uniform rows). */
   foldMeta: boolean;
-  /** The agent's last reply under the title. */
+  /** The agent's last message under the title. */
   showsPreview: boolean;
   /** The todo progress among the details. */
   showsTodos: boolean;
   /** Fixed row height: every row as tall as the lines its options can fill, each one filled. */
   fixed: boolean;
-  /** Fixed: the agent's last reply (or request) under the title, stretched over the lines the details leave. */
+  /** Fixed: the agent's last message (or request) under the title, stretched over the lines the details leave. */
   holdsNowLine: boolean;
   /** Fixed: a line for the code (branch, then diff and pull request). */
   holdsCodeLane: boolean;
-  /** Fixed: a line for what goes on around it (label, todos, shells and tabs, ports, model). */
+  /** Fixed: a line for what goes on around it (label, machine, todos, plugins, shells and tabs, ports, model). */
   holdsActivityLane: boolean;
 }
 
@@ -46,6 +46,7 @@ type LayoutOptions = Pick<
   | "activity"
   | "label"
   | "provider"
+  | "machine"
 >;
 
 /** Whether the code lane can show anything (the options, not this row's data). */
@@ -60,7 +61,10 @@ function showsActivityDetail(options: LayoutOptions): boolean {
     options.activity ||
     options.todos ||
     options.label !== "hidden" ||
-    options.provider === "logo_model"
+    options.provider === "logo_model" ||
+    // `auto` names only other machines' rows: no line held for it.
+    options.machine === "name" ||
+    options.machine === "icon"
   );
 }
 
@@ -74,7 +78,7 @@ function showsActivityDetail(options: LayoutOptions): boolean {
  * (never the row's own data), so no row is taller than another and nothing
  * moves when a request arrives or a reply lands: what the agent says now, the
  * code, then the activity around it. Its title keeps to one line, and the
- * agent's last reply fills whatever lines a row's details leave
+ * agent's last message fills whatever lines a row's details leave
  * (`fixedRowLines`), so no line is ever empty. Without a reply to fill them,
  * the details sit beside the title. Compact rows then stay compact even while
  * waiting: the status says so.
@@ -116,6 +120,10 @@ export interface FixedRowContent {
   editingLabel: boolean;
   /** Live sub-agents are running: borrows a reply line when no activity lane was reserved. */
   hasSubagents?: boolean;
+  /** Names another machine (Auto holds no line for it): borrows a reply line like sub-agents. */
+  namesMachine?: boolean;
+  /** A plugin shows an indicator: borrows a reply line like sub-agents, so no line waits for a plugin. */
+  showsIndicators?: boolean;
 }
 
 /** How a fixed row spends its lines: each kind of content on its own, the reply on the rest. */
@@ -123,7 +131,7 @@ export interface FixedRowLines {
   asks: boolean;
   code: boolean;
   activity: boolean;
-  /** How many lines the last reply wraps over (0: none left). */
+  /** How many lines the last message wraps over (0: none left). */
   replyLines: number;
 }
 
@@ -158,10 +166,12 @@ export function fixedRowLines(layout: RowLayout, content: FixedRowContent): Fixe
     ? fixedRowLineCount(layout, content.namesNextAction) - taken
     : 0;
   // Folded details (uniform rows) carry the editor beside the title.
-  // Label editing may displace a pending request; running sub-agents only
-  // borrow a spare reply line so pending requests and fixed row height stay intact.
+  // Label editing may displace a pending request; running sub-agents, another
+  // machine's name and plugin indicators only borrow a spare reply line so pending requests
+  // and fixed row height stay intact.
   const canBorrowActivityLine = !lines.activity && layout.holdsNowLine && !layout.foldMeta;
-  if (canBorrowActivityLine && (content.editingLabel || (content.hasSubagents && replyLines > 0))) {
+  const borrowsSpareLine = content.hasSubagents || content.namesMachine || content.showsIndicators;
+  if (canBorrowActivityLine && (content.editingLabel || (borrowsSpareLine && replyLines > 0))) {
     if (replyLines > 0) replyLines -= 1;
     else lines.asks = false;
     lines.activity = true;

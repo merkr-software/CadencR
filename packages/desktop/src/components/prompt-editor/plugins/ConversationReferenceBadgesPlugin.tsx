@@ -3,13 +3,11 @@ import { useQueries, useQueryClient } from "@tanstack/react-query";
 import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext";
 import { $getNodeByKey, type LexicalEditor, type NodeKey } from "lexical";
 import { featureProjectIdQueryOptions } from "@/hooks/useFeatureProjectId";
-import { useProjectColor } from "@/hooks/useProjectColor";
-import { useProjectIconUrl } from "@/hooks/useProjectIcon";
 import {
   $isConversationReferenceNode,
-  applyConversationProjectBadge,
   ConversationReferenceNode,
 } from "../nodes/ConversationReferenceNode";
+import { setPromptReferenceProject, usePromptReferenceProject } from "../reference";
 
 interface MountedReference {
   featureId: number;
@@ -25,19 +23,16 @@ interface MountedReference {
 
 interface ProjectReferences {
   projectId: number;
-  /** Node keys of this project's chips, space-separated: a stable effect dependency. */
+  /** Node keys of this project's tokens, space-separated: a stable effect dependency. */
   nodeKeys: string;
   /** Highest revision among them: grows whenever any of them is (re)created. */
   revision: number;
 }
 
 /**
- * Paints each `@@` chip with its project's badge (logo, else color dot).
- *
- * The chip is a Lexical text node, so React cannot render inside it: the badge
- * is a `::before` the node's class draws from CSS variables, and this plugin
- * sets those variables once the conversation's project is known. Chips are
- * grouped by project, so a project's logo is resolved once for all its chips.
+ * Gives each `@@` token the glyph of its project (logo, else color dot) once the
+ * conversation's project is known. Tokens are grouped by project, so a project's
+ * logo is resolved once for all of them.
  */
 export function ConversationReferenceBadgesPlugin(): ReactNode {
   const [editor] = useLexicalComposerContext();
@@ -126,36 +121,16 @@ const ProjectBadgeStyle = memo(function ProjectBadgeStyle({
   nodeKeys,
   revision,
 }: ProjectReferences & { editor: LexicalEditor }): null {
-  const color = useProjectColor(projectId);
-  const iconUrl = useDecodableImageUrl(useProjectIconUrl(projectId));
+  const project = usePromptReferenceProject(projectId);
   useLayoutEffect(() => {
     const elements = nodeKeys
       .split(" ")
       .map((nodeKey) => editor.getElementByKey(nodeKey))
       .filter((element): element is HTMLElement => element !== null);
-    for (const element of elements) applyConversationProjectBadge(element, { color, iconUrl });
+    for (const element of elements) setPromptReferenceProject(element, project);
     return () => {
-      for (const element of elements) applyConversationProjectBadge(element, null);
+      for (const element of elements) setPromptReferenceProject(element, null);
     };
-  }, [color, editor, iconUrl, nodeKeys, revision]);
+  }, [editor, nodeKeys, project, revision]);
   return null;
 });
-
-/**
- * `url`, unless the browser failed to decode it. A CSS background has no error
- * event, so this probes the image once and falls back to `null` (the color dot)
- * on failure, as `ProjectBadge`'s `onError` does — without delaying the logo.
- */
-function useDecodableImageUrl(url: string | null): string | null {
-  const [failedUrl, setFailedUrl] = useState<string | null>(null);
-  useEffect(() => {
-    if (!url) return;
-    const image = new Image();
-    image.onerror = () => setFailedUrl(url);
-    image.src = url;
-    return () => {
-      image.onerror = null;
-    };
-  }, [url]);
-  return url !== failedUrl ? url : null;
-}

@@ -1,7 +1,7 @@
 //! `commands` and `backend`: what a tab may run beyond its page.
 //!
 //! A command is a program Cadencr runs for the tab, without a shell, in the
-//! conversation's folder. Listing one names *which* program, not what it does
+//! conversation's folder (a page's: its own folder). Listing one names *which* program, not what it does
 //! with its arguments, and the tab chooses those: most everyday programs can
 //! run arbitrary code from them (`git -c alias.x='!sh …' x`, `find -exec`,
 //! `awk 'BEGIN{system(…)}'`, `ssh -o ProxyCommand`, `tar --to-command`,
@@ -16,6 +16,7 @@
 
 use std::collections::BTreeSet;
 
+use super::command_access;
 use super::issues::{TabFindings, TabIssueCode as Code};
 use super::manifest::{TabBackend, TabCommand};
 use super::platform::TabPlatform;
@@ -152,7 +153,7 @@ pub fn is_denied_program(program: &str) -> bool {
     DENIED_PROGRAMS.contains(&stem) || DENIED_PROGRAMS.contains(&unversioned)
 }
 
-pub(super) fn validate_commands(commands: &[TabCommand], findings: &mut TabFindings) {
+pub(super) fn validate_commands(commands: &[TabCommand], page: bool, findings: &mut TabFindings) {
     if commands.len() > MAX_COMMANDS {
         findings.error(
             Code::CommandsTooMany,
@@ -190,6 +191,7 @@ pub(super) fn validate_commands(commands: &[TabCommand], findings: &mut TabFindi
                 format!("explain in 1–{MAX_REASONING_CHARS} characters why the tab runs it; it is shown at consent time"),
             );
         }
+        command_access::validate(command, &field, page, findings);
     }
 }
 
@@ -268,12 +270,14 @@ mod tests {
         TabCommand {
             program: program.into(),
             reasoning: reasoning.map(str::to_string),
+            allowed_args: None,
+            long_running: false,
         }
     }
 
     fn check_commands(commands: &[TabCommand]) -> TabFindings {
         let mut findings = TabFindings::default();
-        validate_commands(commands, &mut findings);
+        validate_commands(commands, false, &mut findings);
         findings
     }
 

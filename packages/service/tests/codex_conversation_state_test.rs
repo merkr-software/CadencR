@@ -8,9 +8,12 @@ mod common;
 use std::path::Path;
 use std::time::Duration;
 
+#[path = "common/provider_gate.rs"]
+mod provider_gate;
 #[path = "common/ws.rs"]
 mod ws;
 use common::start_migrated_test_server;
+use provider_gate::ProviderGate;
 use serde_json::{json, Value};
 use sqlx::Row;
 use ws::{connect, next, send};
@@ -102,6 +105,8 @@ async fn codex_conversation_routing_and_completion_survive_messaging() {
                 break event["payload"]["session_id"].as_str().unwrap().to_string();
             }
         };
+        let mut child_end = matches!(mode, "upward" | "sibling" | "resumed")
+            .then(|| ProviderGate::arm(&repo, "child-turn-completion"));
         send(
             &mut socket,
             "session",
@@ -137,6 +142,19 @@ async fn codex_conversation_routing_and_completion_survive_messaging() {
                         .await;
                     }
                 }
+                // Codex notifications are handled in order, so the root's
+                // completion came before this text, which cannot revive an ended
+                // turn. The gate keeps the child working.
+                let held_child = child_end.take_if(|_| {
+                    event["action"] == "message"
+                        && event["payload"].to_string().contains("CHILD_FINAL")
+                });
+                if let Some(held_child) = held_child {
+                    held_child.wait().await;
+                    assert!(!ended, "root ended before its real child: {mode}");
+                    snapshot(&server.base_url, &session, true).await;
+                    held_child.release();
+                }
                 ended |= event["action"] == "ended";
                 let idle = ended
                     && event["action"] == "session_status.update"
@@ -149,6 +167,7 @@ async fn codex_conversation_routing_and_completion_survive_messaging() {
         })
         .await
         .expect(mode);
+        assert!(child_end.is_none(), "root ended before its child: {mode}");
         assert_eq!(events.iter().filter(|e| e["action"] == "ended").count(), 1);
         assert!(events
             .iter()

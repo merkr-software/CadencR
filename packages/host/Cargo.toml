@@ -1,0 +1,96 @@
+[package]
+name = "cadencr-host"
+version = "0.17.3"
+edition = "2021"
+license.workspace = true
+publish = false
+
+# Keep the host modules alongside the service's migrations, fixtures and tools.
+[lib]
+path = "../service/src/host.rs"
+
+[dependencies]
+axum = { version = "0.8", features = ["ws"] }
+bon.workspace = true
+cadencr-agents = { path = "../agents" }
+cadencr-base = { path = "../base" }
+cadencr-conversations = { path = "../conversations" }
+cadencr-editor = { path = "../editor" }
+cadencr-git = { path = "../git" }
+cadencr-mcp = { path = "../mcp" }
+cadencr-mesh = { path = "../mesh" }
+cadencr-plugin-core = { path = "../plugin-core" }
+cadencr-plugins = { path = "../plugins" }
+cadencr-projects = { path = "../projects" }
+cadencr-schedules = { path = "../schedules" }
+cadencr-terminal = { path = "../terminal" }
+tokio = { version = "1", features = ["full"] }
+tokio-util = { version = "0.7", features = ["compat", "io"] }
+sqlx = { version = "0.9.1", default-features = false, features = ["sqlite", "runtime-tokio", "migrate", "macros", "chrono", "uuid", "json"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["raw_value"] }
+utoipa = { version = "5", features = ["axum_extras"] }
+tower-http = { version = "0.7", features = ["cors", "compression-gzip", "compression-br", "fs"] }
+tracing = "0.1"
+clap = { version = "4", features = ["derive", "env"] }
+anyhow = "1"
+thiserror = "2"
+futures = "0.3"
+uuid = { version = "1", features = ["v4", "v5"] }
+async-trait = "0.1"
+base64 = "0.23"
+chrono = { version = "0.4", features = ["serde"] }
+reqwest = { version = "0.12", features = ["json", "stream"] }
+libc = "0.2"
+dotenvy = "0.15"
+# `web-push` depends on `ece -> openssl`. In release builds that previously
+# linked the sidecar against Homebrew's `/opt/homebrew/opt/openssl@3` dylibs,
+# which are not present on user machines. Enable OpenSSL's vendored build so
+# the packaged service is self-contained.
+openssl = { version = "0.10", features = ["vendored"] }
+# Web Push (PWA/remote background notifications): VAPID signing + RFC 8291
+# payload encryption. `hyper-client` avoids the default isahc/libcurl backend;
+# hyper-tls uses native-tls, already pulled in by reqwest. `jwt-simple`
+# (pure-rust, the same crate web-push uses for ES256) generates the VAPID keypair.
+web-push = { version = "0.11", default-features = false, features = ["hyper-client"] }
+jwt-simple = { version = "0.12", default-features = false, features = ["pure-rust"] }
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+# Unit tests link the same assembly as the service.
+cadencr-acp-runtime = { path = "../acp-runtime", features = ["test-support"] }
+cadencr-agents = { path = "../agents", features = ["test-support"] }
+cadencr-base = { path = "../base", features = ["test-support"] }
+cadencr-conversations = { path = "../conversations", features = ["test-support"] }
+cadencr-editor = { path = "../editor", features = ["test-support"] }
+cadencr-git = { path = "../git", features = ["test-support"] }
+cadencr-mcp = { path = "../mcp", features = ["test-support"] }
+cadencr-mesh = { path = "../mesh", features = ["test-support"] }
+cadencr-projects = { path = "../projects", features = ["test-support"] }
+cadencr-schedules = { path = "../schedules", features = ["test-support"] }
+cadencr-terminal = { path = "../terminal", features = ["test-support"] }
+cadencr-process = { path = "../process", features = ["test-support"] }
+cadencr-claude-code = { path = "../claude-code", features = ["test-support"] }
+cadencr-codex = { path = "../codex" }
+cadencr-opencode = { path = "../opencode" }
+cadencr-agent-api = { path = "../agent-api", features = ["test-support"] }
+cadencr-plugin-core = { path = "../plugin-core", features = ["test-support"] }
+cadencr-plugins = { path = "../plugins", features = ["test-support"] }
+# Unused here: features other workspace members enable. They let `-p cadencr-host`
+# and `--workspace` builds share one compiled host
+# (scripts/check-cargo-features.mjs).
+cadencr-tab-backend = { path = "../tab-backend-sdk-rs", features = ["conformance"] }
+num-traits = "0.2"
+tempfile = "3"
+tower = { version = "0.5", features = ["util"] }
+# `rustls-tls` (with webpki roots) is dev-only: the remote-listener test needs
+# a rustls client to talk to our rustls server (macOS Secure Transport
+# mis-negotiates against it). Shipped clients default to native-tls.
+reqwest = { version = "0.12", features = ["rustls-tls"] }
+# Paused-clock tests (`start_paused`, `time::advance`) for timer-driven code
+# such as the streaming delta flush window and background git read deadlines.
+# Dev-only, like the feature above.
+tokio = { version = "1", features = ["full", "test-util"] }
+linkme.workspace = true

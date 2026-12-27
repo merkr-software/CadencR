@@ -2,6 +2,7 @@ use std::path::PathBuf;
 
 use clap::{Args, Parser, Subcommand};
 
+use crate::plugin::PluginKind;
 use crate::tab_backend::TabBackendCommand;
 
 #[derive(Debug, Parser)]
@@ -49,7 +50,7 @@ pub(crate) enum PluginCommand {
         #[arg(long)]
         confirm_request_sha256: String,
     },
-    /// Validate a provider, theme, custom-tab, language-server or multi-export plugin folder.
+    /// Validate a provider, theme, custom-tab, page, language-server or multi-export plugin folder.
     Validate {
         /// Package workspace containing its manifest and prepared content.
         folder: PathBuf,
@@ -73,17 +74,6 @@ pub(crate) enum PluginCommand {
         #[arg(long, requires = "target")]
         archive: Option<PathBuf>,
     },
-}
-
-/// What `plugin validate` inspects.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
-pub(crate) enum PluginKind {
-    Provider,
-    Theme,
-    Tab,
-    Lsp,
-    /// A multi-export plugin: `plugin.json` and each member folder it names.
-    Plugin,
 }
 
 #[derive(Debug, Args)]

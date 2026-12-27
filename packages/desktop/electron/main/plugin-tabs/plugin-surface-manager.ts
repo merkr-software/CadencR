@@ -18,28 +18,14 @@ import { rendererBoundsToWindow } from "../browser-manager-layout";
 import { NativeViewAttachment } from "../browser-view-layout";
 import { sendToWindow } from "../safe-send";
 import type { PluginTabGuest, PluginTabGuestOptions } from "./plugin-tab-guest";
-import { GUEST_THEME_CHANNEL } from "./plugin-tab-ids";
+import { GUEST_THEME_CHANNEL, GUEST_ZOOM_CHANNEL } from "./plugin-tab-ids";
 import { PluginTabPorts } from "./plugin-tab-ports";
 import { PluginTabShortcuts } from "./plugin-tab-shortcuts";
 import { PluginSurfaceWindowFocus } from "./plugin-surface-focus";
+import { newInstance, type PluginTabInstance } from "./plugin-surface-instance";
 
-export const MAX_LIVE_PLUGIN_TAB_GUESTS = 6;
+const MAX_LIVE_PLUGIN_TAB_GUESTS = 6;
 const NO_BOUNDS: PluginTabBounds = { x: 0, y: 0, width: 0, height: 0 };
-
-interface PluginTabInstance {
-  readonly instanceId: string;
-  readonly pluginId: string;
-  readonly surface: PluginSurfaceDescriptor;
-  focused: boolean;
-  guest: PluginTabGuest | null;
-  /** Set by a guest crash; only `reload` brings the instance back. */
-  crashDetail: string | null;
-  visible: boolean;
-  /** Window DIP bounds of the renderer placeholder. */
-  bounds: PluginTabBounds | null;
-  /** Logical clock of the last time the instance was opened or shown (LRU key). */
-  lastShown: number;
-}
 
 export interface PluginSurfaceManagerDeps {
   getMainWindow: () => BrowserWindow | null;
@@ -55,10 +41,11 @@ export interface PluginSurfaceManagerDeps {
  * over the renderer placeholder, suppression under React overlays, theme, the
  * per-load port bootstrap, focus hand-back and the live-guest cap.
  *
- * At most `maxLive` guests run at once; past that the least recently shown
+ * At most `maxLive` tab and editor guests run at once; past that the least recently shown
  * *hidden* guest is destroyed (`recycled`) and transparently recreated the next
  * time it is opened or shown. Plugin `state` lives in the renderer broker, so
- * it survives recreation.
+ * it survives recreation. A page runs from its first opening until the app
+ * quits or it is turned off (§11.1), so it is never counted nor recycled.
  */
 export class PluginSurfaceManager {
   private readonly instances = new Map<string, PluginTabInstance>();
@@ -93,17 +80,7 @@ export class PluginSurfaceManager {
     if (existing && existing.pluginId !== pluginId) this.close(instanceId);
     let instance = this.instances.get(instanceId);
     if (!instance) {
-      instance = {
-        instanceId,
-        pluginId,
-        surface,
-        focused: false,
-        guest: null,
-        crashDetail: null,
-        visible: false,
-        bounds: null,
-        lastShown: 0,
-      };
+      instance = newInstance(instanceId, pluginId, surface);
       this.instances.set(instanceId, instance);
     }
     this.touch(instance);
@@ -185,11 +162,15 @@ export class PluginSurfaceManager {
     // an unchanged theme must not cost every guest an IPC and a full restyle.
     if (this.theme?.css === theme.css && this.theme.background === theme.background) return;
     this.theme = theme;
-    for (const { guest } of this.instances.values()) {
-      if (!guest || guest.webContents.isDestroyed()) continue;
+    for (const guest of this.liveGuests()) {
       guest.view.setBackgroundColor(theme.background);
       guest.webContents.send(GUEST_THEME_CHANNEL, theme.css);
     }
+  }
+
+  /** Guests follow the app zoom; one loaded later asks for it (`plugin-tab.ts`). */
+  setZoom(factor: number): void {
+    for (const guest of this.liveGuests()) guest.webContents.send(GUEST_ZOOM_CHANNEL, factor);
   }
 
   /** CSS a guest preload injects before first paint. */
@@ -198,12 +179,7 @@ export class PluginSurfaceManager {
   }
 
   isGuestWebContents(webContentsId: number): boolean {
-    for (const { guest } of this.instances.values()) {
-      if (guest && !guest.webContents.isDestroyed() && guest.webContents.id === webContentsId) {
-        return true;
-      }
-    }
-    return false;
+    return this.liveGuests().some((guest) => guest.webContents.id === webContentsId);
   }
 
   /** Window closing or renderer reloading: no placeholder will ever claim these views. */
@@ -214,6 +190,11 @@ export class PluginSurfaceManager {
     this.ports.releaseAll();
     this.views.detachAll();
     this.shortcuts.forgetAll();
+  }
+
+  private liveGuests(): PluginTabGuest[] {
+    const guests = [...this.instances.values()].flatMap(({ guest }) => guest ?? []);
+    return guests.filter((guest) => !guest.webContents.isDestroyed());
   }
 
   private ensureLive(instance: PluginTabInstance): void {
@@ -270,7 +251,8 @@ export class PluginSurfaceManager {
    * the tab; the tab's own go to its page as a `shortcut` event.
    */
   private handleKey(instance: PluginTabInstance, input: PluginTabKeyInput): boolean {
-    const match = this.shortcuts.match(instance.instanceId, input, instance.surface.kind);
+    const kind = instance.surface.kind === "editor" ? "editor" : "tab";
+    const match = this.shortcuts.match(instance.instanceId, input, kind);
     if (!match) return false;
     if (match.kind === "tab") {
       this.emit(instance.instanceId, "shortcut", match.id);
@@ -295,7 +277,9 @@ export class PluginSurfaceManager {
   }
 
   private enforceLimit(spared?: PluginTabInstance): void {
-    const live = [...this.instances.values()].filter((instance) => instance.guest);
+    const live = [...this.instances.values()].filter(
+      (instance) => instance.guest && instance.surface.kind !== "page",
+    );
     const excess = live.length - this.maxLive;
     if (excess <= 0) return;
     const victims = live

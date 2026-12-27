@@ -15,8 +15,6 @@ import {
 } from "@/api/agentRuntime";
 import {
   getGetAgentSelectionQueryKey,
-  getGetFeatureModelSettingsQueryKey,
-  getGetWorkspaceModelSettingsQueryKey,
   useSetFeatureModelSetting,
   useSetWorkspaceModelSetting,
   type ResolvedSelection,
@@ -44,7 +42,7 @@ type AgentCatalogQuery = ReturnType<typeof useAgentCatalog>;
  * Maps a resolved origin to the badge shown for a row. `level === "global"` has
  * no parent to inherit from, so it always reads as the workspace default.
  */
-export function stateLabelFor(
+function stateLabelFor(
   level: ModelSelectorLevel,
   origin: SelectionOrigin,
 ): "Default" | "Override" | "Inherited" {
@@ -68,7 +66,7 @@ function defaultModelForProviderId(agentCatalog: AgentCatalogQuery, providerId: 
   return agentCatalog.data?.providers.find((p) => p.id === providerId)?.default_model ?? "";
 }
 
-function useSelectorMutations(queryClient: QueryClient, featureId: number | undefined) {
+function useSelectorMutations(queryClient: QueryClient) {
   const invalidateSelection = (): void => {
     void queryClient.invalidateQueries({ queryKey: getGetAgentSelectionQueryKey() });
   };
@@ -76,7 +74,6 @@ function useSelectorMutations(queryClient: QueryClient, featureId: number | unde
   const globalMutation = useSetWorkspaceModelSetting({
     mutation: {
       onSuccess: () => {
-        void queryClient.invalidateQueries({ queryKey: getGetWorkspaceModelSettingsQueryKey() });
         invalidateSelection();
         toast.success(
           translateUi(
@@ -98,9 +95,6 @@ function useSelectorMutations(queryClient: QueryClient, featureId: number | unde
   const featureMutation = useSetFeatureModelSetting({
     mutation: {
       onSuccess: () => {
-        void queryClient.invalidateQueries({
-          queryKey: getGetFeatureModelSettingsQueryKey(featureId ?? 0),
-        });
         invalidateSelection();
         toast.success(
           translateUi(
@@ -310,7 +304,7 @@ export function useModelSelectorState(
     }
   }, [selectionQuery.error]);
 
-  const mutations = useSelectorMutations(queryClient, featureId);
+  const mutations = useSelectorMutations(queryClient);
 
   const providers = availableCatalogProviders(agentCatalog.data?.providers).map(
     (provider): ModelSelectorRowProvider => ({

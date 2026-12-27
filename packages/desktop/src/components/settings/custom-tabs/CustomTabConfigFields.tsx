@@ -16,6 +16,11 @@ import {
 } from "./config-draft";
 import { SuppressingSelect } from "./SuppressingSelect";
 
+const INPUT_MODES: Partial<Record<TabConfigField["type"], "decimal" | "url">> = {
+  number: "decimal",
+  origin: "url",
+};
+
 /**
  * One scope's settings (global, or one project's) as a form with its own Save.
  * Mount it with a `key` that changes with the stored values, so a save or a
@@ -154,7 +159,8 @@ function ConfigField({
         <Input
           id={id}
           type={field.type === "number" ? "number" : "text"}
-          inputMode={field.type === "number" ? "decimal" : undefined}
+          inputMode={INPUT_MODES[field.type]}
+          placeholder={field.type === "origin" ? "https://example.com" : undefined}
           value={value}
           disabled={disabled}
           aria-invalid={error !== undefined}

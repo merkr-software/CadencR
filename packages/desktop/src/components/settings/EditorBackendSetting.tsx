@@ -1,4 +1,4 @@
-import { useUiTranslation } from "@/lib/i18n/ui";
+import { translateUi, useUiTranslation, type UiTranslator } from "@/lib/i18n/ui";
 import { useCallback, useMemo } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -8,6 +8,7 @@ import {
   useMigrateToPluginRoute,
   usePluginTabList,
   useMigrationStatusRoute,
+  type PluginTabSummary,
 } from "@/api/generated";
 import { useSetting, type SettingWriter } from "@/hooks/useSetting";
 import { useIsMobile } from "@/hooks/useIsMobile";
@@ -48,12 +49,105 @@ function useEditorBackendWriter(setValue: SettingWriter["setValue"]) {
           queryClient.invalidateQueries({ queryKey: getMigrationStatusRouteQueryKey() }),
         ]);
       } catch (error) {
-        toastError(error, "The editor could not be switched");
+        toastError(
+          error,
+          translateUi(
+            "workspace.editor.editorBackend.switchFailed",
+            "The editor could not be switched",
+          ),
+        );
       }
     },
     [mutateAsync, queryClient, setValue],
   );
   return useMemo(() => ({ select, switching }), [select, switching]);
+}
+
+interface EditorAvailability {
+  plugins: readonly PluginTabSummary[];
+  value: string;
+  mobile: boolean;
+  externalUnavailable: boolean;
+  sessionsRunning: number;
+}
+
+function pluginEditorOption(
+  t: UiTranslator,
+  plugin: PluginTabSummary,
+  label: string,
+  { externalUnavailable, sessionsRunning }: EditorAvailability,
+): RadioCardOption<string> {
+  const blockedBySessions =
+    plugin.id === "neovim" && sessionsRunning > 0
+      ? t("workspace.editor.editorBackend.sessionsRunning", {
+          count: sessionsRunning,
+          defaultValue_one:
+            "{{count, number}} full Neovim session still running. Save and quit first.",
+          defaultValue_other:
+            "{{count, number}} full Neovim sessions still running. Save and quit first.",
+        })
+      : undefined;
+  const unavailable =
+    blockedBySessions ??
+    pluginEditorUnavailable(plugin) ??
+    (externalUnavailable
+      ? t(
+          "workspace.editor.editorBackend.desktopRequired",
+          "Requires the desktop app on a supported computer.",
+        )
+      : undefined);
+  return {
+    value: `plugin:${plugin.id}`,
+    label,
+    description:
+      unavailable ??
+      t("workspace.editor.editorBackend.providedBy", "Editor provided by {{name}}.", {
+        name: plugin.name,
+      }),
+    disabled: unavailable !== undefined,
+  };
+}
+
+function editorOptions(
+  t: UiTranslator,
+  availability: EditorAvailability,
+): RadioCardOption<string>[] {
+  const { plugins, value, mobile } = availability;
+  const options: RadioCardOption<string>[] = [
+    {
+      value: "codemirror",
+      label: "CodeMirror",
+      description: t(
+        "workspace.editor.editorBackend.codeMirrorDescription",
+        "The built-in code editor.",
+      ),
+    },
+    {
+      value: "neovim",
+      label: t("workspace.editor.editorPage.vimNeovim", "Full Neovim"),
+      description: mobile
+        ? t("workspace.editor.editorBackend.unavailableOnMobile", "Unavailable on mobile.")
+        : t(
+            "workspace.editor.editorPage.vimNeovimDescription",
+            "A real Neovim instance with your own config, plugins and UI, rendered in the editor panel.",
+          ),
+      disabled: mobile,
+    },
+    ...plugins.flatMap((plugin) =>
+      plugin.editor ? [pluginEditorOption(t, plugin, plugin.editor.label, availability)] : [],
+    ),
+  ];
+  if (!options.some((option) => option.value === value))
+    options.push({
+      value,
+      label: value,
+      description: t(
+        "workspace.editor.editorBackend.unavailable",
+        "This editor is unavailable. Choose another editor.",
+      ),
+      disabled: true,
+    });
+  return options;
 }
 
 export function EditorBackendSetting() {
@@ -65,83 +159,62 @@ export function EditorBackendSetting() {
   const mobile = useIsMobile();
   const plugins = usePluginTabList(undefined, { query: { enabled: desktop } });
   const value = resolveEditorId(setting.value, vim);
-  const externalUnavailable = !desktop || mobile;
   // Guard the plugin:neovim choice behind the same live-session check the
   // migration panel uses, so switching cannot hide running built-in buffers.
   const migration = useMigrationStatusRoute({
     query: { enabled: value === "neovim" && desktop },
   });
   const { select, switching } = useEditorBackendWriter(setting.setValue);
-  const sessionsRunning = migration.data?.sessions_running.length ?? 0;
-  const options: RadioCardOption<string>[] = [
-    { value: "codemirror", label: "CodeMirror", description: "The built-in code editor." },
-    {
-      value: "neovim",
-      label: t("workspace.editor.editorPage.vimNeovim", "Full Neovim"),
-      description: mobile
-        ? "Unavailable on mobile."
-        : t(
-            "workspace.editor.editorPage.vimNeovimDescription",
-            "A real Neovim instance with your own config, plugins and UI, rendered in the editor panel.",
-          ),
-      disabled: mobile,
-    },
-    ...(plugins.data ?? [])
-      .filter((plugin) => plugin.editor)
-      .map((plugin) => {
-        const reason = pluginEditorUnavailable(plugin);
-        const blockedBySessions =
-          plugin.id === "neovim" && sessionsRunning > 0
-            ? `${sessionsRunning} full Neovim session${sessionsRunning === 1 ? "" : "s"} still running. Save and quit first.`
-            : null;
-        return {
-          value: `plugin:${plugin.id}`,
-          label: plugin.editor!.label,
-          description:
-            blockedBySessions ??
-            reason ??
-            (externalUnavailable
-              ? "Requires the desktop app on a supported computer."
-              : `Editor provided by ${plugin.name}.`),
-          disabled: externalUnavailable || Boolean(reason) || blockedBySessions !== null,
-        };
-      }),
-  ];
-  if (!options.some((option) => option.value === value))
-    options.push({
-      value,
-      label: value,
-      description: "This editor is unavailable. Choose another editor.",
-      disabled: true,
-    });
+  const options = editorOptions(t, {
+    plugins: plugins.data ?? [],
+    value,
+    mobile,
+    externalUnavailable: !desktop || mobile,
+    sessionsRunning: migration.data?.sessions_running.length ?? 0,
+  });
   if (setting.isLoading)
-    return <Skeleton aria-label="Loading editor choices" className="h-16 w-full" />;
+    return (
+      <Skeleton
+        aria-label={t("workspace.editor.editorBackend.loadingChoices", "Loading editor choices")}
+        className="h-16 w-full"
+      />
+    );
   return (
     <div className="space-y-3">
       <div className="space-y-0.5">
-        <div className="text-sm font-medium">Editor</div>
+        <div className="text-sm font-medium">
+          {t("workspace.editor.editorBackend.title", "Editor")}
+        </div>
         <p className="text-xs text-muted-foreground">
-          Open files with the built-in editor or an enabled editor plugin.
+          {t(
+            "workspace.editor.editorBackend.description",
+            "Open files with the built-in editor or an enabled editor plugin.",
+          )}
         </p>
       </div>
       {plugins.isLoading && (
         <p role="status" className="text-xs text-muted-foreground">
-          Loading editor plugins…
+          {t("workspace.editor.editorBackend.loadingPlugins", "Loading editor plugins…")}
         </p>
       )}
       {plugins.isError && (
         <p role="alert" className="text-xs text-destructive">
-          Editor plugins could not be loaded.
+          {t("workspace.editor.editorBackend.pluginsFailed", "Editor plugins could not be loaded.")}
         </p>
       )}
       {read.isError && (
         <p role="alert" className="text-xs text-destructive">
-          The editor choice could not be loaded.
+          {t(
+            "workspace.editor.editorBackend.choiceFailed",
+            "The editor choice could not be loaded.",
+          )}
         </p>
       )}
       {(setting.isSaving || switching) && (
         <p role="status" className="text-xs text-muted-foreground">
-          {switching ? "Switching to the Neovim plugin…" : "Saving editor choice…"}
+          {switching
+            ? t("workspace.editor.editorBackend.switching", "Switching to the Neovim plugin…")
+            : t("workspace.editor.editorBackend.saving", "Saving editor choice…")}
         </p>
       )}
       <RadioCardGroup

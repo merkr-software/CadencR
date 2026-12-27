@@ -4,6 +4,7 @@ import type { Project } from "@/api/generated";
 import { SidebarLensGroupHeader, STICKY_HEADER_CLASS } from "@/components/SidebarLensGroupHeader";
 import { SidebarSampleRow } from "@/components/SidebarSampleRow";
 import { useSamplePreview } from "@/components/SidebarSampleProvider";
+import { MachineHeaderContext, useRowMachineResolver } from "@/hooks/useRowMachine";
 import { SAMPLE_PROJECTS } from "@/lib/sidebar-sample-data";
 import { byActivity } from "@/lib/sidebar-sample-views";
 import type { LensContext } from "@/lib/sidebar-lens";
@@ -37,6 +38,7 @@ export function SidebarSampleLens({
   const sticky = useSidebarOption("stickyHeaders");
   const folded = useSidebarLensStore((state) => state.folded);
   const toggleGroup = useSidebarLensStore((state) => state.toggleGroup);
+  const machineOf = useRowMachineResolver();
   const byId = useMemo(
     () => new Map(preview.rows.map((row) => [row.conversation.feature.id, row])),
     [preview.rows],
@@ -45,6 +47,7 @@ export function SidebarSampleLens({
     const context: LensContext = {
       stateOf: (id) => byId.get(id)?.state ?? "idle",
       worktreeOf: (id) => byId.get(id)?.conversation.worktree,
+      machineOf,
       now: preview.now,
     };
     return buildSidebarGroups(
@@ -55,45 +58,49 @@ export function SidebarSampleLens({
       VIEW_PROJECTS,
       context,
     );
-  }, [byId, mode, preview.now, preview.rows, sort]);
+  }, [byId, machineOf, mode, preview.now, preview.rows, sort]);
   const showHeaders = showsGroupHeaders(mode);
 
   return (
-    <div data-sidebar-tree data-sidebar-lens-list className="flex min-w-0 flex-col gap-0.5">
-      {mode.kind === "view" && groups[0]?.features.length === 0 && (
-        <p className="px-2 py-4 text-center text-xs text-muted-foreground">
-          {t(
-            "sidebar.sampleLens.noSampleConversationMatchesThisView",
-            "No sample conversation matches this view",
-          )}
-        </p>
-      )}
-      {groups.map((group) => (
-        <section key={group.key} className="flex flex-col gap-0.5">
-          {showHeaders && (
-            <div className={sticky ? STICKY_HEADER_CLASS : undefined}>
-              <SidebarLensGroupHeader
-                group={group}
-                folded={folded.has(group.key)}
-                onToggle={toggleGroup}
-              />
-            </div>
-          )}
-          {!(showHeaders && folded.has(group.key)) &&
-            group.features.map((feature) => {
-              const row = byId.get(feature.id);
-              return row ? (
-                <SidebarSampleRow
-                  key={feature.id}
-                  row={row}
-                  variant="block"
-                  isActive={feature.id === preview.activeFeatureId}
-                  onSelect={preview.select}
+    <MachineHeaderContext.Provider
+      value={showHeaders && mode.kind === "lens" && mode.lens === "machine"}
+    >
+      <div data-sidebar-tree data-sidebar-lens-list className="flex min-w-0 flex-col gap-0.5">
+        {mode.kind === "view" && groups[0]?.features.length === 0 && (
+          <p className="px-2 py-4 text-center text-xs text-muted-foreground">
+            {t(
+              "sidebar.sampleLens.noSampleConversationMatchesThisView",
+              "No sample conversation matches this view",
+            )}
+          </p>
+        )}
+        {groups.map((group) => (
+          <section key={group.key} className="flex flex-col gap-0.5">
+            {showHeaders && (
+              <div className={sticky ? STICKY_HEADER_CLASS : undefined}>
+                <SidebarLensGroupHeader
+                  group={group}
+                  folded={folded.has(group.key)}
+                  onToggle={toggleGroup}
                 />
-              ) : null;
-            })}
-        </section>
-      ))}
-    </div>
+              </div>
+            )}
+            {!(showHeaders && folded.has(group.key)) &&
+              group.features.map((feature) => {
+                const row = byId.get(feature.id);
+                return row ? (
+                  <SidebarSampleRow
+                    key={feature.id}
+                    row={row}
+                    variant="block"
+                    isActive={feature.id === preview.activeFeatureId}
+                    onSelect={preview.select}
+                  />
+                ) : null;
+              })}
+          </section>
+        ))}
+      </div>
+    </MachineHeaderContext.Provider>
   );
 }

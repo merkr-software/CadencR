@@ -1,20 +1,21 @@
 ---
 layout: "@/layouts/DocLayout.astro"
 title: "Session view"
-description: "Read, navigate, copy, and continue an agent conversation."
-lastReviewed: "2026-10-13"
-version: "0.13.0"
+description: "Read a conversation, follow its goal, and continue, stop, or resume the agent."
+lastReviewed: "2026-12-27"
+version: "0.18.0"
 ---
 
 import DocScreenshot from "@/components/docs/DocScreenshot.astro";
-import pageImage from "@/assets/docs/v0.13.0/session-view.png";
+import pageImage from "@/assets/docs/v0.18.0/session-view.png";
+import goalImage from "@/assets/docs/v0.18.0/agent-goal.png";
 
 Session view is the transcript and composer for one conversation. Use it to follow progress, inspect outputs, and decide what the agent should do next.
 
 <DocScreenshot
   src={pageImage}
-  alt="A current conversation with example prompts, a code block, and a review summary."
-  caption="A current conversation with example prompts, a code block, and a review summary."
+  alt="A conversation with a folded thinking line, a TypeScript code block, a numbered list of checks, and how long the turn took."
+  caption="An agent's answer in the conversation, with the message field below."
   bordered={false}
   rounded
   elevated
@@ -22,24 +23,59 @@ Session view is the transcript and composer for one conversation. Use it to foll
 
 ## Read at the level you need
 
-Normal conversation mode shows the running transcript. Optional **Summary** mode folds completed turns into a tool recap and final answer. Expand a turn to read its intermediate actions, then collapse it again from the footer.
+By default, **Compact flow** keeps your prompts and the agent's replies, and folds the tool calls and thinking between them into one line showing the latest step. Select the line to list every step. In **Settings → Appearance → Agent transcript** you can choose instead:
 
-Tool cards expose commands, results, file changes, and reasoning when the provider reports them. Sub-agent activity appears in compact timelines; expand a timeline for its detailed history. Large outputs can show a preview with an explicit action to load the full content.
+| Setting       | What you see                                                      |
+| ------------- | ----------------------------------------------------------------- |
+| Maximal       | Every tool call, thinking step, and command output, expanded      |
+| Auto-collapse | Each step expanded while it runs, then folded a few seconds later |
+| Collapsed     | Each step on its own line, folded from the start                  |
+| Compact flow  | One line for all the steps between two messages                   |
+
+**Summary mode** goes further: each finished turn becomes a recap of its tool calls and the final message. These settings change what you see, never what the agent does.
+
+Sub-agents, and conversations the agent started, appear as cards with their status and latest action. Long outputs show a preview; load the rest when you need it.
+
+## See what is going on above the message field
+
+What concerns the current work stacks above the message field: the agent's goal, running agents, side questions, scheduled messages, queued messages, and requests that wait for you. When it gets crowded, sections fold to one line each.
+
+### Follow a goal
+
+A goal is something the agent keeps working toward by itself, turn after turn, until it is met. Set one with `/goal` followed by what you want, with Claude Code or Codex, or ask the agent to set one.
+
+<DocScreenshot
+  src={goalImage}
+  alt="A Goal section marked Running above the message field, with a Stop button."
+  caption="A goal set with /goal in Claude Code."
+  bordered={false}
+  rounded
+  elevated
+/>
+
+The **Goal** section shows the goal, its state, and the tokens and time it has used, when the provider reports them. With Codex you can **Pause**, **Resume**, or **Stop** it. Claude Code only offers **Stop**. Pausing or stopping a running goal also stops the agent. If the goal is **Blocked**, the section says what the agent is missing.
+
+### Resume after a usage limit
+
+When your plan's usage limit stops the agent, a **Usage limit reached** card says when the limit resets. Choose **Resume after the reset** and CadencR sends the agent a message to pick up where it left off, at that time. It appears among your [schedules](../schedules/), where you can cancel it, and CadencR must be running. Nothing resumes unless you choose it.
 
 ## Find an earlier prompt
 
 - Use `Cmd/Ctrl+F` for in-conversation text search. `Enter` and `Shift+Enter` move between matches.
-- Use the **message navigator** on the right edge to preview a user prompt on hover and jump to it.
+- The **message navigator** on the right edge has a tick for each of your messages. Hover a tick to preview the message, and select it to go there.
 - `Alt+Up` and `Alt+Down` move between user prompts, including older prompts that are not in the current history window.
-- Disable the navigator in **Settings → Appearance** if you prefer.
+- While you read a long reply, the message it answers stays at the top. Select it to scroll back to it.
+- Turn these aids off in **Settings → Appearance** if you prefer.
 
-Scrolling upward preserves your reading position while the agent continues. The auto-scroll control returns you to following the latest output.
+To find words said in any conversation, use the [command palette](../workspace-pages/#the-command-palette).
+
+Scrolling up keeps your place while the agent goes on. **Auto-scroll** returns you to the latest output.
 
 ## Inspect rich content
 
-Code blocks, inline changes, diagrams, and images are rendered in the transcript. Mermaid blocks offer source/diagram controls and a zoomable viewer. Rendered HTML is sanitized. File-and-line references can open the relevant location in Editor or Neovim; Auto layout can keep it beside the agent.
+Code, changes, images, and Mermaid diagrams are drawn in the conversation; open a diagram or an image to zoom. An agent can also show [charts, visuals, and forms](../prompting/#ask-for-a-chart-or-a-visual) that you answer in place.
 
-Supported local document links can open in their default application. Missing or unsupported targets report an error instead of launching silently.
+A link to a file and line opens that place in the Editor or Neovim. A link to a PDF, Office, or CSV file opens it in the Preview tab.
 
 ## Copy a useful result
 
@@ -47,20 +83,22 @@ Use **Copy as** for a selection or message block to choose plain text, Markdown,
 
 ## Understand context usage
 
-The context indicator shows provider-reported token information. Open its details for input, output, total tokens, and compaction information. If the provider has not reported its context-window size, CadencR shows known counts with a pending state instead of guessing a percentage.
+The gauge in the composer shows how full the model's context window is. Hover it for the tokens used, free, and in total, and select it to change what it displays: a bar, a percentage, or tokens. Some providers report the window size only at the end of a turn; until then CadencR shows the tokens it knows.
 
-Context usage describes the current conversation. [Usage Stats](../usage-stats/) records durable activity across conversations.
+When an old conversation holds a lot of context, CadencR suggests **Compact**: the agent keeps a summary, and the next turns are faster and cheaper.
+
+The gauge describes this conversation only. For activity over time and what is left of your plan, see [Usage and plan limits](../usage-stats/).
 
 ## Continue, stop, or branch
 
-Send a follow-up to refine the current task. A prompt sent while the agent is working can steer that turn; its receipt indicates delivery. Answer plan, permission, or question requests using the available controls.
+Send a follow-up at any time. While the agent works, `Enter` steers it at its next step and `Cmd/Ctrl+Enter` queues the message for after the turn; see [Prompt](../prompting/#send-steer-or-queue).
 
-`Esc` stops the current agent in its conversation scope. The global stop command can stop all running agents; see [Shortcuts](../shortcuts/) for its binding.
+Press `Esc` twice in the message field to stop the agent. `Cmd/Ctrl+Esc` stops every running agent. An agent interrupted by an update, a restart, or a crash resumes by itself, unless you turned that off in **Settings → General**.
 
-Use [Rewind & Fork](../rewind-and-fork/) on an eligible persisted user message to return to an earlier point or create a conversation branch. **Sync from CLI** in Session Info appends missing events from supported provider conversations continued outside CadencR.
+Use [Rewind & Fork](../rewind-and-fork/) on an eligible persisted user message to return to an earlier point or create a second conversation from there. If you continued the conversation in the provider's own CLI, **Sync from CLI** in the session details adds what is missing.
 
 ## Related guides
 
-- [Prompt](../prompting/) — context, models, and shell commands.
-- [Approvals & permissions](../approvals/) — answer requests and choose access modes.
-- [MCP & orchestration](../mcp/) — follow delegated work.
+- [Prompt](../prompting/): context, models, and shell commands.
+- [Approvals & permissions](../approvals/): answer requests and choose access modes.
+- [MCP & orchestration](../mcp/): follow delegated work.

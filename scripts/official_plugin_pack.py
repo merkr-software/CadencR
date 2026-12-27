@@ -62,13 +62,22 @@ def release_url(tag, name):
             + urllib.parse.quote(tag, safe="-_.!~*\'()") + "/" + name)
 
 
+# A page is a tab.json contributing a page: the same archive, under its own kind.
+WEB_KINDS = ("tab", "page")
+
+
+def body_key(kind):
+    """Which part of a package template describes the plugin."""
+    return {"provider": "agent", "page": "tab"}.get(kind, kind)
+
+
 def pack(run, work, entry, package, stages, tag, version):
     kind = entry["kind"]
     if kind == "lsp":
         from official_plugin_lsp import pack_lsp
         return pack_lsp(run, work, entry, package, stages, tag, version)
     body = package["package"]
-    identity = body["agent" if kind == "provider" else kind]
+    identity = body[body_key(kind)]
     distribution = identity.get("distribution", {})
     targets = distribution.get("binary") if kind == "provider" else {kind: distribution}
     if kind == "tab" and "binary" in distribution:
@@ -114,13 +123,13 @@ def pack(run, work, entry, package, stages, tag, version):
                 args = ("registry", "pack-provider", "--package", str(input_path), "--target", target)
                 receipt_key = {"target": target}
             else:
-                run("plugin", "validate", str(stage), "--kind", kind, *(("--no-run",) if kind == "tab" else ()))
-                args = ("registry", "pack-" + kind)
-                if kind == "tab":
+                run("plugin", "validate", str(stage), "--kind", kind, *(("--no-run",) if kind in WEB_KINDS else ()))
+                args = ("registry", "pack-" + body_key(kind))
+                if kind in WEB_KINDS:
                     input_path = work / "tab-package-input.json"
                     input_path.write_bytes(json_bytes(package))
                     args += ("--package", str(input_path))
-                receipt_key = {"kind": kind}
+                receipt_key = {"kind": body_key(kind)}
             receipt = parse_json(run(*args, "--directory", str(stage), "--output", str(destination)))
             data = destination.read_bytes()
             expected = dict(receipt_key, archive=str(destination), sha256=digest(data), size=len(data))

@@ -84,16 +84,12 @@ impl PolicyKind {
 /// A signed policy whose signature, key id and domain have been verified.
 #[derive(Debug, Clone)]
 pub struct AuthenticatedPolicy {
-    kind: PolicyKind,
     signed: Value,
     generated_at: DateTime<Utc>,
     expires_at: DateTime<Utc>,
 }
 
 impl AuthenticatedPolicy {
-    pub fn kind(&self) -> PolicyKind {
-        self.kind
-    }
     /// The authenticated `signed` payload.
     pub fn signed(&self) -> &Value {
         &self.signed
@@ -103,10 +99,6 @@ impl AuthenticatedPolicy {
     }
     pub fn expires_at(&self) -> DateTime<Utc> {
         self.expires_at
-    }
-    /// The canonical bytes the signature covers.
-    pub fn canonical_payload(&self) -> Vec<u8> {
-        canonical_json_bytes(&self.signed)
     }
 }
 
@@ -135,7 +127,6 @@ pub fn authenticate_policy(
     let prepared = kind.prepare(&signed, allow_expired, now)?;
     let (generated_at, expires_at) = prepared.window();
     Ok(AuthenticatedPolicy {
-        kind,
         generated_at: timestamp(generated_at, &label)?,
         expires_at: timestamp(expires_at, &label)?,
         signed,

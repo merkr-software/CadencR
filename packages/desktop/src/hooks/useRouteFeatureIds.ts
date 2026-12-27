@@ -21,11 +21,24 @@ export function useRouteProjectId(): number | null {
   });
 }
 
+/** The conversation a router location shows, for a read at event time. */
+export function locationFeatureId(location: {
+  pathname: string;
+  search?: { featureId?: unknown };
+}): number | null {
+  return routeId(location.pathname, 2, location.search?.featureId);
+}
+
 /** The conversation the current route shows; re-renders the caller only when it changes. */
 export function useRouteFeatureId(): number | null {
   return useRouterState({
     select: (state) => routeId(state.location.pathname, 2, state.location.search?.featureId),
   });
+}
+
+/** Whether the current route shows this conversation: only the two a switch flips re-render. */
+export function useIsRouteFeature(featureId: number): boolean {
+  return useRouterState({ select: (state) => locationFeatureId(state.location) === featureId });
 }
 
 /** True on the home screen (`/`), where no conversation is open. */

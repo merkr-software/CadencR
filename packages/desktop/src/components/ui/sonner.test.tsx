@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, render } from "@/test-utils";
+import { act, fireEvent, render } from "@/test-utils";
 import { toast } from "sonner";
+import { useToastAnchorStore } from "@/stores/toast-anchor-store";
 import { Toaster } from "./sonner";
 
 // Sonner adds a toast to the Toaster in a `setTimeout` but delivers a dismissal
@@ -42,6 +43,7 @@ beforeEach(() => {
 
 afterEach(() => {
   toast.dismiss();
+  act(() => useToastAnchorStore.setState({ anchor: null }));
   frames.clear();
   vi.useRealTimers();
   vi.unstubAllGlobals();
@@ -81,5 +83,26 @@ describe("Toaster", () => {
     runTimers();
 
     expect(shownToasts()).toEqual(["Updated"]);
+  });
+
+  it("follows a drag to the left but not down, over the sidebar footer", () => {
+    act(() => useToastAnchorStore.setState({ anchor: { bottom: 80, left: 13, width: 230 } }));
+    toast.success("Archived");
+    runTimers();
+    const shown = document.querySelector<HTMLElement>("[data-sonner-toast]")!;
+    expect(shown).toHaveAttribute("data-y-position", "bottom");
+    shown.setPointerCapture = () => {};
+
+    const dragTo = (clientX: number, clientY: number): void => {
+      fireEvent.pointerDown(shown, { button: 0, clientX: 100, clientY: 100 });
+      // The first move only settles the axis.
+      fireEvent.pointerMove(shown, { clientX, clientY });
+      fireEvent.pointerMove(shown, { clientX, clientY });
+    };
+    dragTo(100, 160);
+    expect(shown.style.getPropertyValue("--swipe-amount-y")).toBe("0px");
+    fireEvent.pointerUp(shown);
+    dragTo(70, 100);
+    expect(shown.style.getPropertyValue("--swipe-amount-x")).toBe("-30px");
   });
 });

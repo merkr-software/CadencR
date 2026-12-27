@@ -43,10 +43,6 @@ path = "examples/narrow.rs"
 name = "whoami"
 path = "examples/whoami.rs"
 
-[[example]]
-name = "whoami_async"
-path = "examples/whoami_async.rs"
-
 [dependencies.anyhow]
 version = "1.0"
 
@@ -83,11 +79,10 @@ version = "0.2"
 [dependencies.shell-words]
 version = "1.1"
 
-[dev-dependencies.futures]
-version = "0.3"
-
-[dev-dependencies.smol]
-version = "2.0"
+# Cadencr: upstream's `whoami_async` example and its `smol`/`futures`
+# dev-dependencies are left out. This crate is a workspace member, so they would
+# add features to every `--workspace` build that `-p cadencr-host` never sees,
+# and compile the host twice (scripts/check-cargo-features.mjs).
 
 [features]
 default = []

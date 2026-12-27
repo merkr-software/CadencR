@@ -1,4 +1,5 @@
 import { useCallback, useRef } from "react";
+import { returnLostFocus } from "@/lib/focus-navigation";
 import {
   takeFocusBeforeUserOpen,
   usePendingGatePopoverStore,
@@ -23,10 +24,6 @@ export function useGateCloseFocus(origin: GatePopoverOrigin | null): (event: Eve
     // Another quick reply took over (queue arrows, advance after an answer):
     // what had focus before the first one is still to come back to, later.
     if (usePendingGatePopoverStore.getState().open !== null) return;
-    const target = takeFocusBeforeUserOpen();
-    const closing = event.target instanceof Node ? event.target : null;
-    const active = document.activeElement;
-    const focusLost = !active || active === document.body || closing?.contains(active) === true;
-    if (focusLost && target?.isConnected) target.focus();
+    returnLostFocus(event.target, takeFocusBeforeUserOpen());
   }, []);
 }

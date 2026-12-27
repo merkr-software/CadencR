@@ -6,19 +6,7 @@
  */
 
 export { createStreamingState, isRecord, processSdkMessage } from "./ws-message-processing-core";
-export type {
-  BlockMutation,
-  MessageProcessingResult,
-  ParserSignals,
-  StreamingState,
-} from "./ws-message-processing-core";
+export type { BlockMutation, ParserSignals, StreamingState } from "./ws-message-processing-core";
 
 // Re-export block mutation helpers for existing consumers
-export {
-  applyMutations,
-  blocksPatchWithDerived,
-  buildMessagePatch,
-  parseTodosFromBlocks,
-  rebuildDerivedAgentStreamState,
-} from "./ws-block-mutations";
-export type { MessagePatch, ParsedTodo } from "./ws-block-mutations";
+export { applyMutations, blocksPatchWithDerived, buildMessagePatch } from "./ws-block-mutations";

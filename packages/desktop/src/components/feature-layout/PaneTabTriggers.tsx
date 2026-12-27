@@ -34,24 +34,26 @@ type TabTooltipPlacement = Pick<
 
 function BoundTabTooltip({
   label,
+  content,
   shortcutId,
   placement,
   children,
 }: {
   label: string;
+  content: ReactNode;
   shortcutId: ShortcutId;
   placement?: TabTooltipPlacement;
   children: ReactNode;
 }): ReactNode {
   const keys = useShortcutKeys(shortcutId);
   return (
-    <ShortcutTooltip label={label} keys={keys} {...placement}>
+    <ShortcutTooltip label={label} content={content} keys={keys} {...placement}>
       {children}
     </ShortcutTooltip>
   );
 }
 
-/** Tab tooltip: shows the tab's live registry binding when it has one. */
+/** Tab tooltip: the tab's name and details, and its live registry binding when it has one. */
 export function TabTooltip({
   def,
   label = def.label,
@@ -63,15 +65,26 @@ export function TabTooltip({
   placement?: TabTooltipPlacement;
   children: ReactNode;
 }): ReactNode {
+  const content = def.details ? (
+    <span className="flex flex-col gap-1">
+      <span className="text-foreground">{label}</span>
+      {def.details}
+    </span>
+  ) : undefined;
   if (!def.shortcutId) {
     return (
-      <ShortcutTooltip label={label} {...placement}>
+      <ShortcutTooltip label={label} content={content} {...placement}>
         {children}
       </ShortcutTooltip>
     );
   }
   return (
-    <BoundTabTooltip label={label} shortcutId={def.shortcutId} placement={placement}>
+    <BoundTabTooltip
+      label={label}
+      content={content}
+      shortcutId={def.shortcutId}
+      placement={placement}
+    >
       {children}
     </BoundTabTooltip>
   );

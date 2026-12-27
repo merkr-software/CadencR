@@ -1,6 +1,6 @@
 import { UiTrans, useUiTranslation } from "@/lib/i18n/ui";
 import { AlertTriangle, CpuIcon, TerminalIcon } from "lucide-react";
-import type { PluginTabSummary } from "@/api/generated";
+import type { PluginTabSummary, TabCommand } from "@/api/generated";
 import { backendBinaries } from "@/components/plugin-tabs/plugin-tab-access";
 import {
   BLOCKING_BANNER_CLASS,
@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 import { NewMark } from "./CustomTabUpdateChanges";
 import type { AddedAccess } from "./update-changes";
 
-type ExecutionTab = Pick<PluginTabSummary, "commands" | "backend">;
+type ExecutionTab = Pick<PluginTabSummary, "commands" | "backend" | "page">;
 
 /**
  * What a tab may run beyond its page: the programs Cadencr runs for it, and
@@ -29,7 +29,7 @@ export function CustomTabExecution({
   if (tab.commands.length === 0 && !tab.backend) return null;
   return (
     <div className="space-y-3">
-      <CommandsAccess commands={tab.commands} added={added?.commands} />
+      <CommandsAccess commands={tab.commands} isPage={tab.page != null} added={added?.commands} />
       <BackendAccess tab={tab} isNew={added?.backend ?? false} />
     </div>
   );
@@ -37,9 +37,11 @@ export function CustomTabExecution({
 
 function CommandsAccess({
   commands,
+  isPage,
   added,
 }: {
   commands: ExecutionTab["commands"];
+  isPage: boolean;
   added?: ReadonlySet<string>;
 }) {
   const { t } = useUiTranslation();
@@ -55,7 +57,7 @@ function CommandsAccess({
           )}
         </p>
         <ul
-          className="space-y-1"
+          className="space-y-2"
           aria-label={t("customTabs.customTabExecution.commands", "Commands")}
         >
           {commands.map((command) => (
@@ -65,22 +67,67 @@ function CommandsAccess({
               </span>
               {added?.has(command.program) ? <NewMark className="ml-0 mr-1.5" /> : null}
               {command.reasoning}
+              <CommandReach command={command} />
             </li>
           ))}
         </ul>
         <p className={cn(WARNING_BANNER_CLASS, "text-xs leading-snug")}>
-          <UiTrans
-            i18nKey="customTabs.customTabExecution.commandWarning"
-            defaults="Cadencr runs these programs for the tab, without a shell, in this conversation's folder, with whatever arguments the tab chooses. Most programs can run any code from their arguments (<git/> aliases, <find/>, <ssh/> options), so the tab can do anything you can."
-            components={{
-              git: <span className="font-mono">git</span>,
-              find: <span className="font-mono">find -exec</span>,
-              ssh: <span className="font-mono">ssh</span>,
-            }}
-          />
+          {isPage ? (
+            <UiTrans
+              i18nKey="customPages.commands.warning"
+              defaults="Cadencr runs these programs for the page, without a shell, in a folder of the page's own. The page chooses their arguments, within what is shown above. Most programs can run any code from their arguments (<git/> aliases, <find/>, <ssh/> options), so only turn it on if you trust it with what you can do."
+              components={PROGRAM_EXAMPLES}
+            />
+          ) : (
+            <UiTrans
+              i18nKey="customTabs.customTabExecution.commandsWarning"
+              defaults="Cadencr runs these programs for the tab, without a shell, in this conversation's folder. The tab chooses their arguments, within what is shown above. Most programs can run any code from their arguments (<git/> aliases, <find/>, <ssh/> options), so only turn it on if you trust it with what you can do."
+              components={PROGRAM_EXAMPLES}
+            />
+          )}
         </p>
       </div>
     </div>
+  );
+}
+
+const PROGRAM_EXAMPLES = {
+  git: <span className="font-mono">git</span>,
+  find: <span className="font-mono">find -exec</span>,
+  ssh: <span className="font-mono">ssh</span>,
+};
+
+/** With which arguments Cadencr runs the program, and whether it may outlive the request. */
+function CommandReach({ command }: { command: TabCommand }): React.JSX.Element {
+  const { t } = useUiTranslation();
+  return (
+    <span className="mt-1 block space-y-1">
+      {command.allowed_args ? (
+        <span className="block">
+          {t("customTabs.customTabExecution.onlyStartingWith", "Only when it starts with:")}
+          {command.allowed_args.map((words) => {
+            const line = [command.program, ...words].join(" ");
+            return (
+              <span key={line} className="block break-all pl-2 font-mono text-[10.5px]">
+                {line} …
+              </span>
+            );
+          })}
+        </span>
+      ) : (
+        <span className="block">
+          {t("customTabs.customTabExecution.anyArguments", "With any arguments.")}
+        </span>
+      )}
+      {command.long_running ? (
+        <span className="block">
+          {t(
+            "customPages.commands.longRunning",
+            "Can keep running in the background, until you stop it, turn the page off or quit Cadencr.",
+          )}
+        </span>
+      ) : null}
+    </span>
   );
 }
 

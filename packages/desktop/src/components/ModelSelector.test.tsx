@@ -1,4 +1,3 @@
-import React from "react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor } from "@/test-utils";
@@ -88,9 +87,7 @@ vi.mock("sonner", () => ({
 
 vi.mock("../api/generated", () => ({
   useSetWorkspaceModelSetting: vi.fn(() => ({ mutate: vi.fn() })),
-  getGetWorkspaceModelSettingsQueryKey: vi.fn(() => ["workspace", "model-settings"]),
   useSetFeatureModelSetting: vi.fn(() => ({ mutate: featureModelMutate })),
-  getGetFeatureModelSettingsQueryKey: vi.fn((id: number) => ["features", "model-settings", id]),
   getGetAgentSelectionQueryKey: vi.fn(() => ["/api/agent-runtime/selection"]),
   useSetWorkspaceSetting: vi.fn(() => ({ mutate: vi.fn() })),
   useSetProjectSetting: vi.fn(() => ({ mutate: vi.fn() })),

@@ -14,7 +14,7 @@ import { useEffect, useState } from "react";
 import { useWsSessionStore } from "@/stores/ws-session-store";
 import type { SessionEntry } from "@/stores/ws-session-types";
 
-export interface LiveFeatureMeta {
+interface LiveFeatureMeta {
   featureTitle: string | null;
   isAutoNaming: boolean;
 }

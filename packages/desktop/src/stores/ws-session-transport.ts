@@ -16,7 +16,22 @@ export interface PendingSessionCommand {
   /** Still in the outbound queue, waiting for the socket to reopen. */
   queued: boolean;
   timer: ReturnType<typeof setTimeout> | undefined;
+  /** Told how the command ended (`awaitPendingCommands`). */
+  waiters: Array<(outcome: CommandOutcome) => void>;
 }
+
+/**
+ * How a tracked command ended: the backend took it (a reply, or silence
+ * through its window), a newer one of its kind replaced it while it waited,
+ * the backend refused it, or the socket dropped before it was answered.
+ */
+/**
+ * How a session command ended: answered with success (`confirmed`), replaced
+ * by a newer one of its kind (`superseded`), refused (`refused`), lost with
+ * the socket or the session (`unconfirmed`), or unanswered when its window
+ * closed (`silent`: success for the store, but not a confirmation).
+ */
+export type CommandOutcome = "confirmed" | "superseded" | "refused" | "unconfirmed" | "silent";
 
 interface FlushHooks {
   onSent: (envelopeId: string) => void;
@@ -130,14 +145,19 @@ export class SessionTransportRegistry {
     for (const envelopeId of flushed) hooks?.onSent(envelopeId);
   }
 
-  remove(sessionId: string): void {
+  /** `reason`: why prompts still waiting to be sent fail (default: the session closed). */
+  remove(sessionId: string, reason: string = sessionClosedBeforeDelivery()): void {
     const transport = this.get(sessionId);
     if (!transport) return;
     this.rejectPendingRequests(sessionId);
     transport.outboundQueue.splice(0);
-    for (const command of transport.pendingCommands.values()) clearTimeout(command.timer);
+    for (const command of transport.pendingCommands.values()) {
+      clearTimeout(command.timer);
+      // A step waiting on it (a first prompt) must not wait forever.
+      for (const waiter of command.waiters.splice(0)) waiter("unconfirmed");
+    }
     transport.pendingCommands.clear();
-    transport.delivery.fail(sessionClosedBeforeDelivery());
+    transport.delivery.fail(reason);
     // Remove ownership before closing: synchronous or late callbacks are stale.
     this.sessions.delete(sessionId);
     transport.conn?.close();

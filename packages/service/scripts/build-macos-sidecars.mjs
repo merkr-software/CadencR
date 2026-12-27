@@ -23,6 +23,8 @@ const env = createCargoEnv(process.env);
 markCargoUse(env.CARGO_TARGET_DIR);
 const triples = Object.values(TARGETS);
 
+// The service embeds these: a release never ships archives left by an earlier build.
+run("node", [path.join(serviceDir, "../../scripts/vendor-tab-packages.mjs")]);
 run("rustup", ["target", "add", ...triples]);
 // One target per cargo run keeps a single release LTO link in memory at a time
 // on the ~7 GB CI runner.

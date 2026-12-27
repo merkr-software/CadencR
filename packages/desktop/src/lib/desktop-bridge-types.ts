@@ -7,9 +7,8 @@ import type {
   NotchSnapshot,
 } from "@/shared/notch";
 import type { CliInstallOptions, CliInstallStatus, CliRendererItem } from "@/shared/cli-bridge";
-import type { ChangelogImageBytes } from "@/shared/changelog-image";
 import type { RendererErrorReportPayload } from "@/shared/renderer-error";
-import type { UpdateSnapshot } from "@/shared/update-state";
+import type { ChangelogImageBytes, UpdateSnapshot } from "@/shared/update-state";
 import type { LinkHoverContext, LinkMenuOpenPayload } from "@/lib/link-routing";
 import type {
   BrowserBounds,
@@ -41,14 +40,13 @@ export interface RuntimeConfig {
   preferredLanguages?: readonly string[];
 }
 
-export type RouteType = "session";
+type RouteType = "session";
 export type DesktopTheme = "light" | "dark";
 
-export interface NotificationClickPayload {
-  feature_id: number;
-  project_id: number;
-  route_type: RouteType;
-}
+/** A notification's click: a conversation of this machine, or one running on another machine. */
+export type NotificationClickPayload =
+  | { route_type: RouteType; feature_id: number; project_id: number }
+  | { route_type: "machine"; machine_id: string; conversation_uuid: string };
 
 export interface NotificationFallbackPayload {
   title: string;
@@ -61,16 +59,16 @@ export interface NotificationFallbackPayload {
  * resolved in the renderer (we just skip the bridge call entirely), so
  * the bridge only ever sees these two modes.
  */
-export type NotifyMode = "native" | "in_app";
+type NotifyMode = "native" | "in_app";
 
-export interface NotifyBridgeOptions {
+export type NotifyBridgeOptions = {
   title: string;
   body: string;
-  featureId: number;
-  projectId: number;
-  routeType: RouteType;
   mode: NotifyMode;
-}
+} & (
+  | { routeType: RouteType; featureId: number; projectId: number }
+  | { routeType: "machine"; machineId: string; conversationUuid: string }
+);
 
 export interface FileDropItem {
   handle: string;
@@ -87,6 +85,13 @@ export interface FileDropPayload {
 export type { RendererErrorReportPayload } from "@/shared/renderer-error";
 import type { AppCloseAnswer, AppCloseRequest } from "@/shared/app-close";
 import type { ServiceStatus } from "@/shared/service-status";
+import type {
+  MeshPeerFetchRequest,
+  MeshPeerFetchResponse,
+  MeshPeerSocketEvent,
+  MeshPeerSocketHandle,
+  MeshPeerSocketRequest,
+} from "@/shared/mesh-peer-wire";
 
 export interface CadencrDesktopBridge {
   isElectron: boolean;
@@ -98,6 +103,24 @@ export interface CadencrDesktopBridge {
    */
   reportFirstFrame?: (background: string | null) => void;
   setInterfaceLanguage: (locale: string) => Promise<void>;
+  /**
+   * The paired machines changed: the desktop shell reads them from the local
+   * service again and trusts exactly their origins with their certificates.
+   * A browser has nothing to pin (no-op).
+   */
+  refreshMeshPeerPins: () => Promise<void>;
+  /**
+   * Desktop only: a call to a paired machine's https origin, made by the
+   * desktop shell over a connection whose certificate it checked for that
+   * machine at that exact origin. A browser calls the machine itself (absent).
+   */
+  meshPeerFetch?: (id: string, request: MeshPeerFetchRequest) => Promise<MeshPeerFetchResponse>;
+  abortMeshPeerFetch?: (id: string) => void;
+  /** Desktop only: a WebSocket to a paired machine, opened and checked the same way. */
+  openMeshPeerSocket?: (
+    request: MeshPeerSocketRequest,
+    onEvent: (event: MeshPeerSocketEvent) => void,
+  ) => MeshPeerSocketHandle;
   readFileBase64: (handle: string) => Promise<string>;
   suppressNextNativeContextMenu?: () => void;
   onFileDrop: (cb: (payload: FileDropPayload) => void) => () => void;

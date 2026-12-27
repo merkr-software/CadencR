@@ -273,8 +273,8 @@ function TelemetryControls({
         description={
           <>
             {t(
-              "system.telemetry.usageDescription",
-              "Send basic app sessions and feature outcomes to PostHog to understand which features help. {{status}}",
+              "system.telemetry.usageFeaturesDescription",
+              "Send app sessions, turn outcomes, which features are used each day and a few settings to PostHog, to understand what helps and what nobody uses. {{status}}",
               {
                 status: deliveryStatus(t, state.usage_status),
               },

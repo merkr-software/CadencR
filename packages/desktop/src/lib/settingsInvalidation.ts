@@ -8,8 +8,6 @@ import { createLeadingSettleCoalescer } from "./coalesceInvalidation";
 // work" knowledge stays in one place.
 const matchesWorkspaceSettingsUrl = urlPrefixPredicate([
   "/api/workspace/settings",
-  "/api/workspace/model-settings",
-  "/api/workspace/provider-settings",
   // Resolved from settings, including the last-used pair a prompt records.
   "/api/agent-runtime/selection",
   "/api/lsp/resolve",
@@ -27,11 +25,9 @@ const matchesWorkspaceSettingsUrl = urlPrefixPredicate([
  * picker and provider toggles keep showing stale values.
  *
  * This deliberately spans two query-key shapes:
- *  - orval URL-string keys (`/api/.../settings`, `/api/.../model-settings`,
- *    `/api/.../provider-settings`), matched on the URL head; and
+ *  - orval URL-string keys (`/api/.../settings`), matched on the URL head; and
  *  - the hand-written custom keys in `api/agentRuntime.ts`
- *    (`["workspace"|"features", "provider-settings", …]`,
- *    `["agent-catalog", …]`), matched structurally.
+ *    (`["agent-catalog", …]`), matched structurally.
  *
  * Settings changes are rare and user-driven, so a slightly broad refetch here
  * is the right trade — correctness over shaving a few cache walks.
@@ -75,17 +71,10 @@ export function invalidateSettingsDerivedQueries(client: QueryClient): Promise<v
       if (sub === "profiles" && (head === "claude-code" || head === "codex")) return true;
       // The bulk list theme and favorite models read from (`api/settings.ts`).
       if (head === "workspace" && sub === "settings") return true;
-      if (sub === "provider-settings" && (head === "workspace" || head === "features")) {
-        return true;
-      }
 
-      // Project/feature settings endpoints carry a dynamic id in the URL head,
+      // Project settings endpoints carry a dynamic id in the URL head,
       // so a plain prefix can't match — key off the id-agnostic path segment.
-      return (
-        (head.startsWith("/api/projects/") && head.includes("/settings")) ||
-        (head.startsWith("/api/features/") &&
-          (head.includes("/model-settings") || head.includes("/provider-settings")))
-      );
+      return head.startsWith("/api/projects/") && head.includes("/settings");
     },
   });
 }

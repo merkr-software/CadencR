@@ -1,20 +1,18 @@
 # Provider status — Claude Code
 
-> Reviewed against v0.13.0 source and release changes on 2026-10-13. This is a
-> source review, not a new end-to-end parity certification of every local CLI.
-
-![Current provider settings](../../packages/landing/src/assets/docs/v0.13.0/provider-claude.png)
-
-The Phase 0 catalog contract is pinned by
-[`claude_code_catalog.json`](../../packages/service/tests/fixtures/provider_parity/v1/claude_code_catalog.json)
+The catalog contract is pinned by
+[`claude_code_catalog.json`](../../packages/claude-code/tests/fixtures/provider_parity/v1/claude_code_catalog.json)
 and asserted by an inline adapter test. It covers bootstrap identity, fallback
 models, ordering, and default without depending on a locally installed CLI.
 
 Status of the Claude Code adapter against [`FEATURES.md`](./FEATURES.md).
 
-The adapter lives in `packages/service/src/domain/agents/claude_code/`
-and speaks to the `claude` CLI via the
-`packages/claude-agent-sdk-rs/` SDK. The wire protocol is line-delimited
+The [Claude Code adapter](../../packages/claude-code/src/lib.rs) speaks to
+the `claude` CLI via the [SDK](../../packages/claude-agent-sdk-rs/).
+The [service assembly](../../packages/service/src/assembly/mod.rs) registers one
+static instance. Startup warmup, local and mesh requests, and live sessions
+share its catalogs and learned context windows. The [host](../../packages/agents/src/claude_code/)
+owns profile storage, custom models, CLI updates, process tracking, and MCP trust. The wire protocol is line-delimited
 JSON on the CLI's stdio (`--output-format stream-json
 --include-partial-messages`) plus typed `control_request` /
 `control_response` envelopes for out-of-band commands.
@@ -28,16 +26,16 @@ JSON on the CLI's stdio (`--output-format stream-json
 | 3 | Partial / streaming messages | ✅ | `StreamEventData::ContentBlockStart/Delta/Stop` + `Result` turn-complete. Indexes assigned by the CLI. |
 | 4 | Bash tool calls + outputs | ✅ | `Bash` is a native CLI tool; results flow back as `ToolResult` user-messages. |
 | 5 | Edits / Writes / Patch | ✅ | `Write`, `Edit`, `MultiEdit` are native; canonical names are preserved. `ApplyPatch` not used (Claude does not emit it). |
-| 6 | Sub-agents | ✅ | `Task` tool + `parent_tool_use_id` on every child message; preserved verbatim. |
-| 7 | Todo | ✅ | `TodoWrite` is a native CLI tool; input shape already matches the canonical schema. |
+| 6 | Sub-agents | ✅ | `Agent` tool (`Task` on older CLIs) + `parent_tool_use_id` on every child message; preserved verbatim. |
+| 7 | Todo | ✅ | Native `TaskCreate` / `TaskUpdate` tools (`TodoWrite` on older CLIs), switched on at every spawn: recent models ship without them. |
 | 8 | Thinking level changes | ✅ | `CLAUDE_CODE_EFFORT_LEVEL` env + `--effort` at spawn; effort changes re-spawn the session transparently for the user. |
-| 9 | Model selection changes | ✅ | `set_model` control command applies on next turn. |
+| 9 | Model selection changes | ✅ | The next turn uses the selected model. The host can resume the conversation or switch a live runtime with `set_model`. |
 | 10 | Permissions: yes / no / always / session | ✅ | SDK `can_use_tool` callback bridged to Cadencr's permission UI. `AllowFuture` writes a `PermissionUpdate` to `userSettings` / `projectSettings` / `localSettings`. |
-| 11 | MCP | ✅ | `--mcp-config` at spawn, `set_mcp_servers` mid-session, status from `initialize.mcp_servers`. |
+| 11 | MCP | ✅ | `--mcp-config` at spawn, status from `initialize.mcp_servers`. |
 | 12 | Plan approval | ✅ | `ExitPlanMode` gated through `can_use_tool`; on approve, `post_plan_approval_mode_wire` picks `Auto` for capable models else `AcceptEdits`. |
 | 13 | Context usage | ✅ | Authoritative `result.modelUsage[model].contextWindow`; `usage.total_input_tokens()` includes cache tokens. |
-| 14 | Compaction | ✅ | `compact_boundary` system events mapped to `CompactBoundary { trigger, pre_tokens }`. CLI does not expose a `/compact` command; user-initiated compaction falls back to Cadencr `SummaryReplay`. |
-| 15 | Command + skill list | ✅ | `slash_commands` + `skills` from `initialize`; both surfaced as `RuntimeSlashCommand` (kind `Command`). |
+| 14 | Compaction | ✅ | `compact_boundary` system events mapped to `CompactBoundary { trigger, pre_tokens }`. `/compact` is the CLI's own command, sent as a prompt. |
+| 15 | Command + skill list | ✅ | `initialize.commands` with a bundled fallback. Filesystem and synced skills appear as `Skill`. |
 | 16 | Replay / send-target detection | ✅ | `--resume <uuid>` on spawn; subsequent user messages routed via `session_id` on the user envelope. |
 
 Legend: ✅ implemented · 🟡 partial · ❌ missing.
@@ -50,7 +48,7 @@ Legend: ✅ implemented · 🟡 partial · ❌ missing.
 
 Cadencr's `RuntimePermissionMode` is mapped to the CLI's
 `--permission-mode` flag at spawn time
-(`claude_code/mod.rs::map_permission_mode`):
+(`packages/claude-code/src/session.rs::map_permission_mode`):
 
 | Cadencr mode | CLI flag |
 |---|---|
@@ -76,7 +74,7 @@ the contract Cadencr relies on for two cases:
 - **Mid-turn chip switch.** The user toggling the chip while the agent
   is editing affects the very next tool call in the same turn — no need
   to wait for a turn boundary.
-- **Post-`ExitPlanMode` build mode.** `WsBridgeCanUseTool` issues a
+- **Post-`ExitPlanMode` build mode.** The session's permission handler issues a
   `set_permission_mode` *before* returning `Allow` from `can_use_tool`,
   so the CLI exits plan mode straight into the chosen build mode (`auto`
   for capable models, `acceptEdits` otherwise) without prompting on the
@@ -110,7 +108,7 @@ default; Cadencr forces summarized output explicitly.
 
 The CLI runs with `--output-format stream-json
 --include-partial-messages`. The SDK's reader task
-(`claude-agent-sdk-rs/src/query.rs`) deserializes each NDJSON line into
+(`packages/claude-agent-sdk-rs/src/query/reader.rs`) deserializes each NDJSON line into
 `SdkMessage` and forwards it on an mpsc channel. Stream event mapping:
 
 | SDK | Runtime |
@@ -150,26 +148,40 @@ pre/post file contents (`Write`).
 
 ### 6. Sub-agents
 
-The `Task` tool spawns a sub-agent. The CLI emits subsequent messages
+The `Agent` tool (`Task` on older CLIs) spawns a sub-agent. The CLI emits subsequent messages
 from the child carrying `parent_tool_use_id` set to the spawning
-`Task`'s `tool_use_id`. The adapter preserves that field on every
+call's `tool_use_id`. The adapter preserves that field on every
 `AssistantMessage`, `UserMessage`, and `StreamEvent` mapping it
-forwards (`claude_code/events.rs`).
+forwards (`packages/claude-code/src/events.rs`).
 
-The runtime does no extra correlation — the CLI already nests, and the
-UI uses `parent_tool_use_id` to render the child block under its parent.
+The [adapter](../../packages/claude-code/src/subagents.rs) also correlates
+task lifecycle events with tool results so background launches and
+completions remain distinct. The UI uses `parent_tool_use_id` to render
+the child block under its parent.
 
 ### 7. Todo
 
-`TodoWrite` is a native CLI tool whose input matches the canonical
-schema:
+The CLI keeps its list with `TaskCreate`, `TaskUpdate`, `TaskList` and
+`TaskGet`. It leaves them out for recent models unless
+`CLAUDE_CODE_ENABLE_TODO_TOOLS` is set, so the adapter sets it to `1` on every
+spawn except a naming run (`packages/claude-code/src/env_defaults.rs`). A value
+from the profile or the service's environment wins. The tools are deferred
+behind `ToolSearch`, so a request only carries their names.
+
+The service and the desktop replay the `Task*` calls into the canonical list
+(`packages/conversations/src/sessions/repository/task_todos.rs`,
+`packages/desktop/src/stores/ws-task-todos.ts`). The desktop only holds the end
+of a long conversation, so it replays its calls over the list the service read
+from all of it. Sub-agents share the parent's list and its ids.
+
+Older CLIs use `TodoWrite`, whose input already matches the canonical schema:
 
 ```json
 { "todos": [{ "content": "...", "status": "pending|in_progress|completed", "activeForm": "..." }] }
 ```
 
-The adapter forwards it untouched. Cadencr does not maintain its own
-todo state — the tool is a UX projection of the model's view.
+The adapter forwards both untouched. Cadencr does not maintain its own
+todo state — the list is a UX projection of the model's view.
 
 ### 8. Thinking level changes
 
@@ -189,6 +201,11 @@ response (`supported_effort_levels`); shared code never hardcodes it.
 
 ### 9. Model selection changes
 
+When a new prompt changes the model, the [host](../../packages/conversations/src/ws_session/runtime/prompt/prompt_runtime_config.rs)
+normally starts a new CLI process with `--resume` and the selected model.
+For a live change, the adapter resolves the model against the profile's
+catalog from session startup, using the same alias rules as a new launch.
+
 `Query::set_model(model)` sends:
 
 ```json
@@ -199,8 +216,9 @@ The CLI applies the new model on the next user turn — the in-flight
 turn keeps the model it started with — and the SDK awaits the matching
 `control_response` before returning. The runtime exposes this via
 `AgentRuntimeSession::set_model`. Available models come from
-`initialize.supported_models`, where each entry carries its own effort,
-fast-mode, and auto-mode capability flags.
+`initialize.models`, which reports each model's capabilities.
+The adapter leaves fast mode out of the catalog until the transport can
+apply it to a live session.
 
 ### 10. Permissions: yes / no / always / session
 
@@ -253,16 +271,13 @@ Stdio is the path Cadencr uses; the SDK also supports SSE and HTTP.
 `RuntimeInitEvent.mcp_servers`. Status is whatever the CLI reports —
 the adapter does not optimistically mark servers connected.
 
-`set_mcp_servers` lets the user hot-swap servers mid-session. It uses
-the same `control_request` envelope as the other mid-session commands
-(`{ "type": "control_request", "request_id": "...", "request": { "subtype": "set_mcp_servers", "mcp_servers": {…} } }`)
-and the SDK awaits the CLI's `control_response`.
+The CLI also accepts a `set_mcp_servers` control request to replace the
+servers mid-session. Cadencr does not send it: a changed configuration
+applies at the next spawn.
 
 Tool names from MCP servers arrive without explicit namespacing in the
 CLI's `initialize.tools` list; Cadencr treats them like any other tool
-for permission gating. Cadencr's plan-update MCP server uses
-`mcp__cadencr-plan__update_plan` (and a legacy alias) — the
-canonical-naming rule is enforced at the MCP server side.
+for permission gating.
 
 ### 12. Plan approval
 
@@ -279,7 +294,7 @@ chosen by `post_plan_approval_mode_wire(model)`:
   4.6+, Sonnet 4.7+, …) → `auto`.
 - Older capable models → `acceptEdits`.
 
-The catalog is the live `initialize.supported_models` — the adapter
+The catalog is the live `initialize.models` — the adapter
 also handles aliases (`sonnet`, `opus`, `default`) by resolving them
 against models the catalog advertises.
 
@@ -304,25 +319,63 @@ alias models. The result populates
 `cache_creation_input_tokens` and `cache_read_input_tokens`, since
 cached tokens consume the window.
 
+### Usage limits
+
+The account's windows (5-hour, weekly, weekly per model) come from two places,
+both the CLI's own (`packages/claude-code/src/quota.rs`):
+
+- the `get_usage` control request, sent to a CLI process started for it with the
+  profile's environment. It sends no prompt and uses no tokens;
+- `rate_limit_event` during a session, which names some of the windows and is
+  merged into the last reading.
+
+An account billed by usage (API key, Bedrock, Vertex) has no windows and reads
+as "not applicable". Extra usage is reported as credits. A turn refused by a
+limit fails with `API_ERROR_429`, which a passing refusal uses too: the windows
+read right after it tell which one it was.
+
+### Goals
+
+The CLI runs `/goal <condition>` itself and checks the condition at the end of
+each turn. Its stream does not report the goal; the conversation's JSONL does,
+as `goal_status` attachments (set, not met yet with the reason, met, failed, cleared).
+`packages/claude-code/src/goal.rs` reads the lines added to it while the session runs.
+
+- The note is the reason of the last check. Tokens and time are known only once
+  the goal is met, and there is no budget: the interface shows no share.
+- A check can judge the goal out of reach (`failed`): the CLI drops it, so it
+  shows as blocked with that reason and no action.
+- `/goal clear` stops it, without a model call. The CLI has no pause, so none is
+  offered.
+- The CLI gives its agent goal tools (`SetGoal`…) in the terminal only: under
+  `--print` it has none, and one asked to set a goal falls back on a todo list.
+  The `project_set_goal` tool of `cadencr-project` stands in for it: it queues
+  `/goal <condition>` (the adapter's `goal_command`) in the conversation, which
+  goes out when the turn that asked for it ends. A second call before that
+  changes the waiting goal. An active one is left alone, as only the user ends
+  it: its checks keep the turn going, so another would wait for it. The tool is
+  listed with `anthropic/alwaysLoad`: deferred behind tool search, it went unused
+  half the time.
+
 ### 14. Compaction
 
 The CLI emits `compact_boundary` system messages with
 `compact_metadata: { trigger, pre_tokens }`. The adapter maps this to
 `RuntimeEventKind::CompactBoundary` carrying the same metadata.
 
-The Claude Code CLI does **not** expose a `/compact` slash command, so
-`supports_builtin_compact_command()` returns `false`. When the user
-asks for compaction, Cadencr falls back to the
-`RuntimeCompactionStrategy::SummaryReplay` flow.
+`/compact` belongs to the CLI: it appears in the `/` menu with the CLI's other
+commands and goes out as an ordinary prompt. The adapter therefore declares no
+`RuntimeCompactionStrategy` and `supports_builtin_compact_command()` returns
+`false`, so Cadencr adds no compaction action of its own. The CLI's `compacting`
+status opens the compaction in the transcript.
 
 ### 15. Command + skill list
 
-`initialize` returns `slash_commands` and `skills` arrays. The adapter
-fetches both via `claude_agent_sdk_rs::list_commands(cwd, …)` and maps
-each entry to `RuntimeSlashCommand { name, description, kind: Command }`
-— skills and commands are presented uniformly in the UI's slash menu.
-
-The list is CWD-scoped; switching projects re-queries it.
+The [adapter](../../packages/claude-code/src/slash_catalog.rs) caches a
+nonempty list of CLI built-ins for the process. Each menu request scans the
+working directory and the selected profile again. Filesystem entries take
+precedence over matching CLI names. Synced skills are classified on a copy
+of the cached list so one profile cannot change another profile's menu.
 
 ### 16. Replay / send-target detection
 
@@ -367,7 +420,7 @@ the CLI refuses (login, quota, an invalid prompt) is left to the user.
 
 ## Conversation branching
 
-`claude_code/branching.rs` implements `SessionBranching` by writing a new transcript
+`packages/claude-code/src/branching.rs` implements `SessionBranching` by writing a new transcript
 containing the prefix before the selected real user-prompt ordinal. Tool-result,
 meta, and compaction-summary records are excluded from prompt counting.
 
@@ -384,7 +437,7 @@ the path, see `encode_project_path`), and its per-folder settings under
 `projects["<path>"]` in `.claude.json`. `--resume <id>` finds a transcript filed
 under another folder only when exactly one folder holds it, and memory is read
 from the current folder's name only. When a project folder is renamed or moved,
-`ClaudeRelocator` (`claude_code/relocation.rs`, registered as the provider's
+`ClaudeRelocator` (`packages/agents/src/claude_code/relocation.rs`, registered as the provider's
 relocator) moves that directory — never copies it — for the project folder and
 for every conversation worktree kept inside it, and re-keys the `.claude.json`
 entries of the folder and its subfolders, in the service's configuration

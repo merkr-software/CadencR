@@ -2,6 +2,8 @@
 layout: "@/layouts/DocLayout.astro"
 title: "Install CadencR on macOS and Linux"
 description: "Download, install, update, and uninstall CadencR on supported macOS and Linux systems."
+lastReviewed: "2026-12-27"
+version: "0.18.0"
 ---
 
 import DocCallout from "@/components/docs/DocCallout.astro";
@@ -117,7 +119,9 @@ A Linux server reached over SSH can run CadencR headless for paired devices from
 
 ## Updates
 
-Official AppImage, DEB, and RPM builds check GitHub Releases for updates from inside CadencR.
+Official builds check GitHub Releases for updates from inside CadencR. When an update is ready, the sidebar offers to restart, right away or once the working agents finish. Agents interrupted by the restart resume afterwards, unless you turned that off in **Settings → General → Restarts**.
+
+On Linux:
 
 - AppImage updates replace the portable application directly.
 - DEB and RPM updates download the matching system package and may request administrator authentication before installation.
@@ -127,7 +131,9 @@ Official AppImage, DEB, and RPM builds check GitHub Releases for updates from in
 
 ## User data
 
-Uninstalling the application does not delete your projects or CadencR data. On Linux, CadencR follows the XDG Base Directory convention:
+Uninstalling the application does not delete your projects or CadencR data. On macOS, everything is under `~/.cadencr`: data at its root, configuration in `config`, cache and logs in `cache`.
+
+On Linux, CadencR follows the XDG Base Directory convention:
 
 - Data: `$XDG_DATA_HOME/cadencr`, normally `~/.local/share/cadencr`
 - Configuration: `$XDG_CONFIG_HOME/cadencr`, normally `~/.config/cadencr`

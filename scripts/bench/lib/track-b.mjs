@@ -9,7 +9,7 @@ import { log } from "./log.mjs";
 import { classify, summarizeRep } from "./tokens.mjs";
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-export const SIDE_CALL_WAIT_MS = 30_000;
+const SIDE_CALL_WAIT_MS = 30_000;
 export const PINNED = { model: "claude-opus-5-5", effort: "high" };
 export const PROMPT_TASKS = {
   B1: { id: "B1-hello", capS: 120, reps: 3 },

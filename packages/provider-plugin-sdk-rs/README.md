@@ -6,8 +6,8 @@ agent provider packages.
 A provider package is a native executable that Cadencr runs to talk to an
 agent over [ACP](https://agentclientprotocol.com) v1. This crate implements the
 executable's command contract — `models`, `run`, `version`, and the optional
-`updates` / `update` / `host-integration` / `slash-commands` — so a connector only implements the
-`CadencrProvider` trait.
+`updates` / `update` / `host-integration` / `slash-commands` / `quota` — so a
+connector only implements the `CadencrProvider` trait.
 
 [Documentation](https://cadencr.com/docs/provider-sdk/) ·
 [crates.io](https://crates.io/crates/cadencr-provider-sdk) ·
@@ -93,6 +93,7 @@ JSON results or ACP messages.
 | `update [--version <v>]`                                              | installs a version (optional)                                          |
 | `host-integration --format cadencr-host-integration-v1`               | prints the host conventions the provider opts into (optional)          |
 | `slash-commands --format cadencr-slash-commands-v1 --cwd <abs-path>`  | prints the `/` commands for a directory (optional)                     |
+| `quota --format cadencr-quota-v1`                                     | prints the account's usage limits (optional)                           |
 
 The contract is language-neutral: any executable implementing it works, and
 this crate is only the reference path. The normative specification is
@@ -143,6 +144,7 @@ default prints `{}` (no integration). Every field is optional:
 | `resume_command`         | `resumeCommand`        | `ResumeCommand { program, args }`: bare executable name; `{session_id}` is the only placeholder.                                                                                                                                            |
 | `exclude_launcher_ports` | `excludeLauncherPorts` | Defaults to `false`. Set it if the connector and its immediate children only host infrastructure. The host still attributes listeners on deeper descendants.                                                                                |
 | `prewarm`                | `prewarm`              | Defaults to `false`. Set it only if a session opened with `session/new` and closed without a prompt leaves nothing in the native agent's history: the host then opens one before the first prompt and closes it unused after three minutes. |
+| `manual_update_checks`   | `manualUpdateChecks`   | Defaults to `false`. Set it if checking versions starts the native CLI: the host then checks only when the user asks.                                                                                                                       |
 
 The harness runs `HostIntegration::validate()` — the same rules the host
 applies — before printing, so an invalid declaration fails the command
@@ -202,6 +204,40 @@ fn slash_commands() -> Vec<SlashCommand> {
 }
 ```
 
+## Optional usage limits
+
+Override `quota()` to report how full each limit of the native agent's account
+is and when it resets. Cadencr runs it with or without a session and after
+turns, so it must not send a prompt; it is bounded to 20 seconds.
+
+| Return                       | Shown as                                                    |
+| ---------------------------- | ----------------------------------------------------------- |
+| `QuotaReport::NotSupported`  | Unavailable: the agent has no way to read it (the default). |
+| `QuotaReport::NotApplicable` | This account has no limits, such as an API key.             |
+| `QuotaReport::Available(..)` | Each window, its reset, and paid credits.                   |
+| `Err(..)`                    | The error, next to the last known figures.                  |
+
+Leave out what the agent did not report: a missing `used_percent` reads as
+unknown, `0.0` as nothing used. Set `reached` when the agent refuses work until
+the reset; with `resets_at`, Cadencr can then offer to resume the conversation
+the limit stopped.
+
+```rust,no_run
+use cadencr_provider_sdk::{Quota, QuotaReport, QuotaWindow};
+
+fn quota() -> QuotaReport {
+    let weekly = QuotaWindow::builder("weekly")
+        .duration_minutes(10_080)
+        .used_percent(42.5)
+        .resets_at(1_798_000_000)
+        .build();
+    QuotaReport::Available(Quota::builder().plan("Pro").windows(vec![weekly]).build())
+}
+```
+
+To push a change during a session, attach `meta::quota_meta(&quota)` to a
+`session_info_update` with the windows that changed.
+
 ## `_meta.cadencr` helpers
 
 `cadencr_provider_sdk::meta` builds the provider-neutral `_meta.cadencr`
@@ -209,15 +245,18 @@ objects Cadencr reads on standard ACP structures. Each helper returns an ACP
 `Meta` usable with typed structs (`SessionConfigSelectOption::new(..).meta(..)`)
 or merged into raw JSON with `merge_meta`, which keeps existing `_meta` keys.
 
-| Helper                                  | Attach to                                      | Effect in Cadencr                                                                 |
-| --------------------------------------- | ---------------------------------------------- | --------------------------------------------------------------------------------- |
-| `permission_mode_meta(PermissionMode)`  | values of the `category: "mode"` select        | Mode chip / Shift+Tab; value order is the cycle order, the first is the edit mode |
-| `access_mode_role_meta()`               | the access select option itself                | Marks it as the access control                                                    |
-| `access_mode_meta(AccessMode)`          | values of that access select                   | Access chip and remembered workspace default                                      |
-| `background_work_meta(pending)`         | prompt result or session update                | Keeps the session working across turns or releases the hold                       |
-| `subagent_background_meta()`            | the sub-agent's launching `tool_call(_update)` | Keeps the sub-agent running past the call and the turn                            |
-| `subagent_status_meta(status, summary)` | a later `tool_call_update`, same `toolCallId`  | Ends that background sub-agent                                                    |
-| `slash_command_kind_meta(kind)`         | an `available_commands_update` entry           | Groups that live command with skills (`Skill`) or commands                        |
+| Helper                                  | Attach to                                      | Effect in Cadencr                                                                          |
+| --------------------------------------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| `permission_mode_meta(PermissionMode)`  | values of the `category: "mode"` select        | Mode chip / Shift+Tab; value order is the cycle order, the first is the edit mode          |
+| `access_mode_role_meta()`               | the access select option itself                | Marks it as the access control                                                             |
+| `access_mode_meta(AccessMode)`          | values of that access select                   | Access chip and remembered workspace default                                               |
+| `background_work_meta(pending)`         | prompt result or session update                | Keeps the session working across turns or releases the hold                                |
+| `subagent_background_meta()`            | the sub-agent's launching `tool_call(_update)` | Keeps the sub-agent running past the call and the turn                                     |
+| `subagent_status_meta(status, summary)` | a later `tool_call_update`, same `toolCallId`  | Ends that background sub-agent                                                             |
+| `slash_command_kind_meta(kind)`         | an `available_commands_update` entry           | Groups that live command with skills (`Skill`) or commands                                 |
+| `goal_meta(Option<&Goal>)`              | a `session_info_update`                        | Shows the conversation's goal; send the whole goal at each change, `None` once it has none |
+| `prompt_steering_meta()`                | the model select option itself                 | The agent takes another prompt during a turn as steering                                   |
+| `quota_meta(&quota)`                    | a `session_info_update`                        | Updates the account's usage limits right away                                              |
 
 Emit the same `mode` / access selects (with the same `_meta`) from `models()`
 and from live `configOptions`, so the catalog and the session agree.

@@ -1,0 +1,22 @@
+# {{NAME}}
+
+A Cadencr plugin made of several parts, released and updated as one.
+
+## Parts
+
+{{PARTS}}
+
+`plugin.json` names them. Cadencr runs every part from this folder: change one
+and the app follows, except a provider, which needs a restart.
+
+## Check
+
+This project's settings, under **Plugin publication preparation**, list what is
+still missing before a release.
+The same checks from a terminal, with the `cadencr` command line:
+
+```sh
+cadencr plugin validate . --kind plugin
+```
+
+`INSTRUCTION.md` is the full contract, written for coding agents.

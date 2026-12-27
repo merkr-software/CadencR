@@ -58,3 +58,46 @@ it("stays open when the caller reports an already-presented failure", async () =
   expect(onOpenChange).not.toHaveBeenCalled();
   expect(screen.getByRole("dialog")).toBeInTheDocument();
 });
+
+it("confirms on ⌘+Enter while Cancel has the focus, and says so on the button", async () => {
+  const onConfirm = vi.fn();
+  const onOpenChange = vi.fn();
+  render(<ConfirmDialog open onOpenChange={onOpenChange} title="Delete?" onConfirm={onConfirm} />);
+  const confirm = screen.getByRole("button", { name: "Confirm" });
+  expect(confirm.querySelector("[data-kbd-hint]")).toBeInTheDocument();
+  screen.getByRole("button", { name: "Cancel" }).focus();
+
+  await userEvent.keyboard("{Meta>}{Enter}{/Meta}");
+
+  expect(onConfirm).toHaveBeenCalledTimes(1);
+  expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(false);
+});
+
+it("does not confirm on ⌘+Enter while busy", async () => {
+  const onConfirm = vi.fn();
+  render(<ConfirmDialog open busy onOpenChange={vi.fn()} title="Delete?" onConfirm={onConfirm} />);
+
+  await userEvent.keyboard("{Meta>}{Enter}{/Meta}");
+
+  expect(onConfirm).not.toHaveBeenCalled();
+});
+
+it("neither answers nor shows ⌘+Enter when the shortcut is off", async () => {
+  const onConfirm = vi.fn();
+  render(
+    <ConfirmDialog
+      open
+      submitShortcut={false}
+      onOpenChange={vi.fn()}
+      title="Open link?"
+      onConfirm={onConfirm}
+    />,
+  );
+
+  await userEvent.keyboard("{Meta>}{Enter}{/Meta}");
+
+  expect(onConfirm).not.toHaveBeenCalled();
+  expect(
+    screen.getByRole("button", { name: "Confirm" }).querySelector("[data-kbd-hint]"),
+  ).toBeNull();
+});

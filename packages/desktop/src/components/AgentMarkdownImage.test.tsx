@@ -185,17 +185,21 @@ describe("agent chat images", () => {
     });
   });
 
-  it("hides the floating expand pill on short/tiny images while keeping them clickable", async () => {
-    renderChat("![Short badge](/tmp/qa/banner.png)");
+  it("gives an image on its own line its actions, and one in a sentence none", async () => {
+    const view = renderChat("![Alone](/tmp/qa/alone.png)");
+    await screen.findByAltText("Alone");
+    const figure = view.container.querySelector("[data-image-figure=block]");
+    expect(figure).toHaveClass("my-7");
+    for (const name of ["Copy image", "Save image", "Full screen"]) {
+      expect(screen.getByRole("button", { name })).toBeInTheDocument();
+    }
+    view.unmount();
 
-    const img = await screen.findByAltText("Short badge");
-    const button = screen.getByRole("button", { name: "Full screen: Short badge" });
-    expect(button.querySelector("svg")).not.toBeNull();
-
-    Object.defineProperty(img, "naturalWidth", { value: 110, configurable: true });
-    Object.defineProperty(img, "naturalHeight", { value: 20, configurable: true });
-    fireEvent.load(img);
-    expect(button.querySelector("svg")).toBeNull();
+    const inline = renderChat("Click ![Icon](/tmp/qa/icon.png) to start");
+    await screen.findByAltText("Icon");
+    expect(inline.container.querySelector("[data-image-figure]")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Copy image" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Full screen: Icon" })).toBeInTheDocument();
   });
 
   it("drops the fullscreen button if a local image fails to decode", async () => {
@@ -204,7 +208,7 @@ describe("agent chat images", () => {
     const img = await screen.findByAltText("Corrupt");
     fireEvent.error(img);
 
-    expect(screen.queryByRole("button", { name: /Full screen/ })).toBeNull();
+    expect(screen.queryByRole("button")).toBeNull();
     expect(screen.getByTitle("Could not display this image.")).toBeInTheDocument();
   });
 

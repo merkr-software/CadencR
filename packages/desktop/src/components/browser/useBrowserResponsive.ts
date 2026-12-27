@@ -6,6 +6,7 @@ import {
   type BrowserTabMetadata,
 } from "@/lib/desktop-bridge";
 import { toBrowserResponsiveRequest } from "@/shared/browser-responsive";
+import { trackFeature } from "@/lib/feature-usage";
 
 export interface BrowserResponsiveModel {
   apply: (request: BrowserResponsiveRequest) => Promise<void>;
@@ -17,10 +18,12 @@ export function useBrowserResponsive(
   runForActive: (action: (tab: BrowserTabMetadata) => Promise<void>) => Promise<void>,
 ): BrowserResponsiveModel {
   const apply = useCallback(
-    (request: BrowserResponsiveRequest): Promise<void> =>
-      runForActive((tab) =>
+    (request: BrowserResponsiveRequest): Promise<void> => {
+      if (request.enabled) trackFeature("browser_responsive");
+      return runForActive((tab) =>
         desktopBridge.setBrowserResponsive(tab.id, request).then(() => undefined),
-      ),
+      );
+    },
     [runForActive],
   );
   const toggle = useCallback((): void => {

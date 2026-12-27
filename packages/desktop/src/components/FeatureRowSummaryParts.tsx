@@ -11,7 +11,7 @@ export function FeatureTodoProgress({ summary }: { summary: RowSummary }): React
   const { t } = useUiTranslation();
   const { todos, error } = summary;
   return (
-    <span data-feature-todos className="inline-flex shrink-0">
+    <span data-feature-todos className="inline-flex shrink-0 items-center">
       {error || !todos ? (
         <FeatureMetaBadge
           icon={<ListChecksIcon className="size-3" />}
@@ -23,9 +23,11 @@ export function FeatureTodoProgress({ summary }: { summary: RowSummary }): React
       ) : (
         <FeatureMetaBadge
           icon={<ListChecksIcon className="size-3" />}
-          label={t("sidebar.todo.progress", "{{done}} of {{count}} todos done", {
+          label={t("sidebar.todo.progress", {
             done: todos.done,
             count: todos.total,
+            defaultValue_one: "{{done}} of {{count}} todo done",
+            defaultValue_other: "{{done}} of {{count}} todos done",
           })}
         >
           <span>
@@ -38,7 +40,7 @@ export function FeatureTodoProgress({ summary }: { summary: RowSummary }): React
 }
 
 /**
- * The start of the agent's last reply, under the title. Holds its line while
+ * The start of the agent's last message, under the title. Holds its line while
  * loading and when there is no reply yet, so rows don't jump as previews land.
  */
 export function FeatureRowPreviewLine({
@@ -50,13 +52,13 @@ export function FeatureRowPreviewLine({
   if (!summary) return <Skeleton data-feature-preview className="my-0.5 h-3 w-32" />;
   if (summary.error) {
     return (
-      <span data-feature-preview="empty" title={summary.error} className={LINE_CLASS}>
+      <span data-feature-preview="empty" className={LINE_CLASS}>
         {t("sidebar.featureRowSummaryParts.previewUnavailable", "Preview unavailable")}
       </span>
     );
   }
   return (
-    <span data-feature-preview title={summary.preview ?? undefined} className={LINE_CLASS}>
+    <span data-feature-preview className={LINE_CLASS}>
       {summary.preview ?? " "}
     </span>
   );
@@ -96,16 +98,19 @@ export function FeatureRowReply({
   return (
     <div
       data-feature-preview={placeholder ? "empty" : ""}
-      title={summary.error ?? summary.preview ?? undefined}
-      style={{ ...box, WebkitLineClamp: lines }}
+      style={box}
       className={cn(
-        "line-clamp-1 shrink-0 py-0.5 pl-5 text-[11px] leading-4 break-words",
+        "shrink-0 py-0.5 pl-5 text-[11px] leading-4 break-words",
         placeholder ? "text-muted-foreground/60 italic" : "text-muted-foreground",
       )}
     >
-      {summary.error
-        ? t("sidebar.featureRowSummaryParts.previewUnavailable", "Preview unavailable")
-        : summary.preview || t("sidebar.featureRowSummaryParts.noReply", "No reply yet")}
+      {/* The clamp sizes itself, apart from the fixed box: a clamped element taller
+       * than its lines paints the top of the next one in the spare pixels. */}
+      <div className="line-clamp-1" style={{ WebkitLineClamp: lines }}>
+        {summary.error
+          ? t("sidebar.featureRowSummaryParts.previewUnavailable", "Preview unavailable")
+          : summary.preview || t("sidebar.featureRowSummaryParts.noReply", "No message yet")}
+      </div>
     </div>
   );
 }

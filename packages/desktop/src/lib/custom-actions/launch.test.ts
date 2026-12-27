@@ -22,6 +22,7 @@ const api = vi.hoisted(() => ({
 const toast = vi.hoisted(() => Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }));
 const sendToTerminal = vi.hoisted(() => vi.fn());
 const activateFeatureTab = vi.hoisted(() => vi.fn());
+const trackFeature = vi.hoisted(() => vi.fn());
 const viewing = vi.hoisted(() => ({ featureId: 2 }));
 const router = vi.hoisted(() => ({ navigate: vi.fn() }));
 
@@ -45,6 +46,7 @@ vi.mock("@/hooks/useTerminalState", () => ({
   useTerminalStore: { getState: () => ({ sendToTerminal }) },
 }));
 vi.mock("@/stores/feature-layout-store", () => ({ activateFeatureTab }));
+vi.mock("@/lib/feature-usage", () => ({ trackFeature, trackPane: vi.fn() }));
 vi.mock("@/lib/notify-agent-done", () => ({
   isViewingFeature: (featureId: number) => featureId === viewing.featureId,
 }));
@@ -148,6 +150,8 @@ describe("launchCustomAction", () => {
     });
     expect(sendToTerminal).toHaveBeenCalledWith(2, "pnpm dev\n");
     expect(activateFeatureTab).toHaveBeenCalledWith(2, "terminal");
+    // No run request says it.
+    expect(trackFeature).toHaveBeenCalledWith("custom_action_run");
     expect(api.runCustomAction).not.toHaveBeenCalled();
   });
 

@@ -6,10 +6,12 @@
 //! every response, including 401/429 short-circuits and static SPA assets. The
 //! loopback listener is untouched — the Electron shell sets its own CSP.
 
-use axum::extract::Request;
+use axum::extract::{Request, State};
 use axum::http::{header, HeaderName, HeaderValue};
 use axum::middleware::Next;
 use axum::response::Response;
+
+use crate::domain::mesh::runtime::PeerOrigins;
 
 /// Same-origin network CSP, built per-request so `connect-src` can name the exact
 /// `wss://<host>` origin in addition to `'self'`. Modern browsers treat
@@ -22,12 +24,22 @@ use axum::response::Response;
 /// library mints itself, hence `worker-src 'self' blob:` (`script-src` keeps
 /// refusing `blob:`), matching the Electron renderer CSP.
 /// When the `Host` is missing or malformed we omit the WebSocket origin (the
-/// request is about to be 421'd by the auth layer anyway).
-fn content_security_policy(host: Option<&str>) -> String {
-    let connect = match host.filter(|h| is_plain_host(h)) {
+/// request is about to be 421'd by the auth layer anyway). Paired machines'
+/// origins (`https://host[:port]`) are added, HTTPS and WebSocket, so the SPA
+/// served here can reach every machine of the mesh directly.
+fn content_security_policy(host: Option<&str>, peers: &[String]) -> String {
+    let mut connect = match host.filter(|h| is_plain_host(h)) {
         Some(host) => format!("connect-src 'self' data: wss://{host}"),
         None => "connect-src 'self' data:".to_string(),
     };
+    for peer in peers {
+        if let Some(authority) = peer
+            .strip_prefix("https://")
+            .filter(|a| is_plain_origin_host(a))
+        {
+            connect.push_str(&format!(" https://{authority} wss://{authority}"));
+        }
+    }
     format!(
         "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; \
          img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; {connect}; \
@@ -46,16 +58,30 @@ fn is_plain_host(host: &str) -> bool {
             .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-' | b':'))
 }
 
+/// Like [`is_plain_host`], also allowing a bracketed IPv6 literal.
+fn is_plain_origin_host(host: &str) -> bool {
+    !host.is_empty()
+        && host.len() <= 255
+        && host
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-' | b':' | b'[' | b']'))
+}
+
 /// Disable browser capabilities the workspace UI never legitimately needs from a
 /// remote tab, so injected content can't reach for them either.
 const PERMISSIONS_POLICY: &str = "camera=(), microphone=(), geolocation=(), payment=()";
 
-pub async fn remote_security_headers_middleware(request: Request, next: Next) -> Response {
+pub async fn remote_security_headers_middleware(
+    State(peers): State<PeerOrigins>,
+    request: Request,
+    next: Next,
+) -> Response {
     let csp = content_security_policy(
         request
             .headers()
             .get(header::HOST)
             .and_then(|value| value.to_str().ok()),
+        &peers.snapshot(),
     );
     // The visual sandbox shell is framed by the SPA and carries its own,
     // stricter sandboxing CSP (`domain::visual_frame`); the SPA policy's
@@ -99,7 +125,8 @@ mod tests {
         Router::new()
             .route("/", get(|| async { "ok" }))
             .merge(crate::domain::visual_frame::router())
-            .layer(axum::middleware::from_fn(
+            .layer(axum::middleware::from_fn_with_state(
+                PeerOrigins::default(),
                 remote_security_headers_middleware,
             ))
     }
@@ -195,7 +222,7 @@ mod tests {
                 "connect-src 'self' data:",
             ),
         ] {
-            let csp = content_security_policy(host);
+            let csp = content_security_policy(host, &[]);
             let directives: Vec<_> = csp.split(';').map(str::trim).collect();
             assert!(
                 directives.contains(&"script-src 'self' 'wasm-unsafe-eval'"),
@@ -210,6 +237,27 @@ mod tests {
                 "Allow bundled WASM fetches without adding external network origins: {csp}"
             );
         }
+    }
+
+    #[test]
+    fn paired_machines_are_reachable_from_the_spa_and_nothing_else() {
+        let csp = content_security_policy(
+            Some("192.168.1.5:5006"),
+            &[
+                "https://192.168.1.9:5006".into(),
+                "https://[fd00::1]:5006".into(),
+                "https://evil ; script-src *".into(),
+            ],
+        );
+        let directives: Vec<_> = csp.split(';').map(str::trim).collect();
+        assert!(
+            directives.contains(
+                &"connect-src 'self' data: wss://192.168.1.5:5006 https://192.168.1.9:5006 \
+              wss://192.168.1.9:5006 https://[fd00::1]:5006 wss://[fd00::1]:5006"
+            ),
+            "{csp}"
+        );
+        assert!(!csp.contains("evil"), "{csp}");
     }
 
     #[test]

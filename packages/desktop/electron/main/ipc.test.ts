@@ -319,6 +319,39 @@ describe("ipc validators", () => {
     ).toThrow(/notification mode/);
   });
 
+  it("validates a notification for a conversation on another machine", () => {
+    const machineId = "0b8f4a3e-6a3c-4a4e-9c55-1f0b7f7e2a10";
+    const conversationUuid = "5d1c0b52-2f43-4a77-8b0a-9e0c3f6f1d22";
+    expect(
+      parseNotifyOptions({
+        title: "Done",
+        body: "Agent complete",
+        machineId,
+        conversationUuid,
+        routeType: "machine",
+        mode: "in_app",
+        featureId: 7,
+      }),
+    ).toEqual({
+      title: "Done",
+      body: "Agent complete",
+      machineId,
+      conversationUuid,
+      routeType: "machine",
+      mode: "in_app",
+    });
+    expect(() =>
+      parseNotifyOptions({
+        title: "Done",
+        body: "Agent complete",
+        machineId: "../etc",
+        conversationUuid,
+        routeType: "machine",
+        mode: "native",
+      }),
+    ).toThrow(/machineId/);
+  });
+
   it("canonicalizes files and rejects traversal and directories", async () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), "cadencr-ipc-"));
     const file = path.join(dir, "image.png");

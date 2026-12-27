@@ -5,11 +5,8 @@ import type { ProjectGit } from "@/hooks/useProjectGit";
 import { Button } from "@/components/ui/button";
 import { apiErrorMessage } from "@/lib/api-errors";
 import { useUiTranslation } from "@/lib/i18n/ui";
-import {
-  explicitSkillWorktree,
-  hasVirtualSkillParameters,
-  virtualSkillCommandOf,
-} from "@/lib/virtual-skill-config";
+import { hasVirtualSkillParameters } from "@/lib/virtual-skill-config";
+import { typedSkillFlags, virtualSkillCommandOf } from "@/lib/virtual-skill-flags";
 
 export type SkillNotice =
   | { status: "requires-git"; command: string; unborn: boolean }
@@ -57,7 +54,7 @@ export function useSkillPlacement(text: string, git: ProjectGit | null, enabled 
         ? { status: "error", command, error: git.error, retry: git.retry }
         : { status: "loading", command };
     if (projectOnly && skill) {
-      const explicit = explicitSkillWorktree(text, skill);
+      const { worktree: explicit } = typedSkillFlags(text, skill);
       if (!canSuggest?.(command) || (explicit && explicit !== "project")) {
         return { status: "requires-git", command, unborn: git.hasGit === true };
       }

@@ -38,8 +38,6 @@ function cacheKey(workspaceRoot: string, languageId: string, lspId: string, dir:
  * `lspId` selects which server's root markers to use — different servers in the
  * same language may root differently. When omitted, the language default's
  * markers are used.
- *
- * @public
  */
 export async function resolveLspRoot(
   workspaceRoot: string,
@@ -68,10 +66,4 @@ export async function resolveLspRoot(
     rootCache.set(key, workspaceRoot);
     return workspaceRoot;
   }
-}
-
-/** Test-only: drop the per-directory root cache. */
-/** @public */
-export function __resetLspRootCacheForTest(): void {
-  rootCache.clear();
 }

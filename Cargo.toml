@@ -1,14 +1,33 @@
 [workspace]
 members = [
+    "packages/acp",
+    "packages/acp-runtime",
+    "packages/agent-api",
+    "packages/agents",
     "packages/app-paths-rs",
+    "packages/base",
     "packages/cli",
+    "packages/git",
+    "packages/host",
     "packages/plugin-core",
+    "packages/process",
+    "packages/projects",
+    "packages/conversations",
+    "packages/plugins",
+    "packages/mesh",
+    "packages/schedules",
+    "packages/editor",
+    "packages/terminal",
+    "packages/mcp",
     "packages/registry-core",
     "packages/registry-publisher",
     "packages/service",
     "packages/claude-agent-sdk-rs",
+    "packages/claude-code",
     "packages/cli-discovery",
+    "packages/codex",
     "packages/codex-app-server-sdk-rs",
+    "packages/opencode",
     "packages/opencode-sdk-rs",
     "packages/provider-plugin-sdk-rs",
     "packages/tab-backend-sdk-rs",
@@ -22,6 +41,7 @@ license = "Apache-2.0"
 
 [workspace.dependencies]
 bon = "3.9"
+linkme = "0.3.40"
 
 [workspace.lints.rust]
 dead_code = "deny"
@@ -37,6 +57,11 @@ incremental = false
 # can misalign Mach-O dylibs during stripping, so macOS 27 rejects proc macros.
 # https://github.com/rust-lang/rust/issues/157750
 strip = "none"
+
+# The bundled C sources otherwise follow `opt-level = 0`. The tests spend a good
+# part of their CPU parsing migrations. `test` inherits this.
+[profile.dev.package.libsqlite3-sys]
+opt-level = 2
 
 [profile.test]
 debug = false

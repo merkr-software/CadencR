@@ -303,7 +303,7 @@ describe("SidebarPinnedConversations", () => {
     renderSection();
     await user.click(screen.getByRole("button", { name: /Pinned/ }));
     expect(screen.queryByText("open-2")).not.toBeInTheDocument();
-    expect(screen.getByText(/1 need an action/)).toBeInTheDocument();
+    expect(screen.getByText(/1 needs an action/)).toBeInTheDocument();
   });
 
   it("folds its rows from the header", async () => {

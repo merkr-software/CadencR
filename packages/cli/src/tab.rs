@@ -23,18 +23,22 @@ const STDERR_LINES: usize = 10;
 /// checks. Warnings and an unbuilt entry or backend are reported but never
 /// fail the command; a binary the host would refuse to start, or a failed
 /// conformance check, does.
+///
+/// `page` is `--kind page`: the same folder format, held to be a page.
+#[bon::builder]
 pub(crate) fn validate(
     folder: &Path,
     descriptor: Option<&Path>,
     run_backend: bool,
+    #[builder(default)] page: bool,
 ) -> Result<Option<String>, Diagnostic> {
     if descriptor.is_some() {
         return Err(operation_error(
             FAILED,
-            "--descriptor is not used for custom tabs",
+            "--descriptor is not used for custom tabs and pages",
         ));
     }
-    validate_folder(folder, run_backend).map(|(_, message)| Some(message))
+    validate_folder(folder, run_backend, page).map(|(_, message)| Some(message))
 }
 
 /// [`validate`] without the argument check: the valid manifest and the
@@ -42,13 +46,30 @@ pub(crate) fn validate(
 pub(crate) fn validate_folder(
     folder: &Path,
     run_backend: bool,
+    page: bool,
 ) -> Result<(TabManifest, String), Diagnostic> {
     let report = inspect_tab_folder(folder);
     let Some(manifest) = report.valid_manifest() else {
         return Err(operation_error(FAILED, report.findings.describe_errors()));
     };
+    let noun = match (page, manifest.page().is_some()) {
+        (true, true) => "page",
+        (false, false) => "tab",
+        (true, false) => {
+            return Err(operation_error(
+                FAILED,
+                "tab.json does not contribute a page (contributes.page); validate it with --kind tab",
+            ))
+        }
+        (false, true) => {
+            return Err(operation_error(
+                FAILED,
+                "tab.json contributes a page; validate it with --kind page and declare it with kind \"page\"",
+            ))
+        }
+    };
     let mut message = format!(
-        "valid custom tab: {} {} ({}); permissions hash {}",
+        "valid custom {noun}: {} {} ({}); permissions hash {}",
         manifest.id,
         manifest.version,
         report.directory.display(),
@@ -163,7 +184,20 @@ fn conformance_failure(relative: &str, platform: TabPlatform, report: &Report) -
 /// The tab's level, spelled out: what beyond its page it may run.
 fn access_note(manifest: &TabManifest) -> String {
     match manifest.access_level() {
-        TabAccessLevel::Ui => "; access: page only".into(),
+        TabAccessLevel::Ui => {
+            let origins = manifest.origin_fields().count();
+            let mut note = "; access: page only".to_string();
+            if !manifest.allowed_origins().is_empty() {
+                note.push_str(&format!(
+                    "; network: {}",
+                    manifest.allowed_origins().join(", ")
+                ));
+            }
+            if origins > 0 {
+                note.push_str(&format!("; plus {origins} origin(s) the user chooses"));
+            }
+            note
+        }
         TabAccessLevel::Commands => {
             let programs: Vec<&str> = manifest
                 .commands

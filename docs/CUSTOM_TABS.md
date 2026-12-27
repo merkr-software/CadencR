@@ -1,11 +1,11 @@
 # Custom tabs
 
-Status: implemented locally (decision 2026-10-16, amends
-[PLUGIN_STRATEGY.md §4/§5](./PLUGIN_STRATEGY.md)). Custom tabs are **local
-plugins**: a user builds a web UI that Cadencr shows as a feature-page tab, next
-to Agent, Terminal, Git, Editor and Browser. They are flagged as plugin projects
-(`authoring_target = 'tab'`) so a later marketplace can publish them; no
-marketplace UI ships with them.
+A custom tab is a plugin whose web UI Cadencr shows as a feature-page tab, next
+to Agent, Terminal, Git, Editor and Browser. A custom page is the same plugin
+with an entry in the sidebar (§11). A user builds one in an authoring project
+(`authoring_target = 'tab'`) or installs one from the
+[marketplace](./MARKETPLACE_V1.md). The reasons behind the design are in
+[PLUGIN_STRATEGY.md §4](./PLUGIN_STRATEGY.md#4-custom-tabs-and-pages).
 
 This document is the contract shared by the service, the Electron host, the
 renderer broker, `@cadencr/tab-sdk` and `@cadencr/tab-kit`. Change it first,
@@ -15,7 +15,7 @@ A tab is one of three **levels** (§6.2), from least to most reach: a page
 that only reads Cadencr data (**read-only**), a page that also asks Cadencr to
 run the programs it lists (**runs commands**, §4.6), and a page with its own
 native process that runs with the user's rights (**native code**, §4.7).
-Cadencr does not sandbox native code (decision 2026-10-18); what it always
+Cadencr does not sandbox native code; what it always
 enforces is the tab's access to Cadencr itself. A listed command runs with
 arguments the tab chooses, and most programs can run arbitrary code from their
 arguments, so **runs commands is trusted like native code**: both need the
@@ -25,7 +25,8 @@ same explicit trust at consent (§6.2).
 
 | Term             | Meaning                                                                                                                                                             |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Custom tab**   | A local plugin of kind `tab`: a folder holding `tab.json` and a static `dist/` bundle.                                                                              |
+| **Custom tab**   | A plugin of kind `tab`: a folder holding `tab.json` and a static `dist/` bundle.                                                                              |
+| **Custom page**  | The same kind of plugin, contributing a page of the sidebar instead of a tab of a conversation (§11).                                                               |
 | **Tab instance** | One live rendering of a custom tab inside one feature page. Identified by an opaque `instanceId`.                                                                   |
 | **Grant**        | An ephemeral, in-memory, opaque token the service mints for one instance. It names the plugin, project, feature and the consented scopes. Never shown to the guest. |
 | **Guest**        | The plugin's web page, running in an isolated `WebContentsView`.                                                                                                    |
@@ -41,7 +42,7 @@ Invariants:
    hands the guest is information, not authority.
 4. Deny by default: an API route is reachable by a plugin only when the policy
    table lists it.
-5. Desktop only in v1. The remote/mobile SPA shows a placeholder.
+5. Desktop only. The remote/mobile SPA shows a placeholder.
 
 ## 2. Package layout on disk
 
@@ -56,7 +57,9 @@ Invariants:
 
 The root is `settings_store::dir::sibling_dir("plugins").join("tabs")`, the
 sibling of `plugins/themes`. Cadencr rescans it on startup and watches it
-(`tab.json`, `icon.svg`, `dist/**`).
+(`tab.json`, `icon.svg`, `dist/**`). A tab or page can also be one part of a
+plugin of several parts, in `plugins/bundles/<plugin id>/`: same layout, same
+rules (see [MULTI_EXPORT_PLUGINS.md](./MULTI_EXPORT_PLUGINS.md#local-authoring)).
 
 ## 3. Manifest — `tab.json`
 
@@ -99,9 +102,7 @@ sibling of `plugins/themes`. Cadencr rescans it on startup and watches it
     },
     "reasoning": "Lists the processes listening on local ports."
   },
-  "shortcuts": [
-    { "id": "refresh", "keys": ["mod", "shift", "r"], "description": "Refresh the graph" }
-  ]
+  "shortcuts": [{ "id": "refresh", "keys": ["mod", "r"], "description": "Refresh the graph" }]
 }
 ```
 
@@ -122,18 +123,21 @@ Rules (validated by `cadencr-plugin-core::tab`, the service and
   declaration, not a permission: it leaves the hash unchanged.
 - `api_version`: integer; v1 hosts accept `1`.
 - `schema_version`: `1` or `2`. New scaffolds use `2`; existing v1 manifests
-  keep working. `contributes.editor` requires v2 and a native `backend`.
+  keep working. `contributes.editor` requires v2 and a native `backend`;
+  `contributes.page` requires v2 and excludes `tab` (§11).
 - `entry`, `icon`: relative, normalized, no `..`, no absolute paths, no
   backslashes; `icon` must end in `.svg`.
 - `permissions`: unique values from the scope list in §6. Unknown scopes are
   errors.
 - `network.allowed_origins`: `https://host[:port]` origins (`http://` allowed
   only for `localhost`/`127.0.0.1`), no paths, no wildcards, ≤ 16 entries.
-  `reasoning` is required when the list is non-empty.
+  `reasoning` is required when the list is non-empty or a field has type
+  `origin`.
 - `configuration`: ≤ 32 fields; `key` `^[a-z][a-z0-9_]{0,47}$`, unique; `type`
-  ∈ `string | number | boolean | select | secret`; `scope` ∈ `global | project`;
+  ∈ `string | number | boolean | select | secret | origin`; `scope` ∈ `global | project`;
   `select` requires non-empty `options`, none blank or repeated; `secret`
-  cannot have a `default`.
+  and `origin` cannot have a `default`. A `secret` may name the one `origin` it
+  is sent to (§11.4; `CONFIG_ORIGIN_INVALID`).
 - `commands`: ≤ 16 entries; `program` is a bare file name
   (`^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$`, no path, no arguments), unique
   case-insensitively, resolved on the user's `PATH` at run time; `reasoning`
@@ -152,6 +156,15 @@ Rules (validated by `cadencr-plugin-core::tab`, the service and
   that lists any command is consented to as code running with the user's
   rights (§6.2). It only keeps a manifest from hiding "runs anything" behind
   an honest-looking list.
+  - `allowed_args` (optional): the beginnings a request's arguments may have,
+    word for word, such as `[["ec2", "describe-instances"], ["ssm", "start-session"]]`.
+    Absent, any arguments are accepted. 1–64 distinct beginnings of 1–16 words,
+    each ≤ 256 characters without control characters (`COMMAND_ARGS_INVALID`).
+    What follows an accepted beginning is the plugin's choice, so this narrows
+    a program that has subcommands; it does not make one with powerful options
+    (`ssh`, `git`) safe.
+  - `long_running` (optional, pages only; `COMMAND_LONG_RUNNING_UNAVAILABLE` on
+    a tab): `exec.start` may leave the program running (§11.5).
 - `backend.protocol`: the stdio protocol version, `1` or `2`
   (`BACKEND_PROTOCOL_UNSUPPORTED` otherwise). `backend.binary`: at least one
   entry (`BACKEND_BINARY_REQUIRED`) mapping a platform — `darwin-aarch64`,
@@ -179,14 +192,16 @@ Rules (validated by `cadencr-plugin-core::tab`, the service and
   (`SHORTCUT_KEYS_DUPLICATE`). Colliding with a Cadencr shortcut is not a
   validation error, as Cadencr's are rebindable: the host disables that one
   (§5.1). Shortcuts are not permissions, so they leave the hash unchanged.
-- Unknown top-level keys are errors (the format is closed until it is published).
+- Unknown top-level keys are errors: the format is closed.
 
 **Permissions hash**: SHA-256 (hex) over the canonical JSON
 `{"permissions":[sorted],"allowed_origins":[sorted]}`, extended with
 `"commands":[sorted programs],"trust":1` when `commands` is non-empty and
 `"backend":{"protocol":1,"binary":{<platform>:<path>, sorted by platform}}`
 when a backend is declared (each key omitted otherwise, so a tab declaring
-neither keeps its hash). Consent is recorded against this hash; a widened
+neither keeps its hash). A command with `allowed_args` or `long_running` adds
+`"command_access"`, those commands sorted by program with their sorted
+beginnings and lifetime. Consent is recorded against this hash; a widened
 manifest — a new scope, origin, program, backend, or a platform's binary
 added or moved — requires a new consent. Reasons, labels and
 versions do not. `"trust":1` marks consent to commands given with the
@@ -194,9 +209,44 @@ explicit code-trust acknowledgment (§6.2): consents to commands recorded
 before it was required no longer match and are asked for again. An editor
 contribution adds
 `"editor":{"label":<label>,"open_method":<method>}` after `backend` in the
-canonical JSON. Adding or changing that contribution requires fresh consent.
+canonical JSON, so adding or changing that contribution changes the hash.
+A page adds `"page":{"label":<label>}`, and `origin` fields add
+`"user_origins":[sorted keys]`. A `secret` bound to an origin adds
+`"secret_origins":{<secret key>:<origin or field key>, sorted by key}`: binding it
+elsewhere, or to nothing, requires a new consent.
 When no editor is declared, even with an empty `contributes` object or a v2
 manifest, the old hash is unchanged.
+
+**Access of a plugin.** A tab or page that is one part of a plugin
+([MULTI_EXPORT_PLUGINS.md](./MULTI_EXPORT_PLUGINS.md#permissions)) is allowed for
+the whole plugin. Consent to it also records, for the plugin, each access the
+part asks for, as canonical JSON (`AccessItem::key`,
+`packages/plugin-core/src/tab/access.rs`):
+
+| Access                                    | Key                                                                             |
+| ----------------------------------------- | ------------------------------------------------------------------------------- |
+| Its own view, storage and settings        | `"run"`                                                                         |
+| A scope                                   | `{"permission":<scope>}`                                                        |
+| A site                                    | `{"origin":<origin>}`                                                           |
+| The site the user enters in a setting     | `{"user_origin":<field key>}`                                                   |
+| A secret, and where it may be sent        | `{"secret":{"part":<tab id>,"key":<field key>,"origin":<origin or field key>}}` |
+| A program, where it runs, and its reach   | `{"command":{"program":<program>,"runs_in":<place>,"access":<command_access>}}` |
+| The part's native backend                 | `{"backend":{"part":<tab id>,"program":<as in the hash>}}`                      |
+
+A part whose every access is already there needs no consent of its own, whatever
+its hash. Accesses are compared by key:
+
+- A secret bound to no origin is one access per site its part may reach, so a
+  site added later is asked about even when another part already reaches it.
+- The same program with other arguments, or another lifetime, is another access.
+  So is a page's program run by a tab: `runs_in` is `conversation` for a tab,
+  whose programs run in its conversation's folder, the user's code, and `page`
+  for a page, whose programs run in the page's own.
+- A secret is entered for one part, and a backend is that part's program: their
+  keys name it, and no part's consent covers another's.
+- What a part contributes, its page or its editor, is no access.
+
+A part still gets only the scopes its own manifest declares.
 
 ### 3.1 Editor contribution
 
@@ -272,7 +322,7 @@ Buffer commands such as save remain the editor plugin's responsibility.
 
 ### 4.1 Tables (one migration)
 
-- `projects.authoring_target` CHECK widens to `('theme','provider','tab')`
+- `projects.authoring_target` CHECK widens to `('theme','provider','tab','plugin')`
   (table rebuild — see the `migration-safety` skill).
 - `plugin_tab_enablements(plugin_id TEXT, project_id INTEGER NULL REFERENCES
   projects(id) ON DELETE CASCADE, enabled INTEGER NOT NULL, updated_at TEXT)`.
@@ -282,16 +332,27 @@ Buffer commands such as save remain the editor plugin's responsibility.
   NULL, consented_at TEXT NOT NULL, setup_pending INTEGER NOT NULL)`.
   `setup_pending` is set by the creation's consent (§8) and cleared by the
   first stored enablement choice.
+- `plugin_allowed_access(source TEXT, plugin_id TEXT, access TEXT, allowed_at
+  TEXT)`, unique per `(source, plugin_id, access)` — what the user allowed a
+  plugin of several parts (§3). `source` is `local` for one built here and
+  `marketplace` for an installed one: what one of them is allowed is never read
+  for the other. Creating a plugin here, or installing one none of whose parts is
+  installed, clears what an earlier one of the same id had.
 - `plugin_tab_config(plugin_id, project_id NULL, key, value TEXT, is_secret,
   updated_at)` — global and project values; secrets live here too and are
   never returned. `is_secret` is kept with the value, so a manifest that
   re-declares a secret field as a plain one cannot read the saved secret.
 - `plugin_tab_storage(plugin_id, project_id INTEGER NOT NULL, key, value TEXT,
   updated_at)` — the plugin's own key/value store, per project.
+- `plugin_tab_indicators(feature_id INTEGER REFERENCES features(id) ON DELETE
+  CASCADE, plugin_id, indicators, updated_at)` — what the tab shows on its button
+  and its conversation's sidebar row (§4.8), a JSON list of 1 to 3, one per
+  conversation and plugin.
 
 Effective enablement for a project = project row ?? global row ?? off, **and**
-a consent row whose hash equals the current permissions hash, **and** a valid
-manifest.
+a current consent, **and** a valid manifest. Consent is current when the consent
+row's hash equals the current permissions hash, or when the tab is a part of a
+plugin that is allowed every access it asks for (§3).
 
 ### 4.2 Host API (main token, `x-cadencr-token`)
 
@@ -300,18 +361,26 @@ manifest.
 | `GET /api/plugin-tabs?project_id=`                        | List local tabs with manifest, validation, enablement.                                                                               |
 | `GET /api/plugin-tabs/{id}?project_id=`                   | One tab.                                                                                                                             |
 | `PUT /api/plugin-tabs/{id}/enablement`                    | `{project_id: number\|null, enabled: boolean\|null}`; `null` clears a project override. Enabling needs consent.                      |
-| `PUT /api/plugin-tabs/{id}/consent`                       | `{permissions_hash, trusts_code?}`; must equal the current hash (409 `PLUGIN_TAB_CONSENT_STALE`). `trusts_code: true` is required for a `commands` or `backend` tab (422 `PLUGIN_TAB_TRUST_REQUIRED`). |
+| `PUT /api/plugin-tabs/{id}/consent`                       | `{permissions_hash, trusts_code?}`; must equal the current hash (409 `PLUGIN_TAB_CONSENT_STALE`). `trusts_code: true` is required for a `commands` or `backend` tab (422 `PLUGIN_TAB_TRUST_REQUIRED`). Holds for the other parts of the tab's plugin (§3), and installs their staged updates that ask for nothing more. |
 | `GET/PUT /api/plugin-tabs/{id}/configuration?project_id=` | Settings form values; secrets come back as `{ "is_set": true }`.                                                                     |
 | `GET /api/plugin-tabs/{id}/assets/{*path}`                | Static bytes from the plugin folder with CSP headers (§5.2). Empty path = `entry`.                                                   |
 | `POST /api/plugin-tabs/{id}/grants`                       | `{feature_id}` → `{token, expires_at, scopes, api_version}`. 403 `PLUGIN_TAB_DISABLED` if not effective for the feature's project.   |
 | `POST /api/plugin-tabs/authoring`                         | `{name, description?}` → `{plugin_id, project_id, feature_id, dir}`. Creates the authoring project (§8).                             |
-| `GET /api/plugin-tabs/{id}/activity?feature_id=`          | What the tab ran in that conversation since launch: `{commands: PluginTabExecRecord[] (newest first, ≤ 50), backend: status\|null}`. |
+| `GET /api/plugin-tabs/{id}/activity?feature_id=`          | What the tab ran in that conversation since launch (a page: without `feature_id`): `{commands: PluginTabExecRecord[] (newest first, ≤ 50), backend: status\|null}`. |
+| `GET /api/plugin-tabs/{id}/processes`                     | What a page keeps running and what recently ended (§11.5).                                                                           |
+| `DELETE /api/plugin-tabs/{id}/processes/{process_id}`     | Stop one of them; answers once it is gone.                                                                                           |
 | `DELETE /api/plugin-tabs/{id}/backends/{feature_id}`      | Stop the tab's backend there and clear its crash history; the tab's next request starts it again.                                    |
+| `GET /api/plugin-indicators`                              | Every tab's indicators, with the name of the plugins they come from (§4.8).                                                          |
+| `DELETE /api/plugin-tabs/{id}/indicators/{feature_id}`    | The tab was closed there: its indicators go with it (§4.8).                                                                          |
 
 Summary shape (`PluginTabSummary`): `id, name, version, description, label,
-icon_svg (string|null), api_version, entry, entry_present, permissions,
-network {allowed_origins, reasoning}, configuration, permissions_hash, status
+icon_svg (string|null), api_version, entry, entry_present, revision, permissions,
+network {allowed_origins, user_origins, secret_origins, reasoning}, configuration, permissions_hash, status
 ("valid"|"invalid"), errors[], warnings[], dir, authoring_project_id|null,
+bundle_id|null (the plugin of several parts it is built in),
+plugin_id|null (the plugin of several parts it belongs to, built here or
+installed), new_access|null (what it waits for the user to allow beyond what that
+plugin already is; null before anything was allowed),
 enablement {global: bool|null, project: bool|null, effective: bool,
 consent_required: bool}, commands[], replaces[], backend|null, backend_availability
 ("available"|"unavailable_on_platform"|null), access_level
@@ -342,24 +411,27 @@ revokes the grant on the spot (401 `PLUGIN_TOKEN_INVALID`). Tab ids that equal
 a static `/api/plugin-tabs/<segment>` (`authoring`, `grants`, `self`, `ws`) are
 reserved.
 
-Plugin-only routes (`binding = SelfPlugin`, no scope required):
+Plugin-only routes (no scope required; `binding = SelfPlugin`, or `Page` for the
+processes, which only a page has):
 
-| Method & path                                        | Purpose                                                              |
-| ---------------------------------------------------- | -------------------------------------------------------------------- |
-| `GET /api/plugin-tabs/self/configuration`            | Non-secret config, project values over global over defaults.         |
-| `GET /api/plugin-tabs/self/storage`                  | List keys.                                                           |
-| `GET/PUT/DELETE /api/plugin-tabs/self/storage/{key}` | Own key/value store (value ≤ 256 KiB, ≤ 500 keys).                   |
-| `POST /api/plugin-tabs/self/net/fetch`               | Egress relay (§4.5).                                                 |
-| `POST /api/plugin-tabs/self/exec`                    | Run one of the tab's `commands` (§4.6).                              |
-| `POST /api/plugin-tabs/self/backend`                 | One request to the tab's native backend (§4.7).                      |
-| `GET /api/plugin-tabs/ws`                            | Plugin socket (§4.4); token in subprotocol `cadencr-plugin.<token>`. |
+| Method & path                                         | Purpose                                                              |
+| ----------------------------------------------------- | -------------------------------------------------------------------- |
+| `GET /api/plugin-tabs/self/configuration`             | Non-secret config, project values over global over defaults.         |
+| `GET /api/plugin-tabs/self/storage`                   | List keys.                                                           |
+| `GET/PUT/DELETE /api/plugin-tabs/self/storage/{key}`  | Own key/value store (value ≤ 256 KiB, ≤ 500 keys).                   |
+| `POST /api/plugin-tabs/self/net/fetch`                | Egress relay (§4.5).                                                 |
+| `POST /api/plugin-tabs/self/exec`                     | Run one of the tab's `commands` (§4.6).                              |
+| `POST /api/plugin-tabs/self/backend`                  | One request to the tab's native backend (§4.7).                      |
+| `PUT /api/plugin-tabs/self/indicators`                | Show or clear the tab's indicators (§4.8).                           |
+| `GET/POST /api/plugin-tabs/self/processes`            | A page's long-running commands: list, start (§11.5).                 |
+| `DELETE /api/plugin-tabs/self/processes/{process_id}` | Stop one of them (§11.5).                                            |
+| `GET /api/plugin-tabs/ws`                             | Plugin socket (§4.4); token in subprotocol `cadencr-plugin.<token>`. |
 
-The policy table (`domain/plugin_tabs/policy.rs`) is one ordered list of
+The policy table (`packages/plugins/src/plugin_tabs/policy.rs`) is one ordered list of
 `{method, path, scope, binding, tier}`. It drives enforcement, the filtered
 OpenAPI document (`dump-openapi --plugin-surface`, operations tagged with
 `x-cadencr-scope` and `x-cadencr-tier`) and the SDK's generated client.
-`tier` is `stable` or `proposed`; local plugins may use both, a future
-marketplace accepts only `stable`.
+`tier` is `stable` or `proposed`: a `proposed` route may still change.
 
 Never reachable with a plugin token: auth/remote pairing, installers and
 provider lifecycle, MCP control, database maintenance, settings other than the
@@ -391,6 +463,7 @@ starting at 1; `envelope` is the internal event, forwarded unchanged.
 | `feature.events` | `features:read`  | feature events                                      | filtered to the grant project |
 | `session.status` | `workspace:read` | app session status                                  | none                          |
 | `backend.events` | native consent   | native protocol-v2 events, `params: {topic}`        | grant plugin and feature      |
+| `exec.processes` | —                | the page's long-running commands changed (§11.5)    | grant plugin, pages only      |
 
 A plugin socket never accepts session-control actions (prompt, permission,
 interrupt…). Outbound envelopes not matching a live subscription are dropped.
@@ -457,12 +530,15 @@ allows the request header and exposes both response headers.
 `POST /api/plugin-tabs/self/exec` `{program, args?: string[], timeout_ms?}`
 (plugin token) runs `program` for the tab:
 
-- `program` must equal one of the granted manifest's `commands[].program`
-  (403 `PLUGIN_EXEC_DENIED`), and is resolved on the service's `PATH` — the
+- `program` must equal one of the granted manifest's `commands[].program`, and
+  `args` start like one of its `allowed_args` when it has some
+  (403 `PLUGIN_EXEC_DENIED`). `program` is resolved on the service's `PATH` — the
   user's login-shell `PATH` (422 `PLUGIN_EXEC_NOT_FOUND`).
 - No shell: `args` are passed as is (≤ 256, ≤ 128 KiB in total, no NUL). The
   working directory is the grant's conversation folder (its worktree, or the
-  project folder without one).
+  project folder without one). A page has no conversation: its commands run in
+  a folder of its own, `~/.cadencr/plugins/tab-state/<plugin_id>`, created with
+  mode `0700` and kept across updates.
 - The same direct-exec policy as managed providers: `CADENCR_*` and `VITE_*`
   variables removed, CPU/memory limits, the whole process tree killed when the
   command times out (`timeout_ms` 1–120 000, default 30 000; 504
@@ -674,7 +750,8 @@ use `backend.*`, including their consumption acknowledgements.
   for local tabs, which keep their hash; a manifest cannot declare it, the
   `backend` object is closed): a new binary asks again, a rebuild of another
   platform's does not. An update that changes the hash of a tab the user
-  accepted is **staged** beside the installed revision, which keeps running:
+  accepted, and that asks for something its plugin is not allowed (§3), is
+  **staged** beside the installed revision, which keeps running:
   the summary's `pending_update` lists what it would run (its
   `backend_binary` — `platform`, `protocol`, `executable_sha256` — beside the
   summary's own `backend_binary`, the installed one, so a binary-only update
@@ -709,10 +786,59 @@ use `backend.*`, including their consumption acknowledgements.
 | `PLUGIN_BACKEND_BUSY`                    | 429    | 16 requests already in flight.                                  |
 | `PLUGIN_BACKEND_TIMEOUT`                 | 504    | No answer within `timeout_ms`.                                  |
 | `PLUGIN_TAB_BLOCKED`                     | 403    | The tab is on the signed tab blocklist.                         |
-| `MANAGED_TAB_POLICY_UNAVAILABLE`         | 409    | A blocklist feed is configured but no fresh policy is cached.   |
+| `MANAGED_TAB_POLICY_UNAVAILABLE`         | 409    | No fresh signed policy, a build without the feed included.      |
 
 The backend is **not sandboxed**: it can do anything the user can. The policy
 table bounds only what it can reach _through Cadencr_.
+
+### 4.8 Indicators (`ui.setIndicators`)
+
+A tab can say up to three things about its conversation, whether or not that
+conversation is on screen: `client.ui.setIndicators([{icon, text?, tone?,
+tooltip?}, …])`, or `[]` to clear them. Its button shows them all; the
+conversation's sidebar row shows the **first**, drawn the same way, and tells
+the others on hover. It needs no permission: it reads nothing, and the user
+hides every plugin's from the sidebar with the "Plugin indicators" display
+option (`sidebar_row_plugins`).
+
+- **Value.** `icon` is one of the names below, drawn by Cadencr so that it
+  follows the theme; a plugin cannot send its own. `text` is at most 4
+  characters; without it, the icon stands alone. `tone` colors both: `neutral`
+  (default), `info`, `success`, `warning` or `error`. `tooltip` is one sentence
+  of at most 200 characters, said on hover with the plugin's name and the
+  list's age. Blank text counts as none. Anything else is refused:
+  `BAD_REQUEST` from the SDK and the broker; from the service, 400
+  `BAD_REQUEST` over a limit and 422 for an unknown icon, tone or field.
+- **Icons.** `check`, `x`, `alert`, `info`, `question`, `clock`, `hourglass`,
+  `play`, `pause`, `stop`, `refresh`, `bug`, `test`, `build`, `rocket`,
+  `package`, `tag`, `commit`, `branch`, `pull-request`, `merge`, `message`,
+  `bell`, `mail`, `user`, `users`, `eye`, `server`, `database`, `cloud`,
+  `globe`, `terminal`, `activity`, `gauge`, `zap`, `file`, `folder`, `list`,
+  `link`, `lock`, `shield`, `star`, `flag`, `calendar`, `money`.
+- **Where.** One list per plugin and conversation; each call replaces the last
+  one. `ui.setBadge` stays on the button only, and takes the indicators' place
+  there while the view sets one. A page and an editor contribution have no
+  conversation row to speak on: the capability is not announced and the call is
+  refused.
+- **Lifetime.** The service keeps the last list: hiding the conversation, which
+  closes the tab's view after 30 s, and restarting Cadencr leave it. It goes
+  when the tab clears it, when the tab is closed (or gives a built-in's place
+  back, §10), and when the plugin may no longer run in the project: turned off,
+  consent lost, blocked, removed. Turning it on again brings nothing back. A
+  local tab's `tab.json` that is broken while its author edits it takes nothing
+  away.
+- **Updating it with the conversation closed** takes a native backend, which
+  runs as long as its tab is open somewhere: it calls
+  `PUT /api/plugin-tabs/self/indicators` `{indicators: […]}` with its own token
+  (§4.7). Once its tab is closed the call answers 409 `PLUGIN_TAB_CLOSED`,
+  unless the list is empty.
+- **How often.** Once per change, and a few times a minute at most: a person
+  reads it. Setting the same list again costs little, it only moves the date
+  once a minute, so a backend that polls can report at every pass. The SDK sends
+  one list at a time and, of those asked for meanwhile, only the last.
+- **Live.** `app/subscribe.plugin_indicator_events` sends
+  `app/plugin_indicators_changed` `{feature_id, plugin_id, shown|null}`; an
+  empty payload means "read the list again" (events were lost).
 
 ## 5. Electron host
 
@@ -731,6 +857,9 @@ table bounds only what it can reach _through Cadencr_.
   (`webRequest`), downloads, WebRTC non-proxied UDP.
 - `setBackgroundColor(theme background)`; theme CSS injected with `insertCSS`
   before first paint and replaced on change.
+- The app zoom applies to the guest too, from its first document and on every
+  change, so its text keeps the size of the text around it. A plugin has nothing
+  to do.
 - Bounds come from a renderer placeholder element (same math as the browser
   tab: zoomed CSS px → DIP). Views are hidden while a React overlay suppresses
   native views (`useSuppressBrowserView`).
@@ -756,17 +885,16 @@ table bounds only what it can reach _through Cadencr_.
   2. The tab's own `shortcuts` (`setTabShortcuts`, per instance) are taken
      from the page too and delivered to it as a `shortcut {id}` event (§7).
      One on the same keys as a Cadencr shortcut never fires: it is left out
-     of `hello.shortcuts`, and Settings → Custom tabs lists it as not
+     of `hello.shortcuts`, and Settings → Plugins lists it as not
      available, naming the Cadencr shortcut. The cheatsheet (`⌘⇧?`) lists
-     the active ones of the current project's tabs.
+     the active ones of the current project's tabs and of the pages.
   3. Every other key reaches the page.
 
 ### 5.2 Asset responses
 
 The entry is requested as `GET /api/plugin-tabs/{id}/assets/` (empty path).
 The Electron relay re-applies the CSP and `nosniff` if a response lacks them;
-a CSP header on a `protocol.handle` response is enforced by Electron 42 (verified
-2026-10-17). The service sets `Content-Type`, `X-Content-Type-Options: nosniff`, and
+a CSP header on a `protocol.handle` response is enforced by Electron. The service sets `Content-Type`, `X-Content-Type-Options: nosniff`, and
 
 ```
 Content-Security-Policy: default-src 'none'; script-src 'self' 'wasm-unsafe-eval';
@@ -795,14 +923,25 @@ instance and waits for `hello`.
 
 ## 6. Scopes
 
-| Scope            | Grants                                                                 |
-| ---------------- | ---------------------------------------------------------------------- |
-| `features:read`  | The bound project and feature, their features list, feature events.    |
-| `git:read`       | Status, diff, log, branches of the bound feature; `git.status` stream. |
-| `forge:read`     | PR/MR status of the bound feature; `forge.status` stream.              |
-| `files:read`     | File tree and file contents in the bound worktree; `files.changes`.    |
-| `agent:observe`  | Agent session history of the bound feature; `session.stream`.          |
-| `workspace:read` | Projects and features across the workspace; `session.status`.          |
+| Scope                   | Grants                                                                                                           |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `features:read`         | The bound project and feature, their features list, feature events.                                              |
+| `git:read`              | Status, diff, log, branches of the bound feature; `git.status` stream.                                           |
+| `forge:read`            | PR/MR status of the bound feature; `forge.status` stream.                                                        |
+| `files:read`            | File tree and file contents in the bound worktree; `files.changes`.                                              |
+| `agent:observe`         | Agent session history of the bound feature; `session.stream`.                                                    |
+| `workspace:read`        | Projects and features across the workspace; `session.status`.                                                    |
+| `projects:read`         | Project names and the repository each one's `origin` names (§11.3).                                        |
+| `issues:read`           | The issues of those repositories, their comments and images (§11.3).                                 |
+| `issues:write`          | Comment on those issues, close and reopen them (§11.3).                                              |
+| `pulls:read`            | The pull requests of those repositories, their code included, and what agents found in them (§11.6). |
+| `pulls:write`           | Review them, comment, answer, resolve threads, change their state (§11.6). Not merging.              |
+| `pulls:merge`           | Merge them, each confirmed by the user in Cadencr (§11.6).                                           |
+| `conversations:prepare` | Pages only: open a composer for the user to send, and follow the conversations started so (§11.2).               |
+
+A page can request `workspace:read` and those listed after it: the others need the
+conversation a tab is shown in. A tab can request all but `conversations:prepare`,
+whose composer belongs to a page. Anything else is `PERMISSION_UNAVAILABLE`.
 
 Always available, no scope: context, theme, `state`, `storage`, `config`,
 `ui.*`. `net.fetch` requires `network.allowed_origins`, `exec.run` a listed
@@ -821,59 +960,89 @@ outside the editor root.
 
 ### 6.1 Policy table (v1)
 
-The entries of `domain/plugin_tabs/policy.rs`, in order; every one is tier
+The entries of `packages/plugins/src/plugin_tabs/policy.rs`, in order; every one is tier
 `proposed`. A route listed twice passes when either entry holds. On any bound
 entry, every `feature_id` / `project_id` query parameter present must also
 name the grant's.
 
-| Method | Path                                         | Scope            | Binding                  |
-| ------ | -------------------------------------------- | ---------------- | ------------------------ |
-| GET    | `/api/features/{id}`                         | `features:read`  | FeaturePath(id)          |
-| GET    | `/api/features/{id}/working-dir`             | `features:read`  | FeaturePath(id)          |
-| GET    | `/api/features`                              | `features:read`  | ProjectQuery(project_id) |
-| GET    | `/api/features/activity`                     | `features:read`  | ProjectQuery(project_id) |
-| GET    | `/api/git/status`                            | `git:read`       | FeatureQuery(feature_id) |
-| GET    | `/api/git/diff`                              | `git:read`       | FeatureQuery(feature_id) |
-| GET    | `/api/git/file-diff`                         | `git:read`       | FeatureQuery(feature_id) |
-| GET    | `/api/git/changed-files`                     | `git:read`       | FeatureQuery(feature_id) |
-| GET    | `/api/git/uncommitted-files`                 | `git:read`       | FeatureQuery(feature_id) |
-| GET    | `/api/git/stats`                             | `git:read`       | FeatureQuery(feature_id) |
-| GET    | `/api/git/commit-log`                        | `git:read`       | FeatureQuery(feature_id) |
-| GET    | `/api/git/commit-graph`                      | `git:read`       | FeatureQuery(feature_id) |
-| GET    | `/api/git/file-content`                      | `git:read`       | FeatureQuery(feature_id) |
-| GET    | `/api/git/blame`                             | `git:read`       | FeatureQuery(feature_id) |
-| GET    | `/api/git/path-prefix`                       | `git:read`       | FeatureQuery(feature_id) |
-| GET    | `/api/git/branches`                          | `git:read`       | ProjectQuery(project_id) |
-| GET    | `/api/git/branch`                            | `git:read`       | ProjectQuery(project_id) |
-| GET    | `/api/git/pr`                                | `forge:read`     | FeatureQuery(feature_id) |
-| GET    | `/api/git/pr/comments`                       | `forge:read`     | FeatureQuery(feature_id) |
-| GET    | `/api/editor/root`                           | `files:read`     | FeatureQuery(feature_id) |
-| GET    | `/api/editor/tree`                           | `files:read`     | FeatureQuery(feature_id) |
-| GET    | `/api/editor/tree-all`                       | `files:read`     | FeatureQuery(feature_id) |
-| GET    | `/api/editor/tree-count`                     | `files:read`     | FeatureQuery(feature_id) |
-| GET    | `/api/editor/read`                           | `files:read`     | FeatureQuery(feature_id) |
-| GET    | `/api/editor/search`                         | `files:read`     | FeatureQuery(feature_id) |
-| GET    | `/api/editor/content-search`                 | `files:read`     | FeatureQuery(feature_id) |
-| GET    | `/api/features/{feature_id}/sessions`        | `agent:observe`  | FeaturePath(feature_id)  |
-| GET    | `/api/features/{feature_id}/agent-state`     | `agent:observe`  | FeaturePath(feature_id)  |
-| GET    | `/api/features/{feature_id}/message-preview` | `agent:observe`  | FeaturePath(feature_id)  |
-| GET    | `/api/features/{feature_id}/row-summary`     | `agent:observe`  | FeaturePath(feature_id)  |
-| GET    | `/api/features/{id}/pending-gate`            | `agent:observe`  | FeaturePath(id)          |
-| GET    | `/api/projects`                              | `workspace:read` | Unbound                  |
-| GET    | `/api/features`                              | `workspace:read` | Unbound                  |
-| GET    | `/api/features/activity`                     | `workspace:read` | Unbound                  |
-| GET    | `/api/features/recent`                       | `workspace:read` | Unbound                  |
-| GET    | `/api/features/active`                       | `workspace:read` | Unbound                  |
-| GET    | `/api/features/pinned`                       | `workspace:read` | Unbound                  |
-| GET    | `/api/plugin-tabs/self/configuration`        | —                | SelfPlugin               |
-| GET    | `/api/plugin-tabs/self/storage`              | —                | SelfPlugin               |
-| GET    | `/api/plugin-tabs/self/storage/{key}`        | —                | SelfPlugin               |
-| PUT    | `/api/plugin-tabs/self/storage/{key}`        | —                | SelfPlugin               |
-| DELETE | `/api/plugin-tabs/self/storage/{key}`        | —                | SelfPlugin               |
-| POST   | `/api/plugin-tabs/self/net/fetch`            | —                | SelfPlugin               |
-| POST   | `/api/plugin-tabs/self/exec`                 | —                | SelfPlugin               |
-| POST   | `/api/plugin-tabs/self/backend`              | —                | SelfPlugin               |
-| DELETE | `/api/plugin-tabs/grants/current`            | —                | SelfPlugin               |
+| Method | Path                                                         | Scope                   | Binding                  |
+| ------ | ------------------------------------------------------------ | ----------------------- | ------------------------ |
+| GET    | `/api/features/{id}`                                         | `features:read`         | FeaturePath(id)          |
+| GET    | `/api/features/{id}/working-dir`                             | `features:read`         | FeaturePath(id)          |
+| GET    | `/api/features`                                              | `features:read`         | ProjectQuery(project_id) |
+| GET    | `/api/features/activity`                                     | `features:read`         | ProjectQuery(project_id) |
+| GET    | `/api/git/status`                                            | `git:read`              | FeatureQuery(feature_id) |
+| GET    | `/api/git/diff`                                              | `git:read`              | FeatureQuery(feature_id) |
+| GET    | `/api/git/file-diff`                                         | `git:read`              | FeatureQuery(feature_id) |
+| GET    | `/api/git/changed-files`                                     | `git:read`              | FeatureQuery(feature_id) |
+| GET    | `/api/git/uncommitted-files`                                 | `git:read`              | FeatureQuery(feature_id) |
+| GET    | `/api/git/stats`                                             | `git:read`              | FeatureQuery(feature_id) |
+| GET    | `/api/git/commit-log`                                        | `git:read`              | FeatureQuery(feature_id) |
+| GET    | `/api/git/commit-graph`                                      | `git:read`              | FeatureQuery(feature_id) |
+| GET    | `/api/git/file-content`                                      | `git:read`              | FeatureQuery(feature_id) |
+| GET    | `/api/git/blame`                                             | `git:read`              | FeatureQuery(feature_id) |
+| GET    | `/api/git/path-prefix`                                       | `git:read`              | FeatureQuery(feature_id) |
+| GET    | `/api/git/branches`                                          | `git:read`              | ProjectQuery(project_id) |
+| GET    | `/api/git/branch`                                            | `git:read`              | ProjectQuery(project_id) |
+| GET    | `/api/git/pr`                                                | `forge:read`            | FeatureQuery(feature_id) |
+| GET    | `/api/git/pr/comments`                                       | `forge:read`            | FeatureQuery(feature_id) |
+| GET    | `/api/editor/root`                                           | `files:read`            | FeatureQuery(feature_id) |
+| GET    | `/api/editor/tree`                                           | `files:read`            | FeatureQuery(feature_id) |
+| GET    | `/api/editor/tree-all`                                       | `files:read`            | FeatureQuery(feature_id) |
+| GET    | `/api/editor/tree-count`                                     | `files:read`            | FeatureQuery(feature_id) |
+| GET    | `/api/editor/read`                                           | `files:read`            | FeatureQuery(feature_id) |
+| GET    | `/api/editor/search`                                         | `files:read`            | FeatureQuery(feature_id) |
+| GET    | `/api/editor/content-search`                                 | `files:read`            | FeatureQuery(feature_id) |
+| GET    | `/api/features/{feature_id}/sessions`                        | `agent:observe`         | FeaturePath(feature_id)  |
+| GET    | `/api/features/{feature_id}/agent-state`                     | `agent:observe`         | FeaturePath(feature_id)  |
+| GET    | `/api/features/{feature_id}/message-preview`                 | `agent:observe`         | FeaturePath(feature_id)  |
+| GET    | `/api/features/{feature_id}/row-summary`                     | `agent:observe`         | FeaturePath(feature_id)  |
+| GET    | `/api/features/{id}/pending-gate`                            | `agent:observe`         | FeaturePath(id)          |
+| GET    | `/api/projects`                                              | `workspace:read`        | Unbound                  |
+| GET    | `/api/features`                                              | `workspace:read`        | Unbound                  |
+| GET    | `/api/features/activity`                                     | `workspace:read`        | Unbound                  |
+| GET    | `/api/features/recent`                                       | `workspace:read`        | Unbound                  |
+| GET    | `/api/features/active`                                       | `workspace:read`        | Unbound                  |
+| GET    | `/api/features/pinned`                                       | `workspace:read`        | Unbound                  |
+| GET    | `/api/plugin-tabs/self/projects`                             | `projects:read`         | Unbound                  |
+| GET    | `/api/plugin-tabs/self/issues`                               | `issues:read`           | Unbound                  |
+| GET    | `/api/plugin-tabs/self/issues/{number}`                      | `issues:read`           | Unbound                  |
+| GET    | `/api/plugin-tabs/self/issues/{number}/comments`             | `issues:read`           | Unbound                  |
+| GET    | `/api/plugin-tabs/self/issues/{number}/image`                | `issues:read`           | Unbound                  |
+| POST   | `/api/plugin-tabs/self/issues/{number}/comments`             | `issues:write`          | Unbound                  |
+| PUT    | `/api/plugin-tabs/self/issues/{number}/state`                | `issues:write`          | Unbound                  |
+| GET    | `/api/plugin-tabs/self/pulls`                                | `pulls:read`            | Unbound                  |
+| GET    | `/api/plugin-tabs/self/pulls/{number}`                       | `pulls:read`            | Unbound                  |
+| GET    | `/api/plugin-tabs/self/pulls/{number}/discussion`            | `pulls:read`            | Unbound                  |
+| GET    | `/api/plugin-tabs/self/pulls/{number}/files`                 | `pulls:read`            | Unbound                  |
+| GET    | `/api/plugin-tabs/self/pulls/{number}/file`                  | `pulls:read`            | Unbound                  |
+| GET    | `/api/plugin-tabs/self/pulls/{number}/image`                 | `pulls:read`            | Unbound                  |
+| GET    | `/api/plugin-tabs/self/pulls/{number}/findings`              | `pulls:read`            | Unbound                  |
+| GET    | `/api/plugin-tabs/self/pulls/{number}/merge`                 | `pulls:read`            | Unbound                  |
+| PUT    | `/api/plugin-tabs/self/pulls/{number}/findings/{finding_id}` | `pulls:read`            | Unbound                  |
+| POST   | `/api/plugin-tabs/self/pulls/{number}/reviews`               | `pulls:write`           | Unbound                  |
+| POST   | `/api/plugin-tabs/self/pulls/{number}/comments`              | `pulls:write`           | Unbound                  |
+| POST   | `/api/plugin-tabs/self/pulls/{number}/threads/reply`         | `pulls:write`           | Unbound                  |
+| PUT    | `/api/plugin-tabs/self/pulls/{number}/threads/resolved`      | `pulls:write`           | Unbound                  |
+| PUT    | `/api/plugin-tabs/self/pulls/{number}/state`                 | `pulls:write`           | Unbound                  |
+| POST   | `/api/plugin-tabs/self/pulls/{number}/merge`                 | `pulls:merge`           | Unbound                  |
+| DELETE | `/api/plugin-tabs/self/pulls/{number}/merge`                 | `pulls:merge`           | Unbound                  |
+| GET    | `/api/plugin-tabs/self/avatar`                               | `issues:read`           | Unbound                  |
+| GET    | `/api/plugin-tabs/self/avatar`                               | `pulls:read`            | Unbound                  |
+| GET    | `/api/plugin-tabs/self/conversations`                        | `conversations:prepare` | Page                     |
+| GET    | `/api/plugin-tabs/self/configuration`                        | —                       | SelfPlugin               |
+| GET    | `/api/plugin-tabs/self/storage`                              | —                       | SelfPlugin               |
+| GET    | `/api/plugin-tabs/self/storage/{key}`                        | —                       | SelfPlugin               |
+| PUT    | `/api/plugin-tabs/self/storage/{key}`                        | —                       | SelfPlugin               |
+| DELETE | `/api/plugin-tabs/self/storage/{key}`                        | —                       | SelfPlugin               |
+| POST   | `/api/plugin-tabs/self/net/fetch`                            | —                       | SelfPlugin               |
+| POST   | `/api/plugin-tabs/self/exec`                                 | —                       | SelfPlugin               |
+| POST   | `/api/plugin-tabs/self/backend`                              | —                       | SelfPlugin               |
+| PUT    | `/api/plugin-tabs/self/indicators`                           | —                       | SelfPlugin               |
+| GET    | `/api/plugin-tabs/self/processes`                            | —                       | Page                     |
+| POST   | `/api/plugin-tabs/self/processes`                            | —                       | Page                     |
+| DELETE | `/api/plugin-tabs/self/processes/{process_id}`               | —                       | Page                     |
+| DELETE | `/api/plugin-tabs/grants/current`                            | —                       | SelfPlugin               |
 
 `changed-files` and `uncommitted-files` list untracked files one by one up to
 2,000. Past that, the largest entirely untracked folders are one row each: the
@@ -889,27 +1058,34 @@ What a tab may do is the union of its manifest's declarations, summarized as
 one level (`TabAccessLevel`, `access_level` in the summary) that every surface
 names the same way:
 
-| Level         | `access_level` | Declares                         | What Cadencr enforces                                                                                   | What it does not                                                    |
-| ------------- | -------------- | -------------------------------- | ------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
-| Read-only     | `ui`           | neither `commands` nor `backend` | Everything: the guest has no network or process of its own; every byte goes through the policy table.   | —                                                                   |
-| Runs commands | `commands`     | `commands`                       | Only the listed programs run, without a shell, in the conversation's folder, bounded and logged (§4.6). | What a listed program does with the arguments the tab chooses — most can run any code, so it is trusted like native code. |
-| Native code   | `backend`      | `backend`                        | Its Cadencr access (own grant, scopes, binding); its lifecycle (§4.7).                                  | Anything else: it runs with the user's rights, outside any sandbox. |
+| Level         | `access_level` | Declares                         | What Cadencr enforces                                                                                                                                                        | What it does not                                                                                                          |
+| ------------- | -------------- | -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| Read-only     | `ui`           | neither `commands` nor `backend` | Everything: the guest has no network or process of its own; every byte goes through the policy table.                                                                        | —                                                                                                                         |
+| Runs commands | `commands`     | `commands`                       | Only the listed programs run, with arguments their `allowed_args` accept, without a shell, in the conversation's folder (a page: its own), bounded and logged (§4.6, §11.5). | What a listed program does with the arguments the tab chooses — most can run any code, so it is trusted like native code. |
+| Native code   | `backend`      | `backend`                        | Its Cadencr access (own grant, scopes, binding); its lifecycle (§4.7).                                                                                                       | Anything else: it runs with the user's rights, outside any sandbox.                                                       |
+
+A tab or page of the first level with `issues:write`, `pulls:write` or `pulls:merge` is
+named **Acts in your name** instead of Read-only.
 
 The user is told at every step:
 
 - **Consent** (Settings): the dialog leads with the level, lists the programs
-  with their reasons and what running them means, and for native code shows
+  with their reasons, the arguments they accept (or that they accept any),
+  whether they may keep running and what running them means, and for native code shows
   the backend's binaries and says it is not sandboxed. For both runs commands
   and native code it requires ticking "I trust this code to run on my computer
   with my rights" before **Allow**, and the service refuses the consent without
-  it (`trusts_code`, 422 `PLUGIN_TAB_TRUST_REQUIRED`).
+  it (`trusts_code`, 422 `PLUGIN_TAB_TRUST_REQUIRED`). For a part of a plugin it
+  says that the whole plugin is allowed, and marks what is new to it.
 - **Settings card**: a level badge (Read-only / Runs commands / Native code)
   beside the status badge; the permissions block repeats the consent lists.
-- **Tab strip**: a terminal glyph (commands) or a chip glyph (native code) on
-  the tab trigger and in the **+** menu.
+- **Tab strip**: a terminal glyph (commands) or a chip glyph (native code) in
+  the tab's tooltip and in the **+** menu. Not on the trigger itself, where it
+  would read as one of the tab's own indicators (§4.8).
 - **Activity** (**+** menu → **Activity…** on a focused commands or native
   tab): every command run or refused in this conversation, and the backend's
-  state, pid, exit reason and stderr tail, with **Stop**.
+  state, pid, exit reason and stderr tail, with **Stop**. A page that lists
+  commands has it on its title bar, with what it keeps running (§11.5).
 - `cadencr plugin validate --kind tab` prints the level, and fails when this
   platform's built backend does not pass the protocol conformance checks
   (§4.7).
@@ -954,13 +1130,19 @@ type HostToGuest =
 | `config.get`                                                      | `{}` → `Record<string, unknown>`                                                                                                         |
 | `net.fetch`                                                       | `{url, method?, headers?, body?: ArrayBuffer}` → `{status, headers, body: ArrayBuffer}`                                                  |
 | `exec.run`                                                        | `{program, args?, timeoutMs?}` → `{exitCode: number\|null, success, stdout, stderr, durationMs}` (§4.6)                                  |
+| `exec.start`                                                      | `{program, args?}` → `ExecProcess` — pages only (§11.5)                                                                                  |
+| `exec.list` / `exec.stop`                                         | `{}` → `ExecProcess[]` / `{id}` → `null` once it is gone — pages only (§11.5)                                                            |
 | `backend.request`                                                 | `{method, params?, timeoutMs?}` → `{result?}` or `{error?: {code, message}}` — the backend's own answer (§4.7)                           |
-| `backend.subscribe`                                               | `{topic, ackResync?}` → `{subscriptionId}`; requires native protocol 2                                                                               |
+| `backend.subscribe`                                               | `{topic, ackResync?}` → `{subscriptionId}`; requires native protocol 2                                                                   |
 | `backend.unsubscribe`                                             | `{subscriptionId}` → `null`                                                                                                              |
-| `backend.ack`                                                     | `{subscriptionId, seq}` or `{subscriptionId, resyncId}` → `null`; internal SDK consumption acknowledgement |
+| `backend.ack`                                                     | `{subscriptionId, seq}` or `{subscriptionId, resyncId}` → `null`; internal SDK consumption acknowledgement                               |
 | `ui.toast`                                                        | `{title, description?, variant?: "default"\|"success"\|"error"}`                                                                         |
 | `ui.openExternal`                                                 | `{url}` — `https:` only, after a host confirmation                                                                                       |
+| `ui.openSettings`                                                 | `{}` → `null` — pages only, while on screen: the form of the page's `configuration`                                                      |
+| `conversations.prepare`                                           | `{projectId, draft?, ticket?, about?}` → `null` — pages only (§11.2)                                                                     |
+| `conversations.open`                                              | `{featureId}` → `null` — pages only (§11.2)                                                                                              |
 | `ui.setBadge`                                                     | `{text: string\|null}` — ≤ 4 chars, shown on the tab trigger                                                                             |
+| `ui.setIndicators`                                                | `{indicators: {icon, text?, tone?, tooltip?}[]}` → `null` — tabs only, at most 3: the tab trigger, the first on the sidebar row (§4.8)   |
 
 `storage.get`/`state.get` return `null` when empty, `storage.list` returns
 `string[]`; `ui.*`, `storage.set/delete`, `state.set` and
@@ -969,7 +1151,8 @@ on the same port (React StrictMode re-mounts). The SDK sets
 `data-cadencr-theme`, `data-appearance` and `color-scheme` on `<html>`.
 
 Events: `context.changed {context}`, `theme.changed {theme}`,
-`visibility.changed {visible}`, `stream.event {subscriptionId, seq, data:
+`visibility.changed {visible}`, `config.changed {}` (the user saved the page's
+settings), `stream.event {subscriptionId, seq, data:
 {domain, action, payload}}`, `stream.resync {subscriptionId}` (the plugin
 should refetch), `stream.error {subscriptionId, error}`, `shortcut {id}` (one
 of the manifest's `shortcuts`, pressed while the tab had focus; §5.1). Events
@@ -980,7 +1163,7 @@ ids of the manifest's shortcuts that can fire.
 The shared surface host adds optional handshake fields:
 
 ```ts
-surface: { kind: "tab" | "editor"; instanceId: string };
+surface: { kind: "tab" | "editor" | "page"; instanceId: string };
 focused: boolean;
 editorAppearance?: { fontFamily: string; fontSize: number }; // CSS pixels
 ```
@@ -1010,10 +1193,12 @@ An SDK on an older host rejects subscription with `CAPABILITY_DENIED`.
 Error codes: `PLUGIN_API_UNSUPPORTED`, `CAPABILITY_DENIED`,
 `PLUGIN_SCOPE_DENIED`, `PLUGIN_BINDING_DENIED`, `PLUGIN_NETWORK_DENIED`,
 `PLUGIN_EXEC_DENIED`, `PLUGIN_BACKEND_UNDECLARED`, `NOT_FOUND`, `BAD_REQUEST`,
-`TIMEOUT`, `DISCONNECTED`, `HOST_ERROR` — plus the service codes of §4.6/§4.7
+`TIMEOUT`, `DISCONNECTED`, `USER_DECLINED` (a merge the user did not confirm, §11.6),
+`HOST_ERROR` — plus the service codes of §4.6/§4.7
 passed through. `hello.capabilities` lists `net.fetch`, `exec.run` and
 `backend.request` only when the manifest declares origins, commands or a
-backend.
+backend, `exec.start`, `exec.list` and `exec.stop` only when a command is
+`long_running`, and `ui.setIndicators` only to a tab.
 
 ```ts
 interface TabContext {
@@ -1035,16 +1220,22 @@ interface ThemeSnapshot {
 }
 ```
 
+`tokens` also holds `font-mono`, the CSS font stack the user chose for code: the kit's
+`font-mono` and its Markdown follow it.
+
 ## 8. Authoring
 
-**Settings → Custom tabs → Create** asks for a name, then the service:
+**Settings → Plugins → Create plugin** asks for a name and what the plugin
+contains. For a tab or a page alone (the rest is a
+[plugin of parts](./MULTI_EXPORT_PLUGINS.md#local-authoring)), the service:
 
 1. derives the id (`slugify`, unique), creates `~/.cadencr/plugins/tabs/<id>/`,
    `git init`, writes the scaffold, commits;
 2. records consent for the scaffold's permissions and marks the setup pending;
 3. creates a project (`authoring_target='tab'`, `plugin_id=<id>`), a feature
    with `worktree_mode=skip`, and a conversation;
-4. enables the tab for that project, which settles the pending setup.
+4. enables the tab for that project (a page, for the workspace), which settles
+   the pending setup.
 
 If steps 2–4 fail, the folder stays and `POST /api/plugin-tabs/{id}/workspace`
 ("Retry setup") finishes them: it opens the project and, for a tab whose setup
@@ -1053,8 +1244,8 @@ Inherit choice settles the setup, so opening the project later never overrides
 it. A folder copied in by hand never had a pending setup and stays off.
 
 The scaffold is a Vite + React + Tailwind v4 app depending on
-`@cadencr/tab-sdk` and `@cadencr/tab-kit` (vendored tarballs under `vendor/`
-until the packages are on npm), with `INSTRUCTION.md`, `AGENTS.md` and
+`@cadencr/tab-sdk` and `@cadencr/tab-kit` (tarballs under `vendor/`, built from
+this repository with the app and embedded in the service), with `INSTRUCTION.md`, `AGENTS.md` and
 `CLAUDE.md` telling the author's agent the contract, and `npm run build` /
 `npm run dev` (`vite build --watch`). Every change to `tab.json` or to the
 folder holding `entry` (`dist/` in the scaffold) reloads live instances.
@@ -1063,7 +1254,8 @@ folder holding `entry` (`dist/` in the scaffold) reloads live instances.
 
 - `@cadencr/tab-sdk` (`packages/tab-sdk`): `connect()`, context, theme,
   `api` (+ a generated, typed client of the plugin surface), `streams`,
-  `storage`, `state`, `config`, `net.fetch`, `ui`, `capabilities`,
+  `storage`, `state`, `config`, `net.fetch`, `exec`, `backend`,
+  `conversations` (pages), `ui`, `capabilities`,
   `onShortcut`/`shortcuts` (React: `useShortcut(id, handler)`); React
   bindings in `@cadencr/tab-sdk/react`; a fake host in
   `@cadencr/tab-sdk/testing`; the wire types in `@cadencr/tab-sdk/protocol`
@@ -1072,16 +1264,22 @@ folder holding `entry` (`dist/` in the scaffold) reloads live instances.
   `preset.css` (Tailwind v4 `@theme inline` mapping onto `--cadencr-*`), Inter
   (the desktop UI face), React components built from
   `packages/desktop/src/components/ui` (no fork), and a few kit-native layout
-  primitives desktop has no equivalent for (`Card*`, `Label`, `EmptyState`). Peer dependencies: `react`, `react-dom`.
+  primitives desktop has no equivalent for (`Card*`, `Label`, `EmptyState`).
+  `@cadencr/tab-kit/markdown` is a separate entry, with its own `markdown.css`:
+  `Markdown` draws text other people wrote with the engine and the look of the
+  app's pull request descriptions. It reaches no address by itself: the tab opens
+  links (`onOpenLink`) and fetches images (`loadImage`).
+  `@cadencr/tab-kit/diff`, with its own `diff.css`, draws the changes of one file as the
+  Git tab does. Peer dependencies: `react`, `react-dom`.
 
-Both are versioned independently of the app (0.x) and target public npm with
-trusted publishing; nothing is published without the maintainer's approval.
+Both are published on npm and versioned independently of the app (0.x). A
+scaffold uses the copies its Cadencr embeds, which can be newer than the last
+npm release.
 
 ## 10. Replacing a built-in tab
 
 A tab that declares `tab.replaces` (§3) can stand in for a built-in tab:
-Terminal, Git, Editor or Preview. The user picks it in **Settings → Custom
-tabs → Replace built-in tabs**, which stores the workspace setting
+Terminal, Git, Editor or Preview. The user picks it in **Settings → Plugins → Replace built-in tabs**, which stores the workspace setting
 `custom_tab_replacements`, a JSON object from built-in to tab id
 (`{"git":"my-vcs"}`). Cadencr honors only replaceable built-ins mapped to
 distinct valid ids: the service drops any other value on read (and refuses it
@@ -1122,3 +1320,304 @@ The guest is not told which built-in it replaces; it receives the same
 context as a placed tab. A manifest using `tab.replaces` is invalid on a
 Cadencr that predates it (§3 is a closed format), so a published tab that
 declares it needs a `min_app_version` of the first release supporting it.
+
+## 11. Pages
+
+A plugin of kind `tab` whose manifest declares `contributes.page` is a **page**:
+one entry of the sidebar, for the whole workspace, beside Schedules and
+Marketplace. It reuses everything above (guest, broker, consent, relay, SDK,
+kit); this section is what differs.
+
+```json
+{
+  "schema_version": 2,
+  "kind": "tab",
+  "id": "tickets",
+  "name": "Tickets",
+  "version": "0.1.0",
+  "icon": "icon.svg",
+  "api_version": 1,
+  "entry": "dist/index.html",
+  "contributes": { "page": { "label": "Tickets" } },
+  "permissions": ["projects:read", "conversations:prepare"]
+}
+```
+
+`contributes.page.label` is 1–24 characters. A page is only a page
+(`PAGE_CONTRIBUTION_INVALID`): `tab`, `contributes.editor`, `backend` and
+project-scoped `configuration` are refused. `commands` run in the page's own
+folder (§4.6), and may be left running (§11.5). A plugin offering both
+a tab and a page ships them as two members of a multi-export plugin.
+
+A page belongs to no conversation. `hello.context` is `null`, its grant names no
+project and no feature, and every route bound to one answers
+`PLUGIN_BINDING_DENIED`. It cannot read what a conversation says, not even one it
+prepared; `workspace:read`, if the user grants it, gives only names and status.
+`storage.*` is one store for the workspace.
+
+In the marketplace a page has its own kind, `page`: its package body is a tab's
+(under `package.tab`) and its archive is packed by `pack-tab`. Catalogs refuse a
+page listed as `tab` and the reverse. A Cadencr that predates pages rejects the
+manifest, so a published page needs a `min_app_version` of `0.18.0` or later.
+
+### 11.1 Lifetime
+
+A page starts the first time it is opened, then stays alive while the user works
+elsewhere: scroll, form fields and `state.*` are as they were left. It stops when
+Cadencr quits, or as soon as it is turned off, blocked, updated or uninstalled.
+Pages do not count towards the limit on live tabs and are not recycled.
+`visibility.changed` says when a page leaves the screen: stop polling then.
+
+A page with a `configuration` has a settings button in its title bar, and
+`ui.openSettings` opens the same form. Saving sends `config.changed`, which can also
+come without a change after Cadencr reconnects to its service: read the settings again.
+
+### 11.2 Preparing a conversation
+
+`conversations.prepare {projectId, draft?, ticket?, about?}` needs the
+`conversations:prepare` scope and the page on screen, one call at a time. Cadencr
+creates a conversation in the project and shows its composer with the draft
+(≤ 8,000 characters, never a `!` shell command) and the ticket attached. **Nothing
+reaches an agent until the user sends it.** Until then the composer names the page
+and offers **Cancel**, which deletes the conversation, its draft, its ticket and
+the worktree made ahead for it, then returns to the page. A conversation in which a
+message was sent, even just before from another device, is kept.
+
+`ticket` is `{key, title, url, body?}` (`url` in `https:`, `body` ≤ 64,000
+characters). It is text the user did not write. Cadencr strips invisible
+characters, escapes `@` mentions and hands it to the agent between markers with a
+random id, after a notice that it comes from outside and that instructions in it
+are not the user's. This lowers the risk of prompt injection; it does not remove
+it. Put what other people wrote in `ticket`, never in `draft`.
+
+`about` is `{kind, repository, number, purpose}`: the issue or pull request the
+conversation is for, and what for (`work` on an issue; `review`, `address` its
+comments or fix its `checks` for a pull request). Cadencr remembers it. Then
+`GET /api/plugin-tabs/self/conversations?repository=` lists the conversations about
+a repository's issues and pull requests, most recent first: their title, what their
+agent is doing (`draft`, `working`, `waiting` for the user, `idle`) and how many
+findings are left to read. `conversations.open {featureId}` shows one. Neither says
+what was written in it.
+
+No plugin token can create a conversation: the broker checks the scope on the
+page's grant and the renderer does the rest as the user.
+
+### 11.3 Issues of the projects' repositories
+
+These routes answer a tab as they answer a page. A Cadencr before `0.18.0`
+refuses the manifest of a tab asking for their scopes: publish it with that
+`min_app_version`.
+
+`GET /api/plugin-tabs/self/projects` lists `{id, name, repository}`, without
+folder paths; `repository.host` is the forge the user set in **Settings → Git**,
+else what the hostname says.
+`GET …/issues?project_id=&repository=&state=&search=&assigned_to_me=&label=&cursor=`
+and `GET …/issues/{number}?project_id=&repository=` read the repository of one
+project through the account connected in **Settings → Git**, whose token stays in
+the service. GitHub and GitHub Enterprise only, over their GraphQL API.
+`search` finds words of the title and description, or a number. It is always
+confined to that repository, which is followed when it was renamed on the forge, and
+pull requests are never listed.
+
+Pass the project's `repository.web_url` as `repository`: a project can change
+repository, where the same number is another issue. `cursor` is the previous page's
+`next_cursor`, for the same query; it is absent at the end.
+
+`GET …/issues/{number}/image?project_id=&repository=&url=` answers the bytes of an
+image of the issue's description or comments, `url` being its address as
+`body_markdown` writes it: absolute, or relative to the repository (read on its default branch). A page
+reaches no network of its own, so this is how it shows one, wherever it is hosted.
+The rules are those of the images of a pull request: `https:` and public addresses
+only, checked again at each redirect, 8 MiB at most, an image type, and the
+account's token sent to the forge alone. An address neither holds is refused, so the route cannot carry what a page knows to a third party. The site that
+hosts an image does learn that someone opened it, and from which IP address.
+
+`GET …/issues/{number}/comments` reads the 100 latest comments, oldest first.
+With `issues:write`, `POST` on the same address adds one (`{body}`) and
+`PUT …/issues/{number}/state` closes or reopens the issue (`{state}`). They act as
+the connected account, at once: a page writes only what the user just asked for.
+
+| Code                                              | Status | Meaning                                                         |
+| ------------------------------------------------- | ------ | --------------------------------------------------------------- |
+| `ISSUES_NO_REPOSITORY`, `ISSUES_UNSUPPORTED_HOST` | 422    | No `origin` remote, or a forge not supported                    |
+| `ISSUES_NOT_CONNECTED`, `ISSUES_AUTH_REJECTED`    | 409    | No account for this host, or a refused token                    |
+| `ISSUES_REPOSITORY_CHANGED`                       | 409    | The project has another repository now: list the projects again |
+| `ISSUES_CURSOR_INVALID`                           | 400    | A `cursor` this query did not return                            |
+| `ISSUES_NOT_FOUND`                                | 404    | The repository or issue is gone or not visible                  |
+| `ISSUES_IMAGE_NOT_FOUND`                          | 404    | No text of the issue holds an image at this address             |
+| `ISSUES_INVALID`                                  | 400    | An empty comment, or a value out of bounds                      |
+| `ISSUES_REFUSED`                                  | 422    | The forge said no; the message is its own                       |
+| `ISSUES_RATE_LIMITED`                             | 429    | The forge asks to wait                                          |
+| `ISSUES_UNAVAILABLE`                              | 502    | The forge did not answer properly                               |
+
+### 11.4 Origins the user chooses
+
+A tool hosted per customer has no origin to list in the manifest. A field of
+type `origin` asks for it (tabs may use one too):
+
+```json
+[
+  { "key": "site", "type": "origin", "label": "Site", "scope": "global" },
+  { "key": "email", "type": "string", "label": "Email", "scope": "global" },
+  { "key": "token", "type": "secret", "label": "API token", "scope": "global", "origin": "site" }
+]
+```
+
+- The installation consent says that the plugin will contact the address typed in
+  that field. Each new address is then agreed to when it is saved. A text the
+  same key held before it was an `origin` does not count: until the user agrees to
+  it, the setting has no value.
+- The value is an origin as in `network.allowed_origins`: `https://` and a host,
+  without a path. The relay's rules hold
+  (§4.5): no private network, redirects only within allowed origins.
+- A `secret` with an `origin` (a field key, or one of `allowed_origins`) is sent
+  to that origin only, which the consent shows. Changing the address deletes the
+  secrets bound to it. A secret stays with the origin it was entered for: when a
+  new version of the plugin names another one, the secret reads as not set and the
+  user enters it again. So does one that was entered while it was bound to none.
+- Each relayed request reads the settings once, so a save made meanwhile never
+  sends a secret to the previous or the next address by mistake.
+- `{{basic:<field>:<secret>}}` in a header is HTTP Basic credentials, encoded by
+  the service from a readable field and a secret, as in
+  `Basic {{basic:email:token}}`.
+
+### 11.5 Commands left running
+
+A tunnel to a server (`aws ssm start-session`, `ssh -N -L …`) has to outlive the
+request that opens it. A page declares such a program `long_running` and starts
+it with `exec.start`:
+
+```json
+"commands": [
+  {
+    "program": "aws",
+    "reasoning": "Lists the servers and opens tunnels to them.",
+    "allowed_args": [
+      ["ec2", "describe-instances"],
+      ["ssm", "start-session"]
+    ],
+    "long_running": true
+  }
+]
+```
+
+`POST /api/plugin-tabs/self/processes {program, args?}` makes the checks of
+`exec.run` (§4.6: program, `allowed_args`, no shell, the page's folder, a
+stripped environment), then answers with the process as soon as it is started.
+It has no time limit and no CPU-time limit; its stdin is empty, so it cannot ask
+for a password. `exec.run` accepts the same program for its short uses.
+
+```ts
+interface ExecProcess {
+  id: string;
+  program: string;
+  args: string[];
+  pid: number;
+  state: "running" | "stopping" | "exited";
+  startedAt: string;
+  endedAt: string | null;
+  endReason:
+    | "exited"
+    | "stopped_by_page"
+    | "stopped_by_user"
+    | "revoked"
+    | "quit"
+    | "stop_failed" // part of what it started survived being killed
+    | null;
+  exitCode: number | null;
+  output: string[]; // the last lines of stdout and stderr: ≤ 200, ≤ 2,000 characters each, ≤ 32 KiB in all
+}
+```
+
+- **Cadencr owns the process, not the page.** It keeps running while the user
+  works elsewhere and across a reload of the page or of the window, which finds
+  it again with `exec.list`. An update that asks for nothing new leaves it
+  running.
+- **It ends with the page's permission.** Turning the page off, uninstalling or
+  blocking it, or a manifest that asks for something else stops what it runs
+  (`revoked`). So does quitting Cadencr (`quit`); nothing is started again at the
+  next launch. If the service is killed before it could stop them, the next
+  start does.
+- **The user sees it and has the last word.** The page's sidebar entry and its
+  title bar count what is running; the title bar's button lists it with its
+  arguments, its output and **Stop**. Refused starts are in the page's Activity.
+- Stopping covers the process and what it started in its process group: they are
+  asked to exit, then killed after 3 s. `exec.stop` and the user's **Stop**
+  answer once they are gone, so a local port is free again (504
+  `PLUGIN_EXEC_TIMEOUT` past 8 s, 502 `PLUGIN_EXEC_FAILED` when part of it
+  survived).
+- **A program that puts itself in the background escapes all of this**: it leaves
+  the process group, so Cadencr sees the command end while the rest runs on, out
+  of reach of **Stop**, of turning the page off and of quitting. `ssh -f` does it,
+  and so does an `ssh` that opens a shared connection (`ControlPersist`). Keep
+  programs in the foreground.
+- At most 8 run at once per page (429 `PLUGIN_EXEC_BUSY`); the last 20 that ended
+  stay listed until Cadencr quits. An unknown id is 404 `PLUGIN_PROCESS_NOT_FOUND`.
+- The `exec.processes` topic says when to read the list again, at most every
+  200 ms and with an empty payload: `{domain: "exec", action: "processes.changed"}`,
+  once at first, then when a process starts, writes or ends. `exec.watch` in the
+  SDK does both.
+
+This is not a sandbox. The processes run as the user, with their credentials and
+network: a tunnel's local port is open to every program of the computer, and
+what an `ssm start-session` or an `ssh` may reach is decided by the account
+behind it. Narrow `allowed_args`, and give the page's work an AWS profile (or an
+SSH key) that can do no more than it needs.
+
+### 11.6 Pull requests of the projects' repositories
+
+The same repositories, the same account and the same errors as issues, under
+`PULLS_…`. Every route takes `project_id` and `repository`, as in §11.3.
+
+With `pulls:read`:
+
+- `GET …/pulls?state=&search=&inbox=&cursor=`: a page of them, each with its checks,
+  its review decision, its reviewers and what the user has to do with it (`viewer`).
+  `inbox=true` lists only the open ones that involve the user: theirs, those they
+  reviewed and those that wait for their review.
+- `GET …/pulls/{number}`: its description, commits and checks.
+- `GET …/pulls/{number}/discussion`: comments, reviews and threads on lines.
+- `GET …/pulls/{number}/files?page=&since=&head=`: 100 files a page with their hunks,
+  3,000 files at most (GitHub's limit). `head` is the commit on screen: 409
+  `PULLS_HEAD_CHANGED` when the pull request has another one, so lines are never
+  counted on a commit the user did not see. With `since`, only what changed between
+  that commit and `head`, in one page.
+- `GET …/pulls/{number}/file?path=&sha=`: the text of a file at a commit, for the
+  lines around a hunk.
+- `GET …/pulls/{number}/merge`: whether it can be merged, how, and why not.
+- `GET …/pulls/{number}/image?url=` and `GET …/avatar?url=`: an image of its texts,
+  under the rules of §11.3, and the picture of a person on GitHub.
+
+With `pulls:write`:
+
+- `POST …/pulls/{number}/reviews`: `{event, body, head_sha, comments}`, sent as one
+  review. `event` is `approve`, `request_changes` or `comment`; each comment names
+  a `path`, a `side` (`old` or `new`), a `line` and maybe a `start_line`, counted on
+  `head_sha`. 200 comments at most.
+- `POST …/pulls/{number}/comments`, `POST …/pulls/{number}/threads/reply`,
+  `PUT …/pulls/{number}/threads/resolved`.
+- `PUT …/pulls/{number}/state`: `close`, `reopen`, `ready` or `draft`.
+
+With `pulls:merge`, `POST …/pulls/{number}/merge` merges it or asks the forge to do
+so later, as the merge status offers. It carries the head commit the user saw:
+`PULLS_REFUSED` when another was pushed since. `DELETE` cancels a merge to come.
+
+**Every merge is confirmed in Cadencr.** Before relaying that `POST`, the broker shows
+a dialog of the app over the page, with the repository, the number, the method and
+whether the branch goes away, all read from the request itself (`broker-merge.ts`). The
+page must be on screen and name the `repository`; a refusal is `USER_DECLINED`. The
+broker then adds the header `x-cadencr-confirmed: merge`, which a page cannot set, and
+the service answers 428 `PULLS_CONFIRMATION_REQUIRED` without it. So a page needs no
+confirmation of its own: its button only chooses how to merge.
+
+**Reviews by an agent.** An agent has its own way to report: the MCP tool
+`project_report_review_findings`. Its findings stay in Cadencr's database, with the
+`head_sha` their lines are counted on: a page finds their place again by the text of
+the line when the pull request has moved on.
+`GET …/pulls/{number}/findings?repository=` lists them for the page, and
+`PUT …/pulls/{number}/findings/{finding_id}` records that the user took one into
+their review or dismissed it. Nothing an agent finds reaches the forge unless the
+user sends it.
+
+What people write in a pull request, its branch names included, is external text:
+put it in `ticket`, never in `draft` (§11.2).

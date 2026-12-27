@@ -15,7 +15,7 @@ import {
   type TabReplacementChoices,
 } from "@/lib/plugin-tabs/tab-replacements";
 
-import { staticOverlayState } from "./PluginTabView";
+import { staticOverlayState } from "./plugin-tab-static-state";
 
 /** Built-in tab → the custom tab shown in its place. */
 export type ResolvedReplacements = ReadonlyMap<ReplaceableTab, PluginTabSummary>;

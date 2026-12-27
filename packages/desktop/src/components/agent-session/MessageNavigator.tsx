@@ -13,12 +13,13 @@ import {
   type ReactElement,
   type RefObject,
 } from "react";
-import type { VirtuosoHandle } from "react-virtuoso";
 import type { DisplayItem } from "@/types/agent-stream";
 import { markIndexAtFraction, type UserMessageMark } from "@/lib/agent-message-navigator";
+import { promptPlainText } from "@/lib/prompt-plain-text";
 import { cn } from "@/lib/utils";
 import { forwardWheel } from "./message-navigator-scroll";
 import { MessageNavigatorPreview, type RailBox } from "./MessageNavigatorPreview";
+import { useAgentSessionContext } from "./agent-session-context";
 import { StickyPrompt } from "./StickyPrompt";
 import { useMessageNavigator, type MessageNavigatorControls } from "./useMessageNavigator";
 
@@ -27,6 +28,8 @@ const TICK_PITCH_PX = 14;
 /**
  * The rail rests low, just above the composer: it grows upward from there,
  * oldest prompt on top, and never reaches into the composer's dissolve band.
+ * `--stream-covered` is what a composer opened over the transcript hides of its
+ * end (agents-view.css).
  */
 const RAIL_BOTTOM_PX = 44;
 /** Space kept clear above the rail once it fills the stream's height. */
@@ -34,8 +37,6 @@ const RAIL_TOP_PX = 40;
 
 interface MessageNavigatorProps {
   items: readonly DisplayItem[];
-  virtuosoRef: RefObject<VirtuosoHandle | null>;
-  scrollerRef: RefObject<HTMLElement | null>;
   controls: MessageNavigatorControls;
   shortcutsEnabled: boolean;
 }
@@ -64,8 +65,8 @@ function railIndexFromPointer(
   return markIndexAtFraction((event.clientY - rect.top) / rect.height, count);
 }
 
-function tickLabel(mark: UserMessageMark, index: number, count: number): string {
-  const preview = mark.text.length > 80 ? `${mark.text.slice(0, 80)}…` : mark.text;
+function tickLabel({ text, index, count, projectName }: TickProps): string {
+  const preview = promptPlainText(text, { currentProject: projectName, maxChars: 80 });
   return translateUi(
     "conversation.stream.messageNavigator.jumpToMessageOf",
     "Jump to message {{position}} of {{count}}{{preview}}",
@@ -74,7 +75,8 @@ function tickLabel(mark: UserMessageMark, index: number, count: number): string 
 }
 
 interface TickProps {
-  mark: UserMessageMark;
+  /** The prompt's text rather than its mark, a new one with every page of history. */
+  text: string;
   index: number;
   count: number;
   isActive: boolean;
@@ -83,17 +85,12 @@ interface TickProps {
   isPending: boolean;
   /** Passed resolved, so only the ticks the magnification reaches re-render. */
   width: number;
+  /** The conversation's project. */
+  projectName: string | undefined;
 }
 
-const Tick = memo(function Tick({
-  mark,
-  index,
-  count,
-  isActive,
-  isHovered,
-  isPending,
-  width,
-}: TickProps): ReactElement {
+const Tick = memo(function Tick(props: TickProps): ReactElement {
+  const { index, count, isActive, isHovered, isPending, width } = props;
   const style: CSSProperties = {
     top: `${tickFraction(index, count) * 100}%`,
     width,
@@ -105,7 +102,7 @@ const Tick = memo(function Tick({
     <button
       type="button"
       tabIndex={-1}
-      aria-label={tickLabel(mark, index, count)}
+      aria-label={tickLabel(props)}
       aria-current={isActive ? "location" : undefined}
       aria-busy={isPending || undefined}
       data-testid="message-navigator-tick"
@@ -161,7 +158,7 @@ interface RailProps {
   range: { from: number; to: number } | null;
   pendingKey: string | null;
   isLoadingPrompts: boolean;
-  onRequestFullHistory: () => void;
+  onRetryPrompts: () => void;
   onJump: (index: number) => void;
   /** Hands a wheel turned over the rail to the transcript; true once handed over. */
   onWheel: (event: WheelEvent) => boolean;
@@ -206,11 +203,12 @@ const MessageNavigatorRail = memo(function MessageNavigatorRail({
   range,
   pendingKey,
   isLoadingPrompts,
-  onRequestFullHistory,
+  onRetryPrompts,
   onJump,
   onWheel,
 }: RailProps): ReactElement {
   const { t } = useUiTranslation();
+  const { projectName } = useAgentSessionContext();
   const [hover, setHover] = useState<HoverState | null>(null);
   const navRef = useRef<HTMLElement>(null);
   const [pendingRail, setPendingRail] = useState<RailBox | null>(null);
@@ -237,7 +235,7 @@ const MessageNavigatorRail = memo(function MessageNavigatorRail({
   );
   const onRailClick = useCallback(
     (event: ReactMouseEvent<HTMLElement>): void => {
-      onRequestFullHistory();
+      onRetryPrompts();
       // `detail === 0` is a keyboard / assistive-tech activation of a tick
       // button: there is no pointer position, so trust the button's own index.
       const tick =
@@ -250,11 +248,11 @@ const MessageNavigatorRail = memo(function MessageNavigatorRail({
           : railIndexFromPointer(event, count);
       onJump(index);
     },
-    [count, onJump, onRequestFullHistory],
+    [count, onJump, onRetryPrompts],
   );
   const railStyle: CSSProperties = {
-    bottom: RAIL_BOTTOM_PX,
-    height: `min(${count * TICK_PITCH_PX}px, calc(100% - ${RAIL_BOTTOM_PX + RAIL_TOP_PX}px))`,
+    bottom: `calc(${RAIL_BOTTOM_PX}px + var(--stream-covered, 0px))`,
+    height: `min(${count * TICK_PITCH_PX}px, calc(100% - ${RAIL_BOTTOM_PX + RAIL_TOP_PX}px - var(--stream-covered, 0px)))`,
   };
   const pendingIndex = pendingKey === null ? -1 : marks.findIndex((m) => m.key === pendingKey);
   // While history pages in, the target's card stays up as the progress
@@ -277,8 +275,8 @@ const MessageNavigatorRail = memo(function MessageNavigatorRail({
         isLoadingPrompts && "animate-pulse",
       )}
       style={railStyle}
-      onPointerEnter={onRequestFullHistory}
-      onFocus={onRequestFullHistory}
+      onPointerEnter={onRetryPrompts}
+      onFocus={onRetryPrompts}
       onPointerMove={onPointerMove}
       onPointerLeave={() => setHover(null)}
       onClick={onRailClick}
@@ -287,13 +285,14 @@ const MessageNavigatorRail = memo(function MessageNavigatorRail({
       {marks.map((mark, index) => (
         <Tick
           key={mark.key}
-          mark={mark}
+          text={mark.text}
           index={index}
           count={count}
           isActive={index === activeIndex}
           isHovered={index === hovered}
           isPending={mark.key === pendingKey}
           width={tickWidthPx(index, hovered, index === activeIndex || mark.key === pendingKey)}
+          projectName={projectName}
         />
       ))}
       {shownMark && shown && (
@@ -319,8 +318,6 @@ const MessageNavigatorRail = memo(function MessageNavigatorRail({
  */
 export const MessageNavigator = memo(function MessageNavigator({
   items,
-  virtuosoRef,
-  scrollerRef,
   controls,
   shortcutsEnabled,
 }: MessageNavigatorProps): ReactElement | null {
@@ -333,22 +330,13 @@ export const MessageNavigator = memo(function MessageNavigator({
     pendingKey,
     hasMoreHistory,
     isLoadingPrompts,
-    requestFullHistory,
+    retryPrompts,
     jumpTo,
-  } = useMessageNavigator({
-    items,
-    virtuosoRef,
-    scrollerRef,
-    controls,
-    shortcutsEnabled,
-  });
-  const { display } = controls;
+  } = useMessageNavigator({ items, controls, shortcutsEnabled });
+  const { display, transcript } = controls;
   const onWheel = useCallback(
-    (event: WheelEvent): boolean => {
-      const scroller = scrollerRef.current;
-      return scroller !== null && forwardWheel(scroller, event);
-    },
-    [scrollerRef],
+    (event: WheelEvent): boolean => forwardWheel(transcript, event),
+    [transcript],
   );
   // No band while no prompt's turn is on screen (above the first prompt). The
   // indexes were measured a frame ago: clamp them to the marks drawn now.
@@ -360,7 +348,7 @@ export const MessageNavigator = memo(function MessageNavigator({
     [rangeFrom, rangeTo],
   );
   // A rail with a single tick has nowhere to jump unless older history sits
-  // unloaded on the server (hovering or clicking loads its full prompt list).
+  // unloaded on the server: the full prompt list is on its way.
   const showsRail =
     display.rail &&
     (marks.length >= 2 || (marks.length === 1 && hasMoreHistory) || isLoadingPrompts);
@@ -374,7 +362,7 @@ export const MessageNavigator = memo(function MessageNavigator({
           range={range}
           pendingKey={pendingKey}
           isLoadingPrompts={isLoadingPrompts}
-          onRequestFullHistory={requestFullHistory}
+          onRetryPrompts={retryPrompts}
           onJump={jumpTo}
           onWheel={onWheel}
         />

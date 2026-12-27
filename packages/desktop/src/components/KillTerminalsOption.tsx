@@ -5,8 +5,8 @@ import { useUiTranslation } from "@/lib/i18n/ui";
 
 interface KillTerminalsOptionProps {
   count: number;
-  /** Browser tabs closed along with the shells (the archive dialog's). */
-  browserCount?: number;
+  /** Browser tabs closed along with the shells. */
+  browserCount: number;
   checked: boolean;
   onToggle: () => void;
 }
@@ -69,7 +69,7 @@ function activityDescription(
 /** Cleanup-dialog option to kill the feature's running shells (shortcut `T`). */
 export function KillTerminalsOption(props: KillTerminalsOptionProps): ReactElement {
   const { t } = useUiTranslation();
-  const browserCount = props.browserCount ?? 0;
+  const { browserCount } = props;
   const description = activityDescription(t, props.count, browserCount);
   const label =
     browserCount <= 0

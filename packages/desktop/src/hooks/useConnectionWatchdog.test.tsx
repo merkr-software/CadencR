@@ -31,6 +31,7 @@ function bridge(isElectron: boolean): CadencrDesktopBridge {
     isElectron,
     runtimeConfig: vi.fn(() => Promise.resolve({ baseUrl: "", authToken: null })),
     setInterfaceLanguage: vi.fn().mockResolvedValue(undefined),
+    refreshMeshPeerPins: vi.fn().mockResolvedValue(undefined),
     readFileBase64: vi.fn(() => Promise.resolve("")),
     onFileDrop: vi.fn(() => () => undefined),
     revealInFinder: vi.fn(() => Promise.resolve()),

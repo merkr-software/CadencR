@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { pathToFileURL } from "node:url";
+import { git, initRepo } from "./test-scratch-repo.mjs";
 import {
   formatSummary,
   listCommits,
@@ -53,22 +54,17 @@ test("the summary marks failures and the commits never reached", () => {
   assert.match(text, /ok +aaaaaaaaaa 12s +feat: one/);
   assert.match(text, /FAILED \(exit 2\) +bbbbbbbbbb 30s +fix: two/);
   assert.match(text, /skipped +cccccccccc +test: three/);
+  for (const status of [129, 130, 143]) {
+    const results = [{ ...commits[0], status, seconds: 1 }];
+    assert.match(formatSummary(commits, { results, interrupted: true }), /interrupted +aaaaaaaaaa/);
+  }
 });
-
-function git(cwd, ...args) {
-  const result = spawnSync("git", args, { cwd, encoding: "utf8" });
-  assert.equal(result.status, 0, result.stderr);
-  return result.stdout.trim();
-}
 
 /** A scratch repository whose commits write `state` = ok | broken. */
 function scratchRepo() {
   const root = mkdtempSync(join(tmpdir(), "cadencr-verify-test-"));
   const repo = join(root, "repo");
-  spawnSync("git", ["init", "--quiet", "--initial-branch=main", repo]);
-  git(repo, "config", "user.email", "test@example.invalid");
-  git(repo, "config", "user.name", "test");
-  git(repo, "config", "commit.gpgsign", "false");
+  initRepo(repo);
   writeFileSync(join(repo, "state"), "ok\n");
   git(repo, "add", "state");
   git(repo, "commit", "--quiet", "--no-verify", "-m", "chore: base");
@@ -88,7 +84,7 @@ function scratchRepo() {
 const checkState = (checkout) =>
   readFileSync(join(checkout, "state"), "utf8").startsWith("ok") ? 0 : 1;
 
-test("every commit is checked in a detached worktree that is removed afterwards", () => {
+test("every commit is checked in a detached worktree that is removed afterwards", async () => {
   const { root, repo } = scratchRepo();
   try {
     const commits = listCommits("main..feature", repo);
@@ -98,7 +94,7 @@ test("every commit is checked in a detached worktree that is removed afterwards"
     );
     const path = join(root, "verify");
     const seen = [];
-    const outcome = verifyCommits({
+    const outcome = await verifyCommits({
       root: repo,
       commits,
       path,
@@ -129,11 +125,11 @@ test("every commit is checked in a detached worktree that is removed afterwards"
   }
 });
 
-test("without --keep-going the series stops at the first failure, and cleanup still runs", () => {
+test("without --keep-going the series stops at the first failure, and cleanup still runs", async () => {
   const { root, repo } = scratchRepo();
   try {
     const path = join(root, "verify");
-    const outcome = verifyCommits({
+    const outcome = await verifyCommits({
       root: repo,
       commits: listCommits("main..feature", repo),
       path,
@@ -148,7 +144,7 @@ test("without --keep-going the series stops at the first failure, and cleanup st
     );
     assert.equal(existsSync(path), false);
 
-    assert.throws(
+    await assert.rejects(
       () =>
         verifyCommits({
           root: repo,
@@ -170,7 +166,7 @@ test("without --keep-going the series stops at the first failure, and cleanup st
   }
 });
 
-test("a leftover worktree from a crashed run is replaced, a live one is refused", () => {
+test("a leftover worktree from a crashed run is replaced, a live one is refused", async () => {
   const { root, repo } = scratchRepo();
   try {
     const path = join(root, "verify");
@@ -188,12 +184,12 @@ test("a leftover worktree from a crashed run is replaced, a live one is refused"
     // Crashed run: worktree registered, pid of a process that is gone.
     git(repo, "worktree", "add", "--detach", "--quiet", join(path, "checkout"), commits[0].sha);
     writeFileSync(join(path, "pid"), "999999");
-    assert.equal(run().results[0].status, 0);
+    assert.equal((await run()).results[0].status, 0);
     assert.equal(existsSync(path), false);
 
     git(repo, "worktree", "add", "--detach", "--quiet", join(path, "checkout"), commits[0].sha);
     writeFileSync(join(path, "pid"), String(process.pid));
-    assert.throws(run, /another verification/);
+    await assert.rejects(run, /another verification/);
     assert.ok(existsSync(join(path, "checkout")), "a live run's worktree is left alone");
   } finally {
     spawnSync("git", ["worktree", "remove", "--force", join(root, "verify", "checkout")], {
@@ -203,7 +199,7 @@ test("a leftover worktree from a crashed run is replaced, a live one is refused"
   }
 });
 
-test("a worktree whose directory vanished is forgotten, and only that one", () => {
+test("a worktree whose directory vanished is forgotten, and only that one", async () => {
   const { root, repo } = scratchRepo();
   try {
     const path = join(root, "verify");
@@ -216,7 +212,7 @@ test("a worktree whose directory vanished is forgotten, and only that one", () =
     git(repo, "worktree", "add", "--detach", "--quiet", join(path, "checkout"), commits[0].sha);
     rmSync(join(path, "checkout"), { recursive: true, force: true });
 
-    const outcome = verifyCommits({
+    const outcome = await verifyCommits({
       root: repo,
       commits,
       path,
@@ -234,7 +230,7 @@ test("a worktree whose directory vanished is forgotten, and only that one", () =
   }
 });
 
-test("Ctrl-C during a step stops the series and still removes the worktree", () => {
+test("Ctrl-C during a step stops the series and still removes the worktree", async () => {
   const { root, repo } = scratchRepo();
   try {
     const path = join(root, "verify");
@@ -252,9 +248,9 @@ test("Ctrl-C during a step stops the series and still removes the worktree", () 
     writeFileSync(
       runner,
       `import { spawnSync } from "node:child_process";
-import { exitStatus } from ${module("pre-commit.mjs")};
+import { exitStatus } from ${module("captured-process.mjs")};
 import { listCommits, verifyCommits } from ${module("verify-commits.mjs")};
-const outcome = verifyCommits({
+const outcome = await verifyCommits({
   root: ${JSON.stringify(repo)},
   commits: listCommits("main..feature", ${JSON.stringify(repo)}),
   path: ${JSON.stringify(path)},

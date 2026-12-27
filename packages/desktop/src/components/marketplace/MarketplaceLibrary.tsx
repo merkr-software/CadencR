@@ -42,6 +42,12 @@ function InstalledFacts({ listing }: { listing: MarketplaceListing }): React.JSX
         ? t("marketplace.marketplaceLibrary.startsWithCadencr", "Starts with Cadencr")
         : t("marketplace.marketplaceLibrary.disabled", "Disabled"),
     );
+  else if (listing.kind === "page")
+    facts.push(
+      installed.enabled
+        ? t("marketplace.marketplaceLibrary.inSidebar", "In the sidebar")
+        : t("marketplace.marketplaceLibrary.disabled", "Disabled"),
+    );
   else if (listing.kind === "tab")
     facts.push(
       installed.enabled

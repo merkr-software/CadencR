@@ -10,14 +10,21 @@ import { clearProjectAutoExpandSkip, skipProjectAutoExpand } from "@/lib/project
 import { resetPersistedIdSets } from "@/test/persisted-id-set-mock";
 import { DEFAULT_SIDEBAR_CONFIG } from "@/lib/sidebar-config";
 import { useSidebarConfigStore } from "@/stores/sidebar-config-store";
-import { renderWithQueries, unsetSettings } from "@/test-fixtures/render-with-queries";
+import {
+  noPluginIndicators,
+  renderWithQueries,
+  unsetSettings,
+} from "@/test-fixtures/render-with-queries";
 import { rejectApiRequests } from "@/test/reject-api-requests";
 
 const renderWithProviders = renderWithQueries(
+  noPluginIndicators,
   unsetSettings(SIDEBAR_VIEWS_KEY, SIDEBAR_ACTIVE_VIEW_KEY),
 );
 beforeEach(rejectApiRequests);
 
+vi.mock("@/hooks/useFeatureRowSummary", () => ({ useFeatureRowSummary: () => undefined }));
+vi.mock("@/hooks/useRouteFeatureIds", () => ({ useIsRouteFeature: () => false }));
 vi.mock("@/hooks/usePersistedIdSet", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   ...(await import("@/test/persisted-id-set-mock")),
@@ -38,7 +45,6 @@ const mockCreateProject = vi.fn();
 const mockDeleteProject = vi.fn();
 const mockCreateFeature = vi.fn();
 const mockArchiveProjectSessions = vi.fn();
-const _mockCreateSession = vi.fn();
 const mockProjectSettingsDialog = vi.hoisted(() => vi.fn(() => null));
 
 vi.mock("@tanstack/react-router", () => ({
@@ -63,6 +69,8 @@ vi.mock("@/lib/project-onboarding", () => ({
 
 vi.mock("../api/generated", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../api/generated")>()),
+  // The mesh launch queue (QueuedLaunchRows) is read under every project.
+  useListLaunches: vi.fn(() => ({ data: [], error: null, refetch: vi.fn(), isFetching: false })),
   useArchiveFeature: vi.fn(() => ({ mutateAsync: vi.fn() })),
   useArchiveProjectSessions: vi.fn(() => ({
     mutateAsync: mockArchiveProjectSessions,
@@ -117,10 +125,9 @@ vi.mock("../api/generated", async (importOriginal) => ({
   })),
   useUpdateFeatureStatus: vi.fn(() => ({ mutate: vi.fn() })),
   useUpdateFeaturePinned: vi.fn(() => ({ mutate: vi.fn() })),
-  useDeleteFeature: vi.fn(() => ({ mutate: vi.fn() })),
+  useDeleteFeature: vi.fn(() => ({ mutateAsync: vi.fn() })),
   useUpdateFeatureLabel: vi.fn(() => ({ mutate: vi.fn(), isPending: false })),
   useDeleteWorktree: vi.fn(() => ({ mutateAsync: vi.fn() })),
-  useDeleteFeatureBranch: vi.fn(() => ({ mutateAsync: vi.fn() })),
   useKillTerminalSessions: vi.fn(() => ({ mutateAsync: vi.fn() })),
   useCheckBranchDelete: vi.fn(() => ({
     data: { branch: "feature/a", target_branch: "main", merged: true },
@@ -162,7 +169,7 @@ vi.mock("@/components/ProjectBadge", () => ({
 }));
 
 // Mock ProjectSettingsDialog
-vi.mock("./ProjectSettingsDialog", () => ({
+vi.mock("./project-settings/ProjectSettingsDialog", () => ({
   ProjectSettingsDialog: mockProjectSettingsDialog,
 }));
 

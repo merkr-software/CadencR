@@ -26,7 +26,8 @@ interface GitStatusState {
    * The last snapshot of a checkout whose subscription ended (its conversation
    * was hidden, or it subscribes again), for display only, until a status or a
    * failure of that checkout arrives. A new checkout (`bumpWatcherEpoch`) drops
-   * it with the live one, and a workspace leaving the pool forgets it
+   * it with the live one, except when a conversation moves into the worktree
+   * made for it (`keepShown`), and a workspace leaving the pool forgets it
    * (`dropRetained`). Read through `selectGitDisplayStatus`; anything that acts
    * on the status reads `byFeature`.
    */
@@ -35,15 +36,14 @@ interface GitStatusState {
   subscriptionByFeature: Record<number, "pending" | "answered">;
   hydrationEpoch: Record<number, number>;
   /**
-   * Per-feature counter the WS envelope handler bumps on every
-   * `workflow/worktree.created` / `workflow/worktree.ready` event. The
-   * `useGitStatusSubscription` hook reads this counter as a dep so it can
-   * tear down the old WS subscription and re-subscribe — that forces the
-   * backend to re-resolve `worktree_path` and bind its `notify` watcher to
-   * the freshly-created worktree path. Otherwise the watcher stays bound to
-   * whatever path was resolvable at first subscribe (typically the project
-   * path while the worktree was still being created), and the chip never
-   * leaves the base branch.
+   * Per-feature counter the WS envelope handler bumps when a
+   * `workflow/worktree.created` / `workflow/worktree.ready` event brings a
+   * checkout the feature did not have. The `useGitStatusSubscription` hook
+   * reads it as a dep to tear down the old WS subscription and re-subscribe:
+   * the backend then re-resolves `worktree_path` and binds its `notify`
+   * watcher to the new worktree. Otherwise the watcher stays bound to the path
+   * resolvable at first subscribe (typically the project's, while the worktree
+   * was being created), and the chip never leaves the base branch.
    */
   watcherEpoch: Record<number, number>;
   hydrateStatus: (featureId: number, result: GitStatusSnapshot | string, code?: string) => void;
@@ -53,7 +53,7 @@ interface GitStatusState {
     watcherError?: string | null,
   ) => void;
   setSubscription: (featureId: number, subscription?: "pending" | "answered") => void;
-  bumpWatcherEpoch: (featureId: number) => void;
+  bumpWatcherEpoch: (featureId: number, options?: { keepShown: boolean }) => void;
   discardSnapshot: (featureId: number) => void;
   dropRetained: (featureId: number) => void;
   clearStatus: (featureId: number) => void;
@@ -141,11 +141,15 @@ export const useGitStatusStore = create<GitStatusState>((set) => ({
     });
   },
 
-  bumpWatcherEpoch(featureId) {
-    // The status of the previous checkout is neither acted on nor kept for display.
+  bumpWatcherEpoch(featureId, { keepShown } = { keepShown: false }) {
+    // The previous checkout's status is never acted on, and drawn only on request.
     set((state) => ({
-      byFeature: withoutKey(state.byFeature, featureId),
-      retainedByFeature: withoutKey(state.retainedByFeature, featureId),
+      ...(keepShown
+        ? retainSnapshot(state, featureId)
+        : {
+            byFeature: withoutKey(state.byFeature, featureId),
+            retainedByFeature: withoutKey(state.retainedByFeature, featureId),
+          }),
       watcherEpoch: {
         ...state.watcherEpoch,
         [featureId]: (state.watcherEpoch[featureId] ?? 0) + 1,
@@ -370,10 +374,26 @@ export function selectGitCheckoutPending(featureId: number): (state: GitStatusSt
       state.hydrationEpoch[featureId] != null);
 }
 
+/**
+ * Whether the checkout of the conversation on screen answered and can be read.
+ * Its first answer renews what was read before (`renewGitCheckoutQueries`), so
+ * a query asked for sooner is asked for twice.
+ */
+export function selectGitCheckoutReadable(
+  featureId: number | null | undefined,
+): (state: GitStatusState) => boolean {
+  return (state) => {
+    if (featureId == null) return false;
+    if (state.byFeature[featureId]) return true;
+    const health = state.healthByFeature[featureId];
+    return !!health?.statusError && health.statusErrorCode !== WORKTREE_UNAVAILABLE;
+  };
+}
+
 /** Narrow selector: WS-watcher epoch counter for one feature. Bumped by the
- *  envelope handler on `worktree.created`/`worktree.ready` so the
- *  subscription hook can re-issue subscribe and force the backend to
- *  re-resolve `worktree_path`. */
+ *  envelope handler when `worktree.created`/`worktree.ready` bring a new
+ *  checkout, so the subscription hook can re-issue subscribe and force the
+ *  backend to re-resolve `worktree_path`. */
 export function selectGitWatcherEpoch(
   featureId: number | null | undefined,
 ): (state: GitStatusState) => number {

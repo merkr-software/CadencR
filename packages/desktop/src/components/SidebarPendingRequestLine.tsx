@@ -44,7 +44,7 @@ const PendingRequestLine = memo(function PendingRequestLine({
   if (isLoading) return <Skeleton data-feature-pending-request className="my-0.5 h-3 w-28" />;
   if (errorMessage) {
     return (
-      <span data-feature-pending-request="empty" title={errorMessage} className={LINE_CLASS}>
+      <span data-feature-pending-request="empty" className={LINE_CLASS}>
         {t("sidebar.pendingRequestLine.requestDetailsUnavailable", "Request details unavailable")}
       </span>
     );
@@ -61,7 +61,6 @@ const PendingRequestLine = memo(function PendingRequestLine({
   return (
     <span
       data-feature-pending-request
-      title={prompt}
       className={cn(
         LINE_CLASS,
         PENDING_KIND_TEXT_CLASS[effectiveGateKind(gate) === "question" ? "question" : "permission"],

@@ -1,7 +1,7 @@
 import type { BackendRequestResult, EditorOpenFileParams } from "@cadencr/tab-sdk/protocol";
 import { z } from "zod";
 import { pluginEditorInstanceId } from "@/lib/plugin-tabs/instance-id";
-import type { EditorTarget } from "./editor-registry";
+import { showingCodeMirror, type EditorTarget } from "./editor-registry";
 import type { PluginSurfaceRegistry } from "./surface-registry";
 
 const paramsSchema = z.object({
@@ -162,7 +162,7 @@ export class EditorNavigationController {
       const error = cause instanceof Error ? cause : new Error(String(cause));
       this.deps.report(error);
       if (!params) return;
-      const reason = `${error.message} Showing CodeMirror.`;
+      const reason = showingCodeMirror(error.message);
       request.failed?.(reason);
       request.reveal();
       request.fallback(params, reason);

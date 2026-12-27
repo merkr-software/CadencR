@@ -1,6 +1,10 @@
 import { getFileName } from "@/lib/file-language";
 import { fileUriToPath, isFileUri } from "@/lib/lsp/file-uri";
-import { KNOWN_EXTENSIONS, REQUIRE_SLASH_IN_PROSE } from "./file-reference-extensions";
+import {
+  DOTFILE_PREFIX,
+  KNOWN_EXTENSIONS,
+  REQUIRE_SLASH_IN_PROSE,
+} from "./file-reference-extensions";
 
 /**
  * Detects `path/to/file.ext`, `path/to/file.ext:LINE`, and
@@ -10,10 +14,6 @@ import { KNOWN_EXTENSIONS, REQUIRE_SLASH_IN_PROSE } from "./file-reference-exten
  * scheme, for the same reason: a custom URL scheme survives markdown link
  * parsing without inventing a second rendering path.
  */
-
-/** Dotfiles whose trailing suffix may vary (e.g. `.env.local`, `.env.production`). */
-const DOTFILE_PREFIX =
-  /^\.(?:env|eslintrc|prettierrc|babelrc|gitignore|dockerignore)(?:\.[\w.-]+)?$/i;
 
 // Prose path matcher: supports multi-dot filenames (`foo.test.ts`), hidden
 // directories (`.claude/rules/a.md`), `./` / `../` / `~/` / absolute paths,
@@ -39,6 +39,10 @@ function isInsideUrlToken(text: string, matchIndex: number): boolean {
   return /:\/\//.test(tokenPrefix) || /(?:^|[("'[`])[\w.-]+:(?:\d+\/)?$/.test(tokenPrefix);
 }
 
+/**
+ * The file paths of an agent's prose, in order. Only a path with a folder and a
+ * known extension: a name alone is as often a package or a person (`@next.js`).
+ */
 export function parseFileReferences(text: string): FileReferenceMatch[] {
   if (!text.includes(".")) return [];
   const matches: FileReferenceMatch[] = [];
@@ -56,7 +60,8 @@ export function parseFileReferences(text: string): FileReferenceMatch[] {
 
     const pos = filePosition(hashLine ?? colonLine, hashCol ?? colonCol);
     matches.push({
-      path,
+      // A mention (`@src/b.ts`) names the path after its `@`.
+      path: path.replace(/^@/, ""),
       line: pos.line,
       col: pos.col,
       start: match.index,
@@ -103,7 +108,7 @@ export function parseFileReferenceHref(href: string): ParsedFileReferenceHref | 
  * `line`/`col` kept only as positive integers, a column only with its line:
  * `?line=` or `:0` name no position, and would print as `path:NaN`.
  */
-function filePosition(
+export function filePosition(
   lineRaw: string | null | undefined,
   colRaw: string | null | undefined,
 ): { line?: number; col?: number } {
@@ -117,6 +122,12 @@ function positiveInt(raw: string | null | undefined): number | undefined {
   if (raw === null || raw === undefined || raw === "") return undefined;
   const value = Number(raw);
   return Number.isInteger(value) && value > 0 ? value : undefined;
+}
+
+/** `path`, `path:line` or `path:line:col`: the form editors and terminals jump to. */
+export function formatFileLocation({ path, line, col }: ParsedFileReferenceHref): string {
+  if (line === undefined) return path;
+  return col === undefined ? `${path}:${line}` : `${path}:${line}:${col}`;
 }
 
 /** `scheme:` prefixes that are never file paths, even without `//`. */

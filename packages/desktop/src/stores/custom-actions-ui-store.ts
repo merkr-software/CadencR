@@ -19,7 +19,7 @@ export interface PendingVariablesPrompt {
 }
 
 /** A background run this client started, so its end can be announced. */
-export interface TrackedRun {
+interface TrackedRun {
   actionId: number;
   actionName: string;
   featureId: number;
@@ -30,7 +30,7 @@ export interface TrackedRun {
  * The open launcher menu: the conversation whose header it drops from, and
  * the action it details (its output, runs and settings), or null for the list.
  */
-export interface CustomActionsMenuRequest {
+interface CustomActionsMenuRequest {
   featureId: number;
   actionId: number | null;
 }

@@ -48,6 +48,7 @@ import {
 } from "@/components/WebSocketSessionPermissionMode";
 import type { ClaudeProfileSelection } from "@/components/agent-session/useClaudeProfileSelection";
 import { useAgentProfileSelection } from "@/components/agent-session/useAgentProfileSelection";
+import { trackFeature } from "@/lib/feature-usage";
 
 type WsSession = ReturnType<typeof useWebSocketSessionControls>;
 interface WorktreePreferenceControls {
@@ -254,6 +255,7 @@ function useAccessControls(ws: WsSession, runtime: RuntimeSelectionControls): Ac
   const promptWs = useFirstPromptAccessMode(ws, defaultReady ? accessMode : null);
   const handleAccessModeChange = useCallback(
     (mode: AccessMode): void => {
+      trackFeature("access_mode_change");
       if (mode !== sessionAccessMode) setAccessMode(mode);
       if (mode !== globalAccessMode) handleGlobalAccessModeChange(mode);
     },
@@ -293,11 +295,9 @@ export function useSessionControls(
   featureId: number,
   projectId: number,
   effectiveCwd: string,
-  options?: { agentCatalogEnabled?: boolean; loadPersistedState?: boolean },
+  options?: { agentCatalogEnabled?: boolean },
 ): SessionControls {
-  const ws = useWebSocketSessionControls(sessionId, featureId, {
-    loadPersisted: options?.loadPersistedState ?? true,
-  });
+  const ws = useWebSocketSessionControls(sessionId, featureId);
   const [selectedBranch, setSelectedBranch] = useState<string | null>(null);
   const initializedRef = useRef<string | null>(null);
   const worktree = useWorktreePreference(projectId);

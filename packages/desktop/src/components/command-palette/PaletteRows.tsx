@@ -110,6 +110,11 @@ function CommandRow({ entry }: { entry: CommandEntry }): ReactElement {
       <span className="cp-row-title">
         <HighlightedText text={command.title} ranges={entry.ranges} />
       </span>
+      {command.unavailableReason && (
+        <span className="cp-row-meta">
+          <span className="cp-row-meta-text">{command.unavailableReason}</span>
+        </span>
+      )}
       {command.shortcutId && <PaletteKeys id={command.shortcutId} />}
     </>
   );
@@ -205,11 +210,14 @@ export const PaletteRow = memo(function PaletteRow({
   onPick,
 }: PaletteRowProps): ReactElement {
   const archived = entry.kind === "conversation" && entry.conversation.status === "archived";
+  const unavailable = entry.kind === "command" && entry.command.unavailableReason !== undefined;
   return (
     <CommandPrimitive.Item
       value={entry.key}
       onSelect={() => onPick(entry)}
       data-archived={archived || undefined}
+      // Still selectable: a pick says where it runs, as its shortcut does.
+      data-unavailable={unavailable || undefined}
       className="cp-row"
     >
       {entry.kind === "conversation" && (

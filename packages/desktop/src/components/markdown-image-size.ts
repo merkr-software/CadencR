@@ -14,8 +14,8 @@
  */
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { z } from "zod";
-import { readLocalJson, writeLocalJson } from "@/lib/local-json";
-import { LruCache } from "@/lib/lru-cache";
+import type { AgentImageSize } from "@/api/generated";
+import { DeviceCache, textDigest } from "@/lib/device-cache";
 import { translateUi } from "@/lib/i18n/ui";
 
 /** An image's natural size, in CSS pixels. */
@@ -29,74 +29,35 @@ const STORAGE_KEY = "cadencr.markdown-image-sizes.v1";
 const MAX_ENTRIES = 1000;
 /** Keys of inline sources, kept for the session only (a `blob:` URL dies with it). */
 const SESSION_KEY_PREFIX = "inline:";
-/** Sizes learned in a burst (a conversation opening) are saved in one write. */
-const SAVE_DELAY_MS = 2000;
 
-const storedSizesSchema = z.array(
-  z.tuple([z.string(), z.number().int().positive(), z.number().int().positive()]),
-);
+const sizeRowSchema = z.tuple([
+  z.string(),
+  z.number().int().positive(),
+  z.number().int().positive(),
+]);
 
-let sizes: LruCache<ImageSize> | null = null;
-/** Mounted renderers of each image, told when its size is learned or forgotten. */
-const listeners = new Map<string, Set<() => void>>();
-/** Off-screen decodes under way, by image: all its renderers wait on the same one. */
-const probes = new Map<string, Promise<boolean>>();
-let saveTimer: ReturnType<typeof setTimeout> | null = null;
-let savesBeforeHide = false;
-/** Set once a save failed: the sizes still work for the session, unsaved. */
-let saveDisabled = false;
-
-function sizeCache(): LruCache<ImageSize> {
-  if (sizes) return sizes;
-  sizes = new LruCache(MAX_ENTRIES);
-  const stored = readLocalJson(STORAGE_KEY, storedSizesSchema, () =>
+const sizes = new DeviceCache<ImageSize, z.infer<typeof sizeRowSchema>>({
+  storageKey: STORAGE_KEY,
+  maxEntries: MAX_ENTRIES,
+  rowSchema: sizeRowSchema,
+  toRow: (key, { width, height }) => [key, width, height],
+  fromRow: ([key, width, height]) => [key, { width, height }],
+  resetNotice: () =>
     translateUi(
       "conversation.stream.markdownImage.sizesReset",
       "Saved image sizes on this device were unreadable and have been reset.",
     ),
-  );
-  for (const [key, width, height] of stored ?? []) sizes.set(key, { width, height });
-  return sizes;
-}
-
-function isPersisted(key: string): boolean {
-  return !key.startsWith(SESSION_KEY_PREFIX);
-}
-
-function saveSizes(): void {
-  if (saveTimer !== null) clearTimeout(saveTimer);
-  saveTimer = null;
-  const entries: [string, number, number][] = [];
-  for (const [key, { width, height }] of sizeCache().entries()) {
-    if (isPersisted(key)) entries.push([key, width, height]);
-  }
-  saveDisabled = !writeLocalJson(STORAGE_KEY, entries, () =>
+  saveFailure: () =>
     translateUi(
       "conversation.stream.markdownImage.sizesSaveFailed",
       "Could not save image sizes on this device",
     ),
-  );
-}
-
-/** A window closing or reloading, or an app sent to the background, saves what the delay still held. */
-function saveBeforeHide(): void {
-  if (saveTimer !== null) saveSizes();
-}
-
-/** An iOS home-screen app killed from the switcher often gets no `pagehide`. */
-function saveWhenHidden(): void {
-  if (document.visibilityState === "hidden") saveBeforeHide();
-}
-
-function scheduleSave(): void {
-  if (saveDisabled || saveTimer !== null) return;
-  if (!savesBeforeHide) {
-    savesBeforeHide = true;
-    window.addEventListener("pagehide", saveBeforeHide);
-    document.addEventListener("visibilitychange", saveWhenHidden);
-  }
-  saveTimer = setTimeout(saveSizes, SAVE_DELAY_MS);
-}
+  isSaved: (key) => !key.startsWith(SESSION_KEY_PREFIX),
+});
+/** Mounted renderers of each image, told when its size is learned or forgotten. */
+const listeners = new Map<string, Set<() => void>>();
+/** Off-screen decodes under way, by image: all its renderers wait on the same one. */
+const probes = new Map<string, Promise<boolean>>();
 
 function notify(key: string): void {
   for (const onChange of listeners.get(key) ?? []) onChange();
@@ -104,14 +65,12 @@ function notify(key: string): void {
 
 /** The size last seen for the image behind `key`, if any. */
 export function knownImageSize(key: string): ImageSize | undefined {
-  return sizeCache().get(key);
+  return sizes.get(key);
 }
 
 /**
  * The size last seen for the image behind `key`, re-rendering when it is
- * learned. Every renderer of one image — the opening tail preview and the list
- * behind it both render the last rows — takes it in the same commit, so they
- * never disagree on the row's height when one hands over to the other.
+ * learned: every renderer of one image takes it in the same commit.
  */
 export function useKnownImageSize(key: string | undefined): ImageSize | undefined {
   const subscribe = useCallback(
@@ -137,18 +96,15 @@ export function rememberImageSize(key: string, size: ImageSize): void {
   const width = Math.round(size.width);
   const height = Math.round(size.height);
   if (width <= 0 || height <= 0) return;
-  const cache = sizeCache();
-  const known = cache.get(key);
+  const known = sizes.get(key);
   if (known?.width === width && known.height === height) return;
-  cache.set(key, { width, height });
-  if (isPersisted(key)) scheduleSave();
+  sizes.set(key, { width, height });
   notify(key);
 }
 
 /** Drops the size of an image that no longer loads: no box is held for bytes that never come. */
 export function forgetImageSize(key: string): void {
-  if (!sizeCache().delete(key)) return;
-  if (isPersisted(key)) scheduleSave();
+  if (!sizes.delete(key)) return;
   notify(key);
 }
 
@@ -158,12 +114,7 @@ export function forgetImageSize(key: string): void {
  * screenshot. A collision only costs a box the image corrects as it loads.
  */
 export function inlineImageSizeKey(src: string): string {
-  // 32-bit FNV-1a.
-  let hash = 0x811c9dc5;
-  for (let index = 0; index < src.length; index += 1) {
-    hash = Math.imul(hash ^ src.charCodeAt(index), 0x01000193);
-  }
-  return `${SESSION_KEY_PREFIX}${src.length}:${(hash >>> 0).toString(36)}`;
+  return `${SESSION_KEY_PREFIX}${textDigest(src)}`;
 }
 
 /** A `width`/`height` attribute in pixels: undefined when absent, null when not a plain number (a percentage). */
@@ -198,8 +149,7 @@ export function imageBox(
 
 /**
  * Decodes `src` off screen and remembers its size under `key`, once at a time
- * per image: the opening tail preview and the list behind it mount the same
- * image together, and a row unmounted mid-decode still keeps what it found.
+ * per image: a row unmounted mid-decode still keeps what it found.
  * Resolves whether a size came out. A decode that fails leaves the image to
  * its `<img>`, whose own error shows that the bytes do not display.
  */
@@ -255,4 +205,33 @@ export function useImageSize(key: string, src: string): ImageSizeState {
   if (known) return { status: "known", size: known };
   if (unsized?.key === key && unsized.src === src) return { status: "unsized" };
   return { status: "decoding" };
+}
+
+function decoded(src: string): string {
+  try {
+    return decodeURIComponent(src);
+  } catch {
+    return src;
+  }
+}
+
+/**
+ * The remembered size's key of an image an agent posted by local path. Decoded:
+ * the markdown renderer percent-encodes the path the message wrote.
+ */
+export function agentImageKey(featureId: number, src: string): string {
+  return `agent-image:${featureId}:${decoded(src)}`;
+}
+
+/**
+ * Takes in the image sizes a page of history came with, ahead of its rows: an
+ * image never seen on this device then has its place from its first frame.
+ */
+export function rememberServedImageSizes(
+  featureId: number,
+  sizes: readonly AgentImageSize[] | undefined,
+): void {
+  for (const { src, width, height } of sizes ?? []) {
+    rememberImageSize(agentImageKey(featureId, src), { width, height });
+  }
 }

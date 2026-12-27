@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { buildUserMessageContent } from "@/types/agent-types";
+import { buildUserMessageContent } from "@/test-fixtures/user-message-content";
 import { UserMessageBlock } from "./UserMessageBlock";
 
 describe("UserMessageBlock", () => {
@@ -96,14 +96,5 @@ describe("UserMessageBlock", () => {
 
     expect(screen.getByText("requirements.pdf")).toBeInTheDocument();
     expect(screen.queryByRole("img")).toBeNull();
-  });
-
-  it("offers its bubble — not the full-width row — as a season-mode snow surface", () => {
-    render(<UserMessageBlock content="hello" />);
-
-    expect(screen.getByTestId("user-message-bubble")).toHaveAttribute(
-      "data-season-surface",
-      "user-bubble",
-    );
   });
 });

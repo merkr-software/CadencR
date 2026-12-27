@@ -42,7 +42,7 @@ describe("tabMovesFocus", () => {
     ["a focusable row outside the composer", `${pane()}<li tabindex="0" data-focus></li>`],
     [
       "a list in the transcript",
-      `<div data-virtuoso-scroller tabindex="0" data-focus></div>${pane()}`,
+      `<div data-transcript-scroller tabindex="0" data-focus></div>${pane()}`,
     ],
   ])("walks back from %s the user tabbed to", (_, html) => {
     const composer = mount(html);
@@ -68,7 +68,7 @@ describe("tabMovesFocus", () => {
   it.each([
     ["a composer control", pane(CONTROL)],
     ["a picker's button", pane('<button role="combobox" data-focus></button>')],
-    ["the transcript", `<div data-virtuoso-scroller tabindex="0" data-focus></div>${pane()}`],
+    ["the transcript", `<div data-transcript-scroller tabindex="0" data-focus></div>${pane()}`],
     ["a resize handle", `${pane()}<div role="separator" tabindex="0" data-focus></div>`],
   ])("keeps the shortcut on %s the user clicked", (_, html) => {
     const composer = mount(html);

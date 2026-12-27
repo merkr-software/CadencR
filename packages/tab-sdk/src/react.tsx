@@ -13,7 +13,7 @@ import {
 import type { CadencrClient } from "./client.js";
 import { connect, type ConnectOptions } from "./connect.js";
 import { toCadencrError, type CadencrError } from "./errors.js";
-import type { JsonValue, StreamTopic, TabContext, ThemeSnapshot } from "./protocol.js";
+import type { ExecProcess, JsonValue, StreamTopic, TabContext, ThemeSnapshot } from "./protocol.js";
 import type { StreamEvent, SubscribeOptions } from "./streams.js";
 
 const ClientContext = createContext<CadencrClient | null>(null);
@@ -162,6 +162,72 @@ export function useShortcut(id: string, handler: () => void): void {
       }),
     [client, id],
   );
+}
+
+export interface ConfigState {
+  /** `null` until the first read answers. */
+  value: Record<string, unknown> | null;
+  loading: boolean;
+  error: CadencrError | null;
+  reload(): void;
+}
+
+/** The plugin's non-secret configuration, read again when the user saves it. */
+export function useConfig(): ConfigState {
+  const client = useCadencr();
+  const [state, setState] = useState<Omit<ConfigState, "reload">>({
+    value: null,
+    loading: true,
+    error: null,
+  });
+  const latest = useRef(0);
+  const reload = useCallback(() => {
+    const read = ++latest.current;
+    setState((previous) => ({ ...previous, loading: true }));
+    client.config.get().then(
+      (value) => {
+        if (read === latest.current) setState({ value, loading: false, error: null });
+      },
+      (failure: unknown) => {
+        if (read !== latest.current) return;
+        setState((previous) => ({
+          ...previous,
+          loading: false,
+          error: toCadencrError(failure),
+        }));
+      },
+    );
+  }, [client]);
+  useEffect(() => {
+    reload();
+    const off = client.onConfigChange(reload);
+    return () => {
+      off();
+      latest.current += 1;
+    };
+  }, [client, reload]);
+  return useMemo(() => ({ ...state, reload }), [state, reload]);
+}
+
+export interface ProcessesState {
+  /** `null` until the first read answers. */
+  value: ExecProcess[] | null;
+  /** The last read failed; `value` is the one before. */
+  error: CadencrError | null;
+}
+
+/** What the page keeps running and what recently ended, live. Pages only. */
+export function useProcesses(): ProcessesState {
+  const client = useCadencr();
+  const [state, setState] = useState<ProcessesState>({ value: null, error: null });
+  useEffect(
+    () =>
+      client.exec.watch((value) => setState({ value, error: null }), {
+        onError: (error) => setState((previous) => ({ ...previous, error })),
+      }),
+    [client],
+  );
+  return state;
 }
 
 export interface UseStreamOptions extends SubscribeOptions {

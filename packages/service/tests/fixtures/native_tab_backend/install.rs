@@ -11,7 +11,7 @@
 //! serve unit and integration tests alike. The Rust linker ad-hoc signs its
 //! arm64 output, so the fixture also passes the Apple-silicon signature check.
 //!
-//! Included with `#[path]` by `src/domain/plugin_tabs/backend.rs` (unit
+//! Included with `#[path]` by `packages/plugins/src/plugin_tabs.rs` (unit
 //! tests) and `tests/plugin_tab_runtime_test.rs`; later tests (marketplace
 //! installs) should reuse it the same way.
 

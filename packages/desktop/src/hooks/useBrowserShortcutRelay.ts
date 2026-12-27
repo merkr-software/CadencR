@@ -13,17 +13,20 @@ import { desktopBridge, type BrowserShortcut } from "@/lib/desktop-bridge";
  *
  * The main process sends each relay to every listener: one in a conversation
  * workspace kept mounted but hidden (`WorkspacePool`) ignores it, read when the
- * relay arrives so a switch re-renders nothing.
+ * relay arrives so a switch re-renders nothing. `enabled: false` doesn't listen
+ * at all: the Agents page has many panes, and one takes the relays.
  */
-export function useBrowserShortcutRelay(handler: (shortcut: BrowserShortcut) => void): void {
+export function useBrowserShortcutRelay(
+  handler: (shortcut: BrowserShortcut) => void,
+  { enabled = true }: { enabled?: boolean } = {},
+): void {
   const handlerRef = useRef(handler);
   handlerRef.current = handler;
   const activity = useWorkspaceActivity();
-  useEffect(
-    () =>
-      desktopBridge.onBrowserShortcut((shortcut) => {
-        if (activity.isActive()) handlerRef.current(shortcut);
-      }),
-    [activity],
-  );
+  useEffect(() => {
+    if (!enabled) return undefined;
+    return desktopBridge.onBrowserShortcut((shortcut) => {
+      if (activity.isActive()) handlerRef.current(shortcut);
+    });
+  }, [activity, enabled]);
 }

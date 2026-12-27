@@ -3,7 +3,7 @@ import { Files, Loader2Icon } from "lucide-react";
 import { useMemo, type ReactElement, type RefObject } from "react";
 
 import type { UncommittedFile } from "@/api/generated";
-import { KeyboardOnlyShortcutHint } from "@/components/KbdShortcut";
+import { DialogSubmitHint, KeyboardOnlyShortcutHint } from "@/components/KbdShortcut";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DialogFooter } from "@/components/ui/dialog";
@@ -13,7 +13,6 @@ import { StashFileList } from "./StashFileList";
 import { countFiles } from "./uncommittedFileGroups";
 
 const ESC_KEYS = ["esc"];
-const SUBMIT_KEYS = ["cmd", "enter"];
 const STASH_NAME_INPUT_ID = "stash-changes-name";
 
 export interface StashDialogViewModel {
@@ -263,7 +262,7 @@ function StashChangesDialogFooter({
         {submission.pending
           ? t("workspace.git.stashChangesDialogBody.stashing", "Stashing…")
           : t("workspace.git.stashChangesDialogBody.stashChanges", "Stash changes")}
-        {!submission.pending ? <KeyboardOnlyShortcutHint keys={SUBMIT_KEYS} /> : null}
+        {!submission.pending ? <DialogSubmitHint /> : null}
       </Button>
     </DialogFooter>
   );

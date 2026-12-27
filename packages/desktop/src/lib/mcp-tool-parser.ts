@@ -3,6 +3,12 @@ import { parseToolArgsObject } from "@/lib/tool-args";
 
 export interface McpTool {
   server: string;
+  /**
+   * The name the agent CLI knows the server by, to look it up there. Absent
+   * for Cadencr's own servers and for an app behind a shared one: `server` is
+   * then a display name, which another server could also have.
+   */
+  registeredServer?: string;
   tool: string;
   label: string;
   detail?: string;
@@ -64,9 +70,12 @@ const FRIENDLY_LABELS: Record<string, (t: UiTranslator) => string> = {
   project_list_schedules: (t) => t("tools.mcp.listingSchedules", "Listing schedules"),
   project_list_sessions: (t) => t("tools.mcp.listingProjectSessions", "Listing project sessions"),
   project_read_session: (t) => t("tools.mcp.readingProjectSession", "Reading project session"),
+  project_read_session_outcomes: (t) =>
+    t("tools.mcp.readingSessionOutcomes", "Reading session outcomes"),
   project_read_session_tail: (t) => t("tools.mcp.readingSessionTail", "Reading session tail"),
   project_send_session_message: (t) =>
     t("tools.mcp.sendingSessionMessage", "Sending session message"),
+  project_set_goal: (t) => t("tools.mcp.settingAGoal", "Setting a goal"),
   project_spawn_session: (t) => t("tools.mcp.spawningSession", "Spawning session"),
   project_update_schedule: (t) => t("tools.mcp.updatingASchedule", "Updating a schedule"),
   project_update_settings: (t) => t("tools.mcp.changingSettings", "Changing settings"),
@@ -78,15 +87,21 @@ const FRIENDLY_LABELS: Record<string, (t: UiTranslator) => string> = {
   take_screenshot: (t) => t("tools.mcp.takingScreenshot", "Taking screenshot"),
   take_snapshot: (t) => t("tools.mcp.takingSnapshot", "Taking snapshot"),
   wait_for: (t) => t("tools.mcp.waitingForPage", "Waiting for page"),
+  workspace_archive_session: (t) => t("tools.mcp.archivingASession", "Archiving a session"),
   workspace_get_settings: (t) => t("tools.mcp.readingSettings", "Reading settings"),
+  workspace_list_conversations: (t) => t("tools.mcp.listingConversations", "Listing conversations"),
   workspace_list_projects: (t) =>
     t("tools.mcp.listingWorkspaceProjects", "Listing workspace projects"),
   workspace_read_session: (t) =>
     t("tools.mcp.readingWorkspaceSession", "Reading workspace session"),
+  workspace_read_session_outcomes: (t) =>
+    t("tools.mcp.readingSessionOutcomes", "Reading session outcomes"),
   workspace_read_sessions: (t) =>
     t("tools.mcp.searchingWorkspaceSessions", "Searching workspace sessions"),
   workspace_recent_activity: (t) => t("tools.mcp.readingRecentActivity", "Reading recent activity"),
   workspace_session_graph: (t) => t("tools.mcp.readingSessionGraph", "Reading session graph"),
+  workspace_unarchive_session: (t) => t("tools.mcp.unarchivingASession", "Unarchiving a session"),
+  workspace_update_session: (t) => t("tools.mcp.updatingASession", "Updating a session"),
   workspace_update_settings: (t) => t("tools.mcp.changingSettings", "Changing settings"),
 };
 
@@ -136,11 +151,11 @@ export function parseMcpTool(
   }
 
   const normalized = normalizeAppIdentity(identity, rawArgs);
-  const displayServer = normalized.server.startsWith("cadencr-")
-    ? normalized.server.slice("cadencr-".length)
-    : normalized.server;
+  const own = normalized.server.startsWith("cadencr-");
+  const displayServer = own ? normalized.server.slice("cadencr-".length) : normalized.server;
   return {
     server: displayServer,
+    ...(!own && normalized === identity && { registeredServer: identity.server }),
     tool: normalized.tool,
     label: Object.hasOwn(FRIENDLY_LABELS, normalized.tool)
       ? FRIENDLY_LABELS[normalized.tool](t)

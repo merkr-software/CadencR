@@ -7,6 +7,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { CopyButton } from "@/components/CopyButton";
 import { FeatureMetaBadge } from "@/components/FeatureMetaBadge";
 import { portSourceLabel, portUrl } from "@/lib/feature-ports";
+import { cn } from "@/lib/utils";
 
 interface FeaturePortsBadgeProps {
   ports: readonly AllocatedPort[];
@@ -38,7 +39,6 @@ export function FeaturePortsBadge({
         <button
           type="button"
           aria-label={label}
-          title={label}
           data-feature-ports-badge
           className="shrink-0 rounded outline-none focus-visible:ring-1 focus-visible:ring-ring"
           // The row navigates on pointer-down, before click would ever fire.
@@ -83,19 +83,45 @@ export function FeaturePortsBadge({
   );
 }
 
-function PortRow({ port, onOpen }: { port: AllocatedPort; onOpen: () => void }): ReactElement {
+/** A listening port: what holds it, and the ways to open or copy its address. */
+export function PortRow({
+  port,
+  stacked = false,
+  onOpen,
+}: {
+  port: AllocatedPort;
+  /** Where it was started goes under its process, for a narrow column. */
+  stacked?: boolean;
+  onOpen: () => void;
+}): ReactElement {
   const { t } = useUiTranslation();
   const url = portUrl(port.port);
   return (
     <div className="flex items-center gap-2 rounded-sm px-2 py-1.5 hover:bg-accent">
-      <span className="font-mono text-xs text-[var(--acc-green)]">:{port.port}</span>
-      <span className="min-w-0 flex-1 truncate text-[11px] text-muted-foreground">
-        {port.process} · {portSourceLabel(port)}
+      <span
+        className={cn(
+          "font-mono text-xs text-[var(--acc-green)]",
+          stacked && "self-start leading-4 font-semibold",
+        )}
+      >
+        :{port.port}
       </span>
+      {stacked ? (
+        <span className="flex min-w-0 flex-1 flex-col self-start leading-4">
+          <span className="truncate text-foreground/85">{port.process}</span>
+          <span className="truncate text-[11px] text-muted-foreground">
+            {portSourceLabel(port)}
+          </span>
+        </span>
+      ) : (
+        <span className="min-w-0 flex-1 truncate text-[11px] text-muted-foreground">
+          {port.process} · {portSourceLabel(port)}
+        </span>
+      )}
       <Button
         size="sm"
         variant="ghost"
-        className="size-6 shrink-0 p-0 text-muted-foreground hover:text-foreground"
+        className="size-6 shrink-0 p-0 text-muted-foreground hover:text-foreground phone:size-9"
         aria-label={t("sidebar.featurePortsBadge.openUrl", "Open {{url}}", { url })}
         title={t("sidebar.featurePortsBadge.openUrl", "Open {{url}}", { url })}
         onClick={onOpen}
@@ -106,7 +132,7 @@ function PortRow({ port, onOpen }: { port: AllocatedPort; onOpen: () => void }):
         text={url}
         label={t("sidebar.featurePortsBadge.copyUrl", "Copy {{url}}", { url })}
         iconClassName="size-3.5"
-        className="size-6"
+        className="size-6 phone:size-9"
       />
     </div>
   );

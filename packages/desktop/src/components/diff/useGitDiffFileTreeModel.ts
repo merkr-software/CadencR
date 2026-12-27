@@ -60,7 +60,7 @@ export function buildGitDiffTreePaths(files: readonly Pick<ChangedFile, "file">[
   return [...paths];
 }
 
-export function statusFromChangedFile(file: ChangedFile): PierreGitStatus {
+function statusFromChangedFile(file: ChangedFile): PierreGitStatus {
   const stageState = resolvedStageState(file);
   if (stageState === FileStageState.conflicted) return "modified";
   if (stageState === FileStageState.untracked) return "untracked";
@@ -82,7 +82,7 @@ export function resolvedStageState(file: ChangedFile): FileStageStateValue {
 }
 
 /** 0 = conflicted (sort first), 1 = everything else. */
-export function conflictSortRank(file: ChangedFile): 0 | 1 {
+function conflictSortRank(file: ChangedFile): 0 | 1 {
   return resolvedStageState(file) === FileStageState.conflicted ? 0 : 1;
 }
 
@@ -300,6 +300,9 @@ function useActivePath(model: FileTree, filePaths: ReadonlySet<string>): string 
   return pickActivePath(selectedPaths, focusedPath, filePaths);
 }
 
+/** Shared: `localeCompare` with options builds a collator at every comparison. */
+const BASENAME_COLLATOR = new Intl.Collator(undefined, { sensitivity: "base" });
+
 function useConflictSort(files: readonly ChangedFile[]) {
   const conflictPaths = useMemo(
     () =>
@@ -319,7 +322,7 @@ function useConflictSort(files: readonly ChangedFile[]) {
       const leftConflict = conflictPathsRef.current.has(left.path) ? 0 : 1;
       const rightConflict = conflictPathsRef.current.has(right.path) ? 0 : 1;
       if (leftConflict !== rightConflict) return leftConflict - rightConflict;
-      return left.basename.localeCompare(right.basename, undefined, { sensitivity: "base" });
+      return BASENAME_COLLATOR.compare(left.basename, right.basename);
     },
     [],
   );

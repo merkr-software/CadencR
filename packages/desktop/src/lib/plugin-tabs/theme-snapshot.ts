@@ -3,11 +3,16 @@ import type { ThemeSnapshot } from "@cadencr/tab-sdk/protocol";
 import { cssColorToHex } from "@/lib/css-color";
 import { THEME_OPTIONAL_TOKEN_KEYS, THEME_TOKEN_KEYS } from "@/lib/themes/tokens";
 
-const TOKEN_KEYS: readonly string[] = [...THEME_TOKEN_KEYS, ...THEME_OPTIONAL_TOKEN_KEYS];
+const TOKEN_KEYS: readonly string[] = [
+  ...THEME_TOKEN_KEYS,
+  ...THEME_OPTIONAL_TOKEN_KEYS,
+  // Not a color, but guests paint code with the user's font (`MonoFontProvider`).
+  "--font-mono",
+];
 
 /**
  * The live theme as guests see it (§7 `ThemeSnapshot`): the computed value of
- * every theme token on `<html>`, names without the leading `--`. Read from
+ * every theme token and the code font on `<html>`, names without the leading `--`. Read from
  * the document rather than the theme registry so it is exactly what the app
  * paints — family overrides (Frost, square themes) and user themes included.
  */

@@ -423,6 +423,26 @@ describe("PluginTabManager theme", () => {
   });
 });
 
+describe("app zoom", () => {
+  it("reaches every live guest, shown or not", () => {
+    const tabs = manager();
+    tabs.open("i1", "graph");
+    tabs.open("i2", "graph");
+    tabs.setVisible("i1", true);
+    tabs.setZoom(1.3);
+    for (const guest of guests)
+      expect(guest.webContents.send).toHaveBeenCalledWith("cadencr-tab:zoom", 1.3);
+  });
+
+  it("skips a guest that is gone", () => {
+    const tabs = manager();
+    tabs.open("i1", "graph");
+    if (guests[0]) guests[0].destroyed = true;
+    tabs.setZoom(1.3);
+    expect(guests[0]?.webContents.send).not.toHaveBeenCalled();
+  });
+});
+
 describe("PluginTabPorts", () => {
   it("sends nothing when the main window is gone", () => {
     const createChannel = vi.fn();

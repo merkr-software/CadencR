@@ -1,0 +1,350 @@
+/* The Agents page (`/agents`): conversations side by side on a strip. Each pane
+ * holds a whole conversation; these rules trim its chrome to what a glance at
+ * several agents needs, and give it back to the pane in use. Everything is
+ * scoped to `.agent-pane`, so the conversation page keeps its own chrome. */
+
+/* ── Strip ──────────────────────────────────────────────────────────────── */
+
+/* The map in the header is this strip's scrollbar. */
+.agents-strip {
+  overflow: auto hidden;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+}
+.agents-strip[data-zoomed] {
+  overflow: hidden;
+  scroll-snap-type: none;
+}
+.agents-strip-snap {
+  position: absolute;
+  inset-block: 0;
+  pointer-events: none;
+  scroll-snap-align: start;
+}
+
+.agents-gutter::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  border-radius: 999px;
+  background: transparent;
+  transition: background-color 120ms ease-out;
+}
+.agents-gutter[data-axis="x"]::after {
+  width: 2px;
+}
+.agents-gutter[data-axis="y"]::after {
+  height: 2px;
+}
+.agents-gutter:hover::after {
+  background: color-mix(in oklab, var(--primary) 45%, transparent);
+}
+.agents-gutter:is(:focus-visible, [data-dragging])::after {
+  background: var(--primary);
+}
+
+/* ── Pane ───────────────────────────────────────────────────────────────── */
+
+.agent-pane {
+  container: agent-pane / size;
+}
+/* The others scroll under the large pane, and under the mask it draws around
+ * itself (`frameStyle`), which leaves room for the ring it wears in use. */
+.agent-pane[data-lead] {
+  z-index: 4;
+}
+.agent-pane[data-lead].unified-agent-active {
+  outline-offset: 1px;
+}
+/* The pane draws its own edge: nothing of its ground between it and the title. */
+.agent-pane [data-pane-frame="root"] {
+  padding-top: 0;
+}
+.agent-pane[data-dragged] {
+  opacity: 0.5;
+}
+/* Over the state a pane may wear on its rim. */
+section.agent-pane[data-agent-pane][data-drop-target] {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 1px var(--primary);
+}
+
+/* A pane that needs the user wears its state on the rim, so it reads from
+ * across the page. The active pane's ring still wins. The state sits on a
+ * hidden child so a change never re-renders the pane's conversation. */
+.agent-pane:not(.unified-agent-active):has(> [data-agent-pane-attention="waiting"]) {
+  border-color: color-mix(in oklab, var(--acc-yellow) 50%, var(--border));
+}
+.agent-pane:not(.unified-agent-active):has(> [data-agent-pane-attention="failed"]) {
+  border-color: color-mix(in oklab, var(--acc-red) 50%, var(--border));
+}
+
+/* Waiting / failed words carry a soft pill, matching the amber "action
+ * needed" pill elsewhere. */
+.agent-card-state-pill {
+  border-radius: var(--radius-pill);
+  padding: 3px 7px;
+  background: color-mix(in oklab, currentColor 14%, transparent);
+}
+
+/* ── One line: title, then tabs and controls on the pane in use ─────────── */
+
+/* The same height with and without its tabs: taking a pane shifts nothing. The
+ * long selector outweighs the strip styles of the themes. */
+section.agent-pane[data-agent-pane] [data-pane-tab-strip] {
+  height: 2.125rem;
+  padding-inline: 0;
+  cursor: grab;
+}
+.agent-pane [data-pane-tab-strip] :is(button, a) {
+  cursor: pointer;
+}
+.agent-pane [data-pane-tab-strip] > div:has(> [data-agent-pane-actions]) {
+  padding-right: 0.25rem;
+}
+/* The tabs only name themselves in their tooltip: the title gets the width.
+ * (The long selector outweighs the tab styles of `theme-chrome.css`.) */
+.agent-pane [data-pane-tab-strip] [data-slot="tabs"] [data-feature-tab-kind] {
+  padding: 0.25rem 0.375rem;
+}
+.agent-pane [data-feature-tab-kind] :is([data-tab-label], [data-tab-branch]) {
+  display: none;
+}
+.agent-pane:not(.unified-agent-active) [data-slot="tabs"] {
+  display: none;
+}
+.agent-pane:not(.unified-agent-active, :hover, :focus-within) [data-agent-pane-actions] {
+  display: none;
+}
+/* Too narrow for both: the tabs fold into one button. */
+.agent-pane [data-pane-tabs-menu],
+.agent-pane:not(.unified-agent-active) [data-pane-tabs-menu] {
+  display: none;
+}
+@container agent-pane (max-width: 420px) {
+  .agent-pane [data-pane-tab-strip] [data-slot="tabs"] {
+    display: none;
+  }
+  .unified-agent-active [data-pane-tabs-menu] {
+    display: flex;
+  }
+}
+@container agent-pane (max-width: 460px) {
+  .agent-pane [data-agent-pane-label] {
+    display: none;
+  }
+  .unified-agent-active [data-agent-pane-state] {
+    display: none;
+  }
+}
+
+/* A new agent in a short pane: the usage chart and the tip would be cut. */
+@container agent-pane (max-height: 620px) {
+  .agent-pane [data-session-hint-more] {
+    display: none;
+  }
+}
+
+/* A request can leave the transcript of a short pane no height: the reminder of
+ * the prompt stays inside it, instead of landing on the request. */
+.agent-pane .stream-sticky-prompt {
+  bottom: 0;
+  overflow: clip;
+}
+
+/* ── Composer: one line until it is used ────────────────────────────────── */
+
+.agent-pane [data-agent-prompt-bar] {
+  padding: 0.25rem 0.5rem 0.5rem;
+}
+/* What the card gains when it opens: its rows of instruments. */
+.agent-pane :is([data-composer-card], [data-stream-dissolve]) {
+  --composer-gain: calc(var(--composer-instrument-size) + var(--composer-bottom-inset));
+}
+.agent-pane
+  :is(
+    [data-composer-card][data-instrument-rows="2"],
+    [data-stream-dissolve]:has(~ * [data-instrument-rows="2"])
+  ) {
+  --composer-gain: calc(
+    2 * var(--composer-instrument-size) + var(--composer-top-inset) + var(--composer-bottom-inset)
+  );
+}
+/* It opens over the end of the transcript, which keeps its height: the text the
+ * user was reading stays where it is, when they come to write and when they
+ * leave. With one row it covers the blank under the last message, with two the
+ * line that closes the turn as well (or the last line of the message, in a
+ * conversation that has no closing line). The transcript ends above it, on a short
+ * dissolve that leaves the last line legible, and by the mask in every theme: a
+ * veil (stream-dissolve.css) would have the covered part to paint too. The clip
+ * leaves the pointer to what covers it. In a pane too short for both, the card
+ * covers the whole transcript and nothing pushes it past the title. The long
+ * selector outweighs the themes. */
+section.agent-pane[data-agent-pane]
+  [data-stream-dissolve]:is(
+    :has(~ * [data-composer-card]:focus-within),
+    :has(~ * [data-composer-card] [aria-expanded="true"])
+  ) {
+  --stream-covered: var(--composer-gain);
+  --stream-dissolve-scale: 0.25;
+  min-height: var(--stream-covered);
+  margin-bottom: calc(-1 * var(--stream-covered));
+  clip-path: inset(0 0 var(--stream-covered));
+  mask-image: var(--stream-dissolve-mask), linear-gradient(#000, #000);
+  mask-size:
+    100% calc(100% - var(--stream-covered)),
+    var(--stream-dissolve-keep, 0px) calc(100% - var(--stream-covered));
+
+  &::before,
+  &::after {
+    content: none;
+  }
+}
+/* Send / newline keys are the same on every pane; the full page teaches them. */
+.agent-pane [data-prompt-keyboard-hint] {
+  display: none;
+}
+/* At rest the instruments keep their place out of the flow, so the rows are
+ * still measured and nothing is laid out again when they come back. A menu
+ * opened from the card (its content is elsewhere in the page) keeps it open. A
+ * new agent's stays open: there is no transcript yet to give the room to. */
+.agent-pane
+  [data-composer-card]:not(
+    :focus-within,
+    :has([aria-expanded="true"]),
+    [data-empty-conversation] ~ * *
+  ) {
+  /* A long draft leaves the rows their room, so the card gains no less then. */
+  max-height: calc(var(--composer-max-height) - var(--composer-gain));
+
+  [data-composer-instruments] {
+    position: absolute;
+    inset: auto 0 0;
+    visibility: hidden;
+  }
+  /* Stopping the agent stays one click away, at the end of the line. */
+  &[data-running] [data-composer-instruments="bottom"] {
+    padding-block: 0 0.3125rem;
+    border-top-width: 0;
+  }
+  &[data-running] [data-composer-action]:not([data-composer-action="filled"]) {
+    visibility: visible;
+  }
+  &[data-running] :has(> [data-composer-action]:not([data-composer-action="filled"])) {
+    order: 1;
+  }
+}
+/* The draft stays clear of Stop, open or not: it must not wrap anew. */
+.agent-pane [data-composer-card][data-running] > :has([contenteditable]) {
+  padding-right: 3rem;
+}
+/* Once its row is wider than 30rem, Stop spells its name (composer.css). */
+@container agent-pane (min-width: calc(32rem + 2px)) {
+  .agent-pane [data-composer-card][data-running] > :has([contenteditable]) {
+    padding-right: 5.5rem;
+  }
+}
+
+/* The card grew under a pointer that has not moved since (`useParkedPointer`). */
+.agent-pane[data-pointer-parked] [data-composer-instruments] {
+  pointer-events: none;
+}
+
+/* Following new output is the normal state of a pane, so it stays quiet; the
+ * chip only takes color once following is off and the pane is parked. */
+.agent-pane [data-auto-scroll-chip][aria-pressed="true"] {
+  background: transparent;
+  color: var(--muted-foreground);
+}
+.agent-pane [data-auto-scroll-chip][aria-pressed="true"]:hover {
+  background: color-mix(in oklab, var(--foreground) 8%, transparent);
+  color: var(--foreground);
+}
+.agent-pane [data-auto-scroll-chip][aria-pressed="false"] {
+  background: color-mix(in oklab, var(--acc-yellow) 15%, transparent);
+  color: var(--acc-yellow);
+}
+
+/* ── Header ─────────────────────────────────────────────────────────────── */
+
+[data-agents-header] {
+  container: agents-header / inline-size;
+}
+/* The tabs that don't fit scroll; the one in use is brought into view. */
+.agents-grid-tabs {
+  scrollbar-width: none;
+}
+.agents-grid-tabs [data-grid-tab][data-drop-target] {
+  background: color-mix(in oklab, var(--primary) 18%, transparent);
+  color: var(--foreground);
+  outline: 1px dashed var(--primary);
+  outline-offset: -1px;
+}
+/* What gives way first on a narrow page, so the grids and the find field stay
+ * usable: words, then what the composer has too, then the map. */
+@container agents-header (max-width: 1240px) {
+  [data-agents-bar-label] {
+    display: none;
+  }
+}
+@container agents-header (max-width: 1080px) {
+  [data-agents-per-row] {
+    display: none;
+  }
+}
+@container agents-header (max-width: 940px) {
+  [data-agents-map] {
+    display: none;
+  }
+}
+@container agents-header (max-width: 780px) {
+  [data-agents-layouts] {
+    display: none;
+  }
+}
+
+/* ── Composer: the grid drawn small ─────────────────────────────────────── */
+
+.agents-plan {
+  scrollbar-width: thin;
+}
+.agents-plan-card {
+  transition:
+    left 200ms cubic-bezier(0.16, 1, 0.3, 1),
+    top 200ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 120ms ease-out,
+    background-color 120ms ease-out;
+  animation: agents-plan-card-in 160ms ease-out;
+}
+@keyframes agents-plan-card-in {
+  from {
+    opacity: 0;
+  }
+}
+.agents-plan-card[data-state="waiting"] {
+  border-color: color-mix(in oklab, var(--acc-yellow) 50%, var(--border));
+}
+.agents-plan-card[data-state="failed"] {
+  border-color: color-mix(in oklab, var(--acc-red) 50%, var(--border));
+}
+/* Pointed at in the list, or under the agent being dragged: over its state. */
+.agents-plan-card[data-marked] {
+  border-color: var(--primary);
+}
+/* What it said last is cut by the card, on a dissolve rather than mid-letter. */
+.agents-plan-card > p:last-child {
+  mask-image: linear-gradient(#000 calc(100% - 1.25rem), transparent);
+}
+
+/* A pill at the edge: one short entrance, nothing on exit. */
+@keyframes agents-edge-pill-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+.agents-edge-pill {
+  animation: agents-edge-pill-in 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}

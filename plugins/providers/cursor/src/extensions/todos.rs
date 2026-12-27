@@ -1,8 +1,9 @@
 //! Cursor todos → Cadencr's TodoWrite shape and standard ACP `plan` updates.
 //!
-//! Cursor's native `updateTodos` tool sends only the todos it changed, merged
-//! by `id`, with protobuf-style statuses (`TODO_STATUS_COMPLETED`). The
-//! connector keeps each session's full list so every update the host sees is
+//! Cursor sends either the todos it changed, merged by `id`, or a list that
+//! replaces the previous one (`merge: false`). Only `cursor/update_todos`, sent
+//! once the native `updateTodos` call completes, says which: the connector
+//! keeps each session's full list from it, so every update the host sees is
 //! the whole list in canonical statuses.
 
 use serde_json::{json, Map, Value};
@@ -12,13 +13,22 @@ use serde_json::{json, Map, Value};
 pub struct TodoBoard(Vec<Value>);
 
 impl TodoBoard {
-    /// Merge Cursor's `todos` by `id` (todos without one are appended) and
-    /// return `params` with `todos` replaced by the full list.
-    pub fn merge(&mut self, params: &Value) -> Value {
+    /// Apply Cursor's `todos` and return `params` with `todos` replaced by the
+    /// full list. They are merged by `id` (todos without one are appended),
+    /// unless `merge: false` starts a new list.
+    pub fn apply(&mut self, params: &Value) -> Value {
+        let starts_list = params.get("merge") == Some(&Value::Bool(false));
+        self.update(params, starts_list)
+    }
+
+    fn update(&mut self, params: &Value, starts_list: bool) -> Value {
         let mut merged = params.clone();
         let Some(todos) = params.get("todos").and_then(Value::as_array) else {
             return merged;
         };
+        if starts_list {
+            self.0.clear();
+        }
         for todo in todos {
             let id = todo.get("id").and_then(Value::as_str);
             let known = id.and_then(|id| {
@@ -35,19 +45,35 @@ impl TodoBoard {
         merged
     }
 
-    /// Rewrite a native `TodoWrite` tool call's input to the full list in
-    /// Cadencr's TodoWrite shape.
-    pub fn rewrite_tool_input(&mut self, update: &mut Map<String, Value>) {
+    /// Rewrite a native `TodoWrite` call that `session/load` replays to the
+    /// full list in Cadencr's TodoWrite shape, which restores the list later
+    /// merges build on. A replayed call has no `merge` flag: see
+    /// [`created_together`].
+    pub fn replay_tool_input(&mut self, update: &mut Map<String, Value>) {
         for key in ["rawInput", "toolInput"] {
             let Some(input) = update.get_mut(key) else {
                 continue;
             };
             if input.get("todos").is_some_and(Value::is_array) {
-                let merged = self.merge(input);
+                let merged = self.update(input, created_together(input));
                 input["todos"] = Value::Array(normalized_todos(&merged));
             }
         }
     }
+}
+
+/// Whether every todo of a native call was created by that call (`createdAt`
+/// equals `updatedAt`), as in a new list: a merge updates older todos, which
+/// keep their creation time.
+fn created_together(input: &Value) -> bool {
+    let todos = input.get("todos").and_then(Value::as_array);
+    todos.is_some_and(|todos| {
+        !todos.is_empty()
+            && todos.iter().all(|todo| {
+                let created = todo.get("createdAt");
+                created.is_some() && created == todo.get("updatedAt")
+            })
+    })
 }
 
 /// Cadencr's TodoWrite-shaped todos (`content`, `status`, `activeForm`),
@@ -118,42 +144,76 @@ mod tests {
     use serde_json::{json, Value};
 
     #[test]
-    fn native_tool_updates_merge_into_the_full_list_with_canonical_statuses() {
+    fn replayed_calls_merge_into_the_full_list_with_canonical_statuses() {
         let mut board = TodoBoard::default();
         let first = json!({
             "rawInput": { "_toolName": "updateTodos", "todos": [
-                { "id": "a", "content": "Create", "status": "TODO_STATUS_IN_PROGRESS" },
-                { "id": "b", "content": "Verify", "status": "TODO_STATUS_PENDING" }
+                { "id": "a", "content": "Create", "status": "TODO_STATUS_IN_PROGRESS",
+                  "createdAt": "1", "updatedAt": "1" },
+                { "id": "b", "content": "Verify", "status": "TODO_STATUS_PENDING",
+                  "createdAt": "1", "updatedAt": "1" }
             ] }
         });
         let mut update = first.as_object().unwrap().clone();
-        board.rewrite_tool_input(&mut update);
+        board.replay_tool_input(&mut update);
         assert_eq!(update["rawInput"]["todos"][0]["status"], "in_progress");
         assert_eq!(update["rawInput"]["_toolName"], "updateTodos");
 
         // Cursor sends only the todo it changed.
         let later = json!({
             "rawInput": { "todos": [
-                { "id": "a", "content": "Create", "status": "TODO_STATUS_COMPLETED" }
+                { "id": "a", "content": "Create", "status": "TODO_STATUS_COMPLETED",
+                  "createdAt": "1", "updatedAt": "2" }
             ] }
         });
         let mut update = later.as_object().unwrap().clone();
-        board.rewrite_tool_input(&mut update);
+        board.replay_tool_input(&mut update);
         let todos = update["rawInput"]["todos"].as_array().unwrap();
         let statuses: Vec<&Value> = todos.iter().map(|todo| &todo["status"]).collect();
         assert_eq!(statuses, [&json!("completed"), &json!("pending")]);
         assert_eq!(todos[0]["cursorStatus"], "TODO_STATUS_COMPLETED");
         assert_eq!(todos[1]["content"], "Verify");
+
+        let next_list = json!({
+            "rawInput": { "todos": [
+                { "id": "c", "content": "Ship", "status": "TODO_STATUS_PENDING",
+                  "createdAt": "3", "updatedAt": "3" }
+            ] }
+        });
+        let mut update = next_list.as_object().unwrap().clone();
+        board.replay_tool_input(&mut update);
+        let todos = update["rawInput"]["todos"].as_array().unwrap();
+        assert_eq!(todos.len(), 1);
+        assert_eq!(todos[0]["content"], "Ship");
+    }
+
+    #[test]
+    fn a_new_list_replaces_the_previous_one() {
+        let mut board = TodoBoard::default();
+        board.apply(&json!({ "merge": false, "todos": [
+            { "id": "alpha", "content": "Alpha", "status": "completed" },
+            { "id": "beta", "content": "Beta", "status": "completed" }
+        ] }));
+        let merged = board.apply(&json!({ "merge": true, "todos": [
+            { "id": "gamma", "content": "Gamma", "status": "pending" }
+        ] }));
+        assert_eq!(merged["todos"].as_array().unwrap().len(), 3);
+        let replaced = board.apply(&json!({ "merge": false, "todos": [
+            { "id": "delta", "content": "Delta", "status": "pending" }
+        ] }));
+        let todos = replaced["todos"].as_array().unwrap();
+        assert_eq!(todos.len(), 1);
+        assert_eq!(todos[0]["id"], "delta");
     }
 
     #[test]
     fn plan_updates_carry_the_merged_list() {
         let mut board = TodoBoard::default();
-        board.merge(&json!({ "todos": [
+        board.apply(&json!({ "todos": [
             { "id": "1", "content": "One", "status": "completed" },
             { "id": "2", "content": "Two", "status": "in_progress" }
         ] }));
-        let update = plan_update(&board.merge(&json!({ "todos": [
+        let update = plan_update(&board.apply(&json!({ "todos": [
             { "id": "2", "content": "Two", "status": "completed" }
         ] })));
         let entries = update["entries"].as_array().unwrap();

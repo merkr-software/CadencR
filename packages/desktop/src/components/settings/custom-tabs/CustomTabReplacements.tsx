@@ -47,7 +47,7 @@ const SLOT_ICONS: Record<ReplaceableTab, LucideIcon> = {
 };
 
 /**
- * Settings → Custom tabs → Replace built-in tabs: for each built-in a custom
+ * Settings → Plugins → Replace built-in tabs: for each built-in a custom
  * tab says it can replace (`tab.replaces`), which one shows in its place
  * (docs/CUSTOM_TABS.md §10). One choice per built-in, and a tab replaces one
  * built-in at a time. Always rendered: search results scroll to it.

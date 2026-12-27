@@ -1,28 +1,28 @@
 ---
 layout: "@/layouts/DocLayout.astro"
-title: "Cadencr libraries for custom tabs and providers"
-description: "Choose an npm package or Rust crate to build a Cadencr custom tab or agent provider."
-lastReviewed: "2026-10-31"
+title: "CadencR libraries for custom tabs and providers"
+description: "Choose an npm package or Rust crate to build a CadencR custom tab, sidebar page, or agent provider."
+lastReviewed: "2026-12-27"
 ---
 
-Cadencr publishes libraries for extending the desktop app with **custom tabs** and **agent providers**. Start with the packages below; each has its own version, independent of the desktop release.
+CadencR publishes libraries for extending the desktop app with **custom tabs**, **pages** in the sidebar, and **agent providers**. Start with the packages below; each has its own version, independent of the desktop release.
 
 ## Choose a library
 
-| Library                                     | Registry                                                   | Use it to                                                                          |
-| ------------------------------------------- | ---------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| [@cadencr/tab-sdk](/docs/tab-sdk/)          | [npm](https://www.npmjs.com/package/@cadencr/tab-sdk)      | Connect a tab's web UI to context, theme, scoped APIs, streams, and host services. |
-| [@cadencr/tab-kit](/docs/tab-kit/)          | [npm](https://www.npmjs.com/package/@cadencr/tab-kit)      | Give a React tab Cadencr's components, fonts, and live theme.                      |
-| [cadencr-tab-backend](/docs/tab-backend/)   | [crates.io](https://crates.io/crates/cadencr-tab-backend)  | Add a native Rust process to a custom tab.                                         |
-| [cadencr-provider-sdk](/docs/provider-sdk/) | [crates.io](https://crates.io/crates/cadencr-provider-sdk) | Wrap an agent as a native provider speaking ACP v1.                                |
+| Library                                     | Registry                                                   | Use it to                                                                         |
+| ------------------------------------------- | ---------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| [@cadencr/tab-sdk](/docs/tab-sdk/)          | [npm](https://www.npmjs.com/package/@cadencr/tab-sdk)      | Connect a tab or page to context, theme, scoped APIs, streams, and host services. |
+| [@cadencr/tab-kit](/docs/tab-kit/)          | [npm](https://www.npmjs.com/package/@cadencr/tab-kit)      | Give a React tab or page CadencR's components, fonts, and live theme.             |
+| [cadencr-tab-backend](/docs/tab-backend/)   | [crates.io](https://crates.io/crates/cadencr-tab-backend)  | Add a native Rust process to a custom tab.                                        |
+| [cadencr-provider-sdk](/docs/provider-sdk/) | [crates.io](https://crates.io/crates/cadencr-provider-sdk) | Wrap an agent as a native provider speaking ACP v1.                               |
 
-The other Rust packages in this monorepo, including the built-in agent transport SDKs, are internal implementation packages. They are outside this public library guide. The [Cadencr CLI](https://github.com/merkr-software/CadencR/tree/main/packages/cli) is distributed as a separate binary for plugin validation and packaging.
+The other Rust packages in this monorepo, including the built-in agent transport SDKs, are internal implementation packages. They are outside this public library guide. The [CadencR CLI](https://github.com/merkr-software/CadencR/tree/main/packages/cli) validates and packages plugins. It [ships with the desktop app](../cli/#install-the-command) and is also released on its own for Linux x86-64.
 
 ## Create your first custom tab
 
-1. In the desktop app, open **Settings → Custom tabs → Create** and choose a name. Cadencr creates an authoring project with a React, Vite, and Tailwind CSS v4 scaffold.
+1. In the desktop app, open **Settings → Plugins → Create plugin**, choose a name, and keep **Conversation tab** checked. CadencR creates an authoring project with a React, Vite, and Tailwind CSS v4 scaffold.
 2. Open that project's terminal and install its dependencies with `npm install`.
-3. Run `npm run dev`. In the scaffold this means **`vite build --watch`**: Cadencr loads the generated static files and reloads when the build changes.
+3. Run `npm run dev`. In the scaffold this means **`vite build --watch`**: CadencR loads the generated static files and reloads when the build changes.
 4. Open the tab in that project's conversation. Use [the SDK](/docs/tab-sdk/) to read the current feature and [the kit](/docs/tab-kit/) for UI components.
 
 The scaffold may reference vendored package tarballs. To switch an existing project to registry dependencies, install the npm packages explicitly:
@@ -31,7 +31,7 @@ The scaffold may reference vendored package tarballs. To switch an existing proj
 npm install @cadencr/tab-sdk @cadencr/tab-kit react@^19 react-dom@^19
 ```
 
-A custom tab needs a host to connect. Opening its HTML in an ordinary browser or Vite dev server does not provide the Cadencr `MessagePort`; use [the SDK's test host](/docs/tab-sdk/#test-without-the-desktop-app) for isolated tests.
+A custom tab needs a host to connect. Opening its HTML in an ordinary browser or Vite dev server does not provide the CadencR `MessagePort`; use [the SDK's test host](/docs/tab-sdk/#test-without-the-desktop-app) for isolated tests.
 
 ### Manifest and build
 
@@ -52,13 +52,13 @@ The tab folder contains a `tab.json` manifest and a static web bundle. Here is a
 }
 ```
 
-For a hand-built Vite app, set `base: "./"` so scripts and styles resolve relative to the entry. Bundle fonts, images, and dependencies locally: the guest page has no direct network access. Changing permissions, allowed network origins, commands, or backend declarations requires renewed consent in Settings.
+For a hand-built Vite app, set `base: "./"` so scripts and styles resolve relative to the entry. Bundle fonts, images, and dependencies locally: the guest page has no direct network access. Adding a permission, an allowed origin, a command, or a backend pauses the tab until the user accepts it in **Settings → Plugins**.
 
 The SDK and UI kit are JavaScript dependencies of the web bundle. A [native backend](/docs/tab-backend/) is a separate executable, declared in `tab.json` and called through `client.backend.request()`.
 
 ### Validate a tab
 
-With the Cadencr CLI installed:
+With the CadencR CLI installed:
 
 ```bash
 cadencr plugin validate /absolute/path/to/example-tab --kind tab
@@ -66,7 +66,26 @@ cadencr plugin validate /absolute/path/to/example-tab --kind tab
 
 Validation checks the manifest and reports missing build outputs. When a backend for the current platform is present, it also checks the executable and runs protocol conformance. `--no-run` skips execution. A missing entry is a warning, so also confirm that `dist/index.html` exists after building.
 
-Custom tab web views run in the **desktop app**. Remote/mobile clients show a placeholder. Native backends need separate binaries for every supported platform: macOS Apple Silicon, macOS Intel, and Linux x86-64.
+### Create a page instead
+
+Choose **Sidebar page** in **Create plugin**. A page has one entry in the sidebar for the whole workspace, so it belongs to no conversation: it can list projects, read and act on the issues and pull requests of their GitHub repositories, and prepare a conversation you review before sending. It uses the same SDK, kit, and folder layout, with this in `tab.json` in place of `tab`:
+
+```json
+{
+  "schema_version": 2,
+  "contributes": { "page": { "label": "Tickets" } }
+}
+```
+
+A page cannot have a native backend. Validate it with `--kind page`. The [guide to tabs and pages](https://github.com/merkr-software/CadencR/blob/main/docs/CUSTOM_TABS_GUIDE.md#pages) covers preparing a conversation and running commands. The [GitHub page](https://github.com/merkr-software/CadencR/tree/main/plugins/pages/github-issues) is a complete example.
+
+### Combine several parts
+
+Select more than one choice in **Create plugin** to build a tab, a page, a provider, and a theme as one plugin. CadencR creates one project with a starter for each part. Users install, update, and remove them together, and approve one set of permissions for its tabs and pages. See [the format](https://github.com/merkr-software/CadencR/blob/main/docs/MULTI_EXPORT_PLUGINS.md).
+
+### Where they run
+
+Custom tabs and pages run in the **desktop app**. Remote/mobile clients show a placeholder. Native backends need separate binaries for every supported platform: macOS Apple Silicon, macOS Intel, and Linux x86-64.
 
 ## Build an agent provider
 
@@ -76,12 +95,12 @@ The provider harness and the custom tab backend have different protocols and lif
 
 ## Versions and contracts
 
-| Contract                                       | Version                 |
-| ---------------------------------------------- | ----------------------- |
-| Custom tab host API (`tab.json` `api_version`) | `1`                     |
-| Native tab backend stdio (`backend.protocol`)  | `1`                     |
-| Provider model discovery                       | `acp-config-options-v1` |
-| Provider runtime                               | `acp-v1`                |
+| Contract                                       | Version                    |
+| ---------------------------------------------- | -------------------------- |
+| Custom tab host API (`tab.json` `api_version`) | `1`                        |
+| Native tab backend stdio (`backend.protocol`)  | `1`, or `2` to send events |
+| Provider model discovery                       | `acp-config-options-v1`    |
+| Provider runtime                               | `acp-v1`                   |
 
 Package versions follow their own semver. `cadencr-provider-sdk` **0.6** uses `agent-client-protocol` **3.4** and speaks ACP **v1** on the wire. Check the host capabilities and manifest permissions before using a feature. Generated API operations marked `proposed` may still change.
 
@@ -89,7 +108,7 @@ All four libraries are Apache-2.0 licensed. The UI kit also ships notices for bu
 
 ## Further reference
 
-- [Publish to the marketplace](../marketplace-publishing/) — package your extension, publish its author release, and submit it for registry review.
+- [Publish to the marketplace](../marketplace-publishing/): package your extension, publish its author release, and submit it for registry review.
 - [Custom tab manifest, scopes, and host protocol](https://github.com/merkr-software/CadencR/blob/main/docs/CUSTOM_TABS.md)
 - [Native tab backend protocol](https://github.com/merkr-software/CadencR/blob/main/docs/TAB_BACKEND_PROTOCOL.md)
 - [Provider package contract](https://github.com/merkr-software/CadencR/blob/main/docs/PROVIDER_SPEC/PROVIDER_PACKAGE.md)

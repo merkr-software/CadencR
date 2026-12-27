@@ -42,12 +42,12 @@ function git(cwd, ...args) {
 }
 
 /** Resolves `ref` in the repository that holds this script. */
-export function resolveRef(repoRoot, ref) {
+function resolveRef(repoRoot, ref) {
   return git(repoRoot, "rev-parse", "--verify", `${ref}^{commit}`);
 }
 
 /** A detached scratch worktree of `sha`; refuses one that holds changes. */
-export function prepareWorktree(repoRoot, srcDir, sha) {
+function prepareWorktree(repoRoot, srcDir, sha) {
   if (!existsSync(srcDir)) {
     mkdirSync(path.dirname(srcDir), { recursive: true });
     git(repoRoot, "worktree", "add", "--detach", srcDir, sha);
@@ -94,7 +94,7 @@ function plistValue(appPath, key) {
 }
 
 /** Reads one file of an asar archive (Chromium pickle header, then JSON index). */
-export function readAsarFile(asarPath, name) {
+function readAsarFile(asarPath, name) {
   const archive = readFileSync(asarPath);
   const headerSize = archive.readUInt32LE(4);
   const jsonLength = archive.readUInt32LE(12);

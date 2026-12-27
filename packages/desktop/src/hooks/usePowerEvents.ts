@@ -28,6 +28,7 @@ import { queryClient } from "@/lib/queryClient";
 import { useConnectionStatusStore } from "@/stores/connection-status-store";
 import { usePowerStore } from "@/stores/power-store";
 import { useWsSessionStore } from "@/stores/ws-session-store";
+import { isRemoteSessionId } from "@/stores/ws-session-targets";
 import { busySessionTargets, TURN_IN_PROGRESS } from "@/stores/busy-session-targets";
 import { suspendUnloadedAgents } from "@/stores/unloaded-agent-control";
 import { createSessionResume } from "@/lib/ws-envelope";
@@ -47,7 +48,8 @@ function resumeSuspendedSessions(): number {
   const store = useWsSessionStore.getState();
   let count = 0;
   for (const [sessionId, entry] of Object.entries(store.sessions)) {
-    if (!entry.serverSessionId) continue;
+    // This machine suspended only its own sessions (`busySessionTargets`).
+    if (!entry.serverSessionId || isRemoteSessionId(sessionId)) continue;
     if (entry.lifecycle.phase !== "paused" || entry.lifecycle.reason !== "suspended") continue;
     store.send(sessionId, createSessionResume(entry.serverSessionId));
     count += 1;

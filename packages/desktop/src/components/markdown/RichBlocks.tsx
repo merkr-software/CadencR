@@ -5,6 +5,8 @@ import { HighlightedCode } from "@/components/markdown/HighlightedCode";
 import { useOpenDiffInEditor } from "@/components/diff/OpenDiffInEditorContext";
 import { useLinkRouting } from "@/components/links/LinkRoutingContext";
 import { RichExpandButton, RichPreviewFade } from "@/components/markdown/RichPreview";
+import { CODE_BLOCK_BODY_CLASS } from "@/components/markdown/shared/classes";
+import { ScrollingTable } from "@/components/markdown/shared/prose";
 import { useContentOverflow } from "@/hooks/useContentOverflow";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import { useUiTranslation } from "@/lib/i18n/ui";
@@ -35,11 +37,7 @@ function useRichViewerOpener(viewer: RichViewerContent): () => void {
  */
 export function MarkdownTable({ children }: { children?: ReactNode }): ReactElement {
   if (useIsMobile()) return <PhoneMarkdownTable>{children}</PhoneMarkdownTable>;
-  return (
-    <div className="my-2 overflow-x-auto">
-      <table className="min-w-full border-collapse text-xs">{children}</table>
-    </div>
-  );
+  return <ScrollingTable>{children}</ScrollingTable>;
 }
 
 function PhoneMarkdownTable({ children }: { children?: ReactNode }): ReactElement {
@@ -62,7 +60,7 @@ function PhoneMarkdownTable({ children }: { children?: ReactNode }): ReactElemen
   return (
     <div
       data-rich-table={wide ? "preview" : "inline"}
-      className={cn("my-2", wide && "overflow-hidden rounded-md border border-border bg-muted/50")}
+      className={cn("my-3", wide && "overflow-hidden rounded-md border border-border bg-muted/50")}
     >
       {wide && (
         <div className="flex h-11 items-center gap-1.5 border-b border-border bg-muted pl-3 text-xs text-muted-foreground">
@@ -120,7 +118,7 @@ export function MarkdownCodeBlock(props: MarkdownCodeBlockProps): ReactElement {
       showTerminalButton={showTerminalButton}
       onSendToTerminal={onSendToTerminal}
     >
-      <pre className="overflow-x-auto p-3 text-xs leading-relaxed">
+      <pre className={CODE_BLOCK_BODY_CLASS}>
         <HighlightedCode
           language={highlightLanguage}
           code={code}

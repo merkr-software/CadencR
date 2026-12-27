@@ -32,7 +32,7 @@ export interface SidebarPreset extends SidebarPresetDefinition {
  * configuration: applying one resets every display option it doesn't set.
  * Classic is the defaults, so it is also what a new user gets. Behaviour
  * switches are left alone. They differ on purpose: Focus strips rows to their
- * status, Supervise is about the agents (replies, todos, who is at work),
+ * status, Supervise is about the agents (messages, todos, who is at work),
  * Detailed shows everything at once, in rows of one fixed height.
  */
 const PRESET_DEFINITIONS: readonly SidebarPresetDefinition[] = [
@@ -47,7 +47,7 @@ const PRESET_DEFINITIONS: readonly SidebarPresetDefinition[] = [
     get description() {
       return translateUi(
         "sidebar.preset.classic.description",
-        "Status shapes, relative times, and each worktree's diff, PR and ports in its row.",
+        "Status shapes, relative times, todo progress, and each worktree's diff, PR and ports in its row.",
       );
     },
     overrides: {},
@@ -71,6 +71,7 @@ const PRESET_DEFINITIONS: readonly SidebarPresetDefinition[] = [
       time: "none",
       compactRows: true,
       worktreeIcon: false,
+      todos: false,
       label: "dot",
       provider: "hidden",
       projectBadges: "dot",
@@ -91,12 +92,11 @@ const PRESET_DEFINITIONS: readonly SidebarPresetDefinition[] = [
     get description() {
       return translateUi(
         "sidebar.preset.supervise.description",
-        "Each agent's model, last reply and todo progress, an In progress block on top, every next action in For me. Git details step aside.",
+        "Each agent's model, last message and todo progress, an In progress block on top, every next action in For me. Git details step aside.",
       );
     },
     overrides: {
       preview: "last_message",
-      todos: true,
       provider: "logo_model",
       workingBlock: true,
       forMeLimit: "all",
@@ -119,7 +119,7 @@ const PRESET_DEFINITIONS: readonly SidebarPresetDefinition[] = [
     get description() {
       return translateUi(
         "sidebar.preset.detailed.description",
-        "Every row four lines high and every line filled: the title, the request, the agent's last reply over the lines the details leave, the code (branch, diff, PR), then the activity (label, todos, shells, ports), each detail in a color of its own. Absolute times, a Recent block.",
+        "Every row four lines high and every line filled: the title, the request, the agent's last message over the lines the details leave, the code (branch, diff, PR), then the activity (label, todos, shells, ports), each detail in a color of its own. Absolute times, a Recent block.",
       );
     },
     overrides: {
@@ -128,7 +128,6 @@ const PRESET_DEFINITIONS: readonly SidebarPresetDefinition[] = [
       colorMode: "increased",
       worktreeIcon: false,
       preview: "last_message",
-      todos: true,
       branch: true,
       uniformRows: false,
       time: "absolute",
@@ -152,11 +151,15 @@ export const SIDEBAR_PRESETS: readonly SidebarPreset[] = PRESET_DEFINITIONS.map(
   config: { ...DEFAULT_SIDEBAR_CONFIG, ...preset.overrides },
 }));
 
-/** How the sidebar behaves rather than looks: no preset sets or resets these. */
+/**
+ * How the sidebar behaves, and what a conversation's details show, rather than
+ * how its rows look: no preset sets or resets these.
+ */
 const BEHAVIOUR_OPTIONS: ReadonlySet<SidebarOptionId> = new Set([
   "typeToFilter",
   "revealActive",
   "gatePopover",
+  "detailsPr",
   "autoCollapse",
   "lens",
   "conversationSort",
@@ -188,12 +191,6 @@ export function nearestSidebarPreset(config: SidebarConfig): SidebarPresetMatch 
     preset,
     changes: PRESET_OPTION_IDS.filter((id) => config[id] !== preset.config[id]).length,
   })).reduce((best, match) => (match.changes < best.changes ? match : best));
-}
-
-/** The preset the display options match exactly, else null (customized). */
-export function matchSidebarPreset(config: SidebarConfig): SidebarPresetId | null {
-  const { preset, changes } = nearestSidebarPreset(config);
-  return changes === 0 ? preset.id : null;
 }
 
 /** The batch write that applies a preset: its own values, the defaults for the rest. */

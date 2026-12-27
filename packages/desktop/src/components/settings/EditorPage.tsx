@@ -5,7 +5,7 @@ import { Switch } from "@/components/ui/switch";
 import { useSetting } from "@/hooks/useSetting";
 import { useSettingDraft } from "@/hooks/useSettingDraft";
 import { FileTreeIconSetSelector } from "./FileTreeIconSetSelector";
-import { LanguageServerSettings } from "./LanguageServerSettings";
+import { BrowseLanguageServersButton, LanguageServerSettings } from "./LanguageServerSettings";
 import { EditorBackendSetting } from "./EditorBackendSetting";
 import { NeovimPluginMigration } from "./NeovimPluginMigration";
 import { VimMotionsSetting } from "./VimMotionsSetting";
@@ -73,10 +73,9 @@ export function EditorPage(): React.JSX.Element {
           "workspace.editor.editorPage.chooseCompletionsNavigationAndDiagnosticsForEach",
           "Choose completions, navigation and diagnostics for each language. Installed servers start when you open a matching file.",
         )}
+        action={<BrowseLanguageServersButton />}
       >
-        <SettingsSubsection>
-          <LanguageServerSettings />
-        </SettingsSubsection>
+        <LanguageServerSettings />
       </SettingsGroup>
       <SettingsGroup
         id={SETTINGS_ANCHORS.fileTree}

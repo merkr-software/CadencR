@@ -1,17 +1,17 @@
 ---
 layout: "@/layouts/DocLayout.astro"
 title: "Docs"
-description: "Practical guides to the current CadencR workspace, agents, and review workflows."
-lastReviewed: "2026-11-03"
-version: "0.16.0"
+description: "Practical guides to CadencR: agents, workspace, review, extensions, and machines."
+lastReviewed: "2026-12-27"
+version: "0.18.0"
 ---
 
 import DocPageGrid from "@/components/docs/DocPageGrid.astro";
 import DocScreenshot from "@/components/docs/DocScreenshot.astro";
 import { DOC_SECTIONS, getDocHref } from "@/lib/docs";
-import overviewImage from "@/assets/docs/v0.13.0/index.png";
+import overviewImage from "@/assets/docs/v0.18.0/index.png";
 
-Use these guides to set up your agents, choose a task's working context, and review its result. The marketplace guides cover **CadencR v0.16.0**; each guide shows its reviewed version. Some screenshots illustrate earlier versions from a separate example workspace. Open a screenshot to inspect it at full size.
+Use these guides to set up your agents, choose a task's working context, and review its result. Each guide shows the CadencR version it was last checked against. Some screenshots come from an earlier version, in an example workspace. Open a screenshot to see it at full size.
 
 Ready to install the desktop app? Follow the [macOS and Linux installation guide](./installation/).
 
@@ -21,8 +21,8 @@ Find extensions in the [Marketplace](./marketplace/), or follow [Publish to the 
 
 <DocScreenshot
   src={overviewImage}
-  alt="CadencR v0.13.0 with an example conversation, project sidebar, and workspace tools"
-  caption="Workspace example from v0.13.0: conversations across projects, the agent, and tools for inspecting its work. The conversation is example data."
+  alt="CadencR with conversations from three projects in the sidebar, an agent's answer in the middle, and the page it works on in a Browser pane."
+  caption="Conversations across projects, an agent at work, and the page it is building, in one window. The projects are examples."
   bordered={false}
   rounded
   elevated
@@ -30,18 +30,20 @@ Find extensions in the [Marketplace](./marketplace/), or follow [Publish to the 
 
 ## Choose a starting point
 
-| Your goal                   | Start here                                              | Then read                                                     |
-| --------------------------- | ------------------------------------------------------- | ------------------------------------------------------------- |
-| Set up an agent             | [Providers](./providers/)                               | [Prompt](./prompting/) and [Approvals](./approvals/)          |
-| Understand the app          | [Concept](./concept/)                                   | [Workspace pages](./workspace-pages/)                         |
-| Work on a task              | [Feature workspace](./feature-workspace/)               | [Worktrees](./worktrees/) and [Git](./git/)                   |
-| Supervise several agents    | [Sidebar](./sidebar/)                                   | [Unified agent list](./unified-agent-list/) and [MCP](./mcp/) |
-| Repeat work automatically   | [Schedules](./schedules/)                               | [Custom actions](./custom-actions/)                           |
-| Continue from another point | [Rewind & Fork](./rewind-and-fork/)                     | [Session view](./session-view/)                               |
-| Customize or inspect usage  | [Settings](./settings/)                                 | [Themes](./themes/) and [Usage Stats](./usage-stats/)         |
-| Install extensions          | [Marketplace](./marketplace/)                           | [Providers](./providers/) and [Themes](./themes/)             |
-| Publish an extension        | [Publish to the marketplace](./marketplace-publishing/) | [Libraries](./libraries/)                                     |
-| Use another device          | [Remote access](./remote-access/)                       | [Terminal](./terminal/)                                       |
+| Your goal                   | Start here                                              | Then read                                                      |
+| --------------------------- | ------------------------------------------------------- | -------------------------------------------------------------- |
+| Set up an agent             | [Providers](./providers/)                               | [Prompt](./prompting/) and [Approvals](./approvals/)           |
+| Understand the app          | [Concept](./concept/)                                   | [Workspace pages](./workspace-pages/)                          |
+| Work on a task              | [Feature workspace](./feature-workspace/)               | [Worktrees](./worktrees/) and [Git](./git/)                    |
+| Supervise several agents    | [Sidebar](./sidebar/)                                   | [Agents page](./unified-agent-list/) and [MCP](./mcp/)         |
+| Repeat work automatically   | [Schedules](./schedules/)                               | [Custom actions](./custom-actions/)                            |
+| Continue from another point | [Rewind & Fork](./rewind-and-fork/)                     | [Session view](./session-view/)                                |
+| See plan limits and usage   | [Usage and plan limits](./usage-stats/)                 | [Settings](./settings/)                                        |
+| Customize the app           | [Settings](./settings/)                                 | [Themes](./themes/) and [Shortcuts](./shortcuts/)              |
+| Install extensions          | [Marketplace](./marketplace/)                           | [Providers](./providers/) and [Themes](./themes/)              |
+| Publish an extension        | [Publish to the marketplace](./marketplace-publishing/) | [Libraries](./libraries/)                                      |
+| Use a phone or tablet       | [Remote access](./remote-access/)                       | [Workspace pages](./workspace-pages/#on-a-phone-or-a-foldable) |
+| Use several computers       | [Work across machines](./machines/)                     | [Command line](./cli/)                                         |
 
 ## Browse every guide
 
@@ -63,7 +65,7 @@ Find extensions in the [Marketplace](./marketplace/), or follow [Publish to the 
 
 1. Install and authenticate an agent CLI on the host.
 2. Register your project folder.
-3. Check the provider/model and branch/worktree controls.
+3. Check the model, and the branch or worktree the task will use.
 4. Describe one task, then inspect files, checks, and Git before publishing changes.
 
-New conversations use the provider and model from your last accepted manual prompt across projects, unless the conversation has an override. Add providers through the [Marketplace](./marketplace/) or a local ACP connector.
+A new conversation starts on the provider and model you last sent a prompt with, in any project. Change them in the composer. Add providers through the [Marketplace](./marketplace/) or a local ACP connector.

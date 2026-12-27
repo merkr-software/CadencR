@@ -74,7 +74,7 @@ pub async fn update(target: Option<&str>) -> Result<Option<String>, ProviderErro
     )))
 }
 
-async fn installed_version(binary: &Path) -> Result<String, ProviderError> {
+pub(crate) async fn installed_version(binary: &Path) -> Result<String, ProviderError> {
     let output = run(binary, &["--version"], VERSION_TIMEOUT).await?;
     if !output.status.success() {
         return Err(ProviderError::new(format!(
@@ -140,7 +140,11 @@ async fn fetch(curl: &Path, url: &str, label: &str) -> Result<String, ProviderEr
 /// Run a short-lived command noninteractively (stdin closed) and capture its
 /// output, killing it when `timeout` elapses. The host starts the connector in
 /// the user's home directory, which the command inherits.
-async fn run(program: &Path, args: &[&str], timeout: Duration) -> Result<Output, ProviderError> {
+pub(crate) async fn run(
+    program: &Path,
+    args: &[&str],
+    timeout: Duration,
+) -> Result<Output, ProviderError> {
     let label = command_label(program, args);
     let mut command = cli::command(program);
     command

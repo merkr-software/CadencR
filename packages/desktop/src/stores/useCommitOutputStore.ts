@@ -19,14 +19,5 @@ export const commitOutput = bundle;
 
 export const useCommitOutputStore = bundle.useStore;
 
-/** Narrow selector: the buffer for a single feature, or `""` when absent. */
-export const selectCommitOutput = bundle.selectOutput;
-
 /** Narrow selector: current lifecycle status for one feature. */
 export const selectCommitStatus = bundle.selectStatus;
-
-/** Narrow selector: whether the commit is currently running. */
-export const selectCommitRunning = bundle.selectRunning;
-
-/** Narrow selector: result of the latest completed commit. */
-export const selectCommitOutcome = bundle.selectOutcome;

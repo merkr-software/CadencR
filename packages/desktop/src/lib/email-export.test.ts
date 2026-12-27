@@ -88,4 +88,22 @@ describe("rangeToEmailHtml", () => {
     expect(html).not.toContain("user:secret");
     paragraph.remove();
   });
+
+  it("names a prompt's references in full, whatever short name they show", () => {
+    const token = (source: string, label: string) =>
+      `<a href="#" data-prompt-source="${source}"><span>${label}</span></a>`;
+    const paragraph = document.createElement("p");
+    paragraph.innerHTML = `see ${token("@src/a.ts", "a.ts")} and ${token("[@@qa / Fix](cadencr-conversation:feature/4)", "Fix")}`;
+    document.body.append(paragraph);
+
+    expect(rangeToEmailHtml(selectContents(paragraph))).toContain(
+      "see @src/a.ts and @@qa / Fix</p>",
+    );
+    const label = paragraph.querySelector("span");
+    if (!label) throw new Error("no label");
+    expect(rangeToEmailHtml(selectContents(label))).toBe("@src/a.ts");
+    paragraph.innerHTML = `run ${token("$my_cool_skill", "$my_cool_skill")}`;
+    expect(rangeToEmailHtml(selectContents(paragraph))).toContain("run $my_cool_skill</p>");
+    paragraph.remove();
+  });
 });

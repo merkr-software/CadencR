@@ -1,14 +1,26 @@
 import { useUiTranslation, type UiTranslator } from "@/lib/i18n/ui";
-import { lazy, Suspense, type ReactElement, type ReactNode, type RefObject } from "react";
+import { lazy, Suspense, type ReactElement, type RefObject } from "react";
 import type { Components } from "streamdown";
 import { CodeBlockShell } from "@/components/CodeBlockShell";
 import { MarkdownImg } from "@/components/markdown-image";
-import type { HastNode } from "@/components/markdown/agent-file-href-sanitize";
 import { MarkdownLink } from "@/components/markdown/markdown-link";
+import { parsePromptReferenceHref } from "@/components/markdown/prompt-reference-href";
+import { PromptReferenceLink } from "@/components/markdown/PromptReferenceLink";
 import { LargeCodeBlock, isLargeCodeBlock } from "@/components/markdown/LargeCodeBlock";
 import { MarkdownCodeBlock, MarkdownTable } from "@/components/markdown/RichBlocks";
+import { INLINE_CODE_CLASS } from "@/components/markdown/shared/classes";
+import {
+  extractText,
+  fenceOf,
+  isImageOnlyLabel,
+  PROSE_COMPONENTS,
+  type HastNode,
+} from "@/components/markdown/shared/prose";
+import { imageStanding } from "@/components/markdown/standalone-images";
 import { HtmlVisual, loadHtmlVisual, once } from "@/components/visuals/visual-loaders";
-import { VisualLoading } from "@/components/visuals/VisualStatus";
+import { INITIAL_HEIGHT } from "@/components/visuals/visual-frame-height";
+import { rememberedHeight } from "@/lib/visuals/height-cache";
+import { VISUAL_BLOCK_MARGIN, VisualLoading } from "@/components/visuals/VisualStatus";
 
 const loadVegaLiteChart = once(() => import("@/components/visuals/VegaLiteChart"));
 const loadGenerativeUi = once(() => import("@/components/generative-ui/GenerativeUiFence"));
@@ -27,7 +39,8 @@ const GenerativeUiFence = lazy(loadGenerativeUi);
  * read-only until the reply settles.
  */
 // The service drops these same fences from a side question's excerpt
-// (`side_question/excerpt.rs`, `RENDERED_FENCES`): keep both lists in step.
+// (`side_question/excerpt.rs`, `RENDERED_FENCES`), and the transcript counts on
+// their height (`estimate-row-height.ts`): keep the three lists in step.
 const RENDERED_FENCES = {
   mermaid: {
     highlight: "text",
@@ -76,34 +89,6 @@ function isRenderedFence(language: string): language is RenderedFence {
 }
 const SHELL_LANGUAGES = new Set(["bash", "sh", "zsh", "shell", "console", "terminal"]);
 
-function extractText(children: ReactNode): string {
-  if (typeof children === "string") return children;
-  if (typeof children === "number") return String(children);
-  if (Array.isArray(children)) return children.map(extractText).join("");
-  if (children && typeof children === "object" && "props" in children) {
-    const element = children as React.ReactElement<{ children?: ReactNode }>;
-    return extractText(element.props.children);
-  }
-  return "";
-}
-
-/**
- * Whether a link's label is images and nothing else: a badge. An icon beside
- * words (`<img> Open in X`) is still a text link and keeps its external mark.
- */
-function isImageOnlyLabel(node: HastNode | undefined): boolean {
-  const content = (node?.children ?? []).filter(
-    (child) => child.type !== "text" || child.value?.trim(),
-  );
-  return (
-    content.length > 0 &&
-    content.every(
-      (child) =>
-        child.type === "element" && (child.tagName === "img" || child.tagName === "picture"),
-    )
-  );
-}
-
 /** True when any descendant of `node` is an `<img>` or `<picture>`. */
 function hasImageDescendant(node: HastNode | undefined): boolean {
   for (const child of node?.children ?? []) {
@@ -151,9 +136,13 @@ function VisualFallback({
 }): ReactElement {
   const { t } = useUiTranslation();
   const { drafting, loading } = RENDERED_FENCES[language];
-  if (drafting) return <VisualLoading label={loading(t)} />;
+  if (drafting) {
+    const height =
+      rememberedHeight(code) ?? (language === "cadencr-html" ? INITIAL_HEIGHT : undefined);
+    return <VisualLoading label={loading(t)} height={height} />;
+  }
   return (
-    <CodeBlockShell language={language} code={code}>
+    <CodeBlockShell language={language} code={code} className={VISUAL_BLOCK_MARGIN}>
       <div className="p-3 text-xs text-muted-foreground">{loading(t)}</div>
     </CodeBlockShell>
   );
@@ -175,6 +164,21 @@ const MarkdownTableOverride: NonNullable<Components["table"]> = ({ children }) =
   <MarkdownTable>{children}</MarkdownTable>
 );
 
+/** Module-level, so an open link menu survives option changes. */
+const MarkdownAnchor: NonNullable<Components["a"]> = ({ href, children, node }) => {
+  const promptReference = parsePromptReferenceHref(href);
+  if (promptReference) return <PromptReferenceLink {...promptReference} />;
+  return (
+    <MarkdownLink
+      href={href}
+      wrapsImage={isImageOnlyLabel(node)}
+      containsImage={hasImageDescendant(node)}
+    >
+      {children}
+    </MarkdownLink>
+  );
+};
+
 interface MarkdownComponentOptions {
   contentRef: RefObject<string>;
   sendToTerminal?: (command: string) => void;
@@ -191,10 +195,9 @@ function buildCodeComponent({
   cacheHighlights = isSettled,
 }: MarkdownComponentOptions): NonNullable<Components["code"]> {
   return ({ className, children, node, ...props }) => {
-    const match = /language-([\w-]+)/.exec(className || "");
-    const isBlock = node?.position && node.position.start.line !== node.position.end.line;
-    if (match || isBlock) {
-      const lang = match?.[1] ?? "text";
+    const block = fenceOf(className, node);
+    if (block) {
+      const lang = block.language;
       const fence = isRenderedFence(lang) ? lang : null;
       // A settled reply with an unclosed fence was cut off: its code is all there is.
       const drafting = fence && !isSettled ? RENDERED_FENCES[fence].drafting : null;
@@ -244,10 +247,7 @@ function buildCodeComponent({
       );
     }
     return (
-      <code
-        className="rounded bg-[color-mix(in_oklab,var(--acc-pink)_7%,transparent)] px-1 py-0.5 text-xs font-mono text-[color-mix(in_oklab,var(--acc-pink)_45%,var(--acc-purple))]"
-        {...props}
-      >
+      <code className={INLINE_CODE_CLASS} {...props}>
         {children}
       </code>
     );
@@ -262,24 +262,7 @@ export function buildMarkdownComponents({
   cacheHighlights = isSettled,
 }: MarkdownComponentOptions): Components {
   return {
-    h1: ({ children }) => (
-      <h1 className="text-2xl font-bold mt-5 mb-2 text-[var(--acc-purple)]">{children}</h1>
-    ),
-    h2: ({ children }) => (
-      <h2 className="text-xl font-bold mt-4 mb-2 text-[var(--acc-cyan)]">{children}</h2>
-    ),
-    h3: ({ children }) => (
-      <h3 className="text-lg font-semibold mt-3 mb-1.5 text-[var(--acc-green)]">{children}</h3>
-    ),
-    h4: ({ children }) => (
-      <h4 className="text-base font-semibold mt-2 mb-1 text-[var(--acc-orange)]">{children}</h4>
-    ),
-    h5: ({ children }) => (
-      <h5 className="text-sm font-semibold mt-2 mb-1 text-[var(--acc-pink)]">{children}</h5>
-    ),
-    h6: ({ children }) => (
-      <h6 className="text-xs font-semibold mt-1 mb-0.5 text-[var(--acc-yellow)]">{children}</h6>
-    ),
+    ...PROSE_COMPONENTS,
     code: buildCodeComponent({
       contentRef,
       sendToTerminal,
@@ -287,42 +270,17 @@ export function buildMarkdownComponents({
       isStreaming,
       cacheHighlights,
     }),
-    pre: ({ children }) => <>{children}</>,
-    a: ({ href, children, node }) => (
-      <MarkdownLink
-        href={href}
-        wrapsImage={isImageOnlyLabel(node)}
-        containsImage={hasImageDescendant(node)}
-      >
-        {children}
-      </MarkdownLink>
+    a: MarkdownAnchor,
+    img: ({ src, alt, title, width, height, node }) => (
+      <MarkdownImg
+        src={src}
+        alt={alt}
+        title={title}
+        width={width}
+        height={height}
+        standing={imageStanding(node)}
+      />
     ),
-    img: ({ src, alt, title, width, height }) => (
-      <MarkdownImg src={src} alt={alt} title={title} width={width} height={height} />
-    ),
-    // A `<source srcset>` would make the browser load its remote URL and skip
-    // the `<img>` — which the CSP blocks, and which `MarkdownImg` may route
-    // through a proxy. Unwrap `<picture>` so only the `img` override loads.
-    picture: ({ children }) => <>{children}</>,
-    source: () => null,
-    // Streamdown sets `text-sm` on these, undoing preflight's smaller size.
-    sub: ({ children }) => <sub className="text-[0.8em]">{children}</sub>,
-    sup: ({ children }) => <sup className="text-[0.8em]">{children}</sup>,
     table: MarkdownTableOverride,
-    th: ({ children }) => (
-      <th className="border border-border bg-muted px-2 py-1 text-left font-semibold">
-        {children}
-      </th>
-    ),
-    td: ({ children }) => <td className="border border-border px-2 py-1">{children}</td>,
-    blockquote: ({ children }) => (
-      <blockquote className="my-1 border-l-2 border-[var(--acc-comment)] pl-3 text-[var(--acc-comment)] italic">
-        {children}
-      </blockquote>
-    ),
-    ul: ({ children }) => <ul className="my-1 ps-[2em] list-disc space-y-0.5">{children}</ul>,
-    ol: ({ children }) => <ol className="my-1 ps-[2em] list-decimal space-y-0.5">{children}</ol>,
-    hr: () => <hr className="my-3 border-border" />,
-    p: ({ children }) => <p className="my-1">{children}</p>,
   };
 }

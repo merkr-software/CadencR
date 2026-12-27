@@ -6,6 +6,30 @@ const MAX_DESCRIPTOR_BYTES: u64 = 1024 * 1024;
 const MAX_MARKER_BYTES: u64 = 1024;
 const WORKSPACE_MARKER: &str = ".cadencr-provider-workspace";
 
+/// The file name of a provider's build output, in its folder's `bin/`.
+const PROVIDER_BINARY_NAME: &str = if cfg!(windows) {
+    "provider.exe"
+} else {
+    "provider"
+};
+
+/// A provider's build output, relative to its folder.
+pub fn provider_binary_path() -> PathBuf {
+    Path::new("bin").join(PROVIDER_BINARY_NAME)
+}
+
+/// Whether `descriptor` runs the build output of the provider folder `folder`,
+/// by its absolute path or relative to the folder.
+pub fn runs_workspace_build(descriptor: &ProviderDescriptor, folder: &Path) -> bool {
+    let relative = provider_binary_path();
+    descriptor
+        .installation
+        .executable
+        .as_ref()
+        .map(|value| Path::new(&value.command))
+        .is_some_and(|command| command == relative || command == folder.join(&relative))
+}
+
 #[derive(Debug, Clone)]
 pub struct ValidatedPluginFolder {
     pub folder: PathBuf,
@@ -22,6 +46,10 @@ pub struct ValidatedPluginFolder {
 /// workspace marker is accepted for imported repositories; if present, it must
 /// match the descriptor identity. This is local structural validation, not a
 /// publication, trust, conformance, or theme check.
+///
+/// A descriptor names the executable by its absolute path, or as `bin/provider`
+/// when it is committed with the folder (a plugin's part): the first is what
+/// Cadencr runs here, the second holds on every machine.
 pub fn validate_plugin_folder(
     folder: &Path,
     descriptor_path: &Path,
@@ -46,17 +74,8 @@ pub fn validate_plugin_folder(
     validate_descriptor_filename(descriptor_path, &descriptor.agent.id)?;
     validate_marker(&folder, &descriptor.agent.id)?;
 
-    let executable_path = folder.join("bin").join(if cfg!(windows) {
-        "provider.exe"
-    } else {
-        "provider"
-    });
-    let command = descriptor
-        .installation
-        .executable
-        .as_ref()
-        .map(|value| Path::new(&value.command));
-    if command != Some(executable_path.as_path()) {
+    let executable_path = folder.join(provider_binary_path());
+    if !runs_workspace_build(&descriptor, &folder) {
         return Err(PluginValidationError::ExecutableBindingMismatch {
             expected: executable_path,
         });
@@ -189,6 +208,11 @@ mod tests {
         let validated = validate_plugin_folder(&folder, &descriptor).unwrap();
         assert_eq!(validated.provider_id, "acme");
         assert_eq!(validated.executable_path, executable);
+
+        // Committed with the folder, it names no machine's path.
+        write_descriptor(&descriptor, executable.strip_prefix(&folder).unwrap());
+        let portable = validate_plugin_folder(&folder, &descriptor).unwrap();
+        assert_eq!(portable.executable_path, executable);
     }
 
     #[test]
@@ -205,10 +229,11 @@ mod tests {
         std::fs::write(&executable, "provider").unwrap();
         make_executable(&executable);
         let descriptor = temp.path().join("acme.json");
-        write_descriptor(&descriptor, Path::new("/wrong/provider"));
-
-        let error = validate_plugin_folder(&folder, &descriptor).unwrap_err();
-        assert_eq!(error.code(), "INVALID_EXECUTABLE_PATH");
+        for wrong in ["/wrong/provider", "provider", "../bin/provider"] {
+            write_descriptor(&descriptor, Path::new(wrong));
+            let error = validate_plugin_folder(&folder, &descriptor).unwrap_err();
+            assert_eq!(error.code(), "INVALID_EXECUTABLE_PATH", "{wrong}");
+        }
     }
 
     #[test]

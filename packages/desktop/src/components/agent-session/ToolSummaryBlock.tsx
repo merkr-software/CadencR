@@ -3,6 +3,7 @@ import { memo, useMemo, useState } from "react";
 import { ChevronRightIcon, ChevronUpIcon, WrenchIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { buildToolChips } from "@/components/agentStreamToolChips";
+import { McpServerIcon } from "@/components/McpIcon";
 import { NumStat } from "@/components/NumStat";
 import { TOOL_ACCENT_CLASSES } from "@/lib/tool-accent";
 import type { AgentBlockData } from "@/types/agent-block";
@@ -26,6 +27,9 @@ function SummaryToolChip({ chip }: { chip: ToolChip }): React.JSX.Element {
     <span
       className={cn("inline-flex items-center gap-1 rounded border px-1.5 py-0.5", accent.wrapper)}
     >
+      {chip.registeredServer && (
+        <McpServerIcon server={chip.registeredServer} className="size-3.5" />
+      )}
       {chip.mcpServer && (
         <span className="rounded-sm bg-primary/20 px-1 text-[9px] font-semibold uppercase leading-normal tracking-wide text-primary">
           {chip.mcpServer}
@@ -76,7 +80,7 @@ export const ToolSummaryBlock = memo(function ToolSummaryBlock({
   const [expanded, setExpanded] = useState(false);
   const detail = childBlocks ?? EMPTY_BLOCKS;
   // Recap chips are derived here (not upstream) so the diff parse for numstat
-  // only runs for the recaps Virtuoso actually mounts, and re-memoizes per turn.
+  // only runs for the recaps the stream actually mounts, and re-memoizes per turn.
   const chips = useMemo(() => buildToolChips(detail, t), [detail, t]);
   if (chips.length === 0) return null;
 

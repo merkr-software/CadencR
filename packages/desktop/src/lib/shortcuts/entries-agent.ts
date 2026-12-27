@@ -139,6 +139,41 @@ export const AGENT_SHORTCUTS = [
     aliases: ["worktree", "branch"],
   },
   {
+    // ⌘⇧D: every B chord is taken (sidebar, browser tab, auto layout), and the
+    // terminal's split on this one is another scope, never live at the same time.
+    // Opens the list on its search field; again closes it, back to the prompt.
+    id: "agent-launch-branch",
+    keys: ["mod", "shift", "d"],
+    describe(t) {
+      return t(
+        "shortcuts.descriptions.agent-launch-branch",
+        "Choose the branch before the first message",
+      );
+    },
+    scope: "agent",
+    aliases: ["worktree", "branch", "launch"],
+  },
+  {
+    // ⌘⌥G is also the editor's "Go to line" alias: another scope, never live
+    // at the same time.
+    id: "agent-goal-toggle",
+    keys: ["mod", "alt", "g"],
+    describe(t) {
+      return t("shortcuts.descriptions.agent-goal-toggle", "Pause or resume the agent's goal");
+    },
+    scope: "agent",
+    aliases: ["goal", "objective"],
+  },
+  {
+    id: "agent-goal-stop",
+    keys: ["mod", "alt", "shift", "g"],
+    describe(t) {
+      return t("shortcuts.descriptions.agent-goal-stop", "Stop the agent's goal");
+    },
+    scope: "agent",
+    aliases: ["goal", "objective"],
+  },
+  {
     // Literal Control on every platform, like a shell's reverse search.
     id: "prompt-history-search",
     keys: ["ctrl", "r"],

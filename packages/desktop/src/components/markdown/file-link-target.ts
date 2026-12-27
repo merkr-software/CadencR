@@ -1,11 +1,18 @@
 import { ClipboardCopyIcon, FolderOpenIcon, SquareArrowOutUpRightIcon } from "lucide-react";
 import type { ComponentType } from "react";
-import type { ParsedFileReferenceHref } from "@/components/prompt-editor/file-reference";
+import {
+  formatFileLocation,
+  type ParsedFileReferenceHref,
+} from "@/components/prompt-editor/file-reference";
 import { copyToClipboard } from "@/lib/clipboard";
 import { translateUi } from "@/lib/i18n/ui";
 
-/** A file an agent's message links to, as the link names it. */
+/** A file or folder a message links to, as the link names it: a folder's path ends in "/". */
 export type FileLinkTarget = ParsedFileReferenceHref;
+
+export function isFolderTarget({ path }: FileLinkTarget): boolean {
+  return path.endsWith("/");
+}
 
 /**
  * Data attributes a rendered file link carries, so a menu around the whole
@@ -40,14 +47,6 @@ export function fileLinkTargetAt(node: EventTarget | null): FileLinkTarget | nul
     ...(line === null ? {} : { line: Number(line) }),
     ...(line === null || col === null ? {} : { col: Number(col) }),
   };
-}
-
-/** `path`, `path:line` or `path:line:col`: the form editors and terminals jump to. */
-export function formatFileLocation(target: FileLinkTarget): string {
-  if (target.line === undefined) return target.path;
-  return target.col === undefined
-    ? `${target.path}:${target.line}`
-    : `${target.path}:${target.line}:${target.col}`;
 }
 
 export interface FileLinkAction {
@@ -92,7 +91,7 @@ export function fileLinkActions(
       run: () => copy(location),
     });
   }
-  if (openFile) {
+  if (openFile && !isFolderTarget(target)) {
     actions.push({
       id: "open",
       icon: SquareArrowOutUpRightIcon,

@@ -26,6 +26,8 @@ interface FeatureTabDefBase {
    * strip's `badge` (a branch name, a count) has no room. None when absent.
    */
   barBadge?: ReactNode;
+  /** What the tab tooltip says under the label (a custom tab's indicators, what it may run). */
+  details?: ReactNode;
   /** Registry shortcut whose live binding the tab tooltip shows (rebinds included). */
   shortcutId?: ShortcutId;
   /** Tab body. Rendered once; portaled into the active pane. */

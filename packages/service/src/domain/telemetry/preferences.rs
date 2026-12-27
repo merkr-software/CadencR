@@ -9,6 +9,10 @@ use crate::error::AppError;
 
 use super::models::TelemetryConsent;
 
+/// What a saved choice agreed to. Version 2 added feature uses and the daily
+/// setup summary to usage analytics: an older "yes" does not cover them.
+const DECISION_VERSION: u32 = 2;
+
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(default)]
 pub(super) struct StoredPreferences {
@@ -58,6 +62,10 @@ impl Default for StoredPreferences {
 impl StoredPreferences {
     pub fn decision_made(&self) -> bool {
         self.decision_version.is_some_and(|version| version >= 1)
+    }
+
+    pub fn feature_usage_allowed(&self) -> bool {
+        self.usage_enabled && self.decision_version.is_some_and(|version| version >= 2)
     }
 
     pub fn valid_id(&self) -> Option<&str> {
@@ -113,7 +121,7 @@ pub(super) async fn update(consent: Option<TelemetryConsent>, reset: bool) -> Re
             if let Some(audience_enabled) = consent.audience_enabled {
                 stored.audience_enabled = audience_enabled;
             }
-            stored.decision_version = Some(1);
+            stored.decision_version = Some(DECISION_VERSION);
         }
         if reset
             || ((stored.diagnostics_enabled || stored.usage_enabled) && stored.valid_id().is_none())
@@ -219,7 +227,7 @@ mod tests {
         .await
         .unwrap();
         let stored = read(&path()).unwrap();
-        assert_eq!(stored.decision_version, Some(1));
+        assert_eq!(stored.decision_version, Some(DECISION_VERSION));
         assert!(!stored.audience_enabled && !stored.diagnostics_enabled && !stored.usage_enabled);
         assert!(stored.installation_id.is_none());
         assert!(!claim_audience_month(&path(), "2026-11").await.unwrap());
@@ -236,7 +244,7 @@ mod tests {
         assert!(read(&path()).unwrap().installation_id.is_none());
         update(None, true).await.unwrap();
         let stored = read(&path()).unwrap();
-        assert_eq!(stored.decision_version, Some(1));
+        assert_eq!(stored.decision_version, Some(DECISION_VERSION));
         assert_eq!(
             stored.audience_last_claimed_month.as_deref(),
             Some("2026-11")
@@ -271,7 +279,7 @@ mod tests {
                 ),
                 (diagnostics_enabled, usage_enabled, audience_enabled)
             );
-            assert_eq!(stored.decision_version, Some(1));
+            assert_eq!(stored.decision_version, Some(DECISION_VERSION));
         }
     }
 
@@ -310,6 +318,23 @@ mod tests {
         .await
         .unwrap();
         assert!(!read(&path()).unwrap().diagnostics_enabled);
+    }
+
+    #[test]
+    fn feature_uses_need_a_choice_made_since_they_exist() {
+        for (version, usage_enabled, allowed) in [
+            (None, true, false),
+            (Some(1), true, false),
+            (Some(2), false, false),
+            (Some(2), true, true),
+        ] {
+            let stored = StoredPreferences {
+                decision_version: version,
+                usage_enabled,
+                ..StoredPreferences::default()
+            };
+            assert_eq!(stored.feature_usage_allowed(), allowed, "{version:?}");
+        }
     }
 
     #[test]
@@ -367,7 +392,7 @@ mod tests {
                 stored.audience_last_claimed_month.as_deref(),
                 Some("2026-11")
             );
-            assert_eq!(stored.decision_version, Some(1));
+            assert_eq!(stored.decision_version, Some(DECISION_VERSION));
             assert!(!stored.diagnostics_enabled && !stored.usage_enabled);
         }
     }

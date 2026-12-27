@@ -1,5 +1,5 @@
 import type { AgentBlockData } from "@/types/agent-block";
-import { isTaskTodoTool } from "@/lib/tool-adapter";
+import { isTodoTool } from "@/lib/tool-adapter";
 import { shouldHideToolCall } from "@/lib/tool-display-policy";
 import {
   EMPTY_VISUAL_CARRIER_INDEX,
@@ -39,7 +39,7 @@ const SEGMENT_BOUNDARY_TYPES = new Set<AgentBlockData["type"]>([
  * tracked (history). A steer still `pending_agent` may yet land inside the
  * running turn, so it opens nothing.
  */
-export function isDeliveredPrompt(block: AgentBlockData): boolean {
+function isDeliveredPrompt(block: AgentBlockData): boolean {
   return (
     block.type === "user_message" &&
     (block.promptDeliveryState === undefined || block.promptDeliveryState === "received_agent")
@@ -73,7 +73,7 @@ interface Segment {
  */
 export function isCountableTool(block: AgentBlockData): boolean {
   if (block.type !== "tool_call") return false;
-  if (block.toolName === "TodoWrite" || isTaskTodoTool(block.toolName)) return false;
+  if (isTodoTool(block.toolName)) return false;
   if (shouldHideToolCall(block.toolName)) return false;
   return true;
 }
@@ -81,8 +81,8 @@ export function isCountableTool(block: AgentBlockData): boolean {
 /**
  * Stable synthetic id for a turn's recap block. Anchored on the first tool of
  * the segment so it stays constant while more tools stream in (only its content
- * changes) — Virtuoso keeps the row instead of remounting it mid-turn, and the
- * user's expand toggle survives new chunks.
+ * changes) — the transcript keeps the row instead of remounting it mid-turn, and
+ * the user's expand toggle survives new chunks.
  */
 function toolSummaryId(firstToolId: string): string {
   return `tool-summary-${firstToolId}`;

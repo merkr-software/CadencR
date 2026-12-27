@@ -7,6 +7,7 @@ const PROJECT_PATH = "/repo";
 function feature(id: number, overrides: Partial<Feature> = {}): Feature {
   return {
     id,
+    uuid: `feature-uuid-${id}`,
     project_id: 1,
     title: `Feature ${id}`,
     status: "active",

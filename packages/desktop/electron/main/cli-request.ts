@@ -25,7 +25,7 @@ const cliRequestSchema = z.discriminatedUnion("action", [
   z.object({ version: z.literal(1), action: z.literal("update") }).strict(),
 ]);
 
-export type CliRequest = z.infer<typeof cliRequestSchema>;
+type CliRequest = z.infer<typeof cliRequestSchema>;
 
 export type ParsedCliRequest = { ok: true; request: CliRequest } | { ok: false; message: string };
 

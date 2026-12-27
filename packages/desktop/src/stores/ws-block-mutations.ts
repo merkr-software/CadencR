@@ -2,51 +2,28 @@ import type { AgentBlockData } from "@/types/agent-block";
 import { isFileChangeTool } from "@/lib/tool-adapter";
 import type { TodoItem } from "@/types/agent";
 import type { BlockMutation, ParserSignals, StreamingState } from "./ws-message-processing";
-import { parseTaskTodosFromBlocks, taskTodoMutationSeen } from "./ws-task-todos";
+import {
+  parseTodosFromBlocks,
+  sameTodos,
+  todoMutationSeen,
+  type SavedTodos,
+} from "./ws-task-todos";
 import { applyBlockContentMutation } from "./ws-tool-content-mutations";
 import {
   buildDatabaseIdentityOwners,
   mergeDuplicateAppend,
   type DatabaseIdentityOwners,
 } from "./ws-block-reconciliation";
-export type ParsedTodo = TodoItem;
 type RootReplacementMutation =
   | { action: "replace_parent"; block: AgentBlockData }
   | { action: "replace_block"; block: AgentBlockData };
 type InternalRootMutation = BlockMutation | RootReplacementMutation;
 type DuplicateChildAppendResult = { changed: boolean; parentToolUseId: string } | null;
 
-/** Extract todos from the last TodoWrite block in a block list. */
-export function parseTodosFromBlocks(blocks: AgentBlockData[]): ParsedTodo[] | undefined {
-  const allBlocks = blocks.flatMap((b) => (b.childBlocks ? [b, ...b.childBlocks] : [b]));
-  for (let i = allBlocks.length - 1; i >= 0; i--) {
-    const b = allBlocks[i];
-    if (b.type === "tool_call" && b.toolName === "TodoWrite") {
-      const argsStr = b.toolArgs || b.content;
-      if (!argsStr) return undefined;
-      try {
-        const parsed = JSON.parse(argsStr);
-        if (Array.isArray(parsed?.todos)) {
-          return parsed.todos.map((t: Record<string, unknown>) => ({
-            content: String(t.content ?? ""),
-            status: t.status as TodoItem["status"],
-            activeForm: String(t.activeForm ?? ""),
-          }));
-        }
-      } catch {
-        /* Malformed JSON */
-      }
-      return undefined;
-    }
-    if (taskTodoMutationSeen(b)) return parseTaskTodosFromBlocks(blocks)?.todos;
-  }
-  return undefined;
-}
-
+/** What a batch changed besides the blocks; a field is absent when it stands. */
 export interface MessagePatch {
-  blocks: AgentBlockData[];
   hasFileChanges?: boolean;
-  todos?: ParsedTodo[];
+  todos?: TodoItem[];
   permissionMode?: "plan";
 }
 
@@ -54,6 +31,7 @@ export function buildMessagePatch(
   newBlocks: AgentBlockData[],
   allMutations: BlockMutation[],
   signals: Pick<ParserSignals, "enterPlanModeRequested">,
+  shown: { todos: TodoItem[]; savedTodos: SavedTodos | null } = { todos: [], savedTodos: null },
 ): MessagePatch {
   const hasNewFileChange = allMutations.some(
     (m) =>
@@ -61,17 +39,12 @@ export function buildMessagePatch(
   );
 
   const mutatedIds = new Set(allMutations.map((m) => m.block.id));
-  const todoBlock = findTodoBlock(newBlocks, mutatedIds, allMutations);
 
-  const patch: MessagePatch = { blocks: newBlocks };
+  const patch: MessagePatch = {};
   if (hasNewFileChange) patch.hasFileChanges = true;
-  if (todoBlock) {
-    const todos = parseTodosFromBlocks([todoBlock]);
-    if (todos) patch.todos = todos;
-  }
-  if (!todoBlock && hasTaskTodoMutation(newBlocks, mutatedIds, allMutations)) {
-    const todos = parseTodosFromBlocks(newBlocks);
-    if (todos) patch.todos = todos;
+  if (hasTodoMutation(newBlocks, mutatedIds, allMutations)) {
+    const todos = parseTodosFromBlocks(newBlocks, shown.savedTodos, mutatedIds);
+    if (todos && !sameTodos(shown.todos, todos)) patch.todos = todos;
   }
   if (signals.enterPlanModeRequested) {
     patch.permissionMode = "plan";
@@ -79,40 +52,18 @@ export function buildMessagePatch(
   return patch;
 }
 
-function findTodoBlock(
-  newBlocks: AgentBlockData[],
-  mutatedIds: Set<string>,
-  allMutations: BlockMutation[],
-): AgentBlockData | undefined {
-  const top = newBlocks.find(
-    (b) => b.type === "tool_call" && b.toolName === "TodoWrite" && mutatedIds.has(b.id),
-  );
-  if (top) return top;
-  for (const b of newBlocks) {
-    if (!b.childBlocks) continue;
-    const child = b.childBlocks.find(
-      (c) => c.type === "tool_call" && c.toolName === "TodoWrite" && mutatedIds.has(c.id),
-    );
-    if (child) return child;
-  }
-  return allMutations.find((m) => m.block.type === "tool_call" && m.block.toolName === "TodoWrite")
-    ?.block;
-}
-
-function hasTaskTodoMutation(
+function hasTodoMutation(
   newBlocks: AgentBlockData[],
   mutatedIds: Set<string>,
   allMutations: BlockMutation[],
 ): boolean {
-  if (allMutations.some((m) => taskTodoMutationSeen(m.block))) return true;
-  return newBlocks.some((block) => blockOrChildTaskTodoMutated(block, mutatedIds));
+  if (allMutations.some((m) => todoMutationSeen(m.block))) return true;
+  return newBlocks.some((block) => blockOrChildTodoMutated(block, mutatedIds));
 }
 
-function blockOrChildTaskTodoMutated(block: AgentBlockData, mutatedIds: Set<string>): boolean {
-  if (mutatedIds.has(block.id) && taskTodoMutationSeen(block)) return true;
-  return (
-    block.childBlocks?.some((child) => blockOrChildTaskTodoMutated(child, mutatedIds)) ?? false
-  );
+function blockOrChildTodoMutated(block: AgentBlockData, mutatedIds: Set<string>): boolean {
+  if (mutatedIds.has(block.id) && todoMutationSeen(block)) return true;
+  return block.childBlocks?.some((child) => blockOrChildTodoMutated(child, mutatedIds)) ?? false;
 }
 
 export function applyMutations(

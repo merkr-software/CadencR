@@ -17,6 +17,7 @@ import { useIsMobile } from "@/hooks/useIsMobile";
 import type { SidebarSectionId } from "@/lib/sidebar-config";
 import { cn } from "@/lib/utils";
 import { useSidebarPreviewStore } from "@/stores/sidebar-preview-store";
+import { useTrackFeature } from "@/lib/feature-usage";
 
 /** Space between the sidebar's edge and the popover. */
 const POPOVER_GAP_PX = 8;
@@ -45,6 +46,7 @@ export function SidebarDisplayOptionsHost({
   const { t } = useUiTranslation();
   const phone = useIsMobile();
   const open = useSidebarPreviewStore((state) => state.optionsOpen);
+  useTrackFeature("sidebar_display_options", open);
   const origin = useSidebarPreviewStore((state) => state.optionsOrigin);
   const closeOptions = useSidebarPreviewStore((state) => state.closeOptions);
   // The sidebar shows samples only while this is open.

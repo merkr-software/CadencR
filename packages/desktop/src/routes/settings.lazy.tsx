@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createLazyFileRoute, useNavigate } from "@tanstack/react-router";
-import { ArrowLeft, ChevronLeft } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import { useShortcut } from "@/hooks/useShortcut";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import { Button } from "@/components/ui/button";
 import { useUiTranslation } from "@/lib/i18n/ui";
+import { useSeasonEvent } from "@/lib/season/season-events";
 import { cn } from "@/lib/utils";
 import { SidebarCollapsedChrome } from "@/components/SidebarCollapsedChrome";
 import { useSidebarCollapsed } from "@/components/SidebarContext";
+import { SettingsIndexButton } from "@/components/settings/SettingsNavItem";
 import { SettingsNavSidebar } from "@/components/settings/SettingsNavSidebar";
 import { SettingsPageContent } from "@/components/settings/SettingsPageContent";
 import {
@@ -16,7 +18,7 @@ import {
   settingsPageMeta,
   settingsNavGroups,
 } from "@/components/settings/settings-catalog";
-import { showSettingsTarget } from "@/components/settings/reveal-settings-anchor";
+import { showSettingsTarget, stopSettling } from "@/components/settings/reveal-settings-anchor";
 import { useSettingsBack } from "@/components/settings/useSettingsBack";
 import {
   availableSettingsGroups,
@@ -53,9 +55,11 @@ function SettingsPage() {
   const railShown = !isMobile || showIndex;
   const railShownRef = useRef(railShown);
   railShownRef.current = railShown;
+  const seasonEvent = useSeasonEvent();
   const groups = useMemo(
-    () => availableSettingsGroups(currentSettingsPlatform(isMobile), settingsNavGroups(t)),
-    [isMobile, t],
+    () =>
+      availableSettingsGroups(currentSettingsPlatform(isMobile), settingsNavGroups(t, seasonEvent)),
+    [isMobile, seasonEvent, t],
   );
   const wide = settingsPageMeta(pageId).wide === true;
 
@@ -82,7 +86,8 @@ function SettingsPage() {
   useEffect(() => {
     const main = mainRef.current;
     if (!main) return;
-    if (main) showSettingsTarget(main, anchor);
+    showSettingsTarget(main, anchor);
+    return () => stopSettling(main);
   }, [pageId, anchor]);
 
   const openSection = useCallback(
@@ -114,7 +119,7 @@ function SettingsPage() {
           groups={groups}
         />
         {showIndex ? null : (
-          <main ref={mainRef} data-season-clip className="relative min-w-0 flex-1 overflow-y-auto">
+          <main ref={mainRef} className="relative min-w-0 flex-1 overflow-y-auto">
             <div
               key={pageId}
               className={cn(
@@ -123,15 +128,9 @@ function SettingsPage() {
               )}
             >
               {isMobile ? (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="-ml-2 mb-3 h-8 gap-1 px-2 text-muted-foreground"
+                <SettingsIndexButton
                   onClick={() => void navigate({ to: "/settings", search: {} })}
-                >
-                  <ChevronLeft aria-hidden className="size-4" />
-                  {t("settings.nav.all", "All settings")}
-                </Button>
+                />
               ) : null}
               <SettingsPageContent pageId={pageId} />
             </div>

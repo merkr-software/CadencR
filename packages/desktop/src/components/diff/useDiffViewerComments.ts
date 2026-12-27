@@ -2,7 +2,7 @@ import { useCallback, useMemo, useRef, useState } from "react";
 import { useDiffData } from "./useDiffData";
 import type { CommentSide } from "./PatchDiffView";
 import type { DiffComment } from "./DiffCommentWidget";
-import type { ActiveWidget, CommentCallbacks, CommentLineData } from "./diff-comment-decorations";
+import type { ActiveWidget, CommentCallbacks, CommentLineData } from "./diff-comment-types";
 
 interface ActiveCommentWidget {
   filePath: string;

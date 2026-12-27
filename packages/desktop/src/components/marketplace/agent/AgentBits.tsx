@@ -1,18 +1,22 @@
 import { useUiTranslation } from "@/lib/i18n/ui";
 import { ArrowUpCircle, Check } from "lucide-react";
+import type { McpIcon } from "@/api/generated";
+import { McpIconImage } from "@/components/McpIcon";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { KINDS, type MarketplaceKind } from "../kinds";
 import { initials } from "../PluginBits";
 
-/** Monogram on the rail-tile grammar: registries and CLI marketplaces serve no icons. */
+/** The icon an MCP Registry entry declares, else a monogram on the rail-tile grammar. */
 export function AgentMark({
   kind,
   name,
+  icons,
   size = 40,
 }: {
   kind: MarketplaceKind;
   name: string;
+  icons?: readonly McpIcon[];
   size?: number;
 }): React.JSX.Element {
   return (
@@ -21,7 +25,8 @@ export function AgentMark({
       className={cn("mp-mark", KINDS[kind].tone)}
       style={{ width: size, height: size, fontSize: Math.round(size * 0.36) }}
     >
-      {initials(name)}
+      <span className="mp-mark-fallback">{initials(name)}</span>
+      {!!icons?.length && <McpIconImage icons={icons} className="mp-mark-icon mp-mark-logo" />}
     </span>
   );
 }

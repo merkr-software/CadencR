@@ -1,0 +1,40 @@
+[package]
+name = "cadencr-acp"
+version = "0.17.3"
+edition = "2021"
+license.workspace = true
+publish = false
+
+[dependencies]
+bon.workspace = true
+agent-client-protocol = "3.4.0"
+async-trait = "0.1"
+cadencr-agent-api = { path = "../agent-api" }
+cadencr-process = { path = "../process" }
+cli-discovery = { path = "../cli-discovery" }
+futures = "0.3"
+serde_json = "1"
+tokio = { version = "1", features = ["io-util", "macros", "process", "rt", "sync", "time"] }
+tracing = "0.1"
+linkme.workspace = true
+tokio-util = { version = "0.7", features = ["compat"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_System_JobObjects",
+    "Win32_System_Threading",
+] }
+
+[features]
+test-support = []
+
+[dev-dependencies]
+libc = "0.2"
+cadencr-process = { path = "../process", features = ["test-support"] }
+tempfile = "3"
+uuid = "1"
+
+[lints]
+workspace = true

@@ -1,4 +1,4 @@
-use super::{plugins, CommandCollector};
+use super::{plugins, CatalogCommandKind, CommandCollector};
 use crate::error::SdkError;
 use std::path::{Path, PathBuf};
 
@@ -45,7 +45,11 @@ pub(super) fn scan_skills_dir(
             continue;
         };
         let description = read_description(&skill_file)?;
-        collector.add(command_name(name, namespace), description);
+        collector.add(
+            command_name(name, namespace),
+            description,
+            CatalogCommandKind::Skill,
+        );
     }
     Ok(())
 }
@@ -79,7 +83,11 @@ fn scan_command_markdown_files(
             continue;
         };
         let description = read_description(&path)?;
-        collector.add(command_name(name, namespace), description);
+        collector.add(
+            command_name(name, namespace),
+            description,
+            CatalogCommandKind::Command,
+        );
     }
     Ok(())
 }

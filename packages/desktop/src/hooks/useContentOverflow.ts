@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 type Listener = (element: Element) => void;
 
@@ -19,7 +19,11 @@ function observer(): ResizeObserver | null {
   return sharedObserver;
 }
 
-function watch(element: Element, listener: Listener): () => void {
+/**
+ * Calls back after layout whenever the element changes size, and once at first.
+ * One watcher per element: a second one replaces the first.
+ */
+export function watchSize(element: Element, listener: Listener): () => void {
   const shared = observer();
   if (!shared) return () => {};
   listeners.set(element, listener);
@@ -47,7 +51,7 @@ function measureOverflow(element: Element, previous: ContentOverflow): ContentOv
 
 /**
  * Whether an element's content is wider (or taller) than the element, measured lazily:
- * only when the element (or, through `content`, what it holds) changes size,
+ * as it mounts, then only when the element (or, through `content`, what it holds) changes size,
  * never per render. A streaming block re-renders on every delta but resizes
  * only when a line or a row lands, and the state flips only when the answer
  * does. `enabled` false watches nothing and answers no overflow.
@@ -67,7 +71,9 @@ export function useContentOverflow(enabled: boolean): ContentOverflow & {
     setElement(next);
   }, []);
 
-  useEffect(() => {
+  // Measured as the block mounts, before it is painted: a wide one otherwise
+  // shows whole for a frame, then shrinks to its preview, moving what is around it.
+  useLayoutEffect(() => {
     if (!enabled || !element) {
       setOverflow(NONE);
       return;
@@ -80,9 +86,10 @@ export function useContentOverflow(enabled: boolean): ContentOverflow & {
         setOverflow((previous) => measureOverflow(target, previous));
       }
     };
-    const stops = [watch(element, measure)];
+    measure();
+    const stops = [watchSize(element, measure)];
     const content = element.firstElementChild;
-    if (content) stops.push(watch(content, measure));
+    if (content) stops.push(watchSize(content, measure));
     return () => stops.forEach((stop) => stop());
   }, [element, enabled]);
 

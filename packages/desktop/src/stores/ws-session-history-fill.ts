@@ -49,8 +49,20 @@ async function fillGapPage(
   const fillFrom = direction === "newer" ? gap.afterId : null;
   const downward = fillFrom !== null;
   const page = downward
-    ? await fetchNewerPage(session.featureId, session.sessionDbId, fillFrom, gap.beforeId)
-    : await fetchOlderPage(session.featureId, session.sessionDbId, gap.beforeId, gap.afterId);
+    ? await fetchNewerPage(
+        sessionId,
+        session.featureId,
+        session.sessionDbId,
+        fillFrom,
+        gap.beforeId,
+      )
+    : await fetchOlderPage(
+        sessionId,
+        session.featureId,
+        session.sessionDbId,
+        gap.beforeId,
+        gap.afterId,
+      );
   if (page.from > page.to) throw new Error(emptyHistoryPage());
 
   // The request was in flight. Another load (a prompt's turn, a snapshot, a
@@ -68,10 +80,6 @@ async function fillGapPage(
   if (shouldContinue && !shouldContinue()) return null;
   const historyGaps = markPageLoaded(current.historyGaps, page.blocks, page.from, page.to);
   const added = mergeHistoryBlocks(ctx, sessionId, page.blocks, displayMode, {
-    // An older page lands under the gap's row, above the reader: the rows
-    // below it keep their index only if Virtuoso is told they moved down.
-    // A newer page lands below the reader, who must not move.
-    shiftsRowsBelow: !downward,
     historyGaps,
     seamFromId: gap.beforeId,
   });

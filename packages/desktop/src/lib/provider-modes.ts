@@ -8,6 +8,7 @@ import { translateUi } from "./i18n/ui";
  * the runtime catalog, with host defaults and optional theme accents.
  */
 import {
+  BookOpenIcon,
   ClipboardList,
   FileEditIcon,
   Hammer,
@@ -222,6 +223,24 @@ const CODEX_MODES: ProviderMode[] = [
         "Plan first; sandbox/approvals match Default.",
       );
     },
+  },
+  {
+    // Read-only, for a member of a council or another spawned reader: Cadencr
+    // picks it, the user never does.
+    id: "ask",
+    get label() {
+      return translateUi("agents.modes.codex.ask.label", "Read-only");
+    },
+    icon: BookOpenIcon,
+    risk: "read",
+    ...MODE_ACCENTS.green,
+    get description() {
+      return translateUi(
+        "agents.modes.codex.ask.description",
+        "Read-only sandbox: no file can be written and nothing is asked.",
+      );
+    },
+    heldOnly: true,
   },
 ];
 

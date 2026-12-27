@@ -1,9 +1,6 @@
-# Rewind & Fork — current implementation
+# Rewind & Fork
 
-> Reviewed against v0.13.0 source on 2026-10-13.
-> User workflow: [Rewind & Fork guide](../packages/landing/src/pages/docs/rewind-and-fork.mdx).
-
-![Current message branching actions, with example conversation data](../packages/landing/src/assets/docs/v0.13.0/rewind-and-fork.png)
+User workflow: [Rewind & Fork guide](../packages/landing/src/pages/docs/rewind-and-fork.mdx).
 
 ## Behavior
 
@@ -22,7 +19,7 @@ and edit the same files. Independent implementation requires separate worktrees.
 ## Provider implementations
 
 The provider-neutral `SessionBranching::truncate_before` contract lives in
-`agents/adapter/branching.rs`. Registration is through each adapter's
+[`cadencr-agent-api`](../packages/agent-api/src/adapter/branching.rs). Registration is through each adapter's
 `session_branching()` capability. Shared orchestration does not branch on IDs.
 
 | Provider | Context cut | Important limit |
@@ -75,13 +72,11 @@ and `BranchForked`; the originating client navigates to the new feature.
 
 | Area | Current source |
 | --- | --- |
-| Shared validation/context branching | `packages/service/src/domain/ws_session/handler/session_branch/mod.rs` |
+| Shared validation/context branching | `packages/conversations/src/ws_session/handler/session_branch/mod.rs` |
 | Rewind sequencing | `session_branch/{rewind,rewind_state}.rs` |
 | Fork and persistence | `session_branch/{fork,fork_db}.rs` |
-| Code snapshots | `packages/service/src/domain/checkpoints/` |
-| Native context cuts | `packages/service/src/domain/agents/{claude_code,codex,opencode}/branching.rs` |
+| Code snapshots | `packages/git/src/checkpoints/` |
+| Native context cuts | `packages/codex/src/branching.rs`, `packages/claude-code/src/branching.rs`, `packages/opencode/src/branching.rs` |
 
 Tests include native cut/ordinal handling, rejection of Codex multi-prompt cuts,
-fork prefix/worktree preservation, and checkpoint/rewind persistence. The current
-documentation review exercised visible actions with example data; it did not
-perform destructive rewinds on real user conversations.
+fork prefix/worktree preservation, and checkpoint/rewind persistence.

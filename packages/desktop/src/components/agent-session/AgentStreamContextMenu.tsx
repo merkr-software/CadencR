@@ -81,9 +81,9 @@ function applySavedRanges(
  *   - When the selection is empty at right-click time, the menu items fall
  *     back to operating on the whole block's raw markdown (`block.content`).
  *
- * Wrapping the per-item Virtuoso row (rather than the scroller itself)
- * keeps `block` correctly bound: Virtuoso recycles DOM nodes, so a single
- * outer trigger would drift across blocks during scroll.
+ * Wrapping the per-item row (rather than the scroller itself) keeps `block`
+ * correctly bound: a single outer trigger would have to find the block again
+ * on every open.
  *
  * Touch devices get no menu (see `useTouchSafeTriggerProps`); the copy
  * formats they need live on the message action rows (`CopyAsMenu`).

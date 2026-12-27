@@ -67,15 +67,18 @@ export function SlidingText({
       }
     : undefined;
 
+  // `align-top`: a clipped inline-block sits on the baseline by its bottom edge,
+  // which lifted the label a pixel above the text around it. The line height
+  // holds the font's full height, or the clip would cut the descenders.
   return (
     <div
       ref={outerRef}
-      className={cn("min-w-0 overflow-hidden leading-none", !isSliding && "truncate", className)}
+      className={cn("min-w-0 overflow-hidden leading-tight", !isSliding && "truncate", className)}
       style={wrapperStyle}
     >
       <span
         ref={innerRef}
-        className={cn("inline-block", isSliding ? "whitespace-nowrap" : "truncate")}
+        className={cn("inline-block align-top", isSliding ? "whitespace-nowrap" : "truncate")}
         style={spanStyle}
       >
         {text}

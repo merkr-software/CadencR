@@ -11,7 +11,11 @@ export default defineConfig({
   base: "./",
   plugins: [tailwindcss()],
   resolve: {
-    alias: [{ find: /^@cadencr\/tab-kit/, replacement: kitRoot }],
+    alias: [
+      // A path alias skips the package's `exports`.
+      { find: /^@cadencr\/tab-kit\/markdown$/, replacement: resolve(kitRoot, "dist/markdown.js") },
+      { find: /^@cadencr\/tab-kit/, replacement: kitRoot },
+    ],
   },
   build: { outDir: resolve(__dirname, "dist"), emptyOutDir: true },
   logLevel: "warn",

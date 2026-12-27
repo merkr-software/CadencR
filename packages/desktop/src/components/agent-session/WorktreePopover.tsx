@@ -22,10 +22,21 @@ import { CheckIcon, ChevronDownIcon, GitBranchIcon } from "lucide-react";
 
 import { BranchList, BranchRow } from "./worktree-branch-list";
 import { cn } from "@/lib/utils";
-import { Input } from "@/components/ui/input";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import {
+  AdaptivePopover,
+  AdaptivePopoverContent,
+  AdaptivePopoverTrigger,
+} from "@/components/PhoneSheetMenu";
+import { ShortcutTooltip } from "@/components/ShortcutTooltip";
+import { useIsMobile } from "@/hooks/useIsMobile";
+import { useShortcutKeys } from "@/hooks/useShortcutLabel";
 import { useListBranches, type BranchInfo } from "@/api/generated";
-import { useBranchList, type BranchListRowContext } from "@/components/branch-chip/BranchList";
+import {
+  phoneBranchListHeight,
+  useBranchList,
+  type BranchListRowContext,
+} from "@/components/branch-chip/BranchList";
+import { BRANCH_PICKER_CLASS, BranchSearchField } from "@/components/branch-chip/BranchPickerParts";
 import {
   branchWorktreeState,
   createsBranch,
@@ -33,12 +44,14 @@ import {
   isWorktreeModeDisabled,
   type WorktreeMode,
 } from "@/lib/worktree-mode";
+import { useBranchPickerOpen } from "./useBranchPickerOpen";
 import { WorktreeModePicker } from "./WorktreeModePicker";
 import {
   WORKTREE_GROUP,
   WORKTREE_MANIFEST_GROUP,
   WORKTREE_MANIFEST_SEGMENT,
   WORKTREE_SEGMENT_ACTIVE,
+  WORKTREE_SEGMENT_TOOLTIP,
 } from "./meta-bar-chip-styles";
 import { SlidingText } from "@/components/SlidingText";
 
@@ -98,122 +111,155 @@ interface WorktreeButtonGroupProps {
   /** Behaviors to offer. Defaults to all four; the schedule editor drops
    *  "From branch", which its runs can't perform. */
   modes?: readonly WorktreeMode[];
-  /** Bind the cycle shortcut. See `WorktreeChipProps.enableModeShortcut`. */
-  enableModeShortcut?: boolean;
+  /** Bind the line's shortcuts. See `WorktreeChipProps.enableShortcuts`. */
+  enableShortcuts?: boolean;
   /** `manifest`: inline tokens for the composer's launch sentence. */
   variant?: "chip" | "manifest";
 }
 
-interface BranchPickerProps {
-  variant: "chip" | "manifest";
-  open: boolean;
+interface BranchPickerBodyProps {
   query: string;
-  branchLabel: string;
-  effectHint: string | null;
   defaultBranch: string | undefined;
   selectedBranch: string | null;
   branchesQuery: ReturnType<typeof useListBranches>;
   branchList: ReturnType<typeof useBranchList>;
-  onOpenChange: (open: boolean) => void;
   onQueryChange: (query: string) => void;
   onSelectDefault: () => void;
+}
+
+interface BranchPickerProps extends BranchPickerBodyProps {
+  variant: "chip" | "manifest";
+  open: boolean;
+  branchLabel: string;
+  effectHint: string | null;
+  /** The list's shortcut is bound here, so the tooltip may name it. */
+  showShortcut: boolean;
+  onOpenChange: (open: boolean) => void;
+  contentProps: ReturnType<typeof useBranchPickerOpen>["contentProps"];
 }
 
 function BranchPicker({
   variant,
   open,
-  query,
   branchLabel,
   effectHint,
+  showShortcut,
+  onOpenChange,
+  contentProps,
+  ...body
+}: BranchPickerProps): ReactElement {
+  const { t } = useUiTranslation();
+  const branchKeys = useShortcutKeys("agent-launch-branch");
+  const label = t(
+    "conversation.stream.worktreePopover.baseBranch",
+    "Base branch: {{branchLabel}}",
+    { branchLabel },
+  );
+  return (
+    <AdaptivePopover open={open} onOpenChange={onOpenChange}>
+      <ShortcutTooltip
+        label={label}
+        content={
+          effectHint && (
+            <span className="inline-block max-w-xs align-middle">
+              {label}
+              <span className="block">{effectHint}</span>
+            </span>
+          )
+        }
+        keys={showShortcut ? branchKeys : undefined}
+        disabled={open}
+        above
+        className={WORKTREE_SEGMENT_TOOLTIP}
+      >
+        <AdaptivePopoverTrigger asChild>
+          <button
+            type="button"
+            className={
+              variant === "manifest"
+                ? WORKTREE_MANIFEST_SEGMENT
+                : cn(WORKTREE_SEGMENT_ACTIVE, "rounded-l-md")
+            }
+            aria-label={variant === "manifest" ? label : undefined}
+            aria-description={effectHint ?? undefined}
+          >
+            <GitBranchIcon className="size-3 shrink-0" />
+            <SlidingText
+              text={branchLabel}
+              className={cn("max-w-[160px]", variant === "manifest" && "phone:max-w-none")}
+            />
+            <ChevronDownIcon className="size-3 shrink-0 opacity-70" />
+          </button>
+        </AdaptivePopoverTrigger>
+      </ShortcutTooltip>
+      <AdaptivePopoverContent
+        className="w-[28rem] max-w-[calc(100vw-2rem)] p-0"
+        align="start"
+        sheetTitle={t("conversation.stream.worktreePopover.sheetTitle", "Choose a branch")}
+        sheetTitleVisible
+        {...contentProps}
+      >
+        <BranchPickerBody {...body} />
+      </AdaptivePopoverContent>
+    </AdaptivePopover>
+  );
+}
+
+/** The search field, the project's default branch, then every branch. */
+function BranchPickerBody({
+  query,
   defaultBranch,
   selectedBranch,
   branchesQuery,
   branchList,
-  onOpenChange,
   onQueryChange,
   onSelectDefault,
-}: BranchPickerProps): ReactElement {
+}: BranchPickerBodyProps): ReactElement {
   const { t } = useUiTranslation();
   return (
-    <Popover open={open} onOpenChange={onOpenChange}>
-      <PopoverTrigger asChild>
-        <button
-          type="button"
-          className={
-            variant === "manifest"
-              ? WORKTREE_MANIFEST_SEGMENT
-              : cn(WORKTREE_SEGMENT_ACTIVE, "rounded-l-md")
-          }
-          title={effectHint ?? undefined}
-          aria-label={
-            variant === "manifest"
+    <div className={cn(BRANCH_PICKER_CLASS, "min-h-0 phone:overflow-y-auto")}>
+      <BranchSearchField
+        placeholder={t("conversation.stream.worktreePopover.searchBranches", "Search branches…")}
+        value={query}
+        onChange={onQueryChange}
+        onKeyDown={branchList.onKeyDown}
+      />
+      <button
+        type="button"
+        onClick={onSelectDefault}
+        className={cn(
+          "flex w-full shrink-0 items-center gap-2 border-b px-3 py-2 text-left text-sm hover:bg-accent phone:min-h-11 phone:px-4",
+          selectedBranch == null && "bg-accent/50",
+        )}
+      >
+        <div className="flex-1 min-w-0">
+          <div className="text-sm font-medium leading-tight phone:wrap-anywhere">
+            {defaultBranch
               ? t(
-                  "conversation.stream.worktreePopover.baseBranch",
-                  "Base branch: {{branchLabel}}",
-                  { branchLabel },
+                  "conversation.stream.worktreePopover.projectDefaultBranch",
+                  "Project default ({{branch}})",
+                  { branch: defaultBranch },
                 )
-              : undefined
-          }
-        >
-          <GitBranchIcon className="size-3 shrink-0" />
-          <SlidingText text={branchLabel} className="max-w-[160px]" />
-          <ChevronDownIcon className="size-3 shrink-0 opacity-70" />
-        </button>
-      </PopoverTrigger>
-      <PopoverContent className="w-[28rem] max-w-[calc(100vw-2rem)] p-0" align="start">
-        <div className="flex flex-col">
-          <div className="px-2 pt-2 pb-1.5 border-b">
-            <Input
-              variant="ghost"
-              autoFocus
-              placeholder={t(
-                "conversation.stream.worktreePopover.searchBranches",
-                "Search branches…",
-              )}
-              value={query}
-              onChange={(event) => onQueryChange(event.target.value)}
-              onKeyDown={branchList.onKeyDown}
-              className="h-7"
-            />
+              : t("conversation.stream.worktreePopover.projectDefault", "Project default")}
           </div>
-          <button
-            type="button"
-            onClick={onSelectDefault}
-            className={cn(
-              "w-full flex items-center gap-2 px-3 py-2 text-left text-sm border-b hover:bg-accent",
-              selectedBranch == null && "bg-accent/50",
+          <div className="text-xs text-muted-foreground leading-tight">
+            {t(
+              "conversation.stream.worktreePopover.useTheBranchTheProjectIsCurrently",
+              "Use the branch the project is currently on.",
             )}
-          >
-            <div className="flex-1 min-w-0">
-              <div className="text-sm font-medium leading-tight">
-                {defaultBranch
-                  ? t(
-                      "conversation.stream.worktreePopover.projectDefaultBranch",
-                      "Project default ({{branch}})",
-                      { branch: defaultBranch },
-                    )
-                  : t("conversation.stream.worktreePopover.projectDefault", "Project default")}
-              </div>
-              <div className="text-xs text-muted-foreground leading-tight">
-                {t(
-                  "conversation.stream.worktreePopover.useTheBranchTheProjectIsCurrently",
-                  "Use the branch the project is currently on.",
-                )}
-              </div>
-            </div>
-            {selectedBranch == null && (
-              <CheckIcon className="size-3.5 shrink-0 text-[var(--chip-worktree-fg)]" />
-            )}
-          </button>
-          <BranchList
-            isLoading={branchesQuery.isLoading}
-            isError={branchesQuery.isError}
-            error={branchesQuery.error}
-            list={branchList.list}
-          />
+          </div>
         </div>
-      </PopoverContent>
-    </Popover>
+        {selectedBranch == null && (
+          <CheckIcon className="size-3.5 shrink-0 text-[var(--chip-worktree-fg)]" />
+        )}
+      </button>
+      <BranchList
+        isLoading={branchesQuery.isLoading}
+        isError={branchesQuery.isError}
+        error={branchesQuery.error}
+        list={branchList.list}
+      />
+    </div>
   );
 }
 
@@ -226,12 +272,11 @@ export const WorktreeButtonGroup = memo(function WorktreeButtonGroup({
   selectedBranch,
   onSelectedBranchChange,
   modes,
-  enableModeShortcut,
+  enableShortcuts = true,
   variant = "chip",
 }: WorktreeButtonGroupProps): ReactElement {
   const { t } = useUiTranslation();
-  const [open, setOpen] = useState(false);
-  const [query, setQuery] = useState("");
+  const { open, setOpen, query, setQuery, contentProps } = useBranchPickerOpen(enableShortcuts);
   const branchesQuery = useListBranches(
     { project_id: projectId },
     { query: { enabled: open || selectedBranch != null } },
@@ -243,7 +288,7 @@ export const WorktreeButtonGroup = memo(function WorktreeButtonGroup({
     selectedBranch,
   );
 
-  const closePicker = useCallback(() => setOpen(false), []);
+  const closePicker = useCallback(() => setOpen(false), [setOpen]);
   const { selectBranch, handlePick } = useBranchSelection({
     branches,
     defaultBranch,
@@ -273,7 +318,7 @@ export const WorktreeButtonGroup = memo(function WorktreeButtonGroup({
       state={state}
       modes={modes}
       effectHint={effectHint}
-      enableModeShortcut={enableModeShortcut}
+      enableModeShortcut={enableShortcuts}
       projectId={projectId}
     />
   );
@@ -283,6 +328,8 @@ export const WorktreeButtonGroup = memo(function WorktreeButtonGroup({
       className={cn(
         variant === "manifest" ? WORKTREE_MANIFEST_GROUP : WORKTREE_GROUP,
         reuseFlash && "worktree-reuse-flash",
+        // On phone the manifest group has no box of its own: its tokens flash.
+        reuseFlash && variant === "manifest" && "phone:[&_button]:worktree-reuse-flash",
       )}
     >
       {variant === "manifest" && modePicker}
@@ -295,11 +342,13 @@ export const WorktreeButtonGroup = memo(function WorktreeButtonGroup({
         query={query}
         branchLabel={branchLabel}
         effectHint={effectHint}
+        showShortcut={enableShortcuts}
         defaultBranch={defaultBranch}
         selectedBranch={selectedBranch}
         branchesQuery={branchesQuery}
         branchList={branchList}
         onOpenChange={setOpen}
+        contentProps={contentProps}
         onQueryChange={setQuery}
         onSelectDefault={() => selectBranch(null)}
       />
@@ -375,6 +424,7 @@ function useBranchPickerList({
   onPick: (branch: BranchInfo) => void;
 }) {
   const { t } = useUiTranslation();
+  const phone = useIsMobile();
   const renderBranchRow = useCallback(
     (ctx: BranchListRowContext) => (
       <BranchRow
@@ -392,7 +442,7 @@ function useBranchPickerList({
     query,
     onPick,
     renderRow: renderBranchRow,
-    height: 240,
+    height: phone ? phoneBranchListHeight(branches.length) : 240,
     emptyState: (
       <p className="text-sm text-muted-foreground p-3 text-center">
         {t("conversation.stream.worktreePopover.noMatchingBranches", "No matching branches.")}

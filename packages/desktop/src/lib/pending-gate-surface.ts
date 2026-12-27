@@ -21,6 +21,18 @@ function rendersOn(featureId: number, surface: GatePopoverSurface): boolean {
 
 const SURFACES: readonly GatePopoverSurface[] = ["rail", "for-me", "tree", "working", "recent"];
 
+/** The quick reply the icon inside `row` opens; null when it has none (nothing to answer, a plan). */
+export function quickReplyIconIn(
+  row: HTMLElement,
+): { featureId: number; surface: GatePopoverSurface } | null {
+  const icon = row.querySelector(`[${GATE_TRIGGER_ATTRIBUTES.trigger}]`);
+  const featureId = Number(icon?.getAttribute(GATE_TRIGGER_ATTRIBUTES.featureId));
+  const surface = SURFACES.find(
+    (name) => name === icon?.getAttribute(GATE_TRIGGER_ATTRIBUTES.surface),
+  );
+  return icon && surface && Number.isInteger(featureId) ? { featureId, surface } : null;
+}
+
 /**
  * Where to open `featureId`'s quick reply: the first of `preferred` whose row
  * renders it (the surface the popover was on, then the one that owns it), else

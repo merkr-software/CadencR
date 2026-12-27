@@ -12,6 +12,8 @@ import { clearStorageMaintenanceStatus } from "@/stores/storage-maintenance-stor
 import { useGitStatusStore } from "@/stores/useGitStatusStore";
 import { resetServerClock } from "@/lib/server-clock";
 import { invalidateByUrlPrefix, queryClient } from "@/lib/queryClient";
+import { invalidateGoals } from "@/lib/goal/invalidate";
+import { invalidateQuotas } from "@/lib/quota/invalidate";
 import type { EnvelopeDispatcher, SessionStatusState } from "@/stores/session-status-store";
 
 const APP_WS_SOURCE = "app-ws";
@@ -46,7 +48,7 @@ function replayAppSubscriptions(connection: AppWsConnection): void {
   const { ws } = connection;
   sendAppEnvelope(ws, "subscribe.session_status");
   sendAppEnvelope(ws, "subscribe.feature_events");
-  // An agent's project_archive_session: the Archive dialog's toast and teardown.
+  // An agent's archive tool: the Archive dialog's toast and teardown.
   sendAppEnvelope(ws, "subscribe.agent_archived_events");
   // Every archive and each of its cleanup steps, whoever made it: the local
   // teardown and the cleanup this client shows.
@@ -58,8 +60,16 @@ function replayAppSubscriptions(connection: AppWsConnection): void {
   sendAppEnvelope(ws, "subscribe.theme_events");
   // Custom tab folders changed on disk: refetch the list, reload live tabs.
   sendAppEnvelope(ws, "subscribe.plugin_tab_events");
+  // What plugins show on the sidebar's conversations.
+  sendAppEnvelope(ws, "subscribe.plugin_indicator_events");
+  // The commands custom pages keep running: one started, is stopping or ended.
+  sendAppEnvelope(ws, "subscribe.page_process_events");
   // Prompts queued for after a turn: delivery happens server-side at turn end.
   sendAppEnvelope(ws, "subscribe.prompt_queue_events");
+  // Accounts' usage limits, and conversations one stopped.
+  sendAppEnvelope(ws, "subscribe.quota_events");
+  // The goals agents work towards.
+  sendAppEnvelope(ws, "subscribe.goal_events");
   // Agents' project_ask_ui asks: one answered on another device leaves here.
   sendAppEnvelope(ws, "subscribe.ui_ask_events");
   sendAppEnvelope(ws, "subscribe.custom_action_events");
@@ -67,6 +77,8 @@ function replayAppSubscriptions(connection: AppWsConnection): void {
   sendAppEnvelope(ws, "subscribe.storage_maintenance_events");
   // Which agents the last restart interrupted, and which were resumed.
   sendAppEnvelope(ws, "subscribe.restart_continuation_events");
+  // Machines paired, unpaired, reachable or not: the machine registry rereads its bundle.
+  sendAppEnvelope(ws, "subscribe.mesh_events");
   connection.unsubscribeForgeVisibility = subscribeForgeStatus(ws);
   if (!isBrowserRemote()) {
     sendAppEnvelope(ws, "subscribe.remote_events");
@@ -82,6 +94,8 @@ function replayAppSubscriptions(connection: AppWsConnection): void {
  */
 function resyncAppState(): void {
   void invalidateByUrlPrefix(queryClient, "/api/archive-cleanups");
+  invalidateQuotas(queryClient, {});
+  void invalidateGoals(queryClient);
   void hydratePrStatuses();
 }
 

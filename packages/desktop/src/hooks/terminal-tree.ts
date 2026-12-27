@@ -24,7 +24,7 @@ export interface TerminalLeaf {
 }
 
 /** A split node contains two children arranged in a given orientation */
-export interface TerminalSplit {
+interface TerminalSplit {
   type: "split";
   orientation: SplitOrientation;
   children: [SplitNode, SplitNode];

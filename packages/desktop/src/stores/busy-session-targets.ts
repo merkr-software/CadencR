@@ -9,6 +9,7 @@
 import type { LiveAgentStatus } from "@/types/agent";
 import { useSessionStatusStore } from "@/stores/session-status-store";
 import { useWsSessionStore } from "@/stores/ws-session-store";
+import { isRemoteSessionId } from "@/stores/ws-session-targets";
 
 /** Mid-turn: the agent is working (a gate waiting on the user excluded). */
 export const MID_TURN: ReadonlySet<LiveAgentStatus> = new Set(["agent"]);
@@ -25,6 +26,9 @@ export interface BusySessionTargets {
 export function busySessionTargets(statuses: ReadonlySet<LiveAgentStatus>): BusySessionTargets {
   const loadedByDbId = new Map<number, string>();
   for (const [sessionId, session] of Object.entries(useWsSessionStore.getState().sessions)) {
+    // Another machine's conversation shares no ids with this machine's status
+    // book, and "Stop all agents" never reaches across the mesh.
+    if (isRemoteSessionId(sessionId)) continue;
     if (session.sessionDbId != null && session.serverSessionId) {
       loadedByDbId.set(session.sessionDbId, sessionId);
     }

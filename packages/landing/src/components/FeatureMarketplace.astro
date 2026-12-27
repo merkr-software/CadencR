@@ -1,0 +1,116 @@
+---
+import { Image } from "astro:assets";
+import type { ImageMetadata } from "astro";
+import Wrap from "@/components/ui/Wrap.astro";
+import Eyebrow from "@/components/ui/Eyebrow.astro";
+import SectionHeading from "@/components/ui/SectionHeading.astro";
+import Lede from "@/components/ui/Lede.astro";
+import BulletList from "@/components/ui/BulletList.astro";
+import TextLink from "@/components/ui/TextLink.astro";
+import TwoUp from "@/components/ui/TwoUp.astro";
+import FeatureMedia from "@/components/ui/FeatureMedia.astro";
+import ThemeSwitcher from "@/components/ThemeSwitcher.astro";
+import { getDocHref } from "@/lib/docs";
+import marketplaceImage from "@/assets/marketplace.png";
+import cursorLogo from "@/assets/providers/cursor.png";
+import antigravityLogo from "@/assets/providers/antigravity.png";
+
+interface Category {
+  title: string;
+  body: string;
+  logos?: ImageMetadata[];
+}
+
+const categories: Category[] = [
+  {
+    title: "Agents",
+    body: "Cursor and Antigravity are official plugins. You can also connect any agent that speaks ACP.",
+    logos: [cursorLogo, antigravityLogo],
+  },
+  {
+    title: "Themes",
+    body: "Official themes, dark and light, on top of the built-in ones. Duplicate one to make it yours.",
+  },
+  {
+    title: "Language servers",
+    body: "Definitions, diagnostics, and rename for TypeScript, Python, Rust, Go, and more.",
+  },
+  {
+    title: "Tabs and pages",
+    body: "Put a tool beside the agent, or give it its own page in the sidebar. GitHub is the first official one.",
+  },
+  {
+    title: "Skills",
+    body: "Skill packs for the agent CLIs you use, installed through each CLI's own plugin commands.",
+  },
+  {
+    title: "MCP servers",
+    body: "Search the official MCP Registry and add a server to the CLIs you choose.",
+  },
+];
+---
+<section id="marketplace" class="relative scroll-mt-16 py-16 sm:py-20">
+  <Wrap>
+    <div class="reveal mx-auto max-w-[640px] text-center">
+      <Eyebrow index="03">Marketplace</Eyebrow>
+      <SectionHeading>Make CadencR your own.</SectionHeading>
+      <Lede class="mx-auto mt-3">
+        Add an agent, a theme, a language server, or a whole new tab
+        <span class="em">without leaving the app</span>. Before a plugin runs its own code, CadencR
+        shows what it asks for, and you decide.
+      </Lede>
+    </div>
+
+    <div class="reveal reveal-late mx-auto mt-10 max-w-[1000px]">
+      <FeatureMedia
+        src={marketplaceImage}
+        alt="The CadencR marketplace: a featured plugin, a search field, and plugins grouped by category"
+        bleed={false}
+        sizes="(min-width: 1080px) 1000px, 100vw"
+      />
+    </div>
+
+    <ul
+      class="reveal mx-auto mt-10 grid max-w-[1080px] list-none gap-2.5 p-0 sm:grid-cols-2 lg:grid-cols-3"
+      role="list"
+    >
+      {categories.map((category) => (
+        <li class="soft-panel px-5 py-5">
+          <h3 class="flex min-h-6 items-center gap-2.5 text-[15px] font-semibold tracking-[-0.005em] text-foreground">
+            {category.title}
+            {category.logos?.map((logo) => (
+              <Image src={logo} alt="" width={40} height={40} class="h-5 w-5 object-contain" />
+            ))}
+          </h3>
+          <p class="mt-1.5 text-[13.5px] leading-[1.6] text-muted-foreground">{category.body}</p>
+        </li>
+      ))}
+    </ul>
+
+    <div class="mt-16 sm:mt-20">
+      <TwoUp>
+        <div class="reveal">
+          <h3 class="type-h2 text-[clamp(22px,2.6vw,28px)] [text-wrap:balance]">
+            Set it up the way you work.
+          </h3>
+          <Lede class="mt-3">
+            Pick a theme and the whole app follows: agents, editor, terminal, and diffs.
+          </Lede>
+          <BulletList>
+            <li><strong>Your agent's output:</strong> one line per run of tool calls, or every step open.</li>
+            <li><strong>Your sidebar:</strong> four presets, then choose what each row shows.</li>
+            <li><strong>Your commands:</strong> tests, dev servers, and deploys, one click from the conversation.</li>
+            <li><strong>Your own plugins:</strong> start one in the app and build it with the public SDK.</li>
+          </BulletList>
+          <p class="mt-6 flex flex-wrap gap-x-6 gap-y-3">
+            <TextLink href={getDocHref("marketplace")}>Marketplace guide</TextLink>
+            <TextLink href={getDocHref("libraries")}>Build a plugin</TextLink>
+          </p>
+        </div>
+        <div class="reveal reveal-late">
+          <ThemeSwitcher />
+        </div>
+      </TwoUp>
+    </div>
+  </Wrap>
+</section>

@@ -8,6 +8,7 @@ import { retireSocket } from "@/lib/ws-lifecycle";
 import type { StoreAccessors } from "./ws-envelope-types";
 import type { SessionEntry, WsSessionStore } from "./ws-session-types";
 import { updateSession } from "./ws-session-types";
+import { reportUnsentCommands } from "./ws-session-commands";
 
 type TransportActions = Pick<
   WsSessionStore,
@@ -24,14 +25,15 @@ export function createWsSessionTransportActions(deps: TransportActionDeps): Tran
   const { ctx, sendRaw, sourceKey } = deps;
   const { get, set } = ctx;
 
-  function closeSession(sessionId: string, stopRuntime: boolean): void {
+  function closeSession(sessionId: string, stopRuntime: boolean, reason?: string): void {
     retireSocket(sourceKey(sessionId));
     const session = get().sessions[sessionId];
     const transport = ctx.transport.get(sessionId);
     if (stopRuntime && session?.serverSessionId) {
       transport?.conn?.sendJson(createDestroy(session.serverSessionId));
     }
-    ctx.transport.remove(sessionId);
+    if (reason !== undefined) reportUnsentCommands(ctx, sessionId, reason);
+    ctx.transport.remove(sessionId, reason);
 
     const { [sessionId]: _, ...rest } = get().sessions;
     set({ sessions: rest });
@@ -39,7 +41,7 @@ export function createWsSessionTransportActions(deps: TransportActionDeps): Tran
 
   return {
     disconnect: (sessionId: string) => closeSession(sessionId, true),
-    release: (sessionId: string) => closeSession(sessionId, false),
+    release: (sessionId: string, reason?: string) => closeSession(sessionId, false, reason),
 
     send: sendRaw,
 

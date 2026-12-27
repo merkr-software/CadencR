@@ -8,20 +8,22 @@ import {
   MessageSquareCode,
   SquareTerminal,
   TextSelect,
+  TicketIcon,
   X,
 } from "lucide-react";
 import { LightboxThumbnail } from "@/components/image-lightbox/LightboxThumbnail";
 import type { ImageAttachment } from "@/hooks/useImageAttachments";
 import { openImageLightbox, type LightboxImage } from "@/stores/image-lightbox-store";
 import {
-  composerKeyFor,
   useComposerContextItems,
   useComposerContextStore,
   type ComposerContextItem,
   type ComposerContextKind,
 } from "@/stores/composer-context-store";
 import { useWorkspaceHasGit } from "@/hooks/useProjectGit";
+import { cn } from "@/lib/utils";
 import { useComposerContext } from "./ComposerContext";
+import { PreparedConversationNotice } from "./PreparedConversationNotice";
 import { PullRequestLinkSuggestion } from "./PullRequestLinkSuggestion";
 import { ReviewCommentsSuggestion } from "./ReviewCommentsSuggestion";
 
@@ -31,6 +33,7 @@ const KIND_ICON: Record<ComposerContextKind, typeof FileText> = {
   terminal: SquareTerminal,
   pull_request: GitPullRequest,
   review: MessageSquareCode,
+  ticket: TicketIcon,
 };
 
 /**
@@ -41,8 +44,7 @@ const KIND_ICON: Record<ComposerContextKind, typeof FileText> = {
  */
 export const ContextTray = memo(function ContextTray(): ReactElement | null {
   const { t } = useUiTranslation();
-  const { featureId, attachments } = useComposerContext();
-  const key = composerKeyFor(featureId);
+  const { composerKey: key, attachments } = useComposerContext();
   const items = useComposerContextItems(key);
   const remove = useCallback(
     (id: string) => useComposerContextStore.getState().remove(key, id),
@@ -64,6 +66,7 @@ export const ContextTray = memo(function ContextTray(): ReactElement | null {
       )}
       className="flex flex-wrap items-center gap-1.5 px-3 pt-2.5 empty:hidden"
     >
+      <PreparedConversationNotice />
       {hasContent && <AttachmentChips items={attachments.items} onRemove={attachments.remove} />}
       {items.map((item) => (
         <ContextChip key={item.id} item={item} onRemove={remove} />
@@ -87,6 +90,7 @@ function ContextChip({
       icon={<Icon className="size-3.5 shrink-0 text-muted-foreground" />}
       label={contextItemLabel(t, item)}
       detail={contextItemDetail(t, item)}
+      wideDetail={item.kind === "ticket"}
       title={item.content.length > 400 ? `${item.content.slice(0, 400)}…` : item.content}
       onRemove={() => onRemove(item.id)}
     />
@@ -143,10 +147,11 @@ export function AttachmentChips({
   );
 }
 
-export function Chip({
+function Chip({
   icon,
   label,
   detail,
+  wideDetail = false,
   title,
   onRemove,
   children,
@@ -154,6 +159,8 @@ export function Chip({
   icon: ReactNode;
   label: string;
   detail?: string;
+  /** The detail is the long part (a ticket's title): it is cut, not the label. */
+  wideDetail?: boolean;
   title?: string;
   onRemove?: () => void;
   children?: ReactNode;
@@ -165,8 +172,19 @@ export function Chip({
       className="group/chip inline-flex h-7 max-w-[280px] items-center gap-1.5 rounded-md border border-border/70 bg-muted/40 pr-1 pl-1.5 text-[12px]"
     >
       {icon}
-      <span className="min-w-0 truncate font-medium text-foreground/90">{label}</span>
-      {detail && <span className="shrink-0 text-muted-foreground">{detail}</span>}
+      <span
+        className={cn(
+          "font-medium text-foreground/90",
+          wideDetail ? "shrink-0" : "min-w-0 truncate",
+        )}
+      >
+        {label}
+      </span>
+      {detail && (
+        <span className={cn("text-muted-foreground", wideDetail ? "min-w-0 truncate" : "shrink-0")}>
+          {detail}
+        </span>
+      )}
       {children}
       {onRemove && (
         <button

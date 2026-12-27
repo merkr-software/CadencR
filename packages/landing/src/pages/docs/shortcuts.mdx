@@ -1,26 +1,24 @@
 ---
 layout: "@/layouts/DocLayout.astro"
 title: "Shortcuts"
-description: "A practical keyboard shortcuts guide for moving around CadencR with less mouse travel and less hunting around."
-lastReviewed: "2026-10-13"
-version: "0.13.0"
+description: "Every keyboard shortcut of CadencR, by place in the app."
+lastReviewed: "2026-12-27"
+version: "0.18.0"
 ---
 
 import DocScreenshot from "@/components/docs/DocScreenshot.astro";
-import pageImage from "@/assets/docs/v0.13.0/shortcuts.png";
+import pageImage from "@/assets/docs/v0.18.0/shortcuts.png";
 
 import DocCallout from "@/components/docs/DocCallout.astro";
 import ShortcutTable from "@/components/docs/ShortcutTable.astro";
 import Kbd from "@/components/ui/Kbd.astro";
 
-If CadencR is where you keep work moving, shortcuts help you spend less time reaching for the mouse.
-
-You do **not** need to memorize every key combo on day one. Learn the few that save you the most time, then add more as you go.
+The tables below come from the app's own list, so they match what you see when you press <Kbd>⌘</Kbd> <Kbd>⇧</Kbd> <Kbd>?</Kbd> in CadencR. Learn the few that save you the most time first.
 
 <DocScreenshot
   src={pageImage}
-  alt="The current searchable keyboard-shortcuts helper. The tables below use the same desktop registry."
-  caption="The current searchable keyboard-shortcuts helper. The tables below use the same desktop registry."
+  alt="The keyboard shortcuts dialog with its search field and shortcuts grouped by area."
+  caption="Search every shortcut from the app."
   bordered={false}
   rounded
   elevated
@@ -28,35 +26,36 @@ You do **not** need to memorize every key combo on day one. Learn the few that s
 
 ## How shortcut scopes work
 
-CadencR binds shortcuts to **scopes** instead of throwing every binding at the global keyboard listener. The same combo can do different jobs in different scopes — that is normal and on purpose.
+A shortcut works in a **scope**: a place in the app. The same keys can do different things in different scopes. The ones you will meet most often:
 
-The scopes you will meet most often:
-
-- **Global** — work anywhere in the app.
-- **Feature panes** — the Agent / Editor / Terminal / Git tabs inside a feature workspace.
-- **Feature actions** — header buttons (commit, push, branch picker, …).
-- **Agent & prompt** — when the Agent tab is focused.
-- **Plan approval / Tool permission / Agent questions** — temporary scopes that turn on while a prompt is showing.
-- **Diff viewer** — when the Git tab is focused.
-- **Editor / Terminal / Browser** — when those tabs have focus.
+- **Global**: work anywhere in the app.
+- **Feature panes**: go to the Agent, Editor, Terminal, Git, or Browser tab of a conversation.
+- **Feature actions**: header buttons (commit, push, branch picker, …).
+- **Agent & prompt**: when the Agent tab is focused.
+- **Plan approval / Tool permission / Agent questions**: temporary scopes that turn on while a prompt is showing.
+- **Git tab**: when the Git tab is focused.
+- **Editor / Terminal / Browser**: when those tabs have focus.
 
 <ShortcutTable scope="global" />
+
+<ShortcutTable scope="command-palette" />
 
 <ShortcutTable scope="settings" />
 
 <ShortcutTable scope="sidebar" />
 
-<ShortcutTable scope="feature-panes" heading="Feature workspace — tabs" />
+<ShortcutTable scope="feature-panes" heading="Feature workspace: tabs" />
 
-<ShortcutTable scope="feature" heading="Feature workspace — actions" />
+<ShortcutTable scope="feature" heading="Feature workspace: actions" />
 
 <ShortcutTable scope="agent" />
 
 <ShortcutTable scope="model-picker" />
 
-<DocCallout title="Why ⌘ Enter does two things" variant="note">
-  Inside a focused prompt with text, <Kbd>⌘</Kbd> <Kbd>↵</Kbd> sends. Outside the prompt it
-  maximizes the session. Same combo, different scope — pick whichever feels natural for the moment.
+<DocCallout title="Enter sends, ⌘ Enter queues" variant="note">
+  In the message field, <Kbd>↵</Kbd> sends, or steers an agent at work, and <Kbd>⇧</Kbd>{" "}
+  <Kbd>↵</Kbd> adds a line. <Kbd>⌘</Kbd> <Kbd>↵</Kbd> keeps the message until the agent finishes its
+  turn.
 </DocCallout>
 
 <ShortcutTable scope="plan-approval" />
@@ -77,7 +76,7 @@ The scopes you will meet most often:
 
 <DocCallout title="Heads up: editor vs terminal" variant="note">
   Both surfaces use <Kbd>⌘</Kbd> <Kbd>D</Kbd> / <Kbd>⌘</Kbd> <Kbd>⇧</Kbd> <Kbd>D</Kbd> for splits,
-  but the directions are intentionally **opposite** — most people want different defaults in each.
+  but the directions are intentionally **opposite**: most people want different defaults in each.
 </DocCallout>
 
 <DocCallout title="On Linux" variant="note">
@@ -90,27 +89,25 @@ The scopes you will meet most often:
   <Kbd>K</Kbd>, and delete the line with <Kbd>Ctrl</Kbd> <Kbd>Shift</Kbd> <Kbd>Backspace</Kbd>.
 </DocCallout>
 
-<ShortcutTable scope="unified-agents" heading="Unified agent list" />
+<ShortcutTable scope="unified-agents" heading="Agents page" />
 
-## Newer workflows to know
+## Shortcuts of your own
 
-- Use `Alt+Up` / `Alt+Down` for the conversation's user-message navigator.
-- The worktree-behavior cycle skips choices that do not apply to the selected branch.
-- The model-picker scope includes starring a model; the same save binding has other meanings outside that picker.
-- Git navigation includes its current views, diff presentation, staging, and review context. Follow the scope's table rather than assuming every Git action uses a global shortcut.
-- Image viewers provide their own navigation and close controls while open.
+- **Saved layouts**: open the layout menu of a conversation, then **Keyboard shortcuts…**, to record keys for each layout.
+- **Custom actions**: the first nine run with <Kbd>⌘</Kbd> <Kbd>⌥</Kbd> <Kbd>1</Kbd> to <Kbd>9</Kbd>. See [Custom actions](../custom-actions/).
+- **Plugins** can add shortcuts for their own tabs and pages.
 
-Bindings are customizable in the app. These tables list registry defaults and alternate combinations; your saved overrides can differ. `Cmd` on macOS corresponds to the platform's `Ctrl` modifier where applicable.
+The shortcuts in the tables are fixed.
 
-## Three habits worth forming
+## Three to start with
 
-1. **Anchor on three keys**: <Kbd>⌘</Kbd> <Kbd>K</Kbd> for the command palette, <Kbd>⌘</Kbd> <Kbd>/</Kbd> for help, and <Kbd>⌘</Kbd> <Kbd>⇧</Kbd> <Kbd>A</Kbd>/<Kbd>E</Kbd>/<Kbd>T</Kbd>/<Kbd>G</Kbd> for the four panes.
-2. **Move with the keyboard**, not just type with it. <Kbd>⌘</Kbd> <Kbd>⌥</Kbd> + arrows works almost everywhere there is something to move between. In the Browser, <Kbd>⌘</Kbd> <Kbd>L</Kbd> jumps straight to the address bar.
-3. **Use approval keys** when the agent pauses. <Kbd>⌘</Kbd> <Kbd>Y</Kbd> / <Kbd>⌘</Kbd> <Kbd>N</Kbd> / <Kbd>Esc</Kbd> is a much smoother review loop than reaching for the mouse on every prompt.
+1. **Get around**: <Kbd>⌘</Kbd> <Kbd>K</Kbd> for the command palette, <Kbd>⌘</Kbd> <Kbd>⇧</Kbd> <Kbd>?</Kbd> for this list, and <Kbd>⌘</Kbd> <Kbd>⇧</Kbd> <Kbd>A</Kbd>/<Kbd>E</Kbd>/<Kbd>T</Kbd>/<Kbd>G</Kbd>/<Kbd>B</Kbd> for the tabs.
+2. **Go to what needs you**: <Kbd>⌘</Kbd> <Kbd>J</Kbd> opens the next action for you, and <Kbd>⌘</Kbd> <Kbd>⌥</Kbd> + arrows moves between rows, panes, and agents.
+3. **Answer the agent**: <Kbd>⌘</Kbd> <Kbd>Y</Kbd> approves a plan or allows a tool once, and <Kbd>⌘</Kbd> <Kbd>N</Kbd> asks for changes or denies.
 
 ## Related docs
 
 - [Feature workspace](../feature-workspace/) for where most of these bindings apply
-- [Session view](../session-view/) for the approval and permission flows in detail
-- [Unified agent list](../unified-agent-list/) for the grid-navigation shortcuts in practice
+- [Approvals & permissions](../approvals/) for plans, permissions, and questions
+- [Agents page](../unified-agent-list/) for the pane-navigation shortcuts in practice
 - [Prompt](../prompting/) for the model picker, thinking-effort, and permission-mode controls

@@ -1,27 +1,36 @@
-import { useEffect, useLayoutEffect, useState, type ReactNode, type RefObject } from "react";
+import { useLayoutEffect, useState, type ReactNode } from "react";
 import {
   $createTextNode,
   $getSelection,
   $isRangeSelection,
   $isTextNode,
-  COMMAND_PRIORITY_HIGH,
-  KEY_ARROW_DOWN_COMMAND,
-  KEY_ARROW_UP_COMMAND,
-  KEY_ENTER_COMMAND,
-  KEY_ESCAPE_COMMAND,
-  KEY_TAB_COMMAND,
   type LexicalEditor,
-  type LexicalNode,
   type TextNode,
 } from "lexical";
-import { composerOptionId } from "@/components/composer/ComposerPopover";
 import { shallow } from "zustand/shallow";
+import { $createReferenceNode } from "../nodes/create-reference-node";
+import { serializePromptReference, type PromptReference } from "../prompt-syntax";
 import { composerPopoverPlacement } from "./composer-popover-placement";
 
 /** Result of matching a trigger character (e.g. `@` or `/`) before the cursor. */
 interface TriggerMatch {
   query: string;
   triggerOffset: number;
+}
+
+/** Conversation titles hold spaces, so only `@@` lets its query run past one. */
+const SPACED_TRIGGER = "@@";
+
+/** Where a `@@` query ends although spaces don't end it: at a line or at the next trigger. */
+const SPACED_QUERY_END = /^\s|\n|\s[@/$]/;
+
+/** A word the trigger would continue may end in the sibling before this node, as may a reference. */
+function followsWord(node: TextNode, triggerOffset: number): boolean {
+  const before =
+    triggerOffset > 0
+      ? node.getTextContent()[triggerOffset - 1]
+      : node.getPreviousSibling()?.getTextContent().at(-1);
+  return before !== undefined && !/\s/.test(before);
 }
 
 /**
@@ -36,24 +45,23 @@ export function getTriggerMatch(
 ): TriggerMatch | null {
   const text = anchorNode.getTextContent().slice(0, anchorOffset);
   const idx = text.lastIndexOf(triggerChar);
-  if (idx === -1) return null;
-  if (idx > 0 && !/\s/.test(text[idx - 1])) return null;
+  if (idx === -1 || followsWord(anchorNode, idx)) return null;
 
   const query = text.slice(idx + triggerChar.length);
-  if (query.includes(" ")) return null;
+  const queryEnd = triggerChar === SPACED_TRIGGER ? SPACED_QUERY_END : /\s/;
+  if (queryEnd.test(query)) return null;
 
   return { query, triggerOffset: idx };
 }
 
 /**
  * Replaces the trigger text (e.g. `@query` or `/query`) in the current selection
- * with a new Lexical node. Moves the cursor after the inserted node.
+ * with the token of `reference`. Moves the cursor after it.
  */
-export function replaceTriggerWithNode(
+export function replaceTriggerWithReference(
   editor: LexicalEditor,
   triggerChar: string,
-  createNode: (value: string) => LexicalNode,
-  value: string,
+  reference: PromptReference,
   onDone: () => void,
 ): void {
   editor.update(() => {
@@ -68,7 +76,7 @@ export function replaceTriggerWithNode(
     if (!match) return;
 
     const triggerEnd = match.triggerOffset + triggerChar.length + match.query.length;
-    const newNode = createNode(value);
+    const token = $createReferenceNode({ reference, raw: serializePromptReference(reference) });
 
     const splitPoints = [match.triggerOffset, triggerEnd].filter(
       (p) => p > 0 && p < node.getTextContentSize(),
@@ -86,130 +94,15 @@ export function replaceTriggerWithNode(
       offset += len;
     }
 
-    parts[targetIndex].replace(newNode);
+    parts[targetIndex].replace(token);
     // Insert a trailing space so the cursor has a proper text position
     // after the token node (which has canInsertTextAfter() = false).
     const spaceNode = $createTextNode(" ");
-    newNode.insertAfter(spaceNode);
+    token.insertAfter(spaceNode);
     spaceNode.select();
   });
 
   onDone();
-}
-
-/** Hook state expected from the underlying trigger hook (useFileMention / useSlashCommand). */
-interface TriggerHookState {
-  isOpen: boolean;
-  close: () => void;
-  handleKeyDown: (e: React.KeyboardEvent<HTMLTextAreaElement>, text: string) => void;
-  filteredItems: readonly unknown[];
-  selectedIndex: number;
-}
-
-/**
- * Registers the 5 keyboard commands (ArrowUp, ArrowDown, Enter, Tab, Escape)
- * on the editor while the popover is open, and — when `listId` is given —
- * points the editor root's combobox ARIA at the popover's listbox so screen
- * readers announce the highlighted option.
- *
- * `shown` says the popover is on screen. Shown with no option to pick
- * (loading, failed), it owns Enter and Tab and does nothing: they never send
- * the draft from under it, Esc closes it first. Open but not shown (nothing
- * matched), Enter and Tab fall through to the editor as usual.
- */
-export function usePopoverKeyboardCommands<T>(
-  editor: LexicalEditor,
-  isOpen: boolean,
-  shown: boolean,
-  hookRef: RefObject<TriggerHookState>,
-  getSelectedValue: () => T | undefined,
-  onSelect: (value: T) => void,
-  listId?: string,
-): void {
-  useComboboxAria(editor, isOpen, listId, hookRef.current?.selectedIndex ?? 0);
-  useEffect(() => {
-    if (!isOpen) return;
-
-    const fakeEvent = (key: string) =>
-      ({
-        key,
-        preventDefault: () => {},
-        shiftKey: false,
-        metaKey: false,
-        altKey: false,
-      }) as React.KeyboardEvent<HTMLTextAreaElement>;
-
-    /** Enter or Tab: pick the highlighted option, or swallow the key under a shown empty list. */
-    const confirm = (e: KeyboardEvent | null): boolean => {
-      const val = getSelectedValue();
-      if (val === undefined) {
-        if (!shown || hookRef.current.filteredItems.length > 0) return false;
-        e?.preventDefault();
-        return true;
-      }
-      e?.preventDefault();
-      onSelect(val);
-      return true;
-    };
-
-    const commands = [
-      editor.registerCommand(
-        KEY_ARROW_DOWN_COMMAND,
-        (e) => {
-          e?.preventDefault();
-          hookRef.current.handleKeyDown(fakeEvent("ArrowDown"), "");
-          return true;
-        },
-        COMMAND_PRIORITY_HIGH,
-      ),
-      editor.registerCommand(
-        KEY_ARROW_UP_COMMAND,
-        (e) => {
-          e?.preventDefault();
-          hookRef.current.handleKeyDown(fakeEvent("ArrowUp"), "");
-          return true;
-        },
-        COMMAND_PRIORITY_HIGH,
-      ),
-      editor.registerCommand(KEY_ENTER_COMMAND, confirm, COMMAND_PRIORITY_HIGH),
-      editor.registerCommand(KEY_TAB_COMMAND, confirm, COMMAND_PRIORITY_HIGH),
-      editor.registerCommand(
-        KEY_ESCAPE_COMMAND,
-        (e) => {
-          // The popover owns this Esc: nothing above the editor (agent stop,
-          // pane close) may also react to it.
-          e?.preventDefault();
-          e?.stopPropagation();
-          hookRef.current.close();
-          return true;
-        },
-        COMMAND_PRIORITY_HIGH,
-      ),
-    ];
-
-    return () => commands.forEach((unregister) => unregister());
-  }, [editor, isOpen, shown, hookRef, getSelectedValue, onSelect]);
-}
-
-/** Mirror an open typeahead onto the editor root's combobox attributes. */
-function useComboboxAria(
-  editor: LexicalEditor,
-  isOpen: boolean,
-  listId: string | undefined,
-  selectedIndex: number,
-): void {
-  useEffect(() => {
-    const root = editor.getRootElement();
-    if (!root || !listId) return;
-    if (!isOpen) {
-      root.setAttribute("aria-expanded", "false");
-      root.removeAttribute("aria-activedescendant");
-      return;
-    }
-    root.setAttribute("aria-expanded", "true");
-    root.setAttribute("aria-controls", listId);
-    root.setAttribute("aria-activedescendant", composerOptionId(listId, selectedIndex));
-  }, [editor, isOpen, listId, selectedIndex]);
 }
 
 /** Where a typeahead popover sits: at the composer card's width, rising from `bottom`. */
@@ -220,12 +113,17 @@ export interface ComposerPopoverAnchor {
   maxHeight: number;
 }
 
+/** A one-line list (files, conversations) wider than this only adds emptiness. */
+export const LIST_POPOVER_MAX_WIDTH = 560;
+
 /** Positions a typeahead popover at its anchor (see `useComposerPopoverAnchor`). */
 export function AnchoredPopover({
   anchor,
+  maxWidth,
   children,
 }: {
   anchor: ComposerPopoverAnchor;
+  maxWidth?: number;
   children: ReactNode;
 }) {
   return (
@@ -235,6 +133,7 @@ export function AnchoredPopover({
         left: anchor.left,
         top: anchor.bottom,
         width: anchor.width,
+        maxWidth,
         transform: "translateY(-100%)",
       }}
     >

@@ -1,20 +1,14 @@
 import type { ReactElement } from "react";
 
-import { FeatureTitleMenu } from "@/components/FeatureTitleMenu";
+import { FeatureTitle, type FeatureTitleProps } from "@/components/FeatureTitleMenu";
 import { ProjectBadge } from "@/components/ProjectBadge";
 import { STATUS_LABELS } from "@/components/StatusShape";
-import { Skeleton } from "@/components/ui/skeleton";
 import { ATTENTION_LABEL } from "@/lib/sidebar-attention";
 import { useFeatureStatus } from "@/stores/session-status-selectors";
 
-export interface PhoneFeatureTitleProps {
-  featureId: number;
+interface PhoneFeatureTitleProps {
   projectId: number;
-  featureTitle: string;
-  isAutoNaming: boolean;
-  canAutoRename: boolean;
-  isAutoRenamePending: boolean;
-  onAutoRename: () => void;
+  title: FeatureTitleProps;
 }
 
 /**
@@ -22,30 +16,11 @@ export interface PhoneFeatureTitleProps {
  * with the desktop layout): a status dot and the title, the same rename/copy
  * menu as on desktop. "…" after it holds the rest (`PhoneFeatureMoreSheet`).
  */
-export function PhoneFeatureTitle({
-  featureId,
-  projectId,
-  featureTitle,
-  isAutoNaming,
-  canAutoRename,
-  isAutoRenamePending,
-  onAutoRename,
-}: PhoneFeatureTitleProps): ReactElement {
+export function PhoneFeatureTitle({ projectId, title }: PhoneFeatureTitleProps): ReactElement {
   return (
     <div className="flex min-w-0 flex-1 items-center gap-2">
-      <PhoneStatusDot featureId={featureId} projectId={projectId} />
-      {isAutoNaming ? (
-        <Skeleton className="h-5 w-32" />
-      ) : (
-        <FeatureTitleMenu
-          featureId={featureId}
-          title={featureTitle}
-          canAutoRename={canAutoRename}
-          isAutoRenamePending={isAutoRenamePending}
-          onAutoRename={onAutoRename}
-          className="text-base"
-        />
-      )}
+      <PhoneStatusDot featureId={title.featureId} projectId={projectId} />
+      <FeatureTitle {...title} className="text-base" />
     </div>
   );
 }

@@ -41,12 +41,16 @@ export function HighlightedCode({
         {highlighted ?? plain}
       </code>
       {loading && (
-        <span
-          role="status"
-          className="mt-1 flex items-center gap-1 text-[11px] text-muted-foreground"
-        >
-          <Loader2Icon aria-hidden className="size-3 animate-spin" />
-          <span>{t("markdown.code.highlighting", "Highlighting…")}</span>
+        // Over the block's last line, taking no room: a line added under the
+        // code then removed would move everything around the block.
+        <span className="relative block h-0">
+          <span
+            role="status"
+            className="absolute right-0 bottom-0 flex items-center gap-1 text-[11px] text-muted-foreground"
+          >
+            <Loader2Icon aria-hidden className="size-3 animate-spin" />
+            <span>{t("markdown.code.highlighting", "Highlighting…")}</span>
+          </span>
         </span>
       )}
       {loader.status === "error" && (

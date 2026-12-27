@@ -1,0 +1,85 @@
+/* -------------------------------------------------------------------------
+ * A reference in a prompt (`@file`, `@@conversation`, `/command`, `$skill`):
+ * one anatomy for the draft, the sent bubble, history and the queue. Neutral
+ * ink on a faint wash; color lives only in the leading glyph.
+ *
+ * The glyph is a pseudo-element because the same element is also the DOM of a
+ * Lexical text node, which holds nothing but its label.
+ * ------------------------------------------------------------------------- */
+
+.prompt-reference {
+  display: inline-block;
+  box-sizing: border-box;
+  max-width: 100%;
+  overflow: clip;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  border-radius: 4px;
+  padding: 0 4px 0 3px;
+  background-color: color-mix(in oklab, var(--foreground) 8%, transparent);
+  color: var(--foreground);
+  font-style: normal;
+  font-weight: 500;
+  /* With its margins, exactly as tall as the surrounding line: two lines of
+   * references never touch, and the label falls on the text's baseline from the
+   * line's top. Baseline alignment would not do: WebKit puts the bottom edge of
+   * a box that clips on the baseline, 4px too high and stretching the line. */
+  margin-block: 2px;
+  line-height: calc(1lh - 4px);
+  vertical-align: top;
+  text-align: start;
+  text-decoration: none;
+  text-indent: 0;
+}
+
+.prompt-reference::before {
+  content: "";
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  margin-right: 4px;
+  background: var(--prompt-reference-image) center / contain no-repeat;
+  vertical-align: -2px;
+}
+
+.prompt-reference[data-prompt-reference="folder"]::before {
+  background: var(--acc-cyan);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+}
+
+/* The project's color dot, muted until the project is known, or its logo. */
+.prompt-reference[data-prompt-reference="conversation"]::before {
+  width: 8px;
+  height: 8px;
+  margin-inline: 2px 5px;
+  border-radius: 50%;
+  background: var(--prompt-reference-color, var(--muted-foreground));
+  vertical-align: 1px;
+}
+.prompt-reference[data-prompt-reference="conversation"][data-project-logo]::before {
+  width: 14px;
+  height: 14px;
+  margin-inline: 0 4px;
+  border-radius: 3px;
+  background: var(--prompt-reference-image) center / contain no-repeat;
+  vertical-align: -2px;
+}
+
+.prompt-reference[data-prompt-reference="command"]::before {
+  content: attr(data-trigger);
+  width: auto;
+  height: auto;
+  margin-inline: 1px 2px;
+  background: none;
+  color: var(--chip-violet-fg);
+  font-weight: 600;
+  vertical-align: baseline;
+}
+
+.prompt-reference[data-prompt-reference="cadencr"]::before {
+  background-image: url("../../../../assets/cadencr-mark-light.svg");
+}
+:root[data-appearance="dark"] .prompt-reference[data-prompt-reference="cadencr"]::before {
+  background-image: url("../../../../assets/cadencr-mark-dark.svg");
+}

@@ -10,9 +10,10 @@ import {
   type SplitOrientation,
   type TerminalLeaf,
 } from "./terminal-tree";
+import { trackFeature } from "@/lib/feature-usage";
 
 // Re-export tree types so existing consumers keep importing from this module.
-export type { SplitOrientation, TerminalLeaf, TerminalSplit, SplitNode } from "./terminal-tree";
+export type { SplitOrientation, TerminalLeaf, SplitNode } from "./terminal-tree";
 export { getLeaves, findAdjacentLeaf } from "./terminal-tree";
 
 /** Flat pane info exposed to callers that don't need the tree structure */
@@ -323,8 +324,10 @@ export function useTerminalState(featureId: number) {
     [featureId],
   );
   const splitPane = useCallback(
-    (leafId: string | undefined, orientation: SplitOrientation): string | null =>
-      useTerminalStore.getState().splitPane(featureId, leafId, orientation),
+    (leafId: string | undefined, orientation: SplitOrientation): string | null => {
+      trackFeature("terminal_split");
+      return useTerminalStore.getState().splitPane(featureId, leafId, orientation);
+    },
     [featureId],
   );
   const addPane = useCallback(

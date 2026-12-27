@@ -1,0 +1,116 @@
+/* -------------------------------------------------------------------------
+ * The draft as it is typed: markdown drawn over its own source. Every mark
+ * stays visible, only quieter, and nothing here changes a line's 22px height.
+ * References are in `reference/prompt-reference.css`.
+ * ------------------------------------------------------------------------- */
+
+.prompt-line {
+  --prompt-code-wash: color-mix(in oklab, var(--foreground) 7%, transparent);
+}
+
+.prompt-line[data-line="heading"] {
+  font-weight: 650;
+}
+.prompt-line[data-line="quote"] {
+  color: var(--muted-foreground);
+}
+/* Wrapped lines align after the marker. */
+.prompt-line[data-line="list"],
+.prompt-line[data-line="quote"] {
+  padding-inline-start: var(--prompt-line-hang, 0);
+  text-indent: calc(-1 * var(--prompt-line-hang, 0em));
+}
+
+.prompt-line[data-line^="fence"] {
+  padding-inline: 8px;
+  background-color: var(--prompt-code-wash);
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+}
+.prompt-line[data-line="fence-open"] {
+  border-start-start-radius: 5px;
+  border-start-end-radius: 5px;
+}
+.prompt-line[data-line="fence-close"],
+.prompt-line[data-line^="fence"]:last-child {
+  border-end-start-radius: 5px;
+  border-end-end-radius: 5px;
+}
+
+.md-strong {
+  font-weight: 650;
+}
+.md-em {
+  font-style: italic;
+}
+.md-strike {
+  color: var(--muted-foreground);
+  text-decoration: line-through;
+}
+.md-link {
+  text-decoration: underline;
+  text-decoration-color: color-mix(in oklab, currentColor 40%, transparent);
+  text-underline-offset: 3px;
+}
+.md-url,
+.md-lang {
+  color: var(--muted-foreground);
+}
+.md-bullet {
+  color: var(--muted-foreground);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Its line height is its own: a taller one would stretch the line it is in. */
+.md-code {
+  background-color: var(--prompt-code-wash);
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+  line-height: 1;
+}
+.md-code.md-mark {
+  border-start-start-radius: 3px;
+  border-end-start-radius: 3px;
+}
+.md-code:not(.md-mark) + .md-code.md-mark {
+  border-radius: 0 3px 3px 0;
+}
+
+/* iOS reads `spellcheck` on the whole field only, and underlines code and
+ * labels that ask not to be checked. */
+.prompt-line [spellcheck="false"]::spelling-error,
+.prompt-line[spellcheck="false"] ::spelling-error {
+  text-decoration: none;
+}
+
+/* Last, and stronger than the style it delimits. */
+.md-mark {
+  color: color-mix(in oklab, var(--muted-foreground) 62%, transparent);
+  font-style: normal;
+  font-weight: 400;
+  text-decoration: none;
+}
+
+/* In the draft a token is a plain inline box. Around an inline-block or a box
+ * that clips, browsers lose the caret: ⌘←, ⌘→, Home and End stop beside a token
+ * at the edge of a line, or inside it. So its label is cut short in the text
+ * (`PromptReferencesPlugin`) and not by `text-overflow`. */
+.prompt-line .prompt-reference {
+  display: inline;
+  margin-block: 0;
+  padding-block: 1px;
+  padding-inline-end: 0;
+  line-height: inherit;
+  vertical-align: baseline;
+  -webkit-user-select: none;
+  user-select: none;
+}
+/* The end padding as a box, so that the caret after a token is drawn past it. */
+.prompt-line .prompt-reference::after {
+  content: "";
+  display: inline-block;
+  width: 4px;
+}
+.prompt-reference[data-selected] {
+  background-color: color-mix(in oklab, var(--primary) 34%, transparent);
+}

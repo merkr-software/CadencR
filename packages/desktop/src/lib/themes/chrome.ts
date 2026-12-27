@@ -27,24 +27,11 @@ import type {
   ThemeGrain,
   ThemeHalo,
   ThemeImage,
-  ThemeImageFit,
   ThemeMotion,
   ThemeTabs,
 } from "@/api/generated";
 
-export type {
-  ThemeBlend,
-  ThemeChassis,
-  ThemeGrain,
-  ThemeHalo,
-  ThemeImageFit,
-  /** How the texture's halos move: `still`, `circular`, `lava`, or `glow`. */
-  ThemeMotion,
-  /** How the active pane tab is drawn: `underline`, `segmented` or `block`. */
-  ThemeTabs,
-  /** An image from the theme's own folder, laid over the field. */
-  ThemeImage,
-};
+export type { ThemeBlend, ThemeHalo };
 
 /**
  * Everything painted behind the app, bottom to top: a flat base, drifting

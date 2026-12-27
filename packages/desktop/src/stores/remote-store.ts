@@ -21,7 +21,7 @@ import { readRemoteHostErrorDetails } from "@/lib/remote/host-errors";
  * status). `phase` drives spinners (explicit-state rule); `error` is rendered
  * inline by the dialog, which is always open while these actions run.
  */
-export type RemotePhase = "idle" | "loading" | "mutating";
+type RemotePhase = "idle" | "loading" | "mutating";
 
 type RemoteFailure =
   | { kind: "malformed" | "request" | "poll" | "bind" | "unpackaged" }

@@ -23,6 +23,7 @@ import EditorReferencesPanel from "./EditorReferencesPanel";
 import { EditorSymbolPicker } from "./EditorSymbolPicker";
 import { EditorWorkspaceSymbolPicker } from "./EditorWorkspaceSymbolPicker";
 import { useWorkspaceEditHost } from "./useWorkspaceEditHost";
+import { trackFeature, useTrackFeature } from "@/lib/feature-usage";
 
 interface EditorLspCommandsProps {
   view: EditorView;
@@ -106,6 +107,9 @@ export function EditorLspCommands({
   const [references, setReferences] = useState<LspLocation[] | null>(null);
   const [symbolPickerOpen, setSymbolPickerOpen] = useState(false);
   const [workspacePickerOpen, setWorkspacePickerOpen] = useState(false);
+  useTrackFeature("editor_rename_symbol", renameOpen);
+  useTrackFeature("editor_symbols", symbolPickerOpen);
+  useTrackFeature("editor_workspace_symbols", workspacePickerOpen);
 
   const openRename = useCallback((): void => {
     setRenameOpen(true);
@@ -122,6 +126,7 @@ export function EditorLspCommands({
       );
       return;
     }
+    trackFeature("editor_references");
     void findReferences(view)
       .then((locs) => {
         if (locs.length === 0) {

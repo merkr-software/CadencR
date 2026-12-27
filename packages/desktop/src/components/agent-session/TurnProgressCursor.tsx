@@ -6,7 +6,7 @@ import type { TurnClock } from "@/lib/turn-clock";
 import { cn } from "@/lib/utils";
 import { useWsSessionStore } from "@/stores/ws-session-store";
 import { isTurnInProgress, type TurnLifecycle } from "@/stores/ws-turn-lifecycle";
-import { useAgentSessionContext } from "./agent-session-context";
+import { useStreamSessionId } from "./agent-session-context";
 
 /**
  * The line under the transcript's last row that says what the agent is doing.
@@ -46,7 +46,8 @@ const StreamingCursor = memo(function StreamingCursor({
   return (
     <CursorLine spaceAbove={spaceAbove} className="items-center text-primary">
       <span className="animate-pulse">█</span>
-      <span className="font-medium tabular-nums">{label}</span>
+      {/* One line, as the closing line: in a narrow pane a longer time would wrap. */}
+      <span className="min-w-0 truncate font-medium tabular-nums">{label}</span>
     </CursorLine>
   );
 });
@@ -85,22 +86,25 @@ export const TurnProgressCursor = memo(function TurnProgressCursor({
   label,
   clock,
   spaceAbove,
+  onlyRetries = false,
 }: {
   lifecycle?: TurnLifecycle;
   label: string;
   clock: TurnClock | null;
   /** Padding above the cursor under the transcript's last row; none in an empty one. */
   spaceAbove?: number;
+  /** Another row says what the turn is doing (`LaunchRow`): show a retry only. */
+  onlyRetries?: boolean;
 }) {
-  const { wsSessionId } = useAgentSessionContext();
+  const sessionId = useStreamSessionId();
   const health = useWsSessionStore((state) =>
-    wsSessionId ? state.sessions[wsSessionId]?.streamHealth : undefined,
+    sessionId ? state.sessions[sessionId]?.streamHealth : undefined,
   );
   // The 1 Hz tick lives here, at the leaf (see `useAgentSessionDisplay`).
-  const liveLabel = useTurnWorkingLabel(isTurnInProgress(lifecycle) ? clock : null);
+  const liveLabel = useTurnWorkingLabel(!onlyRetries && isTurnInProgress(lifecycle) ? clock : null);
   if (health?.state === "degraded") {
     return <RetryCursor reason={health.reason} spaceAbove={spaceAbove} />;
   }
-  if (!isTurnInProgress(lifecycle)) return null;
+  if (onlyRetries || !isTurnInProgress(lifecycle)) return null;
   return <StreamingCursor label={clock ? liveLabel : label} spaceAbove={spaceAbove} />;
 });

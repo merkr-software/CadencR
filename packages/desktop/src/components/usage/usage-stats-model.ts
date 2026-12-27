@@ -25,7 +25,7 @@ export const MAX_COLORED_SERIES = 4;
 export const OTHER_SERIES_KEY = "__other__";
 
 /** A series is numbers only: callers name it, so labels follow the live provider catalog. */
-export interface UsageSeries {
+interface UsageSeries {
   key: string;
   /** Palette slot `0…MAX_COLORED_SERIES-1`, or `-1` for the "Other" bucket. */
   colorIndex: number;
@@ -34,7 +34,7 @@ export interface UsageSeries {
   userMessages: number;
 }
 
-export interface UsageSegment {
+interface UsageSegment {
   key: string;
   /** The series' palette slot, as in `UsageSeries.colorIndex`. */
   colorIndex: number;
@@ -98,7 +98,7 @@ export function utcToday(now: Date = new Date()): string {
 }
 
 /** `YYYY-MM-DD`, the shape both the backend and `dayAxis` speak. */
-export function isDayString(value: unknown): value is string {
+function isDayString(value: unknown): value is string {
   return typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value);
 }
 

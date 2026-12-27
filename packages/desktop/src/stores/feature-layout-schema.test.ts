@@ -9,7 +9,6 @@ import {
   parseLayoutState,
   serializeCurrentLayoutState,
   serializeLayoutForSave,
-  serializeLayoutState,
   type FeatureLayoutState,
   type TabKind,
 } from "./feature-layout-schema";
@@ -36,7 +35,7 @@ describe("parseLayoutState", () => {
 
   it("round-trips a flat default state", () => {
     const state = flatLayoutState();
-    const json = serializeLayoutState(state);
+    const json = JSON.stringify(state);
     const parsed = parseLayoutState(json);
     expect(parsed).toEqual(state);
   });
@@ -101,7 +100,7 @@ describe("parseLayoutState", () => {
     };
     if (state.splitRoot.type !== "split") throw new Error("Expected split test fixture");
 
-    const parsed = parseLayoutState(serializeLayoutState(state));
+    const parsed = parseLayoutState(JSON.stringify(state));
     expect(parsed).toEqual({
       ...state,
       splitRoot: {

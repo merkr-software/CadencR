@@ -5,6 +5,36 @@ import { PROVIDER_IDS } from "@/lib/providers";
 import { ModeControl } from "./ModeControl";
 
 describe("ModeControl", () => {
+  it.each([true, false])(
+    "names the mode on hover, with its cycle key only where it is bound (%s)",
+    async (showShortcut) => {
+      const { user } = render(
+        <ModeControl
+          providerId={PROVIDER_IDS.CLAUDE_CODE}
+          permissionMode="plan"
+          onSelect={vi.fn()}
+          showShortcut={showShortcut}
+        />,
+      );
+      await user.hover(screen.getByRole("button", { name: /Mode: Plan/ }));
+      await screen.findByRole("tooltip", { name: "Plan mode tooltip" });
+      expect(!!document.querySelector('[data-slot="tooltip-content"] kbd')).toBe(showShortcut);
+    },
+  );
+
+  it("gives way to the open menu", async () => {
+    const { user } = render(
+      <ModeControl
+        providerId={PROVIDER_IDS.CLAUDE_CODE}
+        permissionMode="plan"
+        onSelect={vi.fn()}
+      />,
+    );
+    await user.click(screen.getByRole("button", { name: /Mode: Plan/ }));
+    expect(screen.getByRole("menu")).toBeInTheDocument();
+    expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+  });
+
   it("names the mode with its provider-neutral autonomy level", () => {
     render(
       <ModeControl

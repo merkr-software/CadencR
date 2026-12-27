@@ -24,6 +24,9 @@ pub struct TabFolderReport {
     pub icon_svg: Option<String>,
     /// Whether `entry` resolves to a regular file inside the folder.
     pub entry_present: bool,
+    /// When `tab.json` or `entry` last changed, in milliseconds since the
+    /// epoch: a build writes `entry` anew. 0 when neither can be read.
+    pub modified_ms: u64,
 }
 
 impl TabFolderReport {
@@ -53,6 +56,7 @@ fn inspect(directory: &Path, probe_backend: bool) -> TabFolderReport {
         findings: TabFindings::default(),
         icon_svg: None,
         entry_present: false,
+        modified_ms: 0,
     };
     let root = match directory.canonicalize() {
         Ok(root) if root.is_dir() => root,
@@ -99,11 +103,23 @@ fn inspect(directory: &Path, probe_backend: bool) -> TabFolderReport {
     report.icon_svg = load_icon(&root, manifest.icon.as_deref(), &mut report.findings);
     report.entry_present =
         is_clean_relative_path(&manifest.entry) && resolve_file(&root, &manifest.entry).is_some();
+    report.modified_ms = [MANIFEST_FILE_NAME, &manifest.entry]
+        .into_iter()
+        .filter(|file| is_clean_relative_path(file))
+        .filter_map(|file| modified_ms(&root.join(file)))
+        .max()
+        .unwrap_or_default();
     if let Some(backend) = manifest.backend.as_ref().filter(|_| probe_backend) {
         check_backend_file(&root, backend, &mut report.findings);
     }
     report.manifest = Some(manifest);
     report
+}
+
+fn modified_ms(file: &Path) -> Option<u64> {
+    let modified = std::fs::metadata(file).and_then(|metadata| metadata.modified());
+    let since_epoch = modified.ok()?.duration_since(std::time::UNIX_EPOCH).ok()?;
+    u64::try_from(since_epoch.as_millis()).ok()
 }
 
 /// Just the parsed `tab.json` — no validation, icon or hash — for a caller
@@ -252,6 +268,14 @@ mod tests {
         assert!(report.findings.is_valid(), "{:?}", report.findings);
         assert!(report.valid_manifest().is_some());
         assert!(report.icon_svg.unwrap().starts_with("<svg"));
+        let built = std::fs::File::options()
+            .write(true)
+            .open(dir.join("dist/index.html"))
+            .unwrap();
+        built
+            .set_modified(std::time::SystemTime::now() + std::time::Duration::from_secs(5))
+            .unwrap();
+        assert!(inspect_tab_folder(&dir).modified_ms > report.modified_ms);
         assert!(report.entry_present);
     }
 

@@ -41,11 +41,14 @@ const organizationSchema: SchemaNode = {
   },
   image: { "@id": LOGO_ID },
   description:
-    "CadencR is a local, open-source desktop IDE that unifies the Claude Code, OpenCode, and Codex coding agents into one workspace.",
+    "CadencR is a local, open-source desktop IDE that brings the Claude Code, Codex, OpenCode, Cursor, and Antigravity coding agents into one workspace.",
   slogan: BRAND_TAGLINE,
   foundingLocation: { "@type": "Place", name: "Paris, France" },
   sameAs: ["https://github.com/merkr-software/cadencr", "https://github.com/merkr-software"],
 };
+
+export const SITE_DESCRIPTION: string =
+  "CadencR is a local agent IDE for Claude Code, Codex, OpenCode, Cursor, and Antigravity. Follow agents, manage worktrees, review diffs, and ship from one desktop workspace.";
 
 const websiteSchema: SchemaNode = {
   "@type": "WebSite",
@@ -53,8 +56,7 @@ const websiteSchema: SchemaNode = {
   name: BRAND_NAME,
   alternateName: BRAND_ALT_NAMES,
   url: `${SITE_URL}/`,
-  description:
-    "CadencR is a local agent IDE for Claude Code, OpenCode, and Codex. Read streams, manage worktrees, inspect diffs, and ship from one desktop workspace.",
+  description: SITE_DESCRIPTION,
   publisher: ORG_REF,
   inLanguage: "en",
 };

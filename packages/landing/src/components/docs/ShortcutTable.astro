@@ -29,6 +29,8 @@ const scopeMeta = SHORTCUT_SCOPES.find((s) => s.id === scope);
 const items: readonly Shortcut[] = (SHORTCUTS as readonly Shortcut[]).filter(
   (s) => s.scope === scope,
 );
+// The site's copy uses no em dash; the app's hints may.
+const hint = scopeMeta?.describeHint(englishShortcutText).replaceAll(" \u2014 ", ": ");
 
 ---
 
@@ -36,7 +38,7 @@ const items: readonly Shortcut[] = (SHORTCUTS as readonly Shortcut[]).filter(
   !headless && scopeMeta && (
     <header class="mb-2 mt-8">
       <h2 class="text-[20px] font-semibold tracking-tight">{heading ?? scopeMeta.describeLabel(englishShortcutText)}</h2>
-      <p class="text-[13px] text-[color:var(--color-muted-foreground)]">{scopeMeta.describeHint(englishShortcutText)}</p>
+      <p class="text-[13px] text-[color:var(--color-muted-foreground)]">{hint}</p>
     </header>
   )
 }

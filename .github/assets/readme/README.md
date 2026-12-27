@@ -7,22 +7,24 @@ come directly from `@cadencr/brand`.
 
 ## Product sources
 
-Captured on **2026-10-22 from CadencR v0.14.1**, at repository revision
-`d68748f76`. All three images show the actual application, loaded with
-illustrative conversations in an isolated demonstration database. Conversation
-text, code, token counts, and pending gates are example data; they are not
+Captured on **2026-12-27 for CadencR v0.18.0**, from a development build at
+repository revision `f2b15e333`, which still displays version 0.17.3. All three
+images show the actual application, with an isolated demonstration database and
+example repositories. The Claude Code conversations are real turns with Claude
+Haiku 5.5; the Codex and OpenCode conversations are example data. None of it is
 customer activity or evidence of an agent's measured performance.
 
 The images focus on the core agent workflow: supervising several conversations,
 handling requests, and steering an individual agent. The source WebPs are
-lossless encodings of the screenshots. The generator only resizes and frames
+lossless encodings of the screenshots, with one change: the DEV badge that only
+development builds show beside the logo is covered with its background. The generator only resizes and frames
 them; it does not redraw controls or alter their content.
 
 | Output          | Dimensions  | Source                                                                                                                                   |
 | --------------- | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| `hero.png`      | 1680 × 1207 | [`agents.webp`](./source/v0.14.1/agents.webp): four providers in the unified agent grid, across two projects.                            |
-| `attention.png` | 1680 × 1147 | [`permission.webp`](./source/v0.14.1/permission.webp): a permission checkpoint and the For me queue.                                     |
-| `review.png`    | 1680 × 1147 | [`conversation.webp`](./source/v0.14.1/conversation.webp): a focused conversation with rendered code, model controls, and context usage. |
+| `hero.png`      | 1680 × 1207 | [`agents.webp`](./source/v0.18.0/agents.webp): the Agents page with six conversations from three providers, across three projects.       |
+| `attention.png` | 1680 × 1147 | [`permission.webp`](./source/v0.18.0/permission.webp): a permission checkpoint and the For me queue.                                     |
+| `review.png`    | 1680 × 1147 | [`conversation.webp`](./source/v0.18.0/conversation.webp): a focused conversation with rendered code, model controls, and context usage. |
 
 ## Refresh
 

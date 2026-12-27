@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { toast } from "sonner";
 import type { SubagentRun } from "@/api/generated";
+import { TranscriptScroll } from "@/components/transcript-list/transcript-scroll";
 import { SubagentCards } from "@/components/agent-session/subagent-cards";
 import { SubagentLinkContext } from "@/components/agent-session/subagent-reveal";
 import { act, render, screen, within } from "@/test-utils";
@@ -52,7 +53,7 @@ function renderList(reveal: (toolUseId: string) => boolean) {
   cards.attach({ reveal, getScroller: () => scroller });
   const composer = { featureId: 1, sessionId: 9 } as unknown as ComposerContextValue;
   const view = render(
-    <SubagentLinkContext.Provider value={{ cards, startJump: (run) => run(() => {}) }}>
+    <SubagentLinkContext.Provider value={{ cards, transcript: new TranscriptScroll() }}>
       <ComposerContextProvider value={composer}>
         <RunningAgents />
       </ComposerContextProvider>
@@ -438,7 +439,7 @@ describe("RunningAgents", () => {
 
     function Stack({ crowded }: { crowded: boolean }) {
       return (
-        <SubagentLinkContext.Provider value={{ cards, startJump: (fn) => fn(() => {}) }}>
+        <SubagentLinkContext.Provider value={{ cards, transcript: new TranscriptScroll() }}>
           <ComposerContextProvider value={composer}>
             <ComposerStack>
               <RunningAgents />

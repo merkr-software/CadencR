@@ -1,4 +1,4 @@
-# TypeScript language server package 0.1.0
+# TypeScript language server package 0.1.1
 
 This package prepares TypeScript and JavaScript language intelligence for
 Cadencr **0.16.1 or newer**. It requires an existing **Node.js >=20** executable;
@@ -18,16 +18,17 @@ commits, and every extracted file's path, size and SHA256. No `latest` tag is
 resolved. The full distributions contain **145 regular files**, totaling
 **26,682,278 bytes**, including TypeScript's runtime libraries and notices.
 
-`payload/bundle.tar.gz` is the canonical prepared Git blob used for all three
-targets: `darwin-aarch64`, `darwin-x86_64` and `linux-x86_64`. Its entry is the real
+`bundle.tar.gz` is the canonical archive of all three targets: `darwin-aarch64`,
+`darwin-x86_64` and `linux-x86_64`. CI [builds it](../../RELEASING.md#built-payloads)
+from the source lock and Git does not track it. Its entry is the real
 JavaScript module `lib/cli.mjs`; arguments are `--stdio`. TypeScript is included
 under `node_modules/typescript`. Automatic typing acquisition is disabled.
 
 | File | Bytes | SHA256 |
 | --- | --- | --- |
-| `payload/bundle.tar.gz` | 5,014,231 | `295472a5ede14af100e3a0fb0eb121d71d2818ee05399ffb3dac3290b0ec7286` |
-| `payload/source-lock.json` | 20,846 | `dfd04ebc92a461bf968e65bdc78d421a956dec7dfce655d17531c5518769f387` |
-| `package-template.json` | 3,149 | `cea23ecd78255d6afc313b737ec16704f4ccbfc028625147a8582bfaa40b7b26` |
+| `bundle.tar.gz` (built) | 5,014,231 | `295472a5ede14af100e3a0fb0eb121d71d2818ee05399ffb3dac3290b0ec7286` |
+| `payload/source-lock.json` | 30,988 | `a0ef04f93a992a6cd04a58248ce53f91fa38cc0e311b1caea89f9cb2bfaf9541` |
+| `package-template.json` | 3,275 | `f1b3d6cd04281a1116b957695beab44240356a57561ebaad7495d64cb10de783` |
 | Launch entry `lib/cli.mjs` | 890,213 | `86ef128358dcd71d0c684d786d7751ee09fbbbbb2a521482b160007b8228be2e` |
 
 Every archive member is a regular file with mode `0644`, uid/gid/mtime zero,
@@ -37,15 +38,13 @@ without symlinks or hardlinks. The payload preserves upstream `LICENSE`,
 
 ## Reproduction and trusted preparation
 
-The immutable [QA recipe at commit 6d651cb](https://github.com/merkr-software/cadencr-registry-qa/tree/6d651cbff4f0fe154e68e7c05875f4d2f2cba318/scripts/lsp-node-seed)
-reproduces the locked npm extraction and canonical archives. It verifies both
-tarballs and all extracted files, then packs twice per target using the released
-Linux x86_64 CLI **0.15.5**, SHA256
-`b74ff1a682866902422cedfe5be0ae754a12402c4aee85fa3539ef0d30348441`.
-Use this exact ELF for compressed-byte reproduction; a source-built macOS CLI
-produced different compressed bytes despite an identical uncompressed tar.
+[`scripts/lsp-catalog-qa/prepare.py`](../../../scripts/lsp-catalog-qa/README.md) rebuilds
+the locked npm tree and the canonical archive. It verifies both tarballs and all extracted
+files, then packs twice per target with the released Linux x86_64 CLI pinned in
+`scripts/cli-qualification.env`. Use that exact ELF for compressed-byte reproduction; a
+source-built macOS CLI produced different compressed bytes despite an identical uncompressed tar.
 
-The primary protected pipeline consumes committed Git blobs only. It verifies and extracts this prepared archive into isolated
+The primary protected pipeline takes the archive from the release tag's build. It checks its reviewed digest, extracts it into isolated
 scratch, checks the locked inventory, and calls the trusted Rust packer twice
 per target. Keep the lock, manifest and this README outside the extracted
 145-file bundle. The underlying canonical command is:
@@ -54,7 +53,7 @@ per target. Keep the lock, manifest and this README outside the extracted
 cadencr registry pack-lsp \
   --directory /absolute/verified-bundle \
   --target linux-x86_64 --runtime node --entry lib/cli.mjs \
-  --output /absolute/new-artifacts/lsp-typescript-language-server-0.1.0-linux-x86_64.tar.gz
+  --output /absolute/new-artifacts/lsp-typescript-language-server-0.1.1-linux-x86_64.tar.gz
 ```
 
 Use each of the three target names and compare both outputs with the qualified
@@ -64,7 +63,7 @@ the existing trusted main publication context:
 ```sh
 sh scripts/official-plugin-release.sh --author-approved \
   "$SOURCE_REPO" "$SOURCE_COMMIT" \
-  lsp-typescript-language-server-v0.1.0 "$NEW_OUTPUT"
+  "lsp-typescript-language-server-v$VERSION" "$NEW_OUTPUT" "$BUILT_PAYLOADS"
 ```
 
 `SOURCE_COMMIT` must be the actual reviewed primary Git commit containing this
@@ -83,6 +82,6 @@ qualification results, not publication authority or Cadencr app-install/UI,
 revocation, or minimum-macOS-version qualification.
 
 **PUBLICATION ONLY:** the intended GitHub package tag is
-`lsp-typescript-language-server-v0.1.0`. The manifest keeps
+`lsp-typescript-language-server-v0.1.1`. The manifest keeps
 `min_app_version: 0.16.1`. This package release does not add entries to the
 production catalogue, activate production feeds, or release the desktop app.

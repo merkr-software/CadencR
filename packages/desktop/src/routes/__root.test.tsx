@@ -1,6 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen } from "@/test-utils";
+import { screen } from "@/test-utils";
+import { noPluginIndicators, renderWithQueries } from "@/test-fixtures/render-with-queries";
 import React from "react";
+
+const render = renderWithQueries(noPluginIndicators);
 
 const mocks = vi.hoisted(() => {
   const mockNavigate = vi.fn();
@@ -18,6 +21,12 @@ const mocks = vi.hoisted(() => {
     mockUpdateStatusMutation,
   };
 });
+
+// The machine registry (mesh) has its own tests.
+vi.mock("@/lib/mesh/machine-registry", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  startMachineRegistry: () => () => undefined,
+}));
 
 vi.mock("@tanstack/react-router", () => ({
   createRootRoute: (opts: { component: unknown }) => ({ options: opts }),

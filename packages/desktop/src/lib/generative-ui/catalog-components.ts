@@ -11,7 +11,7 @@ export const text = (max: number) => z.string().max(max);
 
 export const TONES = ["neutral", "info", "success", "warning", "danger"] as const;
 export const tone = z.enum(TONES);
-export const GAPS = ["none", "xs", "sm", "md", "lg"] as const;
+const GAPS = ["none", "xs", "sm", "md", "lg"] as const;
 const gap = z.enum(GAPS);
 
 export const SHORT_TEXT = 200;

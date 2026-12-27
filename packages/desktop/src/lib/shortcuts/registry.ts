@@ -17,7 +17,9 @@ import { SHORTCUT_SCOPES, type ShortcutScope } from "./scopes";
 import { SHORTCUTS } from "./entries";
 import type { Shortcut } from "./types";
 
-export { SHORTCUT_SCOPES, SHORTCUTS };
+export { SHORTCUTS };
+/** @public Read by the shortcut tables of `packages/landing`. */
+export { SHORTCUT_SCOPES };
 export type { Shortcut, ShortcutKey } from "./types";
 export type { ShortcutScope, ShortcutScopeId } from "./scopes";
 export type { ShortcutId } from "./entries";

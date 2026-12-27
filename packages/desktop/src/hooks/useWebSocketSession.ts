@@ -27,6 +27,8 @@ import type { HistoryGapFillDirection } from "@/stores/ws-history-gaps";
 import type { FillHistoryGapOptions } from "@/stores/ws-session-history-fill";
 import type { AccessMode } from "@/types/access-mode";
 import type { McpServerStatus, SessionConfigError } from "@/stores/ws-session-types";
+import { selectRemoteSessionStatus, useRemoteStatusStore } from "@/stores/remote-status-store";
+import { isRemoteSessionId, remoteSessionNode } from "@/stores/ws-session-targets";
 import { retainWsSession } from "@/hooks/ws-session-retention";
 import { usePersistedSessionLoader } from "@/hooks/usePersistedSessionLoader";
 import { useWorkspaceSessionSelector } from "@/hooks/useWorkspaceSession";
@@ -126,10 +128,6 @@ export interface UseWebSocketSessionReturn extends SessionTranscriptState {
   initSession: (config: SessionConfig) => void;
 }
 
-export interface UseWebSocketSessionOptions {
-  loadPersisted?: boolean;
-}
-
 type SessionActions = Pick<
   UseWebSocketSessionReturn,
   | "fillHistoryGap"
@@ -182,7 +180,6 @@ export type WebSocketSessionControls = Omit<UseWebSocketSessionReturn, keyof Ses
 export function useWebSocketSessionControls(
   sessionId: string,
   featureId?: number,
-  options?: UseWebSocketSessionOptions,
 ): WebSocketSessionControls {
   // This session's slice only, and in a workspace kept mounted but hidden a
   // slow sample of it, re-rendering only when a control field changes.
@@ -190,9 +187,18 @@ export function useWebSocketSessionControls(
   // Compaction is backend status: every device reads the same flag, and a
   // turn going idle clears it even for one that missed its end.
   const { sessionDbId } = state;
-  const backendCompacting = useSessionStatusStore((s) =>
-    sessionDbId == null ? false : (s.bySession[sessionDbId]?.compacting ?? false),
+  // Each session in its own machine's book: another machine's session ids are not this one's keys.
+  const remoteNode = remoteSessionNode(sessionId);
+  const localDbId = isRemoteSessionId(sessionId) ? null : sessionDbId;
+  const localCompacting = useSessionStatusStore((s) =>
+    localDbId == null ? false : (s.bySession[localDbId]?.compacting ?? false),
   );
+  const remoteCompacting = useRemoteStatusStore((s) =>
+    remoteNode == null || sessionDbId == null
+      ? false
+      : (selectRemoteSessionStatus(s, remoteNode, sessionDbId)?.compacting ?? false),
+  );
+  const backendCompacting = localCompacting || remoteCompacting;
 
   useEffect(() => {
     const release = retainWsSession(sessionId);
@@ -200,7 +206,7 @@ export function useWebSocketSessionControls(
     return release;
   }, [sessionId]);
 
-  usePersistedSessionLoader(state, sessionId, featureId, options);
+  usePersistedSessionLoader(state, sessionId, featureId);
   const actions = useSessionActions(sessionId);
   return useMemo<WebSocketSessionControls>(
     () => ({
@@ -242,9 +248,8 @@ export function useSessionTranscript(
 export function useWebSocketSession(
   sessionId: string,
   featureId?: number,
-  options?: UseWebSocketSessionOptions,
 ): UseWebSocketSessionReturn {
-  const controls = useWebSocketSessionControls(sessionId, featureId, options);
+  const controls = useWebSocketSessionControls(sessionId, featureId);
   const transcript = useSessionTranscript(sessionId, controls.sessionDbId);
   return useMemo(() => ({ ...controls, ...transcript }), [controls, transcript]);
 }
@@ -253,10 +258,8 @@ function useSessionActions(sessionId: string): SessionActions {
   return useMemo<SessionActions>(() => {
     const s = useWsSessionStore.getState();
     return {
-      // The caller passes the active display mode so a page landing above the
-      // reader is sized to the rows actually rendered (summary/compact collapse
-      // fewer rows than the raw block count), keeping Virtuoso's
-      // `firstItemIndex` aligned and the scroll from jumping.
+      // The caller passes the active display mode: a fill goes on until it adds
+      // a row to read, and summary/compact render fewer rows than there are blocks.
       fillHistoryGap: (
         gapId: string,
         direction: HistoryGapFillDirection,
@@ -280,18 +283,25 @@ function useSessionActions(sessionId: string): SessionActions {
       clearSession: (): void => s.clearSession(sessionId),
       compactSession: (): void => s.compactSession(sessionId),
       initSession: (config: SessionConfig): void => s.initSession(sessionId, config),
-      setProvider: (providerId: string, modelId?: string): void =>
-        s.setProvider(sessionId, providerId, modelId),
-      setModel: (modelId: string, providerId: string): void =>
-        s.setModel(sessionId, modelId, providerId),
-      setThinkingEffort: (thinkingEffort?: string): void =>
-        s.setThinkingEffort(sessionId, thinkingEffort),
+      setProvider: (providerId: string, modelId?: string): void => {
+        s.setProvider(sessionId, providerId, modelId);
+      },
+      setModel: (modelId: string, providerId: string): void => {
+        s.setModel(sessionId, modelId, providerId);
+      },
+      setThinkingEffort: (thinkingEffort?: string): void => {
+        s.setThinkingEffort(sessionId, thinkingEffort);
+      },
       setFastMode: (enabled: boolean): Promise<void> => s.setFastMode(sessionId, enabled),
       setProfile: (profile: string): void => s.setProfile(sessionId, profile),
       setRuntimeOverrides: (patch): Promise<void> => s.setRuntimeOverrides(sessionId, patch),
       queueRuntimeOverride: (setting): void => s.queueRuntimeOverride(sessionId, setting),
-      setPermissionMode: (mode: PermissionMode): void => s.setPermissionMode(sessionId, mode),
-      setAccessMode: (mode: AccessMode): void => s.setAccessMode(sessionId, mode),
+      setPermissionMode: (mode: PermissionMode): void => {
+        s.setPermissionMode(sessionId, mode);
+      },
+      setAccessMode: (mode: AccessMode): void => {
+        s.setAccessMode(sessionId, mode);
+      },
       approvePlan: (): void => s.approvePlan(sessionId),
       requestPlanChanges: (feedback: string): void => s.requestPlanChanges(sessionId, feedback),
       closeGate: (reason: GateCloseReason): void => s.closeGate(sessionId, reason),

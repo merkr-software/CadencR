@@ -3,7 +3,7 @@ import { uiI18n, useUiTranslation, type UiTranslator } from "@/lib/i18n/ui";
 import { Loader2, RotateCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { MarketplaceListing } from "@/lib/marketplace-listings";
-import { versionProblem } from "@/lib/marketplace-listing-base";
+import { isTabKind, versionProblem } from "@/lib/marketplace-listing-base";
 import { pluginOffer, pluginSteps, type PluginMember } from "@/lib/marketplace-plugin-listings";
 import { useMarketplaceState } from "./MarketplaceContext";
 import {
@@ -54,7 +54,7 @@ const joinNames = (members: MarketplaceListing[]) =>
 function NextSteps({ members }: { members: PluginMember[] }): React.JSX.Element | null {
   const { t } = useUiTranslation();
   const installed = members.flatMap((member) => (member.listing?.installed ? member.listing : []));
-  const tabsOff = installed.filter((m) => m.kind === "tab" && !m.installed?.enabled);
+  const tabsOff = installed.filter((m) => isTabKind(m.kind) && !m.installed?.enabled);
   const restart = installed.filter((m) => m.installed?.restartRequired);
   if (!tabsOff.length && !restart.length) return null;
   return (
@@ -62,15 +62,15 @@ function NextSteps({ members }: { members: PluginMember[] }): React.JSX.Element 
       {tabsOff.length > 0 && (
         <p className="text-muted-foreground">
           {t(
-            "marketplace.pluginPackagePanel.enableTabsNext",
-            "{{names}} are installed but off. Enable them under Includes — enabling asks for your consent first.",
+            "marketplace.pluginPackagePanel.turnOnNext",
+            "{{names}} are installed but off. Enable them under Includes. Cadencr asks only for what this plugin is not allowed yet.",
             {
               count: tabsOff.length,
               names: joinNames(tabsOff),
               defaultValue_zero:
-                "{{names}} are installed but off. Enable them under Includes — enabling asks for your consent first.",
+                "{{names}} are installed but off. Enable them under Includes. Cadencr asks only for what this plugin is not allowed yet.",
               defaultValue_one:
-                "{{names}} is installed but off. Enable it under Includes — enabling asks for your consent first.",
+                "{{names}} is installed but off. Enable it under Includes. Cadencr asks only for what this plugin is not allowed yet.",
             },
           )}
         </p>

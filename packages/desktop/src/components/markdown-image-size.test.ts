@@ -1,6 +1,11 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { imageBox } from "./markdown-image-size";
+import {
+  agentImageKey,
+  imageBox,
+  knownImageSize,
+  rememberServedImageSizes,
+} from "./markdown-image-size";
 
 const toastError = vi.hoisted(() => vi.fn());
 vi.mock("sonner", () => ({ toast: { error: toastError } }));
@@ -160,5 +165,26 @@ describe("imageBox", () => {
     expect(imageBox(undefined, "300", "100")).toEqual({ width: 300, height: 100 });
     expect(imageBox(undefined, "320", undefined)).toBeNull();
     expect(imageBox(natural, "50%", undefined)).toBeNull();
+  });
+});
+
+describe("rememberServedImageSizes", () => {
+  it("sizes an image under the source its row renders with, percent-encoded or not", () => {
+    rememberServedImageSizes(7, [{ src: "/tmp/après 1.png", width: 1206, height: 2622 }]);
+    expect(knownImageSize(agentImageKey(7, "/tmp/apr%C3%A8s%201.png"))).toEqual({
+      width: 1206,
+      height: 2622,
+    });
+  });
+
+  it("keeps the images of two conversations apart", () => {
+    rememberServedImageSizes(1, [{ src: "shot.png", width: 10, height: 20 }]);
+    expect(knownImageSize(agentImageKey(2, "shot.png"))).toBeUndefined();
+  });
+
+  it("accepts a page without images, and a source that is no valid encoding", () => {
+    rememberServedImageSizes(1, undefined);
+    rememberServedImageSizes(1, [{ src: "/tmp/100%.png", width: 5, height: 5 }]);
+    expect(knownImageSize(agentImageKey(1, "/tmp/100%.png"))).toEqual({ width: 5, height: 5 });
   });
 });

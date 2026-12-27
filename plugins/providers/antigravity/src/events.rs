@@ -8,6 +8,7 @@ mod mcp;
 mod permissions;
 mod questions;
 mod receipts;
+mod steps;
 mod subagents;
 mod tools;
 mod working;
@@ -170,11 +171,12 @@ impl EventMapper {
         self.working.observe_child(frame, parent_acted);
         let names = self.mcp.for_params(frame.get("params"));
         if let Some(update) = frame.pointer_mut("/params/update") {
-            // Nested launches remain child actions, not additional root agent cards.
+            // Nested launches remain child actions, not additional root agent
+            // cards, and a child's steps must not replace the root's todo list.
             if !update
                 .as_object()
                 .and_then(tools::call_name)
-                .is_some_and(tools::is_subagent_launch)
+                .is_some_and(|name| tools::is_subagent_launch(name) || name == steps::TOOL_NAME)
             {
                 tools::normalize_update(update, names);
             }

@@ -6,8 +6,7 @@ import type { HistoryReadDetail } from "@/lib/history-read-error";
 import type { AgentBlockData } from "@/types/agent-block";
 import type { HistoryGap } from "@/types/agent-stream";
 import { isCadencrPlanPresentationTool } from "@/lib/tool-call-parser";
-import type { TodoItem } from "@/types/agent";
-import type { ContextUsageState } from "@/types/agent";
+import type { ContextUsageState, TodoItem } from "@/types/agent";
 import type { PendingPermission } from "@/types/agent-permission";
 import type { AgentQuestion } from "@/types/agent-question";
 import type { SlashCommand } from "@/lib/slash-command";
@@ -15,7 +14,6 @@ import {
   DEFAULT_PROMPT_COMMAND_POLICY,
   type PromptCommandPolicy,
 } from "@/lib/prompt-command-policy";
-import type { WorktreeStatus } from "@/types/workflow";
 import type { FirstPromptBranchSetup } from "@/lib/ws-envelope";
 import type { StreamingState } from "./ws-message-processing";
 import { createStreamingState } from "./ws-message-processing";
@@ -29,6 +27,8 @@ import type { AccessMode } from "@/types/access-mode";
 import type { PromptAttachmentPayload } from "@/types/agent-types";
 import type { PromptSource, RuntimeSessionConfigSnapshot } from "@/api/generated";
 import type { PersistenceStatus } from "./ws-persistence-status";
+import type { SavedTodos } from "./ws-task-todos";
+import { createSessionLaunchState, type SessionLaunchState } from "./ws-launch-state";
 
 export type { PermissionMode };
 
@@ -95,6 +95,7 @@ export interface PersistedStatePayload {
   pendingQuestions?: unknown;
   contextUsage?: ContextUsageState | null;
   hasFileChanges?: boolean;
+  savedTodos?: SavedTodos | null;
 }
 
 export interface QueuedPrompt {
@@ -146,7 +147,7 @@ export interface HistoryLoadFailure {
   retrying: boolean;
 }
 
-export interface SessionEntry extends SessionConfigState {
+export interface SessionEntry extends SessionConfigState, SessionLaunchState {
   runtimeOverrides?: {
     model: string | null;
     thinking_effort: string | null;
@@ -171,8 +172,6 @@ export interface SessionEntry extends SessionConfigState {
    * whole conversation per render.
    */
   toolResultMap: Map<string, AgentBlockData>;
-  /** Rendered Virtuoso row count prepended by older-history pagination. */
-  historyPrependDisplayOffset: number;
   pendingPermission: PendingPermission | null;
   pendingPermissionQueue: PendingPermission[];
   pendingRequestId: string;
@@ -245,13 +244,10 @@ export interface SessionEntry extends SessionConfigState {
   slashCommandsKey: string | null;
   slashCommandsRequestRef: string | null;
   todos: TodoItem[];
+  /** What `todos` builds on: the loaded blocks alone miss older tasks. */
+  savedTodos: SavedTodos | null;
   featureTitle: string | null;
   isAutoNaming: boolean;
-  worktreeStatus: WorktreeStatus;
-  worktreePath: string | null;
-  worktreeBranch: string | null;
-  worktreeSetupOutput: string[];
-  worktreeError: string | null;
   /**
    * Saved history not loaded yet, in database order (see `HistoryGap`). Each
    * is a row of the transcript that loads its messages as it nears the view.
@@ -296,7 +292,6 @@ export function createSessionEntry(): SessionEntry {
     blocks: [],
     rootBlocks: [],
     toolResultMap: new Map(),
-    historyPrependDisplayOffset: 0,
     pendingPermission: null,
     pendingPermissionQueue: [],
     pendingRequestId: "",
@@ -335,13 +330,10 @@ export function createSessionEntry(): SessionEntry {
     slashCommandsKey: null,
     slashCommandsRequestRef: null,
     todos: [],
+    savedTodos: null,
     featureTitle: null,
     isAutoNaming: false,
-    worktreeStatus: "idle",
-    worktreePath: null,
-    worktreeBranch: null,
-    worktreeSetupOutput: [],
-    worktreeError: null,
+    ...createSessionLaunchState(),
     historyGaps: [],
     lastAppliedMessageId: null,
     lastAppliedContentRevision: null,
@@ -355,12 +347,7 @@ export function createSessionEntry(): SessionEntry {
   };
 }
 
-export type {
-  BranchConfirmState,
-  ComposerPrefill,
-  ForkNavigation,
-  WsSessionStore,
-} from "./ws-session-store-types";
+export type { WsSessionStore } from "./ws-session-store-types";
 
 // ---------------------------------------------------------------------------
 // Helpers

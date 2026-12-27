@@ -1,27 +1,13 @@
 import { useUiTranslation } from "@/lib/i18n/ui";
-import {
-  memo,
-  useCallback,
-  useMemo,
-  useState,
-  type CSSProperties,
-  type ReactNode,
-  type Ref,
-} from "react";
-import {
-  Virtuoso,
-  type Components,
-  type FollowOutput,
-  type SizeFunction,
-  type VirtuosoHandle,
-} from "react-virtuoso";
+import { memo, useCallback, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import type { AgentBlockData } from "@/types/agent-block";
 import { cn } from "@/lib/utils";
 import "./agent-session/stream-column.css";
 import { AgentStreamItem } from "./agent-session/AgentStreamItem";
-import { STREAM_AT_BOTTOM_THRESHOLD_PX, STREAM_BOTTOM_GAP_PX } from "./agent-session/stream-fade";
+import { STREAM_BOTTOM_GAP_PX } from "./agent-session/stream-fade";
 import { CompactFlowRow } from "./agent-session/CompactFlowRow";
 import { HistoryGapRow } from "./agent-session/HistoryGapRow";
+import { LaunchRow } from "./agent-session/launch/LaunchRow";
 import type { HistoryGapStatus } from "./agent-session/useHistoryGapFiller";
 import {
   flowStreamingBlockId,
@@ -37,30 +23,19 @@ import { useAgentStreamRows } from "./useAgentStreamData";
 import type { TurnLifecycle } from "@/stores/ws-turn-lifecycle";
 import type { TurnClock } from "@/lib/turn-clock";
 import { TurnProgressCursor } from "./agent-session/TurnProgressCursor";
-import { useTailPreview } from "./agent-session/TranscriptTailPreview";
-import { MIN_OVERSCAN_ROWS, useInitialTopRow } from "./agent-session/stream-list-opening";
+import { TranscriptList } from "./transcript-list/TranscriptList";
+import type { TranscriptScroll } from "./transcript-list/transcript-scroll";
 import type { AgentVerbosityMode } from "@/lib/agent-verbosity";
 import { VisualCarrierIndexProvider } from "./visuals/visual-carrier-index";
 import type { VisualCarrierIndex } from "@/lib/visual-artifact";
-import { useAgentStreamRefs, type ScrollRef } from "./agent-session/useAgentStreamRefs";
 
-const FIRST_ITEM_INDEX_BASE = 1_000_000;
-/**
- * Virtuoso's guess for a row it has not measured. It also sets how many rows
- * the list mounts when it opens (viewport and overscan divided by this): at
- * 40 px it mounted a whole 40-message page to keep the half dozen in view.
- * Rows run from a 26 px tool line to several screens of prose; 120 px is near
- * their median.
- */
-const DEFAULT_ROW_HEIGHT_PX = 120;
-interface AgentStreamVirtuosoContext {
+/** What the rows and the footer read besides their own row. */
+interface StreamContext {
   showStreamingIndicator: boolean;
   /**
    * Block id of the *currently* streaming item, or null when the session is
-   * idle. Threaded through Virtuoso `context` (not closed over by
-   * `renderItem`) so only items whose per-block `isStreaming` flag actually
-   * flips bust their `React.memo` — older items stay stable across chunks
-   * instead of re-rendering the entire list every time the cursor advances.
+   * idle. Rows get it as a per-block `isStreaming` flag, so only those whose
+   * flag flips bust their `React.memo`: older rows stay stable across chunks.
    */
   streamingBlockId: string | null;
   /** The streaming block that opens the reply: its first chunk skips the fade. */
@@ -77,6 +52,8 @@ interface AgentStreamVirtuosoContext {
   cursorSpaceAbove: number;
   /** Which history gap row is loading or failed; null where gaps never fill. */
   gapStatus: HistoryGapStatus | null;
+  /** The launch row says what the turn is doing: the cursor stays out of its way. */
+  launching: boolean;
 }
 
 interface AgentStreamProps {
@@ -110,28 +87,8 @@ interface AgentStreamProps {
   workingClock?: TurnClock | null;
   /** Base path to strip from file paths in diffs */
   basePath?: string;
-  /** Callback ref for the scrollable container (auto-scroll listeners attach here). */
-  scrollContainerRef?: ScrollRef;
-  /** Imperative handle to Virtuoso (used to scroll to the true last item). */
-  virtuosoRef?: Ref<VirtuosoHandle>;
-  /** Virtuoso row measurement (the scroll hook's anchor guard hooks in here). */
-  itemSize?: SizeFunction;
-  /**
-   * Virtuoso `followOutput`. On iOS a callback returning `'auto'` while
-   * auto-scroll is engaged; elsewhere `false`, as the scroll hook pins the
-   * real bottom itself (see `useAgentSessionScroll`).
-   */
-  followOutput?: FollowOutput;
-  /** Virtuoso's measurement-aware bottom-state callback. */
-  onAtBottomStateChange?: (atBottom: boolean) => void;
-  /**
-   * Fires whenever Virtuoso recomputes the total list height (i.e. after an
-   * item remeasures). Used by the auto-scroll hook to keep the view pinned
-   * to the bottom while measurements settle on cold-open.
-   */
-  onTotalListHeightChanged?: (height: number) => void;
-  /** Number of rendered Virtuoso rows history pages added above the reader. */
-  historyPrependDisplayOffset?: number;
+  /** The transcript's scroll owner, held by the session (`useAgentSessionScroll`). */
+  transcript: TranscriptScroll;
   /** Saved history not loaded yet: each gap renders as a row between the rows around it. */
   historyGaps?: HistoryGap[];
   /** Fill state of those rows (`useHistoryGapFiller`). */
@@ -151,12 +108,12 @@ interface AgentStreamProps {
   /** Scroll hooks for the prompt rail; null/absent hides it (Settings → Appearance → Agent transcript). */
   messageNavigator?: MessageNavigatorControls | null;
   /**
-   * Paint the transcript's last rows in the commit that mounts the stream,
-   * ahead of the list (see `TranscriptTailPreview`). For a full-page
-   * conversation being opened; the rows are rendered a second time by the
-   * list, which a grid of small cards mounting together should not pay.
+   * Keep the prompt rail's lane beside the rows, the rail drawn or not: a rail
+   * that comes and goes with the focus must not wrap the text anew.
    */
-  openingPreview?: boolean;
+  railLane?: boolean;
+  /** Tell under the first prompt how the conversation gets ready (`LaunchRow`). */
+  showsLaunch?: boolean;
 }
 
 // The spacer is unconditional and lives inside the list rather than as padding
@@ -166,19 +123,16 @@ interface AgentStreamProps {
 // last message stays clear of it.
 const STREAM_BOTTOM_GAP_STYLE: CSSProperties = { height: STREAM_BOTTOM_GAP_PX };
 
-const StreamFooter = memo(function StreamFooter({
-  context,
-}: {
-  context?: AgentStreamVirtuosoContext;
-}) {
+const StreamFooter = memo(function StreamFooter({ context }: { context: StreamContext }) {
   return (
     <>
-      {context?.showStreamingIndicator && (
+      {context.showStreamingIndicator && (
         <TurnProgressCursor
           lifecycle={context.lifecycle}
           label={context.workingLabel}
           clock={context.workingClock}
           spaceAbove={context.cursorSpaceAbove}
+          onlyRetries={context.launching}
         />
       )}
       <div aria-hidden style={STREAM_BOTTOM_GAP_STYLE} />
@@ -189,20 +143,13 @@ const StreamFooter = memo(function StreamFooter({
 // Rows hang their gaps below them (`stream-rhythm.ts`): the first row's room
 // above is the list's, so a history page loading above it moves nothing.
 const STREAM_TOP_GAP_STYLE: CSSProperties = { height: STREAM_TOP_GAP_PX };
-const StreamHeader = memo(function StreamHeader() {
-  return <div aria-hidden style={STREAM_TOP_GAP_STYLE} />;
-});
-
-const VIRTUOSO_COMPONENTS = {
-  Header: StreamHeader,
-  Footer: StreamFooter,
-} satisfies Components<DisplayItem, AgentStreamVirtuosoContext>;
+const STREAM_HEADER = <div aria-hidden style={STREAM_TOP_GAP_STYLE} />;
 
 /**
  * No rows yet: only the working cursor, while a turn runs, where the first row
  * will stand (the reading column, `STREAM_TOP_GAP_PX` under the top).
  */
-function EmptyStream({ context }: { context: AgentStreamVirtuosoContext }) {
+function EmptyStream({ context }: { context: StreamContext }) {
   return (
     <div className="stream-column-track pt-6 pl-[var(--stream-inline-start,0px)]">
       {context.showStreamingIndicator && (
@@ -218,8 +165,8 @@ function EmptyStream({ context }: { context: AgentStreamVirtuosoContext }) {
 
 /**
  * A container as wide as the scroller: the rows measure its scrollbar gutter
- * and their column against it (stream-column.css). With the rail on, they give
- * it a lane beside the scrollbar's (`--stream-inline-end`). Its rows read which
+ * and their column against it (stream-column.css). `railLane` gives the rail a
+ * lane beside the scrollbar's (`--stream-inline-end`). Its rows read which
  * visual calls draw their visual from it.
  */
 function StreamColumn({
@@ -246,15 +193,7 @@ function StreamColumn({
   );
 }
 
-/** Row keys, offset by `firstItemIndex`. */
-function useComputeItemKey(displayItems: DisplayItem[], firstItemIndex: number) {
-  return useCallback(
-    (i: number): string => displayItems[i - firstItemIndex]?.key ?? String(i),
-    [displayItems, firstItemIndex],
-  );
-}
-
-function useVirtuosoContext({
+function useStreamContext({
   showStreamingIndicator,
   streamingBlockId,
   openerBlockId,
@@ -265,7 +204,8 @@ function useVirtuosoContext({
   liveItemKey,
   cursorSpaceAbove,
   gapStatus,
-}: AgentStreamVirtuosoContext): AgentStreamVirtuosoContext {
+  launching,
+}: StreamContext): StreamContext {
   return useMemo(
     () => ({
       showStreamingIndicator,
@@ -278,6 +218,7 @@ function useVirtuosoContext({
       liveItemKey,
       cursorSpaceAbove,
       gapStatus,
+      launching,
     }),
     [
       showStreamingIndicator,
@@ -290,6 +231,7 @@ function useVirtuosoContext({
       liveItemKey,
       cursorSpaceAbove,
       gapStatus,
+      launching,
     ],
   );
 }
@@ -298,12 +240,18 @@ function useAgentStreamItemRenderer(
   basePath: string | undefined,
   toolResultMap: Map<string, AgentBlockData>,
   verbosityMode: AgentVerbosityMode,
-) {
+  context: StreamContext,
+): (item: DisplayItem) => ReactNode {
   return useCallback(
-    (_index: number, item: DisplayItem, context: AgentStreamVirtuosoContext) => {
+    (item: DisplayItem) => {
       if (item.kind === "gap") {
         return (
           <HistoryGapRow gap={item.gap} status={context.gapStatus} spaceBelow={item.spaceBelow} />
+        );
+      }
+      if (item.kind === "launch") {
+        return (
+          <LaunchRow live={item.live} clock={context.workingClock} spaceBelow={item.spaceBelow} />
         );
       }
       if (item.kind === "flow") {
@@ -333,68 +281,7 @@ function useAgentStreamItemRenderer(
         />
       );
     },
-    [basePath, toolResultMap, verbosityMode],
-  );
-}
-
-interface AgentVirtuosoProps {
-  items: DisplayItem[];
-  firstItemIndex: number;
-  context: AgentStreamVirtuosoContext;
-  itemSize?: SizeFunction;
-  followOutput?: FollowOutput;
-  onAtBottomStateChange?: AgentStreamProps["onAtBottomStateChange"];
-  onTotalListHeightChanged?: AgentStreamProps["onTotalListHeightChanged"];
-  setVirtuoso: (handle: VirtuosoHandle | null) => void;
-  onScroller: (element: HTMLElement | Window | null) => void;
-  computeItemKey: (index: number) => string;
-  renderItem: (index: number, item: DisplayItem, context: AgentStreamVirtuosoContext) => ReactNode;
-  /** Unpainted while the tail preview is on screen (`useTailPreview`). */
-  style: CSSProperties;
-  /** The tail preview covers the list's opening (`openingPreview`). */
-  behindPreview: boolean;
-}
-
-function AgentVirtuoso({
-  items,
-  firstItemIndex,
-  context,
-  itemSize,
-  followOutput,
-  onAtBottomStateChange,
-  onTotalListHeightChanged,
-  setVirtuoso,
-  onScroller,
-  computeItemKey,
-  renderItem,
-  style,
-  behindPreview,
-}: AgentVirtuosoProps) {
-  const initialTopMostItemIndex = useInitialTopRow(items.length, behindPreview);
-  return (
-    <Virtuoso
-      data-testid="agent-stream-scroller"
-      className="h-full overflow-x-hidden"
-      style={style}
-      ref={setVirtuoso}
-      scrollerRef={onScroller}
-      data={items}
-      firstItemIndex={firstItemIndex}
-      computeItemKey={computeItemKey}
-      initialTopMostItemIndex={initialTopMostItemIndex}
-      defaultItemHeight={DEFAULT_ROW_HEIGHT_PX}
-      increaseViewportBy={{ top: 600, bottom: 400 }}
-      minOverscanItemCount={MIN_OVERSCAN_ROWS}
-      overscan={{ main: 300, reverse: 300 }}
-      itemSize={itemSize}
-      components={VIRTUOSO_COMPONENTS}
-      context={context}
-      followOutput={followOutput}
-      atBottomStateChange={onAtBottomStateChange}
-      atBottomThreshold={STREAM_AT_BOTTOM_THRESHOLD_PX}
-      totalListHeightChanged={onTotalListHeightChanged}
-      itemContent={renderItem}
-    />
+    [basePath, context, toolResultMap, verbosityMode],
   );
 }
 
@@ -409,38 +296,35 @@ export const AgentStream = memo(function AgentStream({
   workingLabel,
   workingClock = null,
   basePath,
-  scrollContainerRef,
-  virtuosoRef,
-  itemSize,
-  followOutput,
-  onAtBottomStateChange,
-  onTotalListHeightChanged,
-  historyPrependDisplayOffset = 0,
+  transcript,
   historyGaps = NO_HISTORY_GAPS,
   historyGapStatus = null,
   verbosityMode = "maximal",
   summaryMode = false,
   searchEnabled = false,
   messageNavigator = null,
-  openingPreview = false,
+  railLane = false,
+  showsLaunch = false,
 }: AgentStreamProps) {
   const { t } = useUiTranslation();
-  const { toolResultMap, visuals, displayBlocks, displayItems } = useAgentStreamRows(blocks, {
-    rootBlocks: rootBlocksProp,
-    toolResultMap: toolResultMapProp,
-    summaryMode,
-    turnActive,
-    isStreaming,
-    verbosityMode,
-    historyGaps,
-  });
-  const firstItemIndex = FIRST_ITEM_INDEX_BASE - historyPrependDisplayOffset;
+  const { toolResultMap, visuals, displayBlocks, displayItems, launching } = useAgentStreamRows(
+    blocks,
+    {
+      rootBlocks: rootBlocksProp,
+      toolResultMap: toolResultMapProp,
+      summaryMode,
+      turnActive,
+      isStreaming,
+      verbosityMode,
+      historyGaps,
+      showsLaunch,
+    },
+  );
 
   const [searchBlockId, setSearchBlockId] = useState<string | null>(null);
-  // Only the last displayed block can receive stream chunks; pass its id
-  // through Virtuoso context so older memoized rows remain stable.
+  // Only the last displayed block can receive stream chunks.
   const streamingBlockId = isStreaming ? (displayBlocks.at(-1)?.id ?? null) : null;
-  const virtuosoContext = useVirtuosoContext({
+  const context = useStreamContext({
     showStreamingIndicator,
     streamingBlockId,
     openerBlockId: replyOpenerBlockId(displayBlocks, streamingBlockId),
@@ -451,48 +335,30 @@ export const AgentStream = memo(function AgentStream({
     liveItemKey: liveDisplayItemKey(displayItems, turnActive ?? !!isStreaming),
     cursorSpaceAbove: cursorSpaceAbove(displayItems.at(-1), visuals),
     gapStatus: historyGapStatus,
+    launching,
   });
-  const streamRefs = useAgentStreamRefs(virtuosoRef, scrollContainerRef);
-  const computeItemKey = useComputeItemKey(displayItems, firstItemIndex);
-  const renderItem = useAgentStreamItemRenderer(basePath, toolResultMap, verbosityMode);
-  const tail = useTailPreview({
-    enabled: openingPreview,
-    scrollerRef: streamRefs.scrollerElRef,
-    items: displayItems,
-    renderItem,
-    context: virtuosoContext,
-    Footer: StreamFooter,
-  });
+  const renderItem = useAgentStreamItemRenderer(basePath, toolResultMap, verbosityMode, context);
+  const footer = useMemo(() => <StreamFooter context={context} />, [context]);
 
-  if (displayItems.length === 0) return <EmptyStream context={virtuosoContext} />;
+  if (displayItems.length === 0) return <EmptyStream context={context} />;
 
   return (
-    <StreamColumn visuals={visuals} railLane={!!messageNavigator?.display.rail}>
+    <StreamColumn visuals={visuals} railLane={railLane}>
       <AgentStreamTools
         items={displayItems}
         toolResultMap={toolResultMap}
-        virtuosoRef={streamRefs.localVirtuosoRef}
-        scrollerRef={streamRefs.scrollerElRef}
+        transcript={transcript}
         shortcutsEnabled={searchEnabled}
         messageNavigator={messageNavigator}
         onSearchBlockChange={setSearchBlockId}
       />
-      <AgentVirtuoso
+      <TranscriptList
+        scroll={transcript}
         items={displayItems}
-        firstItemIndex={firstItemIndex}
-        context={virtuosoContext}
-        itemSize={itemSize}
-        followOutput={followOutput}
-        onAtBottomStateChange={onAtBottomStateChange}
-        onTotalListHeightChanged={onTotalListHeightChanged}
-        setVirtuoso={streamRefs.setVirtuoso}
-        onScroller={streamRefs.onScroller}
-        computeItemKey={computeItemKey}
         renderItem={renderItem}
-        style={tail.listStyle}
-        behindPreview={openingPreview}
+        header={STREAM_HEADER}
+        footer={footer}
       />
-      {tail.preview}
     </StreamColumn>
   );
 });

@@ -12,6 +12,7 @@ import {
 } from "@/api/generated";
 import { apiErrorMessage } from "@/lib/api-errors";
 import { invalidateCustomActionRunQueries } from "@/lib/custom-action-queries";
+import { trackFeature, trackPane } from "@/lib/feature-usage";
 import { queryClient } from "@/lib/queryClient";
 import { STOPPED_EXIT_CODE } from "./run-state";
 import { useTerminalStore } from "@/hooks/useTerminalState";
@@ -117,6 +118,9 @@ async function startCustomAction(
       // Written verbatim to a fresh terminal split: the newline executes it.
       useTerminalStore.getState().sendToTerminal(featureId, `${command}\n`);
       activateBuiltinFeatureTab(featureId, "terminal");
+      // The service only sees (and counts) a background run.
+      trackFeature("custom_action_run");
+      trackPane(featureId, "terminal");
       return;
     }
     const { run_id: runId } = await runCustomAction(action.id, { feature_id: featureId });

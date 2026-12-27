@@ -1,260 +1,133 @@
 import { beforeEach, describe, it, expect, vi } from "vitest";
-import { screen } from "@/test-utils";
-import { SlashCommandPopover } from "./SlashCommandPopover";
+import { screen, within } from "@/test-utils";
+import type { SlashCommand } from "@/lib/slash-command";
 import { renderWithQueries, emptyWorkspaceSettings } from "@/test-fixtures/render-with-queries";
 import { rejectApiRequests } from "@/test/reject-api-requests";
+import { commandRows } from "./composer/picker/command-rows";
+import { SlashCommandPopover } from "./SlashCommandPopover";
 
 const render = renderWithQueries(emptyWorkspaceSettings);
 beforeEach(rejectApiRequests);
 
-const commands = [
-  {
-    name: "commit",
-    description: "Commit changes",
-    kind: "command" as const,
-    argumentHint: undefined,
-  },
-  {
-    name: "plan",
-    description: "Create a plan",
-    kind: "skill" as const,
-    argumentHint: "[description]",
-  },
-];
-
-const cadencrCommand = {
+const COMMIT: SlashCommand = { name: "commit", description: "Commit changes", kind: "command" };
+const DOCX: SlashCommand = {
+  name: "anthropic-skills:docx",
+  description: "Word documents",
+  kind: "skill",
+  argumentHint: "[file]",
+};
+const REVIEW: SlashCommand = {
   name: "cadencr:review",
   description: "Review this worktree",
-  kind: "cadencr" as const,
-  argumentHint: "[focus]",
+  kind: "cadencr",
 };
 
+function popover(
+  commands: SlashCommand[],
+  props: Partial<React.ComponentProps<typeof SlashCommandPopover>> = {},
+) {
+  const query = props.query ?? "";
+  return (
+    <SlashCommandPopover
+      listId="cmds"
+      query={query}
+      items={commandRows(commands, query, [])}
+      selectedIndex={0}
+      onSelect={vi.fn()}
+      isLoading={false}
+      {...props}
+    />
+  );
+}
+
 describe("SlashCommandPopover", () => {
-  it("does not show popover when closed", () => {
-    render(
-      <SlashCommandPopover
-        listId="cmds"
-        open={false}
-        items={commands}
-        selectedIndex={0}
-        onSelect={vi.fn()}
-        isLoading={false}
-      />,
-    );
-    expect(screen.queryByText("/commit")).not.toBeInTheDocument();
-  });
-
-  it("shows a discovery error above the commands that remain usable", () => {
-    render(
-      <SlashCommandPopover
-        listId="cmds"
-        open={true}
-        items={[cadencrCommand]}
-        selectedIndex={0}
-        onSelect={vi.fn()}
-        isLoading={false}
-        error="Provider commands could not be loaded: timed out"
-      />,
-    );
-    expect(screen.getByRole("alert")).toHaveTextContent(
-      "Provider commands could not be loaded: timed out",
-    );
-    expect(screen.getByText("/cadencr:review")).toBeInTheDocument();
-  });
-
-  it("shows the error instead of 'no matching commands' when nothing is left", () => {
-    render(
-      <SlashCommandPopover
-        listId="cmds"
-        open={true}
-        items={[]}
-        selectedIndex={0}
-        onSelect={vi.fn()}
-        isLoading={false}
-        error="Provider commands could not be loaded: rejected"
-      />,
-    );
-    expect(screen.getByRole("alert")).toHaveTextContent("rejected");
-    expect(screen.queryByText("No matching commands")).not.toBeInTheDocument();
-  });
-
-  it("shows commands when open", () => {
-    const { container } = render(
-      <SlashCommandPopover
-        listId="cmds"
-        open={true}
-        items={commands}
-        selectedIndex={0}
-        onSelect={vi.fn()}
-        isLoading={false}
-      />,
-    );
-    expect(screen.getByText("/commit")).toBeInTheDocument();
-    expect(screen.getByText("/plan")).toBeInTheDocument();
-    expect(container.querySelector("[data-composer-popover]")).toBeInTheDocument();
-  });
-
-  it("applies viewport-aware maxHeight", () => {
-    const { container } = render(
-      <SlashCommandPopover
-        listId="cmds"
-        open={true}
-        items={commands}
-        selectedIndex={0}
-        onSelect={vi.fn()}
-        isLoading={false}
-        maxHeight={180}
-      />,
-    );
-    expect(container.querySelector(".glass-surface")).toHaveStyle({ maxHeight: "180px" });
-  });
-
-  it("does not render command kind badges", () => {
-    render(
-      <SlashCommandPopover
-        listId="cmds"
-        open={true}
-        items={commands}
-        selectedIndex={0}
-        onSelect={vi.fn()}
-        isLoading={false}
-      />,
-    );
-    expect(screen.queryByText("command")).not.toBeInTheDocument();
-    expect(screen.queryByText("skill")).not.toBeInTheDocument();
-  });
-
-  it("slides only the highlighted row's description", () => {
-    render(
-      <SlashCommandPopover
-        listId="cmds"
-        open={true}
-        items={commands}
-        selectedIndex={0}
-        onSelect={vi.fn()}
-        isLoading={false}
-      />,
-    );
-    // SlidingText wraps its text in an inner span; the static rows truncate.
-    expect(screen.getByText("Commit changes").parentElement).toHaveClass(
-      "text-accent-foreground/80",
-    );
-    expect(screen.getByText("Create a plan")).toHaveClass("truncate", "text-muted-foreground");
-  });
-
-  it("groups contiguous kinds under labelled headers with listbox semantics", () => {
-    render(
-      <SlashCommandPopover
-        listId="cmds"
-        open={true}
-        items={[cadencrCommand, commands[1], commands[0]]}
-        selectedIndex={1}
-        onSelect={vi.fn()}
-        isLoading={false}
-      />,
-    );
+  it("groups commands by what they are, with listbox semantics", () => {
+    render(popover([COMMIT, DOCX, REVIEW], { selectedIndex: 1 }));
     expect(screen.getByRole("listbox", { name: "Commands" })).toBeInTheDocument();
-    expect(screen.getByRole("group", { name: "Cadencr orchestration" })).toBeInTheDocument();
-    expect(screen.getByRole("group", { name: "Skills" })).toBeInTheDocument();
-    expect(screen.getByRole("group", { name: "Commands" })).toBeInTheDocument();
+    const groups = screen.getAllByRole("group");
+    expect(groups.map((group) => group.getAttribute("aria-labelledby"))).not.toContain(null);
+    expect(within(screen.getByRole("group", { name: "Cadencr" })).getByText("review")).toBeTruthy();
+    expect(within(screen.getByRole("group", { name: "Skills" })).getByText("docx")).toBeTruthy();
+    expect(
+      within(screen.getByRole("group", { name: "Commands" })).getByText("commit"),
+    ).toBeTruthy();
     const options = screen.getAllByRole("option");
     expect(options.map((option) => option.id)).toEqual(["cmds-opt-0", "cmds-opt-1", "cmds-opt-2"]);
     expect(options[1]).toHaveAttribute("aria-selected", "true");
   });
 
-  it("drops headers when ranking interleaves kinds", () => {
-    render(
-      <SlashCommandPopover
-        listId="cmds"
-        open={true}
-        items={[commands[0], commands[1], { ...commands[0], name: "compact" }]}
-        selectedIndex={0}
-        onSelect={vi.fn()}
-        isLoading={false}
-      />,
-    );
-    expect(screen.queryByRole("group")).not.toBeInTheDocument();
-    expect(screen.getAllByRole("option")).toHaveLength(3);
+  it("names a command without its Cadencr prefix, and keeps other namespaces readable", () => {
+    render(popover([REVIEW, DOCX]));
+    expect(screen.queryByText(/cadencr:/, { selector: "[role=option] *" })).toBeNull();
+    expect(screen.getByText("anthropic-skills")).toHaveClass("composer-picker-meta");
   });
 
-  it("renders skill trigger prefix when provided", () => {
-    render(
-      <SlashCommandPopover
-        listId="cmds"
-        open={true}
-        items={[commands[1]]}
-        selectedIndex={0}
-        onSelect={vi.fn()}
-        isLoading={false}
-        triggerChar="$"
-      />,
+  it("is one list while searching, each row ending with its group", () => {
+    render(popover([DOCX, COMMIT, REVIEW], { query: "e" }));
+    expect(screen.queryByRole("group")).not.toBeInTheDocument();
+    expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual([
+      "reviewReview this worktreeCadencr",
+      "docxanthropic-skillsWord documentsSkills",
+      "commitCommit changesCommands",
+    ]);
+  });
+
+  it("keeps a row's description in place when it is selected, and details it beside the list", () => {
+    const { container, rerender } = render(popover([DOCX], { selectedIndex: -1 }));
+    const row = screen.getByRole("option");
+    const before = row.innerHTML;
+    const detail = container.querySelector(".composer-picker-detail");
+    expect(detail).toBeEmptyDOMElement();
+
+    rerender(popover([DOCX]));
+    expect(row.innerHTML).toBe(before);
+    expect(detail).toHaveTextContent("/anthropic-skills:docx [file]Word documents");
+  });
+
+  it("shows a discovery error above the commands that remain usable", () => {
+    render(popover([REVIEW], { error: "Provider commands could not be loaded: timed out" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("timed out");
+    expect(screen.getByRole("option")).toBeInTheDocument();
+  });
+
+  it("shows the error instead of 'no match' when nothing is left", () => {
+    render(popover([], { query: "x", error: "rejected" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("rejected");
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  });
+
+  it("applies viewport-aware maxHeight", () => {
+    const { container } = render(popover([COMMIT], { maxHeight: 180 }));
+    expect(container.querySelector(".glass-surface")).toHaveStyle({ maxHeight: "180px" });
+  });
+
+  it("writes the trigger in the detail and in 'no match'", () => {
+    const { container, rerender } = render(popover([DOCX], { triggerChar: "$" }));
+    expect(container.querySelector(".composer-picker-detail")).toHaveTextContent(
+      "$anthropic-skills:docx",
     );
-    expect(screen.getByText("$plan")).toBeInTheDocument();
+    rerender(popover([], { triggerChar: "$", query: "zz" }));
+    expect(screen.getByRole("status")).toHaveTextContent("No command matches “$zz”");
   });
 
   it("shows loading state", () => {
-    render(
-      <SlashCommandPopover
-        listId="cmds"
-        open={true}
-        items={[]}
-        selectedIndex={0}
-        onSelect={vi.fn()}
-        isLoading={true}
-      />,
-    );
+    render(popover([], { isLoading: true }));
     expect(screen.getByText(/loading commands/i)).toBeInTheDocument();
   });
 
-  it("shows empty message when no commands", () => {
-    render(
-      <SlashCommandPopover
-        listId="cmds"
-        open={true}
-        items={[]}
-        selectedIndex={0}
-        onSelect={vi.fn()}
-        isLoading={false}
-      />,
-    );
-    expect(screen.getByText(/no matching commands/i)).toBeInTheDocument();
-  });
-
-  it("calls onSelect with command name on click", async () => {
+  it("hands the row over on click", async () => {
     const onSelect = vi.fn();
-    const { user } = render(
-      <SlashCommandPopover
-        listId="cmds"
-        open={true}
-        items={commands}
-        selectedIndex={0}
-        onSelect={onSelect}
-        isLoading={false}
-      />,
-    );
-    await user.pointer({ keys: "[MouseLeft>]", target: screen.getByText("/commit") });
-    expect(onSelect).toHaveBeenCalledWith("commit");
+    const { user } = render(popover([COMMIT], { onSelect }));
+    await user.pointer({ keys: "[MouseLeft>]", target: screen.getByRole("option") });
+    expect(onSelect).toHaveBeenCalledWith(expect.objectContaining({ command: COMMIT }));
   });
 
-  it("keeps a standalone Cadencr skill usable while the MCP servers are off", () => {
-    render(
-      <SlashCommandPopover
-        listId="cmds"
-        open={true}
-        items={[cadencrCommand, { ...cadencrCommand, name: "cadencr:side", standalone: true }]}
-        selectedIndex={0}
-        onSelect={vi.fn()}
-        isLoading={false}
-        cadencrDisabled
-      />,
-    );
-    expect(screen.getByText("/cadencr:review").closest("[role=option]")).toHaveAttribute(
-      "aria-disabled",
-      "true",
-    );
-    expect(screen.getByText("/cadencr:side").closest("[role=option]")).not.toHaveAttribute(
-      "aria-disabled",
-      "true",
-    );
+  it("says why a Cadencr skill is off, and keeps a standalone one usable", () => {
+    const side = { ...REVIEW, name: "cadencr:side", standalone: true };
+    render(popover([REVIEW, side], { cadencrDisabled: true }));
+    const [review, sideRow] = screen.getAllByRole("option");
+    expect(review).toHaveAttribute("aria-disabled", "true");
+    expect(review).toHaveTextContent("Enable the project and workspace MCP");
+    expect(sideRow).not.toHaveAttribute("aria-disabled");
   });
 });

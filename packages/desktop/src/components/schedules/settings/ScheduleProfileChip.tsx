@@ -16,10 +16,13 @@ import { type ReactElement } from "react";
 import { ClaudeProfileCombobox } from "@/components/agent-session/ClaudeProfileCombobox";
 import { useClaudeCodeProfiles, DEFAULT_CLAUDE_PROFILE_NAME } from "@/api/agentRuntime";
 import { PROVIDER_IDS } from "@/lib/providers";
+import { runsOnAnotherMachine } from "@/lib/schedules/machine";
 import type { ScheduleChipProps } from "./ScheduleModelChip";
 
 /** Claude bills per profile, so a schedule can run under a different one than
- *  the user is working in. Other providers have no equivalent. */
+ *  the user is working in. Other providers have no equivalent. A profile is
+ *  one of this machine's: runs on another machine use that machine's own, so
+ *  the chip says so instead of offering a choice the service refuses. */
 export function ScheduleProfileChip({
   target,
   onChange,
@@ -27,8 +30,22 @@ export function ScheduleProfileChip({
 }: ScheduleChipProps): ReactElement | null {
   const { t } = useUiTranslation();
   const isClaude = runtime.providerId === PROVIDER_IDS.CLAUDE_CODE;
-  const profiles = useClaudeCodeProfiles({ enabled: isClaude });
+  const elsewhere = runsOnAnotherMachine(target);
+  const profiles = useClaudeCodeProfiles({ enabled: isClaude && !elsewhere });
   if (!isClaude) return null;
+  if (elsewhere) {
+    return (
+      <span
+        className="truncate px-1.5 text-xs text-muted-foreground"
+        title={t(
+          "schedules.instruments.profileElsewhereHint",
+          "A profile is one of this machine's. Runs on another machine use the profile set there. Choose This machine to pick one.",
+        )}
+      >
+        {t("schedules.instruments.profileElsewhere", "That machine's profile")}
+      </span>
+    );
+  }
   // Nothing to choose between when only the default profile exists — but that
   // is only knowable once the query answers. Folding the unresolved case into
   // the same check reads as "no profiles" while the fetch is in flight, so the

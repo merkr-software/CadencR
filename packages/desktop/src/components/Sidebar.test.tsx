@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, onTestFinished } from "vitest";
-import { act, render, screen, waitFor, fireEvent } from "@/test-utils";
+import { act, screen, waitFor, fireEvent } from "@/test-utils";
+import { noPluginIndicators, renderWithQueries } from "@/test-fixtures/render-with-queries";
 import { rejectApiRequests } from "@/test/reject-api-requests";
 import { DEFAULT_SIDEBAR_CONFIG } from "@/lib/sidebar-config";
 import { useSidebarConfigStore } from "@/stores/sidebar-config-store";
@@ -11,6 +12,8 @@ import { collectSidebarNavItems } from "@/hooks/useSidebarKeyboardNavigation";
 
 import type { Feature, RemoteStatus } from "@/api/generated";
 import { PLATFORM_IS_MAC } from "@/lib/shortcuts/format";
+
+const render = renderWithQueries(noPluginIndicators);
 
 const mockNavigate = vi.fn();
 let mockPinnedFeatures: Feature[] = [];
@@ -39,6 +42,15 @@ vi.mock("@tanstack/react-router", () => ({
   },
 }));
 
+// Plan limits have their own suite.
+vi.mock("@/components/quota/SidebarQuotas", () => ({
+  SidebarQuotas: () => <div data-testid="sidebar-quotas" />,
+}));
+
+vi.mock("@/components/SidebarPushButton", () => ({
+  SidebarPushButton: () => <div data-testid="sidebar-push" />,
+}));
+
 vi.mock("@tanstack/react-hotkeys", () => ({
   useHotkeys: vi.fn(),
 }));
@@ -63,6 +75,7 @@ vi.mock("@/hooks/useTheme", () => ({
 
 // The provider reads every display option via useQueries, independently of
 // useGetWorkspaceSetting. Keep the real provider and its store subscription.
+vi.mock("@/hooks/useFeatureRowSummary", () => ({ useFeatureRowSummary: () => undefined }));
 vi.mock("@/hooks/useSidebarSettings", async (original) => ({
   ...(await original<typeof import("@/hooks/useSidebarSettings")>()),
   useSidebarSettings: () => ({ config: DEFAULT_SIDEBAR_CONFIG, isFetched: true }),
@@ -107,6 +120,7 @@ vi.mock("../api/generated", async (importOriginal) => ({
   }),
   useGetArchivedFeatureCount: () => ({ data: { count: 0 } }),
   useGetFeature: () => ({ data: undefined }),
+  useListLaunches: () => ({ data: [], error: null, refetch: vi.fn(), isFetching: false }),
   useGetWorkspaceSetting: vi.fn(() => ({ data: { value: "true" }, isLoading: false })),
   useArchiveFeature: vi.fn(() => ({ mutateAsync: vi.fn() })),
   useGetFeatureArchivePreview: vi.fn(() => ({
@@ -126,12 +140,11 @@ vi.mock("../api/generated", async (importOriginal) => ({
   useListFeatureActivity: vi.fn(() => ({ data: [], error: null })),
   useListFeaturePorts: vi.fn(() => ({ data: [], error: null })),
   useCreateFeature: vi.fn(() => ({ mutate: vi.fn() })),
-  useDeleteFeature: vi.fn(() => ({ mutate: vi.fn() })),
+  useDeleteFeature: vi.fn(() => ({ mutateAsync: vi.fn() })),
   useUpdateFeatureStatus: vi.fn(() => ({ mutate: vi.fn() })),
   useUpdateFeaturePinned: vi.fn(() => ({ mutate: vi.fn() })),
   useUpdateFeatureLabel: vi.fn(() => ({ mutate: vi.fn(), isPending: false })),
   useDeleteWorktree: vi.fn(() => ({ mutateAsync: vi.fn() })),
-  useDeleteFeatureBranch: vi.fn(() => ({ mutateAsync: vi.fn() })),
   useKillTerminalSessions: vi.fn(() => ({ mutateAsync: vi.fn() })),
   useCheckBranchDelete: vi.fn(() => ({
     data: { branch: "feature/a", target_branch: "main", merged: true },
@@ -150,11 +163,6 @@ vi.mock("../api/generated", async (importOriginal) => ({
   useListProjectWorktrees: vi.fn(() => ({ data: [] })),
   useListFeatureWorktrees: vi.fn(() => ({ data: [] })),
   useGetStats: vi.fn(() => ({ data: undefined })),
-  useGetUnifiedAgents: vi.fn(() => ({
-    data: { agents: [] },
-    isLoading: false,
-    isError: false,
-  })),
   // Schedules sidebar entry (count badge).
   useListSchedules: vi.fn(() => ({ data: [], isLoading: false })),
   useCreateSchedule: vi.fn(() => ({ mutateAsync: vi.fn(), isPending: false })),
@@ -170,7 +178,7 @@ vi.mock("@/components/ProjectBadge", () => ({
 }));
 
 // Mock ProjectSettingsDialog
-vi.mock("./ProjectSettingsDialog", () => ({
+vi.mock("./project-settings/ProjectSettingsDialog", () => ({
   ProjectSettingsDialog: () => null,
 }));
 
@@ -236,6 +244,16 @@ describe("Sidebar", () => {
     const links = screen.getAllByRole("link");
     expect(links.length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText("Settings")).toBeInTheDocument();
+  });
+
+  // Toasts stack above the footer: inside it, they can't cover the plan limits.
+  it("shows the plan limits above the notifications toggle and the settings row", () => {
+    render(<Sidebar onSearch={() => {}} />);
+    const quotas = screen.getByTestId("sidebar-quotas");
+    expect(quotas.parentElement).toHaveAttribute("data-sidebar-footer");
+    const pushToggle = screen.getByTestId("sidebar-push");
+    expect(quotas.nextElementSibling).toBe(pushToggle);
+    expect(pushToggle.nextElementSibling).toHaveAttribute("data-sidebar-settings-row");
   });
 
   it("calls setCollapsed when collapse button is clicked", async () => {

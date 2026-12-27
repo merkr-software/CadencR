@@ -25,6 +25,7 @@ const settingValueSchema = z.object({ value: z.string().nullable() });
  */
 export class AppZoom {
   private factor: number | null = null;
+  private readonly listeners = new Set<(factor: number) => void>();
 
   /** The factor to open a document at, or null before any is known. */
   current(): number | null {
@@ -33,7 +34,14 @@ export class AppZoom {
 
   /** Records the factor the renderer applies. */
   remember(factor: number): void {
+    if (this.factor === factor) return;
     this.factor = factor;
+    for (const listener of this.listeners) listener(factor);
+  }
+
+  /** Called with each new factor: a native view over the page has its own zoom to set. */
+  onChange(listener: (factor: number) => void): void {
+    this.listeners.add(listener);
   }
 
   /**

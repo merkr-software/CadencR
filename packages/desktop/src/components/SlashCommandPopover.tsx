@@ -1,27 +1,25 @@
-import { useUiTranslation, type UiTranslator } from "@/lib/i18n/ui";
-import { memo, useRef, useEffect, type ReactNode } from "react";
-import { TerminalIcon, Loader2Icon, SparklesIcon } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { memo, type ReactElement, type ReactNode } from "react";
+import { Loader2Icon, SparklesIcon, TerminalIcon } from "lucide-react";
 import { CadencrLogo } from "@/components/CadencrLogo";
-import { SlidingText } from "@/components/SlidingText";
-import {
-  isSlashCommandDisabled,
-  type SlashCommand,
-  type SlashCommandKind,
-} from "@/lib/slash-command";
+import { HighlightedText } from "@/components/command-palette/PaletteText";
+import { useUiTranslation, type UiTranslator } from "@/lib/i18n/ui";
+import { isSlashCommandDisabled, type SlashCommandKind } from "@/lib/slash-command";
 import {
   ComposerPopover,
   ComposerPopoverGroup,
+  ComposerPopoverMeta,
   ComposerPopoverOption,
 } from "./composer/ComposerPopover";
+import { commandRowId, type CommandGroup, type CommandRow } from "./composer/picker/command-rows";
 
 interface SlashCommandPopoverProps {
   /** Listbox id shared with the editor's combobox ARIA. */
   listId: string;
-  open: boolean;
-  items: SlashCommand[];
+  query: string;
+  items: readonly CommandRow[];
+  /** -1 while no command is active. */
   selectedIndex: number;
-  onSelect: (commandName: string) => void;
+  onSelect: (row: CommandRow) => void;
   /** Whether the commands query is loading */
   isLoading: boolean;
   /** Why the provider's own commands could not be listed, if they could not. */
@@ -34,119 +32,116 @@ interface SlashCommandPopoverProps {
   maxHeight?: number;
 }
 
-interface SlashCommandItemProps {
-  listId: string;
-  index: number;
-  item: SlashCommand;
-  selected: boolean;
-  disabled: boolean;
-  triggerChar: string;
-  onSelect: (commandName: string) => void;
+const GROUP_LABEL: Record<CommandGroup, (t: UiTranslator) => string> = {
+  recent: (t) => t("conversation.composer.slashCommandPopover.recent", "Recent"),
+  cadencr: (t) => t("conversation.composer.slashCommandPopover.cadencr", "Cadencr"),
+  skill: (t) => t("conversation.composer.slashCommandPopover.skills", "Skills"),
+  command: (t) => t("conversation.composer.slashCommandPopover.commands", "Commands"),
+};
+
+function disabledReason(t: UiTranslator): string {
+  return t(
+    "conversation.composer.slashCommandPopover.disabledHint",
+    "Enable the project and workspace MCP (Settings → MCP) to use Cadencr orchestration skills.",
+  );
 }
 
-function SlashCommandIcon({ kind, selected }: { kind: SlashCommandKind; selected: boolean }) {
-  if (kind === "cadencr") return <CadencrLogo className="size-3.5 shrink-0" />;
-  const Icon = kind === "skill" ? SparklesIcon : TerminalIcon;
-  return (
-    <Icon
-      className={cn(
-        "size-3.5 shrink-0",
-        selected ? "text-accent-foreground/80" : "text-muted-foreground",
-      )}
-    />
-  );
+function SlashCommandIcon({ kind }: { kind: SlashCommandKind }): ReactElement {
+  if (kind === "cadencr") return <CadencrLogo className="size-4 shrink-0" />;
+  if (kind === "skill")
+    return <SparklesIcon className="size-4 shrink-0 text-[var(--chip-violet-fg)]" />;
+  return <TerminalIcon className="size-4 shrink-0 text-muted-foreground" />;
 }
 
 const SlashCommandItem = memo(function SlashCommandItem({
   listId,
   index,
-  item,
+  row,
   selected,
   disabled,
-  triggerChar,
+  showsGroup,
   onSelect,
-}: SlashCommandItemProps) {
+}: {
+  listId: string;
+  index: number;
+  row: CommandRow;
+  selected: boolean;
+  disabled: boolean;
+  /** Says the row's group after it: the list mixes them. */
+  showsGroup: boolean;
+  onSelect: (row: CommandRow) => void;
+}): ReactElement {
   const { t } = useUiTranslation();
+  const { command, label, namespace, ranges } = row;
+  const description = disabled ? disabledReason(t) : command.description;
   return (
     <ComposerPopoverOption
       listId={listId}
       index={index}
       selected={selected}
       disabled={disabled}
-      title={
-        disabled
-          ? t(
-              "conversation.composer.slashCommandPopover.disabledHint",
-              "Enable the project and workspace MCP (Settings → MCP) to use Cadencr orchestration skills.",
-            )
-          : item.description || undefined
-      }
-      onSelect={() => onSelect(item.name)}
+      title={description || undefined}
+      onSelect={() => onSelect(row)}
     >
-      <SlashCommandIcon kind={item.kind} selected={selected} />
-      <span className="shrink-0 font-medium">
-        {triggerChar}
-        {item.name}
+      <SlashCommandIcon kind={command.kind} />
+      <span className="composer-picker-name max-w-[60%] shrink-0 truncate font-medium">
+        <HighlightedText text={label} ranges={ranges} />
       </span>
-      {item.description &&
-        (selected ? (
-          // Only the highlighted row slides its long description; the rest stay
-          // still so the list reads as a list, not a ticker.
-          <SlidingText
-            text={item.description}
-            pxPerSec={24}
-            className="min-w-0 flex-1 text-xs text-accent-foreground/80"
-          />
-        ) : (
-          <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
-            {item.description}
-          </span>
-        ))}
-      {item.argumentHint && (
-        <span
-          className={cn(
-            "shrink-0 font-mono text-[11px]",
-            selected ? "text-accent-foreground/70" : "text-muted-foreground/70",
-          )}
-        >
-          {item.argumentHint}
-        </span>
+      {namespace && (
+        <ComposerPopoverMeta className="max-w-[25%] shrink-0">{namespace}</ComposerPopoverMeta>
+      )}
+      {description && <ComposerPopoverMeta className="flex-1">{description}</ComposerPopoverMeta>}
+      {showsGroup && (
+        <ComposerPopoverMeta className="ml-auto shrink-0 pl-2 text-[11px]">
+          {GROUP_LABEL[command.kind](t)}
+        </ComposerPopoverMeta>
       )}
     </ComposerPopoverOption>
   );
 });
 
-const GROUP_LABEL: Record<SlashCommandKind, (t: UiTranslator) => string> = {
-  cadencr: (t) =>
-    t("conversation.composer.slashCommandPopover.orchestration", "Cadencr orchestration"),
-  skill: (t) => t("conversation.composer.slashCommandPopover.skills", "Skills"),
-  command: (t) => t("conversation.composer.slashCommandPopover.commands", "Commands"),
-};
+/** What the row has no room for. Screen readers already get it from the option. */
+function CommandDetail({
+  row,
+  disabled,
+  triggerChar,
+}: {
+  row: CommandRow | undefined;
+  disabled: boolean;
+  triggerChar: string;
+}): ReactElement {
+  const { t } = useUiTranslation();
+  return (
+    <div aria-hidden className="composer-picker-detail">
+      {row && (
+        <>
+          <p className="mb-1.5 break-words font-mono text-foreground">
+            {triggerChar}
+            {row.command.name}
+            {row.command.argumentHint && (
+              <span className="text-muted-foreground"> {row.command.argumentHint}</span>
+            )}
+          </p>
+          {disabled && <p className="mb-1.5 text-foreground">{disabledReason(t)}</p>}
+          <p className="whitespace-pre-line break-words text-muted-foreground">
+            {row.command.description}
+          </p>
+        </>
+      )}
+    </div>
+  );
+}
 
-/** Display order of the groups when the list is unfiltered. */
-export const SLASH_COMMAND_GROUP_ORDER: readonly SlashCommandKind[] = [
-  "cadencr",
-  "skill",
-  "command",
-];
-
-/** Consecutive runs of the same kind; null when a kind appears in two runs. */
-function groupRuns(
-  items: SlashCommand[],
-): { kind: SlashCommandKind; start: number; end: number }[] | null {
-  const runs: { kind: SlashCommandKind; start: number; end: number }[] = [];
-  for (const [index, item] of items.entries()) {
-    const last = runs.at(-1);
-    if (last?.kind === item.kind) last.end = index + 1;
-    else if (runs.some((run) => run.kind === item.kind)) return null;
-    else runs.push({ kind: item.kind, start: index, end: index + 1 });
-  }
-  return runs;
+/** The list reads by group until a query ranks it as one. */
+function groupRuns(items: readonly CommandRow[]): { group: CommandGroup; start: number }[] {
+  return items.flatMap((row, start) =>
+    row.group === items[start - 1]?.group ? [] : [{ group: row.group, start }],
+  );
 }
 
 export function SlashCommandPopover({
   listId,
-  open,
+  query,
   items,
   selectedIndex,
   onSelect,
@@ -155,60 +150,68 @@ export function SlashCommandPopover({
   triggerChar = "/",
   cadencrDisabled = false,
   maxHeight,
-}: SlashCommandPopoverProps) {
+}: SlashCommandPopoverProps): ReactElement {
   const { t } = useUiTranslation();
-  const listRef = useRef<HTMLDivElement>(null);
+  const isSearching = query !== "";
+  const isDisabled = (row: CommandRow): boolean =>
+    isSlashCommandDisabled(row.command, !cadencrDisabled);
 
-  // Auto-scroll selected item into view
-  useEffect(() => {
-    if (!open || !listRef.current) return;
-    const selected = listRef.current.querySelector("[data-selected='true']");
-    selected?.scrollIntoView({ block: "nearest" });
-  }, [open, selectedIndex]);
-
-  if (!open) return null;
-
-  const renderItem = (item: SlashCommand, index: number): ReactNode => (
+  const renderItem = (row: CommandRow, index: number): ReactNode => (
     <SlashCommandItem
-      key={item.name}
+      key={commandRowId(row)}
       listId={listId}
       index={index}
-      item={item}
+      row={row}
       selected={index === selectedIndex}
-      disabled={isSlashCommandDisabled(item, !cadencrDisabled)}
-      triggerChar={triggerChar}
+      disabled={isDisabled(row)}
+      showsGroup={isSearching}
       onSelect={onSelect}
     />
   );
-  const runs = groupRuns(items);
-  const status = isLoading ? (
-    <>
-      <Loader2Icon className="size-3 animate-spin" />
-      {t("conversation.composer.slashCommandPopover.loadingCommands", "Loading commands…")}
-    </>
-  ) : items.length === 0 && !error ? (
-    t("conversation.composer.slashCommandPopover.noCommands", "No matching commands")
-  ) : null;
-  const notice = error && !isLoading ? error : null;
+  const runs = isSearching ? [] : groupRuns(items);
+  const active = items[selectedIndex];
+  let status: ReactNode = null;
+  if (isLoading) {
+    status = (
+      <>
+        <Loader2Icon className="size-3 animate-spin" />
+        {t("conversation.composer.slashCommandPopover.loadingCommands", "Loading commands…")}
+      </>
+    );
+  } else if (items.length === 0 && !error) {
+    status = t(
+      "conversation.composer.slashCommandPopover.noMatch",
+      "No command matches “{{query}}”",
+      { query: `${triggerChar}${query}` },
+    );
+  }
 
   return (
     <ComposerPopover
-      ref={listRef}
       listId={listId}
       label={GROUP_LABEL[triggerChar === "$" ? "skill" : "command"](t)}
       maxHeight={maxHeight}
+      selectedIndex={selectedIndex}
+      busy={isLoading}
       status={status}
-      notice={notice}
+      notice={isLoading ? null : error}
+      detail={
+        <CommandDetail
+          row={active}
+          disabled={active !== undefined && isDisabled(active)}
+          triggerChar={triggerChar}
+        />
+      }
     >
-      {runs && runs.length > 1
-        ? runs.map((run) => (
-            <ComposerPopoverGroup key={run.kind} label={GROUP_LABEL[run.kind](t)}>
+      {isSearching
+        ? items.map(renderItem)
+        : runs.map(({ group, start }, index) => (
+            <ComposerPopoverGroup key={group} label={GROUP_LABEL[group](t)}>
               {items
-                .slice(run.start, run.end)
-                .map((item, offset) => renderItem(item, run.start + offset))}
+                .slice(start, runs[index + 1]?.start)
+                .map((row, offset) => renderItem(row, start + offset))}
             </ComposerPopoverGroup>
-          ))
-        : items.map(renderItem)}
+          ))}
     </ComposerPopover>
   );
 }

@@ -2,6 +2,7 @@ import { translateUi } from "@/lib/i18n/ui";
 import { useCallback, useMemo } from "react";
 
 import { desktopBridge, type BrowserTabMetadata } from "@/lib/desktop-bridge";
+import { trackFeature } from "@/lib/feature-usage";
 
 export interface BrowserPageActions {
   back: () => void;
@@ -50,11 +51,10 @@ export function useBrowserPageActions(
     () => bridgeAction((tabId) => desktopBridge.browserZoomReset(tabId)),
     [bridgeAction],
   );
-  const devTools = useCallback(
-    (): void =>
-      void runForActive((tab) => desktopBridge.toggleBrowserDevTools(tab.id).then(() => undefined)),
-    [runForActive],
-  );
+  const devTools = useCallback((): void => {
+    trackFeature("browser_devtools");
+    void runForActive((tab) => desktopBridge.toggleBrowserDevTools(tab.id).then(() => undefined));
+  }, [runForActive]);
   const openExternal = useCallback(
     (): void =>
       void runForActive(async (tab) => {

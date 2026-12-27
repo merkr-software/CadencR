@@ -1,0 +1,25 @@
+/* An inherited property written on <body> restyles every element of the app.
+ * Opening a modal layer writes two, and closing it takes them back:
+ * `pointer-events` (Radix), which the shield below stands for (see
+ * `components/ui/modal-shield.ts`), and this variable (react-remove-scroll),
+ * which nothing here reads. */
+@property --removed-body-scroll-bar-size {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+body {
+  pointer-events: auto !important;
+}
+[data-modal-shield] {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+}
+[data-modal-open] > [data-modal-shield] {
+  display: block;
+}
+[data-modal-open] [data-sonner-toaster] {
+  pointer-events: none;
+}

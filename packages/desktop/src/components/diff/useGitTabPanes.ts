@@ -44,9 +44,9 @@ export function useGitTabPanes(
   const missingTargetBranch = viewMode === "vs-target" ? unresolvedTargetBranch : undefined;
   const hideStats = !!checkoutError || checkingCheckout || missingTargetBranch !== undefined;
   // Stats are byte-identical for "worktree" and "uncommitted" on the backend,
-  // so label the working-tree query "worktree" — the value ProjectFeatureRow and
-  // the prefetch use — to share one cache entry instead of firing a duplicate
-  // under the "uncommitted" key while the Git tab is open.
+  // so label the working-tree query "worktree", the value ProjectFeatureRow
+  // uses, to share one cache entry instead of firing a duplicate under the
+  // "uncommitted" key while the Git tab is open.
   const statsParams =
     viewMode === "vs-target"
       ? {

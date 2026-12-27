@@ -129,7 +129,12 @@ async fn workspace_session_graph_returns_linked_sessions_with_project_metadata()
     assert_eq!(body["links"][0]["link_type"], "spawned");
     assert_eq!(body["nodes"]["100"]["project"]["name"], "Alpha");
     assert_eq!(body["nodes"]["200"]["project"]["name"], "Beta");
-    assert_eq!(body["nodes"]["300"]["feature"]["title"], "MCP Delta");
+    assert_eq!(
+        body["nodes"]["300"]["feature"],
+        json!({ "id": 30, "title": "MCP Delta", "label": null, "archived": false })
+    );
+    assert_eq!(body["nodes"]["200"]["feature"]["label"], "Review");
+    assert_eq!(body["nodes"]["200"]["feature"]["archived"], true);
 }
 
 #[tokio::test]
@@ -210,6 +215,8 @@ async fn workspace_read_session_returns_project_metadata_and_messages() {
     let body: serde_json::Value = serde_json::from_str(&result_text(result)).expect("json");
 
     assert_eq!(body["project"]["name"], "Beta");
+    assert_eq!(body["feature"]["label"], "Review");
+    assert_eq!(body["feature"]["archived"], true);
     assert_eq!(body["session"]["status"], "running");
     assert_eq!(
         body["messages"][0]["content"],
@@ -358,7 +365,7 @@ async fn enabled_workspace_ctx() -> Arc<McpContext> {
     sqlx::raw_sql(
         r#"
         CREATE TABLE projects (id INTEGER PRIMARY KEY, name TEXT NOT NULL, path TEXT NOT NULL, kind TEXT NOT NULL DEFAULT 'user', created_at TEXT NOT NULL DEFAULT (datetime('now')));
-        CREATE TABLE features (id INTEGER PRIMARY KEY, project_id INTEGER NOT NULL, title TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT (datetime('now')));
+        CREATE TABLE features (id INTEGER PRIMARY KEY, project_id INTEGER NOT NULL, title TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'active', label TEXT, created_at TEXT NOT NULL DEFAULT (datetime('now')));
         CREATE TABLE agent_sessions (id INTEGER PRIMARY KEY, feature_id INTEGER NOT NULL, agent_type TEXT, runtime_provider TEXT, model TEXT, status TEXT NOT NULL, started_at TEXT NOT NULL DEFAULT (datetime('now')));
         CREATE TABLE agent_messages (id INTEGER PRIMARY KEY, session_id INTEGER NOT NULL, role TEXT NOT NULL, message_type TEXT NOT NULL, content TEXT NOT NULL, tool_name TEXT, created_at TEXT NOT NULL DEFAULT (datetime('now')));
         CREATE TABLE agent_message_origins (message_id INTEGER PRIMARY KEY, origin_kind TEXT NOT NULL, source_session_id INTEGER, source_feature_id INTEGER, source_project_id INTEGER, source_message_id INTEGER, note TEXT, created_at TEXT NOT NULL DEFAULT (datetime('now')));
@@ -390,6 +397,10 @@ async fn enabled_workspace_ctx() -> Arc<McpContext> {
     .execute(&pool)
     .await
     .expect("seed workspace test database");
+    sqlx::query("UPDATE features SET status = 'archived', label = 'Review' WHERE id = 20")
+        .execute(&pool)
+        .await
+        .expect("archive and label Beta's conversation");
     // The tools only read `pool`; tests seed more rows through `ctx.read_pool`,
     // the same in-memory database the service writes.
     served_mcp_context(pool, McpControlServer::Workspace, 10, 100).await

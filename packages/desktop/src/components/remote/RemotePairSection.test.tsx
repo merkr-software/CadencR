@@ -56,8 +56,20 @@ const status: RemoteStatus = {
   devices: [],
   audit_tail: [],
 };
-const ipad: RemoteDevice = { id: 1, label: "Old iPad", created_at: "2026-11-20 10:00:00" };
-const iphone: RemoteDevice = { id: 2, label: "iPhone", created_at: "2026-11-26 08:00:00" };
+const ipad: RemoteDevice = {
+  id: 1,
+  label: "Old iPad",
+  created_at: "2026-11-20 10:00:00",
+  uuid: "device-1",
+  connected: false,
+};
+const iphone: RemoteDevice = {
+  id: 2,
+  label: "iPhone",
+  created_at: "2026-11-26 08:00:00",
+  uuid: "device-2",
+  connected: false,
+};
 
 function minted(code: string, urls = status.lan_urls) {
   return { code, expires_in_secs: 120, fingerprint, urls: urls.map((u) => `${u}#code=${code}`) };
@@ -204,7 +216,13 @@ describe("RemotePairSection", () => {
   });
 
   it("never names the previous code's device for the next one", async () => {
-    const pixel: RemoteDevice = { id: 3, label: "Pixel", created_at: "2026-11-26 09:00:00" };
+    const pixel: RemoteDevice = {
+      id: 3,
+      label: "Pixel",
+      created_at: "2026-11-26 09:00:00",
+      uuid: "device-3",
+      connected: false,
+    };
     render(<RemotePairSection status={status} />);
     await screen.findByTestId("pairing-qr");
     mint.mockResolvedValue(minted("second"));

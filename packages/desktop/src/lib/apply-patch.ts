@@ -24,7 +24,7 @@ const MOVE_PREFIX = "*** Move to: ";
 const CREATED_FILE_PLACEHOLDER = "(file created)";
 const DELETED_FILE_PLACEHOLDER = "(file deleted)";
 
-export function extractApplyPatchText(args: Record<string, unknown>): string | undefined {
+function extractApplyPatchText(args: Record<string, unknown>): string | undefined {
   return stringArg(args, ...PATCH_TEXT_KEYS);
 }
 
@@ -89,20 +89,8 @@ export function extractApplyPatchPrimaryPath(args: Record<string, unknown>): str
   return first.moveTo ?? first.filePath;
 }
 
-export function extractApplyPatchPreview(args: Record<string, unknown>): ApplyPatchPreview | null {
-  const patchText = extractApplyPatchText(args);
-  if (!patchText) return null;
-  return previewFromPatchText(patchText);
-}
-
-export function extractApplyPatchPreviews(args: Record<string, unknown>): ApplyPatchPreview[] {
-  const patchText = extractApplyPatchText(args);
-  if (!patchText) return [];
-  return previewsFromPatchText(patchText);
-}
-
 /**
- * Build an ApplyPatch preview from a (possibly truncated) raw JSON string.
+ * Build the ApplyPatch previews (one per file) from a (possibly truncated) raw JSON string.
  *
  * Streaming `partial_json` for ApplyPatch is `{"patch_text": "<huge string>"}`,
  * which only becomes valid JSON at the very last delta. The shared
@@ -115,12 +103,6 @@ export function extractApplyPatchPreviews(args: Record<string, unknown>): ApplyP
  * (which already tolerates a missing `*** End Patch` trailer), so the diff
  * grows incrementally as more bytes stream in.
  */
-export function extractApplyPatchPreviewPartial(rawContent: string): ApplyPatchPreview | null {
-  const patchText = extractPatchTextFromRawContent(rawContent);
-  if (patchText === undefined) return null;
-  return previewFromPatchText(patchText);
-}
-
 export function extractApplyPatchPreviewsPartial(rawContent: string): ApplyPatchPreview[] {
   const patchText = extractPatchTextFromRawContent(rawContent);
   if (patchText === undefined) return [];
@@ -151,12 +133,6 @@ function previewsFromPatchText(patchText: string): ApplyPatchPreview[] {
     if (preview) previews.push(preview);
   }
   return previews;
-}
-
-function previewFromPatchText(patchText: string): ApplyPatchPreview | null {
-  const changes = parseApplyPatchChanges(patchText);
-  if (changes.length !== 1) return null;
-  return previewFromChange(changes[0]);
 }
 
 /** Translate a single parsed `ApplyPatchChange` into the FE preview shape. */

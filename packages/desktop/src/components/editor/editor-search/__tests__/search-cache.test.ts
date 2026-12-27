@@ -1,12 +1,14 @@
 import { describe, it, expect, beforeEach } from "vitest";
-import { clearFeatureSearch, clearPaneSearch, getPaneSearch, setPaneSearch } from "../search-cache";
+import { clearPaneSearch, getPaneSearch, setPaneSearch } from "../search-cache";
 
 describe("search-cache", () => {
   // The cache is module-scoped; isolate every test by clearing the keys this
   // test touches before each run.
   beforeEach(() => {
-    clearFeatureSearch(1);
-    clearFeatureSearch(2);
+    for (const paneId of ["main", "a", "b"]) {
+      clearPaneSearch(1, paneId);
+      clearPaneSearch(2, paneId);
+    }
   });
 
   it("returns the default state when no entry is set", () => {
@@ -52,15 +54,5 @@ describe("search-cache", () => {
     clearPaneSearch(1, "b");
     expect(getPaneSearch(1, "a").query).toBe("keep");
     expect(getPaneSearch(1, "b").query).toBe("");
-  });
-
-  it("clearFeatureSearch drops every pane under a feature without touching others", () => {
-    setPaneSearch(1, "a", { query: "drop-a", caseSensitive: false, regex: false });
-    setPaneSearch(1, "b", { query: "drop-b", caseSensitive: false, regex: false });
-    setPaneSearch(2, "a", { query: "keep", caseSensitive: false, regex: false });
-    clearFeatureSearch(1);
-    expect(getPaneSearch(1, "a").query).toBe("");
-    expect(getPaneSearch(1, "b").query).toBe("");
-    expect(getPaneSearch(2, "a").query).toBe("keep");
   });
 });

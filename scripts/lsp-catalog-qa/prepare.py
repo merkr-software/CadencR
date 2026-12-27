@@ -12,9 +12,12 @@ ROOT = Path(__file__).resolve().parents[2]
 TARGETS = ("darwin-aarch64", "darwin-x86_64", "linux-x86_64")
 REPOSITORY = "https://github.com/merkr-software/CadencR"
 sys.path.insert(0, str(ROOT / "scripts"))
-from official_plugin_lsp_archive import inventory, inspect_bundle, unpack, MAX_ARCHIVE, MAX_EXPANDED
+sys.path.insert(0, str(ROOT / "scripts/lsp-catalog-prepare"))
+from official_plugin_lsp_archive import inventory, inspect_bundle, MAX_ARCHIVE, MAX_EXPANDED
 from handoff import cli_version, create, provenance, regular, require, commit, PUBLISHED_TYPESCRIPT_SHA256
+from node_acquire import acquire_locked
 from official_plugin_pack import parse_json
+from reviewed import release_policy, tagged
 
 
 def digest(data):
@@ -146,30 +149,33 @@ def prepare_one(cli, path, work, cache, output, source_commit):
             "manifest_sha256": digest((output / "package-template.json").read_bytes()), "targets": targets}
 
 
-def published_baseline(cli, work, output):
+def published_baseline(cli, work, cache, output):
     source = ROOT / "plugins/lsp/typescript-language-server"
     package_bytes = (source / "package-template.json").read_bytes()
     package = parse_json(package_bytes)
     descriptor = package["package"]["lsp"]
-    archive = (source / "payload/bundle.tar.gz").read_bytes()
-    require(digest(archive) == PUBLISHED_TYPESCRIPT_SHA256, "published TypeScript archive digest changed")
+    lock_path = source / "payload/source-lock.json"
+    lock = parse_json(lock_path.read_bytes())
     work.mkdir()
     output.mkdir()
     runtime = work / "runtime"
     version = descriptor["version"]
     min_app_version = package["package"]["host"]["compatibility"]["min_app_version"]
-    unpack(source / "payload", runtime, version, min_app_version)
+    require((lock["id"], lock["package_version"], lock["min_app_version"]) == (descriptor["id"], version, min_app_version),
+            "published TypeScript lock and package identities differ")
+    inventory(lock)
+    acquire_locked(lock, runtime, cache)
     recipe = {**{key: value for key, value in descriptor.items() if key not in ("distribution", "protocol_version", "version")},
               "package_version": version, "min_app_version": min_app_version, "entry": "lib/cli.mjs", "runtime": "node",
               "runtime_requirements": {"minimum_version": "20.0.0", "qualified_version": "22.19.0"}}
     for target in TARGETS:
-        signed, data, _ = pack_target(cli, recipe, target, (runtime, source / "payload/source-lock.json"), work)
-        require(signed == descriptor["distribution"]["binary"][target] and data == archive,
-                "published TypeScript baseline must remain byte-identical")
+        signed, data, _ = pack_target(cli, recipe, target, (runtime, lock_path), work)
+        require(signed == descriptor["distribution"]["binary"][target] and digest(data) == PUBLISHED_TYPESCRIPT_SHA256,
+                f"published TypeScript baseline must remain byte-identical; this build packed {json.dumps(signed)}")
     payload = output / "payload/all"
     payload.mkdir(parents=True)
-    for name in ("bundle.tar.gz", "source-lock.json"):
-        shutil.copyfile(source / "payload" / name, payload / name)
+    (payload / "bundle.tar.gz").write_bytes(data)
+    shutil.copyfile(lock_path, payload / "source-lock.json")
     (output / "package-template.json").write_bytes(package_bytes)
     write_json(output / "recipe.json", recipe)
     write_json(runtime / "lsp.json", package)
@@ -210,7 +216,8 @@ def source_snapshot(source_commit):
     actual = subprocess.check_output(["git", "-C", str(ROOT), "rev-parse", "HEAD"]).decode().strip()
     require(actual == source_commit, "source commit must equal checked-out HEAD")
     paths = ["plugins/lsp", "scripts/lsp-catalog-qa", "scripts/lsp-catalog-prepare", "scripts/lsp-native-prepare",
-             "packages/cli/Cargo.toml", "packages/cli/package.json"]
+             "plugins/release-policy.json", "scripts/official_plugin_built.py", "packages/cli/Cargo.toml",
+             "packages/cli/package.json"]
     subprocess.run(["git", "-C", str(ROOT), "diff", "--quiet", source_commit, "--", *paths], check=True)
     untracked = subprocess.check_output(["git", "-C", str(ROOT), "ls-files", "--others", "--exclude-standard", "--", *paths])
     require(not untracked, "all candidate sources and qualification helpers must be committed")
@@ -233,17 +240,18 @@ def prepare(args):
         require(identifier not in recipes, "duplicate candidate recipe id")
         recipes[identifier] = path
     recipes["typescript-language-server"] = None
-    selected = args.ids.split(",") if args.ids else sorted(recipes)
+    requested = tagged(args.tag, release_policy())["id"] if args.tag else args.ids
+    selected = requested.split(",") if requested else sorted(recipes)
     require(len(set(selected)) == len(selected) and all(identifier in recipes for identifier in selected),
             "requested candidate IDs must be unique reviewed recipes")
-    require(bool(args.ids) or len(selected) == 25, "full qualification requires 24 held candidates and the published TypeScript baseline")
+    require(bool(requested) or len(selected) == 25, "full qualification requires 24 held candidates and the published TypeScript baseline")
     evidence = {"schema_version": 1, "authority": "candidate", "publication_authority": False,
-                "source_commit": args.source_commit, "cli": cli, "full_catalog": not bool(args.ids),
+                "source_commit": args.source_commit, "cli": cli, "full_catalog": not bool(requested),
                 "scope": "canonical packaging only; runtime and app qualification are separate", "packages": []}
     for identifier in selected:
         try:
             if recipes[identifier] is None:
-                result = published_baseline(args.cli, args.work / identifier, args.output / identifier)
+                result = published_baseline(args.cli, args.work / identifier, cache, args.output / identifier)
             else:
                 result = prepare_one(args.cli, recipes[identifier], args.work / identifier,
                                      cache, args.output / identifier, args.source_commit)
@@ -268,5 +276,7 @@ if __name__ == "__main__":
     parser.add_argument("--cli-sha256", required=True)
     parser.add_argument("--cli-origin", choices=("source-build", "released-pin"), required=True)
     parser.add_argument("--released-pin", type=Path)
-    parser.add_argument("--ids")
+    selection = parser.add_mutually_exclusive_group()
+    selection.add_argument("--ids")
+    selection.add_argument("--tag", help="release tag of the one reviewed language server to build")
     sys.exit(0 if prepare(parser.parse_args()) else 1)

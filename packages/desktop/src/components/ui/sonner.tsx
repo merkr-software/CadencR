@@ -8,13 +8,20 @@ import { useToastAnchorStore, type ToastAnchor } from "@/stores/toast-anchor-sto
 // without an expanded desktop sidebar they fall back to top-center.
 const FALLBACK_WIDTH = 380;
 
-function placement(anchor: ToastAnchor | null): Pick<ToasterProps, "position" | "offset"> {
+function placement(
+  anchor: ToastAnchor | null,
+): Pick<ToasterProps, "position" | "offset" | "swipeDirections"> {
   if (anchor === null) {
     // In an iOS standalone PWA the UI runs under the status bar
     // (black-translucent + viewport-fit=cover); the inset is 0 elsewhere.
     return { position: "top-center", offset: { top: "calc(env(safe-area-inset-top) + 16px)" } };
   }
-  return { position: "bottom-left", offset: { bottom: anchor.bottom, left: anchor.left } };
+  return {
+    position: "bottom-left",
+    offset: { bottom: anchor.bottom, left: anchor.left },
+    // Not down, Sonner's other default here: the drag would cover the footer.
+    swipeDirections: ["left"],
+  };
 }
 
 const TOAST_ICONS: ToasterProps["icons"] = {

@@ -5,6 +5,7 @@ import {
   Ellipsis,
   FolderInput,
   FolderSearch,
+  LayoutGrid,
   Pencil,
   PlusIcon,
   Settings,
@@ -18,6 +19,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { ContextMenuContent, ContextMenuSeparator } from "@/components/ui/context-menu";
+import { useOpenProjectGrid } from "@/components/agents-view/OpenInGridMenu";
 import { ContextMenuActionItem } from "@/components/ContextMenuActionItem";
 import type { ProjectTreeController } from "./ProjectTree";
 
@@ -124,6 +126,7 @@ function ProjectDropdownItems({
   controller: ProjectTreeController;
 }) {
   const { t } = useUiTranslation();
+  const openGrid = useOpenProjectGrid(project);
   const target = {
     id: project.id,
     name: project.name,
@@ -131,6 +134,16 @@ function ProjectDropdownItems({
   };
   return (
     <>
+      {openGrid && (
+        <DropdownMenuItem
+          onClick={(event) => {
+            event.stopPropagation();
+            openGrid();
+          }}
+        >
+          <LayoutGrid className="size-4" /> {t("agents.view.sidebar.openInGrid", "Open in a grid")}
+        </DropdownMenuItem>
+      )}
       <DropdownMenuItem
         onClick={(event) => {
           event.stopPropagation();
@@ -189,6 +202,7 @@ export function ProjectRowContextMenu({
   controller: ProjectTreeController;
 }) {
   const { t } = useUiTranslation();
+  const openGrid = useOpenProjectGrid(project);
   const target = {
     id: project.id,
     name: project.name,
@@ -199,6 +213,11 @@ export function ProjectRowContextMenu({
       <ContextMenuActionItem icon={PlusIcon} onSelect={() => controller.startSession(project.id)}>
         {t("project.rowMenus.newSession", "New Session")}
       </ContextMenuActionItem>
+      {openGrid && (
+        <ContextMenuActionItem icon={LayoutGrid} onSelect={openGrid}>
+          {t("agents.view.sidebar.openInGrid", "Open in a grid")}
+        </ContextMenuActionItem>
+      )}
       <ContextMenuSeparator />
       <ContextMenuActionItem icon={Settings} onSelect={() => controller.setSettingsProject(target)}>
         {t("project.rowMenus.projectSettings", "Project Settings")}

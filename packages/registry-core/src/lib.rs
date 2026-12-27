@@ -31,8 +31,8 @@ pub use lsp_types::{
 };
 mod plugin_package;
 pub use marketplace::{
-    marketplace_package_identity, marketplace_package_kind, valid_theme_id,
-    validate_marketplace_package,
+    descriptor_key, is_tab_package_kind, marketplace_package_identity, marketplace_package_kind,
+    valid_theme_id, validate_marketplace_package, PAGE_KIND,
 };
 pub use marketplace_types::{
     parse_marketplace_package, MarketplaceAssets, MarketplaceCompatibility, MarketplaceHost,
@@ -60,9 +60,7 @@ mod policy_renewal;
 pub use policy_renewal::{renew_policy, RenewPolicyRequest};
 mod provider_blocklist;
 mod provider_handoff;
-pub use provider_handoff::{
-    provider_package_is_retired, read_provider_handoffs, ProviderHandoff, ProviderOwner,
-};
+pub use provider_handoff::{read_provider_handoffs, ProviderHandoff, ProviderOwner};
 mod publication_plan;
 mod release_archive;
 mod reserved_publisher;
@@ -82,9 +80,9 @@ pub use theme_blocklist::{
 };
 mod tab_archive;
 pub use tab_archive::{
-    pack_tab, read_tab_archive_bytes, snapshot_tab_folder, validate_tab_files,
-    validate_tab_package_binding, validate_tab_package_files, verify_tab_archive, PackTabRequest,
-    PackedTab, MAX_TAB_BYTES,
+    pack_tab, read_tab_archive_bytes, snapshot_tab_folder, validate_tab_entry_kind,
+    validate_tab_files, validate_tab_package_binding, validate_tab_package_files,
+    verify_tab_archive, PackTabRequest, PackedTab, MAX_TAB_BYTES,
 };
 mod tab_backend;
 pub use tab_backend::{
@@ -120,8 +118,7 @@ pub use archive::{
     pack_archive, pack_provider, PackProviderRequest, PackSpec, PackedArchive, PackedProvider,
 };
 pub use catalog::{
-    prepare_incremental_publication_index, prepare_publication_index, verify_publication_baseline,
-    PreparedSigningPayload,
+    prepare_incremental_publication_index, prepare_publication_index, PreparedSigningPayload,
 };
 pub use discovery::{
     assess_discovery_head, discovery_object_url, discovery_url, validate_discovery_branch,

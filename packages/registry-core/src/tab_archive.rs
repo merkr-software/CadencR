@@ -45,10 +45,13 @@ pub fn pack_tab(request: PackTabRequest<'_>) -> Result<PackedTab, RegistryError>
             .map_err(|e| invalid(e.to_string()))?;
         let package = crate::parse_json_bytes(&bytes).map_err(|e| invalid(e.to_string()))?;
         crate::validate_marketplace_package(&package)?;
-        if crate::marketplace_package_kind(&package) != Some("tab") {
-            return Err(invalid("tab packaging requires kind: tab metadata"));
-        }
-        validate_tab_package_files(&package["package"], &files)?;
+        let Some(kind) = crate::marketplace_package_kind(&package)
+            .filter(|kind| crate::is_tab_package_kind(kind))
+        else {
+            return Err(invalid("tab packaging requires kind: tab or page metadata"));
+        };
+        let manifest = validate_tab_package_files(&package["package"], &files)?;
+        validate_tab_entry_kind(kind, &manifest)?;
     } else {
         validate_tab_files(&files)?;
     }
@@ -196,7 +199,7 @@ pub fn validate_tab_files(files: &BTreeMap<String, Vec<u8>>) -> Result<TabManife
                 )));
             }
             return Err(invalid(format!(
-                "unexpected or oversized tab payload: {name}"
+                "unexpected or oversized tab payload: {name} (pack a folder holding only tab.json, its icon and dist/)"
             )));
         }
     }
@@ -238,6 +241,21 @@ pub fn validate_tab_package_binding(
     crate::tab_backend::bind(&manifest, backend.as_ref(), files)?;
     Ok((manifest, backend))
 }
+
+/// A catalog entry's kind says where the plugin appears, before anything is
+/// downloaded: `page` exactly when its manifest contributes one.
+pub fn validate_tab_entry_kind(kind: &str, manifest: &TabManifest) -> Result<(), RegistryError> {
+    match (kind == crate::PAGE_KIND, manifest.page().is_some()) {
+        (true, false) => Err(invalid(
+            "a page entry requires contributes.page in tab.json; list this plugin as kind: tab",
+        )),
+        (false, true) => Err(invalid(
+            "tab.json contributes a page; list this plugin as kind: page",
+        )),
+        _ => Ok(()),
+    }
+}
+
 fn invalid(message: impl Into<String>) -> RegistryError {
     RegistryError::single(message)
 }
@@ -261,6 +279,26 @@ mod tests {
             parsed.contributes.unwrap().editor.unwrap().open_method,
             "file.open"
         );
+    }
+
+    #[test]
+    fn an_entry_is_listed_as_what_its_manifest_contributes() {
+        let manifest = |page: bool| {
+            let mut value = serde_json::json!({"schema_version": 2, "kind": "tab", "id": "issues",
+                "name": "Issues", "version": "1.0.0", "api_version": 1, "entry": "dist/index.html"});
+            if page {
+                value["contributes"] = serde_json::json!({"page": {"label": "Issues"}});
+            }
+            validate_tab_files(&BTreeMap::from([
+                ("tab.json".into(), serde_json::to_vec(&value).unwrap()),
+                ("dist/index.html".into(), b"<html></html>".to_vec()),
+            ]))
+            .unwrap()
+        };
+        validate_tab_entry_kind("page", &manifest(true)).unwrap();
+        validate_tab_entry_kind("tab", &manifest(false)).unwrap();
+        assert!(validate_tab_entry_kind("tab", &manifest(true)).is_err());
+        assert!(validate_tab_entry_kind("page", &manifest(false)).is_err());
     }
 
     #[test]

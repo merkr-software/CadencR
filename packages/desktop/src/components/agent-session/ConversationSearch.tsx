@@ -1,5 +1,12 @@
-import { memo, useEffect, type RefObject } from "react";
-import type { VirtuosoHandle } from "react-virtuoso";
+import { memo, useEffect } from "react";
+import type { TranscriptScroll } from "@/components/transcript-list/transcript-scroll";
+import { isAgentSentMessage } from "@/lib/agent-message-origin";
+import type { ConversationMatch } from "@/lib/conversation-search/matches";
+import { useMachineScope } from "@/lib/mesh/machine-scope";
+import {
+  sessionReplyKey,
+  useSessionReplyExpansionStore,
+} from "@/stores/session-reply-expansion-store";
 import type { AgentBlockData } from "@/types/agent-block";
 import type { DisplayItem } from "@/types/agent-stream";
 import { useScopedGlobalShortcutById } from "@/hooks/useShortcut";
@@ -11,6 +18,7 @@ import {
   useConversationFindRequestStore,
 } from "@/stores/conversation-find-request-store";
 import { ConversationSearchBar } from "./ConversationSearchBar";
+import { useTrackFeature } from "@/lib/feature-usage";
 
 interface ConversationSearchProps {
   /** Whether the agent tab is focused — gates both the shortcut and the bar. */
@@ -18,8 +26,7 @@ interface ConversationSearchProps {
   items: readonly DisplayItem[];
   /** Paired tool results — Bash rows are searched on the output they render. */
   toolResultMap?: ReadonlyMap<string, AgentBlockData>;
-  virtuosoRef: RefObject<VirtuosoHandle | null>;
-  scrollerRef: RefObject<HTMLElement | null>;
+  transcript: TranscriptScroll;
   /** Reports the block holding the active match (null when none or closed). */
   onActiveBlockChange?: (blockId: string | null) => void;
 }
@@ -34,13 +41,14 @@ export const ConversationSearch = memo(function ConversationSearch({
   enabled,
   items,
   toolResultMap,
-  virtuosoRef,
-  scrollerRef,
+  transcript,
   onActiveBlockChange,
 }: ConversationSearchProps) {
-  const search = useConversationSearch({ items, toolResultMap, virtuosoRef, scrollerRef });
+  const search = useConversationSearch({ items, toolResultMap, transcript });
+  useTrackFeature("conversation_search", search.isOpen);
   useTakeFindRequest(search.openSearch, search.setQuery);
-  const { activeBlockId } = search;
+  const activeBlockId = search.activeMatch?.blockId ?? null;
+  useOpenRepliesOnHit(items, search.activeMatch, search.matchedQuery);
   useEffect(() => {
     onActiveBlockChange?.(activeBlockId);
     return () => onActiveBlockChange?.(null);
@@ -72,6 +80,27 @@ export const ConversationSearch = memo(function ConversationSearch({
     />
   );
 });
+
+/**
+ * Opens the folded reply a hit is in. Once per hit, and in the store its row
+ * reads: the reader can fold the reply again, and it stays so until they step
+ * to another hit, even if the row remounts.
+ */
+function useOpenRepliesOnHit(
+  items: readonly DisplayItem[],
+  match: ConversationMatch | null,
+  query: string,
+): void {
+  const machine = useMachineScope();
+  const item = match ? items[match.rowIndex] : undefined;
+  const block = item?.kind === "block" && isAgentSentMessage(item.block) ? item.block : null;
+  const replyKey = block && sessionReplyKey(machine, block);
+  const occurrence = match?.occurrenceInBlock;
+  useEffect(() => {
+    if (replyKey === null || occurrence === undefined) return;
+    useSessionReplyExpansionStore.getState().setExpanded(replyKey, true);
+  }, [replyKey, occurrence, query]);
+}
 
 /**
  * Opens the find bar on a query the command palette asked for (a message hit

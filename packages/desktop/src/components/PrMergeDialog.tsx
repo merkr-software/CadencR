@@ -12,7 +12,7 @@ import {
 } from "@/api/generated";
 import { useDialogSubmitShortcut } from "@/components/git-actions/useDialogSubmitShortcut";
 import { PrViewError } from "@/components/FeaturePrViewParts";
-import { KbdShortcut } from "@/components/KbdShortcut";
+import { DialogSubmitHint, KbdShortcut } from "@/components/KbdShortcut";
 import { RadioCardGroup, type RadioCardOption } from "@/components/settings/RadioCardGroup";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -34,7 +34,6 @@ import {
 } from "@/lib/pr-merge";
 
 const ESC_KEYS: string[] = ["esc"];
-const SUBMIT_KEYS: string[] = ["cmd", "enter"];
 
 interface PrMergeDialogProps {
   featureId: number;
@@ -146,7 +145,7 @@ export function PrMergeDialog({
             {queued || !effectiveMethod || action !== "merge"
               ? mergeActionLabel(action, status, t)
               : mergeMethodLabel(effectiveMethod, t)}
-            <KbdShortcut keys={SUBMIT_KEYS} variant="hint" />
+            <DialogSubmitHint />
           </Button>
         </DialogFooter>
       </DialogContent>

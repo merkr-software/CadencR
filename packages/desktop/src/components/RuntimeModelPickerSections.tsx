@@ -183,7 +183,7 @@ function VendorBlock({
       ) : null}
       {vendor.entries.map((entry) =>
         entry.discovery ? (
-          <LoadProviderModels key={entry.value} entry={entry} cwd={entry.discovery.cwd} />
+          <LoadProviderModels key={entry.value} entry={entry} discovery={entry.discovery} />
         ) : (
           <ModelItem
             key={entry.value}

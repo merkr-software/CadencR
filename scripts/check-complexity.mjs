@@ -9,7 +9,8 @@ import { spawnSync } from "node:child_process";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { SignalInterruptedError, ensureComplexityVenv } from "./complexity-venv.mjs";
-import { checkEnv, exitStatus, withHookGitEnv } from "./pre-commit.mjs";
+import { checkEnv, withHookGitEnv } from "./git-hook-env.mjs";
+import { exitStatus } from "./captured-process.mjs";
 
 const scriptPath = fileURLToPath(import.meta.url);
 const defaultRepoRoot = dirname(dirname(scriptPath));

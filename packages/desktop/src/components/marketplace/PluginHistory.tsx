@@ -66,6 +66,12 @@ export function HistorySection({
   ].sort((a, b) => b.at.localeCompare(a.at));
   return (
     <Section title={t("marketplace.pluginDetailSections.history.title", "History")}>
+      <p className="text-xs text-muted-foreground">
+        {t(
+          "marketplace.pluginDetailSections.history.description",
+          "Installs, updates and removals on this machine, and any version Cadencr refused to run.",
+        )}
+      </p>
       {events.length ? (
         <ol className="relative space-y-3 border-l border-border/80 pl-4">
           {events.map((event) => (

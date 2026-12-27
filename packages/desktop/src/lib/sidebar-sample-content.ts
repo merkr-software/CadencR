@@ -1,5 +1,7 @@
-import type { FeaturePendingGateResponse } from "@/api/generated";
+import type { FeaturePendingGateResponse, PluginIndicator } from "@/api/generated";
 import { translateUi } from "@/lib/i18n/ui";
+import type { PluginIndicators } from "@/lib/plugin-tabs/indicators";
+import type { RowMachine } from "@/lib/row-machine";
 import type { RowSummary } from "@/lib/sidebar-row-summary";
 
 /** What the two waiting samples ask: a command to allow, a question to answer. */
@@ -74,7 +76,7 @@ export function buildSampleGates(): ReadonlyMap<number, FeaturePendingGateRespon
   ]);
 }
 
-/** What the preview's rows show as the last reply and the todo progress. */
+/** What the preview's rows show as the last message and the todo progress. */
 export function buildSampleSummaries(): ReadonlyMap<number, RowSummary> {
   return new Map(
     (
@@ -147,3 +149,56 @@ export function buildSampleSummaries(): ReadonlyMap<number, RowSummary> {
     ]),
   );
 }
+
+/** What a made-up plugin reports on two samples: one deployed, one that failed to. */
+export function buildSampleIndicators(
+  now: number,
+): ReadonlyMap<number, readonly PluginIndicators[]> {
+  const deploy = {
+    pluginId: "sample-deploy",
+    name: translateUi("sidebar.samples.deployPlugin", "Deployments"),
+    updatedAt: new Date(now - 12 * 60_000).toISOString(),
+  };
+  const report = (indicator: PluginIndicator): PluginIndicators[] => [
+    { ...deploy, first: indicator, all: [indicator] },
+  ];
+  return new Map([
+    [
+      -11,
+      report({
+        icon: "rocket",
+        text: "v42",
+        tone: "success",
+        tooltip: translateUi("sidebar.samples.deployDone", "Preview v42 is online."),
+      }),
+    ],
+    [
+      -21,
+      report({
+        icon: "rocket",
+        tone: "error",
+        tooltip: translateUi("sidebar.samples.deployFailed", "The preview failed to deploy."),
+      }),
+    ],
+  ]);
+}
+
+const BUILD_BOX: RowMachine = {
+  id: "sample-build-box",
+  name: "build-box",
+  isSelf: false,
+  online: true,
+};
+const MAC_MINI: RowMachine = {
+  id: "sample-mac-mini",
+  name: "mac-mini",
+  isSelf: false,
+  online: false,
+};
+
+/** The samples that run on another machine, one of them offline; the rest run on this one. */
+export const SAMPLE_MACHINES: ReadonlyMap<number, RowMachine> = new Map([
+  [-12, BUILD_BOX],
+  [-22, BUILD_BOX],
+  [-23, MAC_MINI],
+]);

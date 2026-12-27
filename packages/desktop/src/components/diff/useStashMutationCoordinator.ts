@@ -51,7 +51,7 @@ export interface StashMutationCoordinator {
   release: (lease: StashMutationLease) => void;
 }
 
-export function stashMutationBlockedReason(
+function stashMutationBlockedReason(
   owner: StashMutationOwner | null,
   t: UiTranslator = translateUi,
 ): string | null {

@@ -1,17 +1,22 @@
 import { useUiTranslation } from "@/lib/i18n/ui";
-import { useCallback, useMemo, type ReactElement } from "react";
+import { useCallback, useContext, useMemo, type ReactElement } from "react";
+import {
+  ConversationImagesContext,
+  loadStoredImage,
+  MessageIdContext,
+  openConversationImages,
+} from "@/components/image-lightbox/conversation-gallery";
 import { LightboxThumbnail } from "@/components/image-lightbox/LightboxThumbnail";
-import { useBlobUrls } from "@/hooks/useBlobUrls";
+import { useBlobUrls, type BlobUrls } from "@/hooks/useBlobUrls";
 import { promptImageSrc } from "@/lib/prompt-image-cache";
-import { openImageLightbox, type LightboxImage } from "@/stores/image-lightbox-store";
+import type { LightboxImage } from "@/stores/image-lightbox-store";
 import type { ParsedUserMessageImage } from "@/types/agent-types";
 
 interface UserMessageImagesProps {
   images: ParsedUserMessageImage[];
 }
 
-const NO_BLOB_URLS: ReadonlyMap<string, string> = new Map();
-const NO_FAILED_HASHES: ReadonlySet<string> = new Set();
+const NO_BLOBS: BlobUrls = { urls: new Map(), blobs: new Map(), failed: new Set() };
 
 /**
  * Image attachments inside a sent user message.
@@ -36,7 +41,7 @@ export function UserMessageImages({ images }: UserMessageImagesProps): ReactElem
   if (blobHashes.length > 0) {
     return <BlobBackedUserMessageImages images={images} hashes={blobHashes} />;
   }
-  return <ImageGrid images={images} blobUrls={NO_BLOB_URLS} failed={NO_FAILED_HASHES} />;
+  return <ImageGrid images={images} stored={NO_BLOBS} />;
 }
 
 /** Resolves off-loaded payloads to object URLs, then renders the same grid. */
@@ -44,22 +49,18 @@ function BlobBackedUserMessageImages({
   images,
   hashes,
 }: UserMessageImagesProps & { hashes: string[] }): ReactElement | null {
-  const { urls, failed } = useBlobUrls(hashes);
-  return <ImageGrid images={images} blobUrls={urls} failed={failed} />;
+  return <ImageGrid images={images} stored={useBlobUrls(hashes)} />;
 }
 
 function ImageGrid({
   images,
-  blobUrls,
-  failed,
-}: UserMessageImagesProps & {
-  blobUrls: ReadonlyMap<string, string>;
-  failed: ReadonlySet<string>;
-}): ReactElement | null {
+  stored,
+}: UserMessageImagesProps & { stored: BlobUrls }): ReactElement | null {
   const { t } = useUiTranslation();
   const resolved = useMemo(
     () =>
       images.map((image, position): LightboxImage => {
+        const hash = image.blobHash;
         const alt =
           images.length > 1
             ? t(
@@ -72,21 +73,35 @@ function ImageGrid({
           // Refs and hashes are both content fingerprints, so two copies of one
           // screenshot in a single message share one — the position keeps React
           // keys unique and lets the viewer tell the two slots apart.
-          id: `${image.blobHash ?? image.ref ?? "inline"}-${position}`,
+          id: `${hash ?? image.ref ?? "inline"}-${position}`,
           // A hash still loading resolves to null, which renders the same
           // placeholder as an evicted ref rather than a broken image.
-          src: image.blobHash ? (blobUrls.get(image.blobHash) ?? null) : promptImageSrc(image),
+          src: hash ? (stored.urls.get(hash) ?? null) : promptImageSrc(image),
+          // The viewer outlives this row, and with it the URL above.
+          ...(hash && { blob: stored.blobs.get(hash), load: () => loadStoredImage(hash) }),
           alt,
           mediaType: image.mediaType,
         };
       }),
-    [images, blobUrls, t],
+    [images, stored, t],
   );
-  const open = useCallback((position: number) => openImageLightbox(resolved, position), [resolved]);
+  const featureId = useContext(ConversationImagesContext);
+  const messageId = useContext(MessageIdContext);
+  const open = useCallback(
+    (index: number) =>
+      openConversationImages({
+        featureId,
+        messageId,
+        shown: { kind: "attached", count: resolved.length },
+        images: resolved,
+        index,
+      }),
+    [featureId, messageId, resolved],
+  );
 
   if (resolved.length === 0) return null;
   const solo = resolved.length === 1;
-  const unavailable = images.some((image) => image.blobHash && failed.has(image.blobHash));
+  const unavailable = images.some((image) => image.blobHash && stored.failed.has(image.blobHash));
 
   return (
     <div className="mt-2 flex flex-col gap-1.5">

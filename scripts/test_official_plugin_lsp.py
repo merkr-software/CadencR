@@ -345,12 +345,14 @@ class DeclarativeTests(unittest.TestCase):
 
 
 class ArchiveTests(unittest.TestCase):
-    def test_primary_reviewed_archive_matches_all_145_locked_files(self):
-        payload = ROOT / SOURCE / "payload"
-        lock = json.loads((payload / "source-lock.json").read_bytes())
-        data = (payload / "bundle.tar.gz").read_bytes()
-        self.assertEqual(digest(data), "295472a5ede14af100e3a0fb0eb121d71d2818ee05399ffb3dac3290b0ec7286")
-        self.assertEqual(len(inspect_bundle(data, inventory(lock))), 145)
+    def test_reviewed_typescript_lock_and_package_bind_one_archive_of_145_files(self):
+        package = json.loads((ROOT / SOURCE / "package-template.json").read_bytes())
+        targets = package["package"]["lsp"]["distribution"]["binary"]
+        lock = json.loads((ROOT / SOURCE / "payload/source-lock.json").read_bytes())
+        self.assertEqual({target["sha256"] for target in targets.values()},
+                         {"295472a5ede14af100e3a0fb0eb121d71d2818ee05399ffb3dac3290b0ec7286"})
+        self.assertEqual(len(inventory(lock)), 145)
+        self.assertEqual({target["entry_sha256"] for target in targets.values()}, {inventory(lock)[ENTRY]["sha256"]})
 
     def test_unpack_checks_every_member_before_creating_runtime_and_never_executes_node(self):
         with tempfile.TemporaryDirectory() as scratch:

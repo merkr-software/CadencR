@@ -1,29 +1,19 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { holidaySeasonId, markSeasonOffered, seasonToOffer } from "./season-invite";
+import { TEST_SEASON_EVENT } from "@/test-fixtures/season-event";
+import { markSeasonOffered, seasonToOffer } from "./season-invite";
 
 const remote = vi.hoisted(() => ({ value: false }));
 vi.mock("@/lib/remote/device-token", () => ({ isBrowserRemote: () => remote.value }));
-
-const DECEMBER_12 = new Date(2026, 11, 12, 10);
-
-describe("holidaySeasonId", () => {
-  it("names a December day after its own year", () => {
-    expect(holidaySeasonId(new Date(2026, 11, 1))).toBe("2026");
-    expect(holidaySeasonId(new Date(2026, 11, 31, 23, 59))).toBe("2026");
-  });
-
-  it("keeps early January in the season that started the December before", () => {
-    expect(holidaySeasonId(new Date(2027, 0, 1))).toBe("2026");
-    expect(holidaySeasonId(new Date(2027, 0, 6, 22))).toBe("2026");
-  });
-
-  it("is out of season from January 7th to November 30th", () => {
-    expect(holidaySeasonId(new Date(2027, 0, 7))).toBeNull();
-    expect(holidaySeasonId(new Date(2027, 6, 14))).toBeNull();
-    expect(holidaySeasonId(new Date(2026, 10, 30, 23, 59))).toBeNull();
-  });
+vi.mock("@/lib/season/season-events", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./season-events")>();
+  return {
+    ...actual,
+    seasonEventAt: (now: Date) => actual.seasonEventAt(now, [TEST_SEASON_EVENT]),
+  };
 });
+
+const IN_SEASON = new Date(2027, 9, 31, 10);
 
 describe("seasonToOffer", () => {
   afterEach(() => {
@@ -31,19 +21,28 @@ describe("seasonToOffer", () => {
     remote.value = false;
   });
 
-  it("offers the current season once, and asks again the next December", () => {
-    expect(seasonToOffer(DECEMBER_12)).toBe("2026");
-    markSeasonOffered("2026");
-    expect(seasonToOffer(DECEMBER_12)).toBeNull();
-    expect(seasonToOffer(new Date(2027, 11, 2))).toBe("2027");
+  it("offers an event once, and asks again the next year", () => {
+    expect(seasonToOffer(IN_SEASON)).toEqual({
+      event: TEST_SEASON_EVENT,
+      occurrence: "harvest-2027",
+    });
+    markSeasonOffered("harvest-2027");
+    expect(seasonToOffer(IN_SEASON)).toBeNull();
+    expect(seasonToOffer(new Date(2028, 9, 31))?.occurrence).toBe("harvest-2028");
   });
 
-  it("offers nothing out of season", () => {
+  it("remembers an event even after another one was offered", () => {
+    markSeasonOffered("harvest-2027");
+    markSeasonOffered("other-2027");
+    expect(seasonToOffer(IN_SEASON)).toBeNull();
+  });
+
+  it("offers nothing outside an event", () => {
     expect(seasonToOffer(new Date(2027, 2, 10))).toBeNull();
   });
 
   it("offers nothing in a remote browser", () => {
     remote.value = true;
-    expect(seasonToOffer(DECEMBER_12)).toBeNull();
+    expect(seasonToOffer(IN_SEASON)).toBeNull();
   });
 });

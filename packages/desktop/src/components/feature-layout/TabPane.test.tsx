@@ -78,6 +78,23 @@ describe("TabPane", () => {
     expect(useTabHostRegistry.getState().hosts[ROOT_HOST_KEY]).toBeUndefined();
   });
 
+  // A scrollbar drawn over the strip took the clicks of its lower half, close
+  // buttons included; without one, the wheel is how a mouse reaches the end.
+  it("scrolls an overflowing strip with the wheel, without a scrollbar over the tabs", () => {
+    render(
+      <DndContext>
+        <TabPane featureId={FEATURE_ID} leaf={leaf} tabs={tabs} splitsEnabled={false} />
+      </DndContext>,
+    );
+    const strip = screen.getByRole("tablist");
+    expect(strip).toHaveClass("[scrollbar-width:none]");
+
+    fireEvent.wheel(strip, { deltaX: 0, deltaY: 40 });
+    expect(strip.scrollLeft).toBe(40);
+    fireEvent.wheel(strip, { deltaX: 12, deltaY: 40 });
+    expect(strip.scrollLeft).toBe(40);
+  });
+
   it("puts the root pane's tabs in the phone tab bar, driving the same pane state", () => {
     const onTerminalActivate = vi.fn();
     const { container } = render(
@@ -230,40 +247,6 @@ describe("TabPane", () => {
     const terminalTab = screen.getByText("Terminal").closest("button");
     if (!(terminalTab instanceof HTMLElement)) throw new Error("Terminal tab was not rendered");
     expect(terminalTab).toHaveClass("data-[state=active]:after:bg-transparent");
-  });
-
-  it("lets the focused pane's tab strip hold season-mode snow", () => {
-    const view = render(
-      <DndContext>
-        <TabPane featureId={FEATURE_ID} leaf={leaf} tabs={tabs} />
-      </DndContext>,
-    );
-
-    const strip = view.container.querySelector("[data-slot='tabs-list']");
-    expect(strip).toHaveAttribute("data-season-surface", `pane-tabs-${ROOT_LEAF_ID}`);
-    expect(strip).not.toHaveAttribute("data-season-inert");
-  });
-
-  it("keeps an unfocused pane's tab strip bare for season-mode snow", () => {
-    useFeatureLayoutStore.getState().setState(FEATURE_ID, {
-      version: 1,
-      splitRoot: {
-        type: "split",
-        orientation: "horizontal",
-        children: [leaf, { type: "leaf", id: "other", tabIds: ["git"], activeTabId: "git" }],
-      },
-      focusedPaneId: "other",
-      appliedLayoutId: null,
-    });
-    const view = render(
-      <DndContext>
-        <TabPane featureId={FEATURE_ID} leaf={leaf} tabs={tabs} />
-      </DndContext>,
-    );
-
-    expect(view.container.querySelector("[data-slot='tabs-list']")).toHaveAttribute(
-      "data-season-inert",
-    );
   });
 
   it("only counts switching to another tab as a manual layout change", () => {

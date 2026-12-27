@@ -9,7 +9,16 @@ import { useFeatureLayoutStore } from "@/stores/feature-layout-store";
 import { useViewedPrStore } from "@/stores/viewed-pr-store";
 import { useOpenFeaturePr } from "./useOpenFeaturePr";
 
-const mocks = vi.hoisted(() => ({ setFeatureSetting: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  setFeatureSetting: vi.fn(),
+  trackGitView: vi.fn(),
+  trackPane: vi.fn(),
+}));
+
+vi.mock("@/lib/feature-usage", () => ({
+  trackGitView: mocks.trackGitView,
+  trackPane: mocks.trackPane,
+}));
 
 vi.mock("@/api/generated", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/api/generated")>()),
@@ -42,6 +51,8 @@ describe("useOpenFeaturePr", () => {
 
     expect(onNavigate).toHaveBeenCalledWith(FEATURE, { focusTab: "git" });
     expect(useViewedPrStore.getState().byFeature[FEATURE.id]).toBe(21);
+    expect(mocks.trackPane).toHaveBeenCalledWith(FEATURE.id, "git");
+    expect(mocks.trackGitView).toHaveBeenCalledWith("pr");
     await waitFor(() =>
       expect(mocks.setFeatureSetting).toHaveBeenCalledWith(FEATURE.id, {
         key: "git_view_mode",

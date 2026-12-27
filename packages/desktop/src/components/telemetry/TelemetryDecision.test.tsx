@@ -100,7 +100,7 @@ beforeEach(() => {
     ...initial,
     ...choices,
     audience_enabled: choices.audience_enabled ?? initial.audience_enabled,
-    decision_version: 1,
+    decision_version: 2,
   }));
 });
 
@@ -239,11 +239,11 @@ describe("local telemetry decision", () => {
     }));
     mount();
     await screen.findByRole("button", { name: "Enable diagnostics & usage" });
-    expect(useTelemetryActivity).toHaveBeenLastCalledWith(true);
+    expect(useTelemetryActivity).toHaveBeenLastCalledWith(true, false);
     expect(screen.queryByText("Workspace action")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Decline detailed telemetry" }));
     expect(await screen.findByText("Workspace action")).toBeVisible();
-    expect(useTelemetryActivity).toHaveBeenLastCalledWith(true);
+    expect(useTelemetryActivity).toHaveBeenLastCalledWith(true, false);
     expect(vi.mocked(updateTelemetry).mock.calls[0]?.[0]).toEqual({
       diagnostics_enabled: false,
       usage_enabled: false,
@@ -258,9 +258,39 @@ describe("local telemetry decision", () => {
       vi.mocked(readTelemetry).mockResolvedValue({ ...initial, ...audience });
       mount();
       await screen.findByRole("button", { name: "Decline detailed telemetry" });
-      expect(useTelemetryActivity).not.toHaveBeenCalledWith(true);
+      expect(useTelemetryActivity).not.toHaveBeenCalledWith(true, expect.anything());
     },
   );
+  it("asks again when usage analytics were accepted before they covered features", async () => {
+    vi.mocked(readTelemetry).mockResolvedValue({
+      ...initial,
+      decision_version: 1,
+      diagnostics_enabled: false,
+      usage_enabled: true,
+      usage_configured: true,
+    });
+    mount();
+    expect(await screen.findByText(/now also say which features are used/)).toBeVisible();
+    expect(screen.queryByText("Workspace action")).not.toBeInTheDocument();
+    expect(useTelemetryActivity).toHaveBeenLastCalledWith(false, false);
+    // Customize starts from the choices already made.
+    fireEvent.click(screen.getByRole("button", { name: "Customize" }));
+    expect(screen.getByRole("switch", { name: "Technical diagnostics" })).not.toBeChecked();
+    expect(screen.getByRole("switch", { name: "Usage analytics" })).toBeChecked();
+    fireEvent.click(screen.getByRole("button", { name: "Save my choices" }));
+    expect(await screen.findByText("Workspace action")).toBeVisible();
+    expect(useTelemetryActivity).toHaveBeenLastCalledWith(true, true);
+  });
+  it("leaves alone someone who had turned usage analytics off", async () => {
+    vi.mocked(readTelemetry).mockResolvedValue({
+      ...initial,
+      decision_version: 1,
+      diagnostics_enabled: true,
+    });
+    mount();
+    expect(await screen.findByText("Workspace action")).toBeVisible();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
   it("does not read host privacy state or show local onboarding on remote browsers", () => {
     context.remote = true;
     context.step = "welcome";
@@ -304,7 +334,7 @@ describe("privacy customization", () => {
     expect(screen.getByRole("heading", { name: "Fix bugs faster" })).toBeVisible();
     expect(screen.getByRole("heading", { name: "Improve useful features" })).toBeVisible();
     expect(screen.getByText("Send technical error reports to Sentry.")).toBeVisible();
-    expect(screen.getByText("Share basic usage statistics with PostHog.")).toBeVisible();
+    expect(screen.getByText("Tell PostHog which features you use.")).toBeVisible();
     expect(screen.getByText(/Both are off until enabled/)).toBeVisible();
     const summary = screen.getByText("What is shared?");
     const disclosure = summary.closest("details");

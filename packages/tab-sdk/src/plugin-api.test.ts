@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { CadencrError } from "./errors.js";
-import { getFeature, getGitStatus, listFeatures, readFile } from "./plugin-api.js";
+import {
+  getFeature,
+  getGitStatus,
+  listFeatures,
+  pluginPageIssueImage,
+  readFile,
+} from "./plugin-api.js";
 import { connected } from "./test-utils.js";
 import { jsonResponse } from "./testing/index.js";
 
@@ -30,6 +36,25 @@ describe("@cadencr/tab-sdk/api", () => {
       path: "/api/editor/read",
       query: { project_id: "4", feature_id: "12", file_path: "src/a b.ts" },
     });
+    client.close();
+    host.close();
+  });
+
+  it("resolves an image to a Blob, and its refusal to an error", async () => {
+    const { host, client } = await connected();
+    const bytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0xff]);
+    host.route("GET", "/api/plugin-tabs/self/issues/7/image", (request) =>
+      request.query?.url === "https://a.test/shot.png"
+        ? { status: 200, headers: { "Content-Type": "image/png" }, body: bytes.slice().buffer }
+        : jsonResponse(404, { error: "no such image", code: "ISSUES_IMAGE_NOT_FOUND" }),
+    );
+    const image = await pluginPageIssueImage(7, { project_id: 1, url: "https://a.test/shot.png" });
+    expect(image).toBeInstanceOf(Blob);
+    expect(image.type).toBe("image/png");
+    expect(new Uint8Array(await image.arrayBuffer())).toEqual(bytes);
+    await expect(
+      pluginPageIssueImage(7, { project_id: 1, url: "https://b.test/x.png" }),
+    ).rejects.toMatchObject({ code: "ISSUES_IMAGE_NOT_FOUND", status: 404 });
     client.close();
     host.close();
   });

@@ -1,9 +1,14 @@
-import type { BackendRequestResult, ExecRunResult } from "@cadencr/tab-sdk/protocol";
+import type { BackendRequestResult, ExecProcess, ExecRunResult } from "@cadencr/tab-sdk/protocol";
 import { z } from "zod";
 
 import { unexpectedShape } from "./broker-errors";
 import { MAX_RELAY_BODY_BYTES, SELF, jsonText, readJson } from "./broker-http";
-import { parseParams, type BrokerRuntime, type MethodHandler } from "./broker-runtime";
+import {
+  NULL_OUTCOME,
+  parseParams,
+  type BrokerRuntime,
+  type MethodHandler,
+} from "./broker-runtime";
 
 /**
  * The tab levels past the page (docs/CUSTOM_TABS.md §4.6, §4.7): `exec.run`
@@ -33,6 +38,29 @@ const execResultSchema = z.object({
   duration_ms: z.number(),
 });
 
+const processSchema = z
+  .object({
+    id: z.string(),
+    program: z.string(),
+    args: z.array(z.string()),
+    pid: z.number().int(),
+    state: z.enum(["running", "stopping", "exited"]),
+    started_at: z.string(),
+    ended_at: z.string().nullish(),
+    end_reason: z
+      .enum(["exited", "stopped_by_page", "stopped_by_user", "revoked", "quit", "stop_failed"])
+      .nullish(),
+    exit_code: z.number().int().nullish(),
+    output: z.array(z.string()),
+  })
+  .transform(({ started_at, ended_at, end_reason, exit_code, ...process }): ExecProcess => ({
+    ...process,
+    startedAt: started_at,
+    endedAt: ended_at ?? null,
+    endReason: end_reason ?? null,
+    exitCode: exit_code ?? null,
+  }));
+
 const backendResultSchema = z.object({
   result: z.unknown().optional(),
   error: z.object({ code: z.string(), message: z.string() }).optional(),
@@ -61,6 +89,42 @@ async function execRun(params: unknown, runtime: BrokerRuntime) {
     durationMs: duration_ms,
   };
   return { result };
+}
+
+/** The page's long-running commands (docs/CUSTOM_TABS.md §11.5), under its own token. */
+const PROCESSES = `${SELF}/processes`;
+
+async function execStart(params: unknown, runtime: BrokerRuntime) {
+  const { program, args = [] } = parseParams(
+    execSchema.pick({ program: true, args: true }),
+    params,
+    "exec.start",
+  );
+  const response = await runtime.http.sendOk({
+    method: "POST",
+    path: PROCESSES,
+    body: jsonText({ program, args }, MAX_RELAY_BODY_BYTES, "exec.start"),
+    contentType: "application/json",
+  });
+  const parsed = processSchema.safeParse(await readJson(response));
+  if (!parsed.success) throw unexpectedShape("exec.start");
+  return { result: parsed.data };
+}
+
+async function execList(_params: unknown, runtime: BrokerRuntime) {
+  const response = await runtime.http.sendOk({ method: "GET", path: PROCESSES });
+  const parsed = z.array(processSchema).safeParse(await readJson(response));
+  if (!parsed.success) throw unexpectedShape("exec.list");
+  return { result: parsed.data };
+}
+
+async function execStop(params: unknown, runtime: BrokerRuntime) {
+  const { id } = parseParams(z.object({ id: z.string().min(1) }), params, "exec.stop");
+  await runtime.http.sendOk({
+    method: "DELETE",
+    path: `${PROCESSES}/${encodeURIComponent(id)}`,
+  });
+  return NULL_OUTCOME;
 }
 
 async function backendRequest(params: unknown, runtime: BrokerRuntime) {
@@ -96,6 +160,9 @@ async function backendRequest(params: unknown, runtime: BrokerRuntime) {
 
 export const RUN_METHODS: Readonly<Record<string, MethodHandler>> = {
   "exec.run": execRun,
+  "exec.start": execStart,
+  "exec.list": execList,
+  "exec.stop": execStop,
   "backend.request": backendRequest,
   "backend.subscribe": async (params, runtime) => {
     const { topic, ackResync } = parseParams(

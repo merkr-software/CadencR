@@ -9,7 +9,10 @@ const mocks = vi.hoisted(() => ({
   updateTarget: vi.fn(),
   linkBranch: vi.fn(),
   unlinkBranch: vi.fn(),
+  phone: false,
 }));
+
+vi.mock("@/hooks/useIsMobile", () => ({ useIsMobile: () => mocks.phone }));
 
 vi.mock("@/api/generated", () => ({
   useListBranches: () => ({
@@ -97,6 +100,7 @@ function prStatus(overrides: Partial<PrStatusSnapshot> = {}): PrStatusSnapshot {
 }
 
 beforeEach(() => {
+  mocks.phone = false;
   mocks.updateTarget.mockReset().mockResolvedValue({ success: true });
   mocks.linkBranch.mockReset().mockResolvedValue({ success: true });
   mocks.unlinkBranch.mockReset().mockResolvedValue({ success: true });
@@ -118,6 +122,14 @@ describe("BranchChip", () => {
     const others = chip.querySelector("[data-branch-chip-others]")!;
     expect(others).toHaveTextContent("+1");
     expect(others.className).toContain("--acc-red");
+  });
+
+  it("shows the whole name in a phone row, truncated only as a chip", () => {
+    useGitStatusStore.getState().setStatus(status());
+    const { rerender } = render(<BranchChip featureId={7} projectId={3} />);
+    expect(screen.getByText("fix/b")).not.toHaveClass("phone:whitespace-normal");
+    rerender(<BranchChip featureId={7} projectId={3} variant="row" />);
+    expect(screen.getByText("fix/b")).toHaveClass("phone:whitespace-normal", "phone:wrap-anywhere");
   });
 
   it("lists every branch with its own target and pull request", async () => {
@@ -158,6 +170,21 @@ describe("BranchChip", () => {
       data: { target_branch: "develop", branch: "feature/a" },
     });
     expect(await screen.findByText("Conversation branches")).toBeInTheDocument();
+  });
+
+  it("opens a bottom sheet on phone, its pickers inside", async () => {
+    mocks.phone = true;
+    useGitStatusStore.getState().setStatus(status());
+    const { user } = render(<BranchChip featureId={7} projectId={3} variant="row" />);
+
+    await user.click(screen.getByRole("button", { name: /^Branch fix\/b/ }));
+    const sheet = await screen.findByRole("dialog", { name: "Conversation branches" });
+    expect(sheet).toHaveAttribute("data-phone-sheet");
+
+    await user.click(within(sheet).getByRole("button", { name: "Change target of feature/a" }));
+    expect(within(sheet).getByPlaceholderText("Search branches…")).not.toHaveFocus();
+    await user.click(within(sheet).getByRole("button", { name: "Select local branch develop" }));
+    expect(mocks.updateTarget).toHaveBeenCalledOnce();
   });
 
   it("unlinks a discovered branch", async () => {

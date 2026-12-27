@@ -21,11 +21,3 @@ export const TONE_PILL: Record<UiTone, string> = {
   danger:
     "border-[color-mix(in_oklab,var(--acc-red)_35%,transparent)] bg-[color-mix(in_oklab,var(--acc-red)_14%,transparent)] text-[var(--acc-red)]",
 };
-
-export const TONE_BAR: Record<UiTone, string> = {
-  neutral: "bg-muted-foreground",
-  info: "bg-[var(--acc-cyan)]",
-  success: "bg-[var(--acc-green)]",
-  warning: "bg-[var(--acc-orange)]",
-  danger: "bg-[var(--acc-red)]",
-};

@@ -8,7 +8,9 @@
  */
 
 import { cssColorToRgb, type RgbColor } from "@/lib/css-color";
+import { plainReference } from "@/lib/markdown-export";
 import { isUserOpenableUrl } from "@/lib/safe-url";
+import { PROMPT_SOURCE_ATTR, promptReferenceAround } from "@/lib/selection-to-markdown";
 
 const SAFE_TAGS = new Set([
   "a",
@@ -91,10 +93,14 @@ const RGB_RE = /^rgba?\(\s*(\d+(?:\.\d+)?)\D+(\d+(?:\.\d+)?)\D+(\d+(?:\.\d+)?)/i
 
 /** Convert one DOM range to transparent-background, inline-styled email HTML. */
 export function rangeToEmailHtml(range: Range): string {
-  const context = elementForNode(range.commonAncestorContainer);
-  const stagedRoot = context ? context.cloneNode(false) : document.createElement("div");
+  // Any part of a prompt's reference stands for the whole of it.
+  const reference = promptReferenceAround(range.commonAncestorContainer);
+  const context = reference ?? elementForNode(range.commonAncestorContainer);
+  const stagedRoot = context
+    ? context.cloneNode(reference !== null)
+    : document.createElement("div");
   if (!(stagedRoot instanceof Element)) return "";
-  stagedRoot.append(range.cloneContents());
+  if (!reference) stagedRoot.append(range.cloneContents());
   const selectionRoot = wrapSemanticAncestors(stagedRoot, context);
 
   const host = document.createElement("div");
@@ -140,6 +146,11 @@ function emailNode(node: Node): HTMLElement | Text | null {
   if (node.nodeType !== Node.ELEMENT_NODE) return null;
 
   const source = node as Element;
+  const promptSource = source.getAttribute(PROMPT_SOURCE_ATTR);
+  if (promptSource !== null) {
+    // It shows a short name. Empty when the selection only touches its edge.
+    return source.textContent === "" ? null : document.createTextNode(plainReference(promptSource));
+  }
   const computed = getComputedStyle(source);
   if (computed.display === "none") return null;
   const sourceTag = source.tagName.toLowerCase();

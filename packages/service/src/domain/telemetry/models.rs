@@ -1,6 +1,9 @@
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
+use super::features::{FeatureSource, TrackedFeature};
+use crate::shared::diagnostics::DiagnosticReport;
+
 #[derive(Clone, Copy, Debug, Default, Deserialize, Serialize, ToSchema)]
 #[serde(deny_unknown_fields)]
 pub struct TelemetryConsent {
@@ -37,108 +40,35 @@ pub struct TelemetryPreferences {
     pub service_log: crate::shared::service_log::ServiceLogStatus,
 }
 
-/// The wire contract deliberately has no message, URL, context or arbitrary properties.
-#[derive(Clone, Debug, Deserialize, Serialize, ToSchema)]
-#[serde(deny_unknown_fields)]
-pub struct DiagnosticReport {
-    pub category: DiagnosticCategory,
-    #[serde(default)]
-    pub frames: Vec<DiagnosticFrame>,
-    pub build_id: Option<String>,
-    /// Service-only: the failure's curated tag. Never part of the wire
-    /// contract, so a client cannot set it.
-    #[serde(skip)]
-    pub tag: Option<DiagnosticTag>,
+pub use cadencr_conversations::host::TurnOutcome;
+
+/// What `daily::read` found. Fixed names and values only: a stored value never reaches an event.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct DailySummary {
+    pub(super) settings: Vec<(&'static str, &'static str)>,
+    pub(super) counts: Vec<(&'static str, &'static str)>,
 }
 
-/// A service failure's Sentry tag: a fixed name and a value from a fixed
-/// list, never from the failure's message, arguments or output.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum DiagnosticTag {
-    /// The subcommand of the Git command that failed.
-    GitSubcommand(super::GitSubcommand),
-    /// The kind of database failure: `sqlx` variant or SQLite primary code.
-    DatabaseFailure(crate::error::DatabaseFailure),
-}
-
-impl DiagnosticTag {
-    pub fn name(self) -> &'static str {
-        match self {
-            Self::GitSubcommand(_) => "git_subcommand",
-            Self::DatabaseFailure(_) => "database_failure",
-        }
-    }
-
-    pub fn value(self) -> &'static str {
-        match self {
-            Self::GitSubcommand(subcommand) => subcommand.as_str(),
-            Self::DatabaseFailure(failure) => failure.as_str(),
+impl DailySummary {
+    pub fn write_to(&self, properties: &mut serde_json::Map<String, serde_json::Value>) {
+        for (prefix, values) in [("setting", &self.settings), ("count", &self.counts)] {
+            for (name, value) in values {
+                properties.insert(format!("{prefix}_{name}"), (*value).into());
+            }
         }
     }
 }
 
-#[derive(Clone, Debug, Deserialize, Serialize, ToSchema)]
-#[serde(deny_unknown_fields)]
-pub struct DiagnosticFrame {
-    pub filename: String,
-    pub lineno: u32,
-    pub colno: u32,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize, ToSchema)]
-#[serde(rename_all = "snake_case")]
-pub enum DiagnosticCategory {
-    ReactBoundary,
-    RendererUnhandledError,
-    RendererUnhandledRejection,
-    RendererRecoverable,
-    ElectronMain,
-    ElectronPreload,
-    RendererProcessExit,
-    ServiceProcessExit,
-    ServiceInternal,
-    ServiceDatabase,
-    /// SQLite busy or locked, or the connection pool timed out.
-    ServiceDatabaseBusy,
-    ServiceGit,
-    ServicePanic,
-}
-
-impl DiagnosticCategory {
-    /// Exhaustive: a client may submit every category but `service` ones, so
-    /// a new category must say which process it belongs to.
-    pub fn process(self) -> &'static str {
-        match self {
-            Self::ReactBoundary
-            | Self::RendererUnhandledError
-            | Self::RendererUnhandledRejection
-            | Self::RendererRecoverable => "renderer",
-            Self::ElectronMain | Self::RendererProcessExit | Self::ServiceProcessExit => "main",
-            Self::ElectronPreload => "preload",
-            Self::ServiceInternal
-            | Self::ServiceDatabase
-            | Self::ServiceDatabaseBusy
-            | Self::ServiceGit
-            | Self::ServicePanic => "service",
-        }
-    }
-}
-
-#[derive(Clone, Copy, Debug, Serialize)]
-#[serde(rename_all = "snake_case")]
-pub enum TurnOutcome {
-    Completed,
-    Failed,
-    Interrupted,
-}
-
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 pub enum ProductEvent {
     AppSessionStarted,
     ProjectAdded,
     ProviderReady,
     FirstTurnCompleted,
     TurnCompleted(TurnSummary),
+    /// The app was in use today, with what it is set up with.
+    AppActiveDaily(DailySummary),
+    FeatureUsed(TrackedFeature, FeatureSource),
 }
 
 #[derive(Clone, Copy, Debug, Serialize)]
@@ -189,13 +119,15 @@ impl TurnSummary {
 }
 
 impl ProductEvent {
-    pub fn name(self) -> &'static str {
+    pub fn name(&self) -> &'static str {
         match self {
             Self::AppSessionStarted => "app_session_started",
             Self::ProjectAdded => "project_added",
             Self::ProviderReady => "provider_ready",
             Self::FirstTurnCompleted => "first_turn_completed",
             Self::TurnCompleted(_) => "turn_completed",
+            Self::AppActiveDaily(_) => "app_active_daily",
+            Self::FeatureUsed(..) => "feature_used",
         }
     }
 }
@@ -246,6 +178,7 @@ pub(super) fn status(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::shared::diagnostics::{DiagnosticCategory, DiagnosticFrame};
 
     #[test]
     fn consent_requires_detailed_choices_and_preserves_omitted_audience() {
@@ -323,25 +256,5 @@ mod tests {
         assert!(valid_report(&serde_json::from_value(serde_json::json!({
             "category":"react_boundary", "frames":[{"filename":"assets/index-ab12.js","lineno":1,"colno":9}], "build_id":"abc-123"
         })).unwrap()));
-    }
-
-    #[test]
-    fn service_categories_belong_to_the_service() {
-        for (category, name) in [
-            (DiagnosticCategory::ServiceInternal, "service_internal"),
-            (DiagnosticCategory::ServiceDatabase, "service_database"),
-            (
-                DiagnosticCategory::ServiceDatabaseBusy,
-                "service_database_busy",
-            ),
-            (DiagnosticCategory::ServiceGit, "service_git"),
-            (DiagnosticCategory::ServicePanic, "service_panic"),
-        ] {
-            assert_eq!(serde_json::to_value(category).unwrap(), name);
-            assert_eq!(category.process(), "service", "{name}");
-            let parsed: DiagnosticCategory = serde_json::from_value(name.into()).unwrap();
-            assert_eq!(parsed, category);
-        }
-        assert_eq!(DiagnosticCategory::ReactBoundary.process(), "renderer");
     }
 }

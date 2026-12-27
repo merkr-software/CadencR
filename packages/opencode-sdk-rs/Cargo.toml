@@ -17,7 +17,7 @@ tokio = { version = "1", features = ["process", "sync", "time", "rt", "macros", 
 tracing = "0.1"
 
 [dev-dependencies]
-axum = { version = "0.8", features = ["macros"] }
+axum = "0.8"
 
 [lints]
 workspace = true

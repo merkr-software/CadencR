@@ -1,6 +1,6 @@
 import { useUiTranslation, UiTrans } from "@/lib/i18n/ui";
 /**
- * The header branch chip's popover: every branch of the conversation, the
+ * The header branch chip's popover (a bottom sheet on phone): every branch of the conversation, the
  * current one first — under the directory's checkout when that is not one of
  * them — each with its own target and pull request. Changing a
  * target or linking a branch swaps the list for a picker in place, with a way
@@ -42,7 +42,7 @@ export function ThreadBranchesPanel({
 
   if (view.kind === "target") {
     return (
-      <div className="flex flex-col">
+      <div className="flex min-h-0 flex-col phone:overflow-y-auto">
         <PanelHeader onBack={backToList}>
           <UiTrans
             i18nKey="workspace.git.threadBranchesPanel.targetFor"
@@ -63,7 +63,7 @@ export function ThreadBranchesPanel({
   }
   if (view.kind === "link") {
     return (
-      <div className="flex flex-col">
+      <div className="flex min-h-0 flex-col phone:overflow-y-auto">
         <PanelHeader onBack={backToList}>
           {t("workspace.git.threadBranchesPanel.linkABranch", "Link a branch")}
         </PanelHeader>
@@ -98,14 +98,14 @@ function BranchList({
   const checkout = checkoutOf(snapshot, branches);
   const sharedWith = snapshot.shared_with ?? [];
   return (
-    <div className="flex flex-col">
-      <div className="flex items-center justify-between border-b px-3 py-2">
+    <div className="flex min-h-0 flex-col phone:overflow-y-auto">
+      <div className="flex items-center justify-between border-b px-3 py-2 phone:px-4">
         <p className="text-xs font-medium">
           {t("workspace.git.threadBranchesPanel.conversationBranches", "Conversation branches")}
         </p>
         <span className="text-[11px] tabular-nums text-muted-foreground">{branches.length}</span>
       </div>
-      <ul className="max-h-[min(24rem,60vh)] divide-y divide-border/60 overflow-y-auto">
+      <ul className="max-h-[min(24rem,60vh)] divide-y divide-border/60 overflow-y-auto phone:max-h-none phone:shrink-0">
         {checkout && !checkout.branch && (
           <UnlinkedCheckoutRow featureId={featureId} name={checkout.name} />
         )}
@@ -144,7 +144,7 @@ function BranchList({
           type="button"
           variant="ghost"
           size="xs"
-          className="w-full justify-start text-muted-foreground hover:text-foreground"
+          className="w-full justify-start text-muted-foreground hover:text-foreground phone:h-11 phone:has-[>svg]:px-3 phone:text-sm"
           onClick={onLink}
         >
           <LinkIcon />
@@ -164,17 +164,20 @@ function PanelHeader({
 }): ReactElement {
   const { t } = useUiTranslation();
   return (
-    <div className="flex min-w-0 items-center gap-1 border-b px-1.5 py-1.5">
+    <div className="flex min-w-0 items-center gap-1 border-b px-1.5 py-1.5 phone:py-0">
       <Button
         type="button"
         variant="ghost"
         size="icon-xs"
+        className="phone:size-11"
         aria-label={t("workspace.git.threadBranchesPanel.backToBranches", "Back to branches")}
         onClick={onBack}
       >
         <ArrowLeftIcon />
       </Button>
-      <p className="min-w-0 truncate text-xs font-medium">{children}</p>
+      <p className="min-w-0 truncate text-xs font-medium phone:py-1 phone:text-sm phone:whitespace-normal phone:wrap-anywhere">
+        {children}
+      </p>
     </div>
   );
 }

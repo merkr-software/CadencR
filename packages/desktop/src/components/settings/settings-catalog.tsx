@@ -1,3 +1,4 @@
+import { seasonEventAt, type SeasonEvent } from "@/lib/season/season-events";
 import { preferencesSettings } from "./settings-catalog-preferences";
 import { agentsSettings } from "./settings-catalog-agents";
 import { toolsSettings } from "./settings-catalog-tools";
@@ -29,13 +30,20 @@ export type {
  * an element id by its page, or a deep link lands at the page's top.
  */
 
-export function settingsNavGroups(t: SettingsTranslator): SettingsNavGroup[] {
-  return [preferencesSettings(t), agentsSettings(t), toolsSettings(t), systemSettings(t)].map(
-    (group) => ({
-      ...group,
-      pages: group.pages.map((page) => ({ ...page, ...settingsPageCopy(page, t) })),
-    }),
-  );
+/** `seasonEvent` decides whether season mode is listed; a mounted view passes `useSeasonEvent()`. */
+export function settingsNavGroups(
+  t: SettingsTranslator,
+  seasonEvent: SeasonEvent | null = seasonEventAt(new Date()),
+): SettingsNavGroup[] {
+  return [
+    preferencesSettings(t, seasonEvent),
+    agentsSettings(t),
+    toolsSettings(t),
+    systemSettings(t),
+  ].map((group) => ({
+    ...group,
+    pages: group.pages.map((page) => ({ ...page, ...settingsPageCopy(page, t) })),
+  }));
 }
 
 export const SETTINGS_NAV_GROUPS: readonly SettingsNavGroup[] = settingsNavGroups(

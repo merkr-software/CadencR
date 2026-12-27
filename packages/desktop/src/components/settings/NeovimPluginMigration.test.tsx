@@ -101,25 +101,25 @@ describe("NeovimPluginMigration", () => {
     expect(screen.getByText(/2 conversations active/i)).toBeInTheDocument();
   });
 
-  it("points to Custom tabs when consent is required", async () => {
+  it("points to Plugins when consent is required", async () => {
     mocks.status.plugin = "consent_required";
     render(<NeovimPluginMigration />);
     expect(
       await screen.findByText(/review and accept the Neovim plugin's permissions/i),
     ).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /open custom tabs/i })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: /open plugins/i })).toHaveAttribute(
       "href",
-      "/settings?section=custom-tabs",
+      "/settings?section=plugins",
     );
   });
 
-  it("points to Custom tabs when the plugin is not enabled", async () => {
+  it("points to Plugins when the plugin is not enabled", async () => {
     mocks.status.plugin = "disabled";
     render(<NeovimPluginMigration />);
     expect(await screen.findByText(/enable the Neovim plugin first/i)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /open custom tabs/i })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: /open plugins/i })).toHaveAttribute(
       "href",
-      "/settings?section=custom-tabs",
+      "/settings?section=plugins",
     );
   });
 

@@ -7,7 +7,7 @@ const FOOTER_GAP = 4;
 
 /**
  * While `enabled`, anchors toasts to the sidebar footer: stacked above the
- * footer's top edge (so above the update pill when one shows, else Settings),
+ * footer's top edge (so above the plan limits and any update pill),
  * flush with and as wide as `rowRef`, the Settings row every footer pill
  * shares its width with. The row's parent must be the footer.
  *

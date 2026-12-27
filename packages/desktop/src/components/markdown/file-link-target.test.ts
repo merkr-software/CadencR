@@ -1,11 +1,7 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from "vitest";
-import {
-  fileLinkActions,
-  fileLinkDataAttributes,
-  fileLinkTargetAt,
-  formatFileLocation,
-} from "./file-link-target";
+import { formatFileLocation } from "@/components/prompt-editor/file-reference";
+import { fileLinkActions, fileLinkDataAttributes, fileLinkTargetAt } from "./file-link-target";
 
 function linkFor(target: Parameters<typeof fileLinkDataAttributes>[0]): HTMLAnchorElement {
   const link = document.createElement("a");

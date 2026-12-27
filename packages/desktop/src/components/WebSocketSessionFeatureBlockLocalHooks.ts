@@ -282,7 +282,6 @@ export function useFeatureBlockTabs(args: {
   sendFromGitTab: (message: string) => void;
   openAgentFileInEditor: OpenDiffInEditor;
   pluginTabsEnabled: boolean;
-  openingPreview: boolean;
 }): ReturnType<typeof useSessionTabs> {
   return useSessionTabs({
     sessionId: args.sessionId,
@@ -299,7 +298,6 @@ export function useFeatureBlockTabs(args: {
     sendFromGitTab: args.sendFromGitTab,
     openAgentFileInEditor: args.openAgentFileInEditor,
     pluginTabsEnabled: args.pluginTabsEnabled,
-    openingPreview: args.openingPreview,
   });
 }
 

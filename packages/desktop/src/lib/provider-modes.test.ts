@@ -24,7 +24,20 @@ describe("provider-modes catalog", () => {
       "default",
     ]);
     expect(PROVIDER_MODES[PROVIDER_IDS.OPENCODE].map((m) => m.id)).toEqual(["acceptEdits", "plan"]);
-    expect(PROVIDER_MODES[PROVIDER_IDS.CODEX_CLI].map((m) => m.id)).toEqual(["default", "plan"]);
+    expect(PROVIDER_MODES[PROVIDER_IDS.CODEX_CLI].map((m) => m.id)).toEqual([
+      "default",
+      "plan",
+      "ask",
+    ]);
+  });
+
+  it("names Codex's read-only mode without ever offering it", () => {
+    expect(findProviderMode(PROVIDER_IDS.CODEX_CLI, "ask")).toMatchObject({
+      label: "Read-only",
+      risk: "read",
+      heldOnly: true,
+    });
+    expect(getVisibleModes(PROVIDER_IDS.CODEX_CLI).map((m) => m.id)).toEqual(["default", "plan"]);
   });
 
   it("exposes Claude bypass as an opt-in permission mode in the normal selector", () => {

@@ -121,10 +121,10 @@ describe("FeatureRowTitleLine", () => {
 });
 
 describe("FeatureRowTitleLine display options", () => {
-  it("leads with the branch or folder, keeping the title on hover", () => {
+  it("leads with the branch or folder", () => {
     configure({ time: "none", titleSource: "branch" });
     const { unmount } = row();
-    expect(screen.getByText("fix/login")).toHaveAttribute("title", "A feature");
+    expect(screen.getByText("fix/login")).toBeInTheDocument();
     unmount();
 
     configure({ time: "none", titleSource: "folder" });

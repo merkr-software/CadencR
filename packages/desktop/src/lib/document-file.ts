@@ -7,7 +7,7 @@ import { getFileExtension } from "@/lib/file-language";
  * (for the binary ones) in place of CodeMirror when opened in the Editor.
  *
  * Must stay in lockstep with the service's `document_mime_for_path`
- * allowlist (`packages/service/src/shared/document_file.rs`). Only the OOXML
+ * allowlist (`packages/base/src/shared/document_file.rs`). Only the OOXML
  * Office formats: legacy binary `.doc` / `.xls` / `.ppt` have no browser
  * parser. `csv` covers `.csv` and `.tsv`.
  */

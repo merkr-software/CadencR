@@ -21,6 +21,7 @@ import { translateUi, type UiTranslator } from "@/lib/i18n/ui";
  */
 import type { BranchInfo } from "@/api/generated";
 import type { DefaultWorktreeMode } from "@/lib/default-worktree-mode";
+import type { FirstPromptBranchSetup } from "@/lib/ws-envelope";
 
 export type WorktreeMode = "on_branch" | "branch_worktree" | "from_branch" | "from_branch_worktree";
 
@@ -289,5 +290,48 @@ export function resolveWorktreeChoice(args: {
       return { backendMode: "project_branch", base: explicitBranch };
     case "from_branch_worktree":
       return { backendMode: "new", baseBranch: explicitBranch };
+  }
+}
+
+/**
+ * [`resolveWorktreeChoice`] for a conversation that starts on another
+ * machine. The local resolver drops a pick equal to this checkout's current
+ * branch (nothing to switch here), but the destination may be on another
+ * branch: the branch the composer shows, picked or this checkout's current
+ * one, travels as the checkout or fork base, and the destination decides
+ * whether it has anything to switch. Only an unknown current branch leaves
+ * the destination's HEAD.
+ */
+export function resolveLaunchWorktreeChoice(args: {
+  mode: WorktreeMode;
+  selectedBranch: string | null;
+  defaultBranch: string | undefined;
+}): ResolvedWorktreeChoice {
+  if (args.mode === "branch_worktree") return resolveWorktreeChoice(args);
+  const shown = args.selectedBranch ?? args.defaultBranch ?? null;
+  return resolveWorktreeChoice({
+    mode: args.mode,
+    selectedBranch: shown,
+    defaultBranch: undefined,
+  });
+}
+
+/**
+ * What the first prompt asks the service to provision for a choice: a new
+ * worktree, a project-path branch, or the reused branch's worktree. "On
+ * branch" provisions nothing (any checkout happens before the send).
+ */
+export function firstPromptBranchSetupFor(
+  choice: ResolvedWorktreeChoice,
+): FirstPromptBranchSetup | undefined {
+  switch (choice.backendMode) {
+    case "skip":
+      return undefined;
+    case "project_branch":
+      return { kind: "project_branch", base: choice.base };
+    case "new":
+      return { kind: "new_worktree", baseBranch: choice.baseBranch };
+    case "reuse":
+      return { kind: "worktree" };
   }
 }

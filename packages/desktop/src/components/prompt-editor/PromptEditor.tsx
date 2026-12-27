@@ -2,7 +2,6 @@ import { useUiTranslation, translateUi } from "@/lib/i18n/ui";
 import {
   forwardRef,
   memo,
-  useCallback,
   useImperativeHandle,
   useLayoutEffect,
   useMemo,
@@ -14,17 +13,13 @@ import { PlainTextPlugin } from "@lexical/react/LexicalPlainTextPlugin";
 import { ContentEditable } from "@lexical/react/LexicalContentEditable";
 import { LexicalErrorBoundary } from "@lexical/react/LexicalErrorBoundary";
 import { HistoryPlugin } from "@lexical/react/LexicalHistoryPlugin";
-import { OnChangePlugin } from "@lexical/react/LexicalOnChangePlugin";
 import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext";
 import {
   $createParagraphNode,
   $getRoot,
-  $getSelection,
   $isElementNode,
-  $isRangeSelection,
   $isTextNode,
   $setSelection,
-  type EditorState,
   type LexicalEditor,
 } from "lexical";
 import { cn } from "@/lib/utils";
@@ -41,7 +36,15 @@ import { ConversationReferenceBadgesPlugin } from "./plugins/ConversationReferen
 import { ConversationReferenceNode } from "./nodes/ConversationReferenceNode";
 import { $isShellCommandPrefixNode, ShellCommandPrefixNode } from "./nodes/ShellCommandPrefixNode";
 import { ShellCommandPlugin, type ShellCommandEditorState } from "./plugins/ShellCommandPlugin";
-import { getEditorText, initializeEditorText, setEditorText } from "./editor-utils";
+import { MarkdownTextNode } from "./nodes/MarkdownTextNode";
+import { PROMPT_LINE_REPLACEMENT, PromptLineNode } from "./nodes/PromptLineNode";
+import { PromptChangePlugin } from "./plugins/PromptChangePlugin";
+import { PromptFormatPlugin } from "./plugins/PromptFormatPlugin";
+import { PromptLineBreakPlugin } from "./plugins/PromptLineBreakPlugin";
+import { PromptReferencesPlugin } from "./plugins/PromptReferencesPlugin";
+import { $writeEditorText, getEditorText, insertEditorText, setEditorText } from "./editor-utils";
+import { promptEditorSyntax, type PromptEditorSyntax } from "./prompt-command-syntax";
+import "./prompt-editor.css";
 import type { SlashCommand } from "@/lib/slash-command";
 import {
   DEFAULT_PROMPT_COMMAND_POLICY,
@@ -66,6 +69,8 @@ interface PromptEditorProps {
   onChange?: (text: string) => void;
   placeholder?: string;
   className?: string;
+  /** `@` file mentions and `@@` conversation references (default true). */
+  localReferences?: boolean;
   /** Project/feature scope for the `@` file-mention backend search. */
   mentionProjectId?: number;
   mentionFeatureId?: number;
@@ -133,7 +138,7 @@ function removeShellCommandPrefix(): void {
 function usePromptEditorHandle(
   ref: React.ForwardedRef<PromptEditorHandle>,
   editorRef: React.MutableRefObject<LexicalEditor | null>,
-  shellCommandsEnabled: boolean,
+  syntax: PromptEditorSyntax,
 ): void {
   useImperativeHandle(ref, () => ({
     focus() {
@@ -153,7 +158,7 @@ function usePromptEditorHandle(
     },
     setText(text: string, moveSelection = true) {
       if (editorRef.current) {
-        setEditorText(editorRef.current, text, moveSelection, shellCommandsEnabled);
+        setEditorText(editorRef.current, text, syntax, moveSelection);
       }
     },
     getText() {
@@ -164,16 +169,7 @@ function usePromptEditorHandle(
       return text;
     },
     insertText(text: string) {
-      editorRef.current?.update(() => {
-        const selection = $getSelection();
-        if ($isRangeSelection(selection)) {
-          selection.insertText(text);
-          return;
-        }
-        const root = $getRoot();
-        root.selectEnd();
-        $getSelection()?.insertText(text);
-      });
+      if (editorRef.current) insertEditorText(editorRef.current, text);
     },
     clearShellCommandMode() {
       editorRef.current?.update(removeShellCommandPrefix);
@@ -195,6 +191,15 @@ function PromptPlaceholder({ children, shell }: { children: string; shell?: bool
   );
 }
 
+function ShellPlaceholder() {
+  const { t } = useUiTranslation();
+  return (
+    <PromptPlaceholder shell>
+      {t("conversation.composer.promptEditor.typeAShellCommand", "Type a shell command…")}
+    </PromptPlaceholder>
+  );
+}
+
 function editableClassName(
   shell: ShellCommandEditorState,
   disabled: boolean | undefined,
@@ -212,12 +217,29 @@ function editableClassName(
   );
 }
 
+/** `@` file mentions and `@@` conversation references: what this machine holds. */
+function LocalReferencePlugins({
+  projectId,
+  featureId,
+}: {
+  projectId: number | undefined;
+  featureId: number | undefined;
+}) {
+  return (
+    <>
+      <MentionPlugin projectId={projectId} featureId={featureId} />
+      <ConversationReferencePlugin currentFeatureId={featureId} />
+    </>
+  );
+}
+
 const PromptEditorInner = forwardRef<PromptEditorHandle, PromptEditorProps>(
   function PromptEditorInner(
     {
       onChange,
       placeholder,
       className,
+      localReferences = true,
       mentionProjectId,
       mentionFeatureId,
       slashCommands,
@@ -241,17 +263,11 @@ const PromptEditorInner = forwardRef<PromptEditorHandle, PromptEditorProps>(
       active: false,
       empty: false,
     });
-    usePromptEditorHandle(ref, editorRef, promptCommandPolicy.userShell);
-
-    const handleChange = useCallback(
-      (_editorState: EditorState, editor: LexicalEditor) => {
-        if (!onChange) return;
-        editor.getEditorState().read(() => {
-          onChange(getEditorText());
-        });
-      },
-      [onChange],
+    const syntax = useMemo(
+      () => promptEditorSyntax(slashCommands, promptCommandPolicy),
+      [promptCommandPolicy, slashCommands],
     );
+    usePromptEditorHandle(ref, editorRef, syntax);
 
     return (
       <>
@@ -274,22 +290,22 @@ const PromptEditorInner = forwardRef<PromptEditorHandle, PromptEditorProps>(
           placeholder={placeholder ? <PromptPlaceholder>{placeholder}</PromptPlaceholder> : null}
           ErrorBoundary={LexicalErrorBoundary}
         />
-        {shellCommandState.empty && (
-          <PromptPlaceholder shell>
-            {t("conversation.composer.promptEditor.typeAShellCommand", "Type a shell command…")}
-          </PromptPlaceholder>
-        )}
+        {shellCommandState.empty && <ShellPlaceholder />}
         <HistoryPlugin />
         <ShellCommandPlugin
           enabled={promptCommandPolicy.userShell}
           onStateChange={setShellCommandState}
         />
-        <OnChangePlugin onChange={handleChange} ignoreSelectionChange />
+        <PromptFormatPlugin syntax={syntax} />
+        <PromptLineBreakPlugin />
+        <PromptReferencesPlugin projectId={mentionProjectId} />
+        <PromptChangePlugin onChange={onChange} />
         <ConversationReferenceBadgesPlugin />
         {!shellCommandState.active && (
           <>
-            <MentionPlugin projectId={mentionProjectId} featureId={mentionFeatureId} />
-            <ConversationReferencePlugin currentFeatureId={mentionFeatureId} />
+            {localReferences ? (
+              <LocalReferencePlugins projectId={mentionProjectId} featureId={mentionFeatureId} />
+            ) : null}
             {promptCommandTriggers(promptCommandPolicy).map((trigger) => (
               <SlashCommandPlugin
                 key={`${trigger.triggerChar}:${trigger.commandKindsAtPromptStart.join(",")}:${trigger.commandKindsMidPrompt.join(",")}`}
@@ -301,6 +317,8 @@ const PromptEditorInner = forwardRef<PromptEditorHandle, PromptEditorProps>(
                 triggerChar={trigger.triggerChar}
               />
             ))}
+            <ImagePastePlugin onPasteImages={onPasteImages} />
+            <LongPastePlugin onPasteLongText={onPasteLongText} />
           </>
         )}
         <KeyboardShortcutsPlugin
@@ -309,10 +327,8 @@ const PromptEditorInner = forwardRef<PromptEditorHandle, PromptEditorProps>(
           onArrowUp={onArrowUp}
           onArrowDown={onArrowDown}
           isBrowsingHistory={isBrowsingHistory}
-          shellCommandsEnabled={promptCommandPolicy.userShell}
+          syntax={syntax}
         />
-        {!shellCommandState.active && <ImagePastePlugin onPasteImages={onPasteImages} />}
-        {!shellCommandState.active && <LongPastePlugin onPasteLongText={onPasteLongText} />}
       </>
     );
   },
@@ -327,19 +343,24 @@ const PromptEditorImpl = forwardRef<PromptEditorHandle, PromptEditorProps>(
     // stable. Note: changing `initialText` after mount is intentionally a
     // no-op — callers use `setText()` via the imperative handle to update the
     // editor at runtime (e.g. draft restore, history navigation).
-    const initialTextRef = useRef(props.initialText);
-    const initialShellCommandsEnabledRef = useRef(
-      props.promptCommandPolicy?.userShell ?? DEFAULT_PROMPT_COMMAND_POLICY.userShell,
-    );
+    const initialPropsRef = useRef(props);
     // `LexicalComposer` sets editability on mount after its children's
     // effects, so the mount value has to come from the config.
-    const initialEditableRef = useRef(!props.disabled);
-    const initialConfig = useMemo(
-      () => ({
+    const initialConfig = useMemo(() => {
+      const { initialText, disabled, slashCommands, promptCommandPolicy } = initialPropsRef.current;
+      return {
         namespace: "PromptEditor",
-        editable: initialEditableRef.current,
-        theme: { paragraph: "m-0 leading-[22px]" },
-        nodes: [MentionNode, SlashCommandNode, ConversationReferenceNode, ShellCommandPrefixNode],
+        editable: !disabled,
+        theme: { paragraph: "prompt-line m-0 leading-[22px]" },
+        nodes: [
+          PromptLineNode,
+          PROMPT_LINE_REPLACEMENT,
+          MarkdownTextNode,
+          MentionNode,
+          SlashCommandNode,
+          ConversationReferenceNode,
+          ShellCommandPrefixNode,
+        ],
         onError(error: Error) {
           toast.error(
             translateUi(
@@ -349,14 +370,18 @@ const PromptEditorImpl = forwardRef<PromptEditorHandle, PromptEditorProps>(
             ),
           );
         },
-        editorState: initialTextRef.current
-          ? () => {
-              initializeEditorText(initialTextRef.current!, initialShellCommandsEnabledRef.current);
-            }
+        editorState: initialText
+          ? () =>
+              $writeEditorText(
+                initialText,
+                promptEditorSyntax(
+                  slashCommands,
+                  promptCommandPolicy ?? DEFAULT_PROMPT_COMMAND_POLICY,
+                ),
+              )
           : undefined,
-      }),
-      [],
-    );
+      };
+    }, []);
 
     return (
       <LexicalComposer initialConfig={initialConfig}>

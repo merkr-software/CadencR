@@ -28,7 +28,7 @@ import { lookupFeature } from "@/stores/session-status-handlers";
 /** How a new conversation gets its working copy. */
 export type WorktreePick = { mode: "new" } | { mode: "skip" } | { mode: "reuse"; branch: string };
 
-export interface CreateConversationOptions {
+interface CreateConversationOptions {
   projectId: number;
   /** Omitted: the project's usual setting, like ⌘⇧N. */
   worktree?: WorktreePick;

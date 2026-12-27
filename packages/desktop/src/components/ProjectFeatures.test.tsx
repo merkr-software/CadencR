@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, onTestFinished } from "vitest";
-import { createEvent, fireEvent, render, screen, waitFor, within } from "@/test-utils";
+import { createEvent, fireEvent, screen, waitFor, within } from "@/test-utils";
+import { noPluginIndicators, renderWithQueries } from "@/test-fixtures/render-with-queries";
 import userEvent from "@testing-library/user-event";
 import { usePrStatusStore } from "@/stores/usePrStatusStore";
 import { useListFeatures } from "@/api/generated";
@@ -15,9 +16,20 @@ import { DEFAULT_SIDEBAR_CONFIG } from "@/lib/sidebar-config";
 import { useSidebarConfigStore } from "@/stores/sidebar-config-store";
 import { rejectApiRequests } from "@/test/reject-api-requests";
 
+const render = renderWithQueries(noPluginIndicators);
+
 beforeEach(rejectApiRequests);
 // Row focus opens menus in this suite. Conversation preloading is covered separately.
-vi.mock("@/hooks/useFeaturePrefetch", () => ({ useFeaturePrefetch: () => vi.fn() }));
+// The mesh rows (launch queue, other machines' projects) have their own tests.
+vi.mock("@/components/QueuedLaunchRows", () => ({ QueuedLaunchRows: () => null }));
+vi.mock("@/components/SidebarRemoteProjects", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  RemoteProjectRows: () => null,
+}));
+
+vi.mock("@/hooks/useFeatureRowSummary", () => ({ useFeatureRowSummary: () => undefined }));
+vi.mock("@/hooks/useConversationPreloadIntent", () => ({ useFeaturePrefetch: () => vi.fn() }));
+vi.mock("@/hooks/useRouteFeatureIds", () => ({ useIsRouteFeature: () => false }));
 
 const mockMoveConversation = vi.hoisted(() => vi.fn(() => Promise.resolve()));
 vi.mock("@/hooks/useManualConversationOrder", async (importOriginal) => ({
@@ -48,13 +60,11 @@ async function openLabelEditor(user: UserEvent, featureText: string): Promise<vo
 }
 
 const mockNavigate = vi.fn();
-const _mockInvalidate = vi.fn();
 const mockUpdateLabel = vi.fn();
 const mockUpdateStatus = vi.fn();
 const mockUpdatePinned = vi.fn();
 const mockDelete = vi.fn();
 const mockDeleteWorktree = vi.fn();
-const mockDeleteBranch = vi.fn();
 const mockDisconnectSession = vi.fn();
 
 const { mockCopyToClipboard, mockListFeatureLabels } = vi.hoisted(() => ({
@@ -204,14 +214,13 @@ vi.mock("@/api/generated", async (importOriginal) => ({
   })),
   useDeleteFeature: vi.fn(
     (opts?: { mutation?: { onSuccess?: (data: unknown, variables: unknown) => void } }) => ({
-      mutate: (data: unknown) => {
+      mutateAsync: async (data: unknown) => {
         mockDelete(data);
         opts?.mutation?.onSuccess?.({}, data);
       },
     }),
   ),
   useDeleteWorktree: vi.fn(() => ({ mutateAsync: mockDeleteWorktree })),
-  useDeleteFeatureBranch: vi.fn(() => ({ mutateAsync: mockDeleteBranch })),
   useKillTerminalSessions: vi.fn(() => ({ mutateAsync: vi.fn() })),
   useCheckBranchDelete: vi.fn(() => ({
     data: { branch: "feature/a", target_branch: "main", merged: true },
@@ -266,7 +275,6 @@ describe("ProjectFeatures", () => {
     mockUpdatePinned.mockClear();
     mockDelete.mockClear();
     mockDeleteWorktree.mockClear();
-    mockDeleteBranch.mockClear();
     mockDisconnectSession.mockClear();
     mockCopyToClipboard.mockClear();
     mockListFeatureWorktrees.mockReturnValue({ data: [] });
@@ -549,25 +557,6 @@ describe("ProjectFeatures", () => {
     expect(featureEl).toHaveClass("bg-sidebar-accent");
   });
 
-  it("only lets the active feature hold season-mode snow", () => {
-    render(
-      <ProjectFeatures
-        projectId={1}
-        projectPath="/test/path"
-        activeFeatureId={1}
-        onSelectFeature={vi.fn()}
-      />,
-    );
-    const active = screen.getByText("Feature One").closest("[role=button]");
-    expect(active).toHaveAttribute("data-season-surface", "feature-1");
-    expect(active).not.toHaveAttribute("data-season-inert");
-
-    // The other rows stay snow surfaces by name but are inert: no snow stays on them.
-    const inactive = screen.getByText("Feature Two").closest("[role=button]");
-    expect(inactive).toHaveAttribute("data-season-surface", "feature-2");
-    expect(inactive).toHaveAttribute("data-season-inert");
-  });
-
   it("navigates to feature on click", async () => {
     const user = userEvent.setup();
     render(
@@ -684,11 +673,11 @@ describe("ProjectFeatures", () => {
       />
     );
     const { rerender } = render(list(1));
-    expect(screen.getByTitle("Old forge failure")).toBeInTheDocument();
+    expect(screen.getByLabelText(/Old forge failure/)).toBeInTheDocument();
     expect(screen.getAllByText("+7").length).toBeGreaterThan(0);
     mockBranch.mockReturnValue({ data: { has_git: false, branch: null } });
     rerender(list(2));
-    expect(screen.queryByTitle("Old forge failure")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/Old forge failure/)).not.toBeInTheDocument();
     const row = screen.getByText("Feature One").closest("[role=button]");
     expect(row?.textContent).not.toContain("+7");
   });

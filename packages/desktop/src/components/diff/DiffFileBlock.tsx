@@ -10,7 +10,7 @@ import {
   type CommentLineData,
   type ActiveWidget,
   type CommentCallbacks,
-} from "./diff-comment-decorations";
+} from "./diff-comment-types";
 import { DiffFileBody, DiffFileNotice } from "./DiffFileBody";
 import { LargeDiffPlaceholder } from "./LargeDiffPlaceholder";
 import type { CommentSide } from "./PatchDiffView";

@@ -5,7 +5,7 @@ import { useGetWorkspaceSetting } from "@/api/generated";
 import { apiErrorMessage } from "@/lib/api-errors";
 import { useSettingWriter } from "@/hooks/useSetting";
 
-export const UNIFIED_AGENTS_PER_ROW_SETTING_KEY = "unified_agents_per_row";
+const UNIFIED_AGENTS_PER_ROW_SETTING_KEY = "unified_agents_per_row";
 
 export const AGENTS_PER_ROW_MIN = 1;
 export const AGENTS_PER_ROW_MAX = 6;

@@ -11,10 +11,18 @@ vi.mock("@/components/ToastScope", () => ({
 // `notifyAgentDone` fetches the agent's latest-reply preview for the body.
 // Partial-mock the generated client so the real query-key helpers stay intact.
 const mockGetMessagePreview = vi.hoisted(() => vi.fn());
+// A gate's notification tells what the open gate asks instead.
+const mockGetPendingGate = vi.hoisted(() => vi.fn());
 vi.mock("@/api/generated", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/api/generated")>()),
   getMessagePreview: mockGetMessagePreview,
+  getPendingGate: mockGetPendingGate,
 }));
+
+/** The service's answer when no gate is open. */
+function notFound(): Error {
+  return Object.assign(new Error("404"), { isAxiosError: true, response: { status: 404 } });
+}
 
 // Hash history: `isViewingFeature` parses `window.location.hash`, so drive the
 // route by stubbing the hash (`pathname` is always `/` under hash history).
@@ -33,6 +41,7 @@ import {
 import type { CadencrDesktopBridge } from "@/lib/desktop-bridge";
 import { getGetWorkspaceSettingQueryKey, type SettingValueResponse } from "@/api/generated";
 import { NOTIFICATION_MODE_KEY } from "@/lib/notification-mode";
+import { useAgentsViewStore } from "@/stores/agents-view-store";
 import { NOTCH_CAPABILITIES_QUERY_KEY } from "@/lib/notch/notch-capabilities";
 import {
   initNotificationPermission,
@@ -66,6 +75,7 @@ function bridge(): CadencrDesktopBridge {
     isElectron: true,
     runtimeConfig: vi.fn(),
     setInterfaceLanguage: vi.fn().mockResolvedValue(undefined),
+    refreshMeshPeerPins: vi.fn().mockResolvedValue(undefined),
     readFileBase64: vi.fn(),
     onFileDrop: vi.fn(() => () => undefined),
     revealInFinder: vi.fn(),
@@ -116,6 +126,7 @@ beforeEach(() => {
   setStoredMode("native");
   // Default: no preview available → body falls back to the feature title.
   mockGetMessagePreview.mockResolvedValue({ preview: null });
+  mockGetPendingGate.mockRejectedValue(notFound());
 });
 
 afterEach(() => {
@@ -199,6 +210,25 @@ describe("notifyAgentDone", () => {
 
     notifyAgentDone({ status: "completed", featureTitle: "My Feature", ...baseOpts });
     await vi.waitFor(() => expect(mockNotify).toHaveBeenCalledTimes(1));
+  });
+
+  it("does not send for the pane in use on the Agents page, but does for the others", async () => {
+    mockNotifyPermission.mockResolvedValue(true);
+    mockNotify.mockResolvedValue(undefined);
+    await initNotificationPermission();
+    mockNotify.mockClear();
+
+    vi.spyOn(document, "hasFocus").mockReturnValue(true);
+    setRoute("/agents");
+    useAgentsViewStore.setState({ onPage: [1, 5], activeId: 1 });
+
+    notifyAgentDone({ status: "completed", featureTitle: "My Feature", ...baseOpts });
+    expect(mockNotify).not.toHaveBeenCalled();
+
+    useAgentsViewStore.setState({ activeId: 5 });
+    notifyAgentDone({ status: "completed", featureTitle: "My Feature", ...baseOpts });
+    await vi.waitFor(() => expect(mockNotify).toHaveBeenCalledTimes(1));
+    useAgentsViewStore.setState({ onPage: [], activeId: null });
   });
 
   it("sends notification when user is on a different page", async () => {
@@ -463,6 +493,104 @@ describe("notifyAgentNeedsInput", () => {
         mode: "native",
       }),
     );
+  });
+});
+
+describe("notifyAgentNeedsInput with an open gate", () => {
+  const gate = (kind: string, payload: Record<string, unknown>) => ({
+    session_id: 9,
+    request_id: "req-1",
+    kind,
+    payload,
+  });
+
+  async function bodyFor(payload: ReturnType<typeof gate>): Promise<unknown> {
+    mockNotifyPermission.mockResolvedValue(true);
+    mockNotify.mockResolvedValue(undefined);
+    mockGetMessagePreview.mockResolvedValue({ preview: "The last reply" });
+    mockGetPendingGate.mockResolvedValue(payload);
+    await initNotificationPermission();
+    mockNotify.mockClear();
+    setRoute("/other");
+    notifyAgentNeedsInput({ featureTitle: "My Feature", ...baseOpts });
+    await vi.waitFor(() => expect(mockNotify).toHaveBeenCalledTimes(1));
+    expect(mockGetPendingGate).toHaveBeenCalledWith(1);
+    return mockNotify.mock.calls[0]?.[0]?.body;
+  }
+
+  it("tells the permission's tool and target", async () => {
+    const body = await bodyFor(
+      gate("permission", {
+        tool_name: "Bash",
+        tool_input: { command: "echo smoke > qa-smoke.txt" },
+      }),
+    );
+    expect(body).toBe("Bash: echo smoke > qa-smoke.txt");
+  });
+
+  it("tells the first question", async () => {
+    const body = await bodyFor(
+      gate("question", {
+        tool_name: "AskUserQuestion",
+        tool_input: { questions: [{ question: "Which target?", options: [{ label: "A" }] }] },
+      }),
+    );
+    expect(body).toBe("Which target?");
+  });
+
+  it("tells a plan is ready, with its title", async () => {
+    const body = await bodyFor(
+      gate("plan", { tool_name: "ExitPlanMode", tool_input: { plan: "# Cart refactor\n- step" } }),
+    );
+    expect(body).toBe("Plan ready for review: Cart refactor");
+  });
+
+  it("falls back to the last reply when the gate can't be read, and reports it", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    mockNotifyPermission.mockResolvedValue(true);
+    mockNotify.mockResolvedValue(undefined);
+    mockGetMessagePreview.mockResolvedValue({ preview: "The last reply" });
+    mockGetPendingGate.mockRejectedValue(new Error("service down"));
+    await initNotificationPermission();
+    mockNotify.mockClear();
+    setRoute("/other");
+    notifyAgentNeedsInput({ featureTitle: "My Feature", ...baseOpts });
+    await vi.waitFor(() =>
+      expect(mockNotify).toHaveBeenCalledWith(expect.objectContaining({ body: "The last reply" })),
+    );
+    expect(warn).toHaveBeenCalledWith("[notify] pending gate fetch failed:", "service down");
+  });
+
+  it("puts the gate's ask, unchanged, in the notch island too", async () => {
+    mockNotifyPermission.mockResolvedValue(false);
+    await initNotificationPermission();
+    const notchNotify = vi.fn(() => Promise.resolve());
+    setDesktopBridgeOverrideForTests({ ...bridge(), notchNotify });
+    setStoredMode("notch");
+    setNotchSupported(true);
+    setRoute("/");
+    mockGetPendingGate.mockResolvedValue(
+      gate("permission", { tool_name: "Bash", tool_input: { command: "ls **/*.ts | wc -l" } }),
+    );
+    notifyAgentNeedsInput({ featureTitle: "My Feature", ...baseOpts });
+    await vi.waitFor(() =>
+      expect(notchNotify).toHaveBeenCalledWith(
+        expect.objectContaining({ body: "Bash: ls **/*.ts | wc -l" }),
+      ),
+    );
+  });
+
+  it("keeps the last reply for a finished turn", async () => {
+    mockNotifyPermission.mockResolvedValue(true);
+    mockNotify.mockResolvedValue(undefined);
+    mockGetMessagePreview.mockResolvedValue({ preview: "The last reply" });
+    await initNotificationPermission();
+    setRoute("/other");
+    notifyAgentDone({ status: "completed", featureTitle: "My Feature", ...baseOpts });
+    await vi.waitFor(() =>
+      expect(mockNotify).toHaveBeenCalledWith(expect.objectContaining({ body: "The last reply" })),
+    );
+    expect(mockGetPendingGate).not.toHaveBeenCalled();
   });
 });
 

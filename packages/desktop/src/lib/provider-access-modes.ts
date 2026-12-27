@@ -24,7 +24,7 @@ const CONFIGS: Readonly<Record<string, ProviderAccessModeConfig>> = {
 };
 
 /** Workspace setting holding a catalog-declared provider's access default. */
-export function providerAccessModeSettingKey(providerId: string): string {
+function providerAccessModeSettingKey(providerId: string): string {
   return `provider_access_mode.${providerId}`;
 }
 

@@ -4,6 +4,7 @@ import Wrap from "@/components/ui/Wrap.astro";
 import Eyebrow from "@/components/ui/Eyebrow.astro";
 import SectionHeading from "@/components/ui/SectionHeading.astro";
 import Lede from "@/components/ui/Lede.astro";
+import antigravityLogo from "@/assets/providers/antigravity.png";
 import claudeLogo from "@/assets/providers/claude.png";
 import codexLogo from "@/assets/providers/codex.png";
 import cursorLogo from "@/assets/providers/cursor.png";
@@ -16,11 +17,30 @@ interface Provider {
   logoClass: string;
 }
 
-const providers: Provider[] = [
-  { name: "Claude Code", logo: claudeLogo, logoClass: "h-7 w-7" },
-  { name: "OpenCode", logo: opencodeLogo, logoClass: "h-7 w-[22px]" },
-  { name: "Codex", logo: codexLogo, logoClass: "h-7 w-7" },
-  { name: "Cursor", logo: cursorLogo, logoClass: "h-7 w-7" },
+interface Group {
+  label: string;
+  columns: string;
+  providers: Provider[];
+}
+
+const groups: Group[] = [
+  {
+    label: "Built in",
+    columns: "grid-cols-3",
+    providers: [
+      { name: "Claude Code", logo: claudeLogo, logoClass: "h-7 w-7" },
+      { name: "Codex", logo: codexLogo, logoClass: "h-7 w-7" },
+      { name: "OpenCode", logo: opencodeLogo, logoClass: "h-7 w-[22px]" },
+    ],
+  },
+  {
+    label: "Official plugins",
+    columns: "grid-cols-2",
+    providers: [
+      { name: "Cursor", logo: cursorLogo, logoClass: "h-7 w-7" },
+      { name: "Antigravity", logo: antigravityLogo, logoClass: "h-7 w-7" },
+    ],
+  },
 ];
 ---
 <section id="compat" class="relative scroll-mt-16 py-14 sm:py-16">
@@ -31,28 +51,39 @@ const providers: Provider[] = [
         <SectionHeading>Works with the agents you already run.</SectionHeading>
         <Lede>
           CadencR is <span class="em">provider-neutral by design</span>: it is the IDE surface
-          for the agent CLIs on your machine, not another vendor's chat. Bring your own keys.
-          No lock-in or agent proxy. Diagnostics and detailed analytics require your choice;
-          the separate monthly installation counter can also be disabled.
+          for the agent CLIs on your machine, not another vendor's chat. It uses the accounts you
+          are signed in to, with no agent proxy in between.
+        </Lede>
+        <Lede class="mt-2.5">
+          Claude Code, Codex, and OpenCode are built in. Cursor and Antigravity are official plugins
+          you install from the marketplace, and you can write a connector for any agent that speaks
+          ACP.
         </Lede>
       </div>
 
-      <ul class="reveal reveal-late grid grid-cols-2 gap-2.5 max-w-[440px] md:ml-auto md:w-full" role="list">
-        {providers.map((provider) => (
-          <li class="soft-panel flex flex-col items-center justify-center gap-3 px-4 py-6">
-            <span class="inline-flex h-12 w-12 items-center justify-center rounded-xl bg-sidebar shadow-xs">
-              <Image
-                src={provider.logo}
-                alt=""
-                width={56}
-                height={56}
-                class:list={["object-contain", provider.logoClass]}
-              />
-            </span>
-            <span class="text-[14.5px] font-semibold tracking-[-0.005em]">{provider.name}</span>
-          </li>
+      <div class="reveal reveal-late grid max-w-[460px] gap-6 md:ml-auto md:w-full">
+        {groups.map((group) => (
+          <div>
+            <h3 class="fig-label mb-3">{group.label}</h3>
+            <ul class:list={["grid list-none gap-2.5 p-0", group.columns]} role="list">
+              {group.providers.map((provider) => (
+                <li class="soft-panel flex flex-col items-center justify-center gap-3 px-2 py-6">
+                  <span class="inline-flex h-12 w-12 items-center justify-center rounded-xl bg-sidebar shadow-xs">
+                    <Image
+                      src={provider.logo}
+                      alt=""
+                      width={56}
+                      height={56}
+                      class:list={["object-contain", provider.logoClass]}
+                    />
+                  </span>
+                  <span class="text-center text-[14px] font-semibold tracking-[-0.005em]">{provider.name}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
         ))}
-      </ul>
+      </div>
     </div>
   </Wrap>
 </section>

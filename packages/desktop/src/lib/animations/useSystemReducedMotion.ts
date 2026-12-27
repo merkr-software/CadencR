@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-export const REDUCED_MOTION_MEDIA_QUERY = "(prefers-reduced-motion: reduce)";
+const REDUCED_MOTION_MEDIA_QUERY = "(prefers-reduced-motion: reduce)";
 
 function readInitial(): boolean {
   if (typeof window === "undefined" || typeof window.matchMedia !== "function") return false;

@@ -174,10 +174,11 @@ function EditorSubTab({
               controller.requestClose(tab.filePath);
             }}
           >
+            {/* Hover swaps these icons. A pressed node that leaves the DOM loses its click. */}
             {showClose ? (
-              <X className="w-3 h-3" />
+              <X className="w-3 h-3 pointer-events-none" />
             ) : (
-              <span className="w-1.5 h-1.5 rounded-full bg-primary block" />
+              <span className="w-1.5 h-1.5 rounded-full bg-primary block pointer-events-none" />
             )}
           </span>
         </button>

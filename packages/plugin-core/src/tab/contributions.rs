@@ -3,13 +3,16 @@
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
-use super::{issues::TabIssueCode as Code, TabFindings, TabManifest};
+use super::{issues::TabIssueCode as Code, TabFindings, TabManifest, TabPageContribution};
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(deny_unknown_fields)]
 pub struct TabContributions {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub editor: Option<TabEditorContribution>,
+    /// A page of its own in the sidebar, instead of a tab in conversations.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub page: Option<TabPageContribution>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]

@@ -23,7 +23,7 @@ pub fn validate_catalog_discovery_channel(
     /// The payload carries provider handoff records.
     #[builder(default)]
     administrative: bool,
-    /// The payload carries listing-media entries.
+    /// The payload carries listing-media or page entries.
     #[builder(default)]
     media: bool,
     branch: &str,
@@ -44,19 +44,24 @@ pub fn validate_catalog_discovery_channel(
     }
     if media && branch != MEDIA_DISCOVERY_BRANCH {
         return Err(RegistryError::single(
-            "listing media requires the marketplace-v2-media channel: released desktops up to 0.16.4 fail on a catalog kind they do not know",
+            "listing media and pages require the marketplace-v2-media channel: released desktops up to 0.16.4 fail on a catalog kind they do not know",
         ));
     }
     Ok(())
 }
 
-/// Whether a catalog payload carries listing media, which only
+/// Whether a catalog payload carries an entry of a kind added after 0.16.4
+/// (listing media, or a page, standalone or in a plugin), which only
 /// [`MEDIA_DISCOVERY_BRANCH`] may receive.
 pub fn catalog_carries_media(payload: &serde_json::Value) -> bool {
     payload
         .get("packages")
         .and_then(serde_json::Value::as_array)
-        .is_some_and(|packages| packages.iter().any(crate::is_media_entry))
+        .is_some_and(|packages| {
+            packages.iter().any(crate::is_media_entry)
+                || crate::catalog_members(packages)
+                    .any(|entry| crate::marketplace_package_kind(entry) == Some(crate::PAGE_KIND))
+        })
 }
 
 pub fn validate_discovery_branch(branch: &str) -> Result<(), RegistryError> {

@@ -12,7 +12,7 @@ function setHealth(streamHealth: SessionEntry["streamHealth"]): void {
   useWsSessionStore.setState({ sessions: { s1: { ...createSessionEntry(), streamHealth } } });
 }
 
-function renderCursor(lifecycle?: TurnLifecycle) {
+function renderCursor(lifecycle?: TurnLifecycle, onlyRetries = false) {
   return render(
     <AgentSessionProvider
       value={{
@@ -22,7 +22,13 @@ function renderCursor(lifecycle?: TurnLifecycle) {
         openModelPicker: () => {},
       }}
     >
-      <TurnProgressCursor lifecycle={lifecycle} label="Working" clock={null} spaceAbove={24} />
+      <TurnProgressCursor
+        lifecycle={lifecycle}
+        label="Working"
+        clock={null}
+        spaceAbove={24}
+        onlyRetries={onlyRetries}
+      />
     </AgentSessionProvider>,
   );
 }
@@ -49,5 +55,12 @@ describe("TurnProgressCursor", () => {
     expect(screen.queryByText("Working")).not.toBeInTheDocument();
     act(() => setHealth({ state: "degraded", reason: "Cadencr retries in 30 s" }));
     expect(screen.getByRole("status")).toHaveTextContent("Cadencr retries in 30 s");
+  });
+
+  it("leaves the working line to the launch graph but still shows a retry", () => {
+    renderCursor({ phase: "active" }, true);
+    expect(screen.queryByText("Working")).not.toBeInTheDocument();
+    act(() => setHealth({ state: "degraded", reason: REASON }));
+    expect(screen.getByRole("status")).toHaveTextContent(REASON);
   });
 });

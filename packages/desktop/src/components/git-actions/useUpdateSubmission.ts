@@ -12,7 +12,7 @@ import {
 } from "./useGitOutputSubmission";
 import { gitUpdateMutationKey } from "./useGitUpdatePending";
 
-export interface UpdateSubmissionArgs {
+interface UpdateSubmissionArgs {
   strategy: UpdateBranchStrategy;
   /** The branch being updated and the ref it is updated from, for the toast. */
   branch: string;

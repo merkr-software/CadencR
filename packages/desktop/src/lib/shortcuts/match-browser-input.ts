@@ -36,15 +36,6 @@ export function compileBrowserShortcutBinding(
   return (input) => variants.some((variant) => variantMatchesInput(input, variant, platform));
 }
 
-/** Match Electron guest input through the same resolver used by renderer shortcuts. */
-export function matchesBrowserShortcutInput(
-  input: BrowserShortcutInput,
-  binding: BrowserShortcutBinding,
-  platform: "mac" | "windows" | "linux",
-): boolean {
-  return compileBrowserShortcutBinding(binding, platform)(input);
-}
-
 function variantMatchesInput(
   input: BrowserShortcutInput,
   variant: CompiledVariant,

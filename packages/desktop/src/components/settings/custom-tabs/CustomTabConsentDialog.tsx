@@ -18,8 +18,9 @@ import { PluginTabIcon } from "@/components/plugin-tabs/PluginTabIcon";
 import { WARNING_BANNER_CLASS } from "@/components/settings/SettingsWarningsBanner";
 import { cn } from "@/lib/utils";
 import { CustomTabPermissions } from "./CustomTabPermissions";
+import { isPage } from "@/hooks/usePluginPages";
 import { CustomTabUpdateChanges } from "./CustomTabUpdateChanges";
-import { addedAccess } from "./update-changes";
+import { addedAccess, newToPlugin } from "./update-changes";
 import type { ConsentRequest } from "./useCustomTabEnablement";
 
 /**
@@ -32,7 +33,9 @@ import type { ConsentRequest } from "./useCustomTabEnablement";
  * hash shown here and then flips the switch that asked for it; cancelling
  * changes nothing. Reviewing a staged marketplace update shows what the new
  * version would run instead — what changed against the installed one first,
- * new items marked — and accepting it installs that version.
+ * new items marked — and accepting it installs that version. A part of a
+ * plugin is allowed for its whole plugin: the dialog says so and, unless it
+ * reviews an update, marks what the plugin is not allowed yet.
  *
  * `DialogContent` portals and hides native views (browser, other custom tabs)
  * while open, so nothing paints over the question.
@@ -53,6 +56,7 @@ export function CustomTabConsentDialog({
       <DialogContent className="gap-0 p-0 sm:max-w-lg">
         {request ? (
           <ConsentContent
+            key={request.tab.id}
             request={request}
             accepting={accepting}
             onAccept={onAccept}
@@ -89,6 +93,7 @@ function ConsentContent({
     () => (update ? { update, added: addedAccess(tab, update) } : null),
     [tab, update],
   );
+  const added = useMemo(() => changes?.added ?? newToPlugin(tab), [changes, tab]);
   return (
     <>
       <DialogHeader className="border-b border-border px-6 py-4">
@@ -104,16 +109,23 @@ function ConsentContent({
                 })
               : t("customTabs.consent.allowTitle", "Allow “{{name}}”?", { name: tab.name })}
           </DialogTitle>
-          <PluginTabAccessBadge level={reviewed.access_level} />
+          <PluginTabAccessBadge
+            level={reviewed.access_level}
+            isPage={reviewed.page != null}
+            permissions={reviewed.permissions}
+          />
         </div>
         <DialogDescription className="text-xs">
           {update ? <UpdateLead tab={tab} update={update} /> : <ConsentLead tab={tab} />}
+          {tab.plugin_id ? (
+            <PluginNote native={!!reviewed.backend} partlyAllowed={!update && added !== null} />
+          ) : null}
         </DialogDescription>
       </DialogHeader>
       <div className="max-h-[calc(var(--app-vh)*0.5)] space-y-4 overflow-y-auto px-6 py-4">
         {request.stale ? <StaleNote update={update !== null} /> : null}
         {changes ? <CustomTabUpdateChanges tab={tab} {...changes} /> : null}
-        <CustomTabPermissions tab={reviewed} added={changes?.added} />
+        <CustomTabPermissions tab={reviewed} added={added ?? undefined} />
         {needsAcknowledgment ? (
           <NativeCodeAcknowledgment
             checked={!blocked}
@@ -122,14 +134,22 @@ function ConsentContent({
         ) : null}
       </div>
       <DialogFooter className="border-t border-border px-6 py-4">
-        <Button type="button" variant="outline" onClick={onCancel} disabled={accepting}>
+        <Button
+          type="button"
+          variant="outline"
+          onClick={onCancel}
+          disabled={accepting}
+          // Not left to the dialog: it moves the focus in when it mounts, and a
+          // question that follows another reuses the one still fading out.
+          autoFocus={request.unprompted}
+        >
           {t("common.cancel", "Cancel")}
         </Button>
         <Button
           type="button"
           onClick={() => onAccept(needsAcknowledgment && trusted)}
           disabled={accepting || blocked}
-          autoFocus={!needsAcknowledgment}
+          autoFocus={!needsAcknowledgment && !request.unprompted}
         >
           {accepting ? <Loader2 className="animate-spin" aria-hidden /> : null}
           {update
@@ -156,7 +176,13 @@ function ConsentLead({ tab }: { tab: PluginTabSummary }): React.JSX.Element {
         />
       );
     case "commands":
-      return (
+      return isPage(tab) ? (
+        <UiTrans
+          i18nKey="customPages.consent.commandLead"
+          defaults="This page runs code from <directory/> and asks Cadencr to run the programs below, which can run any code with your user rights. Only allow it if you trust this code as much as an app you install."
+          components={{ directory: dir }}
+        />
+      ) : (
         <UiTrans
           i18nKey="customTabs.consent.commandLead"
           defaults="This custom tab runs code from <directory/> and asks Cadencr to run the programs below with arguments it chooses, which can make them run any code with your user rights. Only allow it if you trust this code as much as an app you install."
@@ -164,10 +190,16 @@ function ConsentLead({ tab }: { tab: PluginTabSummary }): React.JSX.Element {
         />
       );
     case "ui":
-      return (
+      return isPage(tab) ? (
         <UiTrans
-          i18nKey="customTabs.consent.readOnlyLead"
-          defaults="This custom tab runs code from <directory/>. Only allow tabs you trust: it can read what is listed below."
+          i18nKey="customPages.consent.lead"
+          defaults="This page runs code from <directory/>. Only allow pages you trust: it can do what is listed below."
+          components={{ directory: dir }}
+        />
+      ) : (
+        <UiTrans
+          i18nKey="customTabs.consent.uiLead"
+          defaults="This custom tab runs code from <directory/>. Only allow tabs you trust: it can do what is listed below."
           components={{ directory: dir }}
         />
       );
@@ -213,6 +245,31 @@ function UpdateLead({
       </span>
     </span>
   );
+}
+
+/** Whom a plugin's part is allowed for, and what is left of the list to decide. */
+function PluginNote({
+  native,
+  partlyAllowed,
+}: {
+  native: boolean;
+  partlyAllowed: boolean;
+}): React.JSX.Element {
+  const { t } = useUiTranslation();
+  const sentences = [
+    t(
+      "customTabs.consent.wholePlugin",
+      "What you allow holds for the whole plugin: its other parts can do the same without asking again.",
+    ),
+    native &&
+      t("customTabs.consent.nativePartOnly", "A native program is allowed for its own part only."),
+    partlyAllowed &&
+      t(
+        "customTabs.consent.restAllowed",
+        "Only what is marked as new is not allowed for this plugin yet.",
+      ),
+  ];
+  return <span className="mt-1.5 block">{sentences.filter(Boolean).join(" ")}</span>;
 }
 
 function NativeCodeAcknowledgment({

@@ -1,17 +1,21 @@
-# Custom tabs — guide
+# Custom tabs and pages — guide
 
 Custom tabs let you put any web UI next to Agent, Terminal, Git, Editor and
 Browser in a conversation: a graph of what the feature changed, your team's CI
 dashboard, a bridge to an in-house tool. You build them; Cadencr hosts them,
 themes them and hands them the conversation's context.
 
-This guide covers using and building them. The contract every part follows is
+A **page** is the same kind of plugin with an entry of its own in the sidebar, for
+the whole workspace instead of one conversation: your tickets, a team
+dashboard. See [Pages](#pages).
+
+This guide covers using and building both. The contract every part follows is
 [Custom tabs](./CUSTOM_TABS.md); API details live in the
 [`@cadencr/tab-sdk`](../packages/tab-sdk/README.md) and
 [`@cadencr/tab-kit`](../packages/tab-kit/README.md) READMEs. Working examples
 are in [`examples/custom-tabs`](../examples/custom-tabs/README.md).
 
-Custom tabs are desktop only for now. The phone and remote views show a
+Custom tabs and pages are desktop only. The phone and remote views show a
 placeholder instead.
 
 ## Three levels
@@ -19,11 +23,11 @@ placeholder instead.
 Every custom tab is one of three levels. Cadencr shows the level wherever the
 tab appears, so you always know what you are allowing.
 
-| Level             | What the tab can do                                                                                                                                                                                                    | Where you see it                                                                      |
-| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| **Read-only**     | Show a page that reads Cadencr data through its permissions, and reach the websites it declares. Nothing else.                                                                                                         | A "Read-only" badge in Settings.                                                      |
-| **Runs commands** | Also ask Cadencr to run the programs it lists (for example `git`) in the conversation's folder, without a shell. The tab picks the arguments, and most programs can run any code from them: treat it like native code. | A "Runs commands" badge, a terminal glyph on the tab, every command in **Activity…**. |
-| **Native code**   | Also run its own program on your computer, **with your user rights**. Cadencr does not sandbox it: it can read and change your files and use the network.                                                              | A "Native code" badge, a chip glyph on the tab, its state and log in **Activity…**.   |
+| Level             | What the tab can do                                                                                                                                                                                                    | Where you see it                                                                                                      |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| **Read-only**     | Show a page that reads Cadencr data through its permissions, and reach the websites it declares. Nothing else.                                                                                                         | A "Read-only" badge in Settings.                                                                                      |
+| **Runs commands** | Also ask Cadencr to run the programs it lists (for example `git`) in the conversation's folder, without a shell. The tab picks the arguments, and most programs can run any code from them: treat it like native code. | A "Runs commands" badge, a terminal glyph in the tab's tooltip and in the **+** menu, every command in **Activity…**. |
+| **Native code**   | Also run its own program on your computer, **with your user rights**. Cadencr does not sandbox it: it can read and change your files and use the network.                                                              | A "Native code" badge, a chip glyph in the tab's tooltip and in the **+** menu, its state and log in **Activity…**.   |
 
 Whatever the level, the tab's access to Cadencr itself stays limited to its
 permissions: even a native backend gets its own scoped token, never yours.
@@ -35,8 +39,8 @@ blocked tab's backend is stopped.
 
 ## Using a custom tab
 
-1. **Turn it on.** Open **Settings → Custom tabs**. Each tab lists what it can
-   read (its permissions) and which websites it may contact. Enable it for every
+1. **Turn it on.** Open **Settings → Plugins** and the plugin that brings the
+   tab. It lists what the tab can read (its permissions) and which websites it may contact. Enable it for every
    project with **Enable in all projects**, or per project with
    **Inherit / On / Off**. The first time, Cadencr asks you to accept its
    permissions, the programs it runs and, for a tab that runs commands or
@@ -62,14 +66,17 @@ available on this device.
 
 ## Creating a custom tab
 
-**Settings → Custom tabs → Create custom tab**, or **Create custom tab…** in the
-**+** menu. Give it a name. Cadencr then:
+**Settings → Plugins → Create plugin**, or **Create custom tab…** in the **+**
+menu. Give it a name and choose what it contains: **Conversation tab** or
+**Sidebar page**. (Several parts, a provider or a theme make a
+[plugin of several parts](./MULTI_EXPORT_PLUGINS.md#local-authoring).) Cadencr
+then:
 
 - creates `~/.cadencr/plugins/tabs/<id>/`, a Git repository with a starter tab
   (Vite, React, TypeScript, Tailwind v4, the tab SDK and kit);
 - creates a project for it with an agent conversation, and places the new tab in
   that conversation;
-- turns the tab on for that project.
+- turns the tab on for that project (a page: puts it in the sidebar).
 
 Ask the agent what the tab should show. The starter's `INSTRUCTION.md`
 (mirrored in `AGENTS.md`/`CLAUDE.md`) teaches it the contract, the SDK, the
@@ -120,11 +127,18 @@ same errors on the tab's card.
 | `files:read`     | Files of this conversation's worktree; live `files.changes`.                            |
 | `agent:observe`  | The agent conversation's history and live `session.stream` (read only).                 |
 | `workspace:read` | Every project and feature; live `session.status`.                                       |
+| `projects:read`  | The names of all your projects and the repository each one tracks.                      |
+| `issues:read`    | The issues of those repositories, through the account connected in Settings.            |
+| `issues:write`   | Comment on those issues, close and reopen them, as that account.                        |
+| `pulls:read`     | The pull requests of those repositories: code, discussion and checks.                   |
+| `pulls:write`    | Review, comment on, close and reopen them, as that account.                             |
+| `pulls:merge`    | Merge them. Cadencr asks you to confirm each one.                                       |
 
 A tab never gets your Cadencr token. Each open tab receives a short-lived grant
 for **its** conversation only. The service checks every request against a fixed
-list of read-only routes, so a tab cannot send prompts, answer permission gates,
-change settings or reach another conversation.
+list of routes, so a tab cannot send prompts, answer permission gates or change
+settings. `workspace:read` and the permissions after it reach beyond its
+conversation, and only `workspace:read` says anything about the others.
 
 ### The SDK
 
@@ -176,7 +190,7 @@ with `useShortcut`:
 
 ```json
 "shortcuts": [
-  { "id": "refresh", "keys": ["mod", "alt", "r"], "description": "Refresh the graph" }
+  { "id": "refresh", "keys": ["mod", "r"], "description": "Refresh the graph" }
 ]
 ```
 
@@ -187,10 +201,10 @@ useShortcut("refresh", () => void refresh());
 `mod` is ⌘ on macOS and Ctrl elsewhere, and `mod`, `ctrl` or `alt` must be
 held. Cadencr's own shortcuts — the command palette, the pane switches, Git
 actions and the rest — always win over a focused tab, so a declared shortcut
-on the same keys never fires. Settings → Custom tabs lists such a shortcut as
+on the same keys never fires. Settings → Plugins lists such a shortcut as
 not available and names the Cadencr shortcut that takes it. The keyboard
-shortcuts cheatsheet (⌘⇧?) lists the shortcuts that can fire. The format is
-in [CUSTOM_TABS.md](CUSTOM_TABS.md#3-manifest--tabjson).
+shortcuts cheatsheet (⌘⇧?) lists the shortcuts that can fire. Pages declare
+theirs the same way. The format is in [CUSTOM_TABS.md](CUSTOM_TABS.md#3-manifest--tabjson).
 
 ### Replace a built-in tab
 
@@ -200,7 +214,7 @@ A tab can offer to take the place of Terminal, Git, Editor or Preview:
 "tab": { "label": "VCS", "replaces": ["git"] }
 ```
 
-The user then picks it in Settings → Custom tabs → Replace built-in tabs. It
+The user then picks it in Settings → Plugins → Replace built-in tabs. It
 shows in the built-in's place, with its shortcut, wherever the tab is on, and
 the built-in shows wherever it is not. When Cadencr has something only the
 built-in can show — a file to open, a pull request, a document, a custom action
@@ -243,6 +257,14 @@ runners (`bash`, `node`, `python`, `npx`…) cannot be listed. That is not a
 sandbox: the tab chooses the arguments, and most programs can run any code
 from them (`git -c alias…`, `find -exec`, `ssh -o ProxyCommand`), so users are
 asked to trust a tab that runs commands exactly as they trust native code.
+
+Say which arguments you need with `allowed_args`: the beginnings Cadencr accepts,
+word for word. Users read that list instead of "With any arguments", and a bug in
+your code cannot run anything else:
+
+```json
+{ "program": "git", "reasoning": "Reads the history.", "allowed_args": [["log"], ["show"]] }
+```
 
 ### Shipping a native backend
 
@@ -303,10 +325,6 @@ serde_json = "1"
 [dev-dependencies]
 cadencr-tab-backend = { version = "0.2", features = ["conformance"] }
 ```
-
-Until the crate is on crates.io, depend on it by path from a Cadencr checkout
-(`{ path = "<checkout>/packages/tab-backend-sdk-rs", version = "0.1" }`), as
-the example does.
 
 ```rust
 // backend/src/main.rs
@@ -434,28 +452,166 @@ Cadencr makes the request, substitutes the secret on its side and returns the
 response. The tab code never sees the token. Requests to other origins, and to
 private network addresses, are refused.
 
-## Limits in this version
+When every user has their own address (a hosted site, a self-hosted tool), use a
+field of type `origin` instead of `allowed_origins`, and bind the secret to it
+with `"origin": "<field key>"`. The user agrees to the address when saving it. For
+HTTP Basic, send `Basic {{basic:<field>:<secret>}}`: Cadencr encodes it, the tab
+never sees the secret. Contract: [§11.4](./CUSTOM_TABS.md#114-origins-the-user-chooses).
+
+## Pages
+
+A page replaces `tab` in the manifest with a contribution:
+
+```json
+"schema_version": 2,
+"contributes": { "page": { "label": "Tickets" } },
+"permissions": ["projects:read", "conversations:prepare"]
+```
+
+What changes compared with a tab:
+
+- **No conversation.** Reading `client.context` throws. A page cannot read files, Git,
+  agents or what a conversation says; it can list projects (`projects:read`), read
+  the issues and pull requests of their GitHub repositories (`issues:read`,
+  `pulls:read`), answer, review and merge them (`issues:write`, `pulls:write`,
+  `pulls:merge`), and prepare a conversation. `workspace:read` gives the names and status of all conversations:
+  leave it out unless the page is about them.
+- **It keeps running.** It starts when first opened and lives until Cadencr quits
+  or the page is turned off. Stop polling while `client.visible` is false.
+- **Commands run in the page's own folder**, not in a project, and may be left
+  running (below). A page has no native backend.
+
+Preparing a conversation opens a composer with your draft and the ticket. The user
+edits it, then sends or cancels; you cannot send for them:
+
+```ts
+await client.conversations.prepare({
+  projectId: project.id,
+  draft: `Work on ${ticket.key}.`,
+  ticket: { key: ticket.key, title: ticket.title, url: ticket.url, body: ticket.body },
+  about: { kind: "issue", repository: repository.web_url, number: 42, purpose: "work" },
+});
+```
+
+`about` is optional: with it, `pluginPageConversations({ repository })` tells what the
+agent is doing, and `client.conversations.open(featureId)` shows the conversation.
+
+Put text other people wrote in `ticket`, never in `draft`: Cadencr marks it as
+external for the agent.
+
+Show that text as Cadencr shows a pull request, images included, with the kit's
+[`Markdown`](../packages/tab-kit/README.md#markdown):
+
+```tsx
+<Markdown
+  lineBreaks // as GitHub does in issues
+  content={issue.body_markdown}
+  onOpenLink={(url) => void client.ui.openExternal(url)}
+  loadImage={loadImage} // calls pluginPageIssueImage(issue.number, { … })
+/>
+```
+
+[`plugins/pages`](../plugins/pages) holds the official GitHub page. It uses
+nothing but this public contract, so it is a complete example. To start small, create a page from Settings.
+
+### Try a page against a local server
+
+A debug build of the service (`pnpm dev`, a QA run) can answer for chosen hosts
+from your computer, so a page meets fake accounts with its real addresses. Set both
+variables in `packages/service/.env` (`pnpm dev` does not pass them on from your shell):
+
+```sh
+CADENCR_DEV_HOSTS="127.0.0.1:9443 api.example.com"
+CADENCR_DEV_HOSTS_CA=/path/to/ca.pem
+```
+
+The server on that port speaks TLS with a certificate for those names, signed by
+that CA. Release builds ignore both variables.
+
+### Commands and tunnels from a page
+
+A page can drive your infrastructure with the command-line tools already on your
+computer. This one lists EC2 instances and opens a database through SSM:
+
+```json
+"commands": [
+  {
+    "program": "aws",
+    "reasoning": "Lists the servers and opens tunnels to them.",
+    "allowed_args": [
+      ["ec2", "describe-instances", "--profile", "ops-page"],
+      ["ssm", "start-session", "--profile", "ops-page"]
+    ],
+    "long_running": true
+  }
+]
+```
+
+```ts
+const profile = ["--profile", "ops-page"];
+const { success, stdout, stderr } = await client.exec.run("aws", [
+  "ec2",
+  "describe-instances",
+  ...profile,
+  "--output",
+  "json",
+]);
+
+const tunnel = await client.exec.start("aws", [
+  "ssm",
+  "start-session",
+  ...profile,
+  "--target",
+  instanceId,
+  "--document-name",
+  "AWS-StartPortForwardingSession",
+  "--parameters",
+  JSON.stringify({ portNumber: ["5432"], localPortNumber: ["15432"] }),
+]);
+// Now, then at every change: started, new output, ended.
+const stopWatching = client.exec.watch((processes) => render(processes));
+await client.exec.stop(tunnel.id);
+```
+
+- `exec.start` resolves when the program is started, not when the tunnel is open:
+  look for the tool's own message in `output` ("Waiting for connections…").
+- The process outlives your page's reloads. Read `exec.list` (or `exec.watch`)
+  first, and do not open the same tunnel twice.
+- Nobody can answer a prompt. With `ssh`, pass `-N -o BatchMode=yes -o
+  ExitOnForwardFailure=yes -L 15432:db.internal:5432 host`, so a missing key or a
+  taken port ends it with a message.
+- Keep the program in the foreground: never `ssh -f`, and add `-o ControlMaster=no
+  -o ControlPath=none`, or the user's own `~/.ssh/config` may share the connection
+  with a process Cadencr does not know and cannot stop.
+- The user sees what runs in the sidebar and on the page's title bar, and can stop
+  it there. Turning the page off or quitting Cadencr closes the tunnels too.
+- The commands run with the user's credentials. Create a profile limited to the
+  actions and instances the page needs: that is the real limit, `allowed_args`
+  only narrows what the page can ask.
+
+Contract: [§11.5](./CUSTOM_TABS.md#115-commands-left-running).
+
+## Limits
 
 - Native backends are not sandboxed. They run with your user rights; only their
   access to Cadencr is limited.
-
 - Desktop only. The phone and remote views show a placeholder.
 - At most six custom tabs stay alive at once; a hidden one beyond that is
   unloaded and comes back, with its `state`, when shown again.
-- Every plugin route is `proposed`: it may still change before custom tabs can
-  be published. The SDK and kit are versioned `0.x` and ship vendored inside the
-  starter until they are published on npm.
+- Every plugin route is `proposed`: it may still change. The SDK and kit are
+  versioned `0.x`. The starter uses the copies your Cadencr ships, which can be
+  newer than the ones on npm.
 
 ## Publish a custom tab to the marketplace
 
-Build the tab first (`pnpm build` in its author project). Open the project's
+Build the tab first (`npm run build` in its author project). Open the project's
 settings and use **Custom tab publication preparation**, then **Prepare a custom
-tab bundle**. These sections are available in every build.
+tab bundle**.
 
 The metadata uses the signed catalog's schema-2 `tab` kind. This is a template,
-not publishable metadata: replace the checksum and `FIRST_COMPATIBLE_APP_VERSION`
-before preparation. The first desktop release with marketplace-tab support has
-not been selected yet; released `0.13.1` does **not** support these packages.
+not publishable metadata: replace the identity and the URLs. `min_app_version` is
+the oldest Cadencr you tested the tab on: `0.16.0` at least, the first release with
+the marketplace, and higher when the tab uses something newer.
 
 ```json
 {
@@ -476,16 +632,11 @@ not been selected yet; released `0.13.1` does **not** support these packages.
     },
     "host": {
       "publisher": "acme",
-      "compatibility": { "min_app_version": "FIRST_COMPATIBLE_APP_VERSION" }
+      "compatibility": { "min_app_version": "0.16.0" }
     }
   }
 }
 ```
-
-Use the actual first compatible app version or a later tested release for
-`min_app_version`; the placeholder deliberately fails semantic-version validation.
-Keep the mixed tab catalog separate from feeds consumed by older clients: their
-parsers can reject the unknown `tab` kind before compatibility filtering.
 
 The ID, name, version and API version must match `tab.json`. Preparation replaces
 the placeholder checksum with the actual SHA-256 and captures only `tab.json`,
@@ -506,6 +657,30 @@ cadencr registry pack-tab --directory ./staging --output ./tab.tar.gz
 
 For release preparation, add `--package ./marketplace-package.json` to bind the
 compiled manifest's identity, version and API version to reviewed schema-2 metadata.
+
+### Publish a page
+
+A page follows the same steps with `"kind": "page"` in the metadata; its body is
+still under `package.tab`. Set `min_app_version` to `0.18.0` or later: an older
+Cadencr does not know pages.
+
+```sh
+npm run build
+cadencr plugin validate . --kind page
+mkdir staging && cp -R tab.json icon.svg dist staging/
+cadencr registry pack-tab --directory staging \
+  --package marketplace-package.json --output page.tar.gz
+```
+
+The page appears under **Pages** in the marketplace. Once it is installed, its
+permissions and sites are shown for the user to accept, which turns it on.
+Declining leaves it installed and off; **Enable** asks again. A page that is one
+part of a plugin asks for the whole plugin: a permission given to one of its tabs
+or pages holds for the others, and only what is new is asked for. Each part still
+lists in its own `tab.json` the permissions it uses. An update that asks for more
+waits for the user's review while the current version keeps running.
+Removing the page keeps its settings. A revoked version stops at once, with the
+reason shown.
 
 ### Publishing a tab with a native backend
 

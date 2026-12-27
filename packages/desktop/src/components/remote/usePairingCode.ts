@@ -65,7 +65,7 @@ export function pairingCodeFailureMessage(t: UiTranslator, failure: PairingCodeF
 }
 
 /** `minting` until the first code, `live` while one is on screen. */
-export type PairingCodePhase = "minting" | "live" | "expired" | "error";
+type PairingCodePhase = "minting" | "live" | "expired" | "error";
 
 export interface PairingCode {
   phase: PairingCodePhase;

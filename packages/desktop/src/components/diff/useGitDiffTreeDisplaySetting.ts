@@ -9,9 +9,7 @@ export type GitDiffTreeDisplayMode = "tree" | "filenames";
 
 export const GIT_DIFF_TREE_DISPLAY_MODE_KEY = "git_diff_tree_display_mode";
 
-export function parseGitDiffTreeDisplayMode(
-  value: string | null | undefined,
-): GitDiffTreeDisplayMode {
+function parseGitDiffTreeDisplayMode(value: string | null | undefined): GitDiffTreeDisplayMode {
   return value === "filenames" ? "filenames" : "tree";
 }
 

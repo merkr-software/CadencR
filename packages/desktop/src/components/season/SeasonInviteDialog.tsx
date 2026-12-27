@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactElement } from "react";
-import { Loader2, Snowflake } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -11,22 +11,22 @@ import {
 } from "@/components/ui/dialog";
 import { useLanguageSettingState } from "@/lib/i18n/LanguageProvider";
 import { useUiTranslation } from "@/lib/i18n/ui";
-import { markSeasonOffered } from "@/lib/season/season-invite";
+import { markSeasonOffered, type SeasonOffer } from "@/lib/season/season-invite";
 import { useSeasonMode } from "@/lib/season/season-setting";
 
 type InvitePhase = "waiting" | "open" | "closed";
 
 interface SeasonInviteDialogProps {
-  /** The holiday season this invite is for (see `seasonToOffer`). */
-  season: string;
+  /** The event this invite is for (see `seasonToOffer`). */
+  offer: SeasonOffer;
   /** The invite is over: dismissed, accepted, or not needed. */
   onDone: () => void;
 }
 
 /**
- * Offers season mode once per holiday season. `LaunchDialogs` mounts it on
+ * Offers season mode once per event. `LaunchDialogs` mounts it on
  * the launch that follows an update (after the changelog) or right after
- * onboarding, only when `seasonToOffer` found a season to offer. It waits for
+ * onboarding, only when `seasonToOffer` found an event to offer. It waits for
  * the setting's first read and for the onboarding's language suggestion to be
  * answered, and steps aside when the mode is already on.
  *
@@ -34,7 +34,7 @@ interface SeasonInviteDialogProps {
  * backend confirms it, and a failed write keeps it open (`useSetting` toasts).
  */
 export function SeasonInviteDialog({
-  season,
+  offer: { event, occurrence },
   onDone,
 }: SeasonInviteDialogProps): ReactElement | null {
   const { t } = useUiTranslation();
@@ -49,11 +49,12 @@ export function SeasonInviteDialog({
   if (phase === "open" && enabled) setPhase("closed");
 
   useEffect(() => {
-    if (phase === "open") markSeasonOffered(season);
+    if (phase === "open") markSeasonOffered(occurrence);
     if (phase === "closed") onDone();
-  }, [phase, season, onDone]);
+  }, [phase, occurrence, onDone]);
 
   if (phase !== "open") return null;
+  const copy = event.copy(t);
   const dismiss = (): void => {
     if (!isSaving) setPhase("closed");
   };
@@ -68,15 +69,10 @@ export function SeasonInviteDialog({
       <DialogContent className="sm:max-w-sm">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <Snowflake className="size-4 text-[var(--acc-cyan)]" aria-hidden />
-            {t("appearance.season.invite.title", "Let it snow in Cadencr?")}
+            <event.icon className="size-4 text-[var(--acc-cyan)]" aria-hidden />
+            {copy.inviteTitle}
           </DialogTitle>
-          <DialogDescription>
-            {t(
-              "appearance.season.invite.description",
-              "Season mode adds a light snowfall and a small garland along the top of the window, over any theme. Turn it off anytime from the snowflake button or Settings → Appearance.",
-            )}
-          </DialogDescription>
+          <DialogDescription>{copy.inviteDescription}</DialogDescription>
         </DialogHeader>
         <DialogFooter aria-busy={isSaving}>
           {isSaving && <Loader2 className="size-4 self-center animate-spin" aria-hidden />}
@@ -84,7 +80,7 @@ export function SeasonInviteDialog({
             {t("appearance.season.invite.notNow", "Not now")}
           </Button>
           <Button disabled={isSaving} onClick={() => setEnabled(true)}>
-            {t("appearance.season.invite.turnOn", "Turn on season mode")}
+            {t("appearance.season.enable", "Turn on season mode")}
           </Button>
         </DialogFooter>
       </DialogContent>

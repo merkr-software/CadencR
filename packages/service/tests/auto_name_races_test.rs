@@ -12,6 +12,7 @@ use cadencr_service::domain::features::routes::features_router;
 use cadencr_service::domain::git::repository::get_feature_setting;
 use cadencr_service::domain::mcp::control::control_router;
 use cadencr_service::domain::settings_store;
+use cadencr_service::domain::ws_session::auto_name::routes::auto_name_router;
 use cadencr_service::domain::ws_session::protocol::WsEnvelope;
 use cadencr_service::shared::app_paths;
 use cadencr_service::shared::migrate::{run_migrations, MigrationContext};
@@ -77,8 +78,15 @@ impl Fixture {
         ).execute(&pool).await.unwrap();
         let state = AppState::with_pool(pool.clone());
         let (sender, events) = mpsc::unbounded_channel();
-        state.ws_feature_senders.register(2, sender).await;
-        let app = control_router().merge(features_router()).with_state(state);
+        state
+            .conversations
+            .ws_feature_senders
+            .register(2, sender)
+            .await;
+        let app = control_router()
+            .with_state(state.mcp_control_context())
+            .merge(features_router().with_state(state.projects_context()))
+            .merge(auto_name_router().with_state(state.conversations_context()));
         Self {
             root,
             project,

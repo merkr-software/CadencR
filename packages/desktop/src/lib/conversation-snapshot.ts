@@ -1,6 +1,7 @@
 import type { FeatureAgentStateResponse } from "@/api/generated";
-import { serverBlocksToAgentBlocks } from "@/hooks/useFeatureAgentState";
+import { serverBlocksToAgentBlocks } from "@/lib/agent-state-blocks";
 import type { PersistedStatePayload } from "@/stores/ws-session-types";
+import { savedTodosOf } from "@/stores/ws-task-todos";
 import { persistedSessionToLifecycle } from "@/stores/ws-turn-lifecycle";
 import { parseAccessMode } from "@/types/access-mode";
 import { normalizeContextWindow, type ContextUsageState } from "@/types/agent";
@@ -44,6 +45,7 @@ function persistedStatePayload(
     pendingQuestions: session.pendingQuestions,
     contextUsage: persistedContextUsage(session),
     hasFileChanges: session.hasFileChanges,
+    savedTodos: savedTodosOf(session),
   };
 }
 

@@ -1,0 +1,30 @@
+/*
+ * @cadencr/tab-kit/markdown: the styles of `Markdown`. Import it after the preset:
+ *
+ *   @import "@cadencr/tab-kit/preset.css";
+ *   @import "@cadencr/tab-kit/markdown.css";
+ */
+@import "./dist/highlight.css";
+
+/* The component ships pre-built; let Tailwind see its classes. */
+@source "./dist/markdown.js";
+
+/* The desktop's classes read the desktop's names for the theme colors. */
+.cadencr-markdown {
+  --acc-cyan: var(--cadencr-acc-cyan);
+  --acc-green: var(--cadencr-acc-green);
+  --acc-orange: var(--cadencr-acc-orange);
+  --acc-pink: var(--cadencr-acc-pink);
+  --acc-purple: var(--cadencr-acc-purple);
+  --acc-yellow: var(--cadencr-acc-yellow);
+  --acc-comment: var(--cadencr-acc-comment);
+  --editor-fg: var(--cadencr-editor-fg);
+  --editor-comment: var(--cadencr-editor-comment);
+  --editor-cyan: var(--cadencr-editor-cyan);
+  --editor-green: var(--cadencr-editor-green);
+  --editor-orange: var(--cadencr-editor-orange);
+  --editor-pink: var(--cadencr-editor-pink);
+  --editor-purple: var(--cadencr-editor-purple);
+  --editor-red: var(--cadencr-editor-red);
+  --editor-yellow: var(--cadencr-editor-yellow);
+}

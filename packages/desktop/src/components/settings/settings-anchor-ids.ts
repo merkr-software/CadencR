@@ -1,4 +1,8 @@
-import { SIDEBAR_VIEWS_SETTINGS_ANCHOR } from "@/lib/settings-anchors";
+import {
+  MACHINE_DEVICES_SETTINGS_ANCHOR,
+  QUOTA_SETTINGS_ANCHOR,
+  SIDEBAR_VIEWS_SETTINGS_ANCHOR,
+} from "@/lib/settings-anchors";
 
 /**
  * Element ids inside settings pages that search results and `?section=` deep
@@ -34,7 +38,14 @@ export const SETTINGS_ANCHORS = {
   browserMode: "browser-mode",
   browserSearch: "browser-search",
   browserDomains: "browser-domains",
+  installedPlugins: "installed-plugins",
   tabReplacements: "tab-replacements",
+  machineName: "machine-name",
+  machineCapabilities: "machine-capabilities",
+  pairedMachines: "paired-machines",
+  machineDevices: MACHINE_DEVICES_SETTINGS_ANCHOR,
+  remoteAccessDetails: "remote-access-details",
+  planLimits: QUOTA_SETTINGS_ANCHOR,
   diagnostics: "diagnostics",
   telemetry: "telemetry",
 } as const;

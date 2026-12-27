@@ -6,7 +6,7 @@ shows the three things a tab uses to talk to the outside world.
 
 ## Configuration
 
-`tab.json` declares two settings fields, filled in **Settings → Custom tabs →
+`tab.json` declares two settings fields, filled in **Settings → Plugins →
 Endpoint watcher**:
 
 | Key          | Type     | Scope   | Read by the tab                                                    |
@@ -15,7 +15,7 @@ Endpoint watcher**:
 | `token`      | `secret` | global  | never                                                              |
 
 The tab reads the configuration on its first load, on every manual refresh
-and whenever it is shown again (there is no "configuration changed" event),
+and whenever it is shown again (only a page is told when its settings are saved),
 so a repository filled in from Settings appears as soon as you come back.
 
 ## Egress and secrets

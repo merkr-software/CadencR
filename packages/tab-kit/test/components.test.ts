@@ -25,6 +25,8 @@ const ALLOWED_IMPORTS = new Set([
   "lucide-react",
   "clsx",
   "tailwind-merge",
+  // Types only.
+  "./types",
 ]);
 
 function specifiers(source: string): string[] {
@@ -39,6 +41,85 @@ function desktopFile(alias: string): URL {
   if (!candidate) throw new Error(`Cannot find desktop module ${alias}`);
   return candidate;
 }
+
+/** What `markdown.tsx` compiles from the desktop, besides `cn`. */
+const MARKDOWN_MODULES = [
+  "@/components/markdown/highlight-cache",
+  "@/components/markdown/shared/classes",
+  "@/components/markdown/shared/prose",
+  "@/components/pr-markdown",
+];
+const MARKDOWN_IMPORTS = new Set([
+  "react",
+  "react/jsx-runtime",
+  "lucide-react",
+  "streamdown",
+  "lowlight",
+  "highlight.js/lib/languages/ini",
+  "hast-util-to-jsx-runtime",
+  "@/lib/utils",
+]);
+
+describe("the Markdown entry", () => {
+  const kitFiles = ["markdown", "markdown-code", "markdown-depth", "markdown-image"].map((name) => {
+    const file = new URL(`src/${name}.tsx`, kitRoot);
+    return readFileSync(existsSync(file) ? file : new URL(`src/${name}.ts`, kitRoot), "utf8");
+  });
+
+  it("compiles only the desktop modules listed here", () => {
+    const used = kitFiles.flatMap(specifiers).filter((s) => s.startsWith("@/"));
+    expect([...new Set(used)].filter((s) => s !== "@/lib/utils").sort()).toEqual(MARKDOWN_MODULES);
+  });
+
+  it.each(MARKDOWN_MODULES)("%s imports no app-only module", (alias) => {
+    const imports = specifiers(readFileSync(desktopFile(alias), "utf8"));
+    expect(imports.filter((s) => !MARKDOWN_IMPORTS.has(s))).toEqual([]);
+  });
+
+  it("gives every desktop color it reads its value in a tab", () => {
+    const css = readFileSync(new URL("markdown.css", kitRoot), "utf8");
+    const read = [
+      ...MARKDOWN_MODULES.map((alias) => readFileSync(desktopFile(alias), "utf8")),
+      readFileSync(new URL("dist/highlight.css", kitRoot), "utf8"),
+    ].flatMap((source) => [...source.matchAll(/var\((--[a-z0-9-]+)\)/g)].map((m) => m[1]!));
+    expect(read.length).toBeGreaterThan(10);
+    for (const name of new Set(read))
+      expect(css, name).toContain(`${name}: var(--cadencr-${name.slice(2)});`);
+  });
+
+  it("stays out of the main entry", () => {
+    const main = readFileSync(new URL("dist/index.js", kitRoot), "utf8");
+    expect(main).not.toMatch(/micromark|streamdown|lowlight/);
+  });
+});
+
+/** The desktop files of the diff, which it shares with the Git tab. */
+const DIFF_MODULES = ["PierreDiff", "diff-css", "pierre-theme"].map(
+  (name) => `@/components/diff/shared/${name}`,
+);
+const DIFF_IMPORTS =
+  /^(react|\.\/[a-z-]+|@pierre\/diffs(\/react)?|@pierre\/theming(\/themes)?|@\/lib\/(utils|diff-render-diagnostics))$/;
+
+describe("the diff entry", () => {
+  const read = (path: string): string => readFileSync(new URL(path, kitRoot), "utf8");
+
+  it("compiles only the shared desktop files", () => {
+    const used = ["src/diff.tsx", "src/diff/theme.ts"].flatMap((file) => specifiers(read(file)));
+    expect([...new Set(used)].filter((s) => /^@\/(?!lib\/utils)/.test(s)).sort()).toEqual(
+      DIFF_MODULES.filter((alias) => !alias.endsWith("/diff-css")), // By way of PierreDiff.
+    );
+  });
+
+  it.each(DIFF_MODULES)("%s imports no app-only module", (alias) => {
+    const imports = specifiers(readFileSync(desktopFile(alias), "utf8"));
+    expect(imports.filter((s) => !DIFF_IMPORTS.test(s))).toEqual([]);
+  });
+
+  it("stays out of the other entries", () => {
+    for (const entry of ["index", "markdown"])
+      expect(read(`dist/${entry}.js`), entry).not.toContain("diffs-container");
+  });
+});
 
 describe("re-exported desktop modules", () => {
   const index = readFileSync(new URL("src/index.ts", kitRoot), "utf8");
@@ -64,9 +145,8 @@ describe("re-exported desktop modules", () => {
 });
 
 describe("dist/index.js", () => {
-  const bundle = readFileSync(new URL("dist/index.js", kitRoot), "utf8");
-
-  it("keeps only React external", () => {
+  it.each(["index", "markdown", "diff"])("%s keeps only React external", (entry) => {
+    const bundle = readFileSync(new URL(`dist/${entry}.js`, kitRoot), "utf8");
     const external = new Set(
       [...bundle.matchAll(/^import .* from "([^"]+)";$/gm)].map((m) => m[1]),
     );

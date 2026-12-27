@@ -6,34 +6,32 @@ import unifiedAgents from "@/assets/unified-agents.png";
 ---
 <FeatureSection
   id="agent-cockpit"
-  eyebrow="Agent Cockpit"
-  heading="Scan, filter, and steer every agent."
+  eyebrow="Agents"
+  heading="Every agent on screen. The one that needs you, first."
   index="02"
   reverse
 >
   <FeatureMedia
     slot="media"
     src={unifiedAgents}
-    alt="CadencR agent cockpit showing a live grid of agent sessions with filter bar, status indicators, and resizable panels"
+    alt="CadencR Agents page with five conversations side by side: one waits for a command to be approved, one asks a question, one is working, one has an unread reply, and one is finished"
     reverse
-    caption="Actual capture · the session grid"
+    caption="Actual capture · five agents, two waiting for an answer"
   />
   <Fragment slot="lede">
     <Lede>
-      The cockpit gives you a <span class="em">live grid of every active session</span>.
-      Filter by project, recency, or keyword — pin the ones that matter, keyboard-navigate the rest.
+      The Agents page puts <span class="em">whole conversations side by side</span>. An agent takes a
+      place when it works or waits for you, and stays where you last saw it.
     </Lede>
     <Lede class="mt-2.5">
-      Resize rows and columns to fit your workload. Status rings show who needs attention before you open anything.
+      Answer a question, allow a command, or send a follow-up from its pane. The other agents keep
+      working beside it.
     </Lede>
   </Fragment>
   <Fragment slot="bullets">
-    <li>
-      <strong>Filter language</strong> — <code>/last:5m</code>, <code>/project:</code>,
-      <code>/sort:</code> — find any session instantly.
-    </li>
-    <li><strong>Pin to top</strong> — float active work above the noise.</li>
-    <li><strong>Keyboard navigation</strong> — move across the grid without touching the mouse.</li>
-    <li><strong>Live status rings</strong> — running, idle, waiting, or error — at a glance.</li>
+    <li><strong>For me</strong>: the questions, approvals, errors, and unread replies that wait for you.</li>
+    <li><strong>A map of every pane</strong>, colored by state. Select one to go there.</li>
+    <li><strong>Grid, columns, or one large pane</strong>, with six agents on a wide window.</li>
+    <li><strong>Find or filter</strong> by project, state, provider, label, or what was said.</li>
   </Fragment>
 </FeatureSection>

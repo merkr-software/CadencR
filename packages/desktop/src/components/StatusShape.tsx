@@ -34,7 +34,7 @@ export const STATUS_LABELS: Record<QuietState, { label: string; title?: string }
 
 /**
  * The status mark for a state that needs no action: the sidebar's leading
- * slot and the unified agents cards' title line both draw it, so a
+ * slot and the title line of the Agents page's panes both draw it, so a
  * conversation reads the same in both places.
  */
 export function StatusShape({ state }: { state: QuietState }): ReactElement {

@@ -218,6 +218,13 @@ impl CodexAppServerClient {
         .await
     }
 
+    /// Read the usage limits of the signed-in account, without a thread.
+    pub async fn rate_limits_read(&self, timeout: Duration) -> Result<Value, SdkError> {
+        // Null params: app-servers that take options still accept none.
+        self.request_with_timeout("account/rateLimits/read", Value::Null, timeout)
+            .await
+    }
+
     pub async fn turn_start(&self, params: Value) -> Result<TurnHandle, SdkError> {
         let result = self.request("turn/start", params).await?;
         parse_turn_handle(&result)

@@ -1,4 +1,4 @@
-// A cross-process lock for QA runs of one checkout: a directory created with
+// A cross-process lock for one checkout (QA runs, the tab packages build): a directory created with
 // `mkdir` (atomic), whose owner (PID + start time) is published by rename, so
 // a waiter never reads a half-written owner and a dead owner's lock is reclaimed.
 import { createHash } from "node:crypto";
@@ -8,10 +8,11 @@ import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { isAlive, readProcessTable } from "./processes.mjs";
 
-/** Lock path for one checkout and purpose, in the shared temp dir (removed on release). */
+/** Lock path for one checkout and purpose, in the shared temp dir (removed on release). Per user:
+ *  on Linux that dir is common to all of them, and the first one owns the folder. */
 export function lockPath(repoRoot, purpose, tmp = os.tmpdir()) {
   const key = createHash("sha256").update(repoRoot).digest("hex").slice(0, 16);
-  return join(tmp, "cadencr-qa-locks", `${key}.${purpose}`);
+  return join(tmp, `cadencr-qa-locks-${process.getuid()}`, `${key}.${purpose}`);
 }
 
 /** The owner a lock publishes, or null while it is being created or removed. */

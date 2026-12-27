@@ -6,7 +6,7 @@ import type { KeyboardEvent, ReactElement, RefObject } from "react";
 import { DocumentError, DocumentLoading } from "../DocumentChrome";
 import { officeErrorMessage, type OfficeViewerState } from "./useOfficeViewer";
 
-export function OfficeViewerFrame<V>({
+export function OfficeViewerFrame({
   containerRef,
   state,
   loadingLabel,
@@ -14,7 +14,7 @@ export function OfficeViewerFrame<V>({
   onKeyDown,
 }: {
   containerRef: RefObject<HTMLDivElement | null>;
-  state: OfficeViewerState<V>;
+  state: OfficeViewerState;
   loadingLabel: string;
   failureLabel: string;
   /** Keyboard navigation while focus is inside the document. */

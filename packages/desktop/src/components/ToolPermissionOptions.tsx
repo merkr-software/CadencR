@@ -92,7 +92,7 @@ interface PermissionOptionButtonProps {
   tone?: OptionTone;
 }
 
-export function PermissionOptionButton({
+function PermissionOptionButton({
   option,
   index,
   highlighted,

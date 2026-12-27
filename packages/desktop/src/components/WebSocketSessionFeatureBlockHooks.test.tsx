@@ -14,7 +14,7 @@ import { claudeProfileForPrompt, useWsSessionEffects } from "./WebSocketSessionF
 vi.mock("@/hooks/useAgentLetterFocus", () => ({ useAgentLetterFocus: vi.fn() }));
 type EffectsArgs = Parameters<typeof useWsSessionEffects>[0];
 
-function render(session: SessionEntry, autoInitSession: boolean) {
+function render(session: SessionEntry) {
   const initSession = vi.fn();
   const args = {
     sessionId: "ws-feature-7",
@@ -34,7 +34,6 @@ function render(session: SessionEntry, autoInitSession: boolean) {
     focusedTabId: "agent",
     hotkeysEnabled: false,
     autoFocusPrompt: false,
-    autoInitSession,
   } as unknown as EffectsArgs;
   const hook = renderHook((props: EffectsArgs) => useWsSessionEffects(props), {
     initialProps: args,
@@ -49,33 +48,26 @@ function loadedSession(patch: Partial<SessionEntry> = {}): SessionEntry {
 describe("useWsSessionEffects session initialization", () => {
   afterEach(() => useWsSessionStore.setState({ sessions: {} }));
 
-  it("does not initialize an embedded session on mount", () => {
-    const { initSession } = render(loadedSession(), false);
+  it("waits for the saved history, then initializes where the agent works", () => {
+    const loading = { ...createSessionEntry(), persistedLoaded: false };
+    const { initSession, args, hook } = render(loading);
     expect(initSession).not.toHaveBeenCalled();
-  });
-
-  it("initializes an embedded session once a prompt is queued (issue #251)", () => {
-    const { initSession, args, hook } = render(loadedSession(), false);
-    const queued = loadedSession({ queuedPrompts: [{ text: "hello", messageUuid: "m-1" }] });
     hook.rerender({
       ...args,
       data: {
         ...args.data,
         effectiveCwd: "/worktree",
-        session: selectWorkspaceSessionState(queued),
+        session: selectWorkspaceSessionState(loadedSession()),
       },
     });
     expect(initSession).toHaveBeenCalledTimes(1);
-    expect(initSession).toHaveBeenCalledWith({
-      cwd: "/worktree",
-      featureId: 7,
-    });
+    expect(initSession).toHaveBeenCalledWith({ cwd: "/worktree", featureId: 7 });
   });
 
   it("lets the backend pick the initial mode unless the user made a pre-init choice", () => {
-    const { initSession } = render(loadedSession({ permissionMode: "auto" }), true);
+    const { initSession } = render(loadedSession({ permissionMode: "auto" }));
     expect(initSession).toHaveBeenCalledWith({ cwd: "/repo", featureId: 7 });
-    const explicit = render(loadedSession({ pendingInitPermissionMode: "auto" }), true);
+    const explicit = render(loadedSession({ pendingInitPermissionMode: "auto" }));
     expect(explicit.initSession).toHaveBeenCalledWith({
       cwd: "/repo",
       featureId: 7,
@@ -88,7 +80,7 @@ describe("useWsSessionEffects session initialization", () => {
       serverSessionId: "server-1",
       queuedPrompts: [{ text: "hello", messageUuid: "m-1" }],
     });
-    const { initSession } = render(session, false);
+    const { initSession } = render(session);
     expect(initSession).not.toHaveBeenCalled();
   });
 
@@ -97,7 +89,8 @@ describe("useWsSessionEffects session initialization", () => {
       initRequestId: "init-1",
       queuedPrompts: [{ text: "hello", messageUuid: "m-1" }],
     });
-    const { initSession } = render(session, false);
+    useWsSessionStore.setState({ sessions: { "ws-feature-7": session } });
+    const { initSession } = render(session);
     expect(initSession).not.toHaveBeenCalled();
   });
 
@@ -106,12 +99,14 @@ describe("useWsSessionEffects session initialization", () => {
       initRequestId: "init-1",
       queuedPrompts: [{ text: "hello", messageUuid: "m-1" }],
     });
-    const { initSession, args, hook } = render(inFlight, false);
+    useWsSessionStore.setState({ sessions: { "ws-feature-7": inFlight } });
+    const { initSession, args, hook } = render(inFlight);
     expect(initSession).not.toHaveBeenCalled();
     // The refusal cleared the queue and the in-flight id; a new prompt queues.
     const refusedThenQueued = loadedSession({
       queuedPrompts: [{ text: "again", messageUuid: "m-2" }],
     });
+    useWsSessionStore.setState({ sessions: { "ws-feature-7": refusedThenQueued } });
     hook.rerender({
       ...args,
       data: { ...args.data, session: selectWorkspaceSessionState(refusedThenQueued) },
@@ -124,13 +119,8 @@ describe("useWsSessionEffects session initialization", () => {
       sessions: { "ws-feature-7": loadedSession({ initRequestId: "init-other-view" }) },
     });
     const queued = loadedSession({ queuedPrompts: [{ text: "hello", messageUuid: "m-1" }] });
-    const { initSession } = render(queued, true);
+    const { initSession } = render(queued);
     expect(initSession).not.toHaveBeenCalled();
-  });
-
-  it("initializes a full session on mount", () => {
-    const { initSession } = render(loadedSession(), true);
-    expect(initSession).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -157,7 +147,6 @@ describe("useWsSessionEffects focus when a workspace is shown again", () => {
       focusedTabId,
       hotkeysEnabled: true,
       autoFocusPrompt: true,
-      autoInitSession: false,
     } as unknown as EffectsArgs;
     renderHook(() => useWsSessionEffects(args), {
       wrapper: ({ children }: { children: ReactNode }) => (

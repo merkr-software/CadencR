@@ -1,5 +1,9 @@
 import type { QueryClient } from "@tanstack/react-query";
-import { getListProjectsQueryKey, getListThemesQueryKey } from "@/api/generated";
+import {
+  getListProjectsQueryKey,
+  getListThemesQueryKey,
+  getPluginBundleListQueryKey,
+} from "@/api/generated";
 import { createLeadingSettleCoalescer } from "./coalesceInvalidation";
 import { managedThemesKey } from "./theme-marketplace";
 
@@ -15,7 +19,8 @@ import { managedThemesKey } from "./theme-marketplace";
 const THEME_INVALIDATION_SETTLE_MS = 150;
 
 /**
- * The themes, and the project list that carries their names.
+ * The themes, the project list that carries their names, and the plugins a
+ * theme can be part of.
  *
  * A theme's label is the name of its project in the sidebar, and the backend
  * renames the project from the same write that repaints the app — so a rename
@@ -28,6 +33,8 @@ function invalidateThemes(client: QueryClient): Promise<void> {
   return Promise.all([
     client.invalidateQueries({ queryKey: getListThemesQueryKey() }),
     client.invalidateQueries({ queryKey: getListProjectsQueryKey() }),
+    // Says whether the theme part of a plugin is valid.
+    client.invalidateQueries({ queryKey: getPluginBundleListQueryKey() }),
   ]).then(() => undefined);
 }
 

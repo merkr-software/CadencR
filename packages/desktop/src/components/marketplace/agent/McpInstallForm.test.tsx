@@ -26,6 +26,7 @@ const server: McpRegistryServer = {
   name: "io.github.example/acme",
   version: "1.0.0",
   description: "Example registry server.",
+  icons: [],
   options: [option],
 };
 

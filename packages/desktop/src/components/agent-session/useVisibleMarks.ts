@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { TranscriptScroll } from "@/components/transcript-list/transcript-scroll";
 import { markIndexAtRow, markPositions, type UserMessageMark } from "@/lib/agent-message-navigator";
 import { focusLineOffset, JUMP_TOP_OFFSET_PX, rowsAtOffsets } from "./message-navigator-scroll";
 import { STREAM_BOTTOM_GAP_PX } from "./stream-fade";
@@ -39,9 +40,9 @@ function sameVisibleMarks(a: VisibleMarks, b: VisibleMarks): boolean {
   );
 }
 
-/** The loaded rows: each block's row, and the history gaps' rows in order. */
+/** The loaded rows by key, and the history gaps' rows in order. */
 export interface RowLookup {
-  byBlockId: ReadonlyMap<string, number>;
+  byKey: ReadonlyMap<string, number>;
   gapRows: readonly number[];
 }
 
@@ -49,11 +50,11 @@ export interface RowLookup {
 function measureVisibleMarks(
   scroller: HTMLElement,
   marks: readonly UserMessageMark[],
-  { byBlockId, gapRows }: RowLookup,
+  { byKey, gapRows }: RowLookup,
 ): VisibleMarks {
   // The footer's empty gap holds no row: probe the last row above it.
   const bottomInset = STREAM_BOTTOM_GAP_PX + 1;
-  const [focusRow, topRow, bottomRow] = rowsAtOffsets(scroller, byBlockId, [
+  const [focusRow, topRow, bottomRow] = rowsAtOffsets(scroller, byKey, [
     focusLineOffset(scroller, TOP_PROBE_PX, bottomInset),
     TOP_PROBE_PX,
     Math.max(TOP_PROBE_PX, scroller.clientHeight - bottomInset),
@@ -75,43 +76,44 @@ function measureVisibleMarks(
   };
 }
 
-/** Tracks which prompts' turns are on screen, re-evaluated per scroll frame. */
+/** Tracks which prompts' turns are on screen, a frame after each scroll or change of size. */
 export function useVisibleMarks(
   marks: UserMessageMark[],
   rowLookup: () => RowLookup,
-  scrollerRef: RefObject<HTMLElement | null>,
+  transcript: TranscriptScroll,
 ): VisibleMarks {
   const [visible, setVisible] = useState<VisibleMarks>(NO_VISIBLE_MARKS);
   const inputsRef = useRef({ marks, rowLookup });
   inputsRef.current = { marks, rowLookup };
 
   const measure = useCallback((): void => {
-    const scroller = scrollerRef.current;
+    const { scroller } = transcript;
     if (!scroller) return;
     const { marks: currentMarks, rowLookup: rows } = inputsRef.current;
     const next = measureVisibleMarks(scroller, currentMarks, rows());
     // Same answer, same object: the rail and the sticky prompt skip the render.
     setVisible((previous) => (sameVisibleMarks(previous, next) ? previous : next));
-  }, [scrollerRef]);
+  }, [transcript]);
 
-  // Captured at the document rather than bound to the scroller: Virtuoso hands
-  // its scroller over in its own effects, which run after this one, so the
-  // element is not there yet when we subscribe.
+  // Sizes too: a reply growing at the end pushes its prompt out of view while
+  // the offset, which counts from that end, does not move.
   useEffect(() => {
     let raf = 0;
-    const onScroll = (event: Event): void => {
-      if (raf || event.target !== scrollerRef.current) return;
-      raf = requestAnimationFrame(() => {
+    const schedule = (): void => {
+      raf ||= requestAnimationFrame(() => {
         raf = 0;
         measure();
       });
     };
-    document.addEventListener("scroll", onScroll, { capture: true, passive: true });
+    const unsubscribes = [
+      transcript.subscribeScroll(schedule),
+      transcript.subscribeResize(schedule),
+    ];
     return () => {
-      document.removeEventListener("scroll", onScroll, { capture: true });
-      if (raf) cancelAnimationFrame(raf);
+      for (const unsubscribe of unsubscribes) unsubscribe();
+      cancelAnimationFrame(raf);
     };
-  }, [measure, scrollerRef]);
+  }, [measure, transcript]);
 
   // A new prompt (or a history page) shifts rows without a scroll event.
   useEffect(() => {

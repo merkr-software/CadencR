@@ -20,16 +20,27 @@
  * themes' raw accents don't. Red stays for errors (a failed turn, failing
  * checks, removed lines); an error or an empty placeholder keeps its own tone. */
 [data-sidebar-color="increased"] {
-  --row-tone-working: color-mix(in oklab, var(--color-blue-500) 65%, var(--sidebar-foreground));
-  --row-tone-waiting: color-mix(in oklab, var(--acc-yellow) 65%, var(--sidebar-foreground));
-  --row-tone-unread: color-mix(in oklab, var(--acc-green) 65%, var(--sidebar-foreground));
-  --row-tone-failed: color-mix(in oklab, var(--acc-red) 65%, var(--sidebar-foreground));
+  --row-tone-ink: var(--sidebar-foreground);
+}
+/* A row's details always take these colors, whatever the option says of the rows:
+ * the kind of a fact is found by its hue there, at the same place every time. */
+[data-row-details] {
+  --row-tone-ink: var(--popover-foreground);
+}
+[data-sidebar-color="increased"],
+[data-row-details] {
+  --row-tone-working: color-mix(in oklab, var(--color-blue-500) 65%, var(--row-tone-ink));
+  --row-tone-waiting: color-mix(in oklab, var(--acc-yellow) 65%, var(--row-tone-ink));
+  --row-tone-unread: color-mix(in oklab, var(--acc-green) 65%, var(--row-tone-ink));
+  --row-tone-failed: color-mix(in oklab, var(--acc-red) 65%, var(--row-tone-ink));
   --row-tone-branch: color-mix(in oklab, var(--acc-purple) 82%, var(--muted-foreground));
   --row-tone-todos: color-mix(in oklab, var(--acc-yellow) 80%, var(--muted-foreground));
   --row-tone-shell: color-mix(in oklab, var(--acc-orange) 80%, var(--muted-foreground));
   --row-tone-browser: color-mix(in oklab, var(--acc-cyan) 80%, var(--muted-foreground));
   --row-tone-download: color-mix(in oklab, var(--acc-purple) 80%, var(--muted-foreground));
+}
 
+[data-sidebar-color="increased"] {
   & [data-feature-title-line]:has(> [data-sidebar-status="working"]) [data-feature-time] {
     color: var(--row-tone-working);
   }

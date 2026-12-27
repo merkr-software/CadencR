@@ -40,7 +40,7 @@ const MIN_ICON_DIMENSION: u32 = 64;
 const MAX_ICON_DIMENSION: u32 = 2048;
 const MAX_CAPTION_CHARS: usize = 160;
 /// The kinds listing media may describe: every top-level catalog kind.
-pub const MEDIA_TARGET_KINDS: [&str; 5] = ["provider", "theme", "tab", "lsp", "plugin"];
+pub const MEDIA_TARGET_KINDS: [&str; 6] = ["provider", "theme", "tab", "page", "lsp", "plugin"];
 
 /// The raster formats listing media may use. Never SVG: an image served from
 /// the app's own origin must not be able to run script.

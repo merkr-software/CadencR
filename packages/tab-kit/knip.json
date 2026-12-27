@@ -2,21 +2,29 @@
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "entry": [
     "src/index.ts",
+    "src/markdown.tsx",
+    "src/diff.tsx",
+    "src/diff/shiki.ts",
+    "src/diff/no-themes.ts",
+    "src/diff/no-wasm.ts",
     "scripts/*.mjs",
+    "scripts/notices.ts",
     "example/src/main.tsx",
     "example/vite.config.ts"
   ],
   "project": [
-    "src/**/*.ts",
+    "src/**/*.{ts,tsx}",
     "*.css",
     "scripts/**/*.{ts,mjs}",
-    "test/**/*.ts",
+    "test/**/*.{ts,tsx}",
     "example/**/*.{ts,tsx,css}"
   ],
   "ignoreDependencies": [
     "@fontsource-variable/inter",
     "tw-animate-css",
     "tailwind-merge",
-    "lucide-react"
+    "lowlight",
+    "highlight.js",
+    "hast-util-to-jsx-runtime"
   ]
 }

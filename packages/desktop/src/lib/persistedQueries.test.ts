@@ -18,8 +18,6 @@ describe("persistedQueries", () => {
     expect(shouldDehydrateQuery(makeQuery("/api/projects"))).toBe(true);
     expect(shouldDehydrateQuery(makeQuery("/api/features"))).toBe(true);
     expect(shouldDehydrateQuery(makeQuery("/api/workspace/settings"))).toBe(true);
-    expect(shouldDehydrateQuery(makeQuery("/api/workspace/model-settings"))).toBe(true);
-    expect(shouldDehydrateQuery(makeQuery("/api/workspace/provider-settings"))).toBe(true);
     expect(shouldDehydrateQuery(makeQuery("/api/agent-catalog"))).toBe(true);
   });
 
@@ -46,6 +44,10 @@ describe("persistedQueries", () => {
 
   it("does NOT persist allocated ports (a restored scan would list dead servers)", () => {
     expect(shouldDehydrateQuery(makeQuery("/api/features/ports"))).toBe(false);
+  });
+
+  it("does NOT persist CPU and memory (a restored measure would be another run's)", () => {
+    expect(shouldDehydrateQuery(makeQuery("/api/features/resources"))).toBe(false);
   });
 
   it("does NOT persist the label suggestions as if they were a feature detail", () => {
