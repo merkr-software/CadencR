@@ -1630,6 +1630,7 @@
           "retry": "Reintentar"
         },
         "imageLightbox": {
+          "couldNotListImages": "No se pudieron listar las demás imágenes de la conversación",
           "nextImage": "Siguiente imagen (→)",
           "of_many": "{{position}} de {{count}}",
           "of_one": "{{position}} de {{count}}",
@@ -1683,7 +1684,6 @@
         "lightboxToolbar": {
           "closeEsc": "Cerrar (Esc)",
           "copyImage": "Copiar imagen",
-          "fitToScreen0": "Ajustar a la pantalla (0)",
           "resetZoom0": "Restablecer zoom (0)",
           "saveImage": "Guardar imagen",
           "zoomIn": "Acercar (+)",
@@ -1714,18 +1714,15 @@
         },
         "mermaidDiagram": {
           "couldNotRenderDiagram": "No se ha podido renderizar el diagrama:",
-          "diagram": "Diagrama",
           "renderingDiagram": "Generando el diagrama…"
         },
         "mermaidDiagramView": {
           "escToClose": "Esc para cerrar",
           "exitFullScreenEsc": "Salir de la pantalla completa (Esc)",
-          "fullScreen": "Pantalla completa",
           "resetZoom0": "Restablecer zoom (0)",
           "scrollToPanPinchToZoom": "Desplázate para mover la vista · pellizca para ampliar · arrastra con {{PAN_MODIFIER}} para mover la vista",
           "zoomIn": "Acercar (+)",
-          "zoomOut": "Alejar (−)",
-          "expandDiagram": "Ampliar diagrama"
+          "zoomOut": "Alejar (−)"
         },
         "mermaidFullscreen": {
           "diagram": "Diagrama"
@@ -1980,11 +1977,6 @@
         "sessionUsageMeasure": {
           "couldNotRememberTheChartMeasureIt": "No se ha podido recordar la medida del gráfico. Se restablecerá en la próxima sesión."
         },
-        "sourceToggle": {
-          "source": "Código fuente",
-          "viewRendered": "Ver {{label}}",
-          "viewSource": "Ver código fuente"
-        },
         "status": {
           "autoName": "Cambio de nombre automático",
           "awaitingInput": "Esperando tu respuesta",
@@ -2141,11 +2133,7 @@
           "showWholeVisual": "Mostrar toda la visualización"
         },
         "visualFullscreen": {
-          "copySource": "Copiar código fuente",
-          "escToClose": "Esc para cerrar",
-          "exitFullScreenEsc": "Salir de pantalla completa (Esc)",
-          "view": "Ver {{label}}",
-          "viewSource": "Ver código fuente"
+          "view": "Ver {{label}}"
         },
         "worktreeModePicker": {
           "branchWorktreeBehavior": "Ajustes de rama y árbol de trabajo",

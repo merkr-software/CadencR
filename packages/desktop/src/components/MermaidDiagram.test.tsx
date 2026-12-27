@@ -2,8 +2,8 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@/test-utils";
 import MermaidDiagram from "./MermaidDiagram";
-import { MermaidFullscreenHost } from "./MermaidFullscreen";
-import { useMermaidFullscreenStore } from "@/stores/mermaid-fullscreen-store";
+import { VisualFullscreenHost } from "./visuals/VisualFullscreen";
+import { useVisualFullscreenStore } from "@/stores/visual-fullscreen-store";
 
 // Stub the theme hook so the component does not pull in the settings API.
 vi.mock("@/hooks/useTheme", () => ({
@@ -34,7 +34,7 @@ describe("MermaidDiagram", () => {
     parse.mockReset();
     renderFn.mockReset();
     initialize.mockReset();
-    useMermaidFullscreenStore.setState({ svg: null });
+    useVisualFullscreenStore.getState().close();
   });
 
   it("draws supported kinds with beautiful-mermaid, without loading mermaid", () => {
@@ -87,12 +87,13 @@ describe("MermaidDiagram", () => {
     const { container } = render(
       <>
         <MermaidDiagram code={FLOWCHART} />
-        <MermaidFullscreenHost />
+        <VisualFullscreenHost />
       </>,
     );
 
     fireEvent.click(screen.getByTitle("Full screen"));
     const dialog = await screen.findByRole("dialog");
+    await screen.findByTitle("Exit full screen (Esc)");
     const inlineSvg = container.querySelector("svg[data-beautiful-mermaid]")?.outerHTML ?? "";
     const fullscreenSvg = dialog.querySelector("svg[data-beautiful-mermaid]")?.outerHTML ?? "";
     expect(fullscreenSvg).not.toBe("");
@@ -108,23 +109,58 @@ describe("MermaidDiagram", () => {
     const { rerender } = render(
       <>
         <MermaidDiagram code={FLOWCHART} />
-        <MermaidFullscreenHost />
+        <VisualFullscreenHost />
       </>,
     );
     fireEvent.click(screen.getByTitle("Full screen"));
-    await screen.findByRole("dialog");
+    await screen.findByTitle("Exit full screen (Esc)");
 
-    rerender(<MermaidFullscreenHost />);
+    rerender(<VisualFullscreenHost />);
     expect(
       screen.getByRole("dialog").querySelector("svg[data-beautiful-mermaid]"),
     ).toBeInTheDocument();
+  });
+
+  it("offers in its card header every action it has full screen", async () => {
+    render(
+      <>
+        <MermaidDiagram code={FLOWCHART} />
+        <VisualFullscreenHost />
+      </>,
+    );
+    const names = (root: ParentNode) =>
+      [...root.querySelectorAll("button")].map((button) => button.getAttribute("aria-label"));
+    const inline = names(document);
+    expect(inline).toEqual([
+      "Zoom out (−)",
+      "Reset zoom (0)",
+      "Zoom in (+)",
+      "View source",
+      "Copy source",
+      "Full screen",
+    ]);
+    fireEvent.click(screen.getByTitle("Full screen"));
+    await screen.findByTitle("Exit full screen (Esc)");
+    expect(names(screen.getByRole("dialog"))).toEqual([
+      ...inline.slice(0, -1),
+      "Exit full screen (Esc)",
+    ]);
+  });
+
+  it("swaps the drawing for its source in the card", () => {
+    const { container } = render(<MermaidDiagram code={FLOWCHART} />);
+    fireEvent.click(screen.getByTitle("View source"));
+    expect(container.querySelector("svg[data-beautiful-mermaid]")).toBeNull();
+    expect(container.querySelector("pre")).toHaveTextContent("Start-->Finish");
+    fireEvent.click(screen.getByTitle("View diagram"));
+    expect(container.querySelector("svg[data-beautiful-mermaid]")).toBeInTheDocument();
   });
 
   it("closes full screen from its close button", async () => {
     render(
       <>
         <MermaidDiagram code={FLOWCHART} />
-        <MermaidFullscreenHost />
+        <VisualFullscreenHost />
       </>,
     );
 

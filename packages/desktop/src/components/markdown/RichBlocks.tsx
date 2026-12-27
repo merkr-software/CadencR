@@ -60,7 +60,7 @@ function PhoneMarkdownTable({ children }: { children?: ReactNode }): ReactElemen
   return (
     <div
       data-rich-table={wide ? "preview" : "inline"}
-      className={cn("my-2", wide && "overflow-hidden rounded-md border border-border bg-muted/50")}
+      className={cn("my-3", wide && "overflow-hidden rounded-md border border-border bg-muted/50")}
     >
       {wide && (
         <div className="flex h-11 items-center gap-1.5 border-b border-border bg-muted pl-3 text-xs text-muted-foreground">

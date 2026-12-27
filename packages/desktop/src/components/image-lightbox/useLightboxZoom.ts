@@ -4,7 +4,8 @@ import {
   useMemo,
   useRef,
   useState,
-  type MutableRefObject,
+  type MouseEvent as ReactMouseEvent,
+  type PointerEvent as ReactPointerEvent,
   type RefObject,
 } from "react";
 
@@ -18,239 +19,264 @@ import {
 export const MIN_ZOOM = 1;
 export const MAX_ZOOM = 8;
 const ZOOM_STEP = 1.5;
-const WHEEL_SENSITIVITY = 0.0025;
+const CLICK_ZOOM = 2;
+const PINCH_SENSITIVITY = 0.01;
+/** A mouse wheel's notch is worth many pinch events: capped, it stays one step. */
+const MAX_PINCH_DELTA = 40;
 /** A few pixels of travel is a click, not a drag. */
 const DRAG_SLOP_PX = 3;
 
-interface Offset {
+interface Point {
   x: number;
   y: number;
 }
 
-const ORIGIN: Offset = { x: 0, y: 0 };
+interface View {
+  scale: number;
+  /** How far the image's centre sits from where it is laid out. */
+  offset: Point;
+  /** Whether the view eases to its place: a button's step does, a gesture tracks the input. */
+  eased: boolean;
+}
 
-function clampZoom(value: number): number {
-  return Math.min(Math.max(value, MIN_ZOOM), MAX_ZOOM);
+const FIT: View = { scale: MIN_ZOOM, offset: { x: 0, y: 0 }, eased: false };
+
+/** The image as laid out, before its transform, in client coordinates. */
+interface LaidOutImage {
+  center: Point;
+  width: number;
+  height: number;
+}
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.min(Math.max(value, min), max);
 }
 
 /**
- * Keep the magnified image overlapping its box, so a fast drag can't fling the
- * photo off-screen and leave the user staring at an empty overlay. The visible
- * overflow on each axis is half the growth from scaling, which is exactly how
- * far the image may travel before an edge crosses the centre line.
+ * Keeps the magnified image over the whole box it had at fit: a drag cannot
+ * lose it, and any point of it can still be zoomed into in place.
  */
-function clampOffset(offset: Offset, scale: number, box: DOMRect | null): Offset {
-  if (!box || scale <= MIN_ZOOM) return ORIGIN;
-  const limitX = (box.width * (scale - 1)) / 2;
-  const limitY = (box.height * (scale - 1)) / 2;
-  return {
-    x: Math.min(limitX, Math.max(-limitX, offset.x)),
-    y: Math.min(limitY, Math.max(-limitY, offset.y)),
-  };
+function clampOffset({ x, y }: Point, scale: number, image: LaidOutImage): Point {
+  const limitX = (image.width * (scale - 1)) / 2;
+  const limitY = (image.height * (scale - 1)) / 2;
+  return { x: clamp(x, -limitX, limitX), y: clamp(y, -limitY, limitY) };
 }
 
 export interface LightboxZoom {
   scale: number;
-  offset: Offset;
-  /** True once the image is magnified — drives the grab cursor and panning. */
+  offset: Point;
+  eased: boolean;
+  /** True once the image is magnified: drives the grab cursor and panning. */
   zoomed: boolean;
   zoomIn: () => void;
   zoomOut: () => void;
   reset: () => void;
   /**
    * Click handler for the image: toggles between fit and a comfortable 2×
-   * inspection zoom, but ignores the click that ends a pan drag.
+   * around the clicked point, but ignores the click that ends a pan drag.
    */
-  onClick: () => void;
-  onPointerDown: (event: React.PointerEvent) => void;
-  onPointerMove: (event: React.PointerEvent) => void;
-  onPointerUp: (event: React.PointerEvent) => void;
+  onClick: (event: ReactMouseEvent) => void;
+  onPointerDown: (event: ReactPointerEvent) => void;
+  onPointerMove: (event: ReactPointerEvent) => void;
+  onPointerUp: (event: ReactPointerEvent) => void;
   panning: boolean;
 }
 
+interface ViewControls {
+  view: View;
+  /** Zooms around `anchor`, a client point; around the middle of the view without one. */
+  zoomAt: (factor: number, options: { anchor?: Point; eased: boolean }) => void;
+  panBy: (dx: number, dy: number) => void;
+  reset: () => void;
+  isZoomed: () => boolean;
+}
+
+function useView(
+  resetKey: string | number,
+  surfaceRef: RefObject<HTMLElement | null>,
+  imageRef: RefObject<HTMLImageElement | null>,
+): ViewControls {
+  const [view, setView] = useState(FIT);
+  // The view as of the last input, not the last render: several wheel events
+  // can come before React renders the first.
+  const viewRef = useRef(view);
+  const show = useCallback((next: View): void => {
+    viewRef.current = next;
+    setView(next);
+  }, []);
+
+  // Switching images (or reopening) always starts from fit.
+  useEffect(() => show(FIT), [resetKey, show]);
+
+  /** Read from layout offsets: the image's own rectangle moves with its transform. */
+  const measure = useCallback((): LaidOutImage | null => {
+    const surface = surfaceRef.current?.getBoundingClientRect();
+    const image = imageRef.current;
+    if (!surface || !image) return null;
+    const { offsetLeft, offsetTop, offsetWidth: width, offsetHeight: height } = image;
+    const center = {
+      x: surface.left + offsetLeft + width / 2,
+      y: surface.top + offsetTop + height / 2,
+    };
+    return { center, width, height };
+  }, [imageRef, surfaceRef]);
+
+  const zoomAt = useCallback(
+    (factor: number, { anchor, eased }: { anchor?: Point; eased: boolean }): void => {
+      const image = measure();
+      if (!image) return;
+      const { scale, offset } = viewRef.current;
+      const next = clamp(scale * factor, MIN_ZOOM, MAX_ZOOM);
+      // The anchor from the image's centre: what is under it must stay there.
+      const from = anchor
+        ? { x: anchor.x - image.center.x, y: anchor.y - image.center.y }
+        : { x: 0, y: 0 };
+      const ratio = next / scale;
+      const moved = {
+        x: from.x - (from.x - offset.x) * ratio,
+        y: from.y - (from.y - offset.y) * ratio,
+      };
+      show({ scale: next, offset: clampOffset(moved, next, image), eased });
+    },
+    [measure, show],
+  );
+  const panBy = useCallback(
+    (dx: number, dy: number): void => {
+      const { scale, offset } = viewRef.current;
+      if (scale <= MIN_ZOOM) return;
+      const image = measure();
+      if (!image) return;
+      const moved = clampOffset({ x: offset.x + dx, y: offset.y + dy }, scale, image);
+      show({ scale, offset: moved, eased: false });
+    },
+    [measure, show],
+  );
+  const reset = useCallback(() => show({ ...FIT, eased: true }), [show]);
+  const isZoomed = useCallback(() => viewRef.current.scale > MIN_ZOOM, []);
+  return useMemo(
+    () => ({ view, zoomAt, panBy, reset, isZoomed }),
+    [isZoomed, panBy, reset, view, zoomAt],
+  );
+}
+
 /**
- * Wheel-to-zoom, on `window` in the capture phase.
+ * Trackpad and wheel, on `window` in the capture phase: a pinch (which arrives
+ * as a `ctrl`-modified wheel) or Cmd/Ctrl + wheel zooms around the pointer, a
+ * two-finger scroll moves the magnified image.
  *
  * Two listeners have to be beaten to the event. React registers `wheel`
- * passively at its root, so an `onWheel` prop could never `preventDefault()` —
+ * passively at its root, so an `onWheel` prop could never `preventDefault()`:
  * a trackpad pinch would zoom the image *and* the whole Electron page. And the
  * dialog's scroll lock (`react-remove-scroll`, via Radix) captures `wheel` on
  * `document` and cancels it, so a listener on the surface itself never fires at
- * all: the gesture looked handled — `defaultPrevented` was true — while the
- * image sat at 100%.
- *
- * Capture order runs window before document, so this sees the event first and
- * filters it to the surface by hit-testing the target.
- *
- * `zoomBy` must be referentially stable, or every zoom step would detach and
- * re-attach the listener.
+ * all. Capture order runs window before document, so this sees the event first
+ * and filters it to the surface by hit-testing the target.
  */
-function useWheelZoom(
+function useWheelGestures(
   surfaceRef: RefObject<HTMLElement | null>,
-  zoomBy: (factor: number) => void,
+  { zoomAt, panBy }: Pick<ViewControls, "zoomAt" | "panBy">,
 ): void {
   useEffect(() => {
     const onWheel = (event: WheelEvent): void => {
       const surface = surfaceRef.current;
       if (!surface || !(event.target instanceof Node) || !surface.contains(event.target)) return;
       event.preventDefault();
-      zoomBy(Math.exp(-event.deltaY * WHEEL_SENSITIVITY));
+      if (!event.ctrlKey && !event.metaKey) {
+        panBy(-event.deltaX, -event.deltaY);
+        return;
+      }
+      const delta = clamp(event.deltaY, -MAX_PINCH_DELTA, MAX_PINCH_DELTA);
+      const anchor = { x: event.clientX, y: event.clientY };
+      zoomAt(Math.exp(-delta * PINCH_SENSITIVITY), { anchor, eased: false });
     };
     window.addEventListener("wheel", onWheel, { capture: true, passive: false });
     return () => window.removeEventListener("wheel", onWheel, { capture: true });
-  }, [surfaceRef, zoomBy]);
-}
-
-interface DragOrigin {
-  x: number;
-  y: number;
-  offset: Offset;
+  }, [panBy, surfaceRef, zoomAt]);
 }
 
 /** Drag-to-pan, active only once the image is magnified past its fit size. */
-function usePan(args: {
-  surfaceRef: RefObject<HTMLElement | null>;
-  scale: number;
-  offset: Offset;
-  setOffset: (offset: Offset) => void;
-  setPanning: (panning: boolean) => void;
-  dragStart: MutableRefObject<DragOrigin | null>;
-  draggedRef: MutableRefObject<boolean>;
-}) {
-  const { surfaceRef, scale, offset, setOffset, setPanning, dragStart, draggedRef } = args;
+function useDrag(
+  resetKey: string | number,
+  { panBy, isZoomed }: Pick<ViewControls, "panBy" | "isZoomed">,
+) {
+  const [panning, setPanning] = useState(false);
+  const drag = useRef<{ start: Point; last: Point } | null>(null);
+  const dragged = useRef(false);
+
+  useEffect(() => {
+    drag.current = null;
+    setPanning(false);
+  }, [resetKey]);
 
   const onPointerDown = useCallback(
-    (event: React.PointerEvent) => {
-      if (scale <= MIN_ZOOM || event.button !== 0) return;
+    (event: ReactPointerEvent) => {
+      dragged.current = false;
+      if (!isZoomed() || event.button !== 0) return;
       event.preventDefault();
       event.currentTarget.setPointerCapture(event.pointerId);
-      dragStart.current = { x: event.clientX, y: event.clientY, offset };
+      const start = { x: event.clientX, y: event.clientY };
+      drag.current = { start, last: start };
       setPanning(true);
     },
-    [dragStart, offset, scale, setPanning],
+    [isZoomed],
   );
-
   const onPointerMove = useCallback(
-    (event: React.PointerEvent) => {
-      const start = dragStart.current;
-      if (!start) return;
-      const dx = event.clientX - start.x;
-      const dy = event.clientY - start.y;
-      if (Math.abs(dx) > DRAG_SLOP_PX || Math.abs(dy) > DRAG_SLOP_PX) draggedRef.current = true;
-      setOffset(
-        clampOffset(
-          { x: start.offset.x + dx, y: start.offset.y + dy },
-          scale,
-          surfaceRef.current?.getBoundingClientRect() ?? null,
-        ),
-      );
-    },
-    [dragStart, draggedRef, scale, setOffset, surfaceRef],
-  );
-
-  const onPointerUp = useCallback(
-    (event: React.PointerEvent) => {
-      if (!dragStart.current) return;
-      dragStart.current = null;
-      setPanning(false);
-      if (event.currentTarget.hasPointerCapture(event.pointerId)) {
-        event.currentTarget.releasePointerCapture(event.pointerId);
+    (event: ReactPointerEvent) => {
+      if (!drag.current) return;
+      const { start, last } = drag.current;
+      const to = { x: event.clientX, y: event.clientY };
+      if (Math.max(Math.abs(to.x - start.x), Math.abs(to.y - start.y)) > DRAG_SLOP_PX) {
+        dragged.current = true;
       }
+      drag.current.last = to;
+      panBy(to.x - last.x, to.y - last.y);
     },
-    [dragStart, setPanning],
+    [panBy],
   );
-
-  return useMemo(
-    () => ({ onPointerDown, onPointerMove, onPointerUp }),
-    [onPointerDown, onPointerMove, onPointerUp],
-  );
+  const onPointerUp = useCallback((event: ReactPointerEvent) => {
+    if (!drag.current) return;
+    drag.current = null;
+    setPanning(false);
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+  }, []);
+  return { panning, dragged, onPointerDown, onPointerMove, onPointerUp };
 }
 
 /**
- * @param surfaceRef the element the wheel gesture belongs to — also the box the
- * pan is clamped against.
+ * @param surfaceRef the element the gestures belong to; positioned, so the
+ * image's layout offsets are relative to it.
  */
 export function useLightboxZoom(
   resetKey: string | number,
   surfaceRef: RefObject<HTMLElement | null>,
+  imageRef: RefObject<HTMLImageElement | null>,
 ): LightboxZoom {
-  const [scale, setScale] = useState(MIN_ZOOM);
-  const [offset, setOffset] = useState<Offset>(ORIGIN);
-  const [panning, setPanning] = useState(false);
-  const dragStart = useRef<DragOrigin | null>(null);
-  const draggedRef = useRef(false);
-  // Mirrors of the live values, so the stable callbacks below (and the native
-  // wheel listener) can read the current view without being rebuilt for it.
-  const scaleRef = useRef(scale);
-  scaleRef.current = scale;
-  const offsetRef = useRef(offset);
-  offsetRef.current = offset;
+  const { view, zoomAt, panBy, reset, isZoomed } = useView(resetKey, surfaceRef, imageRef);
+  useWheelGestures(surfaceRef, { zoomAt, panBy });
+  const { panning, dragged, onPointerDown, onPointerMove, onPointerUp } = useDrag(resetKey, {
+    panBy,
+    isZoomed,
+  });
 
-  // Switching images (or reopening) always starts from fit.
-  useEffect(() => {
-    setScale(MIN_ZOOM);
-    setOffset(ORIGIN);
-    setPanning(false);
-    dragStart.current = null;
-  }, [resetKey]);
-
-  /**
-   * Scale and offset move together, and both are set from plain values read off
-   * refs rather than from `setState` updaters — updaters must be pure, so the
-   * offset update cannot be nested inside the scale one, and StrictMode
-   * double-invokes them.
-   */
-  const applyScale = useCallback(
-    (next: number) => {
-      const clamped = clampZoom(next);
-      setScale(clamped);
-      // Back at fit there is nothing to pan, so `clampOffset` recentres rather
-      // than leaving the image parked off to one side.
-      setOffset(
-        clampOffset(
-          offsetRef.current,
-          clamped,
-          surfaceRef.current?.getBoundingClientRect() ?? null,
-        ),
-      );
-    },
-    [surfaceRef],
-  );
-  const zoomBy = useCallback(
-    (factor: number) => applyScale(scaleRef.current * factor),
-    [applyScale],
-  );
-
-  const zoomIn = useCallback(() => zoomBy(ZOOM_STEP), [zoomBy]);
-  const zoomOut = useCallback(() => zoomBy(1 / ZOOM_STEP), [zoomBy]);
-  const reset = useCallback(() => applyScale(MIN_ZOOM), [applyScale]);
+  const zoomIn = useCallback(() => zoomAt(ZOOM_STEP, { eased: true }), [zoomAt]);
+  const zoomOut = useCallback(() => zoomAt(1 / ZOOM_STEP, { eased: true }), [zoomAt]);
   // A pan ends with a click on the image. Without the guard the drag that just
   // positioned the photo would immediately snap it back to fit.
-  const onClick = useCallback(() => {
-    if (draggedRef.current) {
-      draggedRef.current = false;
-      return;
-    }
-    applyScale(scaleRef.current > MIN_ZOOM ? MIN_ZOOM : 2);
-  }, [applyScale]);
-
-  useWheelZoom(surfaceRef, zoomBy);
-
-  const { onPointerDown, onPointerMove, onPointerUp } = usePan({
-    surfaceRef,
-    scale,
-    offset,
-    setOffset,
-    setPanning,
-    dragStart,
-    draggedRef,
-  });
+  const onClick = useCallback(
+    (event: ReactMouseEvent) => {
+      if (dragged.current) dragged.current = false;
+      else if (isZoomed()) reset();
+      else zoomAt(CLICK_ZOOM, { anchor: { x: event.clientX, y: event.clientY }, eased: true });
+    },
+    [dragged, isZoomed, reset, zoomAt],
+  );
 
   return useMemo(
     () => ({
-      scale,
-      offset,
-      zoomed: scale > MIN_ZOOM,
+      ...view,
+      zoomed: view.scale > MIN_ZOOM,
       zoomIn,
       zoomOut,
       reset,
@@ -260,17 +286,6 @@ export function useLightboxZoom(
       onPointerUp,
       panning,
     }),
-    [
-      offset,
-      onClick,
-      onPointerDown,
-      onPointerMove,
-      onPointerUp,
-      panning,
-      reset,
-      scale,
-      zoomIn,
-      zoomOut,
-    ],
+    [onClick, onPointerDown, onPointerMove, onPointerUp, panning, reset, view, zoomIn, zoomOut],
   );
 }

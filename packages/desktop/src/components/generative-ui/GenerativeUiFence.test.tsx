@@ -312,7 +312,7 @@ describe("GenerativeUiFence", () => {
     expect(screen.queryByRole("button", { name: "Copy source" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Full screen" })).not.toBeInTheDocument();
     expect(container.querySelector("[data-visual]")).toBeNull();
-    expect(container.querySelector("[data-cadencr-ui]")?.className).toContain("my-4.5");
+    expect(container.querySelector("[data-cadencr-ui]")?.className).toContain("my-7");
 
     const rootSection = screen.getByRole("heading", { name: "Root" }).closest("section");
     const nestedSection = screen.getByRole("heading", { name: "Nested" }).closest("section");
@@ -333,7 +333,7 @@ describe("GenerativeUiFence", () => {
         <GenerativeUiFence code={stackSpec} variant="bare" />
       </ConversationUiActionsContext.Provider>,
     );
-    expect(bareContainer.querySelector("[data-cadencr-ui]")).not.toHaveClass("my-4.5");
+    expect(bareContainer.querySelector("[data-cadencr-ui]")).not.toHaveClass("my-7");
     const gridCard = screen.getByRole("heading", { name: "In Grid" }).closest("section");
     expect(gridCard).toHaveClass("border", "border-border", "p-3", "rounded-md");
   });

@@ -2,13 +2,13 @@ import { AlertTriangleIcon, Loader2Icon } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 /**
- * Room above and below a visual inside a reply: with the neighbouring lines'
- * leading (and a `cadencr-html` frame's 2px kit padding), a visual sits about
- * the stream's 24px gap (`stream-rhythm.ts`) from the prose around it, even
- * when its content runs to its edges. Its loader keeps the same room, so
- * nothing moves as it paints.
+ * Room above and below everything a message draws (an image, a diagram, a
+ * chart, a visual, an interactive UI): it stands clear of the prose around it
+ * even when its content runs to its edges, and its actions fit in the room
+ * above it (`MediaToolbar`, 28px) instead of over it. Its loader keeps the
+ * same room, so nothing moves as it paints.
  */
-export const VISUAL_BLOCK_MARGIN = "my-4.5";
+export const VISUAL_BLOCK_MARGIN = "my-7";
 
 interface VisualLoadingProps {
   /** What is happening right now: "Writing chart…", "Loading d3…". */

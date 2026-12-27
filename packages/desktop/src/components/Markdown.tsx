@@ -30,6 +30,7 @@ import {
   PROMPT_REFERENCE_SCHEME,
 } from "@/components/markdown/prompt-reference-href";
 import { MARKDOWN_BODY_CLASS } from "@/components/markdown/shared/classes";
+import { markStandaloneImages } from "@/components/markdown/standalone-images";
 import { promptRemarkPlugin } from "@/components/markdown/prompt-remark-plugin";
 import "./dracula-highlight.css";
 
@@ -149,9 +150,10 @@ const RAW_HTML_PLUGINS: RehypePlugins = [
   protectAgentFileHrefs,
   [rehypeSanitize, sanitizeSchema],
   restoreAgentFileHrefs,
+  markStandaloneImages,
 ];
 /** Prose has no `<`, so it skips the parse5 re-parse and the sanitize walk. */
-const NO_RAW_HTML_PLUGINS: RehypePlugins = [];
+const NO_RAW_HTML_PLUGINS: RehypePlugins = [markStandaloneImages];
 
 /**
  * Module constant for the same reason RAW_HTML_PLUGINS is: Streamdown caches

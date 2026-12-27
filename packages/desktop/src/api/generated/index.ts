@@ -1833,6 +1833,48 @@ export interface ContentSearchResponse {
   truncated: boolean;
 }
 
+export type ConversationImageOneOfKind =
+  (typeof ConversationImageOneOfKind)[keyof typeof ConversationImageOneOfKind];
+
+export const ConversationImageOneOfKind = {
+  posted: "posted",
+} as const;
+
+/**
+ * A local file a message shows in its markdown.
+ */
+export type ConversationImageOneOf = {
+  alt: string;
+  kind: ConversationImageOneOfKind;
+  /** `agent_messages.id` — matches the transcript block's `messageDbId`. */
+  message_id: number;
+  /** The image's source as the message writes it. */
+  src: string;
+};
+
+export type ConversationImageOneOfThreeKind =
+  (typeof ConversationImageOneOfThreeKind)[keyof typeof ConversationImageOneOfThreeKind];
+
+export const ConversationImageOneOfThreeKind = {
+  attached: "attached",
+} as const;
+
+/**
+ * An image attached to a prompt.
+ */
+export type ConversationImageOneOfThree = {
+  /** A `cadencr-blob://` reference, or the base64 of a small image. */
+  data: string;
+  kind: ConversationImageOneOfThreeKind;
+  media_type: string;
+  message_id: number;
+};
+
+/**
+ * An image the conversation shows, named by the message it belongs to.
+ */
+export type ConversationImage = ConversationImageOneOf | ConversationImageOneOfThree;
+
 export type FeatureStatus = (typeof FeatureStatus)[keyof typeof FeatureStatus];
 
 export const FeatureStatus = {
@@ -21050,6 +21092,131 @@ export const useUnmarkDiffViewed = <TError = ErrorType<unknown>, TContext = unkn
 > => {
   return useMutation(getUnmarkDiffViewedMutationOptions(options), queryClient);
 };
+
+/**
+ * @summary Every image the conversation shows, in reading order, for the image viewer.
+ */
+export const listConversationImages = (featureId: number, signal?: AbortSignal) => {
+  return customInstance<ConversationImage[]>({
+    url: `/api/features/${featureId}/images`,
+    method: "GET",
+    signal,
+  });
+};
+
+export const getListConversationImagesQueryKey = (featureId: number) => {
+  return [`/api/features/${featureId}/images`] as const;
+};
+
+export const getListConversationImagesQueryOptions = <
+  TData = Awaited<ReturnType<typeof listConversationImages>>,
+  TError = ErrorType<unknown>,
+>(
+  featureId: number,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof listConversationImages>>, TError, TData>
+    >;
+  },
+) => {
+  const { query: queryOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListConversationImagesQueryKey(featureId);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listConversationImages>>> = ({ signal }) =>
+    listConversationImages(featureId, signal);
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: featureId !== null && featureId !== undefined,
+    ...queryOptions,
+  } as UseQueryOptions<Awaited<ReturnType<typeof listConversationImages>>, TError, TData> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+};
+
+export type ListConversationImagesQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listConversationImages>>
+>;
+export type ListConversationImagesQueryError = ErrorType<unknown>;
+
+/** @summary Every image the conversation shows, in reading order, for the image viewer. */
+export function useListConversationImages<
+  TData = Awaited<ReturnType<typeof listConversationImages>>,
+  TError = ErrorType<unknown>,
+>(
+  featureId: number,
+  options: {
+    query: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof listConversationImages>>, TError, TData>
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listConversationImages>>,
+          TError,
+          Awaited<ReturnType<typeof listConversationImages>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/** @summary Every image the conversation shows, in reading order, for the image viewer. */
+export function useListConversationImages<
+  TData = Awaited<ReturnType<typeof listConversationImages>>,
+  TError = ErrorType<unknown>,
+>(
+  featureId: number,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof listConversationImages>>, TError, TData>
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listConversationImages>>,
+          TError,
+          Awaited<ReturnType<typeof listConversationImages>>
+        >,
+        "initialData"
+      >;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/** @summary Every image the conversation shows, in reading order, for the image viewer. */
+export function useListConversationImages<
+  TData = Awaited<ReturnType<typeof listConversationImages>>,
+  TError = ErrorType<unknown>,
+>(
+  featureId: number,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof listConversationImages>>, TError, TData>
+    >;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/** @summary Every image the conversation shows, in reading order, for the image viewer. */
+export function useListConversationImages<
+  TData = Awaited<ReturnType<typeof listConversationImages>>,
+  TError = ErrorType<unknown>,
+>(
+  featureId: number,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof listConversationImages>>, TError, TData>
+    >;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getListConversationImagesQueryOptions(featureId, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
 
 export const getMessagePreview = (featureId: number, signal?: AbortSignal) => {
   return customInstance<MessagePreviewResponse>({

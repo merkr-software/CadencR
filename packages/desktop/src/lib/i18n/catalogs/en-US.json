@@ -1663,6 +1663,7 @@
           "retry": "Retry"
         },
         "imageLightbox": {
+          "couldNotListImages": "Could not list the conversation's other images",
           "nextImage": "Next image (→)",
           "of_one": "{{position}} of {{count}}",
           "of_other": "{{position}} of {{count}}",
@@ -1713,7 +1714,6 @@
         "lightboxToolbar": {
           "closeEsc": "Close (Esc)",
           "copyImage": "Copy image",
-          "fitToScreen0": "Fit to screen (0)",
           "resetZoom0": "Reset zoom (0)",
           "saveImage": "Save image",
           "zoomIn": "Zoom in (+)",
@@ -1744,18 +1744,15 @@
         },
         "mermaidDiagram": {
           "couldNotRenderDiagram": "Could not render diagram:",
-          "diagram": "Diagram",
           "renderingDiagram": "Rendering diagram…"
         },
         "mermaidDiagramView": {
           "escToClose": "Esc to close",
           "exitFullScreenEsc": "Exit full screen (Esc)",
-          "fullScreen": "Full screen",
           "resetZoom0": "Reset zoom (0)",
           "scrollToPanPinchToZoom": "Scroll to pan · pinch to zoom · {{PAN_MODIFIER}}-drag to pan",
           "zoomIn": "Zoom in (+)",
-          "zoomOut": "Zoom out (−)",
-          "expandDiagram": "Expand diagram"
+          "zoomOut": "Zoom out (−)"
         },
         "mermaidFullscreen": {
           "diagram": "Diagram"
@@ -2006,11 +2003,6 @@
         "sessionUsageMeasure": {
           "couldNotRememberTheChartMeasureIt": "Could not remember the chart measure. It resets on the next session."
         },
-        "sourceToggle": {
-          "source": "Source",
-          "viewRendered": "View {{label}}",
-          "viewSource": "View source"
-        },
         "status": {
           "autoName": "Auto Rename",
           "awaitingInput": "Awaiting input",
@@ -2163,11 +2155,7 @@
           "showWholeVisual": "Show the whole visual"
         },
         "visualFullscreen": {
-          "copySource": "Copy source",
-          "escToClose": "Esc to close",
-          "exitFullScreenEsc": "Exit full screen (Esc)",
-          "view": "View {{label}}",
-          "viewSource": "View source"
+          "view": "View {{label}}"
         },
         "worktreeModePicker": {
           "branchWorktreeBehavior": "Branch / worktree behavior",

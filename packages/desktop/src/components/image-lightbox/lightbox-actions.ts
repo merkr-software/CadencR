@@ -14,15 +14,16 @@ export function lightboxFileName(fileName: string | undefined, mediaType: string
 }
 
 /**
- * Re-encode to PNG through a canvas. The async clipboard only accepts a short
- * list of types across browsers — PNG is the one that is always allowed — so a
- * JPEG or WebP has to be converted before it can be written.
+ * The image as PNG, the one type every clipboard accepts. It is read back from
+ * an `<img>`: the app's CSP lets an image load a blob URL, but not `fetch`.
  */
-async function toPngBlob(blob: Blob): Promise<Blob> {
-  const bitmap = await createImageBitmap(blob);
+async function toPngBlob(src: string): Promise<Blob> {
+  const image = new Image();
+  image.src = src;
+  await image.decode();
   const canvas = document.createElement("canvas");
-  canvas.width = bitmap.width;
-  canvas.height = bitmap.height;
+  canvas.width = image.naturalWidth;
+  canvas.height = image.naturalHeight;
   const context = canvas.getContext("2d");
   if (!context)
     throw new Error(
@@ -31,8 +32,7 @@ async function toPngBlob(blob: Blob): Promise<Blob> {
         "Canvas 2D context unavailable",
       ),
     );
-  context.drawImage(bitmap, 0, 0);
-  bitmap.close();
+  context.drawImage(image, 0, 0);
   const png = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
   if (!png)
     throw new Error(
@@ -46,9 +46,8 @@ async function toPngBlob(blob: Blob): Promise<Blob> {
 
 export async function copyLightboxImage(src: string): Promise<void> {
   try {
-    const blob = await (await fetch(src)).blob();
-    const png = blob.type === "image/png" ? blob : await toPngBlob(blob);
-    await navigator.clipboard.write([new ClipboardItem({ "image/png": png })]);
+    // Written at once with the bytes to come: Safari only allows it in the click itself.
+    await navigator.clipboard.write([new ClipboardItem({ "image/png": toPngBlob(src) })]);
     toast.success(
       translateUi(
         "conversation.stream.lightboxActions.imageCopiedToTheClipboard",

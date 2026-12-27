@@ -66,7 +66,7 @@ export function ExternalLinkMark(): ReactElement {
 /** A table that scrolls sideways in its own box. */
 export function ScrollingTable({ children }: { children?: ReactNode }): ReactElement {
   return (
-    <div className="my-2 overflow-x-auto">
+    <div className="my-3 overflow-x-auto">
       <table className="min-w-full border-collapse text-xs">{children}</table>
     </div>
   );

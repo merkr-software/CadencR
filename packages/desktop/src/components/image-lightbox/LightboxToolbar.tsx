@@ -1,13 +1,7 @@
 import { useUiTranslation } from "@/lib/i18n/ui";
-import { memo, type ReactElement, type ReactNode } from "react";
-import {
-  CopyIcon,
-  DownloadIcon,
-  Maximize2Icon,
-  XIcon,
-  ZoomInIcon,
-  ZoomOutIcon,
-} from "lucide-react";
+import { memo, type ComponentProps, type ReactElement } from "react";
+import { CopyIcon, DownloadIcon, XIcon, ZoomInIcon, ZoomOutIcon } from "lucide-react";
+import { MediaButton } from "@/components/media/MediaToolbar";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { MAX_ZOOM, MIN_ZOOM } from "./useLightboxZoom";
@@ -63,13 +57,6 @@ function LightboxToolbarImpl({
       >
         <ZoomInIcon />
       </ToolbarButton>
-      <ToolbarButton
-        onClick={onReset}
-        disabled={scale === MIN_ZOOM}
-        label={t("conversation.stream.lightboxToolbar.fitToScreen0", "Fit to screen (0)")}
-      >
-        <Maximize2Icon />
-      </ToolbarButton>
       <ToolbarSeparator />
       <ToolbarButton
         onClick={onCopy}
@@ -100,30 +87,8 @@ function ToolbarSeparator(): ReactElement {
   return <Separator orientation="vertical" className="mx-0.5 h-5 bg-white/15" />;
 }
 
-function ToolbarButton({
-  onClick,
-  label,
-  disabled = false,
-  children,
-}: {
-  onClick: () => void;
-  label: string;
-  disabled?: boolean;
-  children: ReactNode;
-}): ReactElement {
-  return (
-    <Button
-      variant="ghost"
-      size="icon-sm"
-      onClick={onClick}
-      disabled={disabled}
-      title={label}
-      aria-label={label}
-      className={CONTROL_CLASS}
-    >
-      {children}
-    </Button>
-  );
+function ToolbarButton(props: Omit<ComponentProps<typeof MediaButton>, "size" | "className">) {
+  return <MediaButton {...props} size="icon-sm" className={CONTROL_CLASS} />;
 }
 
 // Pointer-rate zoom/pan updates re-render the lightbox shell; the toolbar's

@@ -58,6 +58,7 @@ use crate::domain::schedules::models as schedules_models;
 use crate::domain::schedules::recurrence as schedules_recurrence;
 use crate::domain::schedules::routes as schedules_routes;
 use crate::domain::sessions::activity_digest as sessions_activity_digest;
+use crate::domain::sessions::conversation_images as sessions_conversation_images;
 use crate::domain::sessions::models as sessions_models;
 use crate::domain::sessions::prompt_index as sessions_prompt_index;
 use crate::domain::sessions::routes as sessions_routes;
@@ -234,6 +235,7 @@ use crate::domain::ws_session::routes as ws_routes;
         sessions_routes::get_feature_agent_state_handler,
         sessions_routes::get_agent_activity_digest_handler,
         sessions_routes::list_session_prompts_handler,
+        sessions_routes::list_conversation_images_handler,
         sessions_routes::refresh_session_handler,
         sessions_routes::get_message_full_content_handler,
         sessions_routes::get_message_preview_handler,
@@ -879,6 +881,7 @@ use crate::domain::ws_session::routes as ws_routes;
         sessions_activity_digest::AgentDigestToolOutcome,
         sessions_activity_digest::AgentActivityDigestEntry,
         sessions_activity_digest::AgentActivityDigestResponse,
+        sessions_conversation_images::ConversationImage,
         sessions_prompt_index::SessionPrompt,
         sessions_prompt_index::SessionPromptsResponse,
         sessions_models::MessageFullContentResponse,
