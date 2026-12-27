@@ -119,9 +119,10 @@ The first eleven are the crates [cadencr-base](../packages/base/src/lib.rs),
 [cadencr-editor](../packages/editor/src/lib.rs),
 [cadencr-terminal](../packages/terminal/src/lib.rs) and
 [cadencr-mcp](../packages/mcp/src/lib.rs): cargo refuses a link from
-them to a higher layer. The server is what is left in the host. A new domain is a new crate,
-added to `SERVICE_LAYERS` in [cargo-workspace.mjs](../scripts/cargo-workspace.mjs) at its
-place in this order.
+them to a higher layer. The server is the crate [cadencr-host](../packages/host/Cargo.toml):
+what no domain owns, and the only place that sees them all. Code that belongs to one domain
+goes in that domain's crate. A new domain is a new crate, added to `SERVICE_LAYERS` in
+[cargo-workspace.mjs](../scripts/cargo-workspace.mjs) at its place in this order.
 When a lower layer needs something above it, the caller passes it in, or the lower layer
 exposes a hook that the server fills: [ProjectsHost](../packages/projects/src/host.rs),
 [ConversationsHost](../packages/conversations/src/host.rs) and
