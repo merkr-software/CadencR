@@ -23,7 +23,7 @@ const SKIPPED_KEYS = new Set(["image"]);
  */
 const NUMERIC_TEXT = /^[-\u2212]?(?:0|[1-9]\d*)(?:\.\d+)?(?:e[+-]?\d+)?$/;
 
-export interface TooltipEntry {
+interface TooltipEntry {
   key: string;
   value: string;
 }

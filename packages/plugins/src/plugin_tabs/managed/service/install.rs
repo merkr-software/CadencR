@@ -471,6 +471,7 @@ mod tests {
         install(&first, "1.0.0", false, None).unwrap();
         let accepted = storage::read(&harness.root, "graph")
             .unwrap()
+            .asked()
             .permissions_hash();
         let active = storage::directory(&harness.root, "graph").unwrap();
         let staged = install(&second, "1.0.1", true, Some(accepted.clone())).unwrap();
@@ -486,7 +487,7 @@ mod tests {
             storage::read_trusted_directory(&harness.root, "graph", &staged_dir, &first.trust)
                 .unwrap()
                 .revision;
-        assert_ne!(pending.permissions_hash(), accepted);
+        assert_ne!(pending.asked().permissions_hash(), accepted);
         // Re-offering the accepted bytes activates them and drops the stage.
         install(&first, "1.0.0", true, Some(accepted.clone())).unwrap();
         assert!(storage::pending_directory(&harness.root, "graph")

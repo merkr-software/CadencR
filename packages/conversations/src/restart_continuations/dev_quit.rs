@@ -417,15 +417,14 @@ mod tests {
                 ),
             ]
         );
-        let remaining: (i64, i64, i64) = sqlx::query_as(
+        let remaining: (i64, i64) = sqlx::query_as(
             "SELECT (SELECT COUNT(*) FROM agent_background_work),
-                    (SELECT COUNT(*) FROM restart_quit_intent),
                     (SELECT COUNT(*) FROM restart_continuations WHERE state = 'pending')",
         )
         .fetch_one(&pool)
         .await
         .unwrap();
-        assert_eq!(remaining, (0, 0, 0));
+        assert_eq!(remaining, (0, 0));
 
         let later = session(&pool, feature_id, "running").await;
         store::capture_running(&pool, Cause::Crash, Intent::Resume, None)

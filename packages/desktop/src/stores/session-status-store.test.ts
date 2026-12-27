@@ -11,10 +11,9 @@ import { act, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { useSessionStatusStore, type SessionStatusEntry } from "@/stores/session-status-store";
 import {
-  aggregateFeatureStatus,
+  aggregateFeatureStatuses,
   useLiveActiveSessionIds,
   useLiveTotalWorkingCount,
-  useLiveWorkingCount,
 } from "@/stores/session-status-selectors";
 
 function seedSession(sessionId: number, entry: SessionStatusEntry): void {
@@ -29,41 +28,6 @@ function resetStore(): void {
 
 describe("session-status-store selectors", () => {
   afterEach(resetStore);
-
-  it("useLiveWorkingCount returns the count of `agent` sessions within the id set", () => {
-    seedSession(1, { status: "agent", kind: null, featureId: 10, seq: 1 });
-    seedSession(2, { status: "agent", kind: null, featureId: 11, seq: 2 });
-    seedSession(3, { status: "question", kind: "permission", featureId: 12, seq: 3 });
-    seedSession(4, { status: "idle", kind: null, featureId: 13, seq: 4 });
-
-    const { result } = renderHook(() => useLiveWorkingCount([1, 2, 3, 4]));
-    // `question` and `idle` are not counted; only `agent`.
-    expect(result.current).toBe(2);
-  });
-
-  it("useLiveWorkingCount ignores ids not in the requested set", () => {
-    seedSession(1, { status: "agent", kind: null, featureId: 10, seq: 1 });
-    seedSession(2, { status: "agent", kind: null, featureId: 11, seq: 2 });
-
-    const { result } = renderHook(() => useLiveWorkingCount([1]));
-    expect(result.current).toBe(1);
-  });
-
-  it("useLiveWorkingCount re-renders when a tracked session flips to `agent`", () => {
-    seedSession(1, { status: "idle", kind: null, featureId: 10, seq: 1 });
-    const { result } = renderHook(() => useLiveWorkingCount([1]));
-    expect(result.current).toBe(0);
-
-    act(() => {
-      seedSession(1, { status: "agent", kind: null, featureId: 10, seq: 2 });
-    });
-    expect(result.current).toBe(1);
-
-    act(() => {
-      seedSession(1, { status: "idle", kind: null, featureId: 10, seq: 3 });
-    });
-    expect(result.current).toBe(0);
-  });
 
   it("useLiveTotalWorkingCount counts every `agent` session regardless of REST visibility", () => {
     // Models the case the sidebar button cares about: an agent that
@@ -117,20 +81,15 @@ describe("session-status-store selectors", () => {
     expect(result.current).toEqual([7]);
   });
 
-  it("aggregateFeatureStatus prefers question over agent over idle", () => {
-    expect(
-      aggregateFeatureStatus([
-        { status: "idle", kind: null, featureId: 1, seq: 1 },
-        { status: "agent", kind: null, featureId: 1, seq: 2 },
-        { status: "question", kind: "permission", featureId: 1, seq: 3 },
-      ]),
-    ).toEqual({ status: "question", kind: "permission" });
+  it("aggregateFeatureStatuses prefers question over agent over idle, in the given order", () => {
+    const bySession: Record<number, SessionStatusEntry> = {
+      1: { status: "idle", kind: null, featureId: 1, seq: 1 },
+      2: { status: "agent", kind: null, featureId: 1, seq: 2 },
+      3: { status: "question", kind: "permission", featureId: 1, seq: 3 },
+      4: { status: "idle", kind: null, featureId: 2, seq: 4 },
+      5: { status: "agent", kind: null, featureId: 2, seq: 5 },
+    };
 
-    expect(
-      aggregateFeatureStatus([
-        { status: "idle", kind: null, featureId: 1, seq: 1 },
-        { status: "agent", kind: null, featureId: 1, seq: 2 },
-      ]),
-    ).toEqual({ status: "agent", kind: null });
+    expect(aggregateFeatureStatuses(bySession, [2, 1, 3])).toEqual(["agent", "question", "idle"]);
   });
 });

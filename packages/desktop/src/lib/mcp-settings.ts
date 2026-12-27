@@ -2,7 +2,7 @@ import { useCallback, useMemo } from "react";
 import { useSetting } from "@/hooks/useSetting";
 
 /** Workspace setting toggling whether agents get the `cadencr-browser` MCP. */
-export const BROWSER_MCP_ENABLED_SETTING_KEY = "browser_mcp_enabled";
+const BROWSER_MCP_ENABLED_SETTING_KEY = "browser_mcp_enabled";
 
 /** Workspace setting toggling whether agents get the `cadencr-project` MCP. */
 export const PROJECT_MCP_ENABLED_SETTING_KEY = "project_mcp_enabled";

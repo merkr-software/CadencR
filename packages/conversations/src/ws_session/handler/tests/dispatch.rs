@@ -75,8 +75,8 @@ async fn typed_command_routing_preserves_existing_payload_errors_and_refs() {
             "missing field `message_id`",
         ),
         (
-            "draft.get",
-            serde_json::json!({"session_id": "42"}),
+            "history.get",
+            serde_json::json!({"project_id": "42"}),
             "INVALID_PAYLOAD",
             "invalid type: string",
         ),

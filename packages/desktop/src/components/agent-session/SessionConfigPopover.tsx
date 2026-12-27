@@ -141,9 +141,7 @@ function sessionConfigErrorMessage(error: SessionConfigError, t: UiTranslator): 
   }
 }
 
-export function hasAdditionalSessionConfigOptions(
-  config: RuntimeSessionConfigSnapshot | null,
-): boolean {
+function hasAdditionalSessionConfigOptions(config: RuntimeSessionConfigSnapshot | null): boolean {
   return config?.options.some((option) => !isDedicatedControl(option)) ?? false;
 }
 

@@ -181,10 +181,8 @@ mod tests {
             request_id: request_id.to_string(),
             message_uuid: None,
             decision,
-            option_id: None,
             feedback: None,
             updated_input: None,
-            is_approval_gate: false,
         }
     }
 

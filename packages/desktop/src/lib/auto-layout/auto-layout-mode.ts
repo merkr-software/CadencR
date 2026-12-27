@@ -17,13 +17,13 @@ import { apiErrorMessage } from "@/lib/api-errors";
  * Workspace default for auto layout, `"true"` / `"false"`; unset means on.
  * Mirrors `layout_auto_mode_default` in the service's settings allowlist.
  */
-export const AUTO_LAYOUT_DEFAULT_KEY = "layout_auto_mode_default";
+const AUTO_LAYOUT_DEFAULT_KEY = "layout_auto_mode_default";
 
 /**
  * Per-feature override, `"on"` / `"off"`; unset follows the workspace default.
  * Mirrors `layout_auto_mode` in the service's feature settings allowlist.
  */
-export const AUTO_LAYOUT_FEATURE_KEY = "layout_auto_mode";
+const AUTO_LAYOUT_FEATURE_KEY = "layout_auto_mode";
 
 export function resolveAutoLayoutMode(
   featureValue: string | null | undefined,

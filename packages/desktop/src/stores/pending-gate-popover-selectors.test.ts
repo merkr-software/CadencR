@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { useSessionStatusStore } from "@/stores/session-status-store";
 import { usePendingGatePopoverStore } from "@/stores/pending-gate-popover-store";
 import {
-  mostRecentPendingFeatureId,
+  newestPendingRow,
   useFeaturePendingRequestId,
   useNewestQuickReplyFeatureId,
 } from "@/stores/pending-gate-popover-selectors";
@@ -82,8 +82,8 @@ describe("pending-gate-popover-selectors", () => {
       1: { status: "question", kind: "permission", featureId: 10, seq: 1 },
       2: { status: "question", kind: "permission", featureId: 20, seq: 5 },
     } as const;
-    expect(mostRecentPendingFeatureId(bySession)).toBe(20);
-    expect(mostRecentPendingFeatureId(bySession, (entry) => entry.featureId === 10)).toBe(10);
-    expect(mostRecentPendingFeatureId(bySession, () => false)).toBeNull();
+    expect(newestPendingRow(bySession, [])).toBe(20);
+    expect(newestPendingRow(bySession, [], { accept: (id) => id === 10 })).toBe(10);
+    expect(newestPendingRow(bySession, [], { accept: () => false })).toBeNull();
   });
 });

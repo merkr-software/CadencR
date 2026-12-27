@@ -1,11 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { LINUX_DESKTOP_NAME, resolveWindowIconPath, windowIconOption } from "./app-icon";
+import { resolveWindowIconPath, windowIconOption } from "./app-icon";
 
 describe("app icon helpers", () => {
-  it("uses the installed desktop filename for Linux window/app identity", () => {
-    expect(LINUX_DESKTOP_NAME).toBe("cadencr.desktop");
-  });
-
   it("resolves the dev Linux window icon from the app path", () => {
     expect(
       resolveWindowIconPath({

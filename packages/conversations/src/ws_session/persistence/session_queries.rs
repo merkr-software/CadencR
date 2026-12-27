@@ -306,9 +306,16 @@ mod session_queries_tests {
     async fn test_persist_and_get_runtime_session_id() {
         let pool = setup_test_db().await;
         let mut p = WsSessionPersistence::new(pool.clone(), 1);
-        p.find_or_create_session(None, None).await.unwrap();
+        let id = p.find_or_create_session(None, None).await.unwrap();
 
-        p.persist_runtime_session_id("cli-sess-abc").await;
+        WsSessionPersistence::persist_runtime_session_id_static(
+            &pool,
+            id,
+            "claude_code",
+            "cli-sess-abc",
+        )
+        .await
+        .unwrap();
 
         let found = WsSessionPersistence::get_latest_runtime_session_id(&pool, 1).await;
         assert_eq!(found, Some("cli-sess-abc".to_string()));

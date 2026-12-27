@@ -7,14 +7,8 @@ import { createEditorPaneActions } from "./editor-pane-actions";
 // `@/stores/editor-store`. The implementation is split across sibling
 // modules to satisfy the 400-line file cap; the store itself just composes
 // the tab- and pane-action slices below.
-export { DEFAULT_MAX_TABS, UNTITLED_PATH_PREFIX, isUntitledPath } from "./editor-store-types";
-export type {
-  SplitOrientation,
-  Direction,
-  EditorLeaf,
-  EditorSplit,
-  EditorSplitNode,
-} from "./editor-store-types";
+export { isUntitledPath } from "./editor-store-types";
+export type { SplitOrientation, Direction, EditorSplitNode } from "./editor-store-types";
 export { defaultFeatureState } from "./editor-helpers";
 
 export const useEditorStore = create<EditorStore>((set, get) => ({

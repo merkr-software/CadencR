@@ -6,7 +6,7 @@ export const blockPreviewOmission = Symbol("blockPreviewOmission");
 /** The Bash preview may have clipped its command or metadata as well as its output. */
 export const bashPreviewMayOmitMetadata = Symbol("bashPreviewMayOmitMetadata");
 
-export type BlockType =
+type BlockType =
   | "text"
   | "code"
   | "tool_call"

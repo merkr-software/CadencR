@@ -7,7 +7,6 @@ import {
   resolveDataDir,
   resolveLogsDir,
   resolveRendererDiagnosticHistory,
-  resolveWorktreesDir,
 } from "./app-paths";
 
 function linux(env: NodeJS.ProcessEnv = {}): AppPathsOverrides {
@@ -30,7 +29,6 @@ describe("app-paths on macOS", () => {
 
   it("places derived paths under the right subroot", () => {
     expect(resolveDatabasePath(macos())).toBe("/Users/u/.cadencr/database/cadencr.db");
-    expect(resolveWorktreesDir(macos())).toBe("/Users/u/.cadencr/worktrees");
     expect(resolveLogsDir(macos())).toBe("/Users/u/.cadencr/cache/logs");
   });
 
@@ -92,10 +90,9 @@ describe("app-paths on Linux", () => {
     );
   });
 
-  it("derives database/worktrees/logs paths from the resolved roots", () => {
+  it("derives database/logs paths from the resolved roots", () => {
     const env = linux({ XDG_DATA_HOME: "/tmp/xdg" });
     expect(resolveDatabasePath(env)).toBe("/tmp/xdg/cadencr/database/cadencr.db");
-    expect(resolveWorktreesDir(env)).toBe("/tmp/xdg/cadencr/worktrees");
     expect(resolveLogsDir(linux())).toBe("/home/u/.cache/cadencr/logs");
   });
 });

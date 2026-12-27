@@ -6,22 +6,6 @@ use crate::package::identity;
 use crate::signing::{parse_public_key, verify_envelope_at, PayloadCheck};
 use crate::{PreparedSigningPayload, RegistryError};
 
-/// Authenticate the previous publication snapshot, including expired snapshots.
-/// Expiration permits renewal, never bypasses schema, identity or signature checks.
-#[bon::builder]
-pub fn verify_publication_baseline(
-    previous_bytes: &[u8],
-    public_key_bytes: &[u8],
-    key_id: &str,
-    trust: Option<&crate::VerifiedRegistryTrust>,
-) -> Result<Vec<Value>, RegistryError> {
-    let baseline = verified_baseline(previous_bytes, public_key_bytes, key_id, trust)?;
-    Ok(baseline["signed"]["packages"]
-        .as_array()
-        .expect("verified packages")
-        .clone())
-}
-
 /// Merge a bounded publication delta into an authenticated immutable history.
 /// An empty delta renews validity without redistributing existing packages.
 #[bon::builder]
@@ -381,12 +365,7 @@ mod tests {
         let mut tampered: Value = serde_json::from_slice(&bytes).unwrap();
         tampered["signed"]["packages"][0]["agent"]["name"] = json!("tampered");
         assert!(prepare(&serde_json::to_vec(&tampered).unwrap(), &key, vec![]).is_err());
-        assert!(verify_publication_baseline()
-            .previous_bytes(&bytes)
-            .public_key_bytes(&key)
-            .key_id("different-key")
-            .call()
-            .is_err());
+        assert!(verified_baseline(&bytes, &key, "different-key", None).is_err());
     }
     #[test]
     fn explicit_authenticated_schema_upgrade_preserves_legacy_body_and_kind() {

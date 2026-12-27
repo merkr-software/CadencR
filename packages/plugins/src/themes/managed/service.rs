@@ -13,9 +13,6 @@ fn lock() -> &'static tokio::sync::Mutex<()> {
 
 pub use super::inventory::inventory;
 use super::read::preview as preview_cached;
-pub async fn preview(id: &str) -> Result<ManagedThemeInventoryEntry, AppError> {
-    super::read::preview_refreshed(id, &pinned_index_trust_store()).await
-}
 #[cfg(test)]
 use super::read::preview_trusted;
 use super::read::{preview_worker, read_theme};
@@ -318,11 +315,6 @@ pub(super) mod tests {
         assert_eq!(super::super::policy::tests::fetch_count(), 1);
     }
     #[tokio::test]
-    async fn direct_preview_polls_new_revocation_without_catalog_or_inventory() {
-        let (_policy, trust) = revocation_fixture();
-        assert_revoked(super::super::read::preview_refreshed("midnight", &trust).await);
-    }
-    #[tokio::test]
     async fn direct_apply_polls_new_revocation_without_catalog_or_inventory() {
         let (_policy, trust) = revocation_fixture();
         let before = settings_store::global_get("theme_current");
@@ -343,11 +335,11 @@ pub(super) mod tests {
         let _policy = super::super::policy::tests::configured_policy();
         let trust = commit_fixture("midnight", "1.0.0");
         super::super::policy::tests::respond(serde_json::json!([]), true);
-        let (preview, applied) = tokio::join!(
-            super::super::read::preview_refreshed("midnight", &trust),
+        let (first, second) = tokio::join!(
+            apply_trusted("midnight", &trust),
             apply_trusted("midnight", &trust),
         );
-        for entry in [preview.unwrap(), applied.unwrap()] {
+        for entry in [first.unwrap(), second.unwrap()] {
             assert!(entry.theme.is_some());
             assert!(entry.warning.unwrap().contains("current verified offline"));
             assert!(entry.error.is_none());
@@ -369,14 +361,8 @@ pub(super) mod tests {
         let _policy = super::super::policy::tests::configured_policy();
         let trust = commit_fixture("midnight", "1.0.0");
         super::super::policy::tests::respond(serde_json::json!([]), true);
-        super::super::read::preview_refreshed("midnight", &trust)
-            .await
-            .unwrap();
+        apply_trusted("midnight", &trust).await.unwrap();
         super::super::policy::tests::expire_cache();
-        let preview = super::super::read::preview_refreshed("midnight", &trust)
-            .await
-            .unwrap();
-        assert!(preview.warning.is_some(), "{preview:?}");
         assert!(apply_trusted("midnight", &trust)
             .await
             .unwrap()

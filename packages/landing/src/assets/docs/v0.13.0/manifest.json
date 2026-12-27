@@ -36,12 +36,6 @@
       "sha256": "eb9cd76ec8d83a32d8f7d357e7f3eee24455f23386e931c3d5e96ac082f3f477"
     },
     {
-      "file": "custom-actions.png",
-      "width": 2400,
-      "height": 1600,
-      "sha256": "f20e6a5ebaacadccb52588f31edf661fa8657e1fc3998a16c1b84415d6d8042e"
-    },
-    {
       "file": "editor.png",
       "width": 1888,
       "height": 1436,
@@ -106,12 +100,6 @@
       "width": 2400,
       "height": 1600,
       "sha256": "eeba0fcd7ed0a74c917b3266137dfb82f36ff3795cb4caaa1549be30ada1182e"
-    },
-    {
-      "file": "remote-access.png",
-      "width": 2400,
-      "height": 1600,
-      "sha256": "3d316faa80c1b677ec1067bb0376be725a3ab2e3a22f89db6efaa79610056eed"
     },
     {
       "file": "rewind-and-fork.png",
@@ -207,7 +195,7 @@
     },
     {
       "page": "custom-actions",
-      "screenshots": ["custom-actions.png"]
+      "screenshots": []
     },
     {
       "page": "editor",
@@ -239,7 +227,7 @@
     },
     {
       "page": "remote-access",
-      "screenshots": ["remote-access.png"]
+      "screenshots": []
     },
     {
       "page": "rewind-and-fork",

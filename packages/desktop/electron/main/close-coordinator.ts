@@ -16,7 +16,7 @@ export function windowCloseQuits(platform: NodeJS.Platform): boolean {
   return platform !== "darwin";
 }
 
-export interface CloseRenderer {
+interface CloseRenderer {
   /** Whether a live, responsive renderer is there to answer. */
   canAnswer: () => boolean;
   /** Ask it to confirm; false when the message could not be delivered. */

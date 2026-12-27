@@ -28,7 +28,7 @@ export function emptyEditorLanguageOverrides(): EditorLanguageOverrides {
   return { version: 1, files: {}, extensions: {} };
 }
 
-export function normalizeLanguageOverrideFilePath(filePath: string): string {
+function normalizeLanguageOverrideFilePath(filePath: string): string {
   return filePath.replaceAll("\\", "/").replace(/^\.\//, "");
 }
 

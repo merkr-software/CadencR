@@ -12,7 +12,7 @@ import type { PrThreadLine } from "@/lib/pr-review-threads";
 import type { ThemeAppearance, ThemeId } from "@/lib/themes";
 import { cn } from "@/lib/utils";
 
-import type { ActiveWidget, CommentCallbacks, CommentLineData } from "./diff-comment-decorations";
+import type { ActiveWidget, CommentCallbacks, CommentLineData } from "./diff-comment-types";
 import {
   buildLineAnnotations,
   getCommentTarget,
@@ -23,8 +23,8 @@ import {
 import { ensurePierreThemesRegistered, getPierreThemeName } from "./pierre-theme";
 import { DIFF_LOOK, PierreDiff } from "./shared/PierreDiff";
 
-export type PatchDiffMode = "unified" | "split";
-export type PatchHunkSeparators = Exclude<HunkSeparators, "custom">;
+type PatchDiffMode = "unified" | "split";
+type PatchHunkSeparators = Exclude<HunkSeparators, "custom">;
 export type { CommentSide };
 
 export interface PatchDiffViewProps {

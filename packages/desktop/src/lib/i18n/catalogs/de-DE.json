@@ -756,11 +756,6 @@
           "read": "Schreibgeschützt",
           "sheetTitle": "Modus"
         },
-        "modelPickerRow": {
-          "inheritModel": "Erben ({{model}})",
-          "noOptionFound": "Keine Option gefunden.",
-          "searchOptions": "Optionen suchen …"
-        },
         "modelSelector": {
           "failedToLoadProviderCatalog": "Der Anbieterkatalog konnte nicht geladen werden.",
           "failedToLoadTheModelSelection": "Die Modellauswahl konnte nicht geladen werden.",
@@ -1285,9 +1280,6 @@
       "plan": {
         "sendFailed": "Deine Entscheidung zum Plan konnte nicht gesendet werden",
         "timeout": "Zeitlimit für die Antwort auf den Plan überschritten."
-      },
-      "question": {
-        "numbered": "Frage {{number}}"
       },
       "referencedWorktreeTip": {
         "checkingTheReferencedConversationForAWorktree": "Die referenzierte Unterhaltung wird auf einen Worktree geprüft …",
@@ -9208,16 +9200,6 @@
           "typeParam": "Typparameter",
           "variable": "Variable"
         },
-        "template": {
-          "date": "Aktuelles Datum (YYYY-MM-DD)",
-          "feature_description": "Funktionsbeschreibung (PRD oder Benutzereingabe)",
-          "feature_title": "Vom Benutzer angegebener Funktionsname",
-          "phaseArtifact": "Artefakt aus der Phase „{{phase}}“",
-          "phase_name": "Name der aktuellen Phase",
-          "prior_artifacts": "Zusammengefügte Artefakte der Eingabephasen",
-          "project_name": "Projektname",
-          "project_path": "Dateisystempfad des Projekts"
-        },
         "transport": {
           "connectFailed": "LSP-Verbindung fehlgeschlagen",
           "disconnected": "LSP-Verbindung nicht hergestellt",
@@ -9436,8 +9418,7 @@
         },
         "diffHeader": {
           "filesChanged_one": "{{count, number}} Datei geändert",
-          "filesChanged_other": "{{count, number}} Dateien geändert",
-          "filesChanged_zero": "{{count, number}} Dateien geändert"
+          "filesChanged_other": "{{count, number}} Dateien geändert"
         },
         "diffImageView": {
           "added": "Hinzugefügt",
@@ -9453,31 +9434,6 @@
         "diffLayout": {
           "expandGitFileList": "Git-Dateiliste ausklappen",
           "resizeGitFileList": "Breite der Git-Dateiliste ändern"
-        },
-        "diffSearch": {
-          "clearSearchEscape": "Suche leeren (Escape)",
-          "nextMatchEnter": "Nächster Treffer (Enter)",
-          "previousMatchShortcut": "Vorheriger Treffer ({{shortcut}})",
-          "searchInDiff": "Im Diff suchen"
-        },
-        "diffSettings": {
-          "autoLoadFullDiff": "Vollständigen Diff automatisch laden",
-          "diffMode": "Diff-Modus",
-          "diffSettings": "Diff-Einstellungen",
-          "disable": "Deaktivieren",
-          "enable": "Aktivieren",
-          "fontSize": "Schriftgröße",
-          "highlightEngine": "Engine für Syntaxhervorhebung",
-          "highlightMode": "Hervorhebungsmodus",
-          "large": "Groß",
-          "lineMode": "Zeilenmodus",
-          "medium": "Mittel",
-          "noWrap": "Ohne Zeilenumbruch",
-          "reloadReq": "(Neuladen erforderlich)",
-          "small": "Klein",
-          "split": "Nebeneinander",
-          "unified": "Einspaltig",
-          "wrap": "Mit Zeilenumbruch"
         },
         "diffViewer": {
           "loadingDiff": "Diff wird geladen …",

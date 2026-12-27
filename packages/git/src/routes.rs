@@ -71,14 +71,6 @@ pub async fn get_diff_image_handler(
     crate::shared::image_file::image_response(image.bytes, image.mime)
 }
 
-#[utoipa::path(post, path = "/api/git/file-content-batch", request_body = GetFileContentBatchBody, responses((status = 200, body = Vec<FileContentBatchItem>)))]
-pub async fn get_file_content_batch_handler(
-    State(state): State<GitState>,
-    Json(body): Json<GetFileContentBatchBody>,
-) -> Result<Json<Vec<FileContentBatchItem>>, AppError> {
-    Ok(Json(service::get_file_content_batch(&state, body).await?))
-}
-
 #[utoipa::path(get, path = "/api/git/commit-log", params(("feature_id" = i64, Query,), ("limit" = Option<i64>, Query,)), responses((status = 200, body = CommitLogResponse)))]
 pub async fn get_commit_log_handler(
     State(state): State<GitState>,
@@ -111,14 +103,6 @@ pub async fn list_stashes_handler(
     Ok(Json(service::list_stashes(&state, params).await?))
 }
 
-#[utoipa::path(get, path = "/api/git/files", params(("feature_id" = i64, Query,)), responses((status = 200, body = Vec<String>)))]
-pub async fn list_files_handler(
-    State(state): State<GitState>,
-    Query(params): Query<ListFilesParams>,
-) -> Result<Json<Vec<String>>, AppError> {
-    Ok(Json(service::list_files(&state, params).await?))
-}
-
 #[utoipa::path(get, path = "/api/git/worktrees", params(("project_id" = i64, Query,)), responses((status = 200, body = Vec<ProjectWorktreeInfo>)))]
 pub async fn list_project_worktrees_handler(
     State(state): State<GitState>,
@@ -135,22 +119,6 @@ pub async fn list_feature_worktrees_handler(
     Ok(Json(service::list_feature_worktrees(&state, params).await?))
 }
 
-#[utoipa::path(get, path = "/api/git/original-branch", params(("project_id" = i64, Query,), ("feature_id" = i64, Query,)), responses((status = 200, body = OriginalBranchResponse)))]
-pub async fn get_original_branch_handler(
-    State(state): State<GitState>,
-    Query(params): Query<GetOriginalBranchParams>,
-) -> Result<Json<OriginalBranchResponse>, AppError> {
-    Ok(Json(service::get_original_branch(&state, params).await?))
-}
-
-#[utoipa::path(get, path = "/api/git/merge-conflicts", params(("project_id" = i64, Query,), ("feature_id" = i64, Query,)), responses((status = 200, body = MergeConflictResult)))]
-pub async fn check_merge_conflicts_handler(
-    State(state): State<GitState>,
-    Query(params): Query<CheckMergeConflictsParams>,
-) -> Result<Json<MergeConflictResult>, AppError> {
-    Ok(Json(service::check_merge_conflicts(&state, params).await?))
-}
-
 #[utoipa::path(post, path = "/api/git/merge", request_body = workflow_service::MergeFeatureBranchBody, responses((status = 200, body = MergeResult)))]
 pub async fn merge_feature_branch_handler(
     State(state): State<GitState>,
@@ -161,30 +129,12 @@ pub async fn merge_feature_branch_handler(
     ))
 }
 
-#[utoipa::path(delete, path = "/api/git/branch", params(("project_id" = i64, Query,), ("feature_id" = i64, Query,), ("force" = Option<bool>, Query,)), responses((status = 200, body = SuccessResponse)))]
-pub async fn delete_feature_branch_handler(
-    State(state): State<GitState>,
-    Query(params): Query<DeleteFeatureBranchParams>,
-) -> Result<Json<SuccessResponse>, AppError> {
-    Ok(Json(service::delete_feature_branch(&state, params).await?))
-}
-
 #[utoipa::path(get, path = "/api/git/branch/delete-check", params(("project_id" = i64, Query,), ("feature_id" = i64, Query,)), responses((status = 200, body = BranchDeleteCheckResponse)))]
 pub async fn check_branch_delete_handler(
     State(state): State<GitState>,
     Query(params): Query<BranchDeleteCheckParams>,
 ) -> Result<Json<BranchDeleteCheckResponse>, AppError> {
     Ok(Json(service::check_branch_delete(&state, params).await?))
-}
-
-#[utoipa::path(get, path = "/api/git/has-uncommitted-changes", params(("project_id" = i64, Query,), ("feature_id" = i64, Query,)), responses((status = 200, body = HasUncommittedChangesResponse)))]
-pub async fn has_uncommitted_changes_handler(
-    State(state): State<GitState>,
-    Query(params): Query<HasUncommittedChangesParams>,
-) -> Result<Json<HasUncommittedChangesResponse>, AppError> {
-    Ok(Json(
-        service::has_uncommitted_changes(&state, params).await?,
-    ))
 }
 
 #[utoipa::path(get, path = "/api/git/blame", params(("project_id" = i64, Query,), ("feature_id" = Option<i64>, Query,), ("file_path" = String, Query,)), responses((status = 200, body = BlameResponse)))]
@@ -259,7 +209,7 @@ pub async fn get_uncommitted_files_handler(
 
 // Checkout handlers live alongside the service implementation in
 // `workflow_service::checkout` so this catalog stays under the 400-line cap.
-pub use workflow_service::checkout::{checkout_branch_handler, validate_checkout_handler};
+pub use workflow_service::checkout::checkout_branch_handler;
 
 #[utoipa::path(
     patch,
@@ -285,7 +235,7 @@ pub async fn update_target_branch_handler(
 #[rustfmt::skip]
 pub fn git_router() -> Router<GitState> {
     Router::new()
-        .route("/api/git/branch", get(get_branch_handler).delete(delete_feature_branch_handler))
+        .route("/api/git/branch", get(get_branch_handler))
         .route("/api/git/branch/delete-check", get(check_branch_delete_handler))
         .route("/api/git/stats", get(get_stats_handler))
         .route("/api/git/diff", get(get_diff_handler))
@@ -293,7 +243,6 @@ pub fn git_router() -> Router<GitState> {
         .route("/api/git/changed-files", get(get_changed_files_handler))
         .route("/api/git/file-content", get(get_file_content_handler))
         .route("/api/git/diff-image", get(get_diff_image_handler))
-        .route("/api/git/file-content-batch", post(get_file_content_batch_handler))
         .route("/api/git/commit-log", get(get_commit_log_handler))
         .route("/api/git/commit-graph", get(get_commit_graph_handler))
         .route("/api/git/commit-url", get(get_commit_url_handler))
@@ -307,13 +256,9 @@ pub fn git_router() -> Router<GitState> {
         .route("/api/git/stashes/drop", post(drop_stash_handler))
         .route("/api/git/index/stage", post(stage_file_handler))
         .route("/api/git/index/reset", post(reset_file_handler))
-        .route("/api/git/files", get(list_files_handler))
         .route("/api/git/worktrees", get(list_project_worktrees_handler))
         .route("/api/git/feature-worktrees", get(list_feature_worktrees_handler))
-        .route("/api/git/original-branch", get(get_original_branch_handler))
-        .route("/api/git/merge-conflicts", get(check_merge_conflicts_handler))
         .route("/api/git/merge", post(merge_feature_branch_handler))
-        .route("/api/git/has-uncommitted-changes", get(has_uncommitted_changes_handler))
         .route("/api/git/blame", get(get_blame_handler))
         // Git workflow overhaul
         .route("/api/git/branches", get(list_branches_handler))
@@ -324,10 +269,6 @@ pub fn git_router() -> Router<GitState> {
             patch(update_target_branch_handler),
         )
         .route("/api/git/checkout", post(checkout_branch_handler))
-        .route(
-            "/api/git/checkout/validate",
-            post(validate_checkout_handler),
-        )
         .route("/api/git/commit", post(commit_handler))
         .route("/api/git/push", post(push_handler))
         .route("/api/git/push-input", post(push_input_handler))

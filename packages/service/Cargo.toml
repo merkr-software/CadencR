@@ -7,7 +7,6 @@ license.workspace = true
 [dependencies]
 anyhow = "1"
 async-trait = "0.1"
-bon.workspace = true
 cadencr-acp-runtime = { path = "../acp-runtime" }
 cadencr-agents = { path = "../agents" }
 cadencr-base = { path = "../base" }

@@ -37,7 +37,7 @@ import {
 } from "@/stores/feature-layout-store";
 import { requestTabMount } from "@/stores/tab-host-registry";
 
-export interface OpenEditorFileOptions {
+interface OpenEditorFileOptions {
   /** True when the target file lives outside the feature's active workspace. */
   outsideWorkspace?: boolean;
 }

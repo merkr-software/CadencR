@@ -147,7 +147,7 @@ export function AttachmentChips({
   );
 }
 
-export function Chip({
+function Chip({
   icon,
   label,
   detail,

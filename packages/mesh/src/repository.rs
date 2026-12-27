@@ -162,19 +162,6 @@ pub async fn get_node(pool: &SqlitePool, id: &str) -> Result<Option<NodeInfo>, A
         .transpose()
 }
 
-/// Every known machine: this one first, then peers by name.
-pub async fn list_nodes(pool: &SqlitePool) -> Result<Vec<NodeInfo>, AppError> {
-    let sql = format!(
-        "SELECT {NODE_COLUMNS} FROM mesh_nodes ORDER BY is_self DESC, name COLLATE NOCASE, id"
-    );
-    sqlx::query_as::<_, NodeRow>(sqlx::AssertSqlSafe(sql))
-        .fetch_all(pool)
-        .await?
-        .into_iter()
-        .map(NodeInfo::try_from)
-        .collect()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -210,13 +197,12 @@ mod tests {
         .await
         .unwrap();
 
-        let nodes = list_nodes(&pool).await.unwrap();
-        let ids: Vec<_> = nodes.iter().map(|node| node.id.as_str()).collect();
-        assert_eq!(ids, ["self", "peer"]);
-        assert!(nodes[0].is_self && nodes[0].base_url.is_none());
-        assert_eq!(nodes[1].base_url.as_deref(), Some("https://10.0.0.2:5006"));
-        assert!(nodes[1].headless);
-        assert!(nodes.iter().all(|node| node.capabilities.is_none()));
+        let own = get_node(&pool, "self").await.unwrap().unwrap();
+        let peer = get_node(&pool, "peer").await.unwrap().unwrap();
+        assert!(own.is_self && own.base_url.is_none());
+        assert_eq!(peer.base_url.as_deref(), Some("https://10.0.0.2:5006"));
+        assert!(!peer.is_self && peer.headless);
+        assert!(own.capabilities.is_none() && peer.capabilities.is_none());
     }
 
     #[tokio::test]

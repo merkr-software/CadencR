@@ -11,7 +11,7 @@ import type { WorktreeStatus } from "@/types/workflow";
 export type LaunchWorkspace = "worktree" | "project_branch" | "project";
 
 /** The branch the project folder moves to, named after the prompt first. */
-export interface ProjectBranchLaunch {
+interface ProjectBranchLaunch {
   created: boolean;
   /** The branch it forks from; null for the one the folder is on. */
   base: string | null;

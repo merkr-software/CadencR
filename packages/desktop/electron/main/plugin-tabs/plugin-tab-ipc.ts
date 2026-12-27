@@ -41,7 +41,7 @@ interface PluginTabIpcOptions {
   preloadPath: string;
 }
 
-export function createPluginTabManager(options: PluginTabIpcOptions): PluginTabManager {
+function createPluginTabManager(options: PluginTabIpcOptions): PluginTabManager {
   const sessions = new PluginTabSessions({
     fromPartition: (partition) => session.fromPartition(partition),
     createAssetHandler: (pluginId) =>

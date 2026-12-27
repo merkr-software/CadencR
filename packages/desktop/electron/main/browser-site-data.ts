@@ -48,7 +48,7 @@ async function clearCookiesForHost(cookies: Cookies, site: URL): Promise<void> {
   }
 }
 
-export function cookieAppliesToHost(rawDomain: string | undefined, hostname: string): boolean {
+function cookieAppliesToHost(rawDomain: string | undefined, hostname: string): boolean {
   if (!rawDomain) return false;
   const domain = rawDomain.startsWith(".") ? rawDomain.slice(1) : rawDomain;
   return hostname === domain || hostname.endsWith(`.${domain}`);

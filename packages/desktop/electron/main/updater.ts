@@ -2,14 +2,17 @@ import { join } from "node:path";
 import { app, ipcMain, type BrowserWindow, type IpcMainInvokeEvent } from "electron";
 import type { AppUpdater } from "electron-updater";
 import { z } from "zod";
-import type { ChangelogImageBytes } from "../../src/shared/changelog-image";
 import { translateUi } from "../../src/shared/ui-i18n";
 import { fetchChangelogImage } from "./changelog-images";
 import { assertTrustedSender } from "./ipc";
 import { GH_OWNER, GH_REPO } from "./release-repo";
 import { detectLinuxInstallType, type LinuxInstallType } from "./linux-install-type";
 import { devUpdateEvents, UpdateStateAuthority } from "./update-state-authority";
-import type { UpdateEvent, UpdateSnapshot } from "../../src/shared/update-state";
+import type {
+  ChangelogImageBytes,
+  UpdateEvent,
+  UpdateSnapshot,
+} from "../../src/shared/update-state";
 
 /**
  * `electron-updater` and its dependencies take ~30 ms to load, and reading
@@ -327,7 +330,7 @@ interface GithubReleasePayload {
  * API. Returns `null` when the release doesn't exist or the request fails.
  * Accepts either `"0.2.0"` or `"v0.2.0"`.
  */
-export async function fetchChangelog(version: string): Promise<string | null> {
+async function fetchChangelog(version: string): Promise<string | null> {
   const tag = version.startsWith("v") ? version : `v${version}`;
   if (changelogCache.has(tag)) return changelogCache.get(tag) ?? null;
 

@@ -193,12 +193,6 @@ export function nearestSidebarPreset(config: SidebarConfig): SidebarPresetMatch 
   })).reduce((best, match) => (match.changes < best.changes ? match : best));
 }
 
-/** The preset the display options match exactly, else null (customized). */
-export function matchSidebarPreset(config: SidebarConfig): SidebarPresetId | null {
-  const { preset, changes } = nearestSidebarPreset(config);
-  return changes === 0 ? preset.id : null;
-}
-
 /** The batch write that applies a preset: its own values, the defaults for the rest. */
 export function sidebarPresetValues(presetId: SidebarPresetId): Record<string, string | null> {
   const preset = SIDEBAR_PRESETS.find((candidate) => candidate.id === presetId);

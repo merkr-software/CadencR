@@ -38,11 +38,6 @@ pub struct UpdateDiffCommentRequest {
 }
 
 #[derive(Debug, Serialize, ToSchema)]
-pub struct UpdatedResponse {
-    pub updated: u64,
-}
-
-#[derive(Debug, Serialize, ToSchema)]
 pub struct DeletedResponse {
     pub deleted: u64,
 }

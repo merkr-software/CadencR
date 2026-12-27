@@ -12,7 +12,7 @@ import { ChecksMark, DiffSize, Label } from "@/ui/marks";
 import type { ListedPull } from "./queries";
 import { statusOf, type Tone } from "./status";
 
-export const TONES: Record<Tone, string> = {
+const TONES: Record<Tone, string> = {
   you: "text-acc-orange",
   bad: "text-destructive",
   good: "text-acc-green",

@@ -3,7 +3,7 @@ import { render, screen } from "@/test-utils";
 import userEvent from "@testing-library/user-event";
 import { AgentBlock } from "./AgentBlock";
 import type { AgentBlockData } from "@/types/agent-block";
-import { serverBlocksToAgentBlocks } from "@/hooks/useFeatureAgentState-merge";
+import { serverBlocksToAgentBlocks } from "@/lib/agent-state-blocks";
 import {
   applyBlockContentBudget,
   TRUNCATION_NOTICE,

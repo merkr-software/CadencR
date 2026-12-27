@@ -45,7 +45,6 @@ const mockCreateProject = vi.fn();
 const mockDeleteProject = vi.fn();
 const mockCreateFeature = vi.fn();
 const mockArchiveProjectSessions = vi.fn();
-const _mockCreateSession = vi.fn();
 const mockProjectSettingsDialog = vi.hoisted(() => vi.fn(() => null));
 
 vi.mock("@tanstack/react-router", () => ({
@@ -129,7 +128,6 @@ vi.mock("../api/generated", async (importOriginal) => ({
   useDeleteFeature: vi.fn(() => ({ mutateAsync: vi.fn() })),
   useUpdateFeatureLabel: vi.fn(() => ({ mutate: vi.fn(), isPending: false })),
   useDeleteWorktree: vi.fn(() => ({ mutateAsync: vi.fn() })),
-  useDeleteFeatureBranch: vi.fn(() => ({ mutateAsync: vi.fn() })),
   useKillTerminalSessions: vi.fn(() => ({ mutateAsync: vi.fn() })),
   useCheckBranchDelete: vi.fn(() => ({
     data: { branch: "feature/a", target_branch: "main", merged: true },

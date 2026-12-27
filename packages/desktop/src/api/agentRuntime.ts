@@ -1,7 +1,7 @@
 import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { customInstance } from "./client";
-import { AGENT_TYPES, type AgentTypeSetting } from "../shared/models";
+import type { AgentTypeSetting } from "../shared/models";
 import type { AccessMode } from "@/types/access-mode";
 import type { PermissionMode } from "@/types/permission-mode";
 import type {
@@ -87,15 +87,9 @@ export interface AgentProfilesResponse {
   profiles: AgentProfileOption[];
 }
 
-export type ProviderSettings = Record<AgentTypeSetting, string>;
-
 interface ProviderMutationCallbacks<TVariables> {
   onSuccess?: (_data: unknown, variables: TVariables) => void;
   onError?: (_error: unknown, variables: TVariables) => void;
-}
-
-function defaultProviderSettings(): ProviderSettings {
-  return Object.fromEntries(AGENT_TYPES.map((agentType) => [agentType, ""])) as ProviderSettings;
 }
 
 interface QueryExtras {
@@ -231,26 +225,9 @@ export function useAgentProfiles(provider: string | undefined, cwd?: string, mac
   });
 }
 
-export function useGetWorkspaceProviderSettings(arg: boolean | QueryExtras = true) {
-  const { enabled = true, staleTime } = readQueryExtras(arg);
-  return useQuery({
-    queryKey: ["workspace", "provider-settings"],
-    queryFn: async () => {
-      const data = await customInstance<ProviderSettings>({
-        method: "GET",
-        url: "/api/workspace/provider-settings",
-      });
-      return { ...defaultProviderSettings(), ...data };
-    },
-    enabled,
-    staleTime,
-  });
-}
-
 export function useSetWorkspaceProviderSetting(
   callbacks?: ProviderMutationCallbacks<{ agentType: AgentTypeSetting; providerId: string }>,
 ) {
-  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({ agentType, providerId }: { agentType: AgentTypeSetting; providerId: string }) =>
       customInstance<{ value: string }>({
@@ -258,10 +235,7 @@ export function useSetWorkspaceProviderSetting(
         url: "/api/workspace/provider-settings",
         data: { agent_type: agentType, provider_id: providerId },
       }),
-    onSuccess: async (data, variables) => {
-      await queryClient.invalidateQueries({ queryKey: ["workspace", "provider-settings"] });
-      callbacks?.onSuccess?.(data, variables);
-    },
+    onSuccess: (data, variables) => callbacks?.onSuccess?.(data, variables),
     onError: (error, variables) => callbacks?.onError?.(error, variables),
   });
 }
@@ -403,23 +377,6 @@ export function useDeleteClaudeCodeCustomModel() {
   });
 }
 
-export function useGetFeatureProviderSettings(
-  featureId: number,
-  arg: boolean | QueryExtras = true,
-) {
-  const { enabled = true, staleTime } = readQueryExtras(arg);
-  return useQuery({
-    queryKey: ["features", "provider-settings", featureId],
-    queryFn: () =>
-      customInstance<ProviderSettings>({
-        method: "GET",
-        url: `/api/features/${featureId}/provider-settings`,
-      }),
-    enabled,
-    staleTime,
-  });
-}
-
 export function useSetFeatureProviderSetting(
   callbacks?: ProviderMutationCallbacks<{
     featureId: number;
@@ -427,7 +384,6 @@ export function useSetFeatureProviderSetting(
     provider: string;
   }>,
 ) {
-  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({
       featureId,
@@ -443,12 +399,7 @@ export function useSetFeatureProviderSetting(
         url: `/api/features/${featureId}/provider-settings`,
         data: { provider_type: providerType, provider },
       }),
-    onSuccess: async (data, variables) => {
-      await queryClient.invalidateQueries({
-        queryKey: ["features", "provider-settings", variables.featureId],
-      });
-      callbacks?.onSuccess?.(data, variables);
-    },
+    onSuccess: (data, variables) => callbacks?.onSuccess?.(data, variables),
     onError: (error, variables) => callbacks?.onError?.(error, variables),
   });
 }

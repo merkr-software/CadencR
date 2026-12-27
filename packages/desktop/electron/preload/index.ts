@@ -22,11 +22,14 @@ import type {
   BrowserAgentAccessRequest,
   BrowserAgentActivity,
 } from "../main/browser-types";
-import type { ChangelogImageBytes } from "../../src/shared/changelog-image";
 import type { RendererErrorReportPayload } from "../../src/shared/renderer-error";
 import type { AppCloseAnswer, AppCloseRequest } from "../../src/shared/app-close";
 import type { ServiceStatus } from "../../src/shared/service-status";
-import { UPDATE_STATE_CHANNEL, type UpdateSnapshot } from "../../src/shared/update-state";
+import {
+  UPDATE_STATE_CHANNEL,
+  type ChangelogImageBytes,
+  type UpdateSnapshot,
+} from "../../src/shared/update-state";
 import { FIRST_FRAME_CHANNEL } from "../../src/shared/first-frame";
 import {
   WINDOW_STATE_NOTICE_CHANNEL,

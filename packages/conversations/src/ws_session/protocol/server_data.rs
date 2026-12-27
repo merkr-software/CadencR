@@ -21,11 +21,6 @@ pub struct SessionTranscriptBlockPayload {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
-pub struct SessionDeletedPayload {
-    pub session_id: String,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 pub struct SessionClearedPayload {
     pub session_id: String,
     pub previous_session_id: Option<String>,
@@ -55,16 +50,6 @@ pub struct HistoryResultPayload {
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 pub struct HistoryAddedPayload {
     pub added: bool,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
-pub struct DraftResultPayload {
-    pub draft: Option<String>,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
-pub struct DraftSavedPayload {
-    pub success: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]

@@ -8,7 +8,6 @@ import {
   clearComposer,
   launchSession,
   openNewThread,
-  prepareSession,
   sendPrompt,
   waitComposer,
   waitNoActiveWork,
@@ -292,5 +291,3 @@ export async function longThread({ session, shortId, longId, runs }) {
   }
   return { open, switch: switches };
 }
-
-export { prepareSession };

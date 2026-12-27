@@ -5,9 +5,8 @@ use std::path::Path;
 
 use crate::error::AppError;
 use crate::models::WorktreeInfo;
+use crate::shared::git_cli::run_git_background;
 use crate::shared::git_cli::version::{self, GitFeature};
-use crate::shared::git_cli::{ref_exists_exactly, run_git, run_git_background, run_git_safe_refs};
-use crate::shared::worktree_paths::compute_worktree_path;
 
 /// List all worktrees for a repository.
 pub async fn list_worktrees(repo_path: &Path) -> Result<Vec<WorktreeInfo>, AppError> {
@@ -115,89 +114,6 @@ fn parse_worktree_list(output: &str) -> Vec<WorktreeInfo> {
     }
 
     worktrees
-}
-
-/// Create a git worktree with a new branch.
-/// Places the worktree at `<worktrees-root>/<project_name>/<safe_branch>`,
-/// where the root is platform-dependent — see `shared::app_paths`.
-pub async fn create_worktree(
-    repo_path: &Path,
-    branch_name: &str,
-    project_name: &str,
-) -> Result<(String, String), AppError> {
-    // Pre-flight: verify repo
-    run_git(&["rev-parse", "--git-dir"], repo_path)
-        .await
-        .map_err(|_| {
-            AppError::BadRequest(format!(
-                "Not a git repository: {}. Ensure the project path points to a valid git repo.",
-                repo_path.display()
-            ))
-        })?;
-
-    // Pre-flight: validate branch name
-    if branch_name.is_empty() || branch_name.contains(|c: char| " \t~^:?*[\\".contains(c)) {
-        return Err(AppError::BadRequest(format!(
-            "Invalid branch name: \"{branch_name}\""
-        )));
-    }
-
-    let worktree_str = compute_worktree_path(project_name, branch_name)
-        .await
-        .map_err(AppError::BadRequest)?;
-    let worktree_path = std::path::PathBuf::from(&worktree_str);
-
-    // Check if directory already exists
-    if worktree_path.exists() {
-        let existing = list_worktrees(repo_path).await?;
-        if existing.iter().any(|w| w.path == worktree_str) {
-            return Ok((worktree_str, branch_name.to_string()));
-        }
-        return Err(AppError::BadRequest(format!(
-            "Directory already exists but is not a worktree: {worktree_str}"
-        )));
-    }
-
-    // Create parent directory
-    if let Some(parent) = worktree_path.parent() {
-        tokio::fs::create_dir_all(parent)
-            .await
-            .map_err(|e| AppError::internal(format!("Failed to create directory: {e}")))?;
-    }
-
-    add_worktree_for_branch(repo_path, &worktree_str, branch_name).await?;
-    Ok((worktree_str, branch_name.to_string()))
-}
-
-/// Attach an existing branch, otherwise create it. Decided from the ref
-/// itself: Git's "already exists" message is translated with the user's
-/// locale and also names unrelated collisions. The name compares exactly: on
-/// a case-insensitive filesystem a loose `feature/abc` would otherwise answer
-/// for `Feature/ABC` and the worktree would attach that other branch.
-async fn add_worktree_for_branch(
-    repo_path: &Path,
-    worktree_path: &str,
-    branch_name: &str,
-) -> Result<(), AppError> {
-    let branch_ref = format!("refs/heads/{branch_name}");
-    if ref_exists_exactly(&branch_ref, repo_path).await? {
-        run_git_safe_refs(
-            &["worktree", "add"],
-            &[],
-            &[worktree_path, branch_name],
-            repo_path,
-        )
-        .await?;
-    } else {
-        run_git_safe_refs(
-            &["worktree", "add"],
-            &["-b", branch_name],
-            &[worktree_path],
-            repo_path,
-        )
-        .await?;
-    }
-    Ok(())
 }
 
 /// Parse `git worktree list --porcelain` and return a map of
@@ -361,76 +277,6 @@ mod tests {
         // An unborn repository has no refs. The command still succeeds and
         // should return an empty set rather than a phantom branch.
         assert!(list_local_branches(repo.path()).await.unwrap().is_empty());
-    }
-
-    #[tokio::test]
-    async fn worktree_add_creates_missing_branches_and_attaches_existing_ones() {
-        let repo = tempfile::tempdir().unwrap();
-        let worktrees = tempfile::tempdir().unwrap();
-        for args in [
-            &["init", "-q", "-b", "main"][..],
-            &[
-                "-c",
-                "user.email=t@e",
-                "-c",
-                "user.name=T",
-                "commit",
-                "-q",
-                "--allow-empty",
-                "-m",
-                "seed",
-            ][..],
-            &["branch", "existing"][..],
-        ] {
-            run_git(args, repo.path()).await.unwrap();
-        }
-        let fresh = worktrees
-            .path()
-            .join("fresh")
-            .to_string_lossy()
-            .into_owned();
-        let attached = worktrees
-            .path()
-            .join("attached")
-            .to_string_lossy()
-            .into_owned();
-
-        add_worktree_for_branch(repo.path(), &fresh, "fresh-branch")
-            .await
-            .unwrap();
-        add_worktree_for_branch(repo.path(), &attached, "existing")
-            .await
-            .unwrap();
-
-        let branches = list_worktree_branches(repo.path()).await.unwrap();
-        assert!(branches.contains_key("fresh-branch"), "{branches:?}");
-        assert!(branches.contains_key("existing"), "{branches:?}");
-
-        // A name that differs only by case is another branch: it is created
-        // (case-sensitive filesystem) or refused (a loose ref collides on a
-        // case-insensitive one), never attached as `existing`.
-        let case_only = worktrees
-            .path()
-            .join("case-only")
-            .to_string_lossy()
-            .into_owned();
-        let added = add_worktree_for_branch(repo.path(), &case_only, "Existing").await;
-        let branches = list_worktree_branches(repo.path()).await.unwrap();
-        assert_eq!(
-            branches
-                .get("existing")
-                .map(|path| path.ends_with("attached")),
-            Some(true),
-            "{branches:?}"
-        );
-        // Attached, it must be a branch of its own under exactly that name:
-        // the old lookup attached a phantom `Existing` that only resolved
-        // through the loose `existing` file.
-        if added.is_ok() {
-            assert!(ref_exists_exactly("refs/heads/Existing", repo.path())
-                .await
-                .unwrap());
-        }
     }
 
     #[test]

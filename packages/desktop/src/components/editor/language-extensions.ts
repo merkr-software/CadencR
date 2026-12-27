@@ -14,13 +14,11 @@ import { toml } from "@codemirror/legacy-modes/mode/toml";
 import { shell } from "@codemirror/legacy-modes/mode/shell";
 import { dockerFile } from "@codemirror/legacy-modes/mode/dockerfile";
 import type { Extension } from "@codemirror/state";
-import { getFileExtension, isMarkdownFile } from "@/lib/file-language";
 import { detectEditorLanguageId, type EditorLanguageId } from "@/lib/editor-language";
 import { astroSyntax } from "./astro-syntax";
 
 // Re-exported so existing editor imports keep working — the canonical
 // home for these helpers is `@/lib/file-language`.
-export { getFileExtension, isMarkdownFile };
 
 export function getLanguageExtension(
   filePath: string,

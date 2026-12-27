@@ -236,8 +236,7 @@ required; SSE / HTTP optional). The adapter MUST:
   canonical form is `mcp__<server>__<tool>`.
 - Route MCP permission elicitation (servers that opt into per-tool
   approval) through the same permission channel as native tools.
-- Support hot-swapping the MCP config when the provider exposes it
-  (Claude Code `set_mcp_servers`); otherwise re-spawn the session.
+- Apply a changed MCP config by re-spawning the session.
 
 Cadencr-managed MCP servers receive `CADENCR_MCP_APPROVAL_MODE` in their
 env so they know whether elicitation-style approval is expected.

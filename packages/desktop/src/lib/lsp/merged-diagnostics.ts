@@ -72,10 +72,8 @@ export function flattenBuckets(buckets: DiagnosticBuckets): Diagnostic[] {
 /**
  * Build the lint transaction spec for the union of all buckets in `state`.
  * Exposed for unit-testing the reducer without a live editor.
- *
- * @public
  */
-export function mergedLintTransaction(state: EditorState): ReturnType<typeof setDiagnostics> {
+function mergedLintTransaction(state: EditorState): ReturnType<typeof setDiagnostics> {
   return setDiagnostics(state, flattenBuckets(state.field(mergedDiagnosticsField)));
 }
 
@@ -94,8 +92,6 @@ const mergedDiagnosticsSync = EditorView.updateListener.of((update) => {
 /**
  * The single extension to mount per editor for merged diagnostics: the bucket
  * field plus the sync plugin.
- *
- * @public
  */
 export function mergedDiagnostics(lspIds?: readonly string[]): Extension {
   return [mergedDiagnosticsField, mergedDiagnosticsSync, lspIds ? activeServers.of(lspIds) : []];

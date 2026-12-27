@@ -100,11 +100,6 @@ pub(super) async fn nvim_version() -> String {
         .to_string()
 }
 
-/// Whether `nvim` is spawnable, resolving PATH the same way `start` does.
-pub async fn nvim_available() -> bool {
-    !nvim_version().await.is_empty()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

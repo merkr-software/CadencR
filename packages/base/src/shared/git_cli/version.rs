@@ -2,24 +2,16 @@
 //!
 //! The service supports any Git from 2.25 on (Ubuntu 22.04 ships 2.34). Each
 //! newer feature it uses is a [`GitFeature`] naming the release that brought
-//! it: call sites ask [`supports`] to pick a compatible fallback, or
-//! [`require`] when there is none, so an old Git yields an error naming both
-//! versions instead of Git's own `unknown option`.
+//! it: call sites ask [`supports`] to pick a compatible fallback.
 
 use std::sync::OnceLock;
 
-use axum::http::StatusCode;
 use cli_discovery::{parse_version_string, VersionKey};
 use tracing::{info, warn};
-
-use crate::error::AppError;
 
 /// A Git feature newer than the oldest Git the service supports.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum GitFeature {
-    /// `git merge-tree --write-tree`: the merge-conflict preview. No fallback
-    /// gives the same answer without touching a worktree.
-    MergeTreeWriteTree,
     /// `git worktree list --porcelain -z`. Fallback: newline-separated
     /// records, which only a worktree path holding a newline breaks.
     WorktreeListNul,
@@ -29,15 +21,10 @@ pub enum GitFeature {
 }
 
 impl GitFeature {
-    pub const ALL: [GitFeature; 3] = [
-        GitFeature::MergeTreeWriteTree,
-        GitFeature::WorktreeListNul,
-        GitFeature::DiffMerges,
-    ];
+    pub const ALL: [GitFeature; 2] = [GitFeature::WorktreeListNul, GitFeature::DiffMerges];
 
     pub fn minimum(self) -> VersionKey {
         match self {
-            GitFeature::MergeTreeWriteTree => VersionKey(2, 38, 0),
             GitFeature::WorktreeListNul => VersionKey(2, 36, 0),
             GitFeature::DiffMerges => VersionKey(2, 31, 0),
         }
@@ -46,7 +33,6 @@ impl GitFeature {
     /// What the user loses without it.
     pub fn label(self) -> &'static str {
         match self {
-            GitFeature::MergeTreeWriteTree => "Merge conflict preview",
             GitFeature::WorktreeListNul => "Worktree paths containing line breaks",
             GitFeature::DiffMerges => "File counts of merge commits in the commit graph",
         }
@@ -149,29 +135,6 @@ pub fn supports(feature: GitFeature) -> bool {
     detected().is_none_or(|version| feature.supported_by(version))
 }
 
-/// Refuse a flow `feature` has no fallback for, naming both versions.
-#[track_caller]
-pub fn require(feature: GitFeature) -> Result<(), AppError> {
-    check(feature, detected())
-}
-
-#[track_caller]
-fn check(feature: GitFeature, installed: Option<VersionKey>) -> Result<(), AppError> {
-    match installed {
-        Some(version) if !feature.supported_by(version) => Err(AppError::coded(
-            StatusCode::CONFLICT,
-            "GIT_VERSION_UNSUPPORTED",
-            format!(
-                "{} needs Git {} or later; the installed Git is {}. Update Git to use it.",
-                feature.label(),
-                feature.minimum().to_string_dotted(),
-                version.to_string_dotted()
-            ),
-        )),
-        _ => Ok(()),
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -212,25 +175,10 @@ mod tests {
     }
 
     #[test]
-    fn ubuntu_2204_git_lacks_the_two_newest_features() {
+    fn ubuntu_2204_git_lacks_the_newest_feature() {
         let ubuntu = VersionKey(2, 34, 1);
-        assert_eq!(
-            unsupported(ubuntu),
-            vec![GitFeature::MergeTreeWriteTree, GitFeature::WorktreeListNul]
-        );
-        assert!(unsupported(VersionKey(2, 38, 0)).is_empty());
+        assert_eq!(unsupported(ubuntu), vec![GitFeature::WorktreeListNul]);
+        assert!(unsupported(VersionKey(2, 36, 0)).is_empty());
         assert_eq!(unsupported(VersionKey(2, 25, 1)), GitFeature::ALL.to_vec());
-    }
-
-    #[test]
-    fn a_required_feature_names_both_versions() {
-        let error = check(GitFeature::MergeTreeWriteTree, Some(VersionKey(2, 34, 1))).unwrap_err();
-        assert_eq!(
-            error.to_string(),
-            "Merge conflict preview needs Git 2.38.0 or later; the installed Git is 2.34.1. \
-             Update Git to use it."
-        );
-        assert!(check(GitFeature::MergeTreeWriteTree, Some(VersionKey(2, 38, 0))).is_ok());
-        assert!(check(GitFeature::MergeTreeWriteTree, None).is_ok());
     }
 }

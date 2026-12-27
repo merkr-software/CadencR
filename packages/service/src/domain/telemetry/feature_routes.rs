@@ -32,7 +32,6 @@ const MCP_PREFIX: &str = "/internal/mcp/";
 #[rustfmt::skip]
 const ROUTES: &[(Method, &str, F)] = &[
     (Method::POST, "/api/projects/clone", F::ProjectClone),
-    (Method::POST, "/api/projects/{id}/imports/claude-code", F::ConversationImport),
     (Method::POST, "/api/projects/{id}/imports/{provider}", F::ConversationImport),
     (Method::POST, "/api/projects/{id}/archive-sessions", F::ConversationBulkArchive),
     (Method::POST, "/api/features/{id}/archive", F::ConversationArchive),
@@ -49,7 +48,6 @@ const ROUTES: &[(Method, &str, F)] = &[
     (Method::POST, "/api/git/push", F::GitPush),
     (Method::POST, "/api/git/merge", F::GitMerge),
     (Method::POST, "/api/git/checkout", F::GitCheckout),
-    (Method::DELETE, "/api/git/branch", F::GitBranchDelete),
     (Method::POST, "/api/git/index/stage", F::GitStage),
     (Method::POST, "/api/git/index/reset", F::GitStage),
     (Method::POST, "/api/git/stashes/push", F::GitStash),
@@ -61,7 +59,7 @@ const ROUTES: &[(Method, &str, F)] = &[
     (Method::POST, "/api/git/pr/merge", F::GitPrMerge),
     (Method::PUT, "/api/git/forge/token", F::GitForgeToken),
     (Method::POST, "/api/features/{feature_id}/diff-comments", F::DiffComment),
-    (Method::PUT, "/api/features/{feature_id}/diff-comments/sent", F::DiffCommentSend),
+    (Method::DELETE, "/api/features/{feature_id}/diff-comments/pending", F::DiffCommentSend),
     (Method::POST, "/api/features/{feature_id}/diff-viewed", F::DiffViewed),
     (Method::POST, "/api/editor/write", F::EditorSave),
     (Method::POST, "/api/editor/format", F::EditorFormat),
@@ -369,7 +367,7 @@ mod tests {
         let seen = |method: Method, path: &'static str| async move {
             let app = Router::new()
                 .route("/api/git/commit", post(|| async {}).get(|| async {}))
-                .route("/api/sessions/{session_id}/draft", post(|| async {}))
+                .route("/api/layout-state", post(|| async {}))
                 .layer(axum::middleware::from_fn(
                     |request: Request, _: Next| async move {
                         used_feature(&request).map_or("none", |(feature, _)| feature.as_str())
@@ -382,7 +380,7 @@ mod tests {
         };
         assert_eq!(seen(Method::POST, "/api/git/commit").await, "git_commit");
         assert_eq!(seen(Method::GET, "/api/git/commit").await, "none");
-        assert_eq!(seen(Method::POST, "/api/sessions/7/draft").await, "none");
+        assert_eq!(seen(Method::POST, "/api/layout-state").await, "none");
     }
 
     #[test]
@@ -417,7 +415,7 @@ mod tests {
             command_features(&WsEnvelope::new(domain, action, serde_json::json!({})))
         };
         assert_eq!(command("session", "compact"), [F::ConversationCompact]);
-        assert!(command("session", "draft.save").is_empty());
+        assert!(command("session", "history.add").is_empty());
         assert!(command("session", "model.set").is_empty());
         assert!(command("app", "compact").is_empty());
     }

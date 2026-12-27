@@ -40,7 +40,7 @@ interface ContextMenuActionButtonProps extends SharedActionProps {
   className?: string;
 }
 
-export function ContextMenuShortcutHint({
+function ContextMenuShortcutHint({
   shortcutId,
   shortcutKeys,
   destructive,

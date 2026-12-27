@@ -4,8 +4,7 @@ use sqlx::SqlitePool;
 
 use super::models::{
     ArchivePreview, ArchiveProjectSessionsResponse, CreateFeatureResponse, Feature,
-    FeatureActivity, FeatureModelSettings, FeatureProviderSettings, FeatureSetting, FeatureStatus,
-    IsEmptyResponse, WorkingDirResponse,
+    FeatureActivity, FeatureSetting, FeatureStatus, IsEmptyResponse, WorkingDirResponse,
 };
 use super::repository;
 use crate::error::AppError;
@@ -267,13 +266,6 @@ pub async fn set_feature_setting(
     repository::set_feature_setting(pool, feature_id, key, value).await
 }
 
-pub async fn get_feature_model_settings(
-    pool: &SqlitePool,
-    feature_id: i64,
-) -> Result<FeatureModelSettings, AppError> {
-    repository::get_feature_model_settings(pool, feature_id).await
-}
-
 pub async fn set_feature_model_setting(
     pool: &SqlitePool,
     feature_id: i64,
@@ -281,13 +273,6 @@ pub async fn set_feature_model_setting(
     model: &str,
 ) -> Result<(), AppError> {
     repository::set_feature_model_setting(pool, feature_id, model_type, model).await
-}
-
-pub async fn get_feature_provider_settings(
-    pool: &SqlitePool,
-    feature_id: i64,
-) -> Result<FeatureProviderSettings, AppError> {
-    repository::get_feature_provider_settings(pool, feature_id).await
 }
 
 pub async fn set_feature_provider_setting(

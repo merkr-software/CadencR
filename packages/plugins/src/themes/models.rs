@@ -75,16 +75,6 @@ pub struct CreateThemeResponse {
     pub workspace: super::workspace::ThemeWorkspace,
 }
 
-#[derive(Debug, Deserialize, ToSchema)]
-pub struct WriteThemeRequest {
-    pub content: String,
-}
-
-#[derive(Debug, Serialize, ToSchema)]
-pub struct WriteThemeResponse {
-    pub theme: UserTheme,
-}
-
 #[derive(Debug, Serialize, ToSchema)]
 pub struct DeleteThemeResponse {
     pub success: bool,

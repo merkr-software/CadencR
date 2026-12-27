@@ -28,6 +28,17 @@ describe("ConversationSearchIndex", () => {
     expect(snapshot.matchAt(6)).toBeNull();
   });
 
+  it("matches nothing for an empty or whitespace query", () => {
+    const items = [row(block("a", "The quick brown fox"))];
+    expect(new ConversationSearchIndex().update(items, "").matchCount).toBe(0);
+    expect(new ConversationSearchIndex().update(items, "   ").matchCount).toBe(0);
+  });
+
+  it("counts occurrences that do not overlap", () => {
+    const items = [row(block("x", "aaaa"))];
+    expect(new ConversationSearchIndex().update(items, "aa").matchCount).toBe(2);
+  });
+
   it("preserves a match identity through prepend and reorder", () => {
     const first = block("first", "needle");
     const active = block("active", "needle needle");

@@ -19,14 +19,12 @@ use super::protocol::NeovimStartResponse;
 mod file;
 mod lifecycle;
 mod startup;
-pub(super) use lifecycle::nvim_available;
 use lifecycle::{nvim_version, wait_for_socket, StartupPty};
 
 /// A running Neovim process for one feature: its PTY (display) and its
 /// control socket (programmatic file-open / cursor jumps).
 struct NeovimHandle {
     pty_id: String,
-    #[allow(dead_code)]
     control_socket: PathBuf,
     /// Owned so the socket's temp directory outlives the process.
     _socket_dir: tempfile::TempDir,
@@ -214,7 +212,6 @@ impl NeovimManager {
 
     /// PTY id backing this feature's Neovim, so the WS layer can attach to the
     /// existing broadcast channel rather than opening a second stream.
-    #[allow(dead_code)]
     pub(crate) async fn pty_id(&self, feature_id: i64) -> Option<String> {
         self.processes
             .lock()
@@ -224,7 +221,6 @@ impl NeovimManager {
     }
 
     /// Path of this feature's `--listen` control socket.
-    #[allow(dead_code)]
     pub(crate) async fn control_socket_path(&self, feature_id: i64) -> Option<PathBuf> {
         self.processes
             .lock()

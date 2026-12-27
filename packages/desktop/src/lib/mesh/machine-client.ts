@@ -14,7 +14,7 @@ const REDACTED = "[redacted]";
 /** A machine across the network answers slower than the local service: still bounded. */
 const MACHINE_REQUEST_TIMEOUT_MS = 20_000;
 
-export interface MachineRequest {
+interface MachineRequest {
   params?: Record<string, unknown>;
   signal?: AbortSignal;
 }

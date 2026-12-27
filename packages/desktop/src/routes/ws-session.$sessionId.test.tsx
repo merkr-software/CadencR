@@ -335,10 +335,6 @@ vi.mock("@/api/generated", () => ({
   })),
   useSetFeatureSetting: vi.fn(() => ({ mutateAsync: mocks.mockSetFeatureSettingMutateAsync })),
   useCheckoutBranch: vi.fn(() => ({ mutateAsync: mocks.mockCheckoutBranchMutateAsync })),
-  useValidateCheckout: vi.fn(() => ({
-    mutateAsync: vi.fn().mockResolvedValue({ success: true }),
-    isPending: false,
-  })),
   useStartRoute: vi.fn(() => ({ mutateAsync: vi.fn().mockResolvedValue(undefined as never) })),
   useOpenFileRoute: vi.fn(() => ({ mutateAsync: vi.fn().mockResolvedValue(undefined as never) })),
   getListBranchesQueryKey: vi.fn((params: { project_id: number }) => [

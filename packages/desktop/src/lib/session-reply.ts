@@ -15,7 +15,7 @@ export function isSessionReplyStatus(status: string | undefined): status is Sess
     status === "completed" || status === "waiting" || status === "failed" || status === "stopped"
   );
 }
-export type SessionReplyLink = "spawned" | "messaged";
+type SessionReplyLink = "spawned" | "messaged";
 
 export interface SessionReplyEnvelope {
   responderSessionId: number;

@@ -769,11 +769,6 @@
           "read": "Solo lectura",
           "sheetTitle": "Modo"
         },
-        "modelPickerRow": {
-          "inheritModel": "Heredar ({{model}})",
-          "noOptionFound": "No se ha encontrado ninguna opción.",
-          "searchOptions": "Buscar opciones…"
-        },
         "modelSelector": {
           "failedToLoadProviderCatalog": "No se ha podido cargar el catálogo de proveedores.",
           "failedToLoadTheModelSelection": "No se ha podido cargar la selección de modelos.",
@@ -1319,9 +1314,6 @@
       "plan": {
         "sendFailed": "No se ha podido enviar tu decisión sobre el plan",
         "timeout": "Se ha agotado el tiempo de espera de la respuesta al plan."
-      },
-      "question": {
-        "numbered": "Pregunta {{number}}"
       },
       "referencedWorktreeTip": {
         "checkingTheReferencedConversationForAWorktree": "Comprobando si la conversación mencionada tiene un árbol de trabajo…",
@@ -9391,16 +9383,6 @@
           "typeParam": "parámetro de tipo",
           "variable": "variable"
         },
-        "template": {
-          "date": "Fecha actual (YYYY-MM-DD)",
-          "feature_description": "Descripción de la función (PRD o texto del usuario)",
-          "feature_title": "Nombre de la función indicado por el usuario",
-          "phaseArtifact": "Artefacto de la fase «{{phase}}»",
-          "phase_name": "Nombre de la fase actual",
-          "prior_artifacts": "Artefactos concatenados de las fases de entrada",
-          "project_name": "Nombre del proyecto",
-          "project_path": "Ruta del proyecto en el sistema de archivos"
-        },
         "transport": {
           "connectFailed": "La conexión LSP falló",
           "disconnected": "El canal LSP no está conectado",
@@ -9626,8 +9608,7 @@
         "diffHeader": {
           "filesChanged_many": "{{count, number}} archivos modificados",
           "filesChanged_one": "{{count, number}} archivo modificado",
-          "filesChanged_other": "{{count, number}} archivos modificados",
-          "filesChanged_zero": "{{count, number}} archivos modificados"
+          "filesChanged_other": "{{count, number}} archivos modificados"
         },
         "diffImageView": {
           "added": "Añadido",
@@ -9643,31 +9624,6 @@
         "diffLayout": {
           "expandGitFileList": "Desplegar la lista de archivos de Git",
           "resizeGitFileList": "Redimensionar la lista de archivos Git"
-        },
-        "diffSearch": {
-          "clearSearchEscape": "Borrar búsqueda (Escape)",
-          "nextMatchEnter": "Siguiente coincidencia (Enter)",
-          "previousMatchShortcut": "Coincidencia anterior ({{shortcut}})",
-          "searchInDiff": "Buscar en las diferencias"
-        },
-        "diffSettings": {
-          "autoLoadFullDiff": "Cargar automáticamente todos los cambios",
-          "diffMode": "Modo de diferencias",
-          "diffSettings": "Ajustes de la vista de diferencias",
-          "disable": "Desactivar",
-          "enable": "Activar",
-          "fontSize": "Tamaño de la fuente",
-          "highlightEngine": "Motor de resaltado",
-          "highlightMode": "Modo de resaltado",
-          "large": "Grande",
-          "lineMode": "Modo de línea",
-          "medium": "Mediano",
-          "noWrap": "Sin ajuste de línea",
-          "reloadReq": "(requiere recargar)",
-          "small": "Pequeño",
-          "split": "En columnas",
-          "unified": "Unificado",
-          "wrap": "Ajustar líneas"
         },
         "diffViewer": {
           "loadingDiff": "Cargando diferencias…",

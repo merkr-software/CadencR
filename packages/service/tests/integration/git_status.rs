@@ -188,10 +188,6 @@ async fn non_git_project_read_endpoints_return_empty_results() {
         ("worktrees?project_id=1", serde_json::json!([])),
         ("feature-worktrees?project_id=1", serde_json::json!([])),
         (
-            "worktree/info?project_id=1&feature_id=1",
-            serde_json::json!(null),
-        ),
-        (
             "stats?feature_id=1",
             serde_json::json!({"files_changed": 0, "insertions": 0, "deletions": 0}),
         ),
@@ -203,13 +199,8 @@ async fn non_git_project_read_endpoints_return_empty_results() {
             "changed-files?feature_id=1&mode=worktree",
             serde_json::json!([]),
         ),
-        ("files?feature_id=1", serde_json::json!([])),
         ("file-blob-shas?feature_id=1", serde_json::json!([])),
         ("stashes?feature_id=1", serde_json::json!([])),
-        (
-            "has-uncommitted-changes?project_id=1&feature_id=1",
-            serde_json::json!({"has_changes": false}),
-        ),
         ("uncommitted-files?feature_id=1", serde_json::json!([])),
         (
             "blame?project_id=1&feature_id=1&file_path=notes.txt",

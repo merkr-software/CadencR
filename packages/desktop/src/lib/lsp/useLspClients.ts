@@ -123,8 +123,6 @@ function useAcquireLspClients({
  * Resolve each id's root, acquire a client per id, and keep the set in sync
  * with `lspIds`. Returns the ready clients plus an aggregate status (error if
  * the type checker errors; reconnecting/starting/ready otherwise).
- *
- * @public
  */
 export function useLspClients({
   workspaceRoot,

@@ -57,22 +57,6 @@ pub async fn create_schedule_handler(
     Ok(Json(repository::insert(&state.write_pool, body).await?))
 }
 
-#[utoipa::path(
-    get,
-    path = "/api/schedules/{id}",
-    params(("id" = i64, Path,)),
-    responses((status = 200, body = Schedule), (status = 404, description = "Schedule not found"))
-)]
-pub async fn get_schedule_by_id_handler(
-    State(state): State<SchedulesState>,
-    Path(id): Path<i64>,
-) -> Result<Json<Schedule>, AppError> {
-    repository::get(&state.read_pool, id)
-        .await?
-        .map(Json)
-        .ok_or_else(|| AppError::NotFound(format!("schedule {id} not found")))
-}
-
 /// Replace a schedule's rule. Run history is preserved.
 #[utoipa::path(
     put,
@@ -148,9 +132,7 @@ pub fn schedules_router() -> Router<SchedulesContext> {
         )
         .route(
             "/api/schedules/{id}",
-            get(get_schedule_by_id_handler)
-                .put(update_schedule_handler)
-                .delete(delete_schedule_handler),
+            put(update_schedule_handler).delete(delete_schedule_handler),
         )
         .route(
             "/api/schedules/{id}/enabled",

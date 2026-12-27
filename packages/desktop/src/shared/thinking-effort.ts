@@ -11,15 +11,6 @@ const EMPTY_THINKING_EFFORT_LEVELS: ThinkingEffortLevel[] = [];
 const supportedLevelsCache = new WeakMap<string[], ThinkingEffortLevel[]>();
 const effortLabelCache = new Map<ThinkingEffortLevel, string>();
 
-/**
- * Workspace setting key for the last-used thinking effort on a given
- * provider/model pair. Mirrors the Rust helper
- * `domain::settings::thinking_effort_model_key`.
- */
-export function thinkingEffortModelKey(providerId: string, modelId: string): string {
-  return `thinking_effort_model_${providerId}_${modelId}`;
-}
-
 export function parseThinkingEffort(
   value: string | null | undefined,
 ): ThinkingEffortLevel | undefined {

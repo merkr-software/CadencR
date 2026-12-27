@@ -31,8 +31,3 @@ export function availableCatalogProviders<T extends CatalogProviderLike>(
     (provider) => provider.status == null || provider.status === "available",
   );
 }
-
-const PHASE_MODEL_KEY_PREFIX = "model_phase_";
-export function phaseModelKey(slug: string): string {
-  return `${PHASE_MODEL_KEY_PREFIX}${slug}`;
-}

@@ -13,12 +13,7 @@ import {
   resetGitInvalidationSchedulingForTest,
 } from "./ws-git-status-handler";
 import { useGitStatusStore } from "./useGitStatusStore";
-import {
-  selectCommitOutput,
-  selectCommitOutcome,
-  selectCommitRunning,
-  useCommitOutputStore,
-} from "./useCommitOutputStore";
+import { commitOutput, useCommitOutputStore } from "./useCommitOutputStore";
 import { selectPushOutput, selectPushRunning, usePushOutputStore } from "./usePushOutputStore";
 import { mergeOutput, updateOutput } from "./gitRunOutputStores";
 import { queryClient } from "@/lib/queryClient";
@@ -408,9 +403,9 @@ describe("handleGitEnvelope", () => {
     handleGitEnvelope("commit.complete", { feature_id: 7, success: false });
 
     const state = useCommitOutputStore.getState();
-    expect(selectCommitOutput(7)(state)).toBe("pre-commit\ncreated commit\n");
-    expect(selectCommitRunning(7)(state)).toBe(false);
-    expect(selectCommitOutcome(7)(state)).toBe("error");
+    expect(commitOutput.selectOutput(7)(state)).toBe("pre-commit\ncreated commit\n");
+    expect(commitOutput.selectRunning(7)(state)).toBe(false);
+    expect(commitOutput.selectOutcome(7)(state)).toBe("error");
   });
 
   it("routes push lifecycle envelopes into the push output store", () => {
@@ -473,7 +468,7 @@ describe("handleGitEnvelope", () => {
     handleGitEnvelope("commit.start", { feature_id: 7 });
     handleGitEnvelope("commit.complete", { feature_id: 7 });
 
-    expect(selectCommitRunning(7)(useCommitOutputStore.getState())).toBe(true);
+    expect(commitOutput.selectRunning(7)(useCommitOutputStore.getState())).toBe(true);
   });
 
   it("ignores malformed commit and push lifecycle payloads", () => {

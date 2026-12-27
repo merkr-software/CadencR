@@ -118,7 +118,6 @@ function bodyFor(props: LspStatusIndicatorProps, t: UiTranslator): string {
   }
 }
 
-/** @public */
 export const LspStatusIndicator = memo(function LspStatusIndicator(props: LspStatusIndicatorProps) {
   const { t } = useUiTranslation();
   const visual = visualFor(props.status, t);

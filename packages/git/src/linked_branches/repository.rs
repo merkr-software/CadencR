@@ -17,8 +17,6 @@ pub struct LinkedBranchRow {
     pub origin: String,
     pub target_branch: Option<String>,
     pub last_seen_at: String,
-    pub pr_number: Option<i64>,
-    pub pr_state: Option<String>,
 }
 
 /// Linked branches of `feature_id`, most recently seen first.
@@ -27,7 +25,7 @@ pub async fn list_linked(
     feature_id: i64,
 ) -> Result<Vec<LinkedBranchRow>, AppError> {
     Ok(sqlx::query_as(
-        "SELECT branch, origin, target_branch, last_seen_at, pr_number, pr_state \
+        "SELECT branch, origin, target_branch, last_seen_at \
          FROM feature_branches \
          WHERE feature_id = ? AND unlinked_at IS NULL \
          ORDER BY last_seen_at DESC, id DESC",

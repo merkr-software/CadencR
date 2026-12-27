@@ -79,7 +79,6 @@ tracked_features! {
     GitPush => "git_push",
     GitMerge => "git_merge",
     GitCheckout => "git_checkout",
-    GitBranchDelete => "git_branch_delete",
     GitStage => "git_stage",
     GitStash => "git_stash",
     GitUpdateBranch => "git_update_branch",

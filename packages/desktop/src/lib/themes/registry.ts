@@ -24,7 +24,7 @@ import {
 } from "./types";
 
 /** All themes shipped with Cadencr, keyed by id. */
-export const THEMES: Record<BuiltInThemeId, ThemeDefinition> = {
+const THEMES: Record<BuiltInThemeId, ThemeDefinition> = {
   "cadencr-dark": CADENCR_DARK_THEME,
   "cadencr-light": CADENCR_LIGHT_THEME,
   "cadencr-terminal-dark": TERMINAL_DARK_THEME,

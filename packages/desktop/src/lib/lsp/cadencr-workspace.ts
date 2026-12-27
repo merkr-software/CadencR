@@ -45,8 +45,6 @@ class CadencrWorkspaceFile implements WorkspaceFile {
  * hasn't opened yet. Implementations should open the file in the appropriate
  * pane and resolve to its `EditorView` once mounted; resolve `null` if the
  * file can't be displayed (path outside workspace, etc.).
- *
- * @public
  */
 export type DisplayFileHandler = (absPath: string) => Promise<EditorView | null>;
 
@@ -58,7 +56,6 @@ export type DisplayFileHandler = (absPath: string) => Promise<EditorView | null>
  */
 const DISPLAY_FILE_TIMEOUT_MS = 5_000;
 
-/** @public */
 export class CadencrWorkspace extends Workspace {
   files: CadencrWorkspaceFile[] = [];
   private fileVersions: Record<string, number> = Object.create(null);

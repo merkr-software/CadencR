@@ -80,11 +80,10 @@ pub(crate) async fn end_background_work(
 
 async fn capture_shutdown(pool: &SqlitePool, scope: CaptureScope<'_>) -> Result<u64, sqlx::Error> {
     let mut tx = pool.begin_with("BEGIN IMMEDIATE").await?;
-    let intents = super::quit_intent::read(&mut tx).await?;
     let count = store::capture_with_intent(
         &mut tx,
         Cause::Shutdown,
-        intents,
+        Intent::Resume.into(),
         Some(app_version()),
         scope,
     )
@@ -172,15 +171,20 @@ pub(super) async fn capture_left_behind_once_with_quit(
     stop_after_crash: bool,
 ) -> Result<u64, sqlx::Error> {
     let mut tx = pool.begin().await?;
-    let previous_intent = super::quit_intent::take(&mut tx).await?;
-    let intents = if stop_after_crash {
-        Intent::Stop.into()
+    let intent = if stop_after_crash {
+        Intent::Stop
     } else {
-        previous_intent.unwrap_or(Intent::Resume.into())
+        Intent::Resume
     };
     super::user_stop::reconcile(&mut tx).await?;
-    let count =
-        store::capture_with_intent(&mut tx, Cause::Crash, intents, None, CaptureScope::All).await?;
+    let count = store::capture_with_intent(
+        &mut tx,
+        Cause::Crash,
+        intent.into(),
+        None,
+        CaptureScope::All,
+    )
+    .await?;
     super::background_work::clear(&mut tx).await?;
     WsSessionPersistence::cleanup_stale_sessions(&mut *tx).await?;
     tx.commit().await?;
@@ -195,10 +199,7 @@ fn startup_failure_report(failures: &[String]) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::CaptureScope;
-    use super::{
-        capture_left_behind, capture_left_behind_once, capture_shutdown, startup_failure_report,
-    };
+    use super::{capture_left_behind, capture_left_behind_once, startup_failure_report};
     use crate::restart_continuations::store::{list_pending, tests::session};
     use crate::test_support::fixture;
 
@@ -287,36 +288,6 @@ mod tests {
         }
     }
 
-    #[tokio::test]
-    async fn a_confirmed_quit_vetoes_pending_resumes_and_captures_both_kinds_as_stopped() {
-        let (pool, _, feature_id) = fixture().await;
-        let earlier = session(&pool, feature_id, "running").await;
-        super::store::capture_running(&pool, super::Cause::Crash, super::Intent::Resume, None)
-            .await
-            .unwrap();
-        let active = session(&pool, feature_id, "running").await;
-        let background = session(&pool, feature_id, "completed").await;
-        super::super::record_background_work(&pool, background, Some(chrono::Utc::now()))
-            .await
-            .unwrap();
-
-        // Crash-safe checkpoint: Electron waits for this write before it can
-        // close the sidecar. Every later capture must run with this intent.
-        super::super::quit_intent::record(&pool, false, false)
-            .await
-            .unwrap();
-        assert_eq!(capture_shutdown(&pool, CaptureScope::All).await.unwrap(), 2);
-        assert_eq!(capture_left_behind_once(&pool).await.unwrap(), 0);
-
-        let pending = list_pending(&pool).await.unwrap();
-        assert_eq!(
-            pending.iter().map(|row| row.session_id).collect::<Vec<_>>(),
-            [earlier, active, background]
-        );
-        assert!(pending.iter().all(|row| row.stop_requested()));
-        assert!(pending[2].background_work());
-    }
-
     async fn messages(pool: &sqlx::SqlitePool, session_id: i64) -> Vec<(String, String)> {
         sqlx::query_as(
             "SELECT message_type, content FROM agent_messages WHERE session_id = ? ORDER BY id",
@@ -327,41 +298,14 @@ mod tests {
         .unwrap()
     }
 
-    /// Both captures of a quit that stopped its agents failed; the start
-    /// after it finds the work its reader kept, and still keeps it stopped.
-    #[tokio::test]
-    async fn a_quit_whose_capture_failed_keeps_its_intent() {
-        let (pool, _, feature_id) = fixture().await;
-        let waiting = session(&pool, feature_id, "completed").await;
-        super::super::record_background_work(&pool, waiting, Some(chrono::Utc::now()))
-            .await
-            .unwrap();
-        super::super::quit_intent::record(&pool, true, false)
-            .await
-            .unwrap();
-        let mut failures = Vec::new();
-
-        capture_left_behind(&pool, &mut failures, false)
-            .await
-            .unwrap();
-
-        assert!(failures.is_empty(), "{failures:?}");
-        let pending = list_pending(&pool).await.unwrap();
-        assert_eq!(pending.len(), 1);
-        assert!(pending[0].stop_requested());
-    }
-
     /// A capture that fails at startup consumes nothing: the next start
-    /// still finds the quit's intent and the work it was owed.
+    /// still finds the work it was owed.
     #[tokio::test]
     async fn a_failed_startup_capture_leaves_everything_for_the_next_start() {
         let (pool, _, feature_id) = fixture().await;
         let waiting = session(&pool, feature_id, "completed").await;
         let mid_turn = session(&pool, feature_id, "running").await;
         super::super::record_background_work(&pool, waiting, Some(chrono::Utc::now()))
-            .await
-            .unwrap();
-        super::super::quit_intent::record(&pool, true, false)
             .await
             .unwrap();
         sqlx::query("ALTER TABLE restart_continuations RENAME TO unavailable")
@@ -375,14 +319,11 @@ mod tests {
             .unwrap();
 
         assert_eq!(failures.len(), 1, "the failure is reported");
-        let left: (i64, i64) = sqlx::query_as(
-            "SELECT (SELECT COUNT(*) FROM restart_quit_intent),
-                    (SELECT COUNT(*) FROM agent_background_work)",
-        )
-        .fetch_one(&pool)
-        .await
-        .unwrap();
-        assert_eq!(left, (1, 1));
+        let left: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM agent_background_work")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        assert_eq!(left, 1);
         let status: String = sqlx::query_scalar("SELECT status FROM agent_sessions WHERE id = ?")
             .bind(mid_turn)
             .fetch_one(&pool)

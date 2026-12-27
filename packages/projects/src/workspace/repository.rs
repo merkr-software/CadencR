@@ -1,24 +1,8 @@
-use super::models::{AgentProviderSettings, ModelSettings, Setting};
+use super::models::Setting;
 use crate::error::AppError;
 use sqlx::SqlitePool;
-use std::collections::HashMap;
 
-use cadencr_agents::providers::provider_default_model;
-use cadencr_agents::runtime::{
-    default_provider_settings, model_setting_key, runtime_setting_key, validate_agent_type,
-};
-
-const MODEL_KEYS: &[(&str, &str)] = &[
-    ("session", "model_session"),
-    ("auto_name", "model_auto_name"),
-];
-
-fn provider_keys() -> [(&'static str, String); 2] {
-    [
-        ("session", runtime_setting_key("session")),
-        ("auto_name", runtime_setting_key("auto_name")),
-    ]
-}
+use cadencr_agents::runtime::{model_setting_key, runtime_setting_key, validate_agent_type};
 
 // Global settings now live in `~/.cadencr/settings/settings.json` rather than
 // the SQLite `settings` table. These functions delegate to `settings_store`;
@@ -58,35 +42,6 @@ pub async fn list_settings(_pool: &SqlitePool) -> Result<Vec<Setting>, AppError>
     cadencr_base::settings_store::global_list()
 }
 
-pub async fn get_model_settings(pool: &SqlitePool) -> Result<ModelSettings, AppError> {
-    let provider_settings = get_provider_settings(pool).await?;
-    let provider_by_agent = [
-        ("session", provider_settings.session.as_str()),
-        ("auto_name", provider_settings.auto_name.as_str()),
-    ];
-    let mut defaults_by_provider = HashMap::new();
-    let mut models_by_agent = HashMap::new();
-
-    for ((agent_type, provider_id), (_, db_key)) in provider_by_agent.into_iter().zip(MODEL_KEYS) {
-        if let Some(model) = get_setting(pool, db_key).await? {
-            models_by_agent.insert(agent_type, model);
-            continue;
-        }
-        if !defaults_by_provider.contains_key(provider_id) {
-            let default = provider_default_model(provider_id).await?;
-            defaults_by_provider.insert(provider_id, default);
-        }
-        if let Some(model) = defaults_by_provider[provider_id].as_ref() {
-            models_by_agent.insert(agent_type, model.clone());
-        }
-    }
-
-    Ok(ModelSettings {
-        session: models_by_agent.remove("session").unwrap_or_default(),
-        auto_name: models_by_agent.remove("auto_name").unwrap_or_default(),
-    })
-}
-
 pub async fn set_model_setting(
     pool: &SqlitePool,
     agent_type: &str,
@@ -99,21 +54,6 @@ pub async fn set_model_setting(
         )));
     }
     set_setting(pool, &model_setting_key(agent_type), model_id).await
-}
-
-pub async fn get_provider_settings(pool: &SqlitePool) -> Result<AgentProviderSettings, AppError> {
-    let mut settings = default_provider_settings();
-
-    for (agent_type, db_key) in provider_keys() {
-        let provider = get_setting(pool, &db_key).await?.unwrap_or_default();
-        match agent_type {
-            "session" => settings.session = provider,
-            "auto_name" => settings.auto_name = provider,
-            _ => {}
-        }
-    }
-
-    Ok(settings)
 }
 
 pub async fn set_provider_setting(
@@ -255,18 +195,6 @@ mod tests {
             get_setting(&pool, "ui_language").await.unwrap().as_deref(),
             Some("legacy-english")
         );
-    }
-
-    #[tokio::test]
-    async fn model_settings_surface_the_failure_instead_of_inventing_a_model() {
-        let pool = SqlitePool::connect("sqlite::memory:").await.unwrap();
-
-        let settings = get_model_settings(&pool)
-            .await
-            .expect("get_model_settings should not fail against an empty pool");
-
-        // "opus" must never be fabricated as a fallback.
-        assert_ne!(settings.session, "opus", "hardcoded placeholder leaked");
     }
 
     /// An unreadable settings file used to read as "unset", which re-opened

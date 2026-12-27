@@ -6,7 +6,6 @@ license.workspace = true
 publish = false
 
 [dependencies]
-bon.workspace = true
 libc = "0.2"
 serde = { version = "1", features = ["derive"] }
 tempfile = { version = "3", optional = true }

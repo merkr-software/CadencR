@@ -30,7 +30,7 @@ import {
 } from "./feature-layout-tree";
 import { rememberAutoShares } from "./feature-layout-reveal";
 
-export { findLeafById, findPaneContaining, getLeaves, type SplitEdge, type SplitPath };
+export { findLeafById, findPaneContaining, getLeaves, type SplitPath };
 
 /**
  * Per-feature layout state, keyed by feature id. Modeled after `editor-store.ts`

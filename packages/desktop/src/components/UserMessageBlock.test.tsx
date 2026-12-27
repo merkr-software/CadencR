@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { buildUserMessageContent } from "@/types/agent-types";
+import { buildUserMessageContent } from "@/test-fixtures/user-message-content";
 import { UserMessageBlock } from "./UserMessageBlock";
 
 describe("UserMessageBlock", () => {

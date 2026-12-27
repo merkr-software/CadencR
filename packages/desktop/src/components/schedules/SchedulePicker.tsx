@@ -17,7 +17,7 @@ import {
 } from "@/hooks/useFilteredVirtualList";
 import { cn } from "@/lib/utils";
 
-export interface PickerOption {
+interface PickerOption {
   value: number;
   label: string;
   /** Leading mark — the project badge, when the option is a project. */

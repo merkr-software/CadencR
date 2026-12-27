@@ -1,14 +1,9 @@
 import { describe, expect, it } from "vitest";
-import type { AgentBlock } from "../api/generated";
+import type { AgentBlock } from "@/api/generated";
 import type { AgentBlockData } from "@/types/agent-block";
 import { shouldGateFullContent } from "@/lib/agent-block-content";
 import { BLOCK_CONTENT_MAX_CHARS, TRUNCATION_NOTICE } from "@/lib/block-content-budget";
-import {
-  applyToolCallUpdates,
-  mergeIncrementalBlocks,
-  serverBlocksToAgentBlocks,
-  type AccumulatedSession,
-} from "./useFeatureAgentState-merge";
+import { applyToolCallUpdates, serverBlocksToAgentBlocks } from "./agent-state-blocks";
 
 const OVER_BUDGET = BLOCK_CONTENT_MAX_CHARS + 1000;
 
@@ -20,15 +15,6 @@ const serverBlock = (overrides: Partial<AgentBlock> = {}): AgentBlock =>
     parentToolUseId: null,
     ...overrides,
   }) as AgentBlock;
-
-const session = (blocks: AgentBlockData[] = []): AccumulatedSession => ({
-  blocks,
-  maxMessageId: 0,
-  toolUseIdMap: new Map(),
-  todos: null,
-  hasMore: false,
-  oldestMessageId: null,
-});
 
 describe("serverBlocksToAgentBlocks", () => {
   it("clamps oversized hydrated content before it is retained", () => {
@@ -65,35 +51,54 @@ describe("serverBlocksToAgentBlocks", () => {
     expect(shouldGateFullContent(block)).toBe(true);
     expect(block.content).toBe(content);
   });
-});
 
-describe("mergeIncrementalBlocks", () => {
-  // Boundary-merged text accumulates across every incremental fetch, so the
-  // budget has to hold on the concatenation, not just on each arriving block.
-  it("bounds text merged across fetches and flags it", () => {
-    const literal = "… content truncated …";
-    const acc = session([
-      { id: "msg-1", type: "text", content: literal + "a".repeat(OVER_BUDGET / 2) },
-    ]);
-    mergeIncrementalBlocks(acc, [
-      { id: "msg-2", type: "text", content: "b".repeat(OVER_BUDGET), parentToolUseId: null },
-    ] as AgentBlockData[]);
-
-    expect(acc.blocks).toHaveLength(1);
-    expect(acc.blocks[0].content.length).toBeLessThan(OVER_BUDGET);
-    expect(acc.blocks[0].truncatedContent).toBe(true);
-    expect(acc.blocks[0].content).toContain(TRUNCATION_NOTICE);
-    expect(acc.blocks[0].content.split(literal)).toHaveLength(2);
+  it("sets taskComplete on Agent/Task tool_call blocks", () => {
+    const blocks = serverBlocksToAgentBlocks([
+      { id: "1", type: "tool_call", content: "{}", toolName: "Agent", toolUseId: "tu-1" },
+      { id: "2", type: "text", content: "hello" },
+      { id: "3", type: "tool_call", content: "{}", toolName: "Bash", toolUseId: "tu-2" },
+    ] as never[]);
+    expect(blocks[0].taskComplete).toBe(true);
+    expect(blocks[1].taskComplete).toBeUndefined();
+    expect(blocks[2].taskComplete).toBeUndefined();
   });
 
-  it("merges normally without flagging anything under budget", () => {
-    const acc = session([{ id: "msg-1", type: "text", content: "one " }]);
-    mergeIncrementalBlocks(acc, [
-      { id: "msg-2", type: "text", content: "two", parentToolUseId: null },
-    ] as AgentBlockData[]);
+  it("preserves generated user-message origins from the server", () => {
+    const blocks = serverBlocksToAgentBlocks([
+      {
+        id: "1",
+        type: "user_message",
+        content: "delegated",
+        origin: {
+          originKind: "session_generated",
+          sourceSessionId: 123,
+          sourceFeatureId: null,
+          sourceProjectId: null,
+          sourceMessageId: null,
+          note: "helper",
+          createdAt: null,
+        },
+      },
+    ] as never[]);
 
-    expect(acc.blocks[0].content).toBe("one two");
-    expect(acc.blocks[0].truncatedContent).toBeUndefined();
+    expect(blocks[0].origin?.originKind).toBe("session_generated");
+    expect(blocks[0].origin?.sourceSessionId).toBe(123);
+  });
+
+  it("maps canonical UUID and numeric cursor for persisted user messages", () => {
+    const blocks = serverBlocksToAgentBlocks([
+      {
+        id: "msg-42",
+        messageUuid: "a48cc11a-8a72-47f7-8577-d5c533d7909c",
+        type: "user_message",
+        content: "hello",
+      },
+    ] as never[]);
+
+    expect(blocks[0]).toMatchObject({
+      messageDbId: 42,
+      messageUuid: "a48cc11a-8a72-47f7-8577-d5c533d7909c",
+    });
   });
 });
 

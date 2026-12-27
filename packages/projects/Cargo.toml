@@ -53,7 +53,6 @@ workspace = true
 [dev-dependencies]
 # Unit tests link the provider table of the service (`packages/service/src/assembly/`).
 cadencr-acp-runtime = { path = "../acp-runtime" }
-cadencr-agent-api = { path = "../agent-api" }
 cadencr-agents = { path = "../agents", features = ["test-support"] }
 cadencr-base = { path = "../base", features = ["test-support"] }
 cadencr-claude-code = { path = "../claude-code" }
@@ -62,6 +61,5 @@ cadencr-git = { path = "../git", features = ["test-support"] }
 cadencr-opencode = { path = "../opencode" }
 linkme.workspace = true
 tokio = { version = "1", features = ["full", "test-util"] }
-tower = { version = "0.5", features = ["util"] }
 flate2 = "1"
 tar = "0.4.46"

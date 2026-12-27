@@ -9,10 +9,10 @@ import type { RegistryMachine } from "@/stores/machine-registry-store";
  * - `unreachable`: it answers the mesh but not this client (certificate, token);
  * - `no_origin`: the project has no git remote, so the machine cannot get it.
  */
-export type LaunchBlock = "offline" | "unreachable" | "no_origin";
+type LaunchBlock = "offline" | "unreachable" | "no_origin";
 
 /** Whether the selected provider can run there, as the machine last probed it. */
-export type ProviderReadiness = "ready" | "not_installed" | "signed_out" | "unknown";
+type ProviderReadiness = "ready" | "not_installed" | "signed_out" | "unknown";
 
 /** One machine of a new conversation's picker; "Auto" comes before them. */
 export interface LaunchMachineChoice {
@@ -89,7 +89,7 @@ export function canQueueFor(choice: Pick<LaunchMachineChoice, "block">): boolean
 }
 
 /** The selected provider on a machine: installed and signed in, as its last probe said. */
-export function providerReadiness(
+function providerReadiness(
   node: MeshNode | undefined,
   providerId: string | null,
 ): ProviderReadiness {

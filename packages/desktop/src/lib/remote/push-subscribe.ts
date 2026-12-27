@@ -17,12 +17,12 @@ export type PushState = "unsupported" | "ios-needs-install" | "denied" | "off" |
 
 /** iOS only delivers Web Push to a home-screen-installed PWA (16.4+). A plain
  *  Safari tab can't, so we steer the user to "Add to Home Screen" instead. */
-export function iosNeedsInstall(): boolean {
+function iosNeedsInstall(): boolean {
   return isIos() && !detectStandalone();
 }
 
 /** Current notification permission, or "default" when unavailable. */
-export function pushPermission(): NotificationPermission {
+function pushPermission(): NotificationPermission {
   if (typeof Notification === "undefined") return "denied";
   return Notification.permission;
 }

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { THEME_IDS } from "@/lib/themes";
+import { THEME_IDS } from "@/lib/themes/types";
 
 const registerCustomTheme = vi.fn();
 

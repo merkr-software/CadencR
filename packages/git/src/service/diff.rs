@@ -108,9 +108,7 @@ pub async fn get_file_diff(
 }
 
 /// Resolve which (old_ref, new_ref) pair the diff endpoints should use for a
-/// given request. `None` for `new_ref` means "the working tree". Shared by
-/// `get_file_content` and `get_file_content_batch` so both endpoints stay in
-/// lock-step.
+/// given request. `None` for `new_ref` means "the working tree".
 ///
 /// Priority for the comparison base in the "vs target" mode:
 ///
@@ -157,9 +155,9 @@ pub(super) async fn resolve_diff_refs(
     Ok((base, Some("HEAD".to_string())))
 }
 
-/// Always returns the full content even for large text files — the
-/// single-file endpoint is the explicit "user opted in" path. Binary
-/// content is still suppressed (no useful textual diff to show).
+/// Returns the full content even for large text files, which the frontend
+/// loads once the user opted in. Binary content is suppressed (no useful
+/// textual diff to show).
 pub async fn get_file_content(
     state: &GitState,
     params: GetFileContentParams,
@@ -217,54 +215,14 @@ pub async fn get_file_content(
     // can offer deletion guidance.
     let worktree_missing = new_ref.is_none() && new_content.is_none();
 
-    let mut content: FileContent = classify_content_bytes(
-        params.file_path,
+    let mut content = classify_content_bytes(
         old_content.unwrap_or_default(),
         new_content.unwrap_or_default(),
-        /* keep_large_content */ true,
-    )
-    .into();
+    );
     if worktree_missing {
         content.new_content = None;
     }
     Ok(content)
-}
-
-pub async fn get_file_content_batch(
-    state: &GitState,
-    body: GetFileContentBatchBody,
-) -> Result<Vec<FileContentBatchItem>, AppError> {
-    let git_path = resolve_feature_git_path(state, body.feature_id).await?;
-    let git_path = match git_path {
-        Some(p) => p,
-        None => return Ok(vec![]),
-    };
-    if body.file_paths.is_empty() {
-        return Ok(vec![]);
-    }
-    let path = Path::new(&git_path);
-    let (old_ref, new_ref) = resolve_diff_refs(
-        state,
-        body.feature_id,
-        &body.mode,
-        body.target_branch.as_deref(),
-        body.commit_sha.as_deref(),
-        path,
-    )
-    .await?;
-
-    let batch =
-        commands::get_file_content_batch(path, &body.file_paths, &old_ref, new_ref.as_deref())
-            .await;
-    match batch {
-        Ok(items) => Ok(items),
-        Err(error) => {
-            Err(
-                commands::content_read_error(path, &old_ref, &new_ref, &body.commit_sha, error)
-                    .await,
-            )
-        }
-    }
 }
 
 pub async fn get_commit_log(
@@ -378,18 +336,6 @@ async fn collect_feature_blob_shas(
         .chain(folders)
         .map(|(file_path, sha)| FileBlobSha { file_path, sha })
         .collect())
-}
-
-pub async fn list_files(
-    state: &GitState,
-    params: ListFilesParams,
-) -> Result<Vec<String>, AppError> {
-    let git_path = resolve_feature_git_path(state, params.feature_id).await?;
-    let git_path = match git_path {
-        Some(p) => p,
-        None => return Ok(vec![]),
-    };
-    commands::list_files(Path::new(&git_path)).await
 }
 
 #[cfg(test)]

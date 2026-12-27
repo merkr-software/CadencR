@@ -206,25 +206,13 @@ fn parse_supported_commands(commands: &serde_json::Value) -> Vec<crate::types::S
 /// This is a pure local metadata handshake — no prompt is submitted, no tokens
 /// are billed, and no network round-trip is required to fill the `models` field.
 ///
-/// The CLI process is killed before returning.
+/// `env` is layered onto the probe process. Pass it when the host has a runtime
+/// profile that changes Claude Code's provider backend (for example Bedrock or
+/// Vertex): the CLI resolves aliases and model metadata during initialize using
+/// its process environment.
 ///
-/// # Timeout
-///
-/// If the CLI doesn't reply within 10 seconds, returns [`SdkError::Timeout`].
-pub async fn supported_models(
-    cwd: &str,
-    path_to_cli: Option<&std::path::Path>,
-) -> Result<Vec<crate::types::ModelInfo>, SdkError> {
-    supported_models_with_env(cwd, path_to_cli, None).await
-}
-
-/// Fetch the list of models the CLI currently exposes with additional
-/// environment variables layered onto the probe process.
-///
-/// This must be used when the host has a runtime profile that changes Claude
-/// Code's provider backend (for example Bedrock or Vertex), because the CLI
-/// resolves aliases and model metadata during initialize using its process
-/// environment.
+/// The CLI process is killed before returning. If the CLI doesn't reply within
+/// 10 seconds, returns [`SdkError::Timeout`].
 pub async fn supported_models_with_env(
     cwd: &str,
     path_to_cli: Option<&std::path::Path>,
@@ -250,7 +238,7 @@ mod tests {
     use tempfile::TempDir;
 
     use super::super::test_support::write_mock_cli;
-    use super::{account_usage, supported_commands, supported_models, supported_models_with_env};
+    use super::{account_usage, supported_commands, supported_models_with_env};
     use crate::error::SdkError;
 
     #[tokio::test]
@@ -297,7 +285,7 @@ exec sleep 60
 "#;
         let script_path = write_mock_cli(dir.path(), script);
 
-        let models = supported_models("/tmp", Some(script_path.as_path()))
+        let models = supported_models_with_env("/tmp", Some(script_path.as_path()), None)
             .await
             .expect("should return models");
 

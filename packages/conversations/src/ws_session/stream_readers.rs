@@ -27,7 +27,6 @@ static READERS: LazyLock<Mutex<HashMap<uuid::Uuid, RegisteredReader>>> =
     LazyLock::new(|| Mutex::new(HashMap::new()));
 
 struct RegisteredReader {
-    #[allow(dead_code)] // Read during process shutdown.
     db_session_id: i64,
     /// Read by the service binary's shutdown path and by
     /// [`wait_for_settled_transcript`].
@@ -168,7 +167,6 @@ pub(crate) fn closing() -> WaitForCancellationFuture<'static> {
 ///
 /// Called only after the bounded HTTP drain has ended, so no accepted request
 /// can register another reader behind this snapshot.
-#[allow(dead_code)] // Called by the service binary; lib tests compile without it.
 pub async fn shutdown(pool: &sqlx::SqlitePool) {
     let entries = std::mem::take(&mut *readers())
         .into_values()
@@ -192,7 +190,6 @@ pub async fn shutdown(pool: &sqlx::SqlitePool) {
     }
 }
 
-#[allow(dead_code)] // Reachable through `shutdown` in the service binary.
 async fn close_runtimes(entries: &[RegisteredReader], pool: &sqlx::SqlitePool) {
     let runtimes = entries
         .iter()
@@ -223,7 +220,6 @@ async fn close_runtimes(entries: &[RegisteredReader], pool: &sqlx::SqlitePool) {
 /// group, so an agent sharing it can die before the service closes it; a
 /// Claude CLI leads its own) lost nothing: only logged. Any other failure is
 /// the conversation's to show.
-#[allow(dead_code)] // Reachable through `shutdown` in the service binary.
 async fn report_close_failure(
     pool: &sqlx::SqlitePool,
     db_session_id: i64,
@@ -259,7 +255,6 @@ pub(super) fn close_failure_is_benign(turn_was_running: bool, process_alive: Opt
 
 /// Whether the session had a turn running (or waiting on its gate). An
 /// unreadable status is no proof it was idle.
-#[allow(dead_code)] // Reachable through `shutdown` in the service binary.
 async fn turn_was_running(pool: &sqlx::SqlitePool, db_session_id: i64) -> bool {
     match super::persistence::WsSessionPersistence::get_session_row(pool, db_session_id).await {
         Ok(Some(row)) => row.status == "running" || row.has_pending_user_input(),

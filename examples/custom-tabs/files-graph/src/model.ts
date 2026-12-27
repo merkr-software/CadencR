@@ -67,7 +67,7 @@ export interface Totals {
 
 /** `status` is a git status code (`M`, `A`, `D`, `R100`, `UU`…); untracked
  *  files report `A` with `stage_state: "untracked"`. */
-export function classify(file: ChangedFile): FileKind {
+function classify(file: ChangedFile): FileKind {
   if (file.stage_state === "untracked") return "untracked";
   if (file.stage_state === "conflicted" || file.conflict_kind) return "conflicted";
   switch (file.status.charAt(0)) {

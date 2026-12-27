@@ -134,30 +134,6 @@ pub async fn get_agent_activity_digest_handler(
     ))
 }
 
-#[utoipa::path(get, path = "/api/sessions/{session_id}/draft",
-    params(("session_id" = i64, Path,)),
-    responses((status = 200, body = DraftResponse)))]
-pub async fn get_draft_handler(
-    State(state): State<ConversationsContext>,
-    Path(session_id): Path<i64>,
-) -> Result<Json<DraftResponse>, AppError> {
-    let draft_prompt = repository::get_draft(&state.read_pool, session_id).await?;
-    Ok(Json(DraftResponse { draft_prompt }))
-}
-
-#[utoipa::path(put, path = "/api/sessions/{session_id}/draft",
-    params(("session_id" = i64, Path,)),
-    request_body = SaveDraftRequest,
-    responses((status = 200, body = SaveDraftResponse)))]
-pub async fn save_draft_handler(
-    State(state): State<ConversationsContext>,
-    Path(session_id): Path<i64>,
-    Json(body): Json<SaveDraftRequest>,
-) -> Result<Json<SaveDraftResponse>, AppError> {
-    repository::save_draft(&state.write_pool, session_id, body.draft.as_deref()).await?;
-    Ok(Json(SaveDraftResponse { success: true }))
-}
-
 #[utoipa::path(get, path = "/api/sessions/messages/{message_id}/full",
     params(("message_id" = i64, Path,)),
     responses(
@@ -292,10 +268,6 @@ pub fn sessions_router() -> Router<ConversationsContext> {
         .route(
             "/api/sessions/{session_id}/prompts",
             get(list_session_prompts_handler),
-        )
-        .route(
-            "/api/sessions/{session_id}/draft",
-            get(get_draft_handler).put(save_draft_handler),
         )
         .route(
             "/api/features/{feature_id}/refresh",

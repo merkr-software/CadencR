@@ -28,11 +28,6 @@ pub fn global_read(key: &str) -> Result<Option<String>, AppError> {
     read_key(&global_path(), Scope::Workspace, key)
 }
 
-/// Like `global_get` but treats empty/whitespace-only as unset.
-pub fn global_get_nonempty(key: &str) -> Option<String> {
-    global_get(key).filter(|v| !v.trim().is_empty())
-}
-
 /// Read the stored scalar values together, without substituting defaults.
 pub fn global_snapshot() -> Result<BTreeMap<String, String>, AppError> {
     let path = global_path();

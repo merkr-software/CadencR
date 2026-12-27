@@ -196,25 +196,6 @@ pub async fn get_by_id(pool: &SqlitePool, id: i64) -> Result<Option<Feature>, Ap
     Ok(row)
 }
 
-#[allow(dead_code)]
-pub async fn create_feature(
-    pool: &SqlitePool,
-    project_id: i64,
-    title: &str,
-    type_: &str,
-) -> Result<i64, AppError> {
-    let result = sqlx::query(
-        "INSERT INTO features (project_id, title, status, type, uuid) VALUES (?, ?, 'active', ?, ?)",
-    )
-    .bind(project_id)
-    .bind(title)
-    .bind(type_)
-    .bind(crate::shared::cross_machine_id::new_uuid())
-    .execute(pool)
-    .await?;
-    Ok(result.last_insert_rowid())
-}
-
 pub async fn get_max_session_num(
     conn: &mut sqlx::SqliteConnection,
     project_id: i64,

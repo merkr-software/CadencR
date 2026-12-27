@@ -22,7 +22,7 @@ export function placeOf(repository: Repository): Place {
   return { project_id: repository.projects[0]?.id ?? 0, repository: repository.url };
 }
 
-export function repositoriesOf(projects: PluginPageProject[]): Repository[] {
+function repositoriesOf(projects: PluginPageProject[]): Repository[] {
   const found = new Map<string, Repository>();
   for (const { id, name, repository } of projects) {
     if (repository?.host !== GitHost.GitHub) continue;

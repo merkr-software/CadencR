@@ -35,11 +35,3 @@ export function setPaneSearch(featureId: number, paneId: string, state: PaneSear
 export function clearPaneSearch(featureId: number, paneId: string): void {
   cache.delete(keyOf(featureId, paneId));
 }
-
-/** Drop every cached entry for a feature (called when the feature is closed). */
-export function clearFeatureSearch(featureId: number): void {
-  const prefix = `${featureId}:`;
-  for (const key of cache.keys()) {
-    if (key.startsWith(prefix)) cache.delete(key);
-  }
-}

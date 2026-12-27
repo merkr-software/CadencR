@@ -264,22 +264,6 @@ pub struct AgentImageSize {
 }
 
 #[derive(Debug, Serialize, ToSchema)]
-pub struct DraftResponse {
-    #[serde(rename = "draftPrompt")]
-    pub draft_prompt: Option<String>,
-}
-
-#[derive(Debug, Deserialize, ToSchema)]
-pub struct SaveDraftRequest {
-    pub draft: Option<String>,
-}
-
-#[derive(Debug, Serialize, ToSchema)]
-pub struct SaveDraftResponse {
-    pub success: bool,
-}
-
-#[derive(Debug, Serialize, ToSchema)]
 pub struct MessageFullContentResponse {
     pub content: String,
 }
@@ -471,26 +455,5 @@ mod tests {
         assert_eq!(children.len(), 1);
         assert_eq!(children[0]["id"], "msg-child");
         assert_eq!(children[0]["parentToolUseId"], "tu-task");
-    }
-
-    #[test]
-    fn test_draft_response_serde() {
-        let resp = DraftResponse {
-            draft_prompt: Some("draft".to_string()),
-        };
-        let json = serde_json::to_string(&resp).unwrap();
-        let parsed: serde_json::Value = serde_json::from_str(&json).unwrap();
-        assert_eq!(parsed["draftPrompt"], "draft");
-    }
-
-    #[test]
-    fn test_save_draft_request_deserialization() {
-        let json = r#"{"draft": "my draft text"}"#;
-        let req: SaveDraftRequest = serde_json::from_str(json).unwrap();
-        assert_eq!(req.draft.as_deref(), Some("my draft text"));
-
-        let json_null = r#"{"draft": null}"#;
-        let req_null: SaveDraftRequest = serde_json::from_str(json_null).unwrap();
-        assert!(req_null.draft.is_none());
     }
 }

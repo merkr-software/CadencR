@@ -10,7 +10,8 @@ import {
 } from "./block-content-budget";
 import { promptImageSrc, resetPromptBlobCacheForTest } from "./prompt-image-cache";
 import type { AgentBlockData } from "@/types/agent-block";
-import { buildUserMessageContent, parseUserMessageContent } from "@/types/agent-types";
+import { buildUserMessageContent } from "@/test-fixtures/user-message-content";
+import { parseUserMessageContent } from "@/types/agent-types";
 
 afterEach(() => resetPromptBlobCacheForTest());
 

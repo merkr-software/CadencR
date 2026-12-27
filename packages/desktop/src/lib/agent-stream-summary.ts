@@ -39,7 +39,7 @@ const SEGMENT_BOUNDARY_TYPES = new Set<AgentBlockData["type"]>([
  * tracked (history). A steer still `pending_agent` may yet land inside the
  * running turn, so it opens nothing.
  */
-export function isDeliveredPrompt(block: AgentBlockData): boolean {
+function isDeliveredPrompt(block: AgentBlockData): boolean {
   return (
     block.type === "user_message" &&
     (block.promptDeliveryState === undefined || block.promptDeliveryState === "received_agent")

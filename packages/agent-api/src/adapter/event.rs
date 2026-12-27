@@ -263,14 +263,6 @@ impl RuntimeEvent {
         }
     }
 
-    #[allow(dead_code)]
-    pub fn tool_use_summary_data(&self) -> Option<&Value> {
-        match &self.kind {
-            RuntimeEventKind::ToolUseSummary { data } => Some(data),
-            _ => None,
-        }
-    }
-
     pub fn is_compact_boundary(&self) -> bool {
         matches!(self.kind, RuntimeEventKind::CompactBoundary { .. })
     }

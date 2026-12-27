@@ -54,8 +54,7 @@ interface ParsedUserMessageContent {
 
 /**
  * One block as it actually arrives on the wire — every field optional, because
- * this is untrusted JSON. `UserMessageContentBlock` below is the strict shape
- * *we* write; this is the permissive shape everyone reading an envelope must
+ * this is untrusted JSON: the permissive shape everyone reading an envelope must
  * narrow from, including the blob cache's rewriting walk.
  */
 export interface RawUserMessageBlock {
@@ -67,46 +66,6 @@ export interface RawUserMessageBlock {
   data?: string;
   ref?: string;
   source?: { type?: string; media_type?: string; data?: string; ref?: string };
-}
-
-type UserMessageContentBlock =
-  | { type: "text"; text: string }
-  | {
-      type: "image";
-      source: { type: "base64"; media_type: string; data: string };
-    }
-  | {
-      type: "attachment";
-      file_name: string;
-      kind: PromptAttachmentKind;
-      media_type: string;
-      data?: string;
-    };
-
-/** Build the `content` string for a user_message block (plain text or JSON with attachments). */
-export function buildUserMessageContent(
-  text: string,
-  attachments?: PromptAttachmentPayload[],
-): string {
-  if (!attachments || attachments.length === 0) return text;
-  const blocks: UserMessageContentBlock[] = text.length > 0 ? [{ type: "text", text }] : [];
-  for (const attachment of attachments) {
-    if (attachment.kind === "image") {
-      blocks.push({
-        type: "image",
-        source: { type: "base64", media_type: attachment.mimeType, data: attachment.base64 },
-      });
-      continue;
-    }
-    blocks.push({
-      type: "attachment",
-      file_name: attachment.fileName,
-      kind: attachment.kind,
-      media_type: attachment.mimeType,
-      data: attachment.base64,
-    });
-  }
-  return JSON.stringify(blocks);
 }
 
 export function parseUserMessageContent(content: string): ParsedUserMessageContent {
@@ -171,9 +130,4 @@ function isPromptAttachmentKind(kind: unknown): kind is PromptAttachmentKind {
     kind === "audio" ||
     kind === "resource"
   );
-}
-
-/** Extract only the text portion from a persisted user_message block. */
-export function extractUserMessageText(content: string): string {
-  return parseUserMessageContent(content).text;
 }

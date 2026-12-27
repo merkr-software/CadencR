@@ -42,7 +42,6 @@ function shouldHint(view: EditorView): boolean {
   return true;
 }
 
-/** @public */
 export function lspModClickExtension(
   args: ModClickArgs,
 ): ReturnType<typeof EditorView.domEventHandlers> {

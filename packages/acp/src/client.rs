@@ -162,11 +162,8 @@ impl AcpClient {
     /// `session/prompt`. It still settles when the transport closes: on EOF,
     /// on `shutdown()`, or once the process has exited and its pipe drain
     /// grace elapsed — never on wall-clock time alone.
-    pub async fn request_until_closed(
-        &self,
-        method: &str,
-        params: Value,
-    ) -> Result<Value, AcpError> {
+    #[cfg(test)]
+    async fn request_until_closed(&self, method: &str, params: Value) -> Result<Value, AcpError> {
         let request = UntypedMessage::new(method, params).map_err(AcpError::from_acp)?;
         self.send_request_until_closed(request).await
     }

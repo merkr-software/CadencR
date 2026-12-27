@@ -3,7 +3,7 @@ import { describe, expect, it, vi, beforeEach } from "vitest";
 import type { AgentBlockData } from "@/types/agent-block";
 import { buildDisplayItems } from "@/lib/agent-stream-display";
 import { createSessionEntry, type SessionEntry, type WsSessionStore } from "./ws-session-types";
-import { applyPersistedState } from "./ws-session-actions";
+import { applyPersistedState } from "./ws-session-persisted-actions";
 import { fillSessionHistoryGap } from "./ws-session-history-fill";
 import type { StoreAccessors } from "./ws-envelope-handler";
 

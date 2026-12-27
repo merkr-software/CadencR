@@ -17,7 +17,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 
-export const CUSTOM_ACTIONS_SECTION_ID = "actions" satisfies SettingsPageId;
+const CUSTOM_ACTIONS_SECTION_ID = "actions" satisfies SettingsPageId;
 
 /**
  * Settings → Custom actions: the one place to see and arrange every action.

@@ -14,7 +14,7 @@ export type SecretDraft = { isSet: boolean; mode: "keep" | "replace" | "clear"; 
 export type DraftValue = string | boolean | SecretDraft;
 export type Draft = Record<string, DraftValue>;
 
-export function isSecretSet(stored: unknown): boolean {
+function isSecretSet(stored: unknown): boolean {
   return (
     typeof stored === "object" && stored !== null && "is_set" in stored && stored.is_set === true
   );

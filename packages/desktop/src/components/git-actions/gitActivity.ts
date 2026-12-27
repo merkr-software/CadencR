@@ -14,7 +14,7 @@ import type { GitAction } from "./useGitAction";
 export type GitActivity = "running" | "failed" | null;
 
 /** Actions that can be busy in the background, in primary-button priority order. */
-export const ACTIVITY_ACTIONS = ["commit", "update", "push", "merge"] as const;
+const ACTIVITY_ACTIONS = ["commit", "update", "push", "merge"] as const;
 export type ActivityAction = (typeof ACTIVITY_ACTIONS)[number];
 
 /** Per-action background state. */

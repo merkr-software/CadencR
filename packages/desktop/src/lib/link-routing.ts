@@ -26,7 +26,7 @@ export const DEFAULT_INTERNAL_DOMAINS: readonly string[] = ["localhost", "127.0.
  * `auto` lets the domain policy decide; `cadencr` / `default` are explicit
  * choices made from the right-click menu.
  */
-export type LinkTarget = "auto" | "cadencr" | "default";
+type LinkTarget = "auto" | "cadencr" | "default";
 
 export interface OpenLinkOptions {
   target: LinkTarget;

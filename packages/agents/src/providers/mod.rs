@@ -266,16 +266,6 @@ fn enforce_available_catalog_invariant(entry: &mut super::runtime::ProviderCatal
     );
 }
 
-pub async fn provider_default_model(provider_id: &str) -> Result<Option<String>, AppError> {
-    let Some(adapter) = runtime_adapter(provider_id) else {
-        return Ok(None);
-    };
-    adapter
-        .default_model_id()
-        .await
-        .map_err(crate::profile_selection_error)
-}
-
 /// Resolve the requested model or its default from the same snapshot as the controls.
 pub fn requested_or_default(
     adapter: &dyn AgentRuntimeAdapter,

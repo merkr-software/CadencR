@@ -347,12 +347,7 @@ export function createSessionEntry(): SessionEntry {
   };
 }
 
-export type {
-  BranchConfirmState,
-  ComposerPrefill,
-  ForkNavigation,
-  WsSessionStore,
-} from "./ws-session-store-types";
+export type { WsSessionStore } from "./ws-session-store-types";
 
 // ---------------------------------------------------------------------------
 // Helpers

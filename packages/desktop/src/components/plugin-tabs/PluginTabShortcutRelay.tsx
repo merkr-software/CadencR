@@ -15,7 +15,7 @@ import type { PluginTabKeyInput } from "@/shared/plugin-tab-host";
  * same handlers (capture-phase and bubbling alike) with the same layout
  * matching.
  */
-export function replayAppShortcut(input: PluginTabKeyInput, target: EventTarget = document.body) {
+function replayAppShortcut(input: PluginTabKeyInput, target: EventTarget = document.body) {
   target.dispatchEvent(
     new KeyboardEvent("keydown", {
       key: input.key,

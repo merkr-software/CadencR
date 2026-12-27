@@ -26,12 +26,14 @@ describe("GitVersionRow", () => {
     answer({
       version: "2.34.1",
       error: null,
-      unsupported: [{ label: "Merge conflict preview", minimum_version: "2.38.0" }],
+      unsupported: [{ label: "Worktree paths containing line breaks", minimum_version: "2.36.0" }],
     });
     render(<GitVersionRow />);
     expect(screen.getByText("2.34.1")).toBeInTheDocument();
     expect(
-      screen.getByText("Too old for: Merge conflict preview (Git 2.38.0). Update Git to use them."),
+      screen.getByText(
+        "Too old for: Worktree paths containing line breaks (Git 2.36.0). Update Git to use them.",
+      ),
     ).toBeInTheDocument();
   });
 

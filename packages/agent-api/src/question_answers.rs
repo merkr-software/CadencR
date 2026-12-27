@@ -71,27 +71,6 @@ pub fn format_answer_groups(questions: &[&str], answers: &[Vec<String>]) -> Stri
         .join("\n\n")
 }
 
-pub fn format_answers_markdown(updated_input: &Value) -> Option<String> {
-    let answers = updated_input.get("answers")?;
-    let questions = extract_question_labels(updated_input);
-    let answers = decode_answer_lists(answers, &questions)?;
-
-    let formatted = answers
-        .iter()
-        .enumerate()
-        .map(|(index, answer_group)| {
-            let question = questions
-                .get(index)
-                .map(|question| question.to_string())
-                .unwrap_or_else(|| format!("Question {}", index + 1));
-            format!("*{question}*\n\n**{}**", answer_group.join("\n"))
-        })
-        .collect::<Vec<String>>()
-        .join("\n\n\n\n");
-
-    Some(formatted)
-}
-
 pub fn extract_question_labels(updated_input: &Value) -> Vec<&str> {
     updated_input
         .get("questions")
@@ -114,7 +93,7 @@ pub fn extract_question_labels(updated_input: &Value) -> Vec<&str> {
 
 #[cfg(test)]
 mod tests {
-    use super::{extract_answer_lists, format_answers_markdown, format_answers_plain_text};
+    use super::{extract_answer_lists, format_answers_plain_text};
     use serde_json::json;
 
     #[test]
@@ -215,7 +194,7 @@ mod tests {
     }
 
     #[test]
-    fn formats_answers_for_persistence_and_display() {
+    fn formats_answers_for_persistence() {
         let updated_input = json!({
             "questions": [
                 { "question": "First?" },
@@ -230,10 +209,6 @@ mod tests {
         assert_eq!(
             format_answers_plain_text(&updated_input).as_deref(),
             Some("First?\nAnswer: Alpha\n\nSecond?\nAnswer: Beta, Gamma")
-        );
-        assert_eq!(
-            format_answers_markdown(&updated_input).as_deref(),
-            Some("*First?*\n\n**Alpha**\n\n\n\n*Second?*\n\n**Beta\nGamma**")
         );
     }
 }

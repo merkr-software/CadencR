@@ -36,7 +36,7 @@ JSON on the CLI's stdio (`--output-format stream-json
 | 8 | Thinking level changes | ✅ | `CLAUDE_CODE_EFFORT_LEVEL` env + `--effort` at spawn; effort changes re-spawn the session transparently for the user. |
 | 9 | Model selection changes | ✅ | The next turn uses the selected model. The host can resume the conversation or switch a live runtime with `set_model`. |
 | 10 | Permissions: yes / no / always / session | ✅ | SDK `can_use_tool` callback bridged to Cadencr's permission UI. `AllowFuture` writes a `PermissionUpdate` to `userSettings` / `projectSettings` / `localSettings`. |
-| 11 | MCP | ✅ | `--mcp-config` at spawn, `set_mcp_servers` mid-session, status from `initialize.mcp_servers`. |
+| 11 | MCP | ✅ | `--mcp-config` at spawn, status from `initialize.mcp_servers`. |
 | 12 | Plan approval | ✅ | `ExitPlanMode` gated through `can_use_tool`; on approve, `post_plan_approval_mode_wire` picks `Auto` for capable models else `AcceptEdits`. |
 | 13 | Context usage | ✅ | Authoritative `result.modelUsage[model].contextWindow`; `usage.total_input_tokens()` includes cache tokens. |
 | 14 | Compaction | ✅ | `compact_boundary` system events mapped to `CompactBoundary { trigger, pre_tokens }`. CLI does not expose a `/compact` command; user-initiated compaction falls back to Cadencr `SummaryReplay`. |
@@ -276,10 +276,9 @@ Stdio is the path Cadencr uses; the SDK also supports SSE and HTTP.
 `RuntimeInitEvent.mcp_servers`. Status is whatever the CLI reports —
 the adapter does not optimistically mark servers connected.
 
-`set_mcp_servers` lets the user hot-swap servers mid-session. It uses
-the same `control_request` envelope as the other mid-session commands
-(`{ "type": "control_request", "request_id": "...", "request": { "subtype": "set_mcp_servers", "mcp_servers": {…} } }`)
-and the SDK awaits the CLI's `control_response`.
+The CLI also accepts a `set_mcp_servers` control request to replace the
+servers mid-session. Cadencr does not send it: a changed configuration
+applies at the next spawn.
 
 Tool names from MCP servers arrive without explicit namespacing in the
 CLI's `initialize.tools` list; Cadencr treats them like any other tool

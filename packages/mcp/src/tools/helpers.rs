@@ -1,12 +1,10 @@
 use cadencr_conversations::session_status::{
     derive_status_from_db, AgentStatus, DbStatusInputs, PendingKind,
 };
-use std::future::Future;
 
 use rmcp::model::{CallToolResult, ContentBlock};
 
 /// Extract a required i64 parameter from JSON args, returning a clear error if missing.
-#[allow(dead_code)]
 pub fn require_i64(args: &serde_json::Value, key: &str) -> Result<i64, String> {
     match args.get(key) {
         Some(value) => value.as_i64().ok_or_else(|| {
@@ -145,17 +143,6 @@ pub fn text_result(text: &str) -> CallToolResult {
 /// Wraps error message in an error tool result
 pub fn error_result(msg: &str) -> CallToolResult {
     CallToolResult::error(vec![ContentBlock::text(msg)])
-}
-
-#[allow(dead_code)]
-pub async fn dispatch_tool<Fut>(dispatch: Fut) -> CallToolResult
-where
-    Fut: Future<Output = Result<String, String>>,
-{
-    match dispatch.await {
-        Ok(text) => text_result(&text),
-        Err(e) => error_result(&e),
-    }
 }
 
 #[cfg(test)]

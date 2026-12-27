@@ -159,16 +159,6 @@ fn validate_binary_distribution(
     validate_distribution_credentials(distribution)
 }
 
-pub(super) fn resolve_current_platform(
-    envelope: &SignedManagedProviderIndex,
-    provider_id: &str,
-    provider_version: &str,
-    app_version: &str,
-) -> Result<ResolvedManagedProviderPackage, ManagedContractError> {
-    validate_signed_index(envelope)?;
-    resolve_verified_provider_view(&envelope.signed, provider_id, provider_version, app_version)
-}
-
 pub(super) fn resolve_verified_provider_view(
     index: &ManagedProviderIndex,
     provider_id: &str,
@@ -285,6 +275,14 @@ mod tests {
         serde_json::from_value(value).expect("managed index shape")
     }
 
+    fn resolve_acme(
+        index: &SignedManagedProviderIndex,
+        app_version: &str,
+    ) -> Result<ResolvedManagedProviderPackage, ManagedContractError> {
+        index.validate_contract()?;
+        resolve_verified_provider_view(&index.signed, "acme-agent", "1.2.3", app_version)
+    }
+
     #[test]
     fn checksum_is_mandatory_for_every_binary_target() {
         let mut value = index_value();
@@ -376,15 +374,9 @@ mod tests {
     #[test]
     fn compatibility_bounds_are_validated_and_inclusive() {
         let index = index_from(index_value());
-        index
-            .resolve_current_platform("acme-agent", "1.2.3", "0.11.0")
-            .expect("minimum is inclusive");
-        index
-            .resolve_current_platform("acme-agent", "1.2.3", "0.13.0")
-            .expect("maximum is inclusive");
-        let error = index
-            .resolve_current_platform("acme-agent", "1.2.3", "0.13.1")
-            .expect_err("newer app is incompatible");
+        resolve_acme(&index, "0.11.0").expect("minimum is inclusive");
+        resolve_acme(&index, "0.13.0").expect("maximum is inclusive");
+        let error = resolve_acme(&index, "0.13.1").expect_err("newer app is incompatible");
         assert_eq!(error.code, ManagedContractErrorCode::IncompatibleAppVersion);
 
         let mut value = index_value();
@@ -434,8 +426,7 @@ mod tests {
             .as_object_mut()
             .expect("binary map")
             .remove(target);
-        let error = index_from(value)
-            .resolve_current_platform("acme-agent", "1.2.3", "0.12.0")
+        let error = resolve_acme(&index_from(value), "0.12.0")
             .expect_err("another platform must never be selected");
         assert_eq!(error.code, ManagedContractErrorCode::UnsupportedPlatform);
     }

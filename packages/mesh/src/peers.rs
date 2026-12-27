@@ -282,26 +282,6 @@ pub async fn set_self_reachability(
     Ok(())
 }
 
-/// What this machine advertises about itself: its row plus reachability.
-pub async fn self_reachability(
-    pool: &SqlitePool,
-    self_id: &str,
-) -> Result<(Vec<String>, Option<String>), AppError> {
-    let row: Option<(Option<String>, Option<String>)> =
-        sqlx::query_as("SELECT urls, fingerprint FROM mesh_nodes WHERE id = ? AND is_self = 1")
-            .bind(self_id)
-            .fetch_optional(pool)
-            .await?;
-    let (urls, fingerprint) = row.unwrap_or((None, None));
-    let urls = match urls.as_deref() {
-        Some(json) => serde_json::from_str(json).map_err(|error| {
-            AppError::internal(format!("this machine's URLs are unreadable: {error}"))
-        })?,
-        None => Vec::new(),
-    };
-    Ok((urls, fingerprint))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

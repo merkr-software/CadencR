@@ -1,5 +1,5 @@
 use axum::extract::{Json, Path, State};
-use axum::routing::get;
+use axum::routing::{get, put};
 use axum::Router;
 use serde::{Deserialize, Serialize};
 
@@ -126,22 +126,6 @@ pub async fn set_workspace_settings_batch_handler(
     Ok(Json(settings_store::global_list()?))
 }
 
-#[utoipa::path(get, path = "/api/workspace/model-settings", responses((status = 200, body = ModelSettings)))]
-pub async fn get_model_settings_handler(
-    State(state): State<ProjectsState>,
-) -> Result<Json<ModelSettings>, AppError> {
-    Ok(Json(service::get_model_settings(&state.read_pool).await?))
-}
-
-#[utoipa::path(get, path = "/api/workspace/provider-settings", responses((status = 200, body = AgentProviderSettings)))]
-pub async fn get_provider_settings_handler(
-    State(state): State<ProjectsState>,
-) -> Result<Json<AgentProviderSettings>, AppError> {
-    Ok(Json(
-        service::get_provider_settings(&state.read_pool).await?,
-    ))
-}
-
 #[utoipa::path(put, path = "/api/workspace/model-settings", request_body = SetModelSettingRequest, responses((status = 200, body = SettingValueResponse)))]
 pub async fn set_model_setting_handler(
     State(state): State<ProjectsState>,
@@ -180,11 +164,11 @@ pub fn workspace_router() -> Router<ProjectsContext> {
         )
         .route(
             "/api/workspace/model-settings",
-            get(get_model_settings_handler).put(set_model_setting_handler),
+            put(set_model_setting_handler),
         )
         .route(
             "/api/workspace/provider-settings",
-            get(get_provider_settings_handler).put(set_provider_setting_handler),
+            put(set_provider_setting_handler),
         )
 }
 

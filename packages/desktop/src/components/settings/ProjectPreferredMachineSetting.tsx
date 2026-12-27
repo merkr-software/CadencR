@@ -82,7 +82,7 @@ export function ProjectPreferredMachineSetting({
 }
 
 /** None, this machine, then the paired machines by name (offline ones marked); an unknown pin last. */
-export function machineOptions(
+function machineOptions(
   nodes: readonly MeshNode[],
   current: string,
   t: UiTranslator,

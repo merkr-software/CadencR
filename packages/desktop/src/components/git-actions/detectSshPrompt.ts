@@ -17,7 +17,7 @@
  * "yes" vs "no" before submitting). Returned alongside the offset so
  * the dialog picks the right input element without re-running regexes.
  */
-export type SshPromptKind = "password" | "confirm";
+type SshPromptKind = "password" | "confirm";
 
 export interface DetectedSshPrompt {
   /** Byte offset of the *first* character of the matched prompt line. */

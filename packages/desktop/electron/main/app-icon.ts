@@ -1,7 +1,5 @@
 import path from "node:path";
 
-export const LINUX_DESKTOP_NAME = "cadencr.desktop";
-
 const LINUX_WINDOW_ICON_RELATIVE_PATH = path.join("icons", "512x512.png");
 
 export interface WindowIconPathOptions {

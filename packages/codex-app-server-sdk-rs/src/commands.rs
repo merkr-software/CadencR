@@ -9,19 +9,11 @@ impl CodexAppServerClient {
         &self,
         cwd: &str,
     ) -> Result<Vec<CodexCommand>, SdkError> {
-        self.list_commands_for_cwds(json!([cwd])).await
-    }
-
-    pub async fn list_commands(&self) -> Result<Vec<CodexCommand>, SdkError> {
-        self.list_commands_for_cwds(json!([])).await
-    }
-
-    async fn list_commands_for_cwds(&self, cwds: Value) -> Result<Vec<CodexCommand>, SdkError> {
         let result = self
             .request(
                 "skills/list",
                 json!({
-                    "cwds": cwds,
+                    "cwds": [cwd],
                     "forceReload": true,
                 }),
             )

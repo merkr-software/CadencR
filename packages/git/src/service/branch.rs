@@ -4,42 +4,11 @@ use crate::commands;
 use crate::error::AppError;
 use crate::feature_dir::resolve_feature_dir_in_project;
 use crate::models::*;
-use crate::repository;
 use crate::shared::git_cli::run_git_capture;
 use crate::state::GitState;
 use crate::workflow_service;
 
 use super::{get_project_and_branch, resolve_feature_git_path};
-
-pub async fn get_original_branch(
-    state: &GitState,
-    params: GetOriginalBranchParams,
-) -> Result<OriginalBranchResponse, AppError> {
-    let (project_path, worktree_branch) =
-        get_project_and_branch(state, params.project_id, params.feature_id).await?;
-    let original_branch = commands::get_original_branch(Path::new(&project_path), &worktree_branch)
-        .await?
-        .ok_or_else(|| {
-            AppError::git_command(format!(
-                "Cannot determine original branch for worktree branch: {worktree_branch}"
-            ))
-        })?;
-    Ok(OriginalBranchResponse {
-        original_branch,
-        worktree_branch,
-    })
-}
-
-pub async fn check_merge_conflicts(
-    state: &GitState,
-    params: CheckMergeConflictsParams,
-) -> Result<MergeConflictResult, AppError> {
-    let (project_path, branch) =
-        get_project_and_branch(state, params.project_id, params.feature_id).await?;
-    let (repo_path, target) =
-        resolve_feature_repo_and_target(state, params.feature_id, &project_path).await?;
-    commands::check_merge_conflicts(Path::new(&repo_path), &branch, &target).await
-}
 
 async fn resolve_feature_repo_and_target(
     state: &GitState,
@@ -257,27 +226,11 @@ fn branch_delete_blocked(reason: &str, error: impl Into<String>) -> SuccessRespo
     }
 }
 
-pub async fn has_uncommitted_changes(
-    state: &GitState,
-    params: HasUncommittedChangesParams,
-) -> Result<HasUncommittedChangesResponse, AppError> {
-    let wt_path = repository::get_feature_setting(
-        &state.read_pool,
-        params.feature_id,
-        super::SETTING_WORKTREE_PATH,
-    )
-    .await?
-    .ok_or_else(|| AppError::NotFound("No worktree found for this feature".into()))?;
-
-    let has_changes = crate::shared::git_context::has_git_metadata(Path::new(&wt_path)).await?
-        && commands::has_uncommitted_changes(Path::new(&wt_path)).await?;
-    Ok(HasUncommittedChangesResponse { has_changes })
-}
-
 #[cfg(test)]
 mod tests {
     use super::super::{test_support::setup_diff_refs_schema, SETTING_WORKTREE_BRANCH};
     use super::*;
+    use crate::repository;
 
     #[tokio::test]
     async fn resolve_merge_conflict_target_honors_stored_target_branch() {

@@ -1,4 +1,4 @@
-export const PERMISSION_MODES = [
+const PERMISSION_MODES = [
   "default",
   "acceptEdits",
   "plan",
@@ -19,12 +19,8 @@ export const OPENCODE_AGENT_MODE_PREFIX = "opencodeAgent:";
  * `provider_supports_mode` on the backend (the validation gate).
  */
 export type BuiltinPermissionMode = (typeof PERMISSION_MODES)[number];
-export type OpenCodeAgentPermissionMode = `${typeof OPENCODE_AGENT_MODE_PREFIX}${string}`;
+type OpenCodeAgentPermissionMode = `${typeof OPENCODE_AGENT_MODE_PREFIX}${string}`;
 export type PermissionMode = BuiltinPermissionMode | OpenCodeAgentPermissionMode;
-
-export function opencodeAgentPermissionMode(agentName: string): OpenCodeAgentPermissionMode {
-  return `${OPENCODE_AGENT_MODE_PREFIX}${agentName}`;
-}
 
 export function parsePermissionMode(value: unknown): PermissionMode | null {
   if (typeof value !== "string") return null;

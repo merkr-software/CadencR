@@ -109,7 +109,7 @@ impl From<StatusEntry<'_>> for PorcelainFileEntry {
 }
 
 /// Parse `git status --porcelain=v2` into a list of `UncommittedFile`s.
-#[allow(dead_code)] // Convenience projection retained for non-stat consumers and tests.
+#[cfg(test)]
 pub fn parse_porcelain_v2_files(output: &str) -> Vec<UncommittedFile> {
     parse_porcelain_v2_entries(output)
         .into_iter()

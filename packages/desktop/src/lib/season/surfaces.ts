@@ -15,7 +15,7 @@ import type { SeasonSurfaceRect } from "./snow-types";
  * `data-season-inert` (an inactive conversation row, an unfocused pane) lets
  * flakes pass through and sheds the snow it had.
  */
-export const SEASON_SURFACE_ATTR = "data-season-surface";
+const SEASON_SURFACE_ATTR = "data-season-surface";
 const SEASON_INERT_ATTR = "data-season-inert";
 
 /**
@@ -80,11 +80,6 @@ export function scanSeasonSurfaces(): SeasonSurfaceEntry[] {
     entries.push({ rect: { id, ...span, ...inert }, element: el });
   }
   return entries;
-}
-
-/** The rects alone, for callers that never scope a re-measure. */
-export function collectSeasonSurfaces(): SeasonSurfaceRect[] {
-  return scanSeasonSurfaces().map((entry) => entry.rect);
 }
 
 /**

@@ -74,7 +74,7 @@ pub(crate) fn continuity(previous: &Value, candidate: &Value) -> Result<(), Regi
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{canonical_json_bytes, provider_package_is_retired};
+    use crate::canonical_json_bytes;
     use chrono::{Duration, SecondsFormat, Utc};
     use serde_json::json;
 
@@ -244,7 +244,10 @@ mod tests {
             let candidate: Value = serde_json::from_slice(prepared.canonical_payload()).unwrap();
             assert_eq!(candidate["packages"][0], old);
             assert_eq!(candidate["provider_handoffs"], json!([record]));
-            assert!(provider_package_is_retired(&candidate, &old).unwrap());
+            assert!(super::super::records(&candidate)
+                .unwrap()
+                .iter()
+                .any(|record| record.retires(&old)));
             assert_eq!(
                 active_packages(&candidate).unwrap().len(),
                 usize::from(minutes < 4)

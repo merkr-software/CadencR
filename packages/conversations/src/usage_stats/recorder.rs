@@ -376,11 +376,11 @@ mod tests {
         )
         .await;
 
-        crate::ws_session::persistence::WsSessionPersistence::delete_session_static(
-            &pool, session_id,
-        )
-        .await
-        .unwrap();
+        sqlx::query("DELETE FROM agent_sessions WHERE id = ?")
+            .bind(session_id)
+            .execute(&pool)
+            .await
+            .unwrap();
 
         let rows = list_recent(&pool, 30).await.unwrap();
         assert_eq!(rows.len(), 2);

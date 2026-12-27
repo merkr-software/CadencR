@@ -6,7 +6,7 @@ import { cdpPress } from "./cadencr.mjs";
 import { nowMs } from "./cdp.mjs";
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-export const PROBE = "ademarkqz";
+const PROBE = "ademarkqz";
 
 /** `os` when the screen is unlocked and the app is in front after an activate, else `cdp`. */
 export async function chooseInput(native, pid) {

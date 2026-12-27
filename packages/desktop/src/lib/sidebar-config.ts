@@ -58,7 +58,7 @@ function listOption<const V extends string>(
  * The sidebar's sections, top to bottom by default: the blocks, then the
  * project list. The values of `sidebar_block_order` and `sidebar_folded_blocks`.
  */
-export const SIDEBAR_SECTION_IDS = ["for-me", "working", "recent", "pinned", "projects"] as const;
+const SIDEBAR_SECTION_IDS = ["for-me", "working", "recent", "pinned", "projects"] as const;
 export type SidebarSectionId = (typeof SIDEBAR_SECTION_IDS)[number];
 
 export const SIDEBAR_OPTIONS = {

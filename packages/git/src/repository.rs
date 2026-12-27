@@ -21,31 +21,6 @@ pub async fn get_project_path(pool: &SqlitePool, project_id: i64) -> Result<Stri
         .ok_or_else(|| AppError::NotFound(format!("Project not found: {project_id}")))
 }
 
-/// Get the project name for a project by ID.
-pub async fn get_project_name(pool: &SqlitePool, project_id: i64) -> Result<String, AppError> {
-    let row: Option<(String,)> = sqlx::query_as("SELECT name FROM projects WHERE id = ?")
-        .bind(project_id)
-        .fetch_optional(pool)
-        .await?;
-
-    row.map(|r| r.0)
-        .ok_or_else(|| AppError::NotFound(format!("Project not found: {project_id}")))
-}
-
-/// Get the branch prefix for a project (defaults to "feature/").
-///
-/// `branch_prefix` is a project setting and now lives in the JSON settings store
-/// (the legacy `projects.branch_prefix` column is kept only as a backup). Reading
-/// the column here would ignore any prefix the user set after migration.
-pub async fn get_branch_prefix(pool: &SqlitePool, project_id: i64) -> Result<String, AppError> {
-    Ok(
-        cadencr_base::settings_store::project_get(pool, project_id, "branch_prefix")
-            .await?
-            .filter(|v| !v.trim().is_empty())
-            .unwrap_or_else(|| "feature/".to_string()),
-    )
-}
-
 /// Get a single feature_settings value.
 pub async fn get_feature_setting(
     pool: &SqlitePool,
@@ -80,24 +55,6 @@ pub async fn set_feature_setting(
     .await?;
 
     Ok(())
-}
-
-/// Get all feature_settings whose key starts with a given prefix.
-#[allow(dead_code)]
-pub async fn get_feature_settings_by_prefix(
-    pool: &SqlitePool,
-    feature_id: i64,
-    prefix: &str,
-) -> Result<Vec<(String, String)>, AppError> {
-    let pattern = format!("{}%", prefix);
-    let rows: Vec<(String, String)> = sqlx::query_as(
-        "SELECT key, value FROM feature_settings WHERE feature_id = ? AND key LIKE ?",
-    )
-    .bind(feature_id)
-    .bind(&pattern)
-    .fetch_all(pool)
-    .await?;
-    Ok(rows)
 }
 
 /// Delete a feature_settings value.
@@ -307,42 +264,6 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(val, None);
-    }
-
-    #[tokio::test]
-    async fn test_get_feature_settings_by_prefix() {
-        let pool = setup_test_db().await;
-        sqlx::query("INSERT INTO features (id, project_id, title) VALUES (1, 1, 'feat')")
-            .execute(&pool)
-            .await
-            .unwrap();
-
-        set_feature_setting(&pool, 1, "model_phase_plan", "sonnet")
-            .await
-            .unwrap();
-        set_feature_setting(&pool, 1, "model_phase_execute", "haiku")
-            .await
-            .unwrap();
-        set_feature_setting(&pool, 1, "worktree_branch", "feature/test")
-            .await
-            .unwrap();
-
-        let results = get_feature_settings_by_prefix(&pool, 1, "model_phase_")
-            .await
-            .unwrap();
-        assert_eq!(results.len(), 2);
-        let map: std::collections::HashMap<_, _> = results.into_iter().collect();
-        assert_eq!(map.get("model_phase_plan").unwrap(), "sonnet");
-        assert_eq!(map.get("model_phase_execute").unwrap(), "haiku");
-    }
-
-    #[tokio::test]
-    async fn test_get_feature_settings_by_prefix_empty() {
-        let pool = setup_test_db().await;
-        let results = get_feature_settings_by_prefix(&pool, 999, "model_phase_")
-            .await
-            .unwrap();
-        assert!(results.is_empty());
     }
 
     #[tokio::test]

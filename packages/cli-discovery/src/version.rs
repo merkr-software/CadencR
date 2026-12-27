@@ -33,13 +33,6 @@ fn parse_version(raw: &str) -> Option<(VersionKey, String)> {
     Some((key, captures.get(0)?.as_str().to_string()))
 }
 
-pub async fn query_version(command: &Path, args: &[&str]) -> Option<VersionKey> {
-    let args: Vec<String> = args.iter().map(|arg| (*arg).to_string()).collect();
-    probe_version(command, &args)
-        .await
-        .and_then(|probe| probe.version)
-}
-
 /// What one `--version` run printed and how it ended.
 pub(crate) struct VersionProbe {
     pub(crate) version: Option<VersionKey>,
@@ -97,8 +90,6 @@ fn contains_ci(haystack: &str, needle: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::tests_support::make_executable_with_body;
-    use tempfile::TempDir;
 
     #[test]
     fn parses_semver_anywhere_in_string() {
@@ -131,15 +122,6 @@ mod tests {
             parse_version("2.1.299 (Claude Code)").map(|(_, text)| text),
             Some("2.1.299".to_string())
         );
-    }
-
-    #[tokio::test]
-    async fn query_version_extracts_semver() {
-        let dir = TempDir::new().unwrap();
-        let path =
-            make_executable_with_body(dir.path(), "thing", "#!/bin/sh\necho '2.7.1 build'\n");
-        let version = query_version(&path, &["--version"]).await;
-        assert_eq!(version, Some(VersionKey(2, 7, 1)));
     }
 
     #[tokio::test]

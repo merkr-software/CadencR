@@ -1,5 +1,5 @@
 /** Scrolls the transcript to a sub-agent's card; false when its card is not loaded. */
-export type SubagentRevealer = (toolUseId: string) => boolean;
+type SubagentRevealer = (toolUseId: string) => boolean;
 
 /** What the mounted transcript lends the bridge. */
 export interface SubagentCardsStream {

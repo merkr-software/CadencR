@@ -7,7 +7,7 @@ import { isOwnPluginTabUrl, pluginTabEntryUrl, pluginTabPartition } from "./plug
 // by a newer load — never a real failure worth a placeholder.
 const ERR_ABORTED = -3;
 
-export interface PluginTabGuestHooks {
+interface PluginTabGuestHooks {
   loaded: () => void;
   loadFailed: (detail: string) => void;
   crashed: (detail: string) => void;
@@ -35,10 +35,7 @@ export interface PluginTabGuest {
   destroy: () => void;
 }
 
-export function pluginTabWebPreferences(
-  pluginId: string,
-  preloadPath: string,
-): Electron.WebPreferences {
+function pluginTabWebPreferences(pluginId: string, preloadPath: string): Electron.WebPreferences {
   return {
     partition: pluginTabPartition(pluginId),
     preload: preloadPath,

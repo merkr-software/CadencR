@@ -4,7 +4,7 @@ import { useLayoutFullscreenStore } from "@/stores/feature-layout-store";
 import { useSidebarOption } from "@/stores/sidebar-config-store";
 
 /** Below this window width the sidebar folds itself away when "Auto-collapse" is on. */
-export const SIDEBAR_AUTO_COLLAPSE_QUERY = "(max-width: 1023px)";
+const SIDEBAR_AUTO_COLLAPSE_QUERY = "(max-width: 1023px)";
 
 const narrowQuery = mediaQueryStore(SIDEBAR_AUTO_COLLAPSE_QUERY);
 

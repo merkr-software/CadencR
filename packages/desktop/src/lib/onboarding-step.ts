@@ -12,7 +12,7 @@
  * value that hides the overlay.
  */
 
-export const ONBOARDING_STEPS = [
+const ONBOARDING_STEPS = [
   "welcome",
   "discover_cli",
   "choose_workspace",
@@ -37,9 +37,6 @@ export const COMPLETED_ONBOARDING_STEP: OnboardingStep = "completed";
 
 /** Settings key used to persist the current step. */
 export const ONBOARDING_STEP_SETTING_KEY = "onboarding_step";
-
-/** Settings key used to persist the default agent provider chosen at step 4. */
-export const DEFAULT_AGENT_PROVIDER_SETTING_KEY = "default_agent_provider";
 
 /**
  * Settings key flagging that the cinematic intro animation has played once.

@@ -23,7 +23,7 @@ import {
 } from "@/api/generated";
 import { useSessionStatusStore } from "@/stores/session-status-store";
 import { installSessionIntegration } from "@/lib/session-integration";
-import { useIsFeatureUnread, useUnreadStore } from "@/stores/unread-store";
+import { useIsFeatureMarked, useUnreadStore } from "@/stores/unread-store";
 
 class MockWebSocket {
   static CLOSED = 3;
@@ -88,8 +88,8 @@ describe("unread store", () => {
     expect(useUnreadStore.getState().byFeature).toBe(before);
   });
 
-  it("useIsFeatureUnread reflects only its own feature", () => {
-    const { result } = renderHook(() => useIsFeatureUnread(7));
+  it("useIsFeatureMarked reflects only its own feature", () => {
+    const { result } = renderHook(() => useIsFeatureMarked(7));
     expect(result.current).toBe(false);
     act(() => useUnreadStore.getState().markUnread(7));
     expect(result.current).toBe(true);

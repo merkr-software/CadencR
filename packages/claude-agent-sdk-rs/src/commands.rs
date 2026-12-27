@@ -57,28 +57,6 @@ impl CommandCollector {
     }
 }
 
-/// Every slash command available for `cwd`: filesystem entries first, then
-/// built-ins. Built-ins are live-probed; the static catalog backs the probe.
-/// `config_dir` is Claude Code's configuration directory (user commands,
-/// skills and installed plugins), as the caller resolves it for the
-/// environment the CLI runs with.
-pub async fn list_commands(
-    cwd: &str,
-    config_dir: Option<&Path>,
-    path_to_cli: Option<&Path>,
-) -> Result<Vec<CatalogCommand>, SdkError> {
-    let mut collector = CommandCollector::default();
-    filesystem::collect_filesystem_commands(&mut collector, cwd, config_dir)?;
-    for command in list_builtin_commands(path_to_cli).await {
-        collector.add(
-            command.name,
-            command.description,
-            CatalogCommandKind::Command,
-        );
-    }
-    Ok(collector.into_commands())
-}
-
 /// Filesystem-discovered commands and skills only. Built-ins are cwd-
 /// invariant and excluded so callers can cache them independently.
 pub async fn list_filesystem_commands(
@@ -149,8 +127,8 @@ fn static_builtin_commands() -> Vec<SlashCommand> {
 #[cfg(test)]
 mod tests {
     use super::{
-        filesystem_commands, list_builtin_commands, list_commands, CatalogCommand,
-        CatalogCommandKind, CommandCollector,
+        filesystem_commands, list_builtin_commands, CatalogCommand, CatalogCommandKind,
+        CommandCollector,
     };
     use std::fs;
     use std::os::unix::fs::PermissionsExt;
@@ -168,13 +146,6 @@ mod tests {
         perms.set_mode(0o755);
         fs::set_permissions(&script_path, perms).unwrap();
         script_path
-    }
-
-    /// A nonexistent CLI path, used by tests that only care about the
-    /// filesystem half of `list_commands` and want the built-in probe to
-    /// fail fast into the static fallback.
-    fn missing_cli_path() -> PathBuf {
-        PathBuf::from("/nonexistent/cadencr-test/claude-cli-that-does-not-exist")
     }
 
     fn kind_of(commands: &[CatalogCommand], name: &str) -> CatalogCommandKind {
@@ -360,7 +331,7 @@ exec sleep 60
     }
 
     #[tokio::test]
-    async fn lists_custom_and_plugin_commands_before_builtins() {
+    async fn lists_project_and_plugin_skills_as_skills() {
         let workspace = TempDir::new().unwrap();
         let home = TempDir::new().unwrap();
 
@@ -391,35 +362,15 @@ exec sleep 60
         )
         .unwrap();
 
-        // Force the static-catalog fallback so `compact` reliably appears
-        // from the built-in slice (the live-CLI probe is non-deterministic
-        // in the test environment).
-        let commands = list_commands(
+        let commands = filesystem_commands(
             workspace.path().to_str().unwrap(),
             Some(&home.path().join(".claude")),
-            Some(&missing_cli_path()),
         )
-        .await
         .unwrap();
 
-        let custom_index = commands
-            .iter()
-            .position(|command| command.name == "project-skill")
-            .unwrap();
-        let plugin_index = commands
-            .iter()
-            .position(|command| command.name == "superpowers:brainstorming")
-            .unwrap();
-        let compact_index = commands
-            .iter()
-            .position(|command| command.name == "compact")
-            .unwrap();
-
-        assert!(custom_index < compact_index);
-        assert!(plugin_index < compact_index);
-        assert_eq!(commands[custom_index].kind, CatalogCommandKind::Skill);
-        assert_eq!(commands[plugin_index].kind, CatalogCommandKind::Skill);
-        assert_eq!(commands[compact_index].kind, CatalogCommandKind::Command);
+        for name in ["project-skill", "superpowers:brainstorming"] {
+            assert_eq!(kind_of(&commands, name), CatalogCommandKind::Skill);
+        }
     }
 
     #[tokio::test]
@@ -461,15 +412,12 @@ exec sleep 60
         )
         .unwrap();
 
-        let commands = list_commands(
+        let commands = filesystem_commands(
             workspace.path().to_str().unwrap(),
             Some(&home.path().join(".claude")),
-            Some(&missing_cli_path()),
         )
-        .await
         .unwrap();
 
-        assert!(commands.iter().any(|command| command.name == "compact"));
         assert!(!commands.iter().any(|command| command.name == "missing"));
     }
 

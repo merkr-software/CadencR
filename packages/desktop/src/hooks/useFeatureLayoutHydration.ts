@@ -2,7 +2,6 @@ import { useEffect } from "react";
 
 import { useGetFeatureSettings, useListLayouts } from "@/api/generated";
 import { hydrateFeatureLayout } from "@/lib/feature-layout-hydration";
-import { selectFeatureLayout, useFeatureLayoutStore } from "@/stores/feature-layout-store";
 
 /**
  * One-shot hydrate of the in-memory `useFeatureLayoutStore` for a feature.
@@ -34,9 +33,4 @@ export function useFeatureLayoutHydration(
     settingsQuery.isLoading,
     settingsQuery.data,
   ]);
-}
-
-/** Read-only selector hook — wraps the store with the right featureId. */
-export function useFeatureLayoutState(featureId: number) {
-  return useFeatureLayoutStore(selectFeatureLayout(featureId));
 }

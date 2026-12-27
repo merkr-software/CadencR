@@ -1,7 +1,7 @@
 import { create } from "zustand";
 
-export type StorageMaintenanceTask = "optimization" | "cleanup";
-export type StorageMaintenancePhase = "started" | "progress" | "completed" | "cancelled" | "failed";
+type StorageMaintenanceTask = "optimization" | "cleanup";
+type StorageMaintenancePhase = "started" | "progress" | "completed" | "cancelled" | "failed";
 
 export interface StorageMaintenanceStatus {
   task: StorageMaintenanceTask | "unknown";

@@ -7,7 +7,6 @@ publish = false
 
 [dependencies]
 async-trait = "0.1"
-bon.workspace = true
 cadencr-agent-api = { path = "../agent-api" }
 chrono = { version = "0.4", default-features = false, features = ["std"] }
 claude-agent-sdk-rs = { path = "../claude-agent-sdk-rs" }

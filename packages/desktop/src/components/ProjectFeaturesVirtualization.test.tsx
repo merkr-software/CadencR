@@ -42,7 +42,6 @@ vi.mock("@/components/VirtualizedProjectFeatureList", () => ({
   VirtualizedProjectFeatureList: () => <div data-testid="virtual-project-features" />,
 }));
 vi.mock("@/components/ProjectFeaturesController", () => ({
-  ARCHIVED_FEATURE_STATUS: "archived",
   useProjectFeaturesController: () => controller,
 }));
 

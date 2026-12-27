@@ -20,7 +20,7 @@ export function formatDuration(ms: number): string {
   );
 }
 
-export function runDuration(run: CustomActionRun): string | null {
+function runDuration(run: CustomActionRun): string | null {
   if (run.ended_at == null) return null;
   return formatDuration(
     parseRunTimestamp(run.ended_at).getTime() - parseRunTimestamp(run.started_at).getTime(),

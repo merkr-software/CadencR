@@ -31,7 +31,7 @@ export interface PluginEditorSurfaceProps {
   visible: boolean;
 }
 
-/** @public Host primitive consumed by editor routing independently of the tab strip. */
+/** Host primitive consumed by editor routing independently of the tab strip. */
 export const PluginEditorSurface = memo(function PluginEditorSurface({
   featureId,
   summary,

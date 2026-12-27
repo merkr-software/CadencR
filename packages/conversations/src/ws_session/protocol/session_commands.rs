@@ -15,6 +15,7 @@ macro_rules! session_commands {
             $(#[serde(rename = $wire)] $variant($payload)),+
         }
 
+        #[cfg(test)]
         impl WsSessionCommand {
             pub(super) fn parts(&self) -> serde_json::Result<(&'static str, serde_json::Value)> {
                 match self {
@@ -61,12 +62,9 @@ session_commands! {
     Resume(SessionActionPayload) => "resume",
     Destroy(SessionActionPayload) => "destroy",
     Compact(SessionActionPayload) => "compact",
-    Delete(SessionActionPayload) => "delete",
     Clear(SessionActionPayload) => "clear",
     HistoryGet(HistoryGetPayload) => "history.get",
     HistoryAdd(HistoryAddPayload) => "history.add",
-    DraftGet(DraftGetPayload) => "draft.get",
-    DraftSave(DraftSavePayload) => "draft.save",
     RetryWorktreeSetup(RetryWorktreeSetupPayload) => "retry_worktree_setup",
 }
 
@@ -118,7 +116,7 @@ mod tests {
         for wire in [
             serde_json::json!({"action": "future.command", "payload": {}}),
             serde_json::json!({"action": "prompt.send", "payload": {"session_id": "42"}}),
-            serde_json::json!({"action": "draft.get", "payload": {"session_id": "42"}}),
+            serde_json::json!({"action": "history.get", "payload": {"project_id": "42"}}),
             serde_json::json!({"action": "model.set", "payload": null}),
         ] {
             assert!(serde_json::from_value::<WsSessionCommand>(wire).is_err());

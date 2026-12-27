@@ -9,7 +9,7 @@ import type { AgentVerbosityMode } from "@/lib/agent-verbosity";
 import { EMPTY_VISUAL_CARRIER_INDEX, type VisualCarrierIndex } from "@/lib/visual-artifact";
 import { useVisualCarrierIndex } from "@/components/visuals/visual-carrier-index";
 
-export function useRootBlocks(
+function useRootBlocks(
   blocks: AgentBlockData[],
   rootBlocks: AgentBlockData[] | undefined,
 ): AgentBlockData[] {
@@ -19,7 +19,7 @@ export function useRootBlocks(
   );
 }
 
-export function useToolResultMap(
+function useToolResultMap(
   blocks: AgentBlockData[],
   toolResultMap: Map<string, AgentBlockData> | undefined,
 ): Map<string, AgentBlockData> {

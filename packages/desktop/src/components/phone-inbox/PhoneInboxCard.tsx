@@ -19,7 +19,7 @@ import { preloadPressedConversation } from "@/hooks/useConversationPreloadIntent
 import { useFeatureTurnStartedAt } from "@/stores/session-status-selectors";
 
 /** A card's own verb, beside its body (For me's "Answer", "Approve", …). */
-export interface InboxCardAction {
+interface InboxCardAction {
   label: string;
   /** The verb's tone classes. */
   className: string;

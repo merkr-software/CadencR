@@ -18,7 +18,7 @@ pub mod transport;
 pub mod types;
 
 // Re-export key public types for convenient top-level access.
-pub use commands::{list_builtin_commands, list_commands, list_filesystem_commands};
+pub use commands::{list_builtin_commands, list_filesystem_commands};
 pub use error::SdkError;
 pub use mcp::McpServerConfig;
 pub use messages::{
@@ -30,11 +30,11 @@ pub use permissions::{
     PermissionUpdate,
 };
 pub use query::{
-    account_usage, query, query_idle, supported_commands, supported_models,
-    supported_models_with_env, InterruptTimeouts, PreToolUse, Query, TurnState,
+    account_usage, query, query_idle, supported_commands, supported_models_with_env,
+    InterruptTimeouts, PreToolUse, Query, TurnState,
 };
 pub use transport::{claude_discovery_spec, set_binary_override};
 pub use types::{
-    AccountInfo, AgentInfo, CompactMetadata, ContentBlock, ContentDelta, McpServerStatus,
-    ModelInfo, PermissionDenial, PluginInfo, SlashCommand, Usage,
+    CompactMetadata, ContentBlock, ContentDelta, McpServerStatus, ModelInfo, PermissionDenial,
+    PluginInfo, SlashCommand, Usage,
 };

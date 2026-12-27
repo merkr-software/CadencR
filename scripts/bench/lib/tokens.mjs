@@ -24,7 +24,7 @@ function systemText(system) {
 }
 
 /** The task of a request: its last user message that is not a tool answer. */
-export function shapeOf(body) {
+function shapeOf(body) {
   const messages = Array.isArray(body?.messages) ? body.messages : [];
   const users = messages.filter((message) => message?.role === "user");
   const task = [...users].reverse().find((message) => !hasToolResult(message.content));

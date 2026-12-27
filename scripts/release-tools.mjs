@@ -16,7 +16,7 @@ import { fileURLToPath } from "node:url";
 const repoRoot = dirname(dirname(fileURLToPath(import.meta.url)));
 
 /** App releases up to this version also shipped the CLI, under `vX.Y.Z`. */
-export const LAST_APP_RELEASE_WITH_CLI = "0.14.0";
+const LAST_APP_RELEASE_WITH_CLI = "0.14.0";
 
 export const TOOLS = [
   {
@@ -204,7 +204,7 @@ export function toolStatus(tool, git) {
   };
 }
 
-export function gitAt(ref) {
+function gitAt(ref) {
   const git = (...args) =>
     execFileSync("git", args, { cwd: repoRoot, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
   return {

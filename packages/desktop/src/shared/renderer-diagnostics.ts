@@ -61,7 +61,7 @@ export const rendererErrorSchema = z.object({
   diagnostics: diagnosticContextSchema.optional(),
 });
 
-export const diagnosticRecordSchema = z.object({
+const diagnosticRecordSchema = z.object({
   timestamp: short,
   appVersion: short,
   platform: short,

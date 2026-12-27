@@ -5,7 +5,7 @@ import { intArraysEqual } from "@/lib/utils";
 /** The longest a pane out of view waits for the browser to have a free moment. */
 const IDLE_TIMEOUT_MS = 500;
 
-export interface PaneWishes {
+interface PaneWishes {
   /** In view: next, one a frame. */
   inView: readonly number[];
   /** Close to it: when the browser is free. */

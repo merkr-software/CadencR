@@ -1,5 +1,5 @@
 import type { DisplayRowMode } from "@/types/agent-stream";
-import { applyPersistedState } from "./ws-session-actions";
+import { applyPersistedState } from "./ws-session-persisted-actions";
 import type { HistoryGapFillDirection } from "./ws-history-gaps";
 import { type FillHistoryGapOptions, fillSessionHistoryGap } from "./ws-session-history-fill";
 import type { StoreAccessors } from "./ws-envelope-types";

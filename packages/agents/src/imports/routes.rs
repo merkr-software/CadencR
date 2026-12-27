@@ -14,22 +14,6 @@ use super::service::{self, ImportOutcome};
 
 #[utoipa::path(
     get,
-    path = "/api/projects/{id}/imports/claude-code/conversations",
-    params(("id" = i64, Path,)),
-    responses((status = 200, body = ListImportConversationsResponse))
-)]
-pub async fn list_claude_code_conversations_handler(
-    State(state): State<AgentsState>,
-    Path(id): Path<i64>,
-) -> Result<Json<ListImportConversationsResponse>, AppError> {
-    let conversations =
-        service::list_provider_conversations(&state.read_pool, id, ImportProvider::ClaudeCode)
-            .await?;
-    Ok(Json(ListImportConversationsResponse { conversations }))
-}
-
-#[utoipa::path(
-    get,
     path = "/api/projects/{id}/imports/{provider}/conversations",
     params(("id" = i64, Path,), ("provider" = String, Path,)),
     responses((status = 200, body = ListImportConversationsResponse))
@@ -42,21 +26,6 @@ pub async fn list_provider_conversations_handler(
     let conversations =
         service::list_provider_conversations(&state.read_pool, id, provider).await?;
     Ok(Json(ListImportConversationsResponse { conversations }))
-}
-
-#[utoipa::path(
-    post,
-    path = "/api/projects/{id}/imports/claude-code",
-    params(("id" = i64, Path,)),
-    request_body = StartImportRequest,
-    responses((status = 200, body = StartImportResponse))
-)]
-pub async fn start_claude_code_import_handler(
-    State(state): State<AgentsState>,
-    Path(id): Path<i64>,
-    Json(body): Json<StartImportRequest>,
-) -> Result<Json<StartImportResponse>, AppError> {
-    start_import_job(state, id, ImportProvider::ClaudeCode, body).await
 }
 
 #[utoipa::path(
@@ -156,16 +125,8 @@ pub async fn get_import_job_handler(
 pub fn imports_router() -> Router<AgentsState> {
     Router::new()
         .route(
-            "/api/projects/{id}/imports/claude-code/conversations",
-            get(list_claude_code_conversations_handler),
-        )
-        .route(
             "/api/projects/{id}/imports/{provider}/conversations",
             get(list_provider_conversations_handler),
-        )
-        .route(
-            "/api/projects/{id}/imports/claude-code",
-            post(start_claude_code_import_handler),
         )
         .route(
             "/api/projects/{id}/imports/{provider}",

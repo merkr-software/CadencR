@@ -13,12 +13,14 @@ import type { AgentBlockData } from "@/types/agent-block";
 import {
   BACKGROUND_SESSION_SAMPLE_MS,
   createSessionSource,
-  useWorkspaceSession,
   useWorkspaceSessionSelector,
 } from "./useWorkspaceSession";
 import { selectControlState } from "./ws-session-snapshot";
 
 const SESSION_ID = "ws-feature-1";
+
+/** The whole entry, so that every sample of it renders. */
+const selectEntry = (entry: SessionEntry | undefined) => ({ entry });
 
 /** A new entry object, as every stream delta produces. */
 function touchSession(): void {
@@ -148,7 +150,7 @@ describe("createSessionSource", () => {
   });
 });
 
-describe("useWorkspaceSession", () => {
+describe("useWorkspaceSessionSelector on the shared sampler", () => {
   beforeEach(() => {
     vi.useFakeTimers();
     useWsSessionStore.setState({ sessions: {} });
@@ -161,7 +163,9 @@ describe("useWorkspaceSession", () => {
   function renderTwoConsumers(activity: WorkspaceActivityController) {
     const seen: Array<[SessionEntry | undefined, SessionEntry | undefined]> = [];
     function Workspace() {
-      seen.push([useWorkspaceSession(SESSION_ID), useWorkspaceSession(SESSION_ID)]);
+      const first = useWorkspaceSessionSelector(SESSION_ID, selectEntry);
+      const second = useWorkspaceSessionSelector(SESSION_ID, selectEntry);
+      seen.push([first.entry, second.entry]);
       return null;
     }
     const wrap = (children: ReactNode) =>

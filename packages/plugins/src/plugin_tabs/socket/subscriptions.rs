@@ -380,7 +380,7 @@ mod tests {
         for envelope in [
             WsEnvelope::reply("x", "session", "model.set.ok", json!({})),
             WsEnvelope::new("session", "message", json!({"n": 1})),
-            WsEnvelope::new("session", "draft.saved", json!({})),
+            WsEnvelope::new("session", "runtime_session_id", json!({})),
             WsEnvelope::new("session", "message", json!({"n": 2})),
         ] {
             registry

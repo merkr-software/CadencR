@@ -10,14 +10,14 @@ import type { AppCloseAnswer } from "../../src/shared/app-close";
 import { assertTrustedSender, senderRejection } from "./ipc";
 
 /** The close confirmation, owned by main (see `close-coordinator`). */
-export interface AppCloseIpc {
+interface AppCloseIpc {
   confirm: (id: number, answer: AppCloseAnswer) => Promise<void> | void;
   acknowledge: (id: number) => void;
   cancel: (id: number) => void;
   requestQuit: () => void;
 }
 
-export interface ServiceIpc {
+interface ServiceIpc {
   status: () => ServiceStatus;
   restart: () => Promise<void>;
 }

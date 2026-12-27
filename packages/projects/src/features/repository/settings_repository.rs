@@ -1,6 +1,6 @@
 use sqlx::{AssertSqlSafe, Executor, Sqlite, SqlitePool};
 
-use super::super::models::{FeatureModelSettings, FeatureProviderSettings, FeatureSetting};
+use super::super::models::FeatureSetting;
 use crate::error::AppError;
 use crate::shared::setup_log::setup_log_for_transport;
 use cadencr_agents::runtime::{runtime_setting_key, validate_agent_type};
@@ -103,23 +103,6 @@ where
     Ok(())
 }
 
-pub async fn get_feature_model_settings(
-    pool: &SqlitePool,
-    feature_id: i64,
-) -> Result<FeatureModelSettings, AppError> {
-    let row: Option<(Option<String>,)> =
-        sqlx::query_as("SELECT model_session FROM features WHERE id = ?")
-            .bind(feature_id)
-            .fetch_optional(pool)
-            .await?;
-
-    let (session,) = row.unwrap_or_default();
-
-    Ok(FeatureModelSettings {
-        session: session.unwrap_or_default(),
-    })
-}
-
 pub async fn set_feature_model_setting(
     pool: &SqlitePool,
     feature_id: i64,
@@ -141,29 +124,6 @@ pub async fn set_feature_model_setting(
         .execute(pool)
         .await?;
     Ok(())
-}
-
-pub async fn get_feature_provider_settings(
-    pool: &SqlitePool,
-    feature_id: i64,
-) -> Result<FeatureProviderSettings, AppError> {
-    let row: Option<(Option<String>,)> =
-        sqlx::query_as("SELECT agent_runtime_session FROM features WHERE id = ?")
-            .bind(feature_id)
-            .fetch_optional(pool)
-            .await?;
-
-    let (session,) = row.unwrap_or_default();
-
-    // Return empty strings (not provider defaults) for unset fields so the
-    // frontend inheritance cascade can distinguish "inherit from parent" from
-    // "explicit override to claude_code". `auto_name` has no feature-level
-    // override column — it's intentionally a workspace-only agent type, so
-    // it always inherits (empty string).
-    Ok(FeatureProviderSettings {
-        session: session.unwrap_or_default(),
-        auto_name: String::new(),
-    })
 }
 
 pub async fn set_feature_provider_setting(

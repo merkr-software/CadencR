@@ -5,8 +5,8 @@ import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 
-export const ADEMARK_REPO = "https://github.com/zqkra/ademark";
-export const ADEMARK_COMMIT = "eb03592b4bd622a1a50d0f75c0cb9a7fd17ea2e6";
+const ADEMARK_REPO = "https://github.com/zqkra/ademark";
+const ADEMARK_COMMIT = "eb03592b4bd622a1a50d0f75c0cb9a7fd17ea2e6";
 const NEEDED = [
   "arena",
   "bench/replay/server.ts",

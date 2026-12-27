@@ -14,7 +14,7 @@ export const PANE_GAP = 8;
 /** The narrowest a pane gets on its own: below it the page shows fewer columns. */
 const MIN_FITTED_WIDTH = 300;
 /** The narrowest a pane gets when the user drags its edge. */
-export const MIN_DRAGGED_WIDTH = 240;
+const MIN_DRAGGED_WIDTH = 240;
 /** Two rows need this much height to leave each conversation readable. */
 const MIN_TWO_ROW_HEIGHT = 480;
 /** A lead pane needs room for the others beside it. */
@@ -45,7 +45,7 @@ export interface PaneRect {
   height: number;
 }
 
-export interface StripColumn {
+interface StripColumn {
   ids: readonly number[];
   left: number;
   width: number;

@@ -20,7 +20,7 @@ export const median = (values) => {
 };
 
 /** Splits a tree into agent subtrees (rooted at an agent executable) and the rest. */
-export function classify(tree, isAgent) {
+function classify(tree, isAgent) {
   const byPid = new Map(tree.map((proc) => [proc.pid, proc]));
   const agentRoots = new Set();
   const group = new Map();
@@ -135,7 +135,7 @@ export function cpuPercent(window, group) {
 }
 
 /** Least-squares slope of the app group in MB per minute. */
-export function slopeMbPerMin(window) {
+function slopeMbPerMin(window) {
   if (window.length < 2) return null;
   const xs = window.map((tick) => tick.t / 60_000);
   const ys = window.map((tick) => tick.app / MB);

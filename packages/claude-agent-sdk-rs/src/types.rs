@@ -122,21 +122,6 @@ pub struct ModelInfo {
     pub supports_auto_mode: Option<bool>,
 }
 
-/// Information about a sub-agent.
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct AgentInfo {
-    pub name: String,
-    pub description: Option<String>,
-}
-
-/// Account information. Uses `serde(flatten)` for forward-compatibility with
-/// new fields the CLI may add in future versions.
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct AccountInfo {
-    #[serde(flatten)]
-    pub extra: Value,
-}
-
 /// Status of a connected MCP server.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct McpServerStatus {
@@ -356,20 +341,5 @@ mod tests {
         assert_eq!(info.display_name, "Haiku");
         assert!(info.description.is_none());
         assert!(info.supports_effort.is_none());
-    }
-
-    // ── AccountInfo forward-compat ───────────────────────────────────────────
-
-    #[test]
-    fn account_info_captures_unknown_fields() {
-        let raw = json!({
-            "email": "user@example.com",
-            "plan": "pro",
-            "future_field": 42
-        });
-        let info: AccountInfo = serde_json::from_value(raw.clone()).unwrap();
-        assert_eq!(info.extra["email"], "user@example.com");
-        assert_eq!(info.extra["plan"], "pro");
-        assert_eq!(info.extra["future_field"], 42);
     }
 }

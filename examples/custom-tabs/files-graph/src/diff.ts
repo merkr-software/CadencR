@@ -1,4 +1,4 @@
-export type DiffLineKind = "add" | "del" | "context" | "hunk" | "meta";
+type DiffLineKind = "add" | "del" | "context" | "hunk" | "meta";
 
 export interface DiffLine {
   kind: DiffLineKind;

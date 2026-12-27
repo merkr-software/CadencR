@@ -17,7 +17,6 @@
 //! late input is silently ignored.
 
 use std::collections::HashMap;
-use std::sync::Arc;
 
 use tokio::sync::{mpsc, Mutex};
 
@@ -65,9 +64,6 @@ impl PushSessionRegistry {
         self.inner.lock().await.remove(&feature_id);
     }
 }
-
-#[allow(dead_code)]
-pub type SharedPushSessions = Arc<PushSessionRegistry>;
 
 #[cfg(test)]
 mod tests {

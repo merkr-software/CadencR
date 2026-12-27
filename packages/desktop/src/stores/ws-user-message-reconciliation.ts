@@ -10,7 +10,6 @@ import { blockMessageDbId } from "./ws-message-identity";
 import { recoverToolMessageIds } from "./ws-tool-message-identity";
 
 export { blockMessageDbId, messageDbIdFromBlockId } from "./ws-message-identity";
-export { normalizeMessageUuid } from "@/lib/message-uuid";
 
 export interface CanonicalUserMessage {
   messageId: number;
@@ -194,7 +193,7 @@ function insertByDatabaseOrder(
   return [...blocks.slice(0, insertionIndex), incoming, ...blocks.slice(insertionIndex)];
 }
 
-export function mergeCanonicalUserBlock(
+function mergeCanonicalUserBlock(
   existing: AgentBlockData,
   incoming: AgentBlockData,
 ): AgentBlockData {

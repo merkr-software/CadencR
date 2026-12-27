@@ -127,7 +127,7 @@ export const THEME_TOKEN_KEYS = [
   "--terminal-warning-button-bg-hover",
 ] as const;
 
-export type ThemeTokenKey = (typeof THEME_TOKEN_KEYS)[number];
+type ThemeTokenKey = (typeof THEME_TOKEN_KEYS)[number];
 
 /**
  * Tokens a theme *may* set. Mirrors `OPTIONAL_TOKENS` in the service.
@@ -158,7 +158,7 @@ export const THEME_OPTIONAL_TOKEN_KEYS = [
   "--chart-6",
 ] as const;
 
-export type ThemeOptionalTokenKey = (typeof THEME_OPTIONAL_TOKEN_KEYS)[number];
+type ThemeOptionalTokenKey = (typeof THEME_OPTIONAL_TOKEN_KEYS)[number];
 
 /** A complete token set. Every required key must be present — a theme is
  *  duplicated from a working one, so a missing token means the file was

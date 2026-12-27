@@ -1,17 +1,7 @@
 export { applyThemeToDocument, readPersistedTheme, writePersistedThemeSettings } from "./apply";
-export {
-  DEFAULT_THEME_ID,
-  THEMES,
-  THEME_LIST,
-  allThemes,
-  getTheme,
-  isThemeId,
-  parseThemeId,
-} from "./registry";
+export { DEFAULT_THEME_ID, THEME_LIST, allThemes, getTheme, parseThemeId } from "./registry";
 export { setUserThemes } from "./user-registry";
-export type { ThemeCssVars } from "./tokens";
 export {
-  DEFAULT_SYSTEM_APPEARANCE,
   DEFAULT_SYSTEM_DARK_THEME_ID,
   DEFAULT_SYSTEM_LIGHT_THEME_ID,
   SYSTEM_DARK_MEDIA_QUERY,
@@ -32,9 +22,5 @@ export type {
   ThemeAppearance,
   ThemeDefinition,
   ThemeId,
-  ThemeLogo,
-  ThemeLogoVariant,
-  UserThemeId,
   XTermPalette,
 } from "./types";
-export { THEME_IDS, USER_THEME_ID_PREFIX, isUserThemeId } from "./types";

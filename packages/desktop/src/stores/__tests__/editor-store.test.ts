@@ -1,10 +1,6 @@
 import { describe, it, expect, beforeEach } from "vitest";
-import {
-  useEditorStore,
-  DEFAULT_MAX_TABS,
-  isUntitledPath,
-  UNTITLED_PATH_PREFIX,
-} from "../editor-store";
+import { useEditorStore, isUntitledPath } from "../editor-store";
+import { DEFAULT_MAX_TABS, UNTITLED_PATH_PREFIX } from "../editor-store-types";
 
 const FEATURE_ID = 1;
 const PANE_ID = "main";

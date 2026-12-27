@@ -18,7 +18,7 @@ export function unvalidatedPlatforms(platform) {
     .map(([, name]) => `${name}: not run (this run is on ${PLATFORM_NAMES[platform] ?? platform})`);
 }
 
-export function surfaceLimits(surface) {
+function surfaceLimits(surface) {
   if (surface === "electron") return [];
   if (surface === "renderer") {
     return [

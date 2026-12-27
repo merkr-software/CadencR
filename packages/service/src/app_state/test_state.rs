@@ -6,9 +6,7 @@ impl AppState {
     /// Create an AppState for tests with a shared pool and default config.
     /// Intentionally not behind `#[cfg(test)]` so integration tests under
     /// `tests/` (which compile the crate as a library, *without* `cfg(test)`)
-    /// can build it too. Production code never calls this — the
-    /// `#[allow(dead_code)]` keeps the bin target's `-D dead-code` lint happy.
-    #[allow(dead_code)]
+    /// can build it too. Production code never calls this.
     pub fn with_pool(pool: SqlitePool) -> Self {
         let storage_maintenance_events_tx = StorageMaintenanceBroadcaster::new(16);
         let git = GitState::builder()

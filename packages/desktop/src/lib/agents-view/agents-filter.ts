@@ -6,7 +6,7 @@ import { quoteViewValue } from "@/lib/sidebar-view-language";
 export const AGENTS_SCOPES = ["active", "forMe", "working"] as const;
 export type AgentsScope = (typeof AGENTS_SCOPES)[number];
 
-export const FILTER_KEYS = [
+const FILTER_KEYS = [
   "state",
   "project",
   "provider",
@@ -18,7 +18,7 @@ export const FILTER_KEYS = [
 ] as const;
 export type FilterKey = (typeof FILTER_KEYS)[number];
 
-export const filterChipSchema = z.object({ key: z.enum(FILTER_KEYS), value: z.string().min(1) });
+const filterChipSchema = z.object({ key: z.enum(FILTER_KEYS), value: z.string().min(1) });
 /** One thing to keep: `state` = "waiting", `project` = its id, `text` = words said. */
 export type FilterChip = z.infer<typeof filterChipSchema>;
 

@@ -1,9 +1,6 @@
 import { describe, it, expect } from "vitest";
-import {
-  buildUserMessageContent,
-  extractUserMessageText,
-  parseUserMessageContent,
-} from "./agent-types";
+import { buildUserMessageContent } from "@/test-fixtures/user-message-content";
+import { parseUserMessageContent } from "./agent-types";
 
 describe("buildUserMessageContent", () => {
   it("returns plain text when no images", () => {
@@ -106,7 +103,6 @@ describe("buildUserMessageContent", () => {
       images: [{ mediaType: "image/png", base64: "abc" }],
       attachments: [],
     });
-    expect(extractUserMessageText(content)).toBe("Describe this screenshot");
   });
 
   it("falls back to plain text when persisted content is not valid JSON", () => {

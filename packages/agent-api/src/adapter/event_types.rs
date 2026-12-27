@@ -124,10 +124,7 @@ pub enum RuntimeEventKind {
         event: RuntimeStreamEvent,
         parent_tool_use_id: Option<String>,
     },
-    ToolUseSummary {
-        #[allow(dead_code)]
-        data: Value,
-    },
+    ToolUseSummary,
     Result,
     /// An unsolicited reply reached a terminal boundary after its prompt had
     /// already completed. Close the stream and queue normally without settling
@@ -253,7 +250,6 @@ pub struct RuntimeCompactMetadata {
 }
 
 #[derive(Debug, Clone)]
-#[allow(dead_code)]
 pub struct RuntimeInitEvent {
     pub model: Option<String>,
     pub mcp_servers: Vec<super::config::RuntimeMcpServerStatus>,

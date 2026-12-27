@@ -5,7 +5,6 @@
  * breaks `textDocument/definition` results.
  */
 
-/** @public */
 export function pathToFileUri(absPath: string): string {
   // Encode each path segment so that spaces and non-ASCII characters become
   // valid URI components, but keep the leading slashes that LSP expects.
@@ -21,8 +20,6 @@ export function isFileUri(value: string): boolean {
  * Parse a `file://` URI back to an absolute path. Returns `null` for URIs we
  * don't recognise rather than throwing — callers (cmd-click handlers) should
  * surface that as "can't navigate" rather than crash.
- *
- * @public
  */
 export function fileUriToPath(uri: string): string | null {
   if (!isFileUri(uri)) return null;

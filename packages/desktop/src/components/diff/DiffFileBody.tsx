@@ -5,7 +5,7 @@ import { type FileDiffSection, hasTextHunks, isBinaryPatch } from "@/lib/parse-u
 import type { PrThreadLine } from "@/lib/pr-review-threads";
 import { LARGE_DIFF_BYTES, isLargeDiffByLines } from "@/lib/diff-thresholds";
 import { isImageFile } from "@/lib/file-language";
-import type { ActiveWidget, CommentCallbacks, CommentLineData } from "./diff-comment-decorations";
+import type { ActiveWidget, CommentCallbacks, CommentLineData } from "./diff-comment-types";
 import { LargeDiffPlaceholder } from "./LargeDiffPlaceholder";
 import { PatchDiffView, type CommentSide } from "./PatchDiffView";
 import { ProgressiveLargeDiff } from "./ProgressiveLargeDiff";

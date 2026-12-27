@@ -62,16 +62,6 @@ pub async fn delete(pool: &SqlitePool, id: i64) -> Result<(), AppError> {
     Ok(())
 }
 
-pub async fn mark_as_sent(pool: &SqlitePool, feature_id: i64) -> Result<u64, AppError> {
-    let result = sqlx::query(
-        "UPDATE diff_comments SET status = 'sent' WHERE feature_id = ? AND status = 'pending'",
-    )
-    .bind(feature_id)
-    .execute(pool)
-    .await?;
-    Ok(result.rows_affected())
-}
-
 pub async fn delete_pending(pool: &SqlitePool, feature_id: i64) -> Result<u64, AppError> {
     let result =
         sqlx::query("DELETE FROM diff_comments WHERE feature_id = ? AND status = 'pending'")
@@ -139,14 +129,6 @@ pub async fn unmark_viewed(
         .execute(pool)
         .await?;
     Ok(())
-}
-
-pub async fn clear_all_viewed(pool: &SqlitePool, feature_id: i64) -> Result<u64, AppError> {
-    let result = sqlx::query("DELETE FROM diff_viewed_files WHERE feature_id = ?")
-        .bind(feature_id)
-        .execute(pool)
-        .await?;
-    Ok(result.rows_affected())
 }
 
 #[cfg(test)]
@@ -294,39 +276,6 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_mark_as_sent() {
-        let pool = setup_test_db().await;
-        create_comment(&pool, 1, "a.rs", "c1").await;
-        create_comment(&pool, 1, "b.rs", "c2").await;
-        create_comment(&pool, 1, "c.rs", "c3").await;
-
-        let affected = mark_as_sent(&pool, 1).await.unwrap();
-        assert_eq!(affected, 3);
-
-        let comments = list_by_feature(&pool, 1).await.unwrap();
-        assert!(comments.iter().all(|c| c.status == "sent"));
-    }
-
-    #[tokio::test]
-    async fn test_mark_as_sent_only_pending() {
-        let pool = setup_test_db().await;
-        let pending = create_comment(&pool, 1, "a.rs", "pending").await;
-        // Manually insert a 'sent' comment
-        sqlx::query(
-            "INSERT INTO diff_comments (feature_id, file_path, line_number, side, content, status) VALUES (1, 'b.rs', 5, 'LEFT', 'already sent', 'sent')"
-        ).execute(&pool).await.unwrap();
-
-        let affected = mark_as_sent(&pool, 1).await.unwrap();
-        assert_eq!(affected, 1); // Only the pending one
-
-        let comments = list_by_feature(&pool, 1).await.unwrap();
-        assert_eq!(comments.len(), 2);
-        assert!(comments.iter().all(|c| c.status == "sent"));
-
-        let _ = pending;
-    }
-
-    #[tokio::test]
     async fn test_create_and_list_preserves_original_blob_sha() {
         let pool = setup_test_db().await;
         let req = CreateDiffCommentRequest {
@@ -414,20 +363,6 @@ mod tests {
             .await
             .unwrap();
         unmark_viewed(&pool, 1, "src/main.rs").await.unwrap();
-
-        let viewed = list_viewed_by_feature(&pool, 1).await.unwrap();
-        assert!(viewed.is_empty());
-    }
-
-    #[tokio::test]
-    async fn test_clear_all_viewed() {
-        let pool = setup_test_db().await;
-        mark_viewed(&pool, 1, "a.rs", "sha1").await.unwrap();
-        mark_viewed(&pool, 1, "b.rs", "sha2").await.unwrap();
-        mark_viewed(&pool, 1, "c.rs", "sha3").await.unwrap();
-
-        let affected = clear_all_viewed(&pool, 1).await.unwrap();
-        assert_eq!(affected, 3);
 
         let viewed = list_viewed_by_feature(&pool, 1).await.unwrap();
         assert!(viewed.is_empty());

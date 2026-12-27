@@ -98,18 +98,6 @@ impl WsFeatureSenderRegistry {
         senders.push(sender);
     }
 
-    /// Remove a specific `sender` for the given `feature_id`.
-    #[allow(dead_code)]
-    pub async fn unregister(&self, feature_id: i64, sender: &mpsc::UnboundedSender<Message>) {
-        let mut map = self.inner.lock().await;
-        if let Some(senders) = map.get_mut(&feature_id) {
-            senders.retain(|s| !s.same_channel(sender));
-            if senders.is_empty() {
-                map.remove(&feature_id);
-            }
-        }
-    }
-
     /// Remove `sender` from every feature it was registered under. Used during
     /// WS disconnect cleanup when the per-feature mapping is not known.
     pub async fn unregister_sender(&self, sender: &mpsc::UnboundedSender<Message>) {
@@ -288,17 +276,6 @@ mod tests {
         registry.register(1, tx.clone()).await;
         let senders = registry.get_senders(1).await;
         assert_eq!(senders.len(), 1);
-    }
-
-    #[tokio::test]
-    async fn unregister_removes_sender() {
-        let registry = WsFeatureSenderRegistry::new();
-        let (tx, _rx) = mpsc::unbounded_channel::<Message>();
-
-        registry.register(1, tx.clone()).await;
-        registry.unregister(1, &tx).await;
-        let senders = registry.get_senders(1).await;
-        assert!(senders.is_empty());
     }
 
     #[tokio::test]

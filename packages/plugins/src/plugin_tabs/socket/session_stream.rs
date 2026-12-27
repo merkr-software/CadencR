@@ -22,8 +22,8 @@ use cadencr_conversations::ws_session::sender_registry::FeatureObserver;
 const SESSION_STREAM_CAPACITY: usize = 256;
 
 /// Session events a plugin may observe: transcript and turn progress. Control
-/// replies (anything with a `ref`), drafts, configuration and runtime
-/// internals are not forwarded.
+/// replies (anything with a `ref`), configuration and runtime internals are not
+/// forwarded.
 const OBSERVABLE_SESSION_ACTIONS: [&str; 15] = [
     "message",
     "user_message",
@@ -109,7 +109,7 @@ mod tests {
         let frame = |envelope: WsEnvelope| String::from(envelope);
         let event = |action: &str| frame(WsEnvelope::new("session", action, json!({})));
         assert!(is_observable_session_frame(&event("message")));
-        assert!(!is_observable_session_frame(&event("draft.saved")));
+        assert!(!is_observable_session_frame(&event("runtime_session_id")));
         assert!(!is_observable_session_frame(&event("config.snapshot")));
         assert!(!is_observable_session_frame(&frame(WsEnvelope::reply(
             "r",

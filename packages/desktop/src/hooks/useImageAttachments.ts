@@ -20,7 +20,7 @@ export interface ImageAttachment {
   previewUrl: string;
 }
 
-export interface ImageAttachmentDragHandlers {
+interface ImageAttachmentDragHandlers {
   onDragOver: (event: React.DragEvent) => void;
   onDrop: (event: React.DragEvent) => void;
 }

@@ -31,7 +31,7 @@ type Hosts = Record<InstrumentSlot, HTMLDivElement>;
 
 export type PlaceInstrument = (slot: InstrumentSlot, node: ReactNode) => ReactNode;
 
-export type InstrumentZones = Record<Zone, RefObject<HTMLDivElement | null>>;
+type InstrumentZones = Record<Zone, RefObject<HTMLDivElement | null>>;
 
 export interface InstrumentRows {
   /** Whether the session controls sit in a header atop the card. */

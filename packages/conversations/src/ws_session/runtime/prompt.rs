@@ -78,7 +78,6 @@ pub use prompt_pending_prewarm::{
     release_deleted_feature as release_deleted_prewarm,
 };
 pub use prompt_status::mark_agent_running;
-#[allow(unused_imports)]
 pub use stream_reader::spawn_stream_reader;
 pub use user_message_delivery::{
     persist_and_publish_user_message, publish_user_message, CanonicalUserMessageMode,

@@ -24,10 +24,7 @@ import {
   withoutReconnectNotices,
 } from "./ws-session-history-recovery";
 import { drainResyncPages, type DrainedResyncPages } from "./ws-history-pages";
-import {
-  serverBlocksToAgentBlocks,
-  applyToolCallUpdates,
-} from "@/hooks/useFeatureAgentState-merge";
+import { serverBlocksToAgentBlocks, applyToolCallUpdates } from "@/lib/agent-state-blocks";
 import type { AgentBlockData } from "@/types/agent-block";
 import { blocksPatchWithDerived, type StreamingState } from "./ws-message-processing";
 import {

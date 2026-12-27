@@ -118,13 +118,6 @@ export function workedParts(summary: TurnSummary): WorkedParts {
   };
 }
 
-export function formatWorkedLabel(summary: TurnSummary): string {
-  const { models, total, waiting, agent } = workedParts(summary);
-  return ["Worked", models, total, `Waiting ${waiting}`, `Agent ${agent}`]
-    .filter((part): part is string => !!part)
-    .join(" - ");
-}
-
 /** A `model_switch` row's content: the model the CLI moved from and to. */
 export function parseModelSwitch(content: string): { from: string; to: string } | null {
   let parsed: unknown;

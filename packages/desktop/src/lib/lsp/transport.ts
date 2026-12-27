@@ -11,8 +11,6 @@ import { translateUi } from "@/lib/i18n/ui";
  * single-use claim model so we can fail fast with HTTP error codes when a
  * language isn't supported, rather than completing a handshake just to
  * close it.
- *
- * @public
  */
 import type { Transport } from "@codemirror/lsp-client";
 
@@ -27,7 +25,6 @@ import type { LspWorkspaceEdit } from "./workspace-edit";
  * leave the cmd-click handler in limbo. */
 const OPEN_TIMEOUT_MS = 10_000;
 
-/** @public */
 export class WebSocketLspTransport implements Transport {
   private readonly ws: WebSocket;
   private readonly handlers = new Set<(value: string) => void>();
@@ -226,8 +223,7 @@ function isJsonRpcId(value: unknown): value is JsonRpcId {
  * Build the WebSocket URL for a claimed LSP session. Mirrors the backend
  * route `GET /api/lsp/sessions/{session_id}/connect`.
  */
-/** @public */
-export function getLspWsUrl(sessionId: string): string {
+function getLspWsUrl(sessionId: string): string {
   const base = resolveApiBaseUrlSync().replace(/^http/, "ws");
   return `${base}/api/lsp/sessions/${encodeURIComponent(sessionId)}/connect`;
 }
@@ -237,7 +233,6 @@ export function getLspWsUrl(sessionId: string): string {
  * `Transport`. Rejects on error or timeout — the caller (cmd-click handler)
  * surfaces the failure as a toast.
  */
-/** @public */
 export async function connectLspWs(sessionId: string): Promise<WebSocketLspTransport> {
   const ws = new WebSocket(getLspWsUrl(sessionId), getWsProtocols());
   await new Promise<void>((resolve, reject) => {

@@ -20,7 +20,7 @@ import {
 } from "@/lib/api-errors";
 import { desktopBridge } from "@/lib/desktop-bridge";
 import { isAbsolutePath } from "@/lib/relative-path";
-import { invalidateByExactUrl, invalidateByUrlPrefix, queryClient } from "@/lib/queryClient";
+import { invalidateByExactUrl, invalidateByUrlPrefix } from "@/lib/queryClient";
 
 export type FileTreeMutations = ReturnType<typeof useFileTreeMutations>;
 
@@ -138,14 +138,6 @@ export function useFileTreeMutations(projectId: number, featureId: number, lazyM
     () => ({ createFile, createFolder, rename, move, trash, reveal }),
     [createFile, createFolder, rename, move, trash, reveal],
   );
-}
-
-/**
- * Re-export to allow non-React callers (e.g. WS handlers) to invalidate the
- * editor tree.
- */
-export function invalidateEditorTree(): Promise<void> {
-  return invalidateByUrlPrefix(queryClient, "/api/editor/tree");
 }
 
 function revealFallbackMessage(): string {

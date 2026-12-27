@@ -15,12 +15,7 @@ pub struct DiscoveryError {
     source: JoinError,
 }
 
-impl DiscoveryError {
-    /// Which discovery step failed, e.g. `"override path check"`.
-    pub fn step(&self) -> &'static str {
-        self.step
-    }
-}
+impl DiscoveryError {}
 
 impl fmt::Display for DiscoveryError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -65,7 +60,6 @@ mod tests {
         let result =
             run_blocking("candidate walk", || -> Vec<u8> { panic!("walk exploded") }).await;
         let error = result.expect_err("a panic must not read as no candidate");
-        assert_eq!(error.step(), "candidate walk");
         let message = error.to_string();
         assert!(
             message.starts_with("CLI discovery task failed during the candidate walk: "),

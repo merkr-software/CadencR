@@ -10,7 +10,7 @@ import { ChecksDisclosure } from "@/components/PrStatusBandChecks";
 import { PrToneDot } from "@/components/PrStatusIndicators";
 import { Button } from "@/components/ui/button";
 import { usePrMergeStatus } from "@/hooks/usePrMergeStatus";
-import { openPullRequestExternally } from "@/lib/open-pull-request";
+import { openPullRequestExternally } from "@/lib/pr-merge";
 import { isOpenPr } from "@/lib/thread-prs";
 import { cn } from "@/lib/utils";
 

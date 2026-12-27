@@ -1,8 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  extractApplyPatchPreview,
-  extractApplyPatchPreviewPartial,
-  extractApplyPatchPreviews,
   extractApplyPatchPreviewsPartial,
   extractApplyPatchPrimaryPath,
   parseApplyPatchChanges,
@@ -42,74 +39,84 @@ describe("extractApplyPatchPrimaryPath", () => {
   });
 });
 
-describe("extractApplyPatchPreview", () => {
+describe("extractApplyPatchPreviewsPartial on complete arguments", () => {
   it("builds a write-like preview for add file patches", () => {
     expect(
-      extractApplyPatchPreview({
-        patchText: "*** Begin Patch\n*** Add File: toto.txt\n+hello\n+world\n*** End Patch\n",
-      }),
-    ).toEqual({
-      filePath: "toto.txt",
-      oldContent: "",
-      newContent: "hello\nworld",
-    });
+      extractApplyPatchPreviewsPartial(
+        JSON.stringify({
+          patchText: "*** Begin Patch\n*** Add File: toto.txt\n+hello\n+world\n*** End Patch\n",
+        }),
+      ),
+    ).toEqual([
+      {
+        filePath: "toto.txt",
+        oldContent: "",
+        newContent: "hello\nworld",
+      },
+    ]);
   });
 
   it("builds an edit-like preview for update patches", () => {
     expect(
-      extractApplyPatchPreview({
-        patchText: "*** Begin Patch\n*** Update File: src/foo.ts\n@@\n-old\n+new\n*** End Patch\n",
-      }),
-    ).toEqual({
-      filePath: "src/foo.ts",
-      oldContent: "old",
-      newContent: "new",
-    });
+      extractApplyPatchPreviewsPartial(
+        JSON.stringify({
+          patchText:
+            "*** Begin Patch\n*** Update File: src/foo.ts\n@@\n-old\n+new\n*** End Patch\n",
+        }),
+      ),
+    ).toEqual([
+      {
+        filePath: "src/foo.ts",
+        oldContent: "old",
+        newContent: "new",
+      },
+    ]);
   });
 
   it("builds a visible create preview when add patch has no added hunk lines", () => {
     expect(
-      extractApplyPatchPreview({
-        patchText: "*** Begin Patch\n*** Add File: toto.txt\n*** End Patch\n",
-      }),
-    ).toEqual({
-      filePath: "toto.txt",
-      oldContent: "",
-      newContent: "(file created)",
-      emptyFileAction: "created",
-    });
+      extractApplyPatchPreviewsPartial(
+        JSON.stringify({
+          patchText: "*** Begin Patch\n*** Add File: toto.txt\n*** End Patch\n",
+        }),
+      ),
+    ).toEqual([
+      {
+        filePath: "toto.txt",
+        oldContent: "",
+        newContent: "(file created)",
+        emptyFileAction: "created",
+      },
+    ]);
   });
 
   it("builds a visible delete preview when delete patch has no removed hunk lines", () => {
     expect(
-      extractApplyPatchPreview({
-        patchText: "*** Begin Patch\n*** Delete File: toto.txt\n*** End Patch\n",
-      }),
-    ).toEqual({
-      filePath: "toto.txt",
-      oldContent: "(file deleted)",
-      emptyFileAction: "deleted",
-      newContent: "",
-    });
-  });
-
-  it("keeps legacy singular behavior for multi-file patches", () => {
-    expect(
-      extractApplyPatchPreview({
-        patchText:
-          "*** Begin Patch\n*** Update File: src/a.ts\n@@\n-a\n+b\n*** Update File: src/b.ts\n@@\n-c\n+d\n*** End Patch",
-      }),
-    ).toBeNull();
+      extractApplyPatchPreviewsPartial(
+        JSON.stringify({
+          patchText: "*** Begin Patch\n*** Delete File: toto.txt\n*** End Patch\n",
+        }),
+      ),
+    ).toEqual([
+      {
+        filePath: "toto.txt",
+        oldContent: "(file deleted)",
+        emptyFileAction: "deleted",
+        newContent: "",
+      },
+    ]);
   });
 });
 
-describe("extractApplyPatchPreviews", () => {
+describe("extractApplyPatchPreviewsPartial on a multi-file payload", () => {
   it("builds previews for every file in a multi-file patchText payload", () => {
     expect(
-      extractApplyPatchPreviews({
-        patchText:
-          "*** Begin Patch\n*** Update File: src/a.ts\n@@\n-old a\n+new a\n*** Update File: src/b.ts\n@@\n-old b\n+new b\n*** End Patch",
-      }),
+      extractApplyPatchPreviewsPartial(
+        JSON.stringify({
+          patchText:
+            "*** Begin Patch\n*** Update File: src/a.ts\n@@\n-old a\n+new a\n*** Update File: src/b.ts\n@@\n-old b\n+new b\n*** End Patch",
+        }),
+      ),
     ).toEqual([
       {
         filePath: "src/a.ts",
@@ -125,69 +132,71 @@ describe("extractApplyPatchPreviews", () => {
   });
 });
 
-describe("extractApplyPatchPreviewPartial", () => {
+describe("extractApplyPatchPreviewsPartial on a truncated stream", () => {
   it("returns a preview from a JSON tail missing the closing quote and brace", () => {
     const partial =
       '{"patch_text": "*** Begin Patch\\n*** Update File: src/foo.ts\\n@@\\n-old\\n+new';
-    expect(extractApplyPatchPreviewPartial(partial)).toEqual({
-      filePath: "src/foo.ts",
-      oldContent: "old",
-      newContent: "new",
-    });
+    expect(extractApplyPatchPreviewsPartial(partial)).toEqual([
+      {
+        filePath: "src/foo.ts",
+        oldContent: "old",
+        newContent: "new",
+      },
+    ]);
   });
 
-  it("returns null when the patch_text key is absent", () => {
-    expect(extractApplyPatchPreviewPartial('{"file_path":')).toBeNull();
+  it("returns nothing when the patch_text key is absent", () => {
+    expect(extractApplyPatchPreviewsPartial('{"file_path":')).toEqual([]);
   });
 
-  it("returns null for empty input", () => {
-    expect(extractApplyPatchPreviewPartial("")).toBeNull();
-  });
-
-  it("round-trips a fully complete JSON to the same result as extractApplyPatchPreview", () => {
-    const args = {
-      patch_text: "*** Begin Patch\n*** Add File: x.ts\n+hi\n*** End Patch\n",
-    };
-    const raw = JSON.stringify(args);
-    expect(extractApplyPatchPreviewPartial(raw)).toEqual(extractApplyPatchPreview(args));
+  it("returns nothing for empty input", () => {
+    expect(extractApplyPatchPreviewsPartial("")).toEqual([]);
   });
 
   it("decodes escaped newlines so parseApplyPatchChanges sees real lines", () => {
     const partial = '{"patch_text":"*** Begin Patch\\n*** Add File: foo.txt\\n+a\\n+b';
-    expect(extractApplyPatchPreviewPartial(partial)).toEqual({
-      filePath: "foo.txt",
-      oldContent: "",
-      newContent: "a\nb",
-    });
+    expect(extractApplyPatchPreviewsPartial(partial)).toEqual([
+      {
+        filePath: "foo.txt",
+        oldContent: "",
+        newContent: "a\nb",
+      },
+    ]);
   });
 
   it("recognises the camelCase patchText key as well", () => {
     const partial = '{"patchText":"*** Begin Patch\\n*** Update File: bar.ts\\n@@\\n-x\\n+y';
-    expect(extractApplyPatchPreviewPartial(partial)).toEqual({
-      filePath: "bar.ts",
-      oldContent: "x",
-      newContent: "y",
-    });
+    expect(extractApplyPatchPreviewsPartial(partial)).toEqual([
+      {
+        filePath: "bar.ts",
+        oldContent: "x",
+        newContent: "y",
+      },
+    ]);
   });
 
   it("recognises Codex input key as patch text", () => {
     const partial = '{"input":"*** Begin Patch\\n*** Update File: input.ts\\n@@\\n-a\\n+b';
-    expect(extractApplyPatchPreviewPartial(partial)).toEqual({
-      filePath: "input.ts",
-      oldContent: "a",
-      newContent: "b",
-    });
+    expect(extractApplyPatchPreviewsPartial(partial)).toEqual([
+      {
+        filePath: "input.ts",
+        oldContent: "a",
+        newContent: "b",
+      },
+    ]);
   });
 
   it("decodes \\uXXXX escapes inline with surrounding text", () => {
     // + == '+', - == '-' — exercises the unicode branch + surrounding runs.
     const partial =
       '{"patch_text":"*** Begin Patch\\n*** Update File: u.ts\\n@@\\n\\u002Dold\\n\\u002Bnew';
-    expect(extractApplyPatchPreviewPartial(partial)).toEqual({
-      filePath: "u.ts",
-      oldContent: "old",
-      newContent: "new",
-    });
+    expect(extractApplyPatchPreviewsPartial(partial)).toEqual([
+      {
+        filePath: "u.ts",
+        oldContent: "old",
+        newContent: "new",
+      },
+    ]);
   });
 
   it("drops a trailing lone backslash and partial \\uXXX silently", () => {
@@ -195,32 +204,27 @@ describe("extractApplyPatchPreviewPartial", () => {
     // preview — the next streaming chunk will resupply the bytes.
     const truncatedUnicode =
       '{"patch_text":"*** Begin Patch\\n*** Update File: t.ts\\n@@\\n-old\\n+new\\u00';
-    expect(extractApplyPatchPreviewPartial(truncatedUnicode)).toEqual({
-      filePath: "t.ts",
-      oldContent: "old",
-      newContent: "new",
-    });
+    expect(extractApplyPatchPreviewsPartial(truncatedUnicode)).toEqual([
+      {
+        filePath: "t.ts",
+        oldContent: "old",
+        newContent: "new",
+      },
+    ]);
 
     const trailingBackslash =
       '{"patch_text":"*** Begin Patch\\n*** Update File: t.ts\\n@@\\n-old\\n+new\\';
-    expect(extractApplyPatchPreviewPartial(trailingBackslash)).toEqual({
-      filePath: "t.ts",
-      oldContent: "old",
-      newContent: "new",
-    });
-  });
-
-  it("keeps legacy singular behavior for multi-file patchText JSON", () => {
-    const raw = JSON.stringify({
-      patchText:
-        "*** Begin Patch\n*** Update File: src/a.ts\n@@\n-a\n+b\n*** Update File: src/b.ts\n@@\n-c\n+d\n*** End Patch",
-    });
-
-    expect(extractApplyPatchPreviewPartial(raw)).toBeNull();
+    expect(extractApplyPatchPreviewsPartial(trailingBackslash)).toEqual([
+      {
+        filePath: "t.ts",
+        oldContent: "old",
+        newContent: "new",
+      },
+    ]);
   });
 });
 
-describe("extractApplyPatchPreviewsPartial", () => {
+describe("extractApplyPatchPreviewsPartial on several files", () => {
   it("recognises camelCase multi-file patchText JSON", () => {
     const raw = JSON.stringify({
       patchText:

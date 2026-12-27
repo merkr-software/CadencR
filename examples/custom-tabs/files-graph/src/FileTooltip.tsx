@@ -3,7 +3,7 @@ import { useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import { KindSwatch, LineCounts } from "./kind";
 import { KINDS, type FileNode } from "./model";
 
-export interface Inspected {
+interface Inspected {
   file: FileNode;
   at: { x: number; y: number };
 }

@@ -11,7 +11,6 @@ mod runtime_ownership;
 
 mod bidirectional_controls;
 mod codex_provider;
-mod delete;
 mod dispatch;
 mod followup_stop;
 mod gate;

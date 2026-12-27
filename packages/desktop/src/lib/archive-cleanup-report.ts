@@ -17,7 +17,7 @@ export type CleanupStepName = keyof CleanupReport;
 
 /** The service's run order: the project's destroy commands, when it has any,
  * run inside the worktree just before it is removed. */
-export const CLEANUP_STEPS: readonly CleanupStepName[] = [
+const CLEANUP_STEPS: readonly CleanupStepName[] = [
   "terminals",
   "browser_tabs",
   "destroy_commands",

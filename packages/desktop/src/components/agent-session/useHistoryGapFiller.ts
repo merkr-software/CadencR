@@ -301,5 +301,3 @@ function useFillerLifecycle({
     [work],
   );
 }
-
-export type HistoryGapFiller = ReturnType<typeof useHistoryGapFiller>;

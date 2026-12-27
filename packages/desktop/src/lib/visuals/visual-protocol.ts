@@ -21,7 +21,7 @@ export const VISUAL_MESSAGE = {
 } as const;
 
 /** What a visual may ask of the app; the params pass the `cadencr-ui` action schemas. */
-export const VISUAL_ACTIONS = ["openFile"] as const;
+const VISUAL_ACTIONS = ["openFile"] as const;
 
 /** Longest error text a visual may report. */
 export const MAX_VISUAL_ERROR_LENGTH = 2000;

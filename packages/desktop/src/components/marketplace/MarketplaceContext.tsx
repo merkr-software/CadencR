@@ -16,7 +16,7 @@ import { MarketplaceEnablementProvider } from "./MarketplaceEnablement";
  * A plugin install walking its members: the member in flight, or the one it
  * stopped at and why. Cleared once every member is confirmed.
  */
-export type PluginRun = { key: string; member: Pick<MarketplaceListing, "name" | "kind"> } & (
+type PluginRun = { key: string; member: Pick<MarketplaceListing, "name" | "kind"> } & (
   | { status: "running"; step: number; total: number }
   | { status: "failed"; error: unknown }
 );

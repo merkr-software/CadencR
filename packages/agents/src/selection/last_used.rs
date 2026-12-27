@@ -57,30 +57,6 @@ pub async fn resolve_selection(
     resolve_configured_selection(read_pool, cwd, agent_type, feature_id, profile).await
 }
 
-/// Record a pair from callers that only know the provider and model.
-pub async fn remember_session_selection(
-    provider: &str,
-    model: Option<&str>,
-) -> Result<(), AppError> {
-    persist_selection(provider, model, None).await
-}
-
-async fn persist_selection(
-    provider: &str,
-    model: Option<&str>,
-    snapshot: Option<String>,
-) -> Result<(), AppError> {
-    let entries = BTreeMap::from([
-        (runtime_setting_key("session"), Some(provider.to_owned())),
-        (
-            model_setting_key("session"),
-            Some(model.unwrap_or_default().to_owned()),
-        ),
-        (SNAPSHOT.into(), snapshot),
-    ]);
-    settings_store::global_set_many(&entries).await.map(drop)
-}
-
 impl PromptedSelection {
     /// The controls of a session about to start.
     pub fn starting(provider: &str, config: &RuntimeSpawnConfig) -> Self {
@@ -96,7 +72,15 @@ impl PromptedSelection {
 
     pub async fn remember(&self) -> Result<(), AppError> {
         let snapshot = serde_json::to_string(self).expect("prompt selection serializes");
-        persist_selection(&self.provider, self.model.as_deref(), Some(snapshot)).await
+        let entries = BTreeMap::from([
+            (runtime_setting_key("session"), Some(self.provider.clone())),
+            (
+                model_setting_key("session"),
+                Some(self.model.clone().unwrap_or_default()),
+            ),
+            (SNAPSHOT.into(), Some(snapshot)),
+        ]);
+        settings_store::global_set_many(&entries).await.map(drop)
     }
 
     /// A session spawned `read_only` starts in the mode its parent gave it. While
@@ -208,13 +192,25 @@ fn carries_over(capabilities: &RuntimeCapabilities, mode: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{carries_over, remember_session_selection, PromptedSelection};
+    use super::{carries_over, PromptedSelection};
     use crate::adapter::RuntimeCapabilities;
     use cadencr_base::settings_store;
 
+    fn prompted(provider: &str, model: Option<&str>) -> PromptedSelection {
+        PromptedSelection {
+            provider: provider.into(),
+            model: model.map(Into::into),
+            profile: None,
+            thinking_effort: None,
+            fast_mode: false,
+            permission_mode: None,
+        }
+    }
+
     #[tokio::test]
     async fn records_the_prompted_pair_as_the_workspace_selection() {
-        remember_session_selection("claude_code", Some("opus"))
+        prompted("claude_code", Some("opus"))
+            .remember()
             .await
             .unwrap();
         assert_eq!(
@@ -229,27 +225,27 @@ mod tests {
 
     #[tokio::test]
     async fn a_provider_default_model_clears_the_previous_pick() {
-        remember_session_selection("claude_code", Some("opus"))
+        prompted("claude_code", Some("opus"))
+            .remember()
             .await
             .unwrap();
-        remember_session_selection("codex", None).await.unwrap();
+        prompted("codex", None).remember().await.unwrap();
         assert_eq!(
             settings_store::global_get("agent_runtime_session").as_deref(),
             Some("codex")
         );
-        assert_eq!(settings_store::global_get_nonempty("model_session"), None);
+        assert_eq!(
+            settings_store::global_get("model_session").unwrap_or_default(),
+            ""
+        );
     }
 
     #[tokio::test]
     async fn a_deleted_saved_profile_is_ignored_but_an_invalid_one_stops_selection() {
         let pool = sqlx::SqlitePool::connect_lazy("sqlite::memory:").unwrap();
         PromptedSelection {
-            provider: "claude_code".into(),
-            model: Some("opus".into()),
             profile: Some("work".into()),
-            thinking_effort: None,
-            fast_mode: false,
-            permission_mode: None,
+            ..prompted("claude_code", Some("opus"))
         }
         .remember()
         .await

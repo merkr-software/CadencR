@@ -24,7 +24,7 @@ import { PluginTabShortcuts } from "./plugin-tab-shortcuts";
 import { PluginSurfaceWindowFocus } from "./plugin-surface-focus";
 import { newInstance, type PluginTabInstance } from "./plugin-surface-instance";
 
-export const MAX_LIVE_PLUGIN_TAB_GUESTS = 6;
+const MAX_LIVE_PLUGIN_TAB_GUESTS = 6;
 const NO_BOUNDS: PluginTabBounds = { x: 0, y: 0, width: 0, height: 0 };
 
 export interface PluginSurfaceManagerDeps {

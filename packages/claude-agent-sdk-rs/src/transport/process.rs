@@ -1,7 +1,7 @@
 use cli_discovery::{wait_for_child, ChildSession};
 use std::path::Path;
 
-use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader, BufWriter, Lines};
+use tokio::io::{AsyncBufReadExt, BufReader, BufWriter, Lines};
 use tokio::process::{ChildStdin, ChildStdout};
 use tokio_util::sync::CancellationToken;
 
@@ -134,37 +134,6 @@ impl CliProcess {
     }
 
     // -----------------------------------------------------------------------
-    // Writing
-    // -----------------------------------------------------------------------
-
-    /// Write a JSON value to stdin as a newline-terminated NDJSON message.
-    ///
-    /// Currently unused — `Query` manages stdin directly — but kept as part of
-    /// the public transport API for future use.
-    #[allow(dead_code)]
-    pub async fn write_json(&mut self, value: &serde_json::Value) -> Result<(), SdkError> {
-        let stdin = self.stdin.as_mut().ok_or(SdkError::InputClosed)?;
-        let json = serde_json::to_string(value).map_err(SdkError::SerializationError)?;
-        stdin
-            .write_all(json.as_bytes())
-            .await
-            .map_err(SdkError::IoError)?;
-        stdin.write_all(b"\n").await.map_err(SdkError::IoError)?;
-        stdin.flush().await.map_err(SdkError::IoError)?;
-        Ok(())
-    }
-
-    /// Close stdin, signalling no more input to the CLI.
-    ///
-    /// Currently unused — `Query` manages stdin directly — but kept as part of
-    /// the public transport API for future use.
-    #[allow(dead_code)]
-    pub async fn close_stdin(&mut self) -> Result<(), SdkError> {
-        self.stdin.take(); // Dropping the BufWriter closes the pipe.
-        Ok(())
-    }
-
-    // -----------------------------------------------------------------------
     // Lifecycle
     // -----------------------------------------------------------------------
 
@@ -207,10 +176,7 @@ impl CliProcess {
         }
     }
 
-    /// Return the OS process ID, if the process is still running.
-    ///
-    /// Currently unused — kept as part of the public transport API for future use.
-    #[allow(dead_code)]
+    /// The OS process ID, if the process is still running.
     pub fn pid(&self) -> Option<u32> {
         self.child.as_ref()?.id()
     }
@@ -306,37 +272,6 @@ mod tests {
         assert_eq!(end.code, Some(0));
         assert!(end.stderr.contains("original-failure"));
         assert!(end.stderr.contains("remained open after process exit"));
-    }
-
-    #[tokio::test]
-    async fn write_json_produces_ndjson() {
-        use tokio::io::AsyncReadExt;
-
-        // Spawn a simple cat process to echo stdin back to stdout.
-        let mut cmd = tokio::process::Command::new("cat");
-        cmd.stdin(std::process::Stdio::piped());
-        cmd.stdout(std::process::Stdio::piped());
-        cmd.stderr(std::process::Stdio::piped());
-
-        let mut child = cmd.spawn().unwrap();
-        let stdin = child.stdin.take().unwrap();
-        let mut stdout = child.stdout.take().unwrap();
-        let _stderr = child.stderr.take().unwrap();
-
-        let mut writer = BufWriter::new(stdin);
-        let value = serde_json::json!({"type": "user", "message": "hello"});
-        let json = serde_json::to_string(&value).unwrap();
-        writer.write_all(json.as_bytes()).await.unwrap();
-        writer.write_all(b"\n").await.unwrap();
-        writer.flush().await.unwrap();
-        drop(writer); // close stdin → cat exits
-
-        let mut buf = String::new();
-        stdout.read_to_string(&mut buf).await.unwrap();
-        assert!(buf.ends_with('\n'));
-        let trimmed = buf.trim();
-        let parsed: serde_json::Value = serde_json::from_str(trimmed).unwrap();
-        assert_eq!(parsed["type"], "user");
     }
 
     #[tokio::test]

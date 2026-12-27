@@ -221,7 +221,6 @@ pub fn access_mode_wire(mode: &RuntimeAccessMode) -> &'static str {
 }
 
 #[derive(Debug, Clone)]
-#[allow(dead_code)]
 pub enum RuntimeMcpServerConfig {
     Stdio {
         command: String,

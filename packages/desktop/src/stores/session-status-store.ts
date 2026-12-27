@@ -46,8 +46,6 @@ import { observeServerClock } from "@/lib/server-clock";
 import { applySnapshot, applyUpdate, snapshotCursor } from "./session-status-reducers";
 import { createAppWsConnection } from "./session-status-connection";
 
-export type { LiveAgentStatus, PendingKind };
-
 /** Per-session entry as received from the backend. */
 export interface SessionStatusEntry {
   status: LiveAgentStatus;

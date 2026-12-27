@@ -1,15 +1,8 @@
 import { translateUi, useUiTranslation, type UiTranslator } from "@/lib/i18n/ui";
 import { useMemo, useRef, useEffect } from "react";
-import { useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import {
-  useGetChangedFiles,
-  getGetFileContentQueryKey,
-  type ChangedFile,
-  type FileContent,
-  type FileContentBatchItem,
-  type GetFileContentBatchBody,
-} from "@/api/generated";
+import { useGetChangedFiles, type ChangedFile } from "@/api/generated";
 import { findStalePendingCommentIds } from "@/lib/diff-comment-validity";
 import {
   apiErrorCode,
@@ -30,62 +23,6 @@ import { useCommentActions, useViewedFiles } from "./useDiffReviewQueries";
 // same stale batch. A shared set + per-feature last-batch key collapses both.
 const inFlightStaleDeleteIds = new Set<number>();
 const lastToastedStaleBatchKeys = new Map<number, string>();
-
-/**
- * Seed individual `useGetFileContent` caches from a batch response. Keys are
- * derived from the request variables (`params`) — *not* from any React state
- * the caller might be holding — so a late response from a previous
- * commit/branch/mode cannot poison the cache for the current view.
- *
- * For files whose content is byte-identical to what's already cached, we skip
- * the `setQueryData` call entirely. React Query notifies subscribers on every
- * `setQueryData` regardless of value equality (its `structuralSharing` only
- * applies to query-function results), so writing identical content would
- * needlessly re-render the corresponding `DiffFileBlock` and remount its
- * CodeMirror editor. Skipping the write keeps unchanged files inert when
- * a single file in the diff actually changes.
- *
- * Exposed for unit testing: this is the surface that the original race bug
- * lived on, and it must stay verifiable without standing up a full hook.
- */
-export function seedBatchFileContentCache(
-  client: QueryClient,
-  items: FileContentBatchItem[],
-  params: GetFileContentBatchBody,
-): void {
-  for (const item of items) {
-    const queryKey = getGetFileContentQueryKey({
-      feature_id: params.feature_id,
-      file_path: item.file_path,
-      mode: params.mode,
-      // Batch body uses `string | null`; query params use `string | undefined` —
-      // coerce so the seeded key matches what `useGetFileContent` computes.
-      target_branch: params.target_branch ?? undefined,
-      commit_sha: params.commit_sha ?? undefined,
-    });
-    const next: FileContent = {
-      old_content: item.old_content,
-      new_content: item.new_content,
-      old_size: item.old_size,
-      new_size: item.new_size,
-      is_binary: item.is_binary,
-      is_large: item.is_large,
-    };
-    const existing = client.getQueryData<FileContent>(queryKey);
-    if (
-      existing &&
-      existing.old_content === next.old_content &&
-      existing.new_content === next.new_content &&
-      existing.old_size === next.old_size &&
-      existing.new_size === next.new_size &&
-      existing.is_binary === next.is_binary &&
-      existing.is_large === next.is_large
-    ) {
-      continue;
-    }
-    client.setQueryData(queryKey, next);
-  }
-}
 
 /**
  * Diff endpoint mode values. `"uncommitted"` is the new Git-tab segmented

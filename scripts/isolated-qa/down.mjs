@@ -55,7 +55,7 @@ function git(args) {
  * worktree, nothing else of the repository. Its branch is left for the user.
  * Returns the problems met; the scratch project's worktrees need nothing.
  */
-export function detachExternalWorktrees(layout) {
+function detachExternalWorktrees(layout) {
   const problems = [];
   for (const worktree of runWorktrees(layout)) {
     // A worktree whose repository is gone has nothing left to unregister.
@@ -89,7 +89,7 @@ function report(result) {
 }
 
 /** Whatever still mentions the run after shutdown (excluding this command and its parents). */
-export function leftovers(state) {
+function leftovers(state) {
   const table = readProcessTable();
   const self = ancestorPids(table);
   const processes = table.filter((row) => !self.has(row.pid) && row.command.includes(state.runDir));

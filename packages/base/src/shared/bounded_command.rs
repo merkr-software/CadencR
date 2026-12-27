@@ -10,7 +10,7 @@ use std::time::Duration;
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWriteExt};
 
 mod streams;
-pub use streams::{feed_capped, read_stream_capped, read_stream_tail};
+pub use streams::{read_stream_capped, read_stream_tail};
 
 const MAX_OUTPUT_BYTES: usize = 1024 * 1024;
 
@@ -558,39 +558,6 @@ mod tests {
             error.to_string().ends_with("timed out after 1 second"),
             "{error}"
         );
-    }
-
-    #[tokio::test]
-    async fn feeding_reports_whether_the_end_was_reached() {
-        use std::ops::ControlFlow;
-
-        let bytes = vec![b'x'; 200_000];
-        let mut seen = 0;
-        let complete = super::feed_capped(std::io::Cursor::new(&bytes), usize::MAX, |chunk| {
-            seen += chunk.len();
-            ControlFlow::Continue(())
-        })
-        .await
-        .unwrap();
-        assert!(complete);
-        assert_eq!(seen, bytes.len());
-
-        seen = 0;
-        let capped = super::feed_capped(std::io::Cursor::new(&bytes), 100_000, |chunk| {
-            seen += chunk.len();
-            ControlFlow::Continue(())
-        })
-        .await
-        .unwrap();
-        assert!(!capped);
-        assert_eq!(seen, 100_000);
-
-        let stopped = super::feed_capped(std::io::Cursor::new(&bytes), usize::MAX, |_| {
-            ControlFlow::Break(())
-        })
-        .await
-        .unwrap();
-        assert!(!stopped);
     }
 
     #[tokio::test]

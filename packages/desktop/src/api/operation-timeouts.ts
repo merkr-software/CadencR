@@ -7,9 +7,9 @@ type TimeoutConfig = Pick<AxiosRequestConfig, "method" | "timeout" | "url">;
  * tight for these:
  * - `/api/git/commit` fires pre-commit hooks (full test suite easily ≥ minutes).
  * - `/api/git/push` waits on remote network.
- * - `/api/git/update-branch` (and `/continue`, `/abort`), `/api/git/merge`, and
- *   `/api/git/fetch` can rebase, merge, or transfer large histories across the
- *   network for well over 30 s.
+ * - `/api/git/update-branch` (and `/continue`, `/abort`) and `/api/git/merge`
+ *   can rebase, merge, or transfer large histories across the network for well
+ *   over 30 s.
  * - `/api/lsp/sessions` may trigger a 30 MB+ rust-analyzer download on the
  *   first open in a Rust workspace. The backend has its own 5-min download
  *   timeout; the renderer just needs to not give up on the POST first.
@@ -21,14 +21,13 @@ const NO_TIMEOUT_PATHS = [
   "/api/git/push",
   "/api/git/update-branch",
   "/api/git/merge",
-  "/api/git/fetch",
   "/api/lsp/sessions",
 ];
 
 /**
  * Matches a `NO_TIMEOUT_PATHS` entry on a full path-segment boundary so
- * `/api/git/merge` does not accidentally disable timeouts on
- * `/api/git/merge-conflicts` (or `/api/git/commit` on `/api/git/commit-log`).
+ * `/api/git/commit` does not accidentally disable timeouts on
+ * `/api/git/commit-log`.
  */
 export function isNoTimeoutPath(url: string | undefined): boolean {
   if (typeof url !== "string") return false;
@@ -121,7 +120,7 @@ export function archiveOperationTimeout(config: TimeoutConfig): number | undefin
 
 // Removing a worktree first runs the project's destroy commands inside it,
 // which the service stops after 10 minutes; leave a minute for the removal.
-const WORKTREE_REMOVAL_PATH = /^\/api\/git\/worktree(?:\/safe|\/orphan)?(?:\?|$)/;
+const WORKTREE_REMOVAL_PATH = /^\/api\/git\/worktree\/(?:safe|orphan)(?:\?|$)/;
 
 export function worktreeRemovalOperationTimeout(config: TimeoutConfig): number | undefined {
   if (config.timeout !== undefined) return config.timeout;

@@ -3,7 +3,7 @@ import type { CommentThread } from "@/api/generated";
 import type { PrThreadLine } from "@/lib/pr-review-threads";
 import { buildLineAnnotations } from "./patch-diff-annotations";
 import type { DiffComment } from "./DiffCommentWidget";
-import type { CommentCallbacks, CommentLineData } from "./diff-comment-decorations";
+import type { CommentCallbacks, CommentLineData } from "./diff-comment-types";
 
 const callbacks: CommentCallbacks = {
   onSubmit: vi.fn(),

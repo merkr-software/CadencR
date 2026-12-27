@@ -11,7 +11,7 @@ export function createBrowserDownloadManager(options: {
 }): BrowserDownloadManager {
   return new BrowserDownloadManager({
     lifecycle: options.lifecycle,
-    emit: (scopeId, snapshot) => {
+    emit: (_scopeId, snapshot) => {
       sendToWindow(options.getWindow(), "browser:downloads-changed", snapshot);
     },
     emitActiveCounts: (counts) =>

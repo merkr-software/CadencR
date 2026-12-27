@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, type RefObject } from "react";
-import type { AgentSessionHandle } from "@/components/agent-session";
+import type { AgentSessionHandle } from "@/components/agent-session/types";
 import type { FeatureTerminalTabHandle } from "@/components/FeatureTerminalTab";
 import { useGetFeatureSettings, useListProjects } from "@/api/generated";
 import { settingsArrayToMap } from "@/api/settings";

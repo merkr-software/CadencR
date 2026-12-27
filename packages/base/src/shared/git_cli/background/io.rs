@@ -1,11 +1,10 @@
 use std::future::Future;
-use std::ops::ControlFlow;
 use std::path::Path;
 
 use crate::error::{AppError, Origin};
 
 use super::super::{safe_path_args, safe_ref_args, validate_positionals, GitCall};
-use super::child::{capture, stream_stdout, Captured};
+use super::child::{capture, Captured};
 use super::{prepend_no_optional_locks, GitReadDeadline};
 
 /// Outcome of a bounded read-only Git capture.
@@ -88,61 +87,6 @@ pub fn run_git_safe_refs_background_bounded<'a>(
     }
 }
 
-/// Read at most `max_bytes` from stdout of a read-only Git command with
-/// `--no-optional-locks`, terminating the child as soon as the prefix is read.
-/// Used to sniff binary markers on large blobs without loading the whole blob.
-#[track_caller]
-pub fn run_git_background_head_bytes<'a>(
-    args: &'a [&'a str],
-    cwd: &'a Path,
-    max_bytes: usize,
-) -> impl Future<Output = Result<Vec<u8>, AppError>> + 'a {
-    let origin = Origin::here();
-    async move {
-        let mut head = Vec::with_capacity(max_bytes);
-        stream(origin, args, cwd, max_bytes, |chunk| {
-            head.extend_from_slice(chunk);
-            ControlFlow::Continue(())
-        })
-        .await?;
-        Ok(head)
-    }
-}
-
-/// Hand at most `max_bytes` of a read-only Git command's stdout to `on_chunk`
-/// as it arrives, without holding it in memory. Git (and what it started) is
-/// killed as soon as `on_chunk` breaks or `max_bytes` were read; a Git that
-/// reached the end of its output must exit successfully. Bound by
-/// [`GitReadDeadline::Scan`].
-#[track_caller]
-pub fn run_git_background_stream<'a>(
-    args: &'a [&'a str],
-    cwd: &'a Path,
-    max_bytes: usize,
-    on_chunk: impl FnMut(&[u8]) -> ControlFlow<()> + 'a,
-) -> impl Future<Output = Result<(), AppError>> + 'a {
-    stream(Origin::here(), args, cwd, max_bytes, on_chunk)
-}
-
-async fn stream(
-    origin: Origin,
-    args: &[&str],
-    cwd: &Path,
-    max_bytes: usize,
-    on_chunk: impl FnMut(&[u8]) -> ControlFlow<()>,
-) -> Result<(), AppError> {
-    let args = prepend_no_optional_locks(args);
-    let deadline = GitReadDeadline::Scan.limit();
-    stream_stdout(
-        GitCall::new(origin, &args),
-        cwd,
-        max_bytes,
-        deadline,
-        on_chunk,
-    )
-    .await
-}
-
 async fn run_bounded_background(
     call: GitCall<'_>,
     cwd: &Path,
@@ -199,50 +143,5 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(outcome, BoundedGitOutput::ExceededLimit);
-
-        let head =
-            run_git_background_head_bytes(&["cat-file", "blob", "HEAD:big.txt"], dir.path(), 64)
-                .await
-                .unwrap();
-        assert_eq!(head.len(), 64);
-        assert!(head.iter().all(|&b| b == b'a'));
-    }
-
-    #[tokio::test]
-    async fn a_stream_stops_early_and_still_reports_a_failed_git() {
-        let dir = tempfile::tempdir().unwrap();
-        init_repo(dir.path());
-        std::fs::write(dir.path().join("big.txt"), "b".repeat(200 * 1024)).unwrap();
-        for args in [&["add", "big.txt"][..], &["commit", "-qm", "big"]] {
-            let status = std::process::Command::new("git")
-                .args(args)
-                .current_dir(dir.path())
-                .status()
-                .unwrap();
-            assert!(status.success());
-        }
-        let mut seen = 0;
-        run_git_background_stream(
-            &["cat-file", "blob", "HEAD:big.txt"],
-            dir.path(),
-            usize::MAX,
-            |chunk| {
-                seen += chunk.len();
-                ControlFlow::Break(())
-            },
-        )
-        .await
-        .unwrap();
-        assert!(seen > 0 && seen < 200 * 1024, "{seen}");
-
-        let error = run_git_background_stream(
-            &["cat-file", "blob", "HEAD:absent.txt"],
-            dir.path(),
-            usize::MAX,
-            |_| ControlFlow::Continue(()),
-        )
-        .await
-        .unwrap_err();
-        assert!(matches!(error, AppError::GitRejected(_)), "{error:?}");
     }
 }

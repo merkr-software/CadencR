@@ -43,7 +43,7 @@ add it to `PAGES` in `scripts/pages.mjs`, to `package-templates/` and to
 ```sh
 pnpm build:plugin:pages   # compiles every dist/, which Git ignores
 pnpm test:plugin:pages
-pnpm check:plugin:pages   # format, lint, types, reviewed digests, author templates compile
+pnpm check:plugin:pages   # format, lint, types, unused code, reviewed digests, author templates compile
 pnpm update:plugin:pages  # builds, then records the digests of a release
 cadencr plugin validate plugins/pages/github-issues --kind page
 ```

@@ -177,13 +177,6 @@ impl Query {
         let _ = self.kill_tx.send(()).await;
     }
 
-    /// Close stdin (no more user input). The CLI will finish its current
-    /// turn and exit.
-    pub async fn close_input(&self) -> Result<(), SdkError> {
-        self.process_stdin.lock().await.take();
-        Ok(())
-    }
-
     /// Create a stub `Query` for testing (no real CLI process).
     /// The returned `Query` has the given `session_id` pre-set and a dummy
     /// message channel that will never produce messages.

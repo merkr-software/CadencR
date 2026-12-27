@@ -24,10 +24,8 @@ use crate::remote::repo as remote_repo;
 use crate::shared::bearer_token;
 use crate::shared::cross_machine_id::is_canonical_uuid;
 use crate::state::MeshState;
+use cadencr_base::settings_allowlist::MESH_LOCAL_DEVICE_SETTING;
 use cadencr_projects::workspace::repository;
-
-/// Setting holding the uuid the local desktop app uses as a device on peers.
-pub const LOCAL_DEVICE_SETTING: &str = "mesh_local_device_uuid";
 
 #[derive(Debug, Serialize, ToSchema)]
 pub struct DeviceBundle {
@@ -266,7 +264,7 @@ async fn peer_token(
 /// credential; revoking the desktop device alone protects nothing while the
 /// machine stays paired).
 async fn local_device(state: &MeshState) -> Result<(String, String), AppError> {
-    let stored = repository::get_setting(&state.read_pool, LOCAL_DEVICE_SETTING).await?;
+    let stored = repository::get_setting(&state.read_pool, MESH_LOCAL_DEVICE_SETTING).await?;
     let uuid = match stored {
         Some(uuid)
             if !revocations::is_revoked(&state.read_pool, RevocationKind::Device, &uuid)
@@ -276,7 +274,7 @@ async fn local_device(state: &MeshState) -> Result<(String, String), AppError> {
         }
         _ => {
             let uuid = crate::shared::cross_machine_id::new_uuid();
-            repository::set_setting(&state.write_pool, LOCAL_DEVICE_SETTING, &uuid).await?;
+            repository::set_setting(&state.write_pool, MESH_LOCAL_DEVICE_SETTING, &uuid).await?;
             uuid
         }
     };

@@ -23,7 +23,7 @@ import { freePort } from "./replay.mjs";
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const COMPOSER = '[data-prompt-editor-anchor] [contenteditable="true"]';
-export const PINNED_MODEL = "claude-opus-5-5";
+const PINNED_MODEL = "claude-opus-5-5";
 
 /** Fails (after ending the tree) unless the sidecar's --db-path lies in the fake HOME. */
 async function assertIsolated({ native, root, appPath, home, seen }) {
@@ -119,7 +119,7 @@ export async function prepareSession(session, { seed = false, native = null } = 
 }
 
 /** Conversations with an active turn or background work (what the close dialog lists). */
-export const activeWork = (page) => api(page, "GET", "/api/restart-continuations/active-work");
+const activeWork = (page) => api(page, "GET", "/api/restart-continuations/active-work");
 
 /** Waits until no conversation is working; returns the ones still working at the deadline. */
 export async function waitNoActiveWork(page, timeoutMs) {
@@ -133,7 +133,7 @@ export async function waitNoActiveWork(page, timeoutMs) {
 }
 
 /** Answers CadencR's "Quit Cadencr?" dialog the way a user who wants out does; true if it was shown. */
-export async function confirmQuitDialog(page) {
+async function confirmQuitDialog(page) {
   return page.evaluate(`(() => {
     const button = [...document.querySelectorAll("button")].find((node) => node.textContent.trim() === "Stop agents and quit");
     button?.click();
@@ -189,7 +189,7 @@ export async function endSession({ native, build, session }) {
 }
 
 /** Last-used model and effort for new conversations: Opus 5.5 at high, as ADEMark pins. */
-export async function pinModel(page) {
+async function pinModel(page) {
   const catalog = await api(page, "GET", "/api/agent-catalog");
   const claude = catalog.providers.find(
     (provider) => provider.id === "claude_code" || provider.provider_id === "claude_code",

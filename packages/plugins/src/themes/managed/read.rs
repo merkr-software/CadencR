@@ -9,15 +9,6 @@ use cadencr_base::settings_store;
 pub(super) fn preview(id: &str) -> Result<ManagedThemeInventoryEntry, AppError> {
     preview_trusted(id, &pinned_index_trust_store())
 }
-pub(super) async fn preview_refreshed(
-    id: &str,
-    trust: &cadencr_agents::providers::installed::managed::trust::ManagedTrustStore,
-) -> Result<ManagedThemeInventoryEntry, AppError> {
-    let warning = super::policy::refresh_for_use().await;
-    let mut entry = preview_worker(id, trust).await?;
-    entry.warning = warning;
-    Ok(entry)
-}
 pub(super) async fn preview_worker(
     id: &str,
     trust: &cadencr_agents::providers::installed::managed::trust::ManagedTrustStore,

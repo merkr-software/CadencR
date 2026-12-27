@@ -29,7 +29,7 @@ const UNKNOWN_HERE = {
 };
 
 /** A remote conversation's live status on its machine; idle while that machine is offline. */
-export function useRemoteConversationStatus(conversation: RemoteConversation): LiveAgentStatus {
+function useRemoteConversationStatus(conversation: RemoteConversation): LiveAgentStatus {
   const status = useRemoteStatusStore((state) =>
     selectRemoteFeatureStatus(state, conversation.nodeId, conversation.featureId),
   );

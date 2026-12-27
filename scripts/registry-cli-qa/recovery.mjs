@@ -204,7 +204,7 @@ async function replay(context, attempt) {
   );
 }
 
-export async function main(env = process.env) {
+async function main(env = process.env) {
   const { plan, request, previous } = recoveryGuard(env);
   const binary = join(env.RUNNER_TEMP, "qa-cli/cadencr");
   assert.equal(sha(file("scripts/evidence.mjs")), HELPER_SHA);

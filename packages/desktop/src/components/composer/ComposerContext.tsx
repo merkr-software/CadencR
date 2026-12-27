@@ -55,7 +55,7 @@ export interface ComposerContextValue {
 }
 
 /** The draft's file/image attachments (sent with the next prompt). */
-export interface ComposerAttachmentsApi {
+interface ComposerAttachmentsApi {
   items: ImageAttachment[];
   add: (files: FileList | File[]) => void;
   remove: (id: string) => void;

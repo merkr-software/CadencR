@@ -6,7 +6,7 @@ import { act, fireEvent, render, screen, waitFor } from "@/test-utils";
 import CodeMirrorEditor from "../CodeMirrorEditor";
 import { clampEditorLineNumber } from "../editor-lines";
 import { gitBlameExtension } from "../git-blame-extension";
-import { getLanguageExtension, isMarkdownFile } from "../language-extensions";
+import { getLanguageExtension } from "../language-extensions";
 import { useGitGutter } from "@/lib/editor/git-gutter/useGitGutter";
 import { useLsp } from "@/lib/lsp/useLsp";
 
@@ -92,14 +92,11 @@ vi.mock("../BaseCodeMirrorEditor", () => ({
 }));
 
 vi.mock("../language-extensions", () => ({
-  getFileExtension: (p: string) => p.split(".").at(-1)?.toLowerCase() ?? "",
   getLanguageExtension: vi.fn(() => null),
-  isMarkdownFile: vi.fn(() => false),
 }));
 
 vi.mock("../editorSaveRegistry", () => ({
   registerSave: vi.fn(),
-  unregisterSave: vi.fn(),
 }));
 
 vi.mock("../git-blame-extension", () => ({
@@ -244,7 +241,6 @@ beforeEach(() => {
   vi.mocked(useGetBlame).mockClear();
   vi.mocked(useGitGutter).mockClear();
   vi.mocked(useLsp).mockClear();
-  vi.mocked(isMarkdownFile).mockReset().mockReturnValue(false);
 });
 
 describe("CodeMirrorEditor", () => {
@@ -395,7 +391,6 @@ describe("CodeMirrorEditor", () => {
 
   describe("markdown preview", () => {
     it("does not render the preview toggle for non-markdown files", () => {
-      vi.mocked(isMarkdownFile).mockReturnValue(false);
       mockReadFileReturn = { data: { content: "x" }, isLoading: false, error: null };
       render(<CodeMirrorEditor {...defaultProps} />);
 
@@ -403,7 +398,6 @@ describe("CodeMirrorEditor", () => {
     });
 
     it("toggles between editor and preview when the status-bar button is clicked", async () => {
-      vi.mocked(isMarkdownFile).mockReturnValue(true);
       mockReadFileReturn = {
         data: { content: "# hello" },
         isLoading: false,
@@ -431,7 +425,6 @@ describe("CodeMirrorEditor", () => {
     });
 
     it("closes the search panel when entering preview", () => {
-      vi.mocked(isMarkdownFile).mockReturnValue(true);
       mockReadFileReturn = {
         data: { content: "# hi" },
         isLoading: false,
@@ -452,7 +445,6 @@ describe("CodeMirrorEditor", () => {
     });
 
     it("hides Ln/Col in the status bar while previewing", () => {
-      vi.mocked(isMarkdownFile).mockReturnValue(true);
       mockReadFileReturn = {
         data: { content: "# hi" },
         isLoading: false,

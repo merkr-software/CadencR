@@ -44,7 +44,7 @@ export function windowRelativeBounds(
   };
 }
 
-export function contentOffset(win: BrowserWindow | null): BrowserWindowOffset {
+function contentOffset(win: BrowserWindow | null): BrowserWindowOffset {
   if (!win) return { x: 0, y: 0 };
   const frame = win.getBounds();
   const content = win.getContentBounds();

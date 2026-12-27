@@ -753,7 +753,6 @@ mod tests {
             let spawns = skill.body.contains("project_spawn_session");
             let agents = skill.parameters.agent || skill.parameters.members.is_some();
             assert_eq!(agents, spawns, "{}", skill.name);
-            assert_eq!(skill.parameters.is_empty(), !spawns, "{}", skill.name);
         }
     }
 

@@ -1,5 +1,4 @@
-//! A conversation's worktree from its creation to its removal: what the project
-//! wants run around each step. The Git commands themselves belong to `git`.
+//! The removal of a worktree: what the project wants run before it. The Git commands themselves belong to `git`.
 
 use std::path::Path;
 
@@ -8,17 +7,12 @@ use tracing::debug;
 use crate::error::AppError;
 use crate::state::ProjectsContext;
 use crate::workflow::worktree::cancel_setups;
-use cadencr_agents::providers::notify_worktree_created_for_all_providers;
 use cadencr_git::commands;
 use cadencr_git::feature_dir::ensure_feature_belongs_to_project;
 use cadencr_git::models::*;
 use cadencr_git::repository;
-use cadencr_git::service::{
-    is_default_worktree_path, SETTING_WORKTREE_BRANCH, SETTING_WORKTREE_PATH,
-};
-use cadencr_git::worktree_context::{
-    build_worktree_context, resolve_source_git_root, WorktreeContext,
-};
+use cadencr_git::service::{is_default_worktree_path, SETTING_WORKTREE_PATH};
+use cadencr_git::worktree_context::{build_worktree_context, resolve_source_git_root};
 
 use tokio_util::sync::CancellationToken;
 
@@ -54,67 +48,6 @@ fn is_dirty_worktree_remove_error(err: &AppError) -> bool {
         || message.contains("use --force")
 }
 
-pub async fn get_worktree_info(
-    state: &ProjectsContext,
-    params: WorktreeInfoParams,
-) -> Result<Option<WorktreeInfo>, AppError> {
-    ensure_feature_belongs_to_project(&state.read_pool, params.feature_id, params.project_id)
-        .await?;
-    let project_path = repository::get_project_path(&state.read_pool, params.project_id).await?;
-    let wt_path =
-        repository::get_feature_setting(&state.read_pool, params.feature_id, SETTING_WORKTREE_PATH)
-            .await?;
-    let wt_path = match wt_path {
-        Some(p) => p,
-        None => return Ok(None),
-    };
-    if !crate::shared::git_context::has_git_metadata(Path::new(&project_path)).await? {
-        return Ok(None);
-    }
-    commands::registered_worktree_for_feature_path(Path::new(&project_path), Path::new(&wt_path))
-        .await
-}
-
-pub async fn create_worktree(
-    state: &ProjectsContext,
-    body: CreateWorktreeBody,
-) -> Result<CreateWorktreeResponse, AppError> {
-    ensure_feature_belongs_to_project(&state.read_pool, body.feature_id, body.project_id).await?;
-    let project_path = repository::get_project_path(&state.read_pool, body.project_id).await?;
-    crate::shared::git_context::require_git_metadata(Path::new(&project_path)).await?;
-    let project_name = repository::get_project_name(&state.read_pool, body.project_id).await?;
-    let prefix = repository::get_branch_prefix(&state.read_pool, body.project_id).await?;
-    let branch_name = commands::build_branch_name(&prefix, &body.feature_title);
-
-    let (context, branch) =
-        create_and_migrate_worktree(&project_path, &project_name, &branch_name).await?;
-    let session_cwd_str = context.session_cwd.to_string_lossy().to_string();
-
-    repository::set_feature_setting(
-        &state.write_pool,
-        body.feature_id,
-        SETTING_WORKTREE_PATH,
-        &session_cwd_str,
-    )
-    .await?;
-    repository::set_feature_setting(
-        &state.write_pool,
-        body.feature_id,
-        SETTING_WORKTREE_BRANCH,
-        &branch,
-    )
-    .await?;
-
-    // TODO: Run project_settings.setup_worktree commands (e.g. `pnpm install`) after creating the worktree.
-    // The legacy Electron code runs these as a separate background step via GitWorktree service.
-    // This needs to be implemented here to match the legacy behavior.
-
-    Ok(CreateWorktreeResponse {
-        worktree_path: session_cwd_str,
-        branch,
-    })
-}
-
 /// The conversation's worktree, as `(project folder, worktree folder)`, or
 /// the answer when there is none Cadencr may remove.
 async fn removable_worktree(
@@ -132,45 +65,6 @@ async fn removable_worktree(
         return Ok(Err(default_worktree_blocked()));
     }
     Ok(Ok((project_path, wt_path)))
-}
-
-/// Removes the worktree whatever its changes; the project's destroy commands
-/// still run first, and their failure still keeps it.
-pub async fn remove_worktree(
-    state: &ProjectsContext,
-    params: RemoveWorktreeParams,
-) -> Result<SuccessResponse, AppError> {
-    let (project_path, wt_path) =
-        match removable_worktree(state, params.project_id, params.feature_id).await? {
-            Ok(paths) => paths,
-            Err(response) => return Ok(response),
-        };
-    cancel_setups(&state.worktree_setup_runs, &[params.feature_id]).await;
-    let consent = RemovalConsent {
-        force: true,
-        skip_destroy_commands: false,
-    };
-    let cancellation = CancellationToken::new();
-    let _slot = match run_destroy_script(
-        &state.read_pool,
-        params.project_id,
-        &wt_path,
-        consent,
-        &cancellation,
-    )
-    .await
-    {
-        BeforeRemoval::Proceed(slot) => slot,
-        BeforeRemoval::Stop(response) => return Ok(response),
-    };
-    commands::remove_worktree(Path::new(&project_path), Path::new(&wt_path), true).await?;
-    repository::delete_feature_settings(
-        &state.write_pool,
-        params.feature_id,
-        &[SETTING_WORKTREE_PATH],
-    )
-    .await?;
-    Ok(SuccessResponse::ok())
 }
 
 /// The archive cleanup's destroy step: the project's destroy commands, run
@@ -267,58 +161,6 @@ pub async fn delete_worktree(
     }
 }
 
-pub async fn retry_worktree_setup(
-    state: &ProjectsContext,
-    body: RetryWorktreeBody,
-) -> Result<SuccessResponse, AppError> {
-    ensure_feature_belongs_to_project(&state.read_pool, body.feature_id, body.project_id).await?;
-    let project_path = repository::get_project_path(&state.read_pool, body.project_id).await?;
-    let project_name = repository::get_project_name(&state.read_pool, body.project_id).await?;
-
-    // Reuse stored branch name to avoid creating duplicate worktrees
-    let branch_name = match repository::get_feature_setting(
-        &state.read_pool,
-        body.feature_id,
-        SETTING_WORKTREE_BRANCH,
-    )
-    .await?
-    {
-        Some(existing) => existing,
-        None => {
-            let prefix = repository::get_branch_prefix(&state.read_pool, body.project_id).await?;
-            let title = repository::get_feature_title(&state.read_pool, body.feature_id)
-                .await?
-                .unwrap_or_else(|| "feature".to_string());
-            commands::build_branch_name(&prefix, &title)
-        }
-    };
-
-    let (context, branch) =
-        create_and_migrate_worktree(&project_path, &project_name, &branch_name).await?;
-    let session_cwd_str = context.session_cwd.to_string_lossy().to_string();
-
-    repository::set_feature_setting(
-        &state.write_pool,
-        body.feature_id,
-        SETTING_WORKTREE_PATH,
-        &session_cwd_str,
-    )
-    .await?;
-    repository::set_feature_setting(
-        &state.write_pool,
-        body.feature_id,
-        SETTING_WORKTREE_BRANCH,
-        &branch,
-    )
-    .await?;
-
-    Ok(SuccessResponse {
-        success: true,
-        error: None,
-        blocked_reason: None,
-    })
-}
-
 pub async fn remove_orphan_worktree(
     state: &ProjectsContext,
     body: RemoveOrphanWorktreeBody,
@@ -382,59 +224,5 @@ fn default_worktree_blocked() -> SuccessResponse {
         success: false,
         error: Some("Cannot remove the default worktree".to_string()),
         blocked_reason: Some("default_worktree".to_string()),
-    }
-}
-
-async fn create_and_migrate_worktree(
-    project_path: &str,
-    project_name: &str,
-    branch_name: &str,
-) -> Result<(WorktreeContext, String), AppError> {
-    let selected_project_path = Path::new(project_path);
-    let source_root = resolve_source_git_root(selected_project_path)
-        .await
-        .map_err(|error| AppError::internal(error))?;
-    let (worktree_root, branch) =
-        commands::create_worktree(&source_root, branch_name, project_name).await?;
-    let context = build_worktree_context(
-        &source_root,
-        selected_project_path,
-        Path::new(&worktree_root),
-    )
-    .map_err(|error| AppError::internal(error))?;
-    share_agent_configuration(&context.source_root, &context.worktree_root).await?;
-    Ok((context, branch))
-}
-
-/// Each provider brings its own configuration into the new worktree.
-async fn share_agent_configuration(
-    source_root: &Path,
-    worktree_root: &Path,
-) -> Result<(), AppError> {
-    notify_worktree_created_for_all_providers(source_root, worktree_root)
-        .await
-        .map_err(|error| AppError::internal(error.to_string()))
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[tokio::test]
-    async fn a_new_worktree_gets_the_agents_configuration_of_the_repository_root() {
-        let repo = tempfile::tempdir().unwrap();
-        let worktree = tempfile::tempdir().unwrap();
-        let skill = ".claude/skills/root-skill/SKILL.md";
-        std::fs::create_dir_all(repo.path().join(skill).parent().unwrap()).unwrap();
-        std::fs::write(repo.path().join(skill), "root skill").unwrap();
-
-        share_agent_configuration(repo.path(), worktree.path())
-            .await
-            .unwrap();
-
-        assert_eq!(
-            std::fs::read_to_string(worktree.path().join(skill)).unwrap(),
-            "root skill"
-        );
     }
 }

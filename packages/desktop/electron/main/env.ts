@@ -6,7 +6,7 @@ const DOTENV_DISPLAY_PATH = "packages/desktop/.env";
 const DOTENV_EXAMPLE_PATH = "packages/desktop/.env.example";
 const REQUIRED_DEV_ENV_KEYS = ["VITE_FRONTEND_PORT", "VITE_API_URL", "VITE_API_TOKEN"] as const;
 
-export function packageRoot(): string {
+function packageRoot(): string {
   return process.cwd();
 }
 

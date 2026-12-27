@@ -2,7 +2,7 @@
 //! model and provider it runs with.
 
 use axum::extract::{Json, Path, State};
-use axum::routing::get;
+use axum::routing::{get, put};
 use axum::Router;
 
 use super::models::*;
@@ -46,18 +46,6 @@ pub async fn set_feature_setting_handler(
     Ok(Json(SuccessResponse { success: true }))
 }
 
-#[utoipa::path(get, path = "/api/features/{id}/model-settings",
-    params(("id" = i64, Path,)),
-    responses((status = 200, body = FeatureModelSettings)))]
-pub async fn get_feature_model_settings_handler(
-    State(state): State<ProjectsState>,
-    Path(id): Path<i64>,
-) -> Result<Json<FeatureModelSettings>, AppError> {
-    Ok(Json(
-        service::get_feature_model_settings(&state.read_pool, id).await?,
-    ))
-}
-
 #[utoipa::path(put, path = "/api/features/{id}/model-settings",
     params(("id" = i64, Path,)),
     request_body = SetFeatureModelSettingRequest,
@@ -70,18 +58,6 @@ pub async fn set_feature_model_setting_handler(
     service::set_feature_model_setting(&state.write_pool, id, &body.model_type, &body.model)
         .await?;
     Ok(Json(SuccessResponse { success: true }))
-}
-
-#[utoipa::path(get, path = "/api/features/{id}/provider-settings",
-    params(("id" = i64, Path,)),
-    responses((status = 200, body = FeatureProviderSettings)))]
-pub async fn get_feature_provider_settings_handler(
-    State(state): State<ProjectsState>,
-    Path(id): Path<i64>,
-) -> Result<Json<FeatureProviderSettings>, AppError> {
-    Ok(Json(
-        service::get_feature_provider_settings(&state.read_pool, id).await?,
-    ))
 }
 
 #[utoipa::path(put, path = "/api/features/{id}/provider-settings",
@@ -111,10 +87,10 @@ pub fn settings_routes() -> Router<ProjectsContext> {
         )
         .route(
             "/api/features/{id}/model-settings",
-            get(get_feature_model_settings_handler).put(set_feature_model_setting_handler),
+            put(set_feature_model_setting_handler),
         )
         .route(
             "/api/features/{id}/provider-settings",
-            get(get_feature_provider_settings_handler).put(set_feature_provider_setting_handler),
+            put(set_feature_provider_setting_handler),
         )
 }

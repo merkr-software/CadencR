@@ -9,23 +9,11 @@ import type { CadencrBrowserBridge, DesktopTheme } from "./desktop-bridge-types"
 
 export type {
   BrowserBounds,
-  BrowserBookmark,
-  BrowserAgentAccess,
   BrowserAgentAccessRequest,
-  BrowserCommentBadgeClick,
-  BrowserConsoleEntry,
   BrowserDownload,
   BrowserDownloadSnapshot,
-  BrowserDownloadState,
   BrowserElementContext,
-  BrowserFindRequest,
   BrowserFindResult,
-  BrowserGuestShortcutBindings,
-  BrowserHistoryEntry,
-  BrowserLibraryChange,
-  BrowserOmniboxQueryResult,
-  BrowserNetworkEntry,
-  BrowserProfileMetadata,
   BrowserPopupRequest,
   BrowserSiteInfo,
   BrowserSitePermission,
@@ -34,14 +22,12 @@ export type {
   BrowserShortcut,
   BrowserStateSnapshot,
   BrowserTabError,
-  BrowserTabErrorKind,
   BrowserTabMetadata,
 } from "@/shared/browser-types";
 export type {
   BrowserResponsiveColorScheme,
   BrowserResponsivePreset,
   BrowserResponsiveRequest,
-  BrowserResponsiveState,
 } from "@/shared/browser-responsive";
 export type {
   CadencrBrowserBridge,
@@ -52,10 +38,7 @@ export type {
   NotificationClickPayload,
   NotificationFallbackPayload,
   NotifyBridgeOptions,
-  NotifyMode,
   RendererErrorReportPayload,
-  RouteType,
-  RuntimeConfig,
 } from "./desktop-bridge-types";
 
 let bridgeOverride: Partial<CadencrBrowserBridge> | null = null;

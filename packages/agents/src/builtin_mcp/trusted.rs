@@ -75,10 +75,6 @@ impl CadencrMcpTrust {
         self.browser || self.project || self.workspace
     }
 
-    pub fn allows_tool_name(self, name: &str) -> bool {
-        self.allows_in_mode(name, false)
-    }
-
     pub fn allows_in_mode(self, name: &str, automatic: bool) -> bool {
         name.strip_prefix("mcp__")
             .and_then(|rest| rest.split_once("__"))
@@ -216,7 +212,7 @@ mod tests {
             CadencrMcpTrust::injected_in(Some(&HashMap::new())),
         ] {
             assert!(!trust.is_trusted());
-            assert!(!trust.allows_tool_name("mcp__cadencr-browser__browser_open_url"));
+            assert!(!trust.allows_in_mode("mcp__cadencr-browser__browser_open_url", false));
             assert!(!trust.allows("cadencr-browser", "browser_open_url", false));
         }
     }
@@ -239,7 +235,7 @@ mod tests {
     fn cadencr_attached_browser_server_trusts_only_its_canonical_names() {
         let trust = trusted();
         assert!(trust.is_trusted());
-        assert!(trust.allows_tool_name("mcp__cadencr-browser__browser_open_url"));
+        assert!(trust.allows_in_mode("mcp__cadencr-browser__browser_open_url", false));
         assert!(trust.allows("cadencr-browser", "browser_screenshot", false));
         for name in [
             "mcp__cadencr_browser__browser_open_url",
@@ -249,7 +245,7 @@ mod tests {
             "mcp__cadencr-workspace__read_conversation",
             "Bash",
         ] {
-            assert!(!trust.allows_tool_name(name), "{name}");
+            assert!(!trust.allows_in_mode(name, false), "{name}");
         }
         assert!(!trust.allows("cadencr_browser", "browser_screenshot", false));
     }
@@ -262,7 +258,7 @@ mod tests {
             "browser_open_external_url",
             "read_conversation",
         ] {
-            assert!(!trust.allows_tool_name(&format!("mcp__cadencr-browser__{tool}")));
+            assert!(!trust.allows_in_mode(&format!("mcp__cadencr-browser__{tool}"), false));
             assert!(!trust.allows("cadencr-browser", tool, false));
         }
     }

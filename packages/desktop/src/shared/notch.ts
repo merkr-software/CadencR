@@ -27,7 +27,7 @@ const iconSrc = z.string().max(200_000).refine(isBundledIconSrc, {
   message: "Provider icon must be a bundled asset.",
 });
 
-export const NOTCH_ACTION_KINDS = [
+const NOTCH_ACTION_KINDS = [
   "bash",
   "edit",
   "read",
@@ -39,7 +39,7 @@ export const NOTCH_ACTION_KINDS = [
 ] as const;
 export type NotchActionKind = (typeof NOTCH_ACTION_KINDS)[number];
 
-export const notchAgentSchema = z.object({
+const notchAgentSchema = z.object({
   featureId: id,
   projectId: id,
   title,
@@ -60,7 +60,6 @@ export const notchAgentSchema = z.object({
   unread: z.boolean(),
 });
 export type NotchAgent = z.infer<typeof notchAgentSchema>;
-export type NotchAgentStatus = NotchAgent["status"];
 
 export const NOTCH_MAX_AGENTS = 24;
 
@@ -113,7 +112,7 @@ export const notchPrimaryStyleSchema = z.enum(["none", "strip_4", "strip_8", "bu
 export type NotchPrimaryStyle = z.infer<typeof notchPrimaryStyleSchema>;
 
 /** The user's notch settings, pushed by the app renderer that reads them. */
-export const notchPrefsSchema = z.object({
+const notchPrefsSchema = z.object({
   displayMode: notchDisplayModeSchema.default("builtin_always"),
   primaryStyle: notchPrimaryStyleSchema.default("strip_8"),
   /** Keep the compact island (ears) out while agents are tracked; off → hover and peeks only. */

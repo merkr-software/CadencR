@@ -16,7 +16,7 @@ export interface MediaTarget {
   version: string;
 }
 
-export type MediaType = "image/png" | "image/jpeg" | "image/webp";
+type MediaType = "image/png" | "image/jpeg" | "image/webp";
 
 export interface MediaImage {
   /** `icon` or `gallery-<n>`: the image's signed position, as the service names it. */

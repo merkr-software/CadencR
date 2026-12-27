@@ -285,10 +285,8 @@ async fn deny_open_request(
                 request_id: response.request_id,
                 message_uuid: None,
                 decision: PermissionDecision::Deny,
-                option_id: None,
                 feedback: None,
                 updated_input: None,
-                is_approval_gate: false,
             })
             .map_err(|error| error.to_string()),
     };

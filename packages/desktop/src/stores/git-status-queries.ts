@@ -10,7 +10,6 @@ export const GIT_CONTENT_INVALIDATION_PREFIXES = [
   STATS_PREFIX,
   "/api/git/stashes",
   "/api/git/uncommitted-files",
-  "/api/git/has-uncommitted-changes",
 ] as const;
 
 // The graph reads every loaded page. Refresh it when history moves.

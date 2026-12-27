@@ -2,10 +2,10 @@ import { translateUi } from "../../src/shared/ui-i18n";
 import { app, Notification, type BrowserWindow } from "electron";
 import { sendToWindow } from "./safe-send";
 
-export type NotifyMode = "native" | "in_app";
+type NotifyMode = "native" | "in_app";
 
 /** The conversation a click opens: one of this machine's, or one running on another machine. */
-export type NotifyTarget =
+type NotifyTarget =
   | { routeType: "session"; featureId: number; projectId: number }
   | { routeType: "machine"; machineId: string; conversationUuid: string };
 
@@ -16,11 +16,11 @@ export type NotifyOptions = NotifyTarget & {
 };
 
 /** What the renderer receives when the notification is clicked. */
-export type NotificationClick =
+type NotificationClick =
   | { route_type: "session"; feature_id: number; project_id: number }
   | { route_type: "machine"; machine_id: string; conversation_uuid: string };
 
-export function notificationClick(target: NotifyTarget): NotificationClick {
+function notificationClick(target: NotifyTarget): NotificationClick {
   if (target.routeType === "machine") {
     return {
       route_type: "machine",

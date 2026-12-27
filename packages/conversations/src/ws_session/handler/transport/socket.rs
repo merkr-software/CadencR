@@ -155,7 +155,7 @@ pub async fn run<H: SessionHost>(socket: WebSocket, host: H) {
 
     // Abort transport tasks and detach read-only watchers before draining
     // in-flight lane commands so `sender.closed()` immediately tears down
-    // broadcast forwarders while in-flight `destroy`/`draft.save` still finish.
+    // broadcast forwarders while in-flight `destroy`/`history.add` still finish.
     lifetime.detach_transport_and_watchers().await;
     lanes.finish().await;
     lifetime.finish().await;

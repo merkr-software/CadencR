@@ -175,10 +175,8 @@ async fn send_permission_channel_response(
         request_id: payload.request_id,
         message_uuid: message_uuid.clone(),
         decision: payload.decision,
-        option_id: payload.option_id,
         feedback: payload.feedback,
         updated_input: payload.updated_input,
-        is_approval_gate: false,
     };
 
     permission_tx

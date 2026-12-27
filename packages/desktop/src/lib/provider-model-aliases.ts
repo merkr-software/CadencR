@@ -27,10 +27,7 @@ export interface CatalogModelLike {
   label: string;
 }
 
-export type ProviderModelAliasResolver = (
-  modelId: string,
-  models: readonly CatalogModelLike[],
-) => string;
+type ProviderModelAliasResolver = (modelId: string, models: readonly CatalogModelLike[]) => string;
 
 const MODEL_FAMILY_LABELS: Record<string, string> = {
   sonnet: "Sonnet",
