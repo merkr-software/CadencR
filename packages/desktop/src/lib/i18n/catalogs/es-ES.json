@@ -83,15 +83,17 @@
         },
         "empty": {
           "add": "Añadir un agente",
-          "clear": "Volver a los agentes activos",
           "description": "Un agente aparece aquí por sí solo cuando trabaja o te espera.",
           "noMatch": "Ningún agente coincide con este filtro",
           "noMatchHint": "Quita un filtro para ver más.",
           "nobodyWaits": "Ningún agente te espera",
-          "nobodyWorks": "Ningún agente está trabajando ahora",
           "noneTitle": "Aún no hay agentes",
           "quietTitle": "Ningún agente trabajando",
-          "scopeHint": "Aparecen aquí en cuanto haya uno."
+          "scopeHint": "Aparecen aquí en cuanto haya uno.",
+          "gridTitle": "Esta cuadrícula está vacía",
+          "gridFollows": "Los agentes que sigue aparecen aquí cuando trabajan o te esperan.",
+          "gridHint": "Elige los agentes que quieres ver aquí.",
+          "showGrid": "Mostrar toda la cuadrícula"
         },
         "error": {
           "retry": "Volver a intentar",
@@ -114,7 +116,8 @@
             "provider": "Agente",
             "state": "Estado",
             "text": "Mensajes",
-            "view": "Vista"
+            "view": "Vista",
+            "mission": "Misión"
           },
           "label": "Buscar un agente o filtrar",
           "messagesWith": "Mensajes con «{{words}}»",
@@ -141,7 +144,8 @@
             "unread": "no leído terminado listo nuevo",
             "waiting": "espera pregunta permiso aprobación",
             "working": "trabajando en curso ocupado activo"
-          }
+          },
+          "noMission": "Fuera de misiones"
         },
         "gutter": {
           "columns": "Cambiar el tamaño de estas dos columnas",
@@ -167,14 +171,11 @@
           "remove": "Quitar de la pantalla",
           "restore": "Volver a todos los agentes",
           "unpin": "Desfijar",
-          "pinned": "Fijado"
+          "pinned": "Fijado",
+          "addToGrid": "Añadir a otra cuadrícula"
         },
         "scope": {
-          "active": "Activos",
-          "all": "Todos",
-          "forMe": "Para mí",
-          "label": "Qué agentes mostrar",
-          "working": "Trabajando"
+          "forMe": "Para mí"
         },
         "storage": {
           "failed": "No se pudo guardar la disposición de la página Agentes",
@@ -193,7 +194,95 @@
           "undo": "Deshacer",
           "tidied_one": "{{count}} agente ordenado",
           "tidied_many": "{{count}} agentes ordenados",
-          "tidied_other": "{{count}} agentes ordenados"
+          "tidied_other": "{{count}} agentes ordenados",
+          "removedForGood": "Quitado de esta cuadrícula. El agente sigue su trabajo.",
+          "refreshing": "Actualizando los agentes…",
+          "upToDate": "La cuadrícula está al día.",
+          "alreadyIn": "Ya está en «{{name}}»",
+          "addedTo": "Añadido a «{{name}}»",
+          "added_one": "{{count}} agente añadido",
+          "added_many": "{{count}} agentes añadidos",
+          "added_other": "{{count}} agentes añadidos",
+          "takenOff_one": "{{count}} agente quitado de esta cuadrícula",
+          "takenOff_many": "{{count}} agentes quitados de esta cuadrícula",
+          "takenOff_other": "{{count}} agentes quitados de esta cuadrícula",
+          "followedWith_one": "{{count}} agente añadido. Los próximos de «{{name}}» llegarán solos.",
+          "followedWith_many": "{{count}} agentes añadidos. Los próximos de «{{name}}» llegarán solos.",
+          "followedWith_other": "{{count}} agentes añadidos. Los próximos de «{{name}}» llegarán solos.",
+          "followed": "Los agentes de «{{name}}» llegarán solos.",
+          "unfollowed": "Ya no se sigue «{{name}}». Los agentes que elegiste se quedan.",
+          "gridDeleted": "«{{name}}» eliminada. Sus agentes siguen."
+        },
+        "sidebar": {
+          "openInGrid": "Abrir en una cuadrícula",
+          "missionGrid": "Su misión"
+        },
+        "grids": {
+          "create": "Nueva cuadrícula",
+          "new": "Nueva cuadrícula",
+          "label": "Tus cuadrículas",
+          "active": "Activos",
+          "mixed": "Mi selección",
+          "calling_one": "{{count}} te espera o ha fallado",
+          "calling_many": "{{count}} te esperan o han fallado",
+          "calling_other": "{{count}} te esperan o han fallado"
+        },
+        "forMe": {
+          "hint": "Mostrar solo los agentes que te necesitan"
+        },
+        "compose": {
+          "action": "Componer",
+          "hint": "Elegir quién está en esta cuadrícula",
+          "done": "Listo",
+          "doneHint": "Volver a las conversaciones",
+          "addAll": "Añadir todos",
+          "removeAll": "Quitar todos",
+          "follow": "Seguir",
+          "followed": "Seguido",
+          "follows": "Sigue",
+          "followHint": "Sus próximos agentes llegarán solos",
+          "unfollow": "Dejar de seguir «{{name}}»",
+          "followAnyway": "Aun así puedes seguir esta búsqueda.",
+          "delete": "Eliminar esta cuadrícula",
+          "name": "Nombre de la cuadrícula",
+          "picked_one": "{{count}} agente elegido",
+          "picked_many": "{{count}} agentes elegidos",
+          "picked_other": "{{count}} agentes elegidos",
+          "activeHint": "Todo agente que trabaja o te espera llega aquí solo.",
+          "noFollowHint": "Nadie llega solo a esta cuadrícula. Sigue un grupo para que se añadan sus próximos agentes.",
+          "startHint": "Elige agentes en la lista o parte de una de estas cuadrículas.",
+          "listLabel": "Todos los agentes",
+          "nobodyFound": "Ningún agente abierto coincide.",
+          "search": "Buscar agentes para la cuadrícula",
+          "placeholder": "Agente, proyecto, misión, «codex fallido»…",
+          "groupBy": "Agrupar los agentes por",
+          "others": "Agente aún sin elegir",
+          "quote": "«{{words}}»",
+          "isPicked": "En la cuadrícula: lo elegiste tú",
+          "isFollowed": "En la cuadrícula: lo trajo un grupo seguido",
+          "isActive": "En la cuadrícula: llegó solo",
+          "onScreen_one": "En pantalla: {{count}}",
+          "onScreen_many": "En pantalla: {{count}}",
+          "onScreen_other": "En pantalla: {{count}}",
+          "beyond_one": "Al desplazarte: {{count}}",
+          "beyond_many": "Al desplazarte: {{count}}",
+          "beyond_other": "Al desplazarte: {{count}}",
+          "nobodyYet": "Nadie por ahora. Los próximos aparecerán aquí.",
+          "takeOff": "Quitar «{{title}}» de la cuadrícula",
+          "cameBy": "Llegó solo: la cuadrícula sigue «{{name}}»"
+        },
+        "ideas": {
+          "title": "Partir de",
+          "calling": "Te esperan",
+          "callingHint": "Una pregunta o un fallo",
+          "unread": "Por leer",
+          "unreadHint": "Terminados, sin leer todavía",
+          "mission": "La misión y su coordinador",
+          "missionLead": "La misión, con su coordinador en grande",
+          "projectHint": "Todo lo que se mueve en el proyecto",
+          "aloneHint": "Los que iniciaste uno por uno",
+          "copy": "Como «{{name}}»",
+          "copyHint": "Una copia para modificar"
         }
       }
     },
@@ -4439,7 +4528,9 @@
         "agents-enlarge": "pantalla completa, maximizar, zoom, foco, grande",
         "agents-layout": "cuadrícula, columnas, grande, dividir, organizar",
         "agents-next-calling": "pregunta, aprobación, fallo, atención, ir",
-        "agents-tidy": "limpiar, vaciar, quitar, terminado, ocultar"
+        "agents-refresh": "actualizar, recargar, limpiar, vaciar, quitar, terminado, ocultar",
+        "agents-compose": "componer, editar, seguir, añadir, quitar, cuadrícula, selección",
+        "agents-new-grid": "pestaña, crear, componer, misión, proyecto"
       },
       "shortcuts": {
         "agent-model-picker": "Cambiar de modelo…",
@@ -4475,7 +4566,9 @@
         "agents-enlarge": "Ampliar el agente activo",
         "agents-layout": "Cambiar la disposición de los agentes",
         "agents-next-calling": "Siguiente agente que te espera",
-        "agents-tidy": "Ordenar los agentes terminados"
+        "agents-refresh": "Actualizar la cuadrícula y ordenar los agentes terminados",
+        "agents-compose": "Elegir los agentes de la cuadrícula…",
+        "agents-new-grid": "Nueva cuadrícula de agentes"
       },
       "status": {
         "archived": "Archivada",
@@ -6788,7 +6881,10 @@
         "agents-move-right": "Mover el agente activo a la derecha",
         "agents-move-up": "Mover el agente activo hacia arriba",
         "agents-next-calling": "Ir al siguiente agente que te espera",
-        "agents-tidy": "Ordenar los agentes terminados"
+        "agents-refresh": "Actualizar la cuadrícula y ordenar los agentes terminados",
+        "agents-compose": "Elegir quién está en la cuadrícula",
+        "agents-new-grid": "Empezar una nueva cuadrícula",
+        "agents-grid-1-9": "Ir a la cuadrícula 1–9"
       },
       "keyCap": {
         "alt": "Alt",

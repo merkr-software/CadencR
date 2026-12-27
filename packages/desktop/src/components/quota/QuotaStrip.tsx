@@ -1,6 +1,6 @@
-import type { CSSProperties, ReactElement, ReactNode } from "react";
+import type { ReactElement, ReactNode } from "react";
 import { ChevronLeft, ChevronRight, type LucideIcon } from "lucide-react";
-import { useScrollEdges, type ScrollEdges } from "@/hooks/useScrollEdges";
+import { scrollEdgeFade, useScrollEdges } from "@/hooks/useScrollEdges";
 import { cn } from "@/lib/utils";
 
 /** Share of the visible width one arrow moves by: the last mark stays in view. */
@@ -26,7 +26,8 @@ export function QuotaStrip({
         ref={ref}
         // The scroll padding keeps a mark focused with Tab clear of the arrows.
         className="scroll-px-8 overflow-x-auto overflow-y-hidden scroll-smooth [scrollbar-width:none]"
-        style={edgeFade(edges)}
+        // The marks are gone before the arrow.
+        style={scrollEdgeFade(edges, "1.25rem", "2rem")}
       >
         {/* Auto margins center the line, and give way once it overflows. */}
         <ul aria-label={label} className="mx-auto flex w-max items-center">
@@ -74,12 +75,4 @@ function StripArrow({
       <Icon className="size-3.5" />
     </button>
   );
-}
-
-/** Fades the marks out before an arrow. A mask, since the sidebar can be translucent. */
-function edgeFade({ start, end }: ScrollEdges): CSSProperties | undefined {
-  if (!start && !end) return undefined;
-  const from = start ? "transparent 1.25rem, black 2rem" : "black 0";
-  const to = end ? "black calc(100% - 2rem), transparent calc(100% - 1.25rem)" : "black 100%";
-  return { maskImage: `linear-gradient(to right, ${from}, ${to})` };
 }

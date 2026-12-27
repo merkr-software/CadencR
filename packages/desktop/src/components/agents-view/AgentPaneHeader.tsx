@@ -36,6 +36,7 @@ import { liveWorktreeStatus } from "@/stores/ws-launch-state";
 import { useWsSessionStore } from "@/stores/ws-session-store";
 import { isTurnInProgress } from "@/stores/ws-turn-lifecycle";
 import type { WorktreeStatus } from "@/types/workflow";
+import { AddToGridMenu } from "./AddToGridMenu";
 import type { AgentsActions } from "./useAgentsActions";
 
 /**
@@ -241,6 +242,7 @@ function PaneMenu({
             : t("agents.view.pane.pin", "Pin: never tidied up")}
           <KeyboardOnlyShortcutHint keys={pinKeys} className="ml-auto pl-4" />
         </DropdownMenuItem>
+        <AddToGridMenu featureId={featureId} actions={actions} />
       </DropdownMenuContent>
     </DropdownMenu>
   );

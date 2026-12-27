@@ -1,13 +1,10 @@
 import { z } from "zod";
-import { needsUser, type AttentionState } from "@/lib/sidebar-attention";
+import type { AttentionState } from "@/lib/sidebar-attention";
 import { quoteViewValue } from "@/lib/sidebar-view-language";
-
-/** Which agents the page shows by itself; the three counters of its bar. */
-export const AGENTS_SCOPES = ["active", "forMe", "working"] as const;
-export type AgentsScope = (typeof AGENTS_SCOPES)[number];
 
 const FILTER_KEYS = [
   "state",
+  "mission",
   "project",
   "provider",
   "label",
@@ -18,7 +15,7 @@ const FILTER_KEYS = [
 ] as const;
 export type FilterKey = (typeof FILTER_KEYS)[number];
 
-const filterChipSchema = z.object({ key: z.enum(FILTER_KEYS), value: z.string().min(1) });
+export const filterChipSchema = z.object({ key: z.enum(FILTER_KEYS), value: z.string().min(1) });
 /** One thing to keep: `state` = "waiting", `project` = its id, `text` = words said. */
 export type FilterChip = z.infer<typeof filterChipSchema>;
 
@@ -28,6 +25,9 @@ export type PrStatus = (typeof PR_STATUSES)[number];
 export const ORIGINS = ["me", "agent"] as const;
 export type AgentOrigin = (typeof ORIGINS)[number];
 
+/** The value of the `mission` filter for the agents that are in none. */
+export const NO_MISSION = "none";
+
 /** What the filter and the finder know of a conversation. */
 export interface AgentFacts {
   id: number;
@@ -35,10 +35,19 @@ export interface AgentFacts {
   label: string | null;
   projectId: number;
   projectName: string;
+  /** The agent that started it all, launched by nobody; itself when it works alone. */
+  missionId: number;
+  /** Null when it works alone: it launched nobody and nobody launched it. */
+  missionName: string | null;
   provider: string | null;
   state: AttentionState;
   pr: PrStatus;
   origin: AgentOrigin;
+}
+
+/** Whether it launched the others of its mission. */
+export function isCoordinator({ id, missionId, missionName }: AgentFacts): boolean {
+  return missionName !== null && missionId === id;
 }
 
 /**
@@ -53,16 +62,12 @@ export interface FilterSets {
 
 export const NO_FILTER_SETS: FilterSets = { view: () => undefined, text: () => undefined };
 
-export function inScope(state: AttentionState, scope: AgentsScope): boolean {
-  if (scope === "forMe") return needsUser(state);
-  if (scope === "working") return state === "working";
-  return true;
-}
-
 function matchesChip(agent: AgentFacts, { key, value }: FilterChip, sets: FilterSets): boolean {
   switch (key) {
     case "state":
       return agent.state === value;
+    case "mission":
+      return value === NO_MISSION ? agent.missionName === null : String(agent.missionId) === value;
     case "project":
       return String(agent.projectId) === value;
     case "provider":

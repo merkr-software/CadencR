@@ -30,6 +30,7 @@ const MIN_MESSAGE_WORDS = 3;
 const TYPED_KEYS: Record<string, FilterKey> = {
   status: "state",
   state: "state",
+  mission: "mission",
   project: "project",
   provider: "provider",
   agent: "provider",
@@ -163,7 +164,7 @@ export function rankAgents(
     .map(({ agent }) => agent);
 }
 
-function namesFacet(facet: FacetValue, token: string): boolean {
+export function namesFacet(facet: FacetValue, token: string): boolean {
   return hasWord(`${facet.label} ${facet.keywords}`, token);
 }
 
@@ -194,7 +195,9 @@ function rankFacets(
 ): RankedFacets {
   const fresh = facets.filter((facet) => !chips.some((chip) => sameChip(chip, facet.chip)));
   if (tokens.length > 1) {
-    const named = tokens.map((token) => fresh.find((facet) => namesFacet(facet, token)));
+    // The title of a mission is a sentence: any word would find one.
+    const values = fresh.filter((facet) => facet.chip.key !== "mission");
+    const named = tokens.map((token) => values.find((facet) => namesFacet(facet, token)));
     const whole = fresh.filter((facet) => foldText(facet.label).startsWith(tokens.join(" ")));
     if (whole.length > 0)
       return { combined: null, single: whole.slice(0, MAX_FACETS), exact: true };

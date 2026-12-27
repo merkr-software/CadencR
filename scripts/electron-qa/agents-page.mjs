@@ -181,6 +181,62 @@ async function stillText({ state, ui }) {
   await ui.select(feature, `[data-feature-depth][data-nav-id="${feature.id}"]`);
 }
 
+/** The grids by their tab: the one shown is starred, each with how many agents it holds. */
+function grids(ui) {
+  return evaluate(
+    ui.session,
+    `[...document.querySelectorAll("[data-grid-tab]")].map((tab) => {
+      const [name, count] = tab.innerText.split("\\n");
+      return (tab.dataset.state === "on" ? "*" : "") + name + " " + count;
+    })`,
+  );
+}
+
+/** Pick an agent for a grid of its own: refreshing takes it off the others only. */
+async function composeGrid({ state, ui }) {
+  const feature = await conversation(state, "Picked by hand");
+  const pane = `[data-agent-pane="${feature.id}"]`;
+  const shows = (label, ...expected) =>
+    until(label, async () => isDeepStrictEqual(await grids(ui), expected));
+  const refresh = () => pressKey(ui.session, "r", modifier);
+
+  await ui.press('[data-nav-type="agents"]');
+  await until("grids", async () => (await grids(ui)).length === 1);
+  await ui.press('[data-agents-header] [aria-label="New grid"]');
+  const rows = '[data-agents-composer] [role="row"]';
+  await ui.press(`${rows}[title^="${feature.title}"]`);
+  await until("agent on the plan", () => ui.visible("[data-composer-plan] .agents-plan-card"));
+  await ui.press('[data-agents-header] [aria-label="Done"]');
+
+  await ui.press(pane + " [contenteditable]");
+  await typeText(ui.session, "probe-history-95");
+  // The composer opened under the pointer: its buttons wait for it to move.
+  await pressKey(ui.session, "Enter");
+  await ui.see("answer-history-95");
+  const stop = pane + ' [aria-label="Stop agent"]';
+  await until("finished turn", async () => !(await ui.visible(stop)));
+  const [active] = await grids(ui);
+  await shows("named grid", active, "*Picked by hand 1");
+  // A click in its pane reads the reply.
+  await ui.press(pane + " [data-agent-pane-title]");
+  await refresh();
+  await ui.see("The grid is up to date.");
+  await shows("picked agent still there", active, "*Picked by hand 1");
+
+  await ui.press('[data-grid-tab="0"]');
+  await until("agent in both grids", () => ui.visible(pane));
+  await refresh();
+  await until("finished agent tidied up", async () => !(await ui.visible(pane)));
+
+  await ui.press("[data-grid-tab]:last-of-type");
+  await until("picked agent", () => ui.visible(pane));
+  await ui.press('[data-agents-header] [aria-label="Compose"]');
+  await ui.press('[data-agents-composer] [aria-label="Delete this grid"]');
+  await until("grid deleted", async () => (await grids(ui)).length === 1);
+  await ui.select(feature);
+}
+
 export const agentsPageScenarios = [
   ["Take and leave a pane of the Agents page: its text stays, its buttons answer", stillText],
+  ["Pick an agent for a grid, refresh both grids and delete the new one", composeGrid],
 ];

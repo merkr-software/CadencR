@@ -5,11 +5,17 @@ import { describe, expect, it } from "vitest";
 import { compileHotkeyMatcher } from "./match";
 import { SHORTCUTS, type ShortcutScopeId } from "./registry";
 import { resolveHotkeyTrigger } from "./resolve";
+import type { Shortcut } from "./types";
 
 function shortcutKeys(id: string): string[] {
   const shortcut = SHORTCUTS.find((entry) => entry.id === id);
   if (!shortcut) throw new Error(`Shortcut not found: ${id}`);
   return shortcut.keys;
+}
+
+function altShortcutKeys(id: string): string[] | undefined {
+  const shortcut: Shortcut | undefined = SHORTCUTS.find((entry) => entry.id === id);
+  return shortcut?.altKeys;
 }
 
 const NAMED_KEYS: Readonly<Record<string, { key: string; code: string }>> = {
@@ -21,11 +27,11 @@ const NAMED_KEYS: Readonly<Record<string, { key: string; code: string }>> = {
   right: { key: "ArrowRight", code: "ArrowRight" },
 };
 
-/** The keydown a US keyboard sends for a registry chord of letters or named keys. */
+/** The keydown a US keyboard sends for a registry chord of letters, named keys or digits. */
 function pressOf(keys: readonly string[], platform: HotkeyPlatform): KeyboardEvent {
   const last = keys.at(-1) ?? "";
   const shift = keys.includes("shift");
-  const named = NAMED_KEYS[last];
+  const named = NAMED_KEYS[last] ?? (last === "1-9" ? { key: "1", code: "Digit1" } : undefined);
   const mod = keys.includes("mod");
   const event = new KeyboardEvent("keydown", {
     key: named?.key ?? (shift ? last.toUpperCase() : last),
@@ -45,19 +51,19 @@ function pressOf(keys: readonly string[], platform: HotkeyPlatform): KeyboardEve
 }
 
 /**
- * The shortcuts in `scopes` that fire on a press of `id`'s chord, on macOS
+ * The shortcuts in `scopes` that fire on a press of one of `id`'s chords, on macOS
  * and Linux, matched the way the app matches keys: modifier order, Shift
  * aliasing and digit ranges all count, not only an identical spelling.
  */
 function clashesWith(id: string, scopes: readonly ShortcutScopeId[]): string[] {
   const clashes = new Set<string>();
+  const chords = [shortcutKeys(id), altShortcutKeys(id)];
   for (const platform of ["mac", "linux"] as const) {
-    const press = pressOf(shortcutKeys(id), platform);
+    const presses = chords.flatMap((keys) => (keys ? [pressOf(keys, platform)] : []));
     for (const shortcut of SHORTCUTS) {
       if (shortcut.id === id || !scopes.includes(shortcut.scope)) continue;
-      if (compileHotkeyMatcher(resolveHotkeyTrigger(shortcut), platform)(press)) {
-        clashes.add(shortcut.id);
-      }
+      const matches = compileHotkeyMatcher(resolveHotkeyTrigger(shortcut), platform);
+      if (presses.some(matches)) clashes.add(shortcut.id);
     }
   }
   return [...clashes];
@@ -233,6 +239,11 @@ describe("Agents page shortcuts", () => {
       "editor-nav-pane-down",
       "editor-add-cursor-below",
     ],
+    // Opening the page again, from the page, brings it up to date. A browser tab
+    // keeps its reload, and off macOS a message keeps its search in the history.
+    "agents-tidy": ["open-unified-agents", "browser-reload", "prompt-history-search"],
+    // A pane has no bar of custom actions.
+    "agents-grid-1-9": ["custom-action-run-1-9"],
     "agents-move-up": ["sidebar-reorder-up"],
     "agents-move-down": ["sidebar-reorder-down"],
   };
@@ -242,6 +253,11 @@ describe("Agents page shortcuts", () => {
       ids.map((id) => [id, clashesWith(id, live)] as const).filter(([, found]) => found.length > 0),
     );
     expect(clashes).toEqual(TAKEN_OVER);
+  });
+
+  it("refresh the page with the browser's key, and with the one that opened it", () => {
+    expect(shortcutKeys("agents-tidy")).toEqual(["mod", "r"]);
+    expect(altShortcutKeys("agents-tidy")).toEqual(shortcutKeys("open-unified-agents"));
   });
 
   it("move a pane with the keys that move the focus, plus Shift", () => {
@@ -255,7 +271,9 @@ describe("Agents page shortcuts", () => {
     // ⌥ on a Mac: the character is not the letter; on AZERTY, Z sits on another key.
     const cases = [
       { id: "agents-next-calling", key: "~", code: "KeyN" },
-      { id: "agents-tidy", key: "ø", code: "KeyO" },
+      { id: "agents-compose", key: "ç", code: "KeyC" },
+      { id: "agents-new-grid", key: "†", code: "KeyT" },
+      { id: "agents-grid-1-9", key: "¡", code: "Digit1" },
       { id: "agents-layout", key: "ß", code: "KeyS" },
     ];
     for (const { id, key, code } of cases) {

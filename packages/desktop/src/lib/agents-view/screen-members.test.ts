@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { AttentionState } from "@/lib/sidebar-attention";
+import { compareAttention, type AttentionState } from "@/lib/sidebar-attention";
 import {
   addToScreen,
   isTidyable,
@@ -11,7 +11,7 @@ import {
   type ScreenMembers,
 } from "./screen-members";
 
-const EMPTY: ScreenMembers = { screen: [], added: [], removed: [] };
+const EMPTY: ScreenMembers = { screen: [], picked: [], removed: [] };
 
 function states(byId: Record<number, AttentionState>) {
   return { ids: Object.keys(byId).map(Number), of: (id: number) => byId[id] ?? "idle" };
@@ -19,7 +19,11 @@ function states(byId: Record<number, AttentionState>) {
 
 function settle(members: ScreenMembers, byId: Record<number, AttentionState>): ScreenMembers {
   const { ids, of } = states(byId);
-  return settleScreen(members, ids, of);
+  return settleScreen(members, ids, of, {
+    isFollowed: () => true,
+    staysPicked: (state) => state === "idle",
+    compare: (a, b) => compareAttention(of(a), of(b)),
+  });
 }
 
 describe("settleScreen", () => {
@@ -95,9 +99,34 @@ describe("taking an agent off the screen", () => {
   });
 });
 
+describe("a screen that follows only some agents", () => {
+  const rules = {
+    isFollowed: (id: number) => id < 10,
+    staysPicked: () => true,
+    compare: (a: number, b: number) => a - b,
+  };
+  const settleSome = (members: ScreenMembers, byId: Record<number, AttentionState>) => {
+    const { ids, of } = states(byId);
+    return settleScreen(members, ids, of, rules);
+  };
+
+  it("leaves the others out, unless they are picked", () => {
+    const members = settleSome(EMPTY, { 1: "working", 12: "waiting", 14: "idle" });
+    expect(members.screen).toEqual([1]);
+    const picked = settleSome(addToScreen(members, 14), { 1: "working", 14: "working" });
+    expect(picked.screen).toEqual([1, 14]);
+    expect(picked.picked).toEqual([14]);
+  });
+
+  it("puts a picked one at the place asked for", () => {
+    expect(addToScreen({ ...EMPTY, screen: [1, 2, 3] }, 9, 1).screen).toEqual([1, 9, 2, 3]);
+    expect(addToScreen({ ...EMPTY, screen: [1, 2, 3] }, 3, 0).screen).toEqual([1, 2, 3]);
+  });
+});
+
 describe("tidying up", () => {
   it("takes finished and read agents, not pinned nor hand-picked ones", () => {
-    const members = addToScreen(EMPTY, 7, "idle");
+    const members = addToScreen(EMPTY, 7);
     expect(isTidyable(members, 1, "idle", false)).toBe(true);
     expect(isTidyable(members, 1, "unread", false)).toBe(false);
     expect(isTidyable(members, 1, "idle", true)).toBe(false);
@@ -105,7 +134,7 @@ describe("tidying up", () => {
   });
 
   it("treats a hand-picked agent like the others once it has worked", () => {
-    const picked = addToScreen(EMPTY, 7, "idle");
+    const picked = addToScreen(EMPTY, 7);
     const worked = settle(picked, { 7: "working" });
     expect(worked.screen).toEqual([7]);
     expect(isTidyable(worked, 7, "idle", false)).toBe(true);

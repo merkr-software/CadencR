@@ -83,15 +83,17 @@
         },
         "empty": {
           "add": "Ajouter un agent",
-          "clear": "Revenir aux agents actifs",
           "description": "Un agent arrive ici tout seul dès qu’il travaille ou qu’il vous attend.",
           "noMatch": "Aucun agent ne correspond à ce filtre",
           "noMatchHint": "Retirez un filtre pour en voir davantage.",
           "nobodyWaits": "Aucun agent ne vous attend",
-          "nobodyWorks": "Aucun agent n’est au travail en ce moment",
           "noneTitle": "Aucun agent pour le moment",
           "quietTitle": "Aucun agent au travail",
-          "scopeHint": "Ils s’affichent ici dès qu’il y en a un."
+          "scopeHint": "Ils s’affichent ici dès qu’il y en a un.",
+          "gridTitle": "Cette grille est vide",
+          "gridFollows": "Les agents qu’elle suit arrivent ici dès qu’ils travaillent ou qu’ils vous attendent.",
+          "gridHint": "Choisissez les agents que vous voulez voir ici.",
+          "showGrid": "Afficher toute la grille"
         },
         "error": {
           "retry": "Réessayer",
@@ -114,7 +116,8 @@
             "provider": "Agent",
             "state": "État",
             "text": "Messages",
-            "view": "Vue"
+            "view": "Vue",
+            "mission": "Mission"
           },
           "label": "Trouver un agent ou filtrer",
           "messagesWith": "Messages contenant « {{words}} »",
@@ -141,7 +144,8 @@
             "unread": "non lu terminé fini nouveau",
             "waiting": "attend question autorisation approbation",
             "working": "en cours travaille occupé actif"
-          }
+          },
+          "noMission": "Hors mission"
         },
         "gutter": {
           "columns": "Redimensionner ces deux colonnes",
@@ -167,14 +171,11 @@
           "remove": "Retirer de l’écran",
           "restore": "Revenir à tous les agents",
           "unpin": "Désépingler",
-          "pinned": "Épinglé"
+          "pinned": "Épinglé",
+          "addToGrid": "Ajouter à une autre grille"
         },
         "scope": {
-          "active": "Actifs",
-          "all": "Tous",
-          "forMe": "Pour moi",
-          "label": "Quels agents afficher",
-          "working": "Au travail"
+          "forMe": "Pour moi"
         },
         "storage": {
           "failed": "Impossible d’enregistrer la disposition de la page Agents",
@@ -193,7 +194,95 @@
           "undo": "Annuler",
           "tidied_one": "{{count}} agent rangé",
           "tidied_many": "{{count}} agents rangés",
-          "tidied_other": "{{count}} agents rangés"
+          "tidied_other": "{{count}} agents rangés",
+          "removedForGood": "Retiré de cette grille. L’agent, lui, continue.",
+          "refreshing": "Mise à jour des agents…",
+          "upToDate": "La grille est à jour.",
+          "alreadyIn": "Déjà dans « {{name}} »",
+          "addedTo": "Ajouté à « {{name}} »",
+          "added_one": "{{count}} agent ajouté",
+          "added_many": "{{count}} agents ajoutés",
+          "added_other": "{{count}} agents ajoutés",
+          "takenOff_one": "{{count}} agent retiré de cette grille",
+          "takenOff_many": "{{count}} agents retirés de cette grille",
+          "takenOff_other": "{{count}} agents retirés de cette grille",
+          "followedWith_one": "{{count}} agent ajouté. Les prochains de « {{name}} » arriveront tout seuls.",
+          "followedWith_many": "{{count}} agents ajoutés. Les prochains de « {{name}} » arriveront tout seuls.",
+          "followedWith_other": "{{count}} agents ajoutés. Les prochains de « {{name}} » arriveront tout seuls.",
+          "followed": "Les agents de « {{name}} » arriveront tout seuls.",
+          "unfollowed": "« {{name}} » n’est plus suivi. Les agents que vous avez choisis restent.",
+          "gridDeleted": "« {{name}} » supprimée. Ses agents continuent."
+        },
+        "sidebar": {
+          "openInGrid": "Ouvrir dans une grille",
+          "missionGrid": "Sa mission"
+        },
+        "grids": {
+          "create": "Nouvelle grille",
+          "new": "Nouvelle grille",
+          "label": "Vos grilles",
+          "active": "Actifs",
+          "mixed": "Ma sélection",
+          "calling_one": "{{count}} vous attend ou a échoué",
+          "calling_many": "{{count}} vous attendent ou ont échoué",
+          "calling_other": "{{count}} vous attendent ou ont échoué"
+        },
+        "forMe": {
+          "hint": "N’afficher que les agents qui ont besoin de vous"
+        },
+        "compose": {
+          "action": "Composer",
+          "hint": "Choisir qui est dans cette grille",
+          "done": "Terminé",
+          "doneHint": "Revenir aux conversations",
+          "addAll": "Tout ajouter",
+          "removeAll": "Tout retirer",
+          "follow": "Suivre",
+          "followed": "Suivi",
+          "follows": "Suit",
+          "followHint": "Ses prochains agents arriveront tout seuls",
+          "unfollow": "Ne plus suivre « {{name}} »",
+          "followAnyway": "Vous pouvez quand même suivre cette recherche.",
+          "delete": "Supprimer cette grille",
+          "name": "Nom de la grille",
+          "picked_one": "{{count}} agent choisi",
+          "picked_many": "{{count}} agents choisis",
+          "picked_other": "{{count}} agents choisis",
+          "activeHint": "Tout agent qui travaille ou qui vous attend arrive ici tout seul.",
+          "noFollowHint": "Personne n’arrive seul dans cette grille. Suivez un groupe pour que ses prochains agents s’y ajoutent.",
+          "startHint": "Choisissez des agents dans la liste, ou partez d’une de ces grilles.",
+          "listLabel": "Tous les agents",
+          "nobodyFound": "Aucun agent ouvert ne correspond.",
+          "search": "Trouver des agents à mettre dans la grille",
+          "placeholder": "Agent, projet, mission, « codex échec »…",
+          "groupBy": "Regrouper les agents par",
+          "others": "Agent pas encore choisi",
+          "quote": "« {{words}} »",
+          "isPicked": "Dans la grille : vous l’avez choisi",
+          "isFollowed": "Dans la grille : amené par un groupe suivi",
+          "isActive": "Dans la grille : arrivé tout seul",
+          "onScreen_one": "À l’écran : {{count}}",
+          "onScreen_many": "À l’écran : {{count}}",
+          "onScreen_other": "À l’écran : {{count}}",
+          "beyond_one": "En défilant : {{count}}",
+          "beyond_many": "En défilant : {{count}}",
+          "beyond_other": "En défilant : {{count}}",
+          "nobodyYet": "Personne pour le moment. Les prochains apparaîtront ici.",
+          "takeOff": "Retirer « {{title}} » de la grille",
+          "cameBy": "Arrivé tout seul : la grille suit « {{name}} »"
+        },
+        "ideas": {
+          "title": "Partir de",
+          "calling": "Vous attendent",
+          "callingHint": "Une question ou un échec",
+          "unread": "À relire",
+          "unreadHint": "Terminés, pas encore lus",
+          "mission": "La mission et son coordinateur",
+          "missionLead": "La mission, son coordinateur en grand",
+          "projectHint": "Tout ce qui bouge dans le projet",
+          "aloneHint": "Ceux que vous avez lancés un par un",
+          "copy": "Comme « {{name}} »",
+          "copyHint": "Une copie, à modifier"
         }
       }
     },
@@ -4439,7 +4528,9 @@
         "agents-enlarge": "plein écran, agrandir, zoom, focus, grand",
         "agents-layout": "grille, colonnes, grand, partager, disposer",
         "agents-next-calling": "question, autorisation, échec, attention, aller",
-        "agents-tidy": "nettoyer, vider, retirer, terminé, masquer"
+        "agents-refresh": "actualiser, recharger, mettre à jour, nettoyer, vider, retirer, terminé, masquer",
+        "agents-compose": "composer, modifier, suivre, ajouter, retirer, grille, sélection",
+        "agents-new-grid": "onglet, créer, composer, mission, projet"
       },
       "shortcuts": {
         "agent-model-picker": "Changer de modèle…",
@@ -4475,7 +4566,9 @@
         "agents-enlarge": "Agrandir l’agent actif",
         "agents-layout": "Changer la disposition des agents",
         "agents-next-calling": "Prochain agent qui vous attend",
-        "agents-tidy": "Ranger les agents terminés"
+        "agents-refresh": "Actualiser la grille et ranger les agents terminés",
+        "agents-compose": "Choisir les agents de la grille…",
+        "agents-new-grid": "Nouvelle grille d’agents"
       },
       "status": {
         "archived": "Archivée",
@@ -6788,7 +6881,10 @@
         "agents-move-right": "Déplacer l’agent actif vers la droite",
         "agents-move-up": "Déplacer l’agent actif vers le haut",
         "agents-next-calling": "Aller au prochain agent qui vous attend",
-        "agents-tidy": "Ranger les agents terminés"
+        "agents-refresh": "Actualiser la grille et ranger les agents terminés",
+        "agents-compose": "Choisir qui est dans la grille",
+        "agents-new-grid": "Commencer une nouvelle grille",
+        "agents-grid-1-9": "Aller à la grille 1–9"
       },
       "keyCap": {
         "alt": "Alt",

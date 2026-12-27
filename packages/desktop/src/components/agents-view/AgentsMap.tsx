@@ -68,7 +68,7 @@ export const AgentsMap = memo(function AgentsMap({
   );
 });
 
-const CELL_COLOR: Record<AttentionState, string> = {
+export const CELL_COLOR: Record<AttentionState, string> = {
   waiting: "bg-(--acc-yellow)",
   failed: "bg-(--acc-red)",
   working: "bg-(--color-blue-500)/70",

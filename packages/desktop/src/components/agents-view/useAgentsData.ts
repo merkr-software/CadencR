@@ -8,6 +8,7 @@ import {
 } from "@/api/generated";
 import { useAttentionStates } from "@/hooks/useAttentionIndex";
 import type { AgentFacts, PrStatus } from "@/lib/agents-view/agents-filter";
+import { missionsOf } from "@/lib/agents-view/missions";
 import type { StateOf } from "@/lib/agents-view/screen-members";
 import { prActionKind } from "@/lib/next-actions";
 import { isOpenPr, threadPrs } from "@/lib/thread-prs";
@@ -24,12 +25,16 @@ export interface AgentsData {
   projects: ReadonlyMap<number, Project>;
   projectList: readonly Project[];
   facts: readonly AgentFacts[];
+  /** The same, to look one up. */
+  agents: ReadonlyMap<number, AgentFacts>;
   stateOf: StateOf;
   /** The list and the live statuses have come in: who is on screen can be decided. */
   isReady: boolean;
   isPending: boolean;
   error: unknown;
   retry: () => void;
+  /** Read the lists again; rejects when one can't be. */
+  refresh: () => Promise<void>;
 }
 
 /**
@@ -57,6 +62,7 @@ export function useAgentsData(): AgentsData {
   const ids = useMemo(() => [...features.keys()], [features]);
   const stateOf = useStateOf();
   const facts = useAgentFacts(features, projects, stateOf);
+  const agents = useMemo(() => new Map(facts.map((agent) => [agent.id, agent])), [facts]);
   const hasLiveStatus = useSessionStatusStore((state) => state.hasSnapshot);
 
   const isPending = featuresQuery.isPending || projectsQuery.isPending;
@@ -68,11 +74,17 @@ export function useAgentsData(): AgentsData {
   const { refetch: refetchFeatures } = featuresQuery;
   const { refetch: refetchProjects } = projectsQuery;
   useMissingProjects(projectsQuery.data ? allFeatures : NO_FEATURES, projects, refetchProjects);
-  const retry = useMemo(
-    () => (): void => {
-      void refetchFeatures();
-      void refetchProjects();
-    },
+  const { retry, refresh } = useMemo(
+    () => ({
+      retry: (): void => {
+        void refetchFeatures();
+        void refetchProjects();
+      },
+      refresh: async (): Promise<void> => {
+        const options = { throwOnError: true };
+        await Promise.all([refetchFeatures(options), refetchProjects(options)]);
+      },
+    }),
     [refetchFeatures, refetchProjects],
   );
   return useMemo(
@@ -82,13 +94,28 @@ export function useAgentsData(): AgentsData {
       projects,
       projectList,
       facts,
+      agents,
       stateOf,
       isReady,
       isPending,
       error,
       retry,
+      refresh,
     }),
-    [error, facts, features, ids, isPending, isReady, projectList, projects, retry, stateOf],
+    [
+      agents,
+      error,
+      facts,
+      features,
+      ids,
+      isPending,
+      isReady,
+      projectList,
+      projects,
+      refresh,
+      retry,
+      stateOf,
+    ],
   );
 }
 
@@ -131,6 +158,7 @@ function useAgentFacts(
   stateOf: StateOf,
 ): readonly AgentFacts[] {
   const pullRequests = usePrStatusStore((state) => state.byFeature);
+  const missions = useMemo(() => missionsOf(features), [features]);
   return useMemo(
     () =>
       [...features.values()].map((feature) => ({
@@ -139,12 +167,14 @@ function useAgentFacts(
         label: feature.label?.trim() || null,
         projectId: feature.project_id,
         projectName: projects.get(feature.project_id)?.name ?? "",
+        missionId: missions.get(feature.id)?.id ?? feature.id,
+        missionName: missions.get(feature.id)?.name ?? null,
         provider: feature.runtime_provider ?? null,
         state: stateOf(feature.id),
         pr: prStatusOf(pullRequests[feature.id]),
         origin: feature.spawned_by_feature_id == null ? "me" : "agent",
       })),
-    [features, projects, pullRequests, stateOf],
+    [features, missions, projects, pullRequests, stateOf],
   );
 }
 

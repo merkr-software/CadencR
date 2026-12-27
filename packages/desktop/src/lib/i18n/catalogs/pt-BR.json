@@ -83,15 +83,17 @@
         },
         "empty": {
           "add": "Adicionar um agente",
-          "clear": "Voltar aos agentes ativos",
           "description": "Um agente aparece aqui sozinho quando trabalha ou espera por você.",
           "noMatch": "Nenhum agente corresponde a este filtro",
           "noMatchHint": "Remova um filtro para ver mais.",
           "nobodyWaits": "Nenhum agente está esperando por você",
-          "nobodyWorks": "Nenhum agente está trabalhando agora",
           "noneTitle": "Nenhum agente ainda",
           "quietTitle": "Nenhum agente trabalhando",
-          "scopeHint": "Eles aparecem aqui assim que houver um."
+          "scopeHint": "Eles aparecem aqui assim que houver um.",
+          "gridTitle": "Esta grade está vazia",
+          "gridFollows": "Os agentes que ela segue aparecem aqui quando trabalham ou esperam por você.",
+          "gridHint": "Escolha os agentes que você quer ver aqui.",
+          "showGrid": "Mostrar a grade inteira"
         },
         "error": {
           "retry": "Tentar novamente",
@@ -114,7 +116,8 @@
             "provider": "Agente",
             "state": "Status",
             "text": "Mensagens",
-            "view": "Visualização"
+            "view": "Visualização",
+            "mission": "Missão"
           },
           "label": "Encontrar um agente ou filtrar",
           "messagesWith": "Mensagens com “{{words}}”",
@@ -141,7 +144,8 @@
             "unread": "não lido terminado concluído novo",
             "waiting": "esperando pergunta permissão aprovação",
             "working": "trabalhando em execução ocupado ativo"
-          }
+          },
+          "noMission": "Fora de missões"
         },
         "gutter": {
           "columns": "Redimensionar estas duas colunas",
@@ -167,14 +171,11 @@
           "remove": "Tirar da tela",
           "restore": "Voltar a todos os agentes",
           "unpin": "Desafixar",
-          "pinned": "Fixado"
+          "pinned": "Fixado",
+          "addToGrid": "Adicionar a outra grade"
         },
         "scope": {
-          "active": "Ativos",
-          "all": "Todos",
-          "forMe": "Para mim",
-          "label": "Quais agentes mostrar",
-          "working": "Trabalhando"
+          "forMe": "Para mim"
         },
         "storage": {
           "failed": "Não foi possível salvar a disposição da página Agentes",
@@ -193,7 +194,95 @@
           "undo": "Desfazer",
           "tidied_one": "{{count}} agente organizado",
           "tidied_many": "{{count}} agentes organizados",
-          "tidied_other": "{{count}} agentes organizados"
+          "tidied_other": "{{count}} agentes organizados",
+          "removedForGood": "Tirado desta grade. O agente em si continua.",
+          "refreshing": "Atualizando os agentes…",
+          "upToDate": "A grade está em dia.",
+          "alreadyIn": "Já está em “{{name}}”",
+          "addedTo": "Adicionado a “{{name}}”",
+          "added_one": "{{count}} agente adicionado",
+          "added_many": "{{count}} agentes adicionados",
+          "added_other": "{{count}} agentes adicionados",
+          "takenOff_one": "{{count}} agente tirado desta grade",
+          "takenOff_many": "{{count}} agentes tirados desta grade",
+          "takenOff_other": "{{count}} agentes tirados desta grade",
+          "followedWith_one": "{{count}} agente adicionado. Os próximos de “{{name}}” chegam sozinhos.",
+          "followedWith_many": "{{count}} agentes adicionados. Os próximos de “{{name}}” chegam sozinhos.",
+          "followedWith_other": "{{count}} agentes adicionados. Os próximos de “{{name}}” chegam sozinhos.",
+          "followed": "Os agentes de “{{name}}” chegam sozinhos.",
+          "unfollowed": "“{{name}}” não é mais seguido. Os agentes que você escolheu ficam.",
+          "gridDeleted": "“{{name}}” excluída. Os agentes dela continuam."
+        },
+        "sidebar": {
+          "openInGrid": "Abrir em uma grade",
+          "missionGrid": "A missão dele"
+        },
+        "grids": {
+          "create": "Nova grade",
+          "new": "Nova grade",
+          "label": "Suas grades",
+          "active": "Ativos",
+          "mixed": "Minha seleção",
+          "calling_one": "{{count}} espera por você ou falhou",
+          "calling_many": "{{count}} esperam por você ou falharam",
+          "calling_other": "{{count}} esperam por você ou falharam"
+        },
+        "forMe": {
+          "hint": "Mostrar só os agentes que precisam de você"
+        },
+        "compose": {
+          "action": "Compor",
+          "hint": "Escolher quem está nesta grade",
+          "done": "Pronto",
+          "doneHint": "Voltar às conversas",
+          "addAll": "Adicionar todos",
+          "removeAll": "Tirar todos",
+          "follow": "Seguir",
+          "followed": "Seguido",
+          "follows": "Segue",
+          "followHint": "Os próximos agentes chegam sozinhos",
+          "unfollow": "Deixar de seguir “{{name}}”",
+          "followAnyway": "Mesmo assim, você pode seguir esta busca.",
+          "delete": "Excluir esta grade",
+          "name": "Nome da grade",
+          "picked_one": "{{count}} agente escolhido",
+          "picked_many": "{{count}} agentes escolhidos",
+          "picked_other": "{{count}} agentes escolhidos",
+          "activeHint": "Todo agente que trabalha ou espera por você chega aqui sozinho.",
+          "noFollowHint": "Ninguém chega sozinho a esta grade. Siga um grupo para que os próximos agentes dele sejam adicionados.",
+          "startHint": "Escolha agentes na lista ou comece por uma destas grades.",
+          "listLabel": "Todos os agentes",
+          "nobodyFound": "Nenhum agente aberto corresponde.",
+          "search": "Encontrar agentes para a grade",
+          "placeholder": "Agente, projeto, missão, “codex falhou”…",
+          "groupBy": "Agrupar os agentes por",
+          "others": "Agente ainda não escolhido",
+          "quote": "“{{words}}”",
+          "isPicked": "Na grade: você o escolheu",
+          "isFollowed": "Na grade: trazido por um grupo seguido",
+          "isActive": "Na grade: chegou sozinho",
+          "onScreen_one": "Na tela: {{count}}",
+          "onScreen_many": "Na tela: {{count}}",
+          "onScreen_other": "Na tela: {{count}}",
+          "beyond_one": "Ao rolar: {{count}}",
+          "beyond_many": "Ao rolar: {{count}}",
+          "beyond_other": "Ao rolar: {{count}}",
+          "nobodyYet": "Ninguém por enquanto. Os próximos aparecerão aqui.",
+          "takeOff": "Tirar “{{title}}” da grade",
+          "cameBy": "Chegou sozinho: a grade segue “{{name}}”"
+        },
+        "ideas": {
+          "title": "Começar por",
+          "calling": "Esperam por você",
+          "callingHint": "Uma pergunta ou uma falha",
+          "unread": "Para ler",
+          "unreadHint": "Concluídos, ainda não lidos",
+          "mission": "A missão e seu coordenador",
+          "missionLead": "A missão, com o coordenador em destaque",
+          "projectHint": "Tudo o que se move no projeto",
+          "aloneHint": "Os que você iniciou um por um",
+          "copy": "Como “{{name}}”",
+          "copyHint": "Uma cópia para modificar"
         }
       }
     },
@@ -4439,7 +4528,9 @@
         "agents-enlarge": "tela cheia, maximizar, zoom, foco, grande",
         "agents-layout": "grade, colunas, grande, dividir, arrumar",
         "agents-next-calling": "pergunta, aprovação, falha, atenção, ir",
-        "agents-tidy": "limpar, esvaziar, remover, concluído, ocultar"
+        "agents-refresh": "atualizar, recarregar, limpar, esvaziar, remover, concluído, ocultar",
+        "agents-compose": "compor, editar, seguir, adicionar, remover, grade, seleção",
+        "agents-new-grid": "aba, criar, compor, missão, projeto"
       },
       "shortcuts": {
         "agent-model-picker": "Alterar modelo…",
@@ -4475,7 +4566,9 @@
         "agents-enlarge": "Ampliar o agente ativo",
         "agents-layout": "Mudar a disposição dos agentes",
         "agents-next-calling": "Próximo agente que espera por você",
-        "agents-tidy": "Organizar os agentes concluídos"
+        "agents-refresh": "Atualizar a grade e organizar os agentes concluídos",
+        "agents-compose": "Escolher os agentes da grade…",
+        "agents-new-grid": "Nova grade de agentes"
       },
       "status": {
         "archived": "Arquivada",
@@ -6788,7 +6881,10 @@
         "agents-move-right": "Mover o agente ativo para a direita",
         "agents-move-up": "Mover o agente ativo para cima",
         "agents-next-calling": "Ir para o próximo agente que espera por você",
-        "agents-tidy": "Organizar os agentes concluídos"
+        "agents-refresh": "Atualizar a grade e organizar os agentes concluídos",
+        "agents-compose": "Escolher quem está na grade",
+        "agents-new-grid": "Começar uma nova grade",
+        "agents-grid-1-9": "Ir para a grade 1–9"
       },
       "keyCap": {
         "alt": "Alt",
