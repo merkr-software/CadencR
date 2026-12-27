@@ -102,7 +102,9 @@ async function renderCompactLayer(prefs: NotchPrefs, hardware = true): Promise<H
 }
 
 afterEach(() => {
-  delete window.cadencrNotch;
+  // The installed bridge stays: a late effect from a torn-down island reads it,
+  // and removing it here threw inside React and failed the next test. Every
+  // test that renders the island installs its own bridge first.
   vi.useRealTimers();
 });
 

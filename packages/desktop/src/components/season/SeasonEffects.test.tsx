@@ -7,6 +7,12 @@ let mockAnimationsEnabled = true;
 
 vi.mock("@/lib/season/season-setting", () => ({
   useSeasonMode: () => ({ enabled: mockSeasonEnabled, setEnabled: vi.fn(), isLoading: false }),
+  useSeasonIntensity: () => ({
+    intensity: 3,
+    setIntensity: vi.fn(),
+    isLoading: false,
+    isSaving: false,
+  }),
 }));
 
 vi.mock("@/lib/animations/animations-setting", () => ({

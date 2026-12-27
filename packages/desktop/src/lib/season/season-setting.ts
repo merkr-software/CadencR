@@ -1,6 +1,11 @@
 import { useCallback, useMemo } from "react";
 import type { SettingUpdate } from "@/hooks/setting-persistence";
 import { useSetting, useSettingWriter, type SettingWriter } from "@/hooks/useSetting";
+import {
+  clampSeasonIntensity,
+  parseSeasonIntensity,
+  type SeasonIntensity,
+} from "./season-intensity";
 
 /**
  * Workspace setting that persists the holiday "season mode" overlay
@@ -12,6 +17,14 @@ import { useSetting, useSettingWriter, type SettingWriter } from "@/hooks/useSet
  * `packages/service/src/domain/settings_allowlist/keys.rs`.
  */
 export const SEASON_MODE_SETTING_KEY = "season_mode";
+
+/**
+ * Workspace setting that remembers the snowfall step chosen on the reglette,
+ * written as `"1"` through `"5"`. A missing value means the step 3 snowfall.
+ * Mirrors `season_intensity` in
+ * `packages/service/src/domain/settings_allowlist/keys.rs`.
+ */
+export const SEASON_INTENSITY_SETTING_KEY = "season_intensity";
 
 export function parseSeasonMode(value: string | null): boolean {
   return value === "true";
@@ -65,5 +78,33 @@ export function useSeasonMode(): UseSeasonModeResult {
   return useMemo(
     () => ({ enabled, setEnabled, toggle, isLoading, isFetched, isSaving }),
     [enabled, setEnabled, toggle, isLoading, isFetched, isSaving],
+  );
+}
+
+export interface UseSeasonIntensityResult {
+  /** The step the backend confirmed. */
+  intensity: SeasonIntensity;
+  setIntensity: (next: SeasonIntensity) => void;
+  isLoading: boolean;
+  isSaving: boolean;
+}
+
+/**
+ * Resolved hook for the snowfall reglette. Same confirmed-value plumbing as the
+ * mode itself: the snow only changes once the backend took the write, so the
+ * overlay never runs an intensity the workspace will not remember.
+ */
+export function useSeasonIntensity(): UseSeasonIntensityResult {
+  const { value, setValue, isLoading, isSaving } = useSetting(SEASON_INTENSITY_SETTING_KEY);
+  const intensity = parseSeasonIntensity(value);
+  const setIntensity = useCallback(
+    (next: SeasonIntensity): void => {
+      void setValue(String(clampSeasonIntensity(next)));
+    },
+    [setValue],
+  );
+  return useMemo(
+    () => ({ intensity, setIntensity, isLoading, isSaving }),
+    [intensity, setIntensity, isLoading, isSaving],
   );
 }

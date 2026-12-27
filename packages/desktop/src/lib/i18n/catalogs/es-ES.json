@@ -265,6 +265,15 @@
         "unknownValidationError": "error desconocido"
       },
       "season": {
+        "intensity": {
+          "description": "La intensidad de la nieve, desde una nevada ligera hasta una ventisca canadiense.",
+          "blizzard": "Ventisca canadiense",
+          "flurry": "Nevada ligera",
+          "label": "Nevada",
+          "light": "Nieve suave",
+          "steady": "Nieve constante",
+          "storm": "Tormenta de nieve"
+        },
         "description": "La nieve cae y se acumula sobre los cuadros de conversación, los bloques de código, las pestañas y el cuadro de entrada, bajo una guirnalda de pino y una tira de luces. Funciona con cualquier tema; al desplazarte rápido o mover la ventana, la nieve se sacude. Sigue el ajuste «Animaciones fluidas».",
         "label": "Modo de temporada (nieve navideña)",
         "stopped": "La nieve de temporada se ha detenido: {{message}}",
