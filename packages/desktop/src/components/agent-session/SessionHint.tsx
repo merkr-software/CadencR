@@ -78,6 +78,8 @@ export function SessionHint() {
     setRerollKey((k) => k + 1);
   };
 
+  // A short pane of the Agents page keeps the title only: `agents-view.css`
+  // hides what is marked `data-session-hint-more`.
   return (
     <div className="flex w-full max-w-lg flex-col items-center gap-5">
       <div className="flex flex-col items-center gap-2 text-center">
@@ -90,7 +92,7 @@ export function SessionHint() {
         <h2 className="text-base font-semibold text-foreground">
           {t("conversation.stream.sessionHint.startYourFirstTurn", "Start your first turn")}
         </h2>
-        <p className="text-xs text-muted-foreground">
+        <p data-session-hint-more className="text-xs text-muted-foreground">
           {t(
             "conversation.stream.sessionHint.aQuickTipWhileYouDraft",
             "A quick tip while you draft.",
@@ -98,10 +100,13 @@ export function SessionHint() {
         </p>
       </div>
 
-      <SessionUsageChart />
+      <div data-session-hint-more className="contents">
+        <SessionUsageChart />
+      </div>
 
       <div
         key={rerollKey}
+        data-session-hint-more
         className="w-full overflow-hidden rounded-lg border border-border bg-card shadow-sm motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-1 motion-safe:duration-200"
       >
         {/* The whole shortcut section, divider included, goes on touch. */}
@@ -137,6 +142,7 @@ export function SessionHint() {
         variant="ghost"
         size="xs"
         onClick={cycle}
+        data-session-hint-more
         className="group text-muted-foreground hover:text-foreground"
       >
         <RotateCw className="transition-transform group-hover:rotate-90" aria-hidden />

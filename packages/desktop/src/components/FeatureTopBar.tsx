@@ -3,7 +3,6 @@ import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { useAutoNameFeature, useGetFeature } from "@/api/generated";
 import { CustomActionsLauncher } from "./custom-actions/CustomActionsLauncher";
-import { EmbeddedSessionHeader } from "./FeatureTopBarEmbedded";
 import { useWorkspaceHasGit } from "@/hooks/useProjectGit";
 import { PhoneFeatureMoreSheet } from "./phone-header/PhoneFeatureMoreSheet";
 import { GitActionButton } from "./git-actions/GitActionButton";
@@ -11,7 +10,6 @@ import { BranchChip } from "./branch-chip/BranchChip";
 import { FeatureSettingsPopover } from "./FeatureSettingsPopover";
 import { FeatureLabelChip } from "@/components/FeatureLabelChip";
 import { useFeatureTitle } from "@/hooks/useFeatureTitle";
-import type { WorktreeStatus } from "@/types/workflow";
 import { WorktreeSetupDetailsPanel } from "./WorktreeSetupSection";
 import { useWorktreeSetup, type WorktreeSetupState } from "@/hooks/useWorktreeSetup";
 import { WorktreeSetupHeader } from "./WorktreeSetupHeader";
@@ -35,99 +33,16 @@ interface FeatureTopBarProps {
   className?: string;
   /** The session reporting the worktree's setup live. */
   sessionId?: string;
-  /** The embedded header's worktree chip. */
-  worktreeStatus?: WorktreeStatus;
-  worktreeBranch?: string | null;
   onRetryWorktreeSetup?: () => void;
-  showCustomActions?: boolean;
-  showSidebarChrome?: boolean;
-  draggable?: boolean;
-  projectName?: string;
-  titleOverride?: string;
-  labelOverride?: string | null;
-  lastActivityAt?: string | null;
-  isPinned?: boolean;
-  isPinPending?: boolean;
-  onTogglePin?: () => void;
-  onExclude?: () => void;
-  hideEmbeddedWorktreeSetup?: boolean;
 }
 
 export function FeatureTopBar({
-  showCustomActions = true,
-  showSidebarChrome = true,
-  ...props
-}: FeatureTopBarProps): ReactElement {
-  if (!showCustomActions && !showSidebarChrome && props.titleOverride) {
-    return (
-      <EmbeddedFeatureTopBar
-        {...props}
-        showCustomActions={showCustomActions}
-        showSidebarChrome={showSidebarChrome}
-      />
-    );
-  }
-  return (
-    <StandardFeatureTopBar
-      {...props}
-      showCustomActions={showCustomActions}
-      showSidebarChrome={showSidebarChrome}
-    />
-  );
-}
-
-function EmbeddedFeatureTopBar({
-  featureId,
-  projectId,
-  className,
-  sessionId,
-  worktreeStatus,
-  worktreeBranch,
-  onRetryWorktreeSetup,
-  projectName,
-  titleOverride,
-  labelOverride,
-  lastActivityAt,
-  isPinned,
-  isPinPending,
-  onTogglePin,
-  onExclude,
-  hideEmbeddedWorktreeSetup,
-}: FeatureTopBarProps): ReactElement {
-  return (
-    <EmbeddedSessionHeader
-      featureId={featureId}
-      projectId={projectId}
-      projectName={projectName}
-      title={titleOverride ?? ""}
-      label={labelOverride}
-      lastActivityAt={lastActivityAt}
-      isPinned={isPinned}
-      isPinPending={isPinPending}
-      onTogglePin={onTogglePin}
-      onExclude={onExclude}
-      className={className}
-      sessionId={sessionId}
-      worktreeStatus={worktreeStatus}
-      worktreeBranch={worktreeBranch}
-      onRetryWorktreeSetup={onRetryWorktreeSetup}
-      hideWorktreeSetup={hideEmbeddedWorktreeSetup}
-    />
-  );
-}
-
-function StandardFeatureTopBar({
   featureId,
   projectId,
   mode = "feature",
   className,
   sessionId,
   onRetryWorktreeSetup,
-  showCustomActions = true,
-  showSidebarChrome = true,
-  draggable = true,
-  titleOverride,
-  labelOverride,
 }: FeatureTopBarProps): ReactElement {
   const { t } = useUiTranslation();
   const isSession = mode === "session";
@@ -169,7 +84,7 @@ function StandardFeatureTopBar({
       className={className}
       title={{
         featureId,
-        title: wsTitle ?? feature?.title ?? titleOverride,
+        title: wsTitle ?? feature?.title,
         loadError:
           error &&
           apiErrorMessage(
@@ -180,11 +95,8 @@ function StandardFeatureTopBar({
         isAutoRenamePending: autoNameMutation.isPending,
         onAutoRename: handleAutoRename,
       }}
-      featureLabel={labelOverride !== undefined ? labelOverride : feature?.label}
+      featureLabel={feature?.label}
       isSession={isSession}
-      draggable={draggable}
-      showCustomActions={showCustomActions}
-      showSidebarChrome={showSidebarChrome}
       sidebarCollapsed={sidebarCollapsed}
       onExpandSidebar={() => setSidebarCollapsed(false)}
       settingsOpen={settingsOpen}
@@ -201,9 +113,6 @@ interface FeatureHeaderChromeProps {
   title: FeatureTitleProps;
   featureLabel?: string | null;
   isSession: boolean;
-  draggable: boolean;
-  showCustomActions: boolean;
-  showSidebarChrome: boolean;
   sidebarCollapsed: boolean;
   onExpandSidebar: () => void;
   settingsOpen: boolean;
@@ -224,9 +133,6 @@ function FeatureHeaderChrome(props: FeatureHeaderChromeProps): ReactElement {
     className,
     featureLabel = null,
     isSession,
-    draggable,
-    showCustomActions,
-    showSidebarChrome,
     sidebarCollapsed,
     onExpandSidebar,
     settingsOpen,
@@ -242,7 +148,7 @@ function FeatureHeaderChrome(props: FeatureHeaderChromeProps): ReactElement {
         data-phone-feature-header={phone || undefined}
         data-window-control-safe
         className={cn(
-          draggable && "titlebar-drag",
+          "titlebar-drag",
           // A fixed height, the sidebar header's on desktop: what loads later
           // (title, worktree line) must not push the conversation down. It is
           // the same with the sidebar collapsed: the traffic lights move onto
@@ -254,13 +160,11 @@ function FeatureHeaderChrome(props: FeatureHeaderChromeProps): ReactElement {
           className,
         )}
       >
-        {showSidebarChrome && (
-          <SidebarCollapsedChrome
-            visible={sidebarCollapsed}
-            onExpand={onExpandSidebar}
-            currentFeatureId={featureId}
-          />
-        )}
+        <SidebarCollapsedChrome
+          visible={sidebarCollapsed}
+          onExpand={onExpandSidebar}
+          currentFeatureId={featureId}
+        />
         {phone ? (
           <PhoneFeatureTitle projectId={projectId} title={props.title} />
         ) : (
@@ -268,7 +172,7 @@ function FeatureHeaderChrome(props: FeatureHeaderChromeProps): ReactElement {
         )}
         {/* Triggerless on phones: only its sheet, opened on an action's
             details from "…", the palette or a run's toast. */}
-        {showCustomActions && <CustomActionsLauncher featureId={featureId} projectId={projectId} />}
+        <CustomActionsLauncher featureId={featureId} projectId={projectId} />
 
         {hasGit ? (
           <GitActionButton
@@ -279,7 +183,7 @@ function FeatureHeaderChrome(props: FeatureHeaderChromeProps): ReactElement {
             // or label change doesn't re-render its Git control.
             worktree={phone ? (worktreeSetup?.header ?? null) : null}
             featureLabel={phone ? featureLabel : null}
-            showCustomActions={phone && showCustomActions}
+            showCustomActions={phone}
           />
         ) : (
           phone && (
@@ -289,7 +193,7 @@ function FeatureHeaderChrome(props: FeatureHeaderChromeProps): ReactElement {
               git={null}
               featureLabel={featureLabel}
               worktree={null}
-              showCustomActions={showCustomActions}
+              showCustomActions
             />
           )
         )}

@@ -1,54 +1,66 @@
 ---
 layout: "@/layouts/DocLayout.astro"
-title: "Unified agent list"
-description: "Supervise several conversations in a searchable, adjustable live grid."
-lastReviewed: "2026-10-13"
-version: "0.13.0"
+title: "Agents page"
+description: "Follow and answer several agents at once, each conversation whole, side by side."
+lastReviewed: "2026-12-26"
+version: "0.18.0"
 ---
 
 import DocScreenshot from "@/components/docs/DocScreenshot.astro";
-import pageImage from "@/assets/docs/v0.13.0/unified-agent-list.png";
+import pageImage from "@/assets/docs/v0.18.0/agents-page.png";
 
-Open **Agents** in the sidebar to see conversations in a live grid. Use it to read several agents without opening and closing each conversation in turn.
+Open **Agents** in the sidebar to work with several conversations at once. Each agent has its own pane, with its live transcript, its requests, and its message field. You move from one agent to the next from left to right, and each conversation scrolls up and down.
 
 <DocScreenshot
   src={pageImage}
-  alt="The Agents cockpit with conversations from two example projects."
-  caption="The Agents cockpit with conversations from two example projects."
+  alt="The Agents page with six conversations: two wait for the user, two work, and two have finished."
+  caption="Six agents from two example projects: two wait for an answer, two work, two have finished."
   bordered={false}
   rounded
   elevated
 />
 
-## Find the right conversations
+## Who is on screen
 
-Search by words from the conversation title or task, then use filters to narrow the grid. Adjust the per-row control for larger reading panes or more conversations on screen. The filter input can collapse when you want more room for the conversations themselves.
+An agent appears by itself when it works, waits for you, fails, or has a reply you have not read. It takes the next free place. Panes never move on their own, so an agent stays where you last saw it.
 
-| Filter or action         | Use it for                                                                       |
-| ------------------------ | -------------------------------------------------------------------------------- |
-| Free text                | Find a title or task you remember                                                |
-| Project/provider filters | Narrow a large workspace                                                         |
-| `/pin:true`              | Keep pinned conversations in view                                                |
-| `/exclude`               | Remove selected conversations from the current view; stale exclusions are pruned |
-| Pin                      | Keep a conversation easy to reach from the sidebar as well                       |
+A finished agent stays on screen after you have read it, until you select **Tidy up**. Tidying up keeps pinned conversations and the ones you added yourself and have not used yet. You can also take one pane off the screen with its close button: that agent comes back when it asks you something new, fails, or starts another turn. Both actions offer **Undo**.
 
-The filter suggestions in the app are the reference for supported values. Use [Sidebar saved views](../sidebar/) when you want to return to a saved sidebar filter and presentation.
+Use **+** to add any other conversation, or to start a new agent in one of your projects.
 
-## Read status before opening everything
+## Choose a layout
 
-Provider branding is distinct from activity. A blue activity ring identifies a working agent; a green check marks a finished response with unread messages. Permission and question indicators give direct access to pending requests.
+| Layout                          | Use it for                                                             |
+| ------------------------------- | ---------------------------------------------------------------------- |
+| Grid                            | Two rows of panes, six at a time on a wide window. This is the default |
+| Columns                         | Full-height panes, to read longer replies                              |
+| One large, the others beside it | One agent stays in place while the others scroll beside it             |
 
-Linked conversations remain traceable through their parent/child relationships. A completed child and a completed parent are separate events; inspect the specific conversation that owns the result.
+The per-row control sets the most columns on screen at once. Drag the space between two panes to resize them, and double-click it to go back to the default size. Drag a pane by its title onto another one to swap them. Double-click a title to enlarge that agent, and press <kbd>Esc</kbd> outside a text field to return to the page. In the third layout, double-clicking one of the agents beside the large one makes it the large one.
 
-## Work from the grid
+## See who needs you
 
-Each pane can show its conversation's stream and composer. You can read, answer a request, send a follow-up, or open the full workspace for files and Git. Keep the number of visible panes low enough that their content remains readable.
+The counters show how many agents are **For me** (they wait for you, failed, or have an unread reply) and how many are **Working**. Select one to keep only those agents.
 
-Pin only the conversations you expect to revisit. Pins are workspace-wide, so a pinned task remains available even when it belongs to another project.
+The small map beside them draws every pane in the color of its state: yellow waits for you, red failed, blue works, green has a reply you have not read. Select a pane on the map to go to it. When an agent outside the window waits for you, a pill at the edge of the page takes you there.
+
+A reply stays marked as unread until you select, scroll, or type in its pane.
+
+## Find or filter
+
+The field in the header does both. Type part of a title to go to that agent. Type a project, a state, a provider, or a label to keep only the matching agents, or pick **Messages with** to search what was said. Every filter shows as a chip in the field, and removing the chip removes the filter. An agent that stops matching stays in place until you select **Tidy up**.
+
+[Sidebar saved views](../sidebar/) are listed there too, and you can save the current filter as a view.
+
+## Work from a pane
+
+At rest, the message field takes one line. Select it to get the model, permission mode, attachments, and other controls. You can answer a question, allow or deny a request, stop the agent, or send a follow-up without leaving the page.
+
+The active pane also gives access to the conversation's terminal, Git, editor, and browser tabs. Open the full conversation when you want them side by side.
 
 ## Keyboard navigation
 
-Use the **Unified agent list** section of [Shortcuts](../shortcuts/) for grid navigation, pinning, filtering, and focus controls. The same key can perform a different action when a composer, editor, or Git pane has focus.
+You can change pane, move one, jump to the next agent that waits for you, enlarge a pane, change the layout, and tidy up from the keyboard. The **Agents page** section of [Shortcuts](../shortcuts/) lists the keys.
 
 ## Related guides
 

@@ -69,6 +69,15 @@ describe("AgentQuestionDrawer", () => {
     expect(screen.getByText("What is your name?")).toBeInTheDocument();
   });
 
+  it("takes the keyboard for a free answer, unless another pane is the one in use", () => {
+    const props = { questions: [simpleQuestion], onSubmit, open: true };
+    const inUse = render(<AgentQuestionDrawer {...props} />);
+    expect(screen.getByRole("textbox")).toHaveFocus();
+    inUse.unmount();
+    render(<AgentQuestionDrawer {...props} disableShortcuts />);
+    expect(screen.getByRole("textbox")).not.toHaveFocus();
+  });
+
   it("renders option buttons for question with options", () => {
     render(<AgentQuestionDrawer questions={[questionWithOptions]} onSubmit={onSubmit} open />);
     const buttons = screen.getAllByRole("button");

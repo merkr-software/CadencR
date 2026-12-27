@@ -295,11 +295,9 @@ export function useSessionControls(
   featureId: number,
   projectId: number,
   effectiveCwd: string,
-  options?: { agentCatalogEnabled?: boolean; loadPersistedState?: boolean },
+  options?: { agentCatalogEnabled?: boolean },
 ): SessionControls {
-  const ws = useWebSocketSessionControls(sessionId, featureId, {
-    loadPersisted: options?.loadPersistedState ?? true,
-  });
+  const ws = useWebSocketSessionControls(sessionId, featureId);
   const [selectedBranch, setSelectedBranch] = useState<string | null>(null);
   const initializedRef = useRef<string | null>(null);
   const worktree = useWorktreePreference(projectId);

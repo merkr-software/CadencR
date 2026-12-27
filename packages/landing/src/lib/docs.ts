@@ -58,9 +58,9 @@ const DOC_PAGES: DocPage[] = [
   },
   {
     slug: "unified-agent-list",
-    title: "Unified agent list",
-    navLabel: "Unified Agent List",
-    description: "Supervise several conversations in a searchable, adjustable live grid.",
+    title: "Agents page",
+    navLabel: "Agents Page",
+    description: "Follow and answer several agents at once, each conversation whole, side by side.",
     section: "Core Views",
   },
   {

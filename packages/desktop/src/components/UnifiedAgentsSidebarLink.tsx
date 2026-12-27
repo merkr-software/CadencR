@@ -21,7 +21,7 @@ export const UnifiedAgentsSidebarLink = memo(function UnifiedAgentsSidebarLink()
 
   return (
     <ShortcutTooltip
-      label={t("sidebar.unifiedAgentsSidebarLink.openUnifiedAgents", "Open unified agents")}
+      label={t("sidebar.unifiedAgentsSidebarLink.openUnifiedAgents", "Open the Agents page")}
       keys={openKeys}
       className="w-full"
     >
@@ -39,7 +39,7 @@ export const UnifiedAgentsSidebarLink = memo(function UnifiedAgentsSidebarLink()
 /**
  * The phone layout's "Agents": the inbox on the home page (`#/`), first in
  * the drawer, so a conversation is always one tap from what waits elsewhere.
- * The unified agents grid is desktop-only (`/agents` sends a phone home).
+ * The Agents page is desktop-only (`/agents` sends a phone home).
  */
 export const PhoneInboxSidebarLink = memo(function PhoneInboxSidebarLink(): ReactElement {
   const { t } = useUiTranslation();

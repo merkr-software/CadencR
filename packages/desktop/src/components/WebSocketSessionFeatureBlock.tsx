@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useRef, type ReactElement, type RefObject } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  type ReactElement,
+  type ReactNode,
+  type RefObject,
+} from "react";
 import { EditorFuzzyShortcut } from "@/components/editor/EditorFuzzyShortcut";
 import {
   OpenDiffInEditorProvider,
@@ -50,17 +57,12 @@ export interface WebSocketSessionFeatureBlockProps {
   featureId: number;
   projectId: number;
   layoutFeatureId?: number;
+  /** A pane of the agents page: no top bar, no splits, built-in tabs only. */
   embedded?: boolean;
   hotkeysEnabled?: boolean;
-  onActivate?: () => void;
-  projectName?: string;
-  featureTitle?: string;
-  featureLabel?: string | null;
-  lastActivityAt?: string | null;
-  isPinned?: boolean;
-  isPinPending?: boolean;
-  onTogglePin?: () => void;
-  onExclude?: () => void;
+  /** Embedded only: the pane's title and controls, on the line of its tabs. */
+  stripTitle?: ReactNode;
+  stripActions?: ReactNode;
   requestedFocusTab?: TabKind;
 }
 
@@ -84,8 +86,9 @@ function useRequestedTabFocus({
     if (!requestedFocusTab || requestedFocusPending) return;
     const key = `${layoutFeatureId}:${requestedFocusTab}`;
     if (requestedFocusKeyRef.current === key) return;
-    requestedFocusKeyRef.current = key;
     const focusRequestedTarget = (): void => {
+      // Answered once it has run: a request cancelled before its frame is made again.
+      requestedFocusKeyRef.current = key;
       if (requestedFocusTab === "agent" && !isMobile) refs.agent.current?.focusPromptBar();
       if (requestedFocusTab === "terminal") refs.terminal.current?.activate();
       if (requestedFocusTab === "editor") refs.editor.current?.focusActiveEditor();
@@ -140,7 +143,8 @@ function SessionFeatureView({
     layoutFeatureId,
     embedded = false,
     hotkeysEnabled = true,
-    onActivate,
+    stripTitle,
+    stripActions,
   } = props;
   const { terminal, editor } = refs;
   // Stable, so the memo'd tab strip and phone tab bar skip stream re-renders.
@@ -162,8 +166,6 @@ function SessionFeatureView({
           <section
             ref={sectionRef}
             tabIndex={0}
-            onFocusCapture={onActivate}
-            onPointerDownCapture={onActivate}
             data-agent-prompt-id={promptDropTargetId}
             data-agent-dragover={agentDropZone.isDragging ? "true" : undefined}
             data-feature-chrome={embedded ? "embedded" : "standard"}
@@ -186,34 +188,32 @@ function SessionFeatureView({
               projectId={projectId}
               enabled={hotkeysEnabled}
             />
-            <SessionFeatureTopBar
-              sessionId={props.sessionId}
-              featureId={featureId}
-              projectId={projectId}
-              embedded={embedded}
-              data={data}
-              projectName={props.projectName}
-              featureTitle={props.featureTitle}
-              featureLabel={props.featureLabel}
-              lastActivityAt={props.lastActivityAt}
-              isPinned={props.isPinned}
-              isPinPending={props.isPinPending}
-              onTogglePin={props.onTogglePin}
-              onExclude={props.onExclude}
-            />
+            {!embedded && (
+              <FeatureTopBar
+                featureId={featureId}
+                projectId={projectId}
+                mode="session"
+                className="shrink-0"
+                sessionId={props.sessionId}
+                onRetryWorktreeSetup={data.handleRetryWorktreeSetup}
+              />
+            )}
             <FeatureLayoutShell
               featureId={layoutFeatureId}
               tabs={tabs}
               splitsEnabled={splitsEnabled}
               hotkeysEnabled={hotkeysEnabled}
               mountInactiveTabs={false}
-              // Splits are off only in the phone layout and in embedded cards:
+              // Splits are off only in the phone layout and in embedded panes:
               // the phone's conversation tabs sit in a bottom bar.
               tabPlacement={!embedded && !splitsEnabled ? "bottom" : "top"}
+              rootStripTitle={stripTitle}
               rootStripActions={
                 splitsEnabled && pluginTabsAvailable() ? (
                   <PluginTabAddMenu featureId={layoutFeatureId} projectId={projectId} />
-                ) : undefined
+                ) : (
+                  stripActions
+                )
               }
               onTerminalActivate={activateTerminal}
               onEditorActivate={activateEditor}
@@ -252,7 +252,12 @@ function WebSocketSessionFeatureBody(
   const focusedTabId = useFeatureLayoutStore((s) => getFocusedTab(layoutOf(s)) ?? "agent");
   const gitVisible = useFeatureLayoutStore((s) => isTabVisible(layoutOf(s), "git"));
   const agentVisible = useFeatureLayoutStore((s) => isTabVisible(layoutOf(s), "agent"));
-  const requestedFocusPending = useRequestedFeatureFocus(layoutFeatureId, requestedFocusTab);
+  // An embedded view has no saved layout to wait for: it opens on its agent.
+  const requestedFocusPending = useRequestedFeatureFocus(
+    layoutFeatureId,
+    requestedFocusTab,
+    !embedded,
+  );
   const readiness = useNonAgentTabReadiness({
     embedded,
     featureId,
@@ -270,7 +275,6 @@ function WebSocketSessionFeatureBody(
   });
   useRefreshOnGitFocus(data.git, focusedTabId === "git");
   const controls = useSessionControls(sessionId, featureId, projectId, data.effectiveCwd, {
-    loadPersistedState: !embedded,
     agentCatalogEnabled: !embedded && readiness.workEnabled,
   });
   const refs = useSessionRefs();
@@ -284,7 +288,6 @@ function WebSocketSessionFeatureBody(
       refs,
     });
   const revealFile = useRevealInFileManager(projectId, featureId);
-  const revealFileInFileManager = isDesktopShell() ? revealFile : undefined;
   useCliPendingFileOpen(featureId, !embedded, openDiffFileInEditor);
 
   const { sendFromGitTab } = useSessionFeatureActions({ layoutFeatureId, controls, refs });
@@ -300,7 +303,6 @@ function WebSocketSessionFeatureBody(
     hotkeysEnabled,
     // Avoid opening the on-screen keyboard before mobile users read the transcript.
     autoFocusPrompt: !embedded && !requestedFocusPending && !isMobile,
-    autoInitSession: !embedded,
   });
   useRequestedTabFocus({
     layoutFeatureId,
@@ -340,67 +342,10 @@ function WebSocketSessionFeatureBody(
       tabs={tabs}
       sectionRef={sectionRef}
       openDiffFileInEditor={openDiffFileInEditor}
-      revealFileInFileManager={revealFileInFileManager}
+      revealFileInFileManager={isDesktopShell() ? revealFile : undefined}
       promptDropTargetId={promptDropTargetId}
       agentDropZone={agentDropZone}
       splitsEnabled={splitsEnabled}
-    />
-  );
-}
-
-interface SessionFeatureTopBarProps {
-  sessionId: string;
-  featureId: number;
-  projectId: number;
-  embedded: boolean;
-  data: ReturnType<typeof useSessionFeatureData>;
-  projectName?: string;
-  featureTitle?: string;
-  featureLabel?: string | null;
-  lastActivityAt?: string | null;
-  isPinned?: boolean;
-  isPinPending?: boolean;
-  onTogglePin?: () => void;
-  onExclude?: () => void;
-}
-
-function SessionFeatureTopBar({
-  sessionId,
-  featureId,
-  projectId,
-  embedded,
-  data,
-  projectName,
-  featureTitle,
-  featureLabel,
-  lastActivityAt,
-  isPinned,
-  isPinPending,
-  onTogglePin,
-  onExclude,
-}: SessionFeatureTopBarProps): ReactElement {
-  return (
-    <FeatureTopBar
-      featureId={featureId}
-      projectId={projectId}
-      mode="session"
-      className={embedded ? "" : "shrink-0"}
-      sessionId={sessionId}
-      worktreeStatus={data.worktreeStatus}
-      worktreeBranch={data.worktreeBranch}
-      onRetryWorktreeSetup={data.handleRetryWorktreeSetup}
-      showCustomActions={!embedded}
-      showSidebarChrome={!embedded}
-      draggable={!embedded}
-      projectName={projectName}
-      titleOverride={featureTitle}
-      labelOverride={featureLabel}
-      lastActivityAt={lastActivityAt}
-      isPinned={isPinned}
-      isPinPending={isPinPending}
-      onTogglePin={onTogglePin}
-      onExclude={onExclude}
-      hideEmbeddedWorktreeSetup={embedded}
     />
   );
 }

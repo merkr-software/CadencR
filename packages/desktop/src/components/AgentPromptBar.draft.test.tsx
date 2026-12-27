@@ -315,6 +315,24 @@ describe("AgentPromptBar conversation isolation", () => {
     expect(setTextSpy).toHaveBeenCalledWith("restored draft", false);
   });
 
+  it("restores the draft without moving selection in a pane that isn't the one in use", () => {
+    usePromptDraftMock.mockReturnValue({
+      saveDraft: vi.fn(),
+      initialDraft: "waiting draft",
+      draftFeatureId: 10,
+    });
+    render(
+      <AgentPromptBar
+        onSend={vi.fn()}
+        onStop={vi.fn()}
+        status="idle"
+        featureId={10}
+        disableShortcuts
+      />,
+    );
+    expect(setTextSpy).toHaveBeenCalledWith("waiting draft", false);
+  });
+
   it("restores the draft with cursor-at-end on desktop (unchanged behavior)", () => {
     isMobileMock.mockReturnValue(false);
     usePromptDraftMock.mockReturnValue({

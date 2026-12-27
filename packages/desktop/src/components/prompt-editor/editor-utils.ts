@@ -4,6 +4,7 @@ import {
   $getRoot,
   $getSelection,
   $isRangeSelection,
+  $setSelection,
   type LexicalEditor,
   type UpdateTag,
 } from "lexical";
@@ -39,7 +40,9 @@ export function $writeEditorText(
   // the contenteditable, which focuses it. Callers that populate text without
   // wanting to steal focus (e.g. silent draft restore on phones, where it would
   // pop the on-screen keyboard) pass `moveSelection: false`.
+  // A caret left from before would focus it just as well, so it goes too.
   if (moveSelection) root.getLastChild()?.selectEnd();
+  else $setSelection(null);
 }
 
 export function getEditorText(): string {
@@ -49,14 +52,18 @@ export function getEditorText(): string {
     .join("\n");
 }
 
-/** Replaces the prompt. `moveSelection: false` does it without focusing the editor. */
+/**
+ * Replaces the prompt. `moveSelection: false` does it without focusing the
+ * editor; one that already has the focus keeps it, and its caret.
+ */
 export function setEditorText(
   editor: LexicalEditor,
   text: string,
   syntax: PromptEditorSyntax,
   moveSelection = true,
 ): void {
-  editor.update(() => $writeEditorText(text, syntax, moveSelection));
+  const hasFocus = editor.getRootElement()?.contains(document.activeElement) ?? false;
+  editor.update(() => $writeEditorText(text, syntax, moveSelection || hasFocus));
 }
 
 /** Inserts text at the caret, or at the end when the editor has no selection. */

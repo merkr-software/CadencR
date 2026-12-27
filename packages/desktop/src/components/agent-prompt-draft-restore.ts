@@ -18,8 +18,11 @@ interface FeaturePromptDraftRestoreArgs {
    */
   interactedRef: MutableRefObject<boolean>;
   setText: (text: string) => void;
-  /** Phones: restore the draft text without focusing (avoids popping the keyboard). */
-  isMobile: boolean;
+  /**
+   * False restores the draft without focusing the editor: on phones, where it
+   * would pop the keyboard, and in a pane other than the one in use.
+   */
+  takesFocusRef: RefObject<boolean>;
 }
 
 export function useFeaturePromptDraftRestore({
@@ -31,7 +34,7 @@ export function useFeaturePromptDraftRestore({
   restoringDraftRef,
   interactedRef,
   setText,
-  isMobile,
+  takesFocusRef,
 }: FeaturePromptDraftRestoreArgs): void {
   const prevFeatureIdRef = useRef(featureId);
   useLayoutEffect(() => {
@@ -53,9 +56,8 @@ export function useFeaturePromptDraftRestore({
     if (!featureChanged && (textRef.current || interactedRef.current)) return;
     restoringDraftRef.current = true;
     setText(nextText);
-    // On phones, restore the draft without moving the selection — that would
-    // focus the editor and pop the on-screen keyboard over the transcript.
-    editorRef.current?.setText(nextText, !isMobile);
+    // Moving the selection is what would focus the editor.
+    editorRef.current?.setText(nextText, takesFocusRef.current);
     queueMicrotask(() => {
       restoringDraftRef.current = false;
     });
@@ -64,10 +66,10 @@ export function useFeaturePromptDraftRestore({
     editorRef,
     featureId,
     interactedRef,
-    isMobile,
     restoredDraft,
     restoringDraftRef,
     setText,
+    takesFocusRef,
     textRef,
   ]);
 }

@@ -3,29 +3,13 @@ import type { ReactElement, ReactNode } from "react";
 import { AlertTriangleIcon } from "lucide-react";
 import { LaunchGraph } from "@/components/agent-session/launch/LaunchGraph";
 import { LaunchOutput } from "@/components/agent-session/launch/LaunchOutput";
-import { WorktreeSetupHeader } from "@/components/WorktreeSetupHeader";
-import {
-  useWorktreeSetup,
-  type WorktreeSetupDetailsProps,
-  type WorktreeSetupInput,
-} from "@/hooks/useWorktreeSetup";
+import type { WorktreeSetupDetailsProps } from "@/hooks/useWorktreeSetup";
 
 function WorktreeSetupFrame({ children }: { children: ReactNode }): ReactElement {
   return (
     <div className="flex flex-col bg-background" data-worktree-setup>
       {children}
     </div>
-  );
-}
-
-export function WorktreeSetupSection(props: WorktreeSetupInput): ReactElement | null {
-  const setup = useWorktreeSetup(props);
-  if (!setup) return null;
-  return (
-    <WorktreeSetupFrame>
-      <WorktreeSetupHeader {...setup.header} className="px-3 py-1.5 desktop:px-6" />
-      {setup.header.isOpen && <WorktreeSetupDetails {...setup.details} />}
-    </WorktreeSetupFrame>
   );
 }
 

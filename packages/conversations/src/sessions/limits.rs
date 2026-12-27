@@ -1,5 +1,5 @@
-pub const DEFAULT_AGENT_MESSAGE_LIMIT: i64 = 100;
-pub const MAX_AGENT_MESSAGE_LIMIT: i64 = 200;
+const DEFAULT_AGENT_MESSAGE_LIMIT: i64 = 100;
+const MAX_AGENT_MESSAGE_LIMIT: i64 = 200;
 
 pub fn normalize_agent_message_limit(limit: Option<i64>) -> i64 {
     limit

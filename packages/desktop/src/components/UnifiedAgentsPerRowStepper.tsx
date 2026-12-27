@@ -1,6 +1,6 @@
 import { useUiTranslation } from "@/lib/i18n/ui";
 import { memo, type ReactElement, type ReactNode } from "react";
-import { Columns3Icon, Loader2Icon, MinusIcon, PlusIcon } from "lucide-react";
+import { Loader2Icon, MinusIcon, PlusIcon } from "lucide-react";
 import { ShortcutTooltip } from "@/components/ShortcutTooltip";
 import { Button } from "@/components/ui/button";
 import { AGENTS_PER_ROW_MAX, AGENTS_PER_ROW_MIN } from "@/components/UnifiedAgentsPerRowSetting";
@@ -37,9 +37,8 @@ export const UnifiedAgentsPerRowStepper = memo(function UnifiedAgentsPerRowStepp
           "agents.unifiedAgentsPerRowStepper.maximumAgentsPerRow",
           "Maximum agents per row",
         )}
-        className="titlebar-no-drag inline-flex h-9 items-center overflow-hidden rounded-lg border border-border/70 bg-card/80"
+        className="titlebar-no-drag inline-flex h-8 items-center overflow-hidden rounded-lg border border-border/70 bg-card/80"
       >
-        <Columns3Icon aria-hidden="true" className="mx-2 size-3.5 text-muted-foreground" />
         <StepperButton
           label={t(
             "agents.unifiedAgentsPerRowStepper.decreaseAgentsPerRow",
@@ -50,7 +49,7 @@ export const UnifiedAgentsPerRowStepper = memo(function UnifiedAgentsPerRowStepp
         >
           <MinusIcon className="size-3" />
         </StepperButton>
-        <span className="flex h-9 min-w-6 items-center justify-center font-mono text-[11.5px] font-semibold text-foreground tabular-nums">
+        <span className="flex h-8 min-w-6 items-center justify-center font-mono text-[11.5px] font-semibold text-foreground tabular-nums">
           {busy ? (
             <Loader2Icon
               aria-label={t(
@@ -97,7 +96,7 @@ function StepperButton({
       aria-label={label}
       disabled={disabled}
       onClick={onClick}
-      className="h-9 w-7 rounded-none text-muted-foreground hover:bg-accent/70 hover:text-foreground"
+      className="h-8 w-7 rounded-none text-muted-foreground hover:bg-accent/70 hover:text-foreground"
     >
       {children}
     </Button>

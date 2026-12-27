@@ -23,6 +23,7 @@ import { plainPreview } from "@/lib/notch/notch-action";
 import { notchSupportedHere } from "@/lib/notch/notch-capabilities";
 import { queryClient } from "@/lib/queryClient";
 import { wsSessionIdFromFeature } from "@/lib/ws-session-id";
+import { isPaneInUse } from "@/stores/agents-view-store";
 
 let permissionCache: boolean | null = null;
 
@@ -161,11 +162,12 @@ export async function sendDesktopNotification(opts: NotifyBridgeOptions): Promis
 
 /**
  * The user is looking at this conversation right now: Cadencr is the focused
- * app and shows it. With Cadencr in the background the same route is not
- * "seen", so the notification still fires.
+ * app and shows it, on its page or as the pane in use on the Agents page. With
+ * Cadencr in the background the same route is not "seen", so the notification
+ * still fires.
  */
 function isWatchingFeature(featureId: number): boolean {
-  return document.hasFocus() && isViewingFeature(featureId);
+  return document.hasFocus() && (isViewingFeature(featureId) || isPaneInUse(featureId));
 }
 
 /**

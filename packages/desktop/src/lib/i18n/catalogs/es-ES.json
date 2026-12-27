@@ -5,44 +5,6 @@
   },
   "ui": {
     "agents": {
-      "add": {
-        "noProjects": "No se han encontrado proyectos.",
-        "selectProject": "Elige un proyecto…"
-      },
-      "filter": {
-        "editorError": "Error del editor de filtros: {{message}}",
-        "help": {
-          "all": "Todos los agentes. Es la opción predeterminada.",
-          "anotherExampleProject": "Otro proyecto",
-          "attention": "Primero los que esperan tu intervención, luego los que han fallado, los que están trabajando, los que tienen mensajes sin leer y, por último, los demás. Es el orden predeterminado.",
-          "created": "Primero los agentes creados más recientemente.",
-          "createdAscending": "Primero los agentes creados hace más tiempo.",
-          "description": "Si el filtro está vacío, verás todos los agentes, empezando por los que necesitan tu intervención. Escribe texto para filtrar por nombre y añade filtros <syntax/> para acotar la búsqueda. Pon entre comillas los valores que contengan espacios.",
-          "exampleProject": "Mi proyecto",
-          "exampleQuery": "error de autenticación",
-          "exclude": "Oculta los agentes cuyo nombre contenga alguno de estos valores. Usa {{separator}} para separar varios valores.",
-          "message": "El mensaje más reciente primero.",
-          "messageAscending": "El mensaje más antiguo primero.",
-          "pin": "Muestra solo los agentes fijados.",
-          "project": "Filtra por proyecto. Usa {{separator}} para separar varios proyectos.",
-          "recent": "Muestra solo los agentes activos en los últimos 5 minutos, además de los fijados y los que están trabajando."
-        },
-        "placeholder": "Filtra agentes por nombre · escribe <shortcut/> para filtrar por proyecto, tiempo u orden…",
-        "suggestions": {
-          "activityWindow": "Periodo de actividad",
-          "all": "Todos los agentes (predeterminado)",
-          "ascending": "Orden ascendente",
-          "attention": "Primero los que necesitan tu intervención, luego los que están trabajando y, por último, los que tienen mensajes sin leer",
-          "descending": "Orden descendente",
-          "exclude": "Ocultar agentes por nombre",
-          "lastMinutes_many": "Con actividad en los últimos {{count}} minutos",
-          "lastMinutes_one": "Con actividad en el último minuto ({{count}} min)",
-          "lastMinutes_other": "Con actividad en los últimos {{count}} minutos",
-          "pinned": "Solo los agentes fijados",
-          "project": "Proyecto",
-          "sort": "Criterio de ordenación"
-        }
-      },
       "modes": {
         "claude": {
           "acceptEdits": {
@@ -99,86 +61,7 @@
           "limit_other": "Hasta {{count}} por fila — menos cuando la ventana es estrecha",
           "loadError": "No se ha podido cargar el ajuste de agentes por fila: {{message}}"
         },
-        "creation": {
-          "error": "No se ha podido crear la conversación",
-          "newSession": "Nueva sesión"
-        },
-        "empty": {
-          "start": "Inicia uno con <action>{{actionName}}</action>"
-        },
-        "hide": {
-          "hidden": "Se ha ocultado «{{title}}»",
-          "undo": "Deshacer"
-        },
-        "loadError": "No se han podido cargar los agentes",
-        "pin": {
-          "error": "No se ha podido actualizar el agente fijado.",
-          "pinning": "Fijando el agente…",
-          "unpinning": "Desfijando el agente…"
-        },
-        "projects": {
-          "error": "No se han podido cargar los proyectos."
-        },
-        "rows": {
-          "loadHeightsError": "No se han podido cargar las alturas guardadas de la cuadrícula de agentes.",
-          "loadWidthsError": "No se han podido cargar los anchos guardados de la cuadrícula de agentes.",
-          "resize": "Redimensionar la fila de agentes {{row}}",
-          "saveHeightsError": "No se han podido guardar las alturas de la cuadrícula de agentes.",
-          "saveWidthsError": "No se han podido guardar los anchos de la cuadrícula de agentes."
-        },
-        "sort": {
-          "changedAgents_many": "{{count}} agentes cambiaron",
-          "changedAgents_one": "{{count}} agente cambió",
-          "changedAgents_other": "{{count}} agentes cambiaron"
-        },
-        "summary": {
-          "failed_many": "<value>{{count, number}}</value> con error",
-          "failed_one": "<value>{{count, number}}</value> con error",
-          "failed_other": "<value>{{count, number}}</value> con error",
-          "unread_many": "<value>{{count, number}}</value> sin leer",
-          "unread_one": "<value>{{count, number}}</value> sin leer",
-          "unread_other": "<value>{{count, number}}</value> sin leer",
-          "waiting_many": "<value>{{count, number}}</value> en espera",
-          "waiting_one": "<value>{{count, number}}</value> en espera",
-          "waiting_other": "<value>{{count, number}}</value> en espera",
-          "working_many": "<value>{{count, number}}</value> trabajando",
-          "working_one": "<value>{{count, number}}</value> trabajando",
-          "working_other": "<value>{{count, number}}</value> trabajando",
-          "total_one": "<value>{{count, number}}</value> agente",
-          "total_many": "<value>{{count, number}}</value> de agentes",
-          "total_other": "<value>{{count, number}}</value> agentes"
-        },
         "unknownError": "Error desconocido"
-      },
-      "unifiedAgentsDynamicFilter": {
-        "clearAgentFilter": "Borrar filtro de agentes",
-        "explainAgentFilterLanguage": "Explicar el lenguaje de filtros de agentes"
-      },
-      "unifiedAgentsEmptyState": {
-        "clearFilter": "Borrar filtro",
-        "couldnTLoadAgents": "No se han podido cargar los agentes",
-        "everyConversationYouStartInAProject": "Aquí aparecen las conversaciones que inicies en un proyecto, primero las que necesitan tu intervención.",
-        "loosenOrClearTheFilterToSee": "Amplía o borra el filtro para ver los demás.",
-        "noAgentsMatchThisFilter": "Ningún agente coincide con este filtro",
-        "noAgentsYet": "Aún no hay agentes",
-        "onlyAgentsActiveInTheChosenWindow": "Solo se muestran los agentes activos en el periodo elegido.",
-        "showEveryAgent": "Mostrar todos los agentes",
-        "tryAgain": "Volver a intentar"
-      },
-      "unifiedAgentsFilterEditorShell": {
-        "filterAgents": "Filtrar agentes"
-      },
-      "unifiedAgentsFilterHelpDialog": {
-        "agentFilterLanguage": "Lenguaje de filtros de agentes",
-        "availableKeys": "Claves disponibles",
-        "examplesWithYourProjects": "Ejemplos con tus proyectos"
-      },
-      "unifiedAgentsFilters": {
-        "reloadAgents": "Volver a cargar los agentes",
-        "reloadingAgents": "Volviendo a cargar los agentes…"
-      },
-      "unifiedAgentsNewFeatureButton": {
-        "new": "Nuevo"
       },
       "unifiedAgentsPerRowStepper": {
         "decreaseAgentsPerRow": "Disminuir agentes por fila",
@@ -186,12 +69,132 @@
         "maximumAgentsPerRow": "Máximo de agentes por fila",
         "savingAgentsPerRow": "Guardando los agentes por fila"
       },
-      "unifiedAgentsResortPill": {
-        "reSort": "Volver a ordenar"
-      },
-      "unifiedAgentsView": {
-        "agents": "Agentes",
-        "loadingAgents": "Cargando agentes"
+      "view": {
+        "add": {
+          "empty": "No se encontró ningún proyecto ni agente",
+          "failed": "No se pudo crear el agente",
+          "label": "Añadir un agente",
+          "newIn": "Nuevo agente en",
+          "notOnScreen": "Fuera de la pantalla",
+          "search": "Buscar un proyecto o un agente"
+        },
+        "edge": {
+          "goTo": "{{status}}: {{title}}. Ir ahí."
+        },
+        "empty": {
+          "add": "Añadir un agente",
+          "clear": "Volver a los agentes activos",
+          "description": "Un agente aparece aquí por sí solo cuando trabaja o te espera.",
+          "noMatch": "Ningún agente coincide con este filtro",
+          "noMatchHint": "Quita un filtro para ver más.",
+          "nobodyWaits": "Ningún agente te espera",
+          "nobodyWorks": "Ningún agente está trabajando ahora",
+          "noneTitle": "Aún no hay agentes",
+          "quietTitle": "Ningún agente trabajando",
+          "scopeHint": "Aparecen aquí en cuanto haya uno."
+        },
+        "error": {
+          "retry": "Volver a intentar",
+          "title": "No se pudieron cargar los agentes",
+          "unknown": "Error desconocido"
+        },
+        "finder": {
+          "bring": "añadir",
+          "group": {
+            "go": "Ir a",
+            "keep": "Mostrar solo",
+            "views": "Vistas guardadas"
+          },
+          "hint": "Escribe el nombre de un agente para ir a él, o un proyecto, un estado o una etiqueta para mostrar solo esos.",
+          "key": {
+            "label": "Etiqueta",
+            "origin": "Origen",
+            "pr": "Solicitud de integración",
+            "project": "Proyecto",
+            "provider": "Agente",
+            "state": "Estado",
+            "text": "Mensajes",
+            "view": "Vista"
+          },
+          "label": "Buscar un agente o filtrar",
+          "messagesWith": "Mensajes con «{{words}}»",
+          "noResult": "Sin resultados",
+          "onScreen": "en pantalla",
+          "origin": {
+            "agent": "Iniciado por un agente",
+            "me": "Iniciado por mí"
+          },
+          "placeholder": "Buscar o filtrar",
+          "pr": {
+            "failing": "Solicitud de integración con fallos",
+            "none": "Sin solicitud de integración",
+            "open": "Solicitud de integración abierta",
+            "ready": "Solicitud de integración lista para fusionar"
+          },
+          "removeFilter": "Quitar el filtro {{name}} {{value}}",
+          "saveView": "Guardar este filtro como vista",
+          "searchFailed": "No se pudo buscar en los mensajes",
+          "viewSaved": "Vista «{{name}}» guardada. También aparece en la barra lateral.",
+          "words": {
+            "failed": "fallo error roto fallido",
+            "idle": "inactivo leído tranquilo reposo",
+            "unread": "no leído terminado listo nuevo",
+            "waiting": "espera pregunta permiso aprobación",
+            "working": "trabajando en curso ocupado activo"
+          }
+        },
+        "gutter": {
+          "columns": "Cambiar el tamaño de estas dos columnas",
+          "rows": "Cambiar el tamaño de estos dos agentes"
+        },
+        "layout": {
+          "columns": "Columnas",
+          "grid": "Cuadrícula",
+          "label": "Disposición",
+          "lead": "Uno grande, los demás al lado"
+        },
+        "loading": "Cargando los agentes",
+        "map": {
+          "label": "Mapa de los agentes en pantalla"
+        },
+        "pane": {
+          "enlarge": "Ampliar",
+          "lead": "Hacerlo el grande",
+          "loading": "Cargando la conversación",
+          "more": "Más acciones",
+          "open": "Abrir la conversación",
+          "pin": "Fijar: nunca se ordena",
+          "remove": "Quitar de la pantalla",
+          "restore": "Volver a todos los agentes",
+          "unpin": "Desfijar",
+          "pinned": "Fijado"
+        },
+        "scope": {
+          "active": "Activos",
+          "all": "Todos",
+          "forMe": "Para mí",
+          "label": "Qué agentes mostrar",
+          "working": "Trabajando"
+        },
+        "storage": {
+          "failed": "No se pudo guardar la disposición de la página Agentes",
+          "reset": "No se pudo leer la disposición guardada de la página Agentes. Se empieza de cero."
+        },
+        "tidy": {
+          "action": "Ordenar",
+          "filteredHint": "Quitar lo que ya no coincide con el filtro",
+          "hint": "Quitar de la pantalla lo terminado y leído"
+        },
+        "title": "Agentes",
+        "toast": {
+          "nobodyWaits": "Ningún agente te espera.",
+          "pinFailed": "No se pudo cambiar la fijación",
+          "removed": "Quitado de la pantalla. Volverá cuando te necesite.",
+          "undo": "Deshacer",
+          "tidied_one": "{{count}} agente ordenado",
+          "tidied_many": "{{count}} agentes ordenados",
+          "tidied_other": "{{count}} agentes ordenados"
+        }
       }
     },
     "appSocket": {
@@ -1192,16 +1195,7 @@
       },
       "embeddedFeatureHeader": {
         "failedWorktree": "No se ha podido preparar el árbol de trabajo de Git",
-        "failedWorktreeWithBranch": "No se ha podido preparar el árbol de trabajo de Git · {{branch}}",
-        "hideAgentFromThisView": "Ocultar el agente en esta vista",
-        "hideFromThisView": "Ocultar en esta vista",
-        "openFeaturePage": "Abrir la página de la conversación",
-        "pinAgent": "Fijar agente",
-        "preparingWorktree": "Preparando un árbol de trabajo aislado de Git",
-        "preparingWorktreeWithBranch": "Preparando un árbol de trabajo aislado de Git · {{branch}}",
-        "readyWorktree": "El agente usa un árbol de trabajo aislado de Git",
-        "readyWorktreeWithBranch": "El agente usa un árbol de trabajo aislado de Git · {{branch}}",
-        "unpinAgent": "Desfijar agente"
+        "preparingWorktree": "Preparando un árbol de trabajo aislado de Git"
       },
       "featureArchiveDecision": {
         "deleteArchivedSession": "¿Eliminar la sesión archivada?",
@@ -1905,7 +1899,6 @@
           "needToBailOutFastOneShortcut": "Un solo atajo detiene todos los agentes en ejecución en todas las conversaciones.",
           "openSettingsWithOneShortcutEditWhat": "Abre Ajustes con un atajo, cambia lo que necesites y pulsa Esc para volver al espacio de trabajo.",
           "pairingARemoteDeviceIsAQr": "Para emparejar un dispositivo remoto basta con escanear un código QR. Tú eliges el transporte: la LAN si estás en la misma red o un túnel si no lo estás.",
-          "paneNavigationIsConsistentEverywhereTheSame": "La navegación entre paneles es igual en todas partes: el mismo modificador más las flechas mueve el foco en el Editor, el Terminal y la cuadrícula de agentes unificados.",
           "permissionModesArePerAgentPickStricter": "Define el modo de permisos de cada agente. Puedes usar controles más estrictos para las tareas de riesgo o dar más autonomía cuando sea conveniente.",
           "plansMustBeApprovedBeforeTheyExecute": "Los planes deben aprobarse antes de ejecutarse. Puedes aprobarlos, solicitar cambios con comentarios o rechazarlos — el agente espera tu decisión.",
           "projectAndWorkspaceMcpToolsLetCapable": "Si activas las herramientas MCP de proyectos y espacios de trabajo, los agentes compatibles pueden consultar sesiones relacionadas, comparar cambios y buscar en el historial.",
@@ -1953,10 +1946,6 @@
           "theSidebarShowsStatusDotsOnEvery": "Los puntos de estado de la barra lateral indican la actividad de cada proyecto y conversación. Puedes ver qué agente está ocupado sin abrir nada.",
           "theTerminalCanBeSplitHorizontallyOr": "Divide el Terminal en horizontal o en vertical y alterna entre paneles con los mismos atajos de flechas que en el Editor.",
           "theThinkingEffortChipLetsYouTrade": "Ajusta el nivel de razonamiento para equilibrar la rapidez y la profundidad en los modelos compatibles. La elección se guarda por agente.",
-          "theUnifiedAgentsFilterSupportsExcludeAnd": "En la vista unificada de agentes, usa `/exclude:` o el botón de ocultar de una tarjeta para quitar una sesión de la vista actual.",
-          "theUnifiedAgentsGridLetsYouArrow": "Usa las flechas para recorrer todas las sesiones activas en la cuadrícula de agentes unificados, aunque pertenezcan a conversaciones distintas.",
-          "theUnifiedAgentsViewCanCreateA": "Crea una sesión desde la vista unificada de agentes. Elige el proyecto sin volver a la barra lateral.",
-          "theUnifiedAgentsViewShowsEveryRunning": "La vista unificada de agentes reúne en una cuadrícula todos los agentes en ejecución de todas las conversaciones para que puedas verlos de un vistazo.",
           "themeChoicesNowIncludeNewerLightAnd": "Puedes elegir temas claros y oscuros como Frost, Monokai, Carbon Owl y Paper Owl, todos con la misma disposición.",
           "toolPermissionPromptsCanBeGrantedJust": "Concede un permiso de herramienta para una sola solicitud o para el resto de la sesión, según la confianza que tengas.",
           "turnOnFormatOnSaveAndThe": "Activa Formatear al guardar para ejecutar el formateador configurado cada vez que guardes. El código del agente seguirá el estilo del proyecto.",
@@ -1971,11 +1960,16 @@
           "whenTheAgentQueuesMultipleQuestionsIn": "Si el agente hace varias preguntas seguidas, recórrelas con ← y → en el panel antes de enviar las respuestas.",
           "youCanMarkFilesAsViewedIn": "Marca archivos como vistos en la vista de diferencias, igual que en una solicitud de integración de GitHub. Así puedes seguir el progreso de una revisión larga.",
           "youCanPasteImagesDirectlyIntoThe": "Puedes pegar imágenes directamente en el cuadro de mensaje. Las capturas, maquetas y diagramas se adjuntan sin guardarlos antes en disco.",
-          "youCanPinAnAgentInThe": "Fija un agente en la parte superior de la vista unificada para tenerlo a mano mientras consultas los demás.",
           "youCanReferenceAnotherConversationFromThe": "Menciona otra conversación en tu prompt para indicar al agente dónde encontrar lo que se averiguó en una sesión anterior.",
           "youCanRenameAFeatureSLabel": "Puedes cambiar la etiqueta de una conversación para identificarla fácilmente en la paleta de comandos.",
           "youCanRunDifferentAgentsOnDifferent": "Puedes ejecutar agentes de distintos proveedores a la vez, por ejemplo Claude Code en una conversación y OpenCode en otra, dentro del mismo espacio de trabajo.",
-          "zoomControlsWorkAppWideSoYou": "Los controles de zoom afectan a toda la aplicación, así que puedes ajustar el tamaño de la interfaz para compartir pantalla o hacer presentaciones sin reiniciar."
+          "zoomControlsWorkAppWideSoYou": "Los controles de zoom afectan a toda la aplicación, así que puedes ajustar el tamaño de la interfaz para compartir pantalla o hacer presentaciones sin reiniciar.",
+          "agentsPageAdd": "El botón + de la página Agentes inicia un agente en cualquier proyecto sin salir de la página.",
+          "agentsPageComesByItself": "La página Agentes pone lado a lado las conversaciones que trabajan o te esperan. Llegan solas y se quedan hasta que ordenes.",
+          "agentsPageFind": "En la página Agentes, un solo campo encuentra un agente por su nombre y muestra solo un proyecto, un estado o una etiqueta. Un filtro que uses a menudo se puede guardar como vista.",
+          "agentsPageNextWaiting": "En la página Agentes, un atajo lleva al siguiente agente que te espera, aunque no esté en pantalla.",
+          "agentsPagePin": "Fija un agente para mantenerlo en la página Agentes cuando ordenes.",
+          "paneNavigationSameKeys": "La navegación entre paneles es igual en todas partes: el mismo modificador + flechas mueve el foco en el editor, el terminal y la página Agentes."
         },
         "sessionUsageChart": {
           "chartMeasure": "Medida del gráfico",
@@ -4464,7 +4458,12 @@
         "zoom-in": "más grande, fuente, escala",
         "zoom-out": "más pequeño, fuente, escala",
         "zoom-reset": "tamaño real, 100%",
-        "layout-fullscreen": "zen, enfoque, maximizar, zoom, distracción"
+        "layout-fullscreen": "zen, enfoque, maximizar, zoom, distracción",
+        "agents-add": "nuevo, iniciar, crear, traer, mostrar, panel",
+        "agents-enlarge": "pantalla completa, maximizar, zoom, foco, grande",
+        "agents-layout": "cuadrícula, columnas, grande, dividir, organizar",
+        "agents-next-calling": "pregunta, aprobación, fallo, atención, ir",
+        "agents-tidy": "limpiar, vaciar, quitar, terminado, ocultar"
       },
       "shortcuts": {
         "agent-model-picker": "Cambiar de modelo…",
@@ -4495,7 +4494,12 @@
         "zoom-in": "Ampliar",
         "zoom-out": "Reducir",
         "zoom-reset": "Restablecer el zoom",
-        "layout-fullscreen": "Alternar pantalla completa"
+        "layout-fullscreen": "Alternar pantalla completa",
+        "agents-add": "Añadir un agente a la pantalla…",
+        "agents-enlarge": "Ampliar el agente activo",
+        "agents-layout": "Cambiar la disposición de los agentes",
+        "agents-next-calling": "Siguiente agente que te espera",
+        "agents-tidy": "Ordenar los agentes terminados"
       },
       "status": {
         "archived": "Archivada",
@@ -6588,7 +6592,7 @@
         "crashedHint": "Es posible que los agentes sigan trabajando en segundo plano. Recarga la interfaz para volver a conectarte al servicio local.",
         "detailsCopied": "Detalles del error copiados",
         "noRecent": "No hay conversaciones recientes",
-        "openAgents": "Abrir la vista unificada de agentes",
+        "openAgents": "Abrir la página Agentes",
         "openRecent": "Abrir la conversación más reciente",
         "recoveryHint": "Tus agentes siguen trabajando en segundo plano. Elige una opción para recuperar la interfaz sin reiniciar Cadencr.",
         "reload": "Recargar la interfaz",
@@ -6655,7 +6659,6 @@
         "agents-navigate-left": "Mover la selección a la izquierda",
         "agents-navigate-right": "Mover la selección a la derecha",
         "agents-navigate-up": "Mover la selección hacia arriba",
-        "agents-new-feature": "Nueva sesión (elige un proyecto)",
         "agents-open-feature": "Abrir la conversación del agente activo",
         "agents-pin": "Fijar o desfijar el agente activo",
         "agents-search": "Ir al campo de búsqueda de agentes",
@@ -6752,7 +6755,7 @@
         "new-session": "Nueva sesión",
         "open-schedules": "Abrir las programaciones",
         "open-settings": "Abrir los ajustes",
-        "open-unified-agents": "Abrir la vista unificada de agentes",
+        "open-unified-agents": "Abrir la página Agentes",
         "palette-actions": "Mostrar acciones para el resultado seleccionado",
         "palette-scope": "Buscar en todo · en este proyecto · en conversaciones activas",
         "pane-agent": "Pestaña Agente",
@@ -6807,7 +6810,16 @@
         "zoom-reset": "Restablecer el zoom",
         "layout-fullscreen": "Alternar pantalla completa (solo la pestaña actual)",
         "agent-goal-toggle": "Pausar o reanudar el objetivo del agente",
-        "agent-goal-stop": "Detener el objetivo del agente"
+        "agent-goal-stop": "Detener el objetivo del agente",
+        "agents-add": "Añadir un agente a la pantalla",
+        "agents-enlarge": "Ampliar el agente activo o devolverlo a su sitio",
+        "agents-layout": "Cambiar la disposición de los agentes",
+        "agents-move-down": "Mover el agente activo hacia abajo",
+        "agents-move-left": "Mover el agente activo a la izquierda",
+        "agents-move-right": "Mover el agente activo a la derecha",
+        "agents-move-up": "Mover el agente activo hacia arriba",
+        "agents-next-calling": "Ir al siguiente agente que te espera",
+        "agents-tidy": "Ordenar los agentes terminados"
       },
       "keyCap": {
         "alt": "Alt",
@@ -6886,8 +6898,8 @@
           "label": "Terminal"
         },
         "unified-agents": {
-          "hint": "En la vista en cuadrícula de /agents.",
-          "label": "Vista unificada de agentes"
+          "title": "Página Agentes",
+          "where": "En la página Agentes."
         }
       },
       "searchLabel": "Buscar atajos",
@@ -7911,7 +7923,7 @@
           "delete": "Eliminar vista",
           "deleteNamed": "Eliminar {{name}}",
           "deleteUnnamed": "Eliminar esta vista",
-          "description": "Guarda consultas con nombre sobre todas las conversaciones. Selecciona una en el menú de Proyectos de la barra lateral. La vista sustituye a la lista de proyectos hasta que vuelvas a elegir una agrupación. Puedes usar los filtros de la vista de agentes ({{grid}}), además de {{status}}, {{label}}, {{provider}} y {{worktree}}. Los demás términos buscan en los títulos.",
+          "description": "Guarda consultas con nombre sobre todas las conversaciones. Selecciona una en el menú de Proyectos de la barra lateral. La vista sustituye a la lista de proyectos hasta que vuelvas a elegir una agrupación. Puedes usar los filtros {{grid}}, {{status}}, {{label}}, {{provider}} y {{worktree}}. Los demás términos buscan en los títulos.",
           "matchCount_many": "{{count, number}} coincidencias",
           "matchCount_one": "{{count, number}} coincidencia",
           "matchCount_other": "{{count, number}} coincidencias",
@@ -7998,7 +8010,7 @@
         "agentsWorking_one": "{{count}} agente trabajando",
         "agentsWorking_other": "{{count}} agentes trabajando",
         "noAgentsWorking": "No hay agentes trabajando",
-        "openUnifiedAgents": "Abrir la vista unificada de agentes"
+        "openUnifiedAgents": "Abrir la página Agentes"
       },
       "unread": {
         "invalidSavedMarks": "Las marcas guardadas de mensajes sin leer y de error no se podían leer, así que se han borrado.",
@@ -11196,6 +11208,9 @@
           "usedByLayout": "Ya aplica la disposición «{{name}}».",
           "recordFor": "Atajo para «{{name}}»",
           "invalidSetting": "se esperaba que cada id de disposición guardada tuviera asociada una lista de teclas"
+        },
+        "paneTabsMenu": {
+          "label": "Pestaña: {{name}}"
         }
       }
     },

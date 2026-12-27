@@ -2,6 +2,7 @@ import { useUiTranslation } from "@/lib/i18n/ui";
 import { useCallback, useEffect, useMemo, useRef, useState, type ForwardedRef } from "react";
 import { useAgentPromptShortcuts } from "@/hooks/useAgentPromptShortcuts";
 import { useIsMobile } from "@/hooks/useIsMobile";
+import { useLatestRef } from "@/hooks/useLatestRef";
 import { stopArmKeyFor } from "@/stores/stop-arm-store";
 import { lineCountLabel } from "@/lib/add-to-prompt";
 import { usePromptBarHandle } from "./agent-prompt-bar-handle";
@@ -25,6 +26,7 @@ function usePromptState(props: AgentPromptBarProps) {
   const editorRef = useRef<PromptEditorHandle>(null);
   const wrapperRef = useRef<HTMLDivElement>(null);
   const isMobile = useIsMobile();
+  const takesFocusRef = useLatestRef(!isMobile && !props.disableShortcuts);
   const [text, setText] = useState("");
   const textRef = useRef(text);
   textRef.current = text;
@@ -44,7 +46,7 @@ function usePromptState(props: AgentPromptBarProps) {
     restoringDraftRef,
     interactedRef,
     setText,
-    isMobile,
+    takesFocusRef,
   });
   const history = usePromptHistory(props.projectId ?? 0, props.wsSessionId);
   const attachments = usePromptAttachments({
@@ -76,6 +78,7 @@ function usePromptState(props: AgentPromptBarProps) {
     sendInFlightRef,
     setText,
     shouldRestoreFocusRef,
+    takesFocusRef,
     text,
     textRef,
     wrapperRef,
@@ -85,6 +88,7 @@ function usePromptState(props: AgentPromptBarProps) {
 export type PromptState = ReturnType<typeof usePromptState>;
 
 function useSpecialPromptState(props: AgentPromptBarProps, state: PromptState) {
+  const isInUse = !props.disableShortcuts;
   const deferred = useDeferredAgentPrompts({
     pendingPermission: props.pendingPermission,
     pendingPlanApproval: props.pendingPlanApproval,
@@ -113,9 +117,11 @@ function useSpecialPromptState(props: AgentPromptBarProps, state: PromptState) {
     const restore = state.shouldRestoreFocusRef.current;
     state.shouldRestoreFocusRef.current = false;
     // A gate put off ("Later") hands focus to its pending row's button instead.
-    if (restore && !putOff) requestAnimationFrame(() => state.editorRef.current?.focus());
+    if (restore && !putOff && isInUse)
+      requestAnimationFrame(() => state.editorRef.current?.focus());
   }, [
     hasSpecialState,
+    isInUse,
     putOffCount,
     state.editorRef,
     state.hadSpecialStateRef,

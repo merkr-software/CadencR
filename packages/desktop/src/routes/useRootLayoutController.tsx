@@ -267,6 +267,8 @@ function useRootShortcuts(
 ) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  // The Agents page binds the same chord to its own panes.
+  const onAgentsPage = useRouterState({ select: (state) => state.location.pathname === "/agents" });
   useShortcut("toggle-sidebar", (event) => {
     event.preventDefault();
     sidebar.setCollapsed(!sidebar.collapsed);
@@ -279,7 +281,7 @@ function useRootShortcuts(
       trackFeature("pane_fullscreen");
       useLayoutFullscreenStore.getState().toggle();
     },
-    { enabled: !isMobile },
+    { enabled: !isMobile && !onAgentsPage },
   );
   useShortcut("open-settings", (event) => {
     event.preventDefault();

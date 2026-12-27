@@ -101,9 +101,11 @@ export function useFeatureLayoutHotkeys(
   // Relay path: when a browser guest page holds keyboard focus the renderer's
   // window never sees ⌘⇧A/T/G/E/B, so the main process forwards them. Only the
   // active feature (hotkeys enabled) reacts, since the relay carries no scope.
-  useBrowserShortcutRelay((shortcut: BrowserShortcut) => {
-    if (!enabled) return;
-    const tab = PANE_BY_SHORTCUT[shortcut];
-    if (tab) activate(tab);
-  });
+  useBrowserShortcutRelay(
+    (shortcut: BrowserShortcut) => {
+      const tab = PANE_BY_SHORTCUT[shortcut];
+      if (tab) activate(tab);
+    },
+    { enabled },
+  );
 }

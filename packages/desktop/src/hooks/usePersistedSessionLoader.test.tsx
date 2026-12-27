@@ -35,8 +35,7 @@ function hydrated(patch: Partial<SessionEntry> = {}): SessionEntry {
 function renderLoader(strict = false) {
   const client = createTestQueryClient();
   return renderHook(
-    ({ session }: { session: SessionEntry }) =>
-      usePersistedSessionLoader(session, SESSION_ID, 5, undefined),
+    ({ session }: { session: SessionEntry }) => usePersistedSessionLoader(session, SESSION_ID, 5),
     {
       initialProps: { session: hydrated() },
       reactStrictMode: strict,
@@ -106,7 +105,7 @@ describe("the image sizes a history comes with", () => {
     };
     const session = createSessionEntry();
     useWsSessionStore.setState({ sessions: { [sessionId]: session } });
-    renderHook(() => usePersistedSessionLoader(session, sessionId, featureId, undefined));
+    renderHook(() => usePersistedSessionLoader(session, sessionId, featureId));
     expect(knownImageSize(agentImageKey(featureId, "shot.png"))).toEqual(expected);
   });
 });

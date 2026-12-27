@@ -128,10 +128,6 @@ export interface UseWebSocketSessionReturn extends SessionTranscriptState {
   initSession: (config: SessionConfig) => void;
 }
 
-export interface UseWebSocketSessionOptions {
-  loadPersisted?: boolean;
-}
-
 type SessionActions = Pick<
   UseWebSocketSessionReturn,
   | "fillHistoryGap"
@@ -184,7 +180,6 @@ export type WebSocketSessionControls = Omit<UseWebSocketSessionReturn, keyof Ses
 export function useWebSocketSessionControls(
   sessionId: string,
   featureId?: number,
-  options?: UseWebSocketSessionOptions,
 ): WebSocketSessionControls {
   // This session's slice only, and in a workspace kept mounted but hidden a
   // slow sample of it, re-rendering only when a control field changes.
@@ -211,7 +206,7 @@ export function useWebSocketSessionControls(
     return release;
   }, [sessionId]);
 
-  usePersistedSessionLoader(state, sessionId, featureId, options);
+  usePersistedSessionLoader(state, sessionId, featureId);
   const actions = useSessionActions(sessionId);
   return useMemo<WebSocketSessionControls>(
     () => ({
@@ -253,9 +248,8 @@ export function useSessionTranscript(
 export function useWebSocketSession(
   sessionId: string,
   featureId?: number,
-  options?: UseWebSocketSessionOptions,
 ): UseWebSocketSessionReturn {
-  const controls = useWebSocketSessionControls(sessionId, featureId, options);
+  const controls = useWebSocketSessionControls(sessionId, featureId);
   const transcript = useSessionTranscript(sessionId, controls.sessionDbId);
   return useMemo(() => ({ ...controls, ...transcript }), [controls, transcript]);
 }

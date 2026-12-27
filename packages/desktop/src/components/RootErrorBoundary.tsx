@@ -133,7 +133,7 @@ function RootErrorFallback({
       <div className="flex flex-wrap items-center justify-center gap-2">
         <Button onClick={goToAgents}>
           <LayoutGridIcon className="size-4" />
-          {t("shell.errors.openAgents", "Open unified agents view")}
+          {t("shell.errors.openAgents", "Open the Agents page")}
         </Button>
         <Button variant="outline" onClick={goToLastConversation} disabled={lastFeature == null}>
           <MessageSquareIcon className="size-4" />

@@ -68,8 +68,7 @@ describe("invalidateByUrlPrefix", () => {
   });
 
   it("delegates matching to the shared urlPrefixPredicate", async () => {
-    // `urlPrefixPredicate` backs both `invalidateByUrlPrefix` and the
-    // unified-agents pin cache patch (`setQueriesData`), so its contract is
+    // `urlPrefixPredicate` backs `invalidateByUrlPrefix`, so its contract is
     // exercised directly here against synthetic query keys.
     const asQuery = (queryKey: readonly unknown[]): Query => ({ queryKey }) as unknown as Query;
     const match = urlPrefixPredicate("/api/features");

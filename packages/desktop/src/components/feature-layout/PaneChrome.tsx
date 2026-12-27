@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 
 import { AutoLayoutToggle } from "./AutoLayoutToggle";
 import { LayoutMenu } from "./LayoutMenu";
+import { PaneTabsMenu } from "./PaneTabsMenu";
 import { DraggableTabTrigger, StaticTabTrigger, tabCloseAction } from "./PaneTabTriggers";
 import {
   foldedFrameClass,
@@ -37,6 +38,8 @@ export interface PaneChromeProps {
   rootPaneCard?: boolean;
   /** Root pane only: extra controls trailing the strip, before AutoLayoutToggle. */
   stripActions?: ReactNode;
+  /** Root pane only: a title before the tabs, which then keep to their own width. */
+  stripTitle?: ReactNode;
   /** Where the pane sits in its parent split; absent for a lone root pane. */
   slot?: PaneSlot;
   /**
@@ -147,6 +150,7 @@ function PaneTabsHeader({
   isFocused,
   splitsEnabled,
   stripActions,
+  stripTitle,
   slot,
   onTabChange,
   onActivateTab,
@@ -167,6 +171,7 @@ function PaneTabsHeader({
     />
   ) : (
     <PaneTabStrip paneId={leaf.id} enabled={splitsEnabled}>
+      {stripTitle}
       <PaneTabs
         featureId={featureId}
         leaf={leaf}
@@ -174,11 +179,15 @@ function PaneTabsHeader({
         isRoot={isRoot}
         isFocused={isFocused}
         splitsEnabled={splitsEnabled}
+        fitContent={stripTitle !== undefined}
         onTabChange={onTabChange}
         onActivateTab={onActivateTab}
         onDockTab={onDockTab}
         onCloseTab={onCloseTab}
       />
+      {stripTitle !== undefined && (
+        <PaneTabsMenu leaf={leaf} tabs={tabs} onActivateTab={onActivateTab} />
+      )}
       {isRoot && (splitsEnabled || stripActions) && (
         <div className="ml-auto flex shrink-0 items-center gap-0.5 pr-2">
           {stripActions}
@@ -243,6 +252,7 @@ interface PaneTabsProps {
   isRoot: boolean;
   isFocused: boolean;
   splitsEnabled: boolean;
+  fitContent: boolean;
   onTabChange: (value: string) => void;
   onActivateTab: (tab: TabKind) => void;
   onDockTab: (tab: TabKind) => void;
@@ -256,6 +266,7 @@ function PaneTabs({
   isRoot,
   isFocused,
   splitsEnabled,
+  fitContent,
   onTabChange,
   onActivateTab,
   onDockTab,
@@ -270,7 +281,7 @@ function PaneTabs({
     <Tabs
       value={leaf.activeTabId ?? ""}
       onValueChange={onTabChange}
-      className="flex min-w-0 flex-1"
+      className={cn("flex min-w-0", fitContent ? "shrink-0" : "flex-1")}
     >
       <TabsList
         ref={listRef}

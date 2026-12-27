@@ -41,6 +41,7 @@ import {
 import type { CadencrDesktopBridge } from "@/lib/desktop-bridge";
 import { getGetWorkspaceSettingQueryKey, type SettingValueResponse } from "@/api/generated";
 import { NOTIFICATION_MODE_KEY } from "@/lib/notification-mode";
+import { useAgentsViewStore } from "@/stores/agents-view-store";
 import { NOTCH_CAPABILITIES_QUERY_KEY } from "@/lib/notch/notch-capabilities";
 import {
   initNotificationPermission,
@@ -209,6 +210,25 @@ describe("notifyAgentDone", () => {
 
     notifyAgentDone({ status: "completed", featureTitle: "My Feature", ...baseOpts });
     await vi.waitFor(() => expect(mockNotify).toHaveBeenCalledTimes(1));
+  });
+
+  it("does not send for the pane in use on the Agents page, but does for the others", async () => {
+    mockNotifyPermission.mockResolvedValue(true);
+    mockNotify.mockResolvedValue(undefined);
+    await initNotificationPermission();
+    mockNotify.mockClear();
+
+    vi.spyOn(document, "hasFocus").mockReturnValue(true);
+    setRoute("/agents");
+    useAgentsViewStore.setState({ onPage: [1, 5], activeId: 1 });
+
+    notifyAgentDone({ status: "completed", featureTitle: "My Feature", ...baseOpts });
+    expect(mockNotify).not.toHaveBeenCalled();
+
+    useAgentsViewStore.setState({ activeId: 5 });
+    notifyAgentDone({ status: "completed", featureTitle: "My Feature", ...baseOpts });
+    await vi.waitFor(() => expect(mockNotify).toHaveBeenCalledTimes(1));
+    useAgentsViewStore.setState({ onPage: [], activeId: null });
   });
 
   it("sends notification when user is on a different page", async () => {

@@ -1,6 +1,5 @@
 import { useEffect } from "react";
 import { useGetFeatureAgentState } from "@/api/generated";
-import type { UseWebSocketSessionOptions } from "@/hooks/useWebSocketSession";
 import { rememberServedImageSizes } from "@/components/markdown-image-size";
 import { apiErrorMessage } from "@/lib/api-errors";
 import { CONVERSATION_SNAPSHOT_PARAMS, takeSnapshotHydration } from "@/lib/conversation-preload";
@@ -24,15 +23,13 @@ export function usePersistedSessionLoader(
   session: Pick<SessionEntry, "persistedLoaded" | "serverSessionId"> | undefined,
   sessionId: string,
   featureId: number | undefined,
-  options: UseWebSocketSessionOptions | undefined,
 ): void {
-  const loadPersisted = options?.loadPersisted ?? true;
   const persistedLoaded = session?.persistedLoaded ?? false;
   const agentStateQuery = useGetFeatureAgentState(featureId ?? 0, CONVERSATION_SNAPSHOT_PARAMS, {
     query: {
       // Read on the machine that holds the session (`ws-session-targets`).
       ...sessionAgentStateQuery(sessionId, featureId ?? 0, CONVERSATION_SNAPSHOT_PARAMS),
-      enabled: loadPersisted && !!featureId && !persistedLoaded,
+      enabled: !!featureId && !persistedLoaded,
       gcTime: 0,
       // One visible failure with a retry button beats a silent backoff.
       retry: false,

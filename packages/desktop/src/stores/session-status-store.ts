@@ -8,7 +8,7 @@
  * - the conversation badge (`AgentSession`) and the input bar's
  *   "disabled while running" check (`AgentPromptBar`) via
  *   `useSessionStatus(sessionId)`;
- * - unified-agent counters and filters via their narrow selectors.
+ * - the Agents page and its counters via their narrow selectors.
  *
  * `ws-session-store.sessions[id].lifecycle` is a separate WS-driven
  * concept (turn-level state machine) used for cross-feature concerns

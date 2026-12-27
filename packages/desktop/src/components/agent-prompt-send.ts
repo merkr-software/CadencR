@@ -50,6 +50,11 @@ export interface RunSendDeps {
   interactedRef: MutableRefObject<boolean>;
   /** True while `send` is pending; editor changes then skip draft persistence. */
   sendInFlightRef: MutableRefObject<boolean>;
+  /**
+   * Whether the editor may take the focus back once the send settles: not on
+   * phones, nor in a pane the user has left meanwhile.
+   */
+  takesFocusRef: RefObject<boolean>;
 }
 
 export interface AgentPromptSendApi {
@@ -75,6 +80,7 @@ export function useAgentPromptSend(deps: RunSendDeps): AgentPromptSendApi {
     textRef,
     interactedRef,
     sendInFlightRef,
+    takesFocusRef,
   } = deps;
   const [sending, setSending] = useState(false);
   // On phones, dismiss the on-screen keyboard when sending and keep it closed.
@@ -108,19 +114,19 @@ export function useAgentPromptSend(deps: RunSendDeps): AgentPromptSendApi {
         attachments.forEach((attachment) => URL.revokeObjectURL(attachment.previewUrl));
         addHistoryEntry(trimmed);
         saveDraft(textRef.current.length > 0 ? textRef.current : null);
-        if (!isMobile) requestAnimationFrame(() => editorRef.current?.focus());
+        if (takesFocusRef.current) requestAnimationFrame(() => editorRef.current?.focus());
       } catch {
         // Restore the prompt so the user can retry without retyping, ahead of
         // anything typed while it waited. The async call site is responsible
         // for the toast (per the PushDialog pattern).
         const restored = mergedRestoredText(trimmed, textRef.current);
         setText(restored);
-        editorRef.current?.setText(restored, !isMobile);
+        editorRef.current?.setText(restored, takesFocusRef.current);
         // Edits skipped draft persistence while the send was pending: save the
         // rebuilt prompt, or what was typed meanwhile is gone after a remount.
         saveDraft(restored);
         restoreAttachments(attachments);
-        if (!isMobile) requestAnimationFrame(() => editorRef.current?.focus());
+        if (takesFocusRef.current) requestAnimationFrame(() => editorRef.current?.focus());
       } finally {
         sendInFlightRef.current = false;
         setSending(false);
@@ -137,6 +143,7 @@ export function useAgentPromptSend(deps: RunSendDeps): AgentPromptSendApi {
       textRef,
       interactedRef,
       sendInFlightRef,
+      takesFocusRef,
       isMobile,
     ],
   );

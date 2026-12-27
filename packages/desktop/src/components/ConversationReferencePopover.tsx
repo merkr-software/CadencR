@@ -1,11 +1,11 @@
-import { memo, useMemo, useState, type ReactElement, type ReactNode } from "react";
+import { memo, useState, type ReactElement, type ReactNode } from "react";
 import { Loader2Icon } from "lucide-react";
 import { FeatureStatus } from "@/api/generated";
 import { HighlightedText } from "@/components/command-palette/PaletteText";
 import { ConversationStatus } from "@/components/ConversationStatus";
 import { conversationLabel } from "@/components/prompt-editor/prompt-syntax";
 import type { ConversationReferenceItem } from "@/hooks/useConversationReference";
-import { useAttentionIndex } from "@/hooks/useAttentionIndex";
+import { useAttentionStates } from "@/hooks/useAttentionIndex";
 import { apiErrorMessage } from "@/lib/api-errors";
 import { foldText, type MatchRange } from "@/lib/command-palette/palette-score";
 import { parseUTCDateTime } from "@/lib/date-utils";
@@ -31,12 +31,6 @@ interface ConversationReferencePopoverProps {
   disabled: boolean;
   onSelect: (item: ConversationReferenceItem) => void;
   maxHeight?: number;
-}
-
-/** What each conversation waits for, which the search does not return. */
-function useAttentionStates(): ReadonlyMap<number, AttentionState> {
-  const entries = useAttentionIndex();
-  return useMemo(() => new Map(entries.map((entry) => [entry.featureId, entry.state])), [entries]);
 }
 
 function queryRanges(title: string, query: string): readonly MatchRange[] {

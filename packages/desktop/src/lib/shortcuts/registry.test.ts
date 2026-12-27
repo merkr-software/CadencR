@@ -17,6 +17,8 @@ const NAMED_KEYS: Readonly<Record<string, { key: string; code: string }>> = {
   f2: { key: "F2", code: "F2" },
   up: { key: "ArrowUp", code: "ArrowUp" },
   down: { key: "ArrowDown", code: "ArrowDown" },
+  left: { key: "ArrowLeft", code: "ArrowLeft" },
+  right: { key: "ArrowRight", code: "ArrowRight" },
 };
 
 /** The keydown a US keyboard sends for a registry chord of letters or named keys. */
@@ -131,13 +133,13 @@ describe("shortcut registry", () => {
     expect(ids).not.toContain("diff-open-focused-file");
   });
 
-  it("scopes new-session to feature pages and gives the agents view its own mod+shift+n", () => {
+  it("scopes new-session to feature pages and gives the Agents page its own mod+shift+n", () => {
     const newSession = SHORTCUTS.find((s) => s.id === "new-session");
-    const agentsNew = SHORTCUTS.find((s) => s.id === "agents-new-feature");
+    const agentsAdd = SHORTCUTS.find((s) => s.id === "agents-add");
     expect(newSession?.scope).toBe("feature");
     expect(newSession?.keys).toEqual(["mod", "shift", "n"]);
-    expect(agentsNew?.scope).toBe("unified-agents");
-    expect(agentsNew?.keys).toEqual(["mod", "shift", "n"]);
+    expect(agentsAdd?.scope).toBe("unified-agents");
+    expect(agentsAdd?.keys).toEqual(["mod", "shift", "n"]);
   });
 
   it("registers find-in-conversation on mod+f in the agent scope", () => {
@@ -186,6 +188,81 @@ describe("goal shortcuts", () => {
     expect(shortcutKeys("agent-goal-stop")).toEqual(["mod", "alt", "shift", "g"]);
     for (const id of ["agent-goal-toggle", "agent-goal-stop"]) {
       expect(clashesWith(id, ["global", "sidebar", "agent"])).toEqual([]);
+    }
+  });
+});
+
+describe("Agents page shortcuts", () => {
+  const ids = SHORTCUTS.filter((shortcut) => shortcut.scope === "unified-agents").map(
+    (shortcut) => shortcut.id,
+  );
+  // Each pane holds a whole conversation, whose own shortcuts stay live.
+  const live: readonly ShortcutScopeId[] = [
+    "global",
+    "unified-agents",
+    "feature-panes",
+    "agent",
+    "editor",
+    "terminal",
+    "sidebar",
+    "feature",
+    "browser",
+    "editor-buffer",
+  ];
+  /** Chords the page takes over on purpose: it hears them first and stops them there. */
+  const TAKEN_OVER: Readonly<Record<string, readonly string[]>> = {
+    // Enlarging a pane is the page's full screen; the root handler stands down.
+    "agents-enlarge": ["layout-fullscreen"],
+    "agents-search": ["content-search"],
+    "agents-add": ["new-session"],
+    // An editor keeps its symbol outline: the page leaves it the chord.
+    "agents-open-feature": ["git-pr", "editor-symbol-outline"],
+    // From one conversation to the next, even from a split terminal or an editor. While
+    // the sidebar has the focus, it keeps up and down.
+    "agents-navigate-left": ["terminal-nav-pane-left", "editor-nav-pane-left"],
+    "agents-navigate-right": ["terminal-nav-pane-right", "editor-nav-pane-right"],
+    "agents-navigate-up": [
+      "sidebar-focus-up",
+      "terminal-nav-pane-up",
+      "editor-nav-pane-up",
+      "editor-add-cursor-above",
+    ],
+    "agents-navigate-down": [
+      "sidebar-focus-down",
+      "terminal-nav-pane-down",
+      "editor-nav-pane-down",
+      "editor-add-cursor-below",
+    ],
+    "agents-move-up": ["sidebar-reorder-up"],
+    "agents-move-down": ["sidebar-reorder-down"],
+  };
+
+  it("collide with nothing else live on the page", () => {
+    const clashes = Object.fromEntries(
+      ids.map((id) => [id, clashesWith(id, live)] as const).filter(([, found]) => found.length > 0),
+    );
+    expect(clashes).toEqual(TAKEN_OVER);
+  });
+
+  it("move a pane with the keys that move the focus, plus Shift", () => {
+    for (const direction of ["left", "right", "up", "down"]) {
+      expect(shortcutKeys(`agents-navigate-${direction}`)).toEqual(["mod", "alt", direction]);
+      expect(shortcutKeys(`agents-move-${direction}`)).toEqual(["mod", "alt", "shift", direction]);
+    }
+  });
+
+  it("fire on the physical key where Option types a symbol, whatever the layout", () => {
+    // ⌥ on a Mac: the character is not the letter; on AZERTY, Z sits on another key.
+    const cases = [
+      { id: "agents-next-calling", key: "~", code: "KeyN" },
+      { id: "agents-tidy", key: "ø", code: "KeyO" },
+      { id: "agents-layout", key: "ß", code: "KeyS" },
+    ];
+    for (const { id, key, code } of cases) {
+      const shortcut = SHORTCUTS.find((entry) => entry.id === id);
+      if (!shortcut) throw new Error(`Shortcut not found: ${id}`);
+      const press = new KeyboardEvent("keydown", { key, code, metaKey: true, altKey: true });
+      expect(compileHotkeyMatcher(resolveHotkeyTrigger(shortcut), "mac")(press)).toBe(true);
     }
   });
 });
