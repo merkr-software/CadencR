@@ -1,20 +1,20 @@
 ---
 layout: "@/layouts/DocLayout.astro"
 title: "The IDE for the era of agents"
-description: "How projects, conversations, agents, and worktrees fit together."
-lastReviewed: "2026-10-13"
-version: "0.13.0"
+description: "How projects, conversations, agents, worktrees, and machines fit together."
+lastReviewed: "2026-12-27"
+version: "0.18.0"
 ---
 
 import DocScreenshot from "@/components/docs/DocScreenshot.astro";
-import pageImage from "@/assets/docs/v0.13.0/concept.png";
+import pageImage from "@/assets/docs/v0.18.0/concept.png";
 
-CadencR brings local coding agents, files, Git, a terminal, and a browser into one workspace. Use Claude Code, Codex, OpenCode, Cursor (through its marketplace provider plugin), or a local ACP connector through the same conversation and review surfaces.
+CadencR brings local coding agents, files, Git, a terminal, and a browser into one workspace. Claude Code, Codex, and OpenCode work out of the box; Cursor and Antigravity are provider plugins from the [Marketplace](../marketplace/), and you can connect another agent through ACP. All of them share the same conversations and review tools.
 
 <DocScreenshot
   src={pageImage}
-  alt="An example conversation, its project, and the surrounding workspace in CadencR v0.13.0."
-  caption="An example conversation, its project, and the surrounding workspace in CadencR v0.13.0."
+  alt="A conversation in the storefront project, with its worktree in the header, its tools as tabs, and three projects in the sidebar."
+  caption="One conversation, its worktree and its tools. The sidebar holds the others, grouped by project."
   bordered={false}
   rounded
   elevated
@@ -22,41 +22,42 @@ CadencR brings local coding agents, files, Git, a terminal, and a browser into o
 
 ## The pieces of a workspace
 
-| Part                             | What it holds                                               | What you do there                                              |
-| -------------------------------- | ----------------------------------------------------------- | -------------------------------------------------------------- |
-| Project                          | A registered folder, project preferences, and conversations | Choose the repository or folder you want to work on            |
-| Conversation / feature workspace | One task, its agent history, and its working context        | Ask for work, inspect the result, and continue the same thread |
-| Agent session                    | The provider runtime behind a conversation                  | Select a provider, model, profile, and supported controls      |
-| Worktree                         | A Git checkout used by the task                             | Keep independent edits on separate branches and folders        |
-| Panes                            | Agent, Editor, Terminal, Browser, and Git                   | Keep the conversation beside the evidence you are reviewing    |
+| Part         | What it holds                                               | What you do there                                              |
+| ------------ | ----------------------------------------------------------- | -------------------------------------------------------------- |
+| Project      | A registered folder, project preferences, and conversations | Choose the repository or folder you want to work on            |
+| Conversation | One task, its agent history, and its working context        | Ask for work, inspect the result, and continue the same thread |
+| Agent        | The provider CLI that runs the conversation                 | Choose its provider, model, profile, and permission mode       |
+| Worktree     | A Git checkout used by the task                             | Keep independent edits on separate branches and folders        |
+| Panes        | Agent, Editor, Terminal, Browser, Git, and plugin tabs      | Keep the conversation beside what you are reviewing            |
+| Machine      | A computer or server that runs agents                       | Start and follow work on any of your paired machines           |
 
-The interface still uses **feature** in some controls. A feature can be a fix, review, investigation, documentation update, or another focused task.
+Some controls still say **feature** or **session** for a conversation. They mean the same thing.
 
 ## Start with one task
 
-1. Register a project folder.
+1. Add a project: open a folder, or clone a repository from its URL.
 2. Create a conversation and describe the result you want.
 3. Check the selected provider, model, and branch/worktree behavior before sending.
 4. Inspect the files and Git diff, run checks, and answer any requests from the agent.
 5. Commit or continue once you have reviewed the result.
 
-New conversations start with the provider and model from your last accepted **manual** prompt across projects. An explicit conversation override still takes priority. Other controls depend on the provider and model you select.
+A new conversation starts on the provider and model you last sent a prompt with, in any project (see [Select provider, model, and profile](../prompting/#select-provider-model-and-profile)). The other controls depend on the provider and model.
 
 ## Work in parallel deliberately
 
 Separate worktrees let independent agents edit different checkouts. You can also reuse a worktree when two conversations need to inspect the same uncommitted work. Reuse means they share files; it does not create another copy.
 
-An agent can delegate through [MCP & orchestration](../mcp/). The sidebar shows related conversations, requests, and unread replies so you can follow the work across projects.
+An agent can delegate to other conversations through [MCP & orchestration](../mcp/), and several models can discuss or build the same task with `/cadencr:council` and `/cadencr:race`. Follow the work from the [sidebar](../sidebar/) or side by side on the [Agents page](../unified-agent-list/).
 
-## Local work and remote access
+## Where the work runs
 
-Agents and workspace state run on your host machine. Optional [remote access](../remote-access/) pairs another device with that host. The host must remain running for agent work, schedules, and remote control.
+Agents, files, and conversations stay on your own computers. Optional [remote access](../remote-access/) pairs a phone, tablet, or browser with one of them. You can also pair several computers and servers, and [work across machines](../machines/). A machine must keep running CadencR for its agents and schedules to work.
 
 A worktree organizes files. The provider's access mode controls permissions and sandboxing; a worktree itself does not restrict filesystem or network access.
 
 ## Next steps
 
-- [Workspace pages](../workspace-pages/) — find each surface.
-- [Prompt](../prompting/) — provide context and choose the runtime.
-- [Worktrees](../worktrees/) — choose isolation or reuse.
-- [Providers](../providers/) — configure installed CLIs and local connectors.
+- [Workspace pages](../workspace-pages/): find each surface.
+- [Prompt](../prompting/): provide context and choose the runtime.
+- [Worktrees](../worktrees/): choose isolation or reuse.
+- [Providers](../providers/): configure installed CLIs and local connectors.

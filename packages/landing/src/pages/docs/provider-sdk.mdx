@@ -1,11 +1,11 @@
 ---
 layout: "@/layouts/DocLayout.astro"
-title: "cadencr-provider-sdk — agent provider harness"
-description: "Implement the command contract for a native Cadencr agent provider speaking ACP v1."
-lastReviewed: "2026-11-01"
+title: "cadencr-provider-sdk: agent provider harness"
+description: "Implement the command contract for a native CadencR agent provider speaking ACP v1."
+lastReviewed: "2026-12-27"
 ---
 
-`cadencr-provider-sdk` implements the command harness for native Cadencr agent providers. Implement `CadencrProvider` to discover models, run your ACP v1 adapter, optionally manage updates, and declare host integrations. The crate parses reserved command arguments and formats responses.
+`cadencr-provider-sdk` implements the command harness for native CadencR agent providers. Implement `CadencrProvider` to discover models, run your ACP v1 adapter, optionally manage updates, and declare host integrations. The crate parses reserved command arguments and formats responses.
 
 [crates.io](https://crates.io/crates/cadencr-provider-sdk) · [Rust API reference](https://docs.rs/cadencr-provider-sdk) · [README and source](https://github.com/merkr-software/CadencR/tree/main/packages/provider-plugin-sdk-rs)
 
@@ -20,7 +20,7 @@ agent-client-protocol = "3.4"
 serde_json = "1"
 ```
 
-The SDK's **0.6** series uses the ACP Rust SDK **3.4** and speaks **ACP v1** on the wire. When upgrading from 0.5, add `manual_update_checks` to explicit `HostIntegration` struct literals. From 0.4, also add `prewarm`. Both fields default to `false` with `HostIntegration::builder()`. Connectors upgrading from 0.1 also need to align their `agent-client-protocol` dependency so the `SessionConfigOption` types match. The crate and the Cadencr app have independent versions.
+The SDK's **0.6** series uses the ACP Rust SDK **3.4** and speaks **ACP v1** on the wire. When upgrading from 0.5, add `manual_update_checks` to explicit `HostIntegration` struct literals. From 0.4, also add `prewarm`. Both fields default to `false` with `HostIntegration::builder()`. Connectors upgrading from 0.1 also need to align their `agent-client-protocol` dependency so the `SessionConfigOption` types match. The crate and the CadencR app have independent versions.
 
 ## Implement the trait
 
@@ -73,7 +73,7 @@ The harness does not implement ACP session handling or translate a native agent'
 
 ## Command contract
 
-Cadencr executes the binary directly, without a shell. Arguments from the provider descriptor follow the reserved arguments.
+CadencR executes the binary directly, without a shell. Arguments from the provider descriptor follow the reserved arguments.
 
 | Invocation                                                                | Trait method          | Output                                             |
 | ------------------------------------------------------------------------- | --------------------- | -------------------------------------------------- |
@@ -116,23 +116,25 @@ Use `UpdateReport::builder()` to construct a report. The update command must be 
 
 ## Optional slash commands
 
-Override `slash_commands(cwd)` to return the commands and skills your agent accepts as `/name` in a prompt for that directory, so Cadencr's `/` menu is filled before a session starts. Build entries with `SlashCommand::builder()`: `name` (no leading `/`, no whitespace, at most 128 characters, unique), an optional `description` (at most 4096 characters) and a `kind` (`SlashCommandKind::Command` by default, or `Skill`). Return the same list your ACP server sends in `available_commands_update` for that directory; mark live skills with `meta::slash_command_kind_meta(SlashCommandKind::Skill)` on their `_meta` so both group alike.
+Override `slash_commands(cwd)` to return the commands and skills your agent accepts as `/name` in a prompt for that directory, so CadencR's `/` menu is filled before a session starts. Build entries with `SlashCommand::builder()`: `name` (no leading `/`, no whitespace, at most 128 characters, unique), an optional `description` (at most 4096 characters) and a `kind` (`SlashCommandKind::Command` by default, or `Skill`). Return the same list your ACP server sends in `available_commands_update` for that directory; mark live skills with `meta::slash_command_kind_meta(SlashCommandKind::Skill)` on their `_meta` so both group alike.
 
-The default (`None`) exits non-zero, which Cadencr reads as "not supported": it then shows the list the last live session advertised for that directory. Returning `Err` prints `{"message": …}` and the `/` menu shows that error, as it does for a crash (a panic or a signal). The harness validates the list with the host's rules (at most 1000 entries) before printing. Cadencr caches a list for 30 seconds per directory, refreshes it when a live session sends `available_commands_update`, and appends live-only entries (commands your agent's backend knows but the filesystem does not). Do not start a live agent session from this command.
+The default (`None`) exits non-zero, which CadencR reads as "not supported": it then shows the list the last live session advertised for that directory. Returning `Err` prints `{"message": …}` and the `/` menu shows that error, as it does for a crash (a panic or a signal). The harness validates the list with the host's rules (at most 1000 entries) before printing. CadencR caches a list for 30 seconds per directory, refreshes it when a live session sends `available_commands_update`, and appends live-only entries (commands your agent's backend knows but the filesystem does not). Do not start a live agent session from this command.
 
 ## Optional usage limits
 
-Override `quota()` to report how full each usage limit of the account is and when it resets. Cadencr shows it in the sidebar and in Settings, and runs the command with or without a session, so it must not send a prompt. Return `QuotaReport::Available(quota)` with one `QuotaWindow` per limit, `QuotaReport::NotApplicable` for an account without limits, or keep the default `QuotaReport::NotSupported`, shown as unavailable. Leave `used_percent` out when your agent did not report it: a missing value reads as unknown, `0` as nothing used. During a session, `meta::quota_meta(&quota)` on a `session_info_update` pushes the windows that changed.
+`quota()` and its types need a version newer than **0.6.0**.
+
+Override `quota()` to report how full each usage limit of the account is and when it resets. CadencR shows it in the sidebar and in Settings, and runs the command with or without a session, so it must not send a prompt. Return `QuotaReport::Available(quota)` with one `QuotaWindow` per limit, `QuotaReport::NotApplicable` for an account without limits, or keep the default `QuotaReport::NotSupported`, shown as unavailable. Leave `used_percent` out when your agent did not report it: a missing value reads as unknown, `0` as nothing used. During a session, `meta::quota_meta(&quota)` on a `session_info_update` pushes the windows that changed.
 
 ## Optional host integration and `_meta.cadencr`
 
-Override `host_integration()` to return a `HostIntegration` (built with `HostIntegration::builder()`): `compact_command` (slash command the host sends to compact a session), `worktree_config_paths` (relative paths copied into new worktrees) and `resume_command` (`ResumeCommand { program, args }`, with `{session_id}` as the only placeholder). The harness validates it with the host's rules before printing. Declare only what the native agent supports over ACP.
+Override `host_integration()` to return a `HostIntegration` (built with `HostIntegration::builder()`): `compact_command` (slash command the host sends to compact a session), `worktree_config_paths` (relative paths copied into new worktrees) and `resume_command` (`ResumeCommand { program, args }`, with `{session_id}` as the only placeholder). `prewarm`, `manual_update_checks`, and `exclude_launcher_ports` tune how CadencR starts, updates, and watches your agent; the [README](https://github.com/merkr-software/CadencR/tree/main/packages/provider-plugin-sdk-rs) describes each. The harness validates the result with the host's rules before printing. Declare only what the native agent supports over ACP.
 
-The `meta` module builds the `_meta.cadencr` objects Cadencr reads: `permission_mode_meta` on the values of a `category: "mode"` select (mode chip), `access_mode_role_meta` on an access select plus `access_mode_meta` on its values (access chip), and `subagent_background_meta` / `subagent_status_meta` on sub-agent tool calls. Emit the same selects from `models()` and from live `configOptions`.
+The `meta` module builds the `_meta.cadencr` objects CadencR reads: `permission_mode_meta` on the values of a `category: "mode"` select (mode chip), `access_mode_role_meta` on an access select plus `access_mode_meta` on its values (access chip), and `subagent_background_meta` / `subagent_status_meta` on sub-agent tool calls. Emit the same selects from `models()` and from live `configOptions`.
 
 ## Authentication and packaging
 
-Users install and authenticate the native agent CLI through its own commands. Cadencr does not collect or broker provider-account credentials. Keep provider-specific model parsing, command flags, and authentication instructions in the connector package.
+Users install and authenticate the native agent CLI through its own commands. CadencR does not collect or broker provider-account credentials. Keep provider-specific model parsing, command flags, and authentication instructions in the connector package.
 
 The SDK produces a command harness inside your executable. An installable provider also needs its descriptor, icon, and native distribution artifacts. Start from **Settings → Providers** for local authoring, and follow the [provider package contract](https://github.com/merkr-software/CadencR/blob/main/docs/PROVIDER_SPEC/PROVIDER_PACKAGE.md) for those files. The existing [Providers guide](/docs/providers/) covers configuration in the app.
 
@@ -140,7 +142,7 @@ The SDK produces a command harness inside your executable. An installable provid
 
 Exercise your binary's `version` and model-discovery commands, then test an actual ACP session after implementing `run_acp`. The absolute `--cwd` must refer to a real project that the native agent can inspect.
 
-Validate the package with a host descriptor using the Cadencr CLI:
+Validate the package with a host descriptor using the CadencR CLI:
 
 ```bash
 cadencr plugin validate /absolute/path/to/provider --descriptor /absolute/path/to/descriptor.json

@@ -1,0 +1,231 @@
+{
+  "version": "0.18.0",
+  "capturedOn": "2026-12-27",
+  "sourceCommit": "f2b15e333818ecded7f1fa24139bcbc999f79fe5",
+  "environment": "One isolated CadencR dev app (Electron) of this commit on a Mac, with its own database and data directory; the app still displayed version 0.17.3. The missing isAgentFocusLetterKey export was added to the served module for the capture run, because conversations did not open without it. In browser.png, browser-preview.png and index.png, the page shown by the Browser tab was captured from its own native view and placed at its bounds. github-page.png was captured on 2026-12-26 for the plugin's Marketplace listing (plugins/media/page-github-issues/gallery-1.webp), with a local server standing in for GitHub. The four project-settings captures come from commit 425f2e275099d072346c9d2f3236e422b44ec87f, in two isolated runs paired as MacBook and Studio Linux, both on the same Mac; they show the dialog alone.",
+  "data": "Three example Git repositories. The Claude Code conversations, permission, question, goal, worktrees, terminals and processes were produced live by the real app with Claude Haiku 5.5. The Codex and OpenCode conversations and the usage history are synthetic rows; the schedules were created through the app's API. Plan limits were hidden. Some captures are cropped; none is retouched, except that the DEV badge that only development builds show beside the logo was covered with the surrounding background.",
+  "assets": [
+    {
+      "file": "agent-goal.png",
+      "width": 2400,
+      "height": 1600,
+      "sha256": "b17462a918f4bf66b3c043982084c1ec0933ccbf72f4e71772ade3b07a259a57"
+    },
+    {
+      "file": "agents-page.png",
+      "width": 2880,
+      "height": 1800,
+      "sha256": "d8ced72feb771d2c9a6174b0705cdcaffed819ed58cdd2f64d0223f0f346c75e"
+    },
+    {
+      "file": "approvals.png",
+      "width": 2400,
+      "height": 1600,
+      "sha256": "7b25ec1c64bd7f6c3e7a38de74a4e9705c875aca3b0590d7f3a56ab211198249"
+    },
+    {
+      "file": "auto-naming.png",
+      "width": 2400,
+      "height": 1600,
+      "sha256": "441746dc62f1ea7f2716beb597edf835e887c988a63654f0474deaa31b9226db"
+    },
+    {
+      "file": "browser-preview.png",
+      "width": 2400,
+      "height": 1600,
+      "sha256": "674b20445d5707d512820d6a8d50126cd05e78defa58239638bd4c6488533787"
+    },
+    {
+      "file": "browser.png",
+      "width": 2400,
+      "height": 1600,
+      "sha256": "c36a3441f21fdae56afba4e1c3036a3718d86436e4f6d3a2f425c656c57088f2"
+    },
+    {
+      "file": "concept.png",
+      "width": 2880,
+      "height": 1896,
+      "sha256": "82b726fde7ac1d18cf0a0acd00e67d2a06b170da52cbb4f20615aac8d3106eb5"
+    },
+    {
+      "file": "editor.png",
+      "width": 2400,
+      "height": 1600,
+      "sha256": "5717108709b95b04aea946713a5c3f0eba92c886111972f5877a6cadf6944fe6"
+    },
+    {
+      "file": "feature-workspace.png",
+      "width": 2880,
+      "height": 1920,
+      "sha256": "cd5b4021ac8e800c8964d83fcec15ebfa0774c53ad316959551d3ed4f73be6a6"
+    },
+    {
+      "file": "git.png",
+      "width": 2400,
+      "height": 1600,
+      "sha256": "48434e377a0800a1839fff0510a9298b24627a824cf32f4a8867abedf651f456"
+    },
+    {
+      "file": "github-page.png",
+      "width": 2352,
+      "height": 1800,
+      "sha256": "083634a38d7e49ab2a77c2111006daaf52c9fd04f5016f4387f52741b87b78d4"
+    },
+    {
+      "file": "index.png",
+      "width": 2880,
+      "height": 1920,
+      "sha256": "d7f79b34fe7cad6f12385bb3e8c5d6c3a5774581b6f4e1c0b0fde0372d018d4e"
+    },
+    {
+      "file": "launch-graph.png",
+      "width": 2400,
+      "height": 1600,
+      "sha256": "7ade9a0fc9b63fc9e543984239fc27cf959c8c1757eab1fcaad0e063ebef1ee2"
+    },
+    {
+      "file": "marketplace.png",
+      "width": 2400,
+      "height": 1600,
+      "sha256": "3c37d34f9bda07e7dafeb5e3cd31bba9454b1e4be213572b91ea9e727642d6f8"
+    },
+    {
+      "file": "mcp.png",
+      "width": 2400,
+      "height": 1600,
+      "sha256": "305054a7b55f1a03f13f602f23b1e3bbda35b8a729323ab105a10b7e242aa282"
+    },
+    {
+      "file": "processes.png",
+      "width": 2400,
+      "height": 1600,
+      "sha256": "c5794abc77e7b728d548fac4326b2fcc189020e6f2c33675ea93be98a491f6ed"
+    },
+    {
+      "file": "project-settings-actions.png",
+      "width": 2080,
+      "height": 1440,
+      "sha256": "6a14cab3911c9749dd43c64a8e48047e53ac2727e26b0a4710a1000cd0b47512"
+    },
+    {
+      "file": "project-settings-git.png",
+      "width": 2080,
+      "height": 1440,
+      "sha256": "479ce6d4223910dd32423aef17dfee94003885c7ded9dfa810bbaf728580949a"
+    },
+    {
+      "file": "project-settings-worktrees.png",
+      "width": 2080,
+      "height": 1440,
+      "sha256": "0b4f53f7174b6a645ad33068ee42a20c41bfe8a1f70e899c6923f631b3564f66"
+    },
+    {
+      "file": "project-settings.png",
+      "width": 2080,
+      "height": 1440,
+      "sha256": "28455f3d2d32f30dc080fa68a88dc7317968a05ac40e8ecd0a4a514ec45a1ae6"
+    },
+    {
+      "file": "prompting.png",
+      "width": 1866,
+      "height": 298,
+      "sha256": "b12ec3808ca235d1a01166c51a2be6a383dd65c4b6a4720b3426f398321357df"
+    },
+    {
+      "file": "providers.png",
+      "width": 2400,
+      "height": 926,
+      "sha256": "74e2fb9b01bcf96b42a240afebd5052e53a4da36fa4ceab1cebfa87ba8a106a3"
+    },
+    {
+      "file": "question.png",
+      "width": 2400,
+      "height": 1600,
+      "sha256": "10fe5df8ee4955b81ade4970926f307dc86a7e88f0b6f79af57ac27076087bdf"
+    },
+    {
+      "file": "rewind-and-fork.png",
+      "width": 1886,
+      "height": 660,
+      "sha256": "694cf620498694ab1e78590393ac648614cbd0391a9542026f1864b119a9ca47"
+    },
+    {
+      "file": "schedules-overview.png",
+      "width": 2400,
+      "height": 1600,
+      "sha256": "f05a2999d9f9691c185786e79e5c5f7fc4b02cb4adf69f6b16bc3b6b17e959d7"
+    },
+    {
+      "file": "schedules.png",
+      "width": 2400,
+      "height": 2000,
+      "sha256": "d112fa4cfdb2e8bc31777671ae3102829c9955341c7a23dfdb19ed0f9ff6217a"
+    },
+    {
+      "file": "session-view.png",
+      "width": 1886,
+      "height": 1460,
+      "sha256": "d92440afa5b74d9b5984064cb3c32ffd193c3a99b7eda275f5fb8903fc2cdc07"
+    },
+    {
+      "file": "settings.png",
+      "width": 2400,
+      "height": 1480,
+      "sha256": "f0e771d1beb3852ed0e7ed8c17ff2a50ac6f5c4f6226a45cc3b6b78984cd1edb"
+    },
+    {
+      "file": "shortcuts.png",
+      "width": 2400,
+      "height": 1600,
+      "sha256": "4ec7482fce553bcf688756a026aa9ddc1edbea37bffe107d55944e8b0fcc757b"
+    },
+    {
+      "file": "sidebar-details.png",
+      "width": 2400,
+      "height": 1600,
+      "sha256": "fe6f188873326dd65eba94d21a4976be9c4492d957367925e5ce2ee395da13a5"
+    },
+    {
+      "file": "sidebar.png",
+      "width": 2400,
+      "height": 1600,
+      "sha256": "202ee76a9b62745c3afe0bbd739ba6082ff1a09891a9015b53d4a3bf03ae169b"
+    },
+    {
+      "file": "storage.png",
+      "width": 2400,
+      "height": 1600,
+      "sha256": "ae86d0940157cb204ad8f4fa8d08ae79a8218f22a642fcad299e91ae2aae83f8"
+    },
+    {
+      "file": "terminal.png",
+      "width": 2400,
+      "height": 1600,
+      "sha256": "d8c0986e76666bbf80339086fdf500d008fee5c395d644f5b338a9ec4088866f"
+    },
+    {
+      "file": "themes.png",
+      "width": 2400,
+      "height": 1600,
+      "sha256": "65ef5e73af26871ff3421c0ef4058b990e389c5bb19b5833b438935d0978fd66"
+    },
+    {
+      "file": "usage-messages.png",
+      "width": 2400,
+      "height": 1600,
+      "sha256": "43cbf5dcd0e80ec3a5bdc140a7227f4172e3a144b4236821779639bc34594157"
+    },
+    {
+      "file": "usage-stats.png",
+      "width": 2400,
+      "height": 1600,
+      "sha256": "32e8da9b59cf8cd8426ecfa974a7d37a30bed8a6644f9691bee40dfe318a5d29"
+    },
+    {
+      "file": "worktrees.png",
+      "width": 2400,
+      "height": 1600,
+      "sha256": "dc2ee24d62d738b676aef9f9d43f1480010723d9be85706b33d1a6b20a62127d"
+    }
+  ]
+}

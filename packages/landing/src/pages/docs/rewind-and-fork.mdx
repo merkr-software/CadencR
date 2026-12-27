@@ -2,19 +2,19 @@
 layout: "@/layouts/DocLayout.astro"
 title: "Rewind & Fork"
 description: "Return to an earlier turn or branch a conversation while understanding what happens to code."
-lastReviewed: "2026-10-13"
-version: "0.13.0"
+lastReviewed: "2026-12-27"
+version: "0.18.0"
 ---
 
 import DocScreenshot from "@/components/docs/DocScreenshot.astro";
-import pageImage from "@/assets/docs/v0.13.0/rewind-and-fork.png";
+import pageImage from "@/assets/docs/v0.18.0/rewind-and-fork.png";
 
-Use the hover actions or context menu on an eligible, persisted **user message** to rewind or fork from that point. Availability depends on the provider's conversation-branching capability and the task's stored history/checkpoints.
+Use the hover actions or context menu on an eligible, persisted **user message** to rewind or fork from that point. They are available in **Claude Code, Codex, and OpenCode** conversations.
 
 <DocScreenshot
   src={pageImage}
-  alt="Fork and Rewind actions on a user message in an example conversation. Provider support determines availability."
-  caption="Fork and Rewind actions on a user message in an example conversation. Provider support determines availability."
+  alt="Copy, Fork, and Rewind buttons under a user message."
+  caption="Actions under one of your messages. Fork and Rewind depend on the provider."
   bordered={false}
   rounded
   elevated
@@ -35,11 +35,13 @@ Use the hover actions or context menu on an eligible, persisted **user message**
 2. Hover the message or open its context menu, then choose **Rewind**.
 3. Review the selected checkpoint and any warning about local changes.
 4. Confirm only when the code restore and conversation cut match your intent.
-5. Review the resulting files before sending a replacement prompt.
+5. Review the resulting files. The message you selected returns to the prompt as a draft, ready to edit and send again.
 
 Checkpoints are captured before turns. They cover tracked/staged code as supported by the checkpoint implementation; existing untracked local files are preserved. They are not a complete backup of every file on the machine.
 
-If transcript branching or the required code restore cannot complete, CadencR reports the failure and aborts rather than silently presenting a successful rewind. Older messages or capture failures can lack a usable checkpoint. In that case, conversation context can be rewound while code stays unchanged; inspect whether the result actually restored code.
+If the working folder has uncommitted changes, CadencR asks you to confirm before discarding them.
+
+If the conversation or the code cannot be restored, CadencR says so and aborts. A message with no checkpoint, or a folder that is not a Git repository, is different: the conversation is rewound, the code stays as it is, and CadencR tells you that there was no checkpoint.
 
 ## Fork step by step
 
@@ -49,7 +51,7 @@ Both conversations share the source checkout. Coordinate edits or move to an iso
 
 ## Provider support
 
-The built-in branching implementations cover **Claude Code, Codex, and OpenCode**. The Cursor plugin and local connectors need their own advertised branching capability. Do not assume a native CLI's similarly named command is available through CadencR.
+Rewind and Fork work with **Claude Code**, **Codex**, and **OpenCode** (1.x and 2.x). They are not available with the Cursor and Google Antigravity plugins, nor with local connectors.
 
 Codex branches at safe turn boundaries. A selected message inside a turn containing multiple user messages can be refused because it cannot be cut safely. CadencR reports that limitation rather than branching at another prompt.
 
@@ -59,6 +61,6 @@ Use **Sync from CLI** in Session Info on supported provider conversations to app
 
 ## Related guides
 
-- [Session view](../session-view/) — locate and read earlier prompts.
-- [Worktrees](../worktrees/) — shared versus separate checkouts.
-- [Git](../git/) — inspect files before and after an operation.
+- [Session view](../session-view/): locate and read earlier prompts.
+- [Worktrees](../worktrees/): shared versus separate checkouts.
+- [Git](../git/): inspect files before and after an operation.

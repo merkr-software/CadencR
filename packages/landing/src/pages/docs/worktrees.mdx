@@ -2,19 +2,21 @@
 layout: "@/layouts/DocLayout.astro"
 title: "Worktrees"
 description: "Choose a branch and checkout for a task, reuse work safely, and control cleanup."
-lastReviewed: "2026-10-13"
-version: "0.13.0"
+lastReviewed: "2026-12-27"
+version: "0.18.0"
 ---
 
 import DocScreenshot from "@/components/docs/DocScreenshot.astro";
-import pageImage from "@/assets/docs/v0.13.0/worktrees.png";
+import projectGitImage from "@/assets/docs/v0.18.0/project-settings-git.png";
+import projectWorktreesImage from "@/assets/docs/v0.18.0/project-settings-worktrees.png";
+import pageImage from "@/assets/docs/v0.18.0/worktrees.png";
 
 A Git worktree is another checked-out folder belonging to the same repository. Separate worktrees let independent tasks edit different folders and branches.
 
 <DocScreenshot
   src={pageImage}
-  alt="The current branch and working-context controls for the example conversation."
-  caption="The current branch and working-context controls for the example conversation."
+  alt="The menu for where the agent works: on a branch, in a new worktree, from another branch, or from another branch with a worktree."
+  caption="Choose where the agent works before you send the first prompt."
   bordered={false}
   rounded
   elevated
@@ -22,15 +24,15 @@ A Git worktree is another checked-out folder belonging to the same repository. S
 
 ## Choose the working context before sending
 
-The branch/worktree selector describes where the next task runs. Available choices depend on the selected branch and existing checkouts.
+The branch and worktree selector says where the next task runs. The available choices depend on the selected branch and existing checkouts. A folder that is not a Git repository, or has no commit yet, cannot have worktrees.
 
-| Choice                           | Result                                                                   | Good use                                                     |
-| -------------------------------- | ------------------------------------------------------------------------ | ------------------------------------------------------------ |
-| New worktree                     | A separate folder and task branch                                        | Independent implementation or parallel work                  |
-| Reuse worktree                   | An existing live checkout                                                | Review, rescue, or continuation of the same uncommitted work |
-| Project folder / no new worktree | Work in the project's existing folder, with the selected branch behavior | Deliberate work in the current checkout or non-Git folder    |
-
-Some flows also create a new branch in the project folder. Read both the branch and folder choice; a new branch alone does not create another checkout.
+| Choice                        | Result                                           | Good use                                                         |
+| ----------------------------- | ------------------------------------------------ | ---------------------------------------------------------------- |
+| **On branch**                 | The project's own folder, on an existing branch  | Small work in the current checkout                               |
+| **From branch**               | A new branch in the project's own folder         | A new branch without another folder                              |
+| **New worktree**              | A separate folder on the branch you selected     | Work on an existing branch without touching the project's folder |
+| **From branch with worktree** | A separate folder and a new branch               | Independent implementation or parallel work                      |
+| **Reuse worktree**            | An existing checkout, with its uncommitted files | Review, rescue, or continuation of the same work                 |
 
 A branch change or new branch can be deferred until the first prompt starts setup. Its pending state stays visible. New task branch naming can use the name generated from that first prompt.
 
@@ -42,15 +44,24 @@ Shared worktrees mean shared files. Two conversations can inspect the same uncom
 
 ## Setup commands and progress
 
-Project settings can define setup commands for new worktrees. Commands run in an interactive login-shell environment. Setup status and output appear in the conversation title block; output persists across reopen, reconnect, and service restart.
+**Project Settings → Git & Automation** holds the **Worktree setup commands**, run in each new worktree, and the branch prefix. Commands run in an interactive login-shell environment. The start of the conversation shows each step: branch, worktree, then setup commands. Their output persists across reopen, reconnect, and service restart.
 
-An interrupted or failed setup shows an error and can be retried. Resolve that error before expecting the agent to work in the intended checkout.
+<DocScreenshot
+  src={projectGitImage}
+  alt="Project settings for storefront on the Git & Automation page, with a branch prefix, setup commands, and destroy commands."
+  caption="The branch prefix and the commands of a project's worktrees."
+  bordered={false}
+  rounded
+  elevated
+/>
+
+An interrupted or failed setup shows an error with **Retry setup**. Resolve that error before expecting the agent to work in the intended checkout.
 
 The selected source branch remains the task's comparison target. It does not automatically become `main` when setup finishes.
 
 ## Destroy commands
 
-Project settings can also define destroy commands: your own cleanup (stop containers, drop a database, release ports). They run inside the worktree **before** CadencR removes it, whether from the Archive dialog, Project settings → Worktrees, or an agent's archive, in the same login-shell environment as setup. In an archive, they are a step of their own, listed just before the worktree in the progress toast and the cleanup dialog.
+The same page holds the **Worktree destroy commands**: your own cleanup (stop containers, drop a database, release ports). They run inside the worktree **before** CadencR removes it, whether from the Archive dialog, **Project Settings → Worktrees**, or an agent's archive, in the same login-shell environment as setup. In an archive, they are a step of their own, listed just before the worktree in the progress toast and the cleanup dialog.
 
 A removal that would lose uncommitted changes asks for confirmation before they run. If a destroy command fails or runs longer than 10 minutes, the worktree is kept and the error shows the last lines of its output. You then choose: fix the commands and retry, which runs them again, or remove the worktree without running them, leaving whatever they were meant to clean up as it is. The archive tool agents use cannot make that choice for you: it leaves the worktree and tells the agent to ask you. Since a retry runs the commands again, write them so a second run is harmless (`docker compose down`, `dropdb --if-exists`).
 
@@ -65,7 +76,18 @@ A removal that would lose uncommitted changes asks for confirmation before they 
 
 Archiving preserves conversation history and moves it out of active lists. The dialog can include related parent/descendant conversations and shows their counts.
 
-When applicable, separate options remove the worktree, remove the branch, or kill terminals. The interface checks Git state and warns about unmerged branches, local changes, and residual folders. Review every selected option before confirming.
+When applicable, separate options remove the worktree, remove the branch, kill terminals, or close browser tabs. If CadencR closes before the cleanup ends, it can be resumed. The interface checks Git state and warns about unmerged branches, local changes, and residual folders. Review every selected option before confirming.
+
+**Project Settings → Worktrees** lists what is left on disk, grouped by active conversations, archived ones, and no conversation. Remove a worktree there with two clicks. If Git refuses because it has local changes, the row says so and lets you force the removal.
+
+<DocScreenshot
+  src={projectWorktreesImage}
+  alt="Project settings for storefront on the Worktrees page: worktrees of active conversations, then of archived ones, each with its path and branch."
+  caption="Every worktree of a project, and what still uses it."
+  bordered={false}
+  rounded
+  elevated
+/>
 
 Deleting an archived conversation is permanent. Do not infer folder or branch removal solely from whether the conversation was active or archived; use the options shown.
 
@@ -75,6 +97,6 @@ A worktree is a Git organization mechanism. Provider access modes and sandbox po
 
 ## Related guides
 
-- [Git](../git/) — branches, targets, and conflict recovery.
-- [Prompt](../prompting/) — first-prompt controls and reuse.
-- [Rewind & Fork](../rewind-and-fork/) — history and code checkpoints.
+- [Git](../git/): branches, targets, and conflict recovery.
+- [Prompt](../prompting/): first-prompt controls and reuse.
+- [Rewind & Fork](../rewind-and-fork/): history and code checkpoints.

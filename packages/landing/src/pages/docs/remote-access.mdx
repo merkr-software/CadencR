@@ -2,23 +2,25 @@
 layout: "@/layouts/DocLayout.astro"
 title: "Remote access"
 description: "Pair a phone, tablet, or browser with the host running your workspace."
-lastReviewed: "2026-10-13"
-version: "0.13.0"
+lastReviewed: "2026-12-27"
+version: "0.18.0"
 ---
 
 Remote access lets a browser on another device control the workspace running on your host. It lives in **Settings › Machines**, under **Devices**; the remote access button in the sidebar opens it there.
 
 ## Pair a device
 
-1. Keep CadencR running on the host machine.
-2. Enable remote access and choose an available connection address.
-3. Use the pairing link or QR code on the other device.
-4. Follow the certificate and pairing information shown by the host.
-5. Check that the device appears in the connected-device list.
+1. On the computer, open **Settings › Machines › Devices** and turn remote access on.
+2. Choose how the device reaches the computer: the local network, Tailscale, or a private tunnel.
+3. Scan the code with the phone's camera, or use **Copy link** and open the link on the other device. A code works once and expires after two minutes; show a new one when needed.
+4. The browser warns once about the certificate, because the computer signs its own. Compare the SHA-256 fingerprint in the warning's details with the one CadencR shows, then continue.
+5. Turn on **Stay signed in on this device** if it is yours. Otherwise it pairs again once the tab is closed.
 
-The service uses a separate HTTPS listener for remote clients. A reachable LAN or configured Tailscale connection can provide the network path. Remote access is opt-in; a pairing link is access information, so share it only with the device you intend to pair.
+A device you pair gets full access to the workspace, so share a pairing link only with the device it is meant for. Remote access is off until you turn it on.
 
-The **Devices** list shows each device, whether it is connected now, and the machine it was added through. Revoking a device signs it out of every machine you paired, not only this one. Addresses, the certificate, a tunnel for use away from home and the recent activity are under **Remote access details**. Remote-browser notifications are configured on that device.
+**Keep this computer awake** prevents sleep while remote access is on. Closing the lid or a low battery still puts the computer to sleep.
+
+The **Devices** list shows each device, whether it is connected now, and the machine it was added through. Revoking a device signs it out of every machine you paired, not only this one. Addresses, the certificate, a tunnel for use away from home and the recent activity are under **Remote access details**.
 
 ## Pair another machine
 
@@ -43,11 +45,11 @@ You can read and steer conversations, answer requests, inspect files/Git, and us
 
 The embedded **Browser** uses Electron's desktop browser surface and is not available inside a remote browser client. Its tab explains that requirement. Use a reachable preview URL in your device's own browser when appropriate.
 
-Neovim's modal terminal interface may use a built-in-editor fallback on touch devices. Capabilities that depend on desktop-native operations can differ from the browser interface.
+Full Neovim is replaced by the built-in editor on phones and tablets. Capabilities that depend on desktop-native operations can differ from the browser interface.
 
 ## Install as a PWA and enable notifications
 
-Use your browser's **Install** or **Add to Home Screen** action when available. The installed web app uses the same paired host and workspace; it does not move agents onto the phone.
+Use your browser's **Install** or **Add to Home Screen** action when available. The installed web app uses the same paired host and workspace; it does not move agents onto the phone. On an iPhone or iPad, the Home Screen app is paired separately from the browser: open it and scan a new code.
 
 Enable Web Push from the paired client's notification settings and allow notifications in that browser/OS. The host must remain running for activity and delivery.
 
@@ -57,12 +59,12 @@ Tap links to open them; dragging link text preserves selection. Long press enabl
 
 ## If the device cannot connect
 
-Check that remote access is enabled, the host is running, the chosen network address is reachable, and the device remains paired. Follow any certificate or authentication error shown. A remote dev renderer must be pre-built for service hosting; Vite alone does not provide the remote bundle.
+Check that remote access is enabled, the host is running, the chosen network address is reachable, and the device remains paired. Follow any certificate or authentication error shown. If pairing is refused, the code was used or has expired: show a new one.
 
 ## Related guides
 
-- [Work across machines](../machines/) — run conversations on your other machines.
-- [Command line](../cli/) — run CadencR headless with `cadencr serve`.
-- [Settings](../settings/) — Web Push and notifications.
-- [Terminal](../terminal/) — host-side shells.
-- [Browser](../browser/) — desktop browser capabilities.
+- [Work across machines](../machines/): run conversations on your other machines.
+- [Command line](../cli/): run CadencR headless with `cadencr serve`.
+- [Settings](../settings/): Web Push and notifications.
+- [Terminal](../terminal/): host-side shells.
+- [Browser](../browser/): desktop browser capabilities.

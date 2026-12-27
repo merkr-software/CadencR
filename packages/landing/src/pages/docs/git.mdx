@@ -1,20 +1,20 @@
 ---
 layout: "@/layouts/DocLayout.astro"
 title: "Git in CadencR"
-description: "Review changes, manage branches and stashes, and work with GitHub or GitLab review."
-lastReviewed: "2026-10-13"
-version: "0.13.0"
+description: "Review changes, manage branches and stashes, and review pull requests on GitHub, GitLab, or Bitbucket."
+lastReviewed: "2026-12-27"
+version: "0.18.0"
 ---
 
 import DocScreenshot from "@/components/docs/DocScreenshot.astro";
-import pageImage from "@/assets/docs/v0.13.0/git.png";
+import pageImage from "@/assets/docs/v0.18.0/git.png";
 
 Open **Git** in a conversation workspace to inspect its checkout, branch history, and review context. Git operates on the conversation's working folder and comparison target.
 
 <DocScreenshot
   src={pageImage}
-  alt="The current Git changes view showing a real diff in the example repository."
-  caption="The current Git changes view showing a real diff in the example repository."
+  alt="The Git tab's Changes view with the changed files and the diff of src/checkout.ts."
+  caption="The changes of a conversation's worktree, file by file."
   bordered={false}
   rounded
   elevated
@@ -22,21 +22,22 @@ Open **Git** in a conversation workspace to inspect its checkout, branch history
 
 ## Review working changes
 
-The Changes view separates the changed-file list from the patches, so large diffs can load as needed. Use tree or flat layout, inspect conflicts first, and mark viewed files as you review. Untracked directories expand into individual files.
+The Changes view separates the changed-file list from the patches, so large diffs can load as needed. Use tree or flat layout, inspect conflicts first, and mark viewed files as you review. Untracked folders expand into individual files. Past 2,000 untracked files, the largest folders with nothing tracked in them each become a single row with a file count: such a folder is usually a build output or a dependency folder to add to `.gitignore`.
 
 Stage or unstage each file using its control. Pending operations show progress until Git confirms the state. Open a file in Editor when you need to change it. Review unresolved conflicts and unsaved work before staging.
 
-The nearby diff toolbar controls **Unified/Split** presentation. That preference is shared with Git settings. Image diffs show added, deleted, or before/after previews instead of empty binary panels.
+The diff toolbar switches between **Unified** and **Split**. That preference is shared with Git settings. Image diffs show added, deleted, or before/after previews instead of empty binary panels. A very large diff waits for you to choose to display it.
 
 ## Inspect history, branches, and stashes
 
-| View                          | What you can inspect                                                            |
-| ----------------------------- | ------------------------------------------------------------------------------- |
-| Changes                       | Uncommitted files and patches in the working checkout                           |
-| Comparison against the target | What this task's branch changes relative to its target                          |
-| Commit graph                  | Branch history, individual commits, and commit-level diffs                      |
-| Branches                      | Search local/remote branches and inspect their graphs without checking them out |
-| Stashes                       | Descriptions, timestamps, file statistics, and the exact saved diff             |
+| View                          | What you can inspect                                                                   |
+| ----------------------------- | -------------------------------------------------------------------------------------- |
+| Changes                       | Uncommitted files and patches in the working checkout                                  |
+| Comparison against the target | What this task's branch changes relative to its target                                 |
+| Commit graph                  | Branch history, which commits are pushed, and the diff of each commit                  |
+| Branches                      | Search local/remote branches and inspect their graphs without checking them out        |
+| Stashes                       | Descriptions, timestamps, file statistics, and the exact saved diff                    |
+| Pull request                  | The branch's pull or merge request: description, checks, approvals, and review threads |
 
 Create a named stash, optionally including untracked files. Existing stashes offer **Apply**, **Pop**, and **Drop**. Apply keeps the stash, Pop applies then removes it when successful, and Drop discards it. Destructive actions require confirmation; conflicts return to the working changes for resolution.
 
@@ -44,7 +45,9 @@ Create a named stash, optionally including untracked files. Existing stashes off
 
 The Update controls show the incoming branch and ahead/behind counts. Choose **merge** or **rebase**, then follow the operation's output.
 
-If there are conflicts, open the affected files in Editor. Accept the current side, incoming side, or both as appropriate, review the result, then continue or abort the update. The comparison target comes from the selected source branch; it is not always `main`.
+If there are conflicts, open the affected files in Editor. Accept the current side, incoming side, or both as appropriate, review the result, then continue or abort the update. If you leave the conversation in between, a banner in Git offers **Continue** and **Abort** for the unfinished merge or rebase.
+
+The comparison target comes from the selected source branch; it is not always `main`. The **Conversation branches** panel changes it, and links other branches to the conversation when a task spans several.
 
 ## Commit and push
 
@@ -61,9 +64,24 @@ If there are conflicts, open the affected files in Editor. Accept the current si
 
 The push dialog supports keyboard submission, live output, background execution, and reopening a running push.
 
-## Connect GitHub or GitLab
+## Merge into the target branch
 
-Configure the remote-host connection in **Settings → Git → Remote connections**. CadencR supports GitHub pull requests and GitLab merge requests through a shared review workflow. The connection UI reports missing authentication, unavailable tools, or throttling; check those messages when review data cannot load.
+**Merge** brings the conversation's branch into its target branch on this machine. Choose how in the confirmation dialog, and save the choice as your default if you want:
+
+| Strategy              | Result                                                                          |
+| --------------------- | ------------------------------------------------------------------------------- |
+| **Git default**       | Fast-forwards when possible, otherwise creates a merge commit                   |
+| **No fast-forward**   | Always creates a merge commit                                                   |
+| **Fast-forward only** | Refuses when the target has moved on                                            |
+| **Squash**            | Stages the combined changes in the target checkout and leaves the commit to you |
+
+The merge is refused while the target checkout holds uncommitted changes. Only commits are merged: uncommitted changes in the conversation's worktree stay there. When the target is a remote branch, CadencR merges into its local branch; push it afterwards. A merge that conflicts is undone, and the dialog lists the conflicting files: update the branch, resolve them there, then merge again. The output is shown live and the merge can continue in the background. The default strategy is in **Settings → Git**.
+
+## Connect GitHub, GitLab, or Bitbucket
+
+Configure the remote-host connection in **Settings → Git → Remote connections**. CadencR supports GitHub pull requests, GitLab merge requests, and Bitbucket pull requests through a shared review workflow.
+
+Paste an access token, or, for GitHub and GitLab, let CadencR reuse the login of the `gh` or `glab` command. Bitbucket needs an API token and the email of your Atlassian account. The connection UI reports missing authentication, unavailable tools, or throttling; check those messages when review data cannot load.
 
 Disconnecting a host revokes its stored or CLI-derived access in CadencR. Credentials belong to the exact connected host; a custom GitLab host needs matching authentication.
 
@@ -75,8 +93,23 @@ The sidebar and Git view show proposal and check health. Open the review view to
 2. Select the comments you want to address, or select all relevant comments.
 3. Send the selected review context to the agent.
 4. Review the resulting code changes before committing and pushing again.
+5. Reply on the host from the same thread when it is settled.
 
 The **Open compare / PR** action can still open the forge's comparison page. It complements the integrated review workflow.
+
+### Merge it on the host
+
+The same view merges the pull or merge request when the host allows it. Choose the merge method and whether to delete the source branch. When checks are still running, choose to merge once they pass; a repository with a merge queue or merge train adds it there instead.
+
+CadencR shows what blocks the merge, such as a missing permission, a conflict, or a required check. If someone pushes while the dialog is open, it warns you and waits for you to accept the new commit.
+
+To review pull requests without a conversation, use the [GitHub page](../workspace-pages/#pages-from-plugins).
+
+## Clone a repository
+
+In the sidebar, open the add menu of **Projects** and choose **Clone from a URL…**. CadencR clones the repository on this machine with the credentials Git already uses there, then adds it as a project. You can follow the progress and cancel; a failed clone says why and what to fix.
+
+A clone contains only what Git tracks. Recreate ignored files such as `.env` yourself.
 
 ## Keyboard reference
 
@@ -84,6 +117,6 @@ Use [Shortcuts](../shortcuts/) for Git views, files, staging, review comments, a
 
 ## Related guides
 
-- [Worktrees](../worktrees/) — choose and clean up the task checkout.
-- [Editor](../editor/) — inspect and resolve files.
-- [Feature workspace](../feature-workspace/) — use Git beside the agent.
+- [Worktrees](../worktrees/): choose and clean up the task checkout.
+- [Editor](../editor/): inspect and resolve files.
+- [Feature workspace](../feature-workspace/): use Git beside the agent.

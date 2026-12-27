@@ -1,11 +1,11 @@
 ---
 layout: "@/layouts/DocLayout.astro"
-title: "cadencr-tab-backend — native custom tab backends"
+title: "cadencr-tab-backend: native custom tab backends"
 description: "Write a Rust backend for a custom tab with stdio framing, scoped API access, and conformance checks."
-lastReviewed: "2026-10-31"
+lastReviewed: "2026-12-27"
 ---
 
-`cadencr-tab-backend` is the Rust helper for a custom tab's native executable. Cadencr starts the process on the first `backend.request()` and exchanges newline-delimited JSON over stdin/stdout. The crate handles the handshake, framing, worker pool, and error responses.
+`cadencr-tab-backend` is the Rust helper for a custom tab's native executable. CadencR starts the process on the first `backend.request()` and exchanges newline-delimited JSON over stdin/stdout. The crate handles the handshake, framing, worker pool, and error responses.
 
 [crates.io](https://crates.io/crates/cadencr-tab-backend) · [Rust API reference](https://docs.rs/cadencr-tab-backend) · [README and source](https://github.com/merkr-software/CadencR/tree/main/packages/tab-backend-sdk-rs)
 
@@ -19,7 +19,7 @@ cadencr-tab-backend = "0.2"
 serde_json = "1"
 ```
 
-The crate uses std threads and blocking handlers; an async runtime is not required. Its version is independent of Cadencr's app version. The current stdio protocol is **1**.
+The crate uses std threads and blocking handlers; an async runtime is not required. Its version is independent of CadencR's app version. It speaks stdio protocols **1** and **2**; protocol 2 adds [events](#send-events).
 
 ## Write a handler
 
@@ -90,7 +90,28 @@ try {
 }
 ```
 
-The host owns the process lifetime, with a backend per plugin/conversation. It may stop idle processes; keep durable state outside process memory. Open the tab's **Activity** to inspect startup failures, exits, and stderr logs.
+The host owns the process lifetime, with one backend per plugin and conversation. It runs while the tab is open, even behind another conversation, and stops shortly after the tab closes. Keep durable state outside process memory. Open the tab's **Activity** to inspect startup failures, exits, and stderr logs.
+
+## Send events
+
+Declare `"protocol": 2` to push events to the tab without a request. Take an emitter from the context, keep a clone in a background thread, and send at most 64 KiB of JSON per event:
+
+```rust
+use cadencr_tab_backend::{Context, Error};
+use serde_json::{json, Value};
+
+fn start(cx: &Context) -> Result<Value, Error> {
+    let emitter = cx.emitter();
+    std::thread::spawn(move || {
+        if let Err(error) = emitter.emit("build.done", json!({ "ok": true })) {
+            eprintln!("could not send the event: {error}");
+        }
+    });
+    Ok(json!("started"))
+}
+```
+
+The tab listens with `client.backend.subscribe("build.done", handler)`. Subscribe before the request that starts the work. See the [backend-clock example](https://github.com/merkr-software/CadencR/tree/main/examples/custom-tabs/backend-clock).
 
 ## Context and persistence
 
@@ -131,7 +152,7 @@ fn git_status(cx: &Context) -> Result<Value, Error> {
 }
 ```
 
-This request requires `git:read` in the tab manifest. The client restricts its base URL to loopback HTTP, ignores proxy environment variables, and decodes Cadencr's `{error, code}` failures. The token is for this backend's plugin API grant; it is not the desktop's main API token.
+This request requires `git:read` in the tab manifest. The client restricts its base URL to loopback HTTP, ignores proxy environment variables, and decodes CadencR's `{error, code}` failures. The token is for this backend's plugin API grant; it is not the desktop's main API token.
 
 ## Test and validate
 
@@ -152,7 +173,7 @@ mod tests {
 }
 ```
 
-`TestHost::session()` exercises the handshake and framing in memory. Test the actual executable too, with the Cadencr CLI:
+`TestHost::session()` exercises the handshake and framing in memory. Test the actual executable too, with the CadencR CLI:
 
 ```bash
 cadencr plugin validate /absolute/path/to/example-tab --kind tab

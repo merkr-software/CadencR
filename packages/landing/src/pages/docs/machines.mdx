@@ -2,8 +2,8 @@
 layout: "@/layouts/DocLayout.astro"
 title: "Work across machines"
 description: "Pair your computers and servers, then start, follow and hand off agent work on any of them."
-lastReviewed: "2026-12-12"
-version: "0.17.0"
+lastReviewed: "2026-12-27"
+version: "0.18.0"
 ---
 
 import DocScreenshot from "@/components/docs/DocScreenshot.astro";
@@ -11,7 +11,7 @@ import pairedImage from "@/assets/docs/v0.17.0/machines-paired.png";
 import pickerImage from "@/assets/docs/v0.17.0/machines-picker.png";
 import remoteImage from "@/assets/docs/v0.17.0/machines-remote-conversation.png";
 import autoImage from "@/assets/docs/v0.17.0/machines-auto.png";
-import preferredImage from "@/assets/docs/v0.17.0/machines-preferred.png";
+import preferredImage from "@/assets/docs/v0.18.0/project-settings.png";
 import queueImage from "@/assets/docs/v0.17.0/machines-offline-queue.png";
 import scheduleImage from "@/assets/docs/v0.17.0/machines-schedule.png";
 import handoffImage from "@/assets/docs/v0.17.0/machines-handoff.png";
@@ -73,7 +73,7 @@ Editor, terminal, Git and the browser of a remote conversation stay on the machi
 
 ## Let Auto choose
 
-**Auto** picks among the machines that are online now and can run the chosen provider, in this order: the project's preferred machine, a machine that has the project (then one that can clone it), the machine you are on, the least busy, a machine on AC power, then by name. The composer shows the pick and why, for example **Auto · Studio Linux — pinned, has the project**. Auto is resolved again right before sending, and the decision is kept on the conversation.
+**Auto** picks among the machines that are online now and can run the chosen provider, in this order: the project's preferred machine, a machine that has the project (then one that can clone it), the machine you are on, the least busy, a machine on AC power, then by name. The composer shows the pick and why, for example **Auto · Studio Linux**: pinned, has the project. Auto is resolved again right before sending, and the decision is kept on the conversation.
 
 <DocScreenshot
   src={autoImage}
@@ -88,7 +88,7 @@ To prefer a machine for one project, open the project's **Project Settings › G
 
 <DocScreenshot
   src={preferredImage}
-  alt="Project settings for shop-api with Preferred machine set to Studio Linux."
+  alt="The General page of the storefront project's settings, with Preferred machine set to Studio Linux."
   caption="A project's preferred machine."
   bordered={false}
   rounded
@@ -110,7 +110,7 @@ An offline machine stays in the **Runs on** menu, marked **Offline: your prompt 
 
 A task the other machine refuses shows its reason with **Retry** and **Cancel**. One whose conversation started but whose prompt did not run shows a warning with **Open**, which puts the prompt back in that conversation's draft. Auto never queues: it only picks machines that are online.
 
-The queue lives on the machine you sent from: it delivers while that machine runs.
+The queue lives on the machine you sent from: it delivers while that machine runs. A queued task starts with the other machine's default profile, and without Fast mode.
 
 ## Schedules on another machine
 
@@ -174,7 +174,7 @@ Repeat for every machine whose conversations should notify the phone. The deskto
 
 ## Related guides
 
-- [Remote access](../remote-access/) — pair phones and browsers, and the network setup.
-- [Command line](../cli/) — `cadencr serve` and `cadencr pair` on a server.
-- [Schedules](../schedules/) — recurring prompts.
-- [Worktrees](../worktrees/) — the branch and checkout choices a task takes with it.
+- [Remote access](../remote-access/): pair phones and browsers, and the network setup.
+- [Command line](../cli/): `cadencr serve` and `cadencr pair` on a server.
+- [Schedules](../schedules/): recurring prompts.
+- [Worktrees](../worktrees/): the branch and checkout choices a task takes with it.
