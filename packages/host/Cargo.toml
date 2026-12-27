@@ -73,7 +73,6 @@ cadencr-schedules = { path = "../schedules", features = ["test-support"] }
 cadencr-terminal = { path = "../terminal", features = ["test-support"] }
 cadencr-process = { path = "../process", features = ["test-support"] }
 cadencr-claude-code = { path = "../claude-code", features = ["test-support"] }
-claude-agent-sdk-rs = { path = "../claude-agent-sdk-rs" }
 cadencr-codex = { path = "../codex" }
 cadencr-opencode = { path = "../opencode" }
 cadencr-agent-api = { path = "../agent-api", features = ["test-support"] }

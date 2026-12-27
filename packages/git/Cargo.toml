@@ -12,12 +12,10 @@ bon.workspace = true
 cadencr-base = { path = "../base" }
 chrono = { version = "0.4", features = ["serde"] }
 cli-discovery = { path = "../cli-discovery" }
-dirs = "6"
 futures = "0.3"
 libc = "0.2"
 percent-encoding = "2"
 portable-pty = { path = "../service/vendor/portable-pty" }
-rand = "0.10"
 regex-lite = "0.1"
 reqwest = { version = "0.12", features = ["json", "stream"] }
 serde = { version = "1", features = ["derive"] }
@@ -38,5 +36,6 @@ workspace = true
 
 [dev-dependencies]
 cadencr-base = { path = "../base", features = ["test-support"] }
+dirs = "6"
 tokio = { version = "1", features = ["full", "test-util"] }
 tower = { version = "0.5", features = ["util"] }

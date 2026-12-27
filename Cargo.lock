@@ -748,7 +748,6 @@ dependencies = [
  "tokio",
  "toml",
  "toml_edit",
- "tower",
  "tracing",
  "utoipa",
  "uuid",
@@ -809,7 +808,6 @@ name = "cadencr-claude-code"
 version = "0.17.3"
 dependencies = [
  "async-trait",
- "bon",
  "cadencr-agent-api",
  "chrono",
  "claude-agent-sdk-rs",
@@ -970,7 +968,6 @@ dependencies = [
  "libc",
  "percent-encoding",
  "portable-pty",
- "rand 0.10.4",
  "regex-lite",
  "reqwest",
  "serde",
@@ -1014,7 +1011,6 @@ dependencies = [
  "cadencr-terminal",
  "chrono",
  "clap",
- "claude-agent-sdk-rs",
  "dotenvy",
  "futures",
  "jwt-simple",
@@ -1140,7 +1136,6 @@ dependencies = [
 name = "cadencr-plugin-core"
 version = "0.17.3"
 dependencies = [
- "bon",
  "libc",
  "regex-lite",
  "semver",
@@ -1158,7 +1153,6 @@ name = "cadencr-plugin-provider-antigravity"
 version = "0.1.4"
 dependencies = [
  "agent-client-protocol",
- "bon",
  "cadencr-provider-sdk",
  "chrono",
  "cli-discovery",
@@ -1239,7 +1233,6 @@ dependencies = [
 name = "cadencr-process"
 version = "0.17.3"
 dependencies = [
- "bon",
  "cli-discovery",
  "futures",
  "libc",
@@ -1261,7 +1254,6 @@ dependencies = [
  "base64 0.23.1",
  "bon",
  "cadencr-acp-runtime",
- "cadencr-agent-api",
  "cadencr-agents",
  "cadencr-base",
  "cadencr-claude-code",
@@ -1293,7 +1285,6 @@ dependencies = [
  "tempfile",
  "tokio",
  "tokio-util",
- "tower",
  "tracing",
  "utoipa",
  "uuid",
@@ -1393,7 +1384,6 @@ dependencies = [
  "anyhow",
  "async-trait",
  "axum",
- "bon",
  "cadencr-acp-runtime",
  "cadencr-agent-api",
  "cadencr-agents",
@@ -1615,14 +1605,11 @@ dependencies = [
  "futures",
  "libc",
  "once_cell",
- "pin-project-lite",
  "serde",
  "serde_json",
  "tempfile",
  "thiserror 2.0.18",
  "tokio",
- "tokio-stream",
- "tokio-test",
  "tokio-util",
  "tracing",
 ]
@@ -1673,7 +1660,6 @@ version = "0.17.3"
 dependencies = [
  "bon",
  "cli-discovery",
- "serde",
  "serde_json",
  "tempfile",
  "thiserror 2.0.18",
@@ -5750,17 +5736,6 @@ dependencies = [
  "futures-core",
  "pin-project-lite",
  "tokio",
-]
-
-[[package]]
-name = "tokio-test"
-version = "0.4.5"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3f6d24790a10a7af737693a3e8f1d03faef7e6ca0cc99aae5066f533766de545"
-dependencies = [
- "futures-core",
- "tokio",
- "tokio-stream",
 ]
 
 [[package]]

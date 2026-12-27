@@ -64,4 +64,3 @@ cadencr-plugin-core = { path = "../plugin-core", features = ["test-support"] }
 cadencr-process = { path = "../process", features = ["test-support"] }
 claude-agent-sdk-rs = { path = "../claude-agent-sdk-rs" }
 tokio = { version = "1", features = ["full", "test-util"] }
-tower = { version = "0.5", features = ["util"] }

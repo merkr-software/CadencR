@@ -12,7 +12,6 @@ path = "src/main.rs"
 
 [dependencies]
 agent-client-protocol = "3.4.0"
-bon.workspace = true
 cadencr-provider-sdk = { path = "../../../packages/provider-plugin-sdk-rs", version = "0.6" }
 chrono = { version = "0.4", default-features = false, features = ["std"] }
 cli-discovery = { path = "../../../packages/cli-discovery" }
