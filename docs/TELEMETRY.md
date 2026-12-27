@@ -302,7 +302,7 @@ never sent.
 The category replaces the raw exception message. JavaScript frames retain only
 packaged `assets/<bundle>.js`, `main/index.js` or `preload/index.js` with numeric
 positions. Frames from user files, URLs, custom tabs and provider output are
-excluded. Service locations refer only to CadencR source files (`src/…`). Local browser-only development reports send no stack frames because they lack
+excluded. Service locations refer only to CadencR source files (`src/…`, or `packages/<domain>/src/…` in the crate of a domain). Local browser-only development reports send no stack frames because they lack
 the trusted packaged bundle manifest. Paired remote devices cannot read or
 change consent or ingest diagnostics; manage telemetry on the host desktop.
 Host consent still governs service-side usage events from operations initiated
@@ -368,7 +368,7 @@ keeps none.
 ### What the file can contain
 
 The file keeps information, warning and error lines from the console. The
-default filter is `cadencr_service=info,cadencr_host=info,cadencr_base=info,cadencr_git=info,cadencr_agents=info,cadencr_projects=info,cadencr_conversations=info,cadencr_mesh=info,cadencr_agent_api=info,cadencr_claude_code=info,cadencr_codex=info,cadencr_opencode=info,cadencr_acp=info,cadencr_acp_runtime=info,cadencr_process=info`.
+default filter is `cadencr_service=info,cadencr_host=info,cadencr_base=info,cadencr_git=info,cadencr_agents=info,cadencr_projects=info,cadencr_conversations=info,cadencr_mesh=info,cadencr_plugins=info,cadencr_schedules=info,cadencr_editor=info,cadencr_terminal=info,cadencr_mcp=info,cadencr_agent_api=info,cadencr_claude_code=info,cadencr_codex=info,cadencr_opencode=info,cadencr_acp=info,cadencr_acp_runtime=info,cadencr_process=info`.
 `RUST_LOG` can add or remove crates. Lines can include error text (database,
 Git, agent CLI and LSP server errors, which can quote paths, command output, an
 agent CLI's stderr when it exits abnormally and an LSP server's error lines),

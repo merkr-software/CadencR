@@ -41,8 +41,8 @@ test("Git ignores the tarballs, and the service embeds the ones the script write
   };
   assert.equal(git("ls-files", "--", ...paths), "");
   assert.equal(git("check-ignore", ...paths), paths.join("\n"));
-  const scaffold = read("packages/service/src/domain/plugin_tabs/scaffold.rs");
-  const buildScript = read("packages/host/build.rs");
+  const scaffold = read("packages/plugins/src/plugin_tabs/scaffold.rs");
+  const buildScript = read("packages/plugins/build.rs");
   for (const name of tarballs) {
     assert.ok(scaffold.includes(`resources/plugin-tabs/vendor/${name}`), name);
     assert.ok(buildScript.includes(`"${name}"`), name);

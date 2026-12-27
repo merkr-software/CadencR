@@ -84,8 +84,9 @@ impl Drop for WatcherGuard {
 
 /// Start watching `dir` (non-recursive). Best-effort: a failure is logged but
 /// never fatal — settings still work, just without live external-edit refresh.
-pub fn start(dir: &Path, tx: broadcast::Sender<SettingsChangeEvent>) {
-    if let Some(guard) = start_guarded_with_debounce(dir, DEBOUNCE, tx) {
+/// Clients hear the changes through [`super::subscribe_changes`].
+pub fn start(dir: &Path) {
+    if let Some(guard) = start_guarded_with_debounce(dir, DEBOUNCE, super::CHANGES.clone()) {
         // Poisoned only if a pusher panicked; dropping the guard instead
         // would silently stop the watcher.
         PROCESS_WATCHERS

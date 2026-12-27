@@ -106,7 +106,7 @@ async fn app(root: &std::path::Path) -> Router {
     .unwrap();
     let mut state = AppState::with_pool(pool);
     state.auth_token = TOKEN.into();
-    state.port = 5005;
+    state.set_port(5005);
     api::build_router(state)
 }
 

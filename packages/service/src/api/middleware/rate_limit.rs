@@ -170,7 +170,7 @@ pub async fn loopback_rate_limit_middleware(
 /// unknown token is anonymous traffic.
 fn plugin_bucket(request: &Request, state: &AppState) -> Option<Bucket> {
     let token = request.headers().get(PLUGIN_TOKEN_HEADER)?.to_str().ok()?;
-    let grant = state.plugin_tab_grants.resolve(token)?;
+    let grant = state.plugins.grants.resolve(token)?;
     let mut hasher = DefaultHasher::new();
     grant.plugin_id.hash(&mut hasher);
     Some(Bucket::Plugin(hasher.finish()))
@@ -217,11 +217,7 @@ fn has_valid_loopback_credential(request: &Request, state: &AppState) -> bool {
     }
 
     if request.uri().path().starts_with("/internal/mcp/") {
-        return crate::domain::mcp::control_grant::McpControlGrant::from_headers(
-            request.headers(),
-            &state.mcp_control_secret,
-        )
-        .is_some();
+        return state.mcp.grant_of(request.headers()).is_some();
     }
     request
         .headers()

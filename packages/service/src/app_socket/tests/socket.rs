@@ -29,7 +29,8 @@ async fn detaching_watchers_retains_the_viewer_until_the_final_drain() {
         .await;
     let root = tempfile::tempdir().unwrap();
     state
-        .editor_watchers
+        .editor
+        .watchers
         .subscribe(&sender, root.path().canonicalize().unwrap(), Some(1))
         .await
         .unwrap();
@@ -39,7 +40,7 @@ async fn detaching_watchers_retains_the_viewer_until_the_final_drain() {
         source: FeatureSource::Desktop,
     };
     host.detach_read_only_watchers(&sender).await;
-    assert_eq!(host.state.editor_watchers.counts().await, (0, 0));
+    assert_eq!(host.state.editor.watchers.counts().await, (0, 0));
     assert_eq!(
         host.state
             .conversations

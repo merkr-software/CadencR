@@ -9,6 +9,7 @@ use cadencr_service::domain::mcp::control_client::McpControlClient;
 use cadencr_service::domain::mcp::control_grant::{
     test_mcp_control_secret, McpControlGrant, McpControlServer,
 };
+use cadencr_service::domain::mcp::state::McpState;
 use cadencr_service::domain::mcp::McpContext;
 use sqlx::SqlitePool;
 use tokio::net::TcpListener;
@@ -19,7 +20,7 @@ pub async fn serve(pool: SqlitePool) -> String {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let port = listener.local_addr().unwrap().port();
     let mut state = AppState::with_pool(pool);
-    state.port = port;
+    state.set_port(port);
     let app = api::build_router(state);
     tokio::spawn(async move {
         axum::serve(
@@ -42,12 +43,11 @@ pub fn mcp_context(
     feature_id: i64,
     session_id: i64,
 ) -> Arc<McpContext> {
-    let token = McpControlGrant {
+    let token = McpState::new(test_mcp_control_secret().to_string(), None).mint(McpControlGrant {
         server,
         feature_id,
         session_id,
-    }
-    .mint(test_mcp_control_secret());
+    });
     Arc::new(
         McpContext::builder()
             .read_pool(read_pool)

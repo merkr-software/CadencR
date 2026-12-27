@@ -6,7 +6,7 @@ import crypto from "node:crypto";
  * subprocess only holds a token derived for the feature it is pinned to, and
  * may only act there: its environment is readable by the agent it serves.
  *
- * Mirrors `packages/service/src/domain/mcp/tools/browser_bridge_scope.rs`:
+ * Mirrors `packages/mcp/src/tools/browser_bridge_scope.rs`:
  * `fb1.<feature_id>.<base64url(HMAC-SHA256(launch token, "cadencr-browser-bridge/feature/<feature_id>"))>`.
  */
 export type BrowserBridgeCaller = { kind: "service" } | { kind: "feature"; featureId: number };

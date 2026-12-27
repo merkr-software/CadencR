@@ -16,6 +16,7 @@ cadencr-app-paths = { path = "../app-paths-rs" }
 cadencr-plugin-core = { path = "../plugin-core" }
 cadencr-process = { path = "../process" }
 chrono = { version = "0.4", features = ["serde"] }
+chrono-tz = { version = "0.10.4", features = ["serde"] }
 cli-discovery = { path = "../cli-discovery" }
 dirs = "6"
 futures = "0.3"
@@ -24,6 +25,7 @@ ignore = "0.4"
 libc = "0.2"
 notify-debouncer-mini = "0.7"
 portable-pty = { path = "../service/vendor/portable-pty" }
+rand = "0.10"
 reqwest = { version = "0.12", features = ["json", "stream"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["raw_value"] }

@@ -3,7 +3,12 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
 import { parse as parseToml } from "smol-toml";
-import { crateDependencies, parseWorkspaceMembers, workspaceMembers } from "./cargo-workspace.mjs";
+import {
+  crateDependencies,
+  parseWorkspaceMembers,
+  SERVICE_LAYERS,
+  workspaceMembers,
+} from "./cargo-workspace.mjs";
 import { providerBoundaryManifest } from "./check-provider-boundaries.mjs";
 import { collectPathDependencies } from "./service-dev-watch.mjs";
 
@@ -33,15 +38,31 @@ test("the repository's own members are explicit paths", () => {
   assert.ok(members.includes("packages/claude-code"));
   assert.ok(members.includes("packages/codex"));
   assert.ok(members.includes("packages/opencode"));
-  assert.ok(members.includes("packages/base"));
-  assert.ok(members.includes("packages/git"));
-  assert.ok(members.includes("packages/agents"));
+  for (const layer of SERVICE_LAYERS) assert.ok(members.includes(`packages/${layer}`), layer);
   assert.ok(members.includes("packages/host"));
   assert.ok(members.includes("packages/service"));
   assert.ok(members.includes("packages/registry-publisher"));
 });
 
+test("the service log and the diagnostics know every crate of the service", () => {
+  const shared = join(import.meta.dirname, "..", "packages", "base", "src", "shared");
+  const read = (name) => readFileSync(join(shared, name), "utf8");
+  const filter = read("service_log.rs")
+    .match(/DEFAULT_FILTER: &str =\s*"([^"]+)"/)[1]
+    .split(",");
+  for (const name of ["service", "host", ...SERVICE_LAYERS]) {
+    assert.ok(filter.includes(`cadencr_${name}=info`), `service_log.rs lacks ${name}`);
+  }
+  const domains = read("diagnostics.rs").match(/DOMAIN_CRATES[^=]+= \[([^\]]+)\]/)[1];
+  assert.deepEqual(
+    [...domains.matchAll(/"([^"]+)"/g)].map(([, name]) => name),
+    SERVICE_LAYERS.filter((name) => name !== "base"),
+  );
+});
+
 const packages = lockedPackages();
+/** The service, the host and the layers under it. */
+const serviceCrates = ["service", "host", ...SERVICE_LAYERS].map((name) => `cadencr-${name}`);
 const { adapters, sdk, shared } = providerBoundaryManifest();
 const runtimes = [
   ["claude-code", "claude-agent-sdk-rs"],
@@ -63,41 +84,16 @@ test("the service links independent host, ACP engine and adapter graphs", () => 
   assert.ok(service.includes(dir("acp-runtime")));
   const host = graph("host");
   assert.ok(host.includes(dir("acp")));
-  assert.ok(host.includes(dir("base")));
-  assert.ok(host.includes(dir("git")));
-  assert.ok(host.includes(dir("agents")));
-  assert.ok(host.includes(dir("projects")));
-  assert.ok(host.includes(dir("conversations")));
-  assert.ok(host.includes(dir("mesh")));
-  assert.ok(!graph("base").includes(dir("git")), "base depends on git");
-  const agents = graph("agents");
-  assert.ok(agents.includes(dir("base")));
-  for (const name of ["host", "service", "mesh", "conversations", "projects", "acp-runtime", ...runtimes.flat()]) {
-    assert.ok(!agents.includes(dir(name)), `agents depends on ${name}`);
-  }
-  const projects = graph("projects");
-  for (const below of ["base", "git", "agents"]) assert.ok(projects.includes(dir(below)), below);
-  for (const name of ["host", "service", "mesh", "conversations", "acp-runtime", ...runtimes.flat()]) {
-    assert.ok(!projects.includes(dir(name)), `projects depends on ${name}`);
-  }
-  const conversations = graph("conversations");
-  for (const below of ["base", "git", "agents", "projects"]) {
-    assert.ok(conversations.includes(dir(below)), below);
-  }
-  for (const name of ["host", "service", "mesh", "acp-runtime", ...runtimes.flat()]) {
-    assert.ok(!conversations.includes(dir(name)), `conversations depends on ${name}`);
-  }
-  const mesh = graph("mesh");
-  for (const below of ["base", "git", "agents", "projects", "conversations"]) {
-    assert.ok(mesh.includes(dir(below)), below);
-  }
-  for (const name of ["host", "service", "acp-runtime", ...runtimes.flat()]) {
-    assert.ok(!mesh.includes(dir(name)), `mesh depends on ${name}`);
-  }
-  for (const below of ["base", "git"]) {
-    const deps = graph(below);
-    for (const name of ["host", "service", "mesh", "conversations", "projects", "agents", "acp", "acp-runtime", ...runtimes.flat()]) {
-      assert.ok(!deps.includes(dir(name)), `${below} depends on ${name}`);
+  const acpClient = SERVICE_LAYERS.indexOf("agents");
+  for (const [index, layer] of SERVICE_LAYERS.entries()) {
+    assert.ok(host.includes(dir(layer)), `the host must link ${layer}`);
+    const deps = graph(layer);
+    if (layer !== "base") assert.ok(deps.includes(dir("base")), `${layer} must link the base`);
+    const above = ["host", "service", ...SERVICE_LAYERS.slice(index + 1)];
+    // The agents domain brings the ACP client to the layers over it.
+    const acp = index < acpClient ? ["acp", "acp-runtime"] : ["acp-runtime"];
+    for (const name of [...above, ...acp, ...runtimes.flat()]) {
+      assert.ok(!deps.includes(dir(name)), `${layer} depends on ${name}`);
     }
   }
   for (const name of ["service", "acp-runtime", ...runtimes.flat()]) {
@@ -117,10 +113,8 @@ function isolatedGraph(name, { allowAcp = false } = {}) {
   assert.equal(packages.get(name).version, packages.get("cadencr-service").version, name);
   const graph = lockedDependencies(name);
   for (const dep of graph) {
-    assert.doesNotMatch(
-      dep,
-      /^(cadencr-service|cadencr-host|cadencr-base|cadencr-git|cadencr-agents|cadencr-projects|cadencr-conversations|cadencr-mesh|axum|sqlx|rusqlite)(-|$)/,
-    );
+    assert.ok(!serviceCrates.includes(dep), `${name} depends on ${dep}`);
+    assert.doesNotMatch(dep, /^(axum|sqlx|rusqlite)(-|$)/);
     if (!allowAcp) assert.doesNotMatch(dep, /^(agent-client-protocol|cadencr-acp)(-|$)/);
   }
   return graph;
@@ -172,15 +166,7 @@ function lockedDependencies(root) {
 
 test("agent contracts and standalone adapters stay independent of the host", () => {
   const crates = [...sdk, ...adapters];
-  for (const name of [
-    "cadencr-base",
-    "cadencr-git",
-    "cadencr-agents",
-    "cadencr-projects",
-    "cadencr-conversations",
-    "cadencr-mesh",
-    "cadencr-host",
-  ]) {
+  for (const name of serviceCrates) {
     assert.equal(packages.get(name).version, packages.get("cadencr-service").version, name);
   }
   const api = isolatedGraph("cadencr-agent-api");
@@ -205,18 +191,7 @@ test("agent contracts and standalone adapters stay independent of the host", () 
     assert.ok(!adapter.has("cadencr-acp-runtime"), name);
     assert.deepEqual(providerCrates(adapter), [name, sdkName].sort());
     const transport = lockedDependencies(sdkName);
-    for (const dep of [
-      name,
-      "cadencr-agent-api",
-      "cadencr-service",
-      "cadencr-host",
-      "cadencr-base",
-      "cadencr-git",
-      "cadencr-agents",
-      "cadencr-projects",
-      "cadencr-conversations",
-      "cadencr-mesh",
-    ]) {
+    for (const dep of [name, "cadencr-agent-api", ...serviceCrates]) {
       assert.ok(!transport.has(dep), `${sdkName} depends on ${dep}`);
     }
   }

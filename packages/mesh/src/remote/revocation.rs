@@ -38,7 +38,8 @@ pub async fn revoke_device(state: &MeshState, id: i64) -> Result<bool, AppError>
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::remote::tokens::{hash_token, mint_raw_token, verify_device_token};
+    use crate::remote::tokens::verify_device_token;
+    use crate::shared::bearer_token::{hash_token, mint_raw_token};
     use crate::state::MeshContext;
 
     async fn paired_device() -> (MeshContext, i64, String) {

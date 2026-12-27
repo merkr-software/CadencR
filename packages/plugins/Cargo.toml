@@ -1,0 +1,72 @@
+[package]
+name = "cadencr-plugins"
+version = "0.17.3"
+edition = "2021"
+license.workspace = true
+publish = false
+
+[dependencies]
+anyhow = "1"
+axum = { version = "0.8", features = ["ws"] }
+base64 = "0.23"
+bon.workspace = true
+cadencr-agents = { path = "../agents" }
+cadencr-base = { path = "../base" }
+cadencr-conversations = { path = "../conversations" }
+cadencr-git = { path = "../git" }
+cadencr-plugin-core = { path = "../plugin-core" }
+cadencr-projects = { path = "../projects" }
+cadencr-registry-core = { path = "../registry-core" }
+# The stdio protocol's reference types and limits (transport only).
+cadencr-tab-backend = { path = "../tab-backend-sdk-rs" }
+chrono = { version = "0.4", features = ["serde"] }
+cli-discovery = { path = "../cli-discovery" }
+futures = "0.3"
+libc = "0.2"
+notify-debouncer-mini = "0.7"
+reqwest = { version = "0.12", features = ["json", "stream"] }
+semver = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["raw_value"] }
+sha2 = "0.11"
+sqlx = { version = "0.9.1", default-features = false, features = ["sqlite", "runtime-tokio", "migrate", "macros", "chrono", "uuid", "json"] }
+tempfile = "3"
+tokio = { version = "1", features = ["full"] }
+tokio-util = { version = "0.7", features = ["compat", "io"] }
+tracing = "0.1"
+utoipa = { version = "5", features = ["axum_extras"] }
+uuid = { version = "1", features = ["v4", "v5"] }
+# Fixtures (`test-support`).
+ed25519-dalek = { version = "3.0.0", optional = true }
+
+[features]
+# Fixtures the tests of the crates above also need.
+test-support = ["dep:ed25519-dalek"]
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+# Unit tests link the provider table of the service (`packages/service/src/assembly/`).
+async-trait = "0.1"
+cadencr-acp-runtime = { path = "../acp-runtime", features = ["test-support"] }
+cadencr-agent-api = { path = "../agent-api", features = ["test-support"] }
+cadencr-claude-code = { path = "../claude-code", features = ["test-support"] }
+cadencr-codex = { path = "../codex" }
+cadencr-opencode = { path = "../opencode" }
+linkme.workspace = true
+cadencr-agents = { path = "../agents", features = ["test-support"] }
+cadencr-base = { path = "../base", features = ["test-support"] }
+cadencr-conversations = { path = "../conversations", features = ["test-support"] }
+cadencr-git = { path = "../git", features = ["test-support"] }
+cadencr-plugin-core = { path = "../plugin-core", features = ["test-support"] }
+cadencr-projects = { path = "../projects", features = ["test-support"] }
+ed25519-dalek = "3.0.0"
+flate2 = "1"
+tar = "0.4.46"
+tokio = { version = "1", features = ["full", "test-util"] }
+tower = { version = "0.5", features = ["util"] }
+# A TLS server for the marketplace download tests.
+axum-server = { version = "0.8", features = ["tls-rustls"] }
+rcgen = "0.14"
+rustls = { version = "0.23.46", default-features = false, features = ["ring", "std", "tls12", "logging"] }

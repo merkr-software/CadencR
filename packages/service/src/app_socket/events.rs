@@ -23,14 +23,14 @@ pub(super) async fn handle_app_action(
         "subscribe.theme_events" => handle_subscribe_theme_events(sender, app_state),
         "subscribe.plugin_tab_events" => forward_app_events(
             sender,
-            app_state.plugin_tab_events_tx.subscribe(),
+            app_state.plugins.tab_events_tx.subscribe(),
             "plugin_tab_changed",
             OnLag::ResendBare,
         ),
         // A bare ping after a lag: the client lists every indicator again.
         "subscribe.plugin_indicator_events" => forward_app_events(
             sender,
-            app_state.plugin_indicator_events_tx.subscribe(),
+            app_state.plugins.indicator_events_tx.subscribe(),
             "plugin_indicators_changed",
             OnLag::ResendBare,
         ),
@@ -306,7 +306,7 @@ fn handle_subscribe_feature_events(sender: &WsSender, app_state: &AppState) {
 fn handle_subscribe_schedule_events(sender: &WsSender, app_state: &AppState) {
     forward_app_events(
         sender,
-        app_state.schedule_events_tx.subscribe(),
+        app_state.schedules.events_tx.subscribe(),
         "schedule_event",
         OnLag::ResendBare,
     );
@@ -319,7 +319,7 @@ fn handle_subscribe_schedule_events(sender: &WsSender, app_state: &AppState) {
 fn handle_subscribe_theme_events(sender: &WsSender, app_state: &AppState) {
     forward_app_events(
         sender,
-        app_state.theme_events_tx.subscribe(),
+        app_state.plugins.theme_events_tx.subscribe(),
         "theme_event",
         OnLag::ResendBare,
     );
@@ -330,7 +330,7 @@ fn handle_subscribe_theme_events(sender: &WsSender, app_state: &AppState) {
 /// every [`AlacrittyConfigChangedEvent`] as an `app/alacritty_config_event`
 /// envelope until the socket closes.
 async fn handle_subscribe_alacritty_config_events(sender: &WsSender, app_state: &AppState) {
-    let mut rx = app_state.alacritty_config_events_tx.subscribe();
+    let mut rx = app_state.terminal.alacritty_config_events_tx.subscribe();
     let sender = sender.clone();
     tokio::spawn(async move {
         loop {

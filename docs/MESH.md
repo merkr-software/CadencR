@@ -7,7 +7,7 @@ other machine directly. There is no central machine. Code:
 `packages/mesh/`, the crate `cadencr-mesh`, with the listener for remote
 devices in its `remote` module. What it asks of the schedules and of the API
 router goes through `MeshHost`. The routes a machine calls to hand over or read
-a conversation are served by `packages/service/src/domain/mcp/control/peer_routes.rs`.
+a conversation are served by `packages/mcp/src/control/peer_routes.rs`.
 
 User guide: `packages/landing/src/pages/docs/machines.mdx`.
 

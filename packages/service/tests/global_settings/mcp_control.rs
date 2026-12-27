@@ -33,7 +33,7 @@ async fn project_spawn_session_rejects_worktree_in_plain_folder_before_creation(
     let _settings = isolated_settings().await;
     let pool = seeded_control_pool().await;
     let _project = temp_project_path(&pool).await;
-    let app = control_router().with_state(AppState::with_pool(pool.clone()));
+    let app = control_router().with_state(AppState::with_pool(pool.clone()).mcp_control_context());
 
     let response = app.oneshot(spawn_request()).await.unwrap();
     assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
@@ -58,7 +58,7 @@ async fn project_spawn_session_creates_feature_session_provenance_and_link() {
     let pool = seeded_control_pool().await;
     let _repo = project_without_requested_base(&pool).await;
 
-    let app = control_router().with_state(AppState::with_pool(pool.clone()));
+    let app = control_router().with_state(AppState::with_pool(pool.clone()).mcp_control_context());
     let response = app.oneshot(spawn_request()).await.unwrap();
 
     assert_eq!(response.status(), StatusCode::OK);
@@ -161,7 +161,7 @@ async fn project_spawn_session_defaults_to_caller_project_without_target() {
     let _settings = isolated_settings().await;
     let pool = seeded_control_pool().await;
 
-    let app = control_router().with_state(AppState::with_pool(pool.clone()));
+    let app = control_router().with_state(AppState::with_pool(pool.clone()).mcp_control_context());
     let body = serde_json::json!({
         "source_feature_id": 42,
         "source_session_id": 777,
@@ -193,7 +193,7 @@ async fn project_spawn_session_can_skip_session_link() {
     let _settings = isolated_settings().await;
     let pool = seeded_control_pool().await;
     let _repo = project_without_requested_base(&pool).await;
-    let app = control_router().with_state(AppState::with_pool(pool.clone()));
+    let app = control_router().with_state(AppState::with_pool(pool.clone()).mcp_control_context());
 
     let response = app.oneshot(spawn_request_with_link(false)).await.unwrap();
 
@@ -209,7 +209,7 @@ async fn project_spawn_session_can_skip_session_link() {
 async fn project_spawn_session_persists_explicit_thinking_level() {
     let _settings = isolated_settings().await;
     let pool = seeded_control_pool().await;
-    let app = control_router().with_state(AppState::with_pool(pool.clone()));
+    let app = control_router().with_state(AppState::with_pool(pool.clone()).mcp_control_context());
 
     let response = app
         .oneshot(spawn_request_from_body(serde_json::json!({
@@ -248,7 +248,7 @@ async fn project_spawn_session_pins_selected_claude_profile() {
     cadencr_service::domain::agents::claude_code::profiles::set_active_profile("bedrock")
         .await
         .unwrap();
-    let app = control_router().with_state(AppState::with_pool(pool.clone()));
+    let app = control_router().with_state(AppState::with_pool(pool.clone()).mcp_control_context());
 
     let response = app
         .oneshot(spawn_request_from_body(serde_json::json!({
@@ -414,7 +414,7 @@ async fn project_spawn_session_inherits_configured_codex_permission_without_over
     global_write_content(r#"{"codex_permission_mode":"autoReview"}"#)
         .await
         .unwrap();
-    let app = control_router().with_state(AppState::with_pool(pool.clone()));
+    let app = control_router().with_state(AppState::with_pool(pool.clone()).mcp_control_context());
 
     let response = app
         .oneshot(spawn_request_from_body(serde_json::json!({
@@ -444,7 +444,7 @@ async fn project_spawn_session_explicit_codex_permission_override_respects_privi
     global_write_content(r#"{"codex_permission_mode":"autoReview"}"#)
         .await
         .unwrap();
-    let app = control_router().with_state(AppState::with_pool(pool.clone()));
+    let app = control_router().with_state(AppState::with_pool(pool.clone()).mcp_control_context());
 
     // A restricted caller cannot escalate a child to fullAccess.
     let escalated = app
@@ -521,7 +521,7 @@ async fn project_spawn_session_ignores_legacy_write_policy_setting() {
     global_write_content(r#"{"project_mcp_allow_spawn":"false"}"#)
         .await
         .unwrap();
-    let app = control_router().with_state(AppState::with_pool(pool.clone()));
+    let app = control_router().with_state(AppState::with_pool(pool.clone()).mcp_control_context());
 
     let response = app.oneshot(spawn_request()).await.unwrap();
 
@@ -543,7 +543,7 @@ async fn project_send_message_ignores_legacy_write_policy_setting() {
         .await
         .unwrap();
     seed_send_target_session(&pool, "running").await;
-    let app = control_router().with_state(AppState::with_pool(pool.clone()));
+    let app = control_router().with_state(AppState::with_pool(pool.clone()).mcp_control_context());
 
     let response = app
         .oneshot(send_message_request("queue_if_busy"))
@@ -563,7 +563,7 @@ async fn project_send_message_still_rejects_cross_project_targets() {
     let _settings = isolated_settings().await;
     let pool = seeded_control_pool().await;
     seed_cross_project_send_target(&pool, "running").await;
-    let app = control_router().with_state(AppState::with_pool(pool.clone()));
+    let app = control_router().with_state(AppState::with_pool(pool.clone()).mcp_control_context());
 
     let response = app
         .oneshot(project_cross_project_send_message_request("next_turn"))
@@ -585,7 +585,7 @@ async fn workspace_send_message_queues_cross_project_follow_up_and_audits_worksp
     let _settings = isolated_settings().await;
     let pool = seeded_control_pool().await;
     seed_cross_project_send_target(&pool, "running").await;
-    let app = control_router().with_state(AppState::with_pool(pool.clone()));
+    let app = control_router().with_state(AppState::with_pool(pool.clone()).mcp_control_context());
 
     let response = app
         .oneshot(workspace_cross_project_send_message_request("next_turn"))
@@ -634,7 +634,7 @@ async fn project_spawn_session_allows_spawning_beyond_legacy_descendant_cap() {
     let pool = seeded_control_pool().await;
     let _repo = project_without_requested_base(&pool).await;
     seed_spawn_chain(&pool, 777, 6).await;
-    let app = control_router().with_state(AppState::with_pool(pool.clone()));
+    let app = control_router().with_state(AppState::with_pool(pool.clone()).mcp_control_context());
 
     let response = app.oneshot(spawn_request()).await.unwrap();
 
@@ -660,7 +660,7 @@ async fn project_send_message_audits_invalid_delivery_without_persisting() {
     let _settings = isolated_settings().await;
     let pool = seeded_control_pool().await;
     seed_send_target_session(&pool, "paused").await;
-    let app = control_router().with_state(AppState::with_pool(pool.clone()));
+    let app = control_router().with_state(AppState::with_pool(pool.clone()).mcp_control_context());
 
     let response = app.oneshot(send_message_request("teleport")).await.unwrap();
 
@@ -695,7 +695,8 @@ async fn project_send_message_steers_targets_awaiting_user_resolution() {
     for target_status in ["awaiting_permission", "awaiting_question"] {
         let pool = seeded_control_pool().await;
         seed_send_target_session(&pool, target_status).await;
-        let app = control_router().with_state(AppState::with_pool(pool.clone()));
+        let app =
+            control_router().with_state(AppState::with_pool(pool.clone()).mcp_control_context());
 
         let response = app
             .oneshot(send_message_request("steer_current_turn"))
@@ -729,7 +730,8 @@ async fn project_send_message_can_explicitly_reject_active_targets() {
     for target_status in ["running", "awaiting_permission", "awaiting_question"] {
         let pool = seeded_control_pool().await;
         seed_send_target_session(&pool, target_status).await;
-        let app = control_router().with_state(AppState::with_pool(pool.clone()));
+        let app =
+            control_router().with_state(AppState::with_pool(pool.clone()).mcp_control_context());
 
         let response = app
             .oneshot(send_message_request("reject_if_active"))
@@ -751,7 +753,7 @@ async fn project_send_message_queue_if_busy_creates_messaged_link() {
     let _settings = isolated_settings().await;
     let pool = seeded_control_pool().await;
     seed_send_target_session(&pool, "running").await;
-    let app = control_router().with_state(AppState::with_pool(pool.clone()));
+    let app = control_router().with_state(AppState::with_pool(pool.clone()).mcp_control_context());
 
     let response = app
         .oneshot(send_message_request("queue_if_busy"))
@@ -805,7 +807,7 @@ async fn project_send_message_can_skip_session_link() {
     let _settings = isolated_settings().await;
     let pool = seeded_control_pool().await;
     seed_send_target_session(&pool, "running").await;
-    let app = control_router().with_state(AppState::with_pool(pool.clone()));
+    let app = control_router().with_state(AppState::with_pool(pool.clone()).mcp_control_context());
 
     let response = app
         .oneshot(send_message_request_with_link("queue_if_busy", false))
@@ -826,7 +828,7 @@ async fn project_send_message_rejects_when_hourly_source_budget_is_exhausted() {
     let pool = seeded_control_pool().await;
     seed_send_target_session(&pool, "paused").await;
     seed_recent_send_audits(&pool, 20).await;
-    let app = control_router().with_state(AppState::with_pool(pool.clone()));
+    let app = control_router().with_state(AppState::with_pool(pool.clone()).mcp_control_context());
 
     let response = app.oneshot(send_message_request("send_now")).await.unwrap();
 

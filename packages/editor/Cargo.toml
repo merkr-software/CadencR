@@ -1,0 +1,71 @@
+[package]
+name = "cadencr-editor"
+version = "0.17.3"
+edition = "2021"
+license.workspace = true
+publish = false
+
+[dependencies]
+axum = { version = "0.8", features = ["ws"] }
+bon.workspace = true
+cadencr-agents = { path = "../agents" }
+cadencr-base = { path = "../base" }
+cadencr-plugin-core = { path = "../plugin-core" }
+cadencr-plugins = { path = "../plugins" }
+cadencr-projects = { path = "../projects" }
+cadencr-registry-core = { path = "../registry-core" }
+chrono = { version = "0.4", features = ["serde"] }
+cli-discovery = { path = "../cli-discovery" }
+dirs = "6"
+futures = "0.3"
+globset = "0.4.18"
+ignore = "0.4"
+# Document preview: recalculates workbooks saved without formula results
+# (openpyxl / xlsxwriter output). Pinned: the engine is 0.x and its results are
+# written into users' previews.
+ironcalc = "=0.9.1"
+libc = "0.2"
+notify-debouncer-mini = "0.7"
+# Fuzzy file name search.
+nucleo-matcher = "0.3"
+percent-encoding = "2"
+# Searches whole projects: `regex-lite` is an order of magnitude slower on them.
+regex = "1"
+reqwest = { version = "0.12", features = ["json", "stream"] }
+roxmltree = "0.19"
+semver = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["raw_value"] }
+sha2 = "0.11"
+sqlx = { version = "0.9.1", default-features = false, features = ["sqlite", "runtime-tokio", "migrate", "macros", "chrono", "uuid", "json"] }
+tempfile = "3"
+tokio = { version = "1", features = ["full"] }
+tokio-util = { version = "0.7", features = ["compat", "io"] }
+tracing = "0.1"
+utoipa = { version = "5", features = ["axum_extras"] }
+uuid = { version = "1", features = ["v4", "v5"] }
+zip = { version = "9.0.5", default-features = false, features = ["deflate", "bzip2"] }
+
+[target.'cfg(any(target_os = "linux", target_os = "macos"))'.dependencies]
+# Directory-anchored file operations (`openat`, `renameat` without replace) for
+# saves placed under a root that must not be escaped.
+rustix = { version = "1", features = ["fs"] }
+
+[features]
+# Fixtures the tests of the crates above also need.
+test-support = []
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+base64 = "0.23"
+cadencr-agents = { path = "../agents", features = ["test-support"] }
+cadencr-base = { path = "../base", features = ["test-support"] }
+cadencr-plugin-core = { path = "../plugin-core", features = ["test-support"] }
+cadencr-plugins = { path = "../plugins", features = ["test-support"] }
+cadencr-projects = { path = "../projects", features = ["test-support"] }
+ed25519-dalek = "3.0.0"
+tokio = { version = "1", features = ["full", "test-util"] }
+tokio-tungstenite = "0.30"
+tower = { version = "0.5", features = ["util"] }

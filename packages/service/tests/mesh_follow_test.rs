@@ -187,7 +187,7 @@ async fn a_session_on_another_machine_is_followed_like_a_local_child() {
 async fn widened_while_polling(a: &AppState, b_id: &str, uuid: &str) {
     let gates_only = "INSERT INTO agent_session_remote_follows (source_session_id, node_id, session_uuid, follow_gates, follow_completion) VALUES (101, ?, ?, 1, 0)";
     exec(a, gates_only, &[b_id, uuid]).await;
-    assert_eq!(resume_all(a).await.unwrap(), 2);
+    assert_eq!(resume_all(&a.mcp_control_context()).await.unwrap(), 2);
     tokio::time::sleep(Duration::from_millis(500)).await;
     let (status, sent) = post(
         a,

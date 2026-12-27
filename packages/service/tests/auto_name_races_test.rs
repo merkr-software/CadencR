@@ -84,9 +84,9 @@ impl Fixture {
             .register(2, sender)
             .await;
         let app = control_router()
+            .with_state(state.mcp_control_context())
             .merge(features_router().with_state(state.projects_context()))
-            .merge(auto_name_router().with_state(state.conversations_context()))
-            .with_state(state);
+            .merge(auto_name_router().with_state(state.conversations_context()));
         Self {
             root,
             project,

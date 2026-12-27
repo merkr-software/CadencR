@@ -6,7 +6,7 @@ pub mod openapi;
 mod remote_spa;
 
 use crate::app_socket::ws_handler;
-use crate::app_state::{AppState, BrowserBridgeConfig};
+use crate::app_state::AppState;
 use crate::domain::agents::claude_code::routes::claude_code_router;
 use crate::domain::agents::codex_profiles::routes::codex_router;
 use crate::domain::agents::discovery::routes::discovery_router;
@@ -39,9 +39,13 @@ use crate::domain::goals::routes::goals_router;
 use crate::domain::imports::routes::imports_router;
 use crate::domain::lsp::lsp_router;
 use crate::domain::mcp::control::side_question::side_question_router;
+use crate::domain::mcp::state::McpControlContext;
+use crate::domain::mcp::tools::browser_bridge_config::BrowserBridgeConfig;
 use crate::domain::neovim::routes::routes as neovim_routes;
 use crate::domain::neovim::ws::ws_routes as neovim_ws_routes;
 use crate::domain::plugin_bundles::provider::routes::provider_development_router;
+use crate::domain::plugin_bundles::{plugin_bundles_loopback_router, plugin_bundles_router};
+use crate::domain::plugin_tabs::{plugin_tabs_loopback_router, plugin_tabs_router};
 use crate::domain::ports::routes::ports_router;
 use crate::domain::projects::clone::CloneCaller;
 use crate::domain::projects::routes::projects_router;
@@ -65,7 +69,11 @@ use axum::routing::{any, get, put};
 use axum::Json;
 use axum::Router;
 use cadencr_conversations::state::ConversationsContext;
+use cadencr_editor::state::EditorState;
+use cadencr_plugins::state::PluginsState;
 use cadencr_projects::state::ProjectsContext;
+use cadencr_schedules::state::SchedulesContext;
+use cadencr_terminal::state::TerminalState;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
@@ -238,7 +246,9 @@ pub async fn register_browser_bridge(
 ) -> Result<Json<BrowserBridgeRegistrationResponse>, AppError> {
     let config = validate_browser_bridge(body)?;
     state
-        .set_browser_bridge(config)
+        .mcp
+        .browser
+        .register(config)
         .map_err(|error| AppError::internal(error))?;
     // Archives made while no desktop was connected still have tabs to close.
     crate::domain::features::archive_cleanup::runner::resume_browser_steps(
@@ -319,6 +329,66 @@ fn conversations_routes() -> Router<ConversationsContext> {
         .merge(crate::domain::blobs::routes::routes())
 }
 
+/// The plugins domain's routes on both listeners.
+fn plugins_routes() -> Router<PluginsState> {
+    Router::new()
+        .merge(themes_router())
+        .merge(crate::domain::marketplace::trust::router())
+        .merge(crate::domain::marketplace::media::routes::router())
+        .merge(plugin_tabs_router())
+        .merge(crate::domain::plugin_tabs::managed::routes::router())
+        .merge(plugin_bundles_router())
+}
+
+/// Building plugins here, custom tab grants, plugin-token routes and the
+/// plugin socket: a desktop feature, never on the remote listener.
+fn plugins_loopback_routes() -> Router<PluginsState> {
+    Router::new()
+        .merge(provider_development_router())
+        .merge(plugin_tabs_loopback_router())
+        .merge(plugin_bundles_loopback_router())
+}
+
+/// The schedules domain's routes: schedules, and the usage limits a schedule
+/// waits out.
+fn schedules_routes() -> Router<SchedulesContext> {
+    schedules_router().merge(quotas_router())
+}
+
+/// The editor domain's routes: files, and the language servers reading them.
+/// Saving and formatting carry a whole buffer.
+fn editor_routes() -> Router<EditorState> {
+    Router::new()
+        .merge(editor_router().layer(DefaultBodyLimit::max(EDITOR_REQUEST_BODY_BYTES)))
+        .merge(format_router().layer(DefaultBodyLimit::max(EDITOR_REQUEST_BODY_BYTES)))
+        .merge(image_router())
+        .merge(document_router())
+        .merge(editor_mutation_router())
+        .merge(lsp_router())
+}
+
+/// The terminal domain's routes: terminals, the built-in Neovim, and what the
+/// processes of each conversation hold (ports, CPU, memory).
+fn terminal_routes() -> Router<TerminalState> {
+    Router::new()
+        .merge(terminal_router())
+        .merge(neovim_routes())
+        .merge(neovim_ws_routes())
+        .merge(ports_router())
+        .merge(resources_router())
+}
+
+/// The MCP domain's routes on both listeners: the gates waiting for an answer,
+/// side questions, and the conversations followed on other machines. The
+/// control routes of agents' MCP servers are on the loopback listener only,
+/// those a paired machine calls on the remote one only.
+fn mcp_routes() -> Router<McpControlContext> {
+    Router::new()
+        .merge(crate::domain::mcp::control::gate_routes::pending_gate_routes())
+        .merge(side_question_router())
+        .merge(crate::domain::mcp::control::mesh_follow::api_router())
+}
+
 /// The shared API surface (every sub-router + `/ws` + agent catalog), with no
 /// auth layer or state applied. Both the loopback router and the remote router
 /// build on this so the 17-router merge lives in exactly one place; each adds
@@ -331,35 +401,18 @@ pub fn build_api_routes(state: &AppState, caller: CloneCaller) -> Router<AppStat
         .merge(projects_routes(caller).with_state(state.projects_context()))
         .merge(conversations_routes().with_state(state.conversations_context()))
         .merge(crate::domain::telemetry::routes::router())
-        .merge(crate::domain::mcp::control::gate_routes::pending_gate_routes())
-        .merge(ports_router())
-        .merge(side_question_router())
-        .merge(resources_router())
-        .merge(schedules_router())
-        .merge(quotas_router())
-        .merge(terminal_router())
-        .merge(editor_router().layer(DefaultBodyLimit::max(EDITOR_REQUEST_BODY_BYTES)))
-        .merge(format_router().layer(DefaultBodyLimit::max(EDITOR_REQUEST_BODY_BYTES)))
-        .merge(image_router())
-        .merge(document_router())
-        .merge(editor_mutation_router())
-        .merge(lsp_router())
+        .merge(schedules_routes().with_state(state.schedules_context()))
+        .merge(terminal_routes().with_state(state.terminal.clone()))
+        .merge(editor_routes().with_state(state.editor.clone()))
         .merge(crate::domain::maintenance::routes::routes())
-        .merge(themes_router())
-        .merge(crate::domain::marketplace::trust::router())
-        .merge(crate::domain::marketplace::media::routes::router())
-        .merge(crate::domain::plugin_tabs::plugin_tabs_router())
-        .merge(crate::domain::plugin_tabs::managed::routes::router())
-        .merge(crate::domain::plugin_bundles::plugin_bundles_router())
-        .merge(neovim_routes())
-        .merge(neovim_ws_routes())
+        .merge(plugins_routes().with_state(state.plugins.clone()))
         // VAPID public key — shared, so the frontend can fetch it on either
         // listener. Subscription management (device-keyed) is remote-only and
         // merged separately in `build_remote_router`.
         .merge(crate::domain::push::routes::vapid_key_router())
         .merge(crate::domain::mesh::routes::mesh_router().with_state(state.mesh_context()))
         .merge(crate::domain::mesh::link_routes::shared_router().with_state(state.mesh_context()))
-        .merge(crate::domain::mcp::control::mesh_follow::api_router())
+        .merge(mcp_routes().with_state(state.mcp_control_context()))
         .route("/ws", get(ws_handler))
         .route("/api/agent-catalog", get(get_agent_catalog))
         .route("/api/agent-profiles", get(get_agent_profiles))
@@ -374,20 +427,18 @@ pub(crate) fn build_loopback_routes(state: &AppState) -> Router<AppState> {
             crate::domain::restart_continuations::loopback_router()
                 .with_state(state.conversations_context()),
         )
-        .merge(provider_development_router())
         .merge(agents_loopback_routes().with_state(state.agents.clone()))
         .merge(projects_loopback_routes().with_state(state.projects_context()))
-        .merge(crate::domain::mcp::control::control_router())
+        .merge(
+            crate::domain::mcp::control::control_router().with_state(state.mcp_control_context()),
+        )
         .merge(crate::domain::remote::loopback_router().with_state(state.mesh_context()))
         .merge(crate::domain::mesh::link_routes::loopback_router().with_state(state.mesh_context()))
-        // Custom tab grants, plugin-token routes and the plugin socket: a
-        // desktop feature, never on the remote listener.
-        .merge(crate::domain::plugin_tabs::plugin_tabs_loopback_router())
-        .merge(crate::domain::plugin_bundles::plugin_bundles_loopback_router())
+        .merge(plugins_loopback_routes().with_state(state.plugins.clone()))
         // The visual sandbox shell: `auth_middleware` lets it through without
         // the token, which an iframe cannot send.
         .merge(crate::domain::visual_frame::loopback_router(
-            cors::dev_renderer_origins(state.frontend_port),
+            crate::shared::ws_upgrade::dev_renderer_origins(state.frontend_port),
         ))
 }
 
@@ -395,8 +446,8 @@ pub(crate) fn build_loopback_routes(state: &AppState) -> Router<AppState> {
 /// remote-access control endpoints (enable/disable/status/pairing-code/revoke),
 /// which a remote device can therefore never reach.
 pub fn build_router(state: AppState) -> Router {
-    // Keep a high-ceiling runaway backstop on loopback too: `/ws` is
-    // intentionally upgradeable without the HTTP launch-token middleware.
+    // Keep a high-ceiling runaway backstop on loopback too: anyone on this
+    // machine can send it upgrades and requests without the token.
     // Credential-bearing requests have an independent allowance so anonymous
     // local traffic cannot starve the renderer.
     let limiter = std::sync::Arc::new(middleware::RateLimiter::default());
@@ -418,11 +469,11 @@ pub fn build_router(state: AppState) -> Router {
 /// public `pair` endpoint, and the built SPA as a fallback for client-side
 /// routing. Uses device-token auth + an extended `Host` allowlist (via
 /// `remote_auth_middleware`), with the `RemoteContext` injected as an extension
-/// for the middleware and WebSocket handlers.
+/// for the middleware and the handlers that tell the listeners apart.
 pub fn build_remote_router(
     state: AppState,
     renderer_dir: &Path,
-    context: crate::domain::remote::RemoteContext,
+    context: crate::shared::security::RemoteContext,
 ) -> Router {
     // A fresh limiter per listener start; bound to the remote router only.
     let limiter = std::sync::Arc::new(middleware::RateLimiter::default());
@@ -430,7 +481,10 @@ pub fn build_remote_router(
         .merge(crate::domain::remote::public_router().with_state(state.mesh_context()))
         // Machine-to-machine: pairing secret or node token.
         .merge(crate::domain::mesh::remote_routes::router().with_state(state.mesh_context()))
-        .merge(crate::domain::mcp::control::peer_routes::router())
+        .merge(
+            crate::domain::mcp::control::peer_routes::router()
+                .with_state(state.mcp_control_context()),
+        )
         // Device-keyed push subscription endpoints: remote-only, since they read
         // the device id injected by `remote_auth_middleware` (loopback has none).
         .merge(crate::domain::push::routes::remote_router())
@@ -661,6 +715,77 @@ mod tests {
                 "{host_only}"
             );
         }
+    }
+
+    /// Building plugins here and granting tabs their tokens stay on the
+    /// desktop: only the listing at `/api/plugin-bundles` is shared.
+    #[tokio::test]
+    async fn paired_devices_reach_no_loopback_plugin_route() {
+        use axum::body::Body;
+        use axum::http::{Request, StatusCode};
+        use tower::ServiceExt;
+
+        let pool = sqlx::SqlitePool::connect("sqlite::memory:").await.unwrap();
+        let state = crate::app_state::AppState::with_pool(pool);
+        let shared = super::build_api_routes(&state, super::CloneCaller::Remote).with_state(state);
+        for (path, refusal) in [
+            ("/api/plugin-tabs/x/grants", StatusCode::NOT_FOUND),
+            ("/api/agents/provider-workspaces", StatusCode::NOT_FOUND),
+            ("/api/plugin-bundles", StatusCode::METHOD_NOT_ALLOWED),
+        ] {
+            let request = Request::post(path).body(Body::empty()).unwrap();
+            let status = shared.clone().oneshot(request).await.unwrap().status();
+            assert_eq!(status, refusal, "{path}");
+        }
+    }
+
+    /// What agents' MCP servers call is served to this machine alone; what a
+    /// paired machine calls about its conversations, to the remote listener
+    /// alone.
+    #[tokio::test]
+    async fn control_routes_are_loopback_only_and_peer_routes_never_are() {
+        use super::remote_spa::test_support::{remote_router, renderer, HOST, PEPPER};
+        use crate::domain::mesh::client::NODE_TOKEN_HEADER;
+        use crate::domain::mesh::{node_tokens, scopes::NodeScope};
+        use axum::body::Body;
+        use axum::http::{Request, StatusCode};
+        use tower::ServiceExt;
+
+        let pool = crate::shared::test_db::migrated_pool().await;
+        let token = node_tokens::mint(&pool, PEPPER, "peer", &[NodeScope::SessionsSpawn])
+            .await
+            .unwrap();
+        let state = crate::app_state::AppState::with_pool(pool);
+        let loopback = super::build_loopback_routes(&state).with_state(state.clone());
+        let renderer = renderer(false);
+        let remote = remote_router(state, renderer.path());
+        let status = async |router: &axum::Router, path: &str, token: Option<&str>| {
+            let mut request = Request::post(path).header("host", HOST);
+            if let Some(token) = token {
+                request = request.header(NODE_TOKEN_HEADER, token);
+            }
+            let request = request.body(Body::empty()).unwrap();
+            router.clone().oneshot(request).await.unwrap().status()
+        };
+        // A mounted route wants a JSON body.
+        let mounted = StatusCode::UNSUPPORTED_MEDIA_TYPE;
+        for control in [
+            "/internal/mcp/project/send-message",
+            "/internal/mcp/workspace/send-message",
+        ] {
+            assert_eq!(status(&loopback, control, None).await, mounted, "{control}");
+            // The remote listener has only its static files there, for GET.
+            let absent = StatusCode::METHOD_NOT_ALLOWED;
+            assert_eq!(status(&remote, control, None).await, absent, "{control}");
+        }
+        let peer = "/api/mesh/sessions/x/messages";
+        assert_eq!(status(&remote, peer, Some(&token)).await, mounted);
+        assert_eq!(
+            status(&remote, peer, None).await,
+            StatusCode::UNAUTHORIZED,
+            "only a paired machine is let in"
+        );
+        assert_eq!(status(&loopback, peer, None).await, StatusCode::NOT_FOUND);
     }
 }
 

@@ -949,16 +949,16 @@ use crate::domain::ws_session::routes as ws_routes;
         crate::domain::maintenance::routes::ArchivedCleanupRunStatus,
         crate::domain::maintenance::routes::ArchivedCleanupRunResponse,
         crate::domain::lsp::root::LspRootResponse,
-        crate::domain::lsp::probe::ServerProbe,
-        crate::domain::lsp::probe::LspLanguage,
-        crate::domain::lsp::managed::LspCatalogResponse,
-        crate::domain::lsp::managed::LspVersionUnavailable,
-        crate::domain::lsp::managed::InstallLspRequest,
-        crate::domain::lsp::managed::RemoveLspRequest,
+        crate::domain::lsp::ServerProbe,
+        crate::domain::lsp::LspLanguage,
+        crate::domain::lsp::LspCatalogResponse,
+        crate::domain::lsp::LspVersionUnavailable,
+        crate::domain::lsp::InstallLspRequest,
+        crate::domain::lsp::RemoveLspRequest,
         crate::domain::lsp::selection::LspResolveResponse,
         crate::domain::lsp::selection::LspSuggestion,
-        crate::domain::lsp::probe::ServerProbeStatus,
-        crate::domain::lsp::catalog::ServerRole,
+        crate::domain::lsp::ServerProbeStatus,
+        crate::domain::lsp::ServerRole,
         imports_models::ImportConversationSummary,
         imports_models::ListImportConversationsResponse,
         imports_models::StartImportRequest,
@@ -1285,6 +1285,129 @@ mod tests {
             }
             serde_json::Value::Array(values) => values.iter().any(contains_null_schema),
             _ => false,
+        }
+    }
+}
+
+/// The table of what a plugin token may call, and the document its SDK's
+/// client is generated from, against the routes documented here.
+#[cfg(test)]
+mod plugin_surface_tests {
+    use std::collections::BTreeSet;
+
+    use serde_json::{json, Value};
+
+    use super::api_doc;
+    use crate::domain::plugin_tabs::policy::{self, POLICY};
+    use crate::domain::plugin_tabs::socket::SOCKET_PATH;
+    use crate::domain::plugin_tabs::surface::plugin_surface;
+
+    fn surface() -> Value {
+        plugin_surface(&api_doc()).unwrap()
+    }
+
+    #[test]
+    fn keeps_exactly_the_scoped_policy_operations() {
+        let surface = surface();
+        let mut documented = BTreeSet::new();
+        for (path, item) in surface["paths"].as_object().unwrap() {
+            for (verb, operation) in item.as_object().unwrap() {
+                documented.insert((path.clone(), verb.to_ascii_uppercase()));
+                assert!(operation["x-cadencr-scope"]
+                    .as_array()
+                    .is_some_and(|s| !s.is_empty()));
+                assert_eq!(operation["x-cadencr-tier"], "proposed");
+                let id = operation["operationId"].as_str().unwrap();
+                assert!(!id.ends_with("_handler"), "{id}");
+            }
+        }
+        let expected: BTreeSet<(String, String)> = policy::surface()
+            .map(|entry| (entry.path.to_string(), entry.method.to_string()))
+            .collect();
+        assert_eq!(documented, expected);
+        // Of what a plugin does for itself, only what a page's own code calls.
+        let pages = ["projects", "issues", "pulls", "avatar", "conversations"];
+        assert!(!surface["paths"]
+            .as_object()
+            .unwrap()
+            .keys()
+            .any(|path| path.contains("grants")
+                || path.split_once("/self/").is_some_and(|(_, own)| {
+                    !pages.contains(&own.split('/').next().unwrap_or(own))
+                })));
+        let features = &surface["paths"]["/api/features"]["get"]["x-cadencr-scope"];
+        assert_eq!(features, &json!(["features:read", "workspace:read"]));
+    }
+
+    #[test]
+    fn carries_every_referenced_schema_and_the_stream_payloads() {
+        let surface = surface();
+        let schemas = surface["components"]["schemas"].as_object().unwrap();
+        let text = surface.to_string();
+        let referenced = text.split("\"$ref\":\"#/components/schemas/").skip(1);
+        assert_ne!(referenced.clone().count(), 0);
+        for rest in referenced {
+            let name = rest.split('"').next().unwrap();
+            assert!(schemas.contains_key(name), "missing component {name}");
+        }
+        assert!(schemas.contains_key("GitStatusSnapshot"));
+        assert!(schemas.contains_key("WsSessionAction"));
+        assert!(schemas.contains_key("WsSessionEvent"));
+        assert!(schemas.contains_key("WsEnvelope"));
+        assert!(schemas.contains_key("Feature"));
+        assert!(!schemas.contains_key("PluginTabSummary"));
+        assert_eq!(
+            surface["x-cadencr-stream-topics"].as_array().unwrap().len(),
+            6
+        );
+    }
+
+    #[test]
+    fn generated_operation_names_are_unique() {
+        let surface = surface();
+        let mut ids = BTreeSet::new();
+        for item in surface["paths"].as_object().unwrap().values() {
+            for operation in item.as_object().unwrap().values() {
+                let id = operation["operationId"].as_str().unwrap().to_string();
+                assert!(ids.insert(id.clone()), "duplicate operationId {id}");
+            }
+        }
+    }
+
+    /// The table cannot rot: every entry is a documented route with that verb.
+    #[test]
+    fn every_entry_is_a_registered_route() {
+        let document = serde_json::to_value(api_doc()).unwrap();
+        for entry in POLICY {
+            let operation =
+                &document["paths"][entry.path][entry.method.to_ascii_lowercase().as_str()];
+            assert!(
+                operation.is_object(),
+                "{} {} is not in the OpenAPI document",
+                entry.method,
+                entry.path
+            );
+        }
+    }
+
+    /// A tab id equal to a static `/api/plugin-tabs/<segment>` would have its
+    /// `/api/plugin-tabs/{id}/…` routes shadowed by the host's own.
+    #[test]
+    fn every_static_plugin_tabs_segment_is_a_reserved_id() {
+        let document = serde_json::to_value(api_doc()).unwrap();
+        let documented = document["paths"].as_object().unwrap().keys().cloned();
+        let socket = std::iter::once(SOCKET_PATH.to_string());
+        for path in documented.chain(socket) {
+            let Some(rest) = path.strip_prefix("/api/plugin-tabs/") else {
+                continue;
+            };
+            let segment = rest.split('/').next().unwrap_or_default();
+            if !segment.starts_with('{') {
+                assert!(
+                    cadencr_plugin_core::tab::RESERVED_IDS.contains(&segment),
+                    "`{segment}` ({path}) must be in RESERVED_IDS"
+                );
+            }
         }
     }
 }

@@ -1,18 +1,12 @@
-//! Device-token minting, hashing, and verification.
-//!
-//! Tokens are 256-bit CSPRNG values. We store only `hex(sha256(pepper || raw))`
-//! (the pepper lives on disk, outside the DB), so a database leak alone yields
-//! no usable token. High-entropy randoms don't need a slow KDF — a keyed hash
-//! is sufficient.
+//! Device-token verification, and the cache in front of it. The database holds
+//! only hashes ([`crate::shared::bearer_token`]), and the pepper lives on disk
+//! outside it, so a database leak alone yields no usable token.
 
 use super::repo;
+use crate::shared::bearer_token::hash_token;
 use crate::shared::security::constant_time_str_eq;
-use base64::Engine;
-use rand::TryRng;
-use sha2::{Digest, Sha256};
 use sqlx::SqlitePool;
 use std::collections::HashMap;
-use std::fmt::Write;
 use std::sync::{PoisonError, RwLock};
 use std::time::{Duration, Instant};
 
@@ -97,29 +91,6 @@ impl DeviceTokenCache {
     }
 }
 
-/// Mint a fresh 256-bit device token (URL-safe base64, no padding — safe in a
-/// `Sec-WebSocket-Protocol` token and a URL).
-pub fn mint_raw_token() -> String {
-    let mut bytes = [0u8; 32];
-    rand::rngs::SysRng
-        .try_fill_bytes(&mut bytes)
-        .expect("OS random source should be available");
-    base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(bytes)
-}
-
-/// `hex(sha256(pepper || raw))`.
-pub fn hash_token(pepper: &[u8], raw: &str) -> String {
-    let mut hasher = Sha256::new();
-    hasher.update(pepper);
-    hasher.update(raw.as_bytes());
-    let digest = hasher.finalize();
-    let mut hex = String::with_capacity(digest.len() * 2);
-    for byte in digest {
-        write!(hex, "{byte:02x}").expect("writing to a String cannot fail");
-    }
-    hex
-}
-
 /// Resolve a presented raw token to an active device id, or `None`. Checks the
 /// in-memory cache first; on miss, snapshots the eviction generation before
 /// querying SQLite (with constant-time re-compare as defense-in-depth) and
@@ -153,22 +124,7 @@ pub async fn verify_device_token(
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn hash_is_deterministic_and_pepper_sensitive() {
-        let raw = mint_raw_token();
-        assert_eq!(hash_token(b"pepper-a", &raw), hash_token(b"pepper-a", &raw));
-        assert_ne!(hash_token(b"pepper-a", &raw), hash_token(b"pepper-b", &raw));
-    }
-
-    #[test]
-    fn minted_tokens_are_distinct_and_long() {
-        let a = mint_raw_token();
-        let b = mint_raw_token();
-        assert_ne!(a, b);
-        // 32 bytes base64url-no-pad => 43 chars.
-        assert_eq!(a.len(), 43);
-    }
+    use crate::shared::bearer_token::mint_raw_token;
 
     #[tokio::test]
     async fn device_tokens_remain_valid_until_revoked() {

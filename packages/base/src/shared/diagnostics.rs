@@ -120,7 +120,22 @@ impl DiagnosticCategory {
     }
 }
 
-/// Only CadencR service source positions (`src/…`): no dependency, toolchain or machine paths.
+/// The domains of the service, each a crate in `packages/<name>/`.
+const DOMAIN_CRATES: [&str; 10] = [
+    "git",
+    "agents",
+    "projects",
+    "conversations",
+    "plugins",
+    "mesh",
+    "schedules",
+    "editor",
+    "terminal",
+    "mcp",
+];
+
+/// Only CadencR service source positions, `src/…` in the service and its base and
+/// `packages/<name>/src/…` in a domain: no dependency, toolchain or machine paths.
 pub fn source_frame(location: &std::panic::Location<'_>) -> Option<DiagnosticFrame> {
     Some(DiagnosticFrame {
         filename: service_source_path(location.file())?.into(),
@@ -130,13 +145,26 @@ pub fn source_frame(location: &std::panic::Location<'_>) -> Option<DiagnosticFra
 }
 
 fn service_source_path(path: &str) -> Option<&str> {
+    let domains = DOMAIN_CRATES.map(|name| (format!("packages/{name}/"), true));
     // rustc keeps the host manifest's relative path to the shared source tree.
-    let filename = path
-        .rsplit_once("packages/host/../service/")
-        .or_else(|| path.rsplit_once("packages/base/"))
-        .or_else(|| path.rsplit_once("packages/service/"))
-        .map_or(path, |(_, relative)| relative);
-    (filename.starts_with("src/")
+    let service = [
+        "packages/base/",
+        "packages/service/",
+        "packages/host/../service/",
+    ]
+    .map(|root| (root.to_string(), false));
+    // The last crate of the path: the checkout may sit in a folder named like one.
+    let (crate_start, sources, is_domain) = domains
+        .into_iter()
+        .chain(service)
+        .filter_map(|(root, is_domain)| {
+            let start = path.rfind(&root)?;
+            Some((start, start + root.len(), is_domain))
+        })
+        .max()
+        .unwrap_or_default();
+    let filename = &path[if is_domain { crate_start } else { sources }..];
+    (path[sources..].starts_with("src/")
         && filename.len() <= 180
         && !filename
             .split('/')
@@ -181,16 +209,37 @@ mod tests {
             "packages/service/src/error.rs",
             "packages/host/../service/src/error.rs",
             "/worktree/packages/host/../service/src/error.rs",
+            "/Users/alice/packages/git/src/secret-client/cadencr/packages/service/src/error.rs",
+            "/Users/alice/packages/git/src/secret-client/cadencr/packages/base/src/error.rs",
         ] {
             assert_eq!(service_source_path(path), Some("src/error.rs"));
         }
         for path in [
             "/private/src/error.rs",
             "packages/codex/src/error.rs",
+            "packages/git/tests/error.rs",
+            "packages/git/src/../../private.rs",
+            "/Users/alice/packages/git/src/secret-client/packages/service/build.rs",
             "packages/host/../service/src/../../private.rs",
             "/rustc/library/core/src/panicking.rs",
         ] {
             assert_eq!(service_source_path(path), None);
+        }
+    }
+
+    #[test]
+    fn domain_frames_name_their_crate() {
+        for name in DOMAIN_CRATES {
+            let source = format!("packages/{name}/src/state.rs");
+            assert_eq!(service_source_path(&source), Some(source.as_str()));
+            for checkout in [
+                "/worktree",
+                "/Users/alice/packages/git/src/secret-client/cadencr",
+                "/Users/alice/packages/service/src/secret-client/cadencr",
+            ] {
+                let built_there = format!("{checkout}/{source}");
+                assert_eq!(service_source_path(&built_there), Some(source.as_str()));
+            }
         }
     }
 

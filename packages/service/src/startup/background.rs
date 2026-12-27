@@ -11,55 +11,55 @@ use crate::{domain, shared};
 pub(super) fn start_watchers(state: &AppState, settings_dir: &Path) {
     // Watch the settings dir so external edits to the JSON files push a
     // live refresh to connected clients.
-    domain::settings_store::watcher::start(settings_dir, state.settings_events_tx.clone());
+    domain::settings_store::watcher::start(settings_dir);
 
     // Same idea for user themes: editing `theme.json` in your own editor
     // re-injects the tokens live, with no reload.
     domain::themes::watcher::start(
         &domain::themes::paths::themes_dir(),
-        state.theme_events_tx.clone(),
+        state.plugins.theme_events_tx.clone(),
     );
 
     domain::plugin_tabs::watcher::start(
         &domain::plugin_tabs::paths::tabs_dir(),
-        state.plugin_tab_events_tx.clone(),
+        state.plugins.tab_events_tx.clone(),
     );
     // The parts of plugins being built here reload like the tabs and themes
     // they are.
     domain::plugin_bundles::watcher::start(
         &domain::plugin_bundles::members::bundles_dir(),
-        state.plugin_tab_events_tx.clone(),
-        state.theme_events_tx.clone(),
+        state.plugins.tab_events_tx.clone(),
+        state.plugins.theme_events_tx.clone(),
     );
     // Permission changes and revocations revoke live grants (blocked: backends stop first).
     tokio::spawn(domain::plugin_tabs::grants::revoke_on_manifest_change(
-        state.plugin_tab_grants.clone(),
-        state.plugin_tab_backends.clone(),
-        state.plugin_tab_events_tx.subscribe(),
+        state.plugins.grants.clone(),
+        state.plugins.backends.clone(),
+        state.plugins.tab_events_tx.subscribe(),
     ));
     // A plugin turned off, blocked or removed leaves no indicator in the sidebar.
     tokio::spawn(domain::plugin_tabs::indicators::follow_plugins(
         state.write_pool.clone(),
-        state.plugin_indicator_events_tx.clone(),
-        state.plugin_tab_events_tx.subscribe(),
+        state.plugins.indicator_events_tx.clone(),
+        state.plugins.tab_events_tx.subscribe(),
     ));
-    state
-        .plugin_tab_backends
-        .spawn_reaper(&state.plugin_tab_presence);
+    state.plugins.backends.spawn_reaper(&state.plugins.presence);
 
     // A theme is built in a project named after it, and renaming a theme
     // is editing its file — so the same event that reloads the theme
     // renames the project in the sidebar.
     tokio::spawn(domain::themes::workspace::watch_renames(
         state.write_pool.clone(),
-        state.theme_events_tx.subscribe(),
-        state.theme_events_tx.clone(),
+        state.plugins.theme_events_tx.subscribe(),
+        state.plugins.theme_events_tx.clone(),
     ));
 
     // Watch alacritty.toml so external edits push a live refresh to
     // connected clients, the same way the settings watcher above does
     // for the settings directory.
-    domain::terminal::alacritty_config::start_watcher(state.alacritty_config_events_tx.clone());
+    domain::terminal::alacritty_config::start_watcher(
+        state.terminal.alacritty_config_events_tx.clone(),
+    );
 }
 
 pub(super) async fn spawn_background_work(state: &AppState) -> anyhow::Result<()> {
@@ -80,7 +80,7 @@ pub(super) async fn spawn_background_work(state: &AppState) -> anyhow::Result<()
 
     // Background dispatcher for user schedules (one poll loop for the
     // process lifetime; survives client disconnects).
-    domain::schedules::scheduler::spawn(state.clone());
+    domain::schedules::scheduler::spawn(state.schedules_context());
     domain::restart_continuations::spawn_startup_pass(state.conversations_context());
     domain::features::archive_cleanup::runner::recover_at_startup(&state.projects_context())
         .await?;
@@ -98,14 +98,16 @@ pub(super) async fn spawn_background_work(state: &AppState) -> anyhow::Result<()
     // Prompts other machines sent that a stop left before reaching the agent
     // here: handed over when they never began, or reported failed to the
     // machine waiting for them (after `recover_orphaned_claims`).
-    match domain::mcp::control::mesh_follow::recover_peer_deliveries(state).await {
+    match domain::mcp::control::mesh_follow::recover_peer_deliveries(&state.mcp_control_context())
+        .await
+    {
         Ok(0) => {}
         Ok(settled) => tracing::info!(settled, "settled prompts from other machines cut by a stop"),
         Err(error) => {
             tracing::error!("could not settle prompts from other machines cut by a stop: {error}")
         }
     }
-    match domain::mcp::control::reply_wait::recover_stops(state).await {
+    match domain::mcp::control::reply_wait::recover_stops(&state.mcp_control_context()).await {
         Ok(0) => {}
         Ok(reported) => tracing::info!(reported, "reported children stopped before a restart"),
         Err(error) => {
@@ -114,7 +116,7 @@ pub(super) async fn spawn_background_work(state: &AppState) -> anyhow::Result<()
     }
     // Conversations here following one on another machine pick up where
     // they were: what they already delivered is recorded.
-    match domain::mcp::control::mesh_follow::resume_all(state).await {
+    match domain::mcp::control::mesh_follow::resume_all(&state.mcp_control_context()).await {
         Ok(0) => {}
         Ok(resumed) => tracing::info!(resumed, "resumed following conversations on other machines"),
         Err(error) => {
@@ -148,7 +150,9 @@ async fn reconcile_orphaned_runs(state: &AppState) {
     domain::subagents::stop_runs_orphaned_by_restart(&state.write_pool).await;
     // Merges the last service left landing, before any agent turn resumes
     // and could start landing again.
-    if let Err(e) = domain::mcp::control::merge_follow::recover_at_startup(state).await {
+    if let Err(e) =
+        domain::mcp::control::merge_follow::recover_at_startup(&state.mcp_control_context()).await
+    {
         tracing::error!("failed to settle merge follows interrupted by the last shutdown: {e}");
     }
 }

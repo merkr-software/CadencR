@@ -1,6 +1,6 @@
 use crate::common;
 
-use common::{apply_ws_upgrade_headers, start_test_server};
+use common::{start_test_server, upgrade_ws};
 
 #[tokio::test]
 async fn test_health_check() {
@@ -68,30 +68,28 @@ async fn loopback_anonymous_flood_does_not_starve_authenticated_requests() {
         "anonymous quota exhaustion must not block the renderer"
     );
 
-    let tokenless_upgrade = apply_ws_upgrade_headers(
-        unauthenticated_client.get(format!("{}/ws", server.base_url)),
+    let tokenless_upgrade = upgrade_ws(
+        &unauthenticated_client,
+        &server.base_url,
+        "/ws",
         "http://localhost:1420",
+        None,
     )
-    .send()
-    .await
-    .expect("tokenless WebSocket upgrade");
+    .await;
     assert_eq!(
         tokenless_upgrade.status(),
         429,
         "tokenless upgrades remain bounded by the anonymous quota"
     );
 
-    let authenticated_upgrade = apply_ws_upgrade_headers(
-        server.client.get(format!("{}/ws", server.base_url)),
+    let authenticated_upgrade = upgrade_ws(
+        &server.client,
+        &server.base_url,
+        "/ws",
         "http://localhost:1420",
+        Some("cadencr-token.test-token"),
     )
-    .header(
-        reqwest::header::SEC_WEBSOCKET_PROTOCOL,
-        "cadencr-token.test-token",
-    )
-    .send()
-    .await
-    .expect("authenticated WebSocket upgrade");
+    .await;
     assert_eq!(
         authenticated_upgrade.status(),
         101,
@@ -352,35 +350,6 @@ async fn test_file_tree_includes_dotfiles() {
         ".git dir should be included in file tree, got: {:?}",
         names
     );
-}
-
-#[tokio::test]
-async fn test_ws_rejects_cross_origin() {
-    let server = start_test_server().await;
-    let resp = apply_ws_upgrade_headers(
-        server.client.get(format!("{}/ws", server.base_url)),
-        "https://evil.example",
-    )
-    .send()
-    .await
-    .unwrap();
-    assert_eq!(resp.status(), reqwest::StatusCode::FORBIDDEN);
-}
-
-#[tokio::test]
-async fn test_terminal_ws_rejects_cross_origin() {
-    let server = start_test_server().await;
-    let resp = apply_ws_upgrade_headers(
-        server.client.get(format!(
-            "{}/api/terminal/ws?feature_id=1&project_id=1",
-            server.base_url
-        )),
-        "https://evil.example",
-    )
-    .send()
-    .await
-    .unwrap();
-    assert_eq!(resp.status(), reqwest::StatusCode::FORBIDDEN);
 }
 
 // Neovim level-2 HTTP routes (start/stop/push/pull) were removed along with

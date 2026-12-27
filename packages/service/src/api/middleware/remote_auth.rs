@@ -6,9 +6,10 @@
 //!   the network listener.
 //! - The bearer credential is a **device token**, not the launch token. The
 //!   launch token is loopback-only and is never accepted here.
-//! - Static SPA assets, the pairing endpoint, and WebSocket upgrades bypass the
-//!   bearer check (they self-authenticate or must load before a token exists),
-//!   but every request still passes the host allowlist.
+//! - Static SPA assets and the pairing endpoint bypass the bearer check (they
+//!   must load before a token exists), and a WebSocket upgrade presents its
+//!   device token in a subprotocol, but every request still passes the host
+//!   allowlist.
 
 use axum::{
     extract::{Request, State},
@@ -20,10 +21,12 @@ use axum::{
 
 use super::auth::{is_known_ws_path, is_websocket_upgrade};
 use super::response::{misdirected, unauthorized};
+use super::ws::admit_ws;
 use super::AUTH_HEADER;
 use crate::app_state::AppState;
 use crate::domain::editor::path_resolve::PathAccessScope;
-use crate::domain::remote::{tokens, DeviceId, RemoteContext};
+use crate::domain::remote::{tokens, DeviceId};
+use crate::shared::security::RemoteContext;
 
 pub async fn remote_auth_middleware(
     State(state): State<AppState>,
@@ -35,14 +38,6 @@ pub async fn remote_auth_middleware(
         return misdirected();
     }
 
-    // SPA assets and the pairing endpoint carry no device token (they must load
-    // or run before one exists). A WebSocket upgrade can't carry one either —
-    // browsers can't set headers on an upgrade — so the *known* WS routes are
-    // exempt here and instead self-authenticate via `middleware::authenticate_ws`
-    // (device token + origin). Scoping the WS exemption to known paths means a
-    // future WS route can't silently inherit the bypass: it would 401 here until
-    // it's added to `is_known_ws_path` and wired to `authenticate_ws`. All of
-    // these still passed the host check above.
     // A peer machine: node token, scoped routes only.
     if let Some(token) = request
         .headers()
@@ -53,9 +48,21 @@ pub async fn remote_auth_middleware(
         return super::node_auth::authenticate_node(&state, &ctx, &token, request, next).await;
     }
 
+    // SPA assets and the pairing endpoint carry no device token: they must load
+    // or run before one exists.
     let path = request.uri().path();
-    if is_bearer_exempt(path) || (is_websocket_upgrade(&request) && is_known_ws_path(path)) {
+    if is_bearer_exempt(path) {
         return next.run(request).await;
+    }
+    // Browsers can't set headers on an upgrade, so the *known* WS routes are
+    // checked by their device token's subprotocol and their origin instead. A
+    // future WS route can't silently skip the bearer check: it would 401 here
+    // until it's added to `is_known_ws_path`.
+    if is_websocket_upgrade(&request) && is_known_ws_path(path) {
+        return match admit_ws(&state, Some(&ctx), request).await {
+            Ok(request) => next.run(request).await,
+            Err(response) => response,
+        };
     }
     if !state.mesh.node.net().gate.is_open() {
         return super::node_auth::gate_closed(&state.mesh.node.net().gate);
@@ -130,13 +137,12 @@ mod tests {
     }
 
     #[test]
-    fn only_the_known_ws_routes_are_exempt() {
+    fn only_the_known_ws_routes_skip_the_bearer_check() {
         assert!(is_known_ws_path("/ws"));
         assert!(is_known_ws_path("/api/terminal/ws"));
         assert!(is_known_ws_path("/api/neovim/ws"));
         assert!(is_known_ws_path("/api/lsp/sessions/abc-123/connect"));
-        // A future WS route is NOT auto-exempt — it must be added here, which is
-        // the prompt to also wire it through `authenticate_ws`.
+        // A future WS route needs the bearer until it is added here.
         assert!(!is_known_ws_path("/api/some/new/socket"));
         assert!(!is_known_ws_path("/api/lsp/sessions/abc-123"));
         assert!(!is_known_ws_path("/api/git/status"));
@@ -157,16 +163,17 @@ mod tests {
         use tower::ServiceExt;
 
         use crate::app_state::AppState;
-        use crate::domain::remote::RemoteContext;
-        use crate::domain::remote::{repo, routes::revoke_handler, tokens};
+        use crate::domain::remote::{repo, routes::revoke_handler};
+        use crate::shared::{bearer_token, security::RemoteContext};
 
         let pool = crate::shared::test_query_plan::migrated_pool().await;
 
         let pepper = Arc::new(b"middleware-cache-test-pepper".to_vec());
-        let raw_token = tokens::mint_raw_token();
-        let device_id = repo::insert_device(&pool, &tokens::hash_token(&pepper, &raw_token), "mac")
-            .await
-            .unwrap();
+        let raw_token = bearer_token::mint_raw_token();
+        let device_id =
+            repo::insert_device(&pool, &bearer_token::hash_token(&pepper, &raw_token), "mac")
+                .await
+                .unwrap();
 
         let state = AppState::with_pool(pool.clone());
         let ctx = RemoteContext {

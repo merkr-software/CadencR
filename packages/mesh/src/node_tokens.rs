@@ -8,7 +8,7 @@ use sqlx::SqlitePool;
 
 use super::scopes::NodeScope;
 use crate::error::AppError;
-use crate::remote::tokens::{hash_token, mint_raw_token};
+use crate::shared::bearer_token::{hash_token, mint_raw_token};
 use crate::shared::security::constant_time_str_eq;
 
 /// A verified node token: the peer it was minted for and what it may do.

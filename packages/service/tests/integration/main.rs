@@ -13,7 +13,6 @@ mod support;
 
 mod api;
 mod db_coexistence;
-mod editor_search;
 mod editor_tree;
 mod feature_create;
 mod git_branch_cleanup;
@@ -39,3 +38,4 @@ mod project_mcp_worktree;
 mod remote_auth;
 mod remote_listener;
 mod session_transport;
+mod socket_access;

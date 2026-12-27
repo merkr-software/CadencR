@@ -424,7 +424,7 @@ A stolen or lost laptop with an unlocked Keychain is a suspected compromise.
 ## One revocation rule
 
 Every kind — themes, custom tabs, LSP servers, providers — applies the same rule
-to its own signed feed (`domain/marketplace/revocation.rs`). A policy is
+to its own signed feed (`packages/plugins/src/marketplace/revocation.rs`). A policy is
 **available** when an authenticated policy is cached and unexpired, fetched now
 or served from the cache while the feed is unreachable; it is **unavailable**
 when the build compiles no feed, nothing was fetched yet, or it expired.

@@ -2,7 +2,7 @@
 // Re-exported from scripts/pre-commit.mjs so existing callers and tests import from one place.
 import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { workspaceMembers } from "./cargo-workspace.mjs";
+import { SERVICE_LAYERS, workspaceMembers } from "./cargo-workspace.mjs";
 import { isReadByRust } from "./pre-commit-inputs.mjs";
 
 const repoRoot = dirname(dirname(fileURLToPath(import.meta.url)));
@@ -54,8 +54,9 @@ const LANDING_READS_DESKTOP = /^packages\/desktop\/src\/(lib\/shortcuts|shared)\
 const TAB_KIT_READS_DESKTOP =
   /^packages\/desktop\/src\/(components\/(ui\/|markdown\/(shared\/|highlight-cache\.tsx$)|pr-markdown\.ts$|dracula-highlight\.css$)|lib\/utils\.ts$|lib\/themes\/tokens\.ts$|theme-cadencr\.css$)/;
 const MODULE_FILE = /\.(c|m)?[jt]sx?$|\.css$|\.json$/;
-const PROVIDER_BOUNDARY_ROOTS =
-  /^packages\/(?:(?:service|host|agent-api|acp|acp-runtime|process|claude-code|codex|opencode|[^/]+-sdk-rs)\/(?:src\/|Cargo\.toml$)|desktop\/src\/)/;
+const PROVIDER_BOUNDARY_ROOTS = new RegExp(
+  `^packages/(?:(?:service|host|${SERVICE_LAYERS.join("|")}|agent-api|acp|acp-runtime|process|claude-code|codex|opencode|[^/]+-sdk-rs)/(?:src/|Cargo\\.toml$)|desktop/src/)`,
+);
 
 // Must match scripts/complexity/source.py `production(file)`.
 const COMPLEXITY_SOURCE_ROOT =

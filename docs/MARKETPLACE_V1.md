@@ -193,7 +193,7 @@ checksums or revocation policy.
   [`plugins/RELEASING.md`](../plugins/RELEASING.md).
 - **Desktop/service**: the shared core (signed catalog and its verified cache,
   guarded downloads, private storage, signed revocation feeds) is
-  `domain/marketplace`; each kind's installer, receipts and policy live next to
+  `packages/plugins/src/marketplace`; each kind's installer, receipts and policy live next to
   it (`providers/installed/managed`, `themes/managed`, `plugin_tabs/managed`,
   `lsp/managed`); the UI is the `/marketplace` route.
 - **Catalog cache**: the service verifies each catalog version once and keeps

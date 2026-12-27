@@ -92,7 +92,7 @@ async fn confirmed_release_auth_rejection_survives_as_durable_unknown() {
         .unwrap();
     let mut state = AppState::with_pool(pool);
     state.auth_token = "worker-test-token".into();
-    state.port = 5005;
+    state.set_port(5005);
     let app = api::build_router(state);
     let body = json!({"bundle_id":bundle_id,"bundle_ids":[second_id],"release_notes":"worker regression","confirmed":true,"expected_plan_sha256":"a".repeat(64)});
     let mut request = Request::post("/api/projects/1/publication-release")

@@ -143,7 +143,7 @@ pub(super) async fn spawn_pty_git(
     // Reader runs on a blocking thread because portable-pty's reader is a
     // sync `std::io::Read`. Each `read` call returns whatever is available
     // in the kernel PTY buffer at that instant — no batching across
-    // chunks. Same pattern as `terminal::service`.
+    // chunks. The in-app terminal reads its PTYs the same way.
     let read_handle = tokio::task::spawn_blocking(move || {
         let mut buf = [0u8; 4096];
         loop {

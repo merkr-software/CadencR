@@ -146,6 +146,6 @@ pub async fn restart_a(a: AppState, root: &Path, open: usize) -> AppState {
     a.write_pool.close().await;
     a.read_pool.close().await;
     let a = machine(&root.join("a"), None).await;
-    assert_eq!(resume_all(&a).await.unwrap(), open);
+    assert_eq!(resume_all(&a.mcp_control_context()).await.unwrap(), open);
     a
 }

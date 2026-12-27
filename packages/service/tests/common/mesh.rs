@@ -98,27 +98,19 @@ pub async fn exec(state: &AppState, sql: &str, binds: &[&str]) {
 
 /// A control-plane call, as the MCP server makes it.
 pub async fn post(state: &AppState, path: &str, body: Value) -> (StatusCode, Value) {
-    post_to(control_router(), state, path, body).await
+    let router = control_router().with_state(state.mcp_control_context());
+    post_to(router, path, body).await
 }
 
-/// A JSON `POST` to `router` over `state`: its status and JSON answer.
-pub async fn post_to(
-    router: Router<AppState>,
-    state: &AppState,
-    path: &str,
-    body: Value,
-) -> (StatusCode, Value) {
+/// A JSON `POST` to `router`: its status and JSON answer.
+pub async fn post_to(router: Router, path: &str, body: Value) -> (StatusCode, Value) {
     let request = Request::builder()
         .method("POST")
         .uri(path)
         .header("content-type", "application/json")
         .body(Body::from(body.to_string()))
         .unwrap();
-    let response = router
-        .with_state(state.clone())
-        .oneshot(request)
-        .await
-        .unwrap();
+    let response = router.oneshot(request).await.unwrap();
     let status = response.status();
     let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
         .await

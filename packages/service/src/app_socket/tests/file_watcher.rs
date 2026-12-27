@@ -85,7 +85,7 @@ async fn switching_features_keeps_a_single_relay_per_client() {
         subscribe(&tx, &mut rx, &state, 1, feature_id).await;
     }
     assert_eq!(
-        state.editor_watchers.counts().await,
+        state.editor.watchers.counts().await,
         (1, 1),
         "one relay and one OS watcher"
     );

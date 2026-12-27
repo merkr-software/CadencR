@@ -5,8 +5,9 @@ use axum::{
     Json, Router,
 };
 
-use crate::api::middleware::{AUTH_HEADER, MCP_CONTROL_HEADER};
+use crate::api::middleware::AUTH_HEADER;
 use crate::app_state::AppState;
+use crate::domain::mcp::control_grant::MCP_CONTROL_HEADER;
 use crate::error::AppError;
 use crate::shared::security::constant_time_str_eq;
 
@@ -23,7 +24,7 @@ fn desktop_only(state: &AppState, headers: &HeaderMap) -> Result<(), AppError> {
     if headers.contains_key(MCP_CONTROL_HEADER)
         || presented.is_empty()
         || !constant_time_str_eq(presented, &state.auth_token)
-        || crate::api::middleware::validate_ws_origin(headers, state.frontend_port).is_err()
+        || crate::shared::ws_upgrade::validate_ws_origin(headers, state.frontend_port).is_err()
     {
         return Err(AppError::coded(
             StatusCode::FORBIDDEN,

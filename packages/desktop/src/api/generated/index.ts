@@ -606,7 +606,7 @@ export interface CursorColors {
   /**
    * Verbatim from the file: either a hex color or the sentinel strings
    * `"CellBackground"`/`"CellForeground"`. Not validated or resolved
-   * here — that's the consumer's job (Plan 3).
+   * here — that's the consumer's job.
    * @nullable
    */
   text?: string | null;
@@ -677,8 +677,7 @@ export interface AlacrittyConfigResponse {
   /**
    * Set only when the file exists but failed to parse — `config` is then
    * defaults, not the user's real settings, and the frontend should
-   * surface this (Plan 3), not silently show defaults as if they were
-   * chosen.
+   * surface this, not silently show defaults as if they were chosen.
    * @nullable
    */
   parse_error?: string | null;
@@ -5767,7 +5766,7 @@ export interface OpenLspSessionRequest {
   /**
    * LSP `TextDocumentItem` language id (e.g. `"typescript"`, `"rust"`,
    * `"python"`). The renderer derives this from the same catalog the
-   * service uses; see `domain/lsp/spawn.rs::resolve_server`.
+   * service uses.
    */
   language_id: string;
   /**

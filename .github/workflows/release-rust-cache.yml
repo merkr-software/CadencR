@@ -57,7 +57,7 @@ jobs:
         with:
           shared-key: desktop-release-${{ matrix.os }}
 
-      # The service embeds both packages (packages/host/build.rs).
+      # The service embeds both packages (packages/plugins/build.rs).
       - name: Build the tab SDK and kit archives
         if: steps.rust-cache.outputs.cache-hit != 'true'
         run: |

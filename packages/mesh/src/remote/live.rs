@@ -11,6 +11,7 @@
 //! the only thing that closes them.
 
 use std::collections::{HashMap, HashSet};
+use std::future::Future;
 use std::sync::{Mutex, MutexGuard};
 
 use tokio_util::sync::CancellationToken;
@@ -95,6 +96,22 @@ impl LiveSessions {
             token,
         };
         (guard, first_for_device)
+    }
+
+    /// Run `socket`, a connection of `device_id` beside its `/ws` one (whose
+    /// caller registers it itself, to announce the device): `true` once it
+    /// ends by itself, `false` when it was dropped because the device was
+    /// revoked or remote access turned off. Registered as long as it runs.
+    pub async fn run(
+        self: &std::sync::Arc<Self>,
+        device_id: i64,
+        socket: impl Future<Output = ()>,
+    ) -> bool {
+        let (guard, _) = self.register(device_id);
+        tokio::select! {
+            () = socket => true,
+            () = guard.token.cancelled() => false,
+        }
     }
 
     /// Cancel every live session belonging to `device_id` (called on revoke),
@@ -237,6 +254,33 @@ mod tests {
         assert_eq!(registry.inner.lock().unwrap().sessions.len(), 0);
         // Cancelling a now-empty device is a no-op (must not panic).
         registry.cancel_device(7);
+    }
+
+    #[tokio::test]
+    async fn a_socket_is_live_exactly_as_long_as_it_runs() {
+        let registry = Arc::new(LiveSessions::default());
+        let connected = |registry: &LiveSessions| registry.connected_device_ids().contains(&7);
+
+        let ending = registry.run(7, async {
+            assert!(connected(&registry));
+        });
+        assert!(!connected(&registry), "not before its upgrade");
+        assert!(ending.await, "it ended by itself");
+        assert!(!connected(&registry));
+
+        let (dropped_tx, dropped_rx) = tokio::sync::oneshot::channel::<()>();
+        let running = registry.run(7, async move {
+            let _held_by_the_socket = dropped_tx;
+            std::future::pending().await
+        });
+        let revoking = async {
+            assert!(connected(&registry));
+            registry.cancel_device(7);
+        };
+        let (ended_by_itself, ()) = tokio::join!(running, revoking);
+        assert!(!ended_by_itself);
+        assert!(dropped_rx.await.is_err(), "the socket is dropped");
+        assert!(!connected(&registry));
     }
 
     #[test]

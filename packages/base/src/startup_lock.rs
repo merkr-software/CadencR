@@ -8,14 +8,22 @@ use std::fmt;
 use std::fs::File;
 use std::path::{Path, PathBuf};
 
-use crate::shared::secure_fs;
+use crate::shared::{discard::cleanup, secure_fs};
 
 /// Keeps the exclusive advisory lock held until dropped (at process exit).
 #[derive(Debug)]
 #[must_use = "keep the database lock guard alive for the entire process lifetime"]
 pub struct DbLockGuard {
-    _file: File,
+    file: File,
     database: PathBuf,
+}
+
+/// Closing the file is not enough: a process forked at that moment shares the
+/// lock until its exec, and would keep the next owner out.
+impl Drop for DbLockGuard {
+    fn drop(&mut self) {
+        cleanup(self.file.unlock(), "release the database lock");
+    }
 }
 
 impl DbLockGuard {
@@ -88,7 +96,7 @@ pub fn acquire_db_lock(db_path: &Path) -> Result<DbLockGuard, StartupLockError> 
 
     match secure_fs::try_lock_owner_only(&lock_path) {
         Ok(Some(file)) => Ok(DbLockGuard {
-            _file: file,
+            file,
             database: resolved,
         }),
         Ok(None) => Err(StartupLockError::WouldBlock { path: lock_path }),
@@ -152,7 +160,7 @@ mod tests {
 
         drop(guard);
 
-        drop(secure_fs::retake_lock(|| acquire_db_lock(&db_path)));
+        drop(acquire_db_lock(&db_path).expect("the released lock is free at once"));
     }
 
     #[cfg(unix)]

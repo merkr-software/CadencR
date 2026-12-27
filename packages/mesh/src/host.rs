@@ -7,7 +7,7 @@ use std::path::Path;
 use async_trait::async_trait;
 
 use crate::error::AppError;
-use crate::remote::RemoteContext;
+use crate::shared::security::RemoteContext;
 
 /// One run of a schedule, as the launch queue holds it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

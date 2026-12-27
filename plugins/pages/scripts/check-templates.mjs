@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Type-checks the apps Cadencr writes into a new tab or page
-// (packages/service/src/domain/plugin_tabs/scaffold) against the SDK and kit of
+// (packages/plugins/src/plugin_tabs/scaffold) against the SDK and kit of
 // this checkout, with the compiler options their author gets. An author's first
 // `npm run build` starts with this same check.
 import { execFileSync } from "node:child_process";
@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
-const scaffold = join(root, "../../packages/service/src/domain/plugin_tabs/scaffold");
+const scaffold = join(root, "../../packages/plugins/src/plugin_tabs/scaffold");
 const APPS = { tab: "src/App.tsx.tmpl", page: "page/App.tsx.tmpl" };
 
 // Inside this package, so the apps resolve its dependencies.

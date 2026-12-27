@@ -36,7 +36,7 @@ uuid = { version = "1", features = ["v4", "v5"] }
 
 [features]
 # Fixtures the tests of the crates above also need.
-test-support = []
+test-support = ["cadencr-base/test-support", "cadencr-projects/test-support"]
 
 [lints]
 workspace = true

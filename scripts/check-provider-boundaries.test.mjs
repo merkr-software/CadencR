@@ -10,6 +10,7 @@ import {
   scanProviderBoundaries,
   stringLiterals,
 } from "./check-provider-boundaries.mjs";
+import { SERVICE_LAYERS } from "./cargo-workspace.mjs";
 
 test("stringLiterals ignores comments and finds exact provider ids", () => {
   assert.deepEqual(stringLiterals('let provider = "claude_code"; // "opencode"'), ["claude_code"]);
@@ -55,10 +56,7 @@ function registryFixture(context) {
     "packages/service/src/assembly/mod.rs",
     "static BUILTIN_PROVIDERS: &[BuiltinProvider] = &[BuiltinProvider { id: cadencr_acme::PROVIDER_ID }];",
   );
-  write(
-    "packages/agents/src/providers/registry.rs",
-    "use crate::acme::Adapter;",
-  );
+  write("packages/agents/src/providers/registry.rs", "use crate::acme::Adapter;");
   write(
     "packages/agents/src/acme/mod.rs",
     'use cadencr_agent_api::adapter;\npub const PROVIDER_ID: &str = "acme_cli";',
@@ -83,36 +81,17 @@ function registryFixture(context) {
       'const LOG: &str = "cadencr_acme=info"; use cadencr_acme::Adapter;',
     ].join("\n"),
   );
-  write(
-    "packages/agents/src/shared_relative.rs",
-    "fn leak() { let _ = super::acme::Adapter; }",
-  );
-  write(
-    "packages/agents/src/lib.rs",
-    "use cadencr_acp::host;\nuse cadencr_base::error;\nuse cadencr_git::state;\nuse cadencr_projects::state;\nuse cadencr_host::State;\nuse cadencr_acme::Adapter;",
-  );
-  write(
-    "packages/projects/src/lib.rs",
-    "use cadencr_acp::host;\nuse cadencr_base::error;\nuse cadencr_git::state;\nuse cadencr_agents::runtime;\nuse cadencr_conversations::state;\nuse cadencr_host::State;\nuse cadencr_acme::Adapter;",
-  );
-  write(
-    "packages/conversations/src/lib.rs",
-    "use cadencr_acp::host;\nuse cadencr_base::error;\nuse cadencr_agents::runtime;\nuse cadencr_projects::state;\nuse cadencr_mesh::state;\nuse cadencr_host::State;\nuse cadencr_acme::Adapter;",
-  );
-  write(
-    "packages/mesh/src/lib.rs",
-    "use cadencr_acp::host;\nuse cadencr_base::error;\nuse cadencr_projects::state;\nuse cadencr_conversations::state;\nuse cadencr_host::State;\nuse cadencr_acme::Adapter;",
-  );
+  write("packages/agents/src/shared_relative.rs", "fn leak() { let _ = super::acme::Adapter; }");
+  // Every layer reaches for every crate, to see which ones are refused.
+  for (const layer of SERVICE_LAYERS) {
+    const crates = ["acp", "acp_runtime", "acme", "host", "service", ...SERVICE_LAYERS];
+    write(
+      `packages/${layer}/src/lib.rs`,
+      `${crates.map((name) => `use cadencr_${name}::item;`).join("\n")}\nconst ID: &str = "acme_cli";`,
+    );
+  }
   write("packages/mesh/src/test_support.rs", 'pub const PROVIDER: &str = "acme_cli";');
   write("packages/service/src/api/agents.rs", "use cadencr_agents::{acme, runtime};");
-  write(
-    "packages/base/src/error.rs",
-    'use cadencr_host::State;\nuse cadencr_acme::Adapter;\nconst ID: &str = "acme_cli";',
-  );
-  write(
-    "packages/git/src/lib.rs",
-    "use cadencr_base::error;\nuse cadencr_agents::runtime;\nuse cadencr_host::State;\nuse cadencr_acme::Adapter;",
-  );
   write("packages/desktop/src/leak.ts", 'export const provider = "acme_cli";');
   write(
     "packages/agent-api/src/adapter.rs",
@@ -166,36 +145,35 @@ test("new registry entries extend id and grouped-import enforcement automaticall
     ["acme", "acme_sdk_rs", "cadencr_acme"],
     "a direct adapter crate import may not bypass the service boundary",
   );
-  assert.deepEqual(
-    dependencies("packages/base/src/error.rs"),
-    ["cadencr_acme", "cadencr_host"],
-    "the base the domains share may use neither a provider nor the host",
-  );
-  assert.deepEqual(
-    dependencies("packages/git/src/lib.rs"),
-    ["cadencr_acme", "cadencr_agents", "cadencr_host"],
-    "the git domain may use the base only",
-  );
-  assert.deepEqual(
-    dependencies("packages/agents/src/lib.rs"),
-    ["cadencr_acme", "cadencr_host", "cadencr_projects"],
-    "the agents domain may use the layers below it and the ACP client, not an adapter",
-  );
-  assert.deepEqual(
-    dependencies("packages/projects/src/lib.rs"),
-    ["cadencr_acme", "cadencr_acp", "cadencr_conversations", "cadencr_host"],
-    "the projects domain may use the layers below it, not an adapter nor the ACP client",
-  );
-  assert.deepEqual(
-    dependencies("packages/conversations/src/lib.rs"),
-    ["cadencr_acme", "cadencr_acp", "cadencr_host", "cadencr_mesh"],
-    "the conversations domain may use the layers below it, not an adapter nor the ACP client",
-  );
-  assert.deepEqual(
-    dependencies("packages/mesh/src/lib.rs"),
-    ["cadencr_acme", "cadencr_acp", "cadencr_host"],
-    "the mesh domain may use the layers below it, not an adapter nor the ACP client",
-  );
+  const refused = (layer) => dependencies(`packages/${layer}/src/lib.rs`);
+  const outside = [
+    "cadencr_acme",
+    "cadencr_acp",
+    "cadencr_acp_runtime",
+    "cadencr_host",
+    "cadencr_service",
+  ];
+  for (const [index, layer] of SERVICE_LAYERS.entries()) {
+    const above = SERVICE_LAYERS.slice(index + 1).map((name) => `cadencr_${name}`);
+    const mayUse = layer === "agents" ? ["cadencr_acp"] : [];
+    assert.deepEqual(
+      refused(layer),
+      [...outside, ...above].filter((name) => !mayUse.includes(name)).sort(),
+      `${layer} may use the layers below it, and only agents the ACP client`,
+    );
+    assert.ok(
+      violations.some(
+        ({ path, providerId }) =>
+          path === `packages/${layer}/src/lib.rs` && providerId === "acme_cli",
+      ),
+      `${layer} names no provider`,
+    );
+  }
+  // The order itself, spelled out where a swap would go unnoticed.
+  assert.ok(refused("git").includes("cadencr_agents"), "git may use the base only");
+  assert.ok(refused("plugins").includes("cadencr_mesh"), "plugins may not use mesh");
+  assert.ok(!refused("mesh").includes("cadencr_plugins"), "mesh sits above plugins");
+  assert.ok(refused("mesh").includes("cadencr_schedules"), "mesh may not use schedules");
   assert.ok(
     !violations.some(({ path }) => path === "packages/mesh/src/test_support.rs"),
     "fixtures may name a provider, as tests do",

@@ -12,7 +12,7 @@ import { fileURLToPath } from "node:url";
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "../..");
 const vendorDir = join(repoRoot, "packages/service/resources/plugin-tabs/vendor");
-const scaffoldDir = join(repoRoot, "packages/service/src/domain/plugin_tabs/scaffold");
+const scaffoldDir = join(repoRoot, "packages/plugins/src/plugin_tabs/scaffold");
 const target = process.cwd();
 
 const copies = [

@@ -86,7 +86,7 @@ async fn local_route_exports_repeatable_inert_bundles_accepted_by_registry() {
         .unwrap();
     let mut state = AppState::with_pool(pool.clone());
     state.auth_token = TOKEN.into();
-    state.port = 5005;
+    state.set_port(5005);
     let app = api::build_router(state.clone());
     let metadata = package();
     let body = json!({"metadata_json": metadata.to_string(), "target":TARGET, "staging_directory":staging});

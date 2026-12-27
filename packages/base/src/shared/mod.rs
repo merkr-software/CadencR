@@ -2,6 +2,7 @@
 
 pub use cadencr_app_paths as app_paths;
 pub mod atomic_file;
+pub mod bearer_token;
 pub mod bounded_command;
 pub mod capped_read;
 pub use cadencr_agent_api::cli_stderr;
@@ -60,6 +61,7 @@ pub mod document_file;
 pub mod env_file;
 pub mod file_digest;
 pub mod file_stamp;
+pub mod file_tree_watch;
 pub mod file_watch;
 pub use cadencr_agent_api::frontmatter;
 pub mod git_cli;
@@ -70,6 +72,7 @@ pub mod ignore_watch;
 pub mod image_file;
 pub mod json_input;
 pub use cadencr_agent_api::keyed_locks;
+pub mod local_zone;
 pub mod login_env;
 pub mod login_shell;
 pub mod markup;
@@ -108,3 +111,4 @@ pub mod user_shell;
 pub mod watch_limits;
 pub mod worktree_paths;
 pub mod ws_envelope;
+pub mod ws_upgrade;

@@ -5,18 +5,14 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use serde::Deserialize;
-use serde_json::json;
 use sqlx::{Sqlite, Transaction};
 
 use crate::app_state::AppState;
 use crate::domain::mcp::control::{merge_follow, reply_wait};
-use crate::domain::mcp::tools::browser::BROWSER_CLOSE_SCOPE_TABS;
-use crate::domain::mcp::tools::browser_bridge::{BrowserBridgeClient, BrowserBridgeRequest};
 use crate::domain::mesh::project_pins;
 use crate::domain::schedules;
 use crate::domain::telemetry::{self, models::ProductEvent};
-use crate::domain::terminal::activity::foreground_command_counts_by_feature;
+use crate::domain::terminal::foreground_command_counts_by_feature;
 use crate::domain::ws_session::feature_envelopes::{
     send_feature_renamed_envelope, send_feature_updated_envelope,
 };
@@ -25,11 +21,6 @@ use crate::domain::ws_session::runtime::relocation::hold_for_relocation;
 use crate::error::AppError;
 use cadencr_projects::host::{ConversationHold, Gone, ProjectsHost};
 use cadencr_projects::state::ProjectsContext;
-
-#[derive(Deserialize)]
-struct ClosedScopeTabs {
-    closed_tabs: u64,
-}
 
 impl AppState {
     /// The projects domain, with this service to act on what it decides.
@@ -57,46 +48,37 @@ impl ProjectsHost for AppState {
     }
 
     fn schedules_paused(&self, schedule_ids: &[i64]) {
-        schedules::service::announce_changed(self, schedule_ids);
+        schedules::service::announce_changed(&self.schedules, schedule_ids);
     }
 
     async fn settle_gone_workers(&self, feature_ids: &[i64], gone: Gone) -> Result<(), AppError> {
-        merge_follow::settle_gone_workers(self, feature_ids, gone).await
+        merge_follow::settle_gone_workers(&self.mcp_control_context(), feature_ids, gone).await
     }
 
     fn release_tabs(&self, feature_ids: &[i64]) {
-        self.plugin_tab_presence.release_features(feature_ids);
+        self.plugins.presence.release_features(feature_ids);
     }
 
     fn close_terminals(&self, feature_id: i64) -> usize {
-        self.pty_manager.kill_feature_ptys(feature_id)
+        self.terminal.pty_manager.kill_feature_ptys(feature_id)
     }
 
     fn running_terminals(&self) -> HashMap<i64, i64> {
-        foreground_command_counts_by_feature(&self.pty_manager)
+        foreground_command_counts_by_feature(&self.terminal.pty_manager)
     }
 
     async fn stop_editor(&self, feature_id: i64) -> Result<(), AppError> {
-        self.neovim_manager.stop(feature_id).await
+        self.terminal.neovim_manager.stop(feature_id).await
     }
 
     fn has_desktop(&self) -> bool {
-        matches!(self.browser_bridge_config(), Ok(Some(_)))
+        self.mcp.browser.is_connected()
     }
 
     /// The browser lives in the desktop shell, reached through the same loopback
     /// bridge the browser MCP uses; its scope id is the feature id.
     async fn close_browser_tabs(&self, feature_id: i64) -> Result<Option<u64>, String> {
-        let Some(config) = self.browser_bridge_config()? else {
-            return Ok(None);
-        };
-        let request = BrowserBridgeRequest::new(BROWSER_CLOSE_SCOPE_TABS, json!({}), feature_id);
-        let response = BrowserBridgeClient::from_config(config)?
-            .call(request)
-            .await?;
-        serde_json::from_str::<ClosedScopeTabs>(&response.text)
-            .map(|reply| Some(reply.closed_tabs))
-            .map_err(|error| format!("The browser's reply was unreadable: {error}"))
+        self.mcp.browser.close_tabs(feature_id).await
     }
 
     async fn retire_runtime(&self, feature_id: i64) -> Result<(), String> {
@@ -167,13 +149,16 @@ impl ProjectsHost for AppState {
 mod tests {
     use std::time::Duration;
 
+    use axum::body::Body;
     use axum::extract::{Json, Path, State};
+    use axum::handler::Handler;
+    use axum::http::{Request, StatusCode};
     use axum::{routing::post, Router};
-    use serde_json::Value;
+    use serde_json::{json, Value};
     use sqlx::SqlitePool;
+    use tower::ServiceExt;
 
     use super::*;
-    use crate::app_state::BrowserBridgeConfig;
     use crate::domain::features::archive::{archive_in, archive_project_sessions, Archiver};
     use crate::domain::features::archive_cleanup::runner::{
         archive_with_cleanup, resume_browser_steps,
@@ -181,6 +166,8 @@ mod tests {
     use crate::domain::features::archive_cleanup::{journal, StepStatus};
     use crate::domain::features::models::{ArchiveRequest, FeatureStatus};
     use crate::domain::features::service::update_status;
+    use crate::domain::mcp::control::control_router;
+    use crate::domain::mcp::tools::browser_bridge_config::BrowserBridgeConfig;
     use crate::domain::projects;
     use crate::domain::projects::models::SetProjectSettingRequest;
     use crate::domain::schedules::repository::test_support::once_into_conversation;
@@ -193,6 +180,16 @@ mod tests {
     async fn state() -> (AppState, i64, i64) {
         let (pool, project, feature) = fixture().await;
         (AppState::with_pool(pool), project, feature)
+    }
+
+    /// A desktop app whose browser answers with `browser`, registered in `state`.
+    async fn connect_desktop<T: 'static>(state: &AppState, browser: impl Handler<T, ()>) {
+        let app = Router::new().route("/browser-bridge", post(browser));
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}/browser-bridge", listener.local_addr().unwrap());
+        tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        let bridge = BrowserBridgeConfig::from_raw(&url, "t").unwrap();
+        state.mcp.browser.register(bridge).unwrap();
     }
 
     async fn add_conversation(pool: &SqlitePool, project: i64, pinned: bool) -> i64 {
@@ -215,6 +212,24 @@ mod tests {
         .fetch_one(pool)
         .await
         .unwrap()
+    }
+
+    /// What the service answers an agent's MCP tool that posts `body` to `route`.
+    async fn post_control(state: &AppState, route: &str, body: Value) -> (StatusCode, Value) {
+        let request = Request::post(format!("/internal/mcp/{route}"))
+            .header("content-type", "application/json")
+            .body(Body::from(body.to_string()))
+            .unwrap();
+        let response = control_router()
+            .with_state(state.mcp_control_context())
+            .oneshot(request)
+            .await
+            .unwrap();
+        let status = response.status();
+        let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        (status, serde_json::from_slice(&bytes).unwrap())
     }
 
     /// `child` was spawned by `parent`.
@@ -344,6 +359,30 @@ mod tests {
         assert_eq!(armed(pool, &[schedule]).await, vec![false]);
     }
 
+    /// What an archive asks about first, then ends when the user says so.
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_command_running_in_a_terminal_is_counted_until_it_is_closed() {
+        let _guard = crate::shared::test_env::async_env_lock().lock().await;
+        let _shell = crate::shared::test_env::EnvVarGuard::set("SHELL", "/bin/sh");
+        let (state, _, feature) = state().await;
+        let terminals = &state.terminal.pty_manager;
+        terminals
+            .open_terminal(feature, &std::env::temp_dir(), Some("sleep 60"))
+            .await;
+
+        tokio::time::timeout(Duration::from_secs(10), async {
+            while state.running_terminals() != HashMap::from([(feature, 1)]) {
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+        })
+        .await
+        .expect("the running command is counted");
+
+        assert_eq!(state.close_terminals(feature), 1);
+        assert!(state.running_terminals().is_empty());
+    }
+
     #[tokio::test]
     async fn tabs_left_open_without_a_desktop_close_once_one_registers() {
         let (state, _, feature_id) = state().await;
@@ -367,28 +406,17 @@ mod tests {
         // Like a desktop that registers before its browser is ready.
         let calls = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
         let seen = calls.clone();
-        let app = Router::new().route(
-            "/browser-bridge",
-            post(move |axum::Json(body): axum::Json<Value>| {
-                let seen = seen.clone();
-                async move {
-                    assert_eq!(body["tool_name"], "browser_close_scope_tabs");
-                    if seen.fetch_add(1, std::sync::atomic::Ordering::SeqCst) == 0 {
-                        return Err((
-                            axum::http::StatusCode::BAD_REQUEST,
-                            "Browser manager is not ready.",
-                        ));
-                    }
-                    Ok(axum::Json(json!({ "text": "{\"closed_tabs\":3}" })))
+        connect_desktop(&state, move |Json(body): Json<Value>| {
+            let seen = seen.clone();
+            async move {
+                assert_eq!(body["tool_name"], "browser_close_scope_tabs");
+                if seen.fetch_add(1, std::sync::atomic::Ordering::SeqCst) == 0 {
+                    return Err((StatusCode::BAD_REQUEST, "Browser manager is not ready."));
                 }
-            }),
-        );
-        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let url = format!("http://{}/browser-bridge", listener.local_addr().unwrap());
-        tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
-        state
-            .set_browser_bridge(BrowserBridgeConfig::from_raw(&url, "t").unwrap())
-            .unwrap();
+                Ok(Json(json!({ "text": "{\"closed_tabs\":3}" })))
+            }
+        })
+        .await;
         let mut events = state.projects.feature_events_tx.subscribe_archive_cleanup();
         resume_browser_steps(&state.projects_context());
 
@@ -408,6 +436,56 @@ mod tests {
             .await
             .unwrap()
             .is_empty());
+    }
+
+    /// An agent archiving a conversation with its tabs: the control route goes
+    /// through the desktop this service knows.
+    #[tokio::test]
+    async fn an_agent_closes_the_target_tabs_through_the_desktop_bridge() {
+        let (state, project, caller) = state().await;
+        let child = add_conversation(&state.write_pool, project, false).await;
+        let caller_session = add_session(&state.write_pool, caller).await;
+        let child_session = add_session(&state.write_pool, child).await;
+        let captured: Arc<tokio::sync::Mutex<Option<Value>>> = Arc::default();
+        let sink = captured.clone();
+        connect_desktop(&state, move |Json(body): Json<Value>| {
+            let sink = sink.clone();
+            async move {
+                *sink.lock().await = Some(body);
+                Json(json!({ "text": "{\"closed_tabs\":2}" }))
+            }
+        })
+        .await;
+        let body = json!({
+            "source_feature_id": caller,
+            "source_session_id": caller_session,
+            "session_id": child_session,
+            "close_browser_tabs": true,
+        });
+        let (status, body) = post_control(&state, "project/archive-session", body).await;
+
+        assert_eq!(status, StatusCode::OK, "{body}");
+        assert_eq!(body["cleanup"]["browser_tabs"]["detail"], "closed 2 tab(s)");
+        let sent = captured.lock().await.take().unwrap();
+        assert_eq!(sent["tool_name"], "browser_close_scope_tabs");
+        assert_eq!(sent["feature_id"], child);
+    }
+
+    #[tokio::test]
+    async fn an_agent_archiving_in_another_project_pauses_its_schedules() {
+        let (state, _, caller) = state().await;
+        let other = project_with_origin(&state, "Other").await;
+        let done = add_conversation(&state.write_pool, other, false).await;
+        let schedule = add_schedule(&state.write_pool, done).await;
+        let body = json!({
+            "source_feature_id": caller,
+            "source_session_id": add_session(&state.write_pool, caller).await,
+            "session_id": add_session(&state.write_pool, done).await,
+        });
+        let (status, body) = post_control(&state, "workspace/archive-session", body).await;
+
+        assert_eq!(status, StatusCode::OK, "{body}");
+        assert_eq!(armed(&state.read_pool, &[schedule]).await, [false]);
     }
 
     async fn project_with_origin(state: &AppState, name: &str) -> i64 {

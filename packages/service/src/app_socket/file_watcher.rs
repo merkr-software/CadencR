@@ -43,7 +43,7 @@ pub(super) async fn subscribe_file_watcher(
     let pool = app_state.read_pool.clone();
     let reply = sender.clone();
     let envelope_id = envelope.id;
-    app_state.editor_watchers.subscribe_in_background(
+    app_state.editor.watchers.subscribe_in_background(
         sender.clone(),
         feature_id,
         async move {

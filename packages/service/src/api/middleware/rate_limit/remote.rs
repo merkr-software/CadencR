@@ -16,8 +16,8 @@
 //! gets a few verifications per window, so a device reconnecting after a
 //! restart is not locked out by another device retrying a revoked token.
 //!
-//! The fingerprint only picks a budget: `remote_auth_middleware` (or
-//! `authenticate_ws`) still verifies the token on every request.
+//! The fingerprint only picks a budget: `remote_auth_middleware` still verifies
+//! the token on every request.
 
 use std::net::IpAddr;
 use std::time::Instant;

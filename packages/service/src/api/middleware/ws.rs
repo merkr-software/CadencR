@@ -1,14 +1,53 @@
+use std::sync::Arc;
+
 use axum::{
+    extract::Request,
     http::{header, HeaderMap},
     response::Response,
 };
+use tracing::info;
 
-use super::response::{forbidden, unauthorized};
+use super::response::unauthorized;
 use crate::app_state::AppState;
-use crate::domain::remote::RemoteContext;
-use crate::shared::security::constant_time_str_eq;
+use crate::shared::security::{constant_time_str_eq, RemoteContext};
+use crate::shared::ws_upgrade::{
+    offered_subprotocols, require_origin, validate_ws_origin, WsClient,
+};
 
 const WS_TOKEN_PREFIX: &str = "cadencr-token.";
+
+/// Authenticate an upgrade to a known WebSocket route: the request comes back
+/// with the [`WsClient`] its handler takes. Each listener's auth middleware
+/// calls it in place of its bearer check, which browsers cannot pass (they
+/// can't set custom headers on an upgrade).
+pub(super) async fn admit_ws(
+    state: &AppState,
+    remote: Option<&RemoteContext>,
+    mut request: Request,
+) -> Result<Request, Response> {
+    let (subprotocol, device_id) = authenticate_ws(request.headers(), state, remote).await?;
+    let client = match device_id {
+        None => WsClient::local(subprotocol),
+        Some(id) => {
+            let live = state.mesh.remote.live();
+            let path: Arc<str> = request.uri().path().into();
+            WsClient::device(subprotocol, id, move |socket| {
+                let (live, path) = (live.clone(), path.clone());
+                Box::pin(async move {
+                    if !live.run(id, socket).await {
+                        info!(
+                            device_id = id,
+                            %path,
+                            "remote WebSocket force-closed (device revoked or remote access off)"
+                        );
+                    }
+                })
+            })
+        }
+    };
+    request.extensions_mut().insert(client);
+    Ok(request)
+}
 
 /// Authenticate a WebSocket upgrade for whichever listener it arrived on.
 /// Returns the optional subprotocol to echo back (the browser rejects the handshake
@@ -16,14 +55,12 @@ const WS_TOKEN_PREFIX: &str = "cadencr-token.";
 /// authenticated device id (used for revoke force-close + audit) — `None` on
 /// loopback, which trusts the launch token.
 ///
-/// `remote` is `Some` only on the network listener (its `RemoteContext` is
-/// injected as an extension); its absence means the loopback listener.
-/// **Every** WS route (`/ws`, the terminal, the LSP proxy) must go through this
-/// one helper: the remote auth middleware deliberately lets WS upgrades past the
-/// bearer check (browsers can't set custom headers on an upgrade), so a route
-/// that authenticated WS itself — rather than here — could silently accept the
-/// wrong credential on the wrong listener.
-pub async fn authenticate_ws(
+/// `remote` is `Some` only on the network listener; its absence means the
+/// loopback listener. Every route of
+/// [`is_known_ws_path`](super::auth::is_known_ws_path) goes through this one
+/// helper: one that authenticated WS itself could silently accept the wrong
+/// credential on the wrong listener.
+async fn authenticate_ws(
     headers: &HeaderMap,
     state: &AppState,
     remote: Option<&RemoteContext>,
@@ -70,35 +107,6 @@ pub async fn authenticate_ws(
     }
 }
 
-/// CORS doesn't apply to WebSockets; this is the only gate against drive-by
-/// upgrades. Non-browser clients may omit `Origin` — they still must present
-/// the bearer token via subprotocol.
-pub fn validate_ws_origin(headers: &HeaderMap, frontend_port: u16) -> Result<(), Response> {
-    let Some(origin) = headers.get(header::ORIGIN) else {
-        return Ok(());
-    };
-    let origin = match origin.to_str() {
-        Ok(s) => s,
-        Err(_) => return Err(forbidden("invalid origin")),
-    };
-    if is_allowed_ws_origin(origin, frontend_port) {
-        Ok(())
-    } else {
-        Err(forbidden("origin not allowed"))
-    }
-}
-
-fn is_allowed_ws_origin(origin: &str, frontend_port: u16) -> bool {
-    // Packaged Electron renderers connect from file:// and may present a
-    // serialized `null` origin. This broadens origin acceptance only for the
-    // local desktop shell; the per-launch WebSocket token remains the real
-    // authorization gate.
-    if origin == "file://" || origin == "null" {
-        return true;
-    }
-    crate::api::cors::dev_renderer_origins(frontend_port).any(|allowed| origin == allowed)
-}
-
 /// Returns the matched subprotocol string. The caller MUST echo it back via
 /// `WebSocketUpgrade::protocols`, or the browser rejects the handshake.
 pub fn validate_ws_token<'a>(
@@ -114,17 +122,6 @@ pub fn validate_ws_token<'a>(
         .ok_or_else(unauthorized)
 }
 
-/// Every subprotocol the client offered. `Sec-WebSocket-Protocol` can be a
-/// single comma-list or repeated headers; non-UTF-8 values are skipped.
-pub fn offered_subprotocols(headers: &HeaderMap) -> impl Iterator<Item = &str> {
-    headers
-        .get_all(header::SEC_WEBSOCKET_PROTOCOL)
-        .iter()
-        .filter_map(|value| value.to_str().ok())
-        .flat_map(|value| value.split(','))
-        .map(str::trim)
-}
-
 /// The token a WebSocket upgrade presents in its `cadencr-token.<token>`
 /// subprotocol, unverified.
 pub(super) fn presented_ws_token(headers: &HeaderMap) -> Option<&str> {
@@ -138,18 +135,9 @@ pub fn validate_ws_origin_remote(
     headers: &HeaderMap,
     allowed_origins: &[String],
 ) -> Result<(), Response> {
-    let Some(origin) = headers.get(header::ORIGIN) else {
-        return Ok(());
-    };
-    let origin = match origin.to_str() {
-        Ok(s) => s,
-        Err(_) => return Err(forbidden("invalid origin")),
-    };
-    if allowed_origins.iter().any(|allowed| allowed == origin) {
-        Ok(())
-    } else {
-        Err(forbidden("origin not allowed"))
-    }
+    require_origin(headers, |origin| {
+        allowed_origins.iter().any(|allowed| allowed == origin)
+    })
 }
 
 /// Remote-listener token check: resolve the `cadencr-token.<raw>` subprotocol to
@@ -189,39 +177,6 @@ mod tests {
             );
         }
         h
-    }
-
-    #[test]
-    fn origin_accepts_desktop_webviews() {
-        for origin in ["file://", "null"] {
-            let h = make_headers(&[("origin", origin)]);
-            assert!(validate_ws_origin(&h, 1420).is_ok());
-        }
-    }
-
-    #[test]
-    fn origin_accepts_dev_server_in_debug() {
-        let h = make_headers(&[("origin", "http://localhost:1420")]);
-        assert!(validate_ws_origin(&h, 1420).is_ok());
-    }
-
-    #[test]
-    fn origin_rejects_unknown() {
-        let h = make_headers(&[("origin", "https://evil.example")]);
-        let err = validate_ws_origin(&h, 1420).unwrap_err();
-        assert_eq!(err.status(), StatusCode::FORBIDDEN);
-    }
-
-    #[test]
-    fn origin_allows_missing() {
-        let h = make_headers(&[]);
-        assert!(validate_ws_origin(&h, 1420).is_ok());
-    }
-
-    #[test]
-    fn origin_accepts_custom_debug_port() {
-        let h = make_headers(&[("origin", "http://127.0.0.1:4242")]);
-        assert!(validate_ws_origin(&h, 4242).is_ok());
     }
 
     #[test]
@@ -287,8 +242,6 @@ mod tests {
         assert!(validate_ws_origin_remote(&make_headers(&[]), &allowed).is_ok());
     }
 
-    use std::sync::Arc;
-
     async fn test_state(auth_token: &str) -> AppState {
         let pool = sqlx::SqlitePool::connect("sqlite::memory:")
             .await
@@ -329,6 +282,17 @@ mod tests {
             "the bearer must not become WebSocket.protocol"
         );
         assert!(device_id.is_none());
+        let foreign = make_headers(&[
+            ("origin", "https://evil.example"),
+            ("x-cadencr-token", "launch-token"),
+        ]);
+        assert_eq!(
+            authenticate_ws(&foreign, &state, None)
+                .await
+                .unwrap_err()
+                .status(),
+            StatusCode::FORBIDDEN
+        );
         let wrong = make_headers(&[
             ("x-cadencr-token", "wrong"),
             ("sec-websocket-protocol", "cadencr-token.launch-token"),

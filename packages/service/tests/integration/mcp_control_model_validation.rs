@@ -20,7 +20,7 @@ async fn response_text(response: axum::response::Response) -> String {
 #[tokio::test]
 async fn project_spawn_session_rejects_unknown_model_for_selected_provider() {
     let pool = seeded_control_pool().await;
-    let app = control_router().with_state(AppState::with_pool(pool.clone()));
+    let app = control_router().with_state(AppState::with_pool(pool.clone()).mcp_control_context());
 
     let response = app
         .oneshot(spawn_request_with_provider_model(
@@ -57,7 +57,7 @@ async fn project_spawn_session_rejects_unknown_model_for_selected_provider() {
 #[tokio::test]
 async fn project_spawn_session_rejects_unknown_model_for_inherited_provider() {
     let pool = seeded_control_pool().await;
-    let app = control_router().with_state(AppState::with_pool(pool.clone()));
+    let app = control_router().with_state(AppState::with_pool(pool.clone()).mcp_control_context());
 
     let response = app
         .oneshot(spawn_request_with_optional_provider_model(
@@ -79,7 +79,7 @@ async fn project_spawn_session_rejects_unknown_model_for_inherited_provider() {
 async fn project_spawn_session_normalizes_common_provider_aliases() {
     let pool = seeded_control_pool().await;
     let _codex = fake_codex_project(&pool).await;
-    let app = control_router().with_state(AppState::with_pool(pool.clone()));
+    let app = control_router().with_state(AppState::with_pool(pool.clone()).mcp_control_context());
 
     let response = app
         .oneshot(spawn_request_from_body(serde_json::json!({
@@ -113,7 +113,7 @@ async fn project_spawn_session_normalizes_common_provider_aliases() {
 #[tokio::test]
 async fn project_spawn_session_normalizes_common_claude_model_aliases() {
     let pool = seeded_control_pool().await;
-    let app = control_router().with_state(AppState::with_pool(pool.clone()));
+    let app = control_router().with_state(AppState::with_pool(pool.clone()).mcp_control_context());
 
     let response = app
         .oneshot(spawn_request_with_provider_model(
@@ -142,7 +142,7 @@ async fn project_spawn_session_normalizes_common_claude_model_aliases() {
 #[tokio::test]
 async fn project_spawn_session_unknown_provider_error_lists_valid_ids() {
     let pool = seeded_control_pool().await;
-    let app = control_router().with_state(AppState::with_pool(pool));
+    let app = control_router().with_state(AppState::with_pool(pool).mcp_control_context());
 
     let response = app
         .oneshot(spawn_request_with_provider_model(
@@ -163,7 +163,7 @@ async fn project_spawn_session_unknown_provider_error_lists_valid_ids() {
 #[tokio::test]
 async fn project_spawn_session_accepts_canonical_catalog_model_for_selected_provider() {
     let pool = seeded_control_pool().await;
-    let app = control_router().with_state(AppState::with_pool(pool.clone()));
+    let app = control_router().with_state(AppState::with_pool(pool.clone()).mcp_control_context());
 
     let response = app
         .oneshot(spawn_request_with_provider_model(
@@ -188,7 +188,7 @@ async fn project_spawn_session_accepts_canonical_catalog_model_for_selected_prov
 #[tokio::test]
 async fn project_spawn_session_rejects_cross_provider_model_for_selected_provider() {
     let pool = seeded_control_pool().await;
-    let app = control_router().with_state(AppState::with_pool(pool.clone()));
+    let app = control_router().with_state(AppState::with_pool(pool.clone()).mcp_control_context());
 
     let response = app
         .oneshot(spawn_request_with_provider_model(
@@ -210,7 +210,7 @@ async fn project_spawn_session_rejects_cross_provider_model_for_selected_provide
 #[tokio::test]
 async fn project_spawn_session_rejects_unadvertised_thinking_level() {
     let pool = seeded_control_pool().await;
-    let app = control_router().with_state(AppState::with_pool(pool.clone()));
+    let app = control_router().with_state(AppState::with_pool(pool.clone()).mcp_control_context());
 
     let response = app
         .oneshot(support::mcp_control::spawn_request_from_body(

@@ -18,7 +18,7 @@ import test from "node:test";
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
 const TS_FILE = join(repoRoot, "packages/desktop/src/lib/themes/tokens.ts");
 const RS_FILE = join(repoRoot, "packages/plugin-core/src/theme/tokens.rs");
-const SERVICE_FILE = join(repoRoot, "packages/service/src/domain/themes/tokens.rs");
+const SERVICE_FILE = join(repoRoot, "packages/plugins/src/themes/tokens.rs");
 
 /** Extract the `"--token",` entries from a bracketed list, ignoring comments. */
 function tokensBetween(source, startMarker) {

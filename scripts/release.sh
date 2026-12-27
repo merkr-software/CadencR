@@ -46,7 +46,12 @@ packages/git/Cargo.toml
 packages/agents/Cargo.toml
 packages/projects/Cargo.toml
 packages/conversations/Cargo.toml
+packages/plugins/Cargo.toml
 packages/mesh/Cargo.toml
+packages/schedules/Cargo.toml
+packages/editor/Cargo.toml
+packages/terminal/Cargo.toml
+packages/mcp/Cargo.toml
 packages/host/Cargo.toml
 packages/service/Cargo.toml
 FILES

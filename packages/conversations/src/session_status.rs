@@ -158,9 +158,10 @@ pub struct SessionStatusEvent {
 /// dependency on either struct.
 #[derive(Clone, Copy, Debug)]
 pub struct DbStatusInputs<'a> {
-    /// `agent_sessions.status` — see persistence module for the legal set
-    /// (`idle | running | paused | completed | error | waiting`). This
-    /// module only branches on `running` vs. anything else.
+    /// `agent_sessions.status`. The service writes `running`, `paused` and
+    /// `completed`; the column has no constraint, and rows written before may
+    /// hold others (`error`). [`derive_status_from_db`] only tells `running`
+    /// from anything else.
     pub status_col: &'a str,
     pub pending_permission: bool,
     pub pending_question: bool,
@@ -195,6 +196,38 @@ pub fn derive_status_from_db(inputs: DbStatusInputs<'_>) -> DerivedSessionStatus
         return DerivedSessionStatus::agent();
     }
     DerivedSessionStatus::idle()
+}
+
+/// Whether the agent of a persisted session is at work or waits for the user,
+/// from its `agent_sessions` columns.
+///
+/// The service records a request in the `pending_*` columns, and never writes
+/// the four `awaiting_*` and `waiting_for_*` statuses. A row that holds one
+/// still counts as active here, so that no message or scheduled run starts a
+/// turn over its request; [`derive_status_from_db`] takes it for idle.
+pub fn is_active_db_state(
+    status_col: &str,
+    pending_permission: bool,
+    pending_question: bool,
+) -> bool {
+    if matches!(
+        status_col,
+        "awaiting_permission"
+            | "awaiting_question"
+            | "waiting_for_permission"
+            | "waiting_for_question"
+    ) {
+        return true;
+    }
+    matches!(
+        derive_status_from_db(DbStatusInputs {
+            status_col,
+            pending_permission,
+            pending_question,
+        })
+        .status,
+        AgentStatus::Agent | AgentStatus::Question
+    )
 }
 
 #[cfg(test)]
@@ -295,5 +328,13 @@ mod tests {
             derive_broadcast_status(AgentStatus::Question, Some(PendingKind::Permission)),
             DerivedSessionStatus::question(PendingKind::Permission)
         );
+    }
+
+    #[test]
+    fn canonical_pending_gate_is_active_even_when_status_is_paused() {
+        assert!(is_active_db_state("paused", true, false));
+        assert!(is_active_db_state("paused", false, true));
+        assert!(is_active_db_state("awaiting_question", false, false));
+        assert!(!is_active_db_state("completed", false, false));
     }
 }

@@ -70,15 +70,6 @@ def module_file(root, parts, files):
     return None
 
 
-def rust_path_targets(file, text, files):
-    """Modules named by the absolute paths of an expression, a type or a macro call."""
-    root = file.split("/src/", 1)[0]
-    for name in re.findall(r"\bcrate::(\w+(?:::\w+)*)", text):
-        target = module_file(root, name.split("::"), files)
-        if target:
-            yield target
-
-
 def cyclic_edges(graph):
     """Kosaraju SCCs. Track internal edges so growth in an existing cycle is visible."""
     reverse = {file: set() for file in graph}
