@@ -1,51 +1,48 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@/test-utils";
+import type { SeasonEvent } from "@/lib/season/season-events";
+import { TEST_SEASON_EVENT } from "@/test-fixtures/season-event";
 import { SeasonEffects } from "./SeasonEffects";
 
-let mockSeasonEnabled = false;
-let mockAnimationsEnabled = true;
+const state = vi.hoisted(() => ({
+  event: null as SeasonEvent | null,
+  enabled: true,
+  animated: true,
+}));
 
+vi.mock("@/lib/season/season-events", () => ({ useSeasonEvent: () => state.event }));
 vi.mock("@/lib/season/season-setting", () => ({
-  useSeasonMode: () => ({ enabled: mockSeasonEnabled, setEnabled: vi.fn(), isLoading: false }),
+  useSeasonMode: () => ({ enabled: state.enabled }),
 }));
-
 vi.mock("@/lib/animations/animations-setting", () => ({
-  useAnimationsEnabled: () => ({ enabled: mockAnimationsEnabled }),
-}));
-
-vi.mock("@/components/season/SeasonGarland", () => ({
-  SeasonGarland: () => <div data-testid="season-garland" />,
+  useAnimationsEnabled: () => ({ enabled: state.animated }),
 }));
 
 describe("SeasonEffects", () => {
   beforeEach(() => {
-    mockSeasonEnabled = false;
-    mockAnimationsEnabled = true;
-    // jsdom has no canvas backend; the overlay must treat a null context as
-    // "render nothing" rather than crash.
-    Object.defineProperty(HTMLCanvasElement.prototype, "getContext", {
-      value: () => null,
-      configurable: true,
-    });
+    Object.assign(state, { event: TEST_SEASON_EVENT, enabled: true, animated: true });
   });
 
-  it("renders nothing while the season mode is off", () => {
+  it("draws the current event's effect while the mode is on", () => {
+    render(<SeasonEffects />);
+    expect(screen.getByTestId("season-effect")).toHaveAttribute("data-animated", "true");
+  });
+
+  it("tells the effect to stay still when animations are off", () => {
+    state.animated = false;
+    render(<SeasonEffects />);
+    expect(screen.getByTestId("season-effect")).toHaveAttribute("data-animated", "false");
+  });
+
+  it("draws nothing while the mode is off", () => {
+    state.enabled = false;
     const { container } = render(<SeasonEffects />);
     expect(container).toBeEmptyDOMElement();
   });
 
-  it("renders the garland and the snow canvas when enabled", () => {
-    mockSeasonEnabled = true;
+  it("draws nothing outside an event, even with the mode left on", () => {
+    state.event = null;
     const { container } = render(<SeasonEffects />);
-    expect(screen.getByTestId("season-garland")).toBeInTheDocument();
-    expect(container.querySelector("canvas.season-snow-canvas")).toBeInTheDocument();
-  });
-
-  it("keeps the garland but skips the snowfall canvas when animations are off", () => {
-    mockSeasonEnabled = true;
-    mockAnimationsEnabled = false;
-    const { container } = render(<SeasonEffects />);
-    expect(screen.getByTestId("season-garland")).toBeInTheDocument();
-    expect(container.querySelector("canvas.season-snow-canvas")).not.toBeInTheDocument();
+    expect(container).toBeEmptyDOMElement();
   });
 });

@@ -108,11 +108,10 @@ vi.mock("@/api/generated", async (importOriginal) => ({
   useListBranches: vi.fn(() => ({ data: [], isLoading: false, isError: false })),
   useUpdateTargetBranch: vi.fn(() => ({ mutateAsync: vi.fn() })),
   getCompareUrl: vi.fn(),
-  // Season-mode button in the collapsed sidebar chrome (useSeasonMode → useDebouncedSetting).
-  useGetWorkspaceSetting: vi.fn(() => ({ data: { value: null }, isLoading: false })),
-  useSetWorkspaceSetting: vi.fn(() => ({ mutate: vi.fn(), isPending: false })),
-  getGetWorkspaceSettingQueryKey: vi.fn((key: string) => ["workspace", "setting", key]),
 }));
+
+// The collapsed chrome gains a season button during an event: keep the date out of these tests.
+vi.mock("@/lib/season/season-events", () => ({ useSeasonEvent: () => null }));
 
 // The embedded (unified-grid) header reads live attention; the full store
 // graph would need the whole generated API client.

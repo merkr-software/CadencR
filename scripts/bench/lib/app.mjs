@@ -155,7 +155,7 @@ export async function seedFirstRun(page, arena) {
   );
   const project =
     existing ?? (await api(page, "POST", "/api/projects", { name: "arena", path: arena }));
-  // Holiday season invite: answered once per device, like a user who saw it.
+  // Builds up to v0.17 open a holiday invite until January 6th: answered, like a user who saw it.
   await page.evaluate("localStorage.setItem('cadencr.seasonModeOffered', '2026'), true");
   return project;
 }

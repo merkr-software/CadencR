@@ -85,21 +85,6 @@ describe("AgentStreamItem", () => {
     expect(screen.queryByRole("button", { name: "Show all" })).toBeNull();
   });
 
-  it("is not a season-mode snow surface itself — only boxes inside it are", () => {
-    // The row wrapper spans the full stream width even when its content is bare
-    // text or a divider; snow piling on it would draw lines over empty space.
-    const { container } = render(
-      <AgentStreamItem
-        block={{ id: "text-1", type: "text", content: "plain assistant text" }}
-        toolResultMap={new Map()}
-      />,
-    );
-
-    const row = container.querySelector("[data-block-id='text-1']");
-    expect(row).not.toBeNull();
-    expect(row).not.toHaveAttribute("data-season-surface");
-  });
-
   it("leaves an agent-sent message's name and time to its sender tab", () => {
     render(
       <AgentStreamItem

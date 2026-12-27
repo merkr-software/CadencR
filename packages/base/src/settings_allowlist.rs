@@ -488,7 +488,7 @@ mod tests {
 
     #[test]
     fn workspace_accepts_season_mode() {
-        // Holiday season-mode overlay toggle, persisted from the Settings →
+        // Season-mode overlay toggle, persisted from the Settings →
         // Appearance switch, the sidebar button, and the command palette.
         assert!(is_workspace_key_allowed("season_mode"));
         assert!(!is_feature_key_allowed("season_mode"));

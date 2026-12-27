@@ -14,7 +14,6 @@ import {
   MessageSquarePlusIcon,
   PaletteIcon,
   SettingsIcon,
-  SnowflakeIcon,
   SquarePenIcon,
   SquareTerminalIcon,
 } from "lucide-react";
@@ -35,6 +34,7 @@ import { useRemoteWorkspace } from "@/lib/mesh/remote-workspace";
 import { useCustomActionPaletteStore } from "@/lib/custom-actions/palette-commands";
 import type { PaletteCommand } from "@/lib/command-palette/palette-types";
 import { isDesktopShell } from "@/lib/desktop-bridge";
+import { useSeasonEvent, type SeasonEvent } from "@/lib/season/season-events";
 import { useSeasonModeToggle } from "@/lib/season/season-setting";
 import { slugify } from "@/lib/utils";
 import type { ShortcutId } from "@/lib/shortcuts/registry";
@@ -146,10 +146,11 @@ function pageCommands(
 export function settingsCommands(
   navigate: Navigate,
   t: UiTranslator = translateUi,
+  seasonEvent?: SeasonEvent | null,
 ): PaletteCommand[] {
   const groups = availableSettingsGroups(
     currentSettingsPlatform(isMobileViewport()),
-    settingsNavGroups(t),
+    settingsNavGroups(t, seasonEvent),
   );
   return groups.flatMap((group) =>
     group.pages.flatMap((page) => [
@@ -272,11 +273,7 @@ function createCommands(context: PaletteCommandContext, t: UiTranslator): Palett
   return commands;
 }
 
-function modeCommands(
-  context: PaletteCommandContext,
-  t: UiTranslator,
-  toggleSeasonMode: () => void,
-): PaletteCommand[] {
+function modeCommands(context: PaletteCommandContext, t: UiTranslator): PaletteCommand[] {
   const commands: PaletteCommand[] = [];
   if (context.activeFeatureId != null) {
     commands.push({
@@ -329,24 +326,29 @@ function modeCommands(
       ),
       step: { kind: "theme" },
     },
+  );
+  return commands;
+}
+
+/** Season mode is only offered during an event (see `season-events.ts`). */
+function seasonCommands(
+  event: SeasonEvent | null,
+  toggleSeasonMode: () => void,
+  t: UiTranslator,
+): PaletteCommand[] {
+  if (event == null) return [];
+  const { description, keywords } = event.copy(t);
+  return [
     {
       id: "toggle-season-mode",
       title: t("palette.commands.toggle-season-mode.title", "Toggle season mode"),
       group: "View",
-      icon: <SnowflakeIcon />,
-      keywords: localizedSearchKeywords(
-        t,
-        "palette.commands.toggle-season-mode.keywords",
-        "snow, christmas, holiday, winter, garland, lights",
-      ),
-      description: t(
-        "palette.commands.toggle-season-mode.description",
-        "Turn the holiday snow and garlands on or off.",
-      ),
+      icon: <event.icon />,
+      keywords,
+      description,
       run: toggleSeasonMode,
     },
-  );
-  return commands;
+  ];
 }
 
 export interface PaletteCommandSet {
@@ -362,19 +364,21 @@ export function usePaletteCommands(context: PaletteCommandContext): PaletteComma
     useShallow((state) => Object.keys(state.byId) as ShortcutId[]),
   );
   const actionCommands = useCustomActionPaletteStore((state) => state.commands);
+  const seasonEvent = useSeasonEvent();
   const toggleSeasonMode = useSeasonModeToggle();
   const remote = useRemoteWorkspace();
   const pages = useOpenablePluginPages();
   return useMemo(() => {
     const all = [
       ...createCommands(context, t),
-      ...modeCommands(context, t, toggleSeasonMode),
+      ...modeCommands(context, t),
+      ...seasonCommands(seasonEvent, toggleSeasonMode, t),
       ...navigationCommands(navigate, t),
       ...pageCommands(navigate, pages, t),
       ...shortcutCommands(ids, context.activeFeatureId != null, remote, t),
       ...remoteOnlyCommands(remote, t),
       ...(context.activeFeatureId != null ? actionCommands : []),
-      ...settingsCommands(navigate, t),
+      ...settingsCommands(navigate, t, seasonEvent),
     ];
     const byId = new Map(all.map((command) => [command.id, command]));
     const suggestions = [
@@ -384,5 +388,5 @@ export function usePaletteCommands(context: PaletteCommandContext): PaletteComma
       byId.get("go-agents"),
     ].filter((command): command is PaletteCommand => command !== undefined);
     return { all, suggestions };
-  }, [actionCommands, context, ids, navigate, pages, remote, t, toggleSeasonMode]);
+  }, [actionCommands, context, ids, navigate, pages, remote, seasonEvent, t, toggleSeasonMode]);
 }

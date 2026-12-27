@@ -3,7 +3,6 @@ import { cleanup, render, screen, fireEvent, act } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ComponentType } from "react";
-import { scanSeasonSurfaces } from "@/lib/season/surfaces";
 
 const mocks = vi.hoisted(() => ({
   search: {} as { tab?: string; section?: string },
@@ -262,23 +261,6 @@ describe("Settings page", () => {
     fireEvent.click(screen.getByRole("button", { name: "Open Git" }));
     expect(main.scrollTop).toBe(0);
     expect(mocks.navigate).toHaveBeenCalledWith({ to: "/settings", search: { section: "git" } });
-  });
-
-  it("clips season snow when a settings surface scrolls behind the header", () => {
-    render(<SettingsPage />);
-    const main = screen.getByRole("main");
-    const surface = screen.getByText("Page general");
-    surface.setAttribute("data-season-surface", "settings-preview");
-    vi.spyOn(main, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 44, 500, 300));
-    const surfaceBounds = vi.spyOn(surface, "getBoundingClientRect");
-
-    surfaceBounds.mockReturnValue(new DOMRect(20, 54, 100, 30));
-    expect(scanSeasonSurfaces().map(({ rect }) => rect)).toEqual([
-      expect.objectContaining({ id: "settings-preview" }),
-    ]);
-
-    surfaceBounds.mockReturnValue(new DOMRect(20, 34, 100, 30));
-    expect(scanSeasonSurfaces().map(({ rect }) => rect)).toEqual([]);
   });
 
   it.each([{ tab: "marketplace" }, { section: "marketplace" }])(

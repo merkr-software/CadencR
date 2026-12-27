@@ -243,7 +243,7 @@ pub const WORKSPACE_ALLOWED_KEYS: &[&str] = &[
     // object `{"git":"my-vcs"}` (docs/CUSTOM_TABS.md §10). Unset: every
     // built-in shows. See packages/desktop/src/lib/plugin-tabs/tab-replacements.ts.
     "custom_tab_replacements",
-    // Holiday "season mode" overlay (falling snow, garlands). Purely cosmetic,
+    // "Season mode": temporary effects during the year's events. Purely cosmetic,
     // theme-independent. Stored as "true" / "false"; unset means off. Mirrors
     // SEASON_MODE_SETTING_KEY in packages/desktop/src/lib/season/season-setting.ts.
     "season_mode",

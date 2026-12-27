@@ -1,7 +1,8 @@
 import type { ComponentProps, ReactElement } from "react";
-import { LoaderCircle, Snowflake } from "lucide-react";
+import { LoaderCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useUiTranslation } from "@/lib/i18n/ui";
+import { useSeasonEvent, type SeasonEvent } from "@/lib/season/season-events";
 import { useSeasonMode } from "@/lib/season/season-setting";
 import { cn } from "@/lib/utils";
 
@@ -16,19 +17,26 @@ interface SeasonModeButtonProps {
 }
 
 /**
- * One-click season-mode toggle for the sidebar chrome. Available on every
- * theme; the icon lights up in the accent color while the mode is on.
+ * One-click season-mode toggle for the sidebar chrome, shown only during an
+ * event (see `season-events.ts`) and drawn with its icon, which lights up while
+ * the mode is on.
  */
-export function SeasonModeButton({
+export function SeasonModeButton(props: SeasonModeButtonProps): ReactElement | null {
+  const event = useSeasonEvent();
+  return event && <SeasonToggle {...props} event={event} />;
+}
+
+function SeasonToggle({
+  event,
   appearance = "footer",
   size = "icon",
   className,
-}: SeasonModeButtonProps): ReactElement {
+}: SeasonModeButtonProps & { event: SeasonEvent }): ReactElement {
   const { t } = useUiTranslation();
   const { enabled, toggle, isLoading, isSaving } = useSeasonMode();
   const title = enabled
     ? t("appearance.season.turnOff", "Turn off season mode")
-    : t("appearance.season.turnOn", "Turn on season mode (holiday snow)");
+    : t("appearance.season.enable", "Turn on season mode");
   // The setting only flips once the backend confirms it, so the wait has to show.
   const icon = isSaving ? (
     <LoaderCircle
@@ -36,7 +44,7 @@ export function SeasonModeButton({
       aria-hidden
     />
   ) : (
-    <Snowflake
+    <event.icon
       className={cn(
         "shrink-0",
         appearance === "footer" ? "size-3.5" : "size-4",

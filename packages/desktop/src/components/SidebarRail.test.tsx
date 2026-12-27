@@ -7,6 +7,7 @@ import { useSessionStatusStore } from "@/stores/session-status-store";
 import { useSidebarConfigStore } from "@/stores/sidebar-config-store";
 import { useUnreadStore } from "@/stores/unread-store";
 import { SidebarAttentionProvider } from "./SidebarAttentionProvider";
+import { TEST_SEASON_EVENT } from "@/test-fixtures/season-event";
 import { SidebarRail } from "./SidebarRail";
 import { renderWithQueries, unsetSettings } from "@/test-fixtures/render-with-queries";
 import { rejectApiRequests } from "@/test/reject-api-requests";
@@ -15,6 +16,7 @@ const render = renderWithQueries(unsetSettings("sidebar_expanded_projects"));
 beforeEach(rejectApiRequests);
 
 const season = vi.hoisted(() => ({ toggle: vi.fn() }));
+vi.mock("@/lib/season/season-events", () => ({ useSeasonEvent: () => TEST_SEASON_EVENT }));
 vi.mock("@/lib/season/season-setting", () => ({
   useSeasonMode: () => ({
     enabled: false,
@@ -118,7 +120,7 @@ describe("SidebarRail", () => {
 
   it("keeps the season-mode toggle one tap away, just above Settings", async () => {
     const { user } = renderRail("projects");
-    const toggle = screen.getByRole("button", { name: "Turn on season mode (holiday snow)" });
+    const toggle = screen.getByRole("button", { name: "Turn on season mode" });
     expect(toggle).toHaveAttribute("aria-pressed", "false");
     expect(toggle.nextElementSibling).toBe(screen.getByRole("link", { name: "Settings" }));
     await user.click(toggle);

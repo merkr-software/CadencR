@@ -2,11 +2,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, render, screen } from "@/test-utils";
 import { APP_VERSION } from "@/lib/app-version";
+import type { SeasonOffer } from "@/lib/season/season-invite";
+import { TEST_SEASON_EVENT } from "@/test-fixtures/season-event";
 import { LaunchDialogs } from "./LaunchDialogs";
 
 const LAST_SEEN_VERSION_KEY = "cadencr.lastSeenAppVersion";
 
-const invite = vi.hoisted(() => ({ season: "2026" as string | null }));
+const invite = vi.hoisted(() => ({ season: null as SeasonOffer | null }));
 
 vi.mock("@/lib/season/season-invite", () => ({
   seasonToOffer: () => invite.season,
@@ -27,15 +29,15 @@ vi.mock("@/components/PostUpdateChangelogDialog", () => ({
 }));
 
 vi.mock("@/components/season/SeasonInviteDialog", () => ({
-  SeasonInviteDialog: ({ season, onDone }: { season: string; onDone: () => void }) => (
+  SeasonInviteDialog: ({ offer, onDone }: { offer: SeasonOffer; onDone: () => void }) => (
     <button type="button" onClick={onDone}>
-      season invite {season}
+      season invite {offer.occurrence}
     </button>
   ),
 }));
 
 beforeEach(() => {
-  invite.season = "2026";
+  invite.season = { event: TEST_SEASON_EVENT, occurrence: "harvest-2027" };
 });
 
 afterEach(() => localStorage.clear());
@@ -51,7 +53,7 @@ describe("LaunchDialogs", () => {
 
     act(() => changelog.click());
     expect(screen.queryByRole("button", { name: /changelog/ })).toBeNull();
-    act(() => screen.getByRole("button", { name: "season invite 2026" }).click());
+    act(() => screen.getByRole("button", { name: "season invite harvest-2027" }).click());
     expect(screen.queryByRole("button")).toBeNull();
   });
 
@@ -67,7 +69,7 @@ describe("LaunchDialogs", () => {
   it("offers the season mode alone on the very first launch", () => {
     render(<LaunchDialogs />);
     expect(screen.queryByRole("button", { name: /changelog/ })).toBeNull();
-    expect(screen.getByRole("button", { name: "season invite 2026" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "season invite harvest-2027" })).toBeInTheDocument();
     expect(localStorage.getItem(LAST_SEEN_VERSION_KEY)).toBe(APP_VERSION);
   });
 
