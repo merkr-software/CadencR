@@ -91,14 +91,7 @@ function TodoList({ todos }: { todos: readonly TodoItem[] }): ReactElement {
   const { t } = useUiTranslation();
   const { shown, done, more } = todoWindow(todos);
   return (
-    <div
-      className={cn(
-        "space-y-1 [&_li>span]:line-clamp-2",
-        // The one under way, before the ones it leaves behind or has yet to reach.
-        "[&_[aria-current]]:-mx-1.5 [&_[aria-current]]:rounded-sm [&_[aria-current]]:px-1.5",
-        "[&_[aria-current]]:bg-[color-mix(in_oklab,var(--acc-yellow)_12%,transparent)] [&_[aria-current]]:font-medium",
-      )}
-    >
+    <div className="space-y-1 [&_li>span]:line-clamp-2">
       {done > 0 && (
         <TodoCount
           icon={<CheckIcon className="text-[var(--acc-green)]" />}
