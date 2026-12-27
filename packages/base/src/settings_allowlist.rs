@@ -16,8 +16,8 @@ use keys::WORKSPACE_MODEL_PREFIXES;
 pub use keys::{
     FEATURE_ALLOWED_KEYS, FORGE_HOSTS_SETTING, MESH_LOCAL_DEVICE_SETTING, PLACEMENT_SETTING_KEY,
     PREFERRED_MACHINE_KEY, PROJECT_ALLOWED_KEYS, REMOTE_ENABLED_SETTING,
-    REMOTE_TUNNEL_HOST_SETTING, SIDEBAR_DISPLAY_KEYS, WORKSPACE_ALLOWED_KEYS,
-    WORKSPACE_MANAGED_KEYS,
+    REMOTE_TUNNEL_HOST_SETTING, RETIRED_WORKSPACE_KEYS, SIDEBAR_DISPLAY_KEYS,
+    WORKSPACE_ALLOWED_KEYS, WORKSPACE_MANAGED_KEYS,
 };
 
 /// Whether `suffix` is a plausible `<provider>_<model-id>` identifier: non-empty
@@ -268,6 +268,12 @@ mod tests {
         assert!(!is_workspace_key_allowed("editor_sidebar_visible_42"));
         assert!(!is_workspace_key_allowed("active_tab_7"));
         assert!(!is_workspace_key_allowed("lastOpenedFeature"));
+    }
+    #[test]
+    fn retired_keys_are_no_longer_writable() {
+        for key in RETIRED_WORKSPACE_KEYS {
+            assert!(!is_workspace_key_allowed(key), "{key}");
+        }
     }
     #[test]
     fn workspace_rejects_unknown_static_key() {
@@ -530,7 +536,6 @@ mod tests {
             "agent_runtime_session",
             "agent_runtime_auto_name",
             "auto_name_system_prompt",
-            "sidebar_right_collapsed",
         ] {
             assert!(is_workspace_key_allowed(k), "{k} should be allowed");
         }

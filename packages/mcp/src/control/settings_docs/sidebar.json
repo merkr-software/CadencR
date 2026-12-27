@@ -1,0 +1,383 @@
+{
+  "guide": "A conversation row has a title line (in this order: status, worktree icon, title, last-activity time, provider logo) and details (running sub-agents, label, branch, machine, model, diff, pull request, todos, plugin indicators, shells and tabs, ports). The order cannot be changed; rows of fixed height put branch, diff and pull request on a line before the other details. sidebar_uniform_rows, sidebar_title_lines, sidebar_row_height, sidebar_row_preview and sidebar_compact_rows together decide whether the details sit beside the title, on their own line or nowhere: read their interactions before you change one. For two lines per row, title line then details: sidebar_uniform_rows=false with sidebar_row_height=auto, sidebar_title_lines=one, sidebar_compact_rows=false and sidebar_row_preview=none, plus sidebar_row_pending_request=false so that waiting rows don't take a third line. A detail shows only when the conversation has something to show there, so a row without any keeps one line (running sub-agents have no setting of their own and are placed like the other details). In the For me block, a row also names its next action on an extra line, which no setting removes: only sidebar_block_for_me=false hides the block. presets are starting points: pass a preset's values to the update tool as they are, then change single keys.",
+  "preset_keeps": [
+    "sidebar_type_to_filter",
+    "sidebar_reveal_active",
+    "sidebar_gate_popover",
+    "sidebar_details_pr",
+    "sidebar_auto_collapse",
+    "sidebar_lens",
+    "sidebar_conversation_sort",
+    "sidebar_project_sort",
+    "sidebar_sticky_headers",
+    "sidebar_for_me_ack",
+    "sidebar_block_order",
+    "sidebar_folded_blocks"
+  ],
+  "presets": [
+    {
+      "id": "classic",
+      "label": "Classic",
+      "description": "Status shapes, relative times, todo progress, and each worktree's diff, PR and ports in its row.",
+      "overrides": {}
+    },
+    {
+      "id": "focus",
+      "label": "Focus",
+      "description": "Titles and a status dot. A row grows back only when it waits on you; idle ones fold after 3 days.",
+      "overrides": {
+        "sidebar_row_status": "dot",
+        "sidebar_row_time": "none",
+        "sidebar_compact_rows": "true",
+        "sidebar_row_worktree_icon": "false",
+        "sidebar_row_todos": "false",
+        "sidebar_row_label": "dot",
+        "sidebar_row_provider": "hidden",
+        "sidebar_project_badges": "dot",
+        "sidebar_block_counts": "dot",
+        "sidebar_flash_on_change": "false",
+        "sidebar_dormant_after": "3",
+        "sidebar_rail": "attention"
+      }
+    },
+    {
+      "id": "supervise",
+      "label": "Supervise",
+      "description": "Each agent's model, last message and todo progress, an In progress block on top, every next action in For me. Git details step aside.",
+      "overrides": {
+        "sidebar_row_preview": "last_message",
+        "sidebar_row_provider": "logo_model",
+        "sidebar_block_working": "true",
+        "sidebar_for_me_limit": "all",
+        "sidebar_row_diff": "false",
+        "sidebar_row_pr": "false",
+        "sidebar_row_ports": "false",
+        "sidebar_row_activity": "false",
+        "sidebar_dormant_after": "3",
+        "sidebar_rail": "conversations"
+      }
+    },
+    {
+      "id": "detailed",
+      "label": "Detailed",
+      "description": "Every row four lines high and every line filled: the title, the request, the agent's last message over the lines the details leave, the code (branch, diff, PR), then the activity (label, todos, shells, ports), each detail in a color of its own. Absolute times, a Recent block.",
+      "overrides": {
+        "sidebar_font_size": "12",
+        "sidebar_row_height": "fixed",
+        "sidebar_color_mode": "increased",
+        "sidebar_row_worktree_icon": "false",
+        "sidebar_row_preview": "last_message",
+        "sidebar_row_branch": "true",
+        "sidebar_uniform_rows": "false",
+        "sidebar_row_time": "absolute",
+        "sidebar_block_recent": "true"
+      }
+    }
+  ],
+  "keys": {
+    "sidebar_density": {
+      "label": "Density",
+      "description": "Height of each row: 28, 36 or 44 px.",
+      "interactions": "The height is the one of a one-line row (compact, comfortable, spacious): it sets the padding, and every other line a row shows adds to it."
+    },
+    "sidebar_font_size": {
+      "label": "Text size",
+      "description": "Size of conversation titles, in pixels."
+    },
+    "sidebar_title_lines": {
+      "label": "Title",
+      "description": "How much of a long title shows. A fixed row height keeps it to one line.",
+      "values": { "hover": "One line, the full title on hover" },
+      "interactions": "two puts the details on their own line whatever sidebar_uniform_rows says. two and hover have no effect with sidebar_row_height=fixed."
+    },
+    "sidebar_row_height": {
+      "label": "Row height",
+      "description": "Fixed: every row the same height and every line filled: a one-line title, then the request, the agent's last message and the details, the message wrapping over the lines a row's details leave. Without it (Preview: None), the details sit beside the title and a request shows as the status alone. Hovering a row never moves anything.",
+      "values": {
+        "auto": "Each row as tall as what it shows",
+        "fixed": "Every row the same height"
+      },
+      "interactions": "fixed needs sidebar_row_preview=last_message to have any line under the title. With it, sidebar_uniform_rows=false gives up to four lines (title, message, code: branch, diff and pull request, activity: the other details), and sidebar_uniform_rows=true two (title with the details beside it, message)."
+    },
+    "sidebar_color_mode": {
+      "label": "Colors",
+      "description": "Light: color only where it carries a state (status, diff, pull request, label, request). Increased: the time takes the status's color, and the branch, todos, shells and tabs a hue of their own, counts without their box, so each one reads at a glance while the title and reply stay in neutral ink.",
+      "values": {
+        "light": "Color only where it carries a state",
+        "increased": "A color for each kind of detail"
+      }
+    },
+    "sidebar_title_source": {
+      "label": "Title from",
+      "description": "Lead with the conversation title, its worktree branch, or its worktree folder.",
+      "values": {
+        "branch": "The worktree branch, else the title",
+        "folder": "The worktree folder, else the title"
+      },
+      "interactions": "With branch, sidebar_row_branch=true shows the branch twice."
+    },
+    "sidebar_row_status": {
+      "label": "Status",
+      "description": "How working, unread and idle conversations show. Pending requests and failures always show.",
+      "values": { "hidden": "Pending requests and failures stay visible" },
+      "interactions": "First on the title line, compact rows included."
+    },
+    "sidebar_row_time": {
+      "label": "Time",
+      "description": "Last activity on each row. Hovering a row swaps it for the row actions.",
+      "interactions": "On the title line, compact rows included."
+    },
+    "sidebar_row_label": {
+      "label": "Label",
+      "description": "How a conversation label shows under its title.",
+      "interactions": "A detail: sidebar_uniform_rows decides whether it sits beside or under the title, sidebar_compact_rows=true hides it."
+    },
+    "sidebar_row_provider": {
+      "label": "Provider",
+      "description": "The harness logo at the end of each row, optionally with the model under the title.",
+      "interactions": "The logo ends the title line, compact rows included. The model of logo_model is a detail, placed by sidebar_uniform_rows and hidden by sidebar_compact_rows=true. While this key is unset, sidebar_provider_logos=false hides the logo."
+    },
+    "sidebar_row_machine": {
+      "label": "Machine",
+      "description": "The machine a conversation runs on, among its details. Auto names it only when it is another machine.",
+      "values": {
+        "auto": "Only conversations running on another machine",
+        "icon": "A machine glyph, its name on hover"
+      },
+      "interactions": "A detail, hidden by sidebar_compact_rows=true. Beside the title (sidebar_uniform_rows=true), it stays visible even when other details don't fit."
+    },
+    "sidebar_row_preview": {
+      "label": "Preview",
+      "description": "A line under the title with the start of the agent's last message.",
+      "interactions": "With sidebar_row_height=auto, last_message adds a line to each row that has a message; a pending request replaces it (sidebar_row_pending_request). With fixed, it is what gives rows lines under the title. sidebar_compact_rows=true hides it."
+    },
+    "sidebar_uniform_rows": {
+      "label": "Uniform rows",
+      "description": "Details sit beside the title when they fit, so every row is one line high; the ones that don't fit wait for a wider sidebar. Off: details get a line of their own. Two-line titles always keep it.",
+      "interactions": "Set false for a second line with the details. With true, details that don't fit are hidden, except the machine, todos and plugin indicators. No effect with sidebar_title_lines=two in auto height (details always on their own line) or while sidebar_compact_rows hides the details. With sidebar_row_height=fixed, false only works with sidebar_row_preview=last_message: without it the details stay beside the title."
+    },
+    "sidebar_compact_rows": {
+      "label": "Compact rows",
+      "description": "Titles only. A row waiting on you grows back to show its request, details and preview.",
+      "interactions": "true hides every detail and the preview, whatever their own keys say, and keeps the title line. The row grows back only with sidebar_row_height=auto; with fixed, a waiting row stays compact and only its status tells."
+    },
+    "sidebar_row_pending_request": {
+      "label": "Pending request",
+      "description": "Under a waiting row, what it asks for: the command to allow or the question.",
+      "interactions": "With sidebar_row_height=auto, true adds a line to waiting rows (it takes the place of the sidebar_row_preview line): set false to keep them as high as the others. With fixed, it takes one of the message's lines, and never shows without sidebar_row_preview=last_message. The status still tells that the row waits."
+    },
+    "sidebar_row_worktree_icon": {
+      "label": "Worktree icon",
+      "description": "A branch glyph before the title when the conversation has its own worktree.",
+      "interactions": "On the title line, compact rows included. The branch name is sidebar_row_branch."
+    },
+    "sidebar_row_branch": {
+      "label": "Branch",
+      "description": "The worktree branch, under the title.",
+      "interactions": "A detail: sidebar_uniform_rows decides whether it sits beside or under the title, sidebar_compact_rows=true hides it. sidebar_row_worktree_icon only marks that there is a worktree."
+    },
+    "sidebar_row_diff": {
+      "label": "Diff stats",
+      "description": "Lines added and removed in the worktree, under the title.",
+      "interactions": "A detail: sidebar_uniform_rows decides whether it sits beside or under the title, sidebar_compact_rows=true hides it."
+    },
+    "sidebar_row_pr": {
+      "label": "Pull request",
+      "description": "The pull request opened from the conversation and its state, under the title.",
+      "interactions": "A detail: sidebar_uniform_rows decides whether it sits beside or under the title, sidebar_compact_rows=true hides it. sidebar_details_pr is about the popover, not the row."
+    },
+    "sidebar_row_ports": {
+      "label": "Ports",
+      "description": "Ports the conversation's processes listen on, under the title. Click one to open it.",
+      "interactions": "A detail: sidebar_uniform_rows decides whether it sits beside or under the title, sidebar_compact_rows=true hides it."
+    },
+    "sidebar_row_activity": {
+      "label": "Shells & tabs",
+      "description": "Open shells, browser tabs and downloads, under the title.",
+      "interactions": "A detail: sidebar_uniform_rows decides whether it sits beside or under the title, sidebar_compact_rows=true hides it."
+    },
+    "sidebar_row_todos": {
+      "label": "Todo progress",
+      "description": "How many of the agent's todos are done, until it finishes them all.",
+      "interactions": "A detail, hidden by sidebar_compact_rows=true. Beside the title (sidebar_uniform_rows=true), it stays visible even when other details don't fit."
+    },
+    "sidebar_row_plugins": {
+      "label": "Plugin indicators",
+      "description": "What your plugins report about the conversation: an icon and a few characters, in a status color.",
+      "interactions": "A detail, hidden by sidebar_compact_rows=true. Beside the title (sidebar_uniform_rows=true), it stays visible even when other details don't fit."
+    },
+    "sidebar_details_pr": {
+      "label": "Pull requests and checks",
+      "description": "Each pull or merge request with its CI checks and reviews, in the details a conversation opens on hover, or on a long press on a phone.",
+      "interactions": "Only the popover: the row itself follows sidebar_row_pr."
+    },
+    "sidebar_block_for_me": {
+      "label": "For me block",
+      "description": "Your next actions across every project: requests to answer, failures, pull requests to fix or merge, replies to read.",
+      "interactions": "Its rows name their next action on an extra line, in place of the pending request, compact rows included."
+    },
+    "sidebar_for_me_limit": {
+      "label": "For me shows",
+      "description": "How many next actions the For me block lists before a Show more.",
+      "interactions": "Needs sidebar_block_for_me=true."
+    },
+    "sidebar_for_me_ack": {
+      "label": "For me clears",
+      "description": "When a For me entry leaves the list. When done: opening the conversation keeps it until you check it off or send a prompt.",
+      "values": {
+        "open": "Opening the conversation clears it",
+        "manual": "Check it off or send a prompt"
+      },
+      "interactions": "With manual, opening a conversation also leaves it unread in the rest of the sidebar."
+    },
+    "sidebar_block_working": {
+      "label": "In progress block",
+      "description": "Every agent at work, across every project."
+    },
+    "sidebar_block_recent": {
+      "label": "Recent block",
+      "description": "The conversations you touched last, across every project.",
+      "interactions": "sidebar_recent_count sets how many."
+    },
+    "sidebar_recent_count": {
+      "label": "Recent shows",
+      "description": "How many conversations the Recent block lists.",
+      "interactions": "Needs sidebar_block_recent=true."
+    },
+    "sidebar_block_counts": {
+      "label": "Block counters",
+      "description": "What the For me, In progress and Pinned headers show next to their name.",
+      "values": { "dot": "A dot, amber when something needs an action" }
+    },
+    "sidebar_hide_empty_blocks": {
+      "label": "Hide empty blocks",
+      "description": "A block with nothing in it disappears instead of saying so."
+    },
+    "sidebar_block_order": {
+      "label": "Block order",
+      "description": "The order of the blocks and the project list, top to bottom. Drag a section here or by its header in the sidebar.",
+      "interactions": "Only the order: sidebar_block_for_me, sidebar_block_working and sidebar_block_recent show or hide a block. Sections left out come last."
+    },
+    "sidebar_folded_blocks": {
+      "description": "The sections folded to their header. The app writes it when a header is clicked."
+    },
+    "sidebar_lens": {
+      "label": "Group by",
+      "description": "How conversations are grouped below the blocks: under their project, or across projects by status, worktree branch, provider, machine, label or last activity, or one flat list.",
+      "interactions": "A saved view shown by sidebar_active_view replaces the groups: set that key to \"\" for this one to apply."
+    },
+    "sidebar_conversation_sort": {
+      "label": "Sort conversations",
+      "description": "The order of conversations within a project or group. Dragging a conversation switches to Manual; the other sorts come back by choosing them.",
+      "values": {
+        "activity": "Last message first",
+        "created": "Newest conversation first",
+        "title": "Alphabetical",
+        "manual": "The order you drag them into"
+      },
+      "interactions": "manual follows sidebar_conversation_order, and is the only sort the Pinned block follows."
+    },
+    "sidebar_project_sort": {
+      "label": "Sort projects",
+      "description": "The order of projects: by activity, re-sorted only when you ask (the refresh button in the Projects header), by activity as it happens, or by name.",
+      "values": {
+        "frozen": "By activity, re-sorted when you ask",
+        "live": "By activity, as it happens",
+        "name": "Alphabetical"
+      },
+      "interactions": "Applies to the project list (sidebar_lens=project) and to the collapsed rail (sidebar_rail=projects)."
+    },
+    "sidebar_sticky_headers": {
+      "label": "Sticky headers",
+      "description": "A project's or group's header stays at the top while you scroll through it."
+    },
+    "sidebar_project_badges": {
+      "label": "Project badges",
+      "description": "What a collapsed project shows: pending requests and failures as strong pills, working agents and unread replies as quiet marks.",
+      "values": { "dot": "One mark per state, without numbers" },
+      "interactions": "Only with sidebar_lens=project."
+    },
+    "sidebar_dormant_after": {
+      "label": "Fold idle after",
+      "description": "Fold conversations idle for this long into a Dormant section. Open, working, waiting and unread ones always stay.",
+      "interactions": "In days. Only with sidebar_lens=project."
+    },
+    "sidebar_reveal_active": {
+      "label": "Reveal open",
+      "description": "When a conversation opens, expand its project and scroll its row into view.",
+      "values": { "expand": "Expand its project without scrolling" }
+    },
+    "sidebar_gate_popover": {
+      "label": "Quick reply",
+      "description": "How a waiting conversation's quick reply opens: by itself on the newest request, on pointing at its row, only on a click, or never.",
+      "values": {
+        "auto": "Opens by itself on the newest request, and while you point at a waiting row",
+        "hover": "Opens while you point at a waiting row",
+        "click": "Opens only when you click the pending icon",
+        "off": "Never: answer in the conversation"
+      },
+      "interactions": "off also disables the \"Answer newest request\" shortcut."
+    },
+    "sidebar_flash_on_change": {
+      "label": "Flash on change",
+      "description": "A row flashes once when its conversation starts waiting, fails or replies."
+    },
+    "sidebar_rail": {
+      "label": "Collapsed rail",
+      "description": "What stays visible when the sidebar is collapsed.",
+      "values": {
+        "conversations": "Every conversation with something going on",
+        "attention": "Only conversations waiting on you"
+      },
+      "interactions": "Shows only while the sidebar is collapsed (sidebar_collapsed, or sidebar_auto_collapse in a narrow window)."
+    },
+    "sidebar_auto_collapse": {
+      "label": "Auto-collapse",
+      "description": "Fold the sidebar away while the window is narrower than 1024 px; it comes back when the window widens.",
+      "interactions": "Leaves sidebar_collapsed as it is."
+    },
+    "sidebar_type_to_filter": {
+      "label": "Type to filter",
+      "description": "Typing while a sidebar row has focus filters conversations. Escape clears the filter."
+    },
+    "sidebar_provider_logos": {
+      "description": "Former switch for the provider logo. Use sidebar_row_provider.",
+      "interactions": "Read only while sidebar_row_provider is unset: false hides the logo."
+    },
+    "sidebar_collapsed": {
+      "description": "Whether the left sidebar is collapsed to its rail on the desktop.",
+      "interactions": "sidebar_rail decides what the rail shows."
+    },
+    "sidebar_left_width": {
+      "description": "Width of the left sidebar in pixels, from 220 to 400 (256 when unset). A wider sidebar fits more details beside the title.",
+      "interactions": "An open sidebar keeps its width until it is collapsed and expanded again, or the app restarts. A layout change before that, such as resizing the window, writes the old width back: tell the user."
+    },
+    "sidebar_views": {
+      "description": "Saved sidebar views: a JSON array of {id, name, query}. A query takes text and filters such as /status:waiting, /label:, /provider:, /worktree:yes, /last:, /project:, /sort:, /exclude: and /pin:.",
+      "interactions": "sidebar_active_view shows one of them."
+    },
+    "sidebar_active_view": {
+      "description": "The id of the saved view shown below the blocks, or \"\" for none.",
+      "interactions": "Must be an id of sidebar_views. While a view shows, sidebar_lens has no effect."
+    },
+    "sidebar_conversation_order": {
+      "description": "The order conversations were dragged into: a JSON array of feature ids (feature_id, not session_id).",
+      "interactions": "Used with sidebar_conversation_sort=manual. Conversations it doesn't list come first."
+    },
+    "sidebar_expanded_projects": {
+      "description": "Projects expanded in the sidebar: a JSON array of project ids. The app writes it when a project is opened or closed."
+    },
+    "sidebar_collapsed_subtrees": {
+      "description": "Conversations whose child conversations are folded: a JSON array of feature ids (feature_id, not session_id). The app writes it."
+    },
+    "sidebar_archived_open_projects": {
+      "description": "Projects whose archived conversations are shown: a JSON array of project ids. The app writes it."
+    },
+    "quota_hidden_accounts": {
+      "description": "Accounts whose plan limits stay out of the sidebar: a JSON array of provider ids, or provider/profile for a provider with profiles."
+    },
+    "quota_sidebar_limits": {
+      "description": "Which plan limit stands for each provider in the sidebar: a JSON object from provider id to limit id. A provider left out shows its lowest limit."
+    }
+  }
+}

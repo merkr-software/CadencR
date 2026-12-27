@@ -93,6 +93,17 @@
       "dependsOn": ["transit"],
       "outputs": []
     },
+    "@cadencr/desktop#test": {
+      "dependsOn": ["transit"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/packages/agents/src/orchestration_skills/prompts/ui_catalog.md",
+        "$TURBO_ROOT$/packages/mcp/src/control/settings_docs/general.json",
+        "$TURBO_ROOT$/packages/mcp/src/control/settings_docs/sidebar.json",
+        "$TURBO_ROOT$/packages/service/tests/fixtures/browser-bridge-vector.json"
+      ],
+      "outputs": []
+    },
     "@cadencr/landing#test": {
       "dependsOn": ["transit"],
       "inputs": [

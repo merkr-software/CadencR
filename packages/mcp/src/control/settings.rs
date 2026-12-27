@@ -14,10 +14,10 @@ use serde_json::Value;
 use super::audit::{audit_outcome, elapsed_ms, record_tool_audit, ToolAudit};
 use super::schedule_scope::require_conversation;
 use super::scope::resolve_session_scope;
-use super::settings_policy::{self, Catalog, SettingsScope};
+use super::settings_policy::{self, Catalog, Selection, SettingsScope};
 use super::spawn_resolve::{fetch_project_by_id, TargetProject};
 use crate::error::AppError;
-use crate::settings_tool::SettingsTool;
+use crate::settings_tool::{SettingsGroup, SettingsTool};
 use crate::state::McpControlContext;
 use cadencr_base::settings_store::{self, SettingWarning};
 
@@ -35,6 +35,7 @@ pub(super) struct ReadSettingsRequest {
     target: Target,
     #[serde(default)]
     keys: Vec<String>,
+    group: Option<SettingsGroup>,
     #[serde(default)]
     include_catalog: bool,
 }
@@ -208,7 +209,7 @@ async fn read_document(
     body: &ReadSettingsRequest,
 ) -> Result<ReadSettingsResponse, AppError> {
     let scope = document.scope();
-    settings_policy::check_known_keys(scope, &body.keys).map_err(AppError::BadRequest)?;
+    let selection = Selection::new(scope, &body.keys, body.group).map_err(AppError::BadRequest)?;
     let (path, mut stored, warnings) = match &document {
         Document::Global => settings_store::global_map()?,
         Document::Project(project) => {
@@ -218,6 +219,7 @@ async fn read_document(
     let values = if body.keys.is_empty() {
         stored
             .into_iter()
+            .filter(|(key, _)| selection.includes(key))
             .map(|(key, value)| (key, Some(value)))
             .collect()
     } else {
@@ -234,7 +236,7 @@ async fn read_document(
         warnings,
         catalog: body
             .include_catalog
-            .then(|| settings_policy::catalog(scope, &body.keys)),
+            .then(|| settings_policy::catalog(scope, &selection)),
     })
 }
 
@@ -452,6 +454,35 @@ mod tests {
             settings_store::global_get("theme_current").as_deref(),
             Some("tokyo-night")
         );
+    }
+
+    #[tokio::test]
+    async fn a_group_narrows_the_values_and_the_catalog() {
+        let caller = Caller::new().await;
+        settings_store::global_set("theme_current", "tokyo-night")
+            .await
+            .unwrap();
+        settings_store::global_set("sidebar_uniform_rows", "false")
+            .await
+            .unwrap();
+        let (status, body) = caller
+            .call(
+                "/internal/mcp/project/settings",
+                json!({ "scope": "global", "group": "sidebar", "include_catalog": true }),
+            )
+            .await;
+        assert_eq!(status, StatusCode::OK, "{body}");
+        assert_eq!(body["values"], json!({ "sidebar_uniform_rows": "false" }));
+        assert_eq!(body["catalog"]["presets"][3]["id"], "detailed");
+
+        let (status, body) = caller
+            .call(
+                "/internal/mcp/project/settings",
+                json!({ "scope": "project", "group": "sidebar" }),
+            )
+            .await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        assert!(body["error"].as_str().unwrap().contains("global"));
     }
 
     #[tokio::test]

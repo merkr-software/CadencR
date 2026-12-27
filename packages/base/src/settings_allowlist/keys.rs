@@ -81,6 +81,15 @@ pub const PROJECT_ALLOWED_KEYS: &[&str] = &[
     PREFERRED_MACHINE_KEY,
 ];
 
+/// Workspace keys the app no longer reads or writes. They can't be changed any
+/// more, but settings files that still carry them load without a warning.
+pub const RETIRED_WORKSPACE_KEYS: &[&str] = &[
+    "loader_style",
+    // Marked the one-time switch of every macOS install to the notch.
+    "notch_default_applied",
+    "sidebar_right_collapsed",
+];
+
 /// Keys writable via `PUT /api/workspace/settings/{key}`.
 pub const WORKSPACE_ALLOWED_KEYS: &[&str] = &[
     // Active Claude Code env profile name
@@ -106,7 +115,6 @@ pub const WORKSPACE_ALLOWED_KEYS: &[&str] = &[
     // JSON object: provider id → id of the limit its sidebar mark shows.
     "quota_sidebar_limits",
     "sidebar_collapsed",
-    "sidebar_right_collapsed",
     // Sidebar expansion memory, each a JSON array of ids: expanded project ids,
     // collapsed parent-conversation ids, project ids with archived shown.
     "sidebar_expanded_projects",
@@ -121,7 +129,6 @@ pub const WORKSPACE_ALLOWED_KEYS: &[&str] = &[
     "sidebar_conversation_order",
     // Sidebar display options (density, row template, filter) live in
     // `SIDEBAR_DISPLAY_KEYS` below.
-    "loader_style",
     // UI zoom is kept per device type: desktop scales via the Electron native
     // zoom factor, mobile (remote browser/PWA) via CSS zoom — independent levels.
     "zoom_global",
@@ -181,16 +188,12 @@ pub const WORKSPACE_ALLOWED_KEYS: &[&str] = &[
     "notification_mode",
     // Notch island behavior (notification_mode = "notch"): `always_on` keeps
     // the compact island visible while agents are tracked, `always_animate`
-    // lets the logo keep moving in the compact state. `notch_default_applied`
-    // marks the retired one-time switch of every macOS install to the notch;
-    // nothing reads or writes it now, it stays allowlisted so settings files
-    // that still carry it load without an unknown-key warning.
+    // lets the logo keep moving in the compact state.
     // `display_mode` selects the built-in display, both, or the primary display.
     "notch_always_on",
     "notch_always_animate",
     "notch_display_mode",
     "notch_primary_style",
-    "notch_default_applied",
     // Workspace-scope agent selection. `*_session` holds the pair the user
     // last prompted with (written by the backend, not a configured default);
     // `auto_name` is global-only, with an optional custom system prompt.
@@ -331,7 +334,8 @@ pub const WORKSPACE_ALLOWED_KEYS: &[&str] = &[
 /// constrained effort level — it never reaches a path or shell — so we accept
 /// any non-empty suffix and reject only whitespace/control characters (which no
 /// real model id contains) rather than maintaining a brittle character set.
-pub(super) const WORKSPACE_MODEL_PREFIXES: &[&str] = &["thinking_effort_model_"];
+pub(super) const WORKSPACE_MODEL_PREFIXES: &[&str] =
+    &[crate::settings::THINKING_EFFORT_MODEL_PREFIX];
 
 /// Sidebar display options, also writable via `PUT /api/workspace/settings/{key}`.
 /// Every key has a validator in `settings_store::registry::sidebar`, and the

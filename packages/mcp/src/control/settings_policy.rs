@@ -8,7 +8,9 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use cadencr_base::settings::thinking_effort_model_key;
+use super::settings_docs::{self, SettingDoc, SidebarPreset};
+use crate::settings_tool::SettingsGroup;
+use cadencr_base::settings::{thinking_effort_model_key, THINKING_EFFORT_MODEL_PREFIX};
 use cadencr_base::settings_allowlist::{
     PROJECT_ALLOWED_KEYS, SIDEBAR_DISPLAY_KEYS, WORKSPACE_ALLOWED_KEYS,
 };
@@ -50,6 +52,13 @@ impl SettingsScope {
         }
     }
 
+    fn other(self) -> Self {
+        match self {
+            Self::Global => Self::Project,
+            Self::Project => Self::Global,
+        }
+    }
+
     fn label(self) -> &'static str {
         match self {
             Self::Global => "global",
@@ -62,18 +71,83 @@ impl SettingsScope {
     }
 }
 
-/// Keys an agent may change in one scope, with the value shape the registry
-/// enforces, plus the dynamic key families it can't enumerate.
+/// The settings one read is about.
+#[derive(Debug)]
+pub(super) enum Selection<'a> {
+    All,
+    Keys(&'a [String]),
+    Group(SettingsGroup),
+}
+
+impl<'a> Selection<'a> {
+    /// Refuse keys or a group the scope doesn't have, so a typo or the wrong
+    /// scope isn't mistaken for "unset, the default applies".
+    pub(super) fn new(
+        scope: SettingsScope,
+        keys: &'a [String],
+        group: Option<SettingsGroup>,
+    ) -> Result<Self, String> {
+        let Some(group) = group else {
+            check_known_keys(scope, keys)?;
+            return Ok(if keys.is_empty() {
+                Self::All
+            } else {
+                Self::Keys(keys)
+            });
+        };
+        if !keys.is_empty() {
+            return Err("pass keys or group, not both".into());
+        }
+        let has_keys = |scope: SettingsScope| {
+            writable_keys(scope)
+                .any(|key| settings_docs::find(key).is_some_and(|(g, _)| g == group))
+        };
+        if has_keys(scope) {
+            return Ok(Self::Group(group));
+        }
+        let other = scope.other().label();
+        Err(format!(
+            "this group has no {} setting; its settings have scope \"{other}\"",
+            scope.label()
+        ))
+    }
+
+    pub(super) fn includes(&self, key: &str) -> bool {
+        match self {
+            Self::All => true,
+            Self::Keys(keys) => keys.iter().any(|wanted| wanted == key),
+            Self::Group(group) => group_of(key) == Some(*group),
+        }
+    }
+}
+
+fn group_of(key: &str) -> Option<SettingsGroup> {
+    if key.starts_with(THINKING_EFFORT_MODEL_PREFIX) {
+        return Some(SettingsGroup::Agents);
+    }
+    settings_docs::find(key).map(|(group, _)| group)
+}
+
+/// Keys an agent may change in one scope, with what they do and the value shape
+/// the registry enforces, plus the dynamic key families it can't enumerate.
 #[derive(Debug, Serialize)]
 pub(super) struct Catalog {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    guide: Option<&'static str>,
     keys: Vec<CatalogEntry>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     patterns: Vec<KeyPattern>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    presets: Vec<SidebarPreset>,
 }
 
 #[derive(Debug, Serialize)]
 struct CatalogEntry {
     key: &'static str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    group: Option<SettingsGroup>,
+    #[serde(flatten)]
+    doc: Option<&'static SettingDoc>,
     #[serde(rename = "type")]
     kind: &'static str,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -100,29 +174,48 @@ fn is_agent_protected(key: &str) -> bool {
         || cadencr_base::settings_allowlist::is_virtual_skill_config_key(key)
 }
 
-/// The catalog for `scope`, narrowed to `only` when it names keys. Keys without
-/// a registry spec are free-form strings (commands, ids, colors, JSON-encoded
-/// arrays/maps).
-pub(super) fn catalog(scope: SettingsScope, only: &[String]) -> Catalog {
+fn writable_keys(scope: SettingsScope) -> impl Iterator<Item = &'static str> {
     let (keys, extra): (&[&'static str], &[&'static str]) = match scope {
         SettingsScope::Global => (WORKSPACE_ALLOWED_KEYS, SIDEBAR_DISPLAY_KEYS),
         SettingsScope::Project => (PROJECT_ALLOWED_KEYS, &[]),
     };
-    let keys = keys
-        .iter()
+    keys.iter()
         .chain(extra)
+        .copied()
         .filter(|key| !is_agent_protected(key))
-        .filter(|key| only.is_empty() || only.iter().any(|wanted| wanted == *key))
+}
+
+/// The catalog for `scope`, narrowed to `selection`. Keys without a registry
+/// spec are free-form strings (commands, ids, colors, JSON-encoded
+/// arrays/maps). The sidebar's guide and presets come with its group only: the
+/// whole catalog is long enough without them.
+pub(super) fn catalog(scope: SettingsScope, selection: &Selection<'_>) -> Catalog {
+    let keys = writable_keys(scope)
+        .filter(|key| selection.includes(key))
         .map(|key| catalog_entry(scope.store_scope(), key))
         .collect();
+    let lists_models = matches!(
+        selection,
+        Selection::All | Selection::Group(SettingsGroup::Agents)
+    );
     let patterns = match scope {
-        SettingsScope::Global if only.is_empty() => vec![KeyPattern {
+        SettingsScope::Global if lists_models => vec![KeyPattern {
             pattern: thinking_effort_model_key("<provider_id>", "<model_id>"),
             description: "Last-used thinking level for one provider/model pair (a thinking_levels value from project_list_agent_providers).",
         }],
         _ => Vec::new(),
     };
-    Catalog { keys, patterns }
+    let is_sidebar = matches!(selection, Selection::Group(SettingsGroup::Sidebar));
+    Catalog {
+        guide: is_sidebar.then(settings_docs::sidebar_guide),
+        keys,
+        patterns,
+        presets: if is_sidebar {
+            settings_docs::sidebar_presets()
+        } else {
+            Vec::new()
+        },
+    }
 }
 
 fn catalog_entry(scope: Scope, key: &'static str) -> CatalogEntry {
@@ -143,8 +236,11 @@ fn catalog_entry(scope: Scope, key: &'static str) -> CatalogEntry {
         Some(ValueKind::IdList(values)) => ("list", Some(values), None, None),
         None => ("string", None, None, None),
     };
+    let (group, doc) = settings_docs::find(key).unzip();
     CatalogEntry {
         key,
+        group,
+        doc,
         kind,
         allowed,
         min,
@@ -153,9 +249,7 @@ fn catalog_entry(scope: Scope, key: &'static str) -> CatalogEntry {
     }
 }
 
-/// Refuse a read naming keys the scope doesn't have, so a typo isn't mistaken
-/// for "unset, the default applies".
-pub(super) fn check_known_keys(scope: SettingsScope, keys: &[String]) -> Result<(), String> {
+fn check_known_keys(scope: SettingsScope, keys: &[String]) -> Result<(), String> {
     let unknown: Vec<&str> = keys
         .iter()
         .map(String::as_str)
@@ -390,6 +484,29 @@ mod tests {
     }
 
     #[test]
+    fn retired_keys_are_neither_listed_nor_writable() {
+        let listed = catalog(SettingsScope::Global, &Selection::All);
+        for key in cadencr_base::settings_allowlist::RETIRED_WORKSPACE_KEYS {
+            assert!(listed.keys.iter().all(|entry| entry.key != *key), "{key}");
+            let error = validate_updates(SettingsScope::Global, &values(json!({ *key: "true" })))
+                .unwrap_err();
+            assert!(error.contains("unknown global setting"), "{key}: {error}");
+        }
+    }
+
+    /// Codex cuts a tool result of about 48,000 bytes, which breaks its JSON,
+    /// and the stored values come with the catalog.
+    #[test]
+    fn the_whole_catalog_leaves_room_for_the_values() {
+        for scope in [SettingsScope::Global, SettingsScope::Project] {
+            let size = serde_json::to_string(&catalog(scope, &Selection::All))
+                .unwrap()
+                .len();
+            assert!(size < 40_000, "{scope:?} catalog grew to {size} bytes");
+        }
+    }
+
+    #[test]
     fn empty_values_are_refused() {
         assert!(validate_updates(SettingsScope::Global, &serde_json::Map::new()).is_err());
     }
@@ -408,7 +525,7 @@ mod tests {
 
     #[test]
     fn catalog_describes_value_shapes_without_user_only_keys() {
-        let global = serde_json::to_value(catalog(SettingsScope::Global, &[])).unwrap();
+        let global = serde_json::to_value(catalog(SettingsScope::Global, &Selection::All)).unwrap();
         let entry = |key: &str| {
             global["keys"]
                 .as_array()
@@ -418,7 +535,7 @@ mod tests {
                 .cloned()
         };
         assert_eq!(entry("editor_auto_save").unwrap()["type"], "boolean");
-        assert_eq!(entry("editor_auto_save").unwrap()["default"], "true");
+        assert_eq!(entry("editor_auto_save").unwrap()["default"], "false");
         assert_eq!(entry("notification_mode").unwrap()["allowed"][0], "native");
         assert_eq!(
             entry("retention_compact_archived_days").unwrap()["max"],
@@ -432,7 +549,8 @@ mod tests {
             "thinking_effort_model_<provider_id>_<model_id>"
         );
 
-        let project = serde_json::to_value(catalog(SettingsScope::Project, &[])).unwrap();
+        let project =
+            serde_json::to_value(catalog(SettingsScope::Project, &Selection::All)).unwrap();
         assert!(project["keys"]
             .as_array()
             .unwrap()
@@ -445,7 +563,7 @@ mod tests {
     fn a_keyed_read_narrows_the_catalog() {
         let narrowed = serde_json::to_value(catalog(
             SettingsScope::Global,
-            &["theme_current".to_string(), "editor_auto_save".to_string()],
+            &Selection::Keys(&["theme_current".to_string(), "editor_auto_save".to_string()]),
         ))
         .unwrap();
         assert_eq!(narrowed["keys"].as_array().unwrap().len(), 2);
@@ -454,12 +572,93 @@ mod tests {
 
     #[test]
     fn reads_refuse_keys_the_scope_does_not_have() {
-        assert!(check_known_keys(SettingsScope::Project, &["setup_worktree".into()]).is_ok());
-        let error = check_known_keys(
+        let known = ["setup_worktree".to_string()];
+        assert!(Selection::new(SettingsScope::Project, &known, None).is_ok());
+        let error = Selection::new(
             SettingsScope::Project,
             &["setup_worktre".into(), "theme_current".into()],
+            None,
         )
         .unwrap_err();
         assert!(error.contains("setup_worktre, theme_current"), "{error}");
+    }
+
+    /// Without a description, an agent can only guess what a key does from its name.
+    #[test]
+    fn every_key_an_agent_may_change_is_described() {
+        for scope in [SettingsScope::Global, SettingsScope::Project] {
+            for key in writable_keys(scope) {
+                assert!(
+                    settings_docs::find(key).is_some(),
+                    "describe {key} in settings_docs/"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn the_sidebar_group_says_how_its_keys_act_together() {
+        let selection =
+            Selection::new(SettingsScope::Global, &[], Some(SettingsGroup::Sidebar)).unwrap();
+        assert!(!selection.includes("theme_current"));
+        let sidebar = serde_json::to_value(catalog(SettingsScope::Global, &selection)).unwrap();
+        let keys = sidebar["keys"].as_array().unwrap();
+        assert!(keys.iter().all(|entry| entry["group"] == "sidebar"));
+        for key in SIDEBAR_DISPLAY_KEYS {
+            assert!(keys.iter().any(|entry| entry["key"] == *key), "{key}");
+        }
+        let uniform = keys
+            .iter()
+            .find(|entry| entry["key"] == "sidebar_uniform_rows")
+            .unwrap();
+        assert_eq!(uniform["label"], "Uniform rows");
+        assert_eq!(uniform["type"], "boolean");
+        assert!(uniform["interactions"]
+            .as_str()
+            .unwrap()
+            .contains("sidebar_row_preview=last_message"));
+        assert!(sidebar["guide"].as_str().unwrap().contains("title line"));
+        assert!(sidebar.get("patterns").is_none());
+
+        // A preset is a batch the update tool takes as it is.
+        for preset in sidebar["presets"].as_array().unwrap() {
+            let batch = preset["values"].as_object().unwrap();
+            validate_updates(SettingsScope::Global, batch).unwrap();
+        }
+    }
+
+    #[test]
+    fn a_group_covers_its_dynamic_keys() {
+        let agents =
+            Selection::new(SettingsScope::Global, &[], Some(SettingsGroup::Agents)).unwrap();
+        assert!(agents.includes(&thinking_effort_model_key("codex", "gpt-5")));
+        let agents = serde_json::to_value(catalog(SettingsScope::Global, &agents)).unwrap();
+        assert_eq!(agents["patterns"].as_array().unwrap().len(), 1);
+        assert!(agents.get("presets").is_none());
+    }
+
+    #[test]
+    fn a_group_of_the_other_scope_names_it() {
+        let error =
+            Selection::new(SettingsScope::Project, &[], Some(SettingsGroup::Sidebar)).unwrap_err();
+        assert!(error.contains("scope \"global\""), "{error}");
+        let error =
+            Selection::new(SettingsScope::Global, &[], Some(SettingsGroup::Worktrees)).unwrap_err();
+        assert!(error.contains("scope \"project\""), "{error}");
+        for group in SettingsGroup::ALL {
+            assert!(
+                [SettingsScope::Global, SettingsScope::Project]
+                    .into_iter()
+                    .any(|scope| Selection::new(scope, &[], Some(*group)).is_ok()),
+                "{group:?} is empty"
+            );
+        }
+        let keys = ["theme_current".to_string()];
+        assert!(Selection::new(
+            SettingsScope::Global,
+            &keys,
+            Some(SettingsGroup::Appearance)
+        )
+        .is_err());
     }
 }

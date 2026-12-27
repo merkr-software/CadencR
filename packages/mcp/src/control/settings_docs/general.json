@@ -1,0 +1,319 @@
+{
+  "appearance": {
+    "theme_current": {
+      "description": "The active theme: cadencr-dark (when unset), cadencr-light, cadencr-terminal-dark, cadencr-terminal-light, dracula, aurora, one-dark, one-light, monokai, monokai-light, frost-dark, frost-light, carbon-owl, paper-owl, catppuccin-mocha, catppuccin-latte; or user:<folder> for a custom theme, managed:<id> for one from the marketplace. An unknown id shows cadencr-dark.",
+      "interactions": "No effect while theme_follow_system=true."
+    },
+    "theme_follow_system": {
+      "description": "Follow the system's light or dark appearance.",
+      "interactions": "true uses theme_system_light and theme_system_dark in place of theme_current."
+    },
+    "theme_system_light": {
+      "description": "Theme used in light appearance, written as in theme_current (cadencr-light when unset).",
+      "interactions": "Needs theme_follow_system=true."
+    },
+    "theme_system_dark": {
+      "description": "Theme used in dark appearance, written as in theme_current (cadencr-dark when unset).",
+      "interactions": "Needs theme_follow_system=true."
+    },
+    "theme_user_disabled": {
+      "description": "Custom themes hidden from the theme picker: a JSON array of their folder names, without user:. They stay on disk."
+    },
+    "mono_font_family": {
+      "description": "Font family of the terminal, the editor and code snippets, as installed on the machine. Unset: the default monospace fonts."
+    },
+    "animations_enabled": {
+      "description": "Interface animations. Unset, they follow the system's reduced motion preference."
+    },
+    "season_mode": {
+      "description": "Holiday decoration over any theme (falling snow, garlands): true or false. Off when unset."
+    },
+    "zoom_global": {
+      "description": "Zoom of the desktop app, in percent from 50 to 200 (100 when unset)."
+    },
+    "zoom_mobile": {
+      "description": "Zoom on phones, in percent from 50 to 200 (100 when unset). Separate from zoom_global."
+    },
+    "ui_language": {
+      "description": "Language of the interface; system follows the computer's."
+    },
+    "color": {
+      "description": "The project's accent color: six hexadecimal digits without #, such as 3b82f6."
+    },
+    "icon_path": {
+      "description": "Logo file shown in place of the project's color dot: a path relative to the project, or an absolute one. Empty goes back to the dot."
+    }
+  },
+  "agents": {
+    "agent_stream_verbosity_mode": {
+      "description": "How much of an agent's work the conversation shows.",
+      "values": {
+        "maximal": "Every tool call, thinking step and command output expanded",
+        "auto_collapse": "Blocks fold three seconds after they finish",
+        "collapsed": "Commands, edits and thinking steps start folded",
+        "compact": "Prompts and replies only, the work between them on a single line (when unset)"
+      }
+    },
+    "agent_stream_summary_mode": {
+      "description": "Collapse each turn's tool calls into one recap with counts, then show the turn's final message: true or false. Off when unset.",
+      "interactions": "Independent of agent_stream_verbosity_mode."
+    },
+    "agent_message_navigator_enabled": {
+      "description": "The rail of ticks marking your prompts along the conversation's right edge: true or false. On when unset."
+    },
+    "agent_message_navigator_range_enabled": {
+      "description": "The band behind the ticks of the prompts now on screen: true or false. On when unset.",
+      "interactions": "Needs the rail (agent_message_navigator_enabled)."
+    },
+    "agent_sticky_prompt_enabled": {
+      "description": "While you read a reply, recall its prompt in one line at the top: true or false. On when unset."
+    },
+    "composer_context_meter_display": {
+      "description": "What the composer's context meter shows: bar_percent (when unset), percent, tokens (used out of the window), left (tokens left) or bar."
+    },
+    "favorite_models": {
+      "description": "Models starred in the model pickers: a JSON array of <provider_id>:<model_id>."
+    },
+    "agent_restart_resume_enabled": {
+      "description": "After an update, a restart or a crash, resume the agents it interrupted."
+    },
+    "agent_runtime_auto_name": {
+      "description": "Provider that titles new conversations, by id (see project_list_agent_providers).",
+      "interactions": "Goes with model_auto_name: change both together."
+    },
+    "model_auto_name": {
+      "description": "Model that titles new conversations.",
+      "interactions": "Must be a model of the provider in agent_runtime_auto_name."
+    },
+    "auto_name_system_prompt": {
+      "description": "System prompt used to title new conversations. Empty or unset: the built-in one."
+    },
+    "claude_code_active_profile": {
+      "description": "Name of the Claude Code profile in use. It must exist; default or unset is the default profile."
+    },
+    "codex_active_profile": {
+      "description": "Id of the Codex profile in use. It must exist."
+    },
+    "agent_runtime_session": {
+      "description": "Provider of the last prompt, which new conversations start with. CadencR writes it at each prompt."
+    },
+    "model_session": {
+      "description": "Model of the last prompt, which new conversations start with. CadencR writes it at each prompt."
+    },
+    "last_prompt_selection": {
+      "description": "Provider, model, profile, thinking level and mode of the last prompt, as JSON. CadencR writes it at each prompt: do not change it."
+    },
+    "default_agent_provider": {
+      "description": "Provider picked during onboarding. New conversations follow the last prompt instead."
+    },
+    "unified_agents_per_row": {
+      "description": "Columns of the Agents page grid, from 1 to 6 (3 when unset)."
+    }
+  },
+  "editor": {
+    "editor_backend": {
+      "description": "Editor that opens files: codemirror (built in), neovim, or plugin:<id> for an installed editor plugin.",
+      "interactions": "While unset, editor_vim_mode_level=2 opens Neovim and any other level codemirror."
+    },
+    "editor_vim_mode_level": {
+      "description": "Vim motions in the built-in editor: 0 off, 1 on.",
+      "interactions": "2 is the former way to choose Neovim: set editor_backend instead."
+    },
+    "editor_vim_mode": {
+      "description": "Vim motions in the merge conflict editor only.",
+      "interactions": "The file editor follows editor_vim_mode_level."
+    },
+    "editor_auto_save": {
+      "description": "Save files automatically after a short delay."
+    },
+    "editor_git_blame": {
+      "description": "Show who last changed the current line, and when."
+    },
+    "editor_max_tabs": {
+      "description": "Open file tabs to keep, from 1 to 50 (10 when unset); the oldest close past it. 0 keeps them all."
+    },
+    "editor_file_tree_icon_set": {
+      "description": "How many file icons the file tree uses."
+    },
+    "editor_sidebar_collapsed": {
+      "description": "Whether the editor's file tree is folded."
+    },
+    "editor_typescript_server": {
+      "description": "Language server for TypeScript and JavaScript.",
+      "interactions": "A project's value wins over the global one. In the same scope, a primary server set in editor_lsp_languages wins over it."
+    },
+    "editor_linter": {
+      "description": "Linter that runs as a language server.",
+      "interactions": "A project's value wins over the global one. In the same scope, linters set in editor_lsp_languages win over it."
+    },
+    "editor_formatter": {
+      "description": "Formatter used by the format command and on save.",
+      "interactions": "A project's value wins over the global one. editor_format_on_save makes it run on save."
+    },
+    "editor_format_on_save": {
+      "description": "Format a file when it is saved.",
+      "interactions": "Needs an editor_formatter other than off. A project's value wins over the global one."
+    },
+    "editor_lsp_languages": {
+      "description": "Language servers per language, as JSON: {\"rust\":{\"primary\":\"rust-analyzer\",\"linters\":[]}}. primary null turns the server off.",
+      "interactions": "A project's value wins over the global one, language by language."
+    },
+    "editor_lsp_ignored_languages": {
+      "description": "Languages for which CadencR no longer suggests a server: a JSON array of language ids."
+    },
+    "editor_language_overrides": {
+      "description": "Language mode forced for files or extensions of the project, as JSON: {\"version\":1,\"files\":{},\"extensions\":{\"tpl\":\"html\"}}."
+    }
+  },
+  "git": {
+    "git_merge_mode": {
+      "description": "How the merge dialog of the app starts: default (Git's own behavior), no_ff (always a merge commit, when unset), ff_only (only when a fast-forward is possible) or squash (stage the changes without committing). A merge run by an agent does not read it: it always makes a merge commit."
+    },
+    "git_diff_view_mode": {
+      "description": "Layout of diffs.",
+      "values": {
+        "unified": "A single column",
+        "split": "Before and after side by side"
+      }
+    },
+    "git_diff_tree_display_mode": {
+      "description": "Layout of the changed files list: tree (folders, when unset) or filenames (a flat list)."
+    },
+    "git_sidebar_collapsed": {
+      "description": "Whether the changed files list of the Git tab is folded."
+    }
+  },
+  "worktrees": {
+    "default_worktree_mode": {
+      "description": "Where the project's new conversations work.",
+      "values": {
+        "new": "In a worktree of their own (when unset)",
+        "skip": "In the project's checkout",
+        "reuse": "Handled as new"
+      }
+    },
+    "branch_prefix": {
+      "description": "Start of the branch names CadencR creates in the project (feature/ when unset)."
+    },
+    "setup_worktree": {
+      "description": "Shell commands, one per line, run in each new worktree of the project."
+    },
+    "destroy_worktree": {
+      "description": "Shell commands, one per line, run inside a worktree just before CadencR removes it. If one fails, the worktree is kept."
+    },
+    "preferred_machine": {
+      "description": "Machine the project's tasks prefer, by id; empty for none. Shared with the user's other machines."
+    }
+  },
+  "notifications": {
+    "notification_mode": {
+      "description": "Where CadencR tells that an agent finished or needs an answer.",
+      "values": {
+        "native": "System notifications, visible even in the background",
+        "in_app": "Inside CadencR, only while it is open",
+        "notch": "In the Mac's notch, with the live list of agents",
+        "off": "None"
+      },
+      "interactions": "The notch_ settings only matter with notch, which needs macOS."
+    },
+    "notch_always_on": {
+      "description": "Show compact activity in the notch while agents work, wait or have unread replies. Off: only on hover or for a notification.",
+      "interactions": "Needs notification_mode=notch."
+    },
+    "notch_always_animate": {
+      "description": "Animate the logo and working indicators even while the notch is closed.",
+      "interactions": "Needs notification_mode=notch."
+    },
+    "notch_display_mode": {
+      "description": "Screens that show the notch.",
+      "values": {
+        "builtin_always": "The Mac's built-in display, or the primary one when it is disconnected",
+        "both": "Built-in and primary displays",
+        "primary": "The primary display"
+      },
+      "interactions": "Needs notification_mode=notch."
+    },
+    "notch_primary_style": {
+      "description": "Compact activity on a primary display without a hardware notch.",
+      "values": {
+        "none": "Hidden; notifications still appear",
+        "strip_4": "A thin strip",
+        "strip_8": "A thicker strip",
+        "builtin": "The full style of the built-in notch"
+      },
+      "interactions": "Needs notification_mode=notch and notch_display_mode=both or primary."
+    }
+  },
+  "layout": {
+    "layout_auto_mode_default": {
+      "description": "Auto layout: a conversation's panes follow what the agent does and the links you open. A conversation can override it."
+    },
+    "layout_fullscreen_keep_on_switch": {
+      "description": "Keep fullscreen when switching to another conversation. Off, switching leaves it."
+    },
+    "layout_root_pane_card": {
+      "description": "In a split, draw the main pane as a card like the ones beside it."
+    },
+    "layout_shortcuts": {
+      "description": "Keyboard shortcuts of saved layouts, as JSON from layout id to keys: {\"3\":[\"mod\",\"alt\",\"1\"]}."
+    },
+    "custom_tab_replacements": {
+      "description": "Installed custom tabs shown in place of built-in ones, as JSON from built-in tab (terminal, git, editor, preview) to custom tab id: {\"git\":\"my-vcs\"}."
+    }
+  },
+  "browser": {
+    "browser_default_mode": {
+      "description": "Cookies of new tabs in the Browser tab.",
+      "values": {
+        "normal": "Kept between sessions",
+        "private": "Kept in memory only"
+      }
+    },
+    "browser_search_engine": {
+      "description": "Search engine of the Browser tab's address bar."
+    },
+    "browser_internal_domains": {
+      "description": "Domains whose links open in CadencR's Browser tab instead of the system browser: a JSON array ([\"localhost\",\"127.0.0.1\"] when unset)."
+    }
+  },
+  "mcp": {
+    "browser_mcp_enabled": {
+      "description": "Give agents the cadencr-browser tools, which drive the Browser tab. Applies from an agent's next turn."
+    },
+    "project_mcp_enabled": {
+      "description": "Give agents the cadencr-project tools: this project's sessions, settings and schedules. Applies from an agent's next turn.",
+      "interactions": "false also removes project_update_settings: an agent without the cadencr-workspace tools could not turn it back on."
+    },
+    "workspace_mcp_enabled": {
+      "description": "Give agents the cadencr-workspace tools: conversations and settings of every project. true applies from an agent's next turn.",
+      "interactions": "false applies at once and also stops workspace_update_settings: an agent without the cadencr-project tools could not turn it back on."
+    },
+    "workspace_mcp_max_result_chars": {
+      "description": "Longest result, in characters, of the cadencr-workspace tools that read conversations. A value above the default has no effect."
+    }
+  },
+  "storage": {
+    "retention_compact_archived_enabled": {
+      "description": "Shorten large tool outputs and remove their images in conversations archived for a while. What it removes is lost; prompts, replies and tool arguments stay.",
+      "interactions": "retention_compact_archived_days sets how long. Ask the user before turning it on."
+    },
+    "retention_compact_archived_days": {
+      "description": "Days in the archive before a conversation is shortened.",
+      "interactions": "Needs retention_compact_archived_enabled=true."
+    }
+  },
+  "app_state": {
+    "onboarding_step": {
+      "description": "Where the first-run setup stands; completed hides it. The app writes it."
+    },
+    "onboarding_intro_shown": {
+      "description": "Whether the welcome animation has played. The app writes it."
+    },
+    "project_onboarding_dismissed": {
+      "description": "true skips the setup dialog (color, worktree commands) shown when a project is added."
+    },
+    "ui_language_initialized": {
+      "description": "Whether the interface language was chosen once. The app writes it."
+    }
+  }
+}

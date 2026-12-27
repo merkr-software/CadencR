@@ -4,15 +4,15 @@
 
 use serde_json::{json, Value};
 
-use crate::settings_tool::SettingsTool;
+use crate::settings_tool::{SettingsGroup, SettingsTool};
 
 const PROJECT_GET: &str = "Read CadencR settings: this project's (scope \"project\", default: worktree setup and destroy commands, branch prefix, worktree mode, color, editor tooling) or the global ones (scope \"global\": theme, editor, git, notifications, sidebar, browser, agent defaults). Returns the stored values (an absent key uses its default) and the settings file path.";
 
-const PROJECT_UPDATE: &str = "Change CadencR settings of this project (scope \"project\") or of every project (scope \"global\") as the settings UI does; open windows update live. One unknown key or invalid value rejects the whole call. setup_worktree holds the shell commands (one per line) run in each new worktree; destroy_worktree holds the ones run inside a worktree just before CadencR removes it. Permission bypass modes, agent CLI paths, credential routing (codex_profiles, forge_hosts), and remote access stay user-only. Read the current values first; tell the user what you changed.";
+const PROJECT_UPDATE: &str = "Change CadencR settings of this project (scope \"project\") or of every project (scope \"global\") as the settings UI does; open windows update live. One unknown key or invalid value rejects the whole call. setup_worktree holds the shell commands (one per line) run in each new worktree; destroy_worktree holds the ones run inside a worktree just before CadencR removes it. Permission bypass modes, agent CLI paths, credential routing (codex_profiles, forge_hosts), and remote access stay user-only. Read the current values first, with the group's catalog (include_catalog, group): some keys only act together, above all the sidebar's. Tell the user what you changed.";
 
 const WORKSPACE_GET: &str = "Read CadencR's global settings (scope \"global\", default: theme, notifications, sidebar, agent defaults) or a registered project's (scope \"project\" with project_id: worktree setup and destroy commands, branch prefix, editor tooling). Returns the stored values (an absent key uses its default) and the settings file path.";
 
-const WORKSPACE_UPDATE: &str = "Change CadencR's global settings (scope \"global\") or a registered project's (scope \"project\" with project_id) as the settings UI does; open windows update live. One unknown key or invalid value rejects the whole call. setup_worktree holds the shell commands (one per line) run in each new worktree of that project; destroy_worktree holds the ones run inside a worktree just before CadencR removes it. Permission bypass modes, agent CLI paths, credential routing (codex_profiles, forge_hosts), and remote access stay user-only. Read the current values first; tell the user what you changed.";
+const WORKSPACE_UPDATE: &str = "Change CadencR's global settings (scope \"global\") or a registered project's (scope \"project\" with project_id) as the settings UI does; open windows update live. One unknown key or invalid value rejects the whole call. setup_worktree holds the shell commands (one per line) run in each new worktree of that project; destroy_worktree holds the ones run inside a worktree just before CadencR removes it. Permission bypass modes, agent CLI paths, credential routing (codex_profiles, forge_hosts), and remote access stay user-only. Read the current values first, with the group's catalog (include_catalog, group): some keys only act together, above all the sidebar's. Tell the user what you changed.";
 
 pub(super) fn get_description(tool: SettingsTool) -> &'static str {
     match tool {
@@ -40,10 +40,15 @@ pub(super) fn get_schema(tool: SettingsTool) -> Value {
                     "items": { "type": "string" },
                     "description": "Only these keys (null when unset), in values and catalog. Omit for every stored value."
                 },
+                "group": {
+                    "type": "string",
+                    "enum": SettingsGroup::ALL,
+                    "description": "Only this group, instead of keys. worktrees: scope \"project\"; appearance, editor: both; others: \"global\"."
+                },
                 "include_catalog": {
                     "type": "boolean",
                     "default": false,
-                    "description": "Also list the keys you can change in this scope: type, allowed values or range, default."
+                    "description": "Also list the keys you can change in this scope: what each does, alone and with others, allowed values or range, default. Long without group or keys. Group sidebar adds a row guide and presets."
                 }
             }
         }),
@@ -132,6 +137,16 @@ mod tests {
             assert_eq!(schema["properties"]["values"]["type"], "object");
             assert!(update_description(tool).contains("setup_worktree"));
             assert!(update_description(tool).contains("user-only"));
+            assert!(update_description(tool).contains("include_catalog"));
+        }
+    }
+
+    #[test]
+    fn reads_name_the_groups() {
+        for tool in [SettingsTool::Project, SettingsTool::Workspace] {
+            let groups = &get_schema(tool)["properties"]["group"]["enum"];
+            assert_eq!(groups[0], "sidebar");
+            assert_eq!(groups.as_array().unwrap().len(), SettingsGroup::ALL.len());
         }
     }
 }

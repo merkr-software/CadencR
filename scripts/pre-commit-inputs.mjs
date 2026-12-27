@@ -65,14 +65,22 @@ function rustTests(path) {
   return !startsWithAny(path, NEVER_READ_BY_RUST) && !isRootMarkdown(path) && !JS_LOCKS.has(path);
 }
 
-// Files of the service that desktop tests compare with the app's side of a contract.
-const SERVICE_CONTRACTS = [
-  "packages/agents/src/orchestration_skills/prompts/ui_catalog.md",
-  "packages/service/tests/fixtures/browser-bridge-vector.json",
-];
+/**
+ * Files of the service that desktop tests compare with the app's side of a
+ * contract, each with the test that reads it (relative to packages/desktop).
+ * `@cadencr/desktop#test` in turbo.json lists the same files.
+ */
+export const SERVICE_CONTRACTS = {
+  "packages/agents/src/orchestration_skills/prompts/ui_catalog.md":
+    "src/lib/generative-ui/catalog-prompt-sync.test.ts",
+  "packages/mcp/src/control/settings_docs/general.json": "src/lib/sidebar-settings-docs.test.ts",
+  "packages/mcp/src/control/settings_docs/sidebar.json": "src/lib/sidebar-settings-docs.test.ts",
+  "packages/service/tests/fixtures/browser-bridge-vector.json":
+    "electron/main/browser-bridge-auth.test.ts",
+};
 
 function desktopTests(path) {
-  if (SERVICE_CONTRACTS.includes(path)) return true;
+  if (path in SERVICE_CONTRACTS) return true;
   const excluded = [...PROSE, ...RUST_CRATES, ".github/", "examples/", "packages/landing/"];
   return !startsWithAny(path, [...excluded, "plugins/", "scripts/", "tooling/", "Cargo."]);
 }
