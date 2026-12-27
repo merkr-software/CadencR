@@ -3,12 +3,12 @@ import type { SettingUpdate } from "@/hooks/setting-persistence";
 import { useSetting, useSettingWriter, type SettingWriter } from "@/hooks/useSetting";
 
 /**
- * Workspace setting that persists the holiday "season mode" overlay
- * (falling snow, snowdrifts on conversation boxes, garlands). Stored as the
- * literal strings `"true"` / `"false"`; a missing value means off.
+ * Workspace setting that turns on the temporary effects of the year's events
+ * (see `season-events.ts`). Stored as the literal strings `"true"` / `"false"`;
+ * a missing value means off. One choice covers every event.
  *
- * The mode is theme-independent: it layers a canvas overlay + garlands on top
- * of whatever theme is active. Mirrors `season_mode` in
+ * The mode is theme-independent: it layers an overlay on top of whatever theme
+ * is active. Mirrors `season_mode` in
  * `packages/base/src/settings_allowlist/keys.rs`.
  */
 export const SEASON_MODE_SETTING_KEY = "season_mode";

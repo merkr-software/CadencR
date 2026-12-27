@@ -99,7 +99,7 @@
 
 /* Leave failed, uncertain and pending delivery tones intact. */
 :root[data-chassis="terminal"]
-  [data-season-surface="user-bubble"]:is(
+  [data-user-bubble]:is(
     :not([data-prompt-delivery-state]),
     [data-prompt-delivery-state="received_agent"]
   ) {

@@ -364,16 +364,10 @@
         "unknownValidationError": "erro desconhecido"
       },
       "season": {
-        "description": "A neve cai e se acumula sobre as caixas de conversa, os blocos de código, as abas e a caixa de prompt, sob uma guirlanda de pinheiro e um pisca-pisca. Funciona com qualquer tema; rolar rápido ou mover a janela sacode a neve. Segue a configuração “Animações fluidas”.",
-        "label": "Modo de temporada (neve natalina)",
-        "stopped": "A neve de temporada parou: {{message}}",
+        "enable": "Ativar o modo de temporada",
         "turnOff": "Desativar o modo de temporada",
-        "turnOn": "Ativar o modo de temporada (neve natalina)",
         "invite": {
-          "title": "Um pouco de neve no Cadencr?",
-          "description": "O modo de temporada adiciona uma neve leve e uma pequena guirlanda no topo da janela, sobre qualquer tema. Você pode desativá-lo a qualquer momento pelo botão do floco de neve ou em Configurações → Aparência.",
-          "notNow": "Agora não",
-          "turnOn": "Ativar o modo de temporada"
+          "notNow": "Agora não"
         }
       },
       "theme": {
@@ -4335,8 +4329,6 @@
           "title": "Buscar mensagens…"
         },
         "toggle-season-mode": {
-          "description": "Ativa ou desativa a neve natalina e as guirlandas.",
-          "keywords": "neve, natal, festas, inverno, guirlanda, pisca-pisca",
           "title": "Alternar modo de temporada"
         }
       },
@@ -5697,7 +5689,6 @@
               "label": "Fonte monoespaçada"
             },
             "season-mode": {
-              "keywords": "neve, natal, festas, inverno, guirlanda, pisca-pisca",
               "label": "Modo de temporada"
             },
             "summary-mode": {

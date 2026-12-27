@@ -26,7 +26,7 @@
       "description": "Interface animations. Unset, they follow the system's reduced motion preference."
     },
     "season_mode": {
-      "description": "Holiday decoration over any theme (falling snow, garlands): true or false. Off when unset."
+      "description": "Temporary decoration over any theme during the year's events (nothing shows between events): true or false. Off when unset."
     },
     "zoom_global": {
       "description": "Zoom of the desktop app, in percent from 50 to 200 (100 when unset)."

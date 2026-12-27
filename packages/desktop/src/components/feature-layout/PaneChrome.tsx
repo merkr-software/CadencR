@@ -285,8 +285,6 @@ function PaneTabs({
     >
       <TabsList
         ref={listRef}
-        data-season-surface={`pane-tabs-${leaf.id}`}
-        data-season-inert={isFocused ? undefined : ""}
         className="flex-1 overflow-x-auto overflow-y-hidden border-b-0 [scrollbar-width:none]"
         onWheel={scrollStripWithWheel}
       >

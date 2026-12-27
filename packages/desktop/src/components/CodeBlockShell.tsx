@@ -33,7 +33,6 @@ export function CodeBlockShell({
     <div
       data-code-block={header.language}
       data-drawn-code={isDrawn ? header.code : undefined}
-      data-season-surface="code"
       className={cn(CODE_BLOCK_CLASS, className)}
     >
       <CodeBlockHeader {...header} language={label ?? header.language} />

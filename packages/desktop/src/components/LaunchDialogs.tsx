@@ -2,14 +2,14 @@ import { useCallback, useEffect, useState, type ReactElement } from "react";
 import { PostUpdateChangelogDialog } from "@/components/PostUpdateChangelogDialog";
 import { SeasonInviteDialog } from "@/components/season/SeasonInviteDialog";
 import { readAppLaunch, recordAppLaunch, type AppLaunch } from "@/lib/app-launch";
-import { seasonToOffer } from "@/lib/season/season-invite";
+import { seasonToOffer, type SeasonOffer } from "@/lib/season/season-invite";
 
 type LaunchStep = "changelog" | "invite" | "done";
 
 interface LaunchPlan {
   launch: AppLaunch;
-  /** The holiday season to offer season mode for, if any. */
-  season: string | null;
+  /** The event to offer season mode for, if any. */
+  season: SeasonOffer | null;
 }
 
 function planLaunch(): LaunchPlan {
@@ -25,7 +25,7 @@ function firstStep({ launch, season }: LaunchPlan): LaunchStep {
 /**
  * The dialogs a launch opens on its own, one after the other so they never
  * stack: after an update, the "What's new" changelog, then the season-mode
- * invite; on the very first launch (once onboarding let the app mount), the
+ * invite during an event; on the very first launch (once onboarding let the app mount), the
  * invite alone. A plain restart opens nothing, and once its dialogs are done
  * nothing here stays mounted.
  */
@@ -49,7 +49,7 @@ export function LaunchDialogs(): ReactElement | null {
     );
   }
   if (step === "invite" && season != null) {
-    return <SeasonInviteDialog season={season} onDone={finishInvite} />;
+    return <SeasonInviteDialog offer={season} onDone={finishInvite} />;
   }
   return null;
 }

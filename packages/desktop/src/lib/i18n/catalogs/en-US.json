@@ -418,16 +418,10 @@
         "unknownValidationError": "unknown error"
       },
       "season": {
-        "description": "Falling snow settles on conversation boxes, code blocks, tabs and the prompt box, under a pine garland and a string of lights. Works on top of any theme; scrolling hard or moving the window shakes the snow off. Follows the Fluid animations setting.",
-        "label": "Season mode (holiday snow)",
-        "stopped": "Season snow stopped: {{message}}",
+        "enable": "Turn on season mode",
         "turnOff": "Turn off season mode",
-        "turnOn": "Turn on season mode (holiday snow)",
         "invite": {
-          "title": "Let it snow in Cadencr?",
-          "description": "Season mode adds a light snowfall and a small garland along the top of the window, over any theme. Turn it off anytime from the snowflake button or Settings → Appearance.",
-          "notNow": "Not now",
-          "turnOn": "Turn on season mode"
+          "notNow": "Not now"
         }
       },
       "theme": {
@@ -4320,8 +4314,6 @@
           "title": "Search messages…"
         },
         "toggle-season-mode": {
-          "description": "Turn the holiday snow and garlands on or off.",
-          "keywords": "snow, christmas, holiday, winter, garland, lights",
           "title": "Toggle season mode"
         }
       },
@@ -5658,7 +5650,6 @@
               "label": "Monospace font"
             },
             "season-mode": {
-              "keywords": "snow, christmas, holiday, winter, garland, lights",
               "label": "Season mode"
             },
             "summary-mode": {

@@ -1,14 +1,18 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@/test-utils";
+import type { SeasonEvent } from "@/lib/season/season-events";
+import { TEST_SEASON_EVENT } from "@/test-fixtures/season-event";
 import { SeasonModeButton } from "./SeasonModeButton";
 
 const season = vi.hoisted(() => ({
+  event: null as SeasonEvent | null,
   enabled: false,
   isLoading: false,
   isSaving: false,
   toggle: vi.fn(),
 }));
 
+vi.mock("@/lib/season/season-events", () => ({ useSeasonEvent: () => season.event }));
 vi.mock("@/lib/season/season-setting", () => ({
   useSeasonMode: () => ({
     enabled: season.enabled,
@@ -20,6 +24,7 @@ vi.mock("@/lib/season/season-setting", () => ({
 }));
 
 beforeEach(() => {
+  season.event = TEST_SEASON_EVENT;
   season.enabled = false;
   season.isLoading = false;
   season.isSaving = false;
@@ -27,21 +32,27 @@ beforeEach(() => {
 });
 
 describe("SeasonModeButton", () => {
-  it("shows the write in flight instead of the snowflake", () => {
-    season.isSaving = true;
-    render(<SeasonModeButton />);
-    const button = screen.getByRole("button", { name: "Turn on season mode (holiday snow)" });
-    expect(button).toHaveAttribute("aria-busy", "true");
-    expect(button.querySelector(".animate-spin")).not.toBeNull();
-    expect(button.querySelector(".lucide-snowflake")).toBeNull();
+  it("is absent outside an event", () => {
+    season.event = null;
+    const { container } = render(<SeasonModeButton />);
+    expect(container).toBeEmptyDOMElement();
   });
 
-  it("keeps the snowflake, lit, once the write landed", () => {
+  it("shows the write in flight instead of the event's icon", () => {
+    season.isSaving = true;
+    render(<SeasonModeButton />);
+    const button = screen.getByRole("button", { name: "Turn on season mode" });
+    expect(button).toHaveAttribute("aria-busy", "true");
+    expect(button.querySelector(".animate-spin")).not.toBeNull();
+    expect(button.querySelector(".lucide-leaf")).toBeNull();
+  });
+
+  it("keeps the event's icon, lit, once the write landed", () => {
     season.enabled = true;
     render(<SeasonModeButton />);
     const button = screen.getByRole("button", { name: "Turn off season mode" });
     expect(button).toHaveAttribute("aria-pressed", "true");
-    expect(button.querySelector(".lucide-snowflake")).not.toBeNull();
+    expect(button.querySelector(".lucide-leaf")).not.toBeNull();
     expect(button.querySelector(".animate-spin")).toBeNull();
   });
 

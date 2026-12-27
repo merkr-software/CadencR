@@ -353,16 +353,10 @@
         "unknownValidationError": "unbekannter Fehler"
       },
       "season": {
-        "description": "Fallender Schnee bleibt auf Unterhaltungsfeldern, Codeblöcken, Tabs und dem Eingabefeld liegen, unter einer Tannengirlande und einer Lichterkette. Funktioniert mit jedem Design; schnelles Scrollen oder Verschieben des Fensters schüttelt den Schnee ab. Folgt der Einstellung „Flüssige Animationen“.",
-        "label": "Saisonmodus (Schnee zur Weihnachtszeit)",
-        "stopped": "Der Saisonschnee wurde angehalten: {{message}}",
+        "enable": "Saisonmodus einschalten",
         "turnOff": "Saisonmodus ausschalten",
-        "turnOn": "Saisonmodus einschalten (Schnee zur Weihnachtszeit)",
         "invite": {
-          "title": "Ein bisschen Schnee in Cadencr?",
-          "description": "Der Saisonmodus fügt leichten Schneefall und eine kleine Girlande am oberen Fensterrand hinzu, bei jedem Design. Du kannst ihn jederzeit über die Schneeflocken-Schaltfläche oder unter Einstellungen → Darstellung ausschalten.",
-          "notNow": "Nicht jetzt",
-          "turnOn": "Saisonmodus einschalten"
+          "notNow": "Nicht jetzt"
         }
       },
       "theme": {
@@ -4248,8 +4242,6 @@
           "title": "Nachrichten durchsuchen …"
         },
         "toggle-season-mode": {
-          "description": "Schaltet Schnee und Girlanden zur Weihnachtszeit ein oder aus.",
-          "keywords": "Schnee, Weihnachten, Feiertage, Winter, Girlande, Lichterkette",
           "title": "Saisonmodus umschalten"
         }
       },
@@ -5586,7 +5578,6 @@
               "label": "Monospace-Schrift"
             },
             "season-mode": {
-              "keywords": "Schnee, Weihnachten, Feiertage, Winter, Girlande, Lichterkette",
               "label": "Saisonmodus"
             },
             "summary-mode": {

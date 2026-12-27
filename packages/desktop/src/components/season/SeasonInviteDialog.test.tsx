@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, render, screen } from "@/test-utils";
+import { TEST_SEASON_EVENT } from "@/test-fixtures/season-event";
 import { SeasonInviteDialog } from "./SeasonInviteDialog";
 
 const state = vi.hoisted(() => ({
@@ -30,13 +31,15 @@ vi.mock("@/lib/season/season-invite", () => ({
   markSeasonOffered: state.markSeasonOffered,
 }));
 
-const TITLE = "Let it snow in Cadencr?";
+const TITLE = "Some leaves in Cadencr?";
 const TURN_ON = "Turn on season mode";
+
+const OFFER = { event: TEST_SEASON_EVENT, occurrence: "harvest-2027" };
 
 function renderInvite() {
   const onDone = vi.fn();
-  const view = render(<SeasonInviteDialog season="2026" onDone={onDone} />);
-  const rerender = (): void => view.rerender(<SeasonInviteDialog season="2026" onDone={onDone} />);
+  const view = render(<SeasonInviteDialog offer={OFFER} onDone={onDone} />);
+  const rerender = (): void => view.rerender(<SeasonInviteDialog offer={OFFER} onDone={onDone} />);
   return { onDone, rerender };
 }
 
@@ -52,10 +55,10 @@ beforeEach(() => {
 });
 
 describe("SeasonInviteDialog", () => {
-  it("offers the mode and remembers the season it did", () => {
+  it("offers the mode and remembers the event it did", () => {
     const { onDone } = renderInvite();
     expect(screen.getByRole("dialog", { name: TITLE })).toBeInTheDocument();
-    expect(state.markSeasonOffered).toHaveBeenCalledWith("2026");
+    expect(state.markSeasonOffered).toHaveBeenCalledWith("harvest-2027");
     expect(onDone).not.toHaveBeenCalled();
   });
 

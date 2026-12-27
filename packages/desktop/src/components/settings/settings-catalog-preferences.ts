@@ -1,4 +1,5 @@
 import { SlidersHorizontal, Palette, PanelLeft, Bell } from "lucide-react";
+import type { SeasonEvent } from "@/lib/season/season-events";
 import { SETTINGS_ANCHORS as A } from "./settings-anchor-ids";
 import {
   settingsIcon,
@@ -9,10 +10,13 @@ import {
   type SettingsTranslator,
 } from "./settings-catalog-types";
 
-export function preferencesSettings(t: SettingsTranslator): SettingsNavGroup {
+export function preferencesSettings(
+  t: SettingsTranslator,
+  seasonEvent: SeasonEvent | null,
+): SettingsNavGroup {
   return {
     ...settingsLabel(t, "settings.nav.groups.preferences", "Preferences"),
-    pages: [generalPage(t), appearancePage(t), sidebarPage(t), notificationsPage(t)],
+    pages: [generalPage(t), appearancePage(t, seasonEvent), sidebarPage(t), notificationsPage(t)],
   };
 }
 
@@ -163,6 +167,21 @@ function agentTranscriptEntries(t: SettingsTranslator): SettingsPageMeta["entrie
   ];
 }
 
+/** Season mode has a row only during an event (see `season-events.ts`). */
+function seasonEntries(
+  t: SettingsTranslator,
+  event: SeasonEvent | null,
+): SettingsPageMeta["entries"] {
+  if (event == null) return [];
+  return [
+    {
+      ...settingsLabel(t, "settings.nav.appearance.entries.season-mode.label", "Season mode"),
+      anchor: A.theme,
+      keywords: event.copy(t).keywords,
+    },
+  ];
+}
+
 /** Appearance → Layout: desktop only, as phones have neither sidebar nor splits. */
 function layoutEntries(t: SettingsTranslator): SettingsPageMeta["entries"] {
   return [
@@ -197,7 +216,7 @@ function layoutEntries(t: SettingsTranslator): SettingsPageMeta["entries"] {
   ];
 }
 
-function appearancePage(t: SettingsTranslator): SettingsPageMeta {
+function appearancePage(t: SettingsTranslator, seasonEvent: SeasonEvent | null): SettingsPageMeta {
   return {
     id: "appearance",
     label: "Appearance",
@@ -226,15 +245,7 @@ function appearancePage(t: SettingsTranslator): SettingsPageMeta {
           "motion, reduced motion",
         ),
       },
-      {
-        ...settingsLabel(t, "settings.nav.appearance.entries.season-mode.label", "Season mode"),
-        anchor: A.theme,
-        keywords: settingsKeywords(
-          t,
-          "settings.nav.appearance.entries.season-mode.keywords",
-          "snow, christmas, holiday, winter, garland, lights",
-        ),
-      },
+      ...seasonEntries(t, seasonEvent),
       ...layoutEntries(t),
       {
         ...settingsLabel(

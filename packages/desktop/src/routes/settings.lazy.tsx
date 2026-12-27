@@ -5,6 +5,7 @@ import { useShortcut } from "@/hooks/useShortcut";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import { Button } from "@/components/ui/button";
 import { useUiTranslation } from "@/lib/i18n/ui";
+import { useSeasonEvent } from "@/lib/season/season-events";
 import { cn } from "@/lib/utils";
 import { SidebarCollapsedChrome } from "@/components/SidebarCollapsedChrome";
 import { useSidebarCollapsed } from "@/components/SidebarContext";
@@ -54,9 +55,11 @@ function SettingsPage() {
   const railShown = !isMobile || showIndex;
   const railShownRef = useRef(railShown);
   railShownRef.current = railShown;
+  const seasonEvent = useSeasonEvent();
   const groups = useMemo(
-    () => availableSettingsGroups(currentSettingsPlatform(isMobile), settingsNavGroups(t)),
-    [isMobile, t],
+    () =>
+      availableSettingsGroups(currentSettingsPlatform(isMobile), settingsNavGroups(t, seasonEvent)),
+    [isMobile, seasonEvent, t],
   );
   const wide = settingsPageMeta(pageId).wide === true;
 
@@ -116,7 +119,7 @@ function SettingsPage() {
           groups={groups}
         />
         {showIndex ? null : (
-          <main ref={mainRef} data-season-clip className="relative min-w-0 flex-1 overflow-y-auto">
+          <main ref={mainRef} className="relative min-w-0 flex-1 overflow-y-auto">
             <div
               key={pageId}
               className={cn(

@@ -2,11 +2,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@/test-utils";
 import { DEFAULT_SIDEBAR_CONFIG } from "@/lib/sidebar-config";
 import { useSidebarConfigStore } from "@/stores/sidebar-config-store";
+import { TEST_SEASON_EVENT } from "@/test-fixtures/season-event";
 import { SidebarCollapsedChrome } from "./SidebarCollapsedChrome";
 
 const season = vi.hoisted(() => ({ toggle: vi.fn() }));
 vi.mock("@/hooks/useIsMobile", () => ({ useIsMobile: () => false }));
 vi.mock("@/hooks/useDockedSidebar", () => ({ useDockedSidebar: () => false }));
+vi.mock("@/lib/season/season-events", () => ({ useSeasonEvent: () => TEST_SEASON_EVENT }));
 vi.mock("@/lib/season/season-setting", () => ({
   useSeasonMode: () => ({
     enabled: true,
