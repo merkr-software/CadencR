@@ -86,6 +86,7 @@ export function usePromptSending(
     textRef: state.textRef,
     interactedRef: state.interactedRef,
     sendInFlightRef: state.sendInFlightRef,
+    takesFocusRef: state.takesFocusRef,
   });
   const contextual = useContextualSend(state.composerKey, props, skillWizard.decorate);
   const canSend =

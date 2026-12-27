@@ -11,14 +11,17 @@ import { SpawnedSessionPeek } from "@/components/SpawnedSessionPeek";
 import { agentCardClassName } from "@/components/subagents/SubagentCardParts";
 import { SubagentStatusGlyph } from "@/components/subagents/SubagentStatusGlyph";
 import { Skeleton } from "@/components/ui/skeleton";
-import { AgentCardStatusGlyph, waitingLabel } from "@/components/UnifiedAgentCardStatus";
+import {
+  AgentCardStatusGlyph,
+  attentionLabel,
+  waitingLabel,
+} from "@/components/UnifiedAgentCardStatus";
 import { useFeatureAttention } from "@/hooks/useFeatureAttention";
 import { usePointSidebarFeature } from "@/hooks/usePointSidebarFeature";
 import { useScopedFeatureStatus } from "@/hooks/useScopedFeature";
 import { useMachineScope, useMachineScopeFeatureId } from "@/lib/mesh/machine-scope";
 import { apiErrorMessage } from "@/lib/api-errors";
 import { useProviderMetadata } from "@/lib/provider-icons";
-import { ATTENTION_LABEL } from "@/lib/sidebar-attention";
 import { mcpResultText } from "@/lib/mcp-result";
 import {
   parseRemoteSpawnResult,
@@ -226,8 +229,7 @@ function SpawnedConversationCard({
   }, [featureId, navigate, projectId]);
   const title = feature?.title ?? request.title;
   const provider = useProviderMetadata(feature?.runtime_provider ?? request.provider, null, "mono");
-  const statusLabel =
-    attention.state === "waiting" ? waitingLabel(kind) : ATTENTION_LABEL[attention.state];
+  const statusLabel = attentionLabel(attention.state, kind);
   return (
     <section
       data-tool-family="task"

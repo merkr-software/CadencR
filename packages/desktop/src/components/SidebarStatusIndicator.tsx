@@ -3,6 +3,7 @@ import { useUiTranslation } from "@/lib/i18n/ui";
 import { SidebarPendingGatePopover } from "@/components/SidebarPendingGatePopover";
 import { useAttentionFlash } from "@/hooks/useAttentionFlash";
 import { isStrongAttention, type Attention } from "@/lib/sidebar-attention";
+import { useAgentsViewStore } from "@/stores/agents-view-store";
 import { useSidebarOption } from "@/stores/sidebar-config-store";
 import { useOwnsGateAutoOpen } from "@/hooks/useOwnsGateAutoOpen";
 import { STATUS_LABELS, StatusShape, type QuietState } from "@/components/StatusShape";
@@ -53,7 +54,7 @@ export const SidebarStatusIndicator = memo(function SidebarStatusIndicator({
 /**
  * The quick reply, auto-opening only on the surface that owns it (a waiting
  * conversation can show in the rail, "For me" and the tree at once) and never
- * for the conversation already open.
+ * for a conversation already open, on its page or in a pane of the Agents page.
  */
 function WaitingIndicator({
   featureId,
@@ -65,11 +66,13 @@ function WaitingIndicator({
   onOpenConversation: () => void;
 }): ReactElement {
   const ownsAutoOpen = useOwnsGateAutoOpen();
+  const inAgentsPane = useAgentsViewStore((state) => state.onPage.includes(featureId));
+  const isOpen = isActive || inAgentsPane;
   return (
     <SidebarPendingGatePopover
       featureId={featureId}
-      allowAutoOpen={ownsAutoOpen && !isActive}
-      isActive={isActive}
+      allowAutoOpen={ownsAutoOpen && !isOpen}
+      isActive={isOpen}
       onOpenConversation={onOpenConversation}
     />
   );

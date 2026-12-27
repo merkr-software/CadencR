@@ -174,12 +174,6 @@
       "sha256": "4f46e6f9ea21c230f094706b29384e32ce6b43153fafbbb4ab81223f432c978f"
     },
     {
-      "file": "unified-agent-list.png",
-      "width": 2880,
-      "height": 1920,
-      "sha256": "ba03b4d1e034924f251d1fdadd20fbd187cef0a56e8b68be70fc6680aa7eb458"
-    },
-    {
       "file": "usage-messages.png",
       "width": 2880,
       "height": 1920,
@@ -280,16 +274,8 @@
       "screenshots": ["themes.png"]
     },
     {
-      "page": "unified-agent-list",
-      "screenshots": ["unified-agent-list.png"]
-    },
-    {
       "page": "usage-stats",
       "screenshots": ["usage-messages.png", "usage-stats.png"]
-    },
-    {
-      "page": "workspace-pages",
-      "screenshots": ["unified-agent-list.png"]
     },
     {
       "page": "worktrees",

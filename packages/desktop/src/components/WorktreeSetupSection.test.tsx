@@ -1,8 +1,10 @@
 import { beforeEach, describe, it, expect, vi } from "vitest";
 import { act, render, screen, within } from "@/test-utils";
+import { useWorktreeSetup, type WorktreeSetupInput } from "@/hooks/useWorktreeSetup";
 import { useWsSessionStore } from "@/stores/ws-session-store";
 import { createSessionEntry, type SessionEntry } from "@/stores/ws-session-types";
-import { WorktreeSetupSection } from "./WorktreeSetupSection";
+import { WorktreeSetupHeader } from "./WorktreeSetupHeader";
+import { WorktreeSetupDetailsPanel } from "./WorktreeSetupSection";
 
 const { mockGetSettings, mockListWorktrees } = vi.hoisted(() => ({
   mockGetSettings: vi.fn<() => { data: unknown }>(() => ({ data: null })),
@@ -41,6 +43,18 @@ function setSession(patch: Partial<SessionEntry>): void {
 const DETAILS = { name: "Conversation launch" };
 const getDetails = () => screen.getByRole("list", DETAILS);
 const queryDetails = () => screen.queryByRole("list", DETAILS);
+
+/** The summary line and the details it opens, as the conversation's header puts them. */
+function WorktreeSetupSection(props: WorktreeSetupInput) {
+  const setup = useWorktreeSetup(props);
+  if (!setup) return null;
+  return (
+    <>
+      <WorktreeSetupHeader {...setup.header} />
+      {setup.header.isOpen && <WorktreeSetupDetailsPanel {...setup.details} />}
+    </>
+  );
+}
 
 describe("WorktreeSetupSection", () => {
   beforeEach(() => {

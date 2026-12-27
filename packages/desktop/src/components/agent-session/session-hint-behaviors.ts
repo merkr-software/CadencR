@@ -77,13 +77,13 @@ export const SESSION_HINT_BEHAVIORS: readonly ((t: UiTranslator) => string)[] = 
     ),
   (t) =>
     t(
-      "conversation.stream.sessionTips.theUnifiedAgentsViewShowsEveryRunning",
-      "The Unified Agents view shows every running agent across every feature on a single grid, so nothing slips off your radar.",
+      "conversation.stream.sessionTips.agentsPageComesByItself",
+      "The Agents page puts the conversations that work or wait for you side by side. They come by themselves and stay until you tidy up.",
     ),
   (t) =>
     t(
-      "conversation.stream.sessionTips.youCanPinAnAgentInThe",
-      "You can pin an agent in the Unified Agents view to keep it at the top while you scan everything else.",
+      "conversation.stream.sessionTips.agentsPagePin",
+      "Pin an agent to keep it on the Agents page when you tidy up.",
     ),
   (t) =>
     t(

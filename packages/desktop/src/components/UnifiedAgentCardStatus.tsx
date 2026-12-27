@@ -58,6 +58,11 @@ export function waitingLabel(kind: PendingKind | null): string {
   return ATTENTION_LABEL.waiting;
 }
 
+/** What the agent is doing, or what it waits for. */
+export function attentionLabel(state: AttentionState, kind: PendingKind | null): string {
+  return state === "waiting" ? waitingLabel(kind) : ATTENTION_LABEL[state];
+}
+
 /**
  * The trailing word on a card's meta line: what the agent is doing when that
  * matters, else how long ago it last did something. The time ticks with the
@@ -74,7 +79,7 @@ export const AgentCardStatusText = memo(function AgentCardStatusText({
 }): ReactElement | null {
   useUiTranslation();
   if (state === "idle") return <AgentCardActivityTime lastActivityAt={lastActivityAt} />;
-  const label = state === "waiting" ? waitingLabel(kind) : ATTENTION_LABEL[state];
+  const label = attentionLabel(state, kind);
   return (
     <span
       className={cn(

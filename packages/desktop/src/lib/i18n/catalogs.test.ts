@@ -214,22 +214,12 @@ function sourceMessages() {
         (ts.isJsxSelfClosingElement(node) || ts.isJsxOpeningElement(node)) &&
         node.tagName.getText() === "UiTrans"
       ) {
-        // Counter pills spread the descriptor table parsed by collectDescriptors.
-        const spreadsCounterCopy =
-          file === "UnifiedAgentsCounterPill.tsx" &&
-          node.attributes.properties.some(
-            (property) =>
-              ts.isJsxSpreadAttribute(property) &&
-              property.expression.getText() === "COUNTER_COPY[state]",
-          );
-        if (!spreadsCounterCopy) {
-          const props = new Map(
-            node.attributes.properties
-              .filter(ts.isJsxAttribute)
-              .map((property) => [property.name.getText(), property.initializer]),
-          );
-          collectRichText(props, record, fail);
-        }
+        const props = new Map(
+          node.attributes.properties
+            .filter(ts.isJsxAttribute)
+            .map((property) => [property.name.getText(), property.initializer]),
+        );
+        collectRichText(props, record, fail);
       }
       ts.forEachChild(node, visit);
     }

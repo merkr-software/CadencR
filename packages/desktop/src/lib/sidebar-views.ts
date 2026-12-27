@@ -1,16 +1,6 @@
 import { translateUi } from "@/shared/ui-i18n";
 import { z } from "zod";
 import type { Feature, Project } from "@/api/generated";
-import {
-  parseUnifiedAgentsFilterText,
-  tokenizeFilterText,
-} from "@/components/UnifiedAgentsFilterLanguage";
-import type { UnifiedAgentsSortOrder } from "@/components/UnifiedAgentsFilterState";
-import {
-  isTruthyFilterValue,
-  normalizeFilterValue,
-  splitFilterValues,
-} from "@/components/unified-agents-filter-values";
 import { parseUTCDateTime } from "@/lib/date-utils";
 import { parseJsonSetting } from "@/lib/json-setting";
 import type { AttentionState } from "@/lib/sidebar-attention";
@@ -26,6 +16,14 @@ import {
   type LensGroup,
   type SidebarLens,
 } from "@/lib/sidebar-lens";
+import {
+  isTruthyViewValue,
+  normalizeViewValue,
+  parseViewText,
+  splitViewValues,
+  tokenizeViewText,
+  type ViewSortOrder,
+} from "@/lib/sidebar-view-language";
 
 /** Workspace settings: the saved views (JSON) and the id of the one shown ("" for none). */
 export const SIDEBAR_VIEWS_KEY = "sidebar_views";
@@ -37,7 +35,7 @@ const viewSchema = z.object({
   query: z.string(),
 });
 
-/** A saved sidebar view: a name and a query in the Agents grid filter language. */
+/** A saved view: a name and a query in the view language. */
 export type SidebarView = z.infer<typeof viewSchema>;
 
 export function parseSidebarViews(raw: string | null | undefined): {
@@ -52,7 +50,7 @@ export function parseSidebarViews(raw: string | null | undefined): {
   return { views: parsed.value ?? [], error: parsed.error };
 }
 
-/** The keys a sidebar view adds to the Agents grid's (`/last:`, `/project:`, `/sort:`, `/exclude:`, `/pin:`). */
+/** The sidebar's own keys, beside the language's (`/last:`, `/project:`, `/sort:`, `/exclude:`, `/pin:`). */
 const SIDEBAR_KEYS = ["status", "label", "provider", "worktree"] as const;
 type SidebarKey = (typeof SIDEBAR_KEYS)[number];
 
@@ -63,7 +61,7 @@ export interface SidebarViewFilter {
   excludedTitles: readonly string[];
   pinnedOnly: boolean;
   text: string;
-  sortOrder: UnifiedAgentsSortOrder | null;
+  sortOrder: ViewSortOrder | null;
   statuses: readonly AttentionState[];
   /** Lowercased; "none" asks for conversations without one. */
   labels: readonly string[];
@@ -72,8 +70,8 @@ export interface SidebarViewFilter {
 }
 
 function values(raw: string): string[] {
-  return splitFilterValues(raw)
-    .map((value) => normalizeFilterValue(value).toLowerCase())
+  return splitViewValues(raw)
+    .map((value) => normalizeViewValue(value).toLowerCase())
     .filter(Boolean);
 }
 
@@ -84,7 +82,7 @@ function sidebarPair(token: string): { key: SidebarKey; value: string } | null {
   return found && match ? { key: found, value: match[2] ?? "" } : null;
 }
 
-/** Reads a view's query: the Agents grid's keys through its own parser, plus the sidebar's. */
+/** Reads a view's query: the language's keys, plus the sidebar's. */
 export function parseSidebarViewQuery(
   query: string,
   projects: readonly Project[],
@@ -96,29 +94,24 @@ export function parseSidebarViewQuery(
     worktree: null as boolean | null,
   };
   const rest: string[] = [];
-  let hasLast = false;
-  let hasSort = false;
-  for (const token of tokenizeFilterText(query)) {
-    const pair = sidebarPair(token.text);
-    const gridKey = token.pair?.key;
-    hasLast ||= gridKey === "last";
-    hasSort ||= gridKey === "sort";
-    if (!pair) rest.push(token.text);
+  for (const token of tokenizeViewText(query)) {
+    const pair = sidebarPair(token);
+    if (!pair) rest.push(token);
     else if (pair.key === "status") {
       filter.statuses = STATUS_GROUP_ORDER.filter((state) => values(pair.value).includes(state));
     } else if (pair.key === "label") filter.labels = values(pair.value);
     else if (pair.key === "provider") filter.providers = values(pair.value);
-    else filter.worktree = isTruthyFilterValue(pair.value) || values(pair.value)[0] === "yes";
+    else filter.worktree = isTruthyViewValue(pair.value) || values(pair.value)[0] === "yes";
   }
-  const grid = parseUnifiedAgentsFilterText(rest.join(" "), [...projects]);
+  const parsed = parseViewText(rest.join(" "), projects);
   return {
     ...filter,
-    freshMinutes: hasLast && grid.mode === "recent" ? grid.freshMinutes : null,
-    projectIds: grid.projectIds,
-    excludedTitles: grid.excludedTitles.map((title) => title.toLowerCase()),
-    pinnedOnly: grid.pinnedOnly,
-    text: grid.query.toLowerCase(),
-    sortOrder: hasSort ? grid.sortOrder : null,
+    freshMinutes: parsed.freshMinutes,
+    projectIds: parsed.projectIds,
+    excludedTitles: parsed.excludedTitles.map((title) => title.toLowerCase()),
+    pinnedOnly: parsed.pinnedOnly,
+    text: parsed.text.toLowerCase(),
+    sortOrder: parsed.sortOrder,
   };
 }
 
@@ -148,10 +141,7 @@ function matches(feature: Feature, filter: SidebarViewFilter, context: LensConte
   );
 }
 
-function sortForView(
-  features: Feature[],
-  order: UnifiedAgentsSortOrder | null,
-): readonly Feature[] {
+function sortForView(features: Feature[], order: ViewSortOrder | null): readonly Feature[] {
   if (order === null) return features;
   const newest = newestFirst(order.startsWith("created") ? (f) => f.created_at : lastActivityOf);
   return features.sort(order.endsWith("_asc") ? (a, b) => newest(b, a) : newest);

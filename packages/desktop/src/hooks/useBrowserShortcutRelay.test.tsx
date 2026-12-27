@@ -39,6 +39,20 @@ describe("useBrowserShortcutRelay", () => {
     expect(unsubscribe).toHaveBeenCalledTimes(1);
   });
 
+  it("listens only while it is enabled", () => {
+    const unsubscribe = vi.fn();
+    onBrowserShortcut.mockReturnValue(unsubscribe);
+    const { rerender } = renderHook(
+      ({ enabled }) => useBrowserShortcutRelay(vi.fn(), { enabled }),
+      { initialProps: { enabled: false } },
+    );
+    expect(onBrowserShortcut).not.toHaveBeenCalled();
+    rerender({ enabled: true });
+    expect(onBrowserShortcut).toHaveBeenCalledTimes(1);
+    rerender({ enabled: false });
+    expect(unsubscribe).toHaveBeenCalledTimes(1);
+  });
+
   it("invokes the latest handler without re-subscribing on re-render", () => {
     let emit: ((shortcut: BrowserShortcut) => void) | undefined;
     onBrowserShortcut.mockImplementation((cb: (shortcut: BrowserShortcut) => void) => {

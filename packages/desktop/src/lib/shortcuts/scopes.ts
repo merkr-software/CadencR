@@ -40,10 +40,10 @@ export const SHORTCUT_SCOPES = [
   {
     id: "unified-agents",
     describeLabel(t) {
-      return t("shortcuts.scopes.unified-agents.label", "Unified Agents");
+      return t("shortcuts.scopes.unified-agents.title", "Agents page");
     },
     describeHint(t) {
-      return t("shortcuts.scopes.unified-agents.hint", "On the /agents grid view.");
+      return t("shortcuts.scopes.unified-agents.where", "On the Agents page.");
     },
   },
   {

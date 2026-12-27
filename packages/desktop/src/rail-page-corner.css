@@ -17,9 +17,9 @@
  * `data-root-pane-corner` marks a shell whose top-left pane is the root pane: a
  * solo page, or a split whose first leaf is the root. When another pane holds
  * the corner (a floating card, whose own corner and shadow sit near the arc),
- * the rounded clip stays. The Agents page grid and the feature cards embedded
- * in it keep it too: the grid's rows scroll through the corner, and a card is
- * its own clip. */
+ * the rounded clip stays. The Agents page and the conversations in its panes
+ * keep it too: the strip scrolls through the corner, and a pane is its own
+ * clip. */
 :root[data-chassis="rail"]:where(:not([data-shell="phone"]))
   [data-feature-chrome="standard"]
   [data-feature-layout-shell][data-root-pane-corner]:not([data-feature-chrome="embedded"] *) {

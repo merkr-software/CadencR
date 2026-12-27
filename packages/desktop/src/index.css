@@ -29,7 +29,7 @@
 @import "./auto-layout.css";
 @import "./marketplace.css";
 @import "./marketplace-media.css";
-@import "./unified-agents.css";
+@import "./agents-view.css";
 @import "./command-palette.css";
 @import "./composer.css";
 @import "./feature-panes.css";
@@ -288,8 +288,7 @@ html {
   }
 }
 
-/* Active unified-agent card. The shadow needs `overflow: visible` on the
- * surrounding ResizablePanelGroup/Panel — see UnifiedAgentsGrid.tsx. */
+/* The active pane of the Agents page. */
 @keyframes unified-agent-focus-flash {
   0% {
     border-color: var(--primary);

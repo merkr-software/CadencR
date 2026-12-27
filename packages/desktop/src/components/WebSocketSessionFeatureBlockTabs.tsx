@@ -71,7 +71,7 @@ export interface UseSessionTabsArgs {
   openAgentFileInEditor: OpenDiffInEditor;
   /**
    * Offer the project's custom tabs (`plugin:<id>`). Only the feature route:
-   * an embedded unified-grid card shows built-ins only.
+   * a pane of the Agents page shows built-ins only.
    */
   pluginTabsEnabled: boolean;
 }

@@ -20,6 +20,7 @@
  */
 import { APP_SHORTCUTS } from "./entries-app";
 import { AGENT_SHORTCUTS } from "./entries-agent";
+import { AGENTS_SHORTCUTS } from "./entries-agents";
 import { BROWSER_SHORTCUTS } from "./entries-browser";
 import { EDITOR_SHORTCUTS } from "./entries-editor";
 import { GIT_SHORTCUTS } from "./entries-git";
@@ -30,6 +31,7 @@ import { TERMINAL_SHORTCUTS } from "./entries-terminal";
 
 export const SHORTCUTS = [
   ...APP_SHORTCUTS,
+  ...AGENTS_SHORTCUTS,
   ...AGENT_SHORTCUTS,
   ...SIDEBAR_SHORTCUTS,
   ...GIT_SHORTCUTS,

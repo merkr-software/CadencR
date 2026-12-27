@@ -6,6 +6,7 @@ import {
   markedAttentionIds,
   type AttentionEntry,
 } from "@/lib/attention-index";
+import type { AttentionState } from "@/lib/sidebar-attention";
 import { useSessionStatusStore } from "@/stores/session-status-store";
 import { useUnreadStore } from "@/stores/unread-store";
 
@@ -38,4 +39,10 @@ export function useAttentionIndex(): readonly AttentionEntry[] {
     () => buildAttentionIndex({ waiting, working }, { failed, unread }),
     [waiting, working, failed, unread],
   );
+}
+
+/** The same, to look one conversation up; one that isn't in it is idle. */
+export function useAttentionStates(): ReadonlyMap<number, AttentionState> {
+  const entries = useAttentionIndex();
+  return useMemo(() => new Map(entries.map((entry) => [entry.featureId, entry.state])), [entries]);
 }

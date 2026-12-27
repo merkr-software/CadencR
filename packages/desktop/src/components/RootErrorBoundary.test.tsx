@@ -60,7 +60,7 @@ describe("RootErrorBoundary", () => {
     expect(screen.getByText(/something went wrong/i)).toBeInTheDocument();
     expect(screen.getByText(/kaboom/)).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: /unified agents view/i }));
+    await user.click(screen.getByRole("button", { name: "Open the Agents page" }));
     expect(mocks.navigate).toHaveBeenCalledWith({ to: "/agents" });
 
     errSpy.mockRestore();

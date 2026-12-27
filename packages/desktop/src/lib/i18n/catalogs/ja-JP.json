@@ -5,42 +5,6 @@
   },
   "ui": {
     "agents": {
-      "add": {
-        "noProjects": "プロジェクトが見つかりませんでした。",
-        "selectProject": "プロジェクトを選択…"
-      },
-      "filter": {
-        "editorError": "フィルターエディターのエラー：{{message}}",
-        "help": {
-          "all": "すべてのエージェントを表示します（デフォルト）。",
-          "anotherExampleProject": "別のプロジェクト",
-          "attention": "応答待ち、失敗、作業中、未読、その他の順に表示します（デフォルト）。",
-          "created": "作成日時の新しい順に表示します。",
-          "createdAscending": "作成日時の古い順に表示します。",
-          "description": "フィルターを入力しない場合は、対応が必要なエージェントから順に、すべて表示されます。名前で絞り込むにはテキストを入力し、さらに絞り込むには <syntax/> フィルターを追加します。空白を含む値は引用符で囲んでください。",
-          "exampleProject": "マイプロジェクト",
-          "exampleQuery": "auth バグ",
-          "exclude": "指定した文字列を名前に含むエージェントを非表示にします。複数指定する場合は {{separator}} で区切ります。",
-          "message": "最新メッセージの日時が新しい順に表示します。",
-          "messageAscending": "最新メッセージの日時が古い順に表示します。",
-          "pin": "ピン留めしたエージェントのみ表示します。",
-          "project": "プロジェクトで絞り込みます。複数指定する場合は {{separator}} で区切ります。",
-          "recent": "直近5分以内にアクティビティがあったエージェントと、ピン留め済み・作業中のエージェントを表示します。"
-        },
-        "placeholder": "名前で絞り込み · プロジェクト、期間、並べ替えの指定は <shortcut/> を入力…",
-        "suggestions": {
-          "activityWindow": "アクティビティの期間",
-          "all": "すべてのエージェント（デフォルト）",
-          "ascending": "昇順",
-          "attention": "対応が必要、作業中、未読の順",
-          "descending": "降順",
-          "exclude": "名前を指定して非表示",
-          "lastMinutes_other": "直近{{count}}分以内にアクティビティあり",
-          "pinned": "ピン留め済みのみ",
-          "project": "プロジェクト",
-          "sort": "並べ替え順"
-        }
-      },
       "modes": {
         "claude": {
           "acceptEdits": {
@@ -95,74 +59,7 @@
           "limit_other": "1 行あたり最大 {{count}} 件。ウィンドウが狭い場合は少なくなります",
           "loadError": "1 行に表示するエージェント数の設定を読み込めませんでした：{{message}}"
         },
-        "creation": {
-          "error": "会話を作成できませんでした",
-          "newSession": "新しいセッション"
-        },
-        "empty": {
-          "start": "<action>{{actionName}}</action>からセッションを始められます"
-        },
-        "hide": {
-          "hidden": "「{{title}}」を非表示にしました",
-          "undo": "元に戻す"
-        },
-        "loadError": "エージェントを読み込めませんでした",
-        "pin": {
-          "error": "ピン留めの状態を変更できませんでした。",
-          "pinning": "ピン留め中…",
-          "unpinning": "ピン留めを解除中…"
-        },
-        "projects": {
-          "error": "プロジェクトを読み込めませんでした。"
-        },
-        "rows": {
-          "loadHeightsError": "保存済みのエージェント一覧の行の高さを読み込めませんでした。",
-          "loadWidthsError": "保存済みのエージェント一覧の列の幅を読み込めませんでした。",
-          "resize": "{{row}} 行目のエージェントの高さを変更",
-          "saveHeightsError": "エージェント一覧の行の高さを保存できませんでした。",
-          "saveWidthsError": "エージェント一覧の列の幅を保存できませんでした。"
-        },
-        "sort": {
-          "changedAgents_other": "{{count}} 件のエージェントに変更あり"
-        },
-        "summary": {
-          "failed_other": "失敗 <value>{{count, number}}</value> 件",
-          "unread_other": "未読 <value>{{count, number}}</value> 件",
-          "waiting_other": "応答待ち <value>{{count, number}}</value> 件",
-          "working_other": "作業中 <value>{{count, number}}</value> 件",
-          "total_other": "エージェント <value>{{count, number}}</value> 件"
-        },
         "unknownError": "不明なエラー"
-      },
-      "unifiedAgentsDynamicFilter": {
-        "clearAgentFilter": "エージェントの絞り込みを解除",
-        "explainAgentFilterLanguage": "エージェントの絞り込み構文を表示"
-      },
-      "unifiedAgentsEmptyState": {
-        "clearFilter": "絞り込みを解除",
-        "couldnTLoadAgents": "エージェントを読み込めませんでした",
-        "everyConversationYouStartInAProject": "プロジェクトで始めた会話がすべて表示されます。対応が必要な会話が先頭に表示されます。",
-        "loosenOrClearTheFilterToSee": "他のエージェントを表示するには、絞り込みの条件を変更するか解除してください。",
-        "noAgentsMatchThisFilter": "条件に一致するエージェントはいません",
-        "noAgentsYet": "エージェントはまだいません",
-        "onlyAgentsActiveInTheChosenWindow": "指定した期間内に活動したエージェントのみ表示されます。",
-        "showEveryAgent": "すべてのエージェントを表示",
-        "tryAgain": "もう一度試す"
-      },
-      "unifiedAgentsFilterEditorShell": {
-        "filterAgents": "エージェントを絞り込む"
-      },
-      "unifiedAgentsFilterHelpDialog": {
-        "agentFilterLanguage": "エージェントの絞り込み構文",
-        "availableKeys": "利用可能なキー",
-        "examplesWithYourProjects": "現在のプロジェクトを使った例"
-      },
-      "unifiedAgentsFilters": {
-        "reloadAgents": "エージェントを再読み込み",
-        "reloadingAgents": "エージェントを再読み込みしています…"
-      },
-      "unifiedAgentsNewFeatureButton": {
-        "new": "新規"
       },
       "unifiedAgentsPerRowStepper": {
         "decreaseAgentsPerRow": "1 行あたりのエージェント数を減らす",
@@ -170,12 +67,130 @@
         "maximumAgentsPerRow": "1 行あたりの最大エージェント数",
         "savingAgentsPerRow": "1 行あたりのエージェント数を保存しています…"
       },
-      "unifiedAgentsResortPill": {
-        "reSort": "並べ替え直す"
-      },
-      "unifiedAgentsView": {
-        "agents": "エージェント",
-        "loadingAgents": "エージェントを読み込んでいます"
+      "view": {
+        "add": {
+          "empty": "プロジェクトもエージェントも見つかりません",
+          "failed": "エージェントを作成できませんでした",
+          "label": "エージェントを追加",
+          "newIn": "新しいエージェントの作成先",
+          "notOnScreen": "画面に表示されていないもの",
+          "search": "プロジェクトまたはエージェントを検索"
+        },
+        "edge": {
+          "goTo": "{{status}}：{{title}}。ここへ移動します。"
+        },
+        "empty": {
+          "add": "エージェントを追加",
+          "clear": "アクティブなエージェントに戻る",
+          "description": "エージェントは、作業を始めたとき、またはあなたの対応を待つときに自動でここに表示されます。",
+          "noMatch": "このフィルターに一致するエージェントはいません",
+          "noMatchHint": "フィルターを減らすと、表示されるエージェントが増えます。",
+          "nobodyWaits": "あなたの対応を待つエージェントはいません",
+          "nobodyWorks": "現在作業中のエージェントはいません",
+          "noneTitle": "エージェントはまだいません",
+          "quietTitle": "作業中のエージェントはいません",
+          "scopeHint": "該当するエージェントが現れると、ここに表示されます。"
+        },
+        "error": {
+          "retry": "もう一度試す",
+          "title": "エージェントを読み込めませんでした",
+          "unknown": "不明なエラー"
+        },
+        "finder": {
+          "bring": "追加",
+          "group": {
+            "go": "移動先",
+            "keep": "絞り込み",
+            "views": "保存済みのビュー"
+          },
+          "hint": "エージェント名を入力すると移動できます。プロジェクト、ステータス、ラベルを入力すると、それだけに絞り込めます。",
+          "key": {
+            "label": "ラベル",
+            "origin": "開始元",
+            "pr": "プルリクエスト",
+            "project": "プロジェクト",
+            "provider": "エージェント",
+            "state": "ステータス",
+            "text": "メッセージ",
+            "view": "ビュー"
+          },
+          "label": "エージェントの検索または絞り込み",
+          "messagesWith": "「{{words}}」を含むメッセージ",
+          "noResult": "一致するものはありません",
+          "onScreen": "表示中",
+          "origin": {
+            "agent": "エージェントが開始",
+            "me": "自分が開始"
+          },
+          "placeholder": "検索または絞り込み",
+          "pr": {
+            "failing": "失敗しているプルリクエスト",
+            "none": "プルリクエストなし",
+            "open": "オープン中のプルリクエスト",
+            "ready": "マージ可能なプルリクエスト"
+          },
+          "removeFilter": "フィルター「{{name}} {{value}}」を解除",
+          "saveView": "このフィルターをビューとして保存",
+          "searchFailed": "メッセージを検索できませんでした",
+          "viewSaved": "ビュー「{{name}}」を保存しました。サイドバーにも表示されます。",
+          "words": {
+            "failed": "失敗 エラー 異常",
+            "idle": "待機 既読 停止 非アクティブ",
+            "unread": "未読 完了 終了 新着",
+            "waiting": "待ち 質問 許可 承認",
+            "working": "作業中 実行中 稼働中 アクティブ"
+          }
+        },
+        "gutter": {
+          "columns": "この2列の幅を変更",
+          "rows": "この2つのエージェントの高さを変更"
+        },
+        "layout": {
+          "columns": "列",
+          "grid": "グリッド",
+          "label": "レイアウト",
+          "lead": "1つを大きく、ほかは横に並べる"
+        },
+        "loading": "エージェントを読み込み中",
+        "map": {
+          "label": "表示中のエージェントのマップ"
+        },
+        "pane": {
+          "enlarge": "拡大",
+          "lead": "大きく表示する",
+          "loading": "会話を読み込み中",
+          "more": "その他の操作",
+          "open": "会話を開く",
+          "pin": "ピン留め（整理の対象外にする）",
+          "remove": "画面から外す",
+          "restore": "すべてのエージェントに戻る",
+          "unpin": "ピン留めを解除",
+          "pinned": "ピン留め済み"
+        },
+        "scope": {
+          "active": "アクティブ",
+          "all": "すべて",
+          "forMe": "要対応",
+          "label": "表示するエージェント",
+          "working": "作業中"
+        },
+        "storage": {
+          "failed": "エージェントページのレイアウトを保存できませんでした",
+          "reset": "保存されたエージェントページのレイアウトを読み込めませんでした。初期状態に戻します。"
+        },
+        "tidy": {
+          "action": "整理",
+          "filteredHint": "フィルターに一致しなくなったものを外す",
+          "hint": "完了して既読のものを画面から外す"
+        },
+        "title": "エージェント",
+        "toast": {
+          "nobodyWaits": "あなたの対応を待つエージェントはいません。",
+          "pinFailed": "ピン留めを変更できませんでした",
+          "removed": "画面から外しました。あなたの対応が必要になると戻ります。",
+          "undo": "元に戻す",
+          "tidied_other": "{{count}} 件のエージェントを整理しました"
+        }
       }
     },
     "appSocket": {
@@ -1122,16 +1137,7 @@
       },
       "embeddedFeatureHeader": {
         "failedWorktree": "Git ワークツリーを設定できませんでした",
-        "failedWorktreeWithBranch": "Git ワークツリーを設定できませんでした · {{branch}}",
-        "hideAgentFromThisView": "このビューでエージェントを非表示",
-        "hideFromThisView": "このビューで非表示",
-        "openFeaturePage": "会話のページを開く",
-        "pinAgent": "エージェントをピン留め",
-        "preparingWorktree": "独立した Git ワークツリーを準備中",
-        "preparingWorktreeWithBranch": "独立した Git ワークツリーを準備中 · {{branch}}",
-        "readyWorktree": "エージェントは独立した Git ワークツリーを使用しています",
-        "readyWorktreeWithBranch": "エージェントは独立した Git ワークツリーを使用しています · {{branch}}",
-        "unpinAgent": "エージェントのピン留めを解除"
+        "preparingWorktree": "独立した Git ワークツリーを準備中"
       },
       "featureArchiveDecision": {
         "deleteArchivedSession": "アーカイブ済みのセッションを削除しますか？",
@@ -1801,7 +1807,6 @@
           "needToBailOutFastOneShortcut": "すべての作業をすぐに止めたいときは、1つのショートカットで、すべての会話で動作中のエージェントを一斉に停止できます。",
           "openSettingsWithOneShortcutEditWhat": "ショートカットで設定を開き、必要な項目を変更したら Esc でワークスペースへ戻れます。",
           "pairingARemoteDeviceIsAQr": "QR コードを読み取ってリモートデバイスをペアリングできます。同じネットワーク上なら LAN、外部から接続するならトンネルを選びます。",
-          "paneNavigationIsConsistentEverywhereTheSame": "エディター、ターミナル、エージェント一覧では、同じ修飾キーと矢印キーの組み合わせでフォーカスを移動できます。",
           "permissionModesArePerAgentPickStricter": "権限モードはエージェントごとに設定できます。慎重に進めたい作業では確認を増やし、そのまま進めたい作業では確認を減らせます。",
           "plansMustBeApprovedBeforeTheyExecute": "プランを実行するには承認が必要です。承認する、修正点を添えて変更を依頼する、却下するのいずれかを選ぶまで、エージェントは待機します。",
           "projectAndWorkspaceMcpToolsLetCapable": "プロジェクトとワークスペースの MCP ツールを有効にすると、対応するエージェントは関連するセッションを確認し、作業内容を比較し、会話履歴を検索できます。",
@@ -1849,10 +1854,6 @@
           "theSidebarShowsStatusDotsOnEvery": "サイドバーでは各プロジェクトや会話の状態が色付きの点で表示されます。会話を開かずにどのエージェントが作業中か確認できます。",
           "theTerminalCanBeSplitHorizontallyOr": "ターミナルは水平または垂直に分割できます。エディターと同じ矢印キーのショートカットでペインを移動できます。",
           "theThinkingEffortChipLetsYouTrade": "推論に対応するモデルでは、推論レベルで速度と考察の深さを調整できます。選択はエージェントごとに保存されます。",
-          "theUnifiedAgentsFilterSupportsExcludeAnd": "エージェント一覧で特定のセッションを一時的に非表示にするには、フィルターで `/exclude:` を指定するか、そのカードの非表示操作を使います。",
-          "theUnifiedAgentsGridLetsYouArrow": "エージェント一覧では、会話をまたいでアクティブなセッション間を矢印キーで移動できます。複数の作業を並行して進めているときに使えます。",
-          "theUnifiedAgentsViewCanCreateA": "エージェント一覧のプロジェクト選択から直接セッションを作成できます。サイドバーを開く必要はありません。",
-          "theUnifiedAgentsViewShowsEveryRunning": "エージェント一覧には、すべての会話で実行中のエージェントが1つのグリッドに表示されます。",
           "themeChoicesNowIncludeNewerLightAnd": "Frost、Monokai、Carbon Owl、Paper Owl など、ライトとダークの新しいテーマを選べます。画面の配置はそのままです。",
           "toolPermissionPromptsCanBeGrantedJust": "ツールへのアクセスを、今回のリクエストだけ許可するか、セッションの終了まで許可するかを選べます。",
           "turnOnFormatOnSaveAndThe": "保存時の整形を有効にすると、保存のたびに設定済みのフォーマッターが実行されます。エージェントが書いたコードもプロジェクトのスタイルにそろいます。",
@@ -1867,11 +1868,16 @@
           "whenTheAgentQueuesMultipleQuestionsIn": "エージェントから複数の質問が続いた場合、質問パネルで ← と → を使って移動し、回答を送信する前に内容を確認できます。",
           "youCanMarkFilesAsViewedIn": "差分ビューでは、GitHub のプルリクエストと同じように、ファイルを確認済みにできます。変更が多いときのレビューに便利です。",
           "youCanPasteImagesDirectlyIntoThe": "スクリーンショット、モックアップ、図などは、ディスクに保存せずプロンプトに直接貼り付けて添付できます。",
-          "youCanPinAnAgentInThe": "エージェント一覧でエージェントをピン留めすると、他の状況を確認している間も上部に表示されます。",
           "youCanReferenceAnotherConversationFromThe": "プロンプトから別の会話を参照すると、他のセッションですでに分かったことをエージェントに伝えられます。",
           "youCanRenameAFeatureSLabel": "会話の名前はその場で変更できます。コマンドパレットにも変更後の名前が表示されるので、見つけやすくなります。",
           "youCanRunDifferentAgentsOnDifferent": "Claude Code で1つの会話、OpenCode で別の会話というように、同じワークスペースで異なるプロバイダーのエージェントを同時に実行できます。",
-          "zoomControlsWorkAppWideSoYou": "拡大・縮小はアプリ全体に適用されます。画面共有やプレゼンテーションに合わせて、再起動せずに表示サイズを変更できます。"
+          "zoomControlsWorkAppWideSoYou": "拡大・縮小はアプリ全体に適用されます。画面共有やプレゼンテーションに合わせて、再起動せずに表示サイズを変更できます。",
+          "agentsPageAdd": "エージェントページの + ボタンを使うと、ページを離れずに任意のプロジェクトでエージェントを開始できます。",
+          "agentsPageComesByItself": "エージェントページには、作業中またはあなたの対応を待つ会話が横に並びます。自動で表示され、整理するまで残ります。",
+          "agentsPageFind": "エージェントページでは、1つの入力欄で名前による検索と、プロジェクト、ステータス、ラベルでの絞り込みができます。よく使うフィルターはビューとして保存できます。",
+          "agentsPageNextWaiting": "エージェントページでは、1つのショートカットで、あなたの対応を待つ次のエージェントへ移動できます。画面に表示されていなくても移動します。",
+          "agentsPagePin": "エージェントをピン留めすると、整理してもエージェントページに残ります。",
+          "paneNavigationSameKeys": "ペイン間の移動はどこでも同じです。同じ修飾キーと矢印キーで、エディター、ターミナル、エージェントページのフォーカスを動かせます。"
         },
         "sessionUsageChart": {
           "chartMeasure": "グラフの集計項目",
@@ -4286,7 +4292,12 @@
         "zoom-in": "大きく、フォント、倍率",
         "zoom-out": "小さく、フォント、倍率",
         "zoom-reset": "実際のサイズ、100%",
-        "layout-fullscreen": "zen, フォーカス, 最大化, ズーム, 集中"
+        "layout-fullscreen": "zen, フォーカス, 最大化, ズーム, 集中",
+        "agents-add": "新規, 開始, 作成, 表示, 追加, ペイン",
+        "agents-enlarge": "全画面, 最大化, ズーム, フォーカス, 拡大",
+        "agents-layout": "グリッド, 列, 大きく, 分割, 配置",
+        "agents-next-calling": "質問, 承認, 失敗, 要対応, 移動",
+        "agents-tidy": "片付け, クリア, 削除, 完了, 非表示"
       },
       "shortcuts": {
         "agent-model-picker": "モデルを切り替え…",
@@ -4317,7 +4328,12 @@
         "zoom-in": "拡大",
         "zoom-out": "縮小",
         "zoom-reset": "表示倍率をリセット",
-        "layout-fullscreen": "全画面の切り替え"
+        "layout-fullscreen": "全画面の切り替え",
+        "agents-add": "画面にエージェントを追加…",
+        "agents-enlarge": "アクティブなエージェントを拡大",
+        "agents-layout": "エージェントのレイアウトを切り替え",
+        "agents-next-calling": "あなたの対応を待つ次のエージェント",
+        "agents-tidy": "完了したエージェントを整理"
       },
       "status": {
         "archived": "アーカイブ済み",
@@ -6350,7 +6366,7 @@
         "crashedHint": "エージェントはバックグラウンドで稼働している場合があります。画面を再読み込みしてローカルサービスに再接続してください。",
         "detailsCopied": "エラーの詳細をコピーしました",
         "noRecent": "最近の会話はありません",
-        "openAgents": "エージェント一覧を開く",
+        "openAgents": "「エージェント」ページを開く",
         "openRecent": "直近の会話を開く",
         "recoveryHint": "エージェントはバックグラウンドで動作を続けています。下から開く画面を選ぶと、Cadencr を再起動せずに復旧できます。",
         "reload": "画面を再読み込み",
@@ -6417,7 +6433,6 @@
         "agents-navigate-left": "選択を左に移動",
         "agents-navigate-right": "選択を右に移動",
         "agents-navigate-up": "選択を上に移動",
-        "agents-new-feature": "新しいセッション（プロジェクトを選択）",
         "agents-open-feature": "アクティブなエージェントの会話ページを開く",
         "agents-pin": "アクティブなエージェントをピン留め / 解除",
         "agents-search": "エージェント検索にフォーカス",
@@ -6514,7 +6529,7 @@
         "new-session": "新しいセッション",
         "open-schedules": "スケジュールを開く",
         "open-settings": "設定を開く",
-        "open-unified-agents": "エージェント一覧を開く",
+        "open-unified-agents": "「エージェント」ページを開く",
         "palette-actions": "選択した結果のアクションを表示",
         "palette-scope": "すべて · このプロジェクト · アクティブな会話を検索",
         "pane-agent": "エージェントタブ",
@@ -6569,7 +6584,16 @@
         "zoom-reset": "表示倍率をリセット",
         "layout-fullscreen": "全画面の切り替え（現在のタブのみ）",
         "agent-goal-toggle": "エージェントの目標を一時停止または再開",
-        "agent-goal-stop": "エージェントの目標を停止"
+        "agent-goal-stop": "エージェントの目標を停止",
+        "agents-add": "画面にエージェントを追加",
+        "agents-enlarge": "アクティブなエージェントを拡大、または元に戻す",
+        "agents-layout": "エージェントのレイアウトを切り替え",
+        "agents-move-down": "アクティブなエージェントを下へ移動",
+        "agents-move-left": "アクティブなエージェントを左へ移動",
+        "agents-move-right": "アクティブなエージェントを右へ移動",
+        "agents-move-up": "アクティブなエージェントを上へ移動",
+        "agents-next-calling": "あなたの対応を待つ次のエージェントへ移動",
+        "agents-tidy": "完了したエージェントを整理"
       },
       "keyCap": {
         "alt": "Alt",
@@ -6648,8 +6672,8 @@
           "label": "ターミナル"
         },
         "unified-agents": {
-          "hint": "/agents のグリッドビュー。",
-          "label": "エージェント一覧"
+          "title": "エージェントページ",
+          "where": "エージェントページ内。"
         }
       },
       "searchLabel": "ショートカットを検索",
@@ -7621,7 +7645,7 @@
           "delete": "ビューを削除",
           "deleteNamed": "「{{name}}」を削除",
           "deleteUnnamed": "このビューを削除",
-          "description": "すべての会話を対象に、名前を付けて検索条件を保存できます。サイドバーの「プロジェクト」見出しのメニューから選ぶと、グループ表示に戻すまでプロジェクト一覧に代わって検索結果が表示されます。エージェント一覧のフィルター（{{grid}}）に加え、{{status}}、{{label}}、{{provider}}、{{worktree}} を使えます。それ以外の語句はタイトルから検索します。",
+          "description": "すべての会話を対象に、名前を付けて検索条件を保存できます。サイドバーの「プロジェクト」見出しのメニューから選ぶと、グループ表示に戻すまでプロジェクト一覧に代わって検索結果が表示されます。フィルターとして {{grid}}、{{status}}、{{label}}、{{provider}}、{{worktree}} を使えます。それ以外の語句はタイトルから検索します。",
           "matchCount_other": "{{count, number}} 件が一致",
           "matchCount_zero": "{{count, number}} 件が一致",
           "name": "ビューの名前",
@@ -7688,7 +7712,7 @@
         "agents": "エージェント",
         "agentsWorking_other": "エージェント {{count}} 個が作業中",
         "noAgentsWorking": "作業中のエージェントはありません",
-        "openUnifiedAgents": "エージェント一覧を開く"
+        "openUnifiedAgents": "「エージェント」ページを開く"
       },
       "unread": {
         "invalidSavedMarks": "保存されていた未読と失敗のマークを読み取れなかったため、消去しました。",
@@ -10706,6 +10730,9 @@
           "usedByLayout": "すでにレイアウト「{{name}}」に割り当てられています。",
           "recordFor": "「{{name}}」のショートカット",
           "invalidSetting": "保存済みレイアウトの ID ごとにキーのリストが必要です"
+        },
+        "paneTabsMenu": {
+          "label": "タブ: {{name}}"
         }
       }
     },

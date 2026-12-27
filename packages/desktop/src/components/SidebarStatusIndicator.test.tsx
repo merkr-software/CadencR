@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen } from "@/test-utils";
+import { act, render, screen } from "@/test-utils";
 import { DEFAULT_SIDEBAR_CONFIG } from "@/lib/sidebar-config";
 import { useSidebarConfigStore } from "@/stores/sidebar-config-store";
 import { PENDING_KIND_TEXT_CLASS } from "@/components/sidebar-pending-gate";
 import { SidebarContext } from "./SidebarContext";
+import { useAgentsViewStore } from "@/stores/agents-view-store";
 import { usePendingGatePopoverStore } from "@/stores/pending-gate-popover-store";
 import { SidebarSurfaceContext } from "@/stores/sidebar-surface-store";
 import { SidebarStatusIndicator } from "./SidebarStatusIndicator";
@@ -110,6 +111,23 @@ describe("sidebar status", () => {
       isActive: true,
       gateReady: true,
     });
+  });
+
+  it("does not open over the Agents page for an agent that has a pane there", () => {
+    useAgentsViewStore.getState().setOnPage([42]);
+    render(
+      <SidebarStatusIndicator attention={waiting} isActive={false} onOpenConversation={vi.fn()} />,
+    );
+    expect(gate.usePopoverOpen).toHaveBeenLastCalledWith(42, false, {
+      isActive: true,
+      gateReady: true,
+    });
+    act(() => useAgentsViewStore.getState().setOnPage([7]));
+    expect(gate.usePopoverOpen).toHaveBeenLastCalledWith(42, true, {
+      isActive: false,
+      gateReady: true,
+    });
+    act(() => useAgentsViewStore.getState().setOnPage([]));
   });
 
   it("leaves a plan a plain icon that never opens, and records the request as a plan", async () => {

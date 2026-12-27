@@ -94,3 +94,68 @@ describe.each(["mobile", "desktop"] as const)("AgentPromptBar focus on %s", (vie
     },
   );
 });
+
+describe("AgentPromptBar while the user types the next message", () => {
+  it("keeps the caret on a phone when the send before it fails", async () => {
+    vi.mocked(useIsMobile).mockReturnValue(true);
+    const sending = Promise.withResolvers<void>();
+    const ref = createRef<AgentPromptBarHandle>();
+    render(
+      <AgentPromptBar ref={ref} onSend={() => sending.promise} onStop={vi.fn()} status="idle" />,
+    );
+    const editor = screen.getByRole("textbox");
+    await act(async () => ref.current?.setDraft("First"));
+    fireEvent.click(screen.getByLabelText("Send message"));
+    await act(async () => ref.current?.setDraft("Second"));
+    act(() => editor.focus());
+
+    await act(async () => sending.reject(new Error("Send failed")));
+
+    await waitFor(() => expect(editor.textContent).toContain("First"));
+    expect(editor).toHaveFocus();
+    expect(document.getSelection()?.rangeCount).toBe(1);
+  });
+});
+
+describe("AgentPromptBar in a pane the user has left", () => {
+  it.each(["success", "failure"] as const)(
+    "leaves the focus where it is once the send ends in %s",
+    async (outcome) => {
+      vi.mocked(useIsMobile).mockReturnValue(false);
+      const sending = Promise.withResolvers<void>();
+      const ref = createRef<AgentPromptBarHandle>();
+      const pane = (inUse: boolean) => (
+        <>
+          <AgentPromptBar
+            ref={ref}
+            onSend={() => sending.promise}
+            onStop={vi.fn()}
+            status="idle"
+            disableShortcuts={!inUse}
+          />
+          <input aria-label="Another pane" />
+        </>
+      );
+      const view = render(pane(true));
+      const editor = screen.getByLabelText("Message to the agent");
+      await act(async () => ref.current?.setDraft("Run the tests"));
+      act(() => editor.focus());
+      fireEvent.keyDown(editor, { key: "Enter" });
+
+      const other = screen.getByLabelText("Another pane");
+      act(() => other.focus());
+      view.rerender(pane(false));
+      await act(async () => {
+        if (outcome === "failure") sending.reject(new Error("Send failed"));
+        else sending.resolve();
+      });
+      await waitFor(() =>
+        expect(screen.getByLabelText("Send message")).toHaveAttribute("aria-busy", "false"),
+      );
+      await act(() => new Promise((resolve) => requestAnimationFrame(() => resolve(undefined))));
+
+      expect(other).toHaveFocus();
+      expect(editor.textContent).toBe(outcome === "failure" ? "Run the tests" : "");
+    },
+  );
+});

@@ -27,6 +27,8 @@ interface SplitTreeRendererProps extends FeatureTabActivationHandlers {
   rootPaneCard?: boolean;
   /** Trailing controls for the root pane's strip (see `FeatureLayoutShell`). */
   rootStripActions?: ReactNode;
+  /** Leading title of the root pane's strip (see `FeatureLayoutShell`). */
+  rootStripTitle?: ReactNode;
   /** Where the root pane's tabs sit (see `PaneChrome`). */
   tabPlacement?: TabPlacement;
   /** Where `node` sits in its parent split; absent for the tree's root node. */
@@ -60,6 +62,7 @@ export function SplitTreeRenderer(props: SplitTreeRendererProps): ReactNode {
       splitsEnabled={props.splitsEnabled ?? true}
       rootPaneCard={props.rootPaneCard}
       rootStripActions={props.rootStripActions}
+      rootStripTitle={props.rootStripTitle}
       tabPlacement={props.tabPlacement}
       slot={props.slot}
     />

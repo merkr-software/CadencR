@@ -49,7 +49,7 @@ export function SidebarViewsSettings(): ReactElement {
       title={t("sidebar.settings.views.title", "Saved views")}
       description={t(
         "sidebar.settings.views.description",
-        "Named queries over every conversation. Pick one from the menu on the sidebar's Projects header: it replaces the project list until you pick a grouping again. Queries use the Agents grid filters ({{grid}}) plus {{status}}, {{label}}, {{provider}} and {{worktree}}; other words search titles.",
+        "Named queries over every conversation. Pick one from the menu on the sidebar's Projects header: it replaces the project list until you pick a grouping again. Queries use the filters {{grid}}, {{status}}, {{label}}, {{provider}} and {{worktree}}; other words search titles.",
         QUERY_FILTERS,
       )}
     >

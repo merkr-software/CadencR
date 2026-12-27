@@ -27,12 +27,12 @@
 @import "./ambient-background.css";
 
 /* ── Chassis: rail ───────────────────────────────────────────────────────
- * The feature view and the unified-agents page read as a machined instrument
+ * The feature view and the Agents page read as a machined instrument
  * case: the sidebar and the page header share one continuous rail-colored
  * chassis (same surface, no separating hairline), and the content below the
  * header tucks into it as a raised "page" whose rounded top-left corner is
  * the visible connection between the two headers. Scoped to full-page chrome
- * (`data-feature-chrome="standard"`), never the embedded unified-grid cards.
+ * (`data-feature-chrome="standard"`), never a pane of the Agents page.
  *
  * `--pane-border` is an optional theme token: a theme that opts into the rail
  * may color its page edge, and one that stays quiet falls back to `--border`.
@@ -86,24 +86,6 @@
   [data-feature-chrome="standard"]
   [data-feature-layout-shell] {
   --page-corner: 14px;
-}
-
-/* Unified agents shares the chassis color but keeps vertical padding so the
- * filter field (which can wrap to multiple chip lines) doesn't kiss the page
- * card. Mac builds keep the traffic-light clearance on top. */
-:root[data-chassis="rail"]:where(:not([data-shell="phone"]))
-  [data-feature-header][data-unified-agents-header] {
-  min-height: 4rem;
-  padding-top: 0.75rem;
-  padding-bottom: 0.875rem;
-  background-color: transparent;
-  border-bottom-color: transparent;
-}
-:root[data-chassis="rail"]:where(:not([data-shell="phone"]))
-  [data-feature-header][data-unified-agents-header][data-mac-controls] {
-  min-height: 0;
-  padding-top: 2.25rem;
-  padding-bottom: 0.875rem;
 }
 
 /* Seamless chassis: the sidebar's own hairline would cut the shared band in

@@ -1,6 +1,6 @@
 import { BROWSER_DEFAULT_MODE_SETTING_KEY } from "@/lib/browser-settings";
 import { createMockGitStatus } from "@/test-fixtures";
-import { act, fireEvent } from "@/test-utils";
+import { act, fireEvent, screen } from "@/test-utils";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -46,7 +46,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@/components/FeatureTopBar", () => ({
-  FeatureTopBar: () => null,
+  FeatureTopBar: () => <div data-testid="feature-top-bar" />,
 }));
 
 vi.mock("@/components/feature-layout/FeatureLayoutContext", () => ({
@@ -140,8 +140,6 @@ describe("WebSocketSessionFeatureBlock", () => {
       featureSettings: {},
       session: { serverSessionId: "" },
       effectiveCwd: "/repo",
-      worktreeStatus: "idle",
-      worktreeBranch: null,
       requestSlashCommands: vi.fn(),
       handleRetryWorktreeSetup: vi.fn(),
     });
@@ -156,7 +154,7 @@ describe("WebSocketSessionFeatureBlock", () => {
     });
   });
 
-  it("keeps embedded sessions from auto-initializing even when active", () => {
+  it("puts an embedded pane's title and controls on the line of its tabs", () => {
     render(
       <WebSocketSessionFeatureBlock
         sessionId="ws-feature-1"
@@ -164,29 +162,43 @@ describe("WebSocketSessionFeatureBlock", () => {
         featureId={1}
         projectId={2}
         embedded
-        hotkeysEnabled
+        stripTitle={<h3>Fix the login</h3>}
+        stripActions={<button type="button">Enlarge</button>}
       />,
     );
 
-    expect(mocks.useWsSessionEffects).toHaveBeenCalledWith(
-      expect.objectContaining({ autoInitSession: false, hotkeysEnabled: true }),
+    expect(mocks.FeatureLayoutShell).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        rootStripTitle: expect.anything(),
+        rootStripActions: expect.anything(),
+        splitsEnabled: false,
+        tabPlacement: "top",
+      }),
+      undefined,
     );
+    expect(screen.queryByTestId("feature-top-bar")).toBeNull();
   });
 
-  it("allows route sessions to auto-initialize", () => {
+  it("gives the message field of an agent just created in a pane the focus", async () => {
+    const focusPromptBar = vi.fn();
+    mocks.useSessionRefs.mockReturnValue({
+      agent: { current: { focusPromptBar } },
+      terminal: { current: null },
+      editor: { current: null },
+    });
+    // The pane has no saved layout, and nothing to wait for.
     render(
       <WebSocketSessionFeatureBlock
         sessionId="ws-feature-1"
         cwd="/repo"
         featureId={1}
         projectId={2}
-        hotkeysEnabled={false}
+        layoutFeatureId={-1}
+        embedded
+        requestedFocusTab="agent"
       />,
     );
-
-    expect(mocks.useWsSessionEffects).toHaveBeenCalledWith(
-      expect.objectContaining({ autoInitSession: true, hotkeysEnabled: false }),
-    );
+    await vi.waitFor(() => expect(focusPromptBar).toHaveBeenCalledTimes(1));
   });
 
   it("does not mount hidden non-agent panes during route open", () => {
@@ -232,7 +244,6 @@ describe("WebSocketSessionFeatureBlock", () => {
       2,
       "/repo",
       expect.objectContaining({
-        loadPersistedState: true,
         agentCatalogEnabled: false,
       }),
     );
@@ -500,7 +511,6 @@ describe("WebSocketSessionFeatureBlock", () => {
       2,
       "/repo",
       expect.objectContaining({
-        loadPersistedState: false,
         agentCatalogEnabled: false,
       }),
     );
