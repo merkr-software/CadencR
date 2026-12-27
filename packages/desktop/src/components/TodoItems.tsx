@@ -12,7 +12,12 @@ export function TodoItems({ todos }: { todos: readonly TodoItem[] }): ReactEleme
           key={i}
           data-todo-status={todo.status}
           aria-current={todo.status === "in_progress" ? "step" : undefined}
-          className="flex items-start gap-2 text-[12px] leading-5"
+          className={cn(
+            "flex items-start gap-2 text-[12px] leading-5",
+            // The one under way, before the ones it leaves behind or has yet to reach.
+            todo.status === "in_progress" &&
+              "-mx-1.5 rounded-sm bg-[color-mix(in_oklab,var(--acc-yellow)_12%,transparent)] px-1.5 font-medium",
+          )}
         >
           {todo.status === "completed" ? (
             <CheckIcon className="mt-1 size-3 shrink-0 text-[var(--acc-green)]" />
