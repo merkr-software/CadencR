@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { nowMs } from "./cdp.mjs";
 
 const PTY_RUN = fileURLToPath(new URL("./pty_run.py", import.meta.url));
-export const CLAUDE_ARGS = [
+const CLAUDE_ARGS = [
   "--model",
   "claude-opus-5-5",
   "--effort",

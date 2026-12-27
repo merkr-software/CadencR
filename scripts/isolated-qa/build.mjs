@@ -94,7 +94,7 @@ function cargoTarget(repoRoot) {
   return createCargoEnv(process.env, { repoRoot }).CARGO_TARGET_DIR;
 }
 
-export function serviceBinary(repoRoot, { marketplace = false } = {}) {
+function serviceBinary(repoRoot, { marketplace = false } = {}) {
   const exe = process.platform === "win32" ? ".exe" : "";
   const target = cargoTarget(repoRoot);
   const dir = marketplace ? join(target, MARKETPLACE_TARGET) : target;

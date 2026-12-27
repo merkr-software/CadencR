@@ -8,7 +8,7 @@ import type { Repository } from "./repositories";
 export type Tab = "pulls" | "issues";
 
 /** What the lists show. Remembered, except the search. */
-export type View = {
+type View = {
   tab: Tab;
   /** `null`: every repository. */
   repository: string | null;

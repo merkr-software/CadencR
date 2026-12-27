@@ -15,7 +15,7 @@ import { listDirOrEmpty, xdgDataHome } from "./node-requirement.mjs";
 
 export const MIN_PYTHON = "3.11";
 
-export const PYTHON_FIX =
+const PYTHON_FIX =
   `install Python ${MIN_PYTHON}+ (Homebrew \`python\`, your distribution's python3.1x package, ` +
   "uv or pyenv); the hooks find it as python3 on PATH, a python3.1x on PATH, or in the usual " +
   "Homebrew, pyenv, uv and /usr locations, without changing your PATH";
@@ -67,7 +67,7 @@ export function pythonProblem(python, name = "python3") {
  * pyenv and uv keep one directory per version, Homebrew and Linux distributions
  * install versioned `python3.1x` next to an older default `python3`.
  */
-export function wellKnownPythonDirs({ env, home, platform }) {
+function wellKnownPythonDirs({ env, home, platform }) {
   const pyenvRoot = env.PYENV_ROOT || join(home, ".pyenv");
   const xdgData = xdgDataHome(env, home);
   const common = [

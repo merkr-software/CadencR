@@ -30,7 +30,7 @@ function firstUserTexts(body) {
 }
 
 /** What the app put around the prompt in the first user message. */
-export function injectedText(texts, prompt) {
+function injectedText(texts, prompt) {
   const wanted = prompt.trim();
   const parts = [];
   for (const raw of texts) {
@@ -46,7 +46,7 @@ export function injectedText(texts, prompt) {
   return parts.join("\n\n");
 }
 
-export function anatomyOf(body, prompt) {
+function anatomyOf(body, prompt) {
   const tools = Array.isArray(body.tools) ? body.tools : [];
   const isMcp = (tool) => typeof tool?.name === "string" && tool.name.startsWith("mcp__");
   const mcp = tools.filter(isMcp);
@@ -67,7 +67,7 @@ export function anatomyOf(body, prompt) {
   };
 }
 
-export const estimateTokens = (text) => (text.length === 0 ? 0 : Math.ceil(text.length / 4));
+const estimateTokens = (text) => (text.length === 0 ? 0 : Math.ceil(text.length / 4));
 
 /** count_tokens with the signed-in account's token; `null` when the API refuses. */
 async function countTokens(text, model, token) {

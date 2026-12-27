@@ -52,7 +52,7 @@ export function generateToken() {
  * others single-quoted (literal everywhere), and values with an apostrophe
  * double-quoted unless they hold what double quotes would expand.
  */
-export function formatEnvValue(value) {
+function formatEnvValue(value) {
   const text = String(value);
   if (/^[\w@%+=:,./~-]*$/.test(text)) return text;
   if (!/['\r\n]/.test(text)) return `'${text}'`;

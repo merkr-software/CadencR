@@ -1,0 +1,20 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "include": ["files", "exports", "types", "duplicates"],
+  "ignoreWorkspaces": ["packages/*", "plugins/*", "plugins/providers/*"],
+  "workspaces": {
+    ".": {
+      "entry": [
+        "scripts/*.test.{mjs,mts}",
+        "scripts/bench/*.test.mjs",
+        "scripts/bench/lib/page-probe.js",
+        "scripts/linux-container/e2e-launch.mjs",
+        "scripts/native-provider-build.mjs",
+        "scripts/registry-cli-qa/run.mjs",
+        "scripts/rust-tests.mjs",
+        "tooling/marketplace-registry/tests/*.mjs"
+      ],
+      "project": ["scripts/**/*.{js,mjs,mts}", "tooling/**/*.mjs"]
+    }
+  }
+}

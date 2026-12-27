@@ -47,7 +47,7 @@ export function collectDescendantPids(rows, rootPid) {
   return descendants;
 }
 
-export function parsePsRows(output) {
+function parsePsRows(output) {
   return output
     .split("\n")
     .map((line) => line.match(/^\s*(\d+)\s+(\d+)\s+(\d+)\s+(.+)$/))

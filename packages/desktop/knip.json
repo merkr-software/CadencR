@@ -1,10 +1,15 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
-  "entry": ["src/App.tsx", "src/routes/**/*.tsx"],
-  "project": ["electron/**/*.{ts,tsx}", "src/**/*.{ts,tsx,css}"],
+  "entry": ["src/App.tsx", "src/routes/**/*.tsx", "build/*.cjs", "scripts/*.mjs"],
+  "project": [
+    "*.{ts,cjs}",
+    "build/**/*.cjs",
+    "electron/**/*.{ts,tsx}",
+    "scripts/**/*.mjs",
+    "src/**/*.{ts,tsx,css}"
+  ],
   "ignoreBinaries": ["clang", "openssl", "oxfmt", "spctl"],
-  "ignoreDependencies": ["autoprefixer", "postcss", "visual-lib"],
-  "tags": ["+@public"],
+  "ignoreDependencies": ["visual-lib"],
   "vitest": {
     "entry": ["src/**/*.test.{ts,tsx}", "src/test-utils.tsx", "src/test-fixtures.ts"]
   }

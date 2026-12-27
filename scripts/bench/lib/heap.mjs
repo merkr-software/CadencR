@@ -114,7 +114,7 @@ export function indexSnapshot(snap) {
 }
 
 /** `{ class: { count, bytes } }` of every node, or of the nodes `keep(node)` accepts. */
-export function byClass(view, keep = () => true) {
+function byClass(view, keep = () => true) {
   const out = new Map();
   for (let node = 0; node < view.count; node += 1) {
     if (!keep(node)) continue;
@@ -128,7 +128,7 @@ export function byClass(view, keep = () => true) {
 }
 
 /** Classes sorted by growth of their self size from `before` to `after`. */
-export function growth(before, after, top = 30) {
+function growth(before, after, top = 30) {
   const names = new Set([...before.keys(), ...after.keys()]);
   return [...names]
     .map((name) => {

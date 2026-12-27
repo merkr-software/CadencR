@@ -10,7 +10,7 @@ import { repoRoot } from "./paths.mjs";
 const SOURCE = path.join(repoRoot, "scripts", "bench", "native", "BenchNative.swift");
 
 /** Builds the helper when its source changed since the last build. */
-export function ensureNative(root) {
+function ensureNative(root) {
   const binDir = path.join(root, "bin");
   const binary = path.join(binDir, "cadencr-bench-native");
   const stamp = `${binary}.sha256`;

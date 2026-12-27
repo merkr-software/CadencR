@@ -11,7 +11,7 @@ export const SHIPPED_PORT = 5004;
 export const BENCH_PORT = 5114;
 
 /** Every place shipped code hard-codes the service port, exactly as it reads. */
-export const PORT_PATCHES = [
+const PORT_PATCHES = [
   {
     file: "packages/desktop/electron/main/sidecar-port.ts",
     from: `export const SIDECAR_PORT = ${SHIPPED_PORT};`,
@@ -25,7 +25,7 @@ export const PORT_PATCHES = [
 ];
 
 /** Literal ports left on purpose: test fixtures that never reach a binary. */
-export const ALLOWED_LEFT = [
+const ALLOWED_LEFT = [
   {
     file: "packages/cli/src/app/connection.rs",
     text: 'write_private(&path, &Connection::new(pid, 5004, "t".into())).unwrap();',
@@ -37,7 +37,7 @@ const SCANNED = ["packages", ":!packages/landing", ":!packages/brand", ":!*.md"]
 const NOT_TESTS = [":!*.test.ts", ":!*.test.tsx", ":!*.test.mjs", ":!*.test.mts"];
 
 /** `git grep` hits of the shipped port in shipped sources: `{ file, text }`. */
-export function scanPort(root, port = SHIPPED_PORT) {
+function scanPort(root, port = SHIPPED_PORT) {
   const result = spawnSync(
     "git",
     ["grep", "-I", "-n", "-w", String(port), "--", ...SCANNED, ...NOT_TESTS],
@@ -58,7 +58,7 @@ export function scanPort(root, port = SHIPPED_PORT) {
 const key = ({ file, text }) => `${file}\t${text}`;
 
 /** Throws unless the hits are exactly `expected` (order-free). */
-export function assertHits(hits, expected, when) {
+function assertHits(hits, expected, when) {
   const got = new Set(hits.map(key));
   const want = new Set(expected.map(key));
   const missing = [...want].filter((entry) => !got.has(entry));

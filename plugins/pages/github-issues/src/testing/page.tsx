@@ -13,7 +13,7 @@ import { discussion, file, issue, mergeStatus, pull, REPOSITORY } from "./fixtur
 const SELF = "/api/plugin-tabs/self";
 type Method = "GET" | "POST" | "PUT" | "DELETE";
 
-export interface Sent {
+interface Sent {
   method: string;
   path: string;
   query: Record<string, string> | undefined;

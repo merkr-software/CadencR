@@ -9,7 +9,7 @@ import { useReviewTools } from "./context";
 import { linesOf } from "./draft";
 import type { PlacedFinding } from "./usePlacedFindings";
 
-export const SEVERITIES: Record<
+const SEVERITIES: Record<
   PullFindingSeverity,
   { name: string; icon: typeof CircleAlert; className: string; rank: number }
 > = {
@@ -19,7 +19,7 @@ export const SEVERITIES: Record<
 };
 
 /** The comment a finding becomes: the user can still rewrite it before sending. */
-export const commentOf = ({ title, body }: PullFinding): string =>
+const commentOf = ({ title, body }: PullFinding): string =>
   body.trim() ? `**${title}**\n\n${body}` : title;
 
 /** Something an agent found. Only the user sees it, until they take it into their review. */

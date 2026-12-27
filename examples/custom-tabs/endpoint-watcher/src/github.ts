@@ -2,7 +2,7 @@ import { CadencrError, isCadencrError, type CadencrClient } from "@cadencr/tab-s
 
 export type Feed = "pulls" | "runs";
 
-export interface PullRequest {
+interface PullRequest {
   id: number;
   number: number;
   title: string;
