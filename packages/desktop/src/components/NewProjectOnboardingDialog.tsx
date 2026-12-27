@@ -1,15 +1,7 @@
 import { useProjectGit } from "@/hooks/useProjectGit";
 import { ProjectGitNotice } from "./ProjectGitNotice";
 import { UiTrans, useUiTranslation } from "@/lib/i18n/ui";
-import { useCallback, useMemo } from "react";
-import { toast } from "sonner";
-import { useQueryClient } from "@tanstack/react-query";
-import {
-  useGetProjectSettings,
-  useSetProjectSetting,
-  getGetProjectSettingsQueryKey,
-} from "@/api/generated";
-import { settingsArrayToMap } from "@/api/settings";
+import { useProjectSettingsState } from "@/components/project-settings/useProjectSettingsState";
 import {
   Dialog,
   DialogContent,
@@ -22,14 +14,9 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ProjectColorField } from "@/components/settings/ProjectColorField";
 import { ProjectIconField } from "@/components/settings/ProjectIconField";
-import { PROJECT_ICON_SETTING_KEY } from "@/lib/project-icon";
-import {
-  WorktreeSetupFields,
-  type WorktreeSetupKey,
-} from "@/components/settings/WorktreeSetupFields";
+import { SettingsCard } from "@/components/settings/SettingsCard";
+import { WorktreeSetupFields } from "@/components/settings/WorktreeSetupFields";
 import { useProjectOnboardingDismissed } from "@/lib/project-onboarding";
-
-type OnboardingSettingKey = "color" | typeof PROJECT_ICON_SETTING_KEY | WorktreeSetupKey;
 
 /**
  * Lightweight onboarding shown right after a project is added: set the sidebar
@@ -52,29 +39,7 @@ export function NewProjectOnboardingDialog({
 }): React.JSX.Element {
   const { t } = useUiTranslation();
   const git = useProjectGit(projectId, open);
-  const queryClient = useQueryClient();
-  const { data: settingsArray } = useGetProjectSettings(projectId, { query: { enabled: open } });
-  const settings = useMemo(() => settingsArrayToMap(settingsArray), [settingsArray]);
-
-  const setSettingMutation = useSetProjectSetting({
-    mutation: {
-      onSuccess: () => {
-        void queryClient.invalidateQueries({ queryKey: getGetProjectSettingsQueryKey(projectId) });
-      },
-      onError: (err: Error) => {
-        toast.error(err.message);
-      },
-    },
-  });
-
-  const { mutate: mutateSetting } = setSettingMutation;
-  const saveProjectSetting = useCallback(
-    (key: OnboardingSettingKey, value: string): void => {
-      mutateSetting({ id: projectId, data: { key, value } });
-    },
-    [projectId, mutateSetting],
-  );
-
+  const { settings, save } = useProjectSettingsState(projectId, open);
   const { dismissed, setDismissed } = useProjectOnboardingDismissed();
 
   return (
@@ -97,35 +62,29 @@ export function NewProjectOnboardingDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="flex flex-1 flex-col gap-6 overflow-y-auto px-6 py-6">
-          <section className="space-y-5">
-            <ProjectColorField
-              resetKeyPrefix={String(projectId)}
-              color={settings.color}
-              onSave={saveProjectSetting}
-            />
-            <div className="border-t border-border" />
-            <ProjectIconField
-              hasGit={git.hasGit === true}
-              projectId={projectId}
-              iconPath={settings.icon_path}
-              onSave={saveProjectSetting}
-            />
-          </section>
-
-          <div className="border-t border-border" />
-
+        <div className="flex flex-1 flex-col gap-7 overflow-y-auto px-6 py-6">
+          <ProjectColorField
+            resetKeyPrefix={String(projectId)}
+            color={settings.color}
+            onSave={save}
+          />
+          <ProjectIconField
+            hasGit={git.hasGit === true}
+            projectId={projectId}
+            iconPath={settings.icon_path}
+            onSave={save}
+          />
           {git.hasGit ? (
-            <section className="space-y-5">
+            <SettingsCard>
               <WorktreeSetupFields
                 resetKeyPrefix={String(projectId)}
                 branchPrefix={settings.branch_prefix}
                 setupWorktree={settings.setup_worktree}
-                onSave={saveProjectSetting}
+                onSave={save}
                 includeBranchPrefix={false}
                 includeDestroyCommands={false}
               />
-            </section>
+            </SettingsCard>
           ) : (
             <ProjectGitNotice git={git} />
           )}

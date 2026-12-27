@@ -853,7 +853,7 @@ says where a new task should run:
 
 ### One preferred machine per project
 
-The pin (`preferred_machine`, Project Settings › Machines) is one value per
+The pin (`preferred_machine`, Project Settings › General) is one value per
 repository across the mesh: projects are matched by origin identity (as `GET
 /api/projects/by-origin` does), and the latest change wins, "No preference"
 included. A project without a git remote keeps a setting of its own machine.

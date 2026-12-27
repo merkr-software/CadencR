@@ -21,7 +21,11 @@ vi.mock("@/api/generated", () => ({
 }));
 
 import { copyToClipboard } from "@/lib/clipboard";
-import { ProjectJsonSettings, WorkspaceJsonSettings } from "./SettingsJsonControls";
+import {
+  ProjectJsonActions,
+  ProjectJsonProblems,
+  WorkspaceJsonSettings,
+} from "./SettingsJsonControls";
 
 describe("WorkspaceJsonSettings", () => {
   beforeEach(() => {
@@ -73,7 +77,14 @@ describe("WorkspaceJsonSettings", () => {
         isLoading: false,
       });
       render(
-        scope === "workspace" ? <WorkspaceJsonSettings /> : <ProjectJsonSettings projectId={1} />,
+        scope === "workspace" ? (
+          <WorkspaceJsonSettings />
+        ) : (
+          <>
+            <ProjectJsonActions projectId={1} />
+            <ProjectJsonProblems projectId={1} />
+          </>
+        ),
       );
       expect(screen.getByRole("alert")).toHaveTextContent("settings file exceeds 16 MiB");
       expect(screen.getByRole("button", { name: /edit json/i })).toBeDisabled();

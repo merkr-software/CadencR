@@ -1,4 +1,8 @@
-// 50 visually distinct Tailwind CSS colors (hex, no # prefix). No black or white.
+/** Hues per shade: the picker draws one column per hue, one row per shade. */
+export const PROJECT_COLOR_HUES = 17;
+
+// Three shades (500, 600, 700) of 17 Tailwind hues, in the same hue order (hex,
+// no # prefix). No black or white.
 export const PROJECT_COLORS = [
   "ef4444", // red-500
   "f97316", // orange-500
@@ -50,6 +54,7 @@ export const PROJECT_COLORS = [
   "7e22ce", // purple-700
   "a21caf", // fuchsia-700
   "be185d", // pink-700
+  "be123c", // rose-700
 ] as const;
 
 export const DEFAULT_PROJECT_COLOR = "3b82f6";

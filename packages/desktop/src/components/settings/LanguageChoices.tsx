@@ -8,7 +8,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { LabeledControl } from "./LabeledControl";
+import { SettingsRow } from "./SettingsRow";
 import type { Choice, Server } from "./LanguageServerSettings";
 
 export function LanguageChoices({
@@ -40,7 +40,7 @@ export function LanguageChoices({
     primary !== "off" &&
     !primaries.some((server) => server.lsp_id === primary);
   return (
-    <div className="space-y-3">
+    <>
       <PrimaryLanguageServer
         primary={primary}
         primaries={primaries}
@@ -60,7 +60,7 @@ export function LanguageChoices({
         projectId={projectId}
       />
       {resolved.isPending && (
-        <p role="status" className="text-xs text-muted-foreground">
+        <p role="status" className="px-5 py-3 text-xs text-muted-foreground">
           {t(
             "workspace.editor.languageServers.resolvingLanguageChoices",
             "Resolving language choices…",
@@ -68,18 +68,18 @@ export function LanguageChoices({
         </p>
       )}
       {resolved.data?.catalog_warning && (
-        <p role="status" className="text-xs text-muted-foreground">
+        <p role="status" className="px-5 py-3 text-xs text-muted-foreground">
           {t("workspace.editor.languageServers.catalogWarning", "Catalog: {{warning}}", {
             warning: resolved.data.catalog_warning,
           })}
         </p>
       )}
       {(resolved.error || resolved.data?.error) && (
-        <p role="alert" className="text-xs text-destructive">
+        <p role="alert" className="px-5 py-3 text-xs text-destructive">
           {resolved.error?.message ?? resolved.data?.error}
         </p>
       )}
-    </div>
+    </>
   );
 }
 
@@ -100,61 +100,67 @@ function LinterChoices({
 }) {
   const { t } = useUiTranslation();
   return (
-    <div className="space-y-2">
-      <p className="text-xs font-medium">
-        {t("workspace.editor.languageServers.linters", "Linters")}
-      </p>
-      <label className="flex items-center gap-2 text-xs">
-        <Checkbox
-          checked={choice.linters === undefined}
-          disabled={saving}
-          onCheckedChange={(checked) => {
-            const next = { ...choice };
-            if (checked) delete next.linters;
-            else next.linters = [...selectedLinters];
-            save(next);
-          }}
-        />
-        {projectId === undefined
-          ? t("workspace.editor.languageServers.defaultLinters", "Use default (no linters)")
-          : t("workspace.editor.languageServers.inheritLinters", "Inherit global linters")}
-      </label>
-      {linters.map((server) => (
-        <label key={server.lsp_id} className="flex items-center gap-2 text-xs">
-          <Checkbox
-            checked={selectedLinters.includes(server.lsp_id)}
-            disabled={saving}
-            onCheckedChange={(checked) =>
-              save({
-                ...choice,
-                linters: checked
-                  ? [...new Set([...selectedLinters, server.lsp_id])]
-                  : selectedLinters.filter((id) => id !== server.lsp_id),
-              })
-            }
-          />
-          {server.name}
-        </label>
-      ))}
-      {selectedLinters
-        .filter((id) => !linters.some((server) => server.lsp_id === id))
-        .map((id) => (
-          <label key={id} className="flex items-center gap-2 text-xs text-muted-foreground">
+    <SettingsRow
+      align="start"
+      label={t("workspace.editor.languageServers.linters", "Linters")}
+      control={
+        <div className="flex w-56 flex-col gap-2 phone:gap-3">
+          <label className="flex items-center gap-2 text-xs">
             <Checkbox
-              checked
+              checked={choice.linters === undefined}
               disabled={saving}
-              onCheckedChange={() =>
-                save({ ...choice, linters: selectedLinters.filter((selected) => selected !== id) })
-              }
+              onCheckedChange={(checked) => {
+                const next = { ...choice };
+                if (checked) delete next.linters;
+                else next.linters = [...selectedLinters];
+                save(next);
+              }}
             />
-            {t(
-              "workspace.editor.languageServers.missingLinter",
-              "{{server}} (saved, not installed)",
-              { server: id },
-            )}
+            {projectId === undefined
+              ? t("workspace.editor.languageServers.defaultLinters", "Use default (no linters)")
+              : t("workspace.editor.languageServers.inheritLinters", "Inherit global linters")}
           </label>
-        ))}
-    </div>
+          {linters.map((server) => (
+            <label key={server.lsp_id} className="flex items-center gap-2 text-xs">
+              <Checkbox
+                checked={selectedLinters.includes(server.lsp_id)}
+                disabled={saving}
+                onCheckedChange={(checked) =>
+                  save({
+                    ...choice,
+                    linters: checked
+                      ? [...new Set([...selectedLinters, server.lsp_id])]
+                      : selectedLinters.filter((id) => id !== server.lsp_id),
+                  })
+                }
+              />
+              {server.name}
+            </label>
+          ))}
+          {selectedLinters
+            .filter((id) => !linters.some((server) => server.lsp_id === id))
+            .map((id) => (
+              <label key={id} className="flex items-center gap-2 text-xs text-muted-foreground">
+                <Checkbox
+                  checked
+                  disabled={saving}
+                  onCheckedChange={() =>
+                    save({
+                      ...choice,
+                      linters: selectedLinters.filter((selected) => selected !== id),
+                    })
+                  }
+                />
+                {t(
+                  "workspace.editor.languageServers.missingLinter",
+                  "{{server}} (saved, not installed)",
+                  { server: id },
+                )}
+              </label>
+            ))}
+        </div>
+      }
+    />
   );
 }
 
@@ -179,9 +185,9 @@ function PrimaryLanguageServer({
 }) {
   const { t } = useUiTranslation();
   return (
-    <LabeledControl
+    <SettingsRow
       label={t("workspace.editor.languageServers.primaryServer", "Primary server")}
-      hint={
+      description={
         isGlobal
           ? t(
               "workspace.editor.languageServers.effectiveAutomatic",
@@ -198,47 +204,53 @@ function PrimaryLanguageServer({
               },
             )
       }
-    >
-      <Select
-        value={primary}
-        disabled={saving}
-        onValueChange={(value) => {
-          const next = { ...choice };
-          if (value === "inherit") delete next.primary;
-          else next.primary = value === "off" ? null : value;
-          save(next);
-        }}
-      >
-        <SelectTrigger
-          size="sm"
-          aria-label={t(
-            "workspace.editor.languageServers.primaryLanguageServer",
-            "Primary language server",
-          )}
+      control={
+        <Select
+          value={primary}
+          disabled={saving}
+          onValueChange={(value) => {
+            const next = { ...choice };
+            if (value === "inherit") delete next.primary;
+            else next.primary = value === "off" ? null : value;
+            save(next);
+          }}
         >
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value="inherit">
-            {isGlobal
-              ? t("workspace.editor.languageServers.automatic", "Automatic")
-              : t("workspace.editor.languageServers.inheritPrimary", "Inherit global default")}
-          </SelectItem>
-          <SelectItem value="off">{t("workspace.editor.languageServers.off", "Off")}</SelectItem>
-          {primaries.map((server) => (
-            <SelectItem key={server.lsp_id} value={server.lsp_id}>
-              {server.name}
+          <SelectTrigger
+            size="sm"
+            className="w-56"
+            aria-label={t(
+              "workspace.editor.languageServers.primaryLanguageServer",
+              "Primary language server",
+            )}
+          >
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent align="end">
+            <SelectItem value="inherit">
+              {isGlobal
+                ? t("workspace.editor.languageServers.automatic", "Automatic")
+                : t("workspace.editor.languageServers.inheritPrimary", "Inherit global default")}
             </SelectItem>
-          ))}
-          {extra && (
-            <SelectItem value={primary}>
-              {t("workspace.editor.languageServers.missingPrimary", "{{server}} (not installed)", {
-                server: primary,
-              })}
-            </SelectItem>
-          )}
-        </SelectContent>
-      </Select>
-    </LabeledControl>
+            <SelectItem value="off">{t("workspace.editor.languageServers.off", "Off")}</SelectItem>
+            {primaries.map((server) => (
+              <SelectItem key={server.lsp_id} value={server.lsp_id}>
+                {server.name}
+              </SelectItem>
+            ))}
+            {extra && (
+              <SelectItem value={primary}>
+                {t(
+                  "workspace.editor.languageServers.missingPrimary",
+                  "{{server}} (not installed)",
+                  {
+                    server: primary,
+                  },
+                )}
+              </SelectItem>
+            )}
+          </SelectContent>
+        </Select>
+      }
+    />
   );
 }

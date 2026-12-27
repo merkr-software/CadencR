@@ -7,7 +7,7 @@ import type { ProjectTreeController } from "./ProjectTree";
 
 // Each project dialog is its own chunk, loaded when it opens.
 const ProjectSettingsDialog = lazyChunk(() =>
-  import("./ProjectSettingsDialog").then((module) => module.ProjectSettingsDialog),
+  import("./project-settings/ProjectSettingsDialog").then((module) => module.ProjectSettingsDialog),
 );
 const ProjectLocationDialog = lazyChunk(() =>
   import("./ProjectLocationDialog").then((module) => module.ProjectLocationDialog),

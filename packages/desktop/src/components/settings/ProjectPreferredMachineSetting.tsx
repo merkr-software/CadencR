@@ -1,7 +1,7 @@
 import type { ReactElement } from "react";
 import { Loader2 } from "lucide-react";
 import { useListMeshNodes, type MeshNode } from "@/api/generated";
-import { LabeledControl } from "@/components/settings/LabeledControl";
+import { SettingsRow } from "@/components/settings/SettingsRow";
 import {
   Select,
   SelectContent,
@@ -45,7 +45,7 @@ export function ProjectPreferredMachineSetting({
   );
   if (nodes.isError) {
     return (
-      <p role="alert" className="text-xs text-destructive">
+      <p role="alert" className="px-5 py-4 text-xs text-destructive">
         {apiErrorMessage(
           nodes.error,
           t("project.preferredMachine.loadFailed", "Couldn't load your machines."),
@@ -55,7 +55,10 @@ export function ProjectPreferredMachineSetting({
   }
   if (!nodes.data) {
     return (
-      <p role="status" className="flex items-center gap-1.5 text-xs text-muted-foreground">
+      <p
+        role="status"
+        className="flex items-center gap-1.5 px-5 py-4 text-xs text-muted-foreground"
+      >
         <Loader2 className="size-3 animate-spin" aria-hidden />
         {t("project.preferredMachine.loading", "Loading machines…")}
       </p>
@@ -64,20 +67,24 @@ export function ProjectPreferredMachineSetting({
   const current = value || NONE;
   const options = machineOptions(nodes.data, current, t);
   return (
-    <LabeledControl label={label} hint={hint}>
-      <Select value={current} onValueChange={(next) => onSave(next === NONE ? "" : next)}>
-        <SelectTrigger size="sm" className="w-full" aria-label={label}>
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          {options.map((option) => (
-            <SelectItem key={option.value} value={option.value}>
-              {option.label}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-    </LabeledControl>
+    <SettingsRow
+      label={label}
+      description={hint}
+      control={
+        <Select value={current} onValueChange={(next) => onSave(next === NONE ? "" : next)}>
+          <SelectTrigger size="sm" className="w-56" aria-label={label}>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent align="end">
+            {options.map((option) => (
+              <SelectItem key={option.value} value={option.value}>
+                {option.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      }
+    />
   );
 }
 

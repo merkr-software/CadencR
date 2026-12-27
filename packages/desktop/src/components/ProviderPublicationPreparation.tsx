@@ -5,8 +5,7 @@ import {
   type PublicationReadinessResponse,
 } from "@/api/generated";
 import { Button } from "@/components/ui/button";
-import { SettingsCard } from "@/components/settings/SettingsCard";
-import { SettingsSection } from "@/components/settings/SettingsSection";
+import { SettingsGroup } from "@/components/settings/SettingsGroup";
 import { cn } from "@/lib/utils";
 import { apiErrorMessage } from "@/lib/api-errors";
 import {
@@ -32,64 +31,57 @@ export function ProviderPublicationPreparation({
   });
 
   return (
-    <SettingsSection
-      size="sm"
+    <SettingsGroup
       title={readinessTitle(pluginKind, t)}
-      subtitle={t("marketplace.publication.readiness.localChecksOnly", "Local checks only")}
       description={readinessDescription(pluginKind, t)}
+      action={
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          disabled={readiness.isLoading || readiness.isRefetching}
+          onClick={() => void readiness.refetch()}
+        >
+          {readiness.isRefetching ? (
+            <Loader2 className="size-3.5 animate-spin" aria-hidden />
+          ) : (
+            <RefreshCw className="size-3.5" aria-hidden />
+          )}
+          {t("marketplace.publication.readiness.refresh", "Refresh checks")}
+        </Button>
+      }
     >
-      <SettingsCard padded>
-        <div className="space-y-4" aria-live="polite">
-          <div className="flex items-center justify-between gap-4">
-            <p className="text-xs text-muted-foreground">
-              {t(
-                "marketplace.publication.readiness.readOnlyChecks",
-                "Cadencr checks the current files without changing the repository or contacting GitHub.",
-              )}
-            </p>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={readiness.isLoading || readiness.isRefetching}
-              onClick={() => void readiness.refetch()}
-            >
-              {readiness.isRefetching ? (
-                <Loader2 className="size-3.5 animate-spin" aria-hidden />
-              ) : (
-                <RefreshCw className="size-3.5" aria-hidden />
-              )}
-              {t("marketplace.publication.readiness.refresh", "Refresh checks")}
-            </Button>
-          </div>
+      <div className="space-y-4 p-5 phone:p-4" aria-live="polite">
+        <p className="text-xs text-muted-foreground">
+          {t(
+            "marketplace.publication.readiness.readOnlyChecks",
+            "Cadencr checks the current files without changing the repository or contacting GitHub.",
+          )}
+        </p>
 
-          {readiness.isLoading ? (
-            <div className="flex items-center gap-2 text-sm text-muted-foreground" role="status">
-              <Loader2 className="size-4 animate-spin" aria-hidden />
-              {t("marketplace.publication.readiness.checking", "Checking local prerequisites…")}
-            </div>
-          ) : readiness.isError ? (
-            <div
-              className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive"
-              role="alert"
-            >
-              {t(
-                "marketplace.publication.readiness.checkFailed",
-                "Could not check local prerequisites: {{error}}",
-                {
-                  error: apiErrorMessage(
-                    readiness.error,
-                    t("common.unknownError", "Unknown error"),
-                  ),
-                },
-              )}
-            </div>
-          ) : readiness.data ? (
-            <ReadinessResult readiness={readiness.data} pluginKind={pluginKind} />
-          ) : null}
-        </div>
-      </SettingsCard>
-    </SettingsSection>
+        {readiness.isLoading ? (
+          <div className="flex items-center gap-2 text-sm text-muted-foreground" role="status">
+            <Loader2 className="size-4 animate-spin" aria-hidden />
+            {t("marketplace.publication.readiness.checking", "Checking local prerequisites…")}
+          </div>
+        ) : readiness.isError ? (
+          <div
+            className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive"
+            role="alert"
+          >
+            {t(
+              "marketplace.publication.readiness.checkFailed",
+              "Could not check local prerequisites: {{error}}",
+              {
+                error: apiErrorMessage(readiness.error, t("common.unknownError", "Unknown error")),
+              },
+            )}
+          </div>
+        ) : readiness.data ? (
+          <ReadinessResult readiness={readiness.data} pluginKind={pluginKind} />
+        ) : null}
+      </div>
+    </SettingsGroup>
   );
 }
 

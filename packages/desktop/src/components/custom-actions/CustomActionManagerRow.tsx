@@ -69,7 +69,7 @@ export function CustomActionManagerRow({
         onDropOn();
       }}
       className={cn(
-        "group flex items-center gap-2 px-2 py-2 transition-colors",
+        "group flex min-h-14 items-center gap-2.5 py-2 px-4 transition-colors",
         dragging && "opacity-50",
         dropTarget && !dragging && "bg-accent",
       )}
@@ -85,7 +85,7 @@ export function CustomActionManagerRow({
         className="min-w-0 flex-1 rounded-sm text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
       >
         <span className="flex items-center gap-2 text-sm">
-          <span className="truncate">{action.name}</span>
+          <span className="truncate font-medium">{action.name}</span>
           {action.run_in_terminal && (
             <span className="rounded-sm bg-muted px-1.5 py-px text-[11px] text-muted-foreground">
               {t("customActions.customActionManagerRow.terminal", "Terminal")}
@@ -101,6 +101,7 @@ export function CustomActionManagerRow({
           <Button
             variant="ghost"
             size="icon-sm"
+            className="phone:size-11"
             aria-label={t("customActions.options", "{{name}} options", { name: action.name })}
           >
             <MoreHorizontalIcon />

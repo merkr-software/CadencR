@@ -3595,7 +3595,6 @@
             "preparing": "カスタムタブのバンドルを準備中…",
             "reviewed": "カスタムタブのデータとメタデータを確認しました",
             "reviewedSentence": "カスタムタブのデータとメタデータを確認しました。",
-            "subtitle": "ビルド済みの Web インターフェースとマニフェスト",
             "title": "カスタムタブのバンドルを準備"
           },
           "tabDescription": "Cadencr は tab.json、指定されたアイコン、ビルド済みの Web ディレクトリを取り込みます。先にタブをビルドしてください。ソース、node_modules、Git の履歴は除外されます。インストールされたタブを有効にするには同意が必要です。",
@@ -3609,7 +3608,6 @@
             "preparing": "テーマバンドルを準備中…",
             "reviewed": "テーマのデータとメタデータを確認しました",
             "reviewedSentence": "テーマのデータとメタデータを確認しました。",
-            "subtitle": "プラットフォームに依存しないデータのみ",
             "title": "宣言的なテーマバンドルを準備"
           },
           "themeDescription": "Cadencr はこの作成用プロジェクトから、検証済みの theme.json と、そこに宣言されたラスター画像だけを取り込みます。Git の履歴、ひな型、その他のファイルは除外されます。実行可能ファイル、コマンド、ACP ランタイムは含まれません。"
@@ -3621,7 +3619,6 @@
           "loadingTargets": "対応するターゲットを読み込み中…",
           "localBundleNotice": "入力内容とリポジトリはそのままです。この操作ではコネクターの実行、GitHub への公開、リリースの作成、外部への提出、適合性の承認は行いません。",
           "localBundlePrepared": "ローカルバンドルを準備しました",
-          "localFileCreation": "ローカルファイルの明示的な作成",
           "localResultNotice": "ローカルファイルのみです。公開や承認は行われていません。",
           "metadata": "メタデータ",
           "metadataHelp": "既存の管理対象パッケージの JSON を使用してください。ホスト記述子は使用できません。Cadencr はパブリッシャー、バージョン、URL を推測しません。すべてのリリースターゲットを宣言してください。選択したターゲットの URL の末尾は .tar.gz または .tgz である必要があります。",
@@ -3671,7 +3668,6 @@
           },
           "checksPass": "ローカルでの準備チェックにすべて合格しました",
           "checksScope": "これらのチェックに合格しても、プラグインが公開されたことやリリースの準備が完全に整ったことを意味するわけではありません。",
-          "localChecksOnly": "ローカルチェックのみ",
           "noBlockingIssues": "妨げとなるローカルの問題は見つかりませんでした",
           "providerBlocked": "ローカルパッケージの準備を続けられない問題があります。これらの問題を解消した後も、パッケージング、コネクターの仕様適合、ソースリリース、メンテナー、レジストリの確認が必要です。",
           "providerDescription": "ローカルのプロバイダーの前提条件を確認します。GitHub への公開、リリースの作成、レジストリへの提出は行いません。",
@@ -4524,10 +4520,8 @@
         "projectColor": "プロジェクトカラー"
       },
       "colorPicker": {
-        "custom": "カスタム",
         "customHex": "カスタム HEX",
         "default": "（デフォルト）",
-        "hideHex": "HEX を隠す",
         "projectColor": "プロジェクトカラー"
       },
       "editorToolingSettings": {
@@ -4539,7 +4533,8 @@
         "off": "オフ",
         "oxfmtDescription": "「ドキュメントを整形」（{{combo}}）で oxc フォーマッターを実行します。",
         "prettierDescription": "「ドキュメントを整形」（{{combo}}）で prettier --stdin-filepath を実行します。",
-        "unknownValue": "Cadencr が認識する値ではありません。"
+        "unknownValue": "Cadencr が認識する値ではありません。",
+        "formatting": "フォーマット"
       },
       "featureContextMenu": {
         "branchCopied": "ブランチ名をコピーしました",
@@ -4576,14 +4571,13 @@
         "noCandidates": "このリポジトリにロゴファイルが見つかりませんでした。代わりに手動で選択してください。",
         "pickerFailed": "ファイル選択画面を開けませんでした",
         "projectIcon": "プロジェクトアイコン",
-        "removeIcon": "アイコンを削除",
-        "removeIconHint": "アイコンを削除してカラードットを使用",
         "rescan": "再スキャン",
         "scanErrorHint": "スキャンに失敗しました。このプロジェクトが Git リポジトリであることを確認してください。",
         "scanFailed": "このプロジェクトのロゴをスキャンできませんでした",
         "scanForLogos": "ロゴをスキャン",
         "scanningRepositoryForLogos": "リポジトリのロゴをスキャン中…",
-        "usingPath": "<path>{{path}}</path> を使用中"
+        "usingPath": "<path>{{path}}</path> を使用中",
+        "colorDot": "カラードット"
       },
       "location": {
         "absolutePathRequired": "/ から始まる絶対パスを入力してください。",
@@ -4641,26 +4635,20 @@
         "rename": "名前を変更…"
       },
       "settingsDialog": {
-        "activeCheckouts": "アクティブなチェックアウト",
         "changesSaveAutomatically": "変更は自動的に保存されます。",
-        "colorIconDisplay": "色 · アイコン · 表示",
-        "configuration": "構成",
         "customActions": "カスタムアクション",
         "customActionsDescription": "このプロジェクト専用のアクションです。ヘッダーでグローバルアクション（「設定」→「カスタムアクション」）の前に表示されます。",
-        "editJsonCopyPath": "JSON を編集 · パスをコピー",
         "editorTooling": "エディターツール",
         "editorToolingDescription": "このプロジェクトのエディターで使う型チェッカー、リンター、フォーマッターを設定します。未設定の項目にはグローバル設定のデフォルトが適用されます。",
         "gitAutomation": "Git と自動化",
-        "headerLauncher": "ヘッダーランチャー",
-        "identity": "識別情報",
-        "languageServersFormatter": "言語サーバー · フォーマッター",
-        "title": "プロジェクト設定 — <project>{{name}}</project>",
-        "worktreeDefaults": "ワークツリーのデフォルト",
         "worktreeDefaultsDescription": "このプロジェクト用に作成されるワークツリーに適用されるデフォルト設定です。",
         "worktrees": "ワークツリー",
         "worktreesDescription": "このプロジェクトの会話用に作成された Git ワークツリーです。",
         "machines": "マシン",
-        "autoPlacement": "自動配置"
+        "general": "一般",
+        "generalDescription": "サイドバーやプロジェクト名が表示される場所で、このプロジェクトを見分けるための設定です。",
+        "publication": "公開",
+        "publicationDescription": "このプラグインのファイルを確認し、マーケットプレイスに必要なものを準備します。"
       },
       "tree": {
         "addFailed": "プロジェクトを追加できませんでした",
@@ -4678,30 +4666,31 @@
         "expandChildSessions": "子セッションを展開"
       },
       "worktreeList": {
-        "activeFeature": "アクティブな会話",
-        "archivedFeature": "アーカイブ済みの会話",
         "clickAgainToConfirm": "もう一度クリックして確定",
         "dirtyWorktreeDescription": "コミットされていないファイルまたは追跡されていないファイルがあるため、Git がこのワークツリーの削除を拒否しました。これらのファイルを破棄しても問題ない場合は、強制的に削除できます。",
         "failedToRemoveWorktree": "ワークツリーを削除できませんでした",
         "forceRemoveWorktree": "ワークツリーを強制削除",
         "loadingWorktrees": "ワークツリーを読み込み中…",
-        "noLinkedFeature": "リンクされた会話なし",
         "noWorktrees": "ワークツリーなし",
         "removeWorktree": "ワークツリーを削除",
         "worktreeHasLocalChanges": "ワークツリーにローカルの変更があります",
         "destroyScriptFailed": "破棄コマンドが失敗しました",
-        "destroyScriptFailedDescription": "プロジェクトの破棄コマンドはワークツリーを削除する前に実行されます。そのうち 1 つが失敗したため、ワークツリーは残されました。Git と自動化で修正して再試行するか、コマンドを実行せずにワークツリーを削除してください。"
+        "destroyScriptFailedDescription": "プロジェクトの破棄コマンドはワークツリーを削除する前に実行されます。そのうち 1 つが失敗したため、ワークツリーは残されました。Git と自動化で修正して再試行するか、コマンドを実行せずにワークツリーを削除してください。",
+        "activeGroup": "アクティブな会話",
+        "archivedGroup": "アーカイブ済みの会話",
+        "unlinkedGroup": "関連付けられた会話なし",
+        "removing": "ワークツリーを削除中…",
+        "loadFailed": "ワークツリーを読み込めませんでした: {{error}}",
+        "emptyHint": "専用のワークツリーで会話を始めると、ここに追加されます。"
       },
       "worktreeSetupFields": {
         "branchPrefix": "ブランチプレフィックス",
         "branchPrefixDescription": "ワークツリーのブランチ名の先頭に追加されるプレフィックスです。",
         "branchPrefixExample": "例：feature/",
         "commandsDescription": "ワークツリーの作成後に実行するシェルコマンド（1 行に 1 つ）。",
-        "oneCommandPerLine": "1 行に 1 コマンド",
         "worktreeSetupCommands": "ワークツリーのセットアップコマンド",
         "worktreeDestroyCommands": "ワークツリーの破棄コマンド",
-        "destroyCommandsDescription": "CadencR がワークツリーを削除する<strong>前に</strong>、そのワークツリー内で実行する独自のクリーンアップ（1 行に 1 コマンド）。コマンドが失敗した場合、ワークツリーは残ります。",
-        "runsBeforeRemoval": "ワークツリーの削除前に実行 · 1 行に 1 コマンド"
+        "destroyCommandsDescription": "CadencR がワークツリーを削除する<strong>前に</strong>、そのワークツリー内で実行する独自のクリーンアップ（1 行に 1 コマンド）。コマンドが失敗した場合、ワークツリーは残ります。"
       },
       "clone": {
         "error": {

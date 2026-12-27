@@ -29,7 +29,7 @@ import { Virtuoso } from "react-virtuoso";
 import { useStableMutation } from "@/hooks/stable-query";
 import { IgnoredLspSuggestions } from "./IgnoredLspSuggestions";
 import { LanguageChoices } from "./LanguageChoices";
-import { LabeledControl } from "./LabeledControl";
+import { SettingsRow } from "./SettingsRow";
 
 const KEY = "editor_lsp_languages";
 const languageChoiceSchema = z.object({
@@ -136,29 +136,31 @@ function useLanguageServerSettings(projectId?: number) {
   );
 }
 
-/** Global defaults and project overrides use the same installed, data-driven choices. */
+/** Where servers are installed: the action of the group these rows sit in. */
+export function BrowseLanguageServersButton(): React.JSX.Element {
+  const { t } = useUiTranslation();
+  return (
+    <Button asChild variant="outline" size="sm" className="phone:min-h-11">
+      <Link to="/marketplace" search={{ kind: "lsp" }}>
+        {t("workspace.editor.languageServers.browseLanguageServers", "Browse language servers")}
+      </Link>
+    </Button>
+  );
+}
+
+/**
+ * Global defaults and project overrides use the same installed, data-driven
+ * choices. Rows for a `SettingsGroup`, whose title and action the caller owns.
+ */
 export function LanguageServerSettings({ projectId }: { projectId?: number }) {
   const { t } = useUiTranslation();
   const state = useLanguageServerSettings(projectId);
   const [selected, setSelected] = useState("");
   const language = state.languages.includes(selected) ? selected : (state.languages[0] ?? "");
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-xs text-muted-foreground">
-          {t(
-            "workspace.editor.languageServers.installServersInTheMarketplaceThenChoose",
-            "Install servers in the marketplace, then choose a primary server and optional linters for each language.",
-          )}
-        </p>
-        <Button asChild variant="outline" size="sm">
-          <Link to="/marketplace" search={{ kind: "lsp" }}>
-            {t("workspace.editor.languageServers.browseLanguageServers", "Browse language servers")}
-          </Link>
-        </Button>
-      </div>
+    <div className="divide-y divide-border">
       {state.loading ? (
-        <p role="status" className="text-xs text-muted-foreground">
+        <p role="status" className="px-5 py-4 text-xs text-muted-foreground">
           {t(
             "workspace.editor.languageServers.loadingLanguageServers",
             "Loading language servers…",
@@ -166,26 +168,30 @@ export function LanguageServerSettings({ projectId }: { projectId?: number }) {
         </p>
       ) : state.languages.length ? (
         <>
-          <LabeledControl label={t("workspace.editor.languageServers.language", "Language")}>
-            <Select value={language} onValueChange={setSelected}>
-              <SelectTrigger
-                size="sm"
-                aria-label={t(
-                  "workspace.editor.languageServers.languageServerLanguage",
-                  "Language server language",
-                )}
-              >
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {state.languages.map((id) => (
-                  <SelectItem key={id} value={id}>
-                    {id}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </LabeledControl>
+          <SettingsRow
+            label={t("workspace.editor.languageServers.language", "Language")}
+            control={
+              <Select value={language} onValueChange={setSelected}>
+                <SelectTrigger
+                  size="sm"
+                  className="w-56"
+                  aria-label={t(
+                    "workspace.editor.languageServers.languageServerLanguage",
+                    "Language server language",
+                  )}
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent align="end">
+                  {state.languages.map((id) => (
+                    <SelectItem key={id} value={id}>
+                      {id}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            }
+          />
           <LanguageChoices
             key={`${projectId}:${language}`}
             projectId={projectId}
@@ -196,7 +202,7 @@ export function LanguageServerSettings({ projectId }: { projectId?: number }) {
           />
         </>
       ) : (
-        <p className="text-xs text-muted-foreground">
+        <p className="px-5 py-4 text-xs text-muted-foreground">
           {t(
             "workspace.editor.languageServers.noLanguageServersInstalledBrowseTheMarketplace",
             "No language servers installed. Browse the marketplace to add language tools.",
@@ -204,7 +210,7 @@ export function LanguageServerSettings({ projectId }: { projectId?: number }) {
         </p>
       )}
       {state.marketplace.catalog.isPending && (
-        <p role="status" className="text-xs text-muted-foreground">
+        <p role="status" className="px-5 py-3 text-xs text-muted-foreground">
           {t(
             "workspace.editor.languageServers.checkingMarketplaceLanguages",
             "Checking marketplace languages…",
@@ -212,12 +218,12 @@ export function LanguageServerSettings({ projectId }: { projectId?: number }) {
         </p>
       )}
       {state.save.isPending && (
-        <p role="status" className="text-xs text-muted-foreground">
+        <p role="status" className="px-5 py-3 text-xs text-muted-foreground">
           {t("workspace.editor.languageServers.savingLanguageChoices", "Saving language choices…")}
         </p>
       )}
       {state.error && (
-        <p role="alert" className="text-xs text-destructive">
+        <p role="alert" className="px-5 py-3 text-xs text-destructive">
           {state.error}
         </p>
       )}
@@ -234,8 +240,8 @@ function InstalledServers({ servers }: { servers: Server[] }) {
   const { t } = useUiTranslation();
   if (!servers.length) return null;
   return (
-    <div className="space-y-2 border-t border-border pt-3">
-      <p className="text-xs font-medium">
+    <div className="space-y-2 px-5 py-4">
+      <p className="text-sm font-medium leading-tight">
         {t(
           "workspace.editor.languageServers.installedServers",
           "Installed servers · {{count, number}}",
@@ -243,7 +249,8 @@ function InstalledServers({ servers }: { servers: Server[] }) {
         )}
       </p>
       <Virtuoso
-        className="h-48"
+        // As tall as its rows, up to eight of them.
+        style={{ height: Math.min(servers.length, 8) * 24 }}
         data={servers}
         computeItemKey={(_, server) => server.lsp_id}
         itemContent={(_, server) => (

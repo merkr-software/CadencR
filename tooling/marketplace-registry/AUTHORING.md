@@ -73,8 +73,8 @@ and tested. The eventual official platform support policy is a separate gate.
 
 ## Prepare a bundle from Cadencr (E2)
 
-For a project explicitly marked as a provider, open **Project Settings → Prepare
-a local provider bundle**. This is separate from the readonly readiness checks.
+For a project explicitly marked as a provider, open **Project Settings →
+Publication → Prepare a local provider bundle**. This is separate from the readonly readiness checks.
 
 1. Supply your managed package JSON, not the local host descriptor. The provider
    ID must match the project's plugin ID. Choose the publisher, exact version and
@@ -123,8 +123,8 @@ E3 publishes one previously prepared E2 bundle. Before starting:
   tags;
 - retain the E2 bundle UUID. Only one binary target is supported by this flow.
 
-In **Project Settings → Prepare a local provider bundle**, enter the prepared
-bundle UUID and release notes, then choose **Review GitHub publication**. Review
+In **Project Settings → Publication → Prepare a local provider bundle**, enter
+the prepared bundle UUID and release notes, then choose **Review GitHub publication**. Review
 does not write to GitHub. It reloads and validates the app-owned bundle and shows
 the exact destination, connected actor, tag, source commit, archive name/size and
 digest, metadata digest, target, version, channel and release notes.
