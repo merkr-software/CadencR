@@ -16,7 +16,7 @@ use serde::{Deserialize, Serialize};
 use super::audit::audited;
 use super::schedule_scope::require_conversation;
 use super::scope::{resolve_session_scope, SessionScope};
-use crate::app_state::AppState;
+use crate::domain::mcp::state::McpControlContext;
 use crate::domain::visual_artifacts::{
     self as visuals, check_html, edit_visual, normalize_title, version_not_found, visual_not_found,
     BaseVersion, VisualEdit, VisualVersionDto,
@@ -27,7 +27,7 @@ pub(crate) const VISUAL_CREATE_ENDPOINT: &str = "/internal/mcp/project/visuals/c
 pub(crate) const VISUAL_EDIT_ENDPOINT: &str = "/internal/mcp/project/visuals/edit";
 pub(crate) const VISUAL_READ_ENDPOINT: &str = "/internal/mcp/project/visuals/read";
 
-pub(super) fn routes() -> Router<AppState> {
+pub(super) fn routes() -> Router<McpControlContext> {
     Router::new()
         .route(VISUAL_CREATE_ENDPOINT, post(create_visual_handler))
         .route(VISUAL_EDIT_ENDPOINT, post(edit_visual_handler))
@@ -134,7 +134,7 @@ struct VisualRead {
 }
 
 async fn create_visual_handler(
-    State(state): State<AppState>,
+    State(state): State<McpControlContext>,
     Json(body): Json<CreateVisualRequest>,
 ) -> Result<Json<VisualSaved>, AppError> {
     let started_at = Instant::now();
@@ -144,7 +144,7 @@ async fn create_visual_handler(
 }
 
 async fn edit_visual_handler(
-    State(state): State<AppState>,
+    State(state): State<McpControlContext>,
     Json(body): Json<EditVisualRequest>,
 ) -> Result<Json<VisualSaved>, AppError> {
     let started_at = Instant::now();
@@ -154,7 +154,7 @@ async fn edit_visual_handler(
 }
 
 async fn read_visual_handler(
-    State(state): State<AppState>,
+    State(state): State<McpControlContext>,
     Json(body): Json<ReadVisualRequest>,
 ) -> Result<Json<VisualRead>, AppError> {
     let started_at = Instant::now();
@@ -164,7 +164,7 @@ async fn read_visual_handler(
 }
 
 async fn save_new_visual(
-    state: &AppState,
+    state: &McpControlContext,
     source: &SessionScope,
     body: &CreateVisualRequest,
 ) -> Result<VisualSaved, AppError> {
@@ -188,7 +188,7 @@ async fn save_new_visual(
 }
 
 async fn save_edited_visual(
-    state: &AppState,
+    state: &McpControlContext,
     source: &SessionScope,
     body: &EditVisualRequest,
 ) -> Result<VisualSaved, AppError> {
@@ -224,7 +224,7 @@ async fn save_edited_visual(
 }
 
 async fn read_visual(
-    state: &AppState,
+    state: &McpControlContext,
     source: &SessionScope,
     body: &ReadVisualRequest,
 ) -> Result<VisualRead, AppError> {
@@ -249,7 +249,7 @@ fn invalid_visual(message: String) -> AppError {
 
 /// The visual exists and belongs to the caller's project.
 async fn require_visible(
-    state: &AppState,
+    state: &McpControlContext,
     source: &SessionScope,
     visual_id: i64,
 ) -> Result<(), AppError> {
@@ -261,7 +261,7 @@ async fn require_visible(
 
 /// A version of a visible visual, or a not found naming its latest version.
 async fn stored_version(
-    state: &AppState,
+    state: &McpControlContext,
     visual_id: i64,
     version: i64,
 ) -> Result<VisualVersionDto, AppError> {
@@ -281,8 +281,8 @@ mod tests {
     use super::*;
     use crate::domain::visual_artifacts::test_support::visual_pool;
 
-    async fn state() -> AppState {
-        AppState::with_pool(visual_pool().await)
+    async fn state() -> McpControlContext {
+        McpControlContext::quiet(visual_pool().await)
     }
 
     /// From session 777 in conversation 42 unless `source` says otherwise.
@@ -299,7 +299,7 @@ mod tests {
     /// A conversation of another project.
     const ELSEWHERE: (i64, i64) = (50, 800);
 
-    async fn create(state: &AppState) -> i64 {
+    async fn create(state: &McpControlContext) -> i64 {
         let (status, body) = post(
             state.clone(),
             VISUAL_CREATE_ENDPOINT,
@@ -321,7 +321,7 @@ mod tests {
         )
     }
 
-    async fn latest(state: &AppState, visual_id: i64) -> Option<i64> {
+    async fn latest(state: &McpControlContext, visual_id: i64) -> Option<i64> {
         visuals::latest_version(&state.read_pool, visual_id)
             .await
             .unwrap()
@@ -573,7 +573,7 @@ mod tests {
         error: Option<String>,
     }
 
-    async fn audit_rows(state: &AppState) -> Vec<AuditRow> {
+    async fn audit_rows(state: &McpControlContext) -> Vec<AuditRow> {
         sqlx::query_as(
             "SELECT server_name, tool_name,
                     source_session_id || '/' || source_feature_id || '/' || source_project_id

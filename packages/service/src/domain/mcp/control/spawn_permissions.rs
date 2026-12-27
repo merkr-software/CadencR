@@ -12,13 +12,13 @@ use super::spawn_resolve::{
 };
 use super::spawn_session::SpawnSessionRequest;
 use super::trimmed_optional;
-use crate::app_state::AppState;
 use crate::domain::agents::adapter::{
     access_mode_wire, parse_access_mode_wire, ReadOnlyGuarantee, RuntimeAccessMode,
     RuntimePermissionMode,
 };
 use crate::domain::agents::permission_modes::{parse_permission_mode_wire, permission_mode_wire};
 use crate::domain::agents::providers::bypass_permission_opt_in;
+use crate::domain::mcp::state::McpControlContext;
 use crate::error::AppError;
 
 /// The `permission_mode` value that copies the caller's permission settings.
@@ -49,7 +49,7 @@ impl CallerSessionModes {
     /// unrestricted.
     async fn has_unrestricted_access(
         &self,
-        state: &AppState,
+        state: &McpControlContext,
         source: &SessionScope,
     ) -> Result<bool, AppError> {
         let Some(provider) = self.provider.as_deref() else {
@@ -101,7 +101,7 @@ impl CallerSessionModes {
 }
 
 pub(super) async fn resolve_spawn_permissions(
-    state: &AppState,
+    state: &McpControlContext,
     source: &SessionScope,
     target_project: &TargetProject,
     runtime: &SpawnRuntimeSelection,
@@ -193,7 +193,7 @@ async fn read_only_permissions(
 /// Preflight the provider's bypass-permissions opt-in before creating the
 /// conversation, rejecting `bypassPermissions` when the opt-in is disabled.
 pub(super) async fn enforce_bypass_permission_opt_in(
-    state: &AppState,
+    state: &McpControlContext,
     target_project_id: i64,
     runtime: &SpawnRuntimeSelection,
     permissions: &SpawnPermissions,
@@ -224,7 +224,7 @@ pub(super) async fn enforce_bypass_permission_opt_in(
 /// That machine cannot see who asked, so this one judges its own caller, and
 /// an explicit Codex `fullAccess` against the default configured here.
 pub(super) async fn reject_peer_escalation(
-    state: &AppState,
+    state: &McpControlContext,
     source: &SessionScope,
     body: &SpawnSessionRequest,
 ) -> Result<(), AppError> {
@@ -273,7 +273,7 @@ fn reject_agent_escalation(
 /// The caller's stored modes when it runs `provider`. Another provider's
 /// modes mean nothing to this one, so the child then starts at its default.
 async fn caller_session_modes(
-    state: &AppState,
+    state: &McpControlContext,
     session_id: i64,
 ) -> Result<CallerSessionModes, AppError> {
     let row: Option<(Option<String>, Option<String>, Option<String>)> = sqlx::query_as(
@@ -302,7 +302,7 @@ mod tests {
         provider: &str,
         mode: Option<&str>,
         access_mode: Option<&str>,
-    ) -> AppState {
+    ) -> McpControlContext {
         let pool = crate::shared::test_db::migrated_pool().await;
         sqlx::query("INSERT INTO projects (id, name, path) VALUES (1, 'p', '/tmp/p')")
             .execute(&pool)
@@ -322,7 +322,7 @@ mod tests {
         .execute(&pool)
         .await
         .unwrap();
-        AppState::with_pool(pool)
+        McpControlContext::quiet(pool)
     }
 
     #[tokio::test]

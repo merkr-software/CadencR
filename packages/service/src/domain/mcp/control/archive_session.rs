@@ -23,13 +23,13 @@ use serde::{Deserialize, Serialize};
 use super::audit::{audit_outcome, elapsed_ms, record_tool_audit, ToolAudit};
 use super::schedule_scope::require_conversation;
 use super::scope::{resolve_session_scope, SessionScope};
-use crate::app_state::AppState;
 use crate::domain::feature_events::AgentArchivedEvent;
 use crate::domain::features::archive::Archiver;
 use crate::domain::features::archive_cleanup::runner::archive_with_cleanup;
 use crate::domain::features::archive_cleanup::{CleanupReport, StepName, StepStatus};
 use crate::domain::features::models::ArchiveRequest;
 use crate::domain::mcp::archive_tool::ArchiveTool;
+use crate::domain::mcp::state::McpControlContext;
 use crate::domain::workflow::worktree_lifecycle;
 use crate::error::AppError;
 
@@ -51,7 +51,7 @@ pub(super) struct ArchiveSessionResponse {
 }
 
 pub(super) async fn archive_session_handler(
-    State(state): State<AppState>,
+    State(state): State<McpControlContext>,
     Json(body): Json<ArchiveSessionRequest>,
     tool: ArchiveTool,
 ) -> Result<Json<ArchiveSessionResponse>, AppError> {
@@ -69,7 +69,7 @@ pub(super) async fn archive_session_handler(
 }
 
 async fn resolve_target(
-    state: &AppState,
+    state: &McpControlContext,
     source: &SessionScope,
     body: &ArchiveSessionRequest,
     tool: ArchiveTool,
@@ -92,7 +92,7 @@ async fn resolve_target(
 }
 
 async fn archive_and_clean(
-    state: &AppState,
+    state: &McpControlContext,
     source: &SessionScope,
     target: &SessionScope,
     body: ArchiveSessionRequest,
@@ -100,13 +100,8 @@ async fn archive_and_clean(
     let archiver = Archiver::Agent {
         caller_id: source.feature_id,
     };
-    let outcome = archive_with_cleanup(
-        &state.projects_context(),
-        target.feature_id,
-        &body.archive,
-        archiver,
-    )
-    .await?;
+    let outcome =
+        archive_with_cleanup(&state.projects, target.feature_id, &body.archive, archiver).await?;
     let cleanup = with_force_hints(outcome.cleanup);
     // The Archive dialog's toast, for every open window: the agent's call has
     // no UI of its own to show it.
@@ -159,7 +154,7 @@ fn with_force_hints(mut report: CleanupReport) -> CleanupReport {
 }
 
 async fn audit(
-    state: &AppState,
+    state: &McpControlContext,
     tool: ArchiveTool,
     source: &SessionScope,
     target: Option<&SessionScope>,
@@ -193,8 +188,8 @@ mod tests {
     use serde_json::{json, Value};
     use sqlx::SqlitePool;
 
-    use crate::app_state::AppState;
     use crate::domain::mcp::control::schedule_scope::test_support::{post, session};
+    use crate::domain::mcp::state::McpControlContext;
     use cadencr_conversations::test_support::fixture;
 
     const PATH: &str = "/internal/mcp/project/archive-session";
@@ -271,7 +266,7 @@ mod tests {
     async fn archives_the_target_and_reports_each_requested_cleanup_step() {
         let (pool, _, caller_feature, caller_session, child_feature, child_session) =
             caller_and_child().await;
-        let state = AppState::with_pool(pool.clone());
+        let state = McpControlContext::quiet(pool.clone());
         let mut events = state.projects.feature_events_tx.subscribe();
         let mut notices = state.projects.feature_events_tx.subscribe_agent_archived();
 
@@ -348,7 +343,7 @@ mod tests {
     #[tokio::test]
     async fn refuses_the_calling_conversation_and_other_projects() {
         let (pool, _, caller_feature, caller_session, _, _) = caller_and_child().await;
-        let state = AppState::with_pool(pool.clone());
+        let state = McpControlContext::quiet(pool.clone());
         let own = request(caller_feature, caller_session, caller_session, json!({}));
         let (code, body) = post(state.clone(), PATH, own).await;
         assert_eq!(code, StatusCode::BAD_REQUEST, "{body}");
@@ -377,10 +372,10 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn the_workspace_tool_archives_in_another_project_and_pauses_its_schedules() {
+    async fn the_workspace_tool_archives_in_another_project() {
         const WORKSPACE_PATH: &str = "/internal/mcp/workspace/archive-session";
         let (pool, _, caller_feature, caller_session, _, _) = caller_and_child().await;
-        let state = AppState::with_pool(pool.clone());
+        let state = McpControlContext::quiet(pool.clone());
         let other_project: i64 = sqlx::query_scalar(
             "INSERT INTO projects (name, path) VALUES ('O', '/tmp/o') RETURNING id",
         )
@@ -391,14 +386,6 @@ mod tests {
         let done_session = idle_session(&pool, done_feature).await;
         let busy_feature = conversation(&pool, other_project, "Busy").await;
         let busy_session = session(&pool, busy_feature).await;
-        sqlx::query(
-            "INSERT INTO schedules (prompt, target_kind, feature_id, recurrence_kind, \
-             interval_seconds) VALUES ('review', 'conversation', ?, 'interval', 3600)",
-        )
-        .bind(done_feature)
-        .execute(&pool)
-        .await
-        .unwrap();
 
         for (target, expected) in [
             (done_session, StatusCode::OK),
@@ -413,11 +400,6 @@ mod tests {
         assert_eq!(status(&pool, done_feature).await, "archived");
         assert_eq!(status(&pool, busy_feature).await, "active");
         assert_eq!(status(&pool, caller_feature).await, "active");
-        let enabled: bool = sqlx::query_scalar("SELECT enabled FROM schedules")
-            .fetch_one(&pool)
-            .await
-            .unwrap();
-        assert!(!enabled);
         let audited: Vec<(String, String)> =
             sqlx::query_as("SELECT server_name, tool_name FROM mcp_tool_audit_log")
                 .fetch_all(&pool)
@@ -433,7 +415,7 @@ mod tests {
     async fn refuses_a_busy_conversation_or_one_whose_parent_is_the_caller() {
         let (pool, project_id, caller_feature, caller_session, child_feature, child_session) =
             caller_and_child().await;
-        let state = AppState::with_pool(pool.clone());
+        let state = McpControlContext::quiet(pool.clone());
         link(&pool, caller_session, child_session).await;
         let with_parent = request(
             caller_feature,
@@ -451,48 +433,5 @@ mod tests {
         assert_eq!(code, StatusCode::CONFLICT, "{body}");
         assert_eq!(status(&pool, child_feature).await, "active");
         assert_eq!(status(&pool, busy_feature).await, "active");
-    }
-
-    #[tokio::test]
-    async fn closes_the_target_tabs_through_the_desktop_bridge() {
-        use axum::{routing::post as route_post, Router};
-        use std::sync::Arc;
-        use tokio::sync::Mutex;
-
-        let captured: Arc<Mutex<Option<Value>>> = Arc::default();
-        let sink = captured.clone();
-        let app = Router::new().route(
-            "/browser-bridge",
-            route_post(move |axum::Json(body): axum::Json<Value>| {
-                let sink = sink.clone();
-                async move {
-                    *sink.lock().await = Some(body);
-                    axum::Json(json!({ "text": "{\"closed_tabs\":2}" }))
-                }
-            }),
-        );
-        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let url = format!("http://{}/browser-bridge", listener.local_addr().unwrap());
-        tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
-
-        let (pool, _, caller_feature, caller_session, child_feature, child_session) =
-            caller_and_child().await;
-        let state = AppState::with_pool(pool);
-        state
-            .set_browser_bridge(crate::app_state::BrowserBridgeConfig::from_raw(&url, "t").unwrap())
-            .unwrap();
-        let body = request(
-            caller_feature,
-            caller_session,
-            child_session,
-            json!({ "close_browser_tabs": true }),
-        );
-        let (code, body) = post(state, PATH, body).await;
-
-        assert_eq!(code, StatusCode::OK, "{body}");
-        assert_eq!(body["cleanup"]["browser_tabs"]["detail"], "closed 2 tab(s)");
-        let sent = captured.lock().await.take().unwrap();
-        assert_eq!(sent["tool_name"], "browser_close_scope_tabs");
-        assert_eq!(sent["feature_id"], child_feature);
     }
 }

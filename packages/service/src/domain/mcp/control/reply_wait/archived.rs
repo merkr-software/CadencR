@@ -1,6 +1,6 @@
 //! An archived child cannot be relied on to produce another result.
 use super::{claim_and_deliver, ReplyOutcome, ReplyWait};
-use crate::app_state::AppState;
+use crate::domain::mcp::state::McpControlContext;
 use crate::domain::ws_session::runtime::helpers::broadcast_session_error;
 use crate::error::AppError;
 use sqlx::types::Json;
@@ -34,7 +34,7 @@ struct ArchivedWait {
 }
 
 pub(in crate::domain::mcp::control) async fn settle_archived(
-    state: &AppState,
+    state: &McpControlContext,
     ids: &[i64],
 ) -> Result<(), AppError> {
     if ids.is_empty() {

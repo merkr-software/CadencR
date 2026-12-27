@@ -110,7 +110,7 @@ async fn follow_from(a: &AppState, followed: &Followed, source_session_id: i64, 
         &[&source, &followed.b_id, &followed.uuid, &completion],
     )
     .await;
-    resume_all(a).await.unwrap();
+    resume_all(&a.mcp_control_context()).await.unwrap();
 }
 
 /// B stopped after recording a message from A, before handing it over. A
@@ -199,7 +199,12 @@ async fn restart_b(b: AppState, root: &Path, port: u16, settled: usize) -> AppSt
     b.mesh.remote.stop().await;
     let b = machine(&root.join("b"), Some(port)).await;
     recover_orphaned_claims(&b.write_pool).await.unwrap();
-    assert_eq!(recover_peer_deliveries(&b).await.unwrap(), settled);
+    assert_eq!(
+        recover_peer_deliveries(&b.mcp_control_context())
+            .await
+            .unwrap(),
+        settled
+    );
     b
 }
 

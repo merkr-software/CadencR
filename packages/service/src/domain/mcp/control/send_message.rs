@@ -14,9 +14,9 @@ use self::send_budget::ensure_send_budget;
 use super::generated_message::dispatch_generated_prompt;
 use super::scope::resolve_session_scope;
 use super::send_message_modes::{delivery_mode, reply_mode, DeliveryMode, ReplyMode};
-use crate::app_state::AppState;
 use crate::domain::feature_events::FeatureEventAction;
 use crate::domain::mcp::send_message_tool::SendMessageTool;
+use crate::domain::mcp::state::McpControlContext;
 use crate::domain::prompt_queue::acceptance::enqueue_agent_message;
 use crate::domain::prompt_queue::store::{has_source, QueueOrigin};
 use crate::domain::sessions::message_dispatch::{self, DispatchClaim};
@@ -52,21 +52,21 @@ pub(super) struct SendMessageResponse {
 }
 
 pub(super) async fn project_send_message_handler(
-    State(state): State<AppState>,
+    State(state): State<McpControlContext>,
     Json(body): Json<SendMessageRequest>,
 ) -> Result<Json<SendMessageResponse>, AppError> {
     send_message(state, body, SendMessageTool::Project).await
 }
 
 pub(super) async fn workspace_send_message_handler(
-    State(state): State<AppState>,
+    State(state): State<McpControlContext>,
     Json(body): Json<SendMessageRequest>,
 ) -> Result<Json<SendMessageResponse>, AppError> {
     send_message(state, body, SendMessageTool::Workspace).await
 }
 
 async fn send_message(
-    state: AppState,
+    state: McpControlContext,
     body: SendMessageRequest,
     tool: SendMessageTool,
 ) -> Result<Json<SendMessageResponse>, AppError> {
@@ -137,7 +137,7 @@ async fn send_message(
 }
 
 struct ResolvedSendRequest<'a> {
-    state: &'a AppState,
+    state: &'a McpControlContext,
     source: &'a super::scope::SessionScope,
     target: &'a super::scope::SessionScope,
     message: &'a str,
@@ -231,7 +231,7 @@ async fn queue_busy_message(
         ));
     }
     let queued = enqueue_agent_message(
-        &request.state.conversations_context(),
+        &request.state.conversations,
         request.target.session_id,
         request.source.session_id,
         request.message,
@@ -285,7 +285,7 @@ fn canonical_request_uuid(value: Option<&str>) -> Result<uuid::Uuid, AppError> {
 }
 
 async fn dispatch_immediate_message(
-    state: &AppState,
+    state: &McpControlContext,
     target: &super::scope::SessionScope,
     message: &str,
     message_uuid: uuid::Uuid,
@@ -319,7 +319,7 @@ async fn dispatch_immediate_message(
 }
 
 async fn dispatch_immediate_message_once(
-    state: &AppState,
+    state: &McpControlContext,
     target: &super::scope::SessionScope,
     message: &str,
     message_uuid: uuid::Uuid,
@@ -354,7 +354,7 @@ async fn dispatch_immediate_message_once(
 }
 
 pub(super) async fn publish_generated_user_message(
-    state: &AppState,
+    state: &McpControlContext,
     target_feature_id: i64,
     message: &PersistedUserMessage,
     origin: AgentMessageOrigin,

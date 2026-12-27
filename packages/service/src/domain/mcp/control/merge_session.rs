@@ -19,10 +19,10 @@ use serde::{Deserialize, Serialize};
 use super::audit::{audit_outcome, elapsed_ms, record_tool_audit, ToolAudit};
 use super::schedule_scope::require_conversation;
 use super::scope::{resolve_session_scope, SessionScope};
-use crate::app_state::AppState;
 use crate::domain::git::commands::has_uncommitted_changes;
 use crate::domain::git::service::resolve_feature_git_dir;
 use crate::domain::git::workflow_service::{merge_feature_branch_report, MergeFeatureBranchBody};
+use crate::domain::mcp::state::McpControlContext;
 use crate::error::AppError;
 use crate::shared::git_cli::run_git;
 
@@ -66,7 +66,7 @@ pub(super) struct MergeSessionResponse {
 }
 
 pub(super) async fn merge_session_handler(
-    State(state): State<AppState>,
+    State(state): State<McpControlContext>,
     Json(body): Json<MergeSessionRequest>,
 ) -> Result<Json<MergeSessionResponse>, AppError> {
     let started_at = std::time::Instant::now();
@@ -83,7 +83,7 @@ pub(super) async fn merge_session_handler(
 }
 
 async fn resolve_target(
-    state: &AppState,
+    state: &McpControlContext,
     source: &SessionScope,
     body: &MergeSessionRequest,
 ) -> Result<SessionScope, AppError> {
@@ -99,15 +99,15 @@ async fn resolve_target(
 }
 
 pub(super) async fn merge(
-    state: &AppState,
+    state: &McpControlContext,
     target: &SessionScope,
 ) -> Result<MergeSessionResponse, AppError> {
     let _one_at_a_time = AGENT_MERGES.lock().await;
-    let source_dir = resolve_feature_git_dir(&state.git, target.feature_id)
+    let source_dir = resolve_feature_git_dir(&state.projects.git, target.feature_id)
         .await?
         .map(|dir| dir.root);
     let report = merge_feature_branch_report(
-        &state.git,
+        &state.projects.git,
         MergeFeatureBranchBody {
             feature_id: target.feature_id,
             project_id: Some(target.project_id),
@@ -223,7 +223,7 @@ fn conflict_hint(
 }
 
 async fn audit(
-    state: &AppState,
+    state: &McpControlContext,
     source: &SessionScope,
     target: Option<&SessionScope>,
     result: &Result<MergeSessionResponse, AppError>,
@@ -258,8 +258,8 @@ mod tests {
     use serde_json::{json, Value};
     use sqlx::SqlitePool;
 
-    use crate::app_state::AppState;
     use crate::domain::mcp::control::schedule_scope::test_support::{post, session};
+    use crate::domain::mcp::state::McpControlContext;
     use crate::shared::git_cli::run_git;
 
     const PATH: &str = "/internal/mcp/project/merge-session";
@@ -267,7 +267,7 @@ mod tests {
     /// A `main` repository registered as project 1, a lead conversation on it
     /// and a worker conversation whose worktree is on `feature/w1`.
     struct Fixture {
-        state: AppState,
+        state: McpControlContext,
         pool: SqlitePool,
         repo: tempfile::TempDir,
         _worktrees: tempfile::TempDir,
@@ -348,7 +348,7 @@ mod tests {
         let lead_session = session(&pool, lead_feature).await;
         let worker_session = session(&pool, worker_feature).await;
         Fixture {
-            state: AppState::with_pool(pool.clone()),
+            state: McpControlContext::quiet(pool.clone()),
             pool,
             repo,
             _worktrees: worktrees,

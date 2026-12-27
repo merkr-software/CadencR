@@ -7,9 +7,9 @@ use axum::{extract::State, Json};
 use serde::Serialize;
 
 use super::audit::{record_tool_audit, ToolAudit};
-use crate::app_state::AppState;
 use crate::domain::mcp::control_grant::McpControlServer;
 use crate::domain::mcp::read_audit::{endpoint, is_read_tool, ReadAuditRequest};
+use crate::domain::mcp::state::McpControlContext;
 use crate::error::AppError;
 
 #[derive(Debug, Serialize)]
@@ -23,7 +23,7 @@ struct TargetScope {
     project_id: i64,
 }
 
-pub(super) fn routes() -> axum::Router<AppState> {
+pub(super) fn routes() -> axum::Router<McpControlContext> {
     let route =
         |server| axum::routing::post(move |state, body| read_audit_handler(state, body, server));
     axum::Router::new()
@@ -38,7 +38,7 @@ pub(super) fn routes() -> axum::Router<AppState> {
 }
 
 async fn read_audit_handler(
-    State(state): State<AppState>,
+    State(state): State<McpControlContext>,
     Json(body): Json<ReadAuditRequest>,
     server: McpControlServer,
 ) -> Result<Json<ReadAuditResponse>, AppError> {
@@ -82,7 +82,10 @@ async fn read_audit_handler(
     Ok(Json(ReadAuditResponse { recorded: true }))
 }
 
-async fn target_scope(state: &AppState, session_id: i64) -> Result<Option<TargetScope>, AppError> {
+async fn target_scope(
+    state: &McpControlContext,
+    session_id: i64,
+) -> Result<Option<TargetScope>, AppError> {
     Ok(sqlx::query_as(
         "SELECT f.id AS feature_id, f.project_id
          FROM agent_sessions s
@@ -100,7 +103,7 @@ mod tests {
     use serde_json::{json, Value};
 
     use super::super::schedule_scope::test_support::{post, session};
-    use crate::app_state::AppState;
+    use crate::domain::mcp::state::McpControlContext;
     use cadencr_conversations::test_support::fixture;
 
     fn audit(source_feature: i64, source_session: i64, tool: &str, target: i64) -> Value {
@@ -129,7 +132,7 @@ mod tests {
         .await
         .unwrap();
         let target = session(&pool, other_feature).await;
-        let state = AppState::with_pool(pool.clone());
+        let state = McpControlContext::quiet(pool.clone());
         let read = |tool| audit(feature, source, tool, target);
 
         let workspace = "/internal/mcp/workspace/read-audit";

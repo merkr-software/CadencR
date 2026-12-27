@@ -7,8 +7,8 @@
 use serde::Serialize;
 
 use super::spawn_resolve::TargetProject;
-use crate::app_state::AppState;
 use crate::domain::git::commands::list_worktree_branches;
+use crate::domain::mcp::state::McpControlContext;
 use crate::domain::workflow::worktree::reserve_new_worktree;
 use crate::error::AppError;
 
@@ -25,7 +25,7 @@ pub(super) struct SpawnPlacement {
 /// its current worktree, nothing for the project checkout (or a new worktree
 /// no prompt provisions yet).
 pub(super) async fn reserve_placement(
-    state: &AppState,
+    state: &McpControlContext,
     project: &TargetProject,
     feature_id: i64,
     worktree_mode: &str,
@@ -62,7 +62,7 @@ mod tests {
     use super::*;
     use crate::shared::git_cli::run_git;
 
-    async fn state_with_project(path: &str) -> (AppState, TargetProject) {
+    async fn state_with_project(path: &str) -> (McpControlContext, TargetProject) {
         let pool = crate::shared::test_db::migrated_pool().await;
         sqlx::query("INSERT INTO projects (id, name, path) VALUES (1, 'ledger', ?)")
             .bind(path)
@@ -78,7 +78,7 @@ mod tests {
             name: "ledger".into(),
             path: path.into(),
         };
-        (AppState::with_pool(pool), project)
+        (McpControlContext::quiet(pool), project)
     }
 
     #[tokio::test]

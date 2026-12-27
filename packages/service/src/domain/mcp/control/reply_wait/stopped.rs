@@ -3,7 +3,7 @@
 //! gathers several children asks to be told (`follow.stop`): waiting on one the
 //! user gave up on would hold the others' answers for good.
 use super::{claim_and_deliver, load_armed_waits, ReplyOutcome, ReplyWait};
-use crate::app_state::AppState;
+use crate::domain::mcp::state::McpControlContext;
 use crate::error::AppError;
 use crate::shared::shutdown_flag::is_shutting_down;
 use sqlx::types::Json;
@@ -36,17 +36,17 @@ pub(in crate::domain::mcp::control) async fn report_stops(
 }
 
 /// Tells the parents that asked for it that the user stopped `responder`.
-pub(crate) async fn report_user_stop(state: &AppState, responder: i64) {
+pub(crate) async fn report_user_stop(state: &McpControlContext, responder: i64) {
     report(state, responder, StopSign::Recorded).await;
 }
 
 /// Same, when closing the request `responder` waited on ended its turn.
-pub(crate) async fn report_gate_stop(state: &AppState, responder: i64) {
+pub(crate) async fn report_gate_stop(state: &McpControlContext, responder: i64) {
     report(state, responder, StopSign::ClosedGate).await;
 }
 
 /// The Stops a quit or a crash cut before their parents heard of them.
-pub(crate) async fn recover_stops(state: &AppState) -> Result<usize, AppError> {
+pub(crate) async fn recover_stops(state: &McpControlContext) -> Result<usize, AppError> {
     let pool = &state.write_pool;
     let unread: Vec<i64> = sqlx::query_scalar(
         "SELECT DISTINCT w.responder_session_id FROM agent_session_reply_waits w
@@ -71,7 +71,7 @@ pub(crate) async fn recover_stops(state: &AppState) -> Result<usize, AppError> {
     Ok(recovered)
 }
 
-async fn report(state: &AppState, responder: i64, sign: StopSign) {
+async fn report(state: &McpControlContext, responder: i64, sign: StopSign) {
     match mark_stopped(&state.write_pool, responder, sign).await {
         // The next start delivers what a quit leaves (`recover_stops`).
         Ok(_) if is_shutting_down() => {}
@@ -81,7 +81,7 @@ async fn report(state: &AppState, responder: i64, sign: StopSign) {
 }
 
 /// A Stop settles without waiting for another conversation.
-fn deliver_in_background(state: &AppState, waits: Vec<ReplyWait>) {
+fn deliver_in_background(state: &McpControlContext, waits: Vec<ReplyWait>) {
     if waits.is_empty() {
         return;
     }
@@ -126,7 +126,7 @@ async fn mark_stopped(
     Ok(waits)
 }
 
-async fn deliver(state: &AppState, waits: &[ReplyWait]) -> Result<(), AppError> {
+async fn deliver(state: &McpControlContext, waits: &[ReplyWait]) -> Result<(), AppError> {
     let mut first_error = None;
     for wait in waits {
         if let Err(error) = claim_and_deliver(state, wait, ReplyOutcome::Stopped, STOPPED).await {
@@ -141,7 +141,7 @@ mod tests {
     use super::super::tests::test_state;
     use super::*;
 
-    async fn deliver_stopped(state: &AppState, responder: i64) -> Result<(), AppError> {
+    async fn deliver_stopped(state: &McpControlContext, responder: i64) -> Result<(), AppError> {
         let waits = mark_stopped(&state.write_pool, responder, StopSign::Recorded).await?;
         deliver(state, &waits).await
     }
@@ -214,7 +214,7 @@ mod tests {
     #[tokio::test]
     async fn a_closed_gate_is_reported_without_a_recorded_stop() {
         let (pool, state) = test_state().await;
-        let closed = |state: AppState| async move {
+        let closed = |state: McpControlContext| async move {
             mark_stopped(&state.write_pool, 888, StopSign::ClosedGate)
                 .await
                 .unwrap()

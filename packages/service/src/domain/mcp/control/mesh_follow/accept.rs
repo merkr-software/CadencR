@@ -4,9 +4,9 @@
 
 use super::peer_dispatch::{self, dispatch_peer_prompt};
 use super::peer_waits::{self, Waiter};
-use crate::app_state::AppState;
 use crate::domain::mcp::control::gate_answer::answer_gate;
 use crate::domain::mcp::control::gate_policy::GateDecision;
+use crate::domain::mcp::state::McpControlContext;
 use crate::domain::mesh::follow_wire::{PeerGateAnswer, PeerMessageRequest, PeerMessageResponse};
 use crate::domain::remote::repo as remote_repo;
 use crate::domain::sessions::user_messages::{
@@ -21,7 +21,7 @@ use crate::shared::cross_machine_id::{require_canonical_uuid, session_by_uuid};
 /// over), it is handed over if it never was and reports what became of it
 /// otherwise.
 pub(crate) async fn accept_peer_message(
-    state: &AppState,
+    state: &McpControlContext,
     from_node: &str,
     session_uuid: &str,
     request: PeerMessageRequest,
@@ -72,7 +72,7 @@ pub(crate) async fn accept_peer_message(
 }
 
 pub(crate) async fn accept_peer_gate_answer(
-    state: &AppState,
+    state: &McpControlContext,
     from_node: &str,
     session_uuid: &str,
     answer: PeerGateAnswer,
@@ -100,7 +100,7 @@ pub(crate) async fn accept_peer_gate_answer(
 /// over a prompt recorded with its wait); then show it to every viewer.
 /// Returns the message and its wait.
 pub(crate) async fn persist_peer_prompt(
-    state: &AppState,
+    state: &McpControlContext,
     feature_id: i64,
     session_id: i64,
     content: &str,
@@ -136,7 +136,7 @@ impl PeerPrompt<'_> {
     /// transaction; the existing ones when it was recorded already.
     async fn record(
         &self,
-        state: &AppState,
+        state: &McpControlContext,
     ) -> Result<(PersistedUserMessage, Option<i64>), AppError> {
         let mut tx = state.write_pool.begin().await?;
         let message = persist_user_message(
@@ -169,7 +169,7 @@ impl PeerPrompt<'_> {
 }
 
 async fn publish(
-    state: &AppState,
+    state: &McpControlContext,
     feature_id: i64,
     message: &PersistedUserMessage,
 ) -> Result<(), AppError> {

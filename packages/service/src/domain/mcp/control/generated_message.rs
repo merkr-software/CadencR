@@ -1,6 +1,6 @@
 use super::scope::SessionScope;
 use super::send_message::publish_generated_user_message;
-use crate::app_state::AppState;
+use crate::domain::mcp::state::McpControlContext;
 use crate::domain::sessions::models::AgentMessageOrigin;
 use crate::domain::sessions::user_messages::{
     persist_user_message, NewUserMessage, PersistedUserMessage,
@@ -9,7 +9,7 @@ use crate::domain::ws_session::runtime::application::dispatch_control_prompt_wit
 use crate::error::AppError;
 
 pub(super) async fn persist_generated_user_message(
-    state: &AppState,
+    state: &McpControlContext,
     target_session_id: i64,
     source: &SessionScope,
     content: &str,
@@ -87,7 +87,7 @@ fn validate_origin(
 }
 
 pub(super) async fn persist_and_broadcast_generated_user_message(
-    state: &AppState,
+    state: &McpControlContext,
     source: &SessionScope,
     target_session_id: i64,
     target_feature_id: i64,
@@ -109,14 +109,14 @@ pub(super) async fn persist_and_broadcast_generated_user_message(
 }
 
 pub(super) async fn dispatch_generated_prompt(
-    state: &AppState,
+    state: &McpControlContext,
     target_feature_id: i64,
     target_session_id: i64,
     content: &str,
     message_uuid: uuid::Uuid,
 ) -> Result<(), AppError> {
     let result = dispatch_control_prompt_with_message_uuid(
-        &state.conversations_context(),
+        &state.conversations,
         target_feature_id,
         target_session_id,
         content,

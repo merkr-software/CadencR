@@ -16,13 +16,15 @@ use axum::extract::Query;
 use axum::http::{HeaderMap, StatusCode, Uri};
 use serde::Deserialize;
 
-use crate::api::middleware::MCP_CONTROL_HEADER;
 use crate::error::AppError;
 use crate::shared::security::{constant_time_str_eq, hmac_sha256_base64url};
 
+/// The header a Cadencr MCP subprocess sends its grant in.
+pub const MCP_CONTROL_HEADER: &str = "x-cadencr-mcp-token";
+
 const PREFIX: &str = "mc1";
 
-/// Shared only by the in-process test router (AppState::with_pool) and its clients.
+/// Shared only by the test service (`AppState::with_pool`) and its clients.
 /// Real services generate their own secret per instance.
 pub fn test_mcp_control_secret() -> &'static str {
     static SECRET: std::sync::LazyLock<String> =

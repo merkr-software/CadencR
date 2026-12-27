@@ -15,7 +15,6 @@ use crate::domain::agents::adapter::{
     RuntimeResultError, ScheduledWakeup,
 };
 use crate::domain::agents::providers::DEFAULT_PROVIDER;
-use crate::domain::mcp::control::reply_wait;
 use crate::domain::ws_session::handler::test_support::{background_snapshot as tasks, *};
 use crate::domain::ws_session::handler::SdkSessions;
 use crate::domain::ws_session::protocol::WsEnvelope;
@@ -132,12 +131,19 @@ impl Pair {
         .fetch_one(pool)
         .await
         .unwrap();
-        let mut tx = pool.begin().await.unwrap();
-        reply_wait::insert_pending(&mut tx, PARENT, self.child, request, kind)
-            .await
-            .unwrap();
-        tx.commit().await.unwrap();
-        reply_wait::arm(pool, self.child, request).await.unwrap();
+        sqlx::query(
+            "INSERT INTO agent_session_reply_waits
+                 (requester_session_id, responder_session_id, request_message_id, kind, status,
+                  armed_at)
+             VALUES (?, ?, ?, ?, 'armed', datetime('now'))",
+        )
+        .bind(PARENT)
+        .bind(self.child)
+        .bind(request)
+        .bind(kind)
+        .execute(pool)
+        .await
+        .unwrap();
         request
     }
 

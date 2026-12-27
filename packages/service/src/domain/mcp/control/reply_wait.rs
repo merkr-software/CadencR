@@ -2,21 +2,21 @@ use serde::Deserialize;
 
 use super::merge_follow::{take_over, TurnEnd};
 use super::reply_wait_delivery::claim_and_deliver;
-use crate::app_state::AppState;
+use crate::domain::mcp::state::McpControlContext;
 use crate::error::AppError;
 
 mod archived;
-#[cfg(test)]
-mod live_turns;
+mod owed;
 mod stopped;
 mod text;
 mod turn;
 pub(crate) use archived::cancel_archived;
 pub(super) use archived::settle_archived;
+pub(crate) use owed::owed_replies;
 pub(super) use stopped::report_stops;
 pub(crate) use stopped::{recover_stops, report_gate_stop, report_user_stop};
 pub(crate) use text::{omitted_marker, REPLY_TEXT_BYTES};
-pub(crate) use turn::TurnReplies;
+use turn::TurnReplies;
 
 #[derive(Debug, Deserialize, sqlx::FromRow)]
 pub(super) struct ReplyWait {
@@ -119,20 +119,9 @@ pub(crate) async fn arm(
     Ok(())
 }
 
-#[cfg(test)]
-pub(crate) async fn deliver_completed(
-    state: &AppState,
-    responder_session_id: i64,
-) -> Result<(), AppError> {
-    TurnReplies::capture(&state.write_pool, responder_session_id)
-        .await?
-        .complete(state)
-        .await
-}
-
 /// A refused steer did not end the work that was already running.
 pub(super) async fn dispatch_failed(
-    state: &AppState,
+    state: &McpControlContext,
     responder: i64,
     request: i64,
     reason: &str,
@@ -153,7 +142,7 @@ pub(super) async fn dispatch_failed(
 }
 
 pub(crate) async fn deliver_failed(
-    state: &AppState,
+    state: &McpControlContext,
     responder_session_id: i64,
     reason: &str,
 ) -> Result<(), AppError> {
@@ -403,10 +392,20 @@ mod tests {
         assert_eq!(ended, ("completed".into(), "Finished successfully".into()));
     }
 
-    pub(super) async fn test_state() -> (sqlx::SqlitePool, AppState) {
+    async fn deliver_completed(
+        state: &McpControlContext,
+        responder_session_id: i64,
+    ) -> Result<(), AppError> {
+        TurnReplies::capture(&state.write_pool, responder_session_id)
+            .await?
+            .complete(state)
+            .await
+    }
+
+    pub(super) async fn test_state() -> (sqlx::SqlitePool, McpControlContext) {
         let pool = crate::shared::test_db::migrated_pool().await;
         seed_fixture(&pool).await;
-        let state = AppState::with_pool(pool.clone());
+        let state = McpControlContext::quiet(pool.clone());
         (pool, state)
     }
 

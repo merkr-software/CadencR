@@ -4,7 +4,7 @@
 
 use super::audit::{audit_outcome, elapsed_ms, record_tool_audit, ToolAudit};
 use super::scope::SessionScope;
-use crate::app_state::AppState;
+use crate::domain::mcp::state::McpControlContext;
 use crate::domain::schedules::models::{Schedule, TargetKind};
 use crate::domain::schedules::repository;
 use crate::error::AppError;
@@ -32,7 +32,7 @@ pub(super) fn require_conversation(
 /// user's new-conversation rules — reads as not found, so an id can't be used
 /// to probe or rewrite the user's other schedules.
 pub(super) async fn owned_schedule(
-    state: &AppState,
+    state: &McpControlContext,
     source: &SessionScope,
     schedule_id: i64,
 ) -> Result<Schedule, AppError> {
@@ -51,7 +51,7 @@ pub(super) async fn owned_schedule(
 }
 
 pub(super) async fn audit_schedule_call<T: serde::Serialize>(
-    state: &AppState,
+    state: &McpControlContext,
     tool_name: &str,
     source: &SessionScope,
     result: &Result<T, AppError>,
@@ -81,7 +81,7 @@ pub(super) async fn audit_schedule_call<T: serde::Serialize>(
 /// Every open Schedules page and composer banner refetches on this cue —
 /// without it, a change the agent made would stay invisible until the user
 /// happened to reload.
-pub(super) fn notify_schedule_changed(state: &AppState, schedule_id: i64) {
+pub(super) fn notify_schedule_changed(state: &McpControlContext, schedule_id: i64) {
     crate::domain::schedules::service::announce_changed(&state.schedules, &[schedule_id]);
 }
 
@@ -92,13 +92,13 @@ pub(super) mod test_support {
     use sqlx::SqlitePool;
     use tower::ServiceExt;
 
-    use crate::api::middleware::MCP_CONTROL_HEADER;
-    use crate::app_state::AppState;
     use crate::domain::mcp::control::control_router;
+    use crate::domain::mcp::control_grant::MCP_CONTROL_HEADER;
+    use crate::domain::mcp::state::McpControlContext;
 
     /// One authenticated call to a control endpoint, its body parsed as JSON.
     pub(in crate::domain::mcp::control) async fn post(
-        state: AppState,
+        state: McpControlContext,
         path: &str,
         body: Value,
     ) -> (StatusCode, Value) {

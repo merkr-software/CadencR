@@ -10,13 +10,13 @@ use serde_json::json;
 
 use super::follower;
 use super::follows::FollowWants;
-use crate::app_state::AppState;
 use crate::domain::mcp::control::audit::{audit_outcome, elapsed_ms, record_tool_audit, ToolAudit};
 use crate::domain::mcp::control::remote_links;
 use crate::domain::mcp::control::scope::{resolve_session_scope, SessionScope};
 use crate::domain::mcp::control::send_message_modes::{
     delivery_mode, reply_mode, DeliveryMode, ReplyMode,
 };
+use crate::domain::mcp::state::McpControlContext;
 use crate::domain::mesh::follow_wire::{
     follow_path, gate_respond_path, messages_path, FollowRequest, FollowSnapshot, PeerGateAnswer,
     PeerMessageRequest, PeerMessageResponse,
@@ -26,7 +26,7 @@ use crate::error::AppError;
 use crate::shared::cross_machine_id::{require_canonical_uuid, session_uuid};
 
 /// The other machine `node` names; this machine's own id is refused.
-async fn connect<'a>(state: &'a AppState, node: &str) -> Result<PeerApi<'a>, AppError> {
+async fn connect<'a>(state: &'a McpControlContext, node: &str) -> Result<PeerApi<'a>, AppError> {
     if node == state.mesh.node.self_id(&state.mesh.pools()).await? {
         return Err(AppError::coded(
             StatusCode::BAD_REQUEST,
@@ -49,7 +49,7 @@ pub(crate) struct PeerGateRequest {
 /// `project_respond_gate` with `node`: only a conversation that follows that
 /// conversation, or spawned it there, may answer its gates.
 pub(crate) async fn respond_peer_gate_handler(
-    State(state): State<AppState>,
+    State(state): State<McpControlContext>,
     Json(body): Json<PeerGateRequest>,
 ) -> Result<Json<serde_json::Value>, AppError> {
     let started_at = std::time::Instant::now();
@@ -59,7 +59,10 @@ pub(crate) async fn respond_peer_gate_handler(
     result.map(Json)
 }
 
-async fn respond(state: &AppState, body: &PeerGateRequest) -> Result<serde_json::Value, AppError> {
+async fn respond(
+    state: &McpControlContext,
+    body: &PeerGateRequest,
+) -> Result<serde_json::Value, AppError> {
     require_canonical_uuid(&body.session_uuid, "session_uuid")?;
     require_linked(
         state,
@@ -82,7 +85,7 @@ async fn respond(state: &AppState, body: &PeerGateRequest) -> Result<serde_json:
 /// turn the sender then steers). A link the agent declared itself (`handoff`)
 /// names any uuid and authorizes nothing.
 async fn require_linked(
-    state: &AppState,
+    state: &McpControlContext,
     source_session_id: i64,
     node: &str,
     session_uuid: &str,
@@ -123,7 +126,7 @@ pub(crate) struct PeerMessageToolRequest {
 /// there, and this conversation follows that turn (its gates, and its end
 /// with `reply: "on_turn_end"`).
 pub(crate) async fn send_peer_message_handler(
-    State(state): State<AppState>,
+    State(state): State<McpControlContext>,
     Json(body): Json<PeerMessageToolRequest>,
 ) -> Result<Json<serde_json::Value>, AppError> {
     let started_at = std::time::Instant::now();
@@ -141,7 +144,7 @@ pub(crate) async fn send_peer_message_handler(
 }
 
 async fn send(
-    state: &AppState,
+    state: &McpControlContext,
     source: &SessionScope,
     body: &PeerMessageToolRequest,
 ) -> Result<serde_json::Value, AppError> {
@@ -201,7 +204,7 @@ pub(crate) struct PeerStatusRequest {
 /// `project_get_session_status` and `project_list_pending_gates` with
 /// `node`: the conversation's state and pending gates there, read now.
 pub(crate) async fn peer_session_status_handler(
-    State(state): State<AppState>,
+    State(state): State<McpControlContext>,
     Json(body): Json<PeerStatusRequest>,
 ) -> Result<Json<serde_json::Value>, AppError> {
     resolve_session_scope(&state.write_pool, body.source_session_id).await?;
@@ -230,7 +233,7 @@ pub(crate) async fn peer_session_status_handler(
 }
 
 async fn audit(
-    state: &AppState,
+    state: &McpControlContext,
     source: &SessionScope,
     tool_name: &'static str,
     result: &Result<serde_json::Value, AppError>,

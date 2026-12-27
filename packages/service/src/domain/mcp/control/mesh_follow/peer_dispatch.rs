@@ -9,8 +9,8 @@ use std::time::Duration;
 use sqlx::SqliteConnection;
 
 use super::peer_waits;
-use crate::app_state::AppState;
 use crate::domain::mcp::control::generated_message::dispatch_generated_prompt;
+use crate::domain::mcp::state::McpControlContext;
 use crate::domain::sessions::message_dispatch::{mark_failed, mark_succeeded};
 use crate::domain::sessions::user_messages::PersistedUserMessage;
 use crate::error::AppError;
@@ -90,7 +90,7 @@ async fn claim(pool: &sqlx::SqlitePool, message_id: i64) -> Result<Claim, AppErr
 /// A failure ends `reply_wait` as failed, so the machine waiting for that
 /// turn hears of it either way.
 pub(crate) async fn dispatch_peer_prompt(
-    state: &AppState,
+    state: &McpControlContext,
     feature_id: i64,
     session_id: i64,
     message: PersistedUserMessage,
@@ -137,7 +137,7 @@ struct HandOver<'a> {
 
 impl HandOver<'_> {
     /// Hand the claimed message over and record how it went.
-    async fn run(&self, state: &AppState) -> Result<(), AppError> {
+    async fn run(&self, state: &McpControlContext) -> Result<(), AppError> {
         let delivered = match uuid::Uuid::parse_str(&self.message.message_uuid) {
             Ok(identity) => {
                 dispatch_generated_prompt(
@@ -179,7 +179,7 @@ impl HandOver<'_> {
 /// of it. A message the
 /// agent received keeps its wait for the turn that answers it. Returns how
 /// many it settled.
-pub async fn recover_peer_deliveries(state: &AppState) -> Result<usize, AppError> {
+pub async fn recover_peer_deliveries(state: &McpControlContext) -> Result<usize, AppError> {
     let pending = never_begun(&state.read_pool).await?;
     let begun = pending.len();
     for (feature_id, session_id, wait, message) in pending {

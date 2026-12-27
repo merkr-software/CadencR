@@ -16,8 +16,8 @@ use super::schedule_scope::require_conversation;
 use super::scope::resolve_session_scope;
 use super::settings_policy::{self, Catalog, SettingsScope};
 use super::spawn_resolve::{fetch_project_by_id, TargetProject};
-use crate::app_state::AppState;
 use crate::domain::mcp::settings_tool::SettingsTool;
+use crate::domain::mcp::state::McpControlContext;
 use crate::domain::settings_store::{self, SettingWarning};
 use crate::error::AppError;
 
@@ -101,7 +101,7 @@ impl Document {
 }
 
 pub(super) async fn read_handler(
-    State(state): State<AppState>,
+    State(state): State<McpControlContext>,
     Json(body): Json<ReadSettingsRequest>,
     tool: SettingsTool,
 ) -> Result<Json<ReadSettingsResponse>, AppError> {
@@ -112,7 +112,7 @@ pub(super) async fn read_handler(
 }
 
 pub(super) async fn update_handler(
-    State(state): State<AppState>,
+    State(state): State<McpControlContext>,
     Json(body): Json<UpdateSettingsRequest>,
     tool: SettingsTool,
 ) -> Result<Json<UpdateSettingsResponse>, AppError> {
@@ -125,7 +125,7 @@ pub(super) async fn update_handler(
 /// Resolve the caller and its target document, run `op` on it, and record the
 /// outcome — refusals included — in the MCP audit log.
 async fn audited<T, F, Fut>(
-    state: &AppState,
+    state: &McpControlContext,
     tool: SettingsTool,
     tool_name: &'static str,
     target: &Target,
@@ -172,7 +172,7 @@ where
 /// A project tool is pinned to the caller's project; a workspace tool names
 /// the project it targets.
 async fn resolve_document(
-    state: &AppState,
+    state: &McpControlContext,
     source_project_id: i64,
     target: &Target,
     tool: SettingsTool,
@@ -203,7 +203,7 @@ async fn resolve_document(
 }
 
 async fn read_document(
-    state: &AppState,
+    state: &McpControlContext,
     document: Document,
     body: &ReadSettingsRequest,
 ) -> Result<ReadSettingsResponse, AppError> {
@@ -239,7 +239,7 @@ async fn read_document(
 }
 
 async fn write_document(
-    state: &AppState,
+    state: &McpControlContext,
     document: Document,
     values: &serde_json::Map<String, Value>,
 ) -> Result<UpdateSettingsResponse, AppError> {
@@ -279,7 +279,7 @@ mod tests {
     use sqlx::SqlitePool;
 
     use super::super::schedule_scope::test_support::{post, session};
-    use crate::app_state::AppState;
+    use crate::domain::mcp::state::McpControlContext;
     use crate::domain::settings_store;
     use cadencr_conversations::test_support::fixture;
 
@@ -321,7 +321,7 @@ mod tests {
             body.as_object_mut()
                 .unwrap()
                 .extend(args.as_object().unwrap().clone());
-            post(AppState::with_pool(self.pool.clone()), path, body).await
+            post(McpControlContext::quiet(self.pool.clone()), path, body).await
         }
 
         async fn audit_rows(&self) -> Vec<(String, String, Option<i64>)> {
@@ -411,7 +411,7 @@ mod tests {
             )
             .await;
         assert_eq!(status, StatusCode::OK, "{body}");
-        let state = AppState::with_pool(caller.pool.clone());
+        let state = McpControlContext::quiet(caller.pool.clone());
         let records = crate::domain::mesh::project_pins::outgoing(&state.mesh)
             .await
             .unwrap();
@@ -552,7 +552,7 @@ mod tests {
     async fn the_session_must_belong_to_the_claimed_conversation() {
         let caller = Caller::new().await;
         let (status, _) = post(
-            AppState::with_pool(caller.pool.clone()),
+            McpControlContext::quiet(caller.pool.clone()),
             "/internal/mcp/project/settings",
             json!({
                 "source_feature_id": caller.feature_id + 1,

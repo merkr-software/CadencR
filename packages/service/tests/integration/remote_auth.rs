@@ -206,6 +206,16 @@ async fn remote_pairing_device_auth_and_revoke() {
         .unwrap();
     assert_eq!(resp.status(), StatusCode::METHOD_NOT_ALLOWED);
 
+    // Nor may it call the control routes of agents' MCP servers: their path is
+    // outside `/api`, which this listener serves without a device token.
+    let resp = client
+        .post(format!("{base}/internal/mcp/project/send-message"))
+        .json(&serde_json::json!({}))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), StatusCode::METHOD_NOT_ALLOWED);
+
     // Authenticated remote devices still must not reach host-control endpoints.
     // Unknown/unmounted API paths should remain API-shaped 404s, not fall
     // through to the SPA fallback as index.html.

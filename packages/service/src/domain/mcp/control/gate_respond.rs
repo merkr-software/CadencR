@@ -8,7 +8,7 @@ use super::gate_answer::answer_gate;
 use super::gate_notify::linked_parent;
 use super::gate_policy::GateDecision;
 use super::scope::{resolve_session_scope, SessionScope};
-use crate::app_state::AppState;
+use crate::domain::mcp::state::McpControlContext;
 use crate::domain::ws_session::protocol::PermissionRespondPayload;
 use crate::domain::ws_session::runtime::application::{respond_permission, PermissionContext};
 use crate::domain::ws_session::runtime::output::{CommandOutput, SessionOutput};
@@ -33,7 +33,7 @@ pub(super) struct PendingGatesResponse {
     gates: Vec<crate::domain::gate_registry::PendingGate>,
 }
 
-pub(super) fn routes() -> Router<AppState> {
+pub(super) fn routes() -> Router<McpControlContext> {
     Router::new()
         .route(
             "/internal/mcp/project/respond-gate",
@@ -46,7 +46,7 @@ pub(super) fn routes() -> Router<AppState> {
 }
 
 pub(super) async fn list_pending_gates_handler(
-    State(state): State<AppState>,
+    State(state): State<McpControlContext>,
     Json(request): Json<ListPendingGatesRequest>,
 ) -> Result<Json<PendingGatesResponse>, AppError> {
     require_linked_parent(&state, request.source_session_id, request.session_id).await?;
@@ -64,7 +64,7 @@ pub(super) async fn list_pending_gates_handler(
 }
 
 pub(super) async fn respond_gate_handler(
-    State(state): State<AppState>,
+    State(state): State<McpControlContext>,
     Json(request): Json<RespondGateRequest>,
 ) -> Result<Json<serde_json::Value>, AppError> {
     let started_at = std::time::Instant::now();
@@ -77,7 +77,7 @@ pub(super) async fn respond_gate_handler(
 }
 
 async fn respond_authorized(
-    state: &AppState,
+    state: &McpControlContext,
     request: &RespondGateRequest,
 ) -> Result<Vec<String>, AppError> {
     require_linked_parent(state, request.source_session_id, request.session_id).await?;
@@ -91,7 +91,7 @@ async fn respond_authorized(
 }
 
 async fn finish_response(
-    state: AppState,
+    state: McpControlContext,
     source: SessionScope,
     target: SessionScope,
     request: RespondGateRequest,
@@ -128,7 +128,7 @@ async fn finish_response(
 }
 
 async fn require_linked_parent(
-    state: &AppState,
+    state: &McpControlContext,
     parent_session_id: i64,
     child_session_id: i64,
 ) -> Result<(), AppError> {
@@ -143,7 +143,7 @@ async fn require_linked_parent(
 /// Dispatch a permission/question/plan response into the live turn owner.
 /// Shared by MCP parent-child gate replies and the sidebar pending-gate API.
 pub(crate) async fn dispatch_permission_response(
-    state: &AppState,
+    state: &McpControlContext,
     session_id: i64,
     payload: PermissionRespondPayload,
 ) -> Result<Vec<String>, AppError> {
@@ -157,7 +157,7 @@ pub(crate) async fn dispatch_permission_response(
         recipient: SessionOutput::headless(),
         correlation_id: String::new(),
     };
-    let conversations = state.conversations_context();
+    let conversations = &state.conversations;
     let context = PermissionContext::builder()
         .read_pool(&state.read_pool)
         .write_pool(&state.write_pool)
@@ -166,7 +166,7 @@ pub(crate) async fn dispatch_permission_response(
         .session_status(&conversations.session_status_tx)
         .feature_senders(&conversations.ws_feature_senders)
         .feature_events(&state.projects.feature_events_tx)
-        .app_state(&conversations)
+        .app_state(conversations)
         .build();
     let outcome = respond_permission(&context, &sessions, payload, &output)
         .await
@@ -179,7 +179,7 @@ pub(crate) async fn dispatch_permission_response(
 }
 
 async fn audit_response(
-    state: &AppState,
+    state: &McpControlContext,
     source: &SessionScope,
     target: &SessionScope,
     success: bool,
@@ -226,7 +226,7 @@ mod tests {
         .execute(&pool)
         .await
         .unwrap();
-        let state = AppState::with_pool(pool.clone());
+        let state = McpControlContext::quiet(pool.clone());
         let source = resolve_session_scope(&pool, 777).await.unwrap();
         let target = resolve_session_scope(&pool, 888).await.unwrap();
         let request = RespondGateRequest {

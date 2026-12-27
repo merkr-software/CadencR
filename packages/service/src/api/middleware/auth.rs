@@ -2,7 +2,6 @@ use super::response::{misdirected, unauthorized};
 use super::ws::admit_ws;
 use crate::app_state::AppState;
 use crate::domain::editor::path_resolve::PathAccessScope;
-use crate::domain::mcp::control_grant::McpControlGrant;
 use crate::domain::plugin_tabs::principal::{self, PLUGIN_TOKEN_HEADER};
 use crate::domain::plugin_tabs::socket::SOCKET_PATH;
 use crate::domain::visual_frame::VISUAL_FRAME_PATH;
@@ -18,7 +17,6 @@ use axum::{
 /// Non-CORS-safelisted header name, so any cross-origin `fetch` must trigger
 /// a preflight — which our CORS layer denies.
 pub const AUTH_HEADER: &str = "x-cadencr-token";
-pub const MCP_CONTROL_HEADER: &str = "x-cadencr-mcp-token";
 
 pub async fn auth_middleware(
     State(state): State<AppState>,
@@ -94,7 +92,9 @@ const MAX_MCP_CONTROL_BODY_BYTES: usize = 2 * 1024 * 1024;
 /// another server's route, 400 `MCP_CONTROL_REQUEST_INVALID` when its source
 /// cannot be read. The request comes back with its body restored.
 async fn authorize_mcp_control(state: &AppState, request: Request) -> Result<Request, Response> {
-    let grant = McpControlGrant::from_headers(request.headers(), &state.mcp_control_secret)
+    let grant = state
+        .mcp
+        .grant_of(request.headers())
         .ok_or_else(unauthorized)?;
     let (parts, body) = request.into_parts();
     let bytes = axum::body::to_bytes(body, MAX_MCP_CONTROL_BODY_BYTES)
@@ -196,6 +196,7 @@ fn split_host_port(host: &str) -> Option<(&str, Option<u16>)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::domain::mcp::control_grant::{McpControlGrant, MCP_CONTROL_HEADER};
     use crate::shared::ws_upgrade::WsClient;
     use axum::{
         body::Body,

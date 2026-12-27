@@ -25,13 +25,13 @@ use self::git::{read_git, Listings};
 use self::transcript::session_writes;
 use super::schedule_scope::require_conversation;
 use super::scope::{resolve_session_scope, SessionScope};
-use crate::app_state::AppState;
 use crate::domain::git::feature_dir::is_worktree_unavailable;
 use crate::domain::git::repository::get_feature_setting;
 use crate::domain::git::service::{
     is_own_worktree, normalize_git_path, resolve_feature_git_dir, FeatureGitDir,
     SETTING_WORKTREE_BRANCH, SETTING_WORKTREE_PATH,
 };
+use crate::domain::mcp::state::McpControlContext;
 use crate::domain::mcp::tools::helpers::{shares, MAX_SESSION_IDS};
 use crate::error::AppError;
 
@@ -93,7 +93,7 @@ struct SessionChanges {
 }
 
 pub(super) async fn worktree_status_handler(
-    State(state): State<AppState>,
+    State(state): State<McpControlContext>,
     Json(body): Json<WorktreeStatusRequest>,
 ) -> Result<Json<WorktreeStatusResponse>, AppError> {
     if body.session_ids.len() > MAX_SESSION_IDS {
@@ -136,7 +136,7 @@ fn limit_files(sessions: &mut [SessionChanges], max: usize) {
 }
 
 async fn session_changes(
-    state: &AppState,
+    state: &McpControlContext,
     listings: &Listings,
     target: &SessionScope,
 ) -> Result<SessionChanges, AppError> {
@@ -176,14 +176,17 @@ async fn session_changes(
 /// The checkout of the session's conversation, or `None` when it has none
 /// left. One whose worktree was removed would resolve to the project's
 /// directory, whose changes are not what it did in its worktree.
-async fn git_dir(state: &AppState, feature_id: i64) -> Result<Option<FeatureGitDir>, AppError> {
+async fn git_dir(
+    state: &McpControlContext,
+    feature_id: i64,
+) -> Result<Option<FeatureGitDir>, AppError> {
     let pool = &state.read_pool;
     let path = get_feature_setting(pool, feature_id, SETTING_WORKTREE_PATH).await?;
     let branch = get_feature_setting(pool, feature_id, SETTING_WORKTREE_BRANCH).await?;
     if path.is_none() && branch.is_some() {
         return Ok(None);
     }
-    match resolve_feature_git_dir(&state.git, feature_id).await {
+    match resolve_feature_git_dir(&state.projects.git, feature_id).await {
         Err(error) if is_worktree_unavailable(&error) => Ok(None),
         dir => dir,
     }
@@ -269,9 +272,9 @@ mod tests {
     use sqlx::SqlitePool;
 
     use super::WORKTREE_STATUS_ENDPOINT;
-    use crate::app_state::AppState;
     use crate::domain::git::repository::set_feature_setting;
     use crate::domain::mcp::control::schedule_scope::test_support::{post, session};
+    use crate::domain::mcp::state::McpControlContext;
     use crate::domain::sessions::models::FORKED_CONVERSATION_NOTE;
     use crate::shared::git_cli::run_git;
 
@@ -377,7 +380,7 @@ mod tests {
 
         async fn read(&self, sessions: &[i64]) -> (StatusCode, Value) {
             post(
-                AppState::with_pool(self.pool.clone()),
+                McpControlContext::quiet(self.pool.clone()),
                 WORKTREE_STATUS_ENDPOINT,
                 json!({
                     "source_feature_id": self.lead_feature,

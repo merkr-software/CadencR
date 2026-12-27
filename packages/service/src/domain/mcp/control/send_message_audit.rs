@@ -1,12 +1,12 @@
 use super::super::audit::{elapsed_ms, record_tool_audit, result_size_bytes, ToolAudit};
 use super::super::scope::SessionScope;
 use super::SendMessageResponse;
-use crate::app_state::AppState;
 use crate::domain::mcp::send_message_tool::SendMessageTool;
+use crate::domain::mcp::state::McpControlContext;
 use crate::error::AppError;
 
 pub(super) async fn audit_send_message(
-    state: &AppState,
+    state: &McpControlContext,
     source: &SessionScope,
     target: &SessionScope,
     tool: SendMessageTool,
@@ -34,7 +34,7 @@ pub(super) async fn audit_send_message(
 }
 
 pub(super) async fn audit_send_message_error(
-    state: &AppState,
+    state: &McpControlContext,
     source: &SessionScope,
     target: &SessionScope,
     tool: SendMessageTool,

@@ -1,6 +1,6 @@
 use super::super::scope::SessionScope;
-use crate::app_state::AppState;
 use crate::domain::mcp::send_message_tool::SendMessageTool;
+use crate::domain::mcp::state::McpControlContext;
 use crate::error::AppError;
 
 /// Against a conversation that keeps writing to others. The sessions it spawned
@@ -8,7 +8,7 @@ use crate::error::AppError;
 const MAX_SEND_MESSAGES_PER_SOURCE_PER_HOUR: i64 = 20;
 
 pub(super) async fn ensure_send_budget(
-    state: &AppState,
+    state: &McpControlContext,
     source: &SessionScope,
     target: &SessionScope,
     tool: SendMessageTool,
@@ -45,7 +45,7 @@ pub(super) async fn ensure_send_budget(
 
 /// Read from the audit log: an agent can write a `spawned` link itself.
 async fn spawned_by(
-    state: &AppState,
+    state: &McpControlContext,
     source: &SessionScope,
     target: &SessionScope,
 ) -> Result<bool, AppError> {
@@ -83,7 +83,7 @@ mod tests {
         .execute(&pool)
         .await
         .unwrap();
-        let state = AppState::with_pool(pool.clone());
+        let state = McpControlContext::quiet(pool.clone());
         let chair = resolve_session_scope(&pool, 3).await.unwrap();
         let member = resolve_session_scope(&pool, 4).await.unwrap();
         let stranger = resolve_session_scope(&pool, 5).await.unwrap();

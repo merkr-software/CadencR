@@ -7,6 +7,7 @@ use super::*;
 use crate::domain::agents::adapter::{RuntimePermissionDecision, RuntimePermissionResponse};
 use crate::domain::prompt_queue::{acceptance, sweep};
 use crate::domain::ws_session::handler::run_command;
+use cadencr_conversations::host::ConversationsHost;
 
 struct CancellingRuntime {
     turn_control: Arc<Mutex<()>>,
@@ -136,7 +137,8 @@ async fn cancel_with_waiting_reply(automatic: bool) {
     let auto_delivery = if automatic {
         let state = service.clone();
         Some(tokio::spawn(async move {
-            reply_wait::deliver_completed(&state, 2).await.unwrap()
+            let replies = state.owed_replies(2).await.unwrap();
+            replies.complete().await.unwrap()
         }))
     } else {
         // Wake the real background sweep while the cancellation is in flight.

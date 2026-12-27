@@ -7,7 +7,7 @@ use axum::http::StatusCode;
 
 use super::gate_policy::{authorize_decision, GateDecision, PlanAction};
 use super::gate_respond::dispatch_permission_response;
-use crate::app_state::AppState;
+use crate::domain::mcp::state::McpControlContext;
 use crate::domain::ws_session::handler::{
     close_gate, new_sdk_sessions, owner_sessions, GateCloseRequest,
 };
@@ -18,7 +18,7 @@ use crate::error::AppError;
 /// Answer the pending gate `request_id` with `decision`; the warnings the
 /// answer collected.
 pub(crate) async fn answer_gate(
-    state: &AppState,
+    state: &McpControlContext,
     session_id: i64,
     request_id: &str,
     decision: &GateDecision,
@@ -28,7 +28,7 @@ pub(crate) async fn answer_gate(
         return dispatch_permission_response(state, session_id, payload).await;
     }
     // With no runtime left, closing still clears the stored gate.
-    let sessions = owner_sessions(&state.conversations_context(), None, session_id)
+    let sessions = owner_sessions(&state.conversations, None, session_id)
         .await
         .unwrap_or_else(new_sdk_sessions);
     let request = GateCloseRequest {
@@ -38,7 +38,7 @@ pub(crate) async fn answer_gate(
         ref_id: None,
     };
     close_gate(
-        &state.conversations_context(),
+        &state.conversations,
         &sessions,
         &SessionOutput::headless(),
         request,
@@ -74,7 +74,7 @@ mod tests {
 
     use super::*;
 
-    async fn state_with_plan_gate() -> AppState {
+    async fn state_with_plan_gate() -> McpControlContext {
         let pool = crate::shared::test_db::migrated_pool().await;
         let plan = serde_json::json!({
             "request_id": "plan-9",
@@ -99,7 +99,7 @@ mod tests {
         .execute(&pool)
         .await
         .unwrap();
-        AppState::with_pool(pool)
+        McpControlContext::quiet(pool)
     }
 
     /// Rejecting a plan is the desktop's "Reject & Stop": the gate closes and

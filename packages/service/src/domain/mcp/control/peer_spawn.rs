@@ -22,12 +22,12 @@ use super::spawn_resolve::{
     resolve_spawn_runtime, RuntimeRequest, SpawnRuntimeSelection, TargetProject,
 };
 use super::trimmed_optional;
-use crate::app_state::AppState;
 use crate::domain::agents::providers::bypass_permission_opt_in;
 use crate::domain::feature_events::FeatureEventAction;
 use crate::domain::features::placement::{keep_summary, PlacementSummary};
 use crate::domain::features::service::{insert_feature_with_worktree, NewFeature};
 use crate::domain::git::workflow_service::{checkout_project_branch, LaunchCheckout};
+use crate::domain::mcp::state::McpControlContext;
 use crate::domain::mesh::pushed_branch;
 use crate::domain::mesh::session_wire::{PeerBranch, PeerSpawnRequest, PeerSpawnResponse};
 use crate::domain::mesh::spawn_requests::{self, Owned};
@@ -44,7 +44,7 @@ use crate::shared::worktree_paths::default_worktrees_root;
 /// A queued launch's `idempotency_key` makes it happen once
 /// ([`super::peer_spawn_once`]).
 pub(super) async fn accept_peer_spawn(
-    state: &AppState,
+    state: &McpControlContext,
     from_node: &str,
     request: PeerSpawnRequest,
 ) -> Result<PeerSpawnResponse, AppError> {
@@ -82,7 +82,7 @@ pub(super) struct Prepared {
 /// transaction, with the launch's key recording it under `owned`): an error
 /// here leaves no conversation behind.
 pub(super) async fn prepare(
-    state: &AppState,
+    state: &McpControlContext,
     request: &PeerSpawnRequest,
     owned: Option<&Owned>,
 ) -> Result<Prepared, AppError> {
@@ -142,7 +142,7 @@ pub(super) struct Created {
 /// Complete the conversation whose feature [`prepare`] created, and send its
 /// first prompt.
 pub(super) async fn create(
-    state: &AppState,
+    state: &McpControlContext,
     from_node: &str,
     request: PeerSpawnRequest,
     prepared: Prepared,
@@ -246,7 +246,7 @@ fn placement(branch: &PeerBranch) -> LaunchPlacement<'_> {
 /// worktree forks from the project's HEAD here. A launch picked a branch of
 /// the project's folder: it is switched to it, and held there.
 async fn bring_branch_here(
-    state: &AppState,
+    state: &McpControlContext,
     project: &TargetProject,
     branch: &PeerBranch,
 ) -> Result<(Option<String>, Option<LaunchCheckout>), AppError> {
@@ -261,7 +261,7 @@ async fn bring_branch_here(
             Ok((Some(base), None))
         }
         PeerBranch::OnBranch { branch } => {
-            let held = checkout_project_branch(&state.git, project.id, branch).await?;
+            let held = checkout_project_branch(&state.projects.git, project.id, branch).await?;
             Ok((None, Some(held)))
         }
         PeerBranch::NewWorktree { base: None }
@@ -272,7 +272,7 @@ async fn bring_branch_here(
 
 /// Why Auto chose this machine, kept on the conversation.
 async fn keep_placement(
-    state: &AppState,
+    state: &McpControlContext,
     feature_id: i64,
     placement: Option<&PlacementSummary>,
 ) -> Result<(), AppError> {
@@ -294,7 +294,7 @@ fn runtime_request(request: &PeerSpawnRequest) -> RuntimeRequest<'_> {
 /// The requested mode, else the provider's default. There is no caller here
 /// to inherit from.
 async fn permissions(
-    state: &AppState,
+    state: &McpControlContext,
     runtime: &SpawnRuntimeSelection,
     request: &PeerSpawnRequest,
 ) -> Result<SpawnPermissions, AppError> {
@@ -320,7 +320,7 @@ async fn permissions(
 }
 
 async fn audit(
-    state: &AppState,
+    state: &McpControlContext,
     from_node: &str,
     request: &PeerSpawnRequest,
     session_uuid: &str,

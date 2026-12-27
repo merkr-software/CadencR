@@ -7,11 +7,11 @@ use super::text::{reply_body, REPLY_TEXT_BYTES};
 use super::{
     claim_and_deliver, load_armed_waits, take_over, unreported, ReplyOutcome, ReplyWait, TurnEnd,
 };
-use crate::app_state::AppState;
 use crate::domain::mcp::control::mesh_follow::PeerWaits;
 use crate::domain::mcp::message_queries::{
     latest_assistant_text_through, recent_assistant_texts, RecentText,
 };
+use crate::domain::mcp::state::McpControlContext;
 use crate::error::AppError;
 use cadencr_conversations::host::Waiting;
 
@@ -63,7 +63,11 @@ impl TurnReplies {
         self.through.is_some()
     }
 
-    pub(crate) async fn failed(self, state: &AppState, reason: &str) -> Result<(), AppError> {
+    pub(crate) async fn failed(
+        self,
+        state: &McpControlContext,
+        reason: &str,
+    ) -> Result<(), AppError> {
         let report = |_: Option<i64>| (ReplyOutcome::Failed, reason.to_string());
         let peers = self.end_peers(state, true, &report).await;
         let lead = take_over(state, self.responder, TurnEnd::Failed(reason.into())).await?;
@@ -75,7 +79,7 @@ impl TurnReplies {
     /// (A transcript that cannot be read fails both: their waits stay armed.)
     async fn end_peers(
         &self,
-        state: &AppState,
+        state: &McpControlContext,
         failed: bool,
         report: &Report<'_>,
     ) -> Result<(), AppError> {
@@ -87,18 +91,26 @@ impl TurnReplies {
             .await
     }
 
-    pub(crate) async fn complete(self, state: &AppState) -> Result<(), AppError> {
+    pub(crate) async fn complete(self, state: &McpControlContext) -> Result<(), AppError> {
         self.send(state, None).await
     }
 
-    pub(crate) async fn waiting(self, state: &AppState, reason: Waiting) -> Result<(), AppError> {
+    pub(crate) async fn waiting(
+        self,
+        state: &McpControlContext,
+        reason: Waiting,
+    ) -> Result<(), AppError> {
         self.send(state, Some(reason)).await
     }
 
     /// Every requester's answer is each text the agent wrote for its
     /// request, through the boundary: the turns a deferred answer waited on
     /// included.
-    async fn send(self, state: &AppState, waiting: Option<Waiting>) -> Result<(), AppError> {
+    async fn send(
+        self,
+        state: &McpControlContext,
+        waiting: Option<Waiting>,
+    ) -> Result<(), AppError> {
         let texts = self.texts(&state.read_pool).await?;
         let report = |request: Option<i64>| {
             let body = match request {
@@ -174,7 +186,7 @@ impl TurnReplies {
 
     async fn deliver(
         self,
-        state: &AppState,
+        state: &McpControlContext,
         lead: Option<i64>,
         report: &Report<'_>,
     ) -> Result<(), AppError> {

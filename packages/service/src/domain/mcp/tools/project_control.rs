@@ -150,8 +150,8 @@ mod tests {
     use tokio::net::TcpListener;
     use tokio::sync::Mutex;
 
-    use crate::api::middleware::MCP_CONTROL_HEADER;
     use crate::domain::mcp::context::McpContext;
+    use crate::domain::mcp::control_grant::MCP_CONTROL_HEADER;
 
     use super::{spawn_session_with_client, McpControlClient};
 

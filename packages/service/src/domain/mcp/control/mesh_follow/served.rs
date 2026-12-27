@@ -8,7 +8,7 @@ use std::time::Duration;
 use tokio::sync::broadcast::error::RecvError;
 
 use super::peer_waits::{self, Waiter};
-use crate::app_state::AppState;
+use crate::domain::mcp::state::McpControlContext;
 use crate::domain::mesh::follow_wire::{
     FollowRequest, FollowSnapshot, FollowState, PeerGate, PeerReply, FOLLOW_WAIT_MAX_MS,
 };
@@ -25,7 +25,7 @@ struct Followed {
 }
 
 pub(crate) async fn follow_session(
-    state: &AppState,
+    state: &McpControlContext,
     from_node: &str,
     session_uuid: &str,
     request: FollowRequest,
@@ -80,7 +80,7 @@ async fn bumped(rx: &mut tokio::sync::broadcast::Receiver<i64>, session_id: i64)
     }
 }
 
-async fn load(state: &AppState, session_uuid: &str) -> Result<Followed, AppError> {
+async fn load(state: &McpControlContext, session_uuid: &str) -> Result<Followed, AppError> {
     sqlx::query_as(
         "SELECT s.id AS session_id, s.status, f.uuid AS conversation_uuid, f.title,
                 f.status AS feature_status
@@ -95,7 +95,7 @@ async fn load(state: &AppState, session_uuid: &str) -> Result<Followed, AppError
 
 /// The conversation as `waiter` sees it now.
 async fn snapshot(
-    state: &AppState,
+    state: &McpControlContext,
     waiter: Waiter<'_>,
     session_uuid: &str,
     request: &FollowRequest,

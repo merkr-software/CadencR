@@ -30,9 +30,9 @@ use super::merge_session::{merge, MergeSessionResponse};
 use super::reply_wait::{consume_armed, missing_table};
 use super::requester_delivery::deliver;
 use super::scope::{resolve_session_scope, SessionScope};
-use crate::app_state::AppState;
 use crate::domain::git::service::recorded_feature_branch;
 use crate::domain::mcp::message_queries::latest_assistant_text;
+use crate::domain::mcp::state::McpControlContext;
 use crate::error::AppError;
 use std::time::Duration;
 
@@ -106,7 +106,7 @@ pub(super) async fn register(
 /// runs on its own task, off the child's stream reader, because it may steer
 /// that same child again.
 pub(crate) async fn take_over(
-    state: &AppState,
+    state: &McpControlContext,
     responder_session_id: i64,
     end: TurnEnd,
 ) -> Result<Option<i64>, AppError> {
@@ -160,7 +160,7 @@ fn tolerate_missing_table<T: Default>(result: Result<T, sqlx::Error>) -> Result<
     }
 }
 
-async fn land(state: &AppState, follow: MergeFollow, end: TurnEnd) {
+async fn land(state: &McpControlContext, follow: MergeFollow, end: TurnEnd) {
     if let Err(error) = land_turn(state, &follow, end).await {
         // The lead must still hear about this child, or it waits forever.
         let id = follow.responder_session_id;
@@ -174,7 +174,7 @@ async fn land(state: &AppState, follow: MergeFollow, end: TurnEnd) {
 
 /// Sends `lead` its grouped report if nothing of it is still in flight. This
 /// runs off any request, so a failed delivery has no caller to return to.
-async fn report(state: &AppState, lead: i64) {
+async fn report(state: &McpControlContext, lead: i64) {
     if let Err(error) = flush(state, lead).await {
         tracing::error!(
             session_id = lead,
@@ -184,7 +184,11 @@ async fn report(state: &AppState, lead: i64) {
     }
 }
 
-async fn land_turn(state: &AppState, follow: &MergeFollow, end: TurnEnd) -> Result<(), AppError> {
+async fn land_turn(
+    state: &McpControlContext,
+    follow: &MergeFollow,
+    end: TurnEnd,
+) -> Result<(), AppError> {
     let worker = resolve_session_scope(&state.write_pool, follow.responder_session_id).await?;
     match end {
         TurnEnd::Failed(reason) => {
@@ -206,7 +210,7 @@ struct Refusal {
 }
 
 async fn merge_or_send_back(
-    state: &AppState,
+    state: &McpControlContext,
     follow: &MergeFollow,
     worker: &SessionScope,
 ) -> Result<(), AppError> {
@@ -241,7 +245,7 @@ async fn merge_or_send_back(
 }
 
 async fn merge_when_free(
-    state: &AppState,
+    state: &McpControlContext,
     worker: &SessionScope,
 ) -> Result<MergeSessionResponse, AppError> {
     let mut retries = 0;
@@ -278,7 +282,7 @@ fn worker_can_fix(problem: &str) -> bool {
 }
 
 async fn send_back_or_fail(
-    state: &AppState,
+    state: &McpControlContext,
     follow: &MergeFollow,
     worker: &SessionScope,
     refusal: Refusal,
@@ -320,7 +324,7 @@ fn fix_request(target: &str, problem: &str) -> String {
 /// A failed child's line, with the branch recorded for its worktree so the
 /// lead can still land it.
 async fn failure(
-    state: &AppState,
+    state: &McpControlContext,
     worker: &SessionScope,
     problem: String,
 ) -> Result<Settled, AppError> {
@@ -335,7 +339,7 @@ async fn failure(
 /// Settles `follow` as not merged because of `problem`; without its worker's
 /// title and branch when they cannot be read, rather than leave it claimed.
 async fn settle_failed(
-    state: &AppState,
+    state: &McpControlContext,
     follow: &MergeFollow,
     problem: &str,
 ) -> Result<(), AppError> {
@@ -353,7 +357,7 @@ async fn settle_failed(
 }
 
 async fn settle(
-    state: &AppState,
+    state: &McpControlContext,
     follow: &MergeFollow,
     worker: &SessionScope,
     settled: Settled,
@@ -365,7 +369,7 @@ async fn settle(
 /// Records how a child settled and consumes the lead's armed reply waits on
 /// it: the lead gets this child's result in the grouped report instead.
 async fn record(
-    state: &AppState,
+    state: &McpControlContext,
     follow: &MergeFollow,
     status: &str,
     summary: &str,
@@ -397,7 +401,7 @@ async fn record(
 mod tests {
     use super::*;
 
-    pub(super) async fn state() -> (sqlx::SqlitePool, AppState) {
+    pub(super) async fn state() -> (sqlx::SqlitePool, McpControlContext) {
         let pool = crate::shared::test_db::migrated_pool().await;
         sqlx::raw_sql(
             "INSERT INTO projects (id, name, path) VALUES (7, 'Proj', '/tmp/proj');
@@ -424,7 +428,7 @@ mod tests {
         for responder in [2, 3] {
             register(&pool, 1, responder, "main").await.unwrap();
         }
-        (pool.clone(), AppState::with_pool(pool))
+        (pool.clone(), McpControlContext::quiet(pool))
     }
 
     async fn landing(pool: &sqlx::SqlitePool, responder: i64) -> MergeFollow {

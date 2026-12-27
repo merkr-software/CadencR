@@ -15,7 +15,7 @@ async fn spawn_validates_the_codex_default_before_the_requested_mode_and_before_
     let _settings = isolated_settings().await;
     let pool = seeded_control_pool().await;
     let _project = temp_project_path(&pool).await;
-    let app = control_router().with_state(AppState::with_pool(pool.clone()));
+    let app = control_router().with_state(AppState::with_pool(pool.clone()).mcp_control_context());
     let baseline = spawn_rows(&pool).await;
     let spawn = |access: Option<&str>| {
         app.clone().oneshot(spawn_request_from_body(json!({
@@ -79,7 +79,7 @@ async fn inherited_codex_access_wins_only_for_the_same_provider() {
     let _settings = isolated_settings().await;
     let pool = seeded_control_pool().await;
     let _project = temp_project_path(&pool).await;
-    let app = control_router().with_state(AppState::with_pool(pool.clone()));
+    let app = control_router().with_state(AppState::with_pool(pool.clone()).mcp_control_context());
     sqlx::query("UPDATE agent_sessions SET runtime_provider = 'codex_cli', codex_permission_mode = 'autoReview' WHERE id = 777")
         .execute(&pool)
         .await
@@ -114,7 +114,7 @@ async fn spawn_refuses_required_global_settings_before_creation_even_with_explic
     let _settings = isolated_settings().await;
     let pool = seeded_control_pool().await;
     let _project = temp_project_path(&pool).await;
-    let app = control_router().with_state(AppState::with_pool(pool.clone()));
+    let app = control_router().with_state(AppState::with_pool(pool.clone()).mcp_control_context());
     let baseline = spawn_rows(&pool).await;
     let path = settings_store::paths::global_file(&settings_store::global_dir());
 
@@ -148,7 +148,7 @@ async fn spawn_checks_branch_settings_before_creation_and_allows_skip_when_unuse
     let _settings = isolated_settings().await;
     let pool = seeded_control_pool().await;
     let _project = temp_project_path(&pool).await;
-    let app = control_router().with_state(AppState::with_pool(pool.clone()));
+    let app = control_router().with_state(AppState::with_pool(pool.clone()).mcp_control_context());
     let baseline = spawn_rows(&pool).await;
     let path = settings_store::paths::project_file(&settings_store::global_dir(), &pool, 7)
         .await

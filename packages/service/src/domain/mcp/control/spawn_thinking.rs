@@ -1,13 +1,13 @@
-use crate::app_state::AppState;
 use crate::domain::agents;
 use crate::domain::agents::providers::validate_thinking_level_or_error;
 use crate::domain::agents::runtime::ModelCatalogEntry;
+use crate::domain::mcp::state::McpControlContext;
 use crate::error::AppError;
 
 use super::trimmed_optional;
 
 pub(super) async fn resolve(
-    state: &AppState,
+    state: &McpControlContext,
     effective_provider: &str,
     model: Option<ModelCatalogEntry>,
     requested_level: Option<&str>,

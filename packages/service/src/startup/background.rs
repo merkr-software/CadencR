@@ -98,14 +98,16 @@ pub(super) async fn spawn_background_work(state: &AppState) -> anyhow::Result<()
     // Prompts other machines sent that a stop left before reaching the agent
     // here: handed over when they never began, or reported failed to the
     // machine waiting for them (after `recover_orphaned_claims`).
-    match domain::mcp::control::mesh_follow::recover_peer_deliveries(state).await {
+    match domain::mcp::control::mesh_follow::recover_peer_deliveries(&state.mcp_control_context())
+        .await
+    {
         Ok(0) => {}
         Ok(settled) => tracing::info!(settled, "settled prompts from other machines cut by a stop"),
         Err(error) => {
             tracing::error!("could not settle prompts from other machines cut by a stop: {error}")
         }
     }
-    match domain::mcp::control::reply_wait::recover_stops(state).await {
+    match domain::mcp::control::reply_wait::recover_stops(&state.mcp_control_context()).await {
         Ok(0) => {}
         Ok(reported) => tracing::info!(reported, "reported children stopped before a restart"),
         Err(error) => {
@@ -114,7 +116,7 @@ pub(super) async fn spawn_background_work(state: &AppState) -> anyhow::Result<()
     }
     // Conversations here following one on another machine pick up where
     // they were: what they already delivered is recorded.
-    match domain::mcp::control::mesh_follow::resume_all(state).await {
+    match domain::mcp::control::mesh_follow::resume_all(&state.mcp_control_context()).await {
         Ok(0) => {}
         Ok(resumed) => tracing::info!(resumed, "resumed following conversations on other machines"),
         Err(error) => {
@@ -148,7 +150,9 @@ async fn reconcile_orphaned_runs(state: &AppState) {
     domain::subagents::stop_runs_orphaned_by_restart(&state.write_pool).await;
     // Merges the last service left landing, before any agent turn resumes
     // and could start landing again.
-    if let Err(e) = domain::mcp::control::merge_follow::recover_at_startup(state).await {
+    if let Err(e) =
+        domain::mcp::control::merge_follow::recover_at_startup(&state.mcp_control_context()).await
+    {
         tracing::error!("failed to settle merge follows interrupted by the last shutdown: {e}");
     }
 }

@@ -12,8 +12,8 @@ use serde::{Deserialize, Deserializer, Serialize};
 use super::audit::{audit_outcome, elapsed_ms, record_tool_audit, ToolAudit};
 use super::schedule_scope::require_conversation;
 use super::scope::{resolve_session_scope, SessionScope};
-use crate::app_state::AppState;
 use crate::domain::features::changes;
+use crate::domain::mcp::state::McpControlContext;
 use crate::error::AppError;
 
 pub(crate) const UPDATE_SESSION_ENDPOINT: &str = "/internal/mcp/workspace/update-session";
@@ -52,7 +52,7 @@ struct ConversationState {
     archived: bool,
 }
 
-pub(super) fn routes() -> axum::Router<AppState> {
+pub(super) fn routes() -> axum::Router<McpControlContext> {
     use axum::routing::post;
     axum::Router::new()
         .route(UPDATE_SESSION_ENDPOINT, post(update_session_handler))
@@ -60,7 +60,7 @@ pub(super) fn routes() -> axum::Router<AppState> {
 }
 
 async fn update_session_handler(
-    State(state): State<AppState>,
+    State(state): State<McpControlContext>,
     Json(body): Json<UpdateSessionRequest>,
 ) -> Result<Json<ConversationState>, AppError> {
     audited(
@@ -76,7 +76,7 @@ async fn update_session_handler(
 }
 
 async fn unarchive_session_handler(
-    State(state): State<AppState>,
+    State(state): State<McpControlContext>,
     Json(target): Json<Target>,
 ) -> Result<Json<ConversationState>, AppError> {
     audited(
@@ -86,7 +86,7 @@ async fn unarchive_session_handler(
         async |target: &SessionScope| {
             // Already active: nothing to bring back, and nothing to announce.
             if conversation_state(&state, target).await?.archived {
-                changes::unarchive(&state.projects_context(), target.feature_id).await?;
+                changes::unarchive(&state.projects, target.feature_id).await?;
             }
             Ok(())
         },
@@ -95,7 +95,7 @@ async fn unarchive_session_handler(
 }
 
 async fn update(
-    state: &AppState,
+    state: &McpControlContext,
     target: &SessionScope,
     title: Option<&str>,
     label: Option<Option<&str>>,
@@ -110,11 +110,11 @@ async fn update(
             "nothing to change: pass title, label or both".into(),
         ));
     }
-    changes::update(&state.projects_context(), target.feature_id, title, label).await
+    changes::update(&state.projects, target.feature_id, title, label).await
 }
 
 async fn conversation_state(
-    state: &AppState,
+    state: &McpControlContext,
     target: &SessionScope,
 ) -> Result<ConversationState, AppError> {
     let mut conversation: ConversationState = sqlx::query_as(
@@ -132,7 +132,7 @@ async fn conversation_state(
 /// Resolve the caller and its target, run `change`, answer with the
 /// conversation it left, and record the call, refused or not.
 async fn audited(
-    state: &AppState,
+    state: &McpControlContext,
     tool_name: &'static str,
     request: &Target,
     change: impl AsyncFnOnce(&SessionScope) -> Result<(), AppError>,
@@ -178,13 +178,13 @@ mod tests {
 
     use super::super::schedule_scope::test_support::{post, session};
     use super::{UNARCHIVE_SESSION_ENDPOINT, UPDATE_SESSION_ENDPOINT};
-    use crate::app_state::AppState;
+    use crate::domain::mcp::state::McpControlContext;
     use cadencr_conversations::test_support::fixture;
 
     /// A caller in one project and a working conversation in another.
     struct Fixture {
         pool: SqlitePool,
-        state: AppState,
+        state: McpControlContext,
         caller: (i64, i64),
         target: (i64, i64),
     }
@@ -207,7 +207,7 @@ mod tests {
             .await
             .unwrap();
             Self {
-                state: AppState::with_pool(pool.clone()),
+                state: McpControlContext::quiet(pool.clone()),
                 target: (feature, session(&pool, feature).await),
                 pool,
                 caller,

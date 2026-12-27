@@ -20,12 +20,12 @@ use super::spawn_follow::SpawnFollowOptions;
 use super::spawn_handler::spawn_session_handler;
 use super::spawn_resolve::SpawnBranch;
 use super::spawn_session::SpawnSessionRequest;
-use crate::app_state::AppState;
 use crate::domain::feature_events::FeatureEventAction;
 use crate::domain::features::models::FeatureStatus;
 use crate::domain::features::service::update_status;
 use crate::domain::git::repository::get_project_path;
 use crate::domain::git::service::resolve_feature_branch;
+use crate::domain::mcp::state::McpControlContext;
 use crate::domain::workflow::worktree::resolve_live_worktree;
 use crate::domain::ws_session::persistence::{SessionRow, WsSessionPersistence};
 use crate::error::AppError;
@@ -140,7 +140,7 @@ fn side_request(
     request_body = SideQuestionRequest,
     responses((status = 200, body = SideQuestionResponse)))]
 pub async fn ask_session_side_question(
-    State(state): State<AppState>,
+    State(state): State<McpControlContext>,
     Path(session_id): Path<i64>,
     Json(body): Json<SideQuestionRequest>,
 ) -> Result<Json<SideQuestionResponse>, AppError> {
@@ -175,7 +175,7 @@ pub async fn ask_session_side_question(
             &state.write_pool,
             spawned.feature_id,
             FeatureStatus::Active,
-            &state,
+            &*state.projects.host,
         )
         .await?;
         state.projects.feature_events_tx.emit(
@@ -195,7 +195,7 @@ pub async fn ask_session_side_question(
     }))
 }
 
-pub fn side_question_router() -> Router<AppState> {
+pub fn side_question_router() -> Router<McpControlContext> {
     Router::new().route(
         "/api/sessions/{session_id}/side-question",
         post(ask_session_side_question),

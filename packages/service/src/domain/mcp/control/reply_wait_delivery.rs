@@ -3,12 +3,12 @@ use super::reply_envelope::{build_reply_envelope, ReplyEnvelopeMetadata};
 use super::reply_wait::{ReplyOutcome, ReplyWait};
 use super::requester_delivery::deliver_reply;
 use super::scope::{resolve_session_scope, SessionScope};
-use crate::app_state::AppState;
+use crate::domain::mcp::state::McpControlContext;
 use crate::domain::ws_session::runtime::registry::APP_QUITTING_CODE;
 use crate::error::AppError;
 
 pub(super) async fn claim_and_deliver(
-    state: &AppState,
+    state: &McpControlContext,
     wait: &ReplyWait,
     outcome: ReplyOutcome,
     body: &str,
@@ -58,7 +58,7 @@ pub(super) async fn claim_and_deliver(
 }
 
 async fn fail_claim(
-    state: &AppState,
+    state: &McpControlContext,
     wait: &ReplyWait,
     outcome: ReplyOutcome,
     claim_token: &str,

@@ -10,7 +10,7 @@ use axum::{Extension, Json, Router};
 use super::mesh_follow::{accept_peer_gate_answer, accept_peer_message, follow_session};
 use super::peer_read::read_session_by_uuid;
 use super::peer_spawn::accept_peer_spawn;
-use crate::app_state::AppState;
+use crate::domain::mcp::state::McpControlContext;
 use crate::domain::mesh::follow_wire::{
     FollowRequest, FollowSnapshot, PeerGateAnswer, PeerMessageRequest, PeerMessageResponse,
 };
@@ -21,7 +21,7 @@ use crate::domain::mesh::scopes::NodeScope;
 use crate::domain::mesh::session_wire::{PeerSpawnRequest, PeerSpawnResponse, SPAWN_PATH};
 use crate::error::AppError;
 
-pub fn router() -> Router<AppState> {
+pub fn router() -> Router<McpControlContext> {
     Router::new()
         // A queued launch's first prompt may carry screenshots and files.
         .route(
@@ -40,7 +40,7 @@ pub fn router() -> Router<AppState> {
 /// The conversation's state, pending gates and the caller's turn ends; a
 /// long poll (`mesh_follow`).
 async fn follow(
-    State(state): State<AppState>,
+    State(state): State<McpControlContext>,
     auth: Option<Extension<NodeAuth>>,
     Path(session_uuid): Path<String>,
     Json(request): Json<FollowRequest>,
@@ -52,7 +52,7 @@ async fn follow(
 }
 
 async fn message(
-    State(state): State<AppState>,
+    State(state): State<McpControlContext>,
     auth: Option<Extension<NodeAuth>>,
     Path(session_uuid): Path<String>,
     Json(request): Json<PeerMessageRequest>,
@@ -64,7 +64,7 @@ async fn message(
 }
 
 async fn respond_gate(
-    State(state): State<AppState>,
+    State(state): State<McpControlContext>,
     auth: Option<Extension<NodeAuth>>,
     Path(session_uuid): Path<String>,
     Json(answer): Json<PeerGateAnswer>,
@@ -76,7 +76,7 @@ async fn respond_gate(
 }
 
 async fn spawn(
-    State(state): State<AppState>,
+    State(state): State<McpControlContext>,
     auth: Option<Extension<NodeAuth>>,
     Json(request): Json<PeerSpawnRequest>,
 ) -> Result<Json<PeerSpawnResponse>, AppError> {
@@ -89,7 +89,7 @@ async fn spawn(
 /// `project_read_session`'s arguments (`session_id` aside), answered as that
 /// tool answers them here.
 async fn read(
-    State(state): State<AppState>,
+    State(state): State<McpControlContext>,
     auth: Option<Extension<NodeAuth>>,
     Path(session_uuid): Path<String>,
     Json(args): Json<serde_json::Value>,

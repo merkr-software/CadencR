@@ -2,13 +2,13 @@ use serde::{Deserialize, Serialize};
 
 use super::spawn_session::SpawnSessionRequest;
 use super::trimmed_optional;
-use crate::app_state::AppState;
 use crate::domain::agents::adapter::{access_mode_wire, LegacyAccessMode, RuntimeAccessMode};
 use crate::domain::agents::providers::{
     canonical_provider_or_error, default_provider_id, provider_model_catalog_entry,
     resolve_model_or_error_for_profile, runtime_adapter, ProviderAdapterHandle, CODEX_PROVIDER_ID,
 };
 use crate::domain::mcp::spawn_arguments::local_branch_mode;
+use crate::domain::mcp::state::McpControlContext;
 use crate::domain::settings_store::{self, file, Scope};
 use crate::error::AppError;
 
@@ -163,7 +163,7 @@ async fn fetch_project_by_path(
 /// spawns it (none for one handed over by another machine), lends its
 /// conversation's provider and its profile.
 pub(super) async fn resolve_spawn_runtime(
-    state: &AppState,
+    state: &McpControlContext,
     source: Option<&super::scope::SessionScope>,
     target_project: &TargetProject,
     body: RuntimeRequest<'_>,
@@ -256,7 +256,7 @@ pub(super) struct ResolvedCodexAccessMode {
 }
 
 pub(super) async fn codex_permission_mode_for_spawn(
-    state: &AppState,
+    state: &McpControlContext,
     runtime: &SpawnRuntimeSelection,
     requested: Option<&str>,
 ) -> Result<ResolvedCodexAccessMode, AppError> {
@@ -280,7 +280,7 @@ pub(super) async fn codex_permission_mode_for_spawn(
 /// The peer decides which provider runs. Check an explicit legacy mode here
 /// against this machine's default even if the caller uses another provider.
 pub(super) async fn codex_mode_escalates(
-    state: &AppState,
+    state: &McpControlContext,
     requested: &str,
 ) -> Result<bool, AppError> {
     let policy = runtime_adapter(CODEX_PROVIDER_ID)
@@ -294,7 +294,7 @@ pub(super) async fn codex_mode_escalates(
 }
 
 async fn configured_default(
-    state: &AppState,
+    state: &McpControlContext,
     policy: &LegacyAccessMode,
 ) -> Result<RuntimeAccessMode, AppError> {
     let configured = crate::domain::settings::resolve_setting(
@@ -344,7 +344,7 @@ pub(super) fn preflight_spawn_worktree(
 }
 
 async fn effective_spawn_provider(
-    state: &AppState,
+    state: &McpControlContext,
     source: Option<&super::scope::SessionScope>,
     target_project: &TargetProject,
     body: RuntimeRequest<'_>,

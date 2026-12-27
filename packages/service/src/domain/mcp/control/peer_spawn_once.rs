@@ -14,7 +14,7 @@
 use axum::http::StatusCode;
 
 use super::peer_spawn::{create, prepare, settle, PendingPrompt};
-use crate::app_state::AppState;
+use crate::domain::mcp::state::McpControlContext;
 use crate::domain::mesh::session_wire::{PeerSpawnRequest, PeerSpawnResponse};
 use crate::domain::mesh::spawn_requests::{self, Claim, Lookup, Owned};
 use crate::error::AppError;
@@ -22,7 +22,7 @@ use crate::shared::cross_machine_id::require_canonical_uuid;
 use crate::shared::discard::cleanup;
 
 pub(super) async fn accept_once(
-    state: &AppState,
+    state: &McpControlContext,
     from_node: &str,
     key: &str,
     request: PeerSpawnRequest,
@@ -41,7 +41,7 @@ pub(super) async fn accept_once(
 
 /// What this machine knows of the launch `key`, without creating anything.
 pub(super) async fn look_up(
-    state: &AppState,
+    state: &McpControlContext,
     from_node: &str,
     key: &str,
 ) -> Result<PeerSpawnResponse, AppError> {
@@ -59,7 +59,7 @@ pub(super) async fn look_up(
 }
 
 async fn create_once(
-    state: &AppState,
+    state: &McpControlContext,
     from_node: &str,
     request: PeerSpawnRequest,
     owned: Owned,
@@ -106,7 +106,7 @@ async fn create_once(
 /// Store the first prompt's outcome with the answer once it is known, so
 /// the launch's machine learns it (`lookup`). The key stays held until then.
 async fn keep_prompt_outcome(
-    state: &AppState,
+    state: &McpControlContext,
     response: PeerSpawnResponse,
     pending: PendingPrompt,
     owned: Owned,

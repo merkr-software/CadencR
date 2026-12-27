@@ -1,6 +1,6 @@
-use crate::app_state::AppState;
 use crate::domain::mcp::archive_tool::ArchiveTool;
 use crate::domain::mcp::settings_tool::SettingsTool;
+use crate::domain::mcp::state::McpControlContext;
 use crate::error::AppError;
 use axum::{
     extract::{Query, State},
@@ -123,7 +123,7 @@ struct IdStatus {
     status: String,
 }
 
-pub fn control_router() -> Router<AppState> {
+pub fn control_router() -> Router<McpControlContext> {
     Router::new()
         .route(
             "/internal/mcp/project/context",
@@ -191,14 +191,14 @@ pub fn control_router() -> Router<AppState> {
         .merge(mesh_follow::routes())
 }
 
-fn archive_routes(tool: ArchiveTool) -> Router<AppState> {
+fn archive_routes(tool: ArchiveTool) -> Router<McpControlContext> {
     Router::new().route(
         tool.endpoint(),
         post(move |state, body| archive_session::archive_session_handler(state, body, tool)),
     )
 }
 
-fn settings_routes(tool: SettingsTool) -> Router<AppState> {
+fn settings_routes(tool: SettingsTool) -> Router<McpControlContext> {
     Router::new()
         .route(
             tool.read_endpoint(),
@@ -211,7 +211,7 @@ fn settings_routes(tool: SettingsTool) -> Router<AppState> {
 }
 
 async fn project_context_handler(
-    State(state): State<AppState>,
+    State(state): State<McpControlContext>,
     Query(query): Query<ProjectContextQuery>,
 ) -> Result<Json<ProjectContextResponse>, AppError> {
     let row: ProjectContextRow = sqlx::query_as(
@@ -253,8 +253,8 @@ impl From<ProjectContextRow> for ProjectContextResponse {
 
 #[cfg(test)]
 mod tests {
-    use crate::api::middleware::MCP_CONTROL_HEADER;
-    use crate::app_state::AppState;
+    use crate::domain::mcp::control_grant::MCP_CONTROL_HEADER;
+    use crate::domain::mcp::state::McpControlContext;
     use axum::{body::Body, http::Request, http::StatusCode};
     use tower::ServiceExt;
 
@@ -276,7 +276,7 @@ mod tests {
         .execute(&pool)
         .await
         .unwrap();
-        let app = control_router().with_state(AppState::with_pool(pool));
+        let app = control_router().with_state(McpControlContext::quiet(pool));
         let request = Request::builder()
             .uri("/internal/mcp/project/context?feature_id=42&source_session_id=777")
             .header(MCP_CONTROL_HEADER, "test-mcp-token")

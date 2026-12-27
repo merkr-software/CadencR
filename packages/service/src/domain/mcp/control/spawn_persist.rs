@@ -1,7 +1,7 @@
 use super::spawn_permissions::SpawnPermissions;
 use super::spawn_resolve::SpawnRuntimeSelection;
 use super::spawn_session::SpawnSessionRequest;
-use crate::app_state::AppState;
+use crate::domain::mcp::state::McpControlContext;
 use crate::domain::sessions::models::AgentMessageOrigin;
 use crate::domain::sessions::user_messages::{
     persist_user_message, NewUserMessage, PersistedUserMessage,
@@ -9,7 +9,7 @@ use crate::domain::sessions::user_messages::{
 use crate::error::AppError;
 
 pub(super) async fn insert_spawned_session(
-    state: &AppState,
+    state: &McpControlContext,
     feature_id: i64,
     runtime: &SpawnRuntimeSelection,
     permissions: &SpawnPermissions,
@@ -54,7 +54,7 @@ pub(super) async fn insert_spawned_session(
 }
 
 pub(super) async fn insert_initial_message(
-    state: &AppState,
+    state: &McpControlContext,
     source: &super::scope::SessionScope,
     session_id: i64,
     body: &SpawnSessionRequest,
@@ -113,7 +113,7 @@ pub(super) async fn insert_initial_message(
 }
 
 pub(super) async fn insert_spawn_link(
-    state: &AppState,
+    state: &McpControlContext,
     source_session_id: i64,
     target_session_id: i64,
     note: Option<&str>,
@@ -139,7 +139,7 @@ mod tests {
     async fn spawn_with_await_result_creates_reply_wait() {
         let pool = crate::shared::test_db::migrated_pool().await;
         seed_sessions(&pool).await;
-        let state = AppState::with_pool(pool.clone());
+        let state = McpControlContext::quiet(pool.clone());
         let source = resolve_session_scope(&pool, 777).await.unwrap();
         let body = SpawnSessionRequest {
             source_feature_id: 42,
@@ -189,7 +189,7 @@ mod tests {
     async fn spawned_session_persists_effective_provider_and_profile() {
         let pool = crate::shared::test_db::migrated_pool().await;
         seed_sessions(&pool).await;
-        let state = AppState::with_pool(pool.clone());
+        let state = McpControlContext::quiet(pool.clone());
         let body = SpawnSessionRequest {
             source_feature_id: 42,
             source_session_id: 777,
@@ -243,7 +243,7 @@ mod tests {
     async fn a_follow_that_asks_for_stops_marks_the_wait() {
         let pool = crate::shared::test_db::migrated_pool().await;
         seed_sessions(&pool).await;
-        let state = AppState::with_pool(pool.clone());
+        let state = McpControlContext::quiet(pool.clone());
         let source = resolve_session_scope(&pool, 777).await.unwrap();
         for (follow, asked) in [
             (serde_json::json!({}), false),
@@ -272,7 +272,7 @@ mod tests {
         use crate::domain::agents::adapter::ReadOnlyGuarantee;
         let pool = crate::shared::test_db::migrated_pool().await;
         seed_sessions(&pool).await;
-        let state = AppState::with_pool(pool.clone());
+        let state = McpControlContext::quiet(pool.clone());
         let runtime = SpawnRuntimeSelection {
             model: None,
             thinking_level: None,

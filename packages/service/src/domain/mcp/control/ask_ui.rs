@@ -14,8 +14,8 @@ use serde::Deserialize;
 
 use super::schedule_scope::require_conversation;
 use super::scope::resolve_session_scope;
-use crate::app_state::AppState;
 use crate::domain::agents::builtin_mcp::UI_ASK_TIMEOUT;
+use crate::domain::mcp::state::McpControlContext;
 use crate::domain::session_status::{AgentStatus, PendingKind, SessionStatusBroadcaster};
 use crate::domain::ui_asks::{
     normalize_title, validate_spec, wait_for_answer, NewUiAsk, UiAskResult, UiAskTicket,
@@ -32,14 +32,14 @@ pub(super) struct AskUiRequest {
 }
 
 pub(super) async fn ask_ui_handler(
-    State(state): State<AppState>,
+    State(state): State<McpControlContext>,
     Json(body): Json<AskUiRequest>,
 ) -> Result<Json<UiAskResult>, AppError> {
     ask_ui(&state, body, UI_ASK_TIMEOUT).await.map(Json)
 }
 
 async fn ask_ui(
-    state: &AppState,
+    state: &McpControlContext,
     body: AskUiRequest,
     timeout: Duration,
 ) -> Result<UiAskResult, AppError> {
@@ -137,11 +137,11 @@ mod tests {
     use serde_json::json;
 
     use super::{ask_ui, AskUiRequest};
-    use crate::app_state::AppState;
+    use crate::domain::mcp::state::McpControlContext;
     use crate::domain::session_status::{AgentStatus, PendingKind};
     use crate::domain::ui_asks::{UiAskCancelReason, UiAskResult};
 
-    async fn state() -> AppState {
+    async fn state() -> McpControlContext {
         let pool = sqlx::SqlitePool::connect("sqlite::memory:").await.unwrap();
         sqlx::raw_sql(
             r#"
@@ -155,7 +155,7 @@ mod tests {
         .execute(&pool)
         .await
         .unwrap();
-        AppState::with_pool(pool)
+        McpControlContext::quiet(pool)
     }
 
     fn request(feature_id: i64, spec: serde_json::Value) -> AskUiRequest {
@@ -173,7 +173,7 @@ mod tests {
 
     /// The asks once `count` are listed, oldest first, polled while `ask_ui`
     /// runs beside it.
-    async fn listed_request_ids(state: &AppState, count: usize) -> Vec<String> {
+    async fn listed_request_ids(state: &McpControlContext, count: usize) -> Vec<String> {
         for _ in 0..200 {
             let listed = state.conversations.ui_asks.pending_for_feature(42);
             if listed.len() == count {
@@ -184,12 +184,12 @@ mod tests {
         panic!("{count} asks were never listed");
     }
 
-    async fn listed_request_id(state: &AppState) -> String {
+    async fn listed_request_id(state: &McpControlContext) -> String {
         listed_request_ids(state, 1).await.remove(0)
     }
 
     fn spawn_ask(
-        state: &AppState,
+        state: &McpControlContext,
     ) -> tokio::task::JoinHandle<Result<UiAskResult, crate::error::AppError>> {
         let state = state.clone();
         tokio::spawn(
@@ -197,7 +197,7 @@ mod tests {
         )
     }
 
-    fn shown_request_id(state: &AppState) -> (AgentStatus, Option<String>) {
+    fn shown_request_id(state: &McpControlContext) -> (AgentStatus, Option<String>) {
         let shown = &state.conversations.session_status_tx.snapshot().states["777"];
         (shown.status, shown.request_id.clone())
     }

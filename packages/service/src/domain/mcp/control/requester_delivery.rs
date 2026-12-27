@@ -2,14 +2,14 @@ use super::generated_message::{
     dispatch_generated_prompt, persist_and_broadcast_generated_user_message,
 };
 use super::scope::SessionScope;
-use crate::app_state::AppState;
+use crate::domain::mcp::state::McpControlContext;
 use crate::error::AppError;
 
 const REPLY_DELIVERY_NOTE: &str = "automatic reply from agent session turn";
 const GATE_DELIVERY_NOTE: &str = "automatic gate notification from linked child session";
 
 pub(super) async fn deliver_reply(
-    state: &AppState,
+    state: &McpControlContext,
     responder: &SessionScope,
     requester: &SessionScope,
     envelope: &str,
@@ -27,7 +27,7 @@ pub(super) async fn deliver_reply(
 }
 
 pub(super) async fn deliver_gate(
-    state: &AppState,
+    state: &McpControlContext,
     child: &SessionScope,
     parent: &SessionScope,
     envelope: &str,
@@ -46,7 +46,7 @@ pub(super) async fn deliver_gate(
 /// Record `envelope` in the requester's transcript as sent by the responder,
 /// then hand it to the requester's agent.
 pub(super) async fn deliver(
-    state: &AppState,
+    state: &McpControlContext,
     responder: &SessionScope,
     requester: &SessionScope,
     envelope: &str,

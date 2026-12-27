@@ -70,14 +70,10 @@ packages/service/src/domain/mcp/control/gate_answer.rs -> packages/service/src/d
 packages/service/src/domain/mcp/control/gate_respond.rs -> packages/service/src/domain/mcp/control/gate_answer.rs
 packages/service/src/domain/mcp/control/generated_message.rs -> packages/service/src/domain/mcp/control/send_message.rs
 packages/service/src/domain/mcp/control/merge_follow.rs -> packages/service/src/domain/mcp/control/reply_wait.rs
-packages/service/src/domain/mcp/control/message_queue.rs -> packages/service/src/domain/mcp/control/generated_message.rs
-packages/service/src/domain/mcp/control/message_queue.rs -> packages/service/src/domain/mcp/control/requester_delivery.rs
 packages/service/src/domain/mcp/control/reply_wait.rs -> packages/service/src/domain/mcp/control/merge_follow.rs
 packages/service/src/domain/mcp/control/reply_wait.rs -> packages/service/src/domain/mcp/control/reply_wait_delivery.rs
 packages/service/src/domain/mcp/control/reply_wait_delivery.rs -> packages/service/src/domain/mcp/control/reply_wait.rs
-packages/service/src/domain/mcp/control/requester_delivery.rs -> packages/service/src/domain/mcp/control/generated_message.rs
 packages/service/src/domain/mcp/control/send_message.rs -> packages/service/src/domain/mcp/control/generated_message.rs
-packages/service/src/domain/mcp/control/send_message.rs -> packages/conversations/src/prompt_queue/acceptance.rs
 packages/service/src/domain/mcp/control/spawn_follow.rs -> packages/service/src/domain/mcp/control/spawn_session.rs
 packages/service/src/domain/mcp/control/spawn_permissions.rs -> packages/service/src/domain/mcp/control/spawn_resolve.rs
 packages/service/src/domain/mcp/control/spawn_permissions.rs -> packages/service/src/domain/mcp/control/spawn_session.rs
@@ -122,8 +118,6 @@ packages/plugins/src/plugin_tabs/socket/session_stream.rs -> packages/plugins/sr
 packages/plugins/src/plugin_tabs/socket/subscriptions.rs -> packages/plugins/src/plugin_tabs/socket/topics.rs
 packages/plugins/src/plugin_tabs/socket/topics.rs -> packages/plugins/src/plugin_tabs/socket/session_stream.rs
 packages/plugins/src/plugin_tabs/socket/topics.rs -> packages/plugins/src/plugin_tabs/socket/subscriptions.rs
-packages/conversations/src/prompt_queue/acceptance.rs -> packages/conversations/src/prompt_queue/delivery.rs
-packages/conversations/src/prompt_queue/delivery.rs -> packages/service/src/domain/mcp/control/message_queue.rs
 packages/schedules/src/schedules/custom_action.rs -> packages/schedules/src/schedules/fire.rs
 packages/schedules/src/schedules/fire.rs -> packages/schedules/src/schedules/custom_action.rs
 packages/conversations/src/sessions/repository/block_conversion.rs -> packages/conversations/src/sessions/repository/blocks.rs

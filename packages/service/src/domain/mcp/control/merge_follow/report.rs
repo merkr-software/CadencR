@@ -6,7 +6,7 @@ use super::super::reply_audit::record_reply_delivery_audit;
 use super::super::reply_envelope::{build_reply_envelope, ReplyEnvelopeMetadata};
 use super::super::requester_delivery::deliver_reply;
 use super::super::scope::{resolve_session_scope, SessionScope};
-use crate::app_state::AppState;
+use crate::domain::mcp::state::McpControlContext;
 use crate::domain::sessions::repository::preview_snippet;
 use crate::error::AppError;
 
@@ -146,7 +146,10 @@ struct SettledRow {
 /// Delivers one grouped reply once none of the lead's merge-followed
 /// children is still working or landing. The claim is one statement, so two
 /// children settling at once cannot both report.
-pub(super) async fn flush(state: &AppState, requester_session_id: i64) -> Result<(), AppError> {
+pub(super) async fn flush(
+    state: &McpControlContext,
+    requester_session_id: i64,
+) -> Result<(), AppError> {
     let started_at = std::time::Instant::now();
     let mut rows: Vec<SettledRow> = sqlx::query_as(
         "UPDATE agent_spawn_merge_follows SET reported_at = datetime('now')

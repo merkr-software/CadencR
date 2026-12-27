@@ -7,7 +7,7 @@
 use sqlx::SqliteConnection;
 
 use super::reply_page;
-use crate::app_state::AppState;
+use crate::domain::mcp::state::McpControlContext;
 use crate::domain::mesh::follow_wire::PeerReply;
 use crate::error::AppError;
 
@@ -77,7 +77,7 @@ pub(super) const WITHDRAWN: &str =
 
 /// End the armed wait `id` as failed (its prompt never reached the agent).
 pub(crate) async fn fail(
-    state: &AppState,
+    state: &McpControlContext,
     session_id: i64,
     id: i64,
     reason: &str,
@@ -199,7 +199,7 @@ mod tests {
     use super::*;
     use crate::shared::migrate::{run_migrations, MigrationContext};
 
-    async fn state() -> AppState {
+    async fn state() -> McpControlContext {
         let pool = sqlx::SqlitePool::connect("sqlite::memory:").await.unwrap();
         run_migrations(&MigrationContext::pool_only(&pool))
             .await
@@ -218,11 +218,11 @@ mod tests {
         .execute(&pool)
         .await
         .unwrap();
-        AppState::with_pool(pool)
+        McpControlContext::quiet(pool)
     }
 
     /// The turn running on 888 ends: completed with its text, or failed.
-    async fn end_turn(state: &AppState, failed: Option<&str>) {
+    async fn end_turn(state: &McpControlContext, failed: Option<&str>) {
         let waits = PeerWaits::capture(&state.read_pool, 888).await.unwrap();
         let report = |_| match failed {
             Some(reason) => ("failed", reason.to_string()),
@@ -244,7 +244,7 @@ mod tests {
         }
     }
 
-    async fn replies(state: &AppState, after: i64) -> Vec<(i64, String)> {
+    async fn replies(state: &McpControlContext, after: i64) -> Vec<(i64, String)> {
         ended_after(&state.read_pool, 888, from("node-a", S1), after)
             .await
             .unwrap()
@@ -254,7 +254,7 @@ mod tests {
             .collect()
     }
 
-    async fn status(state: &AppState, id: i64) -> String {
+    async fn status(state: &McpControlContext, id: i64) -> String {
         sqlx::query_scalar("SELECT status FROM mesh_peer_reply_waits WHERE id = ?")
             .bind(id)
             .fetch_one(&state.read_pool)
@@ -263,7 +263,12 @@ mod tests {
     }
 
     /// The message's hand-over, as `agent_message_dispatches` records it.
-    async fn handed_over(state: &AppState, message_id: i64, dispatch: &str, received: bool) {
+    async fn handed_over(
+        state: &McpControlContext,
+        message_id: i64,
+        dispatch: &str,
+        received: bool,
+    ) {
         sqlx::query(
             "INSERT INTO agent_message_dispatches (message_id, status) VALUES (?, ?)
              ON CONFLICT (message_id) DO UPDATE SET status = excluded.status",

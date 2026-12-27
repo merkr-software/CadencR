@@ -7,10 +7,10 @@ use axum::Router;
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
-use crate::app_state::AppState;
 use crate::domain::gate_registry::PendingGate;
 use crate::domain::mcp::control::gate_answer::answer_gate;
 use crate::domain::mcp::control::gate_policy::GateDecision;
+use crate::domain::mcp::state::McpControlContext;
 use crate::error::AppError;
 
 #[derive(Debug, Serialize, ToSchema)]
@@ -74,7 +74,7 @@ pub struct FeatureRespondGateResponse {
     pub warnings: Vec<String>,
 }
 
-pub fn pending_gate_routes() -> Router<AppState> {
+pub fn pending_gate_routes() -> Router<McpControlContext> {
     Router::new()
         .route(
             "/api/features/{id}/pending-gate",
@@ -96,7 +96,7 @@ pub fn pending_gate_routes() -> Router<AppState> {
     )
 )]
 pub async fn get_pending_gate_handler(
-    State(state): State<AppState>,
+    State(state): State<McpControlContext>,
     Path(feature_id): Path<i64>,
 ) -> Result<Json<FeaturePendingGateResponse>, AppError> {
     let (session_id, gate) = load_feature_gate(&state, feature_id).await?;
@@ -122,7 +122,7 @@ pub async fn get_pending_gate_handler(
     )
 )]
 pub async fn respond_gate_handler(
-    State(state): State<AppState>,
+    State(state): State<McpControlContext>,
     Path(feature_id): Path<i64>,
     Json(body): Json<FeatureRespondGateRequest>,
 ) -> Result<Json<FeatureRespondGateResponse>, AppError> {
@@ -139,7 +139,7 @@ pub async fn respond_gate_handler(
 /// The session a gate answer for `feature_id` goes to: the one with a gate
 /// pending, else the feature's latest, whose answer is then refused as stale
 /// (409). Not found (404) only when the feature has no session at all.
-async fn respond_target(state: &AppState, feature_id: i64) -> Result<i64, AppError> {
+async fn respond_target(state: &McpControlContext, feature_id: i64) -> Result<i64, AppError> {
     if let Some(session_id) = session_with_pending_gate(state, feature_id).await? {
         return Ok(session_id);
     }
@@ -153,7 +153,7 @@ async fn respond_target(state: &AppState, feature_id: i64) -> Result<i64, AppErr
 }
 
 async fn session_with_pending_gate(
-    state: &AppState,
+    state: &McpControlContext,
     feature_id: i64,
 ) -> Result<Option<i64>, sqlx::Error> {
     sqlx::query_scalar(
@@ -167,7 +167,7 @@ async fn session_with_pending_gate(
 }
 
 async fn load_feature_gate(
-    state: &AppState,
+    state: &McpControlContext,
     feature_id: i64,
 ) -> Result<(i64, PendingGate), AppError> {
     let Some(session_id) = session_with_pending_gate(state, feature_id).await? else {
@@ -268,7 +268,7 @@ mod tests {
         assert_eq!(out.chars().count(), 281);
     }
 
-    async fn migrated_state() -> AppState {
+    async fn migrated_state() -> McpControlContext {
         let pool = crate::shared::test_db::migrated_pool().await;
         sqlx::raw_sql(
             "INSERT INTO projects (id, name, path) VALUES (7, 'P', '/tmp/p');
@@ -280,10 +280,10 @@ mod tests {
         .execute(&pool)
         .await
         .unwrap();
-        AppState::with_pool(pool)
+        McpControlContext::quiet(pool)
     }
 
-    async fn respond(state: &AppState, feature_id: i64) -> AppError {
+    async fn respond(state: &McpControlContext, feature_id: i64) -> AppError {
         let body = FeatureRespondGateRequest {
             request_id: "plan-9".into(),
             decision: FeatureGateDecision::Plan {

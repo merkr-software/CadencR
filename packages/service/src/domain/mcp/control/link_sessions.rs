@@ -10,8 +10,8 @@ use serde::{Deserialize, Serialize};
 use super::audit::{audit_outcome, elapsed_ms, record_tool_audit, ToolAudit};
 use super::schedule_scope::require_conversation;
 use super::scope::{resolve_session_scope, SessionScope};
-use crate::app_state::AppState;
 use crate::domain::feature_events::FeatureEventAction;
+use crate::domain::mcp::state::McpControlContext;
 use crate::error::AppError;
 
 const TOOL_NAME: &str = "project_link_sessions";
@@ -38,7 +38,7 @@ pub(super) struct LinkSessionsResponse {
 }
 
 pub(super) async fn link_sessions_handler(
-    State(state): State<AppState>,
+    State(state): State<McpControlContext>,
     Json(body): Json<LinkSessionsRequest>,
 ) -> Result<Json<LinkSessionsResponse>, AppError> {
     let started_at = std::time::Instant::now();
@@ -73,7 +73,7 @@ pub(super) async fn link_sessions_handler(
 }
 
 async fn resolve_target(
-    state: &AppState,
+    state: &McpControlContext,
     source: &SessionScope,
     body: &LinkSessionsRequest,
 ) -> Result<SessionScope, AppError> {
@@ -88,7 +88,7 @@ async fn resolve_target(
 }
 
 async fn insert_link(
-    state: &AppState,
+    state: &McpControlContext,
     source: &SessionScope,
     target: &SessionScope,
     body: &LinkSessionsRequest,
@@ -142,7 +142,7 @@ mod tests {
     use serde_json::{json, Value};
 
     use super::super::schedule_scope::test_support::{post, session};
-    use crate::app_state::AppState;
+    use crate::domain::mcp::state::McpControlContext;
     use cadencr_conversations::test_support::fixture;
 
     const ROUTE: &str = "/internal/mcp/project/link-sessions";
@@ -192,7 +192,7 @@ mod tests {
     async fn a_nesting_link_is_recorded_audited_and_broadcast() {
         let (pool, project, feature) = fixture().await;
         let s = sessions(&pool, project, feature).await;
-        let state = AppState::with_pool(pool.clone());
+        let state = McpControlContext::quiet(pool.clone());
         let mut events = state.projects.feature_events_tx.subscribe();
 
         let (status, body) = post(state.clone(), ROUTE, request(&s, s.target, "handoff")).await;
@@ -225,7 +225,7 @@ mod tests {
     async fn other_link_types_are_recorded_without_a_broadcast() {
         let (pool, project, feature) = fixture().await;
         let s = sessions(&pool, project, feature).await;
-        let state = AppState::with_pool(pool.clone());
+        let state = McpControlContext::quiet(pool.clone());
         let mut events = state.projects.feature_events_tx.subscribe();
 
         for link_type in ["messaged", "referenced"] {
@@ -240,7 +240,7 @@ mod tests {
     async fn refused_links_write_nothing_but_their_audit() {
         let (pool, project, feature) = fixture().await;
         let s = sessions(&pool, project, feature).await;
-        let state = AppState::with_pool(pool.clone());
+        let state = McpControlContext::quiet(pool.clone());
         let mut events = state.projects.feature_events_tx.subscribe();
         let mut wrong_feature = request(&s, s.target, "spawned");
         wrong_feature["source_feature_id"] = json!(s.target_feature);

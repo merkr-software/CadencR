@@ -3,7 +3,7 @@ use std::time::Instant;
 use axum::Json;
 
 use super::scope::SessionScope;
-use crate::app_state::AppState;
+use crate::domain::mcp::state::McpControlContext;
 use crate::error::AppError;
 
 pub(super) struct ToolAudit<'a> {
@@ -62,7 +62,7 @@ pub(crate) fn result_size_bytes<T: serde::Serialize>(value: &T) -> i64 {
 /// `result` once the audit row of a project tool about its own conversation is
 /// recorded. The row holds sizes and error messages, never what was sent.
 pub(super) async fn audited<T: serde::Serialize>(
-    state: &AppState,
+    state: &McpControlContext,
     tool_name: &str,
     source: &SessionScope,
     result: Result<T, AppError>,

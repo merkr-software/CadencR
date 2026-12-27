@@ -12,7 +12,7 @@ use serde::Deserialize;
 
 use super::schedule_scope::{audit_schedule_call, notify_schedule_changed, require_conversation};
 use super::scope::{resolve_session_scope, SessionScope};
-use crate::app_state::AppState;
+use crate::domain::mcp::state::McpControlContext;
 use crate::domain::schedules::models::{
     RecurrenceInput, SaveScheduleRequest, Schedule, ScheduleCondition, ScheduleTarget, TargetKind,
 };
@@ -40,7 +40,7 @@ pub(super) struct CreateScheduleRequest {
 }
 
 pub(super) async fn create_schedule_handler(
-    State(state): State<AppState>,
+    State(state): State<McpControlContext>,
     Json(body): Json<CreateScheduleRequest>,
 ) -> Result<Json<Schedule>, AppError> {
     let started_at = std::time::Instant::now();
@@ -120,10 +120,10 @@ mod tests {
     use serde_json::{json, Value};
 
     use super::super::schedule_scope::test_support::{post, session};
-    use crate::app_state::AppState;
+    use crate::domain::mcp::state::McpControlContext;
     use cadencr_conversations::test_support::fixture;
 
-    async fn create(state: AppState, body: Value) -> (StatusCode, Value) {
+    async fn create(state: McpControlContext, body: Value) -> (StatusCode, Value) {
         post(state, "/internal/mcp/project/create-schedule", body).await
     }
 
@@ -131,7 +131,7 @@ mod tests {
     async fn an_agent_schedules_a_command_gated_prompt_into_its_own_conversation() {
         let (pool, _, feature_id) = fixture().await;
         let session_id = session(&pool, feature_id).await;
-        let state = AppState::with_pool(pool.clone());
+        let state = McpControlContext::quiet(pool.clone());
         let mut events = state.schedules.events_tx.subscribe();
 
         let (status, body) = create(
@@ -181,7 +181,7 @@ mod tests {
         let foreign_session = session(&pool, other_feature).await;
 
         let (status, _) = create(
-            AppState::with_pool(pool.clone()),
+            McpControlContext::quiet(pool.clone()),
             json!({
                 "source_feature_id": feature_id,
                 "source_session_id": foreign_session,
@@ -204,7 +204,7 @@ mod tests {
     async fn an_agent_schedules_runs_on_another_machine() {
         let (pool, project_id, feature_id) = fixture().await;
         let session_id = session(&pool, feature_id).await;
-        let state = AppState::with_pool(pool.clone());
+        let state = McpControlContext::quiet(pool.clone());
         let base = json!({
             "source_feature_id": feature_id,
             "source_session_id": session_id,
@@ -255,7 +255,7 @@ mod tests {
         let (pool, _, feature_id) = fixture().await;
         let session_id = session(&pool, feature_id).await;
         let (status, body) = create(
-            AppState::with_pool(pool),
+            McpControlContext::quiet(pool),
             json!({
                 "source_feature_id": feature_id,
                 "source_session_id": session_id,

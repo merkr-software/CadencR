@@ -17,7 +17,7 @@ use super::spawn_permissions::{reject_peer_escalation, INHERIT};
 use super::spawn_resolve::{branch_worktree_settings, SpawnBranch, TargetProject};
 use super::spawn_session::SpawnSessionRequest;
 use super::trimmed_optional;
-use crate::app_state::AppState;
+use crate::domain::mcp::state::McpControlContext;
 use crate::domain::mesh::peer_api::PeerApi;
 use crate::domain::mesh::peer_project::{find_or_clone, PeerProject};
 use crate::domain::mesh::session_wire::{PeerBranch, PeerSpawnRequest};
@@ -27,7 +27,7 @@ use crate::shared::cross_machine_id::session_uuid;
 /// The other machine `node` names, or `None` to spawn here (omitted, or
 /// this machine's own id).
 pub(super) async fn peer_node(
-    state: &AppState,
+    state: &McpControlContext,
     node: Option<&str>,
 ) -> Result<Option<String>, AppError> {
     let Some(node) = trimmed_optional(node) else {
@@ -75,7 +75,7 @@ const UNFOLLOWABLE: &str = "That machine runs an older CadencR that cannot be fo
      { node, session_uuid } before reporting on it.";
 
 pub(super) async fn spawn_on_peer(
-    state: &AppState,
+    state: &McpControlContext,
     source: &SessionScope,
     local_project: &TargetProject,
     body: &SpawnSessionRequest,
@@ -161,7 +161,7 @@ pub(super) async fn spawn_on_peer(
 /// The success audit of a spawn on another machine. Its ids live there, so
 /// the row names only this machine's project; the link names the session.
 async fn audit_peer_spawn(
-    state: &AppState,
+    state: &McpControlContext,
     source: &SessionScope,
     local_project: &TargetProject,
     outcome: &PeerSpawnOutcome,

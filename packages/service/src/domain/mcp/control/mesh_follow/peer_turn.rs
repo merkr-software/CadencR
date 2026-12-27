@@ -6,7 +6,7 @@
 //! same transcript boundary.
 
 use super::peer_waits::{settle, WITHDRAWN};
-use crate::app_state::AppState;
+use crate::domain::mcp::state::McpControlContext;
 use crate::error::AppError;
 
 #[derive(Debug, sqlx::FromRow)]
@@ -75,7 +75,7 @@ impl PeerWaits {
     /// is returned.
     pub(crate) async fn end(
         &self,
-        state: &AppState,
+        state: &McpControlContext,
         session_id: i64,
         failed: bool,
         report: impl Fn(i64) -> (&'static str, String),
@@ -110,7 +110,7 @@ mod tests {
 
     const S1: &str = "11111111-1111-4111-8111-111111111111";
 
-    async fn state() -> AppState {
+    async fn state() -> McpControlContext {
         let pool = sqlx::SqlitePool::connect("sqlite::memory:").await.unwrap();
         run_migrations(&MigrationContext::pool_only(&pool))
             .await
@@ -128,10 +128,10 @@ mod tests {
         .execute(&pool)
         .await
         .unwrap();
-        AppState::with_pool(pool)
+        McpControlContext::quiet(pool)
     }
 
-    async fn arm_on(state: &AppState, message: i64) -> i64 {
+    async fn arm_on(state: &McpControlContext, message: i64) -> i64 {
         let waiter = Waiter {
             node_id: "node-a",
             source_session_uuid: S1,
@@ -139,7 +139,7 @@ mod tests {
         arm(&state.write_pool, waiter, 888, message).await.unwrap()
     }
 
-    async fn ended(state: &AppState, id: i64) -> (String, Option<String>) {
+    async fn ended(state: &McpControlContext, id: i64) -> (String, Option<String>) {
         sqlx::query_as("SELECT status, body FROM mesh_peer_reply_waits WHERE id = ?")
             .bind(id)
             .fetch_one(&state.read_pool)

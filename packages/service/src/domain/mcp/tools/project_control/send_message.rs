@@ -76,8 +76,8 @@ mod tests {
     use tokio::net::TcpListener;
     use tokio::sync::Mutex;
 
-    use crate::api::middleware::MCP_CONTROL_HEADER;
     use crate::domain::mcp::context::McpContext;
+    use crate::domain::mcp::control_grant::MCP_CONTROL_HEADER;
     use crate::domain::mcp::send_message_tool::SendMessageTool;
 
     use super::{send_session_message_with_client, McpControlClient};

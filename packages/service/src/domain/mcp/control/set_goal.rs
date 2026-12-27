@@ -9,8 +9,8 @@ use serde::{Deserialize, Serialize};
 use super::audit::audited;
 use super::schedule_scope::require_conversation;
 use super::scope::{resolve_session_scope, SessionScope};
-use crate::app_state::AppState;
 use crate::domain::goals;
+use crate::domain::mcp::state::McpControlContext;
 use crate::error::AppError;
 
 pub(crate) const SET_GOAL_ENDPOINT: &str = "/internal/mcp/project/set-goal";
@@ -31,7 +31,7 @@ pub(super) struct SetGoalResponse {
 }
 
 pub(super) async fn set_goal_handler(
-    State(state): State<AppState>,
+    State(state): State<McpControlContext>,
     Json(body): Json<SetGoalRequest>,
 ) -> Result<Json<SetGoalResponse>, AppError> {
     let started_at = Instant::now();
@@ -41,17 +41,12 @@ pub(super) async fn set_goal_handler(
 }
 
 async fn set(
-    state: &AppState,
+    state: &McpControlContext,
     source: &SessionScope,
     body: &SetGoalRequest,
 ) -> Result<SetGoalResponse, AppError> {
     require_conversation(source, body.source_feature_id)?;
-    goals::queue_agent_goal(
-        &state.conversations_context(),
-        source.session_id,
-        &body.objective,
-    )
-    .await?;
+    goals::queue_agent_goal(&state.conversations, source.session_id, &body.objective).await?;
     Ok(SetGoalResponse {
         status: "starts_when_your_turn_ends",
         next: "End your turn now, in one short sentence. The goal then starts and you do the work.",
@@ -76,7 +71,7 @@ mod tests {
             .execute(&pool)
             .await
             .unwrap();
-        let state = AppState::with_pool(pool.clone());
+        let state = McpControlContext::quiet(pool.clone());
         let call = |feature: i64| {
             json!({
                 "source_feature_id": feature, "source_session_id": caller,

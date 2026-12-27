@@ -8,7 +8,7 @@ use serde::Deserialize;
 
 use super::scope::resolve_session_scope;
 use super::trimmed_optional;
-use crate::app_state::AppState;
+use crate::domain::mcp::state::McpControlContext;
 use crate::domain::mcp::tools::project_providers::{agent_providers_doc, ProvidersView};
 use crate::error::AppError;
 
@@ -21,7 +21,7 @@ pub(super) struct AgentProvidersRequest {
 
 /// The providers of the caller's project, read at the project path.
 pub(super) async fn agent_providers_handler(
-    State(state): State<AppState>,
+    State(state): State<McpControlContext>,
     Json(body): Json<AgentProvidersRequest>,
 ) -> Result<Json<serde_json::Value>, AppError> {
     let source = resolve_session_scope(&state.read_pool, body.source_session_id).await?;
@@ -54,8 +54,8 @@ mod tests {
     use tower::ServiceExt;
 
     use super::trimmed_view;
-    use crate::app_state::AppState;
     use crate::domain::mcp::control::control_router;
+    use crate::domain::mcp::state::McpControlContext;
     use crate::domain::mcp::tools::project_providers::ProvidersView;
 
     #[test]
@@ -83,7 +83,7 @@ mod tests {
         .execute(&pool)
         .await
         .unwrap();
-        let app = control_router().with_state(AppState::with_pool(pool));
+        let app = control_router().with_state(McpControlContext::quiet(pool));
         let request = Request::builder()
             .method("POST")
             .uri("/internal/mcp/project/agent-providers")

@@ -1,5 +1,5 @@
 use super::super::scope::SessionScope;
-use crate::app_state::AppState;
+use crate::domain::mcp::state::McpControlContext;
 use crate::domain::sessions::models::AgentMessageOrigin;
 use crate::domain::sessions::user_messages::{
     persist_user_message, NewUserMessage, PersistedUserMessage,
@@ -8,7 +8,7 @@ use crate::domain::ws_session::runtime::prompt::McpSettings;
 use crate::error::AppError;
 
 pub(super) struct ImmediateMessageRequest<'a> {
-    pub state: &'a AppState,
+    pub state: &'a McpControlContext,
     pub source: &'a SessionScope,
     pub target: &'a SessionScope,
     pub message: &'a str,
@@ -165,7 +165,7 @@ where
 }
 
 pub(super) async fn insert_message_link(
-    state: &AppState,
+    state: &McpControlContext,
     source_session_id: i64,
     target_session_id: i64,
     note: Option<&str>,
@@ -253,7 +253,12 @@ mod tests {
         ));
     }
 
-    async fn setup() -> (sqlx::SqlitePool, AppState, SessionScope, SessionScope) {
+    async fn setup() -> (
+        sqlx::SqlitePool,
+        McpControlContext,
+        SessionScope,
+        SessionScope,
+    ) {
         let pool = crate::shared::test_db::migrated_pool().await;
         sqlx::query("INSERT INTO projects (id, name, path) VALUES (7, 'p', '/tmp/p')")
             .execute(&pool)
@@ -274,7 +279,7 @@ mod tests {
         .execute(&pool)
         .await
         .unwrap();
-        let state = AppState::with_pool(pool.clone());
+        let state = McpControlContext::quiet(pool.clone());
         let source = scope(777, 42, "running");
         let target = scope(888, 43, "paused");
         (pool, state, source, target)

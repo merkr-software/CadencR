@@ -10,8 +10,8 @@ use std::collections::BTreeSet;
 use sqlx::{QueryBuilder, Sqlite};
 
 use super::{report, settle_failed, tolerate_missing_table, MergeFollow};
-use crate::app_state::AppState;
 use crate::domain::mcp::control::scope::resolve_session_scope;
+use crate::domain::mcp::state::McpControlContext;
 use crate::error::AppError;
 use cadencr_projects::host::Gone;
 
@@ -37,7 +37,7 @@ fn problem(gone: Gone) -> &'static str {
 /// returns: deleting the worker's rows cascades its follow away, and the
 /// report would lose it.
 pub(crate) async fn settle_gone_workers(
-    state: &AppState,
+    state: &McpControlContext,
     feature_ids: &[i64],
     gone: Gone,
 ) -> Result<(), AppError> {
@@ -59,7 +59,7 @@ pub(crate) async fn settle_gone_workers(
 }
 
 async fn settle_gone(
-    state: &AppState,
+    state: &McpControlContext,
     feature_ids: &[i64],
     gone: Gone,
 ) -> (BTreeSet<i64>, Result<(), AppError>) {
@@ -90,7 +90,7 @@ async fn settle_gone(
 /// The same `working -> landing` claim as a turn end, so a worker whose turn
 /// ends meanwhile and this call cannot both settle it.
 async fn claim_working(
-    state: &AppState,
+    state: &McpControlContext,
     feature_ids: &[i64],
 ) -> Result<Vec<MergeFollow>, AppError> {
     // Most archives and deletes involve no merge follow: no write for them.
@@ -126,7 +126,7 @@ async fn claim_working(
 /// resumes, so no new merge is landing yet. An interrupted merge may or may
 /// not have landed, and may have left the base checkout mid-merge: CadencR
 /// does not retry it blind, the lead gets the branch to check and land.
-pub(crate) async fn recover_at_startup(state: &AppState) -> Result<(), AppError> {
+pub(crate) async fn recover_at_startup(state: &McpControlContext) -> Result<(), AppError> {
     let settled = settle_interrupted(state).await;
     let due = due_reports(state).await;
     if let Ok(leads) = &due {
@@ -135,7 +135,7 @@ pub(crate) async fn recover_at_startup(state: &AppState) -> Result<(), AppError>
     settled.and(due.map(drop))
 }
 
-async fn settle_interrupted(state: &AppState) -> Result<(), AppError> {
+async fn settle_interrupted(state: &McpControlContext) -> Result<(), AppError> {
     let interrupted = sqlx::query_as(
         "SELECT responder_session_id, requester_session_id, base_branch, attempts
          FROM agent_spawn_merge_follows WHERE status = 'landing'",
@@ -153,7 +153,7 @@ async fn settle_interrupted(state: &AppState) -> Result<(), AppError> {
 
 /// Leads with a settled, unreported worker: `flush` sends those with
 /// nothing left in flight.
-async fn due_reports(state: &AppState) -> Result<Vec<i64>, AppError> {
+async fn due_reports(state: &McpControlContext) -> Result<Vec<i64>, AppError> {
     let leads = sqlx::query_scalar(
         "SELECT DISTINCT requester_session_id FROM agent_spawn_merge_follows
          WHERE reported_at IS NULL AND status IN ('merged', 'failed')",
@@ -163,7 +163,7 @@ async fn due_reports(state: &AppState) -> Result<Vec<i64>, AppError> {
     tolerate_missing_table(leads)
 }
 
-fn spawn_reports(state: &AppState, leads: Vec<i64>) {
+fn spawn_reports(state: &McpControlContext, leads: Vec<i64>) {
     if leads.is_empty() {
         return;
     }

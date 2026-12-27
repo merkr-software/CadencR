@@ -1,12 +1,12 @@
-use std::sync::{Arc, RwLock};
+use std::sync::Arc;
 
-use reqwest::Url;
 use sqlx::SqlitePool;
 
 use crate::domain::agents::state::AgentsState;
 use crate::domain::git::state::GitState;
 use crate::domain::maintenance::StorageMaintenanceBroadcaster;
-use crate::domain::mcp::loopback::is_loopback_host;
+use crate::domain::mcp::state::McpState;
+use crate::domain::mcp::tools::browser_bridge_config::BrowserBridgeConfig;
 use crate::domain::mesh::state::MeshState;
 use crate::domain::push::PushNotifier;
 use crate::domain::remote::{RemoteConfig, RemoteController};
@@ -17,14 +17,12 @@ use cadencr_projects::state::ProjectsState;
 use cadencr_schedules::state::SchedulesState;
 use cadencr_terminal::state::TerminalState;
 
-mod browser_bridge;
 mod conversations_host;
+mod mcp;
 mod mesh_host;
 mod projects_host;
 mod schedules;
 mod test_state;
-
-pub use browser_bridge::BrowserBridgeConfig;
 
 #[derive(Clone)]
 pub struct AppState {
@@ -32,11 +30,6 @@ pub struct AppState {
     pub read_pool: SqlitePool,
     /// Read-write pool (max 1 connection, serializes writes)
     pub write_pool: SqlitePool,
-    /// Loopback desktop Browser bridge credentials used by Cadencr Browser MCP
-    /// subprocesses. In packaged builds this is also supplied via env at
-    /// service spawn; dev runs register it after the independently-started
-    /// service is reachable.
-    pub browser_bridge: Arc<RwLock<Option<BrowserBridgeConfig>>>,
     /// The PTYs of the terminals and of the built-in Neovim, and the last
     /// readings of conversations' ports, CPU and memory.
     pub terminal: TerminalState,
@@ -52,10 +45,9 @@ pub struct AppState {
     /// `X-Cadencr-Token` header) and WebSocket upgrade (via the
     /// `cadencr-token.<tok>` `Sec-WebSocket-Protocol` entry).
     pub auth_token: String,
-    /// Per-launch secret that signs the control grants of Cadencr-owned MCP
-    /// subprocesses (`domain::mcp::control_grant`). Never handed to a child:
-    /// each subprocess gets a token bound to its feature, session and server.
-    pub mcp_control_secret: String,
+    /// What agents' MCP servers are let in with: the secret of their control
+    /// grants, the browser of the desktop app.
+    pub mcp: McpState,
     /// Frontend dev server port used for WebSocket origin allowlisting.
     pub frontend_port: u16,
     /// Listener port, pinned against the `Host` header for DNS-rebinding defense.
@@ -148,7 +140,6 @@ impl AppState {
         Self {
             read_pool: read_pool.clone(),
             write_pool: write_pool.clone(),
-            browser_bridge: Arc::new(RwLock::new(BrowserBridgeConfig::from_env())),
             terminal: TerminalState::new(&conversations),
             storage_maintenance_events_tx,
             agents: AgentsState::builder()
@@ -158,7 +149,10 @@ impl AppState {
                 .build(),
             editor: EditorState::new(read_pool.clone()),
             auth_token,
-            mcp_control_secret: uuid::Uuid::new_v4().to_string(),
+            mcp: McpState::new(
+                uuid::Uuid::new_v4().to_string(),
+                BrowserBridgeConfig::from_env(),
+            ),
             frontend_port,
             port,
             conversations,

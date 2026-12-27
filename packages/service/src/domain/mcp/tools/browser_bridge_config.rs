@@ -1,6 +1,8 @@
 //! Where the browser bridge listens, and the token it takes.
 
-use super::*;
+use reqwest::Url;
+
+use crate::domain::mcp::loopback::is_loopback_host;
 use crate::shared::security::{BROWSER_BRIDGE_TOKEN_ENV, BROWSER_BRIDGE_URL_ENV};
 
 #[derive(Clone, Debug)]
@@ -42,23 +44,5 @@ impl BrowserBridgeConfig {
             (BROWSER_BRIDGE_URL_ENV.to_string(), self.url.clone()),
             (BROWSER_BRIDGE_TOKEN_ENV.to_string(), self.token.clone()),
         ]
-    }
-}
-
-impl AppState {
-    pub fn set_browser_bridge(&self, config: BrowserBridgeConfig) -> Result<(), String> {
-        let mut bridge = self
-            .browser_bridge
-            .write()
-            .map_err(|_| "Browser bridge config lock is poisoned".to_string())?;
-        *bridge = Some(config);
-        Ok(())
-    }
-
-    pub fn browser_bridge_config(&self) -> Result<Option<BrowserBridgeConfig>, String> {
-        self.browser_bridge
-            .read()
-            .map_err(|_| "Browser bridge config lock is poisoned".to_string())
-            .map(|bridge| bridge.clone())
     }
 }

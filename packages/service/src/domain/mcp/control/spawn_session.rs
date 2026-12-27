@@ -11,11 +11,11 @@ use super::spawn_resolve::{
     branch_worktree_settings, preflight_spawn_worktree, resolve_spawn_runtime, SpawnBranch,
     TargetProject,
 };
-use crate::app_state::AppState;
 use crate::domain::agents::adapter::ReadOnlyGuarantee;
 use crate::domain::feature_events::FeatureEventAction;
 use crate::domain::features::models::FeatureStatus;
 use crate::domain::features::service::{create_feature_with_worktree, update_status};
+use crate::domain::mcp::state::McpControlContext;
 use crate::domain::sessions::user_messages::PersistedUserMessage;
 use crate::domain::ws_session::runtime::prompt::{publish_user_message, McpSettings};
 use crate::error::AppError;
@@ -83,7 +83,7 @@ pub(super) struct SpawnSessionResponse {
 /// success audit itself. Any error bubbles to the caller, which audits it against the
 /// resolved target project.
 pub(super) async fn spawn_into_target(
-    state: &AppState,
+    state: &McpControlContext,
     source: &super::scope::SessionScope,
     target_project: &TargetProject,
     body: &SpawnSessionRequest,
@@ -131,7 +131,7 @@ pub(super) async fn spawn_into_target(
             &state.write_pool,
             created.id,
             FeatureStatus::Archived,
-            state,
+            &*state.projects.host,
         )
         .await?;
     }
@@ -215,7 +215,7 @@ pub(super) async fn spawn_into_target(
 }
 
 async fn persist_and_announce_spawn(
-    state: &AppState,
+    state: &McpControlContext,
     source: &super::scope::SessionScope,
     target_project_id: i64,
     feature_id: i64,
@@ -257,7 +257,7 @@ async fn persist_and_announce_spawn(
 /// The child's first message: the caller's text, or for a merge-followed
 /// child that text plus the worker rules and the parent's task.
 async fn initial_message_text(
-    state: &AppState,
+    state: &McpControlContext,
     source: &super::scope::SessionScope,
     body: &SpawnSessionRequest,
     merge_base: Option<&str>,
@@ -285,7 +285,7 @@ fn validate_follow_result(body: &SpawnSessionRequest) -> Result<(), AppError> {
 }
 
 async fn dispatch_initial_message(
-    state: &AppState,
+    state: &McpControlContext,
     feature_id: i64,
     session_id: i64,
     body: &SpawnSessionRequest,
@@ -312,7 +312,7 @@ async fn dispatch_initial_message(
 }
 
 pub(super) async fn audit_spawn_error(
-    state: &AppState,
+    state: &McpControlContext,
     source: &super::scope::SessionScope,
     target_project_id: Option<i64>,
     error: &str,
@@ -342,7 +342,7 @@ pub(super) async fn audit_spawn_error(
 mod tests {
     use super::*;
 
-    async fn make_audit_state() -> AppState {
+    async fn make_audit_state() -> McpControlContext {
         let pool = sqlx::SqlitePool::connect("sqlite::memory:").await.unwrap();
         sqlx::raw_sql(
             r#"
@@ -367,7 +367,7 @@ mod tests {
         .execute(&pool)
         .await
         .unwrap();
-        AppState::with_pool(pool)
+        McpControlContext::quiet(pool)
     }
 
     fn source_scope() -> super::super::scope::SessionScope {

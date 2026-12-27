@@ -1,10 +1,10 @@
 use super::audit::{elapsed_ms, record_tool_audit, result_size_bytes, ToolAudit};
 use super::scope::SessionScope;
-use crate::app_state::AppState;
+use crate::domain::mcp::state::McpControlContext;
 use crate::error::AppError;
 
 pub(super) async fn record_reply_delivery_audit(
-    state: &AppState,
+    state: &McpControlContext,
     responder: &SessionScope,
     requester: &SessionScope,
     envelope: &str,

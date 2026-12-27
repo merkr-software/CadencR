@@ -43,7 +43,7 @@ impl SchedulesState {
     }
 
     /// The state around one database.
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-support"))]
     pub fn quiet(pool: SqlitePool) -> Self {
         Self::builder()
             .read_pool(pool.clone())
@@ -68,7 +68,7 @@ pub struct SchedulesContext {
 
 impl SchedulesContext {
     /// The state around one database, in a service where nothing else runs.
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-support"))]
     pub fn quiet(pool: SqlitePool) -> Self {
         use cadencr_conversations::host::test_support::QuietHost as QuietConversations;
         use cadencr_projects::host::test_support::QuietHost as QuietProjects;

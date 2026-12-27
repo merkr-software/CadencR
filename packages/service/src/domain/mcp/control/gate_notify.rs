@@ -4,11 +4,11 @@ use super::audit::{elapsed_ms, record_tool_audit, result_size_bytes, ToolAudit};
 use super::gate_envelope::{build_gate_envelope, GateEnvelopeMetadata};
 use super::requester_delivery::deliver_gate;
 use super::scope::resolve_session_scope;
-use crate::app_state::AppState;
+use crate::domain::mcp::state::McpControlContext;
 use crate::error::AppError;
 
 pub(crate) fn spawn_gate_notification(
-    state: AppState,
+    state: McpControlContext,
     child_session_id: i64,
     payload: serde_json::Value,
 ) {
@@ -20,7 +20,7 @@ pub(crate) fn spawn_gate_notification(
 }
 
 async fn notify_linked_parent(
-    state: &AppState,
+    state: &McpControlContext,
     child_session_id: i64,
     payload: &serde_json::Value,
 ) -> Result<(), AppError> {
@@ -106,7 +106,7 @@ mod tests {
     async fn linked_child_gate_is_steered_even_when_parent_has_its_own_gate() {
         let pool = crate::shared::test_db::migrated_pool().await;
         seed(&pool).await;
-        let state = AppState::with_pool(pool.clone());
+        let state = McpControlContext::quiet(pool.clone());
         let payload = serde_json::json!({
             "request_id": "req-42", "tool_name": "Bash",
             "options": [{"decision": "allow_once", "label": "Allow once"}]

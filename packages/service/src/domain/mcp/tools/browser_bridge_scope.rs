@@ -10,7 +10,7 @@
 //! Format, mirrored by `packages/desktop/electron/main/browser-bridge-auth.ts`:
 //! `fb1.<feature_id>.<base64url(HMAC-SHA256(launch token, "cadencr-browser-bridge/feature/<feature_id>"))>`.
 
-use crate::app_state::BrowserBridgeConfig;
+use super::browser_bridge_config::BrowserBridgeConfig;
 use crate::shared::security::hmac_sha256_base64url;
 
 const PREFIX: &str = "fb1";

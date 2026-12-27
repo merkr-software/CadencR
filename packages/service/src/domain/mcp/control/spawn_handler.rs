@@ -12,7 +12,7 @@ use super::spawn_resolve::resolve_target_project;
 use super::spawn_session::{
     audit_spawn_error, spawn_into_target, SpawnSessionRequest, SpawnSessionResponse,
 };
-use crate::app_state::AppState;
+use crate::domain::mcp::state::McpControlContext;
 use crate::error::AppError;
 
 /// A session started here, or on another machine of the mesh.
@@ -36,7 +36,7 @@ impl SpawnOutcome {
 }
 
 pub(super) async fn spawn_session_handler(
-    State(state): State<AppState>,
+    State(state): State<McpControlContext>,
     Json(body): Json<SpawnSessionRequest>,
 ) -> Result<Json<SpawnOutcome>, AppError> {
     let started_at = std::time::Instant::now();

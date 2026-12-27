@@ -13,8 +13,8 @@ use tokio::sync::broadcast;
 
 use super::deliver::{self, Delivered, Origin, Target};
 use super::follows::{self, FollowRow, FollowWants};
-use crate::app_state::AppState;
 use crate::domain::mcp::control::scope::SessionScope;
+use crate::domain::mcp::state::McpControlContext;
 use crate::domain::mesh::follow_wire::{
     follow_path, FollowRequest, FollowSnapshot, FOLLOW_WAIT_MAX_MS,
 };
@@ -29,7 +29,7 @@ const POLL_TIMEOUT: Duration = Duration::from_millis(FOLLOW_WAIT_MAX_MS + 10_000
 /// Follow `session_uuid` on `node_id` from conversation `source` (or ask
 /// more of its follow and reopen it), and tell clients.
 pub(in crate::domain::mcp::control) async fn begin(
-    state: &AppState,
+    state: &McpControlContext,
     source: &SessionScope,
     node_id: &str,
     session_uuid: &str,
@@ -50,7 +50,7 @@ pub(in crate::domain::mcp::control) async fn begin(
 
 /// Start the loop of follow `id`; when one runs already, wake it from a
 /// retry backoff so a new request is not left waiting on it.
-fn start(state: &AppState, id: i64) {
+fn start(state: &McpControlContext, id: i64) {
     if !state.mesh.node.net().follow.claim(id) {
         state.mesh.node.net().follow.nudge(id);
         return;
@@ -68,7 +68,7 @@ fn start(state: &AppState, id: i64) {
     });
 }
 
-async fn reopened(state: &AppState, id: i64) -> bool {
+async fn reopened(state: &McpControlContext, id: i64) -> bool {
     match follows::load(&state.read_pool, id).await {
         Ok(row) => row.is_some_and(|row| row.ended_at.is_none() && !row.source_archived),
         // Run again: its first step reads the row too, and reports the
@@ -78,7 +78,7 @@ async fn reopened(state: &AppState, id: i64) -> bool {
 }
 
 /// Start every follow still open, at service startup.
-pub async fn resume_all(state: &AppState) -> Result<usize, AppError> {
+pub async fn resume_all(state: &McpControlContext) -> Result<usize, AppError> {
     let ids = follows::open_ids(&state.read_pool).await?;
     for id in &ids {
         start(state, *id);
@@ -91,7 +91,7 @@ enum Step {
     Stop,
 }
 
-async fn run(state: &AppState, id: i64) {
+async fn run(state: &McpControlContext, id: i64) {
     let mut nudges = state.mesh.node.net().follow.subscribe_nudges();
     let mut version = None;
     let mut retry = FIRST_RETRY;
@@ -137,7 +137,11 @@ async fn backoff(nudges: &mut broadcast::Receiver<i64>, id: i64, retry: Duration
 
 /// One poll, applied. Stops when the follow is gone or ended here, or the
 /// conversation is gone there.
-async fn step(state: &AppState, id: i64, version: Option<String>) -> Result<Step, AppError> {
+async fn step(
+    state: &McpControlContext,
+    id: i64,
+    version: Option<String>,
+) -> Result<Step, AppError> {
     let Some(row) = follows::load(&state.read_pool, id).await? else {
         return Ok(Step::Stop);
     };
@@ -192,7 +196,7 @@ async fn step(state: &AppState, id: i64, version: Option<String>) -> Result<Step
 /// The follow request failed: the conversation is gone there, the machine
 /// cannot be followed (it predates following), or the call is retried.
 async fn refused(
-    state: &AppState,
+    state: &McpControlContext,
     row: &FollowRow,
     machine_name: &str,
     error: AppError,
@@ -217,7 +221,7 @@ fn peer_code(error: &AppError) -> Option<&str> {
     error.public_details()?.get("code")?.as_str()
 }
 
-async fn stop(state: &AppState, row: &FollowRow, gone: bool) -> Result<Step, AppError> {
+async fn stop(state: &McpControlContext, row: &FollowRow, gone: bool) -> Result<Step, AppError> {
     follows::end(&state.write_pool, row.id, gone).await?;
     state.mesh.node.net().follow.changed(row.source_feature_id);
     Ok(Step::Stop)
@@ -226,7 +230,7 @@ async fn stop(state: &AppState, row: &FollowRow, gone: bool) -> Result<Step, App
 /// Deliver what is new, then record the state clients show. Stops at the
 /// first delivery the archive of the conversation here refused.
 async fn apply(
-    state: &AppState,
+    state: &McpControlContext,
     row: &FollowRow,
     machine_name: &str,
     snapshot: &FollowSnapshot,
@@ -294,7 +298,7 @@ async fn apply(
 
 /// The call failed: shown on the follow (the machine may be offline), and
 /// retried.
-async fn report(state: &AppState, id: i64, error: &AppError) {
+async fn report(state: &McpControlContext, id: i64, error: &AppError) {
     let source: Result<Option<i64>, AppError> = async {
         if follows::record_error(&state.write_pool, id, &error.to_string()).await? {
             return Ok(follows::load(&state.read_pool, id)

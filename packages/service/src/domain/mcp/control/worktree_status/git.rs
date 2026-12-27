@@ -6,12 +6,12 @@ use std::sync::{Arc, Mutex};
 
 use tokio::sync::OnceCell;
 
-use crate::app_state::AppState;
 use crate::domain::git::commands::ChangedPath;
 use crate::domain::git::service::{
     branch_changed_paths, resolve_feature_branch, uncommitted_paths, FeatureGitDir,
 };
 use crate::domain::git::workflow_service::resolve_target_branch;
+use crate::domain::mcp::state::McpControlContext;
 use crate::error::AppError;
 
 /// The uncommitted files of each checkout of one request: sessions of a
@@ -43,7 +43,7 @@ pub(super) struct GitChanges {
 
 /// `with_commits`: also what the branch committed since its target.
 pub(super) async fn read_git(
-    state: &AppState,
+    state: &McpControlContext,
     listings: &Listings,
     feature_id: i64,
     dir: &FeatureGitDir,
@@ -58,7 +58,7 @@ pub(super) async fn read_git(
 
 async fn fill(
     changes: &mut GitChanges,
-    state: &AppState,
+    state: &McpControlContext,
     listings: &Listings,
     feature_id: i64,
     dir: &FeatureGitDir,
@@ -69,7 +69,7 @@ async fn fill(
     if !with_commits {
         return Ok(());
     }
-    let target_branch = resolve_target_branch(&state.git, feature_id, &dir.root).await?;
+    let target_branch = resolve_target_branch(&state.projects.git, feature_id, &dir.root).await?;
     changes.target_branch = Some(target_branch.clone());
     changes.committed = branch_changed_paths(dir, &target_branch).await?;
     Ok(())

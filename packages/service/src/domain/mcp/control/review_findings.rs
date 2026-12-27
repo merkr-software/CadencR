@@ -10,9 +10,9 @@ use serde::{Deserialize, Serialize};
 use super::audit::{audit_outcome, elapsed_ms, record_tool_audit, ToolAudit};
 use super::schedule_scope::require_conversation;
 use super::scope::{resolve_session_scope, SessionScope};
-use crate::app_state::AppState;
 use crate::domain::forge_conversations::{check_findings, check_head, report_review, NewFinding};
 use crate::domain::git::host::detect_remote;
+use crate::domain::mcp::state::McpControlContext;
 use crate::domain::projects;
 use crate::error::AppError;
 
@@ -20,7 +20,7 @@ pub(crate) const REVIEW_FINDINGS_ENDPOINT: &str = "/internal/mcp/project/review-
 
 const TOOL: &str = "project_report_review_findings";
 
-pub(super) fn routes() -> Router<AppState> {
+pub(super) fn routes() -> Router<McpControlContext> {
     Router::new().route(REVIEW_FINDINGS_ENDPOINT, post(report_findings_handler))
 }
 
@@ -42,7 +42,7 @@ struct Reported {
 }
 
 async fn report_findings_handler(
-    State(state): State<AppState>,
+    State(state): State<McpControlContext>,
     Json(body): Json<ReportRequest>,
 ) -> Result<Json<Reported>, AppError> {
     let started_at = Instant::now();
@@ -71,7 +71,7 @@ async fn report_findings_handler(
 }
 
 async fn save(
-    state: &AppState,
+    state: &McpControlContext,
     source: &SessionScope,
     body: &ReportRequest,
 ) -> Result<Reported, AppError> {
@@ -116,14 +116,14 @@ mod tests {
     use crate::domain::forge_conversations::findings;
     use crate::domain::visual_artifacts::test_support::visual_pool;
 
-    async fn state(origin: Option<&str>) -> AppState {
+    async fn state(origin: Option<&str>) -> McpControlContext {
         let pool = visual_pool().await;
         sqlx::query("UPDATE projects SET origin_url = ? WHERE id = 7")
             .bind(origin)
             .execute(&pool)
             .await
             .unwrap();
-        AppState::with_pool(pool)
+        McpControlContext::quiet(pool)
     }
 
     fn report(feature: i64, line: i64) -> Value {

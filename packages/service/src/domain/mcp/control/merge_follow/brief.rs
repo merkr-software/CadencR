@@ -4,8 +4,8 @@
 //! tool calls instead of N copies of the task, and no rule of the task is lost
 //! in a paraphrase.
 
-use crate::app_state::AppState;
 use crate::domain::agents::orchestration_skills::skill_arguments;
+use crate::domain::mcp::state::McpControlContext;
 use crate::error::AppError;
 
 /// The lead's task is context for the worker, not its item: a pasted spec
@@ -13,7 +13,7 @@ use crate::error::AppError;
 const TASK_CHARS: usize = 16_000;
 
 pub(in crate::domain::mcp::control) async fn worker_brief(
-    state: &AppState,
+    state: &McpControlContext,
     lead_session_id: i64,
     item: &str,
     base_branch: &str,

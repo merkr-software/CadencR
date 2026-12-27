@@ -1,7 +1,7 @@
 use serde::Deserialize;
 
-use crate::app_state::AppState;
 use crate::domain::gate_registry::{GateKind, PendingGate};
+use crate::domain::mcp::state::McpControlContext;
 use crate::domain::ws_session::protocol::{PermissionDecision, PermissionRespondPayload};
 use crate::error::AppError;
 
@@ -38,7 +38,7 @@ pub(crate) enum PlanAction {
 }
 
 pub(crate) async fn authorize_decision(
-    state: &AppState,
+    state: &McpControlContext,
     session_id: i64,
     request_id: &str,
     decision: &GateDecision,
@@ -234,7 +234,7 @@ mod tests {
     #[tokio::test]
     async fn a_gate_no_longer_pending_is_stale() {
         let pool = crate::shared::test_db::migrated_pool().await;
-        let state = AppState::with_pool(pool);
+        let state = McpControlContext::quiet(pool);
         let decision = plan(PlanAction::Approve, None);
 
         let error = authorize_decision(&state, 2, "plan-1", &decision)
@@ -275,7 +275,7 @@ mod tests {
     #[tokio::test]
     async fn a_plan_without_options_takes_every_plan_decision() {
         let pool = sqlx::SqlitePool::connect("sqlite::memory:").await.unwrap();
-        let state = AppState::with_pool(pool);
+        let state = McpControlContext::quiet(pool);
         state
             .conversations
             .pending_gates
@@ -351,7 +351,7 @@ mod tests {
     #[tokio::test]
     async fn linked_parent_can_authorize_shell_permission() {
         let pool = sqlx::SqlitePool::connect("sqlite::memory:").await.unwrap();
-        let state = AppState::with_pool(pool);
+        let state = McpControlContext::quiet(pool);
         state
             .conversations
             .pending_gates

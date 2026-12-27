@@ -14,7 +14,7 @@ use super::schedule_scope::{
     audit_schedule_call, notify_schedule_changed, owned_schedule, require_conversation,
 };
 use super::scope::resolve_session_scope;
-use crate::app_state::AppState;
+use crate::domain::mcp::state::McpControlContext;
 use crate::domain::mesh::launch_queue::announce_schedule_launches;
 use crate::domain::schedules::models::{
     RecurrenceInput, SaveScheduleRequest, Schedule, ScheduleCondition, ScheduleDeleted, TargetKind,
@@ -52,7 +52,7 @@ pub(super) struct DeleteScheduleRequest {
 }
 
 pub(super) async fn update_schedule_handler(
-    State(state): State<AppState>,
+    State(state): State<McpControlContext>,
     Json(body): Json<UpdateScheduleRequest>,
 ) -> Result<Json<Schedule>, AppError> {
     let started_at = std::time::Instant::now();
@@ -78,7 +78,7 @@ pub(super) async fn update_schedule_handler(
 }
 
 pub(super) async fn delete_schedule_handler(
-    State(state): State<AppState>,
+    State(state): State<McpControlContext>,
     Json(body): Json<DeleteScheduleRequest>,
 ) -> Result<Json<ScheduleDeleted>, AppError> {
     let started_at = std::time::Instant::now();
@@ -87,7 +87,7 @@ pub(super) async fn delete_schedule_handler(
         require_conversation(&source, body.source_feature_id)?;
         owned_schedule(&state, &source, body.schedule_id).await?;
         let deleted = repository::delete(&state.write_pool, body.schedule_id).await?;
-        announce_schedule_launches(&state.mesh_context(), &deleted.launches).await?;
+        announce_schedule_launches(&state.mesh, &deleted.launches).await?;
         Ok(ScheduleDeleted {
             deleted: deleted.deleted,
         })
@@ -110,7 +110,7 @@ pub(super) async fn delete_schedule_handler(
 /// A new rule is planned from now like any save; without one the schedule
 /// keeps its place in time.
 async fn apply_update(
-    state: &AppState,
+    state: &McpControlContext,
     current: Schedule,
     body: UpdateScheduleRequest,
 ) -> Result<Schedule, AppError> {
@@ -134,7 +134,7 @@ async fn apply_update(
     } else {
         repository::update_in_place(&state.write_pool, &current, request).await?
     };
-    announce_schedule_launches(&state.mesh_context(), &saved.launches).await?;
+    announce_schedule_launches(&state.mesh, &saved.launches).await?;
     Ok(saved.schedule)
 }
 
@@ -193,7 +193,7 @@ mod tests {
     use sqlx::SqlitePool;
 
     use super::super::schedule_scope::test_support::{post, session};
-    use crate::app_state::AppState;
+    use crate::domain::mcp::state::McpControlContext;
     use crate::domain::schedules::models::ScheduleCondition;
     use crate::domain::schedules::repository::test_support::once_into_conversation;
     use crate::domain::schedules::repository::{get, insert};
@@ -268,7 +268,7 @@ mod tests {
     #[tokio::test]
     async fn an_update_changes_only_what_the_agent_passed() {
         let scheduled = Scheduled::new().await;
-        let state = AppState::with_pool(scheduled.pool.clone());
+        let state = McpControlContext::quiet(scheduled.pool.clone());
         let mut events = state.schedules.events_tx.subscribe();
 
         let (status, body) = post(
@@ -295,7 +295,7 @@ mod tests {
     async fn an_update_replaces_the_rule_and_clears_the_condition_and_pins() {
         let scheduled = Scheduled::new().await;
         let (status, body) = post(
-            AppState::with_pool(scheduled.pool.clone()),
+            McpControlContext::quiet(scheduled.pool.clone()),
             UPDATE,
             scheduled.call(json!({
                 "recurrence": { "kind": "interval", "interval_seconds": 1800 },
@@ -317,7 +317,7 @@ mod tests {
     #[tokio::test]
     async fn enabled_alone_pauses_and_resumes_without_touching_the_rule() {
         let scheduled = Scheduled::new().await;
-        let state = AppState::with_pool(scheduled.pool.clone());
+        let state = McpControlContext::quiet(scheduled.pool.clone());
 
         let (_, paused) = post(
             state.clone(),
@@ -336,7 +336,7 @@ mod tests {
     #[tokio::test]
     async fn a_contradictory_or_mistyped_patch_is_refused() {
         let scheduled = Scheduled::new().await;
-        let state = AppState::with_pool(scheduled.pool.clone());
+        let state = McpControlContext::quiet(scheduled.pool.clone());
         let (status, _) = post(
             state.clone(),
             UPDATE,
@@ -371,7 +371,7 @@ mod tests {
     #[tokio::test]
     async fn editing_an_interval_schedule_keeps_its_next_run() {
         let scheduled = Scheduled::new().await;
-        let state = AppState::with_pool(scheduled.pool.clone());
+        let state = McpControlContext::quiet(scheduled.pool.clone());
         let (status, _) = post(
             state.clone(),
             UPDATE,
@@ -410,7 +410,7 @@ mod tests {
             .execute(&scheduled.pool)
             .await
             .unwrap();
-        let state = AppState::with_pool(scheduled.pool.clone());
+        let state = McpControlContext::quiet(scheduled.pool.clone());
 
         let (status, body) = post(
             state.clone(),
@@ -439,7 +439,7 @@ mod tests {
     async fn node_is_refused_on_a_schedule_into_this_conversation() {
         let scheduled = Scheduled::new().await;
         let (status, body) = post(
-            AppState::with_pool(scheduled.pool.clone()),
+            McpControlContext::quiet(scheduled.pool.clone()),
             UPDATE,
             scheduled.call(json!({ "node": "auto" })),
         )
@@ -459,7 +459,7 @@ mod tests {
     #[tokio::test]
     async fn a_delete_removes_the_schedule_and_tells_open_windows() {
         let scheduled = Scheduled::new().await;
-        let state = AppState::with_pool(scheduled.pool.clone());
+        let state = McpControlContext::quiet(scheduled.pool.clone());
         let mut events = state.schedules.events_tx.subscribe();
 
         let (status, body) = post(state, DELETE, scheduled.call(json!({}))).await;
@@ -490,7 +490,7 @@ mod tests {
         .await
         .unwrap();
         let other_session = session(&scheduled.pool, other_feature).await;
-        let state = AppState::with_pool(scheduled.pool.clone());
+        let state = McpControlContext::quiet(scheduled.pool.clone());
         let foreign = |patch: Value| {
             let mut body = scheduled.call(patch);
             body["source_feature_id"] = json!(other_feature);

@@ -5,8 +5,9 @@ use axum::{
     Json, Router,
 };
 
-use crate::api::middleware::{AUTH_HEADER, MCP_CONTROL_HEADER};
+use crate::api::middleware::AUTH_HEADER;
 use crate::app_state::AppState;
+use crate::domain::mcp::control_grant::MCP_CONTROL_HEADER;
 use crate::error::AppError;
 use crate::shared::security::constant_time_str_eq;
 

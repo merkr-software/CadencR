@@ -6,8 +6,8 @@ use std::time::Duration;
 use tokio::task::{JoinError, JoinHandle};
 
 use super::super::mesh_follow::{self, dispatch_peer_prompt, persist_peer_prompt};
-use crate::app_state::AppState;
 use crate::domain::git::workflow_service::LaunchCheckout;
+use crate::domain::mcp::state::McpControlContext;
 use crate::domain::mesh::session_wire::{PeerBranch, PeerSpawnRequest};
 use crate::domain::sessions::user_messages::PersistedUserMessage;
 use crate::domain::ws_session::protocol::NewProjectBranchPayload;
@@ -50,7 +50,7 @@ pub(super) struct Target<'a> {
 }
 
 pub(super) async fn first_prompt(
-    state: &AppState,
+    state: &McpControlContext,
     target: &Target<'_>,
     request: &PeerSpawnRequest,
     brief: String,
@@ -116,7 +116,7 @@ pub(super) struct Dispatched {
 /// else that it is still running. `held` goes once the prompt is taken (or
 /// refused): from then on the agent working there holds the folder.
 pub(super) async fn dispatch(
-    state: &AppState,
+    state: &McpControlContext,
     target: &Target<'_>,
     first: FirstPrompt,
     held: Option<LaunchCheckout>,
@@ -155,14 +155,10 @@ pub(super) async fn dispatch(
     };
     let (state, feature_id, session_id) = (state.clone(), target.feature_id, target.session_id);
     let mut task = tokio::spawn(async move {
-        let dispatched = dispatch_launch_prompt(
-            &state.conversations_context(),
-            feature_id,
-            session_id,
-            launch,
-        )
-        .await
-        .map(|outcome| outcome.delivery_confirmed());
+        let dispatched =
+            dispatch_launch_prompt(&state.conversations, feature_id, session_id, launch)
+                .await
+                .map(|outcome| outcome.delivery_confirmed());
         drop(held);
         dispatched
     });
@@ -198,7 +194,7 @@ mod tests {
     use super::*;
     use crate::shared::migrate::{run_migrations, MigrationContext};
 
-    async fn state() -> AppState {
+    async fn state() -> McpControlContext {
         let pool = sqlx::SqlitePool::connect("sqlite::memory:").await.unwrap();
         run_migrations(&MigrationContext::pool_only(&pool))
             .await
@@ -213,10 +209,10 @@ mod tests {
         .execute(&pool)
         .await
         .unwrap();
-        AppState::with_pool(pool)
+        McpControlContext::quiet(pool)
     }
 
-    async fn count(state: &AppState, sql: &'static str) -> i64 {
+    async fn count(state: &McpControlContext, sql: &'static str) -> i64 {
         sqlx::query_scalar(sql)
             .fetch_one(&state.read_pool)
             .await
@@ -306,10 +302,13 @@ mod tests {
             .execute(&state.write_pool)
             .await
             .unwrap();
-        let held =
-            crate::domain::git::workflow_service::checkout_project_branch(&state.git, 7, "other")
-                .await
-                .unwrap();
+        let held = crate::domain::git::workflow_service::checkout_project_branch(
+            &state.projects.git,
+            7,
+            "other",
+        )
+        .await
+        .unwrap();
         run_git(&["checkout", "-q", "main"], repo).await.unwrap();
         let request: PeerSpawnRequest = serde_json::from_value(serde_json::json!({
             "project_id": 7,

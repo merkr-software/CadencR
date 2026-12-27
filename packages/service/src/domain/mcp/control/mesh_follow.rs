@@ -36,10 +36,10 @@ pub(crate) use peer_turn::PeerWaits;
 pub(crate) use peer_waits::Waiter;
 pub(crate) use served::follow_session;
 
-use crate::app_state::AppState;
+use crate::domain::mcp::state::McpControlContext;
 use crate::error::AppError;
 
-pub(super) fn routes() -> Router<AppState> {
+pub(super) fn routes() -> Router<McpControlContext> {
     Router::new()
         .route(
             "/internal/mcp/project/respond-peer-gate",
@@ -56,7 +56,7 @@ pub(super) fn routes() -> Router<AppState> {
 }
 
 /// The public API: what a conversation here follows on other machines.
-pub fn api_router() -> Router<AppState> {
+pub fn api_router() -> Router<McpControlContext> {
     Router::new().route(
         "/api/features/{id}/remote-follows",
         get(list_remote_follows),
@@ -74,7 +74,7 @@ pub fn api_router() -> Router<AppState> {
     tag = "mesh"
 )]
 pub async fn list_remote_follows(
-    State(state): State<AppState>,
+    State(state): State<McpControlContext>,
     Path(id): Path<i64>,
 ) -> Result<Json<Vec<RemoteFollow>>, AppError> {
     Ok(Json(follows::list_for_feature(&state.read_pool, id).await?))

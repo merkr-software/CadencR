@@ -10,8 +10,8 @@ use serde::Deserialize;
 use serde_json::json;
 
 use super::scope::resolve_session_scope;
-use crate::app_state::AppState;
 use crate::domain::mcp::context::McpContext;
+use crate::domain::mcp::state::McpControlContext;
 use crate::domain::mesh::peer_api::PeerApi;
 use crate::domain::mesh::session_wire::read_path;
 use crate::error::AppError;
@@ -28,7 +28,7 @@ pub(super) struct ReadPeerSessionRequest {
 }
 
 pub(super) async fn read_peer_session_handler(
-    State(state): State<AppState>,
+    State(state): State<McpControlContext>,
     Json(body): Json<ReadPeerSessionRequest>,
 ) -> Result<Json<serde_json::Value>, AppError> {
     resolve_session_scope(&state.write_pool, body.source_session_id).await?;
@@ -57,7 +57,7 @@ pub(super) async fn read_peer_session_handler(
 /// The conversation `session_uuid` of this machine, read as
 /// `project_read_session` reads it (`args` without `session_id`).
 pub(super) async fn read_session_by_uuid(
-    state: &AppState,
+    state: &McpControlContext,
     session_uuid: &str,
     mut args: serde_json::Value,
 ) -> Result<serde_json::Value, AppError> {

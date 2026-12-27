@@ -69,7 +69,6 @@ impl AppState {
         Self {
             read_pool: pool.clone(),
             write_pool: pool.clone(),
-            browser_bridge: Arc::new(RwLock::new(None)),
             terminal: TerminalState::new(&conversations),
             storage_maintenance_events_tx,
             agents: AgentsState::builder()
@@ -79,8 +78,10 @@ impl AppState {
                 .build(),
             editor: EditorState::new(pool.clone()),
             auth_token: "test-token".to_string(),
-            mcp_control_secret: crate::domain::mcp::control_grant::test_mcp_control_secret()
-                .to_string(),
+            mcp: McpState::new(
+                crate::domain::mcp::control_grant::test_mcp_control_secret().to_string(),
+                None,
+            ),
             frontend_port: 1420,
             port: 0,
             conversations,

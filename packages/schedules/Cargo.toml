@@ -27,7 +27,12 @@ tempfile = { version = "3", optional = true }
 
 [features]
 # Fixtures the tests of the crates above also need.
-test-support = ["dep:tempfile"]
+test-support = [
+    "dep:tempfile",
+    "cadencr-conversations/test-support",
+    "cadencr-mesh/test-support",
+    "cadencr-projects/test-support",
+]
 
 [lints]
 workspace = true

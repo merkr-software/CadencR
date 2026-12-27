@@ -217,11 +217,7 @@ fn has_valid_loopback_credential(request: &Request, state: &AppState) -> bool {
     }
 
     if request.uri().path().starts_with("/internal/mcp/") {
-        return crate::domain::mcp::control_grant::McpControlGrant::from_headers(
-            request.headers(),
-            &state.mcp_control_secret,
-        )
-        .is_some();
+        return state.mcp.grant_of(request.headers()).is_some();
     }
     request
         .headers()

@@ -4,9 +4,9 @@
 //! conversation's uuid. Each delivery has a fixed message uuid, so one
 //! retried after a restart is recorded and sent once.
 
-use crate::app_state::AppState;
 use crate::domain::mcp::control::generated_message::dispatch_generated_prompt;
 use crate::domain::mcp::control::send_message::publish_generated_user_message;
+use crate::domain::mcp::state::McpControlContext;
 use crate::domain::mesh::follow_wire::{PeerGate, PeerReply};
 use crate::domain::sessions::user_messages::{
     find_user_message, persist_user_message, NewUserMessage,
@@ -101,7 +101,7 @@ pub(super) enum Delivered {
 /// transaction that writes the message (so none commits in between), and
 /// again before the hand-over.
 pub(super) async fn deliver(
-    state: &AppState,
+    state: &McpControlContext,
     target: &Target,
     envelope: &str,
     note: &str,
@@ -178,7 +178,7 @@ async fn never_handed_over(pool: &sqlx::SqlitePool, message_id: i64) -> Result<b
 }
 
 async fn dispatch(
-    state: &AppState,
+    state: &McpControlContext,
     target: &Target,
     envelope: &str,
     message_uuid: uuid::Uuid,
@@ -273,7 +273,7 @@ mod tests {
         .execute(&pool)
         .await
         .unwrap();
-        let state = AppState::with_pool(pool);
+        let state = McpControlContext::quiet(pool);
         let target = Target {
             session_id: 888,
             feature_id: 43,
@@ -320,7 +320,7 @@ mod tests {
         .execute(&pool)
         .await
         .unwrap();
-        let state = AppState::with_pool(pool);
+        let state = McpControlContext::quiet(pool);
         let target = Target {
             session_id: 888,
             feature_id: 43,

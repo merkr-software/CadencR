@@ -14,8 +14,8 @@ use serde::{Deserialize, Serialize};
 use super::audit::{audit_outcome, elapsed_ms, record_tool_audit, ToolAudit};
 use super::schedule_scope::require_conversation;
 use super::scope::{resolve_session_scope, SessionScope};
-use crate::app_state::AppState;
 use crate::domain::feature_events::FeatureEventAction;
+use crate::domain::mcp::state::McpControlContext;
 use crate::domain::mesh::directory;
 use crate::error::AppError;
 use crate::shared::cross_machine_id::require_canonical_uuid;
@@ -34,7 +34,7 @@ pub(super) struct RemoteTarget<'a> {
 
 /// Record the link (once per type) and tell clients the source changed.
 pub(super) async fn insert(
-    state: &AppState,
+    state: &McpControlContext,
     source: &SessionScope,
     target: &RemoteTarget<'_>,
     link_type: &str,
@@ -86,7 +86,7 @@ pub(super) struct LinkRemoteResponse {
 
 /// `project_link_sessions` with `node`: the target lives on that machine.
 pub(super) async fn link_remote_handler(
-    State(state): State<AppState>,
+    State(state): State<McpControlContext>,
     Json(body): Json<LinkRemoteRequest>,
 ) -> Result<Json<LinkRemoteResponse>, AppError> {
     let started_at = std::time::Instant::now();
@@ -115,7 +115,7 @@ pub(super) async fn link_remote_handler(
 }
 
 async fn link_remote(
-    state: &AppState,
+    state: &McpControlContext,
     source: &SessionScope,
     body: &LinkRemoteRequest,
 ) -> Result<LinkRemoteResponse, AppError> {

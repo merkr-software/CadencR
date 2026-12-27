@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use reqwest::Url;
 
-use crate::api::middleware::MCP_CONTROL_HEADER;
+use crate::domain::mcp::control_grant::MCP_CONTROL_HEADER;
 
 const SERVICE_URL_ENV: &str = "CADENCR_SERVICE_URL";
 const CONTROL_TOKEN_ENV: &str = "CADENCR_MCP_CONTROL_TOKEN";
