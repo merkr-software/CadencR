@@ -13,20 +13,45 @@ Open **Agents** in the sidebar, or press `Cmd/Ctrl+Shift+R`, to work with severa
 
 <DocScreenshot
   src={pageImage}
-  alt="The Agents page with six conversations from Claude Code, Codex, and OpenCode: two wait for the user, one works, and three have finished."
-  caption="Six agents from three example projects: two wait for an answer, one works, three have finished."
+  alt="A grid named Currency launch, with six conversations: two wait for the user, two work, and two have finished."
+  caption="A grid composed by the user, with six agents from two example projects: two wait for an answer, two work, two have finished."
   bordered={false}
   rounded
   elevated
 />
 
-## Who is on screen
+## Your grids
 
-An agent appears by itself when it works, waits for you, fails, or has a reply you have not read. It takes the next free place. Panes never move on their own, so an agent stays where you last saw it.
+The tabs at the top are your grids. **Active**, the first one, holds every agent that works or needs you. Make others for what you want to watch together: a mission, a project, a few agents of your choice. The number on a tab is how many agents the grid holds, and the yellow one is how many of them wait for you or failed.
 
-A finished agent stays on screen after you have read it, until you select **Tidy up**. Tidying up keeps pinned conversations and the ones you added yourself and have not used yet. You can also take one pane off the screen with its close button: that agent comes back when it asks you something new, fails, or starts another turn. Both actions offer **Undo**.
+A grid has two kinds of agents:
 
-Use **+** to add any other conversation, or to start a new agent in one of your projects.
+| In the grid because                                             | It arrives                                                                       | It leaves                                                |
+| --------------------------------------------------------------- | -------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| You picked it                                                   | When you add it                                                                  | When you take it off                                     |
+| The grid follows its group: a project, a mission, or any search | By itself, when it works, waits for you, fails, or has a reply you have not read | When you select **Tidy up** once it is finished and read |
+
+An arriving agent takes the next free place. Panes never move on their own, so an agent stays where you last saw it.
+
+When an agent launches others, they form a **mission**. Follow the mission and each agent it launches joins the grid.
+
+You can close a pane to take that agent off the grid. If the grid follows its group, it comes back when it asks you something new, fails, or starts another turn. Taking an agent off, tidying up, and deleting a grid all offer **Undo**. A grid stays until you delete it, and its agents carry on without it. Grids are kept on this device.
+
+## Compose a grid
+
+1. Select **+** after the tabs to start a grid, or **Compose** to change the one on screen.
+2. Pick agents in the list on the left. Search for a title, a project, a mission, or a state, and use **Add all** to take a whole group.
+3. Select **Follow** on a group to let its next agents come by themselves.
+4. Drag the cards of the small plan to put each agent where you want it. The frame shows what fits on screen without scrolling.
+5. Select **Done**.
+
+An empty grid also offers ready ones, such as a mission in progress, the agents that wait for you, or a copy of another grid.
+
+There are shorter ways to fill a grid:
+
+- Drag a pane by its title onto a tab, or use **Add to another grid** in the pane's menu.
+- Right-click a conversation in the sidebar and choose **Open in a grid**.
+- Right-click a project and choose **Open in a grid** to follow everything that moves in it.
 
 ## Choose a layout
 
@@ -40,15 +65,15 @@ The per-row control sets the most columns on screen at once. Drag the space betw
 
 ## See who needs you
 
-The counters show how many agents are **For me** (they wait for you, failed, or have an unread reply) and how many are **Working**. Select one to keep only those agents, or **Active** to see them all again.
+**For me** counts the agents of the grid that wait for you, failed, or have an unread reply. Select it to keep only those.
 
-The small map beside them draws every pane in the color of its state: yellow waits for you, red failed, blue works, green has a reply you have not read. Select a pane on the map to go to it. When an agent outside the window waits for you, a pill at the edge of the page takes you there.
+The small map beside it draws every pane in the color of its state: yellow waits for you, red failed, blue works, green has a reply you have not read. Select a pane on the map to go to it. When an agent outside the window waits for you, a pill at the edge of the page takes you there.
 
 A reply stays marked as unread until you select, scroll, or type in its pane.
 
 ## Find or filter
 
-The field in the header does both. Type part of a title to go to that agent. Type a project, a state, a provider, or a label to keep only the matching agents, or pick **Messages with** to search what was said. Every filter shows as a chip in the field, and removing the chip removes the filter. An agent that stops matching stays in place until you select **Tidy up**.
+The field in the header does both. Type part of a title to go to that agent. Type a project, a mission, a state, a provider, or a label to keep only the matching agents, or pick **Messages with** to search what was said. Every filter shows as a chip in the field, and removing the chip removes the filter. A filter looks among all your agents, whatever the grid; select a tab to go back to that grid. An agent that stops matching stays in place until you select **Tidy up**.
 
 [Sidebar saved views](../sidebar/) are listed there too, and you can save the current filter as a view.
 
@@ -64,7 +89,7 @@ The split view needs a wide window. On a phone, **Agents** opens a list instead:
 
 ## Keyboard navigation
 
-You can change pane, move one, jump to the next agent that waits for you, enlarge a pane, change the layout, and tidy up from the keyboard. The **Agents page** section of [Shortcuts](../shortcuts/) lists the keys.
+You can go from grid to grid, change pane, move one, jump to the next agent that waits for you, enlarge a pane, change the layout, and compose a grid from the keyboard. On this page, `Cmd/Ctrl+R` or `Cmd/Ctrl+Shift+R` refreshes the grid and tidies it up. When the active pane shows its browser, `Cmd/Ctrl+R` reloads the web page instead. The **Agents page** section of [Shortcuts](../shortcuts/) lists the keys.
 
 ## Related guides
 

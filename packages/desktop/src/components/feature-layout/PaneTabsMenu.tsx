@@ -41,7 +41,7 @@ export function PaneTabsMenu({
           data-pane-tabs-menu
           aria-label={label}
           title={label}
-          className="flex h-6 shrink-0 items-center gap-0.5 rounded-md px-1 text-muted-foreground transition-colors hover:bg-accent/70 hover:text-foreground"
+          className="flex h-6 shrink-0 items-center gap-0.5 self-center rounded-md px-1 text-muted-foreground transition-colors hover:bg-accent/70 hover:text-foreground"
         >
           <FeatureTabIcon def={active} />
           <ChevronDownIcon className="size-3" />

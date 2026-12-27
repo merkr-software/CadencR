@@ -1,5 +1,6 @@
 import type { FacetValue } from "@/lib/agents-view/agents-finder";
 import {
+  NO_MISSION,
   ORIGINS,
   PR_STATUSES,
   type AgentFacts,
@@ -37,6 +38,7 @@ const ORIGIN_LABEL: Record<AgentOrigin, () => string> = {
 
 const KEY_LABEL: Record<FilterKey, () => string> = {
   state: () => translateUi("agents.view.finder.key.state", "State"),
+  mission: () => translateUi("agents.view.finder.key.mission", "Mission"),
   project: () => translateUi("agents.view.finder.key.project", "Project"),
   provider: () => translateUi("agents.view.finder.key.provider", "Agent"),
   label: () => translateUi("agents.view.finder.key.label", "Label"),
@@ -56,6 +58,9 @@ export function finderFacets(facts: readonly AgentFacts[]): readonly FacetValue[
     facet({ key: "state", value: state }, ATTENTION_LABEL[state], STATE_KEYWORDS[state]()),
   );
   const projects = new Map(facts.map((agent) => [agent.projectId, agent.projectName]));
+  const missions = new Map(
+    facts.flatMap(({ missionId, missionName }) => (missionName ? [[missionId, missionName]] : [])),
+  );
   const providers = distinct(facts.map((agent) => agent.provider));
   const labels = distinct(facts.map((agent) => agent.label));
   return [
@@ -67,7 +72,14 @@ export function finderFacets(facts: readonly AgentFacts[]): readonly FacetValue[
     ...labels.map((label) => facet({ key: "label", value: label }, label)),
     ...PR_STATUSES.map((status) => facet({ key: "pr", value: status }, PR_LABEL[status](), "pr")),
     ...ORIGINS.map((origin) => facet({ key: "origin", value: origin }, ORIGIN_LABEL[origin]())),
+    ...[...missions].map(([id, name]) => facet({ key: "mission", value: String(id) }, name)),
+    facet({ key: "mission", value: NO_MISSION }, noMissionLabel()),
   ];
+}
+
+/** The agents that work alone, as a group. */
+export function noMissionLabel(): string {
+  return translateUi("agents.view.finder.noMission", "Outside missions");
 }
 
 function facet(chip: FilterChip, label: string, keywords = ""): FacetValue {

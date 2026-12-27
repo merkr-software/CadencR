@@ -37,7 +37,7 @@ export const AgentsFinderResults = memo(function AgentsFinderResults({
   onSaveView,
 }: AgentsFinderResultsProps): ReactElement {
   const { t } = useUiTranslation();
-  const { facts } = data;
+  const { facts, agents } = data;
   const { sets, views } = filter;
   // Not deferred: the list preselects its first row in the commit of the key
   // press, and Enter picks that row.
@@ -54,7 +54,6 @@ export const AgentsFinderResults = memo(function AgentsFinderResults({
       }),
     [chips, facets, facts, query, sets, shown, views.views],
   );
-  const agents = useMemo(() => new Map(facts.map((agent) => [agent.id, agent])), [facts]);
   const groups = groupEntries(entries);
   const isBlank = query.trim() === "";
   return (

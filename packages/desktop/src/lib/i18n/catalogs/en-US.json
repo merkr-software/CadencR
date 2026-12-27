@@ -154,15 +154,17 @@
         },
         "empty": {
           "add": "Add an agent",
-          "clear": "Back to the active agents",
           "description": "An agent comes here by itself when it works or waits for you.",
           "noMatch": "No agent matches this filter",
           "noMatchHint": "Remove a filter to see more of them.",
           "nobodyWaits": "No agent is waiting for you",
-          "nobodyWorks": "No agent is working right now",
           "noneTitle": "No agents yet",
           "quietTitle": "No agent is working",
-          "scopeHint": "They show up here as soon as one does."
+          "scopeHint": "They show up here as soon as one does.",
+          "gridTitle": "This grid is empty",
+          "gridFollows": "The agents it follows come here when they work or wait for you.",
+          "gridHint": "Choose the agents you want to see here.",
+          "showGrid": "Show the whole grid"
         },
         "error": {
           "retry": "Try again",
@@ -185,7 +187,8 @@
             "provider": "Agent",
             "state": "State",
             "text": "Messages",
-            "view": "View"
+            "view": "View",
+            "mission": "Mission"
           },
           "label": "Find an agent or filter",
           "messagesWith": "Messages with “{{words}}”",
@@ -212,7 +215,8 @@
             "unread": "unread finished done new",
             "waiting": "waiting question permission approval",
             "working": "working running busy active"
-          }
+          },
+          "noMission": "Outside missions"
         },
         "gutter": {
           "columns": "Resize these two columns",
@@ -238,14 +242,11 @@
           "remove": "Take off the screen",
           "restore": "Back to all agents",
           "unpin": "Unpin",
-          "pinned": "Pinned"
+          "pinned": "Pinned",
+          "addToGrid": "Add to another grid"
         },
         "scope": {
-          "active": "Active",
-          "all": "All",
-          "forMe": "For me",
-          "label": "Which agents to show",
-          "working": "Working"
+          "forMe": "For me"
         },
         "storage": {
           "failed": "Could not save the layout of the Agents page",
@@ -263,7 +264,88 @@
           "removed": "Taken off the screen. It comes back when it needs you.",
           "undo": "Undo",
           "tidied_one": "{{count}} agent tidied up",
-          "tidied_other": "{{count}} agents tidied up"
+          "tidied_other": "{{count}} agents tidied up",
+          "removedForGood": "Taken off this grid. The agent itself goes on.",
+          "refreshing": "Updating the agents…",
+          "upToDate": "The grid is up to date.",
+          "alreadyIn": "Already in “{{name}}”",
+          "addedTo": "Added to “{{name}}”",
+          "added_one": "{{count}} agent added",
+          "added_other": "{{count}} agents added",
+          "takenOff_one": "{{count}} agent taken off this grid",
+          "takenOff_other": "{{count}} agents taken off this grid",
+          "followedWith_one": "{{count}} agent added. The next ones of “{{name}}” come by themselves.",
+          "followedWith_other": "{{count}} agents added. The next ones of “{{name}}” come by themselves.",
+          "followed": "The agents of “{{name}}” come by themselves.",
+          "unfollowed": "“{{name}}” is no longer followed. The agents you picked stay.",
+          "gridDeleted": "“{{name}}” deleted. Its agents go on."
+        },
+        "sidebar": {
+          "openInGrid": "Open in a grid",
+          "missionGrid": "Its mission"
+        },
+        "grids": {
+          "create": "New grid",
+          "new": "New grid",
+          "label": "Your grids",
+          "active": "Active",
+          "mixed": "My selection",
+          "calling_one": "{{count}} waiting for you or failed",
+          "calling_other": "{{count}} waiting for you or failed"
+        },
+        "forMe": {
+          "hint": "Show only the agents that need you"
+        },
+        "compose": {
+          "action": "Compose",
+          "hint": "Choose who is in this grid",
+          "done": "Done",
+          "doneHint": "Back to the conversations",
+          "addAll": "Add all",
+          "removeAll": "Remove all",
+          "follow": "Follow",
+          "followed": "Followed",
+          "follows": "Follows",
+          "followHint": "Its next agents will come by themselves",
+          "unfollow": "Stop following “{{name}}”",
+          "followAnyway": "You can still follow this search.",
+          "delete": "Delete this grid",
+          "name": "Name of the grid",
+          "picked_one": "{{count}} agent picked",
+          "picked_other": "{{count}} agents picked",
+          "activeHint": "Every agent that works or waits for you comes here by itself.",
+          "noFollowHint": "Nobody comes to this grid by itself. Follow a group and its next agents will.",
+          "startHint": "Pick agents in the list, or start from one of these.",
+          "listLabel": "All agents",
+          "nobodyFound": "No open agent matches.",
+          "search": "Find agents to put in the grid",
+          "placeholder": "Agent, project, mission, “codex failed”…",
+          "groupBy": "Group the agents by",
+          "others": "No agent chosen yet",
+          "quote": "“{{words}}”",
+          "isPicked": "In the grid: you picked it",
+          "isFollowed": "In the grid: a followed group brought it",
+          "isActive": "In the grid: it came by itself",
+          "onScreen_one": "On screen: {{count}}",
+          "onScreen_other": "On screen: {{count}}",
+          "beyond_one": "By scrolling: {{count}}",
+          "beyond_other": "By scrolling: {{count}}",
+          "nobodyYet": "Nobody for now. The next ones will show here.",
+          "takeOff": "Take “{{title}}” off the grid",
+          "cameBy": "Came by itself: the grid follows “{{name}}”"
+        },
+        "ideas": {
+          "title": "Start from",
+          "calling": "Waiting for you",
+          "callingHint": "A question or a failure",
+          "unread": "To read",
+          "unreadHint": "Finished, not read yet",
+          "mission": "The mission and its coordinator",
+          "missionLead": "The mission, its coordinator large",
+          "projectHint": "Everything that moves in the project",
+          "aloneHint": "Those you started one by one",
+          "copy": "Like “{{name}}”",
+          "copyHint": "A copy, to change"
         }
       }
     },
@@ -4428,7 +4510,9 @@
         "agents-enlarge": "fullscreen, maximize, zoom, focus, big",
         "agents-layout": "grid, columns, large, split, arrange",
         "agents-next-calling": "question, approval, failed, attention, jump",
-        "agents-tidy": "clean, clear, remove, done, hide"
+        "agents-refresh": "reload, update, clean, clear, remove, done, hide",
+        "agents-compose": "compose, edit, follow, add, remove, grid, selection",
+        "agents-new-grid": "tab, create, compose, mission, project"
       },
       "shortcuts": {
         "agent-model-picker": "Change model…",
@@ -4464,7 +4548,9 @@
         "agents-enlarge": "Enlarge the active agent",
         "agents-layout": "Switch the agents layout",
         "agents-next-calling": "Next agent waiting for you",
-        "agents-tidy": "Tidy up finished agents"
+        "agents-refresh": "Refresh the grid and tidy up finished agents",
+        "agents-compose": "Choose the agents of the grid…",
+        "agents-new-grid": "New grid of agents"
       },
       "status": {
         "archived": "Archived",
@@ -6675,7 +6761,10 @@
         "agents-move-right": "Move the active agent right",
         "agents-move-up": "Move the active agent up",
         "agents-next-calling": "Go to the next agent waiting for you",
-        "agents-tidy": "Tidy up the finished agents"
+        "agents-refresh": "Refresh the grid and tidy up the finished agents",
+        "agents-compose": "Choose who is in the grid",
+        "agents-new-grid": "Start a new grid",
+        "agents-grid-1-9": "Go to grid 1–9"
       },
       "keyCap": {
         "alt": "Alt",

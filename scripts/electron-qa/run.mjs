@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { screenshot } from "../isolated-qa/cdp.mjs";
 import { up } from "../isolated-qa/up.mjs";
 import { down } from "../isolated-qa/down.mjs";
+import { agentsPageScenarios } from "./agents-page.mjs";
 import { archiveScenarios } from "./archive.mjs";
 import { bufferScenarios } from "./buffers.mjs";
 import { conflictScenarios } from "./conflicts.mjs";
@@ -25,6 +26,7 @@ const scenarios = [
   ...queueScenarios,
   ...interactionScenarios,
   ...recoveryScenarios,
+  ...agentsPageScenarios,
 ];
 
 async function logSummary(state) {
@@ -103,7 +105,7 @@ async function run(repoRoot, options) {
 ${state.git.sha}${state.git.dirty ? " plus working changes" : ""} on ${state.platform.os} ${state.platform.arch}.
 Development Electron and Rust service with isolated Git projects and local CLI fixtures.
 Suite scope includes provider selection, streaming, reconnect, Stop, quit, editor buffers and conflicts, archive cleanup,
-prompt queues, approvals, questions, history pagination and service crash recovery.
+prompt queues, approvals, questions, history pagination, service crash recovery and the Agents page.
 No packaged builds, live models or other platforms exercised by this run.
 
 `,

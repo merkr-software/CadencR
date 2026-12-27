@@ -2,8 +2,8 @@
   "version": "0.18.0",
   "capturedOn": "2026-12-27",
   "sourceCommit": "f2b15e333818ecded7f1fa24139bcbc999f79fe5",
-  "environment": "One isolated CadencR dev app (Electron) of this commit on a Mac, with its own database and data directory; the app still displayed version 0.17.3. The missing isAgentFocusLetterKey export was added to the served module for the capture run, because conversations did not open without it. In browser.png, browser-preview.png and index.png, the page shown by the Browser tab was captured from its own native view and placed at its bounds. github-page.png was captured on 2026-12-26 for the plugin's Marketplace listing (plugins/media/page-github-issues/gallery-1.webp), with a local server standing in for GitHub. The four project-settings captures come from commit 425f2e275099d072346c9d2f3236e422b44ec87f, in two isolated runs paired as MacBook and Studio Linux, both on the same Mac; they show the dialog alone.",
-  "data": "Three example Git repositories. The Claude Code conversations, permission, question, goal, worktrees, terminals and processes were produced live by the real app with Claude Haiku 5.5. The Codex and OpenCode conversations and the usage history are synthetic rows; the schedules were created through the app's API. Plan limits were hidden. Some captures are cropped; none is retouched, except that the DEV badge that only development builds show beside the logo was covered with the surrounding background.",
+  "environment": "One isolated CadencR dev app (Electron) of this commit on a Mac, with its own database and data directory; the app still displayed version 0.17.3. The missing isAgentFocusLetterKey export was added to the served module for the capture run, because conversations did not open without it. In browser.png, browser-preview.png and index.png, the page shown by the Browser tab was captured from its own native view and placed at its bounds. github-page.png was captured on 2026-12-26 for the plugin's Marketplace listing (plugins/media/page-github-issues/gallery-1.webp), with a local server standing in for GitHub. The four project-settings captures come from commit 425f2e275099d072346c9d2f3236e422b44ec87f, in two isolated runs paired as MacBook and Studio Linux, both on the same Mac; they show the dialog alone. agents-page.png comes from the change that added grids to the Agents page, in another isolated run on a Mac with Claude Haiku 5.5 agents only.",
+  "data": "Three example Git repositories. The Claude Code conversations, permission, question, goal, worktrees, terminals and processes were produced live by the real app with Claude Haiku 5.5. The Codex and OpenCode conversations and the usage history are synthetic rows; the schedules were created through the app's API. Plan limits were hidden. Some captures are cropped; none is retouched, except that the DEV badge that only development builds show beside the logo was covered with the surrounding background, and so were the plan limits in agents-page.png.",
   "assets": [
     {
       "file": "agent-goal.png",
@@ -13,9 +13,9 @@
     },
     {
       "file": "agents-page.png",
-      "width": 2880,
-      "height": 1800,
-      "sha256": "d8ced72feb771d2c9a6174b0705cdcaffed819ed58cdd2f64d0223f0f346c75e"
+      "width": 2400,
+      "height": 1504,
+      "sha256": "6fedfff1d60d2c5435210c73d55983583d481e8800162f93f63bd3aec83a198b"
     },
     {
       "file": "approvals.png",

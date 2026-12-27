@@ -1,23 +1,34 @@
 import { useLayoutEffect, useMemo } from "react";
 import { useShallow } from "zustand/react/shallow";
 import {
-  inScope,
   matchesChips,
   type AgentFacts,
-  type AgentsScope,
+  type FilterChip,
   type FilterSets,
 } from "@/lib/agents-view/agents-filter";
+import { settleGrids, type AgentsGrid } from "@/lib/agents-view/agents-grid";
 import {
   isTidyable,
   settleFiltered,
-  settleScreen,
   stillRemoved,
+  type StateOf,
 } from "@/lib/agents-view/screen-members";
-import { isStrongAttention } from "@/lib/sidebar-attention";
+import { isStrongAttention, needsUser } from "@/lib/sidebar-attention";
 import { useAgentsViewStore } from "@/stores/agents-view-store";
+import { currentGrid, type AgentsViewState } from "@/stores/agents-view-types";
 import type { AgentsData } from "./useAgentsData";
 
+export interface GridTab {
+  id: number;
+  name: string;
+  count: number;
+  /** Of those, the ones that wait for the user or failed. */
+  calling: number;
+}
+
 export interface AgentsScreen {
+  grid: AgentsGrid;
+  tabs: readonly GridTab[];
   /** The conversations shown, in place order. */
   shown: readonly number[];
   activeId: number | null;
@@ -26,133 +37,152 @@ export interface AgentsScreen {
   calling: readonly number[];
   /** Finished and read, or no longer in the filter: what "Tidy up" takes off. */
   tidyable: readonly number[];
-  counts: Readonly<Record<AgentsScope, number>>;
+  /** How many "For me" keeps. */
+  forMe: number;
   isFiltered: boolean;
 }
+
+const NOBODY: readonly number[] = [];
 
 /**
  * Who is on screen right now. The places are worked out while rendering, so a
  * newcomer or a new filter shows in the same frame, then committed to the store
- * before paint.
+ * before paint. Every grid moves on, not only the one shown: their tabs count
+ * who calls from there.
  */
 export function useAgentsScreen(data: AgentsData, sets: FilterSets): AgentsScreen {
-  const state = useAgentsViewStore(
-    useShallow((view) => ({
-      screen: view.screen,
-      added: view.added,
-      removed: view.removed,
-      scope: view.scope,
-      chips: view.chips,
-      filtered: view.filtered,
-      dismissed: view.dismissed,
-      activeId: view.activeId,
-      zoomedId: view.zoomedId,
+  const view = useAgentsViewStore(
+    useShallow((state) => ({
+      grids: state.grids,
+      gridId: state.gridId,
+      isComposing: state.isComposing,
+      onlyForMe: state.onlyForMe,
+      chips: state.chips,
+      filtered: state.filtered,
+      dismissed: state.dismissed,
+      activeId: state.activeId,
+      zoomedId: state.zoomedId,
     })),
   );
-  const { screen, added, removed, scope, chips, filtered, dismissed } = state;
-  const { ids, facts, features, stateOf, isReady } = data;
-  const isFiltered = scope !== "active" || chips.length > 0;
+  const { chips, onlyForMe, gridId } = view;
+  const { ids, agents, features, stateOf, isReady } = data;
+  const isFiltered = onlyForMe || chips.length > 0;
 
-  const members = useMemo(() => {
-    const current = { screen, added, removed };
-    return isReady ? settleScreen(current, ids, stateOf) : current;
-  }, [added, ids, isReady, removed, screen, stateOf]);
-  const matching = useMatching(facts, scope, chips, sets);
-  const off = useMemo(
-    () => (isReady ? stillRemoved(dismissed, new Set(ids), stateOf) : dismissed),
-    [dismissed, ids, isReady, stateOf],
+  const grids = useMemo(
+    () => (isReady ? settleGrids(view.grids, { ids, agents, stateOf }) : view.grids),
+    [agents, ids, isReady, stateOf, view.grids],
   );
-  const places = useMemo(
+  const grid = currentGrid({ grids, gridId });
+  const candidates = useCandidates(data, grid.screen, chips, sets);
+  const matching = useMemo(
     () =>
-      isFiltered && isReady
-        ? settleFiltered(
-            filtered,
-            members.screen,
-            ids,
-            (id) => matching.has(id) && !off.some((member) => member.id === id),
-            stateOf,
-          )
-        : null,
-    [filtered, ids, isFiltered, isReady, matching, members.screen, off, stateOf],
+      onlyForMe ? new Set([...candidates].filter((id) => needsUser(stateOf(id)))) : candidates,
+    [candidates, onlyForMe, stateOf],
   );
-  useLayoutEffect(() => {
-    if (!isReady) return;
-    useAgentsViewStore.getState().commitMembers(members, { filtered: places, dismissed: off });
-  }, [isReady, members, off, places]);
+  const places = useNarrowedPlaces(data, grids, isFiltered ? matching : null, grid.screen, view);
 
-  const candidates = places ?? members.screen;
+  const all = places ?? grid.screen;
   const shown = useMemo(
-    () =>
-      candidates.every((id) => features.has(id))
-        ? candidates
-        : candidates.filter((id) => features.has(id)),
-    [candidates, features],
+    () => (all.every((id) => features.has(id)) ? all : all.filter((id) => features.has(id))),
+    [all, features],
   );
-  usePublishPanes(shown);
+  usePublishPanes(view.isComposing ? NOBODY : shown);
+  const { picked } = grid;
   const tidyable = useMemo(
     () =>
       shown.filter((id) =>
         isFiltered
           ? !matching.has(id)
-          : isTidyable({ added }, id, stateOf(id), features.get(id)?.is_pinned === true),
+          : isTidyable({ picked }, id, stateOf(id), features.get(id)?.is_pinned === true),
       ),
-    [added, features, isFiltered, matching, shown, stateOf],
+    [features, isFiltered, matching, picked, shown, stateOf],
   );
   const calling = useMemo(
     () => shown.filter((id) => isStrongAttention(stateOf(id))),
     [shown, stateOf],
   );
-  const counts = useScopeCounts(facts, chips, sets, members.screen);
+  const forMe = useMemo(
+    () => [...candidates].filter((id) => needsUser(stateOf(id))).length,
+    [candidates, stateOf],
+  );
+  const tabs = useGridTabs(grids, stateOf);
   const activeId =
-    state.activeId !== null && shown.includes(state.activeId) ? state.activeId : (shown[0] ?? null);
-  const zoomedId = state.zoomedId !== null && shown.includes(state.zoomedId) ? activeId : null;
+    view.activeId !== null && shown.includes(view.activeId) ? view.activeId : (shown[0] ?? null);
+  const zoomedId = view.zoomedId !== null && shown.includes(view.zoomedId) ? activeId : null;
   return useMemo(
-    () => ({ shown, activeId, zoomedId, calling, tidyable, counts, isFiltered }),
-    [activeId, calling, counts, isFiltered, shown, tidyable, zoomedId],
+    () => ({ grid, tabs, shown, activeId, zoomedId, calling, tidyable, forMe, isFiltered }),
+    [activeId, calling, forMe, grid, isFiltered, shown, tabs, tidyable, zoomedId],
   );
 }
 
 /** Tell the rest of the app whose requests already show here, for as long as the page is open. */
 function usePublishPanes(shown: readonly number[]): void {
   useLayoutEffect(() => useAgentsViewStore.getState().setOnPage(shown), [shown]);
-  useLayoutEffect(() => () => useAgentsViewStore.getState().setOnPage([]), []);
-}
-
-type Chips = ReturnType<typeof useAgentsViewStore.getState>["chips"];
-
-function useMatching(
-  facts: readonly AgentFacts[],
-  scope: AgentsScope,
-  chips: Chips,
-  sets: FilterSets,
-): ReadonlySet<number> {
-  return useMemo(
-    () =>
-      new Set(
-        facts
-          .filter((agent) => inScope(agent.state, scope) && matchesChips(agent, chips, sets))
-          .map((agent) => agent.id),
-      ),
-    [chips, facts, scope, sets],
+  useLayoutEffect(
+    () => () => {
+      const state = useAgentsViewStore.getState();
+      state.setOnPage(NOBODY);
+      state.stopComposing();
+    },
+    [],
   );
 }
 
-/**
- * What each scope button would show. "Active" counts what is on screen without
- * a filter; with one it counts every match, idle ones included, as it shows them.
- */
-function useScopeCounts(
-  facts: readonly AgentFacts[],
-  chips: Chips,
-  sets: FilterSets,
+/** Who can be shown: the grid's agents, or every match of the find field's filter. */
+function useCandidates(
+  { facts }: AgentsData,
   screen: readonly number[],
-): AgentsScreen["counts"] {
+  chips: readonly FilterChip[],
+  sets: FilterSets,
+): ReadonlySet<number> {
   return useMemo(() => {
-    const matching = facts.filter((agent) => matchesChips(agent, chips, sets));
-    return {
-      active: chips.length > 0 ? matching.length : screen.length,
-      forMe: matching.filter((agent) => inScope(agent.state, "forMe")).length,
-      working: matching.filter((agent) => inScope(agent.state, "working")).length,
-    };
-  }, [chips, facts, screen.length, sets]);
+    if (chips.length === 0) return new Set(screen);
+    const matches = (agent: AgentFacts): boolean => matchesChips(agent, chips, sets);
+    return new Set(facts.filter(matches).map((agent) => agent.id));
+  }, [chips, facts, screen, sets]);
+}
+
+/** The places of the narrowed view, committed with the grids; null without a filter. */
+function useNarrowedPlaces(
+  { ids, stateOf, isReady }: AgentsData,
+  grids: readonly AgentsGrid[],
+  matching: ReadonlySet<number> | null,
+  screen: readonly number[],
+  { filtered, dismissed }: Pick<AgentsViewState, "filtered" | "dismissed">,
+): readonly number[] | null {
+  const off = useMemo(
+    () => (isReady ? stillRemoved(dismissed, new Set(ids), stateOf) : dismissed),
+    [dismissed, ids, isReady, stateOf],
+  );
+  const places = useMemo(
+    () =>
+      matching && isReady
+        ? settleFiltered(
+            filtered,
+            screen,
+            ids,
+            (id) => matching.has(id) && !off.some((member) => member.id === id),
+            stateOf,
+          )
+        : null,
+    [filtered, ids, isReady, matching, off, screen, stateOf],
+  );
+  useLayoutEffect(() => {
+    if (!isReady) return;
+    useAgentsViewStore.getState().commit(grids, { filtered: places, dismissed: off });
+  }, [grids, isReady, off, places]);
+  return places;
+}
+
+function useGridTabs(grids: readonly AgentsGrid[], stateOf: StateOf): readonly GridTab[] {
+  return useMemo(
+    () =>
+      grids.map(({ id, name, screen }) => ({
+        id,
+        name,
+        count: screen.length,
+        calling: screen.filter((agent) => isStrongAttention(stateOf(agent))).length,
+      })),
+    [grids, stateOf],
+  );
 }

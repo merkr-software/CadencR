@@ -20,7 +20,7 @@ describe("stream dissolve", () => {
   it("veils the strip with the complement of what the mask keeps, at the same heights", () => {
     const mask = [
       ...custom("--stream-dissolve-mask").matchAll(
-        /rgba\(0, 0, 0, ([\d.]+)\) calc\(100% - (\d+)px\)/g,
+        /rgba\(0, 0, 0, ([\d.]+)\) calc\(100% - (\d+)px \* var\(--stream-dissolve-scale, 1\)\)/g,
       ),
     ].map(([, shown, fromBottom]) => [Number(fromBottom), Number(shown)]);
     const veil = [

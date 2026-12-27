@@ -17,23 +17,22 @@
  * `data-root-pane-corner` marks a shell whose top-left pane is the root pane: a
  * solo page, or a split whose first leaf is the root. When another pane holds
  * the corner (a floating card, whose own corner and shadow sit near the arc),
- * the rounded clip stays. The Agents page and the conversations in its panes
- * keep it too: the strip scrolls through the corner, and a pane is its own
- * clip. */
+ * the rounded clip stays. A conversation in a pane of the Agents page has no
+ * page corner: the pane is its own clip. */
 :root[data-chassis="rail"]:where(:not([data-shell="phone"]))
   [data-feature-chrome="standard"]
-  [data-feature-layout-shell][data-root-pane-corner]:not([data-feature-chrome="embedded"] *) {
+  [data-feature-layout-shell][data-root-pane-corner] {
   overflow: visible;
 }
 :root[data-chassis="rail"]:where(:not([data-shell="phone"]))
   [data-feature-chrome="standard"]
-  [data-feature-layout-shell][data-root-pane-corner]:not([data-feature-chrome="embedded"] *)
+  [data-feature-layout-shell][data-root-pane-corner]
   [data-pane-frame="root"] {
   overflow: hidden;
 }
 :root[data-chassis="rail"]:where(:not([data-shell="phone"]))
   [data-feature-chrome="standard"]
-  [data-feature-layout-shell][data-root-pane-corner]:not([data-feature-chrome="embedded"] *)
+  [data-feature-layout-shell][data-root-pane-corner]
   [data-pane-frame="root"]
   > [data-pane-root] {
   border-top-left-radius: max(0px, var(--page-corner) - 1px);
@@ -44,7 +43,7 @@
  * transition, so its corner snaps (unseen while it is transparent). */
 :root[data-chassis="rail"]:where(:not([data-shell="phone"]))
   [data-feature-chrome="standard"]
-  [data-feature-layout-shell][data-root-pane-corner]:not([data-feature-chrome="embedded"] *)
+  [data-feature-layout-shell][data-root-pane-corner]
   [data-pane-frame="root"]
   > [data-pane-root]
   > [data-pane-tab-strip] {

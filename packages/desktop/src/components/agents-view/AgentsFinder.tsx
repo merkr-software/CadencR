@@ -69,7 +69,7 @@ export const AgentsFinder = memo(function AgentsFinder({
   );
   useImperativeHandle(ref, () => ({ focus: () => inputRef.current?.focus() }), []);
   const setChips = (next: readonly FilterChip[]): void =>
-    useAgentsViewStore.getState().setFilter({ scope: "active", chips: next });
+    useAgentsViewStore.getState().setFilter({ chips: next });
   const pick = (entry: FinderEntry): void => {
     setOpen(false);
     if (entry.kind === "go") goTo(entry.id);

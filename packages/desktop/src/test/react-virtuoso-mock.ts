@@ -5,6 +5,7 @@ type ItemContent = (index: number, data?: unknown, context?: unknown) => unknown
 interface VirtuosoHandleMock {
   scrollTo: (options: ScrollToOptions) => void;
   scrollToIndex: (location: { index: "LAST" | number } | number) => void;
+  scrollIntoView: (location: { index: number }) => void;
 }
 
 interface VirtuosoProps {
@@ -104,6 +105,7 @@ export const Virtuoso = React.forwardRef<VirtuosoHandleMock, VirtuosoProps>(func
         const index = typeof location === "number" ? location : location.index;
         if (index === "LAST") pinToBottom();
       },
+      scrollIntoView: () => undefined,
     }),
     [pinToBottom],
   );
@@ -143,3 +145,30 @@ export const Virtuoso = React.forwardRef<VirtuosoHandleMock, VirtuosoProps>(func
     footer,
   );
 });
+
+interface GroupedVirtuosoProps {
+  groupCounts: number[];
+  groupContent: (groupIndex: number) => React.ReactNode;
+  itemContent: (index: number, groupIndex: number) => React.ReactNode;
+}
+
+/** Every group's header, then its rows: nothing is left out for being off screen. */
+export const GroupedVirtuoso = React.forwardRef<VirtuosoHandleMock, GroupedVirtuosoProps>(
+  function GroupedVirtuosoMock({ groupCounts, groupContent, itemContent }, ref) {
+    const nothing = (): void => undefined;
+    React.useImperativeHandle(ref, () => ({
+      scrollTo: nothing,
+      scrollToIndex: nothing,
+      scrollIntoView: nothing,
+    }));
+    let index = 0;
+    const groups = groupCounts.map((count, groupIndex) => {
+      const rows = Array.from({ length: count }, () => {
+        const row = index++;
+        return React.createElement(React.Fragment, { key: row }, itemContent(row, groupIndex));
+      });
+      return React.createElement("div", { key: groupIndex }, groupContent(groupIndex), rows);
+    });
+    return React.createElement("div", { "data-testid": "virtuoso-mock" }, groups);
+  },
+);

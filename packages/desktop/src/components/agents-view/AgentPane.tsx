@@ -27,6 +27,7 @@ import { useUiTranslation } from "@/lib/i18n/ui";
 import { cn } from "@/lib/utils";
 import { wsSessionIdFromFeature } from "@/lib/ws-session-id";
 import { AgentPaneActions, AgentPaneTitle } from "./AgentPaneHeader";
+import { holdComposer, keepMenuComposerOpen } from "./composer-press";
 import type { AgentsActions } from "./useAgentsActions";
 import { useParkedPointer } from "./useParkedPointer";
 
@@ -90,10 +91,12 @@ export const AgentPane = memo(function AgentPane(props: AgentPaneProps): ReactEl
       data-drop-target={props.isDropTarget || undefined}
       onFocusCapture={activate}
       onPointerDownCapture={(event) => {
+        keepMenuComposerOpen(event);
         parkPointer(event);
         activate();
         read();
       }}
+      onMouseDownCapture={holdComposer}
       onPointerDown={onPointerDown}
       onKeyDownCapture={read}
       onWheel={(event) => {
@@ -145,8 +148,17 @@ function useShownActivity(isShown: boolean): WorkspaceActivity {
 }
 
 function frameStyle({ left, top, width, height }: PaneRect, isLead: boolean): CSSProperties {
-  // The lead stays put while the strip scrolls under it.
-  if (isLead) return { position: "sticky", left: PANE_GAP, marginTop: PANE_GAP, width, height };
+  if (isLead) {
+    return {
+      // It stays put while the strip scrolls under it, and nothing shows in its margin.
+      position: "sticky",
+      left: PANE_GAP,
+      marginTop: PANE_GAP,
+      outline: `${PANE_GAP}px solid var(--background)`,
+      width,
+      height,
+    };
+  }
   return { position: "absolute", left, top, width, height };
 }
 

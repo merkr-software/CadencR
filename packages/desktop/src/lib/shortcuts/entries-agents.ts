@@ -1,4 +1,5 @@
 import type { Shortcut } from "./types";
+import { PLATFORM_IS_MAC } from "./format";
 
 /** The Agents page (`/agents`): the panes, not what is inside one. */
 export const AGENTS_SHORTCUTS = [
@@ -94,10 +95,42 @@ export const AGENTS_SHORTCUTS = [
     scope: "unified-agents",
   },
   {
+    // The second one is the chord that opens the page: pressed again, it refreshes it.
     id: "agents-tidy",
-    keys: ["mod", "alt", "o"],
+    keys: ["mod", "r"],
+    altKeys: ["mod", "shift", "r"],
     describe(t) {
-      return t("shortcuts.descriptions.agents-tidy", "Tidy up the finished agents");
+      return t(
+        "shortcuts.descriptions.agents-refresh",
+        "Refresh the grid and tidy up the finished agents",
+      );
+    },
+    scope: "unified-agents",
+    aliases: ["tidy", "update", "reload"],
+  },
+  {
+    id: "agents-compose",
+    keys: ["mod", "alt", "c"],
+    describe(t) {
+      return t("shortcuts.descriptions.agents-compose", "Choose who is in the grid");
+    },
+    scope: "unified-agents",
+    aliases: ["compose", "edit"],
+  },
+  {
+    // Ctrl+Alt+T opens the system's terminal on most Linux desktops.
+    id: "agents-new-grid",
+    keys: PLATFORM_IS_MAC ? ["mod", "alt", "t"] : ["mod", "alt", "shift", "t"],
+    describe(t) {
+      return t("shortcuts.descriptions.agents-new-grid", "Start a new grid");
+    },
+    scope: "unified-agents",
+  },
+  {
+    id: "agents-grid-1-9",
+    keys: ["mod", "alt", "1-9"],
+    describe(t) {
+      return t("shortcuts.descriptions.agents-grid-1-9", "Go to grid 1–9");
     },
     scope: "unified-agents",
   },

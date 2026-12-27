@@ -1,5 +1,5 @@
 import { memo, useMemo, useState, type ReactElement } from "react";
-import { Loader2Icon, PlusIcon } from "lucide-react";
+import { Loader2Icon, MessageSquarePlusIcon } from "lucide-react";
 import type { Project } from "@/api/generated";
 import { ProjectBadge } from "@/components/ProjectBadge";
 import { ShortcutTooltip } from "@/components/ShortcutTooltip";
@@ -35,7 +35,7 @@ interface AgentsAddMenuProps {
   onCreate: (projectId: number) => void;
 }
 
-/** "+": start an agent in a project, or bring one that isn't on screen. */
+/** Start an agent in a project, or bring one that isn't on screen. */
 export const AgentsAddMenu = memo(function AgentsAddMenu({
   open,
   onOpenChange: setOpen,
@@ -61,7 +61,7 @@ export const AgentsAddMenu = memo(function AgentsAddMenu({
             {isCreating ? (
               <Loader2Icon className="size-4 animate-spin" />
             ) : (
-              <PlusIcon className="size-4" />
+              <MessageSquarePlusIcon className="size-4" />
             )}
           </Button>
         </PopoverTrigger>

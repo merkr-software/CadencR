@@ -92,6 +92,7 @@ export const RemoteTranscript = memo(function RemoteTranscript({
             summaryMode={summaryMode}
             searchEnabled={false}
             messageNavigator={null}
+            railLane={false}
           />
         </StreamSessionProvider>
       </div>

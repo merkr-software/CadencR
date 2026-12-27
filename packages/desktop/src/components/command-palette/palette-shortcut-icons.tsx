@@ -11,6 +11,7 @@ import {
   GitPullRequestArrowIcon,
   GlobeIcon,
   KeyboardIcon,
+  LayoutDashboardIcon,
   LayoutGridIcon,
   LayoutPanelLeftIcon,
   Maximize2Icon,
@@ -67,5 +68,7 @@ export const PALETTE_SHORTCUT_ICONS: Record<PaletteShortcutId, ReactNode> = {
   "agents-next-calling": <BellRingIcon />,
   "agents-enlarge": <Maximize2Icon />,
   "agents-tidy": <ArchiveIcon />,
+  "agents-compose": <LayoutDashboardIcon />,
+  "agents-new-grid": <PlusIcon />,
   "agents-layout": <LayoutGridIcon />,
 };

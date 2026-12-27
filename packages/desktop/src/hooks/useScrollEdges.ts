@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import { watchSize } from "./useContentOverflow";
 
 export interface ScrollEdges {
@@ -49,4 +49,19 @@ export function useScrollEdges(axis: ScrollAxis = "horizontal"): {
     };
   }, [element, axis]);
   return { ref: setElement, element, edges };
+}
+
+/**
+ * Fades the content out on the sides that hide some: gone at `clear` from the
+ * edge, whole at `solid`. A mask, since what is behind can be translucent.
+ */
+export function scrollEdgeFade(
+  { start, end }: ScrollEdges,
+  clear: string,
+  solid: string,
+): CSSProperties | undefined {
+  if (!start && !end) return undefined;
+  const from = start ? `transparent ${clear}, black ${solid}` : "black 0";
+  const to = end ? `black calc(100% - ${solid}), transparent calc(100% - ${clear})` : "black 100%";
+  return { maskImage: `linear-gradient(to right, ${from}, ${to})` };
 }

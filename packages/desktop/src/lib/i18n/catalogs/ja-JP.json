@@ -81,15 +81,17 @@
         },
         "empty": {
           "add": "エージェントを追加",
-          "clear": "アクティブなエージェントに戻る",
           "description": "エージェントは、作業を始めたとき、またはあなたの対応を待つときに自動でここに表示されます。",
           "noMatch": "このフィルターに一致するエージェントはいません",
           "noMatchHint": "フィルターを減らすと、表示されるエージェントが増えます。",
           "nobodyWaits": "あなたの対応を待つエージェントはいません",
-          "nobodyWorks": "現在作業中のエージェントはいません",
           "noneTitle": "エージェントはまだいません",
           "quietTitle": "作業中のエージェントはいません",
-          "scopeHint": "該当するエージェントが現れると、ここに表示されます。"
+          "scopeHint": "該当するエージェントが現れると、ここに表示されます。",
+          "gridTitle": "このグリッドは空です",
+          "gridFollows": "フォロー中のエージェントは、作業を始めたとき、またはあなたの対応を待つときにここに表示されます。",
+          "gridHint": "ここに表示したいエージェントを選んでください。",
+          "showGrid": "グリッド全体を表示"
         },
         "error": {
           "retry": "もう一度試す",
@@ -112,7 +114,8 @@
             "provider": "エージェント",
             "state": "ステータス",
             "text": "メッセージ",
-            "view": "ビュー"
+            "view": "ビュー",
+            "mission": "ミッション"
           },
           "label": "エージェントの検索または絞り込み",
           "messagesWith": "「{{words}}」を含むメッセージ",
@@ -139,7 +142,8 @@
             "unread": "未読 完了 終了 新着",
             "waiting": "待ち 質問 許可 承認",
             "working": "作業中 実行中 稼働中 アクティブ"
-          }
+          },
+          "noMission": "ミッション外"
         },
         "gutter": {
           "columns": "この2列の幅を変更",
@@ -165,14 +169,11 @@
           "remove": "画面から外す",
           "restore": "すべてのエージェントに戻る",
           "unpin": "ピン留めを解除",
-          "pinned": "ピン留め済み"
+          "pinned": "ピン留め済み",
+          "addToGrid": "別のグリッドに追加"
         },
         "scope": {
-          "active": "アクティブ",
-          "all": "すべて",
-          "forMe": "要対応",
-          "label": "表示するエージェント",
-          "working": "作業中"
+          "forMe": "要対応"
         },
         "storage": {
           "failed": "エージェントページのレイアウトを保存できませんでした",
@@ -189,7 +190,81 @@
           "pinFailed": "ピン留めを変更できませんでした",
           "removed": "画面から外しました。あなたの対応が必要になると戻ります。",
           "undo": "元に戻す",
-          "tidied_other": "{{count}} 件のエージェントを整理しました"
+          "tidied_other": "{{count}} 件のエージェントを整理しました",
+          "removedForGood": "このグリッドから外しました。エージェント自体は続行します。",
+          "refreshing": "エージェントを更新中…",
+          "upToDate": "グリッドは最新です。",
+          "alreadyIn": "すでに「{{name}}」にあります",
+          "addedTo": "「{{name}}」に追加しました",
+          "added_other": "{{count}} 件のエージェントを追加しました",
+          "takenOff_other": "{{count}} 件のエージェントをこのグリッドから外しました",
+          "followedWith_other": "{{count}} 件のエージェントを追加しました。「{{name}}」の次のエージェントは自動で表示されます。",
+          "followed": "「{{name}}」のエージェントは自動で表示されます。",
+          "unfollowed": "「{{name}}」のフォローを解除しました。自分で選んだエージェントは残ります。",
+          "gridDeleted": "「{{name}}」を削除しました。エージェントは続行します。"
+        },
+        "sidebar": {
+          "openInGrid": "グリッドで開く",
+          "missionGrid": "そのミッション"
+        },
+        "grids": {
+          "create": "新しいグリッド",
+          "new": "新しいグリッド",
+          "label": "グリッド一覧",
+          "active": "アクティブ",
+          "mixed": "選んだエージェント",
+          "calling_other": "{{count}} 件が対応待ちまたは失敗"
+        },
+        "forMe": {
+          "hint": "あなたの対応が必要なエージェントだけを表示"
+        },
+        "compose": {
+          "action": "編成",
+          "hint": "このグリッドに入れるエージェントを選ぶ",
+          "done": "完了",
+          "doneHint": "会話に戻る",
+          "addAll": "すべて追加",
+          "removeAll": "すべて外す",
+          "follow": "フォロー",
+          "followed": "フォロー中",
+          "follows": "フォロー中",
+          "followHint": "次のエージェントが自動で表示されます",
+          "unfollow": "「{{name}}」のフォローを解除",
+          "followAnyway": "この検索条件をフォローすることはできます。",
+          "delete": "このグリッドを削除",
+          "name": "グリッド名",
+          "picked_other": "{{count}} 件のエージェントを選択",
+          "activeHint": "作業中、またはあなたの対応を待つエージェントは、すべて自動でここに表示されます。",
+          "noFollowHint": "このグリッドに自動で入るエージェントはいません。グループをフォローすると、次のエージェントが追加されます。",
+          "startHint": "リストからエージェントを選ぶか、次のいずれかから始めてください。",
+          "listLabel": "すべてのエージェント",
+          "nobodyFound": "一致するエージェントはありません。",
+          "search": "グリッドに入れるエージェントを検索",
+          "placeholder": "エージェント、プロジェクト、ミッション、「codex 失敗」…",
+          "groupBy": "エージェントのグループ化",
+          "others": "エージェント未選択",
+          "quote": "「{{words}}」",
+          "isPicked": "グリッド内：自分で選択",
+          "isFollowed": "グリッド内：フォロー中のグループから追加",
+          "isActive": "グリッド内：自動で追加",
+          "onScreen_other": "画面内：{{count}}",
+          "beyond_other": "スクロール先：{{count}}",
+          "nobodyYet": "今は誰もいません。次のエージェントがここに表示されます。",
+          "takeOff": "「{{title}}」をグリッドから外す",
+          "cameBy": "自動で追加：グリッドが「{{name}}」をフォロー中"
+        },
+        "ideas": {
+          "title": "ここから始める",
+          "calling": "対応待ち",
+          "callingHint": "質問または失敗",
+          "unread": "未読",
+          "unreadHint": "完了、まだ読んでいないもの",
+          "mission": "ミッションとコーディネーター",
+          "missionLead": "ミッション（コーディネーターを大きく表示）",
+          "projectHint": "プロジェクト内の動きすべて",
+          "aloneHint": "個別に開始したもの",
+          "copy": "「{{name}}」と同じ",
+          "copyHint": "コピーして変更"
         }
       }
     },
@@ -4273,7 +4348,9 @@
         "agents-enlarge": "全画面, 最大化, ズーム, フォーカス, 拡大",
         "agents-layout": "グリッド, 列, 大きく, 分割, 配置",
         "agents-next-calling": "質問, 承認, 失敗, 要対応, 移動",
-        "agents-tidy": "片付け, クリア, 削除, 完了, 非表示"
+        "agents-refresh": "更新, 再読み込み, 片付け, クリア, 削除, 完了, 非表示",
+        "agents-compose": "編成, 編集, フォロー, 追加, 削除, グリッド, 選択",
+        "agents-new-grid": "タブ, 作成, 編成, ミッション, プロジェクト"
       },
       "shortcuts": {
         "agent-model-picker": "モデルを切り替え…",
@@ -4309,7 +4386,9 @@
         "agents-enlarge": "アクティブなエージェントを拡大",
         "agents-layout": "エージェントのレイアウトを切り替え",
         "agents-next-calling": "あなたの対応を待つ次のエージェント",
-        "agents-tidy": "完了したエージェントを整理"
+        "agents-refresh": "グリッドを更新し、完了したエージェントを整理",
+        "agents-compose": "グリッドのエージェントを選ぶ…",
+        "agents-new-grid": "新しいエージェントグリッド"
       },
       "status": {
         "archived": "アーカイブ済み",
@@ -6562,7 +6641,10 @@
         "agents-move-right": "アクティブなエージェントを右へ移動",
         "agents-move-up": "アクティブなエージェントを上へ移動",
         "agents-next-calling": "あなたの対応を待つ次のエージェントへ移動",
-        "agents-tidy": "完了したエージェントを整理"
+        "agents-refresh": "グリッドを更新し、完了したエージェントを整理",
+        "agents-compose": "グリッドに入れるエージェントを選ぶ",
+        "agents-new-grid": "新しいグリッドを作成",
+        "agents-grid-1-9": "グリッド 1–9 へ移動"
       },
       "keyCap": {
         "alt": "Alt",

@@ -28,6 +28,8 @@ const TICK_PITCH_PX = 14;
 /**
  * The rail rests low, just above the composer: it grows upward from there,
  * oldest prompt on top, and never reaches into the composer's dissolve band.
+ * `--stream-covered` is what a composer opened over the transcript hides of its
+ * end (agents-view.css).
  */
 const RAIL_BOTTOM_PX = 44;
 /** Space kept clear above the rail once it fills the stream's height. */
@@ -249,8 +251,8 @@ const MessageNavigatorRail = memo(function MessageNavigatorRail({
     [count, onJump, onRetryPrompts],
   );
   const railStyle: CSSProperties = {
-    bottom: RAIL_BOTTOM_PX,
-    height: `min(${count * TICK_PITCH_PX}px, calc(100% - ${RAIL_BOTTOM_PX + RAIL_TOP_PX}px))`,
+    bottom: `calc(${RAIL_BOTTOM_PX}px + var(--stream-covered, 0px))`,
+    height: `min(${count * TICK_PITCH_PX}px, calc(100% - ${RAIL_BOTTOM_PX + RAIL_TOP_PX}px - var(--stream-covered, 0px)))`,
   };
   const pendingIndex = pendingKey === null ? -1 : marks.findIndex((m) => m.key === pendingKey);
   // While history pages in, the target's card stays up as the progress

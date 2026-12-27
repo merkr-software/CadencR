@@ -6,13 +6,14 @@ import { API_BASE_URL, server } from "@/test/msw-server";
 import { act, fireEvent, render, screen, waitFor, within } from "@/test-utils";
 import type { AttentionState } from "@/lib/sidebar-attention";
 import { isPaneInUse, useAgentsViewStore } from "@/stores/agents-view-store";
+import { activateFeatureTab, useFeatureLayoutStore } from "@/stores/feature-layout-store";
 import { useSessionStatusStore, type SessionStatusEntry } from "@/stores/session-status-store";
 import { useUnreadStore } from "@/stores/unread-store";
 import { AgentsView } from "./AgentsView";
 
 const mocks = vi.hoisted(() => ({
   navigate: vi.fn(),
-  toast: Object.assign(vi.fn(), { info: vi.fn(), error: vi.fn() }),
+  toast: Object.assign(vi.fn(), { info: vi.fn(), error: vi.fn(), promise: vi.fn() }),
   mounts: vi.fn(),
 }));
 vi.mock("@tanstack/react-router", async (original) => ({
@@ -134,6 +135,7 @@ describe("AgentsView", () => {
     localStorage.clear();
     vi.clearAllMocks();
     useAgentsViewStore.setState(initialView, true);
+    useFeatureLayoutStore.setState({ features: {} });
     features = [
       feature(1, "Cart page"),
       feature(2, "Button color"),
@@ -203,13 +205,19 @@ describe("AgentsView", () => {
 
   it("gives the conversations back one at a time after a view with nobody", async () => {
     await open({ 1: "working", 2: "working", 3: "working" });
-    act(() => useAgentsViewStore.getState().setFilter({ scope: "forMe" }));
+    act(() => useAgentsViewStore.getState().setFilter({ onlyForMe: true }));
     expect(paneNames()).toEqual([]);
-    act(() => useAgentsViewStore.getState().setFilter({ scope: "active" }));
+    act(() => useAgentsViewStore.getState().setFilter({ onlyForMe: false }));
     expect(paneNames()).toHaveLength(3);
     // Only the pane in use has its own from the first frame.
     expect(screen.queryAllByLabelText(/^Message \d+$/).length).toBeLessThan(2);
     await settled();
+  });
+
+  it("asks for no page frame, which would double the edge of its panes", async () => {
+    const { container } = await open({ 1: "working" });
+    // What `theme-chrome.css` draws the frame on, around the panes and inside them.
+    expect(container.querySelector('[data-feature-chrome="standard"]')).toBeNull();
   });
 
   it("takes a pane off, and brings it back when the agent asks something", async () => {
@@ -275,7 +283,7 @@ describe("AgentsView", () => {
 
   it("puts a narrowed view back after tidying it up", async () => {
     await open({ 1: "waiting", 2: "waiting", 3: "working" });
-    act(() => useAgentsViewStore.getState().setFilter({ scope: "forMe" }));
+    act(() => useAgentsViewStore.getState().setFilter({ onlyForMe: true }));
     act(() => setStates({ 1: "working", 2: "waiting", 3: "working" }));
     expect(paneNames()).toEqual(["Cart page", "Button color"]);
     fireEvent.click(screen.getByRole("button", { name: "Tidy up (1)" }));
@@ -338,6 +346,38 @@ describe("AgentsView", () => {
     expect(useAgentsViewStore.getState().zoomedId).toBe(3);
     fireEvent.keyDown(pane("VAT rules"), { key: "Escape", code: "Escape" });
     expect(useAgentsViewStore.getState().zoomedId).toBeNull();
+  });
+
+  it("refreshes with either chord: reads the lists again and takes off what is finished", async () => {
+    let reads = 0;
+    server.use(
+      http.get(`${API_BASE_URL}/api/features/active`, () => {
+        reads += 1;
+        return HttpResponse.json(features);
+      }),
+    );
+    await open({ 1: "working", 2: "working" });
+    act(() => setStates({ 2: "working" }));
+    press("r", "KeyR", { altKey: false });
+    expect(paneNames()).toEqual(["Button color"]);
+    await waitFor(() => expect(reads).toBe(2));
+    // Nothing to take off: it says that the page is up to date.
+    press("R", "KeyR", { altKey: false, shiftKey: true });
+    await waitFor(() => expect(reads).toBe(3));
+    expect(mocks.toast.promise).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves the plain chord to a pane whose browser is in front", async () => {
+    await open({ 1: "working", 2: "working" });
+    act(() => {
+      setStates({ 2: "working" });
+      useAgentsViewStore.getState().activate(2);
+      activateFeatureTab(-2, "browser");
+    });
+    press("r", "KeyR", { altKey: false });
+    expect(paneNames()).toHaveLength(2);
+    press("R", "KeyR", { altKey: false, shiftKey: true });
+    expect(paneNames()).toEqual(["Button color"]);
   });
 
   it("opens the active conversation from the keyboard, except from a file's symbols", async () => {

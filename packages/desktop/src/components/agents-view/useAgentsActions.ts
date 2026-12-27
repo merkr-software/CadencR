@@ -4,6 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { useUpdateFeaturePinned } from "@/api/generated";
 import { useLatestRef } from "@/hooks/useLatestRef";
+import { ACTIVE_GRID_ID, isFollowedBy } from "@/lib/agents-view/agents-grid";
 import {
   neighbourOf,
   type PaneDirection,
@@ -16,11 +17,18 @@ import { translateUi } from "@/lib/i18n/ui";
 import { compareAttention, isStrongAttention } from "@/lib/sidebar-attention";
 import { openingClearsForMe } from "@/stores/for-me-ack";
 import { useAgentsViewStore } from "@/stores/agents-view-store";
+import { currentGrid } from "@/stores/agents-view-types";
 import { useUnreadStore } from "@/stores/unread-store";
+import {
+  toastDeleted,
+  toastNobodyWaits,
+  toastRefresh,
+  toastRemoved,
+  toastWithUndo,
+} from "./agents-toasts";
+import { gridTitle, openAgentGrid, sendToGrid } from "./grid-gestures";
 import type { AgentsData } from "./useAgentsData";
 import type { AgentsScreen } from "./useAgentsScreen";
-
-const TOAST_ID = "agents-view-screen";
 
 /** Every gesture of the page; one stable object, so panes never re-render for it. */
 export interface AgentsActions {
@@ -31,14 +39,27 @@ export interface AgentsActions {
    * read. The focus alone doesn't tell: the window gives it back on its own.
    */
   markRead: (id: number) => void;
-  /** Bring an agent into view and into focus, adding it to the screen if needed. */
+  /** Bring an agent into view and into focus, adding it to the grid if needed. */
   goTo: (id: number) => void;
   remove: (id: number) => void;
   /** Take off what is finished and read, or what no longer matches the filter. */
   tidy: () => void;
+  /** Bring the page up to date: read the lists again, and tidy up. */
+  refresh: () => void;
   /** Beside a large pane, take its place; else fill the screen, or stop filling it. */
   enlarge: (id: number) => void;
   swap: (id: number, overId: number) => void;
+  /** Put it in another grid too. */
+  sendTo: (id: number, gridId: number) => void;
+  /** Start a grid with it, and go there. */
+  openAlone: (id: number) => void;
+  showGrid: (gridId: number) => void;
+  /** Start a grid, and choose who is in it. */
+  newGrid: () => void;
+  /** Delete the grid shown, and go back to the one before it. */
+  deleteGrid: () => void;
+  /** Choose who is in the grid shown, or go back to its conversations. */
+  toggleComposing: () => void;
   moveFocus: (direction: PaneDirection) => void;
   movePane: (direction: PaneDirection) => void;
   nextCalling: () => void;
@@ -67,8 +88,9 @@ export function useAgentsActions({
   return useMemo<AgentsActions>(() => {
     const store = useAgentsViewStore.getState;
     const goTo = (id: number): void => {
-      if (!latest.current.screen.shown.includes(id))
-        store().add(id, latest.current.data.stateOf(id));
+      store().stopComposing();
+      const { filtered } = store();
+      if (!(filtered ?? currentGrid(store()).screen).includes(id)) store().add(id);
       activate(id);
       markRead(id);
       show(id);
@@ -79,16 +101,12 @@ export function useAgentsActions({
       goTo,
       remove: (id) => {
         leaveFocus([id]);
-        const undo = store().remove([id], latest.current.data.stateOf);
-        toastWithUndo(
-          translateUi(
-            "agents.view.toast.removed",
-            "Taken off the screen. It comes back when it needs you.",
-          ),
-          undo,
-        );
+        const { agents, stateOf } = latest.current.data;
+        const comesBack = isFollowedBy(currentGrid(store()), agents.get(id));
+        toastRemoved(comesBack, store().remove([id], stateOf));
       },
       tidy: () => tidy(latest.current.screen, latest.current.data),
+      refresh: () => refresh(latest.current.screen, latest.current.data),
       enlarge: (id) => {
         const { geometry: strip, screen: now } = latest.current;
         if (now.zoomedId !== null) store().setZoomed(null);
@@ -100,6 +118,27 @@ export function useAgentsActions({
         store().swap(id, overId);
         store().activate(id);
         show(id);
+      },
+      sendTo: (id, gridId) => sendToGrid(gridId, id),
+      openAlone: (id) => {
+        const feature = latest.current.data.features.get(id);
+        if (!feature) return;
+        openAgentGrid(feature);
+        goTo(id);
+      },
+      showGrid: (gridId) => followFocus(show, () => store().showGrid(gridId)),
+      newGrid: () => {
+        store().createGrid();
+        store().startComposing();
+      },
+      deleteGrid: () =>
+        followFocus(show, () => {
+          const grid = currentGrid(store());
+          toastDeleted(gridTitle(grid), store().deleteGrid(grid.id));
+        }),
+      toggleComposing: () => {
+        if (store().isComposing) followFocus(show, () => store().stopComposing());
+        else store().startComposing();
       },
       moveFocus: (direction) => {
         const { geometry: strip, screen: now } = latest.current;
@@ -115,13 +154,12 @@ export function useAgentsActions({
         show(activeId);
       },
       nextCalling: () => {
-        const next = nextCallingAgent(latest.current.data, latest.current.screen.activeId);
-        if (next !== null) goTo(next);
-        else {
-          toast.info(translateUi("agents.view.toast.nobodyWaits", "No agent is waiting for you."), {
-            id: `${TOAST_ID}-nobody`,
-          });
-        }
+        const { screen: now, data: world } = latest.current;
+        const next = nextCallingAgent(world, now.shown, now.activeId);
+        if (next === null) return toastNobodyWaits();
+        // It waits elsewhere: this grid stays as the user made it.
+        if (!now.shown.includes(next)) store().showGrid(gridOf(next));
+        goTo(next);
       },
       togglePin,
       open: (id) => {
@@ -158,24 +196,37 @@ function tidy({ tidyable, isFiltered }: AgentsScreen, { stateOf }: AgentsData): 
   );
 }
 
-function toastWithUndo(message: string, undo: () => void): void {
-  toast(message, {
-    id: TOAST_ID,
-    action: { label: translateUi("agents.view.toast.undo", "Undo"), onClick: undo },
-  });
+function refresh(screen: AgentsScreen, data: AgentsData): void {
+  const reading = data.refresh();
+  const failure = (error: unknown): string =>
+    apiErrorMessage(error, translateUi("agents.view.error.title", "Could not load the agents"));
+  const { isComposing } = useAgentsViewStore.getState();
+  // While composing, nobody leaves the grid that the user didn't take off.
+  if (isComposing || screen.tidyable.length === 0) return toastRefresh(reading, failure);
+  tidy(screen, data);
+  reading.catch((error: unknown) => toast.error(failure(error)));
+}
+
+/** A grid that has this agent: the one shown, behind its filter, else the first. */
+function gridOf(id: number): number {
+  const state = useAgentsViewStore.getState();
+  const grids = [currentGrid(state), ...state.grids];
+  return grids.find((grid) => grid.screen.includes(id))?.id ?? ACTIVE_GRID_ID;
 }
 
 /**
- * The agents that wait for an answer or failed, the most urgent first: the one
- * after the active pane, around the loop. On screen or not.
+ * The agents that wait for an answer or failed: those on screen, then the
+ * others, the most urgent first. The one after the active pane, around the loop.
  */
 export function nextCallingAgent(
   { ids, stateOf }: Pick<AgentsData, "ids" | "stateOf">,
+  shown: readonly number[],
   activeId: number | null,
 ): number | null {
+  const isAway = (id: number): number => Number(!shown.includes(id));
   const calling = ids
     .filter((id) => isStrongAttention(stateOf(id)))
-    .sort((a, b) => compareAttention(stateOf(a), stateOf(b)));
+    .sort((a, b) => isAway(a) - isAway(b) || compareAttention(stateOf(a), stateOf(b)));
   if (calling.length === 0) return null;
   const index = activeId === null ? -1 : calling.indexOf(activeId);
   return calling[(index + 1) % calling.length] ?? null;
@@ -197,6 +248,21 @@ function useShowPane(
     focusPane(wanted.id);
   }, [geometry, reveal, wanted]);
   return useCallback((id, behavior) => setWanted({ id, behavior }), []);
+}
+
+/**
+ * Change what the page shows. The focus, when it was in it or nowhere, goes to the
+ * pane in use of what comes; on a tab or a button of the header, it stays there.
+ */
+function followFocus(show: (id: number) => void, change: () => void): void {
+  const focused = document.activeElement ?? document.body;
+  const wasElsewhere = focused !== document.body && !focused.closest("[data-agents-area]");
+  change();
+  const state = useAgentsViewStore.getState();
+  const { screen } = currentGrid(state);
+  // The pane in use may have been taken off since.
+  const next = screen.find((id) => id === state.activeId) ?? screen[0];
+  if (!wasElsewhere && next !== undefined && !state.isComposing) show(next);
 }
 
 /**

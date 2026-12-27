@@ -62,6 +62,13 @@ describe("AgentStream", () => {
     expect(container).toBeInTheDocument();
   });
 
+  it("keeps the prompt rail's lane while the rail is off, so the text stays wrapped as it was", () => {
+    const { container } = render(
+      <AgentStream blocks={[makeBlock("1", "Hello")]} messageNavigator={null} railLane />,
+    );
+    expect(container.querySelector("[data-rich-copy]")).toHaveClass("[--stream-inline-end:20px]");
+  });
+
   it("shows streaming cursor when a turn is active", () => {
     render(
       <AgentStream

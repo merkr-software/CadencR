@@ -1,29 +1,13 @@
 import { describe, expect, it } from "vitest";
+import { agent, chip } from "@/test/agents-view-facts";
 import {
   addChips,
-  inScope,
   matchesChips,
   NO_FILTER_SETS,
   viewQueryOf,
-  type AgentFacts,
   type FilterChip,
 } from "./agents-filter";
 import { findAgents, type FacetValue, type FinderInput } from "./agents-finder";
-
-function agent(id: number, overrides: Partial<AgentFacts> = {}): AgentFacts {
-  return {
-    id,
-    title: `Agent ${id}`,
-    label: null,
-    projectId: 1,
-    projectName: "Boutique",
-    provider: "claude_code",
-    state: "working",
-    pr: "none",
-    origin: "me",
-    ...overrides,
-  };
-}
 
 const AGENTS = [
   agent(1, { title: "Page d’accueil", state: "waiting" }),
@@ -53,8 +37,6 @@ function find(query: string, overrides: Partial<FinderInput> = {}) {
   });
 }
 
-const chip = (key: FilterChip["key"], value: string): FilterChip => ({ key, value });
-
 describe("matchesChips", () => {
   const matching = (chips: FilterChip[]) =>
     AGENTS.filter((candidate) => matchesChips(candidate, chips, NO_FILTER_SETS)).map((a) => a.id);
@@ -72,15 +54,6 @@ describe("matchesChips", () => {
     };
     const both = [chip("text", "euro"), chip("text", "panier")];
     expect(AGENTS.filter((a) => matchesChips(a, both, sets)).map((a) => a.id)).toEqual([2]);
-  });
-});
-
-describe("inScope", () => {
-  it("counts a finished reply nobody read as something for the user", () => {
-    expect(inScope("unread", "forMe")).toBe(true);
-    expect(inScope("failed", "forMe")).toBe(true);
-    expect(inScope("working", "forMe")).toBe(false);
-    expect(inScope("working", "working")).toBe(true);
   });
 });
 

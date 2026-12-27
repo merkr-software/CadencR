@@ -11,6 +11,7 @@ function Pane(): ReactElement {
       <p>Transcript</p>
       <div data-composer-card>
         <textarea aria-label="Message" />
+        <button type="button">Stop</button>
       </div>
     </section>
   );
@@ -46,6 +47,12 @@ describe("useParkedPointer", () => {
     expect(isParked()).toBe(false);
     screen.getByRole("textbox").focus();
     fireEvent.pointerDown(screen.getByRole("textbox"), { clientX: 100, clientY: 100 });
+    expect(isParked()).toBe(false);
+  });
+
+  it("leaves Stop, which stands on the folded composer, its click", () => {
+    render(<Pane />);
+    fireEvent.pointerDown(screen.getByRole("button", { name: "Stop" }));
     expect(isParked()).toBe(false);
   });
 });

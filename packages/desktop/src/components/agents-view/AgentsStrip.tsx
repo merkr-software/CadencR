@@ -1,9 +1,9 @@
 import { memo, useMemo, type ReactElement, type RefObject } from "react";
-import { ProjectBadge } from "@/components/ProjectBadge";
 import { PANE_GAP, type PaneRect, type StripGeometry } from "@/lib/agents-view/pane-geometry";
 import { AgentPane } from "./AgentPane";
 import { AgentsEdgePills } from "./AgentsEdgePills";
 import { AgentsGutters } from "./AgentsGutters";
+import { DragGhost } from "./DragGhost";
 import type { AgentsActions } from "./useAgentsActions";
 import type { AgentsData } from "./useAgentsData";
 import { usePaneDrag } from "./usePaneDrag";
@@ -38,6 +38,7 @@ export const AgentsStrip = memo(function AgentsStrip({
     geometry,
     enabled: !isZoomed,
     onSwap: actions.swap,
+    onSendToGrid: actions.sendTo,
   });
   // The DOM keeps one order whatever the places: moving an element in it would
   // reload the pages its conversation embeds.
@@ -82,7 +83,7 @@ export const AgentsStrip = memo(function AgentsStrip({
                 // back when it returns to the screen later.
                 isNew={pane.id === newId && pane.id === activeId}
                 isDragged={drag?.id === pane.id}
-                isDropTarget={drag?.overId === pane.id}
+                isDropTarget={drag?.over?.kind === "agent" && drag.over.id === pane.id}
                 actions={actions}
                 onTitlePointerDown={startDrag}
               />
@@ -99,16 +100,7 @@ export const AgentsStrip = memo(function AgentsStrip({
           goTo={actions.goTo}
         />
       )}
-      {dragged && (
-        <div
-          ref={ghostRef}
-          aria-hidden="true"
-          className="pointer-events-none invisible fixed top-0 left-0 z-50 flex max-w-64 items-center gap-2 rounded-md border border-primary/60 bg-popover px-2.5 py-1.5 text-xs font-medium text-popover-foreground shadow-lg"
-        >
-          <ProjectBadge projectId={dragged.project_id} size="xs" />
-          <span className="truncate">{dragged.title}</span>
-        </div>
-      )}
+      {dragged && <DragGhost ref={ghostRef} feature={dragged} />}
     </div>
   );
 });

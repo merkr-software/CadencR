@@ -1,11 +1,16 @@
+import { http, HttpResponse } from "msw";
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent } from "@/test-utils";
+import { API_BASE_URL, server } from "@/test/msw-server";
 import type { Feature, PrSummary } from "@/api/generated";
 import { ContextMenu, ContextMenuContent } from "@/components/ui/context-menu";
 import { ProjectFeatureContextMenu } from "./ProjectFeatureContextMenu";
 
 const git = vi.hoisted(() => ({ hasGit: true }));
 vi.mock("@/hooks/useProjectGit", () => ({ useProjectGit: () => git }));
+
+const phone = vi.hoisted(() => ({ isPhone: false }));
+vi.mock("@/hooks/useIsMobile", () => ({ useIsMobile: () => phone.isPhone }));
 
 const openExternal = vi.fn((_url: string) => Promise.resolve());
 vi.mock("@/lib/desktop-bridge", () => ({
@@ -34,7 +39,7 @@ function pullRequest(overrides: Partial<PrSummary> = {}): PrSummary {
   };
 }
 
-function renderMenu(pr: PrSummary | null): void {
+function renderMenu(pr: PrSummary | null, isArchived = false): void {
   render(
     <ContextMenu open>
       <ContextMenuContent>
@@ -43,7 +48,7 @@ function renderMenu(pr: PrSummary | null): void {
           liveTitle={undefined}
           worktree={undefined}
           pullRequest={pr}
-          isArchived={false}
+          isArchived={isArchived}
           isPinned={false}
           hasActivity={false}
           shellCount={0}
@@ -65,6 +70,23 @@ describe("ProjectFeatureContextMenu", () => {
   beforeEach(() => {
     openExternal.mockClear();
     git.hasGit = true;
+    phone.isPhone = false;
+  });
+
+  it("opens a live conversation in a grid of the Agents page", () => {
+    renderMenu(null);
+
+    expect(screen.getByText("Open in a grid")).toBeInTheDocument();
+  });
+
+  it("offers no grid for an archived conversation, nor on a phone", () => {
+    server.use(http.get(`${API_BASE_URL}/api/archive-cleanups`, () => HttpResponse.json([])));
+    renderMenu(null, true);
+    expect(screen.queryByText("Open in a grid")).not.toBeInTheDocument();
+
+    phone.isPhone = true;
+    renderMenu(null);
+    expect(screen.queryByText("Open in a grid")).not.toBeInTheDocument();
   });
 
   it("only offers to copy the title outside Git, even with cached proposal data", () => {

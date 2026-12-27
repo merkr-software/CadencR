@@ -1,4 +1,5 @@
 import { useEffect, useRef, type PointerEvent as ReactPointerEvent, type RefObject } from "react";
+import { pressedControl } from "./composer-press";
 
 /** Past this, the pointer goes somewhere: it no longer rests where it clicked. */
 const MOVED_PX = 4;
@@ -20,7 +21,7 @@ export function useParkedPointer(
     const pane = paneRef.current;
     const { target, clientX, clientY, pointerType } = event;
     const card = target instanceof Element ? target.closest("[data-composer-card]") : null;
-    if (pointerType === "touch") return;
+    if (pointerType === "touch" || pressedControl(target)) return;
     if (!pane || !card || releaseRef.current || card.contains(document.activeElement)) return;
     const onMove = (move: PointerEvent): void => {
       if (Math.hypot(move.clientX - clientX, move.clientY - clientY) > MOVED_PX) release();

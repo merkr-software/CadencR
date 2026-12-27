@@ -82,15 +82,17 @@
         },
         "empty": {
           "add": "Agent hinzufügen",
-          "clear": "Zurück zu den aktiven Agenten",
           "description": "Ein Agent erscheint hier von selbst, sobald er arbeitet oder auf dich wartet.",
           "noMatch": "Kein Agent passt zu diesem Filter",
           "noMatchHint": "Entferne einen Filter, um mehr zu sehen.",
           "nobodyWaits": "Kein Agent wartet auf dich",
-          "nobodyWorks": "Gerade arbeitet kein Agent",
           "noneTitle": "Noch keine Agenten",
           "quietTitle": "Kein Agent arbeitet",
-          "scopeHint": "Sie erscheinen hier, sobald es einen gibt."
+          "scopeHint": "Sie erscheinen hier, sobald es einen gibt.",
+          "gridTitle": "Dieses Raster ist leer",
+          "gridFollows": "Die Agenten, denen es folgt, erscheinen hier, sobald sie arbeiten oder auf dich warten.",
+          "gridHint": "Wähle die Agenten aus, die du hier sehen möchtest.",
+          "showGrid": "Das ganze Raster zeigen"
         },
         "error": {
           "retry": "Erneut versuchen",
@@ -113,7 +115,8 @@
             "provider": "Agent",
             "state": "Status",
             "text": "Nachrichten",
-            "view": "Ansicht"
+            "view": "Ansicht",
+            "mission": "Mission"
           },
           "label": "Agent finden oder filtern",
           "messagesWith": "Nachrichten mit „{{words}}“",
@@ -140,7 +143,8 @@
             "unread": "ungelesen fertig beendet neu",
             "waiting": "wartet frage erlaubnis genehmigung",
             "working": "arbeitet läuft beschäftigt aktiv"
-          }
+          },
+          "noMission": "Ohne Mission"
         },
         "gutter": {
           "columns": "Größe dieser beiden Spalten ändern",
@@ -166,14 +170,11 @@
           "remove": "Vom Bildschirm nehmen",
           "restore": "Zurück zu allen Agenten",
           "unpin": "Anheftung lösen",
-          "pinned": "Angeheftet"
+          "pinned": "Angeheftet",
+          "addToGrid": "Zu einem anderen Raster hinzufügen"
         },
         "scope": {
-          "active": "Aktiv",
-          "all": "Alle",
-          "forMe": "Für mich",
-          "label": "Welche Agenten angezeigt werden",
-          "working": "Bei der Arbeit"
+          "forMe": "Für mich"
         },
         "storage": {
           "failed": "Die Anordnung der Seite „Agenten“ konnte nicht gespeichert werden",
@@ -191,7 +192,88 @@
           "removed": "Vom Bildschirm genommen. Er kommt zurück, wenn er dich braucht.",
           "undo": "Rückgängig",
           "tidied_one": "{{count}} Agent aufgeräumt",
-          "tidied_other": "{{count}} Agenten aufgeräumt"
+          "tidied_other": "{{count}} Agenten aufgeräumt",
+          "removedForGood": "Aus diesem Raster genommen. Der Agent selbst läuft weiter.",
+          "refreshing": "Agenten werden aktualisiert…",
+          "upToDate": "Das Raster ist aktuell.",
+          "alreadyIn": "Schon in „{{name}}“",
+          "addedTo": "Zu „{{name}}“ hinzugefügt",
+          "added_one": "{{count}} Agent hinzugefügt",
+          "added_other": "{{count}} Agenten hinzugefügt",
+          "takenOff_one": "{{count}} Agent aus diesem Raster genommen",
+          "takenOff_other": "{{count}} Agenten aus diesem Raster genommen",
+          "followedWith_one": "{{count}} Agent hinzugefügt. Die nächsten aus „{{name}}“ kommen von selbst.",
+          "followedWith_other": "{{count}} Agenten hinzugefügt. Die nächsten aus „{{name}}“ kommen von selbst.",
+          "followed": "Die Agenten aus „{{name}}“ kommen von selbst.",
+          "unfollowed": "„{{name}}“ wird nicht mehr gefolgt. Die von dir gewählten Agenten bleiben.",
+          "gridDeleted": "„{{name}}“ gelöscht. Die Agenten laufen weiter."
+        },
+        "sidebar": {
+          "openInGrid": "In einem Raster öffnen",
+          "missionGrid": "Seine Mission"
+        },
+        "grids": {
+          "create": "Neues Raster",
+          "new": "Neues Raster",
+          "label": "Deine Raster",
+          "active": "Aktiv",
+          "mixed": "Meine Auswahl",
+          "calling_one": "{{count}} wartet auf dich oder ist fehlgeschlagen",
+          "calling_other": "{{count}} warten auf dich oder sind fehlgeschlagen"
+        },
+        "forMe": {
+          "hint": "Nur die Agenten zeigen, die dich brauchen"
+        },
+        "compose": {
+          "action": "Zusammenstellen",
+          "hint": "Auswählen, wer in diesem Raster ist",
+          "done": "Fertig",
+          "doneHint": "Zurück zu den Unterhaltungen",
+          "addAll": "Alle hinzufügen",
+          "removeAll": "Alle entfernen",
+          "follow": "Folgen",
+          "followed": "Gefolgt",
+          "follows": "Folgt",
+          "followHint": "Die nächsten Agenten kommen von selbst",
+          "unfollow": "„{{name}}“ nicht mehr folgen",
+          "followAnyway": "Du kannst dieser Suche trotzdem folgen.",
+          "delete": "Dieses Raster löschen",
+          "name": "Name des Rasters",
+          "picked_one": "{{count}} Agent ausgewählt",
+          "picked_other": "{{count}} Agenten ausgewählt",
+          "activeHint": "Jeder Agent, der arbeitet oder auf dich wartet, erscheint hier von selbst.",
+          "noFollowHint": "In dieses Raster kommt niemand von selbst. Folge einer Gruppe, damit ihre nächsten Agenten dazukommen.",
+          "startHint": "Wähle Agenten in der Liste aus oder beginne mit einem dieser Raster.",
+          "listLabel": "Alle Agenten",
+          "nobodyFound": "Kein offener Agent passt dazu.",
+          "search": "Agenten für das Raster finden",
+          "placeholder": "Agent, Projekt, Mission, „codex fehlgeschlagen“…",
+          "groupBy": "Agenten gruppieren nach",
+          "others": "Noch kein Agent gewählt",
+          "quote": "„{{words}}“",
+          "isPicked": "Im Raster: von dir ausgewählt",
+          "isFollowed": "Im Raster: durch eine gefolgte Gruppe",
+          "isActive": "Im Raster: von selbst gekommen",
+          "onScreen_one": "Auf dem Bildschirm: {{count}}",
+          "onScreen_other": "Auf dem Bildschirm: {{count}}",
+          "beyond_one": "Beim Scrollen: {{count}}",
+          "beyond_other": "Beim Scrollen: {{count}}",
+          "nobodyYet": "Im Moment niemand. Die nächsten erscheinen hier.",
+          "takeOff": "„{{title}}“ aus dem Raster nehmen",
+          "cameBy": "Von selbst gekommen: Das Raster folgt „{{name}}“"
+        },
+        "ideas": {
+          "title": "Beginnen mit",
+          "calling": "Warten auf dich",
+          "callingHint": "Eine Frage oder ein Fehler",
+          "unread": "Zu lesen",
+          "unreadHint": "Fertig, noch nicht gelesen",
+          "mission": "Die Mission und ihr Koordinator",
+          "missionLead": "Die Mission, ihr Koordinator groß",
+          "projectHint": "Alles, was sich im Projekt bewegt",
+          "aloneHint": "Die du einzeln gestartet hast",
+          "copy": "Wie „{{name}}“",
+          "copyHint": "Eine Kopie zum Anpassen"
         }
       }
     },
@@ -4356,7 +4438,9 @@
         "agents-enlarge": "vollbild, maximieren, zoom, fokus, groß",
         "agents-layout": "raster, spalten, groß, teilen, anordnen",
         "agents-next-calling": "frage, genehmigung, fehlgeschlagen, aufmerksamkeit, springen",
-        "agents-tidy": "säubern, leeren, entfernen, fertig, ausblenden"
+        "agents-refresh": "aktualisieren, neu laden, säubern, leeren, entfernen, fertig, ausblenden",
+        "agents-compose": "zusammenstellen, bearbeiten, folgen, hinzufügen, entfernen, Raster, Auswahl",
+        "agents-new-grid": "Tab, erstellen, zusammenstellen, Mission, Projekt"
       },
       "shortcuts": {
         "agent-model-picker": "Modell wechseln …",
@@ -4392,7 +4476,9 @@
         "agents-enlarge": "Aktiven Agenten vergrößern",
         "agents-layout": "Anordnung der Agenten wechseln",
         "agents-next-calling": "Nächster Agent, der auf dich wartet",
-        "agents-tidy": "Fertige Agenten aufräumen"
+        "agents-refresh": "Raster aktualisieren und fertige Agenten aufräumen",
+        "agents-compose": "Agenten des Rasters auswählen…",
+        "agents-new-grid": "Neues Agentenraster"
       },
       "status": {
         "archived": "Archiviert",
@@ -6675,7 +6761,10 @@
         "agents-move-right": "Aktiven Agenten nach rechts verschieben",
         "agents-move-up": "Aktiven Agenten nach oben verschieben",
         "agents-next-calling": "Zum nächsten Agenten, der auf dich wartet",
-        "agents-tidy": "Fertige Agenten aufräumen"
+        "agents-refresh": "Raster aktualisieren und fertige Agenten aufräumen",
+        "agents-compose": "Auswählen, wer im Raster ist",
+        "agents-new-grid": "Ein neues Raster beginnen",
+        "agents-grid-1-9": "Zum Raster 1–9 wechseln"
       },
       "keyCap": {
         "alt": "Alt",

@@ -38,6 +38,8 @@ interface UseStripScrollArgs {
   frameRef: RefObject<HTMLElement | null>;
   geometry: StripGeometry | null;
   map: StripMap | null;
+  /** The grid on the strip: another one starts from its own beginning. */
+  gridId: number;
   /** The panes whose state must be signalled when they are out of view. */
   calling: readonly number[];
   activeId: number | null;
@@ -61,7 +63,7 @@ export interface StripScroll {
  * frame stands. Scrolling renders only when one of the first three changes.
  */
 export function useStripScroll(args: UseStripScrollArgs): StripScroll {
-  const { scrollerRef, frameRef, geometry, map, calling, activeId, isZoomed } = args;
+  const { scrollerRef, frameRef, geometry, map, gridId, calling, activeId, isZoomed } = args;
   const [visible, setVisible] = useState<readonly number[]>(NONE);
   const [outOfView, setOutOfView] = useState(NOTHING_OUT);
   const { held, want } = usePaneAdmission();
@@ -99,7 +101,7 @@ export function useStripScroll(args: UseStripScrollArgs): StripScroll {
   const hasStrip = geometry !== null;
   const reveal = useReveal(scrollerRef, geometry, isZoomed);
   useKeepScrollThroughZoom(scrollerRef, hasStrip, isZoomed);
-  useStartOnActive(hasStrip, activeId, reveal);
+  useStartOnActive(scrollerRef, hasStrip ? gridId : null, activeId, reveal);
   useLayoutEffect(read, [read]);
   const onScroll = useFrameThrottle(read);
 
@@ -133,17 +135,23 @@ function useReveal(
   );
 }
 
-/** Coming back to the page shows the pane last used, from the first frame. */
+/** Coming back to the page, or to a grid, shows the pane last used, from the first frame. */
 function useStartOnActive(
-  hasStrip: boolean,
+  scrollerRef: RefObject<HTMLDivElement | null>,
+  /** Null while there is no strip. */
+  gridId: number | null,
   activeId: number | null,
   reveal: StripScroll["reveal"],
 ): void {
   const start = useLatestRef({ activeId, reveal });
+  const lastGridId = useRef(gridId);
   useLayoutEffect(() => {
+    if (gridId === null) return;
+    if (scrollerRef.current && lastGridId.current !== gridId) scrollerRef.current.scrollLeft = 0;
+    lastGridId.current = gridId;
     const { activeId: id, reveal: show } = start.current;
-    if (hasStrip && id !== null) show(id, "instant");
-  }, [hasStrip, start]);
+    if (id !== null) show(id, "instant");
+  }, [gridId, scrollerRef, start]);
 }
 
 function useFrameThrottle(callback: () => void): () => void {

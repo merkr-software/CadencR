@@ -277,13 +277,34 @@ export const PALETTE_SHORTCUT_COMMANDS = {
       ),
   },
   "agents-tidy": {
-    title: (t) => t("palette.shortcuts.agents-tidy", "Tidy up finished agents"),
+    title: (t) =>
+      t("palette.shortcuts.agents-refresh", "Refresh the grid and tidy up finished agents"),
     group: "View",
     keywords: (t) =>
       localizedSearchKeywords(
         t,
-        "palette.shortcutKeywords.agents-tidy",
-        "clean, clear, remove, done, hide",
+        "palette.shortcutKeywords.agents-refresh",
+        "reload, update, clean, clear, remove, done, hide",
+      ),
+  },
+  "agents-compose": {
+    title: (t) => t("palette.shortcuts.agents-compose", "Choose the agents of the grid…"),
+    group: "View",
+    keywords: (t) =>
+      localizedSearchKeywords(
+        t,
+        "palette.shortcutKeywords.agents-compose",
+        "compose, edit, follow, add, remove, grid, selection",
+      ),
+  },
+  "agents-new-grid": {
+    title: (t) => t("palette.shortcuts.agents-new-grid", "New grid of agents"),
+    group: "View",
+    keywords: (t) =>
+      localizedSearchKeywords(
+        t,
+        "palette.shortcutKeywords.agents-new-grid",
+        "tab, create, compose, mission, project",
       ),
   },
   "agents-layout": {

@@ -27,12 +27,13 @@
 @import "./ambient-background.css";
 
 /* ── Chassis: rail ───────────────────────────────────────────────────────
- * The feature view and the Agents page read as a machined instrument
- * case: the sidebar and the page header share one continuous rail-colored
- * chassis (same surface, no separating hairline), and the content below the
- * header tucks into it as a raised "page" whose rounded top-left corner is
- * the visible connection between the two headers. Scoped to full-page chrome
- * (`data-feature-chrome="standard"`), never a pane of the Agents page.
+ * The feature view reads as a machined instrument case: the sidebar and the
+ * page header share one continuous rail-colored chassis (same surface, no
+ * separating hairline), and the content below the header tucks into it as a
+ * raised "page" whose rounded top-left corner is the visible connection
+ * between the two headers. Scoped to full-page chrome
+ * (`data-feature-chrome="standard"`), never the Agents page nor its panes: that
+ * page is one surface with its header, and each pane draws its own frame.
  *
  * `--pane-border` is an optional theme token: a theme that opts into the rail
  * may color its page edge, and one that stays quiet falls back to `--border`.

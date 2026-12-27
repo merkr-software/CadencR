@@ -19,6 +19,7 @@ import {
   XIcon,
 } from "lucide-react";
 import { ContextMenuSeparator } from "@/components/ui/context-menu";
+import { OpenInGridMenu } from "@/components/agents-view/OpenInGridMenu";
 import { ContextMenuActionItem } from "@/components/ContextMenuActionItem";
 import {
   useListArchiveCleanups,
@@ -88,6 +89,7 @@ export function ProjectFeatureContextMenu({
       <ContextMenuActionItem icon={ArrowRightIcon} onSelect={() => onNavigate(feature)}>
         {t("common.open", "Open")}
       </ContextMenuActionItem>
+      {!isArchived && <OpenInGridMenu feature={feature} />}
       {!isArchived && (
         <ContextMenuActionItem
           icon={isPinned ? PinOffIcon : PinIcon}
