@@ -1934,57 +1934,57 @@
           "closed_directories": ["dist"],
           "files": {
             "dist/THIRD_PARTY_LICENSES.txt": {
-              "sha256": "25fd0c0ca421402246cb8155033c1eb2df817a4c9e19f9f45b3a8b6e933b7bce",
+              "sha256": "afb3e0836b6d19631b6988d643689739dffc95d8b00e5893b0d11ac6b7d76037",
               "mode": "100644",
               "built": true
             },
             "dist/assets/PullPage.js": {
-              "sha256": "004528b8103678208aa71966cdd5d5cd1e59fde91c4e7697802bb9ed38691020",
+              "sha256": "bc8eb918f3d7b069f5db27dff66173280411f73efbce5c710d0bf78f79c565f0",
               "mode": "100644",
               "built": true
             },
             "dist/assets/index.css": {
-              "sha256": "f62a3a2c978e9209708f87c4739dfd77c61ba1d866d56e1c7a5ba2e2155c1b01",
+              "sha256": "32947d74db219443dde1614d71071ef52f3cf266c983a4955454d27626293de3",
               "mode": "100644",
               "built": true
             },
             "dist/assets/index.js": {
-              "sha256": "238e846ec6c3e499b3f352b6c477be25aebef28e2b4894e47920d511e527a0e5",
+              "sha256": "ba93dea6575c9f50898099c5c017c62dbd07afb06bf52af9a0d93ce11b116bff",
               "mode": "100644",
               "built": true
             },
             "dist/assets/inter-cyrillic-ext-wght-normal.woff2": {
-              "sha256": "ca157063339ac4ad418f214f3abfed119b0798ab4d377386ce5c9e5a7a435ebd",
+              "sha256": "3dbdfc81234bd786067d769931f1d0906c68d28680f642b5a3f2de7b46abb0fe",
               "mode": "100644",
               "built": true
             },
             "dist/assets/inter-cyrillic-wght-normal.woff2": {
-              "sha256": "71d5ee93cc1e9f1d520a3a8b66456de18c7879d8df09d57fcd2eaff75fef0075",
+              "sha256": "1edcfd00add24ab7d3d5615c581ebcfcb05f18490679092d25ed39551dba086c",
               "mode": "100644",
               "built": true
             },
             "dist/assets/inter-greek-ext-wght-normal.woff2": {
-              "sha256": "6e9e020a25f9b56d418f2c085b1d3c09725a4da23fe693a5b463064606732190",
+              "sha256": "9f4d457df581f97116a801ebbb317f42fd18c15362ac63622dcd783d757de798",
               "mode": "100644",
               "built": true
             },
             "dist/assets/inter-greek-wght-normal.woff2": {
-              "sha256": "1be3448e292fbf05ffe176fe1e43f135013d50b1e7d324ad1a558f623d3bb6f6",
+              "sha256": "3200c2fa36ae1ea9bf3090889e9c3fb97cab4422df551400eb46c2dca3c93ae3",
               "mode": "100644",
               "built": true
             },
             "dist/assets/inter-latin-ext-wght-normal.woff2": {
-              "sha256": "34b9c504cab7a73e37b746343a449132e56cf7b5481af2cb81dc74dcff25c956",
+              "sha256": "8bfb02595f5ea5b0869793008207c2b3cd9f8bebb4760c53f761c23c5d80b110",
               "mode": "100644",
               "built": true
             },
             "dist/assets/inter-latin-wght-normal.woff2": {
-              "sha256": "3100e775e8616cd2611beecfa23a4263d7037586789b43f035236a2e6fbd4c62",
+              "sha256": "7607354f1c7c3affaa83d5efbc70b35528d5f4a9d2976f5537c21a5ffc9caa90",
               "mode": "100644",
               "built": true
             },
             "dist/assets/inter-vietnamese-wght-normal.woff2": {
-              "sha256": "5c66f9e07e90c6d4ac4922cc68d60de26c17b1858e677fb5e603fce3952b3ff2",
+              "sha256": "b3d4ae8f6a279afbc6693def1554dfdd725aa35e3fef0ded09e227c644a858be",
               "mode": "100644",
               "built": true
             },
