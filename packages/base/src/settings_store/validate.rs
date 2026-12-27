@@ -5,7 +5,7 @@
 //! - Known key with a constrained spec, value invalid → warn and substitute the
 //!   in-code default (or drop the key when the spec has no default, so the
 //!   consumer's own fallback applies).
-//! - Known key without a spec (free-form) → keep verbatim.
+//! - Known key without a spec (free-form), or written by the app itself → keep verbatim.
 //! - Unknown key → warn but keep verbatim (the file belongs to the user; we
 //!   never silently discard their data).
 
@@ -45,7 +45,7 @@ pub fn validate(
                     }
                 }
             }
-        } else if scope.is_key_known(&key) {
+        } else if scope.is_key_known(&key) || scope.is_key_managed(&key) {
             clean.insert(key, value);
         } else {
             warnings.push(SettingWarning::new(
@@ -107,6 +107,18 @@ mod tests {
         assert_eq!(clean.get("totally_made_up").map(String::as_str), Some("x"));
         assert_eq!(warnings.len(), 1);
         assert!(warnings[0].message.contains("not a recognized setting"));
+    }
+
+    #[test]
+    fn key_the_app_writes_for_itself_is_kept_without_a_warning_but_stays_unwritable() {
+        let key = "mesh_local_device_uuid";
+        let (clean, warnings) = validate(Scope::Workspace, map(&[(key, "a-uuid")]));
+        assert_eq!(clean.get(key).map(String::as_str), Some("a-uuid"));
+        assert!(warnings.is_empty());
+        assert!(!Scope::Workspace.is_key_known(key));
+
+        let (_, warnings) = validate(Scope::Project, map(&[(key, "a-uuid")]));
+        assert_eq!(warnings.len(), 1);
     }
 
     #[test]

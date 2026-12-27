@@ -11,6 +11,11 @@ pub const REMOTE_ENABLED_SETTING: &str = "remote_access_enabled";
 /// Workspace setting holding an optional tunnel hostname (e.g. Tailscale). When set,
 /// it's added to the `Host`/`Origin` allowlist so tunneled requests aren't 421'd.
 pub const REMOTE_TUNNEL_HOST_SETTING: &str = "remote_tunnel_host";
+/// Workspace setting holding the uuid the desktop app uses as a device on paired machines.
+pub const MESH_LOCAL_DEVICE_SETTING: &str = "mesh_local_device_uuid";
+
+/// Workspace keys only the app writes: known when read, refused by every write endpoint.
+pub const WORKSPACE_MANAGED_KEYS: &[&str] = &[MESH_LOCAL_DEVICE_SETTING];
 
 /// Keys writable via `PUT /api/features/{id}/settings`. Covers the real
 /// columns on the `features` table plus a small set of EAV keys the frontend

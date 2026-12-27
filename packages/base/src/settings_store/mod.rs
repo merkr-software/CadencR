@@ -129,6 +129,12 @@ impl Scope {
         }
     }
 
+    /// Whether the app keeps `key` for itself: valid in the file, never writable from outside.
+    pub fn is_key_managed(&self, key: &str) -> bool {
+        *self == Scope::Workspace
+            && crate::settings_allowlist::WORKSPACE_MANAGED_KEYS.contains(&key)
+    }
+
     pub fn spec(&self, key: &str) -> Option<registry::SettingSpec> {
         match self {
             Scope::Workspace => registry::workspace_spec(key),
