@@ -34,7 +34,7 @@ async fn get_settings_with_client(
         .get("scope")
         .cloned()
         .unwrap_or_else(|| json!(tool.default_read_scope()));
-    relay_fields(args, &mut request, &["keys", "include_catalog"]);
+    relay_fields(args, &mut request, &["keys", "group", "include_catalog"]);
     relay_target_project(args, &mut request, tool);
     client
         .post_json_idempotent(tool.read_endpoint(), request)
@@ -112,7 +112,7 @@ mod tests {
 
         let client = control_plane("/internal/mcp/workspace/settings", captured.clone()).await;
         get_settings_with_client(
-            &json!({ "keys": ["theme_current"], "include_catalog": true }),
+            &json!({ "keys": ["theme_current"], "group": "appearance", "include_catalog": true }),
             &ctx,
             SettingsTool::Workspace,
             client,
@@ -122,6 +122,7 @@ mod tests {
         let request = captured.lock().await.take().unwrap();
         assert_eq!(request["scope"], "global");
         assert_eq!(request["keys"][0], "theme_current");
+        assert_eq!(request["group"], "appearance");
         assert_eq!(request["include_catalog"], true);
     }
 

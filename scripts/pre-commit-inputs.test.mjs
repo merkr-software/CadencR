@@ -4,7 +4,7 @@ import { dirname, join, relative, resolve } from "node:path";
 import test from "node:test";
 import { workspaceMembers } from "./cargo-workspace.mjs";
 import { SERVICE_ENV } from "./dev-env.mjs";
-import { CHECK_INPUTS, isReadByRust } from "./pre-commit-inputs.mjs";
+import { CHECK_INPUTS, isReadByRust, SERVICE_CONTRACTS } from "./pre-commit-inputs.mjs";
 
 const repoRoot = dirname(import.meta.dirname);
 // Paths a Rust test creates in a temporary folder, which happen to exist here too.
@@ -63,6 +63,15 @@ test("each check keeps the files it reads in places it otherwise ignores", () =>
   }
   assert.ok(registryTooling("packages/registry-core/src/lib.rs"));
   assert.ok(registryTooling("tooling/marketplace-registry/tests/run.mjs"));
+});
+
+test("Turborepo reruns the desktop tests when a service contract changes", () => {
+  const { tasks } = JSON.parse(readFileSync(join(repoRoot, "turbo.json"), "utf8"));
+  for (const [path, reader] of Object.entries(SERVICE_CONTRACTS)) {
+    assert.ok(tasks["@cadencr/desktop#test"].inputs.includes(`$TURBO_ROOT$/${path}`), path);
+    assert.ok(existsSync(join(repoRoot, path)), path);
+    assert.ok(existsSync(join(repoRoot, "packages/desktop", reader)), reader);
+  }
 });
 
 /** The Rust sources of every workspace member. */

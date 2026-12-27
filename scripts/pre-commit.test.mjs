@@ -3,6 +3,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
 import { checkEnv } from "./git-hook-env.mjs";
+import { SERVICE_CONTRACTS } from "./pre-commit-inputs.mjs";
 import { buildPrecommitPlan, classifyPath, parseNameStatus } from "./pre-commit-plan.mjs";
 import { formatCommand } from "./pre-commit-run.mjs";
 import { prepareChecks, settleDependencies } from "./pre-commit.mjs";
@@ -131,6 +132,19 @@ test("brand changes check brand and both consumers, tracing brand files from des
   assert.ok(
     result.at(-3).endsWith("vitest related --run --passWithNoTests ../brand/src/tokens.mjs"),
   );
+});
+
+test("a service contract alone also runs the desktop test that reads it", () => {
+  for (const [path, reader] of Object.entries(SERVICE_CONTRACTS)) {
+    const result = commands(plan([path]));
+    assert.ok(result.includes("pnpm --filter @cadencr/service run test"), path);
+    assert.ok(
+      result.some((command) =>
+        command.endsWith(`vitest related --run --passWithNoTests ${reader}`),
+      ),
+      path,
+    );
+  }
 });
 
 test("brand files outside src/ check only brand", () => {

@@ -334,7 +334,8 @@ pub const WORKSPACE_ALLOWED_KEYS: &[&str] = &[
 /// constrained effort level — it never reaches a path or shell — so we accept
 /// any non-empty suffix and reject only whitespace/control characters (which no
 /// real model id contains) rather than maintaining a brittle character set.
-pub(super) const WORKSPACE_MODEL_PREFIXES: &[&str] = &["thinking_effort_model_"];
+pub(super) const WORKSPACE_MODEL_PREFIXES: &[&str] =
+    &[crate::settings::THINKING_EFFORT_MODEL_PREFIX];
 
 /// Sidebar display options, also writable via `PUT /api/workspace/settings/{key}`.
 /// Every key has a validator in `settings_store::registry::sidebar`, and the

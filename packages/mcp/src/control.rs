@@ -47,6 +47,7 @@ mod send_message;
 mod send_message_modes;
 mod set_goal;
 mod settings;
+mod settings_docs;
 mod settings_policy;
 pub mod side_question;
 mod spawn_follow;

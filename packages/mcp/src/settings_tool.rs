@@ -1,3 +1,40 @@
+use serde::{Deserialize, Serialize};
+
+/// What a setting acts on, so an agent can read only the keys a request is about.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Deserialize, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum SettingsGroup {
+    Sidebar,
+    Appearance,
+    Agents,
+    Editor,
+    Git,
+    Worktrees,
+    Notifications,
+    Layout,
+    Browser,
+    Mcp,
+    Storage,
+    AppState,
+}
+
+impl SettingsGroup {
+    pub(crate) const ALL: &[Self] = &[
+        Self::Sidebar,
+        Self::Appearance,
+        Self::Agents,
+        Self::Editor,
+        Self::Git,
+        Self::Worktrees,
+        Self::Notifications,
+        Self::Layout,
+        Self::Browser,
+        Self::Mcp,
+        Self::Storage,
+        Self::AppState,
+    ];
+}
+
 /// Which orchestration server a settings tool call comes from. The project
 /// server only reaches the caller's own project; the workspace server reaches
 /// any registered project by id.

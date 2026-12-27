@@ -3,7 +3,7 @@
 import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { SERVICE_LAYERS, workspaceMembers } from "./cargo-workspace.mjs";
-import { isReadByRust } from "./pre-commit-inputs.mjs";
+import { isReadByRust, SERVICE_CONTRACTS } from "./pre-commit-inputs.mjs";
 
 const repoRoot = dirname(dirname(fileURLToPath(import.meta.url)));
 
@@ -199,6 +199,7 @@ export function classifyPath(path) {
   if (LANDING_READS_DESKTOP.test(path)) areas.push("landing");
   if (TAB_KIT_READS_DESKTOP.test(path)) areas.push("tab-kit");
   if (path.startsWith("packages/brand/src/")) areas.push("desktop", "landing");
+  if (path in SERVICE_CONTRACTS) areas.push("desktop");
   if (RELEASE_INPUTS.some((pattern) => pattern.test(path))) areas.push("release");
   if (PROVIDER_BOUNDARY_ROOTS.test(path)) areas.push("boundaries");
   if (isComplexityToolFile(path)) areas.push("complexityTool");
@@ -208,7 +209,9 @@ export function classifyPath(path) {
 
 /** Files `vitest related` should trace, relative to packages/desktop. */
 function desktopRelatedFiles(entries) {
-  return entries
+  // A test may read its contract from the disk, which no import graph shows: name the test.
+  const contractTests = entries.flatMap(({ path }) => SERVICE_CONTRACTS[path] ?? []);
+  const traced = entries
     .filter(({ path, deleted }) => !deleted && MODULE_FILE.test(path))
     .flatMap(({ path }) => {
       if (/^packages\/desktop\/(src|electron)\//.test(path)) {
@@ -216,6 +219,7 @@ function desktopRelatedFiles(entries) {
       }
       return path.startsWith("packages/brand/src/") ? [`../${path.slice("packages/".length)}`] : [];
     });
+  return [...new Set([...traced, ...contractTests])];
 }
 
 function desktopTestSteps(entries) {

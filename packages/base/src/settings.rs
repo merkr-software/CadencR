@@ -5,11 +5,14 @@ use sqlx::{AssertSqlSafe, SqlitePool};
 use crate::error::AppError;
 use crate::settings_store::{self, paths, store, Scope};
 
+/// Start of the keys [`thinking_effort_model_key`] builds.
+pub const THINKING_EFFORT_MODEL_PREFIX: &str = "thinking_effort_model_";
+
 /// Workspace setting key holding the last-used thinking effort for a given
 /// provider/model pair. Mirrors the frontend helper in
 /// `packages/desktop/src/shared/thinking-effort.ts`.
 pub fn thinking_effort_model_key(provider_id: &str, model_id: &str) -> String {
-    format!("thinking_effort_model_{provider_id}_{model_id}")
+    format!("{THINKING_EFFORT_MODEL_PREFIX}{provider_id}_{model_id}")
 }
 
 /// Resolve the workspace's last-used thinking effort for one provider/model
